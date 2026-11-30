@@ -103,9 +103,9 @@ export function unitShown(
 }
 
 /**
- * The storeys whose plan labels and dimensions the viewer draws: each shown storey with no shown
- * storey above it. So a floor choice reads as that floor's plan, and only one floor's plan labels
- * ever draw.
+ * The storeys whose plan annotations (room labels, dimensions and constraints) the viewer draws:
+ * each shown storey with no shown storey above it. So a floor choice reads as that floor's plan,
+ * and no lower floor's annotations draw. Storeys that share the highest shown elevation all draw.
  */
 export function labelledStoreys<S extends { id: string; elevation: number }>(
   model: { storeys: readonly S[] },
