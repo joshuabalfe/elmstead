@@ -11,6 +11,7 @@ import {
   checkOpenings,
   checkOutlines,
   checkRailings,
+  checkRoofWindows,
   checkRoofs,
   checkWalls,
 } from "../src/backend/checks/model.js";
@@ -22,6 +23,7 @@ import {
   pt,
   roof as makeRoof,
   roofPlane,
+  roofWindow,
   wall as makeWall,
   window as makeWindow,
   type Reveal,
@@ -34,6 +36,148 @@ const model = (source: unknown = cottage): BuildingModel =>
 const opening = (m: BuildingModel, id: string) =>
   m.storeys[0]!.openings.filter(isWallOpening).find((o) => o.id === id)!;
 const wall = (m: BuildingModel, id: string) => m.storeys[0]!.walls.find((w) => w.id === id)!;
+
+describe("checkRoofWindows", () => {
+  /** A 45° plane, 200 mm thick, rising to +y from eaves along x: 3000 mm deep in plan, about 4243 on the slope. */
+  const slope = roofPlane(
+    "roof-plane-slope",
+    [pt(mm(0), mm(0)), pt(mm(4000), mm(0)), pt(mm(4000), mm(3000)), pt(mm(0), mm(3000))],
+    {
+      eaves: { start: pt(mm(0), mm(0)), end: pt(mm(4000), mm(0)) },
+      eavesHeight: mm(2400),
+      pitch: deg(45),
+      thickness: mm(200),
+    },
+  );
+  /** A flat L-shaped plane: its top surface is its underside, and its notch is concave. */
+  const ell = roofPlane(
+    "roof-plane-ell",
+    [
+      pt(mm(0), mm(0)),
+      pt(mm(4000), mm(0)),
+      pt(mm(4000), mm(2000)),
+      pt(mm(2000), mm(2000)),
+      pt(mm(2000), mm(4000)),
+      pt(mm(0), mm(4000)),
+    ],
+    {
+      eaves: { start: pt(mm(0), mm(0)), end: pt(mm(4000), mm(0)) },
+      eavesHeight: mm(2700),
+      pitch: deg(0),
+      thickness: mm(200),
+    },
+  );
+  const size = { width: mm(780), height: mm(980) };
+  const at = (alongEaves: number, upSlope: number) => ({ alongEaves: mm(alongEaves), upSlope: mm(upSlope) });
+  const withWindows = (...windows: ReturnType<typeof roofWindow>[]) => {
+    const m = model();
+    m.storeys[0]!.roofs = [makeRoof("roof-a", [slope]), makeRoof("roof-b", [ell])];
+    m.storeys[0]!.openings.push(...windows);
+    return m;
+  };
+
+  it("accepts a roof window well inside its plane", () => {
+    expect(checkRoofWindows(withWindows(roofWindow("roof-window-a", slope, at(500, 500), undefined, size)))).toEqual(
+      [],
+    );
+  });
+
+  it("reports a roof plane that is not on the window's storey, or a roof's own id", () => {
+    const m = withWindows();
+    const upper = {
+      ...m.storeys[0]!,
+      id: "storey-upper",
+      roofs: [],
+      openings: [] as (typeof m.storeys)[0]["openings"],
+    };
+    upper.openings.push(roofWindow("roof-window-up", slope, at(500, 500), undefined, size));
+    m.storeys.push(upper);
+    m.storeys[0]!.openings.push({
+      ...roofWindow("roof-window-roof", slope, at(500, 500), undefined, size),
+      roofPlaneId: "roof-a",
+    });
+    expect(checkRoofWindows(m)).toEqual([
+      { level: "ERROR", id: "roof-window-roof", message: "roofPlaneId roof-a is not a roof plane on this storey" },
+      {
+        level: "ERROR",
+        id: "roof-window-up",
+        message: "roofPlaneId roof-plane-slope is not a roof plane on this storey",
+      },
+    ]);
+  });
+
+  it("reports a window past the ridge, at the underside and the top surface", () => {
+    // 3500 + 980 = 4480 up the slope: 237 mm past the underside's 4243, 37 past the top's 4443.
+    expect(checkRoofWindows(withWindows(roofWindow("roof-window-a", slope, at(500, 3500), undefined, size)))).toEqual([
+      { level: "ERROR", id: "roof-window-a", message: "leaves its plane's underside by 237 mm" },
+      { level: "ERROR", id: "roof-window-a", message: "leaves its plane's top surface by 37 mm" },
+    ]);
+  });
+
+  it("reports a window that leaves only the top surface, near the downhill edge", () => {
+    // The top surface starts 200 × tan 45° = 200 mm up the slope from the underside's edge.
+    expect(checkRoofWindows(withWindows(roofWindow("roof-window-a", slope, at(500, 20), undefined, size)))).toEqual([
+      { level: "ERROR", id: "roof-window-a", message: "leaves its plane's top surface by 180 mm" },
+    ]);
+  });
+
+  it("follows a concave outline: inside its arm, past its notch", () => {
+    expect(checkRoofWindows(withWindows(roofWindow("roof-window-arm", ell, at(1000, 2500), undefined, size)))).toEqual(
+      [],
+    );
+    expect(checkRoofWindows(withWindows(roofWindow("roof-window-out", ell, at(1500, 2500), undefined, size)))).toEqual([
+      { level: "ERROR", id: "roof-window-out", message: "leaves its plane's underside by 280 mm" },
+      { level: "ERROR", id: "roof-window-out", message: "leaves its plane's top surface by 280 mm" },
+    ]);
+    // Over the notch's corner: every corner but one is inside, and the notch vertex is 500 mm in.
+    const big = { width: mm(1000), height: mm(1000) };
+    expect(checkRoofWindows(withWindows(roofWindow("roof-window-notch", ell, at(1500, 1500), undefined, big)))).toEqual(
+      [
+        { level: "ERROR", id: "roof-window-notch", message: "leaves its plane's underside by 500 mm" },
+        { level: "ERROR", id: "roof-window-notch", message: "leaves its plane's top surface by 500 mm" },
+      ],
+    );
+  });
+
+  it("allows windows that touch side by side and reports two that overlap", () => {
+    const a = roofWindow("roof-window-a", slope, at(0 + 500, 500), undefined, size);
+    expect(
+      checkRoofWindows(withWindows(a, roofWindow("roof-window-b", slope, at(780 + 500, 500), undefined, size))),
+    ).toEqual([]);
+    expect(
+      checkRoofWindows(withWindows(a, roofWindow("roof-window-b", slope, at(700 + 500, 500), undefined, size))),
+    ).toEqual([
+      { level: "ERROR", id: "roof-window-a", message: "overlaps roof-window-b on roof-plane-slope" },
+      { level: "ERROR", id: "roof-window-b", message: "overlaps roof-window-a on roof-plane-slope" },
+    ]);
+  });
+
+  it("does not compare windows on different planes", () => {
+    const a = roofWindow("roof-window-a", slope, at(500, 500), undefined, size);
+    expect(checkRoofWindows(withWindows(a, roofWindow("roof-window-b", ell, at(500, 500), undefined, size)))).toEqual(
+      [],
+    );
+  });
+
+  it("checks a roof window's design like a window's", () => {
+    const m = withWindows(
+      { ...roofWindow("roof-window-door", slope, at(500, 500), undefined, size), componentId: "door-type-external" },
+      {
+        ...roofWindow("roof-window-short", slope, at(2000, 500), undefined, { width: mm(780), height: mm(150) }),
+        componentId: "frame-100",
+      },
+    );
+    m.components!.windows.push({ id: "frame-100", name: "Heavy frame", frame: { width: mm(100) } });
+    expect(checkComponents(m)).toEqual([
+      { level: "ERROR", id: "roof-window-door", message: "componentId door-type-external is a door component" },
+      {
+        level: "ERROR",
+        id: "roof-window-short",
+        message: "200 mm of frame leave no glass up: the window is only 150 mm high",
+      },
+    ]);
+  });
+});
 
 describe("checkComponents", () => {
   it("accepts the cottage, whose openings all name a component of their kind", () => {

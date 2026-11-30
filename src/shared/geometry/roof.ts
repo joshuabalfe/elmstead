@@ -11,7 +11,7 @@
  * is a model-check error; these functions assume it has a length.
  */
 import type { Point, Roof, RoofPlane, RoofWindow } from "../schema/schema.js";
-import { area } from "./polygon.js";
+import { area, type Rect } from "./polygon.js";
 import { dot, len, perpLeft, toVec, unit, v, vsub, type Vec } from "./vec.js";
 
 export interface Vec3 {
@@ -91,12 +91,7 @@ export const topProfileOutline = (p: RoofPlane): Vec[] =>
   profileOutline(p).map((q) => v(q.x, q.y + p.thickness * Math.tan(rad(p))));
 
 /** A rectangle in a plane's frame: x along the eaves, y up the slope. */
-export interface FrameRect {
-  x0: number;
-  x1: number;
-  y0: number;
-  y1: number;
-}
+export type FrameRect = Rect;
 
 /** A roof window's rectangle in its plane's frame, as stored: measured on the slope. */
 export const roofWindowRect = (w: RoofWindow): FrameRect => ({

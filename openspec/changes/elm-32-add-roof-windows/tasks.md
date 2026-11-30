@@ -38,17 +38,17 @@
 
 ## 3. Checks
 
-- [ ] 3.1 Roof windows name a window component, and the glass-room check applies up the slope. Add
+- [x] 3.1 Roof windows name a window component, and the glass-room check applies up the slope. Add
       the two new scenarios to `tests/checks.test.ts`.
-- [ ] 3.2 Add the host-plane check, with tests for a plane on another storey and for naming the
+- [x] 3.2 Add the host-plane check, with tests for a plane on another storey and for naming the
       roof's own id.
-- [ ] 3.3 Add the fit check: a rectangle in the polygon at the underside and at the top surface.
+- [x] 3.3 Add the fit check: a rectangle in the polygon at the underside and at the top surface.
       Add tests for:
   - past the ridge;
   - leaving only at the top surface (45°, 200 mm, 20 mm from the downhill edge → 180 mm);
   - well inside;
   - inside the attic rear plane's notch and across it.
-- [ ] 3.4 Add the overlap check on one plane, with tests for touching windows and overlapping
+- [x] 3.4 Add the overlap check on one plane, with tests for touching windows and overlapping
       windows (ERROR against both).
 
 ## 4. IFC and round-trip
