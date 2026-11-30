@@ -135,6 +135,8 @@ export function resolvePoint(ix: ModelIndex, p: Point, scope: Scope): Resolved {
     const along = p.end === "start" ? 0 : wallLength(w);
     return { at: wallPoint(w, along, p.face ? faceOffset(w, p.face) : 0), refs: [{ id: p.wall, storey }] };
   }
+  if (ix.get(p.opening)?.kind === "roof window")
+    fail(`${p.opening} is a roof window, and roof windows are not constraint points yet`);
   const { element: o, storey } = lookup(ix, p.opening, ["door", "window"], "opening");
   const host = wallOf(ix, o.wallId).element;
   const side = p.face ? faceSide(host, p.face) : undefined;

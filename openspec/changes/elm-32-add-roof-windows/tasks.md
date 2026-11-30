@@ -71,11 +71,11 @@
 
 ## 5. Plans, diff and constraints
 
-- [ ] 5.1 Add a plan test: a storey's SVG is byte-identical with and without a roof window, with and
+- [x] 5.1 Add a plan test: a storey's SVG is byte-identical with and without a roof window, with and
       without `--ids`.
-- [ ] 5.2 In the diff, a roof window is changed when the roof holding its plane changes. Add tests
+- [x] 5.2 In the diff, a roof window is changed when the roof holding its plane changes. Add tests
       in `tests/diff.test.ts` for a pitch change and for a change to an unrelated roof.
-- [ ] 5.3 Add a constraints test: a point naming a roof window fails with an error that names it.
+- [x] 5.3 Add a constraints test: a point naming a roof window fails with an error that names it.
 
 ## 6. Viewer
 

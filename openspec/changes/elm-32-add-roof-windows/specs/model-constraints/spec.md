@@ -31,5 +31,5 @@ window SHALL fail the constraints file, because roof windows are not constraint 
 #### Scenario: Roof window as a point
 
 - **WHEN** a constraint's point names a roof window
-- **THEN** the constraints fail with an error naming the roof window and saying it is not a door or
-  window
+- **THEN** the constraints fail with an error naming the roof window and saying roof windows are not
+  constraint points yet

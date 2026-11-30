@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { roofedCottage, roofWindowCottage } from "./support/roof.js";
 import cottage from "../models/examples/example-cottage/index.js";
 import elmstead from "../models/elmstead/index.js";
 import twoStorey from "./fixtures/two-storey/index.js";
@@ -474,6 +475,18 @@ describe("roofs stay off the plan", () => {
       expect(plan).toBe(renderPlan(model, model.storeys[0]!, { ids }));
       expect(plan).not.toContain("roof");
     }
+  });
+
+  it("leaves roof windows off the plan, with and without ids", () => {
+    const withWindows = roofWindowCottage();
+    const without = roofedCottage();
+    for (const ids of [false, true]) {
+      const plan = renderPlan(withWindows, withWindows.storeys[0]!, { ids });
+      expect(plan).toBe(renderPlan(without, without.storeys[0]!, { ids }));
+      expect(plan).not.toContain("roof-window");
+    }
+    for (const render of [renderFloor, renderWallTops, renderPlanAnnotations])
+      expect(render(withWindows.storeys[0]!).svg).toBe(render(without.storeys[0]!).svg);
   });
 
   it("leaves roofs out of the shared overlay renderers", () => {

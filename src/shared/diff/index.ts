@@ -66,11 +66,21 @@ export function diffModels(base: BuildingModel, revision: BuildingModel): ModelD
     if (moved || signature(n) !== signature(was)) changedIds.add(id);
   }
   const addedIds = new Set([...after.keys()].filter((id) => !before.has(id)));
+  // Planes are compared within their roof, so a roof window's host change is its roof's.
+  const roofOfPlane = new Map<string, string>();
+  for (const n of after.values())
+    if (n.kind === "roof") for (const p of n.element.planes) roofOfPlane.set(p.id, n.element.id);
   for (const [id, n] of after) {
-    if ((n.kind !== "door" && n.kind !== "window") || addedIds.has(id) || changedIds.has(id)) continue;
-    const component = n.element.componentId;
     if (
-      changedIds.has(n.element.wallId) ||
+      (n.kind !== "door" && n.kind !== "window" && n.kind !== "roof window") ||
+      addedIds.has(id) ||
+      changedIds.has(id)
+    )
+      continue;
+    const component = n.element.componentId;
+    const host = n.kind === "roof window" ? roofOfPlane.get(n.element.roofPlaneId) : n.element.wallId;
+    if (
+      (host !== undefined && changedIds.has(host)) ||
       (component !== undefined && (changedIds.has(component) || addedIds.has(component)))
     )
       changedIds.add(id);
