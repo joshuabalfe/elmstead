@@ -19,7 +19,7 @@
 
 - [x] 4.1 Compare before/after file sets: `npm test` identical (54 files), `test:fast` identical (36 files).
 - [x] 4.2 Update `docs/development.md`'s CI section (the table replaces the three-list rule).
-- [ ] 4.3 `npm test`, `npm run typecheck`, `npm run format` and `npx openspec validate --all --strict` pass; CI fast + every full shard green.
+- [x] 4.3 `npm test`, `npm run typecheck`, `npm run format` and `npx openspec validate --all --strict` pass; CI fast + every full shard green.
 
 ## Verification record
 
@@ -38,3 +38,5 @@ exclude list were otherwise unchanged.
   Both edits reverted; the test passes 3/3 again.
 - Full gate (local): `npm test` 54 files / 674 tests; `npm run test:fast` 36 files / 486 tests;
   typecheck, format and `openspec validate --all --strict` (13/13) green. CI runs after push.
+- CI (run 46419607844, commit 84d78e5): scope, fast and all 13 full shards pass. rest dropped to
+  44 s with the toolchain files moved out; the new toolchain shard runs 1 m 32 s.
