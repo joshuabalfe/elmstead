@@ -6,4 +6,7 @@ export const internalDoor = doorComponent("door-type-internal", "Internal door",
 /** White uPVC windows, as in the photos of the front, the dining room and the kitchen. */
 export const upvcWindow = windowComponent("window-type-upvc", "uPVC window", { frame: { width: mm(70) } });
 
-export const components = { doors: [externalDoor, internalDoor], windows: [upvcWindow] };
+/** The bathroom's roof window (ESTIMATE: a Velux-style centre-pivot window with a 60 mm frame). */
+export const roofWindowDesign = windowComponent("window-type-roof", "Roof window", { frame: { width: mm(60) } });
+
+export const components = { doors: [externalDoor, internalDoor], windows: [upvcWindow, roofWindowDesign] };

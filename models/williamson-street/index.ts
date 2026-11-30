@@ -8,7 +8,8 @@
  *   components.ts door and window designs
  *   ground/       living and dining rooms, hall, stair, kitchen and its lean-to roof
  *   first/        bedrooms 1–3, bathroom with airing cupboard, landing
- *   attic/        the unconverted roof space, its gables and the main roof
+ *   attic/        the unconverted roof space, its gables, the main roof and the bathroom's roof
+ *                 window
  *
  *          plan north (party wall, neighbour)
  *   +--------+---------------+-------------------+
@@ -18,7 +19,7 @@
  *            +-------------------------------------+
  *          plan south (party wall, neighbour)
  *
- * Out of scope: the bathroom's roof window (no roof window type yet), chimneys, the front step, the rear yard and garden,
+ * Out of scope: chimneys, the front step, the rear yard and garden,
  * the shed, fireplaces and chimney breasts, and the arch's round head.
  */
 import { defineBuilding, deg } from "../../src/backend/model/index.js";
