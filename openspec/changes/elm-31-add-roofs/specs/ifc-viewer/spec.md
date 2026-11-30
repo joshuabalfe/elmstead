@@ -66,6 +66,11 @@ camera.
 - **WHEN** a drawn roof overhangs every wall of the shown storeys
 - **THEN** the shown bounds include the overhang
 
+#### Scenario: Front view on the Roof notch
+
+- **WHEN** the interactive viewer shows the front view on the Roof notch
+- **THEN** the framed height reaches the roof's top, so its ridge is not cut off
+
 #### Scenario: Hidden overhang
 
 - **WHEN** a roof that overhangs its walls is not drawn, because the selection is on its storey's
@@ -96,6 +101,11 @@ notches.
 
 - **WHEN** the shown model has no roofs
 - **THEN** the selector has no Roof notch and the viewer's output is unchanged
+
+#### Scenario: Storeys with the Roof notch's roofs
+
+- **WHEN** the viewer is opened with `?roof=1` and a `?storeys=` list
+- **THEN** the selector shows a custom value, and Arrow Up from it chooses the Roof notch
 
 #### Scenario: Single storey with a roof
 
@@ -152,8 +162,10 @@ when `roof=1` is also given.
 ### Requirement: Roof diff status reaches its planes
 
 In Diff mode, a roof's added, changed or removed status SHALL colour each of its planes, because the
-`IfcRoof` that carries the roof's id has no geometry. A removed roof's planes SHALL be drawn as
-ghosts.
+`IfcRoof` that carries the roof's id has no geometry. A removed roof's planes, and a plane a changed
+roof lost, SHALL be drawn as ghosts. A roof's outlines and ghosts SHALL be drawn only when its roof
+would be (see _Which roofs are drawn_), and flying to a roof SHALL frame its planes, choosing the
+Roof notch first when the selection does not draw it.
 
 #### Scenario: Changed pitch
 
@@ -165,3 +177,19 @@ ghosts.
 
 - **WHEN** a revision removes a roof and Diff mode is on
 - **THEN** the roof's planes are drawn as removed ghosts from the base model
+
+#### Scenario: A lost plane
+
+- **WHEN** a revision keeps a gable's rear plane and drops its front one
+- **THEN** the roof is listed as changed and the dropped plane is drawn as a ghost
+
+#### Scenario: Hidden roof in Diff
+
+- **WHEN** a revision changes or removes the main roof and the selection is on the attic's notch
+- **THEN** no outline or ghost of that roof is drawn, so the picture matches an unchanged revision
+
+#### Scenario: Flying to a roof
+
+- **WHEN** the selection is on the attic's notch and the user clicks the changed roof in the changes
+  panel
+- **THEN** the Roof notch is chosen and the camera frames the roof's planes

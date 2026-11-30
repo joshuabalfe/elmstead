@@ -45,13 +45,44 @@ export function drawnRoofs(
   model: { storeys: readonly Storey[] },
   isShown: (id: string) => boolean,
   roofNotch: boolean,
-) {
-  const drawn = new Set<string>();
-  for (const s of model.storeys) {
-    if (!(s.roofs ?? []).length || !isShown(s.id)) continue;
-    if (roofNotch || model.storeys.some((t) => t.elevation > s.elevation && isShown(t.id))) drawn.add(s.id);
-  }
-  return drawn;
+): Set<string> {
+  return new Set(
+    model.storeys.filter((s) => (s.roofs ?? []).length && roofsShown(model, s.id, isShown, roofNotch)).map((s) => s.id),
+  );
+}
+
+/** Whether a storey's roofs would be drawn, by the rule in `drawnRoofs`, whether or not it has any. */
+export function roofsShown(
+  model: { storeys: readonly Storey[] },
+  storey: string,
+  isShown: (id: string) => boolean,
+  roofNotch: boolean,
+): boolean {
+  const s = model.storeys.find((t) => t.id === storey);
+  if (!s || !isShown(s.id)) return false;
+  return roofNotch || model.storeys.some((t) => t.elevation > s.elevation && isShown(t.id));
+}
+
+/**
+ * What the viewer shows and hides together: a storey, or one storey's roofs apart from it, keyed
+ * `roof:<storey>`, because a roof's visibility can change while its storey stays shown.
+ */
+export const roofUnit = (storey: string): string => `roof:${storey}`;
+
+/** Each element id's unit: its storey, or `roof:<storey>` for a roof plane. */
+export function unitIndex(model: { storeys: readonly Storey[] }, storeyOf: Map<string, string>): Map<string, string> {
+  const planes = new Set(model.storeys.flatMap((s) => (s.roofs ?? []).flatMap((r) => r.planes.map((p) => p.id))));
+  return new Map([...storeyOf].map(([id, storey]) => [id, planes.has(id) ? roofUnit(storey) : storey]));
+}
+
+/** Whether a unit is shown: a storey by the selection, a storey's roofs by `roofsShown`. */
+export function unitShown(
+  model: { storeys: readonly Storey[] },
+  unit: string,
+  isShown: (id: string) => boolean,
+  roofNotch: boolean,
+): boolean {
+  return unit.startsWith("roof:") ? roofsShown(model, unit.slice(5), isShown, roofNotch) : isShown(unit);
 }
 
 /** The height (scene m) a storey's roofs reach, or its floor when it has none. */

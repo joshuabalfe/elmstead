@@ -7,7 +7,7 @@
 import type { FragmentsModel } from "@thatopen/fragments";
 import * as THREE from "three";
 import type { Storey } from "../../shared/schema/schema.js";
-import { drawnRoofs, roofTop, storeysLowestFirst, storeyTop } from "../lib/storeys.js";
+import { drawnRoofs, roofTop, roofUnit, storeysLowestFirst, storeyTop } from "../lib/storeys.js";
 import { FADE, type SceneContext } from "./context.js";
 import { LABEL_LIFT } from "./lifts.js";
 
@@ -67,8 +67,6 @@ interface Unit {
   /** The height (scene m) the section plane must clear to show it. */
   top: number;
 }
-
-const roofUnit = (storey: string): string => `roof:${storey}`;
 
 /** A floor change in flight: every transitioning storey and the plane easing to its new level. */
 interface Motion {

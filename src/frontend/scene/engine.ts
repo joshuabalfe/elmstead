@@ -43,7 +43,15 @@ import {
   stepRevision as nextRevision,
   type ModelGroup,
 } from "../lib/revisions.js";
-import { drawnRoofs, hasRoofs, isStoreyPrefix, ROOF_NOTCH, storeysLowestFirst } from "../lib/storeys.js";
+import {
+  drawnRoofs,
+  hasRoofs,
+  isStoreyPrefix,
+  ROOF_NOTCH,
+  roofsShown,
+  roofTop,
+  storeysLowestFirst,
+} from "../lib/storeys.js";
 import { cameraForView, parseOrient, parseView, turnedTopFit } from "../lib/view.js";
 import type { ViewerStore } from "../state/store.js";
 
@@ -350,8 +358,9 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
       store.set({ storeys: options, storeyDisabled: true, storeyIndex, storeyCustom: false });
       return;
     }
-    // The URL asked for a set no single floor describes; say so until a floor is chosen.
-    const storeyCustom = shownStoreys !== null && !isStoreyPrefix(shownStoreys, ordered);
+    // The URL asked for a set no single notch describes, say so until one is chosen: storeys that are
+    // not a floor's prefix, or a list of storeys with the Roof notch's roofs (`?roof=1&storeys=`).
+    const storeyCustom = shownStoreys !== null && (!isStoreyPrefix(shownStoreys, ordered) || (roofs && viewState.roof));
     store.set({ storeys: options, storeyDisabled: false, storeyIndex, storeyCustom });
   }
 
@@ -481,10 +490,13 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     if (!snapshot && modelJson) {
       const shown = modelJson.storeys.filter((s) => isShown(s.id));
       if (shown.length) {
+        // A drawn roof rises above its walls, so it is in the height too.
+        const roofed = drawnRoofs(modelJson, isShown, viewState.roof);
         const tops = shown.flatMap((s) => [
           s.elevation,
           ...s.walls.map((w) => s.elevation + wallHeight(w)),
           ...s.slabs.map((sl) => s.elevation + sl.elevationOffset),
+          ...(roofed.has(s.id) ? [roofTop(s) * 1000] : []),
         ]);
         const bottoms = shown.flatMap((s) => [
           s.elevation,
@@ -777,14 +789,24 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
 
   const toggleDiff = () => applyViewChange(() => setFlag("diff", (viewState.diff = !viewState.diff)), true);
 
-  /** Frame the camera on a change, in the direction it is looking, showing its storey first if hidden. */
+  /**
+   * Frame the camera on a change, in the direction it is looking, showing its storey first if hidden.
+   * A roof is framed on its planes, since its IfcRoof has no geometry, and is shown first: on the Roof
+   * notch when the selection does not already draw it.
+   */
   async function flyToChange(id: string, status: DiffStatus, storey: string) {
-    if (!isShown(storey)) await applyStoreyChoice(storey);
+    const json = status === "removed" ? diffMode.shown()?.base : modelJson;
+    const roof = json?.storeys.flatMap((s) => s.roofs ?? []).find((r) => r.id === id);
+    if (roof && modelJson && !roofsShown(modelJson, storey, isShown, viewState.roof)) {
+      if (hasRoofs(modelJson)) await applyStoreyChoice(ROOF_NOTCH);
+      else if (!isShown(storey)) await applyStoreyChoice(storey);
+    } else if (!isShown(storey)) await applyStoreyChoice(storey);
     const model = status === "removed" ? dresser.ghostModel() : currentModel;
     if (!model) return;
+    const tags = new Set(roof ? roof.planes.map((p) => p.id) : [id]);
     const ids: number[] = [];
     for (const [localId, item] of await model.getItems())
-      if ((item.data.Tag?.value ?? item.data.Name?.value) === id) ids.push(localId);
+      if (tags.has((item.data.Tag?.value ?? item.data.Name?.value) as string)) ids.push(localId);
     if (!ids.length) return;
     const sphere = (await model.getMergedBox(ids)).getBoundingSphere(new THREE.Sphere());
     sphere.radius = Math.max(sphere.radius * 1.8, 1.5); // some context round it
@@ -839,7 +861,6 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     );
   }
 
-  /** The storey above (+1) or below (-1) the highest storey shown; undefined past either end. */
   /** The notch above (+1) or below (-1) the current one, the Roof notch above the topmost storey. */
   function neighbourStorey(direction: 1 | -1): string | undefined {
     if (!modelJson) return undefined;

@@ -133,6 +133,16 @@
 
   Confirm that the plan-versus-3D test, including the gable-roofed fixture, is unchanged.
 
+- [x] 4.4 Fix the review's viewer findings, each with a test:
+  - Diff outlines and ghosts keyed by unit (`roof:<storey>` for roof planes), so they follow the roof
+    rule instead of their storey;
+  - fly-to-change frames a roof's planes and chooses the Roof notch when the roof is not drawn;
+  - the front and side views' height includes drawn roofs;
+  - `?roof=1` with a `?storeys=` list shows a custom selection;
+  - a plane a changed roof lost is marked removed and drawn as a ghost;
+  - the framing counts only drawn roofs, so a hidden overhang does not widen it;
+  - the pitch range uses a `degFrom` helper beside `degBetween`.
+
 ## 5. Elmstead attic roof
 
 - [x] 5.1 In `models/elmstead/shared.ts`:

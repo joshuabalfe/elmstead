@@ -122,6 +122,34 @@ describe("the Roof notch", () => {
     );
   }, 180_000);
 
+  it("shows a list of storeys with the Roof notch's roofs as a custom selection", async () => {
+    await elmsteadPair();
+    const all =
+      "storey-basement,storey-street,storey-ground,storey-main-half-landing,storey-first-floor,storey-attic-half-landing,storey-attic";
+    await viewOf(ROOFED, `${Q}&roof=1&storeys=${all}`);
+    expect(await selected()).toBe("");
+    // Arrow Up from it chooses the Roof notch, which then describes the selection.
+    await step("ArrowUp");
+    expect([await selected(), param("roof"), param("storeys")]).toEqual([ROOF_NOTCH, "1", null]);
+  }, 120_000);
+
+  it("frames the roof in a front view on the Roof notch, rather than cutting off its ridge", async () => {
+    await elmsteadPair();
+    const front = await viewOf(ROOFED, "view=front&labels=0&style=ifc&roof=1");
+    // The highest row with roof pixels sits clear of the top edge.
+    let top = -1;
+    for (let y = 0; y < front.height && top < 0; y++)
+      for (let x = 0; x < front.width; x++) {
+        const i = (y * front.width + x) * 4;
+        const [r, g, b] = [front.data[i]!, front.data[i + 1]!, front.data[i + 2]!];
+        if (Math.abs(r - tile[0]) <= 60 && Math.abs(g - tile[1]) <= 60 && Math.abs(b - tile[2]) <= 60) {
+          top = y;
+          break;
+        }
+      }
+    expect(top).toBeGreaterThan(5);
+  }, 120_000);
+
   it("is absent for a model with no roofs, and enables the slider for a single roofed storey", async () => {
     const none = await model("models/elmstead");
     for (const s of none.storeys) delete s.roofs;
@@ -171,6 +199,61 @@ describe("roofs in Diff mode", () => {
     change(m);
     await publish(`${ROOFED}@${name}`, m);
   };
+
+  it("draws no outline or ghost for a roof the selection hides", async () => {
+    await elmsteadPair();
+    await revise("same", () => {});
+    await revise("thicker", (m) => {
+      const plane = m.storeys.find((s) => s.id === "storey-attic")!.roofs![0]!.planes[1]!;
+      (plane as { thickness: number }).thickness = 300;
+    });
+    await revise("gone", (m) => {
+      delete m.storeys.find((s) => s.id === "storey-attic")!.roofs;
+    });
+    // On the attic's notch the main roof is hidden: its outline and ghost are too, so the picture is
+    // the same as a revision that changes nothing.
+    const attic = `${Q}&style=ifc&diff=1`;
+    const unchanged = await viewOf(`${ROOFED}@same`, attic);
+    for (const rev of ["thicker", "gone"])
+      expect(samePixels(await viewOf(`${ROOFED}@${rev}`, attic), unchanged), rev).toBe(true);
+    // On the Roof notch they are drawn.
+    const roofed = `${attic}&roof=1`;
+    const plain = await viewOf(`${ROOFED}@same`, roofed);
+    for (const rev of ["thicker", "gone"])
+      expect(samePixels(await viewOf(`${ROOFED}@${rev}`, roofed), plain), rev).toBe(false);
+  }, 180_000);
+
+  it("flies to a changed roof's planes, choosing the Roof notch to show them", async () => {
+    await elmsteadPair();
+    await revise("thicker", (m) => {
+      const plane = m.storeys.find((s) => s.id === "storey-attic")!.roofs![0]!.planes[1]!;
+      (plane as { thickness: number }).thickness = 300;
+    });
+    await viewOf(`${ROOFED}@thicker`, `${Q}&style=ifc&diff=1`);
+    // Wait for the Diff dressing to finish (its outlines are built, though hidden on this notch), so
+    // the click does not race it.
+    await page.waitForFunction(() => (window.__elmsteadOutlines?.changed ?? 0) > 0, null, { timeout: 60_000 });
+    expect(await selected()).toBe("storey-attic");
+    const before = await page.evaluate(() => window.__elmsteadViewChanges ?? 0);
+    await page.click('#changes button[data-id="roof-attic"]');
+    await page.waitForFunction((n: number) => (window.__elmsteadViewChanges ?? 0) > n, before, { timeout: 60_000 });
+    expect(await selected()).toBe(ROOF_NOTCH);
+    // Framed on the planes, the changed colour fills much of the view (not an empty box at the origin).
+    expect(near(await canvasPixels(), [250, 225, 125], 40)).toBeGreaterThan(20_000);
+  }, 180_000);
+
+  it("draws a plane a changed roof lost as a ghost", async () => {
+    await elmsteadPair();
+    // The revision keeps the rear plane and drops the front one.
+    await revise("rear-only", (m) => {
+      const roof = m.storeys.find((s) => s.id === "storey-attic")!.roofs![0]!;
+      roof.planes = [roof.planes[1]!];
+    });
+    await viewOf(`${ROOFED}@rear-only`, `${Q}&style=ifc&roof=1&diff=1`);
+    await page.waitForFunction(() => (window.__elmsteadGhosts?.length ?? 0) > 0, null, { timeout: 60_000 });
+    expect(await page.evaluate(() => window.__elmsteadDiff?.changed)).toEqual(["roof-attic"]);
+    expect(await page.evaluate(() => window.__elmsteadGhosts)).toEqual(["roof-attic-front"]);
+  }, 180_000);
 
   it("colours a changed roof's planes and draws a removed roof's planes as ghosts", async () => {
     await elmsteadPair();

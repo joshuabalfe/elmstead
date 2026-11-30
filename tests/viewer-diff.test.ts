@@ -88,6 +88,23 @@ describe("statusById with roofs", () => {
     expect([added.get("roof-a-front"), added.get("roof-a-rear")]).toEqual(["added", "added"]);
   });
 
+  it("marks a plane a changed roof lost as removed, so it is drawn as a ghost", () => {
+    const before = roofed();
+    const after = roofed();
+    after.storeys[0]!.roofs![0]!.planes.pop();
+    const s = statusById(diffModels(before, after), undefined, { base: before, revision: after });
+    expect([s.get("roof-a"), s.get("roof-a-front"), s.get("roof-a-rear")]).toEqual(["changed", "changed", "removed"]);
+    const noRemoved = statusById(
+      diffModels(before, after),
+      { added: true, changed: true, removed: false },
+      {
+        base: before,
+        revision: after,
+      },
+    );
+    expect(noRemoved.has("roof-a-rear")).toBe(false);
+  });
+
   it("leaves the planes out with their category hidden, or without the models", () => {
     const withRoof = roofed();
     const without = model(cottage);

@@ -8,6 +8,7 @@ import * as THREE from "three";
 import type { DiffStatus } from "../../shared/diff/index.js";
 import { DIFF_COLOURS, type StatusById } from "../lib/diff.js";
 import { splitName } from "../lib/revisions.js";
+import { unitIndex, unitShown } from "../lib/storeys.js";
 import { FADE, type SceneContext } from "./context.js";
 import { disposeTree } from "./dispose.js";
 import { elementLabel, type ElementLabel } from "./element-label.js";
@@ -27,16 +28,28 @@ export interface Dresser {
 }
 
 export function createDresser(ctx: SceneContext): Dresser {
-  /** The diff outlines, one group per storey so they hide with it. */
+  /**
+   * The diff outlines, one group per unit so they hide with it: per storey, and per storey's roofs
+   * (`roof:<storey>`), which the Roof notch shows apart from their storey.
+   */
   const diffOutlines = new Map<string, THREE.Group>();
   /** The base model drawn as removed-element ghosts, while it is. */
   let ghostModel: FragmentsModel | null = null;
-  /** Ghost item ids by storey, so the ghosts hide with their storey. */
+  /** Ghost item ids by unit (storey, or a storey's roofs), so the ghosts hide with it. */
   let ghostItems = new Map<string, number[]>();
   /** Model id per ghost item, for hover. */
   const ghostLabels = new Map<number, ElementLabel>();
   window.__elmsteadOutlines = { added: 0, changed: 0, removed: 0 };
   window.__elmsteadGhosts = [];
+
+  /**
+   * Whether a unit's dressing is drawn: with its storey, or for a storey's roofs by the Roof notch's
+   * rule. The rule reads the shown model's storeys, so a removed roof's ghost follows it too.
+   */
+  const shown = (unit: string): boolean => {
+    const json = ctx.modelJson();
+    return json ? unitShown(json, unit, ctx.isShown, ctx.viewState().roof) : ctx.isShown(unit);
+  };
 
   const outlineMaterials: Record<DiffStatus, THREE.LineBasicMaterial> = {
     added: new THREE.LineBasicMaterial({ color: DIFF_COLOURS.added.accent }),
@@ -77,7 +90,7 @@ export function createDresser(ctx: SceneContext): Dresser {
       let group = diffOutlines.get(storey);
       if (!group) {
         group = new THREE.Group();
-        group.visible = ctx.isShown(storey);
+        group.visible = shown(storey);
         diffOutlines.set(storey, group);
       }
       for (const meshes of await model.getItemsGeometry(ids)) {
@@ -133,12 +146,12 @@ export function createDresser(ctx: SceneContext): Dresser {
     if (ghost === model) return;
     await ghost.resetHighlight();
     await ghost.resetOpacity(undefined);
-    const there = ctx.storeyIndex(diff.base);
+    const there = unitIndex(diff.base, ctx.storeyIndex(diff.base));
     const { byStatus, plain } = await itemsByStatus(ghost, removed, (id) => there.get(id));
     if (plain.length) await ghost.setVisible(plain, false);
     ghostItems = byStatus.removed;
     const ids = [...ghostItems.values()].flat();
-    for (const [storey, storeyIds] of ghostItems) await ghost.setVisible(storeyIds, ctx.isShown(storey));
+    for (const [unit, unitIds] of ghostItems) await ghost.setVisible(unitIds, shown(unit));
     if (ids.length)
       await ghost.highlight(ids, {
         color: new THREE.Color(DIFF_COLOURS.removed.fill),
@@ -193,7 +206,7 @@ export function createDresser(ctx: SceneContext): Dresser {
     const diff = ctx.shownDiff();
     const json = ctx.modelJson();
     if (diff && json) {
-      const here = ctx.storeyIndex(json);
+      const here = unitIndex(json, ctx.storeyIndex(json));
       const { byStatus } = await itemsByStatus(model, diff.status, (id) => here.get(id));
       // Glazing keeps its transparency: windows are highlighted apart, see-through.
       const windows = new Set<number>();
@@ -246,9 +259,9 @@ export function createDresser(ctx: SceneContext): Dresser {
   }
 
   async function setStoreyVisibility() {
-    for (const [id, group] of diffOutlines) group.visible = ctx.isShown(id);
+    for (const [unit, group] of diffOutlines) group.visible = shown(unit);
     const ghost = ghostModel;
-    if (ghost) for (const [id, ids] of ghostItems) await ghost.setVisible(ids, ctx.isShown(id));
+    if (ghost) for (const [unit, ids] of ghostItems) await ghost.setVisible(ids, shown(unit));
   }
 
   return {

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { DegSchema, degBetween, MmSchema, NonNegativeMmSchema, PositiveMmSchema } from "./units.js";
+import { DegSchema, degBetween, degFrom, MmSchema, NonNegativeMmSchema, PositiveMmSchema } from "./units.js";
 
 /**
  * The building JSON contract. Keep this deliberately small: add element types only when asked.
@@ -228,7 +228,7 @@ export const RoofPlaneSchema = z
     /** The underside's height along the eaves line, relative to the storey floor. */
     eavesHeight: MmSchema,
     /** Degrees above horizontal: 0 is a flat roof, and 90 is excluded. */
-    pitch: z.number().min(0).lt(90).brand<"Deg">(),
+    pitch: degFrom(0, 90),
     /** Measured square to the slope. */
     thickness: PositiveMmSchema,
   })
