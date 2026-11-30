@@ -48,12 +48,11 @@ No existing element type can express a roof plane:
 - Viewer:
   - roof planes are recognised by their colour and mapped to their storey;
   - their points are included in the shown bounds;
-  - a **Show Roof** switch (`?roof=0|1`) shows or hides them. Its default follows the
-    presentation:
-    - off in plan style (the interactive default, and what the plan-versus-3D test uses), so the
-      top view still reads as the topmost storey's plan;
-    - on in IFC style (the default for `render`'s snapshots), so the corner and top snapshots show
-      the building's roof;
+  - a **Roof** notch above the topmost storey in the storey slider (`?roof=1`) shows every storey
+    with its roof. A roof over a lower storey, such as an outrigger's, appears once the slider
+    reaches the storey above it. The viewer opens on the topmost storey interactively, so the top
+    view still reads as that storey's plan, and on the Roof notch in snapshots, so the corner and
+    top snapshots show the building's roof;
   - a changed, added or removed roof is coloured in Diff mode through its planes, because the
     `IfcRoof` that carries its id has no geometry.
 - Add `roof()` and `roofPlane()` model helpers.
@@ -89,8 +88,9 @@ None. Roofs extend the existing schema, check, IFC, plan and viewer capabilities
   display colour.
 - `ifc-verification`: the round-trip expects each roof plane's volume.
 - `plan-rendering`: roofs stay off storey plans.
-- `ifc-viewer`: roof recognition, storey ownership and shown bounds, the Show Roof switch and its
-  presentation-dependent default, and Diff colouring that reaches a roof's planes.
+- `ifc-viewer`: roof recognition and shown bounds, the Roof notch in the storey selector and its
+  arrow keys, which roofs are drawn, the default selection, and Diff colouring that reaches a
+  roof's planes.
 
 ## Impact
 
@@ -107,10 +107,10 @@ None. Roofs extend the existing schema, check, IFC, plan and viewer capabilities
   - `src/backend/model/helpers.ts` and `index.ts`;
   - the viewer:
     - `src/frontend/scene/style.ts` (the plan-style patch) and `engine.ts` (`shownBox`, and the
-      switch);
+      Roof notch);
     - `src/frontend/lib/storeys.ts` (`storeyTop`);
     - `src/frontend/lib/diff.ts` (roof status reaching the planes);
-    - `src/frontend/state/store.ts` and the toolbar, for the switch.
+    - `src/frontend/scene/storey-motion.ts`, which shows and sweeps the roofs with the storeys.
 - Model: `models/elmstead/attic/` gains a roof, and `models/elmstead/shared.ts` records the derived
   pitch and the provisional thickness.
 - Tests: schema, checks, geometry, IFC, round-trip, plan (unchanged output), viewer browser tests,

@@ -109,27 +109,29 @@
     kind table's children. Add a browser test with a revision that changes a roof's pitch, checking
     that its planes are drawn in the changed colour, and one that removes a roof, checking that
     its planes are drawn as ghosts.
-- [x] 4.3 Add the **Show Roof** switch:
-  - a `roof` flag in `src/frontend/state/store.ts`;
-  - a toolbar switch, disabled when the model has no roofs;
-  - `?roof=0|1` parsing and writing;
-  - the default follows the presentation from `style.ts`: off in plan style and on in IFC style,
-    with `?roof=` overriding it. It uses the same visibility path as storeys and does not move the
-    camera.
+- [ ] 4.3 Add the **Roof** notch to the storey selector, replacing the Show Roof switch:
+  - a `@roof` option above the topmost storey for a model with a roof, enabling the slider for a
+    single storey with a roof;
+  - choosing it shows every storey and roof and writes `?roof=1` with no `storeys`; choosing a
+    storey clears `roof`; Arrow Up from the topmost storey chooses it and Arrow Down leaves it;
+  - a roof on storey S is drawn when S is shown and the Roof notch is chosen or a storey above S is
+    shown, each storey's roofs sweeping as a unit of their own, with the section plane clearing a
+    drawn roof (`roofTop`, with `storeyTop` leaving roofs out);
+  - the default: the topmost storey interactively, the Roof notch in snapshots without
+    `?storeys=`, `?roof=0|1` overriding either;
+  - remove the switch, its store fields and its counter.
 
   Add browser tests for:
-  - the interactive default (hidden);
-  - turning it on (shown, `roof=1`, camera unchanged);
-  - the snapshot default, which is IFC style (shown), and `?snapshot=1&roof=0` (hidden);
-  - `view=top&snapshot=1&style=plan` (the plan-versus-3D test's URL), where the roof is hidden;
-  - interactive `?style=ifc`, where the roof is shown;
-  - hiding the roof's storey, which hides the roof even with the switch on;
-  - an overhang in the shown bounds;
-  - a model without roofs, where the switch is disabled.
+  - the interactive default (topmost storey, no roof) and choosing Roof (roof drawn, `roof=1`, no
+    `storeys`, camera unchanged), then back to the topmost storey (the first picture exactly);
+  - Arrow Up to Roof and Arrow Down back;
+  - the snapshot default (roof drawn), `?snapshot=1&roof=0`, and a `?storeys=` snapshot naming the
+    roofed storey alone (roof not drawn);
+  - an outrigger-style roof on a lower storey, drawn once the storey above is chosen;
+  - a model without roofs, which has no Roof notch;
+  - an overhang in the shown bounds, and the Diff colouring tests kept.
 
-  Confirm that the plan-versus-3D test is unchanged. Also add a synthetic roofed storey with flat
-  walls to `tests/plan-vs-3d.test.ts`, and check that it passes. Elmstead's attic is skipped for its
-  pitched walls, so it cannot catch a roof that leaks into the comparison.
+  Confirm that the plan-versus-3D test, including the gable-roofed fixture, is unchanged.
 
 ## 5. Elmstead attic roof
 
@@ -153,7 +155,7 @@
   - hiding the attic storey hides the roof.
 
   Eye-check in the viewer (`npm run view`):
-  - with Show Roof on, the roof's underside sits on the gable tops;
+  - on the Roof notch, the roof's underside sits on the gable tops;
   - the ridge closes with no gap;
   - the parapet interaction at the front is acceptable;
   - the snapshots show the roof.
@@ -162,19 +164,19 @@
 
 ## 6. Documentation
 
-- [x] 6.1 Update `docs/modelling.md`:
+- [ ] 6.1 Update `docs/modelling.md`:
   - add `roofs`, `Roof` and `RoofPlane` to the element table, and `roof` and `roofPlane` to the
     helpers table;
   - add a roofs section covering the underside datum, left-of-eaves uphill, thickness square to the
     slope, ridges from shared edges, and gable and flat examples;
   - remove roofs from the not-modelled list.
 
-  Note the roof entities in `docs/ifc.md`, and the Show Roof switch wherever the viewer docs list
-  switches. Verify that the documented examples type-check against the helpers.
+  Note the roof entities in `docs/ifc.md`, and the Roof notch wherever the viewer docs describe the
+  storey selector. Verify that the documented examples type-check against the helpers.
 
 ## 7. Integration
 
-- [x] 7.1 Finish with these checks, and confirm each one passes:
+- [ ] 7.1 Finish with these checks, and confirm each one passes:
   - run `npm test`, `npm run typecheck` and `npm run format`;
   - regenerate `schema/building.schema.json` and any snapshot that changed, and review the diffs;
   - run `npx openspec validate --all` and `npx openspec validate elm-31-add-roofs --strict`.
