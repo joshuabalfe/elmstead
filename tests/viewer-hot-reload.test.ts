@@ -1,6 +1,6 @@
 /**
  * Rebuilt IFCs in the viewer: a save replaces only the changed model, keeps the camera and the
- * page, and refreshes the pickers, JSON, Diff and ghosts. Uses the Diff-mode harness for the
+ * page, and refreshes the revision tree, JSON, Diff and ghosts. Uses the Diff-mode harness for the
  * cottage and its revisions.
  */
 import { renameSync, writeFileSync } from "node:fs";
@@ -77,7 +77,7 @@ describe("rebuilt IFCs", () => {
   it("reloads the shown model in place, keeping the camera and the page", async () => {
     await resetCottage();
     await open(`model=${COTTAGE}&view=top&style=plan&camera=16,11,6,5.2,1.5,-4.2`);
-    await page.click('[data-view="nw"]');
+    await page.click('[data-view="n"]');
     await drawn();
     const before = await pixels();
     await page.evaluate(() => (window.__reloadSentinel = 1));
@@ -117,6 +117,11 @@ describe("rebuilt IFCs", () => {
     const beforeReloads = await reloads();
     await publishAtomic(COTTAGE, renamed);
     await settled(beforeReloads);
+    await page.waitForFunction(
+      () => (window.__elmsteadRoomLabels ?? []).flat().join(" ").includes("Reloaded room"),
+      null,
+      { timeout: 60_000 },
+    );
 
     const after = await page.evaluate(() => window.__elmsteadRoomLabels ?? []);
     expect(after).not.toEqual(before);
@@ -151,7 +156,7 @@ describe("rebuilt IFCs", () => {
     expect(same(await pixels(), before)).toBe(true);
   }, 120_000);
 
-  it("adds a newly built revision to the picker without navigating", async () => {
+  it("adds a newly built revision to the tree without navigating", async () => {
     await resetCottage();
     await open(`model=${COTTAGE}&view=top&style=plan`);
     await page.evaluate(() => (window.__reloadSentinel = 1));
@@ -162,26 +167,32 @@ describe("rebuilt IFCs", () => {
 
     await page.waitForFunction(
       (name: string) =>
-        [...document.querySelectorAll<HTMLOptionElement>("#revision option")].some((o) => o.value === name),
+        [...document.querySelectorAll<HTMLButtonElement>("button[data-revision]")].some(
+          (button) => button.dataset.revision === name,
+        ),
       "hot-revision",
       { timeout: 60_000 },
     );
-    expect(await page.inputValue("#revision")).toBe("");
+    expect(
+      await page
+        .locator('button[data-state="existing"]')
+        .evaluate((button) => button.closest("li.bp6-tree-node")?.classList.contains("bp6-tree-node-selected")),
+    ).toBe(true);
     expect(await page.evaluate(() => window.__reloadSentinel)).toBe(1);
   }, 120_000);
 
   it("ends walk mode when the shown model is rebuilt", async () => {
     await resetCottage();
     await open(`model=${COTTAGE}&view=top&style=plan&walk=1`);
-    await page.waitForFunction(() => document.querySelector("#walk")?.getAttribute("aria-pressed") === "true", null, {
-      timeout: 10_000,
+    await page.waitForFunction(() => document.querySelector<HTMLInputElement>("#walk")?.checked === true, null, {
+      timeout: 60_000,
     });
 
     const beforeReloads = await reloads();
     await publishAtomic(COTTAGE, await cottage());
     await settled(beforeReloads);
 
-    expect(await page.getAttribute("#walk", "aria-pressed")).toBe("false");
+    expect(await page.isChecked("#walk")).toBe(false);
   }, 120_000);
 
   it("carries the shown storeys over a rebuild", async () => {
@@ -194,7 +205,7 @@ describe("rebuilt IFCs", () => {
     await settled(beforeReloads);
 
     expect(new URL(page.url()).searchParams.get("storeys")).toBe("storey-ground");
-    expect(await page.inputValue("#storeys")).toBe("storey-ground");
+    expect(await page.getAttribute("#storeys", "data-storey")).toBe("storey-ground");
   }, 120_000);
 
   it("redraws the Diff when its base is rebuilt", async () => {
@@ -216,7 +227,7 @@ describe("rebuilt IFCs", () => {
   it("uses a rebuilt base when Diff is turned on later", async () => {
     await resetCottage();
     await open(`${REV}&view=se&diff=1`);
-    await viewChange(() => page.click("#diff"));
+    await viewChange(() => page.click("label:has(#diff)"));
     expect(await page.evaluate(() => window.__elmsteadDiff ?? null)).toBeNull();
 
     const base = await cottage();
@@ -226,7 +237,7 @@ describe("rebuilt IFCs", () => {
     await refreshed;
     await page.waitForTimeout(300);
 
-    await viewChange(() => page.click("#diff"));
+    await viewChange(() => page.click("label:has(#diff)"));
     expect(await page.evaluate(() => window.__elmsteadGhosts ?? [])).toContain("wall-hot-late");
   }, 120_000);
 

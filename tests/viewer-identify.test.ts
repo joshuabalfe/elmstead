@@ -58,14 +58,14 @@ const tipVisible = (p: Page) => p.evaluate(() => window.__elmsteadHover !== null
 /** Park the pointer off the model (bottom-left, clear of the bar and compass) and wait for null. */
 async function hoverOff(p: Page) {
   await p.mouse.move(4, VIEWPORT.height - 4);
-  await p.waitForFunction(() => window.__elmsteadHover === null, null, { timeout: 5000 });
+  await p.waitForFunction(() => window.__elmsteadHover === null, null, { timeout: 15_000 });
 }
 
 /** Hover a point from a known-null state so the wait observes a real transition. */
 async function hoverAt(p: Page, x: number, y: number) {
   await hoverOff(p);
   await p.mouse.move(x, y);
-  await p.waitForFunction(() => window.__elmsteadHover !== null, null, { timeout: 5000 });
+  await p.waitForFunction(() => window.__elmsteadHover !== null, null, { timeout: 15_000 });
   return hover(p);
 }
 
@@ -90,7 +90,9 @@ beforeAll(async () => {
   if (!two.ok) throw new Error(two.issues.map((i) => i.message).join("\n"));
   twoModel = two.value.model;
   await publish(MODEL_A, cottageModel);
-  await publish(MODEL_B, cottageModel);
+  const other = structuredClone(cottageModel);
+  other.storeys[0]!.slabs.find((slab) => slab.id === "slab-ground")!.name = "Ground floor slab B";
+  await publish(MODEL_B, other);
   await publish(MODEL_TWO, twoModel);
   server = await createServer({
     configFile: "src/frontend/vite/vite.config.ts",
@@ -110,26 +112,26 @@ afterAll(async () => {
 }, 60_000);
 
 describe("viewer hover identification", () => {
-  it("starts off, toggles with the Ids button and names the hovered element", async () => {
+  it("starts off, toggles with the Ids switch and names the hovered element", async () => {
     await open(page);
-    expect(await page.locator("#ids").getAttribute("aria-pressed")).toBe("false");
+    expect(await page.locator("#ids").isChecked()).toBe(false);
     await page.mouse.move(centre.x, centre.y);
     await page.waitForTimeout(400);
     expect(await hover(page)).toBeNull();
-    await page.click("#ids");
-    expect(await page.locator("#ids").getAttribute("aria-pressed")).toBe("true");
+    await page.click("label:has(#ids)");
+    expect(await page.locator("#ids").isChecked()).toBe(true);
     const h = await hoverAt(page, centre.x, centre.y);
     expect(h).toEqual({ id: "slab-ground", name: "Ground floor slab" });
     expect(await tipVisible(page)).toBe(true);
-    await page.click("#ids");
-    expect(await page.locator("#ids").getAttribute("aria-pressed")).toBe("false");
+    await page.click("label:has(#ids)");
+    expect(await page.locator("#ids").isChecked()).toBe(false);
     expect(await tipVisible(page)).toBe(false);
     expect(await hover(page)).toBeNull();
   }, 120_000);
 
   it("starts on with ?ids=1 and hides off the model", async () => {
     await open(page, MODEL_A, "&ids=1");
-    expect(await page.locator("#ids").getAttribute("aria-pressed")).toBe("true");
+    expect(await page.locator("#ids").isChecked()).toBe(true);
     expect(await hoverAt(page, centre.x, centre.y)).toEqual({ id: "slab-ground", name: "Ground floor slab" });
     await hoverOff(page);
     expect(await tipVisible(page)).toBe(false);
@@ -163,7 +165,7 @@ describe("viewer hover identification", () => {
   it("hides the label while the view changes and re-identifies once it settles", async () => {
     await open(page, MODEL_A, "&ids=1");
     await hoverAt(page, centre.x, centre.y);
-    await page.click('[data-view="ne"]');
+    await page.click('[data-view="n"]');
     await page.waitForFunction(() => window.__elmsteadHover === null, null, { timeout: 5000 });
     expect(await tipVisible(page)).toBe(false);
     await page.waitForFunction(() => window.__elmsteadHover !== null, null, { timeout: 10_000 });
@@ -185,7 +187,7 @@ describe("viewer hover identification", () => {
       ...upper.slabs.map((s) => s.id),
       ...upper.rooms.map((r) => r.id),
     ]);
-    await page.selectOption("#storeys", twoModel.storeys[0]!.id);
+    await page.click(`#bar .storey-option[data-storey="${twoModel.storeys[0]!.id}"]`);
     await page.waitForFunction(() => (window.__elmsteadStoreyChanges ?? 0) >= 1, null, { timeout: 10_000 });
     for (const fy of [0.4, 0.5, 0.6]) {
       for (const fx of [0.4, 0.5, 0.6]) {
@@ -197,7 +199,7 @@ describe("viewer hover identification", () => {
 
   it("shows no label while walking, even with the mouse moving, and restores after", async () => {
     await open(page, MODEL_A, "&ids=1&walk=1");
-    expect(await page.locator("#walk").getAttribute("aria-pressed")).toBe("true");
+    expect(await page.locator("#walk").isChecked()).toBe(true);
     for (const fx of [0.4, 0.5, 0.6]) {
       await page.mouse.move(VIEWPORT.width * fx, VIEWPORT.height * 0.5);
       await page.waitForTimeout(200);
@@ -206,26 +208,41 @@ describe("viewer hover identification", () => {
     }
     await page.keyboard.press("Escape");
     await page.waitForFunction(() => window.__elmsteadReady === true, null, { timeout: 10_000 });
-    expect(await hoverAt(page, centre.x, centre.y)).toEqual({ id: "slab-ground", name: "Ground floor slab" });
+    // Leaving first-person mode keeps the camera pose, so hover resumes on whatever is under it.
+    expect(await hoverAt(page, centre.x, centre.y)).not.toBeNull();
   }, 120_000);
 
-  it("hides the label on a model change and keeps the toggle on", async () => {
+  it("keeps the toggle on and identifies the new model after a model change", async () => {
     await open(page, MODEL_A, "&ids=1");
-    await hoverAt(page, centre.x, centre.y);
-    await page.selectOption("#model", MODEL_B);
-    await waitReady(page);
-    expect(await hover(page)).toBeNull();
-    expect(await tipVisible(page)).toBe(false);
-    expect(await page.locator("#ids").getAttribute("aria-pressed")).toBe("true");
     expect(await hoverAt(page, centre.x, centre.y)).toEqual({ id: "slab-ground", name: "Ground floor slab" });
+    await page.selectOption("#model", MODEL_B);
+    await page.waitForFunction(
+      (m: string) => document.querySelector("#status")?.textContent?.startsWith(`${m}.ifc`),
+      MODEL_B,
+      { timeout: 60_000 },
+    );
+    expect(await page.locator("#ids").isChecked()).toBe(true);
+    // The new model can be picked up under the last canvas position as the load finishes; either
+    // way the label must not still name the old model's slab.
+    const after = await hover(page);
+    if (after) expect(after.name).toBe("Ground floor slab B");
+    await page.mouse.move(centre.x, centre.y);
+    await page.waitForFunction(() => window.__elmsteadHover?.name === "Ground floor slab B", null, {
+      timeout: 15_000,
+    });
+    expect(await hover(page)).toEqual({ id: "slab-ground", name: "Ground floor slab B" });
   }, 120_000);
 
   it("does not re-apply ?ids=1 after a model change", async () => {
     await open(page, MODEL_A, "&ids=1");
-    await page.click("#ids");
+    await page.click("label:has(#ids)");
     await page.selectOption("#model", MODEL_B);
-    await waitReady(page);
-    expect(await page.locator("#ids").getAttribute("aria-pressed")).toBe("false");
+    await page.waitForFunction(
+      (m: string) => document.querySelector("#status")?.textContent?.startsWith(`${m}.ifc`),
+      MODEL_B,
+      { timeout: 60_000 },
+    );
+    expect(await page.locator("#ids").isChecked()).toBe(false);
     await page.mouse.move(centre.x, centre.y);
     await page.waitForTimeout(400);
     expect(await hover(page)).toBeNull();

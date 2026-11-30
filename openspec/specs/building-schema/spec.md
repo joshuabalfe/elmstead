@@ -266,13 +266,14 @@ width in the middle of the wall. `angle` SHALL be more than 0 and less than 90.
 ### Requirement: Stair shape
 
 A stair SHALL have an id, an optional name, a `toStoreyId` and one or more segments in bottom-to-top
-order. A segment SHALL be a flight or a landing, discriminated by `kind`. A flight SHALL have
+order. A segment SHALL be a flight, a landing or a winder, discriminated by `kind`. A flight SHALL have
 `start`, `end`, `width` and an integer `risers` of at least 2. A landing SHALL have an `outline` and
-a positive `thickness`.
+a positive `thickness`. A winder SHALL have an `outline`, a `pivot`, an `entry` and an integer
+`risers` of at least 2.
 
 #### Scenario: Unknown segment kind
 
-- **WHEN** a stair segment has `kind: "winder"`
+- **WHEN** a stair segment has `kind: "spiral"`
 - **THEN** schema validation fails
 
 #### Scenario: Flight with one riser
@@ -290,12 +291,32 @@ a positive `thickness`.
 - **WHEN** a stair has flight, landing and flight segments in that order
 - **THEN** schema validation passes
 
+#### Scenario: Winder with one riser
+
+- **WHEN** a stair winder has `risers: 1`
+- **THEN** schema validation fails
+
+#### Scenario: Winder with two points
+
+- **WHEN** a stair winder outline has two points
+- **THEN** schema validation fails
+
+#### Scenario: Winder without a pivot
+
+- **WHEN** a stair winder has no `pivot`
+- **THEN** schema validation fails
+
+#### Scenario: Valid winding stair
+
+- **WHEN** a stair has a winder segment followed by a flight segment
+- **THEN** schema validation passes
+
 ### Requirement: Stair elevations are derived
 
 A stair SHALL NOT store elevations, riser height or going. Its bottom SHALL be its containing
 storey's elevation and its top SHALL be the elevation of the storey named by `toStoreyId`.
-Intermediate levels SHALL follow from the ordered segments and the flights' riser counts. Going
-SHALL be a flight's plan run divided by its risers minus one.
+Intermediate levels SHALL follow from the ordered segments and the flights' and winders' riser
+counts. Going SHALL be a flight's plan run divided by its risers minus one.
 
 #### Scenario: Half landing height
 
@@ -316,6 +337,11 @@ SHALL be a flight's plan run divided by its risers minus one.
 
 - **WHEN** the derived riser height is rounded to a whole millimetre before the levels are walked
 - **THEN** the stair top is 3056 mm, not the target storey's 3050 mm, which is why derived lengths stay fractional
+
+#### Scenario: Winder risers share the rise
+
+- **WHEN** a stair rises 2200 mm over a winder of 3 risers followed by a flight of 8 risers
+- **THEN** the riser height is 200 mm, the winder's last tread is 600 mm up, and the flight starts from 600 mm
 
 ### Requirement: Pitched wall top edge
 
@@ -391,3 +417,41 @@ handrail.
 
 - **WHEN** a railing gives `startBase: 1525` and `endBase: 1525`
 - **THEN** schema validation passes and the effective bases are equal
+
+### Requirement: Element kind table
+
+The id walk, revision validation and the diff SHALL take the storey collections and element kinds
+they handle from one table beside the schema. A storey array added to the schema without a table
+entry SHALL be a type error. The table SHALL yield the id walk's nodes in model order, components
+last.
+
+#### Scenario: Untabled collection
+
+- **WHEN** a storey array is added to the schema but not to the element-kind table
+- **THEN** `npm run typecheck` fails on the table's completeness constraint
+
+#### Scenario: Every kind walked
+
+- **WHEN** a model carries walls, openings, slabs, rooms, stairs with segments, railings and components
+- **THEN** the id walk names each element once with its kind, storey and place, in model order, components last
+
+### Requirement: Winder treads are derived
+
+A winder's treads SHALL NOT be stored. A winder with N risers SHALL have N treads, one in each of N
+sectors that fan out from its `pivot` and divide the angle between its entry and exit edges into
+equal parts. Tread k SHALL be at k risers above the winder's base, so the winder's top is at N risers.
+
+#### Scenario: Quarter-turn fan
+
+- **WHEN** a winder with 3 risers turns through 90° about its pivot
+- **THEN** it has three treads, with fan lines 30° and 60° from its entry edge, and its last tread is 3 risers up
+
+#### Scenario: Fan line through a corner
+
+- **WHEN** a fan line ends exactly on an outline corner, as the 45° line of a two-riser winder on a square does
+- **THEN** the two treads on either side share that corner as one point, and no tread repeats a point
+
+#### Scenario: Sector containing an outline corner
+
+- **WHEN** a fan line leaves one side of a square winder outline and the next leaves the adjacent side
+- **THEN** the tread between them includes the outline's corner, so the treads together cover the outline exactly

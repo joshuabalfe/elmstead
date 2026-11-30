@@ -48,17 +48,20 @@ output is written and the command exits 1. The rules are:
 - component ids are unique, each `componentId` names a component of its own kind, a door's frame
   leaves room for a leaf, and a window's frame and glazing bars leave room for glass
 - every id-bearing node has a model-unique id (project, site, building, storeys, walls, openings,
-  slabs, rooms, stairs, stair flights, stair landings and components)
+  slabs, rooms, stairs, stair flights, stair landings, stair winders, railings and components)
 - walls have non-zero length
 - openings name a wall on their storey, fit within its length and height, and do not overlap
   another opening on the same wall in both directions
 - a doorway has no component or swing
-- room, slab and stair landing outlines, and a room's optional dimension outline, are simple
+- room, slab, stair landing and stair winder outlines, and a room's optional dimension outline, are simple
   polygons: at least three distinct points, no repeated first or adjacent points, non-zero area
   and no self-intersection
 - a stair names the next storey up, alternates flight and landing starting with a flight, runs
   somewhere on every flight, and each landing meets the flight before it and, when present, the
   flight after it within 1 mm; a stair may end with a top landing one riser below its target storey
+- a winder is the first segment of its stair and is followed by a flight; its outline is strictly
+  convex with its pivot and entry beside each other on it; and the flight after it starts on its exit
+  edge, no wider than the edge, running away from it
 
 Add new rules to the matching `check*` function, keep them pure (no writes or exits), and report
 them as an `Issue` against the element id. Add a fixture test to the matching test file (see the
@@ -85,8 +88,8 @@ tests table below).
 | `tests/ifc.test.ts`                     | byte-identical IFC, GlobalId stability, door and window types, window partitioning, round-trip volumes, validator pass and fail cases                                                                                                       |
 | `tests/plan-vs-3d.test.ts`              | the viewer's Top view shows the same walls, rooms and openings as the plan, for the example cottage and the two-storey fixture                                                                                                              |
 | `tests/plan-vs-3d-elmstead.test.ts`     | the same for each Elmstead storey, and that the check catches a room outline run to a wall's centreline                                                                                                                                     |
-| `tests/viewer-storey-selection.test.ts` | the floor picker: the status note for an unknown storey id, hidden storeys' geometry, the selector and the camera                                                                                                                           |
-| `tests/viewer-storey-keys.test.ts`      | the storey keyboard shortcut: stepping through floors, the ends, the selector's focus, modifiers, single-storey models, snapshots and walk mode                                                                                             |
+| `tests/viewer-storey-selection.test.ts` | the floor picker and navigation rail: an unknown storey id, hidden storeys' geometry, the slider, the elevation cross order and the First Person switch disabling the camera snaps                                                          |
+| `tests/viewer-storey-keys.test.ts`      | the storey keyboard shortcut: stepping through floors, the ends, the slider's focus, modifiers, single-storey models, snapshots and walk mode                                                                                               |
 | `tests/viewer-presentation.test.ts`     | the railings, the stair's tread bands, the ground slab's colour, and that no uploaded texture exceeds 1024 × 1024 texels                                                                                                                    |
 | `tests/window.test.ts`                  | frames and glazing bars: pane ratios, no overlaps, frame inside the window's size, fit checks, IFC volumes, plan symbol                                                                                                                     |
 | `tests/checks.test.ts`                  | schema-issue attribution, component checks plus id, zero-length wall, opening host/fit/overlap and outline rules                                                                                                                            |
@@ -95,7 +98,7 @@ tests table below).
 | `tests/cli-diff-snapshots.test.ts`      | a revision's Diff snapshots: drawn with a warning until the base is built, in full after (the slowest CLI tests: each render writes ten 3D pictures)                                                                                        |
 | `tests/viewer-diff-mode.test.ts`        | Diff mode in the viewer: the toggles, colours and outlines, the plan drawing and the changes panel                                                                                                                                          |
 | `tests/viewer-diff-ghosts.test.ts`      | Diff mode's removed elements (ghosts), Transparency and hover status                                                                                                                                                                        |
-| `tests/viewer-hot-reload.test.ts`       | a rebuilt IFC in place: camera, page, sidecar JSON, measurements, walk mode, pickers, Diff base and recovery                                                                                                                                |
+| `tests/viewer-hot-reload.test.ts`       | a rebuilt IFC in place: camera, page, sidecar JSON, measurements, walk mode, the revision tree, Diff base and recovery                                                                                                                      |
 | `tests/ci-config.test.ts`               | the CI matrix's groups, its `rest` excludes and `test:fast`'s excludes name the same heavy files                                                                                                                                            |
 | `tests/validate.test.ts`                | validator bridge: non-JSON output, truncated JSON, wrong-shaped lines, summary defaults, crash status and exit 1 with findings (fake `uv`)                                                                                                  |
 | `tests/viewer.test.ts`                  | layer disposal keeping shared materials, path confinement, malformed encoding and `?view=` fallback; measurement maths, snap choice and click slop; element id/name labels; plan-overlay geometry (scale, run order, depth, text placement) |
@@ -103,7 +106,7 @@ tests table below).
 | `tests/viewer-plugin.test.ts`           | the dev and preview routes: model list, IFCs, WASM, 404s and request confinement                                                                                                                                                            |
 | `tests/viewer-identify.test.ts`         | the Ids toggle, hover tooltip content, drag/view/walk/storey composition, the `?ids` lifecycle, room-id labels and the snapshot exemption in headless Chromium                                                                              |
 | `tests/viewer-measure.test.ts`          | snapped picks, drag/tap handling, Clear/Escape, model changes and the snapshot exemption in headless Chromium                                                                                                                               |
-| `tests/snapshot.test.ts`                | a viewer failure is an ERROR and the server closes                                                                                                                                                                                          |
+| `tests/snapshot.test.ts`                | a viewer failure is an ERROR and the server closes; switching snapshot cameras in one page matches fresh loads pixel for pixel                                                                                                              |
 | `tests/toolchain.test.ts`               | web-ifc and uv/IfcOpenShell are available                                                                                                                                                                                                   |
 
 The three viewer files above share Chromium, the viewer's server and the pixel helpers through
@@ -221,48 +224,44 @@ and every file that mentions `railing`) is the most recent example.
 1. **Schema:** add a strict zod object with `.meta({ id })` in `src/shared/schema/schema.ts`, put it on
    the storey (or wherever it belongs), and export its inferred type. Use `Mm` for every length
    and give it an `id`.
-2. **Ids:** add its collection to `STOREY_COLLECTIONS` and its kind to the `IdNode` union and
-   `idNodes` in `src/shared/schema/ids.ts`. Id uniqueness, GlobalIds, constraints and the diff all find
-   elements through it.
+2. **Element-kind table:** add its collection and schema to `STOREY_KINDS` (or `COMPONENT_KINDS`) in
+   `src/shared/schema/kinds.ts`, give it a `kind` (and `children`, for nested elements such as a
+   stair's segments), and add its kind to the `IdNode` union in `src/shared/schema/ids.ts`. The table
+   drives the id walk, revisions, the diff and the viewer's storey ownership; a storey array without
+   an entry fails typecheck.
 3. **JSON Schema:** run `npm run schema` and commit `schema/building.schema.json`.
-4. **Revisions:** add its schema to `SCHEMAS` in `src/backend/model/revise.ts`, so a revision can add,
-   replace and remove it.
-5. **Diff:** add its kind to `COMPARED` in `src/shared/diff/index.ts`, and its collection to the ones
-   `signature` leaves out of a storey. A kind missing here never shows up in a revision's diff.
-6. **Helpers** (optional): add authoring helpers to `src/backend/model/helpers.ts`.
-7. **Checks:** add model-level rules for it to `src/backend/checks/`. Constraints can point at a kind
+4. **Helpers** (optional): add authoring helpers to `src/backend/model/helpers.ts`.
+5. **Checks:** add model-level rules for it to `src/backend/checks/`. Constraints can point at a kind
    only if `src/backend/constraints/` looks it up; add it there only when a measurement needs it.
-8. **Geometry** (when the IFC, the round-trip and the plan share it): put it in
+6. **Geometry** (when the IFC, the round-trip and the plan share it): put it in
    `src/shared/geometry/<kind>.ts`, as the railing and stair do, so the three cannot disagree.
 
 **The IFC**
 
-9. **Writer:** map it to an IFC4 entity in `src/backend/ifc/writer.ts`:
+7. **Writer:** map it to an IFC4 entity in `src/backend/ifc/writer.ts`:
    - GlobalId from `ifcGuid(id)`, and `Tag` set to the id (the viewer finds elements by `Tag`)
    - spatial containment
    - geometry and a style
-10. **IFC colour:** add its entry to `STYLES` in `src/shared/ifc/styles.ts`. It must be far from every
-    other entry (see [IFC output](ifc.md#colours)).
-11. **Round-trip:** add a volume (or other geometric) check to `src/backend/ifc/roundtrip.ts`.
+8. **IFC colour:** add its entry to `STYLES` in `src/shared/ifc/styles.ts`. It must be far from every
+   other entry (see [IFC output](ifc.md#colours)).
+9. **Round-trip:** add a volume (or other geometric) check to `src/backend/ifc/roundtrip.ts`.
 
 **The plan**
 
-12. **Draw it** in `src/shared/render/plan.ts` with `class` and `data-id` attributes. Say whether it
+10. **Draw it** in `src/shared/render/plan.ts` with `class` and `data-id` attributes. Say whether it
     widens the drawing's extent (`makeView`) and where it falls in the draw order.
-13. **Plan colour:** add it to `C` in `src/shared/render/style.ts`. It must stay clear of wall, room and
+11. **Plan colour:** add it to `C` in `src/shared/render/style.ts`. It must stay clear of wall, room and
     paper unless the element should take part in the plan-versus-3D comparison (see
     [Rendering](rendering.md#colours)).
 
 **The viewer**
 
-14. **Storey ownership:** add it to the owner map in `applyStoreyVisibility` in `src/frontend/scene/engine.ts`,
-    so the storey picker hides it with its storey.
-15. **Bounds:** add its points to `shownBox`, and its height to `setView`'s vertical extent, if
+12. **Bounds:** add its points to `shownBox`, and its height to `setView`'s vertical extent, if
     either can reach beyond the walls, slabs and rooms.
-16. **Presentation:** if it needs a recolour in plan style or a shader patch, add it to
-    `patchMaterial`. The viewer recognises it by its IFC colour (`src/frontend/scene/style-of.ts`), so step 10
+13. **Presentation:** if it needs a recolour in plan style or a shader patch, add it to
+    `patchMaterial`. The viewer recognises it by its IFC colour (`src/frontend/scene/style-of.ts`), so step 8
     decides whether this is possible.
-17. **Plan-versus-3D:** the comparison either compares the element or ignores it. A plan colour
+14. **Plan-versus-3D:** the comparison either compares the element or ignores it. A plan colour
     that matches none of wall, room or paper is ignored (`isIgnoredColour` in
     `tests/support/plan-vs-3d.ts`); a storey with pitched walls or walls under 2 m across is
     skipped (`comparable` in `tests/support/plan-compare.ts`). Make that a decision, and write
@@ -270,12 +269,12 @@ and every file that mentions `railing`) is the most recent example.
 
 **Tests, example and docs**
 
-18. **Tests:** cover the schema, the ids (`tests/ids.test.ts`), the revision and the diff
+15. **Tests:** cover the schema, the ids (`tests/ids.test.ts`), the revision and the diff
     (`tests/revise.test.ts`, `tests/diff.test.ts`), the checks, the writer (GlobalIds and
     validation), the round-trip, the renderer with its SVG snapshot, and the viewer's
     presentation (`tests/viewer-presentation.test.ts`). `tests/railing.test.ts` is a model for a
     geometry module's own test.
-19. **Example:** use it in a model, then run the pipeline and look at the plan PNG, the 3D PNGs
+16. **Example:** use it in a model, then run the pipeline and look at the plan PNG, the 3D PNGs
     and the viewer, with the element's storey shown alone and in a Diff view of a revision that
     adds it.
-20. **Docs:** update [modelling.md](modelling.md), [ifc.md](ifc.md) and [rendering.md](rendering.md).
+17. **Docs:** update [modelling.md](modelling.md), [ifc.md](ifc.md) and [rendering.md](rendering.md).

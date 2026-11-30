@@ -2,8 +2,8 @@
 
 ## Purpose
 
-A local browser viewer for the IFC files in `out/` (`viewer/`, ThatOpen components and three.js,
-served by Vite). It is used interactively (`npm run view`) and headless, for the 3D snapshots and
+A local browser viewer for the IFC files in `out/` (`src/frontend/`, ThatOpen components and
+three.js, served by Vite). It is used interactively (`npm run view`) and headless, for the 3D snapshots and
 the plan-versus-3D test.
 
 ## Requirements
@@ -48,15 +48,27 @@ an ERROR.
 
 ### Requirement: Snapshot capture
 
-`render` SHALL start the viewer on a free port and open it through Playwright with `?snapshot=1`.
-For each camera it SHALL wait for `window.__elmsteadReady` and save a 1200 × 900 PNG to
-`out/<name>.3d-<view>.png`. The viewer server and browser SHALL close on every success and failure
-path.
+`render` SHALL start the viewer on a free port and open it through Playwright with `?snapshot=1`
+once per snapshot variant (plain; Diff for a revision), with the first camera's `?view=`. For the
+first camera it SHALL wait for `window.__elmsteadReady` and save a 1200 × 900 PNG to
+`out/<name>.3d-<view>.png` (Diff: `out/<name>.3d-diff-<view>.png`). Each later camera SHALL be drawn
+by switching the view in the same page. The viewer server and browser SHALL close on every success
+and failure path.
 
 #### Scenario: Snapshots written
 
 - **WHEN** `render` runs on a model that builds
 - **THEN** it writes a 1200 × 900 `out/<name>.3d-<view>.png` for each camera and leaves no viewer server or browser running
+
+#### Scenario: One page load per variant
+
+- **WHEN** `render` writes a base model's five snapshots
+- **THEN** the viewer page loads once, and the four later cameras are drawn by switching the view in that page
+
+#### Scenario: A revision's two variants
+
+- **WHEN** `render` writes a revision's plain and Diff snapshots
+- **THEN** the viewer page loads once per variant, each with its first camera's view, and every later camera of that variant is drawn in the same page
 
 ### Requirement: Snapshot cameras
 
@@ -85,7 +97,7 @@ ceiling (10 mm above its tallest wall):
 - room names and areas as camera-facing sprites;
 - a compass pointing to true north.
 
-Labels SHALL be on by default and off in snapshots. The **Labels** button or `?labels=0|1` SHALL
+Labels SHALL be on by default and off in snapshots. The **Show Labels** switch or `?labels=0|1` SHALL
 toggle them.
 
 #### Scenario: Snapshot labels
@@ -186,13 +198,20 @@ the web-ifc package directory. A request that resolves outside them SHALL be rej
 
 ### Requirement: Requested view is validated
 
-The viewer SHALL accept only `sw`, `se`, `ne`, `nw` and `top` for `?view=`. Any other value SHALL
-fall back to `top` instead of failing to render.
+The viewer SHALL accept only the camera views it offers for `?view=`: the plan corners `sw`, `se`,
+`ne` and `nw`, the true-north snaps `n`, `e`, `s` and `w`, the flat elevations `front`, `back`,
+`left` and `right`, and `top`. Any other value SHALL fall back to `top` instead of failing to
+render.
 
 #### Scenario: Unknown view
 
 - **WHEN** the viewer is opened with `?view=sideways`
 - **THEN** it shows the top view
+
+#### Scenario: Every offered view
+
+- **WHEN** the viewer is opened with any of the offered views in `?view=`
+- **THEN** it shows that view
 
 ### Requirement: Viewer reloads on rebuild
 
@@ -235,25 +254,26 @@ The viewer dev server SHALL notify open viewers of the rebuilt IFC's model name 
 
 ### Requirement: Model names are rendered as text
 
-The viewer SHALL treat model names from `/models.json` as text when building the model picker, so a
-file name containing markup is displayed literally.
+The viewer SHALL treat model and revision names from `/models.json` as text when building the model
+picker and revision tree, so a file name containing markup is displayed literally.
 
 #### Scenario: Markup in a file name
 
 - **WHEN** `out/` contains an IFC whose name contains `<b>`
-- **THEN** the picker shows that text and does not create a bold element
+- **THEN** the picker and tree show that text and do not create a bold element
 
 ### Requirement: Walk-mode entry
 
-The viewer SHALL enter first-person walk mode from a Walk button or `?walk=1`. It SHALL use a
-perspective camera at 1.6 m above the lowest shown storey's floor, at the shown geometry's footprint
-centre, facing plan north. When the URL enters the mode without a click, the viewer SHALL show a
-click-to-look prompt and request pointer lock on the next click.
+The viewer SHALL enter first-person walk mode from a First Person switch, which SHALL start off, or
+from `?walk=1`. Turning the switch on SHALL keep the camera's position and direction. Opening the
+viewer with `?walk=1` SHALL use a perspective camera at 1.6 m above the lowest shown storey's floor,
+at the shown geometry's footprint centre, facing plan north. When the URL enters the mode without a
+click, the viewer SHALL show a click-to-look prompt and request pointer lock on the next click.
 
-#### Scenario: Walk button
+#### Scenario: First Person switch
 
-- **WHEN** the user chooses Walk
-- **THEN** the viewer switches to the entry pose and requests pointer lock
+- **WHEN** the user turns First Person on
+- **THEN** the camera stays where it is, switches to perspective and requests pointer lock
 
 #### Scenario: URL entry
 
@@ -262,17 +282,20 @@ click-to-look prompt and request pointer lock on the next click.
 
 #### Scenario: Missing building JSON
 
-- **WHEN** no building JSON is available
+- **WHEN** `?walk=1` is opened with no building JSON
 - **THEN** the entry pose is 1.6 m above the IFC's lowest point at its footprint centre
 
 #### Scenario: Lowest storey hidden
 
-- **WHEN** the ground storey is hidden and walk mode is entered
+- **WHEN** the ground storey is hidden and `?walk=1` is opened
 - **THEN** the entry pose stands 1.6 m above the lowest storey still shown
 
 ### Requirement: Walk controls
 
-In walk mode, pointer-lock mouse movement SHALL look around. W/A/S/D and the arrow keys SHALL move horizontally relative to the current heading. The camera SHALL stay at its fixed eye height, and movement SHALL NOT be blocked by walls, floors or other geometry.
+In first-person mode, pointer-lock mouse movement SHALL look around. W/S and the up/down arrow keys
+SHALL move along the full look direction, including pitch; A/D and the left/right arrow keys SHALL
+strafe across it; Q/E SHALL move down and up in world space. Movement SHALL NOT be blocked by walls,
+floors or other geometry, and the camera SHALL NOT be held at a fixed eye height.
 
 #### Scenario: Mouse look
 
@@ -281,13 +304,23 @@ In walk mode, pointer-lock mouse movement SHALL look around. W/A/S/D and the arr
 
 #### Scenario: Keyboard movement
 
-- **WHEN** W, A, S, D or an arrow key is held
-- **THEN** the camera moves in the corresponding direction at walking speed and its height stays unchanged
+- **WHEN** W, S, A, D, an arrow key, Q or E is held
+- **THEN** the camera moves in the corresponding direction at its fixed movement speed
 
-#### Scenario: Walking through a wall
+#### Scenario: Looking up and moving forward
+
+- **WHEN** the camera is pitched upwards and W is held
+- **THEN** the camera rises as it moves forward
+
+#### Scenario: Vertical movement
+
+- **WHEN** Q or E is held
+- **THEN** the camera moves down or up in world space
+
+#### Scenario: Moving through geometry
 
 - **WHEN** the camera moves into a wall or floor
-- **THEN** it passes through and keeps its height
+- **THEN** it passes through without stopping
 
 #### Scenario: Pointer lock refused
 
@@ -296,17 +329,24 @@ In walk mode, pointer-lock mouse movement SHALL look around. W/A/S/D and the arr
 
 ### Requirement: Leaving walk mode
 
-Walk mode SHALL end on Escape, on pointer-lock release, when another view is chosen, or when the model changes. Ending it SHALL restore the camera projection, pose and framing that were active before entry.
+Walk mode SHALL end on Escape, on pointer-lock release, when another view is chosen, when the First
+Person switch is turned off, or when the model changes. Ending it SHALL keep the camera's position
+and direction and hand it back to orbit navigation.
 
 #### Scenario: Escape
 
 - **WHEN** the user presses Escape in walk mode
-- **THEN** pointer lock is released and the previous view and camera pose return
+- **THEN** pointer lock is released and the camera stays where it is under orbit navigation
 
 #### Scenario: View change
 
 - **WHEN** the user chooses a view or another model while walking
 - **THEN** walk mode ends before the new view loads
+
+#### Scenario: First Person switched off
+
+- **WHEN** the user turns the First Person switch off
+- **THEN** walk mode ends and the camera stays where it is
 
 ### Requirement: Snapshots ignore walk mode
 
@@ -608,9 +648,9 @@ height as its label. Lines SHALL be drawn over the model and SHALL follow the co
 
 ### Requirement: Constraint visibility
 
-Constraint labels and lines SHALL follow the **Constraints** button and `?constraints=0|1`,
-independently of the **Labels** button and `?labels=0|1`. They SHALL be hidden by default,
-interactively and in rendered snapshots, and SHALL show only when the button is pressed or
+Constraint labels and lines SHALL follow the **Show Constraints** switch and `?constraints=0|1`,
+independently of the **Show Labels** switch and `?labels=0|1`. They SHALL be hidden by default,
+interactively and in rendered snapshots, and SHALL show only when the switch is on or
 `?constraints=1` is given.
 
 #### Scenario: Default
@@ -620,12 +660,12 @@ interactively and in rendered snapshots, and SHALL show only when the button is 
 
 #### Scenario: Constraints toggle
 
-- **WHEN** the user presses **Constraints**, or opens the viewer with `?constraints=1`
+- **WHEN** the user turns **Show Constraints** on, or opens the viewer with `?constraints=1`
 - **THEN** the constraint labels and lines appear
 
 #### Scenario: Constraints off
 
-- **WHEN** the user presses **Constraints** again, or opens the viewer with `?constraints=0`
+- **WHEN** the user turns **Show Constraints** off, or opens the viewer with `?constraints=0`
 - **THEN** no constraint labels or lines are drawn
 
 #### Scenario: Labels toggle leaves constraints alone
@@ -687,12 +727,11 @@ or aggregates in it, and the drawings and labels made for it.
 
 ### Requirement: Storey selector
 
-The viewer SHALL offer a selector listing the model's storeys from lowest to highest. Choosing a
-storey SHALL show that storey and every storey below it, hiding every storey above, without moving
-the camera. The selection SHALL be written to `?storeys=` as the ids it shows, and the topmost
-storey SHALL clear the parameter. A `?storeys=` set that is not some floor's prefix SHALL show a
-disabled custom value until a floor is chosen. The selector SHALL be hidden for a single-storey
-model.
+The viewer SHALL offer a vertical slider of the storeys, lowest first, one notch each and the highest
+at the top. Choosing one SHALL show it and every storey below, hiding those above, without moving the
+camera. The selection SHALL be written to `?storeys=` as the ids it shows, and the topmost storey
+SHALL clear the parameter. A `?storeys=` set that is not a floor's prefix SHALL show a custom value
+until a floor is chosen. The slider SHALL be shown for every model, disabled with one storey.
 
 #### Scenario: Choosing a floor
 
@@ -727,7 +766,12 @@ model.
 #### Scenario: Upper storey alone
 
 - **WHEN** the viewer is opened with `?storeys=` naming only an upper storey
-- **THEN** that storey alone is drawn and the selector shows a disabled custom value
+- **THEN** that storey alone is drawn and the selector shows a custom value
+
+#### Scenario: Single storey
+
+- **WHEN** the shown model has a single storey
+- **THEN** the selector shows that storey and is disabled
 
 ### Requirement: Storey keyboard shortcut
 
@@ -760,12 +804,12 @@ Arrow Up SHALL show the next storey above the highest storey now shown, and Arro
 
 ### Requirement: Storey shortcut scope
 
-The storey shortcut SHALL be ignored in walk mode, where the arrows keep walking, with Ctrl, Alt, Meta or Shift held, for a single-storey model, in snapshot mode, and while a form control other than the storey selector has focus. While the storey selector has focus the shortcut SHALL still step it, and the browser's own arrow-key handling for it SHALL NOT also act. The selector's tooltip SHALL name the keys.
+The storey shortcut SHALL be ignored in first-person mode, where the arrows move the camera, with Ctrl, Alt, Meta or Shift held, for a single-storey model, in snapshot mode, and while a text field, a select or a textarea has focus. While the storey selector has focus the shortcut SHALL still step it, and the browser's own arrow-key handling for it SHALL NOT also act. The selector's tooltip SHALL name the keys.
 
 #### Scenario: Walk mode
 
-- **WHEN** walk mode is active and the user presses Arrow Up or Arrow Down
-- **THEN** the camera walks and the storey selection does not change
+- **WHEN** first-person mode is active and the user presses Arrow Up or Arrow Down
+- **THEN** the camera moves and the storey selection does not change
 
 #### Scenario: Single storey
 
@@ -827,18 +871,18 @@ the slab sits on them and its edge forms the floor-structure band at the facade.
 
 ### Requirement: Ids toggle
 
-The viewer SHALL provide an **Ids** button that toggles hover identification, and `?ids=0|1` SHALL
-set it at load. Hover identification SHALL start off. Snapshots SHALL ignore the button and the
+The viewer SHALL provide a **Show IDs on Hover** switch that toggles hover identification, and `?ids=0|1` SHALL
+set it at load. Hover identification SHALL start off. Snapshots SHALL ignore the switch and the
 parameter.
 
 #### Scenario: Ids button on
 
-- **WHEN** the user presses **Ids**
-- **THEN** hover identification turns on and the button shows it is active
+- **WHEN** the user turns **Show IDs on Hover** on
+- **THEN** hover identification turns on and the switch shows it is on
 
 #### Scenario: Ids button off
 
-- **WHEN** the user presses **Ids** while hover identification is on
+- **WHEN** the user turns **Show IDs on Hover** off while hover identification is on
 - **THEN** hover identification turns off and any tooltip is hidden
 
 #### Scenario: URL entry
@@ -933,7 +977,7 @@ storey's elements lie SHALL identify the visible element under the pointer, or n
 
 ### Requirement: Hover inactive in walk mode
 
-While walking, the viewer SHALL show no hover tooltip. Leaving walk mode SHALL restore hover
+In first-person mode, the viewer SHALL show no hover tooltip. Leaving it SHALL restore hover
 identification when it is on.
 
 #### Scenario: Walking
@@ -1067,54 +1111,78 @@ or equivalent). The texture memory SHALL depend on the amount of text, not on a 
 - **WHEN** a storey's footprint grows and its text stays the same
 - **THEN** the overlays' texture memory stays about the same
 
-### Requirement: Revisions grouped by model
+### Requirement: Model picker
 
-The viewer SHALL treat a `/models.json` name of the form `<model>@<revision>` as a revision of
-`<model>`. The model picker SHALL list each model once, without its revisions, including a model
-for which only revisions have been built.
+The viewer SHALL offer a model picker that lists each built model once, including a model for which
+only revisions have been built. Choosing a model SHALL show its base when it is built, or its first
+revision when it is not, and SHALL frame the camera as a model change.
 
 #### Scenario: Model with revisions
 
 - **WHEN** `out/` holds `elmstead.ifc` and `elmstead@rear-extension.ifc`
-- **THEN** the model picker lists `elmstead` once and does not list `elmstead@rear-extension`
+- **THEN** the picker lists `elmstead` once and does not list `elmstead@rear-extension` as a model
 
 #### Scenario: Only a revision built
 
 - **WHEN** `out/` holds `elmstead@rear-extension.ifc` but no `elmstead.ifc`
-- **THEN** the model picker lists `elmstead`, and choosing it shows the revision
+- **THEN** the picker lists `elmstead`, and choosing it shows `rear-extension`
 
-### Requirement: Revision picker
+### Requirement: Revision tree
 
-The viewer SHALL show a revision picker beside the model picker. It SHALL list "Existing" for the
-base model, then each built revision by name, and SHALL be hidden for a model with no revisions.
-"Existing" SHALL be disabled when the base is not built. The choice SHALL be written to `?model=` as
-`<model>@<revision>`, or `<model>` for "Existing". `?model=<model>@<revision>` SHALL open that
-revision with the picker showing it. Revision names SHALL be rendered as text.
+Beneath the model picker the viewer SHALL show the shown model's states as a tree: an Existing row
+with the model's built revisions as child rows, or no children when it has none. Model and revision
+names SHALL be rendered as text. A model whose base is not built SHALL have its Existing row disabled.
+
+#### Scenario: Model with revisions
+
+- **WHEN** the viewer shows `elmstead` and `out/` holds `elmstead@rear-extension.ifc`
+- **THEN** the tree shows `Existing` with `rear-extension` beneath it
+
+#### Scenario: Only a revision built
+
+- **WHEN** `out/` holds `elmstead@rear-extension.ifc` but no `elmstead.ifc`
+- **THEN** the tree shows `Existing` disabled, with `rear-extension` beneath it selected
+
+### Requirement: Revision tree selection
+
+Choosing a revision row SHALL write `?model=<model>@<revision>`, or `<model>` for Existing, and SHALL
+switch in place without moving the camera. Choosing Existing SHALL be disabled when the base is not
+built. A model with no revisions SHALL show Existing alone, with no revision rows.
 
 #### Scenario: Choosing a revision
 
-- **WHEN** the viewer shows `elmstead` and the user chooses `rear-extension`
+- **WHEN** the viewer shows `elmstead` and the user chooses the `rear-extension` row
 - **THEN** the revision is drawn and the URL's `model` parameter is `elmstead@rear-extension`
 
 #### Scenario: Back to the existing building
 
-- **WHEN** the user chooses "Existing"
+- **WHEN** the viewer shows a revision and the user chooses the `Existing` row
 - **THEN** the base model is drawn and the URL's `model` parameter is `elmstead`
-
-#### Scenario: Shared link
-
-- **WHEN** the viewer is opened with `?model=elmstead@rear-extension`
-- **THEN** the model picker shows `elmstead`, the revision picker shows `rear-extension`, and the revision is drawn
 
 #### Scenario: No revisions
 
 - **WHEN** the shown model has no revisions in `out/`
-- **THEN** the revision picker is hidden
+- **THEN** the tree shows the Existing row alone, with no children
 
 #### Scenario: Base not built
 
 - **WHEN** only revisions of the shown model have been built
-- **THEN** "Existing" is listed but disabled
+- **THEN** its Existing row is disabled and the first revision is shown
+
+### Requirement: Revision tree shows the selection
+
+`?model=<model>@<revision>` SHALL open that revision with the tree expanded and its revision row
+selected. The tree SHALL expand when its selection changes.
+
+#### Scenario: Shared link
+
+- **WHEN** the viewer is opened with `?model=elmstead@rear-extension`
+- **THEN** the tree expands, selects `rear-extension`, and the revision is drawn
+
+#### Scenario: Selection changes
+
+- **WHEN** the user steps to a revision while the tree is collapsed
+- **THEN** the tree expands and the revision row is selected
 
 ### Requirement: Switching revisions keeps the view
 
@@ -1146,7 +1214,7 @@ mode, as choosing a model does. Choosing another model SHALL frame the camera as
 
 #### Scenario: Walk mode
 
-- **WHEN** walk mode is active and the user chooses another revision in the picker
+- **WHEN** walk mode is active and the user chooses another revision in the revision tree
 - **THEN** walk mode ends and the revision is drawn
 
 #### Scenario: Another model
@@ -1190,13 +1258,14 @@ shown.
 
 ### Requirement: Revision keyboard shortcut
 
-Arrow Right SHALL choose the next enabled entry in the revision picker, and Arrow Left the previous
-one, with the same effect as choosing it. Neither SHALL wrap. The revision picker's tooltip SHALL
+Arrow Right SHALL choose the next entry in the revision tree, meaning Existing and then each built
+revision in name order, and Arrow Left the previous one, with the same effect as choosing it. Neither
+SHALL wrap. The tooltips of the Existing row when there are revisions and of the revision rows SHALL
 name the keys.
 
 #### Scenario: Step to a revision
 
-- **WHEN** the viewer shows "Existing" and the user presses Arrow Right
+- **WHEN** the viewer shows the base and the user presses Arrow Right
 - **THEN** the first revision is drawn and the camera has not moved
 
 #### Scenario: Step back
@@ -1211,14 +1280,14 @@ name the keys.
 
 #### Scenario: Existing not built
 
-- **WHEN** "Existing" is disabled, the first revision is shown, and the user presses Arrow Left
+- **WHEN** the base is not built, the first revision is shown, and the user presses Arrow Left
 - **THEN** nothing changes
 
 ### Requirement: Revision shortcut scope
 
 The revision shortcut SHALL be ignored where the storey shortcut is ignored, and for a model with no
-revisions, with one difference. It SHALL work while any of the viewer's pickers has focus, and the
-browser's own Arrow Left and Arrow Right handling for those pickers SHALL NOT also act.
+revisions. It SHALL work while a row of the revision tree has focus, and SHALL leave a focused form
+control, including the model picker, its own arrow keys.
 
 #### Scenario: Storey selector focused
 
@@ -1230,6 +1299,11 @@ browser's own Arrow Left and Arrow Right handling for those pickers SHALL NOT al
 - **WHEN** walk mode is active and the user presses Arrow Left or Arrow Right
 - **THEN** the camera walks and the revision does not change
 
+#### Scenario: Model picker focused
+
+- **WHEN** the model picker has focus and the user presses an arrow key
+- **THEN** the revision shortcut does not run and the picker keeps its own arrow keys
+
 #### Scenario: No revisions
 
 - **WHEN** the shown model has no revisions and the user presses Arrow Right
@@ -1237,19 +1311,20 @@ browser's own Arrow Left and Arrow Right handling for those pickers SHALL NOT al
 
 ### Requirement: Diff mode
 
-The viewer SHALL offer a **Diff** button, shown only while a revision is shown, that toggles Diff
-mode. `?diff=1` SHALL turn it on at load, and turning it off SHALL remove the parameter. The `D` key
-SHALL toggle it, ignored where the storey shortcut is ignored, or when no revision is shown.
+The viewer SHALL offer a **Revision Diff** switch, shown for every model and disabled while no
+revision is shown, that toggles Diff mode. `?diff=1` SHALL turn it on at load, and turning it off
+SHALL remove the parameter. The `D` key SHALL toggle it, ignored where the storey shortcut is
+ignored, or when no revision is shown.
 
 #### Scenario: Turning Diff on
 
-- **WHEN** the viewer shows `elmstead@rear-extension` and the user presses **Diff**
-- **THEN** Diff mode turns on, the button shows it is active, and the URL has `diff=1`
+- **WHEN** the viewer shows `elmstead@rear-extension` and the user turns **Revision Diff** on
+- **THEN** Diff mode turns on, the switch shows it is on, and the URL has `diff=1`
 
 #### Scenario: Existing building
 
 - **WHEN** the viewer shows a base model
-- **THEN** the **Diff** button is hidden and `D` does nothing
+- **THEN** the **Revision Diff** switch is disabled and `D` does nothing
 
 #### Scenario: Shared link
 
@@ -1378,13 +1453,13 @@ status line SHALL say that removed elements need the base built.
 
 ### Requirement: Transparency
 
-The viewer SHALL offer a **Transparency** button, for any model, that draws elements see-through.
+The viewer SHALL offer a **Transparency** switch, for any model, that draws elements see-through.
 In Diff mode it SHALL fade only the unchanged elements, so the changes stay solid. In plan style it
 SHALL fade the plan drawing too, so it shows in the top view. `?xray=1` SHALL turn it on at load.
 
 #### Scenario: Existing building
 
-- **WHEN** the viewer shows a base model and the user presses **Transparency**
+- **WHEN** the viewer shows a base model and the user turns **Transparency** on
 - **THEN** every element is drawn see-through, and the URL has `xray=1`
 
 #### Scenario: With Diff
@@ -1549,38 +1624,22 @@ compass SHALL point straight up. A model with no `northAngle` SHALL look as befo
 - **WHEN** the viewer shows the Top view of a model with no `northAngle`
 - **THEN** plan +y points up the screen, as before
 
-### Requirement: Corner buttons name their true direction
-
-The `sw`, `se`, `ne` and `nw` views SHALL keep looking at the model's plan corners. Each corner
-button SHALL be labelled with the nearest of the eight compass points to its true viewing direction,
-from the model's `northAngle`, with ties going clockwise. `?view=` values and snapshot names SHALL
-keep the plan-corner ids. A model with no `northAngle` SHALL keep the labels SW, SE, NE and NW.
-
-#### Scenario: Corner buttons of a turned model
-
-- **WHEN** the viewer loads a model whose `northAngle` is 153°
-- **THEN** the `sw`, `se`, `ne` and `nw` buttons read N, W, S and E, and each view looks from the same plan corner as before
-
-#### Scenario: Corner buttons without a north angle
-
-- **WHEN** the viewer loads a model with no `northAngle`
-- **THEN** the corner buttons read SW, SE, NE and NW
-
-#### Scenario: Links keep their meaning
-
-- **WHEN** the viewer is opened with `?view=ne` on a turned model
-- **THEN** it shows the same plan corner as before this change, under the button labelled with its true direction
-
 ### Requirement: Project orientation override
 
 `?orient=project` SHALL make the viewer ignore `northAngle` when it orients its views. The Top view
-SHALL keep plan +y up and the corner buttons SHALL keep their plan-corner labels. The compass SHALL
-still point to true north. Any other value, or none, SHALL mean true north orientation.
+SHALL keep plan +y up, and the N, W, E and S snaps SHALL align with the plan axes while keeping
+their labels. The compass SHALL still point to true north. Any other value, or none, SHALL mean true
+north orientation.
 
 #### Scenario: Project-oriented Top view
 
 - **WHEN** the viewer is opened with `?view=top&orient=project` on a model whose `northAngle` is 135°
 - **THEN** plan +y points up the screen and the compass points 135° counter-clockwise from up
+
+#### Scenario: Project-oriented camera snaps
+
+- **WHEN** the viewer is opened with `?orient=project` on a model whose `northAngle` is 135°
+- **THEN** the N snap stands on plan +y and the W snap on plan −x, and their labels stay N and W
 
 #### Scenario: Unknown orientation
 
@@ -1600,7 +1659,10 @@ orientation, plan +y up, so walls align with pixel rows and columns whatever the
 
 ### Requirement: Unshown rebuilds refresh the pickers
 
-The viewer SHALL leave the scene alone and refresh both pickers by re-reading `/models.json`, keeping the current selection, when a model is rebuilt that is neither on screen nor the base of a revision shown in Diff mode. A rebuilt base of a shown Diff revision SHALL instead redraw the diff and ghosts from the rebuilt IFC.
+The viewer SHALL leave the scene alone and refresh the model picker and revision tree by re-reading
+`/models.json`, keeping the current selection, when a model is rebuilt that is neither on screen nor
+the base of a revision shown in Diff mode. A rebuilt base of a shown Diff revision SHALL instead
+redraw the diff and ghosts from the rebuilt IFC.
 
 #### Scenario: Another model rebuilt
 
@@ -1610,7 +1672,7 @@ The viewer SHALL leave the scene alone and refresh both pickers by re-reading `/
 #### Scenario: New revision appears
 
 - **WHEN** a build writes an IFC for a revision that did not exist when the viewer opened
-- **THEN** the revision picker lists it without a page navigation, and the current selection stays
+- **THEN** the revision tree lists it without a page navigation, and the current selection stays
 
 #### Scenario: Rebuilt Diff base
 
@@ -1625,3 +1687,137 @@ A reload that fails SHALL report the error in the status line, keep the viewer r
 
 - **WHEN** the rebuilt IFC cannot be fetched or converted
 - **THEN** the error is reported in the status, no model is drawn, and a later successful rebuild shows a model
+
+### Requirement: Viewer navigation
+
+The viewer SHALL group its controls into Model, Camera and Tools sections in a left-hand navigation
+rail. Each row SHALL keep its label on the left and its control on the right. Persistent settings
+SHALL use switches labelled with the setting they change, and each switch's track SHALL read the
+current state, Off or On. Unavailable controls SHALL stay visible and disabled, and enabled controls
+SHALL have a visible affordance. While first-person mode is on, the camera snaps SHALL be disabled.
+
+#### Scenario: Grouped controls
+
+- **WHEN** the viewer opens
+- **THEN** the model picker sits above the Model section, which holds the revision tree and Levels, the camera snaps and the First Person switch under Camera, and the constraints, ids, Measure and Clear controls under Tools
+
+#### Scenario: Unavailable controls stay visible
+
+- **WHEN** the shown model has no revisions
+- **THEN** its Existing row has no revision children, and the Revision Diff switch is visible and disabled
+
+#### Scenario: First-person mode
+
+- **WHEN** the First Person switch is on
+- **THEN** the camera snaps stay visible and disabled
+
+#### Scenario: Switch state
+
+- **WHEN** a persistent setting is off, then turned on
+- **THEN** its switch track reads Off, then On
+
+### Requirement: Camera snaps follow true north
+
+The viewer SHALL offer isometric camera snaps for true north, west, east and south, plus Top. Each
+snap SHALL look from its named true direction, using the model's `northAngle`, at the same isometric
+elevation as the plan-corner views. Its label SHALL be N, W, E or S and SHALL NOT turn with the
+model. The `?view=` values `n`, `e`, `s` and `w` SHALL select these snaps; `sw`, `se`, `ne` and `nw`
+SHALL keep their plan-corner views and snapshot names as before.
+
+#### Scenario: Turned model
+
+- **WHEN** the viewer loads a model whose `northAngle` is 153°
+- **THEN** the N, W, E and S snaps look from true north, west, east and south, and their labels stay N, W, E and S
+
+#### Scenario: No north angle
+
+- **WHEN** the viewer loads a model with no `northAngle`
+- **THEN** the cardinal snaps look from plan north, west, east and south
+
+#### Scenario: Plan-corner links
+
+- **WHEN** the viewer is opened with `?view=ne` on a turned model
+- **THEN** it still shows the plan's north-east corner view
+
+### Requirement: Flat elevations
+
+The viewer SHALL offer flat orthographic elevations Front, Back, Left and Right around the model's
+front. Front SHALL look from `site.frontAngle`, the front's outward direction counter-clockwise
+from plan +y and defaulting to 180 (plan south). Back SHALL be opposite; Left and Right SHALL be the
+sides seen when facing the front. The elevations SHALL NOT turn with `northAngle`, and
+`?view=front|back|left|right` SHALL select them.
+
+#### Scenario: A set front angle
+
+- **WHEN** the model's `frontAngle` is 90, so the front faces plan west
+- **THEN** Front looks from plan west, Back from plan east, Left from plan north and Right from plan south
+
+#### Scenario: Front angle omitted
+
+- **WHEN** the model has no `frontAngle`
+- **THEN** Front looks from plan south
+
+### Requirement: Snapshot view switching
+
+For each camera after the first, `render` SHALL switch the view in the loaded page and wait for
+`window.__elmsteadViews` to count the settled choice before saving its PNG. The viewer SHALL
+increment `window.__elmsteadViews` after a view choice has been applied and drawn, and SHALL expose
+the view choice to the snapshot driver as `window.__elmsteadChooseView`.
+
+#### Scenario: View settled before capture
+
+- **WHEN** a snapshot camera is switched in the loaded page
+- **THEN** the PNG is saved only after `window.__elmsteadViews` counts that choice, so the picture is the finished view
+
+#### Scenario: Interactive view choice
+
+- **WHEN** the user chooses a corner or Top view interactively
+- **THEN** the viewer applies it and counts it in `window.__elmsteadViews` once it has drawn
+
+### Requirement: Viewer production build
+
+`npm run viewer:build` SHALL write a static viewer bundle to the git-ignored `dist/` directory,
+including the application code, its web worker and its styles. The bundle SHALL load no code,
+style, font or model from a CDN.
+
+#### Scenario: Building the viewer
+
+- **WHEN** `npm run viewer:build` runs on a clean checkout
+- **THEN** it exits 0 and writes the app, its worker and its styles under `dist/`
+
+#### Scenario: No CDN
+
+- **WHEN** the built bundle is opened
+- **THEN** it requests no script, style, font or model from a remote origin
+
+### Requirement: Preview serving
+
+`npm run viewer:preview` SHALL serve the built bundle with `/models.json`, the IFCs in the output
+directory and the web-ifc WASM from `node_modules`, honouring `ELMSTEAD_OUT_DIR` as the dev server
+does. Requests SHALL be confined to those directories, and for the same URL the built viewer SHALL
+show the same UI and 3D result as the dev server.
+
+#### Scenario: Preview a model
+
+- **WHEN** `npm run viewer:preview` is opened with `?model=` naming a built IFC
+- **THEN** the built viewer loads that model and its controls behave as in `npm run view`
+
+#### Scenario: Preview honours the output directory
+
+- **WHEN** `ELMSTEAD_OUT_DIR` names another folder and `npm run viewer:preview` starts
+- **THEN** `/models.json` and `/out/*` serve that folder
+
+#### Scenario: Preview confinement
+
+- **WHEN** a preview request path encodes `..` and resolves into a sibling directory
+- **THEN** the preview server returns 404 instead of the file
+
+### Requirement: Winder treads band with the stair
+
+The viewer's stair riser height SHALL count a winder's risers with the flights', so a winder's treads
+band on the same height as the flights that follow it.
+
+#### Scenario: Stair with a winder
+
+- **WHEN** a stair rises 2200 mm over a winder of 3 risers and a flight of 8 risers
+- **THEN** the viewer bands that stair on 200 mm, not on 275 mm from counting the flight's risers alone

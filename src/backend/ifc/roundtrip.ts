@@ -3,13 +3,13 @@
  * writer: every element we wrote has a body, and every wall has lost exactly its openings' volume
  * (i.e. the IfcRelVoidsElement cuts really happen in a viewer).
  */
-import * as WebIFC from "web-ifc";
 import type { Issue } from "../checks/issue.js";
+import { ifcApi } from "./api.js";
 import { doorDivision } from "../../shared/geometry/door.js";
 import { revealSplay } from "../../shared/geometry/opening.js";
 import { area as polygonArea } from "../../shared/geometry/polygon.js";
 import { railingGeometry } from "../../shared/geometry/railing.js";
-import { flightProfileArea, stairLevels } from "../../shared/geometry/stair.js";
+import { flightProfileArea, stairLevels, winderFan } from "../../shared/geometry/stair.js";
 import { wallSideArea } from "../../shared/geometry/wall.js";
 import { GLAZING_BAR_DEPTH, PANEL_THICKNESS, windowDivision, type Rect } from "../../shared/geometry/window.js";
 import type { BuildingModel, Storey } from "../../shared/schema/schema.js";
@@ -49,9 +49,7 @@ function meshVolume(positions: Float64Array | number[], indices: Uint32Array): n
 }
 
 export async function ifcGeometry(ifc: Uint8Array): Promise<Map<string, ElementGeometry>> {
-  const api = new WebIFC.IfcAPI();
-  await api.Init();
-  api.SetLogLevel(WebIFC.LogLevel.LOG_LEVEL_ERROR);
+  const api = await ifcApi();
   const modelID = api.OpenModel(ifc);
   const out = new Map<string, ElementGeometry>();
   try {
@@ -145,6 +143,16 @@ function stairVolumes(model: BuildingModel, s: Storey): ExpectedVolume[] {
     if (!to) continue; // a missing target is a check error, which gates the build
     const levels = stairLevels(stair, to.elevation - s.elevation);
     for (const l of levels.segments) {
+      if (l.kind === "winder") {
+        // One solid per tread, from the winder's base up to that tread's level.
+        const treads = winderFan(l.segment).treads;
+        out.push({
+          id: l.segment.id,
+          volume: treads.reduce((n, t, k) => n + polygonArea(t) * (k + 1) * levels.riser, 0),
+          what: "stair winder",
+        });
+        continue;
+      }
       if (l.kind === "flight")
         out.push({
           id: l.segment.id,

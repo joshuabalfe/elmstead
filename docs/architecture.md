@@ -52,7 +52,7 @@ flowchart LR
 - **Integer millimetres.** Lengths are branded `Mm` integers, so a fractional or unit-less number is
   a type error in the model file and a schema error at runtime.
 - **Small schema.** Only Project/Site/Building/Storey, Wall, Opening (door/window), Slab, Room and
-  Stair (flights and landings) exist. New element types are added deliberately (see
+  Stair (flights, landings and winders) exist. New element types are added deliberately (see
   [Development](development.md)), not invented to fit a model.
 - **Errors point at the model.** Every issue is reported against an element id, never only a JSON
   path or an IFC `#123` line.
@@ -65,7 +65,7 @@ models/              building models (the only files you normally edit)
 schema/              generated JSON Schema (committed; a test fails if it is stale)
 src/
   shared/            browser-safe code, imported by the pipeline and the viewer
-    schema/          units (Mm, mm(), m(), deg()), the zod schema, and the id walk (ids.ts)
+    schema/          units (Mm, mm(), m(), deg()), the zod schema, the element-kind table (kinds.ts), and the id walk (ids.ts)
     geometry/        2D vector, wall, opening and polygon maths
     render/          plan drawing primitives and SVG, style, and view names
     diff/            model diff computation
@@ -86,6 +86,22 @@ validator/           validate.py (PEP 723 script for uv) and its lockfile
 scripts/             one-off generators (JSON Schema export) and viewer measurement (benchmark, before/after)
 tests/               vitest suites, fixtures and the plan SVG snapshot
 ```
+
+### The viewer's scene
+
+`src/frontend/scene/engine.ts` owns the world and camera, the URL state, loading and residency,
+storey selection, view framing and the `ViewerApi`. Each tool or mode is a module beside it,
+created with the `SceneContext` (`context.ts`, types plus the shared `FADE` constant), which reads engine-owned state through
+accessors so a module never holds a stale load-time value:
+
+- `measure.ts` — the measurement tool, its layer, pick queue and pointer listeners.
+- `walk.ts` — first-person mode, pointer lock, keys and the walk loop.
+- `identify.ts` — the hover label, its pick queue and the per-item id map.
+- `dress.ts` — Diff highlights, outlines, ghosts and the plan fade.
+- `storey-motion.ts` — the section sweep, its plane and the retarget chain.
+- `labels.ts` — room and dimension labels, plan layers and constraint labels.
+- `diff-mode.ts` — the revision diff, its status map and the changes panel.
+- `style.ts` — plan-style shader patches, stair banding and the background and grid.
 
 ### Dependencies between modules
 
@@ -139,7 +155,7 @@ touches the filesystem layout of `out/`.
 | IFC validation | IfcOpenShell via `uv run`                                          | the reference open-source validator, including EXPRESS rules; uv keeps it to one locked script with no manual Python setup |
 | Plan rendering | hand-written SVG + resvg                                           | deterministic, no browser needed, and the SVG can be read and snapshot-tested                                              |
 | 3D viewing     | @thatopen/components + three.js, Playwright for headless snapshots | renders the real IFC; the same page works interactively and headless                                                       |
-| Viewer UI      | React 19 + Vite                                                    | component state for the controls; the scene stays imperative on ThatOpen                                                   |
+| Viewer UI      | React 19 + Vite + Blueprint                                        | component state for the controls; the scene stays imperative on ThatOpen                                                   |
 | Running TS     | tsx, with `tsc` used only for type-checking                        | no build step; models are imported directly                                                                                |
 
 All dependency versions are pinned exactly in `package.json` and `validator/validate.py`.
