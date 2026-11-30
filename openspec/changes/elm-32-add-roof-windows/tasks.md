@@ -96,7 +96,7 @@
   - `docs/ifc.md`: the cut, the `SKYLIGHT` window and the type;
   - `docs/rendering.md`: not on plans, and shown with the roof;
   - `docs/ifc-coverage.md`.
-- [ ] 7.2 Run `npm test`, `npm run typecheck` and `npm run format`. Build the roofed fixture and
+- [x] 7.2 Run `npm test`, `npm run typecheck` and `npm run format`. Build the roofed fixture and
       look at it on the Roof notch, in `?style=ifc`, plan style and Diff
       (`inspect-the-rendered-output`).
 
@@ -105,10 +105,10 @@
 These tasks need the Williamson Street model on `main`. It is on the unmerged branch
 `agents/williamson-street-model-d9fb1a10`, which needs its own PR first.
 
-- [ ] 8.1 Rebase onto `main` with the Williamson Street model. Add a roof over its first storey from
+- [x] 8.1 Rebase onto `main` with the Williamson Street model. Add a roof over its first storey from
       the listing, with its pitch, thickness and ridge marked as estimates in the module's comment.
       Verify with `npm run all models/williamson-street.ts`.
-- [ ] 8.2 Add the bathroom roof window, sized and placed from the listing photos and marked as
+- [x] 8.2 Add the bathroom roof window, sized and placed from the listing photos and marked as
       estimates, with a window component for it. Remove "the bathroom skylight" from the model's
       out-of-scope note. Verify with `npm run all` and a look on the Roof notch.
 
