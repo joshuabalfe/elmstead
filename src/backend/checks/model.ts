@@ -7,9 +7,10 @@ import { flightDirection, flightRun, winderFrame } from "../../shared/geometry/s
 import { wallLength, wallSegmentFootprint, wallTopMin } from "../../shared/geometry/wall.js";
 import { cross, dot, perpLeft, toVec, vadd, vscale, vsub, type Vec } from "../../shared/geometry/vec.js";
 import { idNodes } from "../../shared/schema/ids.js";
+import { isWallOpening } from "../../shared/schema/openings.js";
 import type {
   BuildingModel,
-  Opening,
+  WallOpening,
   Polygon,
   Stair,
   StairFlight,
@@ -139,8 +140,8 @@ export function checkOpenings(model: BuildingModel): Issue[] {
   const tolerance = 1e-6; // mm; wall lengths are square roots of integer coordinates
   for (const storey of model.storeys) {
     const walls = new Map(storey.walls.map((w) => [w.id, w]));
-    const hosted = new Map<string, { opening: Opening; wall: Wall; faces: [number, number][] }>();
-    for (const opening of storey.openings) {
+    const hosted = new Map<string, { opening: WallOpening; wall: Wall; faces: [number, number][] }>();
+    for (const opening of storey.openings.filter(isWallOpening)) {
       if (opening.kind === "door" && opening.doorway && (opening.componentId || opening.swing)) {
         issues.push({ level: "ERROR", id: opening.id, message: "a doorway has no component or swing" });
       }

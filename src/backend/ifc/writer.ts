@@ -26,13 +26,14 @@ import { v, type Vec } from "../../shared/geometry/vec.js";
 import { faceOffsets, wallDirection, wallHeight, wallLength, wallSideProfile } from "../../shared/geometry/wall.js";
 import { GLAZING_BAR_DEPTH, PANEL_THICKNESS, windowDivision, type Rect } from "../../shared/geometry/window.js";
 import { FURNISHING_KINDS } from "../../shared/schema/schema.js";
+import { isWallOpening } from "../../shared/schema/openings.js";
 import type {
   BuildingModel,
   Door,
   DoorComponent,
   Furnishing,
   FurnishingKind,
-  Opening,
+  WallOpening,
   Railing,
   Roof,
   RoofPlane,
@@ -379,7 +380,7 @@ class Writer {
       written.set(w.id, { wall: w, entity: wall, placement: wp });
       contained.push(wall);
     }
-    for (const o of s.openings) {
+    for (const o of s.openings.filter(isWallOpening)) {
       const host = written.get(o.wallId);
       if (!host) throw new Error(`${o.id}: wallId "${o.wallId}" is not a wall on ${s.id}`);
       const filling = this.opening(o, host.wall, host.placement, host.entity);
@@ -467,7 +468,7 @@ class Writer {
    * window with a reveal its splayed plan outline (src/geometry/opening.ts) extruded up its height.
    */
   private opening(
-    o: Opening,
+    o: WallOpening,
     w: Wall,
     wallPlacement: InstanceType<typeof IFC4.IfcLocalPlacement>,
     wallEntity: InstanceType<typeof IFC4.IfcElement>,

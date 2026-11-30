@@ -14,6 +14,7 @@ import { svgToPng } from "../src/backend/render/png.js";
 import { C, MARGIN, PX_PER_MM } from "../src/shared/render/style.js";
 import { el, group, line, polygon, polyline, serialise, text, type Node } from "../src/shared/render/svg.js";
 import { BuildingModelSchema } from "../src/shared/schema/schema.js";
+import { isWallOpening } from "../src/shared/schema/openings.js";
 import { splayedCottage } from "./support/reveal.js";
 
 const model = BuildingModelSchema.parse(JSON.parse(JSON.stringify(cottage)));
@@ -182,7 +183,7 @@ describe("plan renderer", () => {
   it("leaves a wall uncut by an opening above the cut plane, and draws it dashed", () => {
     const withFanlight = structuredClone(model);
     const s = withFanlight.storeys[0]!;
-    const front = s.openings.find((o) => o.id === "door-front")!;
+    const front = s.openings.filter(isWallOpening).find((o) => o.id === "door-front")!;
     s.openings.push({
       kind: "window",
       id: "window-fanlight",
@@ -234,7 +235,7 @@ describe("plan renderer", () => {
     it("bends both ends of a stretch between two splayed openings", () => {
       const m = splayedCottage();
       const s = m.storeys[0]!;
-      const bedroom = s.openings.find((o) => o.id === "window-bedroom")!;
+      const bedroom = s.openings.filter(isWallOpening).find((o) => o.id === "window-bedroom")!;
       if (bedroom.kind === "window") bedroom.reveal = { face: "left", angle: deg(45) };
       s.openings = s.openings.filter((o) => o.id !== "door-front"); // so the two windows are neighbours
       const out = renderPlan(m, s, { ids: false });
@@ -245,14 +246,14 @@ describe("plan renderer", () => {
       // The living window's inside splay reaches 2675; the bedroom window, moved to 2625, starts
       // 50 mm after it on the outside face. The checks report the overlap; the plan stays sane.
       const m = splayedCottage();
-      m.storeys[0]!.openings.find((o) => o.id === "window-bedroom")!.offsetAlongWall = mm(2625);
+      m.storeys[0]!.openings.filter(isWallOpening).find((o) => o.id === "window-bedroom")!.offsetAlongWall = mm(2625);
       const out = renderPlan(m, m.storeys[0]!, { ids: false });
       expect(polygons(out, "wall", "wall-south").map((p) => p.length)).toEqual([5, 4, 4]);
     });
 
     it("dashes the splayed outline of a window the cut misses", () => {
       const m = splayedCottage();
-      const living = m.storeys[0]!.openings.find((o) => o.id === "window-living")!;
+      const living = m.storeys[0]!.openings.filter(isWallOpening).find((o) => o.id === "window-living")!;
       living.sillHeight = mm(1500);
       const out = renderPlan(m, m.storeys[0]!, { ids: false });
       const group = out.match(/<g class="window" data-id="window-living" data-cut="false">([\s\S]*?)<\/g>/)![1]!;

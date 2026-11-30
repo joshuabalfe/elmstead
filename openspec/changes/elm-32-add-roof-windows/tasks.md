@@ -2,7 +2,7 @@
 
 ## 1. Narrow wall-hosted code
 
-- [ ] 1.1 Add `WallOpening`, `isWallOpening` and `isRoofWindow` to `src/shared/schema/schema.ts`
+- [x] 1.1 Add `WallOpening`, `isWallOpening` and `isRoofWindow` to `src/shared/schema/schema.ts`
       (with `RoofWindow` stubbed until 2.1). Route every `wallId` reader through `isWallOpening`:
   - `checks/model.ts`;
   - `ifc/writer.ts` and `ifc/roundtrip.ts`;
@@ -15,7 +15,7 @@
 
 ## 2. Schema and geometry
 
-- [ ] 2.1 Add `RoofWindowSchema` to the `OpeningSchema` union and export `RoofWindow`. Add schema
+- [x] 2.1 Add `RoofWindowSchema` to the `OpeningSchema` union and export `RoofWindow`. Add schema
       tests for:
   - a valid roof window;
   - one carrying a `wallId` or `sillHeight`;
@@ -25,7 +25,7 @@
 
   Run `npm run schema` and confirm that every existing model validates.
 
-- [ ] 2.2 In `kinds.ts`, give roof windows the node kind `roof window`, and add it to the `IdNode`
+- [x] 2.2 In `kinds.ts`, give roof windows the node kind `roof window`, and add it to the `IdNode`
       union in `ids.ts`. Extend the ids tests so that a roof window is walked as an opening with
       that kind. Verify typecheck.
 - [ ] 2.3 Add `roofWindowRect`, `framePoint` and `roofWindowFootprint` to

@@ -16,6 +16,7 @@ import { face, faceCrossing, mm } from "../src/backend/model/index.js";
 import { renderFloor, renderPlan } from "../src/shared/render/plan.js";
 import { C } from "../src/shared/render/style.js";
 import type { Storey } from "../src/shared/schema/schema.js";
+import { isWallOpening } from "../src/shared/schema/openings.js";
 
 type Pt = { x: number; y: number };
 
@@ -144,8 +145,8 @@ describe("Elmstead's floor structure", () => {
     const ground = elmstead.storeys.find((s) => s.id === "storey-ground");
     const first = elmstead.storeys.find((s) => s.id === "storey-first-floor");
     if (!ground || !first) throw new Error("Elmstead needs ground and first floors");
-    const door = ground.openings.find((o) => o.id === "door-front");
-    const window = first.openings.find((o) => o.id === "window-kitchen-front-first");
+    const door = ground.openings.filter(isWallOpening).find((o) => o.id === "door-front");
+    const window = first.openings.filter(isWallOpening).find((o) => o.id === "window-kitchen-front-first");
     if (!door || !window) throw new Error("Elmstead needs the front door and kitchen window");
     const doorWall = ground.walls.find((w) => w.id === door.wallId);
     const windowWall = first.walls.find((w) => w.id === window.wallId);
@@ -172,7 +173,7 @@ describe("Elmstead's floor structure", () => {
     expect(wallLength(step)).toBe(mm(1275));
     expect(step.end.x - face(wall("wall-kitchen-rear-lower-first"), "east")).toBe(mm(1100));
     expect(step.start.y - face(wall("wall-dining-left-first"), "north")).toBe(mm(1250));
-    const door = first.openings.find((o) => o.id === "door-kitchen-first");
+    const door = first.openings.filter(isWallOpening).find((o) => o.id === "door-kitchen-first");
     if (!door || door.kind !== "door") throw new Error("Elmstead has no kitchen door");
     expect(wallLength(wall("wall-kitchen-rear-first")) - (door.offsetAlongWall + door.width)).toBe(mm(50));
   });
@@ -181,7 +182,7 @@ describe("Elmstead's floor structure", () => {
     const first = elmstead.storeys.find((s) => s.id === "storey-first-floor");
     if (!first) throw new Error("Elmstead has no first floor");
     const wall = first.walls.find((w) => w.id === "wall-dining-left-first");
-    const doorway = first.openings.find((o) => o.id === "door-dining-first");
+    const doorway = first.openings.filter(isWallOpening).find((o) => o.id === "door-dining-first");
     if (!wall || !doorway) throw new Error("Elmstead needs the dining doorway and its wall");
     expect(wallLength(wall) - (doorway.offsetAlongWall + doorway.width)).toBe(mm(50));
   });
@@ -221,7 +222,7 @@ describe("Elmstead's floor structure", () => {
   it("gives the ground-floor bedroom window the owner's size and twelve panes", () => {
     const ground = elmstead.storeys.find((s) => s.id === "storey-ground");
     if (!ground) throw new Error("Elmstead has no ground floor");
-    const window = ground.openings.find((o) => o.id === "window-bedroom");
+    const window = ground.openings.filter(isWallOpening).find((o) => o.id === "window-bedroom");
     if (!window || window.kind !== "window") throw new Error("Elmstead has no bedroom window");
     expect(window.width).toBe(mm(1200));
     expect(window.sillHeight).toBe(mm(500));
@@ -237,7 +238,7 @@ describe("Elmstead's floor structure", () => {
   it("gives the rear bedroom window the owner's size and corner", () => {
     const first = elmstead.storeys.find((s) => s.id === "storey-first-floor");
     if (!first) throw new Error("Elmstead has no first floor");
-    const window = first.openings.find((o) => o.id === "window-bedroom-first");
+    const window = first.openings.filter(isWallOpening).find((o) => o.id === "window-bedroom-first");
     if (!window || window.kind !== "window") throw new Error("Elmstead has no rear bedroom window");
     expect(window.width).toBe(mm(1100));
     expect(window.height).toBe(mm(1950));
@@ -256,7 +257,7 @@ describe("Elmstead's floor structure", () => {
     const first = elmstead.storeys.find((s) => s.id === "storey-first-floor");
     if (!first) throw new Error("Elmstead has no first floor");
     const bay = (id: string) => {
-      const o = first.openings.find((opening) => opening.id === id);
+      const o = first.openings.filter(isWallOpening).find((opening) => opening.id === id);
       if (!o || o.kind !== "window") throw new Error(`Elmstead has no ${id}`);
       return o;
     };
@@ -281,8 +282,8 @@ describe("Elmstead's floor structure", () => {
   it("gives the front door a 1 m opening with a 50 mm frame", () => {
     const ground = elmstead.storeys.find((s) => s.id === "storey-ground");
     if (!ground) throw new Error("Elmstead has no ground floor");
-    const door = ground.openings.find((o) => o.id === "door-front");
-    const fanlight = ground.openings.find((o) => o.id === "window-front-fanlight");
+    const door = ground.openings.filter(isWallOpening).find((o) => o.id === "door-front");
+    const fanlight = ground.openings.filter(isWallOpening).find((o) => o.id === "window-front-fanlight");
     const component = elmstead.components?.doors.find((c) => c.id === door?.componentId);
     if (!door || !fanlight || !component) throw new Error("Elmstead needs the front door, its frame and fanlight");
     expect(door.width).toBe(mm(1000));
@@ -359,7 +360,7 @@ describe("Elmstead's floor structure", () => {
     const screen = wall("wall-lobby-screen");
     const spine = wall("wall-stair-spine");
     const living = wall("wall-living-bedroom");
-    const door = ground.openings.find((o) => o.id === "door-lobby");
+    const door = ground.openings.filter(isWallOpening).find((o) => o.id === "door-lobby");
     if (!door) throw new Error("Elmstead has no lobby doorway");
     const along = (p: Pt): number => {
       const d = wallDirection(screen);
@@ -461,13 +462,14 @@ describe("Elmstead's stair", () => {
 describe("Elmstead's main half landing window", () => {
   it("has the owner's 1.2 × 2.1 m window, 450 mm off the landing, in the extension's rear wall, framed like the bedroom window", () => {
     const half = elmstead.storeys.find((s) => s.id === "storey-main-half-landing")!;
-    const win = half.openings.find((o) => o.id === "window-main-half-landing");
+    const win = half.openings.filter(isWallOpening).find((o) => o.id === "window-main-half-landing");
     expect(win?.wallId).toBe("wall-extension-rear-main-half-landing");
     expect([win!.width, win!.height, win!.sillHeight]).toEqual([mm(1200), mm(2100), mm(450)]); // owner
     // owner: the same frame as the first-floor bedroom window
     const bedroom = elmstead.storeys
       .find((s) => s.id === "storey-first-floor")!
-      .openings.find((o) => o.id === "window-bedroom-first");
+      .openings.filter(isWallOpening)
+      .find((o) => o.id === "window-bedroom-first");
     expect(win!.componentId).toBe(bedroom!.componentId);
   });
 });

@@ -112,6 +112,28 @@ describe("idNodes places", () => {
     const ids = idNodes(m).map((n) => n.element.id);
     expect(ids.indexOf("roof-plane-front")).toBe(ids.indexOf("roof-main") + 1);
   });
+
+  it("walks a roof window as an opening, with the roof window kind and a place", () => {
+    const m = model(twoStorey);
+    const first = m.storeys[1]!;
+    first.openings.push(
+      BuildingModelSchema.shape.storeys.element.shape.openings.element.parse({
+        kind: "roofWindow",
+        id: "roof-window-a",
+        roofPlaneId: "roof-plane-front",
+        offsetAlongEaves: 100,
+        offsetUpSlope: 100,
+        width: 500,
+        height: 500,
+      }),
+    );
+    const node = idNodes(m).find((n) => n.element.id === "roof-window-a")!;
+    expect([node.kind, "storey" in node ? node.storey : "-", "place" in node]).toEqual([
+      "roof window",
+      "storey-first",
+      true,
+    ]);
+  });
 });
 
 describe("furnishings in the id walk", () => {

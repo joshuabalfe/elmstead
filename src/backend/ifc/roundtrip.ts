@@ -14,6 +14,7 @@ import { railingGeometry } from "../../shared/geometry/railing.js";
 import { flightProfileArea, stairLevels, winderFan } from "../../shared/geometry/stair.js";
 import { wallSideArea } from "../../shared/geometry/wall.js";
 import { GLAZING_BAR_DEPTH, PANEL_THICKNESS, windowDivision, type Rect } from "../../shared/geometry/window.js";
+import { isWallOpening } from "../../shared/schema/openings.js";
 import type { BuildingModel, Storey } from "../../shared/schema/schema.js";
 
 /** Relative tolerance on volumes; triangulation of boxes is exact, so this only absorbs float noise. */
@@ -103,6 +104,7 @@ function wallVolumes(s: Storey): ExpectedVolume[] {
   return s.walls.map((w) => {
     // Each opening's plan area within the wall: a splayed reveal adds a triangle at each jamb.
     const cut = s.openings
+      .filter(isWallOpening)
       .filter((o) => o.wallId === w.id)
       .reduce((sum, o) => sum + (o.width + revealSplay(w, o) / 2) * w.thickness * o.height, 0);
     return { id: w.id, volume: wallSideArea(w) * w.thickness - cut, what: "wall (after opening cuts)" };
@@ -115,7 +117,7 @@ function openingVolumes(model: BuildingModel, s: Storey): ExpectedVolume[] {
   const doorDesigns = new Map((model.components?.doors ?? []).map((c) => [c.id, c]));
   const windowDesigns = new Map((model.components?.windows ?? []).map((c) => [c.id, c]));
   const out: ExpectedVolume[] = [];
-  for (const o of s.openings) {
+  for (const o of s.openings.filter(isWallOpening)) {
     if (o.kind === "door") {
       if (o.doorway) continue;
       const { leaf, frame } = doorDivision(o, o.componentId ? doorDesigns.get(o.componentId) : undefined);

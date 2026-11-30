@@ -16,7 +16,8 @@ import { chromium, type Browser } from "playwright";
 import { createServer } from "vite";
 import { faceOffsets, wallHeight, wallPoint } from "../src/shared/geometry/wall.js";
 import { PROJECT_ROOT } from "../src/backend/root.js";
-import type { BuildingModel } from "../src/shared/schema/schema.js";
+import { isWallOpening } from "../src/shared/schema/openings.js";
+import type { BuildingModel, WallOpening } from "../src/shared/schema/schema.js";
 import { readFileSync } from "node:fs";
 
 const args = process.argv.slice(2);
@@ -49,17 +50,19 @@ function views(m: BuildingModel): { name: string; query: string }[] {
     list.push({ name, query: `&storeys=${storey.id}&camera=${[...eye, ...at].map((n) => n.toFixed(3)).join(",")}` });
   };
   const wallOf = (id: string) => storey.walls.find((w) => w.id === id);
-  const mid = (o: (typeof storey.openings)[number]) => {
+  const mid = (o: WallOpening) => {
     const w = wallOf(o.wallId)!;
     const { left, right } = faceOffsets(w);
     return { w, p: wallPoint(w, o.offsetAlongWall + o.width / 2, (left + right) / 2) };
   };
-  const window = storey.openings.find((o) => o.kind === "window" && wallOf(o.wallId) && !wallOf(o.wallId)!.profile);
+  const window = storey.openings
+    .filter(isWallOpening)
+    .find((o) => o.kind === "window" && wallOf(o.wallId) && !wallOf(o.wallId)!.profile);
   if (window) {
     const { w, p } = mid(window);
     look("close-window", scene(p, storey.elevation + wallHeight(w)), 2.2);
   }
-  const door = storey.openings.find((o) => o.kind === "door" && !o.doorway && wallOf(o.wallId));
+  const door = storey.openings.filter(isWallOpening).find((o) => o.kind === "door" && !o.doorway && wallOf(o.wallId));
   if (door) {
     const { p } = mid(door);
     look("close-door-swing", scene(p, storey.elevation), 2.4);

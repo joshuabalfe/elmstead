@@ -27,10 +27,12 @@ import {
   type Reveal,
 } from "../src/backend/model/index.js";
 import { BuildingModelSchema, type BuildingModel } from "../src/shared/schema/schema.js";
+import { isWallOpening } from "../src/shared/schema/openings.js";
 
 const model = (source: unknown = cottage): BuildingModel =>
   BuildingModelSchema.parse(JSON.parse(JSON.stringify(source)));
-const opening = (m: BuildingModel, id: string) => m.storeys[0]!.openings.find((o) => o.id === id)!;
+const opening = (m: BuildingModel, id: string) =>
+  m.storeys[0]!.openings.filter(isWallOpening).find((o) => o.id === id)!;
 const wall = (m: BuildingModel, id: string) => m.storeys[0]!.walls.find((w) => w.id === id)!;
 
 describe("checkComponents", () => {

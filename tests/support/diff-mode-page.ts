@@ -15,6 +15,7 @@ import { loadModel } from "../../src/backend/cli/load.js";
 import { writeIfc } from "../../src/backend/ifc/writer.js";
 import { addTo, mm, pt, remove, revise, wall } from "../../src/backend/model/index.js";
 import type { BuildingModel } from "../../src/shared/schema/schema.js";
+import { isWallOpening } from "../../src/shared/schema/openings.js";
 
 declare global {
   interface Window {
@@ -206,7 +207,9 @@ export function useDiffMode() {
     // The two-storey fixture: an upper-floor wall removed, a ground-floor wall added.
     const two = await model("tests/fixtures/two-storey");
     await publish(TWO, two);
-    const upperWall = two.storeys[1]!.walls.find((w) => !two.storeys[1]!.openings.some((o) => o.wallId === w.id))!;
+    const upperWall = two.storeys[1]!.walls.find(
+      (w) => !two.storeys[1]!.openings.some((o) => isWallOpening(o) && o.wallId === w.id),
+    )!;
     const shed = wall("wall-shed", pt(mm(-2000), mm(0)), pt(mm(-2000), mm(2000)), {
       thickness: mm(200),
       height: mm(2400),

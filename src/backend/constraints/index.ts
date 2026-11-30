@@ -2,7 +2,7 @@
  * Helpers for writing a model's constraints file. Each takes an id or the model object itself and
  * builds a plain value of the constraints schema.
  */
-import type { Opening, Room, Storey, Wall } from "../../shared/schema/schema.js";
+import type { Room, Storey, Wall, WallOpening } from "../../shared/schema/schema.js";
 import type { Constraint, ConstraintGroup, Face, Point } from "../../shared/constraints/schema.js";
 
 export * from "../../shared/constraints/schema.js";
@@ -30,7 +30,7 @@ export const wallEnd = (wall: Ref<Wall>, end: "start" | "end", face?: Face): Poi
 });
 
 /** An opening's start jamb (nearest the wall start), end jamb or centre: on the wall line, or on `face`. */
-export const jamb = (opening: Ref<Opening>, at: "start" | "end" | "centre", face?: Face): Point => ({
+export const jamb = (opening: Ref<WallOpening>, at: "start" | "end" | "centre", face?: Face): Point => ({
   opening: idOf(opening),
   at,
   ...(face ? { face } : {}),
