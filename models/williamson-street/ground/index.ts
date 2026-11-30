@@ -1,7 +1,8 @@
-/** Ground floor: living and dining rooms, hall and stair, and the kitchen in the rear outrigger. */
+/** Ground floor: living and dining rooms, hall and stair, and the kitchen in the rear outrigger under its lean-to roof (./roof.ts). */
 import { mm, pt, type Storey } from "../../../src/backend/model/index.js";
 import { frontOut, groundElevation, groundSlabT, kitchenOut, kitchenSouthOut, northOut } from "../shared.js";
 import { openings } from "./openings.js";
+import { roofs } from "./roof.js";
 import { rooms } from "./rooms.js";
 import { mainStair } from "./stair.js";
 import { walls } from "./walls.js";
@@ -30,4 +31,5 @@ export const groundStorey = (first: Storey): Storey => ({
   ],
   rooms,
   stairs: [mainStair(first)],
+  roofs,
 });

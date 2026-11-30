@@ -22,6 +22,7 @@ import {
   rearT,
   southIn,
 } from "../shared.js";
+import { kitchenEavesHeight, kitchenTopAt, kitchenUndersideAt } from "./roof.js";
 
 const h = ceilingH;
 const ext = (id: string, start: Point, end: Point, thickness: Mm) =>
@@ -43,8 +44,22 @@ export const partyNorth = ext("wall-party-north", pt(frontOut, northOut), pt(mm(
 export const rear = ext("wall-rear", pt(mm(0), northIn), pt(mm(0), southIn), rearT);
 
 // Kitchen outrigger: the party wall carries on along the north side; the rear and south walls face the yard.
-export const kitchenNorth = ext("wall-kitchen-north", pt(mm(0), northOut), pt(kitchenOut, northOut), partyT);
-export const kitchenRear = ext("wall-kitchen-rear", pt(kitchenOut, northIn), pt(kitchenOut, kitchenSouthOut), kitchenT);
+// Its lean-to roof (./roof.ts) falls from the north wall to the south wall, so the north wall rises
+// beside the roof's high edge, flush with its top surface; the rear (west) wall's top follows the
+// slope's underside; and the south wall is the eaves, at ceiling height.
+export const kitchenNorth = wall("wall-kitchen-north", pt(mm(0), northOut), pt(kitchenOut, northOut), {
+  thickness: partyT,
+  height: kitchenTopAt(northIn),
+  justification: "left",
+});
+export const kitchenRear = wall("wall-kitchen-rear", pt(kitchenOut, northIn), pt(kitchenOut, kitchenSouthOut), {
+  thickness: kitchenT,
+  profile: [
+    { along: mm(0), up: kitchenUndersideAt(northIn) },
+    { along: sub(northIn, kitchenSouthOut), up: kitchenEavesHeight },
+  ],
+  justification: "left",
+});
 export const kitchenSouth = ext(
   "wall-kitchen-south",
   pt(kitchenOut, kitchenSouthOut),

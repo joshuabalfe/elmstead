@@ -1,5 +1,6 @@
 /**
- * First floor: three bedrooms, bathroom and landing over the main house.
+ * First floor: three bedrooms, bathroom and landing over the main house, with the main roof over
+ * them (./roof.ts).
  *
  * The floor is three slab pieces around the stairwell, because a slab outline is a simple polygon:
  * the main floor, and two bands over the rear and north party walls where the well meets them, so
@@ -17,6 +18,7 @@ import {
   stairTopX,
 } from "../shared.js";
 import { openings } from "./openings.js";
+import { roofs } from "./roof.js";
 import { rooms } from "./rooms.js";
 import { walls } from "./walls.js";
 
@@ -58,4 +60,5 @@ export const first: Storey = {
   ],
   rooms,
   stairs: [],
+  roofs,
 };

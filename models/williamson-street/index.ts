@@ -6,8 +6,8 @@
  *
  *   shared.ts     outline, wall thicknesses, floor levels, stair dimensions
  *   components.ts door and window designs
- *   ground/       living and dining rooms, hall, stair, kitchen
- *   first/        bedrooms 1–3, bathroom with airing cupboard, landing
+ *   ground/       living and dining rooms, hall, stair, kitchen and its lean-to roof
+ *   first/        bedrooms 1–3, bathroom with airing cupboard, landing, and the main roof
  *
  *          plan north (party wall, neighbour)
  *   +--------+---------------+-------------------+
@@ -17,8 +17,8 @@
  *            +-------------------------------------+
  *          plan south (party wall, neighbour)
  *
- * Out of scope: the roof, chimneys and the bathroom skylight (no roof type yet), the front step,
- * the rear yard and garden, the shed, fireplaces and chimney breasts, and the arch's round head.
+ * Out of scope: the bathroom's roof window (no roof window type yet), chimneys, the front step, the rear yard and garden,
+ * the shed, fireplaces and chimney breasts, and the arch's round head.
  */
 import { defineBuilding, deg } from "../../src/backend/model/index.js";
 import { components } from "./components.js";

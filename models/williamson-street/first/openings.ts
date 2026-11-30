@@ -1,6 +1,6 @@
 /**
  * First floor doors and windows. Positions traced from the floorplan (PROVISIONAL); sizes and sill
- * heights are ESTIMATES. The bathroom's skylight is in the roof, which the schema cannot model yet.
+ * heights are ESTIMATES.
  */
 import { centredOn, door, mid, mm, sub, window, type Opening } from "../../../src/backend/model/index.js";
 import { internalDoor, upvcWindow } from "../components.js";
@@ -9,6 +9,8 @@ import { bathFront, bed1Bed3Y, bed2Lower, cross, cupboardSouth, front, rear } fr
 
 const bedDoor = { width: mm(686), height: mm(1980) }; // 2'3" × 6'6"
 const sash = { width: mm(900), height: mm(1300), sillHeight: mm(800) };
+/** ESTIMATE: the rear windows sit just under the lower rear eaves (photos 11 and 13), so they are shorter. */
+const rearSash = { width: mm(900), height: mm(1200), sillHeight: mm(700) };
 const along = (startY: number, y: number) => mm(y - startY); // offset along a wall running plan north
 
 export const openings: Opening[] = [
@@ -16,11 +18,12 @@ export const openings: Opening[] = [
   window("window-bed1", front, centredOn(front, mid(southIn, mm(bed1Bed3Y - 50)), sash.width), upvcWindow, sash),
   window("window-bed3", front, centredOn(front, mid(mm(bed1Bed3Y + 50), northIn), sash.width), upvcWindow, sash),
 
-  // Rear: bedroom 2's window, to the north of the room's middle as traced, and the landing window over the stair.
-  window("window-bed2", rear, centredOn(rear, mm(1740), sash.width), upvcWindow, sash),
+  // Rear: bedroom 2's window, to the north of the room's middle as traced, and the landing window
+  // over the stair. Both stop 100 mm under the rear wall's top, the lower eaves (./roof.ts).
+  window("window-bed2", rear, centredOn(rear, mm(1740), rearSash.width), upvcWindow, rearSash),
   window("window-landing", rear, centredOn(rear, mid(stairSouthY, northIn), mm(800)), upvcWindow, {
     width: mm(800),
-    height: mm(1100),
+    height: mm(1000),
     sillHeight: mm(900),
   }),
 

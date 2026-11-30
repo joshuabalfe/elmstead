@@ -4,6 +4,7 @@
  * Positions traced from the floorplan, room sizes from the listing: PROVISIONAL.
  */
 import { add, mm, pt, sub, wall, type Mm, type Point } from "../../../src/backend/model/index.js";
+import { rearCeilingX, rearEavesHeight, rearUndersideAt, ridgeHeight, ridgeX } from "./roof.js";
 import {
   ceilingH,
   crossX,
@@ -52,10 +53,49 @@ export const cupboardWestX = sub(bathFrontWest, add(cupboardD, half(cupboardT)))
 export const cupboardSouthY = sub(bathNorthSouth, add(cupboardW, half(cupboardT)));
 
 // ── External walls ──────────────────────────────────────────────────────────────────────────
-export const partySouth = ext("wall-first-party-south", pt(mm(0), mm(0)), pt(frontOut, mm(0)), partyT);
+/**
+ * The party walls are the roof's gable ends: their top edge follows its underside, from the rear
+ * wall's lower eaves up to the ridge, nearer the front, and down to the front wall at ceiling height
+ * (./roof.ts). The south wall runs rear to front and the north wall front to rear, so their profiles
+ * are mirrored.
+ */
+const rearToFront = [
+  { along: mm(0), up: rearEavesHeight },
+  { along: ridgeX, up: ridgeHeight },
+  { along: frontOut, up: h },
+];
+const frontToRear = [
+  { along: mm(0), up: h },
+  { along: sub(frontOut, ridgeX), up: ridgeHeight },
+  { along: frontOut, up: rearEavesHeight },
+];
+const party = (id: string, start: Point, end: Point, profile: typeof rearToFront) =>
+  wall(id, start, end, { thickness: partyT, profile, justification: "left" });
+export const partySouth = party("wall-first-party-south", pt(mm(0), mm(0)), pt(frontOut, mm(0)), rearToFront);
 export const front = ext("wall-first-front", pt(frontOut, southIn), pt(frontOut, northIn), frontT);
-export const partyNorth = ext("wall-first-party-north", pt(frontOut, northOut), pt(mm(0), northOut), partyT);
-export const rear = ext("wall-first-rear", pt(mm(0), northIn), pt(mm(0), southIn), rearT);
+export const partyNorth = party("wall-first-party-north", pt(frontOut, northOut), pt(mm(0), northOut), frontToRear);
+/** The rear wall stops at the rear slope's lower eaves (./roof.ts). */
+export const rear = wall("wall-first-rear", pt(mm(0), northIn), pt(mm(0), southIn), {
+  thickness: rearT,
+  height: rearEavesHeight,
+  justification: "left",
+});
+
+/**
+ * A partition running plan east from the rear wall's inner face, under the rear slope: its top
+ * follows the slope's underside until that reaches the ceiling height, then stays level.
+ */
+const underRearSlope = (id: string, start: Point, end: Point) => {
+  const length = end.x - start.x;
+  // Rounded up, so the wall reaches the ceiling height only where the slope is already above it.
+  const flatFrom = Math.max(0, Math.min(length, Math.ceil(rearCeilingX - start.x)));
+  const profile = [
+    { along: mm(0), up: rearUndersideAt(start.x) },
+    ...(flatFrom > 0 && flatFrom < length ? [{ along: mm(flatFrom), up: h }] : []),
+    { along: mm(length), up: flatFrom < length ? h : rearUndersideAt(end.x) },
+  ];
+  return wall(id, start, end, { thickness: partT, profile });
+};
 
 // ── Internal walls ──────────────────────────────────────────────────────────────────────────
 /** Front bedrooms / landing and rear rooms, the full width. */
@@ -63,7 +103,7 @@ export const cross = part("wall-first-cross", pt(crossX, southIn), pt(crossX, no
 const crossEast = add(crossX, half(partT));
 export const bed1Bed3 = part("wall-first-bed1-bed3", pt(crossEast, bed1Bed3Y), pt(frontIn, bed1Bed3Y));
 /** Bedroom 2 / bathroom, from the rear wall to the bathroom's front wall. */
-export const bed2Bath = part("wall-first-bed2-bath", pt(rearIn, bed2WallY), pt(bathFrontWest, bed2WallY));
+export const bed2Bath = underRearSlope("wall-first-bed2-bath", pt(rearIn, bed2WallY), pt(bathFrontWest, bed2WallY));
 /** Bathroom front wall, onto the landing; it also closes bedroom 2's recess. */
 export const bathFront = part(
   "wall-first-bath-front",
@@ -71,7 +111,7 @@ export const bathFront = part(
   pt(bathFrontX, add(bathNorthY, half(partT))),
 );
 /** Bathroom / stairwell, from the rear wall to the bathroom's front wall. */
-export const bathNorth = part("wall-first-bath-north", pt(rearIn, bathNorthY), pt(bathFrontWest, bathNorthY));
+export const bathNorth = underRearSlope("wall-first-bath-north", pt(rearIn, bathNorthY), pt(bathFrontWest, bathNorthY));
 /** Bedroom 2 / landing, from the recess to the cross wall: holds bedroom 2's door. */
 export const bed2Lower = part("wall-first-bed2-landing", pt(bathFrontEast, bed2LowerY), pt(crossWest, bed2LowerY));
 /** Airing cupboard: two stud walls in the bathroom's front-north corner. */
