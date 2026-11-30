@@ -79,8 +79,12 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
   const sweepPlanes: THREE.Plane[] = [sweepPlane];
   ctx.renderer.three.clippingPlanes = sweepPlanes;
 
-  /** Each storey's items, read once per loaded model so a sweep need not walk the model again. */
-  let itemCache: { modelId: string; byStorey: Map<string, number[]> } | null = null;
+  /**
+   * Each storey's items, read once per loaded model so a sweep need not walk the model again, and the
+   * roof planes' items apart: they belong to their storey only while Show Roof is on.
+   */
+  let itemCache: { modelId: string; byStorey: Map<string, number[]>; roofsByStorey: Map<string, number[]> } | null =
+    null;
 
   /** The storeys last fully shown; null until the first model's storeys have been applied. */
   let settledStoreys: Set<string> | null = null;
@@ -131,23 +135,38 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
     }
   }
 
-  /** The items each storey owns, from the model JSON: the IFC is the geometry, the JSON the authority. */
+  /**
+   * The items each storey owns, from the model JSON: the IFC is the geometry, the JSON the authority.
+   * With Show Roof off a storey owns no roof planes, so neither a choice nor a sweep shows them; they
+   * stay hidden (see `apply`).
+   */
   async function storeyItemsOf(model: FragmentsModel): Promise<Map<string, number[]>> {
-    if (itemCache?.modelId === model.modelId) return itemCache.byStorey;
+    const { byStorey, roofsByStorey } = await itemsOf(model);
+    if (!ctx.viewState().roof) return byStorey;
+    const all = new Map(byStorey);
+    for (const [storey, ids] of roofsByStorey) all.set(storey, [...(all.get(storey) ?? []), ...ids]);
+    return all;
+  }
+
+  async function itemsOf(model: FragmentsModel) {
+    if (itemCache?.modelId === model.modelId) return itemCache;
     const byStorey = new Map<string, number[]>();
+    const roofsByStorey = new Map<string, number[]>();
     const json = ctx.modelJson();
-    if (!json) return byStorey;
+    if (!json) return { byStorey, roofsByStorey };
     const owner = ctx.storeyIndex(json);
+    const planes = new Set(json.storeys.flatMap((s) => (s.roofs ?? []).flatMap((r) => r.planes.map((p) => p.id))));
     // Fragments' spatial tree does not surface every storey, so map items by their Tag (elements) or
     // Name (spaces, whose Tag the writer leaves empty) instead of walking it.
     for (const [localId, item] of await model.getItems()) {
       const key = (item.data.Tag?.value ?? item.data.Name?.value) as string | undefined;
       const storey = key ? owner.get(key) : undefined;
       if (!storey) continue;
-      byStorey.set(storey, [...(byStorey.get(storey) ?? []), localId]);
+      const into = planes.has(key!) ? roofsByStorey : byStorey;
+      into.set(storey, [...(into.get(storey) ?? []), localId]);
     }
-    itemCache = { modelId: model.modelId, byStorey };
-    return byStorey;
+    itemCache = { modelId: model.modelId, byStorey, roofsByStorey };
+    return itemCache;
   }
 
   /** Finish a floor change at once: every transitioning storey at its target, the plane parked. */
@@ -344,6 +363,8 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
     if (!sweepNow) {
       await finish();
       for (const [storey, ids] of await storeyItemsOf(model)) await model.setVisible(ids, ctx.isShown(storey));
+      if (!ctx.viewState().roof)
+        for (const ids of (await itemsOf(model)).roofsByStorey.values()) await model.setVisible(ids, false);
       for (const [id, groups] of ctx.storeyLayers()) for (const g of groups) g.visible = ctx.isShown(id);
       await ctx.setDressingStoreyVisibility();
       settledStoreys = target;

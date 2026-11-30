@@ -29,7 +29,7 @@ import type { SceneContext } from "./context.js";
 import { createDresser, type Dresser } from "./dress.js";
 import { createMeasureTool, type MeasureTool } from "./measure.js";
 import { createStoreyMotion, type StoreyMotion } from "./storey-motion.js";
-import { createStyle, type StairMesh, type Style } from "./style.js";
+import { createStyle, presentationOf, type StairMesh, type Style } from "./style.js";
 import { createWalkMode, type WalkMode } from "./walk.js";
 import { createIdentify, type Identify } from "./identify.js";
 import { createDiffMode, type DiffMode } from "./diff-mode.js";
@@ -61,6 +61,8 @@ export interface ViewerApi {
   toggleLabels(): void;
   setConstraints(on: boolean): void;
   toggleConstraints(): void;
+  setRoof(on: boolean): Promise<void>;
+  toggleRoof(): Promise<void>;
   setIds(on: boolean): void;
   toggleIds(): void;
   setMeasuring(on: boolean): void;
@@ -146,8 +148,17 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
   /** The loaded Fragments model, so a storey choice can update it without a reload. */
   let currentModel: FragmentsModel | null = null;
 
-  /** The two view toggles, from `?diff=1` and `?xray=1`: Diff (revisions only) and Transparency. */
-  const viewState = { diff: params.get("diff") === "1", xray: params.get("xray") === "1" };
+  /**
+   * The view toggles, from `?diff=1`, `?xray=1` and `?roof=0|1`: Diff (revisions only), Transparency
+   * and Show Roof. Show Roof's default follows the presentation: off in plan style, so the top view
+   * reads as the topmost storey's plan, and on in IFC style, so the snapshots show the roof.
+   */
+  const roofByDefault = presentationOf(params, snapshot) === "ifc";
+  const viewState = {
+    diff: params.get("diff") === "1",
+    xray: params.get("xray") === "1",
+    roof: params.get("roof") === "1" || (params.get("roof") !== "0" && roofByDefault),
+  };
   const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   window.__elmsteadNote = "";
   let loadEpoch = 0;
@@ -323,6 +334,7 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
   function populateStoreySelector(model: BuildingModel | null) {
     const ordered = model ? storeysLowestFirst(model) : [];
     const options = ordered.map((s) => ({ value: s.id, text: s.name }));
+    store.set({ roof: viewState.roof, roofDisabled: !ordered.some((s) => (s.roofs ?? []).length > 0) });
     const shown = new Set(shownStoreys ?? ordered.map((s) => s.id));
     const storeyIndex = Math.max(
       ordered.reduce((found, s, i) => (shown.has(s.id) ? i : found), -1),
@@ -390,6 +402,7 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
         ...s.slabs.flatMap((sl) => sl.outline),
         ...s.rooms.flatMap((r) => r.outline),
         ...(s.railings ?? []).flatMap((r) => [r.start, r.end]),
+        ...(s.roofs ?? []).flatMap((r) => r.planes.flatMap((p) => p.outline)),
       ]);
     if (!pts.length) return box;
     const xs = pts.map((p) => p.x);
@@ -782,6 +795,22 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     setConstraints(!labels.constraintsVisible());
   }
 
+  /**
+   * Show or hide every roof plane, without moving the camera. A roof still hides with its storey. The
+   * URL records the choice only where it differs from the presentation's default.
+   */
+  async function setRoof(on: boolean) {
+    viewState.roof = on;
+    if (on === roofByDefault) params.delete("roof");
+    else params.set("roof", on ? "1" : "0");
+    history.replaceState(null, "", `?${params}`);
+    store.set({ roof: on });
+    if (currentModel) await storeyMotion.apply(currentModel);
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => (window.__elmsteadRoofChanges = (window.__elmsteadRoofChanges ?? 0) + 1)),
+    );
+  }
+
   /** Name the compass snaps, the flat elevations and Top. */
   function publishViewLabels() {
     const views = ["n", "w", "e", "s", "front", "back", "left", "right", "top"] as const;
@@ -1032,6 +1061,8 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     toggleLabels,
     setConstraints,
     toggleConstraints,
+    setRoof,
+    toggleRoof: () => setRoof(!viewState.roof),
     setIds: identify.setIdentifying,
     toggleIds: () => identify.setIdentifying(!identify.isIdentifying()),
     setMeasuring: measure.setMeasuring,

@@ -6,7 +6,7 @@ import polygonClipping, { type MultiPolygon, type Polygon } from "polygon-clippi
 import type { DiffStatus, ModelDiff } from "../../shared/diff/index.js";
 import type { Overlay } from "../../shared/render/plan.js";
 import type { Node } from "../../shared/render/svg.js";
-import type { Point, Storey } from "../../shared/schema/schema.js";
+import type { BuildingModel, Point, Storey } from "../../shared/schema/schema.js";
 
 /**
  * Each status's colours: `fill` for an element, `accent` for its outline and plan wall pieces, and
@@ -23,13 +23,29 @@ export const DIFF_COLOURS: Record<DiffStatus, { fill: string; accent: string; fl
 /** Each listed element's status, for the categories shown (the changes panel can hide each). */
 export type StatusById = Map<string, DiffStatus>;
 
+/**
+ * Each listed element's status by id, which the viewer matches against IFC Tags. A roof is compared
+ * as a whole, but its IfcRoof has no geometry, so with `models` given each of its planes takes the
+ * roof's status too: the revision's planes for an added or changed roof, the base's for a removed one
+ * (drawn as ghosts). A stair's segments have the same gap; giving them their stair's status is a
+ * follow-up.
+ */
 export function statusById(
   diff: ModelDiff,
   shown: Record<DiffStatus, boolean> = { added: true, changed: true, removed: true },
+  models?: { base: BuildingModel; revision: BuildingModel },
 ): StatusById {
   const out: StatusById = new Map();
-  for (const status of ["added", "changed", "removed"] as const)
-    if (shown[status]) for (const e of diff[status]) out.set(e.id, status);
+  for (const status of ["added", "changed", "removed"] as const) {
+    if (!shown[status]) continue;
+    const from = status === "removed" ? models?.base : models?.revision;
+    for (const e of diff[status]) {
+      out.set(e.id, status);
+      if (e.kind !== "roof" || !from) continue;
+      const roof = from.storeys.flatMap((s) => s.roofs ?? []).find((r) => r.id === e.id);
+      for (const plane of roof?.planes ?? []) out.set(plane.id, status);
+    }
+  }
   return out;
 }
 

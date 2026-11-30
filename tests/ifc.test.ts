@@ -7,7 +7,7 @@ import cottage from "../models/examples/example-cottage/index.js";
 import elmstead from "../models/elmstead/index.js";
 import twoStorey from "./fixtures/two-storey/index.js";
 import winderStair from "./fixtures/winder-stair/index.js";
-import { deg, m, mm, pt, railing, roof, roofPlane, wall as makeWall } from "../src/backend/model/index.js";
+import { m, mm, pt, railing, wall as makeWall } from "../src/backend/model/index.js";
 import { ifcGuid } from "../src/backend/ifc/guid.js";
 import { STYLES } from "../src/shared/ifc/styles.js";
 import { railingGeometry } from "../src/shared/geometry/railing.js";
@@ -17,6 +17,7 @@ import { validateIfc } from "../src/backend/ifc/validate.js";
 import { writeIfc } from "../src/backend/ifc/writer.js";
 import { BuildingModelSchema, type BuildingModel } from "../src/shared/schema/schema.js";
 import { splayedCottage } from "./support/reveal.js";
+import { roofedCottage } from "./support/roof.js";
 
 const model = BuildingModelSchema.parse(JSON.parse(JSON.stringify(cottage)));
 const text = async (m: BuildingModel) => new TextDecoder().decode(await writeIfc(m, { fileName: "t.ifc" }));
@@ -599,51 +600,6 @@ describe("a railing in IFC", () => {
       expect(geom.get(r.id)!.volume).toBeCloseTo(railingGeometry(r).volume, 0);
   });
 });
-
-/** A cottage with roofs on its ground storey: a gable, a mono-pitch and a flat roof, side by side. */
-export const roofedCottage = (): BuildingModel => {
-  const base = BuildingModelSchema.parse(JSON.parse(JSON.stringify(cottage)));
-  const rect = (x0: number, x1: number, y0: number, y1: number) => [
-    pt(mm(x0), mm(y0)),
-    pt(mm(x1), mm(y0)),
-    pt(mm(x1), mm(y1)),
-    pt(mm(x0), mm(y1)),
-  ];
-  const pitch = deg(35);
-  base.storeys[0]!.roofs = [
-    roof("roof-gable", [
-      roofPlane("roof-gable-front", rect(0, 4000, 0, 6000), {
-        eaves: { start: pt(mm(0), mm(6000)), end: pt(mm(0), mm(0)) },
-        eavesHeight: mm(2500),
-        pitch,
-        thickness: mm(200),
-      }),
-      roofPlane("roof-gable-rear", rect(4000, 8000, 0, 6000), {
-        eaves: { start: pt(mm(8000), mm(0)), end: pt(mm(8000), mm(6000)) },
-        eavesHeight: mm(2500),
-        pitch,
-        thickness: mm(200),
-      }),
-    ]),
-    roof("roof-mono", [
-      roofPlane("roof-mono-plane", rect(9000, 12000, 0, 3000), {
-        eaves: { start: pt(mm(9000), mm(0)), end: pt(mm(12000), mm(0)) },
-        eavesHeight: mm(2400),
-        pitch: deg(15),
-        thickness: mm(150),
-      }),
-    ]),
-    roof("roof-flat", [
-      roofPlane("roof-flat-plane", rect(9000, 12000, 4000, 6000), {
-        eaves: { start: pt(mm(9000), mm(4000)), end: pt(mm(12000), mm(4000)) },
-        eavesHeight: mm(2700),
-        pitch: deg(0),
-        thickness: mm(200),
-      }),
-    ]),
-  ];
-  return base;
-};
 
 describe("a roof in IFC", () => {
   const roofModel = roofedCottage();

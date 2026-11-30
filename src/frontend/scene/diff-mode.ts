@@ -106,7 +106,7 @@ export function createDiffMode(ctx: SceneContext): DiffMode {
         note = ` · Diff needs ${baseName} built`;
       } else {
         const diff = diffModels(base, json);
-        shown = { baseName, base, diff, status: statusById(diff, categories) };
+        shown = { baseName, base, diff, status: statusById(diff, categories, { base, revision: json }) };
       }
     }
     window.__elmsteadDiff = shown

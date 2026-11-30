@@ -94,11 +94,11 @@
 
 ## 4. Plans and viewer
 
-- [ ] 4.1 Add a plan test that a storey with a roof overhanging everything renders byte-identically
+- [x] 4.1 Add a plan test that a storey with a roof overhanging everything renders byte-identically
       to the same storey without it, with and without `--ids`, and with no `roof` group. The plan code
       should need no change. If it does, keep `roofs` out of `renderPlan` and the shared overlay
       renderers.
-- [ ] 4.2 Update the viewer:
+- [x] 4.2 Update the viewer:
   - `styleOf` recognises `roof` once `STYLES.roof` exists. Confirm that the plan-style patch in
     `src/frontend/scene/style.ts` (which patches only `wall`, `slab` and `ground`) leaves it alone;
   - storey ownership comes from `idNodes` through `storeyIndex` in `engine.ts`, with no new code.
@@ -109,7 +109,7 @@
     kind table's children. Add a browser test with a revision that changes a roof's pitch, checking
     that its planes are drawn in the changed colour, and one that removes a roof, checking that
     its planes are drawn as ghosts.
-- [ ] 4.3 Add the **Show Roof** switch:
+- [x] 4.3 Add the **Show Roof** switch:
   - a `roof` flag in `src/frontend/state/store.ts`;
   - a toolbar switch, disabled when the model has no roofs;
   - `?roof=0|1` parsing and writing;

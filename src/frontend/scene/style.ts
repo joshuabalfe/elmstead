@@ -30,12 +30,16 @@ export interface Style {
   applyStairPresentation(meshes: readonly StairMesh[]): void;
 }
 
-type Presentation = "ifc" | "plan";
+export type Presentation = "ifc" | "plan";
+
+/** The presentation: `?style=ifc|plan` if given, otherwise the IFC's own colours in snapshots and plan style interactively. */
+export function presentationOf(params: URLSearchParams, snapshot: boolean): Presentation {
+  const styleParam = params.get("style");
+  return styleParam === "ifc" || styleParam === "plan" ? styleParam : snapshot ? "ifc" : "plan";
+}
 
 export function createStyle(ctx: SceneContext, grid: THREE.Object3D): Style {
-  const styleParam = ctx.params.get("style"); // ?style=ifc|plan overrides the default
-  const style: Presentation =
-    styleParam === "ifc" || styleParam === "plan" ? styleParam : ctx.snapshot ? "ifc" : "plan";
+  const style = presentationOf(ctx.params, ctx.snapshot);
 
   /** Which of the IFC's presentation colours (src/shared/ifc/styles.ts) a material carries, if any. */
   const styleOf = (material: THREE.MeshLambertMaterial): keyof typeof STYLES | undefined =>

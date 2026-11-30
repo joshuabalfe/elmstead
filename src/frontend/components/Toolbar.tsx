@@ -223,6 +223,17 @@ export function Toolbar({ state, engine }: { state: ViewerState; engine: ViewerA
       <div className="nav-group">
         <h2 className="nav-label">Tools</h2>
         <ToolSwitch
+          id="roof"
+          icon="office"
+          label="Show Roof"
+          title="Roof planes (off in plan style, on in IFC style, by default)"
+          checked={state.roof}
+          disabled={state.roofDisabled}
+          innerLabel="Off"
+          innerLabelChecked="On"
+          onChange={() => void engine?.toggleRoof()}
+        />
+        <ToolSwitch
           id="constraints"
           icon="selection"
           label="Show Constraints"
