@@ -91,7 +91,7 @@
 
 ## 7. Docs and full verification
 
-- [ ] 7.1 Update the docs:
+- [x] 7.1 Update the docs:
   - `docs/modelling.md`: roof windows, measuring on the slope, the helper, and dormers still to come;
   - `docs/ifc.md`: the cut, the `SKYLIGHT` window and the type;
   - `docs/rendering.md`: not on plans, and shown with the roof;

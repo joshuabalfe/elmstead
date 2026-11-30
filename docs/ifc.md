@@ -65,6 +65,13 @@ Units: millimetres for length, m² for area, m³ for volume and radians for plan
   told apart). A plane's `IfcExtrudedAreaSolid` lies in its underside (local X along the eaves, Y up
   the slope, Z the upward normal), with the outline's true shape as its profile, and is extruded
   along global +Z, oblique in that frame, by `thickness / cos(pitch)`: its edges are plumb.
+- A roof window is an `IfcOpeningElement` that voids its plane's `IfcSlab`, placed in the plane's
+  frame and extruded along the plane's normal (square to the slope) from 10 mm under the underside to
+  10 mm over the top surface, filled by an `IfcWindow` `SKYLIGHT` contained in the storey. The window
+  is a wall window's panes, frame and bars laid in the slope: across along the eaves, up the slope,
+  and depth into the roof, with the frame's outer face in the top surface. Its `IfcWindowType` is
+  `SKYLIGHT` when only roof windows use the design. The round-trip takes width × height × thickness
+  off the plane for each.
 - Door handing follows the IFC4 convention: look at the door from the side it opens towards. If
   the hinge is on your left, it is `SINGLE_SWING_LEFT`.
 
