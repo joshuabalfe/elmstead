@@ -68,7 +68,7 @@
 
 - [x] 3.1 Add `STYLES.roof` to `src/shared/ifc/styles.ts`, at least 0.02 in RGB distance from every
       other entry. Extend the style-distinctness test.
-- [ ] 3.2 Update `src/backend/ifc/writer.ts`:
+- [x] 3.2 Update `src/backend/ifc/writer.ts`:
   - write each roof as an `IfcRoof` contained in its storey, with `Tag` and `Name`, no
     `Representation`, and a `PredefinedType` of `FLAT_ROOF`, `SHED_ROOF` or `NOTDEFINED`;
   - write each plane as an `IfcSlab` `ROOF`, aggregated by one `IfcRelAggregates` per roof;
@@ -133,12 +133,12 @@
 
 ## 5. Elmstead attic roof
 
-- [ ] 5.1 In `models/elmstead/shared.ts`:
+- [x] 5.1 In `models/elmstead/shared.ts`:
   - derive the front pitch, `atan(atticRidgeHeight / atticRidgeX)`, and the rear pitch,
     `atan(atticRidgeHeight / (coreW − atticRidgeX))`, in degrees;
   - record a provisional 200 mm `atticRoofThickness`, with a note that it awaits the owner's
     measurement.
-- [ ] 5.2 In `models/elmstead/attic/`, add `roof-attic` with front and rear planes:
+- [x] 5.2 In `models/elmstead/attic/`, add `roof-attic` with front and rear planes:
   - eaves along x = 0 and x = `coreW`, as in the design, both at `eavesHeight` 0;
   - outlines spanning the gable walls' outer faces in y and sharing the ridge edge at
     `atticRidgeX`.
