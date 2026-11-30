@@ -49,7 +49,7 @@ describe("storey selection", () => {
     expect(Buffer.from(hidden.data).equals(Buffer.from(absent.data))).toBe(true);
   }, 120_000);
 
-  it("is a vertical slider with a notch per storey, highest at the top", async () => {
+  it("is a vertical slider with a notch per storey, highest at the top, and the Roof notch above them", async () => {
     const m = await model("models/elmstead");
     await publish("test-storey-slider", m);
     await viewOf("test-storey-slider", "view=top&labels=0&style=plan");
@@ -60,7 +60,8 @@ describe("storey selection", () => {
         top: el.getBoundingClientRect().top,
       })),
     );
-    expect(notches.map((notch) => notch.id)).toEqual(lowestFirst.map((storey) => storey.id));
+    // Elmstead has a roof, so its slider has a Roof notch above the attic.
+    expect(notches.map((notch) => notch.id)).toEqual([...lowestFirst.map((storey) => storey.id), "@roof"]);
     expect(notches.every((notch, i) => i === 0 || notch.top < notches[i - 1]!.top)).toBe(true);
     expect(await page.getAttribute("#storeys", "aria-orientation")).toBe("vertical");
     expect(await page.getAttribute("#storeys", "aria-label")).toBe("Levels");

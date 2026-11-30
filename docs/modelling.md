@@ -396,8 +396,9 @@ const flat = roof("roof-outrigger", [
 
 Put a roof on the storey it covers, in `roofs`, with heights relative to that storey's floor: the
 attic for a main roof, the ground floor for a single-storey outrigger. Roofs lie above a storey
-plan's cut, so plans don't draw them. The viewer's **Show Roof** switch shows them, off by default in
-plan style and on in IFC style (and so in snapshots). The IFC is an `IfcRoof` aggregating one
+plan's cut, so plans don't draw them. In the viewer a roof appears once the Levels slider reaches above
+its storey: the main roof on the **Roof** notch above the top floor, an outrigger's roof as soon as
+the floor above it is shown. Snapshots open on the Roof notch, so they show the roof. The IFC is an `IfcRoof` aggregating one
 `IfcSlab` `ROOF` per plane. `models/elmstead/attic/roof.ts` is a worked gable.
 
 Not modelled yet: roof windows and other openings in a roof, dormers, curved roofs, and eaves,

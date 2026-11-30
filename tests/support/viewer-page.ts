@@ -20,7 +20,6 @@ import type { Raster } from "./plan-vs-3d.js";
 declare global {
   interface Window {
     __elmsteadStoreyChanges?: number;
-    __elmsteadRoofChanges?: number;
     __elmsteadStoreySweeps?: number;
     __elmsteadViews?: number;
     __elmsteadChooseView?: (view: string) => Promise<void>;

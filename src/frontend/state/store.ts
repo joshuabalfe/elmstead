@@ -74,10 +74,6 @@ export interface ViewerState {
   viewLabels: ViewLabel[];
   labels: boolean;
   constraints: boolean;
-  /** Show Roof: whether roof planes are drawn (each still hides with its storey). */
-  roof: boolean;
-  /** True for a model with no roofs, where Show Roof is disabled. */
-  roofDisabled: boolean;
   ids: boolean;
   measuring: boolean;
   /** True while a pending point or a measurement can be cleared. */
@@ -112,8 +108,6 @@ export const initialState: ViewerState = {
   viewLabels: [],
   labels: true,
   constraints: false,
-  roof: false,
-  roofDisabled: true,
   ids: false,
   measuring: false,
   canClear: false,

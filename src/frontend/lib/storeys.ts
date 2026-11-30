@@ -16,8 +16,8 @@ export function isStoreyPrefix(ids: readonly string[], ordered: readonly { id: s
 
 /**
  * The height (scene m) any of a storey's elements reaches. A storey with no walls, such as the
- * street level, is topped by its railings; a stair climbs to the storey above; a roof reaches its
- * planes' highest point.
+ * street level, is topped by its railings; a stair climbs to the storey above. Roofs are left out:
+ * they are drawn apart from their storey (see `drawnRoofs`), and `roofTop` is their height.
  */
 export function storeyTop(storey: Storey, byId: Map<string, Storey>): number {
   let top = storey.elevation + Math.max(0, ...storey.walls.map((w) => wallHeight(w)));
@@ -26,6 +26,36 @@ export function storeyTop(storey: Storey, byId: Map<string, Storey>): number {
   for (const r of storey.railings ?? [])
     top = Math.max(top, storey.elevation + Math.max(r.startBase ?? 0, r.endBase ?? 0) + r.height);
   for (const st of storey.stairs ?? []) top = Math.max(top, byId.get(st.toStoreyId)?.elevation ?? storey.elevation);
-  for (const p of (storey.roofs ?? []).flatMap((r) => r.planes)) top = Math.max(top, storey.elevation + planeTop(p));
   return top / 1000;
+}
+
+/** The storey selector's notch above the topmost storey, for a model with a roof. Not a valid id, so no storey can clash. */
+export const ROOF_NOTCH = "@roof";
+
+/** Whether a model has any roof, and so a Roof notch. */
+export const hasRoofs = (model: { storeys: readonly Storey[] }): boolean =>
+  model.storeys.some((s) => (s.roofs ?? []).length > 0);
+
+/**
+ * The storeys whose roofs are drawn. A roof sits above its storey's ceiling, so it is drawn when its
+ * storey is shown and either the Roof notch is chosen or a storey above it is shown: the main roof
+ * only on the Roof notch, an outrigger's roof once the selection reaches the storey above it.
+ */
+export function drawnRoofs(
+  model: { storeys: readonly Storey[] },
+  isShown: (id: string) => boolean,
+  roofNotch: boolean,
+) {
+  const drawn = new Set<string>();
+  for (const s of model.storeys) {
+    if (!(s.roofs ?? []).length || !isShown(s.id)) continue;
+    if (roofNotch || model.storeys.some((t) => t.elevation > s.elevation && isShown(t.id))) drawn.add(s.id);
+  }
+  return drawn;
+}
+
+/** The height (scene m) a storey's roofs reach, or its floor when it has none. */
+export function roofTop(storey: Storey): number {
+  const planes = (storey.roofs ?? []).flatMap((r) => r.planes);
+  return (storey.elevation + Math.max(0, ...planes.map((p) => planeTop(p)))) / 1000;
 }

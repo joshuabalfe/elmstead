@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isStoreyPrefix, storeysLowestFirst, storeyTop } from "../src/frontend/lib/storeys.js";
+import { drawnRoofs, isStoreyPrefix, storeysLowestFirst, storeyTop } from "../src/frontend/lib/storeys.js";
 import { mm, pt, wall } from "../src/backend/model/index.js";
 import type { Storey } from "../src/shared/schema/schema.js";
 
@@ -66,5 +66,32 @@ describe("storeyTop", () => {
       stairs: [{ toStoreyId: "attic" } as never],
     });
     expect(storeyTop(s, byId)).toBe(4);
+  });
+});
+
+describe("drawnRoofs", () => {
+  // Three storeys, with a roof on the ground (an outrigger's) and on the top floor.
+  const roofed = { roofs: [{ id: "r", planes: [] }] } as unknown as Partial<Storey>;
+  const model = {
+    storeys: [
+      { id: "ground", elevation: 0, ...roofed },
+      { id: "first", elevation: 3000 },
+      { id: "top", elevation: 6000, ...roofed },
+    ] as unknown as Storey[],
+  };
+  const upTo = (ids: string[]) => (id: string) => ids.includes(id);
+
+  it("draws the top roof only on the Roof notch", () => {
+    expect([...drawnRoofs(model, upTo(["ground", "first", "top"]), false)]).toEqual(["ground"]);
+    expect([...drawnRoofs(model, upTo(["ground", "first", "top"]), true)]).toEqual(["ground", "top"]);
+  });
+
+  it("draws a lower storey's roof once a storey above it is shown", () => {
+    expect([...drawnRoofs(model, upTo(["ground"]), false)]).toEqual([]);
+    expect([...drawnRoofs(model, upTo(["ground", "first"]), false)]).toEqual(["ground"]);
+  });
+
+  it("never draws the roof of a hidden storey", () => {
+    expect([...drawnRoofs(model, upTo(["first"]), true)]).toEqual([]);
   });
 });

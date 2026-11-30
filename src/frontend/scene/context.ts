@@ -26,8 +26,6 @@ declare global {
     __elmsteadStoreyChanges?: number;
     /** Increments when a floor change starts its section sweep, so tests can tell it from an instant change. */
     __elmsteadStoreySweeps?: number;
-    /** Increments after a Show Roof change has been applied and drawn; tests wait on it. */
-    __elmsteadRoofChanges?: number;
     /** Increments after a revision choice has been loaded and drawn; tests wait on it. */
     __elmsteadRevisionChanges?: number;
     /** Increments after a rebuilt IFC has replaced the shown scene; tests wait on it. */
@@ -77,7 +75,7 @@ export interface SceneContext {
   currentName(): string;
   /** The shown model's JSON; null when it has none. */
   modelJson(): BuildingModel | null;
-  /** The view toggles: Diff, Transparency and Show Roof. */
+  /** The view toggles, Diff and Transparency, and whether the storey selector is on its Roof notch. */
   viewState(): { diff: boolean; xray: boolean; roof: boolean };
   /** Whether a storey is in the `?storeys=` selection (every storey when absent). */
   isShown(storey: string): boolean;

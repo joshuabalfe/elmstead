@@ -1,19 +1,35 @@
 /**
- * Roofs in the viewer: the Show Roof switch and its presentation-dependent default, a roof hiding
- * with its storey, an overhang in the framing, and Diff colouring that reaches a roof's planes.
+ * Roofs in the viewer: the Roof notch above the topmost storey, which roofs each notch draws, the
+ * default selection, the arrow keys, an overhang in the framing, and Diff colouring that reaches a
+ * roof's planes.
  */
 import { describe, expect, it } from "vitest";
+import cottage from "../models/examples/example-cottage/index.js";
+import twoStorey from "./fixtures/two-storey/index.js";
 import { mm, pt, roof, roofPlane } from "../src/backend/model/index.js";
-import type { BuildingModel } from "../src/shared/schema/schema.js";
-import { canvasPixels, model, near, page, publish, samePixels, useViewer, viewOf } from "./support/viewer-page.js";
+import { BuildingModelSchema, type BuildingModel } from "../src/shared/schema/schema.js";
+import { withGableOver } from "./support/roof.js";
+import {
+  canvasPixels,
+  model,
+  near,
+  page,
+  publish,
+  samePixels,
+  selectStorey,
+  useViewer,
+  viewOf,
+} from "./support/viewer-page.js";
 
 useViewer();
 
 const tile: [number, number, number] = [158, 77, 56]; // STYLES.roof, sRGB
 // A fixed camera keeps every picture at the same scale and pose, from above the front.
 const CAMERA = "camera=-14,22,10,4.5,8,-4";
+const Q = `view=sw&labels=0&${CAMERA}`;
 const ROOFED = "test-roof";
 const BARE = "test-roof-none";
+const ROOF_NOTCH = "@roof";
 
 async function elmsteadPair() {
   const m = await model("models/elmstead");
@@ -24,82 +40,118 @@ async function elmsteadPair() {
   return m;
 }
 
-const roofChanges = () => page.evaluate(() => window.__elmsteadRoofChanges ?? 0);
-async function toggleRoof() {
-  const before = await roofChanges();
-  await page.click("label:has(#roof)");
-  await page.waitForFunction((n: number) => (window.__elmsteadRoofChanges ?? 0) > n, before, { timeout: 60_000 });
+const parsed = (source: unknown): BuildingModel => BuildingModelSchema.parse(JSON.parse(JSON.stringify(source)));
+const param = (key: string) => new URL(page.url()).searchParams.get(key);
+const selected = () => page.getAttribute("#storeys", "data-storey");
+const notches = () => page.$$eval(".storey-option", (els) => els.map((e) => e.getAttribute("data-storey")));
+const changes = () => page.evaluate(() => window.__elmsteadStoreyChanges ?? 0);
+async function step(key: string) {
+  const before = await changes();
+  await page.keyboard.press(key);
+  await page.waitForFunction((n: number) => (window.__elmsteadStoreyChanges ?? 0) > n, before, { timeout: 60_000 });
 }
-const roofParam = () => new URL(page.url()).searchParams.get("roof");
 
-describe("Show Roof", () => {
-  it("is off by default in plan style, and turns on and off without moving the camera", async () => {
+describe("the Roof notch", () => {
+  it("opens on the topmost storey, shows the roof on the notch above it, and leaves the camera put", async () => {
     await elmsteadPair();
-    const q = `view=sw&labels=0&${CAMERA}`;
-    const bare = await viewOf(BARE, q);
-    const off = await viewOf(ROOFED, q);
-    expect(samePixels(off, bare)).toBe(true);
-    expect(await page.isChecked("#roof")).toBe(false);
-    expect(await page.isDisabled("#roof")).toBe(false);
+    const bare = await viewOf(BARE, Q);
+    const top = await viewOf(ROOFED, Q);
+    expect(samePixels(top, bare)).toBe(true);
+    expect(await selected()).toBe("storey-attic");
+    expect((await notches()).at(-1)).toBe(ROOF_NOTCH);
 
-    await toggleRoof();
-    const on = await canvasPixels();
-    expect(roofParam()).toBe("1");
-    expect(near(on, tile, 60)).toBeGreaterThan(near(off, tile, 60) + 2000);
+    await selectStorey(ROOF_NOTCH);
+    const withRoof = await canvasPixels();
+    expect([param("roof"), param("storeys"), await selected()]).toEqual(["1", null, ROOF_NOTCH]);
+    expect(near(withRoof, tile, 60)).toBeGreaterThan(near(top, tile, 60) + 2000);
 
-    await toggleRoof();
-    expect(roofParam()).toBeNull();
+    await selectStorey("storey-attic");
+    expect([param("roof"), param("storeys")]).toEqual([null, null]);
     // Back to exactly the first picture: the camera never moved.
-    expect(samePixels(await canvasPixels(), off)).toBe(true);
+    expect(samePixels(await canvasPixels(), top)).toBe(true);
   }, 180_000);
 
-  it("is on by default in IFC style, which snapshots use, and ?roof= overrides either default", async () => {
+  it("is the notch above the topmost storey for the arrow keys", async () => {
     await elmsteadPair();
-    const q = `view=sw&labels=0&${CAMERA}`;
-    for (const shown of [`${q}&snapshot=1`, `${q}&style=ifc`]) {
-      const withRoof = await viewOf(ROOFED, shown);
-      expect(near(withRoof, tile, 60), shown).toBeGreaterThan(near(await viewOf(BARE, shown), tile, 60) + 2000);
-    }
-    for (const hidden of [`${q}&snapshot=1&roof=0`, `${q}&snapshot=1&style=plan`, `view=top&snapshot=1&style=plan`]) {
+    await viewOf(ROOFED, Q);
+    await step("ArrowUp");
+    expect([await selected(), param("roof")]).toEqual([ROOF_NOTCH, "1"]);
+    // Nothing above the roof.
+    const at = await changes();
+    await page.keyboard.press("ArrowUp");
+    await page.waitForTimeout(500);
+    expect(await changes()).toBe(at);
+    await step("ArrowDown");
+    expect([await selected(), param("roof")]).toEqual(["storey-attic", null]);
+  }, 180_000);
+
+  it("opens on the Roof notch in snapshots, unless ?roof=0 or ?storeys= says otherwise", async () => {
+    await elmsteadPair();
+    const shown = `${Q}&snapshot=1`;
+    expect(near(await viewOf(ROOFED, shown), tile, 60)).toBeGreaterThan(
+      near(await viewOf(BARE, shown), tile, 60) + 2000,
+    );
+    for (const hidden of [`${Q}&snapshot=1&roof=0`, `view=top&snapshot=1&style=plan&storeys=storey-attic`]) {
       expect(samePixels(await viewOf(ROOFED, hidden), await viewOf(BARE, hidden)), hidden).toBe(true);
     }
-    expect(near(await viewOf(ROOFED, `${q}&roof=1`), tile, 60)).toBeGreaterThan(2000);
+    // ?roof=1 opens on the notch interactively, in either style.
+    for (const style of ["plan", "ifc"])
+      expect(near(await viewOf(ROOFED, `${Q}&style=${style}&roof=1`), tile, 60), style).toBeGreaterThan(2000);
   }, 180_000);
 
-  it("hides a roof with its storey, even with the switch on", async () => {
+  it("draws a lower storey's roof once the storey above it is shown, and hides a roof with its storey", async () => {
+    // A gable over the ground floor's walls, like an outrigger's roof: drawn under the first floor's notch.
+    await publish("test-roof-outrigger", withGableOver(parsed(twoStorey), "storey-ground"));
+    await publish("test-roof-outrigger-none", parsed(twoStorey));
+    const q = "view=sw&labels=0&style=ifc";
+    expect(near(await viewOf("test-roof-outrigger", q), tile, 60)).toBeGreaterThan(
+      near(await viewOf("test-roof-outrigger-none", q), tile, 60) + 2000,
+    );
+    // The ground alone: no storey above it is shown, so its roof is not drawn...
+    const ground = `${q}&storeys=storey-ground`;
+    expect(
+      samePixels(await viewOf("test-roof-outrigger", ground), await viewOf("test-roof-outrigger-none", ground)),
+    ).toBe(true);
+    // ...unless the selection is on the Roof notch, which draws the roof of every shown storey.
+    expect(near(await viewOf("test-roof-outrigger", `${ground}&roof=1`), tile, 60)).toBeGreaterThan(
+      near(await viewOf("test-roof-outrigger-none", `${ground}&roof=1`), tile, 60) + 2000,
+    );
+  }, 180_000);
+
+  it("is absent for a model with no roofs, and enables the slider for a single roofed storey", async () => {
     await elmsteadPair();
-    const below = "storeys=storey-basement,storey-street,storey-ground,storey-main-half-landing,storey-first-floor";
-    const q = `view=sw&labels=0&${CAMERA}&style=ifc&${below}`;
-    expect(samePixels(await viewOf(ROOFED, q), await viewOf(BARE, q))).toBe(true);
+    await viewOf(BARE, Q);
+    expect(await notches()).not.toContain(ROOF_NOTCH);
+    await publish("test-roof-single", withGableOver(parsed(cottage), "storey-ground"));
+    await viewOf("test-roof-single", "view=sw&labels=0");
+    expect(await notches()).toEqual(["storey-ground", ROOF_NOTCH]);
+    await selectStorey(ROOF_NOTCH);
+    expect(param("roof")).toBe("1");
   }, 120_000);
 
-  it("is disabled for a model with no roofs", async () => {
-    await elmsteadPair();
-    await viewOf(BARE, "view=sw&labels=0");
-    expect(await page.isDisabled("#roof")).toBe(true);
-  }, 120_000);
-
-  it("frames an overhanging roof, shown or not", async () => {
+  it("frames an overhanging roof, drawn or not", async () => {
     const m = await elmsteadPair();
     const wide = structuredClone(m);
     const attic = wide.storeys.find((s) => s.id === "storey-attic")!;
+    const outline = [
+      pt(mm(-20000), mm(-20000)),
+      pt(mm(30000), mm(-20000)),
+      pt(mm(30000), mm(30000)),
+      pt(mm(-20000), mm(30000)),
+    ];
     attic.roofs = [
       roof("roof-wide", [
-        roofPlane(
-          "roof-wide-plane",
-          [pt(mm(-20000), mm(-20000)), pt(mm(30000), mm(-20000)), pt(mm(30000), mm(30000)), pt(mm(-20000), mm(30000))],
-          {
-            eaves: { start: pt(mm(-20000), mm(30000)), end: pt(mm(-20000), mm(-20000)) },
-            eavesHeight: mm(0),
-            pitch: m.storeys.find((s) => s.id === "storey-attic")!.roofs![0]!.planes[0]!.pitch,
-            thickness: mm(200),
-          },
-        ),
+        roofPlane("roof-wide-plane", outline, {
+          eaves: { start: pt(mm(-20000), mm(30000)), end: pt(mm(-20000), mm(-20000)) },
+          eavesHeight: mm(0),
+          pitch: attic.roofs![0]!.planes[0]!.pitch,
+          thickness: mm(200),
+        }),
       ]),
     ];
     await publish("test-roof-wide", wide);
-    // The roof is hidden in plan style, yet the top view frames its 50 m overhang: a smaller house.
-    const q = "view=top&snapshot=1&style=plan&labels=0";
+    // The roof is not drawn on the attic's notch, yet the top view frames its 50 m overhang: a smaller house.
+    const q = "view=top&style=plan&labels=0";
     expect(samePixels(await viewOf("test-roof-wide", q), await viewOf(ROOFED, q))).toBe(false);
   }, 120_000);
 });
@@ -120,7 +172,7 @@ describe("roofs in Diff mode", () => {
     await revise("gone", (m) => {
       delete m.storeys.find((s) => s.id === "storey-attic")!.roofs;
     });
-    const q = `view=sw&labels=0&${CAMERA}&style=ifc&diff=1`;
+    const q = `${Q}&style=ifc&roof=1&diff=1`;
 
     await viewOf(`${ROOFED}@thicker`, q);
     await page.waitForFunction(() => (window.__elmsteadOutlines?.changed ?? 0) > 0, null, { timeout: 60_000 });

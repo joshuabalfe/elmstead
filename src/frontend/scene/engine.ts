@@ -29,7 +29,7 @@ import type { SceneContext } from "./context.js";
 import { createDresser, type Dresser } from "./dress.js";
 import { createMeasureTool, type MeasureTool } from "./measure.js";
 import { createStoreyMotion, type StoreyMotion } from "./storey-motion.js";
-import { createStyle, presentationOf, type StairMesh, type Style } from "./style.js";
+import { createStyle, type StairMesh, type Style } from "./style.js";
 import { createWalkMode, type WalkMode } from "./walk.js";
 import { createIdentify, type Identify } from "./identify.js";
 import { createDiffMode, type DiffMode } from "./diff-mode.js";
@@ -43,7 +43,7 @@ import {
   stepRevision as nextRevision,
   type ModelGroup,
 } from "../lib/revisions.js";
-import { isStoreyPrefix, storeysLowestFirst } from "../lib/storeys.js";
+import { hasRoofs, isStoreyPrefix, ROOF_NOTCH, storeysLowestFirst } from "../lib/storeys.js";
 import { cameraForView, parseOrient, parseView, turnedTopFit } from "../lib/view.js";
 import type { ViewerStore } from "../state/store.js";
 
@@ -61,8 +61,6 @@ export interface ViewerApi {
   toggleLabels(): void;
   setConstraints(on: boolean): void;
   toggleConstraints(): void;
-  setRoof(on: boolean): Promise<void>;
-  toggleRoof(): Promise<void>;
   setIds(on: boolean): void;
   toggleIds(): void;
   setMeasuring(on: boolean): void;
@@ -149,11 +147,12 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
   let currentModel: FragmentsModel | null = null;
 
   /**
-   * The view toggles, from `?diff=1`, `?xray=1` and `?roof=0|1`: Diff (revisions only), Transparency
-   * and Show Roof. Show Roof's default follows the presentation: off in plan style, so the top view
-   * reads as the topmost storey's plan, and on in IFC style, so the snapshots show the roof.
+   * The view toggles, from `?diff=1` and `?xray=1` (Diff, for revisions only, and Transparency), and
+   * whether the storey selector is on its Roof notch, from `?roof=0|1`. Interactively the viewer opens
+   * on the topmost storey, so the top view reads as its plan; a snapshot with no `?storeys=` opens on
+   * the Roof notch, so the snapshots show the roof.
    */
-  const roofByDefault = presentationOf(params, snapshot) === "ifc";
+  const roofByDefault = snapshot && !params.has("storeys");
   const viewState = {
     diff: params.get("diff") === "1",
     xray: params.get("xray") === "1",
@@ -333,14 +332,21 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
   /** Fill the selector's store state, pointing at the floor the selection reaches. */
   function populateStoreySelector(model: BuildingModel | null) {
     const ordered = model ? storeysLowestFirst(model) : [];
-    const options = ordered.map((s) => ({ value: s.id, text: s.name }));
-    store.set({ roof: viewState.roof, roofDisabled: !ordered.some((s) => (s.roofs ?? []).length > 0) });
+    const roofs = model !== null && hasRoofs(model);
+    // A model with a roof has one more notch, above its topmost storey.
+    const options = [
+      ...ordered.map((s) => ({ value: s.id, text: s.name })),
+      ...(roofs ? [{ value: ROOF_NOTCH, text: "Roof" }] : []),
+    ];
     const shown = new Set(shownStoreys ?? ordered.map((s) => s.id));
-    const storeyIndex = Math.max(
-      ordered.reduce((found, s, i) => (shown.has(s.id) ? i : found), -1),
-      0,
-    );
-    if (ordered.length < 2) {
+    const storeyIndex =
+      roofs && viewState.roof && shownStoreys === null
+        ? ordered.length
+        : Math.max(
+            ordered.reduce((found, s, i) => (shown.has(s.id) ? i : found), -1),
+            0,
+          );
+    if (options.length < 2) {
       store.set({ storeys: options, storeyDisabled: true, storeyIndex, storeyCustom: false });
       return;
     }
@@ -349,23 +355,31 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     store.set({ storeys: options, storeyDisabled: false, storeyIndex, storeyCustom });
   }
 
-  /** Apply the selector: show `topId` and every storey below it, hiding everything above. */
+  /**
+   * Apply the selector: show `topId` and every storey below it, hiding everything above. The Roof
+   * notch shows every storey with its roofs; any storey leaves it.
+   */
   async function chooseStorey(topId: string): Promise<void> {
     if (!modelJson || !currentModel || !topId) return;
     const ordered = storeysLowestFirst(modelJson);
-    const end = ordered.findIndex((s) => s.id === topId);
+    const roof = topId === ROOF_NOTCH;
+    if (roof && !hasRoofs(modelJson)) return;
+    const end = roof ? ordered.length - 1 : ordered.findIndex((s) => s.id === topId);
     if (end < 0) return;
     const ids = ordered.slice(0, end + 1).map((s) => s.id);
     shownStoreys = ids.length === ordered.length ? null : ids;
     storeysNote = "";
+    viewState.roof = roof;
     if (shownStoreys === null) params.delete("storeys");
     else params.set("storeys", shownStoreys.join(","));
+    if (roof) params.set("roof", "1");
+    else params.delete("roof");
     history.replaceState(null, "", `?${params}`);
     populateStoreySelector(modelJson);
     await storeyMotion.apply(currentModel, true);
     // A later choice may have taken over while this one animated; that choice owns the finishing work.
     const shown = new Set(shownStoreys ?? ordered.map((s) => s.id));
-    const latestTop = [...ordered].reverse().find((s) => shown.has(s.id))?.id;
+    const latestTop = viewState.roof ? ROOF_NOTCH : [...ordered].reverse().find((s) => shown.has(s.id))?.id;
     if (topId !== latestTop) return;
     updateLowestElevation();
     setStatus(`${currentName}.ifc`);
@@ -795,22 +809,6 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     setConstraints(!labels.constraintsVisible());
   }
 
-  /**
-   * Show or hide every roof plane, without moving the camera. A roof still hides with its storey. The
-   * URL records the choice only where it differs from the presentation's default.
-   */
-  async function setRoof(on: boolean) {
-    viewState.roof = on;
-    if (on === roofByDefault) params.delete("roof");
-    else params.set("roof", on ? "1" : "0");
-    history.replaceState(null, "", `?${params}`);
-    store.set({ roof: on });
-    if (currentModel) await storeyMotion.apply(currentModel);
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => (window.__elmsteadRoofChanges = (window.__elmsteadRoofChanges ?? 0) + 1)),
-    );
-  }
-
   /** Name the compass snaps, the flat elevations and Top. */
   function publishViewLabels() {
     const views = ["n", "w", "e", "s", "front", "back", "left", "right", "top"] as const;
@@ -837,11 +835,15 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
   }
 
   /** The storey above (+1) or below (-1) the highest storey shown; undefined past either end. */
+  /** The notch above (+1) or below (-1) the current one, the Roof notch above the topmost storey. */
   function neighbourStorey(direction: 1 | -1): string | undefined {
     if (!modelJson) return undefined;
-    const ordered = storeysLowestFirst(modelJson);
-    const highest = ordered.reduce((found, s, i) => (isShown(s.id) ? i : found), -1);
-    return highest < 0 ? undefined : ordered[highest + direction]?.id;
+    const notches = [...storeysLowestFirst(modelJson).map((s) => s.id), ...(hasRoofs(modelJson) ? [ROOF_NOTCH] : [])];
+    const highest =
+      viewState.roof && shownStoreys === null && hasRoofs(modelJson)
+        ? notches.length - 1
+        : notches.reduce((found, id, i) => (id !== ROOF_NOTCH && isShown(id) ? i : found), -1);
+    return highest < 0 ? undefined : notches[highest + direction];
   }
 
   async function stepStorey(direction: 1 | -1): Promise<void> {
@@ -1061,8 +1063,6 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     toggleLabels,
     setConstraints,
     toggleConstraints,
-    setRoof,
-    toggleRoof: () => setRoof(!viewState.roof),
     setIds: identify.setIdentifying,
     toggleIds: () => identify.setIdentifying(!identify.isIdentifying()),
     setMeasuring: measure.setMeasuring,
