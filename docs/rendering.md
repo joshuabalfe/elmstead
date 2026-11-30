@@ -45,7 +45,8 @@ Every element is an SVG group with `class` (`wall`, `door`, `window`, `room`, `r
 model id, so the SVG can be inspected or queried. A stair's flights, landings and winders are groups
 nested inside the stair's.
 
-Railings and stairs are drawn by `renderPlan` alone. `renderFloor`, `renderWallTops` and
+Roofs are not drawn: they lie above the cut, so a storey's plan is the same with or without its
+roof. Railings and stairs are drawn by `renderPlan` alone. `renderFloor`, `renderWallTops` and
 `renderPlanAnnotations`, which the viewer composites into its plan-style overlay, draw neither, and
 their drawing extent stays clear of outlying railings. For readability the viewer recolours the
 stair solids in every viewer mode including snapshots — cream / darker-cream tread bands and an
@@ -160,6 +161,11 @@ routes.
     first camera's frame is drawn. The driver then switches the remaining snapshot cameras through
     `window.__elmsteadChooseView` and waits on `window.__elmsteadViews`, so one page load serves
     every camera of a snapshot set.
+- Roofs: the **Show Roof** switch or `?roof=0|1` shows or hides every roof plane without moving the
+  camera; a roof still hides with its storey. It is off by default in plan style, so the top view
+  reads as the topmost storey's plan, and on in IFC style, so snapshots show the roof. The switch is
+  disabled for a model without roofs. In Diff mode a roof's status colours its planes, and a removed
+  roof's planes are drawn as ghosts.
 - Hover identification: the **Show IDs on Hover** switch or `?ids=1` (off by default, ignored in snapshots)
   shows a constraint-style haloed label at the hovered point with the model id and name of the
   element under it, drawn above everything like the measurement readout. `src/frontend/scene/identify.ts` maps each fragments item's `Tag`/`Name`/`LongName` to

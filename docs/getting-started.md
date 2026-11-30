@@ -96,7 +96,8 @@ drawn true north up, like the plans, and the N/W/E/S buttons are isometric views
 directions. It shows the plan's room labels and
 dimensions at ceiling height, the model's measured constraints as red labels and dotted spans, and
 a compass pointing to true north. The **Show Labels** switch hides the room text, and the
-**Show Constraints** switch shows or hides the red constraints, which start hidden. The **Show IDs on Hover**
+**Show Constraints** switch shows or hides the red constraints, which start hidden. The **Show Roof**
+switch shows a model's roofs, which start hidden in the plan style so the top view reads as a plan. The **Show IDs on Hover**
 switch, or `?ids=1`, shows the model id of the element under the cursor (and its name, when it
 has one) as a haloed label at the hovered point, in the constraint label's style and drawn above
 everything like the measurements — the id to name when asking for an edit, such as

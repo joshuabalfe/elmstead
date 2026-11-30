@@ -162,7 +162,7 @@
 
 ## 6. Documentation
 
-- [ ] 6.1 Update `docs/modelling.md`:
+- [x] 6.1 Update `docs/modelling.md`:
   - add `roofs`, `Roof` and `RoofPlane` to the element table, and `roof` and `roofPlane` to the
     helpers table;
   - add a roofs section covering the underside datum, left-of-eaves uphill, thickness square to the
@@ -174,7 +174,7 @@
 
 ## 7. Integration
 
-- [ ] 7.1 Finish with these checks, and confirm each one passes:
+- [x] 7.1 Finish with these checks, and confirm each one passes:
   - run `npm test`, `npm run typecheck` and `npm run format`;
   - regenerate `schema/building.schema.json` and any snapshot that changed, and review the diffs;
   - run `npx openspec validate --all` and `npx openspec validate elm-31-add-roofs --strict`.
