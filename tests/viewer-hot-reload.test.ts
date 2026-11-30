@@ -1,6 +1,6 @@
 /**
  * Rebuilt IFCs in the viewer: a save replaces only the changed model, keeps the camera and the
- * page, and refreshes the pickers, JSON, Diff and ghosts. Uses the Diff-mode harness for the
+ * page, and refreshes the revision tree, JSON, Diff and ghosts. Uses the Diff-mode harness for the
  * cottage and its revisions.
  */
 import { renameSync, writeFileSync } from "node:fs";
@@ -156,7 +156,7 @@ describe("rebuilt IFCs", () => {
     expect(same(await pixels(), before)).toBe(true);
   }, 120_000);
 
-  it("adds a newly built revision to the picker without navigating", async () => {
+  it("adds a newly built revision to the tree without navigating", async () => {
     await resetCottage();
     await open(`model=${COTTAGE}&view=top&style=plan`);
     await page.evaluate(() => (window.__reloadSentinel = 1));
@@ -167,11 +167,17 @@ describe("rebuilt IFCs", () => {
 
     await page.waitForFunction(
       (name: string) =>
-        [...document.querySelectorAll<HTMLOptionElement>("#revision option")].some((o) => o.value === name),
+        [...document.querySelectorAll<HTMLButtonElement>("button[data-revision]")].some(
+          (button) => button.dataset.revision === name,
+        ),
       "hot-revision",
       { timeout: 60_000 },
     );
-    expect(await page.inputValue("#revision")).toBe("");
+    expect(
+      await page
+        .locator('button[data-state="existing"]')
+        .evaluate((button) => button.closest("li.bp6-tree-node")?.classList.contains("bp6-tree-node-selected")),
+    ).toBe(true);
     expect(await page.evaluate(() => window.__reloadSentinel)).toBe(1);
   }, 120_000);
 

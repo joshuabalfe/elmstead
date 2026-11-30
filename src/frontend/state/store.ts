@@ -56,11 +56,11 @@ export interface ViewerState {
   models: string[];
   /** The chosen base model. */
   model: string;
-  /** The chosen model's revisions, Existing first. */
+  /** The shown model's states, Existing first, for the revision tree. */
   revisions: ModelOption[];
   /** The shown revision, or null for Existing. */
   revision: string | null;
-  /** True when the model has no revisions, so the revision picker is disabled. */
+  /** True when the model has no revisions, so the revision shortcut is ignored. */
   revisionDisabled: boolean;
   /** The model's storeys, lowest first. */
   storeys: StoreyOption[];
