@@ -4,19 +4,24 @@
  * the core's rear edge (x = coreW), meeting at the ridge (see ../shared.ts). Each plane's underside
  * runs along the gable walls' top edges, and its outline spans the gables' outer faces.
  *
- * The roof passes through the 700 mm front parapet near the floor; a parapet gutter is out of scope.
- * The thickness and the ridge position are provisional. The extension's roof is a later pass.
+ * The front slope stops at the 700 mm parapet's inner face (x = frontT) rather than running through
+ * it: its eaves line stays at the front edge, so the pitch and every height are unchanged, and the
+ * roof meets the parapet's back about 320 mm up, below its top, as a parapet gutter would. The gutter
+ * itself is out of scope. The thickness and the ridge position are provisional. The extension's roof
+ * is a later pass.
  */
 import { mm, pt, roof, roofPlane } from "../../../src/backend/model/index.js";
-import { atticRidgeX, atticRoofPitch, atticRoofThickness, coreD, coreW } from "../shared.js";
+import { atticRidgeX, atticRoofPitch, atticRoofThickness, coreD, coreW, frontT } from "../shared.js";
 
 const floor = mm(0);
 
 export const front = roofPlane(
   "roof-attic-front",
-  [pt(mm(0), mm(0)), pt(atticRidgeX, mm(0)), pt(atticRidgeX, coreD), pt(mm(0), coreD)],
+  // From the parapet's inner face to the ridge.
+  [pt(frontT, mm(0)), pt(atticRidgeX, mm(0)), pt(atticRidgeX, coreD), pt(frontT, coreD)],
   {
-    // Along the front edge, so the slope rises to its left: inwards, towards the ridge.
+    // Along the front edge, so the slope rises to its left: inwards, towards the ridge. The outline
+    // starts behind the parapet, a parapet's thickness uphill of this line.
     eaves: { start: pt(mm(0), coreD), end: pt(mm(0), mm(0)) },
     eavesHeight: floor,
     pitch: atticRoofPitch.front,
