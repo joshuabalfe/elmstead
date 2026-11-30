@@ -40,3 +40,10 @@ exclude list were otherwise unchanged.
   typecheck, format and `openspec validate --all --strict` (13/13) green. CI runs after push.
 - CI (run 46419607844, commit 84d78e5): scope, fast and all 13 full shards pass. rest dropped to
   44 s with the toolchain files moved out; the new toolchain shard runs 1 m 32 s.
+- Archived on the open branch (462853e): `test-grouping` synced to `openspec/specs/` (3
+  requirements), change moved to `archive/2026-11-30-elm-26-single-source-test-groups`.
+- Post-merge with main's #84 (furniture) and #90: the three new furnishing test files landed in
+  rest with no list edits — 57 files / 39 rest. Full gate re-run green: 57 files / 790 tests,
+  typecheck, format, strict 14/14. A local run of the pre-existing `viewer-hot-reload` walk/watcher
+  race failed intermittently (passes alone, fails without the projects config too — unrelated to
+  this change); the final full run was clean.
