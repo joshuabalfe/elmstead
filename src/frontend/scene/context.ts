@@ -109,6 +109,8 @@ export interface SceneContext {
   clearMeasurements(): void;
   updateCompass(): void;
   updateLabelOrientation(): void;
+  /** Show each storey's plan labels, dimensions and constraints only while no shown storey lies above it. */
+  updateAnnotationVisibility(): void;
   /** Refresh the compass, flat labels and hover after walk mode restores the camera. */
   onWalkExit(): void;
   /** Leave walk mode, restoring the saved camera. */

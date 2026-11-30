@@ -90,11 +90,10 @@ presentation, which snapshots keep so the steps read there too.
 
 ### Requirement: Annotations from the model
 
-When labels are on, the viewer SHALL read `out/<name>.building.json` and draw, at each storey's
-ceiling (10 mm above its tallest wall):
+When labels are on, the viewer SHALL read `out/<name>.building.json` and draw:
 
-- the plan's room and overall dimensions, lying flat;
-- room names and areas as camera-facing sprites;
+- the topmost shown storey's plan dimensions, lying flat at its ceiling (10 mm above its tallest wall);
+- that storey's room names and areas as camera-facing sprites at the same ceiling;
 - a compass pointing to true north.
 
 Labels SHALL be on by default and off in snapshots. The **Show Labels** switch or `?labels=0|1` SHALL
@@ -105,6 +104,11 @@ toggle them.
 - **WHEN** the viewer is opened with `?snapshot=1`
 - **THEN** no room labels or dimensions are drawn
 
+#### Scenario: Labels of a lower storey
+
+- **WHEN** more than one storey is shown
+- **THEN** only the topmost shown storey's room names, areas and dimensions are drawn
+
 ### Requirement: Plan style
 
 Interactively, the viewer SHALL use a plan style:
@@ -112,7 +116,7 @@ Interactively, the viewer SHALL use a plan style:
 - each shown storey's room fills and door swings as its floor, at its own level, hiding the storeys below;
 - wall tops and sills in the plan's charcoal, unlit;
 - the plan's wall pieces, door gaps and window symbols 5 mm above the flat wall tops;
-- each storey's room names, areas and dimensions on a plane at its ceiling, hidden by any storey above;
+- the topmost shown storey's room names, areas and dimensions on a plane at its ceiling, with no lower storey's labels drawn;
 - a white background and no grid.
 
 `?style=ifc` or `?style=plan` SHALL force a style.
@@ -651,7 +655,8 @@ height as its label. Lines SHALL be drawn over the model and SHALL follow the co
 Constraint labels and lines SHALL follow the **Show Constraints** switch and `?constraints=0|1`,
 independently of the **Show Labels** switch and `?labels=0|1`. They SHALL be hidden by default,
 interactively and in rendered snapshots, and SHALL show only when the switch is on or
-`?constraints=1` is given.
+`?constraints=1` is given. They SHALL follow the room labels' storey rule: only the topmost shown
+storey's constraints are drawn, and hiding their storey hides them.
 
 #### Scenario: Default
 
@@ -672,6 +677,11 @@ interactively and in rendered snapshots, and SHALL show only when the switch is 
 
 - **WHEN** constraints are on and the user turns room labels off, or opens the viewer with `?labels=0`
 - **THEN** the constraint labels and lines remain visible
+
+#### Scenario: Lower storey's constraints
+
+- **WHEN** constraints are on and more than one storey is shown
+- **THEN** only the topmost shown storey's constraint labels and lines are drawn
 
 #### Scenario: Snapshot
 

@@ -188,7 +188,11 @@ routes.
   the storey selector, since the raycast skips hidden items.
 - Room labels: `scene/engine.ts` also reads `out/<name>.building.json` and draws each storey's room
   labels at its ceiling, 10 mm above the top of its tallest wall (the schema has no ceiling
-  height). Being above the walls, they read from every camera that can see that storey.
+  height). Being above the walls, they read from every camera that can see that storey. Only the
+  topmost shown storey's plan annotations — room labels, dimensions and constraints — are drawn
+  (`labelledStoreys` in `src/frontend/lib/storeys.ts`): a lower storey's plan lies under the floor
+  above, and a wall raised past the ceiling to carry a roof (the kitchen's lean-to) would otherwise
+  lift that plan clear of it.
   - The plan's own room and overall dimension lines (`renderPlanAnnotations` in
     `src/shared/render/plan.ts`) lie flat at the ceiling, as if on a glass ceiling. Lying flat is what lets
     a storey above occlude them; camera-facing billboards painted through floors.
@@ -208,8 +212,9 @@ routes.
   constraint is a red billboard at the midpoint of the span its measurement covers on its storey,
   reading `<id> <distance>` in millimetres, with a thick red dotted line along that span. They
   start hidden; the **Show Constraints** switch or `?constraints=1` turns them on, independently of the
-  room labels, and snapshots leave them off. They sit at their storey's ceiling and are occluded
-  like everything else there: a storey above hides them, and hiding their storey hides them.
+  room labels, and snapshots leave them off. They sit at their storey's ceiling and follow the room
+  labels' rule: only the topmost shown storey's constraints draw, and hiding their storey hides
+  them.
 - Measurement tool: the **Measure** button or `?measure=1` starts it. A click or tap picks the
   nearest corner or edge within snapping range, otherwise the exact point on the face; a second
   pick is projected onto the nearest axis through the first and adds a numbered measurement, so

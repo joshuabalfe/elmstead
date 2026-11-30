@@ -231,6 +231,7 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     clearMeasurements: () => measure.clear(),
     updateCompass,
     updateLabelOrientation: () => labels.updateOrientation(),
+    updateAnnotationVisibility: () => labels.updateAnnotationVisibility(),
     onWalkExit: () => {
       updateCompass();
       labels.updateOrientation();

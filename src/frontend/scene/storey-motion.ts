@@ -220,6 +220,7 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
     await ctx.fragments.core.update(true);
     sweepPlane.constant = SWEEP_PARKED;
     settledStoreys = new Set(current.target);
+    ctx.updateAnnotationVisibility();
     await ctx.fragments.core.update(true);
     for (const resolve of current.waiters.splice(0)) resolve();
   }
@@ -276,6 +277,7 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
     await ctx.fragments.core.update(true);
     sweepPlane.constant = SWEEP_PARKED;
     settledStoreys = new Set(current.target);
+    ctx.updateAnnotationVisibility();
     motion = null;
     await ctx.fragments.core.update(true);
     for (const resolve of current.waiters.splice(0)) resolve();
@@ -366,6 +368,7 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
           current.entries.set(unit.id, { id: unit.id, items, groups, layers, opacity: rest, rest, target: 0 });
         }
       }
+      ctx.updateAnnotationVisibility();
       start(current);
     });
     return chain;
@@ -390,6 +393,9 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
       for (const unit of await unitsOf(model, ordered))
         if (unit.items.length) await model.setVisible(unit.items, target.has(unit.id));
       for (const [id, groups] of ctx.storeyLayers()) for (const g of groups) g.visible = ctx.isShown(id);
+      // Only the topmost shown storey keeps its annotations: a lower floor's plan lies under the
+      // floor above it, and a wall raised to carry a roof can lift that plan clear of it.
+      ctx.updateAnnotationVisibility();
       await ctx.setDressingStoreyVisibility();
       settledStoreys = target;
       ctx.publishChanges();

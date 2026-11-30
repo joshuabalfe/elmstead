@@ -29,6 +29,7 @@ import {
   recolourPlan,
   removedPlan,
 } from "../lib/diff.js";
+import { labelledStoreys } from "../lib/storeys.js";
 import { labelHeading } from "../lib/view.js";
 import { billboard } from "./billboard.js";
 import { constraintLabels } from "./constraints.js";
@@ -47,6 +48,8 @@ export interface Labels {
   build(model: BuildingModel, resolved: readonly ResolvedConstraint[]): void;
   /** Turn every flat room label within its plane so its text reads left-to-right from the camera. */
   updateOrientation(): void;
+  /** Show each storey's room labels, dimensions and constraints only while no shown storey lies above it. */
+  updateAnnotationVisibility(): void;
   storeyLayers(): Map<string, THREE.Group[]>;
   planLayers(): THREE.Group;
   constraintLineMaterial(): LineMaterial;
@@ -56,6 +59,9 @@ export interface Labels {
   setConstraintsVisible(on: boolean): void;
   setPlanVisible(on: boolean): void;
 }
+
+/** One storey's three drawn groups: its labels, its plan layers and its constraints. */
+type StoreyGroups = [labels: THREE.Group, layers: THREE.Group, constraints: THREE.Group];
 
 export function createLabels(ctx: SceneContext): Labels {
   const labels = new THREE.Group();
@@ -70,7 +76,9 @@ export function createLabels(ctx: SceneContext): Labels {
   planLayers.visible = false;
   ctx.scene.add(planLayers);
   /** The label and plan-layer groups drawn for each storey, so hiding it takes its drawings with it. */
-  const storeyLayers = new Map<string, THREE.Group[]>();
+  const storeyLayers = new Map<string, StoreyGroups>();
+  /** The storeys built for the current model; the annotation rule needs their heights. */
+  let storeys: Storey[] = [];
 
   /** Lays a flat label's texture up along plan north, on the floor plane before any heading yaw. */
   const FLAT_LABEL_BASE = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
@@ -150,6 +158,7 @@ export function createLabels(ctx: SceneContext): Labels {
     constraints.clear();
     planLayers.clear();
     storeyLayers.clear();
+    storeys = [];
     flatLabels.length = 0;
   }
 
@@ -166,7 +175,7 @@ export function createLabels(ctx: SceneContext): Labels {
     storey: Storey,
     model: BuildingModel,
     resolved: readonly ResolvedConstraint[],
-  ): [THREE.Group, THREE.Group, THREE.Group] {
+  ): StoreyGroups {
     // Dimensions lying flat at the ceiling: lying flat is what lets an upper storey's floor occlude
     // them, which a camera-facing billboard could never be. Over the wall tops' layer.
     const ceiling = Math.max(0, ...storey.walls.map((w) => wallHeight(w)));
@@ -196,7 +205,7 @@ export function createLabels(ctx: SceneContext): Labels {
     for (const c of resolved) {
       if (c.storey === storey.id) constraintGroup.add(constraintLine(c.span.from, c.span.to, y));
     }
-    const groups: [THREE.Group, THREE.Group, THREE.Group] = [labelGroup, layerGroup, constraintGroup];
+    const groups: StoreyGroups = [labelGroup, layerGroup, constraintGroup];
     for (const g of groups) g.visible = ctx.isShown(storey.id);
     return groups;
   }
@@ -312,7 +321,24 @@ export function createLabels(ctx: SceneContext): Labels {
     return out;
   }
 
+  /**
+   * Show each storey's room labels, dimensions and constraints only while it is the topmost storey
+   * shown. They lie in its ceiling plane, where the floor above is what hides a lower floor's plan:
+   * a wall can rise past the ceiling to carry a roof (the kitchen's lean-to), and then that plan
+   * floats clear of the floor. So the storey selection, not the depth test, keeps lower floors'
+   * annotations from showing over a roof.
+   */
+  function updateAnnotationVisibility() {
+    const labelled = labelledStoreys({ storeys }, ctx.isShown);
+    for (const [id, [labelGroup, , constraintGroup]] of storeyLayers) {
+      const visible = labelled.has(id);
+      labelGroup.visible = visible;
+      constraintGroup.visible = visible;
+    }
+  }
+
   function build(model: BuildingModel, resolved: readonly ResolvedConstraint[]) {
+    storeys = model.storeys;
     for (const storey of model.storeys) {
       const [labelGroup, layerGroup, constraintGroup] = buildStoreyLayers(storey, model, resolved);
       labels.add(labelGroup);
@@ -320,6 +346,7 @@ export function createLabels(ctx: SceneContext): Labels {
       constraints.add(constraintGroup);
       storeyLayers.set(storey.id, [labelGroup, layerGroup, constraintGroup]);
     }
+    updateAnnotationVisibility();
     updateOrientation();
   }
 
@@ -328,6 +355,7 @@ export function createLabels(ctx: SceneContext): Labels {
     constraints: constraintsOf,
     build,
     updateOrientation,
+    updateAnnotationVisibility,
     storeyLayers: () => storeyLayers,
     planLayers: () => planLayers,
     constraintLineMaterial: () => constraintLineMaterial,
