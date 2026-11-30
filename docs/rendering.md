@@ -160,8 +160,8 @@ routes.
     up, the cardinal snaps align with the plan axes, and the corner views keep their plan corners.
     The compass still points to true north. The plan-versus-3D test uses it, because its comparison
     aligns walls with pixel rows and columns.
-    The model picker is built with `textContent`, so a file name containing markup is shown
-    literally.
+    Model and revision names in the model picker and revision tree are rendered as text, so a file
+    name containing markup is shown literally.
   - `?camera=px,py,pz,tx,ty,tz` places a perspective camera at p looking at t, in the scene's
     metres (Y up, IFC +Y along −Z), for close-ups such as one window.
   - With `?snapshot=1` in the URL it hides the navigation and sets `window.__elmsteadReady` once the
@@ -243,13 +243,16 @@ routes.
     shows what is in the walls below, as the plan does. From above, the Top view reads like the
     plan without cutting the model.
   - White background, no grid.
-- The model picker lists each model in `out/` once. A revision's outputs are named
-  `<model>@<revision>` (see [Revisions](modelling.md#revisions)), and the **revision picker** below
-  the model picker lists **Existing** (the base model) and then the model's built revisions by name.
-  It is shown but disabled for a model with no revisions. **Existing** is disabled when only
-  revisions have been built, and choosing such a model opens its first revision.
+- The **model picker** chooses a model in `out/`. A revision's outputs are named
+  `<model>@<revision>` (see [Revisions](modelling.md#revisions)) and are not listed as models of
+  their own. Beneath it, the **revision tree** shows the shown model's states: an **Existing** row
+  with its built revisions as child rows. Choosing Existing opens the base model; choosing a
+  revision switches to it in place. A model with no revisions shows Existing alone. When only
+  revisions have been built, Existing is disabled and the model opens on its first revision. The
+  tree expands when the selection changes.
   - The choice is written to `?model=`, as `<model>@<revision>` or just `<model>` for Existing, so
-    `?model=elmstead@rear-extension` opens a revision directly with both pickers set.
+    `?model=elmstead@rear-extension` opens a revision directly with the tree expanded and the
+    revision row selected.
   - Switching revision loads it in place and keeps the view: the camera, projection, shown storeys
     and Ids toggle stay as they are, so you can flick between versions from one viewpoint. `?view=`
     and `?camera=` apply only when a model is first opened. The view buttons frame the revision's
@@ -257,10 +260,10 @@ routes.
     pauses), so the switch shows no blank or half-styled frames. Each revision stays loaded once
     shown, so flicking back to one is close to instant; choosing another model releases them. Measurements are cleared and walk
     mode ends, as for a model change.
-  - **Arrow Right** and **Arrow Left** step the revision picker, skipping a disabled Existing and
-    stopping at either end. They work while any of the navigation's pickers has focus, in place of the
-    browser's own arrow keys for that picker, and are ignored where the storey shortcut is, and
-    for a model with no revisions.
+  - **Arrow Right** and **Arrow Left** step Existing and the model's built revisions, stopping at
+    either end. They work while a row of the revision tree has focus, and are ignored where the
+    storey shortcut is, for a model with no revisions, and while a form control such as the model
+    picker has focus.
 - **Revision Diff** (always shown, disabled until a revision is shown; `D`, or `?diff=1`) colours what the revision changes against
   Existing, in GitHub's diff colours, a pale fill with a dark outline of the same hue:
 
@@ -348,4 +351,4 @@ routes.
   `?style=ifc` or `?style=plan` in the URL forces a style.
 - `npm run view` runs the same app for interactive use. It updates the changed model in place,
   keeping the camera and the page; a rebuild of a model that is not on screen only refreshes the
-  pickers, while a shown revision's rebuilt base redraws its Diff and ghosts.
+  model picker and revision tree, while a shown revision's rebuilt base redraws its Diff and ghosts.

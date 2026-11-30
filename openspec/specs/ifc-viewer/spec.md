@@ -2,8 +2,8 @@
 
 ## Purpose
 
-A local browser viewer for the IFC files in `out/` (`viewer/`, ThatOpen components and three.js,
-served by Vite). It is used interactively (`npm run view`) and headless, for the 3D snapshots and
+A local browser viewer for the IFC files in `out/` (`src/frontend/`, ThatOpen components and
+three.js, served by Vite). It is used interactively (`npm run view`) and headless, for the 3D snapshots and
 the plan-versus-3D test.
 
 ## Requirements
@@ -254,13 +254,13 @@ The viewer dev server SHALL notify open viewers of the rebuilt IFC's model name 
 
 ### Requirement: Model names are rendered as text
 
-The viewer SHALL treat model names from `/models.json` as text when building the model picker, so a
-file name containing markup is displayed literally.
+The viewer SHALL treat model and revision names from `/models.json` as text when building the model
+picker and revision tree, so a file name containing markup is displayed literally.
 
 #### Scenario: Markup in a file name
 
 - **WHEN** `out/` contains an IFC whose name contains `<b>`
-- **THEN** the picker shows that text and does not create a bold element
+- **THEN** the picker and tree show that text and do not create a bold element
 
 ### Requirement: Walk-mode entry
 
@@ -1111,54 +1111,78 @@ or equivalent). The texture memory SHALL depend on the amount of text, not on a 
 - **WHEN** a storey's footprint grows and its text stays the same
 - **THEN** the overlays' texture memory stays about the same
 
-### Requirement: Revisions grouped by model
+### Requirement: Model picker
 
-The viewer SHALL treat a `/models.json` name of the form `<model>@<revision>` as a revision of
-`<model>`. The model picker SHALL list each model once, without its revisions, including a model
-for which only revisions have been built.
+The viewer SHALL offer a model picker that lists each built model once, including a model for which
+only revisions have been built. Choosing a model SHALL show its base when it is built, or its first
+revision when it is not, and SHALL frame the camera as a model change.
 
 #### Scenario: Model with revisions
 
 - **WHEN** `out/` holds `elmstead.ifc` and `elmstead@rear-extension.ifc`
-- **THEN** the model picker lists `elmstead` once and does not list `elmstead@rear-extension`
+- **THEN** the picker lists `elmstead` once and does not list `elmstead@rear-extension` as a model
 
 #### Scenario: Only a revision built
 
 - **WHEN** `out/` holds `elmstead@rear-extension.ifc` but no `elmstead.ifc`
-- **THEN** the model picker lists `elmstead`, and choosing it shows the revision
+- **THEN** the picker lists `elmstead`, and choosing it shows `rear-extension`
 
-### Requirement: Revision picker
+### Requirement: Revision tree
 
-The viewer SHALL show a revision picker below the model picker. It SHALL list "Existing" for the
-base model, then each built revision by name, and SHALL be shown but disabled for a model with no
-revisions. "Existing" SHALL be disabled when the base is not built. The choice SHALL be written to `?model=` as
-`<model>@<revision>`, or `<model>` for "Existing". `?model=<model>@<revision>` SHALL open that
-revision with the picker showing it. Revision names SHALL be rendered as text.
+Beneath the model picker the viewer SHALL show the shown model's states as a tree: an Existing row
+with the model's built revisions as child rows, or no children when it has none. Model and revision
+names SHALL be rendered as text. A model whose base is not built SHALL have its Existing row disabled.
+
+#### Scenario: Model with revisions
+
+- **WHEN** the viewer shows `elmstead` and `out/` holds `elmstead@rear-extension.ifc`
+- **THEN** the tree shows `Existing` with `rear-extension` beneath it
+
+#### Scenario: Only a revision built
+
+- **WHEN** `out/` holds `elmstead@rear-extension.ifc` but no `elmstead.ifc`
+- **THEN** the tree shows `Existing` disabled, with `rear-extension` beneath it selected
+
+### Requirement: Revision tree selection
+
+Choosing a revision row SHALL write `?model=<model>@<revision>`, or `<model>` for Existing, and SHALL
+switch in place without moving the camera. Choosing Existing SHALL be disabled when the base is not
+built. A model with no revisions SHALL show Existing alone, with no revision rows.
 
 #### Scenario: Choosing a revision
 
-- **WHEN** the viewer shows `elmstead` and the user chooses `rear-extension`
+- **WHEN** the viewer shows `elmstead` and the user chooses the `rear-extension` row
 - **THEN** the revision is drawn and the URL's `model` parameter is `elmstead@rear-extension`
 
 #### Scenario: Back to the existing building
 
-- **WHEN** the user chooses "Existing"
+- **WHEN** the viewer shows a revision and the user chooses the `Existing` row
 - **THEN** the base model is drawn and the URL's `model` parameter is `elmstead`
-
-#### Scenario: Shared link
-
-- **WHEN** the viewer is opened with `?model=elmstead@rear-extension`
-- **THEN** the model picker shows `elmstead`, the revision picker shows `rear-extension`, and the revision is drawn
 
 #### Scenario: No revisions
 
 - **WHEN** the shown model has no revisions in `out/`
-- **THEN** the revision picker shows "Existing" and is disabled
+- **THEN** the tree shows the Existing row alone, with no children
 
 #### Scenario: Base not built
 
 - **WHEN** only revisions of the shown model have been built
-- **THEN** "Existing" is listed but disabled
+- **THEN** its Existing row is disabled and the first revision is shown
+
+### Requirement: Revision tree shows the selection
+
+`?model=<model>@<revision>` SHALL open that revision with the tree expanded and its revision row
+selected. The tree SHALL expand when its selection changes.
+
+#### Scenario: Shared link
+
+- **WHEN** the viewer is opened with `?model=elmstead@rear-extension`
+- **THEN** the tree expands, selects `rear-extension`, and the revision is drawn
+
+#### Scenario: Selection changes
+
+- **WHEN** the user steps to a revision while the tree is collapsed
+- **THEN** the tree expands and the revision row is selected
 
 ### Requirement: Switching revisions keeps the view
 
@@ -1190,7 +1214,7 @@ mode, as choosing a model does. Choosing another model SHALL frame the camera as
 
 #### Scenario: Walk mode
 
-- **WHEN** walk mode is active and the user chooses another revision in the picker
+- **WHEN** walk mode is active and the user chooses another revision in the revision tree
 - **THEN** walk mode ends and the revision is drawn
 
 #### Scenario: Another model
@@ -1234,13 +1258,14 @@ shown.
 
 ### Requirement: Revision keyboard shortcut
 
-Arrow Right SHALL choose the next enabled entry in the revision picker, and Arrow Left the previous
-one, with the same effect as choosing it. Neither SHALL wrap. The revision picker's tooltip SHALL
+Arrow Right SHALL choose the next entry in the revision tree, meaning Existing and then each built
+revision in name order, and Arrow Left the previous one, with the same effect as choosing it. Neither
+SHALL wrap. The tooltips of the Existing row when there are revisions and of the revision rows SHALL
 name the keys.
 
 #### Scenario: Step to a revision
 
-- **WHEN** the viewer shows "Existing" and the user presses Arrow Right
+- **WHEN** the viewer shows the base and the user presses Arrow Right
 - **THEN** the first revision is drawn and the camera has not moved
 
 #### Scenario: Step back
@@ -1255,14 +1280,14 @@ name the keys.
 
 #### Scenario: Existing not built
 
-- **WHEN** "Existing" is disabled, the first revision is shown, and the user presses Arrow Left
+- **WHEN** the base is not built, the first revision is shown, and the user presses Arrow Left
 - **THEN** nothing changes
 
 ### Requirement: Revision shortcut scope
 
 The revision shortcut SHALL be ignored where the storey shortcut is ignored, and for a model with no
-revisions, with one difference. It SHALL work while any of the viewer's pickers has focus, and the
-browser's own Arrow Left and Arrow Right handling for those pickers SHALL NOT also act.
+revisions. It SHALL work while a row of the revision tree has focus, and SHALL leave a focused form
+control, including the model picker, its own arrow keys.
 
 #### Scenario: Storey selector focused
 
@@ -1273,6 +1298,11 @@ browser's own Arrow Left and Arrow Right handling for those pickers SHALL NOT al
 
 - **WHEN** walk mode is active and the user presses Arrow Left or Arrow Right
 - **THEN** the camera walks and the revision does not change
+
+#### Scenario: Model picker focused
+
+- **WHEN** the model picker has focus and the user presses an arrow key
+- **THEN** the revision shortcut does not run and the picker keeps its own arrow keys
 
 #### Scenario: No revisions
 
@@ -1629,7 +1659,10 @@ orientation, plan +y up, so walls align with pixel rows and columns whatever the
 
 ### Requirement: Unshown rebuilds refresh the pickers
 
-The viewer SHALL leave the scene alone and refresh both pickers by re-reading `/models.json`, keeping the current selection, when a model is rebuilt that is neither on screen nor the base of a revision shown in Diff mode. A rebuilt base of a shown Diff revision SHALL instead redraw the diff and ghosts from the rebuilt IFC.
+The viewer SHALL leave the scene alone and refresh the model picker and revision tree by re-reading
+`/models.json`, keeping the current selection, when a model is rebuilt that is neither on screen nor
+the base of a revision shown in Diff mode. A rebuilt base of a shown Diff revision SHALL instead
+redraw the diff and ghosts from the rebuilt IFC.
 
 #### Scenario: Another model rebuilt
 
@@ -1639,7 +1672,7 @@ The viewer SHALL leave the scene alone and refresh both pickers by re-reading `/
 #### Scenario: New revision appears
 
 - **WHEN** a build writes an IFC for a revision that did not exist when the viewer opened
-- **THEN** the revision picker lists it without a page navigation, and the current selection stays
+- **THEN** the revision tree lists it without a page navigation, and the current selection stays
 
 #### Scenario: Rebuilt Diff base
 
@@ -1666,12 +1699,12 @@ SHALL have a visible affordance. While first-person mode is on, the camera snaps
 #### Scenario: Grouped controls
 
 - **WHEN** the viewer opens
-- **THEN** the model and revision pickers and Levels controls are under Model, the camera snaps and the First Person switch under Camera, and the constraints, ids, Measure and Clear controls under Tools
+- **THEN** the model picker sits above the Model section, which holds the revision tree and Levels, the camera snaps and the First Person switch under Camera, and the constraints, ids, Measure and Clear controls under Tools
 
 #### Scenario: Unavailable controls stay visible
 
 - **WHEN** the shown model has no revisions
-- **THEN** the Revision picker and Revision Diff switch are visible and disabled
+- **THEN** its Existing row has no revision children, and the Revision Diff switch is visible and disabled
 
 #### Scenario: First-person mode
 
@@ -1740,3 +1773,51 @@ the view choice to the snapshot driver as `window.__elmsteadChooseView`.
 
 - **WHEN** the user chooses a corner or Top view interactively
 - **THEN** the viewer applies it and counts it in `window.__elmsteadViews` once it has drawn
+
+### Requirement: Viewer production build
+
+`npm run viewer:build` SHALL write a static viewer bundle to the git-ignored `dist/` directory,
+including the application code, its web worker and its styles. The bundle SHALL load no code,
+style, font or model from a CDN.
+
+#### Scenario: Building the viewer
+
+- **WHEN** `npm run viewer:build` runs on a clean checkout
+- **THEN** it exits 0 and writes the app, its worker and its styles under `dist/`
+
+#### Scenario: No CDN
+
+- **WHEN** the built bundle is opened
+- **THEN** it requests no script, style, font or model from a remote origin
+
+### Requirement: Preview serving
+
+`npm run viewer:preview` SHALL serve the built bundle with `/models.json`, the IFCs in the output
+directory and the web-ifc WASM from `node_modules`, honouring `ELMSTEAD_OUT_DIR` as the dev server
+does. Requests SHALL be confined to those directories, and for the same URL the built viewer SHALL
+show the same UI and 3D result as the dev server.
+
+#### Scenario: Preview a model
+
+- **WHEN** `npm run viewer:preview` is opened with `?model=` naming a built IFC
+- **THEN** the built viewer loads that model and its controls behave as in `npm run view`
+
+#### Scenario: Preview honours the output directory
+
+- **WHEN** `ELMSTEAD_OUT_DIR` names another folder and `npm run viewer:preview` starts
+- **THEN** `/models.json` and `/out/*` serve that folder
+
+#### Scenario: Preview confinement
+
+- **WHEN** a preview request path encodes `..` and resolves into a sibling directory
+- **THEN** the preview server returns 404 instead of the file
+
+### Requirement: Winder treads band with the stair
+
+The viewer's stair riser height SHALL count a winder's risers with the flights', so a winder's treads
+band on the same height as the flights that follow it.
+
+#### Scenario: Stair with a winder
+
+- **WHEN** a stair rises 2200 mm over a winder of 3 risers and a flight of 8 risers
+- **THEN** the viewer bands that stair on 200 mm, not on 275 mm from counting the flight's risers alone

@@ -5,7 +5,7 @@
 ### Requirement: Queryable SVG
 
 Every element SHALL be an SVG group with a `class` (`wall`, `door`, `window`, `room`,
-`room-dimensions`, `slab`, `stair`, `stair-flight`, `stair-landing`, `railing` or `furnishing`) and a
+`room-dimensions`, `slab`, `stair`, `stair-flight`, `stair-landing`, `stair-winder`, `railing` or `furnishing`) and a
 `data-id` of its model id.
 
 #### Scenario: Finding a wall
@@ -17,6 +17,11 @@ Every element SHALL be an SVG group with a `class` (`wall`, `door`, `window`, `r
 
 - **WHEN** the SVG is queried for `[data-id="stair-flight-lower"]`
 - **THEN** it returns the group drawing that flight
+
+#### Scenario: Finding a stair winder
+
+- **WHEN** the SVG is queried for `[data-id="stair-winder-turn"]`
+- **THEN** it returns the group drawing that winder
 
 #### Scenario: Finding a railing
 

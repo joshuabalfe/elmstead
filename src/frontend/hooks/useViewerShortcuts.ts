@@ -2,7 +2,6 @@ import { useEffect } from "react";
 import type { ViewerApi } from "../scene/engine.js";
 import type { ViewerState } from "../state/store.js";
 
-const BAR_PICKERS = new Set(["model", "revision"]);
 const ARROWS = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
 
 /** Storey, revision and Diff keyboard shortcuts, with the focus and walk-mode exceptions. */
@@ -43,7 +42,7 @@ export function useViewerShortcuts(engine: ViewerApi | null, state: ViewerState)
 
       if (event.code === "ArrowLeft" || event.code === "ArrowRight") {
         if (state.walking || state.revisionDisabled) return;
-        if (form && !BAR_PICKERS.has((target as HTMLElement).id)) return;
+        if (form) return;
         event.preventDefault();
         if (event.repeat) return;
         void engine.stepRevision(event.code === "ArrowRight" ? 1 : -1);
