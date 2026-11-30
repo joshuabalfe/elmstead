@@ -12,6 +12,8 @@ import {
   pt,
   railing,
   rectWalls,
+  roof,
+  roofPlane,
   wall,
   window,
   windowComponent,
@@ -122,6 +124,30 @@ describe("model helpers", () => {
     expect(window("window-b", w.south, mm(100), size, reveal)).toMatchObject({ width: 1050, reveal });
     expect(window("window-c", w.south, mm(100), sash, size)).not.toHaveProperty("reveal");
     expect(window("window-d", w.south, mm(100), size)).not.toHaveProperty("reveal");
+  });
+
+  it("roofPlane() and roof() return exactly the values given, in order", () => {
+    const outline = [pt(mm(0), mm(0)), pt(mm(4512), mm(0)), pt(mm(4512), mm(6000)), pt(mm(0), mm(6000))];
+    const eaves = { start: pt(mm(0), mm(6000)), end: pt(mm(0), mm(0)) };
+    const front = roofPlane("roof-attic-front", outline, {
+      eaves,
+      eavesHeight: mm(0),
+      pitch: deg(35),
+      thickness: mm(200),
+    });
+    expect(front).toEqual({ id: "roof-attic-front", outline, eaves, eavesHeight: 0, pitch: 35, thickness: 200 });
+    const rear = roofPlane("roof-attic-rear", outline, {
+      eaves,
+      eavesHeight: mm(0),
+      pitch: deg(35),
+      thickness: mm(200),
+    });
+    expect(roof("roof-attic", [front, rear])).toEqual({ id: "roof-attic", planes: [front, rear] });
+    expect(roof("roof-attic", [front], { name: "Attic roof" })).toEqual({
+      id: "roof-attic",
+      name: "Attic roof",
+      planes: [front],
+    });
   });
 
   it("railing() records the bases it is given and omits both otherwise", () => {

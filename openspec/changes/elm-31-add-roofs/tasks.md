@@ -42,11 +42,11 @@
 
 ## 2. Helpers and checks
 
-- [ ] 2.1 Add `roofPlane(id, outline, { eaves, eavesHeight, pitch, thickness })` and
+- [x] 2.1 Add `roofPlane(id, outline, { eaves, eavesHeight, pitch, thickness })` and
       `roof(id, planes, { name? })` to `src/backend/model/helpers.ts`, and export them from the model
       index. Add tests that the helpers return exactly the given values, in order. Verify the helpers
       tests pass.
-- [ ] 2.2 Update `src/backend/checks/model.ts`:
+- [x] 2.2 Update `src/backend/checks/model.ts`:
   - roof and plane ids join the unique-id walk;
   - plane outlines join the simple-polygon rule;
   - add a zero-length-eaves ERROR;
