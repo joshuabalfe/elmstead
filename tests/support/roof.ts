@@ -1,9 +1,10 @@
 /**
- * Roofed test models: the cottage with a gable, a mono-pitch and a flat roof side by side, and a
- * gable laid exactly over a storey's walls, for comparisons that frame the walls alone.
+ * Roofed test models: the cottage with a gable, a mono-pitch and a flat roof side by side, the same
+ * with roof windows in them, and a gable laid exactly over a storey's walls, for comparisons that
+ * frame the walls alone.
  */
 import cottage from "../../models/examples/example-cottage/index.js";
-import { deg, mm, pt, roof, roofPlane, type Mm } from "../../src/backend/model/index.js";
+import { deg, mm, pt, roof, roofPlane, roofWindow, windowComponent, type Mm } from "../../src/backend/model/index.js";
 import { BuildingModelSchema, type BuildingModel } from "../../src/shared/schema/schema.js";
 
 const rect = (x0: number, x1: number, y0: number, y1: number) => [
@@ -79,3 +80,28 @@ export function withGableOver(source: BuildingModel, storeyId: string): Building
   ];
   return m;
 }
+
+/** The Velux-style design the roof-window cottage uses: a 60 mm frame round one pane. */
+export const veluxDesign = windowComponent("window-type-velux", "Roof window", { frame: { width: mm(60) } });
+
+/**
+ * `roofedCottage` with roof windows: a 780 × 980 Velux-style window in the gable's rear plane, using
+ * a design no wall window shares, and a plain rooflight in the flat roof.
+ */
+export const roofWindowCottage = (): BuildingModel => {
+  const m = roofedCottage();
+  const storey = m.storeys[0]!;
+  const [gable, , flat] = storey.roofs!;
+  m.components!.windows.push(veluxDesign);
+  storey.openings.push(
+    roofWindow("roof-window-gable", gable!.planes[1]!, { alongEaves: mm(1200), upSlope: mm(1000) }, veluxDesign, {
+      width: mm(780),
+      height: mm(980),
+    }),
+    roofWindow("roof-window-flat", flat!.planes[0]!, { alongEaves: mm(1000), upSlope: mm(500) }, undefined, {
+      width: mm(600),
+      height: mm(900),
+    }),
+  );
+  return m;
+};

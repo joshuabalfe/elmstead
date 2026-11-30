@@ -12,13 +12,13 @@ import { m, mm, pt, railing, wall as makeWall } from "../src/backend/model/index
 import { ifcGuid } from "../src/backend/ifc/guid.js";
 import { STYLES } from "../src/shared/ifc/styles.js";
 import { railingGeometry } from "../src/shared/geometry/railing.js";
-import { planeVolume, verticalDepth } from "../src/shared/geometry/roof.js";
+import { planeVolume, roofWindowCut, verticalDepth } from "../src/shared/geometry/roof.js";
 import { ifcGeometry, roundTripChecks } from "../src/backend/ifc/roundtrip.js";
 import { validateIfc } from "../src/backend/ifc/validate.js";
 import { writeIfc } from "../src/backend/ifc/writer.js";
 import { BuildingModelSchema, type BuildingModel } from "../src/shared/schema/schema.js";
 import { splayedCottage } from "./support/reveal.js";
-import { roofedCottage } from "./support/roof.js";
+import { roofedCottage, roofWindowCottage } from "./support/roof.js";
 
 const model = BuildingModelSchema.parse(JSON.parse(JSON.stringify(cottage)));
 const text = async (m: BuildingModel) => new TextDecoder().decode(await writeIfc(m, { fileName: "t.ifc" }));
@@ -732,6 +732,145 @@ describe("a roof in IFC", () => {
   });
 });
 
+describe("roof windows in IFC", () => {
+  const roofModel = roofWindowCottage();
+  const write = (m: BuildingModel) => writeIfc(m, { fileName: "roof-windows.ifc" });
+  const enumValue = (v: unknown) => (typeof v === "string" ? v : ((v as { value?: string } | null)?.value ?? null));
+  const num = (v: { value?: number } | number) => (typeof v === "number" ? v : v.value!);
+
+  async function open<T>(ifc: Uint8Array, read: (api: WebIFC.IfcAPI, id: number) => T): Promise<T> {
+    const api = new WebIFC.IfcAPI();
+    await api.Init();
+    const id = api.OpenModel(ifc);
+    try {
+      return read(api, id);
+    } finally {
+      api.CloseModel(id);
+    }
+  }
+
+  it("cuts each roof window's plane and fills the cut with a SKYLIGHT IfcWindow contained in the storey", async () => {
+    const got = await open(await write(roofModel), (api, id) => {
+      const line = (h: { value: number }) => api.GetLine(id, h.value);
+      const tag = (h: { value: number }) => line(h).Tag?.value as string | undefined;
+      const voids = ids(api, id, WebIFC.IFCRELVOIDSELEMENT).map((e) => api.GetLine(id, e));
+      const fills = ids(api, id, WebIFC.IFCRELFILLSELEMENT).map((e) => api.GetLine(id, e));
+      const windows = ids(api, id, WebIFC.IFCWINDOW).map((e) => api.GetLine(id, e));
+      const contained = ids(api, id, WebIFC.IFCRELCONTAINEDINSPATIALSTRUCTURE)
+        .map((e) => api.GetLine(id, e))
+        .flatMap((r) => r.RelatedElements.map(tag));
+      return ["roof-window-gable", "roof-window-flat"].map((w) => {
+        const fill = fills.find((f) => tag(f.RelatedBuildingElement) === w)!;
+        const voided = voids.find((v) => v.RelatedOpeningElement.value === fill.RelatingOpeningElement.value)!;
+        const win = windows.find((x) => x.Tag.value === w)!;
+        return {
+          host: tag(voided.RelatingBuildingElement),
+          type: enumValue(win.PredefinedType),
+          size: [num(win.OverallWidth), num(win.OverallHeight)],
+          contained: contained.includes(w),
+        };
+      });
+    });
+    expect(got).toEqual([
+      { host: "roof-gable-rear", type: "SKYLIGHT", size: [780, 980], contained: true },
+      { host: "roof-flat-plane", type: "SKYLIGHT", size: [600, 900], contained: true },
+    ]);
+  });
+
+  it("places the cut in the plane's frame and extrudes it along the plane's normal, square to the slope", async () => {
+    const got = await open(await write(roofModel), (api, id) => {
+      const line = (h: { value: number }) => api.GetLine(id, h.value);
+      const slab = ids(api, id, WebIFC.IFCSLAB)
+        .map((e) => api.GetLine(id, e))
+        .find((s) => s.Tag.value === "roof-gable-rear")!;
+      const opening = ids(api, id, WebIFC.IFCOPENINGELEMENT)
+        .map((e) => api.GetLine(id, e))
+        .find((o) => o.Name.value === "roof-window-gable opening")!;
+      const placement = line(opening.ObjectPlacement);
+      const at = line(placement.RelativePlacement);
+      const solid = line(line(line(opening.Representation).Representations[0]).Items[0]);
+      return {
+        parent: placement.PlacementRelTo.value === slab.ObjectPlacement.value,
+        origin: line(at.Location).Coordinates.map(num),
+        axis: at.Axis,
+        direction: line(solid.ExtrudedDirection).DirectionRatios.map(num),
+        depth: num(solid.Depth),
+      };
+    });
+    expect(got).toEqual({ parent: true, origin: [1200, 1000, -10], axis: null, direction: [0, 0, 1], depth: 220 });
+  });
+
+  it("lays the window in the slope with its frame's outer face in the plane's top surface", async () => {
+    const got = await open(await write(roofModel), (api, id) => {
+      const line = (h: { value: number }) => api.GetLine(id, h.value);
+      const win = ids(api, id, WebIFC.IFCWINDOW)
+        .map((e) => api.GetLine(id, e))
+        .find((x) => x.Tag.value === "roof-window-gable")!;
+      const at = line(line(win.ObjectPlacement).RelativePlacement);
+      return {
+        origin: line(at.Location).Coordinates.map(num),
+        axis: line(at.Axis).DirectionRatios.map(num),
+        ref: line(at.RefDirection).DirectionRatios.map(num),
+        items: line(line(win.Representation).Representations[0]).Items.length,
+      };
+    });
+    // In the opening's frame, which starts 10 mm under the underside: the 70 mm frame's centre is 35 mm
+    // under the 200 mm plane's top surface. Its up (Z) runs up the slope; its depth (Y) into the roof.
+    expect(got.origin).toEqual([390, 0, 200 - 35 + 10]);
+    expect(got.axis).toEqual([0, 1, 0]);
+    expect(got.ref).toEqual([1, 0, 0]);
+    expect(got.items).toBe(5); // one pane and four frame pieces
+  });
+
+  it("writes a design only roof windows use as an IfcWindowType SKYLIGHT, and one shared with a wall window as WINDOW", async () => {
+    const typeOf = async (m: BuildingModel, tag: string) =>
+      open(await write(m), (api, id) =>
+        enumValue(
+          ids(api, id, WebIFC.IFCWINDOWTYPE)
+            .map((e) => api.GetLine(id, e))
+            .find((t) => t.Tag.value === tag)!.PredefinedType,
+        ),
+      );
+    expect(await typeOf(roofModel, "window-type-velux")).toBe("SKYLIGHT");
+    expect(await typeOf(roofModel, "window-type-sash")).toBe("WINDOW");
+    const shared = structuredClone(roofModel);
+    shared.storeys[0]!.openings.find((o) => o.id === "roof-window-gable")!.componentId = "window-type-sash";
+    expect(await typeOf(shared, "window-type-sash")).toBe("WINDOW");
+  });
+
+  it("is byte-identical across runs, its GlobalIds derived from the roof window's id", async () => {
+    const [a, b] = [await text(roofModel), await text(roofModel)];
+    expect(a).toBe(b);
+    for (const key of [
+      "roof-window-gable",
+      "roof-window-gable#opening",
+      "roof-window-gable#voids",
+      "roof-window-gable#fills",
+    ])
+      expect(globalIds(a)).toContain(ifcGuid(key));
+  });
+
+  it("round-trips: each plane loses its windows' cuts, and each window has a wall window's volume", async () => {
+    const ifc = await write(roofModel);
+    expect(await roundTripChecks(roofModel, ifc)).toEqual([]);
+    const geom = await ifcGeometry(ifc);
+    const rear = roofModel.storeys[0]!.roofs![0]!.planes[1]!;
+    const cut = roofWindowCut(rear, roofModel.storeys[0]!.openings.find((o) => o.id === "roof-window-gable") as never);
+    expect(cut / 1e9).toBeCloseTo(0.78 * 0.98 * 0.2, 9);
+    expect(geom.get(rear.id)!.volume / 1e9).toBeCloseTo((planeVolume(rear) - cut) / 1e9, 6);
+  });
+
+  it("reports a plane whose IFC still has a roof window's volume", async () => {
+    const uncut = structuredClone(roofModel);
+    uncut.storeys[0]!.openings = uncut.storeys[0]!.openings.filter((o) => o.id !== "roof-window-gable");
+    const issues = await roundTripChecks(roofModel, await write(uncut));
+    expect(issues.map((i) => i.id)).toEqual(expect.arrayContaining(["roof-gable-rear"]));
+    expect(issues.find((i) => i.id === "roof-gable-rear")!.message).toMatch(
+      /roof plane \(after roof window cuts\) volume/,
+    );
+  });
+});
+
 describe("IfcOpenShell validator", () => {
   const dir = mkdtempSync(join(tmpdir(), "elmstead-"));
 
@@ -746,6 +885,14 @@ describe("IfcOpenShell validator", () => {
   it("passes roofs (an oblique extrusion, IfcRoof and IfcSlab ROOF) with no errors or warnings", async () => {
     const path = join(dir, "roofs.ifc");
     writeFileSync(path, await writeIfc(roofedCottage(), { fileName: "roofs.ifc" }));
+    const v = await validateIfc(path);
+    expect(v.issues).toEqual([]);
+    expect([v.errors, v.warnings]).toEqual([0, 0]);
+  }, 60_000);
+
+  it("passes roof windows (a cut through a roof plane, filled by a SKYLIGHT window) with no errors or warnings", async () => {
+    const path = join(dir, "roof-windows.ifc");
+    writeFileSync(path, await writeIfc(roofWindowCottage(), { fileName: "roof-windows.ifc" }));
     const v = await validateIfc(path);
     expect(v.issues).toEqual([]);
     expect([v.errors, v.warnings]).toEqual([0, 0]);

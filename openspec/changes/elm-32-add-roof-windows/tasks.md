@@ -53,7 +53,7 @@
 
 ## 4. IFC and round-trip
 
-- [ ] 4.1 Make `roofPlane()` and `roof()` return the plane entities and placements. Add
+- [x] 4.1 Make `roofPlane()` and `roof()` return the plane entities and placements. Add
       `roofOpening()` (the cut on its own) and write roof windows after the storey's roofs: a
       `SKYLIGHT` `IfcWindow`, placed flush with the top surface, with fills, voids, containment and
       component instances. Add tests in `tests/ifc.test.ts` for:
@@ -62,9 +62,9 @@
   - the `IfcWindow` is `SKYLIGHT` with its overall sizes;
   - the frame's outer face is at local z = t;
   - the GlobalIds are stable.
-- [ ] 4.2 Write the `IfcWindowType` as `SKYLIGHT` when only roof windows use it. Add tests for the
+- [x] 4.2 Write the `IfcWindowType` as `SKYLIGHT` when only roof windows use it. Add tests for the
       roof-only and shared-with-a-wall-window cases.
-- [ ] 4.3 In the round-trip, subtract `w·h·t` from each plane that has a roof window, and expect a
+- [x] 4.3 In the round-trip, subtract `w·h·t` from each plane that has a roof window, and expect a
       window's volume for each roof window. Add tests for the 0.153 m³ cut and for an uncut plane
       reporting an ERROR. Add a roof window to `roofedCottage` (`tests/support/roof.ts`) and check
       that it builds and passes IfcOpenShell validation.
