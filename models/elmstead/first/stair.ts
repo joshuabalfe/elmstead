@@ -14,16 +14,16 @@
 import {
   face,
   mid,
+  add,
   mm,
   pt,
   stairFlight,
-  sub,
   wall,
   type Stair,
   type Storey,
 } from "../../../src/backend/model/index.js";
-import { atticHalfLandingWalls } from "../extension.js";
-import { atticFloor, atticHalfLanding, atticStairRisers, coreW, studT } from "../shared.js";
+import { atticHalfLandingWalls, extensionRoof, roofAt } from "../extension.js";
+import { atticHalfLanding, atticStairRisers, coreW, studT } from "../shared.js";
 import { bathLeft, partyIn, spine, spineEndX, spineY } from "../ground/walls.js";
 import { stairArrivalX, stairRearX, stairLeftY, stairRightY } from "./walls.js";
 
@@ -54,12 +54,13 @@ export const stairs: Stair[] = [
   },
 ];
 
-// The back wall runs across the landing's rear edge, just outside it, up to the attic floor level
-// where the attic's rear roof slope comes down. It is a light stud wall carried on the landing; it
-// stands over the main half landing, well above head height, so the main stair keeps its headroom.
+// The back wall runs across the landing's rear edge, just outside it, up to the extension roof,
+// stopping at the roof's underside at its outer face (x = coreW + studT) so it never pokes through
+// the slope. It is a light stud wall carried on the landing; it stands over the main half landing,
+// well above head height, so the main stair keeps its headroom.
 const backWall = wall("wall-attic-half-landing-back", pt(coreW, stairRightY), pt(coreW, stairLeftY), {
   thickness: studT,
-  height: sub(atticFloor.elevation, atticHalfLanding.elevation),
+  height: roofAt(add(coreW, studT)),
   justification: "right",
 });
 
@@ -69,6 +70,8 @@ export const atticHalfLandingStorey: Storey = {
   elevation: atticHalfLanding.elevation,
   walls: [backWall, ...atticHalfLandingWalls],
   openings: [],
+  // The extension roof rests on this storey's tapering walls.
+  roofs: [extensionRoof],
   // The attic well stops at the core's rear edge, so this half landing stays out of the extension.
   slabs: [
     {

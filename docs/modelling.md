@@ -121,6 +121,8 @@ After every change, run `npm run build` and `npm run render`, and look at the pl
 | **Stair winder**            | `outline`, `pivot`, `entry`, `risers`                                              | `kind: "winder"`; a fan of equal-angle treads in a convex outline, turning about its `pivot`; the first segment of a stair, followed by a flight                                               |
 | **Railing**                 | `start`, `end`, `height`, `startBase?`, `endBase?`                                 | a straight guard or handrail; `height` is to the top of the rail above the walking surface; an omitted base is 0, equal effective bases are level and different bases slope                    |
 | **Furnishing**              | `kind`, `at`, `rotation?`, `elevationOffset?`, `width?`, `depth?`, `height?`       | a piece of furniture or a sanitary fitting from a fixed catalogue of twelve kinds; `at` is the centre of its footprint; an omitted size is the kind's default; see [Furnishings](#furnishings) |
+| **Roof**                    | `name?`, `planes`                                                                  | a roof of one or more planes over its storey; ridges and hips are where planes share an outline edge                                                                                           |
+| **Roof plane**              | `outline`, `eaves`, `eavesHeight`, `pitch`, `thickness`                            | one flat, sloping surface; its underside is at `eavesHeight` along the `eaves` line and rises at `pitch` to the line's left; `thickness` is square to the slope                                |
 | **Door / window component** | `id`, `name`                                                                       | a design (not a size) shared by openings, in the building's `components: { doors, windows }`; written to IFC as `IfcDoorType` / `IfcWindowType`                                                |
 
 - Outlines are open polygons: at least three distinct points, no repeated adjacent points, the
@@ -389,6 +391,65 @@ furnishing("shelf-study", "shelf", pt(mm(1200), mm(400)), { elevationOffset: mm(
 Use a position derived from the walls' faces, as the furnished example revision does, so it follows
 if a wall is thickened.
 
+## Roofs
+
+A roof is a storey element made of one or more flat planes. A roof plane states only what a builder
+would: its plan `outline`, a level `eaves` line on its underside, that line's `eavesHeight` above the
+storey floor, its `pitch` (0° up to, not including, 90°) and its `thickness`, measured square to the
+slope. Every other height is derived (`src/shared/geometry/roof.ts`):
+
+- The **underside** is the datum, because it is what bears on the walls: at `eavesHeight` along the
+  eaves line, rising at `pitch` to the line's left (looking from `eaves.start` towards `eaves.end`,
+  the same side convention as wall justification). A point a distance `d` to the left is at
+  `eavesHeight + d × tan(pitch)`; an outline may overhang the eaves, where `d` is negative.
+- The body rises **vertically** from the underside by `thickness / cos(pitch)`, so its edges are
+  plumb and two planes that share an outline edge share a vertical face, meeting exactly at the top.
+- A **ridge or hip** is an outline edge two planes of one roof share (the same two points). The
+  checks require their undersides to meet along it, within 1 mm.
+
+```ts
+// A gable over a 9 m deep house: two planes rising from the eaves at x = 0 and x = 9000 to a
+// ridge at x = 4500, 3.2 m above the floor. Derive the pitch so the planes meet the gables exactly.
+const pitch = deg((Math.atan(3200 / 4500) * 180) / Math.PI);
+const common = { eavesHeight: mm(0), pitch, thickness: mm(200) };
+const front = roofPlane(
+  "roof-front",
+  [pt(mm(0), mm(0)), pt(mm(4500), mm(0)), pt(mm(4500), mm(6000)), pt(mm(0), mm(6000))],
+  {
+    eaves: { start: pt(mm(0), mm(6000)), end: pt(mm(0), mm(0)) }, // rises to its left: towards +x
+    ...common,
+  },
+);
+const rear = roofPlane(
+  "roof-rear",
+  [pt(mm(4500), mm(0)), pt(mm(9000), mm(0)), pt(mm(9000), mm(6000)), pt(mm(4500), mm(6000))],
+  {
+    eaves: { start: pt(mm(9000), mm(0)), end: pt(mm(9000), mm(6000)) }, // rises towards −x
+    ...common,
+  },
+);
+const gable = roof("roof-main", [front, rear]);
+// A flat roof is one plane at pitch 0: its underside is at eavesHeight everywhere.
+const flat = roof("roof-outrigger", [
+  roofPlane("roof-outrigger-plane", outline, {
+    eaves: { start: a, end: b },
+    eavesHeight: mm(2700),
+    pitch: deg(0),
+    thickness: mm(200),
+  }),
+]);
+```
+
+Put a roof on the storey it covers, in `roofs`, with heights relative to that storey's floor: the
+attic for a main roof, the ground floor for a single-storey outrigger. Roofs lie above a storey
+plan's cut, so plans don't draw them. In the viewer a roof appears once the Levels slider reaches above
+its storey: the main roof on the **Roof** notch above the top floor, an outrigger's roof as soon as
+the floor above it is shown. Snapshots open on the Roof notch, so they show the roof. The IFC is an `IfcRoof` aggregating one
+`IfcSlab` `ROOF` per plane. `models/elmstead/attic/roof.ts` is a worked gable.
+
+Not modelled yet: roof windows and other openings in a roof, dormers, curved roofs, and eaves,
+fascia, gutter and tile detail.
+
 ## External works
 
 External ground is a storey below the building's ground floor: give it a negative `elevation`, no
@@ -506,6 +567,8 @@ build plain values, so a model can always write the JSON shape out directly inst
 | `stair(id, toStorey, segments)`                                                             | a stair to `toStorey`, recording its id as `toStoreyId`; segments run bottom to top                            |
 | `furnishing(id, kind, at, { name?, rotation?, elevationOffset?, width?, depth?, height? })` | a furnishing centred on `at`; options are recorded as given and an omitted size is the kind's default          |
 | `railing(id, start, end, { height, startBase?, endBase? })`                                 | a straight guard or handrail; bases are recorded as given and an omitted base means 0                          |
+| `roofPlane(id, outline, { eaves, eavesHeight, pitch, thickness })`                          | one sloping plane of a roof; its underside is the datum, rising to the eaves line's left; computes no heights  |
+| `roof(id, planes, { name? })`                                                               | a roof of one or more planes                                                                                   |
 
 ### Make dimensions follow each other
 
@@ -682,12 +745,12 @@ export default revise(base, [
 ]);
 ```
 
-| Edit                                                                              | Does                                                               |
-| --------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `remove(...ids)`                                                                  | removes elements or components, by id or by the element itself     |
-| `replace(...elements)`                                                            | puts each element or component in the place of the one with its id |
-| `addTo(storey, { walls, openings, slabs, rooms, stairs, railings, furnishings })` | adds elements to a storey, by collection                           |
-| `addComponents({ doors, windows })`                                               | adds door and window designs                                       |
+| Edit                                                                                     | Does                                                               |
+| ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `remove(...ids)`                                                                         | removes elements or components, by id or by the element itself     |
+| `replace(...elements)`                                                                   | puts each element or component in the place of the one with its id |
+| `addTo(storey, { walls, openings, slabs, rooms, stairs, railings, furnishings, roofs })` | adds elements to a storey, by collection                           |
+| `addComponents({ doors, windows })`                                                      | adds door and window designs                                       |
 
 An edit that names an id the model doesn't have, adds an id it already has, adds to a storey it
 doesn't have, touches a storey, or puts a value its collection doesn't accept (a railing in place
@@ -807,9 +870,9 @@ proposed one before applying `revise` for the rest.
 
 ## Things the schema does not have yet
 
-Room heights (rooms are 2D outlines in IFC), wall types (external or internal), roofs, curved walls,
-spiral stairs, winders anywhere but at the start of a stair, and furnishings beyond the twelve kinds
-(kitchen units, wardrobes, appliances, round tables). Don't approximate these with the existing types. Propose a
+Room heights (rooms are 2D outlines in IFC), wall types (external or internal), roof windows and
+dormers, curved walls, spiral stairs, winders anywhere but at the start of a stair, and furnishings
+beyond the twelve kinds (kitchen units, wardrobes, appliances, round tables). Don't approximate these with the existing types. Propose a
 schema change instead (see [Development](development.md#adding-a-new-element-type), and the
 [add-support-for-new-element-types](../.agents/skills/add-support-for-new-element-types/SKILL.md) skill).
 [IFC coverage](ifc-coverage.md) lists what IFC4 has that the output doesn't write yet.

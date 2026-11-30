@@ -16,6 +16,7 @@ import winderStair from "./fixtures/winder-stair/index.js";
 import { C } from "../src/shared/render/style.js";
 import { isIgnoredColour } from "./support/plan-vs-3d.js";
 import { compareEveryStorey } from "./support/plan-compare.js";
+import { withGableOver } from "./support/roof.js";
 import { useViewer } from "./support/viewer-page.js";
 
 useViewer();
@@ -38,5 +39,7 @@ describe("3D Top view against the plan", () => {
     ["models/examples/example-cottage/revisions/furnished", furnished],
     ["tests/fixtures/two-storey", twoStorey],
     ["tests/fixtures/winder-stair", winderStair],
+    // A roofed storey with flat walls: the plan-style snapshot hides the roof, so it compares as without it.
+    ["tests/fixtures/two-storey (gable roof)", withGableOver(twoStorey, "storey-first")],
   ]);
 });

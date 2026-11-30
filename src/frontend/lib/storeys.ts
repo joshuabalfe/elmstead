@@ -1,5 +1,6 @@
 /** Storey ordering, selection and height, apart from the viewer so they can be tested without a browser. */
 import { furnishingGeometry } from "../../shared/geometry/furnishing.js";
+import { planeTop } from "../../shared/geometry/roof.js";
 import { wallHeight } from "../../shared/geometry/wall.js";
 import type { Storey } from "../../shared/schema/schema.js";
 
@@ -16,7 +17,8 @@ export function isStoreyPrefix(ids: readonly string[], ordered: readonly { id: s
 
 /**
  * The height (scene m) any of a storey's elements reaches. A storey with no walls, such as the
- * street level, is topped by its railings and furnishings; a stair climbs to the storey above.
+ * street level, is topped by its railings and furnishings; a stair climbs to the storey above. Roofs
+ * are left out: they are drawn apart from their storey (see `drawnRoofs`), and `roofTop` is their height.
  */
 export function storeyTop(storey: Storey, byId: Map<string, Storey>): number {
   let top = storey.elevation + Math.max(0, ...storey.walls.map((w) => wallHeight(w)));
@@ -30,4 +32,66 @@ export function storeyTop(storey: Storey, byId: Map<string, Storey>): number {
   }
   for (const st of storey.stairs ?? []) top = Math.max(top, byId.get(st.toStoreyId)?.elevation ?? storey.elevation);
   return top / 1000;
+}
+
+/** The storey selector's notch above the topmost storey, for a model with a roof. Not a valid id, so no storey can clash. */
+export const ROOF_NOTCH = "@roof";
+
+/** Whether a model has any roof, and so a Roof notch. */
+export const hasRoofs = (model: { storeys: readonly Storey[] }): boolean =>
+  model.storeys.some((s) => (s.roofs ?? []).length > 0);
+
+/**
+ * The storeys whose roofs are drawn. A roof sits above its storey's ceiling, so it is drawn when its
+ * storey is shown and either the Roof notch is chosen or a storey above it is shown: the main roof
+ * only on the Roof notch, an outrigger's roof once the selection reaches the storey above it.
+ */
+export function drawnRoofs(
+  model: { storeys: readonly Storey[] },
+  isShown: (id: string) => boolean,
+  roofNotch: boolean,
+): Set<string> {
+  return new Set(
+    model.storeys.filter((s) => (s.roofs ?? []).length && roofsShown(model, s.id, isShown, roofNotch)).map((s) => s.id),
+  );
+}
+
+/** Whether a storey's roofs would be drawn, by the rule in `drawnRoofs`, whether or not it has any. */
+export function roofsShown(
+  model: { storeys: readonly Storey[] },
+  storey: string,
+  isShown: (id: string) => boolean,
+  roofNotch: boolean,
+): boolean {
+  const s = model.storeys.find((t) => t.id === storey);
+  if (!s || !isShown(s.id)) return false;
+  return roofNotch || model.storeys.some((t) => t.elevation > s.elevation && isShown(t.id));
+}
+
+/**
+ * What the viewer shows and hides together: a storey, or one storey's roofs apart from it, keyed
+ * `roof:<storey>`, because a roof's visibility can change while its storey stays shown.
+ */
+export const roofUnit = (storey: string): string => `roof:${storey}`;
+
+/** Each element id's unit: its storey, or `roof:<storey>` for a roof plane. */
+export function unitIndex(model: { storeys: readonly Storey[] }, storeyOf: Map<string, string>): Map<string, string> {
+  const planes = new Set(model.storeys.flatMap((s) => (s.roofs ?? []).flatMap((r) => r.planes.map((p) => p.id))));
+  return new Map([...storeyOf].map(([id, storey]) => [id, planes.has(id) ? roofUnit(storey) : storey]));
+}
+
+/** Whether a unit is shown: a storey by the selection, a storey's roofs by `roofsShown`. */
+export function unitShown(
+  model: { storeys: readonly Storey[] },
+  unit: string,
+  isShown: (id: string) => boolean,
+  roofNotch: boolean,
+): boolean {
+  return unit.startsWith("roof:") ? roofsShown(model, unit.slice(5), isShown, roofNotch) : isShown(unit);
+}
+
+/** The height (scene m) a storey's roofs reach, or its floor when it has none. */
+export function roofTop(storey: Storey): number {
+  const planes = (storey.roofs ?? []).flatMap((r) => r.planes);
+  return (storey.elevation + Math.max(0, ...planes.map((p) => planeTop(p)))) / 1000;
 }

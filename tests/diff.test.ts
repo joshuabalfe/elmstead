@@ -231,13 +231,14 @@ describe("diffModels furnishings", () => {
 describe("diffModels coverage", () => {
   it("reports a change to every kind of element idNodes walks", () => {
     // Elmstead has every kind. A kind idNodes gains later fails here until the diff compares it.
-    const NOT_COMPARED = ["project", "site", "building", "stair flight", "stair landing"];
+    const NOT_COMPARED = ["project", "site", "building", "stair flight", "stair landing", "roof plane"];
     const b = model(elmstead);
     const kinds = [...new Set(idNodes(b).map((n) => n.kind))].filter((k) => !NOT_COMPARED.includes(k));
     expect(kinds.sort()).toEqual([
       "door",
       "door component",
       "railing",
+      "roof",
       "room",
       "slab",
       "stair",
@@ -260,7 +261,7 @@ describe("diffModels coverage", () => {
   it("reports a revision changing one element of every storey kind", () => {
     const b = model(elmstead);
     const nodes = idNodes(b);
-    const kinds = ["wall", "door", "window", "slab", "room", "stair", "railing"] as const;
+    const kinds = ["wall", "door", "window", "slab", "room", "stair", "railing", "roof"] as const;
     const elements = kinds.map((kind) => {
       const node = nodes.find((n) => n.kind === kind)!;
       return { ...node.element, name: `changed ${kind}` };

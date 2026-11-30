@@ -10,6 +10,7 @@ import {
   FurnishingSchema,
   OpeningSchema,
   RailingSchema,
+  RoofSchema,
   RoomSchema,
   SlabSchema,
   StairSchema,
@@ -17,6 +18,7 @@ import {
   WindowComponentSchema,
   type BuildingModel,
   type Opening,
+  type Roof,
   type Stair,
   type Storey,
 } from "./schema.js";
@@ -39,7 +41,7 @@ export interface KindEntry<E extends { id: string }> {
   schema: z.ZodType<E>;
   /** The node kind an element yields; openings yield `door` or `window`. */
   kind: (element: E) => IdNode["kind"];
-  /** Nested id-bearing elements, walked directly after their parent: a stair's flights and landings. */
+  /** Nested id-bearing elements, walked directly after their parent: a stair's segments, a roof's planes. */
   children?: (element: E) => ElementChild[];
 }
 
@@ -64,6 +66,11 @@ export const STOREY_KINDS = {
   },
   railings: { schema: RailingSchema, kind: () => "railing" },
   furnishings: { schema: FurnishingSchema, kind: () => "furnishing" },
+  roofs: {
+    schema: RoofSchema,
+    kind: () => "roof",
+    children: (roof: Roof): ElementChild[] => roof.planes.map((plane) => ({ kind: "roof plane", element: plane })),
+  },
 } satisfies { [K in StoreyArrayKey]: StoreyKindEntry<K> };
 
 /** The component collections, after the storeys. */

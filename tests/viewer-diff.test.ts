@@ -51,6 +51,74 @@ describe("statusById", () => {
   });
 });
 
+describe("statusById with roofs", () => {
+  const roofed = (): BuildingModel => {
+    const m = JSON.parse(JSON.stringify(cottage));
+    const plane = (id: string, x: number, pitch: number) => ({
+      id,
+      outline: [
+        { x, y: 0 },
+        { x: x + 4000, y: 0 },
+        { x: x + 4000, y: 6000 },
+        { x, y: 6000 },
+      ],
+      eaves: { start: { x, y: 6000 }, end: { x, y: 0 } },
+      eavesHeight: 2500,
+      pitch,
+      thickness: 200,
+    });
+    m.storeys[0]!.roofs = [{ id: "roof-a", planes: [plane("roof-a-front", 0, 35), plane("roof-a-rear", 4000, 35)] }];
+    return BuildingModelSchema.parse(m);
+  };
+
+  it("gives a changed roof's planes its status, from the revision", () => {
+    const before = roofed();
+    const after = roofed();
+    (after.storeys[0]!.roofs![0]!.planes[1]! as { pitch: number }).pitch = 30;
+    const s = statusById(diffModels(before, after), undefined, { base: before, revision: after });
+    expect([s.get("roof-a"), s.get("roof-a-front"), s.get("roof-a-rear")]).toEqual(["changed", "changed", "changed"]);
+  });
+
+  it("gives a removed roof's planes its status, from the base, and an added roof's from the revision", () => {
+    const withRoof = roofed();
+    const without = model(cottage);
+    const removed = statusById(diffModels(withRoof, without), undefined, { base: withRoof, revision: without });
+    expect([removed.get("roof-a-front"), removed.get("roof-a-rear")]).toEqual(["removed", "removed"]);
+    const added = statusById(diffModels(without, withRoof), undefined, { base: without, revision: withRoof });
+    expect([added.get("roof-a-front"), added.get("roof-a-rear")]).toEqual(["added", "added"]);
+  });
+
+  it("marks a plane a changed roof lost as removed, so it is drawn as a ghost", () => {
+    const before = roofed();
+    const after = roofed();
+    after.storeys[0]!.roofs![0]!.planes.pop();
+    const s = statusById(diffModels(before, after), undefined, { base: before, revision: after });
+    expect([s.get("roof-a"), s.get("roof-a-front"), s.get("roof-a-rear")]).toEqual(["changed", "changed", "removed"]);
+    const noRemoved = statusById(
+      diffModels(before, after),
+      { added: true, changed: true, removed: false },
+      {
+        base: before,
+        revision: after,
+      },
+    );
+    expect(noRemoved.has("roof-a-rear")).toBe(false);
+  });
+
+  it("leaves the planes out with their category hidden, or without the models", () => {
+    const withRoof = roofed();
+    const without = model(cottage);
+    const diff = diffModels(withRoof, without);
+    const hidden = statusById(
+      diff,
+      { added: true, changed: true, removed: false },
+      { base: withRoof, revision: without },
+    );
+    expect(hidden.has("roof-a-front")).toBe(false);
+    expect(statusById(diff).has("roof-a-front")).toBe(false);
+  });
+});
+
 describe("recolourPlan", () => {
   const tops = recolourPlan(renderWallTops(revision.storeys[0]!, revision.components), status);
 

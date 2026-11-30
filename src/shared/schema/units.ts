@@ -11,6 +11,8 @@ export const DegSchema = z.number().refine(Number.isFinite, "must be finite").br
 export type Deg = z.infer<typeof DegSchema>;
 /** Degrees strictly between `min` and `max`, a range JSON Schema can carry, unlike a refinement. */
 export const degBetween = (min: number, max: number) => z.number().gt(min).lt(max).brand<"Deg">();
+/** Degrees from `min` (inclusive) up to `max` (exclusive), a range JSON Schema can carry. */
+export const degFrom = (min: number, max: number) => z.number().min(min).lt(max).brand<"Deg">();
 
 const EPS = 1e-6;
 

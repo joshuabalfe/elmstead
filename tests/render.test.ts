@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import cottage from "../models/examples/example-cottage/index.js";
 import elmstead from "../models/elmstead/index.js";
 import twoStorey from "./fixtures/two-storey/index.js";
-import { deg, door, furnishing, m, mm, pt, railing, wall } from "../src/backend/model/index.js";
+import { deg, door, furnishing, m, mm, pt, railing, roof, roofPlane, wall } from "../src/backend/model/index.js";
 import {
   doorGeometry,
   renderFloor,
@@ -446,6 +446,41 @@ describe("furnishings on the plan", () => {
   it("is deterministic", () => {
     const m = withFurnishings(furnishing("bed-a", "bed", pt(mm(2000), mm(2000)), { rotation: deg(37) }));
     expect(renderPlan(m, m.storeys[0]!, { ids: true })).toBe(renderPlan(m, m.storeys[0]!, { ids: true }));
+  });
+});
+
+describe("roofs stay off the plan", () => {
+  // A roof whose outline overhangs every wall, room and slab, so it would widen the sheet if drawn.
+  const roofed = () => {
+    const out = structuredClone(model);
+    out.storeys[0]!.roofs = [
+      roof("roof-over", [
+        roofPlane("roof-over-plane", [pt(m(-5), m(-5)), pt(m(30), m(-5)), pt(m(30), m(30)), pt(m(-5), m(30))], {
+          eaves: { start: pt(m(-5), m(30)), end: pt(m(-5), m(-5)) },
+          eavesHeight: m(2.4),
+          pitch: deg(30),
+          thickness: mm(200),
+        }),
+      ]),
+    ];
+    return out;
+  };
+
+  it("renders a roofed storey byte-identically to the same storey without its roof, with and without ids", () => {
+    const r = roofed();
+    for (const ids of [false, true]) {
+      const plan = renderPlan(r, r.storeys[0]!, { ids });
+      expect(plan).toBe(renderPlan(model, model.storeys[0]!, { ids }));
+      expect(plan).not.toContain("roof");
+    }
+  });
+
+  it("leaves roofs out of the shared overlay renderers", () => {
+    const r = roofed();
+    for (const render of [renderFloor, renderWallTops, renderPlanAnnotations]) {
+      expect(render(r.storeys[0]!).bounds).toEqual(render(model.storeys[0]!).bounds);
+      expect(render(r.storeys[0]!).svg).toBe(render(model.storeys[0]!).svg);
+    }
   });
 });
 

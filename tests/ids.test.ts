@@ -49,7 +49,7 @@ describe("idNodes places", () => {
     expect(component).toMatchObject({ place: { collection: "windows" } });
   });
 
-  it("gives every editable kind a place, and storeys, stair segments and the project none", () => {
+  it("gives every editable kind a place, and storeys, stair segments, roof planes and the project none", () => {
     const nodes = [
       ...idNodes(model(twoStorey)),
       ...idNodes(model(winderStair)),
@@ -62,6 +62,7 @@ describe("idNodes places", () => {
       "door",
       "door component",
       "railing",
+      "roof",
       "room",
       "slab",
       "stair",
@@ -72,12 +73,44 @@ describe("idNodes places", () => {
     expect([...unplaced].sort()).toEqual([
       "building",
       "project",
+      "roof plane",
       "site",
       "stair flight",
       "stair landing",
       "stair winder",
       "storey",
     ]);
+  });
+
+  it("walks a roof's planes directly after it, with its storey and no place of their own", () => {
+    const m = model(twoStorey);
+    const plane = (id: string, x: number) => ({
+      id,
+      outline: [
+        { x, y: 0 },
+        { x: x + 1000, y: 0 },
+        { x: x + 1000, y: 1000 },
+        { x, y: 1000 },
+      ],
+      eaves: { start: { x, y: 1000 }, end: { x, y: 0 } },
+      eavesHeight: 0,
+      pitch: 30,
+      thickness: 200,
+    });
+    const first = m.storeys[1]!;
+    first.roofs = BuildingModelSchema.shape.storeys.element.shape.roofs.parse([
+      { id: "roof-main", planes: [plane("roof-plane-front", 0), plane("roof-plane-rear", 1000)] },
+    ]);
+    const walked = idNodes(m)
+      .filter((n) => n.kind === "roof" || n.kind === "roof plane")
+      .map((n) => [n.kind, n.element.id, "storey" in n ? n.storey : "-", "place" in n ? "placed" : "-"].join(" | "));
+    expect(walked).toEqual([
+      "roof | roof-main | storey-first | placed",
+      "roof plane | roof-plane-front | storey-first | -",
+      "roof plane | roof-plane-rear | storey-first | -",
+    ]);
+    const ids = idNodes(m).map((n) => n.element.id);
+    expect(ids.indexOf("roof-plane-front")).toBe(ids.indexOf("roof-main") + 1);
   });
 });
 

@@ -16,7 +16,7 @@ describe("expectedVolumes", () => {
     }
   });
 
-  it("covers every wall, slab, door, window, stair segment and railing once, and skips doorways", () => {
+  it("covers every wall, slab, door, window, stair segment, railing and roof plane once, and skips doorways", () => {
     const model = parse(elmstead);
     const ids = expectedVolumes(model).map((e) => e.id);
     const wanted = model.storeys.flatMap((s) => [
@@ -25,6 +25,7 @@ describe("expectedVolumes", () => {
       ...s.openings.filter((o) => !(o.kind === "door" && o.doorway)).map((o) => o.id),
       ...(s.stairs ?? []).flatMap((st) => st.segments.map((seg) => seg.id)),
       ...(s.railings ?? []).map((r) => r.id),
+      ...(s.roofs ?? []).flatMap((r) => r.planes.map((p) => p.id)),
     ]);
     expect(new Set(ids).size).toBe(ids.length);
     expect([...ids].sort()).toEqual([...wanted].sort());

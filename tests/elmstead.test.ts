@@ -9,8 +9,9 @@ import { stairArrivalX, stairLeftY, stairRightY } from "../models/elmstead/first
 import { coreW, extRearX } from "../models/elmstead/shared.js";
 import { checkModel } from "../src/backend/checks/model.js";
 import { railingGeometry } from "../src/shared/geometry/railing.js";
+import { sharedEdges, undersideAt } from "../src/shared/geometry/roof.js";
 import { flightFootprint, stairLevels } from "../src/shared/geometry/stair.js";
-import { wallDirection, wallHeight, wallLength } from "../src/shared/geometry/wall.js";
+import { wallDirection, wallHeight, wallLength, wallPoint, wallTopAt } from "../src/shared/geometry/wall.js";
 import { face, faceCrossing, mm } from "../src/backend/model/index.js";
 import { renderFloor, renderPlan } from "../src/shared/render/plan.js";
 import { C } from "../src/shared/render/style.js";
@@ -488,12 +489,16 @@ describe("Elmstead's attic stair", () => {
     expect(Math.max(...half.slabs[0]!.outline.map((p) => p.x))).toBe(coreW);
   });
 
-  it("has a wall at the back of the half landing, up to the attic floor", () => {
+  it("has a wall at the back of the half landing, up to the extension roof's underside", () => {
     const back = half.walls.find((w) => w.id === "wall-attic-half-landing-back");
     expect(back).toBeDefined();
     expect([back!.start.x, back!.end.x]).toEqual([coreW, coreW]);
     expect([back!.start.y, back!.end.y]).toEqual([stairRightY, stairLeftY]);
-    expect(half.elevation + back!.height!).toBe(attic.elevation);
+    // It stops under the extension roof at its outer face, so it never pokes through the slope.
+    const plane = half.roofs![0]!.planes[0]!;
+    const outer = { x: back!.start.x + back!.thickness, y: back!.start.y };
+    expect(back!.height!).toBe(Math.round(undersideAt(plane, outer)));
+    expect(half.elevation + back!.height!).toBeLessThan(attic.elevation);
   });
 
   it("floors the reduced-height space behind the back wall, out to the extension walls", () => {
@@ -655,5 +660,33 @@ describe("Elmstead's external works", () => {
     expect(contains(pavement.outline, { x: mm(-1200), y: mm(-1200) })).toBe(true); // round the corner
     expect(contains(pavement.outline, { x: coreW - 1200, y: mm(-1200) })).toBe(true); // along the end wall
     expect(contains(pavement.outline, { x: coreW - 1200, y: mm(1200) })).toBe(false); // not under the house
+  });
+});
+
+describe("Elmstead's attic roof", () => {
+  const attic = elmstead.storeys.find((s) => s.id === "storey-attic")!;
+  const roof = attic.roofs![0]!;
+
+  it("is a gable of two planes meeting at the ridge, with no check issues", () => {
+    expect(roof.planes.map((p) => p.id)).toEqual(["roof-attic-front", "roof-attic-rear"]);
+    expect(sharedEdges(roof)).toHaveLength(1);
+    const { a, b } = sharedEdges(roof)[0]!;
+    for (const p of roof.planes) for (const q of [a, b]) expect(undersideAt(p, q)).toBeCloseTo(3200, 6);
+    expect(checkModel(elmstead).filter((i) => i.id?.startsWith("roof-"))).toEqual([]);
+  });
+
+  it("lays each plane's underside along the gable walls' top edges", () => {
+    for (const w of attic.walls.filter((w) => w.profile)) {
+      for (let along = 0; along <= wallLength(w); along += 500) {
+        const at = wallPoint(w, along, 0);
+        const plane = roof.planes.find((p) => (at.x <= 4512 ? p.id.endsWith("front") : p.id.endsWith("rear")))!;
+        expect(undersideAt(plane, at), `${w.id} at ${along}`).toBeCloseTo(wallTopAt(w, along), 6);
+      }
+    }
+  });
+
+  it("stays off the attic plan", () => {
+    const plan = renderPlan(elmstead, attic, { ids: true });
+    expect(plan).not.toContain("roof");
   });
 });

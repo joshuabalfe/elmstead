@@ -48,8 +48,8 @@ Units: millimetres for length, m² for area, m³ for volume and radians for plan
   `DOUBLE_PANEL_HORIZONTAL`; three side by side or stacked are `TRIPLE_PANEL_VERTICAL` or
   `TRIPLE_PANEL_HORIZONTAL`. Any other grid, such as 3 × 2, is `USERDEFINED` with
   `UserDefinedPartitioningType` `"3x2 grid"`. IFC4 has no `MULTIPLE_PANEL` value.
-- Walls, slabs, doors, glazing, frames and glazing bars, stair flights, winders and landings, railings
-  and furnishings carry `IfcStyledItem` surface colours (see [Colours](#colours)). They are only so the elements can
+- Walls, slabs, doors, glazing, frames and glazing bars, stair flights, winders and landings, railings,
+  furnishings and roof planes carry `IfcStyledItem` surface colours (see [Colours](#colours)). They are only so the elements can
   be told apart in any viewer; they have no building meaning.
 - A stair's `PredefinedType` comes from the turning angle between its flights: one flight is
   `STRAIGHT_RUN_STAIR`, two flights at 0°, 90° or 180° are `TWO_STRAIGHT_RUN_STAIR`,
@@ -59,13 +59,19 @@ Units: millimetres for length, m² for area, m³ for volume and radians for plan
   `QUARTER_WINDING_STAIR`, and any other stair that starts with a winder is `NOTDEFINED`. These are
   the IFC4 attribute names: IFC2x3 called the stair's `ShapeType` and a flight's `NumberOfRiser`, and
   IFC4 rejects both spellings.
+- A roof is an `IfcRoof` with no body, contained in its storey, aggregating one `IfcSlab` `ROOF` per
+  plane, so its geometry is counted once, through its planes. It is `FLAT_ROOF` when every plane is
+  flat, `SHED_ROOF` for a single pitched plane, and `NOTDEFINED` otherwise (gable and hip are not
+  told apart). A plane's `IfcExtrudedAreaSolid` lies in its underside (local X along the eaves, Y up
+  the slope, Z the upward normal), with the outline's true shape as its profile, and is extruded
+  along global +Z, oblique in that frame, by `thickness / cos(pitch)`: its edges are plumb.
 - Door handing follows the IFC4 convention: look at the door from the side it opens towards. If
   the hinge is on your left, it is `SINGLE_SWING_LEFT`.
 
 ## Colours
 
 The surface colours are the `STYLES` table in `src/shared/ifc/styles.ts`: `wall`, `slab`, `ground`, `door`,
-`glazing`, `frame`, `stair`, `railing`, `furniture` and `sanitary`. They are presentation only, but the viewer depends on them:
+`glazing`, `frame`, `stair`, `railing`, `furniture`, `sanitary` and `roof`. They are presentation only, but the viewer depends on them:
 
 - `styleOfColour` in `src/frontend/scene/style-of.ts` matches each material's colour to the nearest `STYLES`
   entry, within a distance of 0.02 in three.js's linear working space, and `patchMaterial` in

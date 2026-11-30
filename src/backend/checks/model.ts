@@ -2,6 +2,7 @@ import { openingExtent } from "../../shared/geometry/opening.js";
 import { centroid, convexOverlap, distanceToOutline, polygonProblems } from "../../shared/geometry/polygon.js";
 import { furnishingFootprint } from "../../shared/geometry/furnishing.js";
 import { railingRun } from "../../shared/geometry/railing.js";
+import { eavesLength, sharedEdges, undersideAt } from "../../shared/geometry/roof.js";
 import { flightDirection, flightRun, winderFrame } from "../../shared/geometry/stair.js";
 import { wallLength, wallSegmentFootprint, wallTopMin } from "../../shared/geometry/wall.js";
 import { cross, dot, perpLeft, toVec, vadd, vscale, vsub, type Vec } from "../../shared/geometry/vec.js";
@@ -68,6 +69,46 @@ export function checkFurnishings(model: BuildingModel): Issue[] {
       for (const { id, body } of bodies)
         if (convexOverlap(footprint, body))
           issues.push({ level: "ERROR", id: f.id, message: `${f.kind} overlaps the body of ${id}` });
+    }
+  }
+  return issues;
+}
+
+/** Roof planes meeting at a shared edge must agree in height there, within this, mm. */
+export const ROOF_EDGE_TOLERANCE = 1;
+
+/**
+ * A plane's eaves line must have a length, to give the slope a direction. Within one roof, two planes
+ * sharing an outline edge must meet at the same underside height along it: a mistyped pitch or eaves
+ * height at a ridge or hip shows as a step. Planes of different roofs are not compared.
+ */
+export function checkRoofs(model: BuildingModel): Issue[] {
+  const issues: Issue[] = [];
+  for (const storey of model.storeys) {
+    for (const roof of storey.roofs ?? []) {
+      const flat = new Set<string>();
+      for (const p of roof.planes)
+        if (eavesLength(p) === 0) {
+          flat.add(p.id);
+          issues.push({
+            level: "ERROR",
+            id: p.id,
+            message: "eaves line has no length, so it gives the slope no direction",
+          });
+        }
+      for (const { earlier, later, a, b } of sharedEdges(roof)) {
+        if (flat.has(earlier.id) || flat.has(later.id)) continue;
+        const gap = Math.max(
+          Math.abs(undersideAt(later, a) - undersideAt(earlier, a)),
+          Math.abs(undersideAt(later, b) - undersideAt(earlier, b)),
+        );
+        if (gap > ROOF_EDGE_TOLERANCE)
+          issues.push({
+            level: "ERROR",
+            id: later.id,
+            message: `does not meet ${earlier.id} along their shared edge: the undersides differ by ${Math.round(gap)} mm`,
+          });
+      }
     }
   }
   return issues;
@@ -165,11 +206,12 @@ export function checkOpenings(model: BuildingModel): Issue[] {
   return issues;
 }
 
-/** Every outline-bearing element on a storey: rooms, slabs, stair landings and stair winders. */
+/** Every outline-bearing element on a storey: rooms, slabs, stair landings, stair winders and roof planes. */
 function outlined(storey: Storey): { id: string; outline: Polygon }[] {
   return [
     ...storey.rooms,
     ...storey.slabs,
+    ...(storey.roofs ?? []).flatMap((r) => r.planes),
     ...(storey.stairs ?? []).flatMap((s) =>
       s.segments.flatMap((seg) => (seg.kind === "landing" || seg.kind === "winder" ? [seg] : [])),
     ),
@@ -363,6 +405,7 @@ export const checkModel = (model: BuildingModel): Issue[] => [
   ...checkWalls(model),
   ...checkRailings(model),
   ...checkFurnishings(model),
+  ...checkRoofs(model),
   ...checkOpenings(model),
   ...checkOutlines(model),
   ...checkStairs(model),

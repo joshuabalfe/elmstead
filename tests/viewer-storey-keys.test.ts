@@ -22,7 +22,10 @@ describe("storey keyboard shortcut", () => {
   const selected = () => page.getAttribute("#storeys", "data-storey");
 
   beforeAll(async () => {
-    await publish("test-storey-keys", structuredClone(await model("models/elmstead")));
+    // Without its roof, so the attic is the top notch; the Roof notch's keys are in viewer-roof.test.ts.
+    const m = structuredClone(await model("models/elmstead"));
+    for (const s of m.storeys) delete s.roofs;
+    await publish("test-storey-keys", m);
   }, 120_000);
 
   /** Press a key and wait until the viewer has applied and drawn the floor it chose. */

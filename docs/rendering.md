@@ -51,7 +51,8 @@ Every element is an SVG group with `class` (`wall`, `door`, `window`, `room`, `r
 model id, so the SVG can be inspected or queried. A stair's flights, landings and winders are groups
 nested inside the stair's.
 
-Furnishings, railings and stairs are drawn by `renderPlan` alone. `renderFloor`, `renderWallTops` and
+Roofs are not drawn: they lie above the cut, so a storey's plan is the same with or without its
+roof. Furnishings, railings and stairs are drawn by `renderPlan` alone. `renderFloor`, `renderWallTops` and
 `renderPlanAnnotations`, which the viewer composites into its plan-style overlay, draw none of them,
 and their drawing extent stays clear of outlying furnishings and railings, while the plan sheet's
 grows to hold them. For readability the viewer recolours the
@@ -168,6 +169,15 @@ routes.
     first camera's frame is drawn. The driver then switches the remaining snapshot cameras through
     `window.__elmsteadChooseView` and waits on `window.__elmsteadViews`, so one page load serves
     every camera of a snapshot set.
+- Roofs: a model with a roof has a **Roof** notch above its topmost storey on the Levels slider,
+  written as `?roof=1` (Arrow Up from the topmost storey reaches it). A roof is drawn when its storey
+  is shown and either the Roof notch is chosen or a storey above it is shown, so the main roof
+  appears only on the notch and an outrigger's roof once the floor above it is chosen. Each storey's
+  roofs fade and sweep as a unit of their own (`storey-motion.ts`), and the framing includes a roof
+  whether or not it is drawn, so choosing the notch never moves the camera. The viewer opens on the
+  topmost storey interactively and on the Roof notch in a snapshot without `?storeys=`; `?roof=0|1`
+  overrides either. In Diff mode a roof's status colours its planes, and a removed roof's planes are
+  drawn as ghosts.
 - Hover identification: the **Show IDs on Hover** switch or `?ids=1` (off by default, ignored in snapshots)
   shows a constraint-style haloed label at the hovered point with the model id and name of the
   element under it, drawn above everything like the measurement readout. `src/frontend/scene/identify.ts` maps each fragments item's `Tag`/`Name`/`LongName` to

@@ -75,8 +75,8 @@ export interface SceneContext {
   currentName(): string;
   /** The shown model's JSON; null when it has none. */
   modelJson(): BuildingModel | null;
-  /** The two view toggles: Diff and Transparency. */
-  viewState(): { diff: boolean; xray: boolean };
+  /** The view toggles, Diff and Transparency, and whether the storey selector is on its Roof notch. */
+  viewState(): { diff: boolean; xray: boolean; roof: boolean };
   /** Whether a storey is in the `?storeys=` selection (every storey when absent). */
   isShown(storey: string): boolean;
   /** The shown storeys' plan extent, for framing walk mode and the compass. */

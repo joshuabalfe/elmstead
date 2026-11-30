@@ -266,6 +266,12 @@
           "items": {
             "$ref": "#/$defs/Furnishing"
           }
+        },
+        "roofs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Roof"
+          }
         }
       },
       "required": [
@@ -853,6 +859,86 @@
         "id",
         "kind",
         "at"
+      ],
+      "additionalProperties": false
+    },
+    "Roof": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "name": {
+          "type": "string"
+        },
+        "planes": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RoofPlane"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "planes"
+      ],
+      "additionalProperties": false
+    },
+    "RoofPlane": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "outline": {
+          "minItems": 3,
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Point"
+          }
+        },
+        "eaves": {
+          "type": "object",
+          "properties": {
+            "start": {
+              "$ref": "#/$defs/Point"
+            },
+            "end": {
+              "$ref": "#/$defs/Point"
+            }
+          },
+          "required": [
+            "start",
+            "end"
+          ],
+          "additionalProperties": false
+        },
+        "eavesHeight": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "pitch": {
+          "type": "number",
+          "minimum": 0,
+          "exclusiveMaximum": 90
+        },
+        "thickness": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "id",
+        "outline",
+        "eaves",
+        "eavesHeight",
+        "pitch",
+        "thickness"
       ],
       "additionalProperties": false
     }

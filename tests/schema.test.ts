@@ -213,6 +213,55 @@ describe("building schema", () => {
     expect(bad({ colour: "red" })).toMatch(/furnishings\.0/);
   });
 
+  describe("roofs", () => {
+    const plane = (over: Record<string, unknown> = {}) => ({
+      id: "roof-plane-front",
+      outline: [
+        { x: 0, y: 0 },
+        { x: 4512, y: 0 },
+        { x: 4512, y: 6000 },
+        { x: 0, y: 6000 },
+      ],
+      eaves: { start: { x: 0, y: 6000 }, end: { x: 0, y: 0 } },
+      eavesHeight: 0,
+      pitch: 35,
+      thickness: 200,
+      ...over,
+    });
+    const withRoof = (roof: unknown) => {
+      const d = minimal() as any;
+      d.storeys[0].roofs = [roof];
+      return d;
+    };
+
+    it("accepts a gable roof and a storey without roofs", () => {
+      expect(issues(minimal())).toEqual([]);
+      const rear = plane({ id: "roof-plane-rear", eaves: { start: { x: 9025, y: 0 }, end: { x: 9025, y: 6000 } } });
+      expect(issues(withRoof({ id: "roof-a", name: "Roof", planes: [plane(), rear] }))).toEqual([]);
+    });
+
+    it("rejects a roof with no planes", () => {
+      expect(issues(withRoof({ id: "roof-a", planes: [] })).join()).toMatch(/roofs\.0\.planes/);
+    });
+
+    it("accepts pitch 0 and rejects pitch 90 and a negative pitch", () => {
+      expect(issues(withRoof({ id: "roof-a", planes: [plane({ pitch: 0 })] }))).toEqual([]);
+      expect(issues(withRoof({ id: "roof-a", planes: [plane({ pitch: 90 })] })).join()).toMatch(/planes\.0\.pitch/);
+      expect(issues(withRoof({ id: "roof-a", planes: [plane({ pitch: -5 })] })).join()).toMatch(/planes\.0\.pitch/);
+    });
+
+    it("accepts a negative eaves height and rejects a zero thickness", () => {
+      expect(issues(withRoof({ id: "roof-a", planes: [plane({ eavesHeight: -300 })] }))).toEqual([]);
+      expect(issues(withRoof({ id: "roof-a", planes: [plane({ thickness: 0 })] })).join()).toMatch(
+        /planes\.0\.thickness/,
+      );
+    });
+
+    it("rejects a stored ridge height", () => {
+      expect(issues(withRoof({ id: "roof-a", planes: [plane({ ridgeHeight: 3200 })] })).join()).toMatch(/ridgeHeight/);
+    });
+  });
+
   it("rejects polygons with fewer than 3 points", () => {
     const d = minimal();
     d.storeys[0]!.rooms[0]!.outline.pop();

@@ -11,6 +11,7 @@ import {
   checkOpenings,
   checkOutlines,
   checkRailings,
+  checkRoofs,
   checkWalls,
 } from "../src/backend/checks/model.js";
 import { wallHeight, wallLength } from "../src/shared/geometry/wall.js";
@@ -19,6 +20,8 @@ import {
   m as metres,
   mm,
   pt,
+  roof as makeRoof,
+  roofPlane,
   wall as makeWall,
   window as makeWindow,
   type Reveal,
@@ -173,6 +176,91 @@ describe("checkFurnishings", () => {
     ]);
     const walled = furnished({ id: "bed-a", kind: "bed", at: at(2000, 1100) });
     expect(checkModel(walled).map((i) => i.id)).toContain("bed-a");
+  });
+});
+
+describe("checkRoofs", () => {
+  const ridgePitch = deg((Math.atan(3200 / 4512) * 180) / Math.PI);
+  const front = (over: Partial<Parameters<typeof roofPlane>[2]> = {}, id = "roof-plane-front") =>
+    roofPlane(id, [pt(mm(0), mm(0)), pt(mm(4512), mm(0)), pt(mm(4512), mm(6000)), pt(mm(0), mm(6000))], {
+      eaves: { start: pt(mm(0), mm(6000)), end: pt(mm(0), mm(0)) },
+      eavesHeight: mm(0),
+      pitch: ridgePitch,
+      thickness: mm(200),
+      ...over,
+    });
+  const rear = (over: Partial<Parameters<typeof roofPlane>[2]> = {}, id = "roof-plane-rear") =>
+    roofPlane(id, [pt(mm(4512), mm(6000)), pt(mm(4512), mm(0)), pt(mm(9024), mm(0)), pt(mm(9024), mm(6000))], {
+      eaves: { start: pt(mm(9024), mm(0)), end: pt(mm(9024), mm(6000)) },
+      eavesHeight: mm(0),
+      pitch: ridgePitch,
+      thickness: mm(200),
+      ...over,
+    });
+  const withRoofs = (...roofs: ReturnType<typeof makeRoof>[]) => {
+    const m = model();
+    m.storeys[0]!.roofs = roofs;
+    return m;
+  };
+
+  it("accepts a gable whose planes meet at the ridge", () => {
+    expect(checkRoofs(withRoofs(makeRoof("roof-a", [front(), rear()])))).toEqual([]);
+  });
+
+  it("reports a ridge the planes do not meet at, against the later plane", () => {
+    // 3100 mm at the ridge, against the front plane's 3200.
+    const low = deg((Math.atan(3100 / 4512) * 180) / Math.PI);
+    expect(checkRoofs(withRoofs(makeRoof("roof-a", [front(), rear({ pitch: low })])))).toEqual([
+      {
+        level: "ERROR",
+        id: "roof-plane-rear",
+        message: "does not meet roof-plane-front along their shared edge: the undersides differ by 100 mm",
+      },
+    ]);
+  });
+
+  it("does not compare planes of different roofs", () => {
+    const low = deg(20);
+    expect(checkRoofs(withRoofs(makeRoof("roof-a", [front()]), makeRoof("roof-b", [rear({ pitch: low })])))).toEqual(
+      [],
+    );
+  });
+
+  it("reports a zero-length eaves line", () => {
+    const flat = front({ eaves: { start: pt(mm(0), mm(0)), end: pt(mm(0), mm(0)) } });
+    expect(checkRoofs(withRoofs(makeRoof("roof-a", [flat, rear()])))).toEqual([
+      {
+        level: "ERROR",
+        id: "roof-plane-front",
+        message: "eaves line has no length, so it gives the slope no direction",
+      },
+    ]);
+  });
+
+  it("joins the unique id space, its planes included", () => {
+    const slabId = model().storeys[0]!.slabs[0]!.id;
+    expect(checkIds(withRoofs(makeRoof("roof-a", [front({}, slabId)])))).toEqual([
+      { level: "ERROR", id: slabId, message: "id is used by a slab and a roof plane" },
+    ]);
+    expect(checkIds(withRoofs(makeRoof("roof-a", [front({}, "roof-a")])))).toEqual([
+      { level: "ERROR", id: "roof-a", message: "id is used by a roof and a roof plane" },
+    ]);
+  });
+
+  it("checks a plane's outline is a simple polygon", () => {
+    const bow = roofPlane(
+      "roof-plane-bow",
+      [pt(mm(0), mm(0)), pt(mm(1000), mm(1000)), pt(mm(1000), mm(0)), pt(mm(0), mm(1000))],
+      {
+        eaves: { start: pt(mm(0), mm(1000)), end: pt(mm(0), mm(0)) },
+        eavesHeight: mm(0),
+        pitch: deg(30),
+        thickness: mm(200),
+      },
+    );
+    const issues = checkOutlines(withRoofs(makeRoof("roof-a", [bow])));
+    expect(issues.length).toBeGreaterThan(0);
+    expect(issues.every((i) => i.id === "roof-plane-bow" && i.level === "ERROR")).toBe(true);
   });
 });
 

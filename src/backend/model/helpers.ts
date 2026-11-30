@@ -12,6 +12,8 @@ import {
   type Point,
   type Polygon,
   type Railing,
+  type Roof,
+  type RoofPlane,
   type Reveal,
   type Room,
   type Stair,
@@ -343,4 +345,27 @@ export const furnishing = (id: string, kind: FurnishingKind, at: Point, opts: Fu
   kind,
   at,
   ...Object.fromEntries(Object.entries(opts).filter(([, value]) => value !== undefined)),
+});
+
+export type RoofPlaneOpts = Pick<RoofPlane, "eaves" | "eavesHeight" | "pitch" | "thickness">;
+
+/**
+ * One sloping plane of a roof. Its UNDERSIDE is the datum: at `eavesHeight` above the storey floor
+ * along the `eaves` line, rising at `pitch` to the line's left (looking from `eaves.start` towards
+ * `eaves.end`). `thickness` is square to the slope. Computes no heights (see src/shared/geometry/roof.ts).
+ */
+export const roofPlane = (id: string, outline: Polygon, opts: RoofPlaneOpts): RoofPlane => ({
+  id,
+  outline,
+  eaves: opts.eaves,
+  eavesHeight: opts.eavesHeight,
+  pitch: opts.pitch,
+  thickness: opts.thickness,
+});
+
+/** A roof of one or more planes, meeting at ridges and hips along shared outline edges. */
+export const roof = (id: string, planes: RoofPlane[], opts: { name?: string } = {}): Roof => ({
+  id,
+  ...(opts.name === undefined ? {} : { name: opts.name }),
+  planes,
 });

@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { isStoreyPrefix, storeysLowestFirst, storeyTop } from "../src/frontend/lib/storeys.js";
+import {
+  drawnRoofs,
+  isStoreyPrefix,
+  roofsShown,
+  storeysLowestFirst,
+  storeyTop,
+  unitIndex,
+  unitShown,
+} from "../src/frontend/lib/storeys.js";
 import { mm, pt, wall } from "../src/backend/model/index.js";
 import type { Storey } from "../src/shared/schema/schema.js";
 
@@ -66,5 +74,61 @@ describe("storeyTop", () => {
       stairs: [{ toStoreyId: "attic" } as never],
     });
     expect(storeyTop(s, byId)).toBe(4);
+  });
+});
+
+describe("drawnRoofs", () => {
+  // Three storeys, with a roof on the ground (an outrigger's) and on the top floor.
+  const roofed = { roofs: [{ id: "r", planes: [] }] } as unknown as Partial<Storey>;
+  const model = {
+    storeys: [
+      { id: "ground", elevation: 0, ...roofed },
+      { id: "first", elevation: 3000 },
+      { id: "top", elevation: 6000, ...roofed },
+    ] as unknown as Storey[],
+  };
+  const upTo = (ids: string[]) => (id: string) => ids.includes(id);
+
+  it("draws the top roof only on the Roof notch", () => {
+    expect([...drawnRoofs(model, upTo(["ground", "first", "top"]), false)]).toEqual(["ground"]);
+    expect([...drawnRoofs(model, upTo(["ground", "first", "top"]), true)]).toEqual(["ground", "top"]);
+  });
+
+  it("draws a lower storey's roof once a storey above it is shown", () => {
+    expect([...drawnRoofs(model, upTo(["ground"]), false)]).toEqual([]);
+    expect([...drawnRoofs(model, upTo(["ground", "first"]), false)]).toEqual(["ground"]);
+  });
+
+  it("never draws the roof of a hidden storey", () => {
+    expect([...drawnRoofs(model, upTo(["first"]), true)]).toEqual([]);
+  });
+});
+
+describe("roof units", () => {
+  const model = {
+    storeys: [
+      { id: "ground", elevation: 0, roofs: [{ id: "roof-out", planes: [{ id: "roof-out-plane" }] }] },
+      { id: "first", elevation: 3000 },
+    ] as unknown as Storey[],
+  };
+  const upTo = (ids: string[]) => (id: string) => ids.includes(id);
+
+  it("keys a roof plane by its storey's roofs and every other element by its storey", () => {
+    const units = unitIndex(
+      model,
+      new Map([
+        ["roof-out-plane", "ground"],
+        ["wall-a", "ground"],
+      ]),
+    );
+    expect([units.get("roof-out-plane"), units.get("wall-a")]).toEqual(["roof:ground", "ground"]);
+  });
+
+  it("shows a storey's roofs by the roof rule, and a storey by the selection", () => {
+    expect(unitShown(model, "roof:ground", upTo(["ground"]), false)).toBe(false);
+    expect(unitShown(model, "roof:ground", upTo(["ground", "first"]), false)).toBe(true);
+    expect(unitShown(model, "ground", upTo(["ground"]), false)).toBe(true);
+    // A storey whose roofs were all removed still follows the rule, so their ghosts do too.
+    expect(roofsShown(model, "first", upTo(["ground", "first"]), true)).toBe(true);
   });
 });

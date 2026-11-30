@@ -160,24 +160,32 @@ eye-checked.
 - Storey ownership needs no roof code. The viewer's owner map is built from `idNodes`
   (`engine.ts`, `storeyIndex`), so once the id walk yields roofs and planes, a roof hides with its
   storey. A browser test confirms it.
-- Roof outline points go into `shownBox` (`engine.ts`), so an overhang is framed.
-- `storeyTop` (`src/frontend/lib/storeys.ts`) includes each plane's highest underside point plus
-  its vertical depth.
-- The **Show Roof** switch (`roof` in the store, `?roof=0|1`) hides or shows roof planes, using the
-  same visibility path as storeys. Its default follows the presentation (`style.ts` picks it:
-  `?style=` if given, otherwise `ifc` in snapshots and `plan` interactively):
-  - It is off in plan style. The plan style's contract is that the top view reads as the topmost
-    shown storey's plan, and a roof would cover it.
-  - It is on in IFC style, which shows the building as built. `render`'s snapshots use IFC style, so
-    they show the roof.
-  - `?roof=` overrides either default.
-
-  The default is tied to the style, not to snapshot mode, because the plan-versus-3D test opens the
-  viewer as a snapshot in plan style (`view=top&snapshot=1&labels=0&style=plan`, in
-  `tests/support/viewer-page.ts`). With a snapshot-on default, every roofed storey with flat walls
-  would compare its plan against its roof and fail.
-
-- The switch is disabled for a model with no roofs.
+- Drawn roofs' outline points go into `shownBox` (`engine.ts`), so an overhang is framed; a hidden
+  roof's do not, so its overhang never widens the frame. The cache is keyed on the Roof notch too.
+  Choosing a notch never re-frames the camera, so this does not move it.
+- **The Roof notch.** A roof sits above its storey's ceiling, so it is shown by the storey slider
+  rather than by a separate switch. A model with a roof gets one more notch, **Roof**, above its
+  topmost storey (the notch's value is `@roof`, which no storey id can be, since ids are kebab-case):
+  - Choosing it shows every storey and every roof, with the usual section sweep, and writes
+    `?roof=1` with no `storeys`. Choosing any storey clears `roof`.
+  - Arrow Up from the topmost storey chooses it, and Arrow Down from it chooses the topmost storey.
+  - **Which roofs are drawn:** a roof on storey S is drawn when S is shown and either the Roof notch
+    is chosen or a storey above S is shown. The main roof therefore appears only on the Roof notch,
+    and a single-storey outrigger's roof appears once the slider reaches the storey above it, which
+    is how the building looks at that level.
+  - **Defaults:** interactively the viewer opens on the topmost storey, so the top view reads as
+    that storey's plan. In snapshots with no `?storeys=` it opens on the Roof notch, so `render`'s
+    snapshots show the roof. `?roof=0|1` overrides either. A `?storeys=` selection opens on that
+    selection, with the Roof notch only when `roof=1` is also given, so the plan-versus-3D test,
+    which names one storey, never draws that storey's roof.
+  - **The sweep:** each storey's roofs are a unit of their own in `storey-motion.ts`, keyed
+    `roof:<storey>`, fading and sweeping like a storey, because a roof's visibility can change
+    while its storey stays shown (an outrigger's roof appearing as the first floor is chosen). The
+    section plane's height includes a drawn roof's highest point (`roofTop` beside `storeyTop` in
+    `src/frontend/lib/storeys.ts`); `storeyTop` itself leaves roofs out.
+  - **Rejected:** a separate Show Roof switch with a default tied to the presentation. It was
+    implemented first and replaced at the owner's request: the slider already answers "how much of
+    the building do I see", and a separate switch duplicated that with its own default rule.
 - Diff colouring has to reach the planes:
   - The diff compares a roof as a whole, as it does a stair, so it reports a changed roof under the
     roof's id.
@@ -236,8 +244,8 @@ eye-checked.
 - **Undersides at a ridge are not mitred.** With plumb sweeps, two planes share a vertical face
   below the ridge, so the undersides meet in a V with a vertical web between them. That reads
   correctly from outside and from below.
-- **Hiding roofs by default interactively may hide a modelling mistake.** The snapshots show roofs,
-  and the switch is one click away.
+- **Opening on the topmost storey may hide a roof mistake.** The snapshots show roofs, and the Roof
+  notch is one Arrow Up away.
 - **Elmstead's snapshots change.** The corner and top snapshots now show the roof. Regenerate and
   review them. The example cottage has no roof, so its IFC is diffed byte-for-byte before and
   after.
@@ -246,7 +254,7 @@ eye-checked.
 
 ## Migration Plan
 
-This change adds an optional array, a style entry and a viewer switch. No existing model must
+This change adds an optional array, a style entry and a Roof notch in the storey selector. No existing model must
 change. Rolling back removes them, and any model that used `roofs` would then fail validation until
 it drops them.
 

@@ -17,7 +17,20 @@
  * see index.ts). Plan-axis arguments to the src helpers, such as face(wall, "north") or
  * roomCorner("south-west"), still name plan axes, and so do comments marked "plan".
  */
-import { add, m, mm, pt, scale, sub, wall, type Mm, type Point, type Wall } from "../../src/backend/model/index.js";
+import {
+  add,
+  deg,
+  m,
+  mm,
+  pt,
+  scale,
+  sub,
+  wall,
+  type Deg,
+  type Mm,
+  type Point,
+  type Wall,
+} from "../../src/backend/model/index.js";
 
 // ── Outline ──────────────────────────────────────────────────────────────────
 export const coreW = m(9.025); // living 4.2 m + bedroom 3.85 m (owner) plus the walls between and outside them
@@ -142,6 +155,25 @@ export const atticFloorStructure = mm(200);
  */
 export const atticRidgeHeight = m(3.2); // owner's estimate
 export const atticRidgeX = mm(4512); // ridge over the core's front-to-back mid-span (provisional)
+/**
+ * The roof's two slopes, derived so each plane's underside runs exactly along the gable top edges:
+ * from the floor at the front (x = 0) and the rear (x = coreW) up to the ridge. The ridge is a
+ * millimetre off mid-span (4512 of 9025), so the rear run is 4513 and each slope keeps its own pitch;
+ * sharing one would miss the ridge by about 0.7 mm, inside the roof check's tolerance.
+ */
+const pitchOf = (rise: Mm, run: Mm): Deg => deg((Math.atan(rise / run) * 180) / Math.PI);
+export const atticRoofPitch = {
+  front: pitchOf(atticRidgeHeight, atticRidgeX),
+  rear: pitchOf(atticRidgeHeight, sub(coreW, atticRidgeX)),
+};
+/** Provisional roof build-up, square to the slope: rafters, sarking and slate. Awaits the owner's measurement. */
+export const atticRoofThickness = mm(200);
+/**
+ * How far a roof runs past its eaves, in plan, to carry the gutter: on the main roof's rear (where
+ * the extension does not meet it), the extension's rear and the bay's outer edges. Provisional; the
+ * slope continues past the eaves, so the underside drops below the wall top there.
+ */
+export const gutterOverhang = mm(150);
 export const atticFloor = {
   elevation: add(add(firstFloor.elevation, firstFloor.ceilingHeight), atticFloorStructure),
   ceilingHeight: atticRidgeHeight,
