@@ -63,6 +63,22 @@ describe("furnishing parts", () => {
     });
   }
 
+  it("gives valid parts at any size, however thin or lopsided", () => {
+    const lengths = [1, 10, 20, 40, 41, 100, 1000, 2000, 10000];
+    for (const kind of FURNISHING_KINDS)
+      for (const width of lengths)
+        for (const depth of lengths)
+          for (const height of lengths) {
+            const label = `${kind} ${width}x${depth}x${height}`;
+            const parts = furnishingParts(kind, { width, depth, height });
+            for (const p of parts)
+              expect(Math.min(p.width, p.depth, p.height), `${label} ${p.role}`).toBeGreaterThan(EPS);
+            parts.forEach((a, i) =>
+              parts.slice(i + 1).forEach((b) => expect(overlap(a, b), `${label} ${a.role}/${b.role}`).toBe(false)),
+            );
+          }
+  });
+
   it("covers every kind with a default size and an IFC mapping", () => {
     expect(Object.keys(FURNISHING_DEFAULT_SIZE).sort()).toEqual([...FURNISHING_KINDS].sort());
     expect(Object.keys(FURNISHING_IFC).sort()).toEqual([...FURNISHING_KINDS].sort());

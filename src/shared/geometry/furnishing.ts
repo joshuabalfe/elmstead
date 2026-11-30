@@ -110,7 +110,7 @@ const SHAPES: Record<FurnishingKind, (size: FurnishingSize, box: Box) => void> =
     const head = thick(80, d, 0.04);
     const frame = thick(300, h, 0.35);
     const mattress = Math.min(frame + 250, h * 0.6);
-    const inset = thick(40, w, 0.04);
+    const inset = thick(40, Math.min(w, d), 0.04); // the mattress is inset on all four sides
     box("frame", 0, 0, 0, w, d - head, frame);
     box("mattress", inset, inset, frame, w - inset, d - head, mattress);
     box("headboard", 0, d - head, 0, w, d, h);
