@@ -10,7 +10,8 @@ import { cross, diningWallY, front, hall, hallWallY, kitchenRear, kitchenSouth, 
 const frontDoor = { width: mm(800), height: mm(2000) };
 const intDoor = { width: mm(762), height: mm(1980) }; // 2'6" × 6'6", usual in an old terrace
 const backDoor = { width: mm(762), height: mm(2000) };
-const sash = { width: mm(900), height: mm(1300), sillHeight: mm(800) };
+/** The living and dining room windows are 1 m wide (the user). */
+const sash = { width: mm(1000), height: mm(1300), sillHeight: mm(800) };
 
 const hallMidY = mid(mm(hallWallY + 50), northIn);
 const livingMidY = mid(southIn, mm(southIn + livingW));
@@ -31,8 +32,8 @@ export const openings: Opening[] = [
   doorway("doorway-living-dining", cross, centredOn(cross, mm(2150), mm(1500)), { width: mm(1500), height: mm(2300) }),
 
   // Dining room window in the rear wall, centred on the room.
-  window("window-dining", rear, centredOn(rear, diningMidY, mm(900)), upvcWindow, {
-    width: mm(900),
+  window("window-dining", rear, centredOn(rear, diningMidY, mm(1000)), upvcWindow, {
+    width: mm(1000),
     height: mm(1400),
     sillHeight: mm(700),
   }),

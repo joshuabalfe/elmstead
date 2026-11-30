@@ -32,8 +32,11 @@ export const bed1W = mm(2800); // bedroom 1, 3.58 × 2.8 m
 export const bed2W = mm(2180); // bedroom 2, 3.43 × 2.18 m
 export const bathW = mm(1420); // bathroom, 2.44 × 1.42 m
 export const bathD = mm(2440);
-/** Bedroom 2's door sits in a recess 280 mm deep off the landing (traced). */
-export const bed2RecessD = mm(280);
+/**
+ * Bedroom 2's door sits in a recess off the landing. Its depth is the short return of the bathroom's
+ * front wall into bedroom 2, 420 mm (the user, from the building; the floorplan traced 280).
+ */
+export const bed2RecessD = mm(420);
 /** Airing cupboard in the bathroom's front-north corner, housing the boiler (traced, ESTIMATE size). */
 export const cupboardD = mm(700);
 export const cupboardW = mm(600);
