@@ -21,7 +21,7 @@ export const openings: Opening[] = [
   window("window-bed3", front, centredOn(front, mid(mm(bed1Bed3Y + 50), northIn), sash.width), upvcWindow, sash),
 
   // Rear: bedroom 2's window, to the north of the room's middle as traced, and the landing window
-  // over the stair. Both stop 100 mm under the rear wall's top, the lower eaves (./roof.ts).
+  // over the stair. Both stop 100 mm under the rear wall's top, the lower eaves (../attic/roof.ts).
   window("window-bed2", rear, centredOn(rear, mm(1740), rearSash.width), upvcWindow, rearSash),
   window(
     "window-landing",

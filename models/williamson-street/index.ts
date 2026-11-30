@@ -7,7 +7,8 @@
  *   shared.ts     outline, wall thicknesses, floor levels, stair dimensions
  *   components.ts door and window designs
  *   ground/       living and dining rooms, hall, stair, kitchen and its lean-to roof
- *   first/        bedrooms 1–3, bathroom with airing cupboard, landing, and the main roof
+ *   first/        bedrooms 1–3, bathroom with airing cupboard, landing
+ *   attic/        the unconverted roof space, its gables and the main roof
  *
  *          plan north (party wall, neighbour)
  *   +--------+---------------+-------------------+
@@ -22,6 +23,7 @@
  */
 import { defineBuilding, deg } from "../../src/backend/model/index.js";
 import { components } from "./components.js";
+import { attic } from "./attic/index.js";
 import { first } from "./first/index.js";
 import { groundStorey } from "./ground/index.js";
 
@@ -31,5 +33,5 @@ export default defineBuilding({
   site: { id: "site-williamson-street", name: "Williamson Street, Pembroke", frontAngle: deg(270) },
   building: { id: "building-williamson-street", name: "Williamson Street" },
   components,
-  storeys: [groundStorey(first), first],
+  storeys: [groundStorey(first), first, attic],
 });

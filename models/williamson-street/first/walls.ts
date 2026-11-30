@@ -4,8 +4,9 @@
  * Positions traced from the floorplan, room sizes from the listing: PROVISIONAL.
  */
 import { add, mm, pt, sub, wall, type Mm, type Point } from "../../../src/backend/model/index.js";
-import { rearCeilingX, rearEavesHeight, rearUndersideAt, ridgeHeight, ridgeX } from "./roof.js";
+import { atticFloorRearX, rearCeilingX, rearEavesAboveFirst, rearUndersideAboveFirst } from "../attic/roof.js";
 import {
+  atticFloorH,
   ceilingH,
   crossX,
   cupboardT,
@@ -22,8 +23,6 @@ import {
 } from "../shared.js";
 
 const h = ceilingH;
-const ext = (id: string, start: Point, end: Point, thickness: Mm) =>
-  wall(id, start, end, { thickness, height: h, justification: "left" });
 const part = (id: string, start: Point, end: Point, thickness: Mm = partT) =>
   wall(id, start, end, { thickness, height: h });
 const half = (t: Mm) => mm(t / 2);
@@ -54,30 +53,36 @@ export const cupboardSouthY = sub(bathNorthSouth, add(cupboardW, half(cupboardT)
 
 // ── External walls ──────────────────────────────────────────────────────────────────────────
 /**
- * The party walls are the roof's gable ends: their top edge follows its underside, from the rear
- * wall's lower eaves up to the ridge, nearer the front, and down to the front wall at ceiling height
- * (./roof.ts). The south wall runs rear to front and the north wall front to rear, so their profiles
- * are mirrored.
+ * The external walls rise past the ceiling to the attic floor, where the roof and the attic's
+ * gables take over (../attic/). At the rear, the roof's rear slope comes down below the attic floor
+ * (../attic/roof.ts), so the party walls' tops follow its underside from the rear wall's lower eaves
+ * up to where it passes through the attic floor, then run level. The south wall runs rear to front
+ * and the north wall front to rear, so their profiles are mirrored.
  */
 const rearToFront = [
-  { along: mm(0), up: rearEavesHeight },
-  { along: ridgeX, up: ridgeHeight },
-  { along: frontOut, up: h },
+  { along: mm(0), up: rearEavesAboveFirst },
+  { along: atticFloorRearX, up: atticFloorH },
+  { along: frontOut, up: atticFloorH },
 ];
 const frontToRear = [
-  { along: mm(0), up: h },
-  { along: sub(frontOut, ridgeX), up: ridgeHeight },
-  { along: frontOut, up: rearEavesHeight },
+  { along: mm(0), up: atticFloorH },
+  { along: sub(frontOut, atticFloorRearX), up: atticFloorH },
+  { along: frontOut, up: rearEavesAboveFirst },
 ];
 const party = (id: string, start: Point, end: Point, profile: typeof rearToFront) =>
   wall(id, start, end, { thickness: partyT, profile, justification: "left" });
 export const partySouth = party("wall-first-party-south", pt(mm(0), mm(0)), pt(frontOut, mm(0)), rearToFront);
-export const front = ext("wall-first-front", pt(frontOut, southIn), pt(frontOut, northIn), frontT);
+/** The front wall carries the roof's front eaves, at the attic floor. */
+export const front = wall("wall-first-front", pt(frontOut, southIn), pt(frontOut, northIn), {
+  thickness: frontT,
+  height: atticFloorH,
+  justification: "left",
+});
 export const partyNorth = party("wall-first-party-north", pt(frontOut, northOut), pt(mm(0), northOut), frontToRear);
-/** The rear wall stops at the rear slope's lower eaves (./roof.ts). */
+/** The rear wall stops at the rear slope's lower eaves (../attic/roof.ts). */
 export const rear = wall("wall-first-rear", pt(mm(0), northIn), pt(mm(0), southIn), {
   thickness: rearT,
-  height: rearEavesHeight,
+  height: rearEavesAboveFirst,
   justification: "left",
 });
 
@@ -90,9 +95,9 @@ const underRearSlope = (id: string, start: Point, end: Point) => {
   // Rounded up, so the wall reaches the ceiling height only where the slope is already above it.
   const flatFrom = Math.max(0, Math.min(length, Math.ceil(rearCeilingX - start.x)));
   const profile = [
-    { along: mm(0), up: rearUndersideAt(start.x) },
+    { along: mm(0), up: rearUndersideAboveFirst(start.x) },
     ...(flatFrom > 0 && flatFrom < length ? [{ along: mm(flatFrom), up: h }] : []),
-    { along: mm(length), up: flatFrom < length ? h : rearUndersideAt(end.x) },
+    { along: mm(length), up: flatFrom < length ? h : rearUndersideAboveFirst(end.x) },
   ];
   return wall(id, start, end, { thickness: partT, profile });
 };

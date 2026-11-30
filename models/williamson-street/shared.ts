@@ -55,6 +55,11 @@ export const groundSlabT = mm(150); // ESTIMATE
 export const firstFloorStructure = mm(200); // joists, boards and ceiling: ESTIMATE
 export const groundElevation = mm(0);
 export const firstElevation: Mm = add(add(groundElevation, ceilingH), firstFloorStructure); // 2950
+/** The attic floor's structure: ceiling joists and boards, hanging down onto the first-floor ceiling. ESTIMATE. */
+export const atticFloorStructure = mm(150);
+/** The attic floor above the first floor: the first floor's ceiling plus the attic floor's structure. */
+export const atticFloorH: Mm = add(ceilingH, atticFloorStructure); // 2900
+export const atticElevation: Mm = add(firstElevation, atticFloorH); // 5850
 
 // ── Stair (traced, PROVISIONAL) ─────────────────────────────────────────────────────────────
 // Three winders at the foot, in the rear-north corner of the hall, then a straight flight
