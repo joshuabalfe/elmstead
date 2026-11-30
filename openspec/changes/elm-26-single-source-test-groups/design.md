@@ -18,12 +18,16 @@ viewer-diff-ghosts, viewer-identify (+ viewer-measure), cli, cli-revisions, cli-
 rest runs everything else, including ifc, snapshot, toolchain and watch-command, which `test:fast`
 additionally excludes.
 
+Re-baselined at implementation on the merged main: the suite is 54 files, not 52 — ELM-25's
+`storeys.test.ts` and ELM-29's `winder.test.ts` joined rest; the groups and exclude lists were
+otherwise unchanged.
+
 ## Goals / Non-Goals
 
 **Goals**
 
 - One table; fast and CI derive from it; the consistency test checks names and partition, not lists.
-- Identical test coverage: `npm test` runs the same 52 files; `test:fast` runs exactly today's set.
+- Identical test coverage: `npm test` runs the same 54 files; `test:fast` runs exactly today's set.
 
 **Non-Goals**
 
@@ -62,8 +66,8 @@ export default defineConfig({
 });
 ```
 
-`rest`'s `exclude` overrides vitest's defaults, so the defaults (`**/node_modules/**`, `**/dist/**`,
-…) are re-added explicitly. `GROUPS` is exported for the consistency test.
+`rest`'s `exclude` overrides vitest's defaults, so they are re-added explicitly (imported as
+`defaultExclude` from `vitest/config`). `GROUPS` is exported for the consistency test.
 
 ### D3: Scripts and matrix
 
@@ -100,7 +104,7 @@ log) and compare the sets. The acceptance is identical sets, plus the full suite
 
 ## Acceptance / Migration
 
-1. `npm test` runs the same 52 files / 599 tests; `test:fast` runs exactly today's file set.
+1. `npm test` runs the same 54 files; `test:fast` runs exactly today's file set (36 files).
 2. CI: fast green; every full shard green, including the new toolchain shard.
 3. The consistency test fails on a deliberately misnamed matrix group and on a duplicated file
    (checked during implementation, then reverted).

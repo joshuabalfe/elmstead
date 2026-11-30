@@ -55,8 +55,8 @@ jobs:
 
   # The browser and CLI tests are the cost, and on one 4-core runner they fight over the cores
   # (swiftshader WebGL, tsx subprocesses). One job per group of heavy files keeps each fed; "rest"
-  # runs every other file, so a new test file is always run. Keep rest's --exclude list equal to
-  # the other groups' files.
+  # runs every other file, so a new test file is always run. The groups are defined once in
+  # vitest.config.ts; tests/ci-config.test.ts checks that this matrix names exactly those projects.
   full:
     needs: scope
     if: needs.scope.outputs.full == 'true'
@@ -67,43 +67,31 @@ jobs:
       matrix:
         include:
           - group: plan-vs-3d
-            args: tests/plan-vs-3d.test.ts tests/plan-vs-3d-elmstead.test.ts
+            args: --project plan-vs-3d
           - group: viewer-storey-selection
-            args: tests/viewer-storey-selection.test.ts
+            args: --project viewer-storey-selection
           - group: viewer-storey-keys
-            args: tests/viewer-storey-keys.test.ts
+            args: --project viewer-storey-keys
           - group: viewer-presentation
-            args: tests/viewer-presentation.test.ts
+            args: --project viewer-presentation
           - group: viewer-revisions
-            args: tests/viewer-revisions.test.ts tests/viewer-hot-reload.test.ts
+            args: --project viewer-revisions
           - group: viewer-diff-mode
-            args: tests/viewer-diff-mode.test.ts
+            args: --project viewer-diff-mode
           - group: viewer-diff-ghosts
-            args: tests/viewer-diff-ghosts.test.ts
+            args: --project viewer-diff-ghosts
           - group: viewer-identify
-            args: tests/viewer-identify.test.ts tests/viewer-measure.test.ts
+            args: --project viewer-identify
           - group: cli
-            args: tests/cli.test.ts
+            args: --project cli
           - group: cli-revisions
-            args: tests/cli-revisions.test.ts
+            args: --project cli-revisions
           - group: cli-diff-snapshots
-            args: tests/cli-diff-snapshots.test.ts
+            args: --project cli-diff-snapshots
+          - group: toolchain
+            args: --project toolchain
           - group: rest
-            args: >-
-              --exclude tests/plan-vs-3d.test.ts
-              --exclude tests/plan-vs-3d-elmstead.test.ts
-              --exclude tests/viewer-storey-selection.test.ts
-              --exclude tests/viewer-storey-keys.test.ts
-              --exclude tests/viewer-presentation.test.ts
-              --exclude tests/viewer-revisions.test.ts
-              --exclude tests/viewer-hot-reload.test.ts
-              --exclude tests/viewer-diff-mode.test.ts
-              --exclude tests/viewer-diff-ghosts.test.ts
-              --exclude tests/viewer-identify.test.ts
-              --exclude tests/viewer-measure.test.ts
-              --exclude tests/cli.test.ts
-              --exclude tests/cli-revisions.test.ts
-              --exclude tests/cli-diff-snapshots.test.ts
+            args: --project rest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -118,5 +106,5 @@ jobs:
           cache-dependency-glob: "validator/validate.py.lock"
       - run: npm ci
       - run: npx playwright install-deps chromium
-      # A group's file may not exist on every branch (it is a filter, not a path).
+      # A group may match no files on a branch (its include is a filter, not a path).
       - run: npm test -- --passWithNoTests ${{ matrix.args }}
