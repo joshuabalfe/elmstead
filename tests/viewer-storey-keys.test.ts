@@ -162,10 +162,16 @@ describe("storey keyboard shortcut", () => {
     // In first-person mode the arrows move the camera: the view moves and the selection does not.
     await viewOf("test-storey-keys", "labels=0&style=plan&walk=1");
     const start = await canvasPixels();
+    // Hold the key until the picture moves, rather than for a fixed time: CI's software renderer can
+    // draw too few frames in half a second for the move to show.
     await page.keyboard.down("ArrowUp");
-    await page.waitForTimeout(500);
+    let moved = false;
+    for (const deadline = Date.now() + 15_000; !moved && Date.now() < deadline;) {
+      await page.waitForTimeout(100);
+      moved = !samePixels(await canvasPixels(), start);
+    }
     await page.keyboard.up("ArrowUp");
-    expect(samePixels(await canvasPixels(), start)).toBe(false);
+    expect(moved).toBe(true);
     expect(storeysParam()).toBeNull();
     expect(await selected()).toBe("storey-attic");
     expect(await changes()).toBe(0);
