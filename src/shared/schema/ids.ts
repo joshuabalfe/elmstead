@@ -13,6 +13,8 @@ import type {
   Door,
   DoorComponent,
   Railing,
+  Roof,
+  RoofPlane,
   Room,
   Site,
   Slab,
@@ -37,8 +39,8 @@ export {
 
 /**
  * Where a node lives, for anything that edits a model by id: an element in one of a storey's arrays,
- * or a component in one of the component arrays. The project, site, building, storeys and stair
- * segments have no place: they are not edited on their own.
+ * or a component in one of the component arrays. The project, site, building, storeys, stair
+ * segments and roof planes have no place: they are not edited on their own.
  */
 export type IdPlace =
   { storey: string; collection: StoreyCollection; index: number } | { collection: ComponentCollection; index: number };
@@ -65,7 +67,9 @@ export type IdNode =
   | OnStorey<"stair flight", StairFlight>
   | OnStorey<"stair landing", StairLanding>
   | OnStorey<"stair winder", StairWinder>
-  | (OnStorey<"railing", Railing> & Placed);
+  | (OnStorey<"railing", Railing> & Placed)
+  | (OnStorey<"roof", Roof> & Placed)
+  | OnStorey<"roof plane", RoofPlane>;
 
 /** The kinds of node that live on a storey. */
 export type StoreyKind = Extract<IdNode, { storey: string }>["kind"];

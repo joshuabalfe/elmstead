@@ -2,7 +2,7 @@
 
 ## 1. Schema and derived geometry
 
-- [ ] 1.1 Update `src/shared/schema/schema.ts`:
+- [x] 1.1 Update `src/shared/schema/schema.ts`:
   - Add `RoofPlaneSchema`: id, outline, `eaves: { start, end }`, integer-mm `eavesHeight`, a `pitch`
     with 0 ≤ pitch < 90 (a JSON-Schema-carriable range), and a positive `thickness`.
   - Add `RoofSchema`: id, optional name, and `planes` with at least one plane.
@@ -19,11 +19,11 @@
   Run `npm run schema`, confirm the exported schema carries the pitch range, and check that every
   existing model still validates.
 
-- [ ] 1.2 Add `roofs` to `STOREY_KINDS` in `src/shared/schema/kinds.ts`, with plane children, and add
+- [x] 1.2 Add `roofs` to `STOREY_KINDS` in `src/shared/schema/kinds.ts`, with plane children, and add
       the `roof` and `roof plane` node kinds to `src/shared/schema/ids.ts`. Extend the "every kind
       walked" test and add a test that a roof's planes follow it. Verify `npm run typecheck` and the
       ids tests pass.
-- [ ] 1.3 Add `src/shared/geometry/roof.ts`, covering:
+- [x] 1.3 Add `src/shared/geometry/roof.ts`, covering:
   - the signed perpendicular distance from the eaves line;
   - the underside height at a plan point;
   - the local frame (origin, X, Y, normal);

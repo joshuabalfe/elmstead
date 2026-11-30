@@ -212,6 +212,37 @@ export const RailingSchema = z
   })
   .meta({ id: "Railing" });
 
+/**
+ * One flat, sloping surface of a roof. Its underside is the datum: it is at `eavesHeight` (above the
+ * storey floor) along the `eaves` line and rises at `pitch` to the left of it, looking from `eaves.start`
+ * towards `eaves.end`. The body rises vertically from the underside by `thickness / cos(pitch)`, so
+ * `thickness` is measured square to the slope. Every other height is derived, never stored.
+ */
+export const RoofPlaneSchema = z
+  .strictObject({
+    id: IdSchema,
+    /** Plan outline. It may overhang the eaves line, where the underside drops below `eavesHeight`. */
+    outline: PolygonSchema,
+    /** A level line on the underside; the slope rises to its left. */
+    eaves: z.strictObject({ start: PointSchema, end: PointSchema }),
+    /** The underside's height along the eaves line, relative to the storey floor. */
+    eavesHeight: MmSchema,
+    /** Degrees above horizontal: 0 is a flat roof, and 90 is excluded. */
+    pitch: z.number().min(0).lt(90).brand<"Deg">(),
+    /** Measured square to the slope. */
+    thickness: PositiveMmSchema,
+  })
+  .meta({ id: "RoofPlane" });
+
+/** A roof: one or more planes, meeting at ridges and hips along shared outline edges. */
+export const RoofSchema = z
+  .strictObject({
+    id: IdSchema,
+    name: z.string().optional(),
+    planes: z.array(RoofPlaneSchema).min(1),
+  })
+  .meta({ id: "Roof" });
+
 export const StoreySchema = z
   .strictObject({
     id: IdSchema,
@@ -226,6 +257,8 @@ export const StoreySchema = z
     stairs: z.array(StairSchema).optional(),
     /** Straight guard rails and handrails on this storey. */
     railings: z.array(RailingSchema).optional(),
+    /** Roofs over this storey, their heights relative to its floor. */
+    roofs: z.array(RoofSchema).optional(),
   })
   .meta({ id: "Storey" });
 
@@ -325,6 +358,8 @@ export type StairWinder = z.infer<typeof StairWinderSchema>;
 export type StairSegment = z.infer<typeof StairSegmentSchema>;
 export type Stair = z.infer<typeof StairSchema>;
 export type Railing = z.infer<typeof RailingSchema>;
+export type RoofPlane = z.infer<typeof RoofPlaneSchema>;
+export type Roof = z.infer<typeof RoofSchema>;
 export type Storey = z.infer<typeof StoreySchema>;
 export type Site = z.infer<typeof SiteSchema>;
 export type BuildingModel = z.infer<typeof BuildingModelSchema>;
