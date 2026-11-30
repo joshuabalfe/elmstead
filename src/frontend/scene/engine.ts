@@ -23,6 +23,7 @@ import { LodMode, type FragmentsModel } from "@thatopen/fragments";
 import workerUrl from "@thatopen/fragments/worker?url";
 import CameraControls from "camera-controls";
 import * as THREE from "three";
+import { furnishingFootprint } from "../../shared/geometry/furnishing.js";
 import { wallHeight } from "../../shared/geometry/wall.js";
 import { CARDINAL_NAMES, ELEVATION_NAMES, type CameraView } from "../../shared/render/views.js";
 import { idNodes } from "../../shared/schema/ids.js";
@@ -392,6 +393,7 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
         ...s.slabs.flatMap((sl) => sl.outline),
         ...s.rooms.flatMap((r) => r.outline),
         ...(s.railings ?? []).flatMap((r) => [r.start, r.end]),
+        ...(s.furnishings ?? []).flatMap(furnishingFootprint),
       ]);
     if (!pts.length) return box;
     const xs = pts.map((p) => p.x);
