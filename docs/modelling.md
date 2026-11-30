@@ -812,3 +812,4 @@ spiral stairs, winders anywhere but at the start of a stair, and furnishings bey
 (kitchen units, wardrobes, appliances, round tables). Don't approximate these with the existing types. Propose a
 schema change instead (see [Development](development.md#adding-a-new-element-type), and the
 [add-support-for-new-element-types](../.agents/skills/add-support-for-new-element-types/SKILL.md) skill).
+[IFC coverage](ifc-coverage.md) lists what IFC4 has that the output doesn't write yet.

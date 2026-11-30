@@ -2,7 +2,8 @@
 
 `npm run build` writes `out/<name>.ifc` (IFC4, STEP format) from `out/<name>.building.json`
 using [web-ifc](https://github.com/ThatOpen/engine_web-ifc) 0.0.80. The writer is
-`src/backend/ifc/writer.ts`. Never write or patch IFC by hand. Change the model or the writer instead.
+`src/backend/ifc/writer.ts`. Never write or patch IFC by hand. Change the model or the writer instead. What the file leaves out
+is listed in [IFC coverage](ifc-coverage.md).
 
 ## Spatial structure
 

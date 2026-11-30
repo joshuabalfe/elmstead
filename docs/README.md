@@ -10,6 +10,7 @@ person) through code, with every output regenerated and checked on each run.
 | [Architecture](architecture.md)       | understand the pipeline, the module layout and why it is shaped this way         |
 | [Modelling](modelling.md)             | write or change a model in `models/` — units, coordinates, ids, helpers          |
 | [IFC output](ifc.md)                  | know how elements map to IFC4, how GlobalIds are made, how the file is validated |
+| [IFC coverage](ifc-coverage.md)       | see what IFC4 can say that we don't write yet, to choose the next change         |
 | [Rendering](rendering.md)             | know what the plan drawings and 3D snapshots show and how they are produced      |
 | [Development](development.md)         | run tests, regenerate the JSON Schema, add a new element type                    |
 
