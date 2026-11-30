@@ -39,8 +39,8 @@ const tanFront = Math.tan(rad(frontPitch));
 export const ridgeX = mm(Math.round(frontOut / 2) + ridgeOffset);
 const ridgeUnderside = ceilingH + (frontOut - ridgeX) * tanFront;
 export const rearPitch = deg((Math.atan((ridgeUnderside - rearEavesHeight) / ridgeX) * 180) / Math.PI);
-/** The ridge's underside above the first floor, to the nearest millimetre: the gables' peak (./walls.ts). */
-export const ridgeHeight = mm(Math.round(ridgeUnderside));
+/** The ridge's underside above the first floor, rounded down so the gables' peak stays under it (./walls.ts). */
+export const ridgeHeight = mm(Math.floor(ridgeUnderside));
 
 /** Where the rear slope's underside reaches the ceiling height, in plan x from the rear wall's outer face. */
 export const rearCeilingX = (ceilingH - rearEavesHeight) / Math.tan(rad(rearPitch));

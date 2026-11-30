@@ -11,6 +11,8 @@ const bedDoor = { width: mm(686), height: mm(1980) }; // 2'3" × 6'6"
 const sash = { width: mm(900), height: mm(1300), sillHeight: mm(800) };
 /** ESTIMATE: the rear windows sit just under the lower rear eaves (photos 11 and 13), so they are shorter. */
 const rearSash = { width: mm(900), height: mm(1200), sillHeight: mm(700) };
+/** The landing window, which looks out over the kitchen roof (../ground/roof.ts checks it clears). */
+export const landingWindow = { width: mm(800), height: mm(1000), sillHeight: mm(900) };
 const along = (startY: number, y: number) => mm(y - startY); // offset along a wall running plan north
 
 export const openings: Opening[] = [
@@ -21,11 +23,13 @@ export const openings: Opening[] = [
   // Rear: bedroom 2's window, to the north of the room's middle as traced, and the landing window
   // over the stair. Both stop 100 mm under the rear wall's top, the lower eaves (./roof.ts).
   window("window-bed2", rear, centredOn(rear, mm(1740), rearSash.width), upvcWindow, rearSash),
-  window("window-landing", rear, centredOn(rear, mid(stairSouthY, northIn), mm(800)), upvcWindow, {
-    width: mm(800),
-    height: mm(1000),
-    sillHeight: mm(900),
-  }),
+  window(
+    "window-landing",
+    rear,
+    centredOn(rear, mid(stairSouthY, northIn), landingWindow.width),
+    upvcWindow,
+    landingWindow,
+  ),
 
   // Doors off the landing. The cross wall runs plan north, so "right" is the front (bedroom) side.
   door("door-bed1", cross, along(southIn, 2350), internalDoor, bedDoor, { hinge: "start", side: "right" }),

@@ -15,7 +15,8 @@
  * overhang is modelled.
  */
 import { deg, mm, pt, roof, roofPlane } from "../../../src/backend/model/index.js";
-import { ceilingH, firstElevation, kitchenOut, kitchenSouthOut, northIn } from "../shared.js";
+import { landingWindow } from "../first/openings.js";
+import { ceilingH, firstElevation, groundElevation, kitchenOut, kitchenSouthOut, northIn } from "../shared.js";
 
 const rad = (d: number) => (d * Math.PI) / 180;
 
@@ -50,8 +51,8 @@ export const kitchenPlane = roofPlane(
 
 export const roofs = [roof("roof-kitchen", [kitchenPlane], { name: "Kitchen roof" })];
 
-// The roof's top at the north party wall must stay under the landing window's sill (900 mm above the
-// first floor, ../first/openings.ts), which looks out over it.
-const landingSill = firstElevation + 900;
+// The roof's top at the north party wall, its highest, must stay under the landing window's sill
+// (../first/openings.ts), which looks out over it. Both heights are above the ground floor.
+const landingSill = firstElevation - groundElevation + landingWindow.sillHeight;
 if (kitchenTopAt(northIn) >= landingSill)
   throw new Error(`kitchen roof's top (${kitchenTopAt(northIn)}) reaches the landing window's sill (${landingSill})`);
