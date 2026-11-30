@@ -15,6 +15,7 @@ import {
   rectWalls,
   roof,
   roofPlane,
+  roofWindow,
   wall,
   window,
   windowComponent,
@@ -149,6 +150,33 @@ describe("model helpers", () => {
       name: "Attic roof",
       planes: [front],
     });
+  });
+
+  it("roofWindow() places a window on its plane, with or without a design", () => {
+    const outline = [pt(mm(0), mm(0)), pt(mm(4512), mm(0)), pt(mm(4512), mm(6000)), pt(mm(0), mm(6000))];
+    const rear = roofPlane("roof-attic-rear", outline, {
+      eaves: { start: pt(mm(0), mm(6000)), end: pt(mm(0), mm(0)) },
+      eavesHeight: mm(0),
+      pitch: deg(35),
+      thickness: mm(200),
+    });
+    const velux = windowComponent("velux-mk04", "Velux MK04");
+    const size = { width: mm(780), height: mm(980) };
+    expect(roofWindow("roof-window-bathroom", rear, { alongEaves: mm(1200), upSlope: mm(600) }, velux, size)).toEqual({
+      kind: "roofWindow",
+      id: "roof-window-bathroom",
+      roofPlaneId: "roof-attic-rear",
+      componentId: "velux-mk04",
+      offsetAlongEaves: 1200,
+      offsetUpSlope: 600,
+      width: 780,
+      height: 980,
+    });
+    const plain = roofWindow("roof-window-plain", rear, { alongEaves: mm(0), upSlope: mm(0) }, undefined, size, {
+      name: "Rooflight",
+    });
+    expect(plain).not.toHaveProperty("componentId");
+    expect(plain.name).toBe("Rooflight");
   });
 
   it("railing() records the bases it is given and omits both otherwise", () => {

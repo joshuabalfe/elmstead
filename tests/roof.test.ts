@@ -3,6 +3,11 @@ import { describe, expect, it } from "vitest";
 import {
   eavesLength,
   extrusionDirection,
+  framePoint,
+  roofWindowCut,
+  roofWindowFootprint,
+  roofWindowRect,
+  topProfileOutline,
   planeFrame,
   planeTop,
   planeVolume,
@@ -12,7 +17,7 @@ import {
   uphillDistance,
   verticalDepth,
 } from "../src/shared/geometry/roof.js";
-import type { Roof, RoofPlane } from "../src/shared/schema/schema.js";
+import type { Roof, RoofPlane, RoofWindow } from "../src/shared/schema/schema.js";
 
 const deg = Math.PI / 180;
 const ridgePitch = Math.atan(3200 / 4512) / deg;
@@ -151,5 +156,71 @@ describe("shared edges", () => {
       ],
     });
     expect(sharedEdges({ id: "roof-a", planes: [front, short] } as Roof)).toEqual([]);
+  });
+});
+
+describe("roof windows in their plane", () => {
+  /** A plane rising to +x from eaves along −y, so the frame's X runs along −y. */
+  const slope = plane({
+    id: "roof-plane-slope",
+    outline: [
+      { x: 0, y: 0 },
+      { x: 3000, y: 0 },
+      { x: 3000, y: 4000 },
+      { x: 0, y: 4000 },
+    ],
+    eaves: { start: { x: 0, y: 4000 }, end: { x: 0, y: 0 } },
+    eavesHeight: 2500,
+    pitch: 45,
+    thickness: 200,
+  });
+  const roofWindow = (over: object = {}): RoofWindow =>
+    ({
+      kind: "roofWindow",
+      id: "roof-window-a",
+      roofPlaneId: slope.id,
+      offsetAlongEaves: 500,
+      offsetUpSlope: 1000,
+      width: 780,
+      height: 1000,
+      ...over,
+    }) as RoofWindow;
+
+  it("keeps its rectangle on the slope, as stored", () => {
+    expect(roofWindowRect(roofWindow())).toEqual({ x0: 500, x1: 1280, y0: 1000, y1: 2000 });
+  });
+
+  it("sits up a 45° slope at the derived height, with a shortened plan footprint", () => {
+    const bottom = framePoint(slope, 500, 1000);
+    expect(bottom.z).toBeCloseTo(2500 + 1000 * Math.sin(45 * deg), 9);
+    const [a, , , d] = roofWindowFootprint(slope, roofWindow());
+    // Up the slope is +x in plan; along the eaves is −y.
+    expect(d!.x - a!.x).toBeCloseTo(1000 * Math.cos(45 * deg), 9);
+    expect(d!.x - a!.x).toBeCloseTo(707, 0);
+    expect(a!.y).toBeCloseTo(4000 - 500, 9);
+  });
+
+  it("lies flat on a flat roof, its footprint its own size", () => {
+    const flat = plane({ ...slope, pitch: 0, eavesHeight: 2700 });
+    const [a, b, c] = roofWindowFootprint(flat, roofWindow());
+    expect(Math.hypot(b!.x - a!.x, b!.y - a!.y)).toBeCloseTo(780, 9);
+    expect(Math.hypot(c!.x - b!.x, c!.y - b!.y)).toBeCloseTo(1000, 9);
+    expect(framePoint(flat, 500, 1000).z).toBe(2700);
+  });
+
+  it("follows the normal off the underside", () => {
+    const q = framePoint(slope, 0, 0, 200);
+    expect(q.x).toBeCloseTo(-200 * Math.sin(45 * deg), 9);
+    expect(q.z).toBeCloseTo(2500 + 200 * Math.cos(45 * deg), 9);
+  });
+
+  it("moves the top surface's profile up the slope by thickness × tan(pitch)", () => {
+    const top = topProfileOutline(slope);
+    expect(top[0]!.y).toBeCloseTo(200, 9);
+    expect(top[1]!.y).toBeCloseTo(3000 / Math.cos(45 * deg) + 200, 9);
+  });
+
+  it("cuts width × height × thickness", () => {
+    expect(roofWindowCut(slope, roofWindow({ width: 780, height: 980 })) / 1e9).toBeCloseTo(0.15288, 9);
   });
 });

@@ -18,6 +18,7 @@ import {
   type Overlay,
 } from "../../shared/render/plan.js";
 import { C, PX_PER_MM, ROOM_LABEL } from "../../shared/render/style.js";
+import { isWallOpening } from "../../shared/schema/openings.js";
 import type { BuildingModel, Storey } from "../../shared/schema/schema.js";
 import {
   diffFloor,
@@ -239,7 +240,11 @@ export function createLabels(ctx: SceneContext): Labels {
     const diff = ctx.shownDiff();
     return [...byHeight].map(([h, walls]) => {
       const ids = new Set(walls.map((w) => w.id));
-      const groupStorey = { ...storey, walls, openings: storey.openings.filter((o) => ids.has(o.wallId)) };
+      const groupStorey = {
+        ...storey,
+        walls,
+        openings: storey.openings.filter((o) => isWallOpening(o) && ids.has(o.wallId)),
+      };
       const tops = renderWallTops(groupStorey, model.components);
       return planGeometry(
         diff ? recolourPlan(tops, diff.status) : tops,
@@ -284,12 +289,17 @@ export function createLabels(ctx: SceneContext): Labels {
     if (was) {
       const removed = (id: string) => status.get(id) === "removed";
       const walls = was.walls.filter(
-        (w) => !w.profile && (removed(w.id) || was.openings.some((o) => o.wallId === w.id && removed(o.id))),
+        (w) =>
+          !w.profile &&
+          (removed(w.id) || was.openings.some((o) => isWallOpening(o) && o.wallId === w.id && removed(o.id))),
       );
       if (walls.length) {
         const hosts = new Set(walls.map((w) => w.id));
         const drawn = removedPlan(
-          renderWallTops({ ...was, walls, openings: was.openings.filter((o) => hosts.has(o.wallId)) }, base.components),
+          renderWallTops(
+            { ...was, walls, openings: was.openings.filter((o) => isWallOpening(o) && hosts.has(o.wallId)) },
+            base.components,
+          ),
           status,
         );
         const h = Math.max(...walls.map((w) => wallHeight(w)));

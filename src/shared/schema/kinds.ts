@@ -51,7 +51,10 @@ type ComponentKindEntry<K extends ComponentArrayKey> = KindEntry<NonNullable<Bui
 /** The storey collections, in model order, with the schema and kind each element yields. */
 export const STOREY_KINDS = {
   walls: { schema: WallSchema, kind: () => "wall" },
-  openings: { schema: OpeningSchema, kind: (opening: Opening) => opening.kind },
+  openings: {
+    schema: OpeningSchema,
+    kind: (opening: Opening) => (opening.kind === "roofWindow" ? "roof window" : opening.kind),
+  },
   slabs: { schema: SlabSchema, kind: () => "slab" },
   rooms: { schema: RoomSchema, kind: () => "room" },
   stairs: {

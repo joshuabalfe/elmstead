@@ -25,6 +25,7 @@ import type {
   StairWinder,
   Storey,
   Wall,
+  RoofWindow,
   Window,
   WindowComponent,
 } from "./schema.js";
@@ -62,6 +63,7 @@ export type IdNode =
   | (OnStorey<"wall", Wall> & Placed)
   | (OnStorey<"door", Door> & Placed)
   | (OnStorey<"window", Window> & Placed)
+  | (OnStorey<"roof window", RoofWindow> & Placed)
   | (OnStorey<"slab", Slab> & Placed)
   | (OnStorey<"room", Room> & Placed)
   | (OnStorey<"stair", Stair> & Placed)

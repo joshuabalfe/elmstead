@@ -18,6 +18,7 @@ import {
   windowComponent,
 } from "../src/backend/model/index.js";
 import { idNodes } from "../src/shared/schema/ids.js";
+import { roofWindowCottage } from "./support/roof.js";
 import {
   BuildingModelSchema,
   type BuildingModel,
@@ -190,6 +191,39 @@ describe("diffModels: openings follow their wall and component", () => {
       removed: ["wall-north", "window-kitchen"],
       changed: ["door-back"],
     });
+  });
+});
+
+describe("diffModels: roof windows follow their roof", () => {
+  const roofOf = (m: BuildingModel, id: string) => ground(m).roofs!.find((r) => r.id === id)!;
+
+  it("counts a roof window whose plane's pitch changed as changed, with the roof", () => {
+    const b = roofWindowCottage();
+    const gable = roofOf(b, "roof-gable");
+    const steeper = {
+      ...gable,
+      planes: gable.planes.map((p, i) => (i === 1 ? { ...p, pitch: 40 as typeof p.pitch } : p)),
+    };
+    expect(ids(diffModels(b, model(revise(b, [replace(steeper)])))).changed).toEqual([
+      // In model order: a storey's openings come before its roofs.
+      "roof-window-gable",
+      "roof-gable",
+    ]);
+  });
+
+  it("leaves a roof window alone when another roof changes", () => {
+    const b = roofWindowCottage();
+    const mono = roofOf(b, "roof-mono");
+    expect(ids(diffModels(b, model(revise(b, [replace({ ...mono, name: "Lean-to" })])))).changed).toEqual([
+      "roof-mono",
+    ]);
+  });
+
+  it("counts a roof window whose design changed as changed, with the design", () => {
+    const b = roofWindowCottage();
+    const r = model(b);
+    r.components!.windows.find((c) => c.id === "window-type-velux")!.frame = { width: mm(80) };
+    expect(ids(diffModels(b, r)).changed).toEqual(["roof-window-gable", "window-type-velux"]);
   });
 });
 

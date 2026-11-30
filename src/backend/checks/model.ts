@@ -1,15 +1,30 @@
 import { openingExtent } from "../../shared/geometry/opening.js";
-import { centroid, convexOverlap, distanceToOutline, polygonProblems } from "../../shared/geometry/polygon.js";
+import {
+  centroid,
+  convexOverlap,
+  distanceToOutline,
+  polygonProblems,
+  rectOutside,
+  rectsOverlap,
+} from "../../shared/geometry/polygon.js";
 import { furnishingFootprint } from "../../shared/geometry/furnishing.js";
 import { railingRun } from "../../shared/geometry/railing.js";
-import { eavesLength, sharedEdges, undersideAt } from "../../shared/geometry/roof.js";
+import {
+  eavesLength,
+  profileOutline,
+  roofWindowRect,
+  sharedEdges,
+  topProfileOutline,
+  undersideAt,
+} from "../../shared/geometry/roof.js";
 import { flightDirection, flightRun, winderFrame } from "../../shared/geometry/stair.js";
 import { wallLength, wallSegmentFootprint, wallTopMin } from "../../shared/geometry/wall.js";
 import { cross, dot, perpLeft, toVec, vadd, vscale, vsub, type Vec } from "../../shared/geometry/vec.js";
 import { idNodes } from "../../shared/schema/ids.js";
+import { isRoofWindow, isWallOpening } from "../../shared/schema/openings.js";
 import type {
   BuildingModel,
-  Opening,
+  WallOpening,
   Polygon,
   Stair,
   StairFlight,
@@ -114,6 +129,54 @@ export function checkRoofs(model: BuildingModel): Issue[] {
   return issues;
 }
 
+/**
+ * Roof windows sit in a roof plane on their own storey, within its outline at both faces, and two on
+ * one plane do not overlap. The cut is square to the slope and the plane's edges are plumb, so the
+ * underside and the top surface (its profile moved thickness × tan(pitch) up the slope) bound it.
+ */
+export function checkRoofWindows(model: BuildingModel): Issue[] {
+  const issues: Issue[] = [];
+  const tolerance = 1e-6;
+  for (const storey of model.storeys) {
+    const planes = new Map((storey.roofs ?? []).flatMap((r) => r.planes).map((p) => [p.id, p]));
+    const placed: { id: string; plane: string; rect: ReturnType<typeof roofWindowRect> }[] = [];
+    for (const w of storey.openings.filter(isRoofWindow)) {
+      const plane = planes.get(w.roofPlaneId);
+      if (!plane) {
+        issues.push({
+          level: "ERROR",
+          id: w.id,
+          message: `roofPlaneId ${w.roofPlaneId} is not a roof plane on this storey`,
+        });
+        continue;
+      }
+      if (eavesLength(plane) === 0) continue; // reported by checkRoofs
+      const rect = roofWindowRect(w);
+      placed.push({ id: w.id, plane: plane.id, rect });
+      for (const [face, outline] of [
+        ["underside", profileOutline(plane)],
+        ["top surface", topProfileOutline(plane)],
+      ] as const) {
+        const out = rectOutside(rect, outline, tolerance);
+        if (out > tolerance)
+          issues.push({
+            level: "ERROR",
+            id: w.id,
+            message: `leaves its plane's ${face} by ${Math.round(out)} mm`,
+          });
+      }
+    }
+    for (let i = 0; i < placed.length; i++)
+      for (let j = i + 1; j < placed.length; j++) {
+        const [a, b] = [placed[i]!, placed[j]!];
+        if (a.plane !== b.plane || !rectsOverlap(a.rect, b.rect, tolerance)) continue;
+        issues.push({ level: "ERROR", id: a.id, message: `overlaps ${b.id} on ${a.plane}` });
+        issues.push({ level: "ERROR", id: b.id, message: `overlaps ${a.id} on ${a.plane}` });
+      }
+  }
+  return issues;
+}
+
 export function checkWalls(model: BuildingModel): Issue[] {
   const issues: Issue[] = [];
   const tolerance = 1e-6; // mm; wall lengths are square roots of integer coordinates
@@ -139,8 +202,8 @@ export function checkOpenings(model: BuildingModel): Issue[] {
   const tolerance = 1e-6; // mm; wall lengths are square roots of integer coordinates
   for (const storey of model.storeys) {
     const walls = new Map(storey.walls.map((w) => [w.id, w]));
-    const hosted = new Map<string, { opening: Opening; wall: Wall; faces: [number, number][] }>();
-    for (const opening of storey.openings) {
+    const hosted = new Map<string, { opening: WallOpening; wall: Wall; faces: [number, number][] }>();
+    for (const opening of storey.openings.filter(isWallOpening)) {
       if (opening.kind === "door" && opening.doorway && (opening.componentId || opening.swing)) {
         issues.push({ level: "ERROR", id: opening.id, message: "a doorway has no component or swing" });
       }
@@ -406,6 +469,7 @@ export const checkModel = (model: BuildingModel): Issue[] => [
   ...checkRailings(model),
   ...checkFurnishings(model),
   ...checkRoofs(model),
+  ...checkRoofWindows(model),
   ...checkOpenings(model),
   ...checkOutlines(model),
   ...checkStairs(model),

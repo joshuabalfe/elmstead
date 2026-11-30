@@ -17,6 +17,7 @@ import type {
   Components,
   Door,
   Opening,
+  WallOpening,
   Stair,
   StairFlight,
   Storey,
@@ -24,6 +25,7 @@ import type {
   Window,
   WindowComponent,
 } from "../schema/schema.js";
+import { isWallOpening } from "../schema/openings.js";
 import { C, CUT_HEIGHT, FONT, MARGIN, PX_PER_MM, ROOM_LABEL } from "./style.js";
 import { el, group, line, num, polygon, polyline, serialise, text, type Attrs, type Node } from "./svg.js";
 
@@ -96,13 +98,13 @@ function makeView(
 const m2 = (a: number) => `${(a / 1e6).toFixed(1)} m²`;
 
 /** Whether the plan's cut plane passes through the opening. */
-const isCut = (o: Opening) => o.sillHeight < CUT_HEIGHT && o.sillHeight + o.height > CUT_HEIGHT;
+const isCut = (o: WallOpening) => o.sillHeight < CUT_HEIGHT && o.sillHeight + o.height > CUT_HEIGHT;
 
 /**
  * Where a stretch of wall ends against an opening's jamb, in wall (along, across) coordinates from
  * the right face to the left: the jamb of the opening's own outline, kept within the wall's length.
  */
-function jambEdge(w: Wall, o: Opening, jamb: "near" | "far", L: number): Vec[] {
+function jambEdge(w: Wall, o: WallOpening, jamb: "near" | "far", L: number): Vec[] {
   return jambEdges(openingProfile(w, o))[jamb].map((p) => v(Math.min(L, Math.max(0, p.x)), p.y));
 }
 
@@ -111,6 +113,7 @@ function wallPieces(w: Wall, openings: readonly Opening[]): Vec[][] {
   const L = wallLength(w);
   const { left, right } = faceOffsets(w);
   const cuts = openings
+    .filter(isWallOpening)
     .filter((o) => o.wallId === w.id && isCut(o))
     .sort((a, b) => a.offsetAlongWall - b.offsetAlongWall);
   const pieces: Vec[][] = [];
@@ -223,7 +226,7 @@ function drawWindow(w: Wall, win: Window, view: View, design?: WindowComponent):
 }
 
 /** Opening the cut plane misses (e.g. a fanlight): dashed outline over the uncut wall. */
-function drawUncut(w: Wall, o: Opening, view: View): Node {
+function drawUncut(w: Wall, o: WallOpening, view: View): Node {
   const outline = openingOutline(w, o).map(view.toPx);
   return group({ class: o.kind, "data-id": o.id, "data-cut": "false" }, [
     polygon(outline, {
@@ -513,7 +516,7 @@ function wallsAndOpenings(
     }
   }
   // Uncut openings last, so a fanlight's dashed outline lies over the gap of the door below it.
-  for (const o of [...storey.openings].sort((a, b) => Number(!isCut(a)) - Number(!isCut(b)))) {
+  for (const o of storey.openings.filter(isWallOpening).sort((a, b) => Number(!isCut(a)) - Number(!isCut(b)))) {
     const w = wallById.get(o.wallId);
     if (!w) continue; // reported by checks
     if (!isCut(o)) out.push(drawUncut(w, o, view));
@@ -530,7 +533,7 @@ function wallsAndOpenings(
 function doorSwings(storey: Storey, view: View, components: Components | undefined): Node[] {
   const wallById = new Map(storey.walls.map((w) => [w.id, w]));
   const doorDesigns = new Map((components?.doors ?? []).map((c) => [c.id, c]));
-  return storey.openings.flatMap((o) => {
+  return storey.openings.filter(isWallOpening).flatMap((o) => {
     const w = wallById.get(o.wallId);
     const frame = o.kind === "door" && o.componentId ? (doorDesigns.get(o.componentId)?.frame?.width ?? 0) : 0;
     return w && o.kind === "door" && !o.doorway && isCut(o) && wallLength(w) > 0 ? [drawDoor(w, o, view, frame)] : [];
@@ -761,7 +764,7 @@ export function renderPlan(model: BuildingModel, storey: Storey, opts: PlanOptio
 
   // Cut door openings show paper over the slab fill, as the viewer's wall tops do. Drawn before the
   // rooms so a room outline that runs into an opening still covers it, as the plan-vs-3D test checks.
-  for (const o of storey.openings) {
+  for (const o of storey.openings.filter(isWallOpening)) {
     const w = wallById.get(o.wallId);
     if (w && o.kind === "door" && isCut(o) && wallLength(w) > 0) out.push(drawDoorGap(w, o, view));
   }
@@ -791,7 +794,7 @@ export function renderPlan(model: BuildingModel, storey: Storey, opts: PlanOptio
       const p = view.toPx(wallPoint(w, wallLength(w) * 0.25, (faceOffsets(w).left + faceOffsets(w).right) / 2));
       out.push(idLabel(p, w.id));
     }
-    for (const o of storey.openings) {
+    for (const o of storey.openings.filter(isWallOpening)) {
       const w = wallById.get(o.wallId);
       if (!w) continue;
       const { left, right } = faceOffsets(w);

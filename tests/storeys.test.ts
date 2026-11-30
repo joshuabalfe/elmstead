@@ -5,6 +5,7 @@ import {
   roofsShown,
   storeysLowestFirst,
   storeyTop,
+  roofPartIds,
   unitIndex,
   unitShown,
 } from "../src/frontend/lib/storeys.js";
@@ -107,8 +108,8 @@ describe("drawnRoofs", () => {
 describe("roof units", () => {
   const model = {
     storeys: [
-      { id: "ground", elevation: 0, roofs: [{ id: "roof-out", planes: [{ id: "roof-out-plane" }] }] },
-      { id: "first", elevation: 3000 },
+      { id: "ground", elevation: 0, openings: [], roofs: [{ id: "roof-out", planes: [{ id: "roof-out-plane" }] }] },
+      { id: "first", elevation: 3000, openings: [] },
     ] as unknown as Storey[],
   };
   const upTo = (ids: string[]) => (id: string) => ids.includes(id);
@@ -122,6 +123,29 @@ describe("roof units", () => {
       ]),
     );
     expect([units.get("roof-out-plane"), units.get("wall-a")]).toEqual(["roof:ground", "ground"]);
+  });
+
+  it("puts a roof window in its storey's roof unit, with the planes", () => {
+    const withWindow = {
+      storeys: model.storeys.map((s) =>
+        s.id === "ground"
+          ? {
+              ...s,
+              openings: [
+                ...s.openings,
+                {
+                  kind: "roofWindow",
+                  id: "roof-window-a",
+                  roofPlaneId: "roof-out-plane",
+                } as Storey["openings"][number],
+              ],
+            }
+          : s,
+      ),
+    };
+    expect([...roofPartIds(withWindow)].sort()).toEqual([...roofPartIds(model), "roof-window-a"].sort());
+    const units = unitIndex(withWindow, new Map([["roof-window-a", "ground"]]));
+    expect(units.get("roof-window-a")).toBe("roof:ground");
   });
 
   it("shows a storey's roofs by the roof rule, and a storey by the selection", () => {

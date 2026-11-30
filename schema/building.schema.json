@@ -233,6 +233,9 @@
               },
               {
                 "$ref": "#/$defs/Window"
+              },
+              {
+                "$ref": "#/$defs/RoofWindow"
               }
             ]
           }
@@ -533,6 +536,60 @@
       "required": [
         "face",
         "angle"
+      ],
+      "additionalProperties": false
+    },
+    "RoofWindow": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "roofWindow"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "name": {
+          "type": "string"
+        },
+        "roofPlaneId": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "componentId": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "offsetAlongEaves": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "offsetUpSlope": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "width": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "height": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "roofPlaneId",
+        "offsetAlongEaves",
+        "offsetUpSlope",
+        "width",
+        "height"
       ],
       "additionalProperties": false
     },

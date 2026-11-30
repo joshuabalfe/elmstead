@@ -1,4 +1,4 @@
-import type { Opening, Reveal, Wall, Window } from "../schema/schema.js";
+import type { Reveal, Wall, WallOpening, Window } from "../schema/schema.js";
 import { v, type Vec } from "./vec.js";
 import { faceOffsets, wallPoint } from "./wall.js";
 
@@ -9,17 +9,17 @@ import { faceOffsets, wallPoint } from "./wall.js";
  */
 
 /** Whether the opening's jambs splay. Only windows have reveals. */
-export const isSplayed = (o: Opening): o is Window & { reveal: Reveal } =>
+export const isSplayed = (o: WallOpening): o is Window & { reveal: Reveal } =>
   o.kind === "window" && o.reveal !== undefined;
 
 /** How far each splayed jamb moves out along the wall at the splayed face; 0 without a reveal. */
-export function revealSplay(w: Wall, o: Opening): number {
+export function revealSplay(w: Wall, o: WallOpening): number {
   if (!isSplayed(o)) return 0;
   return (w.thickness / 2) * Math.tan((o.reveal.angle * Math.PI) / 180);
 }
 
 /** The opening's extent along the wall at one face: widened by the splay on the splayed face. */
-export function openingExtent(w: Wall, o: Opening, face: "left" | "right"): [number, number] {
+export function openingExtent(w: Wall, o: WallOpening, face: "left" | "right"): [number, number] {
   const splay = isSplayed(o) && o.reveal.face === face ? revealSplay(w, o) : 0;
   return [o.offsetAlongWall - splay, o.offsetAlongWall + o.width + splay];
 }
@@ -33,7 +33,7 @@ export function openingExtent(w: Wall, o: Opening, face: "left" | "right"): [num
  * `clearance` moves both face lines outwards, and the splayed jambs carry on along their own lines
  * to meet them.
  */
-export function openingProfile(w: Wall, o: Opening, clearance = 0): Vec[] {
+export function openingProfile(w: Wall, o: WallOpening, clearance = 0): Vec[] {
   const { left, right } = faceOffsets(w);
   const a = o.offsetAlongWall;
   const b = a + o.width;
@@ -57,5 +57,5 @@ export function jambEdges(profile: readonly Vec[]): { near: Vec[]; far: Vec[] } 
 }
 
 /** The opening's plan outline in plan coordinates. */
-export const openingOutline = (w: Wall, o: Opening, clearance = 0): Vec[] =>
+export const openingOutline = (w: Wall, o: WallOpening, clearance = 0): Vec[] =>
   openingProfile(w, o, clearance).map((p) => wallPoint(w, p.x, p.y));

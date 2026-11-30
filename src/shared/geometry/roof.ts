@@ -10,8 +10,8 @@
  * Lengths are plain float millimetres, heights relative to the storey floor. A zero-length eaves line
  * is a model-check error; these functions assume it has a length.
  */
-import type { Point, Roof, RoofPlane } from "../schema/schema.js";
-import { area } from "./polygon.js";
+import type { Point, Roof, RoofPlane, RoofWindow } from "../schema/schema.js";
+import { area, type Rect } from "./polygon.js";
 import { dot, len, perpLeft, toVec, unit, v, vsub, type Vec } from "./vec.js";
 
 export interface Vec3 {
@@ -76,13 +76,58 @@ export function profileOutline(p: RoofPlane): Vec[] {
   });
 }
 
+/** A point given in the plane's frame (x along the eaves, y up the slope, z on the normal), in storey coordinates. */
+export function framePoint(p: RoofPlane, x: number, y: number, z = 0): Vec3 {
+  const f = planeFrame(p);
+  return {
+    x: f.origin.x + x * f.x.x + y * f.y.x + z * f.z.x,
+    y: f.origin.y + x * f.x.y + y * f.y.y + z * f.z.y,
+    z: f.origin.z + x * f.x.z + y * f.y.z + z * f.z.z,
+  };
+}
+
+/** The profile outline of the plane's top surface: the underside's, moved thickness × tan(pitch) up the slope. */
+export const topProfileOutline = (p: RoofPlane): Vec[] =>
+  profileOutline(p).map((q) => v(q.x, q.y + p.thickness * Math.tan(rad(p))));
+
+/** A rectangle in a plane's frame: x along the eaves, y up the slope. */
+export type FrameRect = Rect;
+
+/** A roof window's rectangle in its plane's frame, as stored: measured on the slope. */
+export const roofWindowRect = (w: RoofWindow): FrameRect => ({
+  x0: w.offsetAlongEaves,
+  x1: w.offsetAlongEaves + w.width,
+  y0: w.offsetUpSlope,
+  y1: w.offsetUpSlope + w.height,
+});
+
+/** The roof window's rectangle on the plane's underside, as four plan points: near-bottom first, anticlockwise in the frame. */
+export function roofWindowFootprint(p: RoofPlane, w: RoofWindow): Vec[] {
+  const r = roofWindowRect(w);
+  return [
+    [r.x0, r.y0],
+    [r.x1, r.y0],
+    [r.x1, r.y1],
+    [r.x0, r.y1],
+  ].map(([x, y]) => {
+    const q = framePoint(p, x!, y!);
+    return v(q.x, q.y);
+  });
+}
+
 /** Global +Z in the frame: the extrusion direction that keeps the edges plumb. */
 export function extrusionDirection(p: RoofPlane): Vec3 {
   return { x: 0, y: Math.sin(rad(p)), z: Math.cos(rad(p)) };
 }
 
-/** The plane's volume: a sheared prism keeps its vertical extrusion's volume, plan area × vertical depth. */
+/**
+ * The plane's volume: a sheared prism keeps its vertical extrusion's volume, plan area × vertical
+ * depth. Its roof windows' cuts are not taken off here; see `roofWindowCut`.
+ */
 export const planeVolume = (p: RoofPlane): number => area(p.outline.map(toVec)) * verticalDepth(p);
+
+/** The volume a roof window's opening takes out of its plane: a box square to the slope, thickness deep. */
+export const roofWindowCut = (p: RoofPlane, w: RoofWindow): number => w.width * w.height * p.thickness;
 
 /** An edge two planes of one roof share: the same two outline points, in either order. */
 export interface SharedEdge {

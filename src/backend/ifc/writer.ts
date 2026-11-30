@@ -10,7 +10,14 @@ import { doorDivision } from "../../shared/geometry/door.js";
 import { FURNISHING_IFC, furnishingAngle, furnishingGeometry } from "../../shared/geometry/furnishing.js";
 import { isSplayed, openingProfile } from "../../shared/geometry/opening.js";
 import { POST_SIZE, RAIL_DEPTH, RAIL_WIDTH, railingGeometry } from "../../shared/geometry/railing.js";
-import { extrusionDirection, planeFrame, profileOutline, verticalDepth } from "../../shared/geometry/roof.js";
+import {
+  extrusionDirection,
+  planeFrame,
+  profileOutline,
+  roofWindowRect,
+  verticalDepth,
+  type FrameRect,
+} from "../../shared/geometry/roof.js";
 import {
   flightDirection,
   flightProfile,
@@ -26,16 +33,18 @@ import { v, type Vec } from "../../shared/geometry/vec.js";
 import { faceOffsets, wallDirection, wallHeight, wallLength, wallSideProfile } from "../../shared/geometry/wall.js";
 import { GLAZING_BAR_DEPTH, PANEL_THICKNESS, windowDivision, type Rect } from "../../shared/geometry/window.js";
 import { FURNISHING_KINDS } from "../../shared/schema/schema.js";
+import { isRoofWindow, isWallOpening } from "../../shared/schema/openings.js";
 import type {
   BuildingModel,
   Door,
   DoorComponent,
   Furnishing,
   FurnishingKind,
-  Opening,
+  WallOpening,
   Railing,
   Roof,
   RoofPlane,
+  RoofWindow,
   Room,
   Slab,
   Stair,
@@ -169,6 +178,9 @@ class Writer {
   private doorDesigns = new Map<string, DoorComponent>();
   /** Window components (their frames and glazing bars), by id. */
   private windowDesigns = new Map<string, WindowComponent>();
+  /** Window components used by a wall window, and by a roof window: a type is SKYLIGHT when only roof windows use it. */
+  private readonly usedInWalls = new Set<string>();
+  private readonly usedInRoofs = new Set<string>();
   private axisCtx!: InstanceType<typeof IFC4.IfcGeometricRepresentationSubContext>;
   private footprintCtx!: InstanceType<typeof IFC4.IfcGeometricRepresentationSubContext>;
 
@@ -379,7 +391,7 @@ class Writer {
       written.set(w.id, { wall: w, entity: wall, placement: wp });
       contained.push(wall);
     }
-    for (const o of s.openings) {
+    for (const o of s.openings.filter(isWallOpening)) {
       const host = written.get(o.wallId);
       if (!host) throw new Error(`${o.id}: wallId "${o.wallId}" is not a wall on ${s.id}`);
       const filling = this.opening(o, host.wall, host.placement, host.entity);
@@ -394,7 +406,13 @@ class Writer {
     }
     for (const railing of s.railings ?? []) contained.push(this.railing(railing, placement));
     for (const furnishing of s.furnishings ?? []) contained.push(this.furnishing(furnishing, placement));
-    for (const roof of s.roofs ?? []) contained.push(this.roof(roof, placement));
+    const planes = new Map<string, WrittenPlane>();
+    for (const roof of s.roofs ?? []) contained.push(this.roof(roof, placement, planes));
+    for (const w of s.openings.filter(isRoofWindow)) {
+      const host = planes.get(w.roofPlaneId);
+      if (!host) throw new Error(`${w.id}: roofPlaneId "${w.roofPlaneId}" is not a roof plane on ${s.id}`);
+      contained.push(this.roofWindow(w, host));
+    }
 
     if (contained.length) {
       this.write(
@@ -467,7 +485,7 @@ class Writer {
    * window with a reveal its splayed plan outline (src/geometry/opening.ts) extruded up its height.
    */
   private opening(
-    o: Opening,
+    o: WallOpening,
     w: Wall,
     wallPlacement: InstanceType<typeof IFC4.IfcLocalPlacement>,
     wallEntity: InstanceType<typeof IFC4.IfcElement>,
@@ -505,7 +523,10 @@ class Writer {
     this.write(new IFC4.IfcRelVoidsElement(guid(`${o.id}#voids`), null, null, null, wallEntity, opening));
     if (doorway) return undefined;
     const filling = o.kind === "door" ? this.door(o, mid, placement) : this.window(o, mid, placement);
-    if (o.componentId) this.instances.set(o.componentId, [...(this.instances.get(o.componentId) ?? []), filling]);
+    if (o.componentId) {
+      this.instances.set(o.componentId, [...(this.instances.get(o.componentId) ?? []), filling]);
+      if (o.kind === "window") this.usedInWalls.add(o.componentId);
+    }
     this.write(new IFC4.IfcRelFillsElement(guid(`${o.id}#fills`), null, null, null, opening, filling));
     return filling;
   }
@@ -628,7 +649,9 @@ class Writer {
           null,
           label(c.id),
           null,
-          IFC4.IfcWindowTypeEnum.WINDOW,
+          this.usedInRoofs.has(c.id) && !this.usedInWalls.has(c.id)
+            ? IFC4.IfcWindowTypeEnum.SKYLIGHT
+            : IFC4.IfcWindowTypeEnum.WINDOW,
           partitioning.value,
           null,
           partitioning.userDefined === null ? null : label(partitioning.userDefined),
@@ -957,7 +980,7 @@ class Writer {
    * The container carries no body, so the roof's geometry is counted once, through its planes. Telling
    * a gable from a hipped roof is not attempted: two or more pitched planes are NOTDEFINED.
    */
-  private roof(r: Roof, parent: InstanceType<typeof IFC4.IfcLocalPlacement>) {
+  private roof(r: Roof, parent: InstanceType<typeof IFC4.IfcLocalPlacement>, written: Map<string, WrittenPlane>) {
     const placement = this.placement(parent, 0, 0, 0);
     const pitched = r.planes.filter((p) => p.pitch > 0).length;
     const shape =
@@ -969,7 +992,11 @@ class Writer {
     const roof = this.write(
       new IFC4.IfcRoof(guid(r.id), null, label(r.name ?? r.id), null, null, placement, null, ident(r.id), shape),
     );
-    const planes = r.planes.map((p) => this.roofPlane(p, placement));
+    const planes = r.planes.map((p) => {
+      const plane = this.roofPlane(p, placement);
+      written.set(p.id, plane);
+      return plane.entity;
+    });
     this.write(new IFC4.IfcRelAggregates(guid(`${r.id}#aggregates`), null, null, null, roof, planes));
     return roof;
   }
@@ -1002,19 +1029,99 @@ class Writer {
     );
     this.write(new IFC4.IfcStyledItem(solid, [this.surfaceStyle("roof")], null));
     const body = new IFC4.IfcShapeRepresentation(this.bodyCtx, label("Body"), label("SweptSolid"), [solid]);
-    return this.write(
+    const placement = new IFC4.IfcLocalPlacement(parent, axis);
+    const entity = this.write(
       new IFC4.IfcSlab(
         guid(p.id),
         null,
         label(p.id),
         null,
         null,
-        new IFC4.IfcLocalPlacement(parent, axis),
+        placement,
         new IFC4.IfcProductDefinitionShape(null, null, [body]),
         ident(p.id),
         IFC4.IfcSlabTypeEnum.ROOF,
       ),
     );
+    return { plane: p, entity, placement };
+  }
+
+  /**
+   * A rectangular hole through a roof plane, square to the slope: an IfcOpeningElement placed in the
+   * plane's frame at the rectangle's near-bottom corner, OPENING_CLEARANCE below the underside, and
+   * extruded along the normal to OPENING_CLEARANCE above the top surface, voiding the plane's slab.
+   * Returns the opening and its placement, whose X runs along the eaves, Y up the slope and Z out.
+   * A roof window fills it; a dormer (ELM-33) will cut one with no filling.
+   */
+  private roofOpening(host: WrittenPlane, rect: FrameRect, id: string) {
+    const [w, h] = [rect.x1 - rect.x0, rect.y1 - rect.y0];
+    const placement = this.placement(host.placement, rect.x0, rect.y0, -OPENING_CLEARANCE);
+    const body = this.body(this.rectangle(w / 2, h / 2, w, h), host.plane.thickness + 2 * OPENING_CLEARANCE);
+    const opening = this.write(
+      new IFC4.IfcOpeningElement(
+        guid(`${id}#opening`),
+        null,
+        label(`${id} opening`),
+        null,
+        null,
+        placement,
+        new IFC4.IfcProductDefinitionShape(null, null, [body]),
+        null,
+        IFC4.IfcOpeningElementTypeEnum.OPENING,
+      ),
+    );
+    this.write(new IFC4.IfcRelVoidsElement(guid(`${id}#voids`), null, null, null, host.entity, opening));
+    return { opening, placement };
+  }
+
+  /**
+   * A roof window: the plane's opening, filled by a SKYLIGHT IfcWindow made of a wall window's pieces
+   * laid in the slope. The window's own axes are the wall window's: X along the eaves, Z up the
+   * slope (a wall window's up), Y into the roof (its depth). Its depth is centred so the frame's
+   * outer face lies in the plane's top surface, where a roof window sits at the tile line.
+   */
+  private roofWindow(win: RoofWindow, host: WrittenPlane) {
+    const { opening, placement: openingPlacement } = this.roofOpening(host, roofWindowRect(win), win.id);
+    const depthCentre = host.plane.thickness - GLAZING_BAR_DEPTH / 2 + OPENING_CLEARANCE;
+    const placement = new IFC4.IfcLocalPlacement(
+      openingPlacement,
+      new IFC4.IfcAxis2Placement3D(
+        this.pt3(win.width / 2, 0, depthCentre),
+        new IFC4.IfcDirection([real(0), real(1), real(0)]),
+        new IFC4.IfcDirection([real(1), real(0), real(0)]),
+      ),
+    );
+    const design = win.componentId ? this.windowDesigns.get(win.componentId) : undefined;
+    const { panes, bars, frame } = windowDivision(win, design);
+    const partitioning = windowPartitioning(design);
+    const items = [
+      ...panes.map((p) => this.piece(p, PANEL_THICKNESS, "glazing", win.width)),
+      ...[...frame, ...bars].map((b) => this.piece(b, GLAZING_BAR_DEPTH, "frame", win.width)),
+    ];
+    const body = new IFC4.IfcShapeRepresentation(this.bodyCtx, label("Body"), label("SweptSolid"), items);
+    const filling = this.write(
+      new IFC4.IfcWindow(
+        guid(win.id),
+        null,
+        label(win.name ?? win.id),
+        null,
+        null,
+        placement,
+        new IFC4.IfcProductDefinitionShape(null, null, [body]),
+        ident(win.id),
+        posLen(win.height),
+        posLen(win.width),
+        IFC4.IfcWindowTypeEnum.SKYLIGHT,
+        partitioning.value,
+        partitioning.userDefined === null ? null : label(partitioning.userDefined),
+      ),
+    );
+    if (win.componentId) {
+      this.instances.set(win.componentId, [...(this.instances.get(win.componentId) ?? []), filling]);
+      this.usedInRoofs.add(win.componentId);
+    }
+    this.write(new IFC4.IfcRelFillsElement(guid(`${win.id}#fills`), null, null, null, opening, filling));
+    return filling;
   }
 
   /**
@@ -1042,6 +1149,13 @@ class Writer {
       ),
     );
   }
+}
+
+/** A roof plane as written: its model value, its IfcSlab and the placement that is its frame. */
+interface WrittenPlane {
+  plane: RoofPlane;
+  entity: InstanceType<typeof IFC4.IfcSlab>;
+  placement: InstanceType<typeof IFC4.IfcLocalPlacement>;
 }
 
 /** The GlobalId key of a furnishing kind's type; the `#` keeps it clear of every model id. */

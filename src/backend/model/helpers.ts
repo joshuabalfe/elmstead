@@ -14,6 +14,7 @@ import {
   type Railing,
   type Roof,
   type RoofPlane,
+  type RoofWindow,
   type Reveal,
   type Room,
   type Stair,
@@ -368,4 +369,29 @@ export const roof = (id: string, planes: RoofPlane[], opts: { name?: string } = 
   id,
   ...(opts.name === undefined ? {} : { name: opts.name }),
   planes,
+});
+
+/**
+ * A roof window in `plane`, such as a Velux: placed and sized on the slope in the plane's frame,
+ * `alongEaves` from the eaves line's start and `upSlope` from the eaves line, both measured on the
+ * slope, so a catalogue size goes in as it is. `component` is its window design, or `undefined`.
+ * Computes no heights or plan positions (see src/shared/geometry/roof.ts).
+ */
+export const roofWindow = (
+  id: string,
+  plane: RoofPlane,
+  offset: { alongEaves: Mm; upSlope: Mm },
+  component: WindowComponent | undefined,
+  size: { width: Mm; height: Mm },
+  opts: { name?: string } = {},
+): RoofWindow => ({
+  kind: "roofWindow",
+  id,
+  ...(opts.name === undefined ? {} : { name: opts.name }),
+  roofPlaneId: plane.id,
+  ...(component ? { componentId: component.id } : {}),
+  offsetAlongEaves: offset.alongEaves,
+  offsetUpSlope: offset.upSlope,
+  width: size.width,
+  height: size.height,
 });

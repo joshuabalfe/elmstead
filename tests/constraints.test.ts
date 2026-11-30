@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { roofWindowCottage } from "./support/roof.js";
 import cottage from "../models/examples/example-cottage/index.js";
 import elmstead from "../models/elmstead/index.js";
 import {
@@ -386,6 +387,10 @@ describe("corner, wall end and opening points", () => {
     expect(error(() => at(jamb("window-gone", "start")))).toBe("window-gone is not in the model");
     expect(error(() => at(jamb("wall-south", "start")))).toBe("wall-south is a wall, not an opening");
     expect(error(() => at(wallEnd("door-front", "start")))).toBe("door-front is a door, not a wall");
+    const withRoofWindow = indexModel(roofWindowCottage());
+    expect(error(() => resolvePoint(withRoofWindow, jamb("roof-window-gable", "start"), ground))).toBe(
+      "roof-window-gable is a roof window, and roof windows are not constraint points yet",
+    );
     const withStairs = indexModel(BuildingModelSchema.parse(JSON.parse(JSON.stringify(elmstead))));
     expect(error(() => resolvePoint(withStairs, wallEnd("stair-flight-front", "start"), ground))).toBe(
       "stair-flight-front is a stair flight, not a wall",

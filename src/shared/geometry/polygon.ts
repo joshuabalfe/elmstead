@@ -1,4 +1,4 @@
-import { cross, dot, len, perpLeft, unit, vsub, vscale, vadd, type Vec } from "./vec.js";
+import { cross, dot, len, perpLeft, unit, v, vsub, vscale, vadd, type Vec } from "./vec.js";
 
 /** Signed area (mm²), positive for counter-clockwise outlines. The outline is implicitly closed. */
 export function signedArea(pts: readonly Vec[]): number {
@@ -159,6 +159,46 @@ export function distanceToOutline(p: Vec, pts: readonly Vec[]): number {
   }
   return best;
 }
+
+/** Whether a point lies inside an implicitly closed outline, or on it within `tolerance` mm. */
+export function pointInPolygon(p: Vec, pts: readonly Vec[], tolerance = 1e-6): boolean {
+  if (distanceToOutline(p, pts) <= tolerance) return true;
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const [a, b] = [pts[i]!, pts[j]!];
+    if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) inside = !inside;
+  }
+  return inside;
+}
+
+/** An axis-aligned rectangle, x from x0 to x1 and y from y0 to y1. */
+export interface Rect {
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+}
+
+/**
+ * How far an axis-aligned rectangle reaches outside a simple outline, convex or not: 0 when it lies
+ * wholly within. It is the larger of a corner's distance outside and a notch vertex's depth inside
+ * the rectangle. A straight edge cannot cut through the rectangle without leaving a corner outside,
+ * so those two cases cover every way out.
+ */
+export function rectOutside(r: Rect, pts: readonly Vec[], tolerance = 1e-6): number {
+  let worst = 0;
+  for (const c of [v(r.x0, r.y0), v(r.x1, r.y0), v(r.x1, r.y1), v(r.x0, r.y1)])
+    if (!pointInPolygon(c, pts, tolerance)) worst = Math.max(worst, distanceToOutline(c, pts));
+  for (const q of pts) {
+    const depth = Math.min(q.x - r.x0, r.x1 - q.x, q.y - r.y0, r.y1 - q.y);
+    if (depth > tolerance) worst = Math.max(worst, depth);
+  }
+  return worst;
+}
+
+/** Whether two axis-aligned rectangles share area; touching along an edge, or within `tolerance` mm, does not. */
+export const rectsOverlap = (a: Rect, b: Rect, tolerance = 1e-6): boolean =>
+  Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > tolerance && Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) > tolerance;
 
 /**
  * Where the line `axis = at` passes through the outline, as [from, to] spans along the other axis,

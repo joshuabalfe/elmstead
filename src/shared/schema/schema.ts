@@ -104,7 +104,33 @@ export const WindowSchema = z
   })
   .meta({ id: "Window" });
 
-export const OpeningSchema = z.discriminatedUnion("kind", [DoorSchema, WindowSchema]);
+/**
+ * A window in a roof plane, such as a Velux, placed and sized on the slope in the plane's frame
+ * (src/shared/geometry/roof.ts): X along the eaves from `start`, Y up the slope from the eaves line,
+ * both measured on the slope, so a catalogue size goes in as it is. Heights and the plan footprint
+ * are derived from the plane, never stored.
+ */
+export const RoofWindowSchema = z
+  .strictObject({
+    kind: z.literal("roofWindow"),
+    id: IdSchema,
+    name: z.string().optional(),
+    /** The roof plane (an id in a roof's `planes` on this storey) the window sits in. */
+    roofPlaneId: IdSchema,
+    /** The window component (in `components.windows`) this roof window is one of. */
+    componentId: IdSchema.optional(),
+    /** From the eaves line's `start`, along the eaves, to the window's near edge. */
+    offsetAlongEaves: NonNegativeMmSchema,
+    /** From the eaves line, up the slope and measured on it, to the window's bottom edge. */
+    offsetUpSlope: NonNegativeMmSchema,
+    /** Along the eaves. */
+    width: PositiveMmSchema,
+    /** Up the slope, measured on it. */
+    height: PositiveMmSchema,
+  })
+  .meta({ id: "RoofWindow" });
+
+export const OpeningSchema = z.discriminatedUnion("kind", [DoorSchema, WindowSchema, RoofWindowSchema]);
 
 export const SlabSchema = z
   .strictObject({
@@ -387,7 +413,10 @@ export type Wall = z.infer<typeof WallSchema>;
 export type Swing = z.infer<typeof SwingSchema>;
 export type Door = z.infer<typeof DoorSchema>;
 export type Window = z.infer<typeof WindowSchema>;
+export type RoofWindow = z.infer<typeof RoofWindowSchema>;
 export type Opening = z.infer<typeof OpeningSchema>;
+/** An opening hosted by a wall: a door or a window, with a `wallId`. */
+export type WallOpening = Door | Window;
 export type Reveal = z.infer<typeof RevealSchema>;
 export type DoorComponent = z.infer<typeof DoorComponentSchema>;
 export type WindowComponent = z.infer<typeof WindowComponentSchema>;

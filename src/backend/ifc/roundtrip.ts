@@ -9,11 +9,12 @@ import { doorDivision } from "../../shared/geometry/door.js";
 import { revealSplay } from "../../shared/geometry/opening.js";
 import { area as polygonArea } from "../../shared/geometry/polygon.js";
 import { furnishingGeometry } from "../../shared/geometry/furnishing.js";
-import { planeVolume } from "../../shared/geometry/roof.js";
+import { planeVolume, roofWindowCut } from "../../shared/geometry/roof.js";
 import { railingGeometry } from "../../shared/geometry/railing.js";
 import { flightProfileArea, stairLevels, winderFan } from "../../shared/geometry/stair.js";
 import { wallSideArea } from "../../shared/geometry/wall.js";
 import { GLAZING_BAR_DEPTH, PANEL_THICKNESS, windowDivision, type Rect } from "../../shared/geometry/window.js";
+import { isRoofWindow, isWallOpening } from "../../shared/schema/openings.js";
 import type { BuildingModel, Storey } from "../../shared/schema/schema.js";
 
 /** Relative tolerance on volumes; triangulation of boxes is exact, so this only absorbs float noise. */
@@ -103,6 +104,7 @@ function wallVolumes(s: Storey): ExpectedVolume[] {
   return s.walls.map((w) => {
     // Each opening's plan area within the wall: a splayed reveal adds a triangle at each jamb.
     const cut = s.openings
+      .filter(isWallOpening)
       .filter((o) => o.wallId === w.id)
       .reduce((sum, o) => sum + (o.width + revealSplay(w, o) / 2) * w.thickness * o.height, 0);
     return { id: w.id, volume: wallSideArea(w) * w.thickness - cut, what: "wall (after opening cuts)" };
@@ -184,8 +186,23 @@ export function expectedVolumes(model: BuildingModel): ExpectedVolume[] {
     ...(s.railings ?? []).map((r) => ({ id: r.id, volume: railingGeometry(r).volume, what: "railing" })),
     ...(s.furnishings ?? []).map((f) => ({ id: f.id, volume: furnishingGeometry(f).volume, what: "furnishing" })),
     // The IfcRoof container has no body: its geometry is counted once, through its planes.
-    ...(s.roofs ?? []).flatMap((r) => r.planes.map((p) => ({ id: p.id, volume: planeVolume(p), what: "roof plane" }))),
+    ...roofPlaneVolumes(s),
   ]);
+}
+
+/** Each roof plane, less the box each of its roof windows cuts square to the slope. */
+function roofPlaneVolumes(s: Storey): ExpectedVolume[] {
+  const windows = s.openings.filter(isRoofWindow);
+  return (s.roofs ?? []).flatMap((r) =>
+    r.planes.map((p) => {
+      const cuts = windows.filter((w) => w.roofPlaneId === p.id);
+      return {
+        id: p.id,
+        volume: planeVolume(p) - cuts.reduce((sum, w) => sum + roofWindowCut(p, w), 0),
+        what: cuts.length ? "roof plane (after roof window cuts)" : "roof plane",
+      };
+    }),
+  );
 }
 
 /** Expected volumes from the model vs what web-ifc actually builds from the IFC. */

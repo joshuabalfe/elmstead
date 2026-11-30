@@ -51,6 +51,7 @@ import {
   hasRoofs,
   isStoreyPrefix,
   ROOF_NOTCH,
+  roofPartIds,
   roofsShown,
   roofTop,
   storeysLowestFirst,
@@ -796,12 +797,13 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
   /**
    * Frame the camera on a change, in the direction it is looking, showing its storey first if hidden.
    * A roof is framed on its planes, since its IfcRoof has no geometry, and is shown first: on the Roof
-   * notch when the selection does not already draw it.
+   * notch when the selection does not already draw it. A roof window is shown with its roof the same way.
    */
   async function flyToChange(id: string, status: DiffStatus, storey: string) {
     const json = status === "removed" ? diffMode.shown()?.base : modelJson;
     const roof = json?.storeys.flatMap((s) => s.roofs ?? []).find((r) => r.id === id);
-    if (roof && modelJson && !roofsShown(modelJson, storey, isShown, viewState.roof)) {
+    const withRoof = roof !== undefined || (!!json && roofPartIds(json).has(id));
+    if (withRoof && modelJson && !roofsShown(modelJson, storey, isShown, viewState.roof)) {
       if (hasRoofs(modelJson)) await applyStoreyChoice(ROOF_NOTCH);
       else if (!isShown(storey)) await applyStoreyChoice(storey);
     } else if (!isShown(storey)) await applyStoreyChoice(storey);

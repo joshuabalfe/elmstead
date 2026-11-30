@@ -2,6 +2,7 @@
 import { furnishingGeometry } from "../../shared/geometry/furnishing.js";
 import { planeTop } from "../../shared/geometry/roof.js";
 import { wallHeight } from "../../shared/geometry/wall.js";
+import { isRoofWindow, isWallOpening } from "../../shared/schema/openings.js";
 import type { Storey } from "../../shared/schema/schema.js";
 
 /** The model's storeys, lowest first: the selector's order and a cumulative choice's order. */
@@ -22,7 +23,8 @@ export function isStoreyPrefix(ids: readonly string[], ordered: readonly { id: s
  */
 export function storeyTop(storey: Storey, byId: Map<string, Storey>): number {
   let top = storey.elevation + Math.max(0, ...storey.walls.map((w) => wallHeight(w)));
-  for (const o of storey.openings) top = Math.max(top, storey.elevation + o.sillHeight + o.height);
+  for (const o of storey.openings.filter(isWallOpening))
+    top = Math.max(top, storey.elevation + o.sillHeight + o.height);
   for (const slab of storey.slabs) top = Math.max(top, storey.elevation + slab.elevationOffset);
   for (const r of storey.railings ?? [])
     top = Math.max(top, storey.elevation + Math.max(r.startBase ?? 0, r.endBase ?? 0) + r.height);
@@ -74,10 +76,20 @@ export function roofsShown(
  */
 export const roofUnit = (storey: string): string => `roof:${storey}`;
 
-/** Each element id's unit: its storey, or `roof:<storey>` for a roof plane. */
+/** The ids that show and hide with their storey's roofs: every roof plane, and every roof window. */
+export function roofPartIds(model: { storeys: readonly Storey[] }): Set<string> {
+  return new Set(
+    model.storeys.flatMap((s) => [
+      ...(s.roofs ?? []).flatMap((r) => r.planes.map((p) => p.id)),
+      ...s.openings.filter(isRoofWindow).map((w) => w.id),
+    ]),
+  );
+}
+
+/** Each element id's unit: its storey, or `roof:<storey>` for a roof plane or roof window. */
 export function unitIndex(model: { storeys: readonly Storey[] }, storeyOf: Map<string, string>): Map<string, string> {
-  const planes = new Set(model.storeys.flatMap((s) => (s.roofs ?? []).flatMap((r) => r.planes.map((p) => p.id))));
-  return new Map([...storeyOf].map(([id, storey]) => [id, planes.has(id) ? roofUnit(storey) : storey]));
+  const parts = roofPartIds(model);
+  return new Map([...storeyOf].map(([id, storey]) => [id, parts.has(id) ? roofUnit(storey) : storey]));
 }
 
 /** Whether a unit is shown: a storey by the selection, a storey's roofs by `roofsShown`. */

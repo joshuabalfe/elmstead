@@ -7,7 +7,7 @@
 import type { FragmentsModel } from "@thatopen/fragments";
 import * as THREE from "three";
 import type { Storey } from "../../shared/schema/schema.js";
-import { drawnRoofs, roofTop, roofUnit, storeysLowestFirst, storeyTop } from "../lib/storeys.js";
+import { drawnRoofs, roofPartIds, roofTop, roofUnit, storeysLowestFirst, storeyTop } from "../lib/storeys.js";
 import { FADE, type SceneContext } from "./context.js";
 import { LABEL_LIFT } from "./lifts.js";
 
@@ -90,7 +90,7 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
 
   /**
    * Each storey's items, read once per loaded model so a sweep need not walk the model again, and its
-   * roof planes' items apart: a storey's roofs are drawn by their own rule (see `drawnRoofs`).
+   * roof planes' and roof windows' items apart: a storey's roofs are drawn by their own rule (see `drawnRoofs`).
    */
   let itemCache: { modelId: string; byStorey: Map<string, number[]>; roofsByStorey: Map<string, number[]> } | null =
     null;
@@ -182,14 +182,14 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
     const json = ctx.modelJson();
     if (!json) return { byStorey, roofsByStorey };
     const owner = ctx.storeyIndex(json);
-    const planes = new Set(json.storeys.flatMap((s) => (s.roofs ?? []).flatMap((r) => r.planes.map((p) => p.id))));
+    const parts = roofPartIds(json);
     // Fragments' spatial tree does not surface every storey, so map items by their Tag (elements) or
     // Name (spaces, whose Tag the writer leaves empty) instead of walking it.
     for (const [localId, item] of await model.getItems()) {
       const key = (item.data.Tag?.value ?? item.data.Name?.value) as string | undefined;
       const storey = key ? owner.get(key) : undefined;
       if (!storey) continue;
-      const into = planes.has(key!) ? roofsByStorey : byStorey;
+      const into = parts.has(key!) ? roofsByStorey : byStorey;
       into.set(storey, [...(into.get(storey) ?? []), localId]);
     }
     itemCache = { modelId: model.modelId, byStorey, roofsByStorey };

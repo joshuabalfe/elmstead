@@ -260,6 +260,43 @@ describe("building schema", () => {
     it("rejects a stored ridge height", () => {
       expect(issues(withRoof({ id: "roof-a", planes: [plane({ ridgeHeight: 3200 })] })).join()).toMatch(/ridgeHeight/);
     });
+
+    describe("roof windows", () => {
+      const roofWindow = (over: Record<string, unknown> = {}) => ({
+        kind: "roofWindow",
+        id: "roof-window-a",
+        roofPlaneId: "roof-plane-front",
+        offsetAlongEaves: 1200,
+        offsetUpSlope: 600,
+        width: 780,
+        height: 980,
+        ...over,
+      });
+      const withRoofWindow = (o: unknown) => {
+        const d = withRoof({ id: "roof-a", planes: [plane()] });
+        d.storeys[0].openings.push(o);
+        return d;
+      };
+
+      it("accepts a roof window sized on the slope", () => {
+        expect(issues(withRoofWindow(roofWindow()))).toEqual([]);
+        expect(issues(withRoofWindow(roofWindow({ name: "Bathroom", componentId: "velux" })))).toEqual([]);
+      });
+
+      it("rejects wall fields on a roof window", () => {
+        expect(issues(withRoofWindow(roofWindow({ wallId: "wall-a" }))).join()).toMatch(/wallId/);
+        expect(issues(withRoofWindow(roofWindow({ sillHeight: 0 }))).join()).toMatch(/sillHeight/);
+      });
+
+      it("rejects a negative offset and a zero size", () => {
+        expect(issues(withRoofWindow(roofWindow({ offsetUpSlope: -1 }))).join()).toMatch(/openings\.2\.offsetUpSlope/);
+        expect(issues(withRoofWindow(roofWindow({ width: 0 }))).join()).toMatch(/openings\.2\.width/);
+      });
+
+      it("still rejects an unknown opening kind", () => {
+        expect(issues(withRoofWindow(roofWindow({ kind: "skylight" }))).join()).toMatch(/openings\.2\.kind/);
+      });
+    });
   });
 
   it("rejects polygons with fewer than 3 points", () => {
