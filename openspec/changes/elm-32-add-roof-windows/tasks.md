@@ -28,12 +28,12 @@
 - [x] 2.2 In `kinds.ts`, give roof windows the node kind `roof window`, and add it to the `IdNode`
       union in `ids.ts`. Extend the ids tests so that a roof window is walked as an opening with
       that kind. Verify typecheck.
-- [ ] 2.3 Add `roofWindowRect`, `framePoint` and `roofWindowFootprint` to
+- [x] 2.3 Add `roofWindowRect`, `framePoint` and `roofWindowFootprint` to
       `src/shared/geometry/roof.ts`. Add tests in `tests/roof.test.ts` for:
   - the spec's 45° example (bottom edge underside ≈ 3207 mm, footprint ≈ 707 mm deep);
   - a flat rooflight;
   - a frame point on a plane whose eaves run along −y.
-- [ ] 2.4 Add the `roofWindow()` helper to `src/backend/model/helpers.ts` and export it. Add tests
+- [x] 2.4 Add the `roofWindow()` helper to `src/backend/model/helpers.ts` and export it. Add tests
       for both helper scenarios in `tests/helpers.test.ts`.
 
 ## 3. Checks
