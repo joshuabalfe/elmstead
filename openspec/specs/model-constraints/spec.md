@@ -135,10 +135,11 @@ of the wall's start–end line; with a face it SHALL resolve to that end of the 
 
 ### Requirement: Opening points
 
-An opening point SHALL name an opening and `start`, `end` or `centre`: the jamb nearest the wall's
-start, the far jamb, or half way between. Without a face it SHALL lie on the host wall's start–end
-line; with a face, on that face of the host wall. On the face a window's reveal splays to, `start`
-and `end` SHALL be the splayed jambs, where the reveal meets the face.
+An opening point SHALL name a door or window and `start`, `end` or `centre`: the jamb nearest the
+wall's start, the far jamb, or half way between. Without a face it SHALL lie on the host wall's
+start–end line; with a face, on that face of the host wall. On the face a window's reveal splays
+to, `start` and `end` SHALL be the splayed jambs, where the reveal meets the face. Naming a roof
+window SHALL fail the constraints file, because roof windows are not constraint points yet.
 
 #### Scenario: Window jamb on a face
 
@@ -159,6 +160,12 @@ and `end` SHALL be the splayed jambs, where the reveal meets the face.
 
 - **WHEN** the same constraint names the `right` face
 - **THEN** the measured distance is 1200 mm
+
+#### Scenario: Roof window as a point
+
+- **WHEN** a constraint's point names a roof window
+- **THEN** the constraints fail with an error naming the roof window and saying roof windows are not
+  constraint points yet
 
 ### Requirement: Room corner points
 

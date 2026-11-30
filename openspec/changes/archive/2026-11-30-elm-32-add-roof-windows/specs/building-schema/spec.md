@@ -4,8 +4,8 @@
 
 The schema SHALL describe a building as one project, one site, one building, optional door and
 window components, and at least one storey. Each storey SHALL hold only walls, openings (doors,
-windows and roof windows), slabs, rooms, optional stairs, optional railings and optional roofs. The
-schema SHALL carry `schemaVersion: 1`.
+windows and roof windows), slabs, rooms, optional stairs, optional railings, optional furnishings
+and optional roofs. The schema SHALL carry `schemaVersion: 1`.
 
 #### Scenario: Model with no storeys
 
@@ -35,6 +35,16 @@ schema SHALL carry `schemaVersion: 1`.
 #### Scenario: Storey without railings
 
 - **WHEN** a storey omits `railings`
+- **THEN** schema validation passes
+
+#### Scenario: Storey with furnishings
+
+- **WHEN** a storey has a valid `furnishings` array
+- **THEN** schema validation passes
+
+#### Scenario: Storey without furnishings
+
+- **WHEN** a storey omits `furnishings`
 - **THEN** schema validation passes
 
 #### Scenario: Storey with a roof
