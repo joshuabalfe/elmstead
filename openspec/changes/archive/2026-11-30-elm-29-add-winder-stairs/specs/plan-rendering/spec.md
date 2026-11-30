@@ -31,7 +31,7 @@ Every element SHALL be an SVG group with a `class` (`wall`, `door`, `window`, `r
 ### Requirement: Stairs stay out of the viewer's plan overlay
 
 Stairs SHALL be drawn by `renderPlan` alone. `renderFloor`, `renderWallTops` and
-`renderPlanAnnotations`, which `viewer/main.ts` composites into its plan-style overlay, SHALL NOT
+`renderPlanAnnotations`, which `src/frontend/scene/labels.ts` composites into its plan-style overlay, SHALL NOT
 draw them, so the plan-style overlay is unchanged. The viewer's stair readability recolour is
 separate presentation (see `ifc-viewer`), not part of the overlay.
 

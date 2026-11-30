@@ -243,10 +243,10 @@ SHALL keep the existing slab colour.
 ### Requirement: Stair container and flights
 
 A stair SHALL be an `IfcStair` contained in its storey, with a `PredefinedType` derived from the
-turning angle between consecutive flights' plan directions. Each flight SHALL be an `IfcStairFlight`
-with `NumberOfRisers`, `NumberOfTreads` (risers minus one), `RiserHeight`, `TreadLength` and a stepped
-body. These are the IFC4 names: IFC2x3 called them `ShapeType` and `NumberOfRiser`, and IFC4 rejects
-both spellings.
+turning angle between consecutive flights' plan directions, except a stair that starts with a winder.
+Each flight SHALL be an `IfcStairFlight` with `NumberOfRisers`, `NumberOfTreads` (risers minus one),
+`RiserHeight`, `TreadLength` and a stepped body. These are the IFC4 names: IFC2x3 called them
+`ShapeType` and `NumberOfRiser`, and IFC4 rejects both spellings.
 
 #### Scenario: Half-turn stair
 
@@ -255,7 +255,7 @@ both spellings.
 
 #### Scenario: Straight stair
 
-- **WHEN** a stair has one straight flight and no landing
+- **WHEN** a stair has one straight flight, no landing and no winder
 - **THEN** its `IfcStair` has `PredefinedType` `STRAIGHT_RUN_STAIR`
 
 #### Scenario: Two flights that do not turn
@@ -290,13 +290,18 @@ from the landing level by its thickness.
 
 ### Requirement: Stair decomposition
 
-Flights and landings SHALL be aggregated under their `IfcStair` with `IfcRelAggregates`. The
-`IfcStair` itself SHALL have no body, so the stair geometry is counted once through its parts.
+Flights, landings and winders SHALL be aggregated under their `IfcStair` with `IfcRelAggregates`.
+The `IfcStair` itself SHALL have no body, so the stair geometry is counted once through its parts.
 
 #### Scenario: One aggregate
 
 - **WHEN** a stair has two flights and one landing
 - **THEN** one `IfcRelAggregates` links the `IfcStair` to both flights and the landing, and the `IfcStair` has no `Representation`
+
+#### Scenario: Winder aggregate
+
+- **WHEN** a stair has a winder and a flight
+- **THEN** one `IfcRelAggregates` links the `IfcStair` to both, and the `IfcStair` has no `Representation`
 
 ### Requirement: Railings
 
@@ -324,3 +329,55 @@ swept along the run, plus posts from that surface to the rail, all styled with t
 
 - **WHEN** a railing's bases differ
 - **THEN** its rail solid's axis runs along the 3D rail line and its extrusion depth is the 3D length
+
+### Requirement: Stair winders
+
+A winder SHALL be an `IfcStairFlight` with `PredefinedType` `WINDER`, `NumberOfRisers` and
+`NumberOfTreads` both equal to its risers, the stair's `RiserHeight` and no `TreadLength`, because its
+treads have no single length. Its body SHALL be one solid per tread, in the stair's colour.
+
+#### Scenario: Winder attributes
+
+- **WHEN** a winder has 3 risers
+- **THEN** its `IfcStairFlight` has `PredefinedType` `WINDER`, `NumberOfRisers` 3, `NumberOfTreads` 3 and no `TreadLength`
+
+#### Scenario: One solid per tread
+
+- **WHEN** a winder has 3 risers
+- **THEN** its body has three solids, the k-th rising k risers above the winder's base
+
+#### Scenario: Winder colour
+
+- **WHEN** a winder is written
+- **THEN** it has the same IFC colour as the stair's flights, so the viewer presents it as a stair
+
+#### Scenario: Winder passes IFC validation
+
+- **WHEN** a model with a winder is built
+- **THEN** the IfcOpenShell validation, with the IFC4 where-rules, reports no finding against the winder
+
+### Requirement: Winding stair type
+
+A stair whose first segment is a winder SHALL have the `IfcStair` `PredefinedType`
+`QUARTER_WINDING_STAIR` when it is that winder and one flight and the winder turns through 90°, within
+1°. Any other stair that starts with a winder SHALL be `NOTDEFINED`.
+
+#### Scenario: Quarter winding stair
+
+- **WHEN** a stair is a winder that turns through 90° followed by one flight
+- **THEN** its `IfcStair` has `PredefinedType` `QUARTER_WINDING_STAIR`
+
+#### Scenario: Winding stair turning through another angle
+
+- **WHEN** a stair is a winder that turns through 120° followed by one flight
+- **THEN** its `IfcStair` has `PredefinedType` `NOTDEFINED`
+
+#### Scenario: Winding stair that goes on to turn again
+
+- **WHEN** a stair is a 90° winder, a flight, a landing and a second flight
+- **THEN** its `IfcStair` has `PredefinedType` `NOTDEFINED`
+
+#### Scenario: Turn within tolerance
+
+- **WHEN** a winder's outline turns through 89.5°
+- **THEN** a stair of that winder and one flight has `PredefinedType` `QUARTER_WINDING_STAIR`
