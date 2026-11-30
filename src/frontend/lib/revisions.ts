@@ -1,6 +1,6 @@
 /**
  * Revisions in the viewer: `/models.json` lists every IFC in out/, and a revision's name is
- * `<model>@<revision>`. These group the names by model for the model and revision pickers.
+ * `<model>@<revision>`. These group the names by model for the model picker and revision tree.
  */
 
 /** A model's built outputs: whether the base is built, and its revisions in name order. */
@@ -37,7 +37,7 @@ export function defaultName(model: string, group: ModelGroup): string {
 }
 
 /**
- * The revision picker's entry next to `current` (null for Existing), one step in `direction`;
+ * The revision tree's entry next to `current` (null for Existing), one step in `direction`;
  * undefined past either end. Existing is skipped when the base is not built. No wrap.
  */
 export function stepRevision(group: ModelGroup, current: string | null, direction: 1 | -1): string | null | undefined {

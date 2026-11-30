@@ -1,9 +1,10 @@
-import { Button, Divider, HTMLSelect, Icon, Slider, Switch } from "@blueprintjs/core";
-import type { IconName } from "@blueprintjs/core";
+import { Button, Divider, HTMLSelect, Icon, Slider, Switch, Tree } from "@blueprintjs/core";
+import type { IconName, TreeNodeInfo } from "@blueprintjs/core";
+import { useEffect, useState } from "react";
 import type { CSSProperties, HTMLAttributes } from "react";
 import { CARDINAL_NAMES, CARDINALS, ELEVATION_NAMES, ELEVATIONS, type CameraView } from "../../shared/render/views.js";
 import type { ViewerApi } from "../scene/engine.js";
-import type { ViewerState } from "../state/store.js";
+import type { ModelOption, ViewerState } from "../state/store.js";
 
 const FALLBACK_VIEWS: { view: CameraView; label: string; title: string }[] = [
   ...CARDINALS.map((view) => ({
@@ -46,6 +47,78 @@ function ToolSwitch(props: {
           {props.label}
         </span>
       }
+    />
+  );
+}
+
+/**
+ * The shown model's states: Existing, with its built revisions nested beneath it. Choosing a row
+ * switches in place, keeping the view. A model with no revisions is a lone Existing row, and
+ * Existing is disabled when the base is not built.
+ */
+function RevisionTree({ state, engine }: { state: ViewerState; engine: ViewerApi | null }) {
+  const [expanded, setExpanded] = useState(true);
+  useEffect(() => setExpanded(true), [state.model, state.revision]);
+
+  const [existing, ...revisions] = state.revisions;
+  if (!existing) return null;
+  const choose = (revision: ModelOption) => {
+    if (revision.disabled) return;
+    void engine?.applyRevisionChoice(revision.value || null);
+  };
+  const nodes: TreeNodeInfo[] = [
+    {
+      id: "revision:existing",
+      className: "revision-tree-node",
+      icon: "office",
+      hasCaret: revisions.length > 0,
+      isExpanded: expanded,
+      isSelected: state.revision === null,
+      label: (
+        <button
+          type="button"
+          className="revision-tree-button"
+          data-state="existing"
+          disabled={existing.disabled}
+          aria-current={state.revision === null ? "true" : undefined}
+          title={
+            existing.disabled
+              ? `Existing is not built; opens ${revisions[0]?.text ?? "no revision"}`
+              : `Existing${revisions.length ? " (Left / Right arrows step revisions)" : ""}`
+          }
+          onClick={() => choose(existing)}
+        >
+          Existing
+        </button>
+      ),
+      childNodes: revisions.map((revision) => ({
+        id: `revision:${revision.value}`,
+        className: "revision-tree-node",
+        icon: "git-branch",
+        isSelected: state.revision === revision.value,
+        label: (
+          <button
+            type="button"
+            className="revision-tree-button"
+            data-revision={revision.value}
+            aria-current={state.revision === revision.value ? "true" : undefined}
+            title={`${revision.text} (Left / Right arrows step revisions)`}
+            onClick={() => choose(revision)}
+          >
+            {revision.text}
+          </button>
+        ),
+      })),
+    },
+  ];
+
+  return (
+    <Tree
+      className="revision-tree"
+      compact
+      contents={nodes}
+      onNodeExpand={() => setExpanded(true)}
+      onNodeCollapse={() => setExpanded(false)}
     />
   );
 }
@@ -101,23 +174,8 @@ export function Toolbar({ state, engine }: { state: ViewerState; engine: ViewerA
       <div className="nav-group">
         <h2 className="nav-label">Model</h2>
         <div className="nav-field">
-          <label className="nav-field-label" htmlFor="revision">
-            Revision
-          </label>
-          <HTMLSelect
-            id="revision"
-            fill
-            disabled={state.revisionDisabled}
-            title="Revision of this model: Existing is the building as it is (Left / Right arrows to step)"
-            value={state.revision ?? ""}
-            onChange={(e) => void engine?.applyRevisionChoice(e.target.value || null)}
-          >
-            {state.revisions.map((revision) => (
-              <option key={revision.value} value={revision.value} disabled={revision.disabled}>
-                {revision.text}
-              </option>
-            ))}
-          </HTMLSelect>
+          <span className="nav-field-label">Revision</span>
+          <RevisionTree state={state} engine={engine} />
         </div>
         <div className="nav-field">
           <span className="nav-field-label">Levels</span>
