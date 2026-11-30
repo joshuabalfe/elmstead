@@ -810,4 +810,18 @@ describe("elmstead external storey", () => {
     expect(text).toMatch(/stair-landing-basement-external/);
     expect(await roundTripChecks(elmsteadModel, ifc)).toEqual([]);
   });
+
+  it("writes the attic roof as one IfcRoof over two IfcSlab ROOF planes, and round-trips their volumes", async () => {
+    const ifc = await writeIfc(elmsteadModel, { fileName: "t.ifc" });
+    const text = new TextDecoder().decode(ifc);
+    expect(text.match(/IFCROOF\(/g) ?? []).toHaveLength(1);
+    expect(text.match(/\.ROOF\.\);/g) ?? []).toHaveLength(2);
+    const geom = await ifcGeometry(ifc);
+    const attic = elmsteadModel.storeys.find((s) => s.id === "storey-attic")!;
+    for (const p of attic.roofs![0]!.planes) {
+      expect(geom.get(p.id)?.ifcType, p.id).toBe("IfcSlab");
+      expect(geom.get(p.id)!.volume / 1e9, p.id).toBeCloseTo(planeVolume(p) / 1e9, 6);
+    }
+    expect(await roundTripChecks(elmsteadModel, ifc)).toEqual([]);
+  });
 });

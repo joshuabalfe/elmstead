@@ -146,7 +146,7 @@
   Verify that `npm run check models/elmstead` passes, including the shared-edge check, and that
   `npm run all models/elmstead` passes.
 
-- [ ] 5.3 Add Elmstead integration assertions:
+- [x] 5.3 Add Elmstead integration assertions:
   - the IFC has an `IfcRoof` with two `IfcSlab` `ROOF` planes;
   - the round-trip includes their volumes;
   - the attic plan is unchanged;

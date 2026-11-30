@@ -49,7 +49,7 @@ describe("idNodes places", () => {
     expect(component).toMatchObject({ place: { collection: "windows" } });
   });
 
-  it("gives every editable kind a place, and storeys, stair segments and the project none", () => {
+  it("gives every editable kind a place, and storeys, stair segments, roof planes and the project none", () => {
     const nodes = [
       ...idNodes(model(twoStorey)),
       ...idNodes(model(winderStair)),
@@ -62,6 +62,7 @@ describe("idNodes places", () => {
       "door",
       "door component",
       "railing",
+      "roof",
       "room",
       "slab",
       "stair",
@@ -72,6 +73,7 @@ describe("idNodes places", () => {
     expect([...unplaced].sort()).toEqual([
       "building",
       "project",
+      "roof plane",
       "site",
       "stair flight",
       "stair landing",
