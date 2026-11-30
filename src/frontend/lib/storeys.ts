@@ -102,6 +102,19 @@ export function unitShown(
   return unit.startsWith("roof:") ? roofsShown(model, unit.slice(5), isShown, roofNotch) : isShown(unit);
 }
 
+/**
+ * The storeys whose plan labels and dimensions the viewer draws: each shown storey with no shown
+ * storey above it. So a floor choice reads as that floor's plan, and only one floor's plan labels
+ * ever draw.
+ */
+export function labelledStoreys<S extends { id: string; elevation: number }>(
+  model: { storeys: readonly S[] },
+  isShown: (id: string) => boolean,
+): Set<string> {
+  const shown = model.storeys.filter((s) => isShown(s.id));
+  return new Set(shown.filter((s) => !shown.some((t) => t.elevation > s.elevation)).map((s) => s.id));
+}
+
 /** The height (scene m) a storey's roofs reach, or its floor when it has none. */
 export function roofTop(storey: Storey): number {
   const planes = (storey.roofs ?? []).flatMap((r) => r.planes);

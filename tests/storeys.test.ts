@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   drawnRoofs,
   isStoreyPrefix,
+  labelledStoreys,
   roofsShown,
   storeysLowestFirst,
   storeyTop,
@@ -154,5 +155,40 @@ describe("roof units", () => {
     expect(unitShown(model, "ground", upTo(["ground"]), false)).toBe(true);
     // A storey whose roofs were all removed still follows the rule, so their ghosts do too.
     expect(roofsShown(model, "first", upTo(["ground", "first"]), true)).toBe(true);
+  });
+});
+
+describe("labelledStoreys", () => {
+  const model = {
+    storeys: [
+      { id: "ground", elevation: 0 },
+      { id: "first", elevation: 3000 },
+      { id: "attic", elevation: 6000 },
+    ],
+  };
+  const upTo = (ids: string[]) => (id: string) => ids.includes(id);
+
+  it("labels only the topmost storey when every storey is shown", () => {
+    expect([...labelledStoreys(model, upTo(["ground", "first", "attic"]))]).toEqual(["attic"]);
+  });
+
+  it("labels the floor a cumulative selection stops at", () => {
+    expect([...labelledStoreys(model, upTo(["ground", "first"]))]).toEqual(["first"]);
+    expect([...labelledStoreys(model, upTo(["ground"]))]).toEqual(["ground"]);
+  });
+
+  it("labels storeys that share the highest elevation", () => {
+    const tiered = {
+      storeys: [
+        { id: "ground", elevation: 0 },
+        { id: "east", elevation: 3000 },
+        { id: "west", elevation: 3000 },
+      ],
+    };
+    expect([...labelledStoreys(tiered, upTo(["ground", "east", "west"]))]).toEqual(["east", "west"]);
+  });
+
+  it("labels nothing when nothing is shown", () => {
+    expect(labelledStoreys(model, () => false).size).toBe(0);
   });
 });

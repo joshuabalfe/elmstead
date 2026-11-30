@@ -188,7 +188,11 @@ routes.
   the storey selector, since the raycast skips hidden items.
 - Room labels: `scene/engine.ts` also reads `out/<name>.building.json` and draws each storey's room
   labels at its ceiling, 10 mm above the top of its tallest wall (the schema has no ceiling
-  height). Being above the walls, they read from every camera that can see that storey.
+  height). Being above the walls, they read from every camera that can see that storey. Only the
+  topmost shown storey's labels and dimensions are drawn (`labelledStoreys` in
+  `src/frontend/lib/storeys.ts`): a lower storey's plan lies under the floor above, and a wall
+  raised past the ceiling to carry a roof (the kitchen's lean-to) would otherwise lift that plan
+  clear of it.
   - The plan's own room and overall dimension lines (`renderPlanAnnotations` in
     `src/shared/render/plan.ts`) lie flat at the ceiling, as if on a glass ceiling. Lying flat is what lets
     a storey above occlude them; camera-facing billboards painted through floors.

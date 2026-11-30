@@ -99,6 +99,20 @@ describe("storey selection", () => {
     expect(await page.textContent(".storey-custom")).toBe("Custom");
   }, 120_000);
 
+  it("draws only the topmost shown storey's room labels and dimensions", async () => {
+    // The kitchen's party wall rises to carry its lean-to roof, above the room's ceiling. Lying at
+    // the tallest wall's height, the ground floor's labels floated clear of the roof and showed from
+    // outside with every storey chosen. A lower storey's plan must not draw while a storey above it
+    // is shown, however tall its walls are.
+    await publish("test-topmost-labels", await model("models/williamson-street"));
+    const query = "view=sw&snapshot=1&style=plan&roof=1";
+    const withLabels = await viewOf("test-topmost-labels", `${query}&labels=1`);
+    const withoutLabels = await viewOf("test-topmost-labels", `${query}&labels=0`);
+    // The topmost storey is the attic, with no rooms and its dimensions under the roof from here, so
+    // hiding every lower storey's labels and dimensions leaves the bare model.
+    expect(samePixels(withLabels, withoutLabels)).toBe(true);
+  }, 120_000);
+
   it("retargets when another floor is chosen before the change finishes", async () => {
     const m = await model("models/elmstead");
     await publish("test-storey-retarget", m);

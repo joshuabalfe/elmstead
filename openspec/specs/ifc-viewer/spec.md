@@ -90,8 +90,8 @@ presentation, which snapshots keep so the steps read there too.
 
 ### Requirement: Annotations from the model
 
-When labels are on, the viewer SHALL read `out/<name>.building.json` and draw, at each storey's
-ceiling (10 mm above its tallest wall):
+When labels are on, the viewer SHALL read `out/<name>.building.json` and draw, for the topmost
+shown storey only, at its ceiling (10 mm above its tallest wall):
 
 - the plan's room and overall dimensions, lying flat;
 - room names and areas as camera-facing sprites;
@@ -105,6 +105,11 @@ toggle them.
 - **WHEN** the viewer is opened with `?snapshot=1`
 - **THEN** no room labels or dimensions are drawn
 
+#### Scenario: Labels of a lower storey
+
+- **WHEN** more than one storey is shown
+- **THEN** only the topmost shown storey's room names, areas and dimensions are drawn
+
 ### Requirement: Plan style
 
 Interactively, the viewer SHALL use a plan style:
@@ -112,7 +117,7 @@ Interactively, the viewer SHALL use a plan style:
 - each shown storey's room fills and door swings as its floor, at its own level, hiding the storeys below;
 - wall tops and sills in the plan's charcoal, unlit;
 - the plan's wall pieces, door gaps and window symbols 5 mm above the flat wall tops;
-- each storey's room names, areas and dimensions on a plane at its ceiling, hidden by any storey above;
+- the topmost shown storey's room names, areas and dimensions on a plane at its ceiling, with no lower storey's labels drawn;
 - a white background and no grid.
 
 `?style=ifc` or `?style=plan` SHALL force a style.
