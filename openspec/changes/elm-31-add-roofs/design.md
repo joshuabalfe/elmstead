@@ -157,26 +157,54 @@ eye-checked.
 
 **Viewer.**
 
-- Roof ids go into `applyStoreyVisibility`'s owner map, so a roof hides with its storey.
-- Roof outline points go into `shownBox`, so an overhang is framed.
-- `storeyTop` includes each plane's highest underside point plus its vertical depth.
+- Storey ownership needs no roof code. The viewer's owner map is built from `idNodes`
+  (`engine.ts`, `storeyIndex`), so once the id walk yields roofs and planes, a roof hides with its
+  storey. A browser test confirms it.
+- Roof outline points go into `shownBox` (`engine.ts`), so an overhang is framed.
+- `storeyTop` (`src/frontend/lib/storeys.ts`) includes each plane's highest underside point plus
+  its vertical depth.
 - The **Show Roof** switch (`roof` in the store, `?roof=0|1`) hides or shows roof planes, using the
-  same visibility path as storeys:
-  - It is off by default interactively. The plan style's contract is that the top view reads as the
-    topmost shown storey's plan, and a roof would cover it.
-  - It is on by default in snapshots, which show the building as built.
+  same visibility path as storeys. Its default follows the presentation (`style.ts` picks it:
+  `?style=` if given, otherwise `ifc` in snapshots and `plan` interactively):
+  - It is off in plan style. The plan style's contract is that the top view reads as the topmost
+    shown storey's plan, and a roof would cover it.
+  - It is on in IFC style, which shows the building as built. `render`'s snapshots use IFC style, so
+    they show the roof.
   - `?roof=` overrides either default.
-- The plan-versus-3D test runs the interactive viewer, so roofs are off there and it is unchanged.
+
+  The default is tied to the style, not to snapshot mode, because the plan-versus-3D test opens the
+  viewer as a snapshot in plan style (`view=top&snapshot=1&labels=0&style=plan`, in
+  `tests/support/viewer-page.ts`). With a snapshot-on default, every roofed storey with flat walls
+  would compare its plan against its roof and fail.
+
 - The switch is disabled for a model with no roofs.
-- The diff, hover labels and revisions need no roof-specific code: they read the kind table and IFC
-  tags. As with stairs, the diff compares a roof as a whole, including its planes.
+- Diff colouring has to reach the planes:
+  - The diff compares a roof as a whole, as it does a stair, so it reports a changed roof under the
+    roof's id.
+  - The viewer colours meshes by matching IFC `Tag`s against those ids (`statusById` in
+    `src/frontend/lib/diff.ts`, and `itemsByStatus` in `dress.ts`). The `IfcRoof` has no geometry,
+    and its meshes carry the plane ids, so a changed roof would be listed but never coloured, and a
+    removed roof's ghost would draw nothing.
+  - The fix: `statusById` gives each roof plane its roof's status, taking the planes from the kind
+    table's children, so planes need no special handling.
+  - Stairs have the same gap today (a changed stair's flights are not coloured). Fixing stairs too
+    costs one line here, but it is a change to stair behaviour, so it is left as a follow-up rather
+    than bundled in.
+- Hover labels and revisions need no roof-specific code: they read IFC tags and the kind table.
 
 **Model: the Elmstead attic.**
 
-- `shared.ts` derives `atticRoofPitch = atan(atticRidgeHeight / atticRidgeX)`, about 35.3° with the
-  current constants. Because the pitch comes from the constants, the underside follows the gable
-  top edges exactly. It also records a provisional `atticRoofThickness` of 200 mm, flagged for the
-  owner.
+- `shared.ts` derives a front pitch, `atan(atticRidgeHeight / atticRidgeX)`, and a rear pitch,
+  `atan(atticRidgeHeight / (coreW − atticRidgeX))`. Both are about 35.3°:
+  - `coreW` is 9025 and `atticRidgeX` is 4512, so the rear run is 4513 and the two pitches differ
+    slightly.
+  - Because each pitch comes from the constants, the underside follows the gable top edges exactly.
+  - Reusing the front pitch at the rear would miss the ridge by about 0.7 mm. That is inside the
+    shared-edge check's 1 mm tolerance, so the check would not catch it, and the model must derive
+    both.
+
+  `shared.ts` also records a provisional `atticRoofThickness` of 200 mm, flagged for the owner.
+
 - `roof-attic` has two planes:
   - The front plane has its eaves along x = 0, running from (0, `coreD`) to (0, 0). Its left is
     +x, and its outline runs from x = 0 to `atticRidgeX`.
@@ -185,19 +213,23 @@ eye-checked.
   - Both have `eavesHeight` 0, matching the gables, which run to the floor.
   - Both outlines span the gable walls' outer faces in y and share the ridge edge at x =
     `atticRidgeX`.
-- The rear slope is symmetric only if `atticRidgeX` is mid-span. If the provisional ridge position
-  is off mid-span, the rear plane gets its own derived pitch, `atan(ridge / (coreW − atticRidgeX))`.
-  The shared-edge check confirms that the two planes meet.
-- The front parapet (700 mm) stands at the front edge, and the roof underside passes through it
-  near the floor. This is accepted for this pass and eye-checked; a parapet gutter is out of scope.
+- The front parapet (700 mm high, 450 mm thick) stands at the front edge. The roof underside is
+  only about 320 mm up at its inner face, so the roof passes through the parapet. This is accepted for this pass and eye-checked; a parapet gutter is out of scope.
 
 ## Risks / Trade-offs
 
-- **web-ifc may mesh the oblique extrusion wrongly or not at all.** Build, round-trip and eye-check
-  a single pitched plane first. If it fails, fall back to an `IfcExtrudedAreaSolid` square to the
-  slope with the depth unchanged. The volume would be the same, but the ridges would leave a
-  wedge-shaped gap. A last resort is an `IfcFacetedBrep` of the eight-or-more-vertex prism. Neither
-  fallback changes the schema.
+- **web-ifc meshing the oblique extrusion: checked.** A probe gave web-ifc 0.0.80 a hand-written
+  `IfcSlab` `ROOF` extruded at 35° with `ExtrudedDirection` global +Z in its local frame:
+  - It meshed the plane at the expected volume, 2.92986 m³ against 2.92986 m³.
+  - Its plan extent was exactly the 3000 mm outline, so the edges are plumb.
+  - Its top at the ridge was at the predicted 2345 mm.
+  - The same solid extruded square to the slope had the same volume but overhung by 115 mm
+    (200 · sin 35°). This confirms that the IFC test must assert the extrusion direction.
+
+  What remains is that the viewer, which meshes through Fragments, could still differ. Eye-check a
+  single plane in the viewer first. The fallback is an `IfcFacetedBrep` of the prism, which needs
+  no schema change.
+
 - **The underside, not the top, is the datum.** This could surprise a modeller who measured a roof
   from outside. The docs and the helper's JSDoc state it, and the Elmstead model shows the
   derivation.
@@ -224,3 +256,5 @@ it drops them.
   measurements.
 - Whether storey plans should later show roof lines (dashed, or the 1.5 m headroom line in the
   attic) is a follow-up, not part of this change.
+- A changed stair's flights are not coloured in Diff mode, for the same reason a roof's planes
+  would not be. That is a follow-up for stairs.

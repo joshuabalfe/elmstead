@@ -32,9 +32,10 @@ that storey's top.
 ### Requirement: Show Roof switch
 
 The viewer SHALL offer a **Show Roof** switch, written to `?roof=0|1`, that shows or hides every roof
-plane without moving the camera. It SHALL be off by default interactively, so the top view reads as
-the topmost shown storey's plan. It SHALL be on by default in snapshots. `?roof=` SHALL override
-either default. The switch SHALL be disabled for a model with no roofs.
+plane without moving the camera. Its default SHALL follow the presentation: off in plan style, so
+the top view reads as the topmost shown storey's plan, and on in IFC style, so `render`'s snapshots
+show the roof. `?roof=` SHALL override either default. The switch SHALL be disabled for a model with
+no roofs.
 
 #### Scenario: Interactive default
 
@@ -53,6 +54,17 @@ either default. The switch SHALL be disabled for a model with no roofs.
 - **WHEN** `render` writes a roofed model's snapshots
 - **THEN** the corner and top snapshots show the roof in its colour
 
+#### Scenario: Snapshot in plan style
+
+- **WHEN** the viewer is opened with `?view=top&snapshot=1&style=plan` on a roofed model
+- **THEN** the roof is hidden
+
+#### Scenario: Interactive IFC style
+
+- **WHEN** the interactive viewer is opened with `?style=ifc` on a roofed model and no `roof`
+  parameter
+- **THEN** the roof is shown
+
 #### Scenario: Snapshot override
 
 - **WHEN** the viewer is opened with `?snapshot=1&roof=0`
@@ -65,6 +77,24 @@ either default. The switch SHALL be disabled for a model with no roofs.
 
 #### Scenario: Plan and 3D comparison
 
-- **WHEN** the plan-versus-3D test renders a roofed storey's top view
-- **THEN** the roof is hidden by the interactive default, and the comparison is the same as without
+- **WHEN** the plan-versus-3D test renders the top view of a roofed storey with flat walls, as a
+  plan-style snapshot
+- **THEN** the roof is hidden by the plan-style default, and the comparison is the same as without
   the roof
+
+### Requirement: Roof diff status reaches its planes
+
+In Diff mode, a roof's added, changed or removed status SHALL colour each of its planes, because the
+`IfcRoof` that carries the roof's id has no geometry. A removed roof's planes SHALL be drawn as
+ghosts.
+
+#### Scenario: Changed pitch
+
+- **WHEN** a revision changes one plane's pitch and Diff mode is on
+- **THEN** the changes panel lists the roof as changed, and its planes are drawn in the changed
+  colour
+
+#### Scenario: Removed roof
+
+- **WHEN** a revision removes a roof and Diff mode is on
+- **THEN** the roof's planes are drawn as removed ghosts from the base model

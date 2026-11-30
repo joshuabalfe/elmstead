@@ -75,8 +75,9 @@
   - give each plane an oblique `IfcExtrudedAreaSolid`, using the frame, profile, direction and
     depth from `roof.ts`, with the `roof` style.
 
-  Build a single pitched plane and open it in the viewer before going further. If web-ifc meshes
-  the oblique extrusion wrongly, use the design's fallback and record it in design.md.
+  web-ifc's meshing of the oblique extrusion was probed during review and is correct (see
+  design.md). Before going further, open a single pitched plane in the viewer to confirm Fragments
+  agrees. If it does not, use the faceted-brep fallback and record it in design.md.
 
   Add IFC tests for:
   - the entities, the aggregate and the predefined types;
@@ -98,27 +99,37 @@
       should need no change. If it does, keep `roofs` out of `renderPlan` and the shared overlay
       renderers.
 - [ ] 4.2 Update the viewer:
-  - `styleOf` recognises `roof` (`src/frontend/scene/style-of.ts`), and the plan-style material
-    patch leaves it alone;
-  - roof plane ids join `applyStoreyVisibility`'s owner map;
-  - roof outline points join `shownBox`;
-  - `storeyTop` includes each plane's highest point.
+  - `styleOf` recognises `roof` once `STYLES.roof` exists. Confirm that the plan-style patch in
+    `src/frontend/scene/style.ts` (which patches only `wall`, `slab` and `ground`) leaves it alone;
+  - storey ownership comes from `idNodes` through `storeyIndex` in `engine.ts`, with no new code.
+    Cover it with the hidden-storey browser test in 4.3;
+  - roof outline points join `shownBox` in `engine.ts`;
+  - `storeyTop` in `src/frontend/lib/storeys.ts` includes each plane's highest point.
+  - In `statusById` (`src/frontend/lib/diff.ts`), each roof plane takes its roof's status, using the
+    kind table's children. Add a browser test with a revision that changes a roof's pitch, checking
+    that its planes are drawn in the changed colour, and one that removes a roof, checking that
+    its planes are drawn as ghosts.
 - [ ] 4.3 Add the **Show Roof** switch:
   - a `roof` flag in `src/frontend/state/store.ts`;
   - a toolbar switch, disabled when the model has no roofs;
   - `?roof=0|1` parsing and writing;
-  - off by default interactively and on by default in snapshot mode, through the same visibility
-    path as storeys, without moving the camera.
+  - the default follows the presentation from `style.ts`: off in plan style and on in IFC style,
+    with `?roof=` overriding it. It uses the same visibility path as storeys and does not move the
+    camera.
 
   Add browser tests for:
   - the interactive default (hidden);
   - turning it on (shown, `roof=1`, camera unchanged);
-  - the snapshot default (shown) and `?snapshot=1&roof=0` (hidden);
+  - the snapshot default, which is IFC style (shown), and `?snapshot=1&roof=0` (hidden);
+  - `view=top&snapshot=1&style=plan` (the plan-versus-3D test's URL), where the roof is hidden;
+  - interactive `?style=ifc`, where the roof is shown;
   - hiding the roof's storey, which hides the roof even with the switch on;
   - an overhang in the shown bounds;
   - a model without roofs, where the switch is disabled.
 
-  Confirm that the plan-versus-3D test is unchanged.
+  Confirm that the plan-versus-3D test is unchanged. Also add a synthetic roofed storey with flat
+  walls to `tests/plan-vs-3d.test.ts`, and check that it passes. Elmstead's attic is skipped for its
+  pitched walls, so it cannot catch a roof that leaks into the comparison.
 
 ## 5. Elmstead attic roof
 
