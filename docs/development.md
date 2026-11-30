@@ -98,8 +98,8 @@ tests table below).
 | `tests/cli-diff-snapshots.test.ts`      | a revision's Diff snapshots: drawn with a warning until the base is built, in full after (the slowest CLI tests: each render writes ten 3D pictures)                                                                                        |
 | `tests/viewer-diff-mode.test.ts`        | Diff mode in the viewer: the toggles, colours and outlines, the plan drawing and the changes panel                                                                                                                                          |
 | `tests/viewer-diff-ghosts.test.ts`      | Diff mode's removed elements (ghosts), Transparency and hover status                                                                                                                                                                        |
-| `tests/viewer-hot-reload.test.ts`       | a rebuilt IFC in place: camera, page, sidecar JSON, measurements, walk mode, pickers, Diff base and recovery                                                                                                                                |
-| `tests/ci-config.test.ts`               | the CI matrix's groups, its `rest` excludes and `test:fast`'s excludes name the same heavy files                                                                                                                                            |
+| `tests/viewer-hot-reload.test.ts`       | a rebuilt IFC in place: camera, page, sidecar JSON, measurements, walk mode, the revision tree, Diff base and recovery                                                                                                                      |
+| `tests/ci-config.test.ts`               | the CI matrix names exactly the `vitest.config.ts` projects, and the groups partition the test files                                                                                                                                        |
 | `tests/validate.test.ts`                | validator bridge: non-JSON output, truncated JSON, wrong-shaped lines, summary defaults, crash status and exit 1 with findings (fake `uv`)                                                                                                  |
 | `tests/viewer.test.ts`                  | layer disposal keeping shared materials, path confinement, malformed encoding and `?view=` fallback; measurement maths, snap choice and click slop; element id/name labels; plan-overlay geometry (scale, run order, depth, text placement) |
 | `tests/frontend-boundaries.test.ts`     | the import boundary: shared stays browser-safe, and browser frontend code imports no Node or backend modules                                                                                                                                |
@@ -170,13 +170,15 @@ cancels its stale run. Three kinds of job, all started together:
   `npm run test:fast`. It is the quick signal; **full** does not wait for it.
 - **full**: installs uv and Chromium's system libraries, then runs `npm test`, including the
   IfcOpenShell validator and the 3D-versus-plan comparison. It runs as a matrix of groups, one
-  runner each, because the browser and CLI tests fight over the cores of a single runner. Each
-  heavy test file is named in a group; **rest** runs every file no group names, so a new test
-  file is always run. When you add a heavy file, give it a group, add it to rest's `--exclude`
-  list, and add it to `test:fast`'s `--exclude` list in `package.json` too, or **fast** runs it;
-  `tests/ci-config.test.ts` fails until all three agree. Keep a group to about two minutes on CI:
-  a file's tests run one after another, so split a longer file (the viewer and CLI files share
-  `tests/support/viewer-page.ts`, `diff-mode-page.ts` and `cli.ts` for this).
+  runner each, because the browser and CLI tests fight over the cores of a single runner. The
+  groups are defined once, in `vitest.config.ts`'s `GROUPS` table, each a vitest project; **rest**
+  runs every file no group names, so a new test file is always run. When you add a heavy file,
+  give it a group in the table and a `- group:` line in the matrix; `tests/ci-config.test.ts`
+  fails until the names agree and the groups partition the files. `npm run test:fast` is
+  `vitest run --project rest`, so it skips every named group by construction. Keep a group to
+  about two minutes on CI: a file's tests run one after another, so split a longer file (the
+  viewer and CLI files share `tests/support/viewer-page.ts`, `diff-mode-page.ts` and `cli.ts`
+  for this).
 
 The actions are pinned by commit SHA, matching the repo's exact-version rule.
 

@@ -4,9 +4,11 @@
  * the model's constraints as red labels and dotted spans, a distance measurement tool, and a
  * compass pointing to true north (all from out/<model>.building.json and
  * out/<model>.constraints.json). A storey slider in the bar shows every storey up to the chosen
- * floor, and `?storeys=` shows an exact subset. A revision picker beside the model picker switches
- * between a model and its revisions (`?model=<model>@<revision>`) without moving the camera. Every view uses the plan's colours, with the plan's
- * walls, doors and windows laid on the wall tops, so the Top view reads like the plan. Query params:
+ * floor, and `?storeys=` shows an exact subset. A model picker chooses the building, and a revision
+ * tree nests its states (Existing and its revisions) beside it; choosing one switches
+ * (`?model=<model>@<revision>`) without moving the camera. Every view uses the plan's colours, with
+ * the plan's walls, doors and windows laid on the wall tops, so the Top view reads like the plan.
+ * Query params:
  * ?model=<name>&view=<sw|se|ne|nw|top (default)>&snapshot=1&labels=0|1&constraints=0|1&storeys=a,b
  * &measure=1&style=plan|ifc&camera=px,py,pz,tx,ty,tz&walk=1&ids=0|1 (snapshot hides the UI and sets
  * window.__elmsteadReady once the first frame is drawn; labels and the plan style are on by
@@ -21,6 +23,7 @@ import { LodMode, type FragmentsModel } from "@thatopen/fragments";
 import workerUrl from "@thatopen/fragments/worker?url";
 import CameraControls from "camera-controls";
 import * as THREE from "three";
+import { furnishingFootprint } from "../../shared/geometry/furnishing.js";
 import { wallHeight } from "../../shared/geometry/wall.js";
 import { CARDINAL_NAMES, ELEVATION_NAMES, type CameraView } from "../../shared/render/views.js";
 import { idNodes } from "../../shared/schema/ids.js";
@@ -430,6 +433,7 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
         ...s.slabs.flatMap((sl) => sl.outline),
         ...s.rooms.flatMap((r) => r.outline),
         ...(s.railings ?? []).flatMap((r) => [r.start, r.end]),
+        ...(s.furnishings ?? []).flatMap(furnishingFootprint),
         ...(roofed.has(s.id) ? (s.roofs ?? []).flatMap((r) => r.planes.flatMap((p) => p.outline)) : []),
       ]);
     if (!pts.length) return box;
@@ -883,8 +887,8 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
   /** The revision shown, or null for the existing building (the base). */
   let revision: string | null = null;
 
-  /** Reflect the shown model's revisions in the store, Existing first; disabled for a model with none. */
-  function populateRevisionSelector(modelName: string, group: ModelGroup) {
+  /** Reflect the shown model's states in the store, Existing first; Existing is disabled when unbuilt. */
+  function publishRevisionState(modelName: string, group: ModelGroup) {
     store.set({
       models: [...groups.keys()],
       model: modelName,
@@ -897,13 +901,13 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     });
   }
 
-  /** Show `name`, a model or one of its revisions, setting both pickers and `?model=`. */
+  /** Show `name`, a model or one of its revisions, setting the model picker and revision tree and `?model=`. */
   async function show(name: string, opts: { keepView?: boolean } = {}) {
     const { model, revision: rev } = splitName(name);
     revision = rev;
     currentName = name;
     currentBaseModel = model;
-    populateRevisionSelector(model, groups.get(model) ?? { base: true, revisions: [] });
+    publishRevisionState(model, groups.get(model) ?? { base: true, revisions: [] });
     params.set("model", name);
     history.replaceState(null, "", `?${params}`);
     await load(name, opts);
@@ -969,7 +973,7 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
   }
 
   /**
-   * A rebuilt IFC: refresh the pickers, release the stale copy and, when it is the shown model or the
+   * A rebuilt IFC: refresh the model picker and revision tree, release the stale copy and, when it is the shown model or the
    * base behind its Diff, swap the new model into the same view.
    */
   async function reloadModel(name: string): Promise<void> {
@@ -978,9 +982,9 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
       try {
         const names: string[] = await (await fetch("/models.json")).json();
         groups = groupModels(names);
-        populateRevisionSelector(currentBaseModel, groups.get(currentBaseModel) ?? { base: true, revisions: [] });
+        publishRevisionState(currentBaseModel, groups.get(currentBaseModel) ?? { base: true, revisions: [] });
       } catch {
-        // Keep the current pickers; the scene reload below still matters.
+        // Keep the current picker and tree; the scene reload below still matters.
       }
       diffMode.forget(name);
       const shown = currentName;

@@ -72,7 +72,7 @@ export async function viewChange(act: () => Promise<unknown>) {
 
 export async function chooseRevision(rev: string) {
   const before = await page.evaluate(() => window.__elmsteadRevisionChanges ?? 0);
-  await page.selectOption("#revision", rev);
+  await page.click(rev === "" ? 'button[data-state="existing"]' : `button[data-revision="${rev}"]`);
   await page.waitForFunction((n: number) => (window.__elmsteadRevisionChanges ?? 0) > n, before, { timeout: 60_000 });
   await drawn();
 }

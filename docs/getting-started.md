@@ -89,11 +89,12 @@ npm run view
 ```
 
 This opens a local [ThatOpen](https://github.com/ThatOpen) viewer (Vite dev server, normally
-http://localhost:5173) that loads the IFC files in `out/`. It has a model picker and
-two crosses of camera snaps: Front/Back/Left/Right flat elevations aligned to the model's front,
-with Top in the middle, and N/W/E/S isometric views, and opens in the Top view. The Top view is
-drawn true north up, like the plans, and the N/W/E/S buttons are isometric views from those true
-directions. It shows the plan's room labels and
+http://localhost:5173) that loads the IFC files in `out/`. It has a model picker with a revision
+tree showing the chosen model's Existing version and its built revisions, and two crosses of camera
+snaps: Front/Back/Left/Right flat elevations
+aligned to the model's front, with Top in the middle, and N/W/E/S isometric views, and opens in the
+Top view. The Top view is drawn true north up, like the plans, and the N/W/E/S buttons are
+isometric views from those true directions. It shows the plan's room labels and
 dimensions at ceiling height, the model's measured constraints as red labels and dotted spans, and
 a compass pointing to true north. The **Show Labels** switch hides the room text, and the
 **Show Constraints** switch shows or hides the red constraints, which start hidden. A model with a roof

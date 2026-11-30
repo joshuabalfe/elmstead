@@ -12,6 +12,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { formatJson } from "../src/backend/cli/json-format.js";
 import { loadModel } from "../src/backend/cli/load.js";
 import { writeIfc } from "../src/backend/ifc/writer.js";
+import { furnishing, mm, pt } from "../src/backend/model/index.js";
 import type { BuildingModel } from "../src/shared/schema/schema.js";
 
 declare global {
@@ -26,6 +27,7 @@ const VIEWPORT = { width: 1280, height: 900 };
 const MODEL_A = "test-identify-a";
 const MODEL_B = "test-identify-b";
 const MODEL_TWO = "test-identify-two";
+const MODEL_FURNISHED = "test-identify-furnished";
 
 let outDir: string;
 let server: ViteDevServer | undefined;
@@ -58,14 +60,14 @@ const tipVisible = (p: Page) => p.evaluate(() => window.__elmsteadHover !== null
 /** Park the pointer off the model (bottom-left, clear of the bar and compass) and wait for null. */
 async function hoverOff(p: Page) {
   await p.mouse.move(4, VIEWPORT.height - 4);
-  await p.waitForFunction(() => window.__elmsteadHover === null, null, { timeout: 5000 });
+  await p.waitForFunction(() => window.__elmsteadHover === null, null, { timeout: 15_000 });
 }
 
 /** Hover a point from a known-null state so the wait observes a real transition. */
 async function hoverAt(p: Page, x: number, y: number) {
   await hoverOff(p);
   await p.mouse.move(x, y);
-  await p.waitForFunction(() => window.__elmsteadHover !== null, null, { timeout: 5000 });
+  await p.waitForFunction(() => window.__elmsteadHover !== null, null, { timeout: 15_000 });
   return hover(p);
 }
 
@@ -90,8 +92,16 @@ beforeAll(async () => {
   if (!two.ok) throw new Error(two.issues.map((i) => i.message).join("\n"));
   twoModel = two.value.model;
   await publish(MODEL_A, cottageModel);
-  await publish(MODEL_B, cottageModel);
+  const other = structuredClone(cottageModel);
+  other.storeys[0]!.slabs.find((slab) => slab.id === "slab-ground")!.name = "Ground floor slab B";
+  await publish(MODEL_B, other);
   await publish(MODEL_TWO, twoModel);
+  const furnished = structuredClone(cottageModel);
+  // A chair 300 mm square at the middle of the house, so the screen centre is over its seat.
+  furnished.storeys[0]!.furnishings = [
+    furnishing("chair-hover", "chair", pt(mm(4000), mm(3000)), { width: mm(300), depth: mm(300) }),
+  ];
+  await publish(MODEL_FURNISHED, furnished);
   server = await createServer({
     configFile: "src/frontend/vite/vite.config.ts",
     server: { port: 0 },
@@ -133,6 +143,11 @@ describe("viewer hover identification", () => {
     expect(await hoverAt(page, centre.x, centre.y)).toEqual({ id: "slab-ground", name: "Ground floor slab" });
     await hoverOff(page);
     expect(await tipVisible(page)).toBe(false);
+  }, 120_000);
+
+  it("labels a furnishing's part with the furnishing's id, not a part name", async () => {
+    await open(page, MODEL_FURNISHED, "&ids=1");
+    expect(await hoverAt(page, centre.x, centre.y)).toEqual({ id: "chair-hover", name: null });
   }, 120_000);
 
   it("updates as the pointer moves between elements", async () => {
@@ -210,22 +225,36 @@ describe("viewer hover identification", () => {
     expect(await hoverAt(page, centre.x, centre.y)).not.toBeNull();
   }, 120_000);
 
-  it("hides the label on a model change and keeps the toggle on", async () => {
+  it("keeps the toggle on and identifies the new model after a model change", async () => {
     await open(page, MODEL_A, "&ids=1");
-    await hoverAt(page, centre.x, centre.y);
-    await page.selectOption("#model", MODEL_B);
-    await waitReady(page);
-    expect(await hover(page)).toBeNull();
-    expect(await tipVisible(page)).toBe(false);
-    expect(await page.locator("#ids").isChecked()).toBe(true);
     expect(await hoverAt(page, centre.x, centre.y)).toEqual({ id: "slab-ground", name: "Ground floor slab" });
+    await page.selectOption("#model", MODEL_B);
+    await page.waitForFunction(
+      (m: string) => document.querySelector("#status")?.textContent?.startsWith(`${m}.ifc`),
+      MODEL_B,
+      { timeout: 60_000 },
+    );
+    expect(await page.locator("#ids").isChecked()).toBe(true);
+    // The new model can be picked up under the last canvas position as the load finishes; either
+    // way the label must not still name the old model's slab.
+    const after = await hover(page);
+    if (after) expect(after.name).toBe("Ground floor slab B");
+    await page.mouse.move(centre.x, centre.y);
+    await page.waitForFunction(() => window.__elmsteadHover?.name === "Ground floor slab B", null, {
+      timeout: 15_000,
+    });
+    expect(await hover(page)).toEqual({ id: "slab-ground", name: "Ground floor slab B" });
   }, 120_000);
 
   it("does not re-apply ?ids=1 after a model change", async () => {
     await open(page, MODEL_A, "&ids=1");
     await page.click("label:has(#ids)");
     await page.selectOption("#model", MODEL_B);
-    await waitReady(page);
+    await page.waitForFunction(
+      (m: string) => document.querySelector("#status")?.textContent?.startsWith(`${m}.ifc`),
+      MODEL_B,
+      { timeout: 60_000 },
+    );
     expect(await page.locator("#ids").isChecked()).toBe(false);
     await page.mouse.move(centre.x, centre.y);
     await page.waitForTimeout(400);

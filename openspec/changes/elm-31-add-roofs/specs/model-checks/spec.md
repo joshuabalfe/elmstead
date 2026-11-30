@@ -5,8 +5,8 @@
 ### Requirement: Unique ids across the model
 
 Every id-bearing node SHALL have an id unique across the project, site, building, storeys, walls,
-openings, slabs, rooms, stairs, stair flights, stair landings, railings, roofs, roof planes and
-components. A duplicate SHALL be an ERROR against that id whose message names both kinds involved.
+openings, slabs, rooms, stairs, stair flights, stair landings, stair winders, railings, roofs, roof
+planes and components. A duplicate SHALL be an ERROR against that id whose message names both kinds involved.
 
 #### Scenario: Element and component share an id
 
@@ -32,6 +32,11 @@ components. A duplicate SHALL be an ERROR against that id whose message names bo
 
 - **WHEN** two stair landings have the same id
 - **THEN** the checks report an ERROR against that id saying it is used by two stair landings
+
+#### Scenario: Winder and flight share an id
+
+- **WHEN** a stair winder and a stair flight have the same id
+- **THEN** the checks report an ERROR against that id saying it is used by a stair winder and a stair flight
 
 #### Scenario: Railing and wall share an id
 

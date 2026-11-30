@@ -12,6 +12,7 @@ import type {
   BuildingModel,
   Door,
   DoorComponent,
+  Furnishing,
   Railing,
   Roof,
   RoofPlane,
@@ -68,6 +69,7 @@ export type IdNode =
   | OnStorey<"stair landing", StairLanding>
   | OnStorey<"stair winder", StairWinder>
   | (OnStorey<"railing", Railing> & Placed)
+  | (OnStorey<"furnishing", Furnishing> & Placed)
   | (OnStorey<"roof", Roof> & Placed)
   | OnStorey<"roof plane", RoofPlane>;
 

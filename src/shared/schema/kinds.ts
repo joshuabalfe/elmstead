@@ -7,6 +7,7 @@ import type { z } from "zod";
 import type { IdNode } from "./ids.js";
 import {
   DoorComponentSchema,
+  FurnishingSchema,
   OpeningSchema,
   RailingSchema,
   RoofSchema,
@@ -64,6 +65,7 @@ export const STOREY_KINDS = {
       })),
   },
   railings: { schema: RailingSchema, kind: () => "railing" },
+  furnishings: { schema: FurnishingSchema, kind: () => "furnishing" },
   roofs: {
     schema: RoofSchema,
     kind: () => "roof",

@@ -1,7 +1,7 @@
 /**
- * Revisions in the viewer: the revision picker beside the model picker, in-place switching that
- * keeps the view, and the Arrow Left / Right shortcut. Publishes the cottage with two revisions, the
- * two-storey fixture with one, and a model that has only a revision built.
+ * Revisions in the viewer: the model picker and the revision tree of the shown model, in-place
+ * switching that keeps the view, and the Arrow Left / Right shortcut. Publishes the cottage with two
+ * revisions, the two-storey fixture with one, and a model that has only a revision built.
  */
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -26,6 +26,8 @@ const COTTAGE = "test-rev-cottage";
 const TWO = "test-rev-two";
 const ORPHAN = "test-rev-orphan";
 const PLAIN = "test-rev-plain";
+const EXISTING = 'button[data-state="existing"]';
+const revisionRow = (rev: string) => `button[data-revision="${rev}"]`;
 
 let outDir: string;
 let server: ViteDevServer | undefined;
@@ -90,10 +92,21 @@ const modelParam = () => new URL(page.url()).searchParams.get("model");
 const switched = (before: number) =>
   page.waitForFunction((n: number) => (window.__elmsteadRevisionChanges ?? 0) > n, before, { timeout: 60_000 });
 
-/** Choose a revision in the picker ("" for Existing) and wait until it is drawn. */
+const waitForModel = (name: string) =>
+  page.waitForFunction((m: string) => document.querySelector("#status")?.textContent?.startsWith(`${m}.ifc`), name, {
+    timeout: 60_000,
+  });
+
+/** Choose a model in the top-level picker and wait until its base is drawn. */
+async function switchModel(name: string) {
+  await page.selectOption("#model", name);
+  await waitForModel(name);
+}
+
+/** Choose a row of the revision tree ("" for Existing) and wait until it is drawn. */
 async function choose(rev: string) {
   const before = await changes();
-  await page.selectOption("#revision", rev);
+  await page.click(rev === "" ? EXISTING : revisionRow(rev));
   await switched(before);
 }
 
@@ -119,14 +132,12 @@ async function view(name: string) {
   await drawn();
 }
 
-const pickerOptions = () =>
-  page.$$eval("#revision option", (os) =>
-    os.map((o) => ({
-      value: (o as HTMLOptionElement).value,
-      text: o.textContent,
-      disabled: (o as HTMLOptionElement).disabled,
-    })),
-  );
+const revisionNames = () =>
+  page.$$eval("button[data-revision]", (buttons) => buttons.map((button) => button.textContent));
+const rowSelected = (selector: string) =>
+  page
+    .locator(selector)
+    .evaluate((button) => button.closest("li.bp6-tree-node")?.classList.contains("bp6-tree-node-selected"));
 
 beforeAll(async () => {
   try {
@@ -173,19 +184,19 @@ afterAll(async () => {
   if (outDir) rmSync(outDir, { recursive: true, force: true });
 }, 60_000);
 
-describe("revision picker", () => {
-  it("lists each model once and its revisions under Existing, as text", async () => {
+describe("revision tree", () => {
+  it("keeps the model picker and lists the shown model's states as a tree", async () => {
     await open(`model=${COTTAGE}&view=top&labels=0`);
     const models = await page.$$eval("#model option", (os) => os.map((o) => o.textContent));
     expect(models).toEqual([COTTAGE, ORPHAN, PLAIN, TWO]);
-    expect(await page.isHidden("#revision")).toBe(false);
-    expect(await pickerOptions()).toEqual([
-      { value: "", text: "Existing", disabled: false },
-      { value: "no-kitchen-window", text: "no-kitchen-window", disabled: false },
-      { value: "rear-extension", text: "rear-extension", disabled: false },
-    ]);
-    expect(await page.inputValue("#revision")).toBe("");
-    expect(await page.getAttribute("#revision", "title")).toContain("Left / Right");
+    expect(await page.inputValue("#model")).toBe(COTTAGE);
+    expect(await page.locator("#revision").count()).toBe(0);
+    expect(await page.textContent(EXISTING)).toBe("Existing");
+    expect(await revisionNames()).toEqual(["no-kitchen-window", "rear-extension"]);
+    expect(await rowSelected(EXISTING)).toBe(true);
+    expect(await page.isEnabled(EXISTING)).toBe(true);
+    expect(await page.getAttribute(EXISTING, "title")).toContain("Left / Right");
+    expect(await page.getAttribute(revisionRow("rear-extension"), "title")).toContain("Left / Right");
   }, 120_000);
 
   it("writes the choice to ?model= and back", async () => {
@@ -193,46 +204,76 @@ describe("revision picker", () => {
     await choose("rear-extension");
     expect(modelParam()).toBe(`${COTTAGE}@rear-extension`);
     expect(await page.textContent("#status")).toContain(`${COTTAGE}@rear-extension.ifc`);
+    expect(await page.inputValue("#model")).toBe(COTTAGE);
+    expect(await rowSelected(revisionRow("rear-extension"))).toBe(true);
+    expect(await rowSelected(EXISTING)).toBe(false);
     await choose("");
     expect(modelParam()).toBe(COTTAGE);
+    expect(await rowSelected(EXISTING)).toBe(true);
   }, 120_000);
 
-  it("opens a shared revision link with both pickers set", async () => {
+  it("opens a shared revision link with the revision row selected", async () => {
     await open(`model=${encodeURIComponent(`${COTTAGE}@rear-extension`)}&view=top&labels=0`);
     expect(await page.inputValue("#model")).toBe(COTTAGE);
-    expect(await page.inputValue("#revision")).toBe("rear-extension");
+    expect(await rowSelected(EXISTING)).toBe(false);
+    expect(await rowSelected(revisionRow("rear-extension"))).toBe(true);
     expect(await page.textContent("#status")).toContain(`${COTTAGE}@rear-extension.ifc`);
   }, 120_000);
 
-  it("is disabled for a model without revisions, and enabled again for one with them", async () => {
+  it("shows the states of the model chosen in the top-level picker", async () => {
     await open(`model=${COTTAGE}&view=top&labels=0`);
-    await page.selectOption("#model", PLAIN);
-    await page.waitForFunction(
-      (m: string) => document.querySelector("#status")?.textContent?.startsWith(`${m}.ifc`),
-      PLAIN,
-      { timeout: 60_000 },
-    );
-    expect(await page.isDisabled("#revision")).toBe(true);
-    expect(await page.isVisible("#revision")).toBe(true);
+    await choose("rear-extension");
+    await switchModel(TWO);
+    expect(modelParam()).toBe(TWO);
+    expect(await page.inputValue("#model")).toBe(TWO);
+    expect(await revisionNames()).toEqual(["moved"]);
+    expect(await rowSelected(EXISTING)).toBe(true);
+    await choose("moved");
+    expect(modelParam()).toBe(`${TWO}@moved`);
+    expect(await rowSelected(revisionRow("moved"))).toBe(true);
+
+    await switchModel(PLAIN);
     expect(modelParam()).toBe(PLAIN);
+    expect(await revisionNames()).toEqual([]);
+    expect(await rowSelected(EXISTING)).toBe(true);
+    expect(await page.locator(".revision-tree .bp6-tree-node-caret").count()).toBe(0);
     await ignored("ArrowRight");
-    await page.selectOption("#model", COTTAGE);
-    await page.waitForFunction(
-      (m: string) => document.querySelector("#status")?.textContent?.startsWith(`${m}.ifc`),
-      COTTAGE,
-      { timeout: 60_000 },
-    );
-    expect(await page.isDisabled("#revision")).toBe(false);
-    expect(await page.inputValue("#revision")).toBe("");
+
+    await switchModel(COTTAGE);
+    expect(await revisionNames()).toEqual(["no-kitchen-window", "rear-extension"]);
+    expect(await rowSelected(EXISTING)).toBe(true);
   }, 120_000);
 
   it("opens a model with only revisions built on its first revision, with Existing disabled", async () => {
     await open(`model=${ORPHAN}&view=top&labels=0`);
     expect(modelParam()).toBe(`${ORPHAN}@only`);
-    expect(await pickerOptions()).toEqual([
-      { value: "", text: "Existing", disabled: true },
-      { value: "only", text: "only", disabled: false },
-    ]);
+    expect(await page.inputValue("#model")).toBe(ORPHAN);
+    expect(await revisionNames()).toEqual(["only"]);
+    expect(await page.isDisabled(EXISTING)).toBe(true);
+    expect(await page.getAttribute(EXISTING, "title")).toContain("Existing is not built");
+    expect(await rowSelected(EXISTING)).toBe(false);
+    expect(await rowSelected(revisionRow("only"))).toBe(true);
+  }, 120_000);
+
+  it("expands the tree when the selection changes", async () => {
+    await open(`model=${COTTAGE}&view=top&labels=0`);
+    await page
+      .locator(EXISTING)
+      .evaluate((button) =>
+        (button.closest(".bp6-tree-node-content")!.querySelector(".bp6-tree-node-caret") as HTMLElement).click(),
+      );
+    await page.waitForFunction(
+      () => {
+        const revision = document.querySelector<HTMLElement>('button[data-revision="no-kitchen-window"]');
+        return !revision || revision.offsetParent === null;
+      },
+      null,
+      { timeout: 10_000 },
+    );
+    await page.focus(EXISTING);
+    await step("ArrowRight");
+    expect(await page.locator(revisionRow("no-kitchen-window")).isVisible()).toBe(true);
+    expect(await rowSelected(revisionRow("no-kitchen-window"))).toBe(true);
   }, 120_000);
 });
 
@@ -375,30 +416,22 @@ describe("revisions stay loaded", () => {
     await open(`model=${COTTAGE}&view=nw&labels=0`);
     await choose("rear-extension");
     const fetched = ifcFetches();
-    await page.selectOption("#model", PLAIN);
-    await page.waitForFunction(
-      (m: string) => document.querySelector("#status")?.textContent?.startsWith(`${m}.ifc`),
-      PLAIN,
-      { timeout: 60_000 },
-    );
-    await page.selectOption("#model", COTTAGE);
-    await page.waitForFunction(
-      (m: string) => document.querySelector("#status")?.textContent?.startsWith(`${m}.ifc`),
-      COTTAGE,
-      { timeout: 60_000 },
-    );
+    await switchModel(PLAIN);
+    await switchModel(COTTAGE);
     await choose("rear-extension");
     expect(fetched).toEqual([PLAIN, COTTAGE, `${COTTAGE}@rear-extension`]);
   }, 180_000);
 });
 
 describe("revision keyboard shortcut", () => {
-  it("steps right and left through the picker without wrapping, keeping the view", async () => {
+  it("steps right and left through the tree without wrapping, keeping the view", async () => {
     await open(`model=${COTTAGE}&view=top&labels=0`);
     const existing = await canvasPixels();
     await ignored("ArrowLeft");
+    // The shortcut works while a revision tree row has focus.
+    await page.focus(EXISTING);
     await step("ArrowRight");
-    expect(await page.inputValue("#revision")).toBe("no-kitchen-window");
+    expect(await rowSelected(revisionRow("no-kitchen-window"))).toBe(true);
     await step("ArrowRight");
     expect(modelParam()).toBe(`${COTTAGE}@rear-extension`);
     await ignored("ArrowRight");
