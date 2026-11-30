@@ -160,7 +160,9 @@ eye-checked.
 - Storey ownership needs no roof code. The viewer's owner map is built from `idNodes`
   (`engine.ts`, `storeyIndex`), so once the id walk yields roofs and planes, a roof hides with its
   storey. A browser test confirms it.
-- Roof outline points go into `shownBox` (`engine.ts`), so an overhang is framed.
+- Drawn roofs' outline points go into `shownBox` (`engine.ts`), so an overhang is framed; a hidden
+  roof's do not, so its overhang never widens the frame. The cache is keyed on the Roof notch too.
+  Choosing a notch never re-frames the camera, so this does not move it.
 - **The Roof notch.** A roof sits above its storey's ceiling, so it is shown by the storey slider
   rather than by a separate switch. A model with a roof gets one more notch, **Roof**, above its
   topmost storey (the notch's value is `@roof`, which no storey id can be, since ids are kebab-case):

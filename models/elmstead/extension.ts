@@ -8,7 +8,7 @@
  * The ground floor keeps the walls below the main half landing (../ground/walls.ts) until the
  * basement half landing and the rear hall are planned.
  */
-import { mm, pt, roof, roofPlane, sub, wall, type Mm, type Wall } from "../../src/backend/model/index.js";
+import { add, mm, pt, roof, roofPlane, sub, wall, type Mm, type Wall } from "../../src/backend/model/index.js";
 import {
   atticHalfLanding,
   atticRidgeHeight,
@@ -22,6 +22,7 @@ import {
   externalRuns,
   externalWall,
   firstFloor,
+  gutterOverhang,
   mainHalfLanding,
 } from "./shared.js";
 
@@ -84,12 +85,15 @@ export const atticHalfLandingWalls: Wall[] = [
  * the tapering walls' top edge above (`roofAt`), so it sits on them. Heights are relative to the
  * attic half landing, the storey whose walls carry it; the thickness is the main roof's, provisional.
  */
+const extOut = add(extRearX, gutterOverhang);
+
 export const extensionRoof = roof(
   "roof-extension",
   [
     roofPlane(
       "roof-extension-plane",
-      [pt(coreW, extRightY), pt(extRearX, extRightY), pt(extRearX, coreD), pt(coreW, coreD)],
+      // Out past the rear eaves by the gutter overhang.
+      [pt(coreW, extRightY), pt(extOut, extRightY), pt(extOut, coreD), pt(coreW, coreD)],
       {
         // Along the rear eaves, so the slope rises to its left: back towards the house.
         eaves: { start: pt(extRearX, extRightY), end: pt(extRearX, coreD) },

@@ -10,8 +10,17 @@
  * itself is out of scope. The thickness and the ridge position are provisional. The extension's roof
  * is a later pass.
  */
-import { mm, pt, roof, roofPlane } from "../../../src/backend/model/index.js";
-import { atticRidgeX, atticRoofPitch, atticRoofThickness, coreD, coreW, frontT } from "../shared.js";
+import { add, mm, pt, roof, roofPlane } from "../../../src/backend/model/index.js";
+import {
+  atticRidgeX,
+  atticRoofPitch,
+  atticRoofThickness,
+  coreD,
+  coreW,
+  extRightY,
+  frontT,
+  gutterOverhang,
+} from "../shared.js";
 
 const floor = mm(0);
 
@@ -29,9 +38,20 @@ export const front = roofPlane(
   },
 );
 
+// Past the rear eaves by the gutter overhang, but only beside the extension: over it, the slope
+// meets the extension roof, which an overhang would cut into.
+const rearOut = add(coreW, gutterOverhang);
+
 export const rear = roofPlane(
   "roof-attic-rear",
-  [pt(atticRidgeX, mm(0)), pt(coreW, mm(0)), pt(coreW, coreD), pt(atticRidgeX, coreD)],
+  [
+    pt(atticRidgeX, mm(0)),
+    pt(rearOut, mm(0)),
+    pt(rearOut, extRightY),
+    pt(coreW, extRightY),
+    pt(coreW, coreD),
+    pt(atticRidgeX, coreD),
+  ],
   {
     eaves: { start: pt(coreW, mm(0)), end: pt(coreW, coreD) },
     eavesHeight: floor,

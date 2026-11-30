@@ -135,7 +135,7 @@ describe("the Roof notch", () => {
     expect(param("roof")).toBe("1");
   }, 120_000);
 
-  it("frames an overhanging roof, drawn or not", async () => {
+  it("frames an overhanging roof when it is drawn, and not when it is hidden", async () => {
     const m = await elmsteadPair();
     const wide = structuredClone(m);
     const attic = wide.storeys.find((s) => s.id === "storey-attic")!;
@@ -156,9 +156,12 @@ describe("the Roof notch", () => {
       ]),
     ];
     await publish("test-roof-wide", wide);
-    // The roof is not drawn on the attic's notch, yet the top view frames its 50 m overhang: a smaller house.
-    const q = "view=top&style=plan&labels=0";
-    expect(samePixels(await viewOf("test-roof-wide", q), await viewOf(ROOFED, q))).toBe(false);
+    // On the Roof notch the top view frames the roof's 50 m overhang, so the house is drawn smaller.
+    const drawn = "view=top&style=plan&labels=0&roof=1";
+    expect(samePixels(await viewOf("test-roof-wide", drawn), await viewOf(ROOFED, drawn))).toBe(false);
+    // On the attic's notch the roof is hidden, and so is its overhang: the framing ignores it.
+    const hidden = "view=top&style=plan&labels=0&storeys=storey-attic";
+    expect(samePixels(await viewOf("test-roof-wide", hidden), await viewOf(BARE, hidden))).toBe(true);
   }, 120_000);
 });
 

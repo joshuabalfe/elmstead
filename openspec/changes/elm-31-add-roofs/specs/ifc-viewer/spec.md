@@ -47,8 +47,9 @@ Arrow Up SHALL show the next storey above the highest storey now shown, and Arro
 
 The viewer SHALL recognise roof planes through `STYLES.roof` and present them in their IFC colour in
 every style. The plan style SHALL NOT patch their tops. Roof planes SHALL belong to their roof's
-storey, and their outline points SHALL count towards the shown bounds whether or not they are drawn,
-so drawing or hiding a roof never moves the camera.
+storey. A drawn roof's outline points SHALL count towards the shown bounds, and a hidden roof's SHALL
+NOT, so a hidden roof's overhang never widens the frame. Choosing a notch SHALL NOT re-frame the
+camera.
 
 #### Scenario: Roof in 3D
 
@@ -62,8 +63,14 @@ so drawing or hiding a roof never moves the camera.
 
 #### Scenario: Overhang framed
 
-- **WHEN** a roof overhangs every wall of the shown storeys
+- **WHEN** a drawn roof overhangs every wall of the shown storeys
 - **THEN** the shown bounds include the overhang
+
+#### Scenario: Hidden overhang
+
+- **WHEN** a roof that overhangs its walls is not drawn, because the selection is on its storey's
+  notch
+- **THEN** the shown bounds, and so the top view's framing, are as if the roof were not there
 
 ### Requirement: Roof notch
 

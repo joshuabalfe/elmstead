@@ -43,7 +43,7 @@ import {
   stepRevision as nextRevision,
   type ModelGroup,
 } from "../lib/revisions.js";
-import { hasRoofs, isStoreyPrefix, ROOF_NOTCH, storeysLowestFirst } from "../lib/storeys.js";
+import { drawnRoofs, hasRoofs, isStoreyPrefix, ROOF_NOTCH, storeysLowestFirst } from "../lib/storeys.js";
 import { cameraForView, parseOrient, parseView, turnedTopFit } from "../lib/view.js";
 import type { ViewerStore } from "../state/store.js";
 
@@ -393,22 +393,27 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
 
   /** Bounding box of the shown storeys' plan geometry, so the walk pose centres on what is visible.
    * The compass asks for it on every camera update, so it is cached until the model, the selection
-   * or the fallback box changes. Callers only read it (getCenter/clone). */
+   * (the storeys and the Roof notch, which decide the drawn roofs) or the fallback box changes.
+   * Callers only read it (getCenter/clone). */
   let shownBoxCache: {
     model: BuildingModel | null;
     storeys: string[] | null;
+    roof: boolean;
     fallback: THREE.Box3;
     result: THREE.Box3;
   } | null = null;
   function shownBox(): THREE.Box3 {
     const c = shownBoxCache;
-    if (c && c.model === modelJson && c.storeys === shownStoreys && c.fallback === box) return c.result;
+    if (c && c.model === modelJson && c.storeys === shownStoreys && c.roof === viewState.roof && c.fallback === box)
+      return c.result;
     const result = computeShownBox();
-    shownBoxCache = { model: modelJson, storeys: shownStoreys, fallback: box, result };
+    shownBoxCache = { model: modelJson, storeys: shownStoreys, roof: viewState.roof, fallback: box, result };
     return result;
   }
   function computeShownBox(): THREE.Box3 {
     if (!modelJson) return box;
+    // Only drawn roofs: a hidden roof's overhang must not widen the frame.
+    const roofed = drawnRoofs(modelJson, isShown, viewState.roof);
     const pts = modelJson.storeys
       .filter((s) => isShown(s.id))
       .flatMap((s) => [
@@ -416,7 +421,7 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
         ...s.slabs.flatMap((sl) => sl.outline),
         ...s.rooms.flatMap((r) => r.outline),
         ...(s.railings ?? []).flatMap((r) => [r.start, r.end]),
-        ...(s.roofs ?? []).flatMap((r) => r.planes.flatMap((p) => p.outline)),
+        ...(roofed.has(s.id) ? (s.roofs ?? []).flatMap((r) => r.planes.flatMap((p) => p.outline)) : []),
       ]);
     if (!pts.length) return box;
     const xs = pts.map((p) => p.x);

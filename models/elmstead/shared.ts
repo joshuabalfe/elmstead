@@ -168,6 +168,12 @@ export const atticRoofPitch = {
 };
 /** Provisional roof build-up, square to the slope: rafters, sarking and slate. Awaits the owner's measurement. */
 export const atticRoofThickness = mm(200);
+/**
+ * How far a roof runs past its eaves, in plan, to carry the gutter: on the main roof's rear (where
+ * the extension does not meet it), the extension's rear and the bay's outer edges. Provisional; the
+ * slope continues past the eaves, so the underside drops below the wall top there.
+ */
+export const gutterOverhang = mm(150);
 export const atticFloor = {
   elevation: add(add(firstFloor.elevation, firstFloor.ceilingHeight), atticFloorStructure),
   ceilingHeight: atticRidgeHeight,
