@@ -42,7 +42,9 @@ describe("storey selection", () => {
       "test-hidden-storey",
       `view=se&snapshot=1&labels=0&style=ifc&camera=${camera}&storeys=storey-basement,storey-street,storey-ground,storey-main-half-landing,storey-first-floor,storey-attic-half-landing`,
     );
-    const absent = await viewOf("test-below-top", `view=se&snapshot=1&labels=0&style=ifc&camera=${camera}`);
+    // roof=0: without the attic, the attic half landing is the top notch and a snapshot would open on
+    // the Roof notch above it, drawing the extension roof that the attic's notch leaves undrawn.
+    const absent = await viewOf("test-below-top", `view=se&snapshot=1&labels=0&style=ifc&roof=0&camera=${camera}`);
     // Hiding a storey must be the same picture as a model that never had it: same pixels, every one
     // of them. The camera is pinned by the URL, so this proves geometry hiding but not hiding under
     // auto-framing (which drifts sub-pixel with the hidden storey's bounds); that is a known gap.

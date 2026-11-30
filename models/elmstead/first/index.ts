@@ -25,6 +25,7 @@
 import { mm, pt, type Polygon, type Storey } from "../../../src/backend/model/index.js";
 import { coreD, coreW, firstFloor, firstFloorStructure } from "../shared.js";
 import { openings } from "./openings.js";
+import { bayRoof } from "./roof.js";
 import { rooms } from "./rooms.js";
 import { stairs } from "./stair.js";
 import {
@@ -95,4 +96,5 @@ export const first: Storey = {
   slabs,
   rooms,
   stairs,
+  roofs: [bayRoof],
 };

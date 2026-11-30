@@ -489,12 +489,16 @@ describe("Elmstead's attic stair", () => {
     expect(Math.max(...half.slabs[0]!.outline.map((p) => p.x))).toBe(coreW);
   });
 
-  it("has a wall at the back of the half landing, up to the attic floor", () => {
+  it("has a wall at the back of the half landing, up to the extension roof's underside", () => {
     const back = half.walls.find((w) => w.id === "wall-attic-half-landing-back");
     expect(back).toBeDefined();
     expect([back!.start.x, back!.end.x]).toEqual([coreW, coreW]);
     expect([back!.start.y, back!.end.y]).toEqual([stairRightY, stairLeftY]);
-    expect(half.elevation + back!.height!).toBe(attic.elevation);
+    // It stops under the extension roof at its outer face, so it never pokes through the slope.
+    const plane = half.roofs![0]!.planes[0]!;
+    const outer = { x: back!.start.x + back!.thickness, y: back!.start.y };
+    expect(back!.height!).toBe(Math.round(undersideAt(plane, outer)));
+    expect(half.elevation + back!.height!).toBeLessThan(attic.elevation);
   });
 
   it("floors the reduced-height space behind the back wall, out to the extension walls", () => {

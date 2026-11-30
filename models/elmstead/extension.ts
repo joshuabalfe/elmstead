@@ -8,11 +8,13 @@
  * The ground floor keeps the walls below the main half landing (../ground/walls.ts) until the
  * basement half landing and the rear hall are planned.
  */
-import { mm, pt, sub, wall, type Mm, type Wall } from "../../src/backend/model/index.js";
+import { mm, pt, roof, roofPlane, sub, wall, type Mm, type Wall } from "../../src/backend/model/index.js";
 import {
   atticHalfLanding,
   atticRidgeHeight,
   atticRidgeX,
+  atticRoofPitch,
+  atticRoofThickness,
   coreD,
   coreW,
   extRearX,
@@ -44,11 +46,12 @@ export const mainHalfLandingWalls: Wall[] = [
   externalWall("wall-extension-right-main-half-landing", extRight, mainHeight),
 ];
 
-// The roof at a plan x, as a height above the attic half landing: the first-floor ceiling at coreW,
+// The roof's underside at a plan x, as a height above the attic half landing: the first-floor ceiling at coreW,
 // falling at the attic gable's pitch towards the extension's rear eaves.
 const roofPitch = atticRidgeHeight / atticRidgeX; // the attic gable's rise per mm
 const ceilingTop = firstFloor.elevation + firstFloor.ceilingHeight;
-const roofAt = (x: number): Mm => mm(Math.round(ceilingTop - roofPitch * (x - coreW) - atticHalfLanding.elevation));
+export const roofAt = (x: number): Mm =>
+  mm(Math.round(ceilingTop - roofPitch * (x - coreW) - atticHalfLanding.elevation));
 const eaves = roofAt(extRearX);
 
 /** The attic half landing's extension walls, tapering with the roof. */
@@ -74,3 +77,27 @@ export const atticHalfLandingWalls: Wall[] = [
     ],
   }),
 ];
+
+/**
+ * The extension roof: one plane over the extension, from its rear eaves (the rear wall's outer face,
+ * x = extRearX) up to the core's rear wall (x = coreW), at the attic gable's pitch. Its underside is
+ * the tapering walls' top edge above (`roofAt`), so it sits on them. Heights are relative to the
+ * attic half landing, the storey whose walls carry it; the thickness is the main roof's, provisional.
+ */
+export const extensionRoof = roof(
+  "roof-extension",
+  [
+    roofPlane(
+      "roof-extension-plane",
+      [pt(coreW, extRightY), pt(extRearX, extRightY), pt(extRearX, coreD), pt(coreW, coreD)],
+      {
+        // Along the rear eaves, so the slope rises to its left: back towards the house.
+        eaves: { start: pt(extRearX, extRightY), end: pt(extRearX, coreD) },
+        eavesHeight: eaves,
+        pitch: atticRoofPitch.front, // the gable's rise per run, which `roofAt` falls at
+        thickness: atticRoofThickness,
+      },
+    ),
+  ],
+  { name: "Extension roof" },
+);

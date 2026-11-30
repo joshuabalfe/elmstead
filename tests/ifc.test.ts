@@ -811,11 +811,13 @@ describe("elmstead external storey", () => {
     expect(await roundTripChecks(elmsteadModel, ifc)).toEqual([]);
   });
 
-  it("writes the attic roof as one IfcRoof over two IfcSlab ROOF planes, and round-trips their volumes", async () => {
+  it("writes the attic, extension and bay roofs as IfcRoof over IfcSlab ROOF planes, and round-trips their volumes", async () => {
     const ifc = await writeIfc(elmsteadModel, { fileName: "t.ifc" });
     const text = new TextDecoder().decode(ifc);
-    expect(text.match(/IFCROOF\(/g) ?? []).toHaveLength(1);
-    expect(text.match(/\.ROOF\.\);/g) ?? []).toHaveLength(2);
+    // The attic's gable (2 planes), the extension's lean-to (1) and the bay's hipped roof (3).
+    expect(text.match(/IFCROOF\(/g) ?? []).toHaveLength(3);
+    expect(text.match(/\.ROOF\.\);/g) ?? []).toHaveLength(6);
+    expect(text).toMatch(/IFCROOF\('[^']+',\$,'Extension roof',\$,\$,#\d+,\$,'roof-extension',\.SHED_ROOF\.\)/);
     const geom = await ifcGeometry(ifc);
     const attic = elmsteadModel.storeys.find((s) => s.id === "storey-attic")!;
     for (const p of attic.roofs![0]!.planes) {

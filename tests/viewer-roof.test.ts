@@ -31,10 +31,14 @@ const ROOFED = "test-roof";
 const BARE = "test-roof-none";
 const ROOF_NOTCH = "@roof";
 
+/**
+ * Elmstead, and Elmstead without its main (attic) roof. The bay's and the extension's roofs stay in
+ * both: they are under the attic's notch, so they are drawn alike whenever the attic is shown.
+ */
 async function elmsteadPair() {
   const m = await model("models/elmstead");
   const bare = structuredClone(m);
-  for (const s of bare.storeys) delete s.roofs;
+  delete bare.storeys.find((s) => s.id === "storey-attic")!.roofs;
   await publish(ROOFED, m);
   await publish(BARE, bare);
   return m;
@@ -119,8 +123,10 @@ describe("the Roof notch", () => {
   }, 180_000);
 
   it("is absent for a model with no roofs, and enables the slider for a single roofed storey", async () => {
-    await elmsteadPair();
-    await viewOf(BARE, Q);
+    const none = await model("models/elmstead");
+    for (const s of none.storeys) delete s.roofs;
+    await publish("test-roof-nothing", none);
+    await viewOf("test-roof-nothing", Q);
     expect(await notches()).not.toContain(ROOF_NOTCH);
     await publish("test-roof-single", withGableOver(parsed(cottage), "storey-ground"));
     await viewOf("test-roof-single", "view=sw&labels=0");
