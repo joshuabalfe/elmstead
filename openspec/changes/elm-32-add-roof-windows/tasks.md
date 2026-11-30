@@ -79,9 +79,9 @@
 
 ## 6. Viewer
 
-- [ ] 6.1 Add `roofPartIds` to `src/frontend/lib/storeys.ts`, and use it in `unitIndex`,
+- [x] 6.1 Add `roofPartIds` to `src/frontend/lib/storeys.ts`, and use it in `unitIndex`,
       `storey-motion.ts`'s `itemsOf` and `flyToChange`. Add unit tests in `tests/storeys.test.ts`.
-- [ ] 6.2 Add viewer tests in `tests/viewer-roof.test.ts`:
+- [x] 6.2 Add viewer tests in `tests/viewer-roof.test.ts`:
   - the roof window is hidden on the top storey's notch and shown on the Roof notch, in its glazing
     colour;
   - an added roof window is coloured in Diff;

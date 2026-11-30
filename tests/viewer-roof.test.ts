@@ -1,12 +1,12 @@
 /**
  * Roofs in the viewer: the Roof notch above the topmost storey, which roofs each notch draws, the
- * default selection, the arrow keys, an overhang in the framing, and Diff colouring that reaches a
- * roof's planes.
+ * default selection, the arrow keys, an overhang in the framing, Diff colouring that reaches a
+ * roof's planes, and roof windows, which go with their roof.
  */
 import { describe, expect, it } from "vitest";
 import cottage from "../models/examples/example-cottage/index.js";
 import twoStorey from "./fixtures/two-storey/index.js";
-import { mm, pt, roof, roofPlane } from "../src/backend/model/index.js";
+import { mm, pt, roof, roofPlane, roofWindow } from "../src/backend/model/index.js";
 import { BuildingModelSchema, type BuildingModel } from "../src/shared/schema/schema.js";
 import { withGableOver } from "./support/roof.js";
 import {
@@ -278,5 +278,47 @@ describe("roofs in Diff mode", () => {
       "roof-attic-front",
       "roof-attic-rear",
     ]);
+  }, 180_000);
+});
+
+describe("roof windows", () => {
+  const WINDOWED = "test-roof-window";
+  /** Elmstead with a 780 × 980 roof window in the attic's rear plane, 2 m along the eaves and 800 mm up. */
+  const withRoofWindow = (m: BuildingModel): BuildingModel => {
+    const out = structuredClone(m);
+    const attic = out.storeys.find((s) => s.id === "storey-attic")!;
+    const rear = attic.roofs![0]!.planes.find((p) => p.id === "roof-attic-rear")!;
+    attic.openings.push(
+      roofWindow("roof-window-attic", rear, { alongEaves: mm(2000), upSlope: mm(800) }, undefined, {
+        width: mm(780),
+        height: mm(980),
+      }),
+    );
+    return out;
+  };
+  // From behind and above, so the rear slope faces the camera.
+  const REAR = "view=ne&labels=0&style=ifc";
+
+  it("hides a roof window with its roof, and draws it on the Roof notch", async () => {
+    const m = await elmsteadPair();
+    await publish(WINDOWED, withRoofWindow(m));
+    // On the attic's notch neither the roof nor its window is drawn.
+    expect(samePixels(await viewOf(WINDOWED, REAR), await viewOf(ROOFED, REAR))).toBe(true);
+    // On the Roof notch the window shows in the rear slope.
+    const roofed = `${REAR}&roof=1`;
+    expect(samePixels(await viewOf(WINDOWED, roofed), await viewOf(ROOFED, roofed))).toBe(false);
+  }, 180_000);
+
+  it("colours an added roof window in Diff, and flies to it on the Roof notch", async () => {
+    const m = await elmsteadPair();
+    await publish(`${ROOFED}@roof-window`, withRoofWindow(m));
+    await viewOf(`${ROOFED}@roof-window`, `${REAR}&diff=1`);
+    await page.waitForFunction(() => (window.__elmsteadOutlines?.added ?? 0) > 0, null, { timeout: 60_000 });
+    expect(await page.evaluate(() => window.__elmsteadDiff?.added)).toEqual(["roof-window-attic"]);
+    expect(await selected()).toBe("storey-attic");
+    const before = await page.evaluate(() => window.__elmsteadViewChanges ?? 0);
+    await page.click('#changes button[data-id="roof-window-attic"]');
+    await page.waitForFunction((n: number) => (window.__elmsteadViewChanges ?? 0) > n, before, { timeout: 60_000 });
+    expect(await selected()).toBe(ROOF_NOTCH);
   }, 180_000);
 });

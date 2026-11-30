@@ -2,7 +2,7 @@
 import { furnishingGeometry } from "../../shared/geometry/furnishing.js";
 import { planeTop } from "../../shared/geometry/roof.js";
 import { wallHeight } from "../../shared/geometry/wall.js";
-import { isWallOpening } from "../../shared/schema/openings.js";
+import { isRoofWindow, isWallOpening } from "../../shared/schema/openings.js";
 import type { Storey } from "../../shared/schema/schema.js";
 
 /** The model's storeys, lowest first: the selector's order and a cumulative choice's order. */
@@ -76,10 +76,20 @@ export function roofsShown(
  */
 export const roofUnit = (storey: string): string => `roof:${storey}`;
 
-/** Each element id's unit: its storey, or `roof:<storey>` for a roof plane. */
+/** The ids that show and hide with their storey's roofs: every roof plane, and every roof window. */
+export function roofPartIds(model: { storeys: readonly Storey[] }): Set<string> {
+  return new Set(
+    model.storeys.flatMap((s) => [
+      ...(s.roofs ?? []).flatMap((r) => r.planes.map((p) => p.id)),
+      ...s.openings.filter(isRoofWindow).map((w) => w.id),
+    ]),
+  );
+}
+
+/** Each element id's unit: its storey, or `roof:<storey>` for a roof plane or roof window. */
 export function unitIndex(model: { storeys: readonly Storey[] }, storeyOf: Map<string, string>): Map<string, string> {
-  const planes = new Set(model.storeys.flatMap((s) => (s.roofs ?? []).flatMap((r) => r.planes.map((p) => p.id))));
-  return new Map([...storeyOf].map(([id, storey]) => [id, planes.has(id) ? roofUnit(storey) : storey]));
+  const parts = roofPartIds(model);
+  return new Map([...storeyOf].map(([id, storey]) => [id, parts.has(id) ? roofUnit(storey) : storey]));
 }
 
 /** Whether a unit is shown: a storey by the selection, a storey's roofs by `roofsShown`. */
