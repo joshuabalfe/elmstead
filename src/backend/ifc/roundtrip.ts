@@ -8,6 +8,7 @@ import { ifcApi } from "./api.js";
 import { doorDivision } from "../../shared/geometry/door.js";
 import { revealSplay } from "../../shared/geometry/opening.js";
 import { area as polygonArea } from "../../shared/geometry/polygon.js";
+import { planeVolume } from "../../shared/geometry/roof.js";
 import { railingGeometry } from "../../shared/geometry/railing.js";
 import { flightProfileArea, stairLevels, winderFan } from "../../shared/geometry/stair.js";
 import { wallSideArea } from "../../shared/geometry/wall.js";
@@ -180,6 +181,8 @@ export function expectedVolumes(model: BuildingModel): ExpectedVolume[] {
     ...openingVolumes(model, s),
     ...stairVolumes(model, s),
     ...(s.railings ?? []).map((r) => ({ id: r.id, volume: railingGeometry(r).volume, what: "railing" })),
+    // The IfcRoof container has no body: its geometry is counted once, through its planes.
+    ...(s.roofs ?? []).flatMap((r) => r.planes.map((p) => ({ id: p.id, volume: planeVolume(p), what: "roof plane" }))),
   ]);
 }
 

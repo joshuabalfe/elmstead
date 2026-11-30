@@ -18,5 +18,8 @@ export const STYLES = {
   stair: { rgb: [0.36, 0.54, 0.33], transparency: 0 },
   // Railing posts and rails. Dark slate, clear of every other entry so styleOf recognises it.
   railing: { rgb: [0.2901960784, 0.3176470588, 0.3529411765], transparency: 0 },
+  // Roof planes. Tile red, clear of every other entry (the nearest is `door`) so styleOf recognises
+  // a roof as itself and the plan style neither paints its tops charcoal nor discards them.
+  roof: { rgb: [0.62, 0.3, 0.22], transparency: 0 },
 } as const;
 export type StyleName = keyof typeof STYLES;

@@ -66,7 +66,7 @@
 
 ## 3. IFC export and verification
 
-- [ ] 3.1 Add `STYLES.roof` to `src/shared/ifc/styles.ts`, at least 0.02 in RGB distance from every
+- [x] 3.1 Add `STYLES.roof` to `src/shared/ifc/styles.ts`, at least 0.02 in RGB distance from every
       other entry. Extend the style-distinctness test.
 - [ ] 3.2 Update `src/backend/ifc/writer.ts`:
   - write each roof as an `IfcRoof` contained in its storey, with `Tag` and `Name`, no
@@ -86,10 +86,10 @@
   - the solid's axes, extrusion direction and depth. A volume-only test cannot catch a solid
     extruded square to the slope, so this needs its own assertion.
 
-- [ ] 3.3 Add the roof-plane volumes to `roundTripChecks` in `src/backend/ifc/roundtrip.ts`,
+- [x] 3.3 Add the roof-plane volumes to `roundTripChecks` in `src/backend/ifc/roundtrip.ts`,
       computed with `roof.ts`. Add round-trip tests for a pitched gable and a flat plane, and verify
       `npx vitest run tests/ifc.test.ts` passes.
-- [ ] 3.4 Build `models/examples/example-cottage` before and after the change,
+- [x] 3.4 Build `models/examples/example-cottage` before and after the change,
       and diff the IFC bytes to confirm that a model without roofs is byte-identical.
 
 ## 4. Plans and viewer

@@ -7,10 +7,11 @@ import cottage from "../models/examples/example-cottage/index.js";
 import elmstead from "../models/elmstead/index.js";
 import twoStorey from "./fixtures/two-storey/index.js";
 import winderStair from "./fixtures/winder-stair/index.js";
-import { m, mm, pt, railing, wall as makeWall } from "../src/backend/model/index.js";
+import { deg, m, mm, pt, railing, roof, roofPlane, wall as makeWall } from "../src/backend/model/index.js";
 import { ifcGuid } from "../src/backend/ifc/guid.js";
 import { STYLES } from "../src/shared/ifc/styles.js";
 import { railingGeometry } from "../src/shared/geometry/railing.js";
+import { planeVolume, verticalDepth } from "../src/shared/geometry/roof.js";
 import { ifcGeometry, roundTripChecks } from "../src/backend/ifc/roundtrip.js";
 import { validateIfc } from "../src/backend/ifc/validate.js";
 import { writeIfc } from "../src/backend/ifc/writer.js";
@@ -49,6 +50,16 @@ describe("IFC writer", () => {
     for (const [name, { rgb }] of Object.entries(STYLES)) {
       if (name === "ground") continue;
       const d = Math.hypot(...rgb.map((c, i) => toLinear(c) - ground[i]!));
+      expect(d, name).toBeGreaterThanOrEqual(0.02);
+    }
+  });
+
+  it("keeps the roof colour far enough from every other style for the viewer to recognise it", () => {
+    const toLinear = (c: number) => (c < 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+    const roof = STYLES.roof.rgb.map(toLinear);
+    for (const [name, { rgb }] of Object.entries(STYLES)) {
+      if (name === "roof") continue;
+      const d = Math.hypot(...rgb.map((c, i) => toLinear(c) - roof[i]!));
       expect(d, name).toBeGreaterThanOrEqual(0.02);
     }
   });
@@ -589,12 +600,183 @@ describe("a railing in IFC", () => {
   });
 });
 
+/** A cottage with roofs on its ground storey: a gable, a mono-pitch and a flat roof, side by side. */
+export const roofedCottage = (): BuildingModel => {
+  const base = BuildingModelSchema.parse(JSON.parse(JSON.stringify(cottage)));
+  const rect = (x0: number, x1: number, y0: number, y1: number) => [
+    pt(mm(x0), mm(y0)),
+    pt(mm(x1), mm(y0)),
+    pt(mm(x1), mm(y1)),
+    pt(mm(x0), mm(y1)),
+  ];
+  const pitch = deg(35);
+  base.storeys[0]!.roofs = [
+    roof("roof-gable", [
+      roofPlane("roof-gable-front", rect(0, 4000, 0, 6000), {
+        eaves: { start: pt(mm(0), mm(6000)), end: pt(mm(0), mm(0)) },
+        eavesHeight: mm(2500),
+        pitch,
+        thickness: mm(200),
+      }),
+      roofPlane("roof-gable-rear", rect(4000, 8000, 0, 6000), {
+        eaves: { start: pt(mm(8000), mm(0)), end: pt(mm(8000), mm(6000)) },
+        eavesHeight: mm(2500),
+        pitch,
+        thickness: mm(200),
+      }),
+    ]),
+    roof("roof-mono", [
+      roofPlane("roof-mono-plane", rect(9000, 12000, 0, 3000), {
+        eaves: { start: pt(mm(9000), mm(0)), end: pt(mm(12000), mm(0)) },
+        eavesHeight: mm(2400),
+        pitch: deg(15),
+        thickness: mm(150),
+      }),
+    ]),
+    roof("roof-flat", [
+      roofPlane("roof-flat-plane", rect(9000, 12000, 4000, 6000), {
+        eaves: { start: pt(mm(9000), mm(4000)), end: pt(mm(12000), mm(4000)) },
+        eavesHeight: mm(2700),
+        pitch: deg(0),
+        thickness: mm(200),
+      }),
+    ]),
+  ];
+  return base;
+};
+
+describe("a roof in IFC", () => {
+  const roofModel = roofedCottage();
+  const write = (m: BuildingModel) => writeIfc(m, { fileName: "roof.ifc" });
+  const enumValue = (v: unknown) => (typeof v === "string" ? v : ((v as { value?: string } | null)?.value ?? null));
+  const num = (v: { value?: number } | number) => (typeof v === "number" ? v : v.value!);
+
+  async function open<T>(ifc: Uint8Array, read: (api: WebIFC.IfcAPI, id: number) => T): Promise<T> {
+    const api = new WebIFC.IfcAPI();
+    await api.Init();
+    const id = api.OpenModel(ifc);
+    try {
+      return read(api, id);
+    } finally {
+      api.CloseModel(id);
+    }
+  }
+
+  it("writes each roof as a bodiless IfcRoof with its planes as aggregated IfcSlab ROOF", async () => {
+    const ifc = await write(roofModel);
+    const got = await open(ifc, (api, id) => {
+      const roofs = ids(api, id, WebIFC.IFCROOF).map((e) => api.GetLine(id, e));
+      const slabs = ids(api, id, WebIFC.IFCSLAB).map((e) => api.GetLine(id, e));
+      const aggregates = ids(api, id, WebIFC.IFCRELAGGREGATES).map((e) => api.GetLine(id, e));
+      const tagOf = (h: { value: number }) => api.GetLine(id, h.value).Tag?.value as string | undefined;
+      return {
+        roofs: roofs.map((r) => ({
+          tag: r.Tag.value,
+          name: r.Name.value,
+          type: enumValue(r.PredefinedType),
+          body: r.Representation,
+        })),
+        planes: slabs
+          .filter((s) => enumValue(s.PredefinedType) === "ROOF")
+          .map((s) => ({ tag: s.Tag.value, name: s.Name.value })),
+        parts: aggregates
+          .filter((a) => tagOf(a.RelatingObject)?.startsWith("roof-"))
+          .map((a) => [tagOf(a.RelatingObject), a.RelatedObjects.map(tagOf)]),
+      };
+    });
+    expect(got.roofs).toEqual([
+      { tag: "roof-gable", name: "roof-gable", type: "NOTDEFINED", body: null },
+      { tag: "roof-mono", name: "roof-mono", type: "SHED_ROOF", body: null },
+      { tag: "roof-flat", name: "roof-flat", type: "FLAT_ROOF", body: null },
+    ]);
+    expect(got.planes.map((p) => p.tag)).toEqual([
+      "roof-gable-front",
+      "roof-gable-rear",
+      "roof-mono-plane",
+      "roof-flat-plane",
+    ]);
+    expect(got.planes.every((p) => p.name === p.tag)).toBe(true);
+    expect(got.parts).toEqual([
+      ["roof-gable", ["roof-gable-front", "roof-gable-rear"]],
+      ["roof-mono", ["roof-mono-plane"]],
+      ["roof-flat", ["roof-flat-plane"]],
+    ]);
+  });
+
+  it("styles every plane with the roof colour", async () => {
+    const text = new TextDecoder().decode(await write(roofModel));
+    const style = /#(\d+)=IFCSURFACESTYLE\('roof'/.exec(text)![1];
+    const styled = text.match(new RegExp(`IFCSTYLEDITEM\\(#\\d+,\\(#${style}\\)`, "g")) ?? [];
+    expect(styled).toHaveLength(4);
+  });
+
+  it("places a plane in its underside and extrudes it along global +Z, not square to the slope", async () => {
+    // Eaves along +y at x = 8000, so uphill is −x: X along +y, Z leaning downhill (+x), up 35° from vertical.
+    const plane = roofModel.storeys[0]!.roofs![0]!.planes[1]!;
+    const got = await open(await write(roofModel), (api, id) => {
+      const slab = ids(api, id, WebIFC.IFCSLAB)
+        .map((e) => api.GetLine(id, e))
+        .find((s) => s.Tag.value === "roof-gable-rear")!;
+      const at = api.GetLine(id, api.GetLine(id, slab.ObjectPlacement.value).RelativePlacement.value);
+      const shape = api.GetLine(id, slab.Representation.value);
+      const body = api.GetLine(id, shape.Representations[0].value);
+      const solid = api.GetLine(id, body.Items[0].value);
+      const ratios = (h: { value: number }) => api.GetLine(id, h.value).DirectionRatios.map(num);
+      return {
+        origin: api.GetLine(id, at.Location.value).Coordinates.map(num),
+        axis: ratios(at.Axis),
+        ref: ratios(at.RefDirection),
+        direction: ratios(solid.ExtrudedDirection),
+        depth: num(solid.Depth),
+      };
+    });
+    const r = (35 * Math.PI) / 180;
+    expect(got.origin).toEqual([8000, 0, 2500]);
+    expect(got.ref[0]).toBeCloseTo(0, 9);
+    expect(got.ref[1]).toBeCloseTo(1, 9);
+    expect(got.axis[0]).toBeCloseTo(Math.sin(r), 9);
+    expect(got.axis[2]).toBeCloseTo(Math.cos(r), 9);
+    // Global +Z in the frame: (0, sin, cos), so the edges are plumb; a square extrusion would be (0, 0, 1).
+    expect(got.direction[0]).toBeCloseTo(0, 9);
+    expect(got.direction[1]).toBeCloseTo(Math.sin(r), 9);
+    expect(got.direction[2]).toBeCloseTo(Math.cos(r), 9);
+    expect(got.depth).toBeCloseTo(verticalDepth(plane), 6);
+    expect(got.depth).toBeCloseTo(200 / Math.cos(r), 6);
+  });
+
+  it("matches every plane's volume in the round-trip, and keeps the edges plumb", async () => {
+    const ifc = await write(roofModel);
+    expect(await roundTripChecks(roofModel, ifc)).toEqual([]);
+    const geom = await ifcGeometry(ifc);
+    for (const p of roofModel.storeys[0]!.roofs!.flatMap((r) => r.planes))
+      expect(geom.get(p.id)!.volume / 1e9, p.id).toBeCloseTo(planeVolume(p) / 1e9, 6);
+    expect(geom.has("roof-gable")).toBe(false); // the container has no body
+  });
+
+  it("reports a plane whose IFC volume differs from the model", async () => {
+    const ifc = await write(roofModel);
+    const thicker = structuredClone(roofModel);
+    thicker.storeys[0]!.roofs![0]!.planes[0]!.thickness = mm(300);
+    const issues = await roundTripChecks(thicker, ifc);
+    expect(issues.map((i) => i.id)).toEqual(["roof-gable-front"]);
+    expect(issues[0]!.message).toMatch(/roof plane volume/);
+  });
+});
+
 describe("IfcOpenShell validator", () => {
   const dir = mkdtempSync(join(tmpdir(), "elmstead-"));
 
   it("passes the cottage with no errors or warnings", async () => {
     const path = join(dir, "ok.ifc");
     writeFileSync(path, await writeIfc(model, { fileName: "ok.ifc" }));
+    const v = await validateIfc(path);
+    expect(v.issues).toEqual([]);
+    expect([v.errors, v.warnings]).toEqual([0, 0]);
+  }, 60_000);
+
+  it("passes roofs (an oblique extrusion, IfcRoof and IfcSlab ROOF) with no errors or warnings", async () => {
+    const path = join(dir, "roofs.ifc");
+    writeFileSync(path, await writeIfc(roofedCottage(), { fileName: "roofs.ifc" }));
     const v = await validateIfc(path);
     expect(v.issues).toEqual([]);
     expect([v.errors, v.warnings]).toEqual([0, 0]);

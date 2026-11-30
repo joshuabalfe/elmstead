@@ -9,6 +9,7 @@ import * as WebIFC from "web-ifc";
 import { doorDivision } from "../../shared/geometry/door.js";
 import { isSplayed, openingProfile } from "../../shared/geometry/opening.js";
 import { POST_SIZE, RAIL_DEPTH, RAIL_WIDTH, railingGeometry } from "../../shared/geometry/railing.js";
+import { extrusionDirection, planeFrame, profileOutline, verticalDepth } from "../../shared/geometry/roof.js";
 import {
   flightDirection,
   flightProfile,
@@ -29,6 +30,8 @@ import type {
   DoorComponent,
   Opening,
   Railing,
+  Roof,
+  RoofPlane,
   Room,
   Slab,
   Stair,
@@ -386,6 +389,7 @@ class Writer {
       contained.push(this.stair(stair, placement, to - s.elevation));
     }
     for (const railing of s.railings ?? []) contained.push(this.railing(railing, placement));
+    for (const roof of s.roofs ?? []) contained.push(this.roof(roof, placement));
 
     if (contained.length) {
       this.write(
@@ -846,6 +850,71 @@ class Writer {
         new IFC4.IfcProductDefinitionShape(null, null, [this.body(profile, l.thickness, "stair")]),
         ident(l.id),
         IFC4.IfcSlabTypeEnum.LANDING,
+      ),
+    );
+  }
+
+  /**
+   * A roof: an IfcRoof container in the storey, with each plane an IfcSlab ROOF aggregated under it.
+   * The container carries no body, so the roof's geometry is counted once, through its planes. Telling
+   * a gable from a hipped roof is not attempted: two or more pitched planes are NOTDEFINED.
+   */
+  private roof(r: Roof, parent: InstanceType<typeof IFC4.IfcLocalPlacement>) {
+    const placement = this.placement(parent, 0, 0, 0);
+    const pitched = r.planes.filter((p) => p.pitch > 0).length;
+    const shape =
+      pitched === 0
+        ? IFC4.IfcRoofTypeEnum.FLAT_ROOF
+        : pitched === 1 && r.planes.length === 1
+          ? IFC4.IfcRoofTypeEnum.SHED_ROOF
+          : IFC4.IfcRoofTypeEnum.NOTDEFINED;
+    const roof = this.write(
+      new IFC4.IfcRoof(guid(r.id), null, label(r.name ?? r.id), null, null, placement, null, ident(r.id), shape),
+    );
+    const planes = r.planes.map((p) => this.roofPlane(p, placement));
+    this.write(new IFC4.IfcRelAggregates(guid(`${r.id}#aggregates`), null, null, null, roof, planes));
+    return roof;
+  }
+
+  /**
+   * A roof plane: placed in its underside, with local X along the eaves, Y up the slope and Z the
+   * upward normal. Its profile is the outline's true shape in that plane, extruded along global +Z
+   * (oblique in the local frame) by thickness / cos(pitch), so its edges are plumb and planes sharing
+   * an edge share a vertical face (see src/shared/geometry/roof.ts).
+   */
+  private roofPlane(p: RoofPlane, parent: InstanceType<typeof IFC4.IfcLocalPlacement>) {
+    const f = planeFrame(p);
+    const dir = (d: { x: number; y: number; z: number }) =>
+      new IFC4.IfcDirection([real(round9(d.x)), real(round9(d.y)), real(round9(d.z))]);
+    const axis = new IFC4.IfcAxis2Placement3D(
+      this.pt3(round9(f.origin.x), round9(f.origin.y), round9(f.origin.z)),
+      dir(f.z),
+      dir(f.x),
+    );
+    const profile = new IFC4.IfcArbitraryClosedProfileDef(
+      IFC4.IfcProfileTypeEnum.AREA,
+      null,
+      this.closedPolyline(profileOutline(p).map((q) => v(round9(q.x), round9(q.y)))),
+    );
+    const solid = new IFC4.IfcExtrudedAreaSolid(
+      profile,
+      null,
+      dir(extrusionDirection(p)),
+      posLen(round9(verticalDepth(p))),
+    );
+    this.write(new IFC4.IfcStyledItem(solid, [this.surfaceStyle("roof")], null));
+    const body = new IFC4.IfcShapeRepresentation(this.bodyCtx, label("Body"), label("SweptSolid"), [solid]);
+    return this.write(
+      new IFC4.IfcSlab(
+        guid(p.id),
+        null,
+        label(p.id),
+        null,
+        null,
+        new IFC4.IfcLocalPlacement(parent, axis),
+        new IFC4.IfcProductDefinitionShape(null, null, [body]),
+        ident(p.id),
+        IFC4.IfcSlabTypeEnum.ROOF,
       ),
     );
   }
