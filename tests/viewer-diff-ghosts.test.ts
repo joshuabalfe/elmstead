@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 import {
   COTTAGE,
+  NESTED,
   ELM,
   NOBASE,
   REV,
@@ -80,6 +81,20 @@ describe("Removed elements", () => {
     expect(count(await pixels(), greenish).n).toBeGreaterThan(2000);
     expect(await page.evaluate(() => window.__elmsteadGhosts)).toEqual([]);
     expect(await page.textContent("#status")).toContain(`removed elements need ${NOBASE} built`);
+  }, 120_000);
+});
+
+describe("Removed elements of a nested revision", () => {
+  it("are ghosts drawn from the parent, which added them", async () => {
+    await open(`model=${encodeURIComponent(`${NESTED}@extension@no-slab`)}&view=se&diff=1`);
+    expect(await page.evaluate(() => window.__elmsteadGhosts)).toEqual(["slab-lean-to"]);
+  }, 120_000);
+
+  it("still colour the rest when the parent's IFC is missing, with a note naming the parent", async () => {
+    await open(`model=${encodeURIComponent(`${NESTED}@noifc@no-slab`)}&view=se&diff=1`);
+    expect(await page.evaluate(() => window.__elmsteadDiff?.removed)).toEqual(["slab-lean-to"]);
+    expect(await page.evaluate(() => window.__elmsteadGhosts)).toEqual([]);
+    expect(await page.textContent("#status")).toContain(`removed elements need ${NESTED}@noifc built`);
   }, 120_000);
 });
 

@@ -9,13 +9,19 @@ const stripExt = (path: string): string => basename(path).replace(/\.[cm]?[jt]s$
 export const entryPoint = (path: string): string =>
   existsSync(path) && statSync(path).isDirectory() ? join(path, "index.ts") : path;
 
-/** A revision's path, split into its base model and its own name. */
+/** A revision's path, split into its base, its model and its name. */
 export interface RevisionPath {
-  /** The base model's folder, relative to the working directory. */
+  /**
+   * The base's folder, relative to the working directory: the model's, or for a nested revision
+   * its parent folder revision's.
+   */
   basePath: string;
-  /** The base model's name, its folder name. */
+  /** The model's name, its folder name. */
   model: string;
-  /** The revision's name, its file or folder name. */
+  /**
+   * The revision's name, its file or folder name. A nested revision's is every revision's name from
+   * the top down, joined by `@`: `rear-extension@roof-terrace`.
+   */
   revision: string;
 }
 
@@ -23,7 +29,8 @@ const isModule = (path: string): boolean => /\.[cm]?[jt]s$/.test(path);
 
 /**
  * The revision a path names, or undefined for a model: `<folder>/revisions/<r>.ts`,
- * `<folder>/revisions/<r>/` or `<folder>/revisions/<r>/index.ts`, where `<folder>` is a folder model.
+ * `<folder>/revisions/<r>/` or `<folder>/revisions/<r>/index.ts`, where `<folder>` is a folder model
+ * or, for a nested revision, a folder revision.
  */
 export function revisionOf(path: string): RevisionPath | undefined {
   const abs = resolve(path);
@@ -36,17 +43,20 @@ export function revisionOf(path: string): RevisionPath | undefined {
   // A folder revision has an index.ts; a folder under revisions/ without one holds helpers.
   const asFolder = !isModule(abs) || entry !== abs;
   if (asFolder && !existsSync(join(entry, "index.ts"))) return undefined;
+  const own = asFolder ? basename(entry) : stripExt(abs);
+  // A base that is itself a revision makes this one nested: carry its model and name.
+  const parent = revisionOf(base);
   return {
     basePath: relative(process.cwd(), base) || ".",
-    model: basename(base),
-    revision: asFolder ? basename(entry) : stripExt(abs),
+    model: parent ? parent.model : basename(base),
+    revision: parent ? `${parent.revision}@${own}` : own,
   };
 }
 
 /**
  * Output name for a model: the file name without extension, or the folder name for a
  * multi-file model (`models/elmstead/index.ts` or just `models/elmstead`). A revision is named
- * `<model>@<revision>`.
+ * `<model>@<revision>`, and a nested revision `<model>@<revision>@<nested>`.
  */
 export function modelName(path: string): string {
   const rev = revisionOf(path);

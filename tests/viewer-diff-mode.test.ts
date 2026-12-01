@@ -8,6 +8,7 @@
 import { describe, expect, it } from "vitest";
 import {
   COTTAGE,
+  NESTED,
   REV,
   TWO,
   addedFloor,
@@ -202,4 +203,20 @@ describe("Changes panel", () => {
     await viewChange(() => page.click('#changes li button[data-id="wall-lean-to-north"]'));
     expect(count(await pixels(), greenish).n).toBeGreaterThan(before * 2);
   }, 120_000);
+});
+
+describe("Diff of a nested revision", () => {
+  it("compares it with its parent, so only its own step is coloured, and the tooltip says so", async () => {
+    await open(`model=${encodeURIComponent(`${NESTED}@extension@no-slab`)}&view=se&diff=1`);
+    expect(await page.evaluate(() => window.__elmsteadDiff)).toEqual({
+      added: [],
+      changed: [],
+      removed: ["slab-lean-to"],
+    });
+    // Nothing the extension added is coloured green: the parent is the base.
+    expect(count(await pixels(), greenish).n).toBe(0);
+    expect(await page.getAttribute("label:has(#diff) .nav-switch-label", "title")).toContain("against extension");
+    await open(`model=${encodeURIComponent(`${NESTED}@extension`)}&view=se&diff=1`);
+    expect(await page.getAttribute("label:has(#diff) .nav-switch-label", "title")).toContain("against Existing");
+  }, 180_000);
 });

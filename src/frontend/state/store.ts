@@ -7,6 +7,15 @@ export interface ModelOption {
   disabled?: boolean;
 }
 
+/**
+ * A row of the revision tree: `value` is the revision's full name below the model ("" for
+ * Existing), `text` its own name, and `children` its nested revisions (for Existing, the top-level
+ * revisions). A disabled row is not built.
+ */
+export interface RevisionOption extends ModelOption {
+  children: RevisionOption[];
+}
+
 export interface StoreyOption {
   value: string;
   text: string;
@@ -56,8 +65,8 @@ export interface ViewerState {
   models: string[];
   /** The chosen base model. */
   model: string;
-  /** The shown model's states, Existing first, for the revision tree. */
-  revisions: ModelOption[];
+  /** The shown model's revision tree: an Existing row, with the revisions nested beneath it. */
+  revisions: RevisionOption[];
   /** The shown revision, or null for Existing. */
   revision: string | null;
   /** True when the model has no revisions, so the revision shortcut is ignored. */

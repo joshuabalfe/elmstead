@@ -24,6 +24,11 @@ beforeAll(() => {
   file(at("elmstead", "revisions", "folder-revision", "index.ts"));
   file(at("elmstead", "revisions", "folder-revision", "walls.ts"));
   file(at("elmstead", "revisions", "shared", "helper.ts"));
+  file(at("elmstead", "revisions", "folder-revision", "revisions", "nested.ts"));
+  file(at("elmstead", "revisions", "folder-revision", "revisions", "nested.constraints.ts"));
+  file(at("elmstead", "revisions", "folder-revision", "revisions", "nested-folder", "index.ts"));
+  file(at("elmstead", "revisions", "folder-revision", "revisions", "nested-folder", "walls.ts"));
+  file(at("elmstead", "revisions", "folder-revision", "revisions", "shared", "helper.ts"));
   file(at("examples", "example-cottage", "index.ts"));
   file(at("examples", "example-cottage", "revisions", "lean-to.ts"));
   file(at("examples", "single.ts"));
@@ -37,6 +42,19 @@ beforeAll(() => {
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 describe("targetFor", () => {
+  it("maps a nested revision's files to that revision, not its parent", () => {
+    const parent = at("elmstead", "revisions", "folder-revision");
+    const nested = (...parts: string[]) => join(parent, "revisions", ...parts);
+    expect(targetFor(root, nested("nested.ts"))).toBe(nested("nested.ts"));
+    expect(targetFor(root, nested("nested.constraints.ts"))).toBe(nested("nested.ts"));
+    expect(targetFor(root, nested("nested-folder", "walls.ts"))).toBe(nested("nested-folder"));
+    expect(targetFor(root, nested("nested-folder", "index.ts"))).toBe(nested("nested-folder"));
+    expect(targetFor(root, nested("shared", "helper.ts"))).toBeUndefined();
+    // A parent's own files rebuild the parent only: no cascade to its nested revisions.
+    expect(targetFor(root, join(parent, "walls.ts"))).toBe(parent);
+    expect(targetFor(root, join(parent, "index.ts"))).toBe(parent);
+  });
+
   it("maps a folder model's files to the highest root, not a nested storey folder", () => {
     expect(targetFor(root, at("elmstead", "ground", "walls.ts"))).toBe(at("elmstead"));
     expect(targetFor(root, at("elmstead", "ground", "index.ts"))).toBe(at("elmstead"));
@@ -108,6 +126,19 @@ describe("scopeFor", () => {
       roots: [at("elmstead", "revisions")],
       targets: new Set([at("elmstead", "revisions", "rear-extension.ts")]),
     });
+  });
+
+  it("watches a nested revision, and a parent revision whose changes map to its nested revisions", () => {
+    const parent = at("elmstead", "revisions", "folder-revision");
+    const nested = (...parts: string[]) => join(parent, "revisions", ...parts);
+    expect(scopeFor(root, nested("nested-folder"))).toEqual({ roots: [nested("nested-folder")], targets: null });
+    expect(scopeFor(root, nested("nested.ts"))).toEqual({
+      roots: [join(parent, "revisions")],
+      targets: new Set([nested("nested.ts")]),
+    });
+    // Watching the parent watches everything beneath it; each change builds the revision it belongs to.
+    expect(scopeFor(root, parent)).toEqual({ roots: [parent], targets: null });
+    expect(targetFor(root, nested("nested.ts"))).not.toBe(parent);
   });
 
   it("watches a single-file model through its directory, filtered to that model", () => {

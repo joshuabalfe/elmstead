@@ -137,3 +137,67 @@ describe("CLI revisions", () => {
     expect(run(["check", "models/examples/example-cottage"]).stdout).not.toContain("diff    ");
   }, 240_000);
 });
+
+describe("CLI nested revisions", () => {
+  const leanTo = "tests/fixtures/revised/revisions/lean-to";
+
+  it("builds a nested revision under <model>@<parent>@<revision>, diffed against its parent", () => {
+    const r = run(["build", `${leanTo}/revisions/bench.ts`]);
+    expect(r.status, output(r)).toBe(0);
+    expect(r.files).toContain("revised@lean-to@bench.building.json");
+    expect(r.files).toContain("revised@lean-to@bench.ifc");
+    expect(r.files).toContain("revised@lean-to@bench.diff.json");
+    expect(r.files.filter((f) => !f.startsWith("revised@lean-to@bench."))).toEqual([]);
+    const diff = JSON.parse(readFileSync(join(r.out, "revised@lean-to@bench.diff.json"), "utf8")) as {
+      base: string;
+      revision: string;
+      added: { id: string }[];
+      removed: unknown[];
+      changed: unknown[];
+    };
+    expect(diff.base).toBe("revised@lean-to");
+    expect(diff.revision).toBe("revised@lean-to@bench");
+    expect(diff.added.map((e) => e.id)).toEqual(["bench-lean-to"]);
+    expect([diff.removed, diff.changed]).toEqual([[], []]);
+    expect(r.stdout).toContain("diff    revised@lean-to@bench: 1 added, 0 changed, 0 removed\n");
+    // Nothing between it and the model has a constraints file, so the model's apply.
+    expect(r.stdout).toContain("constr  tests/fixtures/revised/constraints.ts: 6 of 6 met\n");
+  }, 120_000);
+
+  it("leaves a parent's nested revisions' outputs alone when the parent is built", () => {
+    const r = run(["build", leanTo]);
+    expect(r.status, output(r)).toBe(0);
+    expect(r.files.filter((f) => !f.startsWith("revised@lean-to."))).toEqual([]);
+  }, 120_000);
+
+  it("keeps a nested revision to its parent's storeys", () => {
+    const r = run(["build", `${leanTo}/revisions/extra-storey.ts`]);
+    expect(r.status).toBe(1);
+    expect(output(r)).toContain(
+      "ERROR   storey-loft: storey is not in revised@lean-to; a revision keeps its base's storeys",
+    );
+    expect(r.files).toEqual([]);
+  });
+
+  it("reports a broken parent's issues and that the revision's base did not validate, writing nothing", () => {
+    const r = run(["build", `${leanTo}/revisions/broken/revisions/child.ts`]);
+    expect(r.status).toBe(1);
+    expect(output(r)).toContain("ERROR   wall-lean-to-south: revision: ");
+    expect(output(r)).toContain(
+      `ERROR   ${leanTo}/revisions/broken/revisions/child.ts: the revision's base, ${leanTo}/revisions/broken, did not validate`,
+    );
+    expect(r.files).toEqual([]);
+  });
+
+  it("checks a nested revision against its parent's constraints, or its own", () => {
+    const parent = "tests/fixtures/revised/revisions/wide-window-revised";
+    const inherits = run(["check", `${parent}/revisions/inherits.ts`]);
+    expect(inherits.status, output(inherits)).toBe(0);
+    expect(inherits.stdout).toContain(`constr  ${parent}/constraints.ts: 6 of 6 met\n`);
+    const own = run(["check", `${parent}/revisions/own.ts`]);
+    expect(own.status, output(own)).toBe(0);
+    expect(own.stdout).toContain(
+      `constr  ${parent}/revisions/own.constraints.ts: 5 of 5 met (1 removed, 0 replaced, 0 added)\n`,
+    );
+  });
+});

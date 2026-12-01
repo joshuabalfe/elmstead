@@ -198,6 +198,33 @@ describe("loadConstraints", () => {
     ]);
   });
 
+  it("gives a nested revision without a file its parent's constraints, keeping its own path", async () => {
+    const parent = "tests/fixtures/revised/revisions/wide-window-revised";
+    const r = await loadConstraints(`${parent}/revisions/inherits.ts`);
+    expect(r.ok && r.value?.path).toBe(`${parent}/constraints.ts`);
+    expect(r.ok && r.value?.revision).toEqual({ ownPath: `${parent}/revisions/inherits.constraints.ts` });
+    // Checked as on the parent: the parent's edits replaced living-corner-to-window.
+    expect(r.ok && r.value?.groups.flatMap((g) => g.constraints.map((c) => c.id))).toContain("living-window-from-east");
+  });
+
+  it("gives a nested revision the model's constraints when nothing in between has a file", async () => {
+    const r = await loadConstraints("tests/fixtures/revised/revisions/lean-to/revisions/bench.ts");
+    expect(r.ok && r.value?.path).toBe("tests/fixtures/revised/constraints.ts");
+    expect(r.ok && r.value?.revision).toEqual({
+      ownPath: "tests/fixtures/revised/revisions/lean-to/revisions/bench.constraints.ts",
+    });
+  });
+
+  it("uses a nested revision's own file, which its parent does not read", async () => {
+    const parent = "tests/fixtures/revised/revisions/wide-window-revised";
+    const own = await loadConstraints(`${parent}/revisions/own.ts`);
+    expect(own.ok && own.value?.path).toBe(`${parent}/revisions/own.constraints.ts`);
+    expect(own.ok && own.value?.revision?.edits).toEqual({ removed: 1, replaced: 0, added: 0 });
+    const ids = (r: typeof own) => (r.ok ? r.value!.groups.flatMap((g) => g.constraints.map((c) => c.id)) : []);
+    expect(ids(own)).not.toContain("living-window-from-east");
+    expect(ids(await loadConstraints(parent))).toContain("living-window-from-east");
+  });
+
   it("reports a duplicate constraint id", async () => {
     const r = await loadConstraints("tests/fixtures/constraints-duplicate.ts");
     expect(!r.ok && r.issues).toEqual([

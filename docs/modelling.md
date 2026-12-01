@@ -890,6 +890,41 @@ The diff is per element. A lengthened wall is changed as a whole, with no record
 new; the JSON files can be compared by hand for that. The diff never reports a problem and never
 changes the exit status: adding and removing things is what a revision is for.
 
+### Nested revisions: a revision of a revision
+
+A proposal that builds on another, such as furnishing the room an earlier proposal frees up, is a
+nested revision. It sits in the parent's own `revisions/` folder, so its parent must be a folder
+revision. A file revision becomes one by moving to `<name>/index.ts`, with a `../` added to each
+relative import.
+
+```
+models/williamson-street/revisions/
+  bathroom-into-bedroom-2/       the parent: williamson-street@bathroom-into-bedroom-2
+    index.ts
+    revisions/
+      study-desk.ts              williamson-street@bathroom-into-bedroom-2@study-desk
+      study-bed/index.ts         williamson-street@bathroom-into-bedroom-2@study-bed
+```
+
+A nested revision imports its parent's `index.ts`, as a top-level revision imports the model:
+`../index.js` from a file revision, and `../../index.js` from a folder revision's `index.ts`. Then
+it calls `revise` on the parent. Nesting can go to any depth. Every name in the chain must be
+kebab-case, and the output name joins them with `@`.
+
+A nested revision's base is its parent, not the model:
+
+- it keeps its parent's storeys;
+- `diff.json`, the diff summary line, the viewer's Diff mode and the Diff snapshots compare it with
+  the parent, so they show only this step's changes;
+- without a constraints file of its own, it is checked against its nearest ancestor's (the parent's,
+  or the parent's parent's, up to the model's). Its own constraints file revises that ancestor's
+  groups, imported from wherever that file is.
+
+Building the parent leaves the nested revision's outputs alone, and `npm run watch` doesn't rebuild
+it when the parent changes. Rebuild the parent before you look at the nested revision's Diff,
+because the viewer compares it with the parent's last build. In the viewer, a nested revision is a
+row beneath its parent, and Arrow Left and Right step through the tree from top to bottom.
+
 ### When to make the base parametric instead
 
 Edits act on the values the base produced, not on the dimensions they were derived from. That suits
