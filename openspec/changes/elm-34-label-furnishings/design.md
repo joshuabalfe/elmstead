@@ -7,7 +7,8 @@ the viewer's plan-style overlay (`renderFloor`, `renderWallTops`, `renderPlanAnn
 none, by an existing requirement. Room labels already show the pattern to follow: `roomTags` in
 `plan.ts` gives each label's text and place, the plan draws it as SVG text, and the viewer draws
 the same tags as flat planes that `updateOrientation` yaws to the camera, at the topmost shown
-storey's ceiling, under **Show Labels**. A furnishing's overall size is already derived from its
+storey's ceiling, under **Show Labels**; the constraints already have an independent switch
+(**Show Constraints**, `?constraints=`), which is the pattern for a second one. A furnishing's overall size is already derived from its
 kind and overrides in `src/shared/geometry/furnishing.ts`.
 
 ## Goals / Non-Goals
@@ -15,12 +16,12 @@ kind and overrides in `src/shared/geometry/furnishing.ts`.
 **Goals:**
 
 - One source for the label text, used by the plan and the viewer.
-- Labels that follow the room labels' switch, storey rule and snapshot default.
+- Labels with their own switch, and the room labels' storey rule and snapshot default.
 
 **Non-Goals:**
 
 - No schema field, no model edit, no IFC property or name change.
-- No new switch.
+- No dependency between the furniture switch and **Show Labels**: neither changes the other.
 - No collision avoidance between labels.
 - No label for a ghost that Diff mode draws for a removed furnishing: labels are built once from the
   one model the viewer shows (`labels.build`), as room labels are.
@@ -44,9 +45,15 @@ kind and overrides in `src/shared/geometry/furnishing.ts`.
   on a light tint does not have. Alternative: place it at the furnishing's top edge. Rejected: needs
   a rotated offset and still collides with neighbours.
 - **Viewer: flat plane yawed to the camera, just above the furnishing's top.** The same `flatLabel`
-  as room labels, added to the storey's label group, so **Show Labels**, the topmost-storey rule,
-  snapshots and occlusion by an upper floor all apply without new code. A true camera-facing sprite
-  would show through floors above. It uses `flatLabel` and `updateOrientation`, so how it turns to
+  as room labels, so the topmost-storey rule, snapshots and occlusion by an upper floor apply
+  without new code. Each storey gets a fourth group for them, under one top-level group that the
+  **Show Furniture Labels** switch shows and hides, so the room labels' group (and **Show Labels**)
+  is never touched. They are on by default and off in snapshots, as room labels are, so a default
+  view is unchanged and `?furniture=1` is how a snapshot asks. Alternative: furnishing labels in the
+  storey's label group, under **Show Labels**. Rejected on request: it could not turn furniture off
+  without the rooms. Alternative: make the furniture switch depend on **Show Labels**. Rejected:
+  independent switches are simpler to reason about and match **Show Constraints**. A true
+  camera-facing sprite would show through floors above. It uses `flatLabel` and `updateOrientation`, so how it turns to
   the camera is the room labels' behaviour and needs no scenario of its own. The viewer's label
   texture keeps its own halo, which is fine there because snapshots leave labels off and the
   comparison does not read it. Alternative: at the storey ceiling like rooms. Rejected: far from a
@@ -58,6 +65,9 @@ kind and overrides in `src/shared/geometry/furnishing.ts`.
   must not change, so labels are drawn only by `renderPlan`.
 
 ## Risks / Trade-offs
+
+- [One more control on the toolbar] → It sits directly under **Show Labels** and uses the same
+  switch component.
 
 - [Labels wider than small furniture overlap neighbours or room names in a tight room] → Small
   type with a halo; check on the Williamson Street and example models, and tune size before

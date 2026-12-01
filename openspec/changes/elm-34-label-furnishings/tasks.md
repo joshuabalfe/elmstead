@@ -19,3 +19,9 @@
 - [x] 4.1 Render the Williamson Street and example models and inspect the plan and the viewer's top and oblique views with the inspect-the-rendered-output skill; tune the size or placement if labels collide badly, and say what is left.
 - [x] 4.2 Add a line each to `docs/rendering.md` and `docs/modelling.md`; `npm run format:check` passes.
 - [x] 4.3 `npm test`, `npm run typecheck`, `npm run format` and `npx openspec validate --all` pass.
+
+## 5. Own switch for furnishing labels
+
+- [ ] 5.1 Move the furnishing labels into their own group under a **Show Furniture Labels** switch: a fourth group per storey and a top-level group in `src/frontend/scene/labels.ts` (on by default, off in snapshots unless `?furniture=1`), `setFurnishingLabels`/`toggleFurnishingLabels` in `engine.ts`, a `furnishingLabels` key in `src/frontend/state/store.ts` and the switch under **Show Labels** in `components/Toolbar.tsx`; `npm run typecheck` passes.
+- [ ] 5.2 Change the viewer tests in `tests/viewer-presentation.test.ts` to the new requirement: `?furniture=0`, `?labels=0` leaving furnishing labels drawn, the snapshot and `?snapshot=1&furniture=1` cases, and the two switches changing only their own labels when clicked; `npx vitest run tests/viewer-presentation.test.ts` passes.
+- [ ] 5.3 Update `docs/rendering.md` (the furnishing label bullet, the URL parameters and the switch list) and the viewer's header comment in `engine.ts`; `npm test`, `npm run typecheck`, `npm run format:check` and `npx openspec validate --all` pass.
