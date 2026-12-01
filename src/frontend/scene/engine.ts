@@ -15,8 +15,7 @@
  * plan style are on by default and constraints start off, except in snapshots, which show the IFC alone; walk=1 enters
  * first-person free-fly mode and measure=1 starts the measurement tool, both ignored in snapshots).
  * The Ids button or ?ids=1 shows each element's model id and name at the hovered point on hover, in the constraint
- * label's style and above everything, and
- * room labels carry the room id under name and area. Room and furnishing labels are camera-facing
+ * label's style and above everything. Room labels show name and area. Room and furnishing labels are camera-facing
  * billboards that hide on the Roof notch and in first-person mode.
  */
 import * as OBC from "@thatopen/components";

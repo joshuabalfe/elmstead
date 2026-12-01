@@ -1,6 +1,6 @@
 /**
  * The viewer's hover identification: the Ids toggle, label content, drag/view/walk/storey
- * composition, the URL lifecycle, room-id labels and the snapshot exemption. Publishes two copies
+ * composition, the URL lifecycle, the room label hook rows and the snapshot exemption. Publishes two copies
  * of the cottage so a model change can be exercised, plus the two-storey model for hidden storeys.
  */
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -261,15 +261,26 @@ describe("viewer hover identification", () => {
     expect(await hover(page)).toBeNull();
   }, 120_000);
 
-  it("includes the room id in each room label", async () => {
+  it("draws each room label as its name and area, with the id kept in the hook row", async () => {
     await page.goto(`${baseUrl}?model=${MODEL_A}&view=top&labels=1&style=plan`);
     await waitReady(page);
+    const rooms = cottageModel.storeys[0]!.rooms;
     const labels = await page.evaluate(() => window.__elmsteadRoomLabels ?? []);
-    const living = cottageModel.storeys[0]!.rooms.find((r) => r.id === "room-living")!;
+    const living = rooms.find((r) => r.id === "room-living")!;
     const row = labels.find((l) => l[2] === "room-living");
     expect(row).toBeDefined();
     expect(row![0]).toBe(living.name);
-    expect(labels.length).toBe(cottageModel.storeys[0]!.rooms.length);
+    expect(labels.length).toBe(rooms.length);
+    // What is drawn is two lines, not three: the id is not one of them.
+    const drawn = await page.evaluate(() =>
+      (window as unknown as Record<string, () => { id: string; lines: string[] }[]>).__elmsteadRoomLabelObjects!(),
+    );
+    expect(drawn).toHaveLength(rooms.length);
+    for (const d of drawn) {
+      expect(d.lines, d.id).toHaveLength(2);
+      expect(d.lines, d.id).not.toContain(d.id);
+    }
+    expect(drawn.find((d) => d.id === "room-living")!.lines).toEqual([row![0], row![1]]);
   }, 120_000);
 
   it("ignores Ids in snapshots", async () => {

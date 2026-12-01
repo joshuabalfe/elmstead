@@ -199,13 +199,14 @@ routes.
   - The plan's own room and overall dimension lines (`renderPlanAnnotations` in
     `src/shared/render/plan.ts`) lie flat at the ceiling, as if on a glass ceiling. They are drawn
     lines, not text, so they stay flat and a roof or an upper floor hides them by depth.
-  - Room names, areas and ids are camera-facing billboards (`billboard` in
+  - Room names and areas are camera-facing billboards (`billboard` in
     `src/frontend/scene/billboard.ts`, the sprite the constraint labels use) at the same ceiling, one
     per room, so the text faces the camera directly in every view and is never foreshortened. They
     are not depth-tested: a wall does not hide or slice one, so in an oblique view a far room's name can
     show past a near wall. Instead they hide while their storey's roof is drawn (the Roof notch) and in
-    first-person mode, in `updateAnnotationVisibility` in `src/frontend/scene/labels.ts`. The id line
-    makes rooms referenceable even though their 2D outlines carry no pickable geometry.
+    first-person mode, in `updateAnnotationVisibility` in `src/frontend/scene/labels.ts`. A room label
+    is its name and area; its id is not drawn here, since rooms have no pickable geometry to hover.
+    Read a room's id from the plan rendered with `--ids`.
   - Each furnishing's label (`furnishingLabel` in `src/shared/geometry/furnishing.ts`, the text the
     plan draws) is the same kind of billboard 10 mm above the furnishing's top (its storey's elevation plus
     `elevationOffset` plus height), so a raised shelf's label rides above the shelf. It has its own
