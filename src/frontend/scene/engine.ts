@@ -882,12 +882,15 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     if (!next) return;
     await applyStoreyChoice(next);
   }
+  /** The names of every IFC in out/, for startup and each rebuild. */
+  const listModels = async () => (await (await fetch("/models.json")).json()) as string[];
+
   session = createModelSession({
     snapshot,
     queue,
     frames,
     ports: {
-      listModels: async () => (await (await fetch("/models.json")).json()) as string[],
+      listModels,
       load,
       disposeResident,
       exitWalk: () => walk.exit(),
@@ -939,9 +942,7 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
 
   async function start(): Promise<void> {
     try {
-      const names: string[] = await (await fetch("/models.json")).json();
-      if (!names.length) throw new Error("no IFC files in out/ — run npm run build <model> first");
-      await session.open(names, params.get("model"));
+      await session.open(await listModels(), params.get("model"));
       if (identify.requested()) identify.setIdentifying(true);
       await session.settleStartup();
       // `?walk=1` and `?measure=1` apply once, at startup, after those reloads (a reload ends walk

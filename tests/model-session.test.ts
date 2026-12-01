@@ -107,6 +107,12 @@ describe("open", () => {
     expect(t.session.currentName()).toBe("nowhere");
     expect(t.log).toContain("load nowhere");
   });
+
+  it("fails with a clear message, and loads nothing, when no IFC is built", async () => {
+    const t = setup();
+    await expect(t.session.open([], null)).rejects.toThrow("no IFC files in out/");
+    expect(t.log).toEqual([]);
+  });
 });
 
 describe("show", () => {

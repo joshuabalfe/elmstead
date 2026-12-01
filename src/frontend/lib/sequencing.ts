@@ -6,8 +6,9 @@
 /** Tasks that run one after another, so two quick changes can't interleave their work. */
 export interface TaskQueue {
   /**
-   * Run `task` after every earlier one. With `onError`, a failure is handled there and the queue
-   * carries on; without it, a failure rejects this and every later turn.
+   * Run `task` after every earlier one. A failure is the task's own: the queue carries on with the
+   * next one either way. With `onError` the failure is handled there and this resolves; without it,
+   * this rejects with the failure.
    */
   enqueue(task: () => Promise<void>, onError?: (error: unknown) => void): Promise<void>;
   /** Resolves once nothing is queued, including tasks queued while it waited. */
@@ -19,8 +20,10 @@ export function createTaskQueue(): TaskQueue {
   return {
     enqueue(task, onError) {
       const turn = chain.then(task);
-      chain = onError ? turn.catch(onError) : turn;
-      return chain;
+      const settled = onError ? turn.catch(onError) : turn;
+      // The caller sees its own failure; the next task starts regardless.
+      chain = settled.catch(() => {});
+      return settled;
     },
     async idle() {
       for (let waiting = chain; ; waiting = chain) {

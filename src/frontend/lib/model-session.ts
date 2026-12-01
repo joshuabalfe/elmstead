@@ -3,7 +3,7 @@
  * scene so the ordering rules can be tested without a browser. The scene work (loading, disposing,
  * leaving walk mode, clearing Diff's ghosts) is done through `SessionPorts`.
  */
-import type { RevisionOption } from "../state/store.js";
+import type { RevisionOption, ViewerState } from "../state/store.js";
 import type { FrameHold, TaskQueue } from "./sequencing.js";
 import {
   builtRevisions,
@@ -18,14 +18,7 @@ import {
 } from "./revisions.js";
 
 /** What the model picker and revision tree show. */
-export interface RevisionState {
-  models: string[];
-  model: string;
-  revisions: RevisionOption[];
-  revision: string | null;
-  /** True when the model has nothing to step to, so the revision shortcut is ignored. */
-  revisionDisabled: boolean;
-}
+export type RevisionState = Pick<ViewerState, "models" | "model" | "revisions" | "revision" | "revisionDisabled">;
 
 /** What the session needs from the viewer. */
 export interface SessionPorts {
@@ -96,6 +89,8 @@ export function createModelSession(deps: {
   let switching = false;
 
   const groupOf = (model: string): ModelGroup => groups.get(model) ?? { base: true, revisions: [] };
+  /** Whether a model has no built revision to step to: the revision shortcut's disabled state. */
+  const nothingToStep = (group: ModelGroup) => builtRevisions(group).length === 0;
 
   /**
    * Reflect the shown model's states in the store: one Existing row with the revisions nested
@@ -113,7 +108,7 @@ export function createModelSession(deps: {
       model: modelName,
       revisions: [{ value: "", text: "Existing", disabled: !group.base, children: group.revisions.map(row) }],
       revision,
-      revisionDisabled: builtRevisions(group).length === 0,
+      revisionDisabled: nothingToStep(group),
     });
   }
 
@@ -148,8 +143,7 @@ export function createModelSession(deps: {
 
   async function stepRevision(direction: 1 | -1): Promise<void> {
     const group = groups.get(currentBaseModel);
-    // Nothing built to step to is the revision shortcut's disabled state.
-    if (snapshot || ports.isWalking() || !group || builtRevisions(group).length === 0 || switching) return;
+    if (snapshot || ports.isWalking() || !group || nothingToStep(group) || switching) return;
     const next = nextRevision(group, revision, direction);
     if (next === undefined) return;
     switching = true;
@@ -222,6 +216,7 @@ export function createModelSession(deps: {
   }
 
   async function open(names: string[], requestedParam: string | null): Promise<void> {
+    if (!names.length) throw new Error("no IFC files in out/ — run npm run build <model> first");
     groups = groupModels(names);
     // No ?model= opens the first model. A model asked for by its base name opens its first revision
     // when only revisions are built. Any other name is loaded as asked, so a missing one fails loudly

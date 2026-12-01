@@ -93,8 +93,11 @@ tests/               vitest suites, fixtures and the plan SVG snapshot
 storey selection, view framing and the `ViewerApi`. Which model and revision is shown, and what a
 rebuilt IFC does to it, is `src/frontend/lib/model-session.ts`, with no three.js in it: the engine
 gives it the scene work as ports (load, dispose, leave walk mode), so its ordering rules are unit
-tested with fakes (`tests/model-session.test.ts`). It runs on the serial queue and the frame hold
-in `lib/sequencing.ts`, which view changes share. Each tool or mode is a module beside the engine,
+tested with fakes (`tests/model-session.test.ts`). Rebuilds run on the serial queue in
+`lib/sequencing.ts`, one after another and after any view change ahead of them; a model or revision
+choice does not wait on the queue, so a rebuild checks the shown name again before it swaps a model
+in. Revision choices, rebuilds and view changes share the frame hold there, so the renderer draws
+only when none is in flight. Each tool or mode is a module beside the engine,
 created with the `SceneContext` (`context.ts`, types plus the shared `FADE` constant), which reads engine-owned state through
 accessors so a module never holds a stale load-time value:
 

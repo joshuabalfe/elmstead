@@ -40,14 +40,17 @@ describe("createTaskQueue", () => {
     expect(log).toEqual(["next"]);
   });
 
-  it("rejects, and rejects every later task, when a failure has no handler", async () => {
+  it("rejects only the failing task when it has no handler, and carries on with the next", async () => {
     const queue = createTaskQueue();
+    const log: string[] = [];
     await expect(
       queue.enqueue(async () => {
         throw new Error("boom");
       }),
     ).rejects.toThrow("boom");
-    await expect(queue.enqueue(async () => {})).rejects.toThrow("boom");
+    await expect(queue.enqueue(async () => void log.push("next"))).resolves.toBeUndefined();
+    await expect(queue.idle()).resolves.toBeUndefined();
+    expect(log).toEqual(["next"]);
   });
 
   it("is idle at once when nothing is queued", async () => {
