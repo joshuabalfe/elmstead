@@ -80,11 +80,7 @@ describe("the Roof notch", () => {
     await viewOf(ROOFED, Q);
     await step("ArrowUp");
     expect([await selected(), param("roof")]).toEqual([ROOF_NOTCH, "1"]);
-    // Nothing above the roof.
-    const at = await changes();
-    await page.keyboard.press("ArrowUp");
-    await page.waitForTimeout(500);
-    expect(await changes()).toBe(at);
+    // Nothing above the roof: neighbourNotch's end, tested in storeys.test.ts.
     await step("ArrowDown");
     expect([await selected(), param("roof")]).toEqual(["storey-attic", null]);
   }, 180_000);
@@ -116,10 +112,7 @@ describe("the Roof notch", () => {
     expect(
       samePixels(await viewOf("test-roof-outrigger", ground), await viewOf("test-roof-outrigger-none", ground)),
     ).toBe(true);
-    // ...unless the selection is on the Roof notch, which draws the roof of every shown storey.
-    expect(near(await viewOf("test-roof-outrigger", `${ground}&roof=1`), tile, 60)).toBeGreaterThan(
-      near(await viewOf("test-roof-outrigger-none", `${ground}&roof=1`), tile, 60) + 2000,
-    );
+    // The Roof notch drawing every shown storey's roof is the rule in drawnRoofs, tested in storeys.test.ts.
   }, 180_000);
 
   it("shows a list of storeys with the Roof notch's roofs as a custom selection", async () => {

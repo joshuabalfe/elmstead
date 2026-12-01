@@ -53,6 +53,7 @@ import {
   drawnRoofs,
   hasRoofs,
   isStoreyPrefix,
+  neighbourNotch,
   ROOF_NOTCH,
   roofPartIds,
   roofsShown,
@@ -882,12 +883,7 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
   /** The notch above (+1) or below (-1) the current one, the Roof notch above the topmost storey. */
   function neighbourStorey(direction: 1 | -1): string | undefined {
     if (!modelJson) return undefined;
-    const notches = [...storeysLowestFirst(modelJson).map((s) => s.id), ...(hasRoofs(modelJson) ? [ROOF_NOTCH] : [])];
-    const highest =
-      viewState.roof && shownStoreys === null && hasRoofs(modelJson)
-        ? notches.length - 1
-        : notches.reduce((found, id, i) => (id !== ROOF_NOTCH && isShown(id) ? i : found), -1);
-    return highest < 0 ? undefined : notches[highest + direction];
+    return neighbourNotch(modelJson, direction, viewState.roof && shownStoreys === null, isShown);
   }
 
   async function stepStorey(direction: 1 | -1): Promise<void> {

@@ -3,6 +3,8 @@ import {
   drawnRoofs,
   isStoreyPrefix,
   labelledStoreys,
+  neighbourNotch,
+  ROOF_NOTCH,
   roofsShown,
   storeysLowestFirst,
   storeyTop,
@@ -101,6 +103,10 @@ describe("drawnRoofs", () => {
     expect([...drawnRoofs(model, upTo(["ground", "first"]), false)]).toEqual(["ground"]);
   });
 
+  it("draws the roof of every shown storey on the Roof notch, whatever lies above it", () => {
+    expect([...drawnRoofs(model, upTo(["ground"]), true)]).toEqual(["ground"]);
+  });
+
   it("never draws the roof of a hidden storey", () => {
     expect([...drawnRoofs(model, upTo(["first"]), true)]).toEqual([]);
   });
@@ -190,5 +196,54 @@ describe("labelledStoreys", () => {
 
   it("labels nothing when nothing is shown", () => {
     expect(labelledStoreys(model, () => false).size).toBe(0);
+  });
+});
+
+describe("neighbourNotch", () => {
+  const roofed = { roofs: [{ id: "r", planes: [] }] } as unknown as Partial<Storey>;
+  const storeys = [
+    { id: "ground", elevation: 0 },
+    { id: "first", elevation: 3000 },
+    { id: "top", elevation: 6000, ...roofed },
+  ] as unknown as Storey[];
+  const roofedModel = { storeys };
+  const bare = { storeys: storeys.map((s) => ({ ...s, roofs: undefined })) as Storey[] };
+  const upTo = (ids: string[]) => (id: string) => ids.includes(id);
+  const all = upTo(["ground", "first", "top"]);
+
+  it("steps through the storeys from the highest shown one, lowest first", () => {
+    expect(neighbourNotch(roofedModel, -1, false, all)).toBe("first");
+    expect(neighbourNotch(roofedModel, 1, false, upTo(["ground"]))).toBe("first");
+    expect(neighbourNotch(roofedModel, -1, false, upTo(["ground", "first"]))).toBe("ground");
+  });
+
+  it("puts the Roof notch above the topmost storey of a roofed model", () => {
+    expect(neighbourNotch(roofedModel, 1, false, all)).toBe(ROOF_NOTCH);
+  });
+
+  it("steps from the Roof notch to the topmost storey, and no higher", () => {
+    expect(neighbourNotch(roofedModel, -1, true, all)).toBe("top");
+    expect(neighbourNotch(roofedModel, 1, true, all)).toBeUndefined();
+  });
+
+  it("has no Roof notch in a model with no roofs, and ignores a roof choice there", () => {
+    expect(neighbourNotch(bare, 1, false, all)).toBeUndefined();
+    expect(neighbourNotch(bare, 1, true, all)).toBeUndefined();
+    expect(neighbourNotch(bare, -1, true, all)).toBe("first");
+  });
+
+  it("stops at both ends rather than wrapping", () => {
+    expect(neighbourNotch(roofedModel, -1, false, upTo(["ground"]))).toBeUndefined();
+  });
+
+  it("steps a custom selection from its highest storey", () => {
+    expect(neighbourNotch(roofedModel, 1, false, upTo(["ground", "top"]))).toBe(ROOF_NOTCH);
+    expect(neighbourNotch(roofedModel, -1, false, upTo(["ground", "top"]))).toBe("first");
+    expect(neighbourNotch(roofedModel, 1, false, upTo(["ground", "first"]))).toBe("top");
+  });
+
+  it("has nowhere to step when no storey is shown", () => {
+    expect(neighbourNotch(roofedModel, 1, false, upTo([]))).toBeUndefined();
+    expect(neighbourNotch({ storeys: [] }, 1, false, all)).toBeUndefined();
   });
 });
