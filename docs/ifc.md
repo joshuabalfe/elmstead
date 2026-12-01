@@ -27,7 +27,7 @@ Units: millimetres for length, m² for area, m³ for volume and radians for plan
 | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Wall                         | `IfcWall` (`NOTDEFINED`)                                                                                                                            | `Axis` polyline and `Body` extruded rectangle. Local X runs along the wall and the origin is at the wall start, offset by its justification                                                                                                                                                                                                                                                               |
 | Opening                      | `IfcOpeningElement` + `IfcRelVoidsElement`                                                                                                          | box the size of the opening, extended 10 mm past each face of the wall so the cut is clean. A window with a `reveal` is an `IfcArbitraryClosedProfileDef` of its plan outline instead, square from one face to the middle of the wall and splayed to the other, its splayed jambs carried on 10 mm past the face                                                                                          |
-| Door                         | `IfcDoor` + `IfcRelFillsElement`                                                                                                                    | 50 mm leaf in the opening; with its component's frame, three 70 mm deep `frame`-coloured pieces (jambs and head) and the leaf shrunk to fit inside them. `OperationType` is `SINGLE_SWING_LEFT` or `SINGLE_SWING_RIGHT` from `swing`                                                                                                                                                                      |
+| Door                         | `IfcDoor` + `IfcRelFillsElement`                                                                                                                    | 50 mm leaf in the opening. An internal door's leaf is a four-panel door instead (see [Internal doors](#internal-doors)); with its component's frame, three 70 mm deep `frame`-coloured pieces (jambs and head) and the leaf shrunk to fit inside them. `OperationType` is `SINGLE_SWING_LEFT` or `SINGLE_SWING_RIGHT` from `swing`                                                                        |
 | Doorway                      | `IfcOpeningElement` + `IfcRelVoidsElement` only                                                                                                     | no `IfcDoor` or `IfcRelFillsElement`; the opening's `Tag` is the doorway id and its `Name` the doorway's name                                                                                                                                                                                                                                                                                             |
 | Window                       | `IfcWindow` + `IfcRelFillsElement`                                                                                                                  | 50 mm glazing panel at the sill height; with its component's frame and glazing bars, one panel per pane and a 70 mm deep `frame`-coloured box per frame piece and bar, none overlapping (`src/shared/geometry/window.ts`)                                                                                                                                                                                 |
 | Slab                         | `IfcSlab` (`FLOOR`)                                                                                                                                 | outline extruded up to `elevationOffset`, `thickness` deep                                                                                                                                                                                                                                                                                                                                                |
@@ -75,9 +75,26 @@ Units: millimetres for length, m² for area, m³ for volume and radians for plan
 - Door handing follows the IFC4 convention: look at the door from the side it opens towards. If
   the hinge is on your left, it is `SINGLE_SWING_LEFT`.
 
+## Internal doors
+
+A door is **internal** when a room of its storey lies on each side of its wall: the writer looks
+100 mm beyond each face of the wall, level with the middle of the door (`isInternalDoor` in
+`src/shared/geometry/door.ts`). Its leaf is then a four-panel door, with nothing in the model to
+configure:
+
+- a framework of stiles, rails and muntins, 100 mm wide and 50 mm deep (`door` colour);
+- two equal columns and two rows, the upper panels taller (rows 2 : 3);
+- a 20 mm panel in each cell (`doorPanel` colour), centred in the framework's depth so it is
+  recessed 15 mm on each face.
+
+The pieces tile the leaf, inside the frame if there is one, and are all part of the one `IfcDoor`.
+Every other door (an external door, a door in a wall with no room on one side or the other, or a
+leaf too small for the rails) keeps one plain 50 mm leaf. The plan is not affected: it draws the
+leaf's outline and swing. The round-trip expects the framework at 50 mm plus the panels at 20 mm.
+
 ## Colours
 
-The surface colours are the `STYLES` table in `src/shared/ifc/styles.ts`: `wall`, `slab`, `ground`, `door`,
+The surface colours are the `STYLES` table in `src/shared/ifc/styles.ts`: `wall`, `slab`, `ground`, `door`, `doorPanel`,
 `glazing`, `frame`, `stair`, `railing`, `furniture`, `sanitary` and `roof`. They are presentation only, but the viewer depends on them:
 
 - `styleOfColour` in `src/frontend/scene/style-of.ts` matches each material's colour to the nearest `STYLES`
