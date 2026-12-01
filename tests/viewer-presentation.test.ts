@@ -127,8 +127,8 @@ describe("furnishing labels", () => {
     expect(byId.get("shelf-a")!.y).toBeCloseTo((elevation + 900 + 1800 + 10) / 1000, 3);
   }, 120_000);
 
-  it("draws none with ?labels=0 or in a snapshot, unless a snapshot asks with ?labels=1", async () => {
-    for (const query of ["view=top&style=plan&labels=0", "view=top&style=plan&snapshot=1"]) {
+  it("draws none with ?furniture=0 or in a snapshot, unless a snapshot asks with ?furniture=1", async () => {
+    for (const query of ["view=top&style=plan&furniture=0", "view=top&style=plan&snapshot=1"]) {
       const rows = await open("test-furnished-labels", query);
       expect(rows, query).toHaveLength(2);
       expect(
@@ -136,8 +136,30 @@ describe("furnishing labels", () => {
         query,
       ).toBe(false);
     }
-    const asked = await open("test-furnished-labels", "view=top&style=plan&snapshot=1&labels=1");
+    const asked = await open("test-furnished-labels", "view=top&style=plan&snapshot=1&furniture=1");
     expect(asked.every((r) => r.drawn)).toBe(true);
+  }, 120_000);
+
+  it("is not turned off by ?labels=0, which is for room labels", async () => {
+    const rows = await open("test-furnished-labels", "view=top&style=plan&labels=0");
+    expect(rows).toHaveLength(2);
+    expect(rows.every((r) => r.drawn)).toBe(true);
+  }, 120_000);
+
+  it("has its own switch, on by default, that changes only furniture labels", async () => {
+    await open("test-furnished-labels", "view=top&style=plan");
+    const on = (id: string) => page.locator(`#${id}`).isChecked();
+    const drawn = async () => (await labelsOf()).every((r) => r.drawn);
+    expect([await on("furniture-labels"), await on("labels"), await drawn()]).toEqual([true, true, true]);
+    await page.click("label:has(#furniture-labels)");
+    expect([await on("furniture-labels"), await on("labels")]).toEqual([false, true]);
+    expect((await labelsOf()).some((r) => r.drawn)).toBe(false);
+    await page.click("label:has(#furniture-labels)");
+    expect(await drawn()).toBe(true);
+    // Room labels off leaves furniture labels, and its own state, alone.
+    await page.click("label:has(#labels)");
+    expect([await on("furniture-labels"), await on("labels")]).toEqual([true, false]);
+    expect(await drawn()).toBe(true);
   }, 120_000);
 
   it("draws a lower storey's furnishing labels only while no shown storey lies above it", async () => {

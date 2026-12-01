@@ -205,16 +205,18 @@ routes.
     still lying flat enough to be occluded by an upper floor. The id line makes rooms
     referenceable even though their 2D outlines carry no pickable geometry.
   - Each furnishing's label (`furnishingLabel` in `src/shared/geometry/furnishing.ts`, the text the
-    plan draws) is a flat plane in the same label group, 10 mm above the furnishing's top (its storey's
-    elevation plus `elevationOffset` plus height), so a raised shelf's label rides above the shelf. It
-    follows the room labels' rules: the **Show Labels** switch and `?labels=`, the topmost shown
-    storey only, and off in snapshots. A revision's Diff ghosts get none.
+    plan draws) is a flat plane 10 mm above the furnishing's top (its storey's elevation plus
+    `elevationOffset` plus height), so a raised shelf's label rides above the shelf. It has its own
+    **Show Furniture Labels** switch and `?furniture=0|1`, independent of **Show Labels**, so room
+    text and furniture text can be hidden separately. Like the room labels it is on by default, off in
+    snapshots (`?snapshot=1&furniture=1` asks for it) and drawn for the topmost shown storey only. A
+    revision's Diff ghosts get none.
   - All of it has a white halo so it reads over the model.
   - A compass in the bottom-right corner points to true north (`site.northAngle`) as it appears on
     screen. It projects a north-pointing line on the ground, so it is right in perspective views
     too, and it turns as the camera moves.
   - They come from the model JSON, not the IFC, because the IFC has no room dimensions.
-  - The **Show Labels** switch toggles them. `?labels=0` or `?labels=1` in the URL sets them.
+  - The **Show Labels** switch toggles the room labels, dimensions and compass. `?labels=0` or `?labels=1` in the URL sets it.
   - They are on by default, but off in snapshots (`?snapshot=1`), so the 3D PNGs show only the IFC.
 - Constraint labels: when `build` has written `out/<name>.constraints.json`, each measured
   constraint is a red billboard at the midpoint of the span its measurement covers on its storey,

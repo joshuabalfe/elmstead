@@ -9,10 +9,10 @@
  * (`?model=<model>@<revision>`) without moving the camera. Every view uses the plan's colours, with
  * the plan's walls, doors and windows laid on the wall tops, so the Top view reads like the plan.
  * Query params:
- * ?model=<name>&view=<sw|se|ne|nw|top (default)>&snapshot=1&labels=0|1&constraints=0|1&storeys=a,b
+ * ?model=<name>&view=<sw|se|ne|nw|top (default)>&snapshot=1&labels=0|1&furniture=0|1&constraints=0|1&storeys=a,b
  * &measure=1&style=plan|ifc&camera=px,py,pz,tx,ty,tz&walk=1&ids=0|1 (snapshot hides the UI and sets
- * window.__elmsteadReady once the first frame is drawn; labels and the plan style are on by
- * default and constraints start off, except in snapshots, which show the IFC alone; walk=1 enters
+ * window.__elmsteadReady once the first frame is drawn; labels, furnishing labels (furniture) and the
+ * plan style are on by default and constraints start off, except in snapshots, which show the IFC alone; walk=1 enters
  * first-person free-fly mode and measure=1 starts the measurement tool, both ignored in snapshots).
  * The Ids button or ?ids=1 shows each element's model id and name at the hovered point on hover, in the constraint
  * label's style and above everything, and
@@ -74,6 +74,8 @@ export interface ViewerApi {
   chooseView(view: CameraView): Promise<void>;
   setLabels(on: boolean): void;
   toggleLabels(): void;
+  setFurnishingLabels(on: boolean): void;
+  toggleFurnishingLabels(): void;
   setConstraints(on: boolean): void;
   toggleConstraints(): void;
   setIds(on: boolean): void;
@@ -247,6 +249,7 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
   diffMode = createDiffMode(ctx);
   store.set({
     labels: labels.labelsVisible(),
+    furnishingLabels: labels.furnishingLabelsVisible(),
     constraints: labels.constraintsVisible(),
     diff: viewState.diff,
     xray: viewState.xray,
@@ -837,6 +840,15 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     setLabels(!labels.labelsVisible());
   }
 
+  function setFurnishingLabels(on: boolean) {
+    labels.setFurnishingLabelsVisible(on);
+    store.set({ furnishingLabels: on });
+  }
+
+  function toggleFurnishingLabels() {
+    setFurnishingLabels(!labels.furnishingLabelsVisible());
+  }
+
   function setConstraints(on: boolean) {
     labels.setConstraintsVisible(on);
     store.set({ constraints: on });
@@ -1104,6 +1116,8 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     chooseView,
     setLabels,
     toggleLabels,
+    setFurnishingLabels,
+    toggleFurnishingLabels,
     setConstraints,
     toggleConstraints,
     setIds: identify.setIdentifying,

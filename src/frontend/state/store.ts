@@ -82,6 +82,8 @@ export interface ViewerState {
   /** The camera snaps' labels and tooltips, with Top. */
   viewLabels: ViewLabel[];
   labels: boolean;
+  /** The furnishing labels' own switch, separate from `labels`. */
+  furnishingLabels: boolean;
   constraints: boolean;
   ids: boolean;
   measuring: boolean;
@@ -116,6 +118,7 @@ export const initialState: ViewerState = {
   storeyCustom: false,
   viewLabels: [],
   labels: true,
+  furnishingLabels: true,
   constraints: false,
   ids: false,
   measuring: false,
