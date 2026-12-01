@@ -93,7 +93,7 @@ export const rear = wall("wall-first-rear", pt(mm(0), northIn), pt(mm(0), southI
  * A partition running plan east from the rear wall's inner face, under the rear slope: its top
  * follows the slope's underside until that reaches the ceiling height, then stays level.
  */
-const underRearSlope = (id: string, start: Point, end: Point) => {
+export const underRearSlope = (id: string, start: Point, end: Point, thickness: Mm = partT) => {
   const length = end.x - start.x;
   // Rounded up, so the wall reaches the ceiling height only where the slope is already above it.
   const flatFrom = Math.max(0, Math.min(length, Math.ceil(rearCeilingX - start.x)));
@@ -102,7 +102,7 @@ const underRearSlope = (id: string, start: Point, end: Point) => {
     ...(flatFrom > 0 && flatFrom < length ? [{ along: mm(flatFrom), up: h }] : []),
     { along: mm(length), up: flatFrom < length ? h : rearUndersideAboveFirst(end.x) },
   ];
-  return wall(id, start, end, { thickness: partT, profile });
+  return wall(id, start, end, { thickness, profile });
 };
 
 // ── Internal walls ──────────────────────────────────────────────────────────────────────────
