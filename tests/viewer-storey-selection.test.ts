@@ -1,16 +1,12 @@
 /**
- * The viewer's navigation rail: the floor picker and the storeys URL parameter, the camera crosses
- * and the First Person switch. See plan-vs-3d.test.ts.
+ * The viewer's floor picker and the storeys URL parameter: choosing a floor, the slider's notches and
+ * a change retargeted or swept while it runs. Its label and camera neighbours are in
+ * viewer-storey-labels.test.ts and viewer-camera-controls.test.ts. See plan-vs-3d.test.ts.
  */
-import { writeFileSync } from "node:fs";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { formatJson } from "../src/backend/cli/json-format.js";
-import { roomTags } from "../src/shared/render/plan.js";
 import {
   canvasPixels,
   model,
-  outDir,
   page,
   publish,
   samePixels,
@@ -104,54 +100,6 @@ describe("storey selection", () => {
     expect(await page.textContent(".storey-custom")).toBe("Custom");
   }, 120_000);
 
-  it("draws only the topmost shown storey's room labels and dimensions", async () => {
-    // The kitchen's party wall rises to carry its lean-to roof, above the room's ceiling. Lying at
-    // the tallest wall's height, the ground floor's labels floated clear of the roof and showed from
-    // outside with every storey chosen. A lower storey's plan must not draw while a storey above it
-    // is shown, however tall its walls are.
-    await publish("test-topmost-labels", await model("models/williamson-street"));
-    const query = "view=sw&snapshot=1&style=plan&roof=1";
-    const withLabels = await viewOf("test-topmost-labels", `${query}&labels=1`);
-    const withoutLabels = await viewOf("test-topmost-labels", `${query}&labels=0`);
-    // The topmost storey is the attic, with no rooms and its dimensions under the roof from here, so
-    // hiding every lower storey's labels and dimensions leaves the bare model.
-    expect(samePixels(withLabels, withoutLabels)).toBe(true);
-    // The chosen floor keeps its labels: ground alone, and the cumulative choice ending at the first
-    // floor. Without this the test would pass if no labels ever drew.
-    for (const storeys of ["storey-ground", "storey-ground,storey-first-floor"]) {
-      const chosen = await viewOf("test-topmost-labels", `${query}&labels=1&storeys=${storeys}`);
-      const bare = await viewOf("test-topmost-labels", `${query}&labels=0&storeys=${storeys}`);
-      expect(samePixels(chosen, bare), storeys).toBe(false);
-    }
-  }, 120_000);
-
-  it("hides a lower storey's constraints with its labels", async () => {
-    // A ground-floor measurement at the same ceiling height as the labels: with every storey shown,
-    // it sat over the kitchen's lean-to roof. Only the topmost shown storey's annotations may draw.
-    const m = await model("models/williamson-street");
-    await publish("test-topmost-constraints", m);
-    const kitchen = roomTags(m.storeys.find((s) => s.id === "storey-ground")!).find((t) => t.id === "room-kitchen")!;
-    const [x, y] = [kitchen.at.x, kitchen.at.y];
-    writeFileSync(
-      join(outDir, "test-topmost-constraints.constraints.json"),
-      formatJson([
-        {
-          id: "kitchen-width",
-          scope: "storey-ground",
-          storey: "storey-ground",
-          from: { x: x - 500, y },
-          to: { x: x + 500, y },
-          span: { from: { x: x - 500, y }, to: { x: x + 500, y } },
-          distance: 1000,
-        },
-      ]),
-    );
-    const query = "view=sw&snapshot=1&style=plan&roof=1&labels=0";
-    const withConstraints = await viewOf("test-topmost-constraints", `${query}&constraints=1`);
-    const withoutConstraints = await viewOf("test-topmost-constraints", `${query}&constraints=0`);
-    expect(samePixels(withConstraints, withoutConstraints)).toBe(true);
-  }, 120_000);
-
   it("retargets when another floor is chosen before the change finishes", async () => {
     const m = await model("models/elmstead");
     await publish("test-storey-retarget", m);
@@ -186,90 +134,5 @@ describe("storey selection", () => {
     const swept = await canvasPixels();
     const fresh = await viewOf("test-storey-xray", `${query}&storeys=storey-basement,storey-street,storey-ground`);
     expect(samePixels(swept, fresh)).toBe(true);
-  }, 120_000);
-});
-
-describe("camera controls", () => {
-  it("puts Front above Back in the elevations cross", async () => {
-    await publish("test-camera-cross", await model("models/examples/example-cottage"));
-    await viewOf("test-camera-cross", "view=top&labels=0&style=plan");
-    const box = async (view: string) => {
-      const found = await page.locator(`[data-view="${view}"]`).boundingBox();
-      if (!found) throw new Error(`the ${view} button is not visible`);
-      return found;
-    };
-    const [front, back, left, right, top] = await Promise.all([
-      box("front"),
-      box("back"),
-      box("left"),
-      box("right"),
-      box("top"),
-    ]);
-    expect(front.y).toBeLessThan(top.y);
-    expect(top.y).toBeLessThan(back.y);
-    expect(left.x).toBeLessThan(top.x);
-    expect(top.x).toBeLessThan(right.x);
-  }, 120_000);
-
-  it("starts with First Person off and disables the camera snaps while it is on", async () => {
-    await publish("test-first-person", await model("models/examples/example-cottage"));
-    const cameraViews = ["front", "back", "left", "right", "top", "n", "e", "s", "w"] as const;
-    const disabled = async () => Promise.all(cameraViews.map((view) => page.isDisabled(`[data-view="${view}"]`)));
-
-    await viewOf("test-first-person", "view=top&labels=0&style=plan");
-    expect(await page.isChecked("#walk")).toBe(false);
-    expect(await disabled()).toEqual(cameraViews.map(() => false));
-
-    await page.click("label:has(#walk)");
-    await page.waitForFunction(() => document.querySelector<HTMLInputElement>("#walk")?.checked === true);
-    expect(await disabled()).toEqual(cameraViews.map(() => true));
-
-    await viewOf("test-first-person", "view=top&labels=0&style=plan&walk=1");
-    expect(await page.isChecked("#walk")).toBe(true);
-    expect(await disabled()).toEqual(cameraViews.map(() => true));
-
-    await page.click("label:has(#walk)");
-    await page.waitForFunction(() => document.querySelector<HTMLInputElement>("#walk")?.checked === false);
-    expect(await disabled()).toEqual(cameraViews.map(() => false));
-  }, 120_000);
-
-  it("flies up and down with E and Q in first-person mode", async () => {
-    await publish("test-free-fly", await model("models/examples/example-cottage"));
-    await viewOf("test-free-fly", "view=top&labels=0&style=plan&walk=1");
-    const start = await canvasPixels();
-
-    await page.keyboard.down("e");
-    await page.waitForTimeout(500);
-    await page.keyboard.up("e");
-    await page.waitForTimeout(100);
-    const up = await canvasPixels();
-    expect(samePixels(up, start)).toBe(false);
-
-    await page.keyboard.down("q");
-    await page.waitForTimeout(500);
-    await page.keyboard.up("q");
-    await page.waitForTimeout(100);
-    const down = await canvasPixels();
-    expect(samePixels(down, up)).toBe(false);
-  }, 120_000);
-
-  it("keeps the camera where it is when First Person is switched off and on", async () => {
-    await publish("test-first-person-stay", await model("models/examples/example-cottage"));
-    await viewOf("test-first-person-stay", "view=top&labels=0&style=plan&walk=1");
-    await page.waitForFunction(() => document.querySelector<HTMLInputElement>("#walk")?.checked === true);
-    await page.waitForTimeout(100);
-    const before = await canvasPixels();
-
-    await page.click("label:has(#walk)");
-    await page.waitForFunction(() => document.querySelector<HTMLInputElement>("#walk")?.checked === false);
-    await page.waitForTimeout(250);
-    const off = await canvasPixels();
-    expect(samePixels(off, before)).toBe(true);
-
-    await page.click("label:has(#walk)");
-    await page.waitForFunction(() => document.querySelector<HTMLInputElement>("#walk")?.checked === true);
-    await page.waitForTimeout(250);
-    const on = await canvasPixels();
-    expect(samePixels(on, off)).toBe(true);
   }, 120_000);
 });

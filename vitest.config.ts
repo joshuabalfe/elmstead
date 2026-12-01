@@ -8,6 +8,8 @@ import { defaultExclude, defineConfig } from "vitest/config";
 export const GROUPS: Record<string, string[]> = {
   "plan-vs-3d": ["tests/plan-vs-3d.test.ts", "tests/plan-vs-3d-elmstead.test.ts"],
   "viewer-storey-selection": ["tests/viewer-storey-selection.test.ts"],
+  "viewer-storey-labels": ["tests/viewer-storey-labels.test.ts", "tests/viewer-camera-controls.test.ts"],
+  "viewer-roof": ["tests/viewer-roof.test.ts"],
   "viewer-storey-keys": ["tests/viewer-storey-keys.test.ts"],
   "viewer-presentation": ["tests/viewer-presentation.test.ts"],
   "viewer-revisions": ["tests/viewer-revisions.test.ts", "tests/viewer-hot-reload.test.ts"],

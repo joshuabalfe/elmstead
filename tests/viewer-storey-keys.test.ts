@@ -129,13 +129,10 @@ describe("storey keyboard shortcut", () => {
     expect(await changes()).toBe(before + 4);
   }, 120_000);
 
-  it("ignores modifiers and other form controls", async () => {
+  it("ignores other form controls", async () => {
+    // Modifiers and walk mode are decided in lib/shortcuts.ts, tested in shortcuts.test.ts; this is
+    // the real focus: a select that is not the storey slider.
     await open();
-    await ignored("Shift+ArrowDown");
-    await ignored("Control+ArrowDown");
-    await ignored("Alt+ArrowDown");
-    await ignored("Meta+ArrowDown");
-
     // A synthetic key press on the model picker: the real one would change the model by itself.
     const prevented = await page.evaluate(() => {
       const e = new KeyboardEvent("keydown", { code: "ArrowDown", bubbles: true, cancelable: true });

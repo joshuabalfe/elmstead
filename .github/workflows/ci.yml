@@ -70,6 +70,10 @@ jobs:
             args: --project plan-vs-3d
           - group: viewer-storey-selection
             args: --project viewer-storey-selection
+          - group: viewer-storey-labels
+            args: --project viewer-storey-labels
+          - group: viewer-roof
+            args: --project viewer-roof
           - group: viewer-storey-keys
             args: --project viewer-storey-keys
           - group: viewer-presentation
@@ -104,7 +108,9 @@ jobs:
           python-version: "3.12"
           enable-cache: true
           cache-dependency-glob: "validator/validate.py.lock"
+      # No `playwright install-deps`: it only added fonts and libasound2 from the Ubuntu mirror, which
+      # took 10 s on a good run and over 6 minutes on a bad one, and the browser runs without them
+      # (the fast job has always run it that way). Chromium itself comes with npm ci.
       - run: npm ci
-      - run: npx playwright install-deps chromium
       # A group may match no files on a branch (its include is a filter, not a path).
       - run: npm test -- --passWithNoTests ${{ matrix.args }}

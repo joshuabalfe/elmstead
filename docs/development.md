@@ -88,7 +88,10 @@ tests table below).
 | `tests/ifc.test.ts`                     | byte-identical IFC, GlobalId stability, door and window types, window partitioning, round-trip volumes, validator pass and fail cases                                                                                                       |
 | `tests/plan-vs-3d.test.ts`              | the viewer's Top view shows the same walls, rooms and openings as the plan, for the example cottage and the two-storey fixture                                                                                                              |
 | `tests/plan-vs-3d-elmstead.test.ts`     | the same for each Elmstead storey, and that the check catches a room outline run to a wall's centreline                                                                                                                                     |
-| `tests/viewer-storey-selection.test.ts` | the floor picker and navigation rail: an unknown storey id, hidden storeys' geometry, the slider, the elevation cross order and the First Person switch disabling the camera snaps                                                          |
+| `tests/viewer-storey-selection.test.ts` | the floor picker: an unknown storey id, hidden storeys' geometry, the slider, choosing a floor, and a change retargeted or swept while it runs                                                                                              |
+| `tests/viewer-storey-labels.test.ts`    | only the topmost shown storey's room labels, dimensions and constraints are drawn                                                                                                                                                           |
+| `tests/viewer-camera-controls.test.ts`  | the elevation cross order, the First Person switch and its free flight                                                                                                                                                                      |
+| `tests/viewer-roof.test.ts`             | the Roof notch, roofs in Diff mode and roof windows                                                                                                                                                                                         |
 | `tests/viewer-storey-keys.test.ts`      | the storey keyboard shortcut: stepping through floors, the ends, the slider's focus, modifiers, single-storey models, snapshots and walk mode                                                                                               |
 | `tests/viewer-presentation.test.ts`     | the railings, the stair's tread bands, the ground slab's colour, and that no uploaded texture exceeds 1024 × 1024 texels                                                                                                                    |
 | `tests/window.test.ts`                  | frames and glazing bars: pane ratios, no overlaps, frame inside the window's size, fit checks, IFC volumes, plan symbol                                                                                                                     |
@@ -109,7 +112,7 @@ tests table below).
 | `tests/snapshot.test.ts`                | a viewer failure is an ERROR and the server closes; switching snapshot cameras in one page matches fresh loads pixel for pixel                                                                                                              |
 | `tests/toolchain.test.ts`               | web-ifc and uv/IfcOpenShell are available                                                                                                                                                                                                   |
 
-The three viewer files above share Chromium, the viewer's server and the pixel helpers through
+The viewer files above share Chromium, the viewer's server and the pixel helpers through
 `tests/support/viewer-page.ts` (call `useViewer()` at the top of the file). Their tests run one
 after another on one page, so a file is the unit CI can run in parallel: keep a new viewer file
 to about two minutes on CI, and split it when it grows past that.
@@ -168,7 +171,7 @@ cancels its stale run. Three kinds of job, all started together:
 - **fast**: `npm ci`, `npm run typecheck`, `npm run format:check`, a schema freshness check
   (`npm run schema && git diff --exit-code schema/`), `npm run viewer:build` and
   `npm run test:fast`. It is the quick signal; **full** does not wait for it.
-- **full**: installs uv and Chromium's system libraries, then runs `npm test`, including the
+- **full**: installs uv, then runs `npm test`, including the
   IfcOpenShell validator and the 3D-versus-plan comparison. It runs as a matrix of groups, one
   runner each, because the browser and CLI tests fight over the cores of a single runner. The
   groups are defined once, in `vitest.config.ts`'s `GROUPS` table, each a vitest project; **rest**

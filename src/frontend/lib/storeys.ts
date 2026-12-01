@@ -44,6 +44,26 @@ export const hasRoofs = (model: { storeys: readonly Storey[] }): boolean =>
   model.storeys.some((s) => (s.roofs ?? []).length > 0);
 
 /**
+ * The notch above (+1) or below (-1) the one the selector is on, the Roof notch above the topmost
+ * storey. The selector is on the Roof notch when `roofChosen`, and otherwise on the highest shown
+ * storey (a custom selection steps from its highest storey). Undefined at either end, with no
+ * storey shown, or in a model with no storeys.
+ */
+export function neighbourNotch(
+  model: { storeys: readonly Storey[] },
+  direction: 1 | -1,
+  roofChosen: boolean,
+  isShown: (id: string) => boolean,
+): string | undefined {
+  const notches = [...storeysLowestFirst(model).map((s) => s.id), ...(hasRoofs(model) ? [ROOF_NOTCH] : [])];
+  const current =
+    roofChosen && hasRoofs(model)
+      ? notches.length - 1
+      : notches.reduce((found, id, i) => (id !== ROOF_NOTCH && isShown(id) ? i : found), -1);
+  return current < 0 ? undefined : notches[current + direction];
+}
+
+/**
  * The storeys whose roofs are drawn. A roof sits above its storey's ceiling, so it is drawn when its
  * storey is shown and either the Roof notch is chosen or a storey above it is shown: the main roof
  * only on the Roof notch, an outrigger's roof once the selection reaches the storey above it.
