@@ -383,6 +383,10 @@ The default sizes are typical household dimensions, not measurements of any buil
 - A furnishing may not overlap the body of a wall on its storey; touching a wall face is fine, so a
   basin can stand against one. Furnishings may overlap each other (chairs tuck under tables), and
   nothing checks clearances.
+- The plan and the 3D viewer label each furnishing with its `name` (or, with none, its kind) and its
+  overall size in mm, for example `Sofa` over `2000 × 900 × 850`. A `name` is therefore a way to say
+  what a crude shape is (`"Wall shelf"`); keep it short, since the label is drawn at the furnishing's
+  centre and a long one runs past a small piece.
 
 ```ts
 furnishing("sofa-living", "sofa", pt(mm(3000), mm(2000)), { rotation: deg(90) });

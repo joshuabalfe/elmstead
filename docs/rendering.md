@@ -31,7 +31,10 @@ north angle draws with plan +y up. The plan is drawn in this order:
    from above: a table is its top alone, a chair its seat and back, a bath its base outline and
    the four strips of its rim. The parts are the ones that make the IFC body
    (`src/shared/geometry/furnishing.ts`), turned by the furnishing's rotation like the rest of the
-   sheet
+   sheet. Each also carries a two-line label at its centre: its `name` (or its kind, `File cabinet`),
+   then its overall width × depth × height in mm. The label stays upright whatever the rotation and
+   has no halo, so the plan-versus-3D comparison skips it; a label wider than a small or narrow
+   furnishing runs past its outline, and past a wall the furnishing stands against
 6. railings: a line from start to end with a tick at each derived post, in the railing colour
 7. stairs, drawn in full rather than cut: each flight's footprint, a tread line per tread and a
    walking-direction arrow, each landing's outline, and each winder's outline with a line on every
@@ -201,12 +204,19 @@ routes.
     `src/frontend/scene/engine.ts`), so the text reads left-to-right across the screen from any view while
     still lying flat enough to be occluded by an upper floor. The id line makes rooms
     referenceable even though their 2D outlines carry no pickable geometry.
+  - Each furnishing's label (`furnishingLabel` in `src/shared/geometry/furnishing.ts`, the text the
+    plan draws) is a flat plane 10 mm above the furnishing's top (its storey's elevation plus
+    `elevationOffset` plus height), so a raised shelf's label rides above the shelf. It has its own
+    **Show Furniture Labels** switch and `?furniture=0|1`, independent of **Show Labels**, so room
+    text and furniture text can be hidden separately. Like the room labels it is on by default, off in
+    snapshots (`?snapshot=1&furniture=1` asks for it) and drawn for the topmost shown storey only. A
+    revision's Diff ghosts get none.
   - All of it has a white halo so it reads over the model.
   - A compass in the bottom-right corner points to true north (`site.northAngle`) as it appears on
     screen. It projects a north-pointing line on the ground, so it is right in perspective views
     too, and it turns as the camera moves.
   - They come from the model JSON, not the IFC, because the IFC has no room dimensions.
-  - The **Show Labels** switch toggles them. `?labels=0` or `?labels=1` in the URL sets them.
+  - The **Show Labels** switch toggles the room labels, dimensions and compass. `?labels=0` or `?labels=1` in the URL sets it.
   - They are on by default, but off in snapshots (`?snapshot=1`), so the 3D PNGs show only the IFC.
 - Constraint labels: when `build` has written `out/<name>.constraints.json`, each measured
   constraint is a red billboard at the midpoint of the span its measurement covers on its storey,

@@ -3,8 +3,11 @@ import { jambEdges, openingOutline, openingProfile } from "../geometry/opening.j
 import { area, bounds, centroid, spans, type Bounds } from "../geometry/polygon.js";
 import {
   FURNISHING_IFC,
+  furnishingBase,
   furnishingFootprint,
   furnishingGeometry,
+  furnishingLabel,
+  furnishingSize,
   partFootprint,
   visibleParts,
 } from "../geometry/furnishing.js";
@@ -26,7 +29,7 @@ import type {
   WindowComponent,
 } from "../schema/schema.js";
 import { isWallOpening } from "../schema/openings.js";
-import { C, CUT_HEIGHT, FONT, MARGIN, PX_PER_MM, ROOM_LABEL } from "./style.js";
+import { C, CUT_HEIGHT, FONT, FURNISHING_LABEL, MARGIN, PX_PER_MM, ROOM_LABEL } from "./style.js";
 import { el, group, line, num, polygon, polyline, serialise, text, type Attrs, type Node } from "./svg.js";
 
 export interface PlanOptions {
@@ -410,6 +413,24 @@ export function roomTags(storey: Storey): { id: string; name: string; area: stri
   });
 }
 
+/**
+ * Where each furnishing's label goes (its centre, mm, and the height of its top above the datum, mm,
+ * which is its storey's elevation plus its `elevationOffset` plus its height) and what it says. The
+ * plan draws the same text at the furnishing's centre; the viewer hangs it just above the top.
+ */
+export function furnishingTags(storey: Storey): { id: string; title: string; size: string; at: Vec; top: number }[] {
+  return (storey.furnishings ?? []).map((f) => {
+    const { title, size } = furnishingLabel(f);
+    return {
+      id: f.id,
+      title,
+      size,
+      at: toVec(f.at),
+      top: storey.elevation + furnishingBase(f) + furnishingSize(f).height,
+    };
+  });
+}
+
 /** Each room's dimensions and, unless `names` is false, its name and area. */
 function roomLabels(storey: Storey, view: View, opts: PlanOptions, names = true, look: Look = {}): Node[] {
   const out: Node[] = [];
@@ -664,7 +685,8 @@ function drawRailings(storey: Storey, view: View, opts: PlanOptions): Node[] {
  * Furnishings: the outline of each part's footprint, leaving out a part wholly under a higher one,
  * so what shows is what is seen from above (a table is its top, a chair its seat and back, a bath
  * its rim and recess). The same parts make the IFC body, so the plan and the 3D view cannot
- * disagree. Drawn after the walls and before the railings and stairs. Only `renderPlan` draws them.
+ * disagree. Each carries its label (name or kind, and size) at its centre. Drawn after the walls and
+ * before the railings and stairs. Only `renderPlan` draws them.
  */
 function drawFurnishings(storey: Storey, view: View, opts: PlanOptions): Node[] {
   const out: Node[] = [];
@@ -673,7 +695,20 @@ function drawFurnishings(storey: Storey, view: View, opts: PlanOptions): Node[] 
     const parts: Node[] = visibleParts(furnishingGeometry(f).parts).map((p) =>
       polygon(partFootprint(f, p).map(view.toPx), { fill: "none", stroke, "stroke-width": 1 }),
     );
-    if (opts.ids) parts.push(idLabel(view.toPx(toVec(f.at)), f.id));
+    const c = view.toPx(toVec(f.at));
+    const label = furnishingLabel(f);
+    const { title, size, idDy } = FURNISHING_LABEL;
+    // Upright on the sheet, whatever the furnishing's rotation, so it always reads.
+    parts.push(
+      text(v(c.x, c.y + title.dy), label.title, {
+        "font-size": title.size,
+        "font-weight": "bold",
+        "text-anchor": "middle",
+        fill: C.ink,
+      }),
+      text(v(c.x, c.y + size.dy), label.size, { "font-size": size.size, "text-anchor": "middle", fill: C.ink }),
+    );
+    if (opts.ids) parts.push(idLabel(v(c.x, c.y + idDy), f.id));
     out.push(group({ class: "furnishing", "data-id": f.id }, parts));
   }
   return out;

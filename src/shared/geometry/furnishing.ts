@@ -208,6 +208,23 @@ export function furnishingSize(f: Pick<Furnishing, "kind" | "width" | "depth" | 
   return { width: f.width ?? d.width, depth: f.depth ?? d.depth, height: f.height ?? d.height };
 }
 
+/** A furnishing's label: what it is, then its overall size. The plan and the viewer both draw it. */
+export interface FurnishingLabel {
+  /** The furnishing's name, or, when it has none, its kind spelled out (`File cabinet`). */
+  title: string;
+  /** Overall width × depth × height in mm (the schema stores whole mm), after any overrides. Not turned with `rotation`. */
+  size: string;
+}
+
+export function furnishingLabel(f: Pick<Furnishing, "kind" | "name" | "width" | "depth" | "height">): FurnishingLabel {
+  const { width, depth, height } = furnishingSize(f);
+  const kind = f.kind.replace(/-/g, " ");
+  return {
+    title: f.name || kind.charAt(0).toUpperCase() + kind.slice(1),
+    size: [width, depth, height].join(" × "),
+  };
+}
+
 /** The parts of a kind at an overall size, in the local frame. */
 export function furnishingParts(kind: FurnishingKind, size: FurnishingSize): FurnishingPart[] {
   return partsFrom(size, (box) => SHAPES[kind](size, box));

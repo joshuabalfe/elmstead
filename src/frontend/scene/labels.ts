@@ -13,11 +13,12 @@ import { wallHeight } from "../../shared/geometry/wall.js";
 import {
   renderFloor,
   renderPlanAnnotations,
+  furnishingTags,
   renderWallTops,
   roomTags,
   type Overlay,
 } from "../../shared/render/plan.js";
-import { C, PX_PER_MM, ROOM_LABEL } from "../../shared/render/style.js";
+import { C, FURNISHING_LABEL, PX_PER_MM, ROOM_LABEL } from "../../shared/render/style.js";
 import { isWallOpening } from "../../shared/schema/openings.js";
 import type { BuildingModel, Storey } from "../../shared/schema/schema.js";
 import {
@@ -48,25 +49,36 @@ export interface Labels {
   build(model: BuildingModel, resolved: readonly ResolvedConstraint[]): void;
   /** Turn every flat room label within its plane so its text reads left-to-right from the camera. */
   updateOrientation(): void;
-  /** Show each storey's room labels, dimensions and constraints only while no shown storey lies above it. */
+  /** Show each storey's room labels, dimensions, constraints and furnishing labels only while no shown storey lies above it. */
   updateAnnotationVisibility(): void;
   storeyLayers(): Map<string, THREE.Group[]>;
   planLayers(): THREE.Group;
   constraintLineMaterial(): LineMaterial;
   labelsVisible(): boolean;
+  /** Whether the furnishing labels' own switch is on; **Show Labels** does not change it. */
+  furnishingLabelsVisible(): boolean;
   constraintsVisible(): boolean;
   setLabelsVisible(on: boolean): void;
+  setFurnishingLabelsVisible(on: boolean): void;
   setConstraintsVisible(on: boolean): void;
   setPlanVisible(on: boolean): void;
 }
 
-/** One storey's three drawn groups: its labels, its plan layers and its constraints. */
-type StoreyGroups = [labels: THREE.Group, layers: THREE.Group, constraints: THREE.Group];
+/** One storey's four drawn groups: its labels, its plan layers, its constraints and its furnishing labels. */
+type StoreyGroups = [labels: THREE.Group, layers: THREE.Group, constraints: THREE.Group, furniture: THREE.Group];
 
 export function createLabels(ctx: SceneContext): Labels {
   const labels = new THREE.Group();
   labels.visible = ctx.params.get("labels") === "1" || (!ctx.snapshot && ctx.params.get("labels") !== "0");
   ctx.scene.add(labels);
+  /**
+   * Furnishing labels, under their own switch: on by default and off in snapshots, like the room
+   * labels, but turned on and off by **Show Furniture Labels** and `?furniture=0|1`, not by `labels`.
+   */
+  const furnishingLabelRoot = new THREE.Group();
+  furnishingLabelRoot.visible =
+    ctx.params.get("furniture") === "1" || (!ctx.snapshot && ctx.params.get("furniture") !== "0");
+  ctx.scene.add(furnishingLabelRoot);
   /** Constraint labels and dotted spans, off until the Constraints button or `?constraints=1`. */
   const constraints = new THREE.Group();
   constraints.visible = ctx.params.get("constraints") === "1";
@@ -86,6 +98,15 @@ export function createLabels(ctx: SceneContext): Labels {
   const WORLD_UP = new THREE.Vector3(0, 1, 0);
   /** Every flat label, so orienting them on a camera update need not traverse the whole label tree. */
   const flatLabels: THREE.Mesh[] = [];
+  /** Each furnishing's label with its text, for the test hook (see `__elmsteadFurnishingLabels`). */
+  const furnishingLabelMeshes: { id: string; lines: string[]; mesh: THREE.Mesh }[] = [];
+  window.__elmsteadFurnishingLabels = () =>
+    furnishingLabelMeshes.map(({ id, lines, mesh }) => {
+      // Drawn only if it and every group above it is visible: Show Labels, the snapshot default and the storey rule.
+      let drawn = true;
+      for (let n: THREE.Object3D | null = mesh; n; n = n.parent) drawn &&= n.visible;
+      return { id, lines, y: mesh.position.y, drawn };
+    });
 
   /**
    * A label lying flat on a ceiling, at the plan's text scale, so an upper storey's floor can hide
@@ -153,13 +174,21 @@ export function createLabels(ctx: SceneContext): Labels {
   /** Frees and empties the label, constraint and plan layers, ready for the next model. */
   function clear() {
     const shared = new Set([constraintLineMaterial]); // every constraint line shares one material
-    for (const obj of [...labels.children, ...constraints.children, ...planLayers.children]) disposeTree(obj, shared);
+    for (const obj of [
+      ...labels.children,
+      ...furnishingLabelRoot.children,
+      ...constraints.children,
+      ...planLayers.children,
+    ])
+      disposeTree(obj, shared);
     labels.clear();
+    furnishingLabelRoot.clear();
     constraints.clear();
     planLayers.clear();
     storeyLayers.clear();
     storeys = [];
     flatLabels.length = 0;
+    furnishingLabelMeshes.length = 0;
   }
 
   async function constraintsOf(name: string): Promise<ResolvedConstraint[]> {
@@ -185,6 +214,8 @@ export function createLabels(ctx: SceneContext): Labels {
       planGeometry(renderPlanAnnotations(storey, { names: false }), y, { kind: "overlay", renderOrder: 1 }),
     );
     for (const label of roomLabels(storey, y)) labelGroup.add(label);
+    const furnishingGroup = new THREE.Group();
+    for (const label of furnishingLabels(storey)) furnishingGroup.add(label);
     const layerGroup = new THREE.Group();
     for (const tops of wallTopOverlays(storey, model)) layerGroup.add(tops);
     // Every storey's floor is its own slab and room fills, at its own level, writing depth: the floor you
@@ -205,7 +236,7 @@ export function createLabels(ctx: SceneContext): Labels {
     for (const c of resolved) {
       if (c.storey === storey.id) constraintGroup.add(constraintLine(c.span.from, c.span.to, y));
     }
-    const groups: StoreyGroups = [labelGroup, layerGroup, constraintGroup];
+    const groups: StoreyGroups = [labelGroup, layerGroup, constraintGroup, furnishingGroup];
     for (const g of groups) g.visible = ctx.isShown(storey.id);
     return groups;
   }
@@ -228,6 +259,28 @@ export function createLabels(ctx: SceneContext): Labels {
         2, // over the dimension lines, as the room billboards were
       );
       label.position.set(tag.at.x / 1000, y, -tag.at.y / 1000);
+      return label;
+    });
+  }
+
+  /**
+   * Each furnishing's name or kind and size as a flat label just above its top, yawed to the camera
+   * like a room label, so the topmost-storey rule, Show Labels and the snapshot default all apply to
+   * it with its storey's label group. Records each for the test hook.
+   */
+  function furnishingLabels(storey: Storey): THREE.Mesh[] {
+    const { title, size } = FURNISHING_LABEL;
+    return furnishingTags(storey).map((tag) => {
+      const label = flatLabel(
+        [
+          { text: tag.title, size: title.size, bold: true, dy: title.dy },
+          { text: tag.size, size: size.size, dy: size.dy },
+        ],
+        C.ink,
+        2, // with the room labels, over the dimension lines
+      );
+      label.position.set(tag.at.x / 1000, (tag.top + LABEL_LIFT) / 1000, -tag.at.y / 1000);
+      furnishingLabelMeshes.push({ id: tag.id, lines: [tag.title, tag.size], mesh: label });
       return label;
     });
   }
@@ -330,21 +383,24 @@ export function createLabels(ctx: SceneContext): Labels {
    */
   function updateAnnotationVisibility() {
     const labelled = labelledStoreys({ storeys }, ctx.isShown);
-    for (const [id, [labelGroup, , constraintGroup]] of storeyLayers) {
+    for (const [id, [labelGroup, , constraintGroup, furnishingGroup]] of storeyLayers) {
       const visible = labelled.has(id);
       labelGroup.visible = visible;
       constraintGroup.visible = visible;
+      furnishingGroup.visible = visible;
     }
   }
 
   function build(model: BuildingModel, resolved: readonly ResolvedConstraint[]) {
     storeys = model.storeys;
     for (const storey of model.storeys) {
-      const [labelGroup, layerGroup, constraintGroup] = buildStoreyLayers(storey, model, resolved);
+      const groups = buildStoreyLayers(storey, model, resolved);
+      const [labelGroup, layerGroup, constraintGroup, furnishingGroup] = groups;
       labels.add(labelGroup);
       planLayers.add(layerGroup);
       constraints.add(constraintGroup);
-      storeyLayers.set(storey.id, [labelGroup, layerGroup, constraintGroup]);
+      furnishingLabelRoot.add(furnishingGroup);
+      storeyLayers.set(storey.id, groups);
     }
     updateAnnotationVisibility();
     updateOrientation();
@@ -360,9 +416,13 @@ export function createLabels(ctx: SceneContext): Labels {
     planLayers: () => planLayers,
     constraintLineMaterial: () => constraintLineMaterial,
     labelsVisible: () => labels.visible,
+    furnishingLabelsVisible: () => furnishingLabelRoot.visible,
     constraintsVisible: () => constraints.visible,
     setLabelsVisible: (on) => {
       labels.visible = on;
+    },
+    setFurnishingLabelsVisible: (on) => {
+      furnishingLabelRoot.visible = on;
     },
     setConstraintsVisible: (on) => {
       constraints.visible = on;

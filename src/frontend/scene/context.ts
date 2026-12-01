@@ -50,6 +50,8 @@ declare global {
     __elmsteadHover?: { id: string; name: string | null; status?: DiffStatus } | null;
     /** The text lines of each room label, in storey order; tests read it. */
     __elmsteadRoomLabels?: string[][];
+    /** Each furnishing label's id, text lines, height in metres and whether it is drawn now, for tests. */
+    __elmsteadFurnishingLabels?: () => { id: string; lines: string[]; y: number; drawn: boolean }[];
   }
 }
 

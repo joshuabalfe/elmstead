@@ -4,6 +4,7 @@ import {
   FURNISHING_IFC,
   furnishingFootprint,
   furnishingGeometry,
+  furnishingLabel,
   furnishingParts,
   furnishingSize,
   partFootprint,
@@ -208,5 +209,43 @@ describe("placement", () => {
     expect(g.size).toEqual({ width: 900, depth: 2000, height: 900 });
     expect(g.base).toBe(200);
     expect(bounds(g.footprint).maxX).toBe(450);
+  });
+});
+
+describe("label text", () => {
+  const at = pt(mm(3000), mm(2000));
+
+  it("is the kind and its default size for an unnamed furnishing", () => {
+    expect(furnishingLabel(furnishing("sofa-a", "sofa", at))).toEqual({ title: "Sofa", size: "2000 × 900 × 850" });
+  });
+
+  it("uses the name when it has one", () => {
+    const label = furnishingLabel(furnishing("table-a", "table", at, { name: "Dining table" }));
+    expect(label).toEqual({ title: "Dining table", size: "1500 × 800 × 750" });
+  });
+
+  it("falls back to the kind for an empty name", () => {
+    expect(furnishingLabel({ ...furnishing("chair-a", "chair", at), name: "" }).title).toBe("Chair");
+  });
+
+  it("replaces only the sizes that are overridden", () => {
+    expect(furnishingLabel(furnishing("bed-a", "bed", at, { width: mm(900) })).size).toBe("900 × 2000 × 900");
+  });
+
+  it("spells a hyphenated kind with a space and a capital", () => {
+    expect(furnishingLabel(furnishing("fc-a", "file-cabinet", at)).title).toBe("File cabinet");
+    expect(furnishingLabel(furnishing("wb-a", "wash-basin", at)).title).toBe("Wash basin");
+  });
+
+  it("does not depend on rotation or position", () => {
+    const flat = furnishingLabel(furnishing("table-a", "table", at));
+    const turned = furnishingLabel(furnishing("table-a", "table", pt(mm(10), mm(20)), { rotation: deg(90) }));
+    expect(turned).toEqual(flat);
+  });
+
+  it("names every kind", () => {
+    for (const kind of FURNISHING_KINDS) {
+      expect(furnishingLabel(furnishing("x", kind, at)).title).toMatch(/^[A-Z][a-z ]+$/);
+    }
   });
 });
