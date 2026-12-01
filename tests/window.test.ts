@@ -86,12 +86,18 @@ describe("glazing bars", () => {
     const m = barred(sixPanes);
     const ifc = await writeIfc(m, { fileName: "t.ifc" });
     expect(await roundTripChecks(m, ifc)).toEqual([]);
-    // Four windows of six panes and five bars, each a swept solid.
-    const text = new TextDecoder().decode(ifc);
-    const bodies = [...text.matchAll(/IFCSHAPEREPRESENTATION\([^,]+,'Body','SweptSolid',\(([^)]*)\)\)/g)].map(
-      (x) => x[1]!.split(",").length,
-    );
-    expect(bodies.filter((n) => n === 11)).toHaveLength(4);
+    // Four windows of six panes and five bars, each a swept solid. A four-panel internal door also
+    // has 11 (seven members, four panels), so count what the barred windows add to the plain cottage.
+    const bodies = async (model: BuildingModel) =>
+      [
+        ...new TextDecoder()
+          .decode(await writeIfc(model, { fileName: "t.ifc" }))
+          .matchAll(/IFCSHAPEREPRESENTATION\([^,]+,'Body','SweptSolid',\(([^)]*)\)\)/g),
+      ]
+        .map((x) => x[1]!.split(",").length)
+        .filter((n) => n === 11).length;
+    const plain = BuildingModelSchema.parse(JSON.parse(JSON.stringify(cottage)));
+    expect((await bodies(m)) - (await bodies(plain))).toBe(4);
   });
 
   it("show on the plan where the cut passes through them: the vertical bars, and the frame's jambs", () => {

@@ -15,4 +15,4 @@
 
 - [x] 3.1 Take before and after pictures of an oblique corner view and the Roof notch with labels on, for the example cottage furnished revision and one roofed model, with the `inspect-the-rendered-output` skill (before from `main`); check the labels are readable and none draws over the roof, and keep the pictures out of the branch for the PR description.
 - [x] 3.2 Reword `docs/rendering.md` (the room label and furnishing label bullets, which describe flat planes that yaw) and the header comment in `engine.ts`; `npm run format:check` passes.
-- [ ] 3.3 `npm test`, `npm run typecheck`, `npm run format` and `npx openspec validate --all` pass.
+- [x] 3.3 `npm test`, `npm run typecheck`, `npm run format` and `npx openspec validate --all` pass.

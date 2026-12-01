@@ -6,7 +6,7 @@
  * IFC X/Y, Z is up. Every IfcRoot gets a GlobalId from ifcGuid(key); see guid.ts for the key scheme.
  */
 import * as WebIFC from "web-ifc";
-import { doorDivision } from "../../shared/geometry/door.js";
+import { doorDivision, INSET_PANEL_THICKNESS, isInternalDoor } from "../../shared/geometry/door.js";
 import { FURNISHING_IFC, furnishingAngle, furnishingGeometry } from "../../shared/geometry/furnishing.js";
 import { isSplayed, openingProfile } from "../../shared/geometry/opening.js";
 import { POST_SIZE, RAIL_DEPTH, RAIL_WIDTH, railingGeometry } from "../../shared/geometry/railing.js";
@@ -394,7 +394,7 @@ class Writer {
     for (const o of s.openings.filter(isWallOpening)) {
       const host = written.get(o.wallId);
       if (!host) throw new Error(`${o.id}: wallId "${o.wallId}" is not a wall on ${s.id}`);
-      const filling = this.opening(o, host.wall, host.placement, host.entity);
+      const filling = this.opening(o, host.wall, host.placement, host.entity, s.rooms);
       if (filling) contained.push(filling);
     }
     for (const slab of s.slabs) contained.push(this.slab(slab, placement));
@@ -489,6 +489,7 @@ class Writer {
     w: Wall,
     wallPlacement: InstanceType<typeof IFC4.IfcLocalPlacement>,
     wallEntity: InstanceType<typeof IFC4.IfcElement>,
+    rooms: readonly Room[],
   ): InstanceType<typeof IFC4.IfcDoor> | InstanceType<typeof IFC4.IfcWindow> | undefined {
     const { left, right } = faceOffsets(w);
     const mid = (left + right) / 2;
@@ -522,7 +523,8 @@ class Writer {
     );
     this.write(new IFC4.IfcRelVoidsElement(guid(`${o.id}#voids`), null, null, null, wallEntity, opening));
     if (doorway) return undefined;
-    const filling = o.kind === "door" ? this.door(o, mid, placement) : this.window(o, mid, placement);
+    const filling =
+      o.kind === "door" ? this.door(o, mid, placement, isInternalDoor(w, o, rooms)) : this.window(o, mid, placement);
     if (o.componentId) {
       this.instances.set(o.componentId, [...(this.instances.get(o.componentId) ?? []), filling]);
       if (o.kind === "window") this.usedInWalls.add(o.componentId);
@@ -536,18 +538,24 @@ class Writer {
    * the left are SINGLE_SWING_LEFT. We place the door with +Y pointing to the side it swings to.
    * The leaf fills the opening unless its component has a frame: that adds jambs and a head, and
    * the leaf shrinks to what is left. Frame boxes stand proud of the leaf like window frames.
+   * An internal door's leaf is a four-panel door (src/shared/geometry/door.ts): a framework as deep as
+   * the plain leaf, with thinner panels between. All pieces are centred in the leaf's depth, so the
+   * panels are recessed on both faces.
    */
-  private door(d: Door, mid: number, openingPlacement: InstanceType<typeof IFC4.IfcLocalPlacement>) {
+  private door(d: Door, mid: number, openingPlacement: InstanceType<typeof IFC4.IfcLocalPlacement>, internal: boolean) {
     const swing = d.swing ?? { hinge: "start", side: "left" };
     const opensLeft = swing.side === "left"; // wall-local +Y is the wall's left
     const placement = this.placement(openingPlacement, d.width / 2, mid, 0, opensLeft ? 1 : -1, 0);
     const hingeOnDoorLeft = (swing.hinge === "start") === opensLeft;
     const design = d.componentId ? this.doorDesigns.get(d.componentId) : undefined;
-    const { leaf, frame } = doorDivision(d, design);
-    const items = [
-      this.piece(leaf, PANEL_THICKNESS, "door", d.width),
-      ...frame.map((f) => this.piece(f, GLAZING_BAR_DEPTH, "frame", d.width)),
-    ];
+    const { leaf, frame, members, panels } = doorDivision(d, design, internal);
+    const leafPieces = panels.length
+      ? [
+          ...members.map((m) => this.piece(m, PANEL_THICKNESS, "door", d.width)),
+          ...panels.map((p) => this.piece(p, INSET_PANEL_THICKNESS, "doorPanel", d.width)),
+        ]
+      : [this.piece(leaf, PANEL_THICKNESS, "door", d.width)];
+    const items = [...leafPieces, ...frame.map((f) => this.piece(f, GLAZING_BAR_DEPTH, "frame", d.width))];
     const body = new IFC4.IfcShapeRepresentation(this.bodyCtx, label("Body"), label("SweptSolid"), items);
     return this.write(
       new IFC4.IfcDoor(
