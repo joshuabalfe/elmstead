@@ -13,7 +13,7 @@ import { formatJson } from "../src/backend/cli/json-format.js";
 import { loadModel } from "../src/backend/cli/load.js";
 import { writeIfc } from "../src/backend/ifc/writer.js";
 import type { BuildingModel } from "../src/shared/schema/schema.js";
-import { withoutAntialiasing } from "./support/cheap-rendering.js";
+import { VIEWPORT, withoutAntialiasing } from "./support/cheap-rendering.js";
 
 declare global {
   interface Window {
@@ -26,7 +26,6 @@ declare global {
   }
 }
 
-const VIEWPORT = { width: 1280, height: 900 };
 const MODEL_A = "test-measure-a";
 const MODEL_B = "test-measure-b";
 

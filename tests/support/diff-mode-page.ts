@@ -16,7 +16,7 @@ import { writeIfc } from "../../src/backend/ifc/writer.js";
 import { addTo, mm, pt, remove, revise, wall } from "../../src/backend/model/index.js";
 import type { BuildingModel } from "../../src/shared/schema/schema.js";
 import { isWallOpening } from "../../src/shared/schema/openings.js";
-import { withoutAntialiasing } from "./cheap-rendering.js";
+import { VIEWPORT, withoutAntialiasing } from "./cheap-rendering.js";
 
 declare global {
   interface Window {
@@ -29,7 +29,7 @@ declare global {
   }
 }
 
-export const VIEWPORT = { width: 1200, height: 900 };
+export { VIEWPORT };
 export const COTTAGE = "test-dm-cottage";
 export const TWO = "test-dm-two";
 export const NOBASE = "test-dm-nobase";

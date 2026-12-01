@@ -56,7 +56,8 @@ describe("roofs in Diff mode", () => {
     await page.waitForFunction((n: number) => (window.__elmsteadViewChanges ?? 0) > n, before, { timeout: 60_000 });
     expect(await selected()).toBe(ROOF_NOTCH);
     // Framed on the planes, the changed colour fills much of the view (not an empty box at the origin).
-    expect(near(await canvasPixels(), [250, 225, 125], 40)).toBeGreaterThan(20_000);
+    const shown = await canvasPixels();
+    expect(near(shown, [250, 225, 125], 40)).toBeGreaterThan(shown.width * shown.height * 0.01);
   }, 180_000);
 
   it("draws a plane a changed roof lost as a ghost", async () => {

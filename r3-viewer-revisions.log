@@ -1,0 +1,27 @@
+
+ RUN  v5.1.1 /Users/joshua.balfe/git/elmstead/agents/furniture-objects-since-these-04dd28cb
+
+
+ Test Files  1 passed (1)
+      Tests  25 passed (25)
+   Start at  23:49:30
+   Duration  94.13s (tests 100%)
+
+       94.74 real        99.57 user        43.52 sys
+           872284160  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+             1233753  page reclaims
+                1093  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+               58582  messages sent
+               22331  messages received
+                   0  signals received
+                2346  voluntary context switches
+             3446566  involuntary context switches
+          3063550831  instructions retired
+          1209856174  cycles elapsed
+            48781120  peak memory footprint

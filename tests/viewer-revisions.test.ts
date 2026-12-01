@@ -14,7 +14,7 @@ import { loadModel } from "../src/backend/cli/load.js";
 import { writeIfc } from "../src/backend/ifc/writer.js";
 import { mm, remove, replace, revise } from "../src/backend/model/index.js";
 import type { BuildingModel, Wall } from "../src/shared/schema/schema.js";
-import { withoutAntialiasing } from "./support/cheap-rendering.js";
+import { VIEWPORT, withoutAntialiasing } from "./support/cheap-rendering.js";
 
 declare global {
   interface Window {
@@ -22,7 +22,6 @@ declare global {
   }
 }
 
-const VIEWPORT = { width: 1200, height: 900 };
 const COTTAGE = "test-rev-cottage";
 const TWO = "test-rev-two";
 const ORPHAN = "test-rev-orphan";

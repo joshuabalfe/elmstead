@@ -1,5 +1,15 @@
 import type { BrowserContext, Page } from "playwright";
 
+/** The page size every viewer test uses: software WebGL cost scales with the pixels drawn per frame. */
+export const VIEWPORT = { width: 800, height: 600 };
+
+/**
+ * For the files that compare the plan with the 3D picture. They look for defects as thin as a door
+ * gap, so how small a thing the picture can show is what they test; at 800 × 600 one of their
+ * negative controls stops seeing the defect.
+ */
+export const DETAILED_VIEWPORT = { width: 1200, height: 900 };
+
 /**
  * Turn antialiasing off in a page's viewer. Software WebGL (SwiftShader) pays for every multisampled
  * pixel on the CPU, and these tests read state or compare two renders from the same renderer, so

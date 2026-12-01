@@ -16,7 +16,7 @@ import { loadModel } from "../../src/backend/cli/load.js";
 import { writeIfc } from "../../src/backend/ifc/writer.js";
 import type { BuildingModel } from "../../src/shared/schema/schema.js";
 import type { Raster } from "./plan-vs-3d.js";
-import { withoutAntialiasing } from "./cheap-rendering.js";
+import { VIEWPORT, withoutAntialiasing } from "./cheap-rendering.js";
 
 declare global {
   interface Window {
@@ -27,7 +27,7 @@ declare global {
   }
 }
 
-export const VIEWPORT = { width: 1200, height: 900 };
+export { VIEWPORT };
 
 export let outDir: string;
 export let server: ViteDevServer | undefined;
@@ -100,6 +100,15 @@ export async function viewOf(name: string, query: string): Promise<Raster> {
   return canvasPixels();
 }
 
+/** How many pixels differ in any channel; Infinity when the sizes differ. */
+export const differingPixels = (a: Raster, b: Raster): number => {
+  if (a.width !== b.width || a.height !== b.height) return Infinity;
+  let n = 0;
+  for (let i = 0; i < a.data.length; i += 4)
+    if (a.data[i] !== b.data[i] || a.data[i + 1] !== b.data[i + 1] || a.data[i + 2] !== b.data[i + 2]) n++;
+  return n;
+};
+
 export const samePixels = (a: Raster, b: Raster) =>
   a.width === b.width && a.height === b.height && Buffer.from(a.data).equals(Buffer.from(b.data));
 
@@ -134,7 +143,7 @@ export const near = (r: Raster, rgb: [number, number, number], tol: number): num
 };
 
 /** Starts Chromium, the viewer's server and one page for this test file; closes them after. */
-export function useViewer() {
+export function useViewer(viewport: { width: number; height: number } = VIEWPORT) {
   beforeAll(async () => {
     try {
       browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
@@ -153,7 +162,7 @@ export function useViewer() {
       logLevel: "error",
     });
     await server.listen();
-    page = await browser.newPage({ viewport: VIEWPORT, deviceScaleFactor: 1 });
+    page = await browser.newPage({ viewport, deviceScaleFactor: 1 });
     await withoutAntialiasing(page);
   }, 60_000);
 

@@ -1,0 +1,52 @@
+
+ RUN  v5.1.1 /Users/joshua.balfe/git/elmstead/agents/furniture-objects-since-these-04dd28cb
+
+ ❯ |viewer-storey-selection| tests/viewer-storey-selection.test.ts (6 tests | 1 failed) 19972ms
+   ❯ storey selection (6)
+     × hides a storey's geometry, not just its drawings 1765ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |viewer-storey-selection| tests/viewer-storey-selection.test.ts > storey selection > hides a storey's geometry, not just its drawings
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ tests/viewer-storey-selection.test.ts:52:71
+     50|     // of them. The camera is pinned by the URL, so this proves geomet…
+     51|     // auto-framing (which drifts sub-pixel with the hidden storey's b…
+     52|     expect(Buffer.from(hidden.data).equals(Buffer.from(absent.data))).…
+       |                                                                       ^
+     53|   }, 120_000);
+     54|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 5 passed (6)
+   Start at  23:27:56
+   Duration  20.39s (tests 99%, import 1%)
+
+       20.82 real        39.50 user        21.82 sys
+           855834624  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+              425534  page reclaims
+                1096  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+               19561  messages sent
+                6937  messages received
+                   0  signals received
+                1042  voluntary context switches
+             1398507  involuntary context switches
+          3029200158  instructions retired
+           891103745  cycles elapsed
+            48420552  peak memory footprint
