@@ -197,20 +197,23 @@ routes.
   above, and a wall raised past the ceiling to carry a roof (the kitchen's lean-to) would otherwise
   lift that plan clear of it.
   - The plan's own room and overall dimension lines (`renderPlanAnnotations` in
-    `src/shared/render/plan.ts`) lie flat at the ceiling, as if on a glass ceiling. Lying flat is what lets
-    a storey above occlude them; camera-facing billboards painted through floors.
-  - Room names, areas and ids sit on small flat planes at the same ceiling, one per room, and each
-    yaws about its room's centre to follow the camera (`updateLabelOrientation` in
-    `src/frontend/scene/engine.ts`), so the text reads left-to-right across the screen from any view while
-    still lying flat enough to be occluded by an upper floor. The id line makes rooms
-    referenceable even though their 2D outlines carry no pickable geometry.
+    `src/shared/render/plan.ts`) lie flat at the ceiling, as if on a glass ceiling. They are drawn
+    lines, not text, so they stay flat and a roof or an upper floor hides them by depth.
+  - Room names, areas and ids are camera-facing billboards (`billboard` in
+    `src/frontend/scene/billboard.ts`, the sprite the constraint labels use) at the same ceiling, one
+    per room, so the text faces the camera directly in every view and is never foreshortened. They
+    are not depth-tested: a wall does not hide or slice one, so in an oblique view a far room's name can
+    show past a near wall. Instead they hide while their storey's roof is drawn (the Roof notch) and in
+    first-person mode, in `updateAnnotationVisibility` in `src/frontend/scene/labels.ts`. The id line
+    makes rooms referenceable even though their 2D outlines carry no pickable geometry.
   - Each furnishing's label (`furnishingLabel` in `src/shared/geometry/furnishing.ts`, the text the
-    plan draws) is a flat plane 10 mm above the furnishing's top (its storey's elevation plus
+    plan draws) is the same kind of billboard 10 mm above the furnishing's top (its storey's elevation plus
     `elevationOffset` plus height), so a raised shelf's label rides above the shelf. It has its own
     **Show Furniture Labels** switch and `?furniture=0|1`, independent of **Show Labels**, so room
     text and furniture text can be hidden separately. Like the room labels it is on by default, off in
-    snapshots (`?snapshot=1&furniture=1` asks for it) and drawn for the topmost shown storey only. A
-    revision's Diff ghosts get none.
+    snapshots (`?snapshot=1&furniture=1` asks for it) and drawn for the topmost shown storey only. It
+    hides on the Roof notch and in first-person mode, like the room labels. A revision's Diff ghosts
+    get none.
   - All of it has a white halo so it reads over the model.
   - A compass in the bottom-right corner points to true north (`site.northAngle`) as it appears on
     screen. It projects a north-pointing line on the ground, so it is right in perspective views

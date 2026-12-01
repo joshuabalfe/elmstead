@@ -14,6 +14,7 @@ import {
 } from "./support/viewer-page.js";
 import { furnishing, m, mm, pt } from "../src/backend/model/index.js";
 import { furnishingLabel } from "../src/shared/geometry/furnishing.js";
+import { roofedCottage } from "./support/roof.js";
 
 useViewer();
 
@@ -93,11 +94,23 @@ describe("furnishing presentation", () => {
   }, 120_000);
 });
 
+/** What the viewer reports for one label: its text, its height in metres, whether it is drawn and what it is. */
+interface LabelRow {
+  id: string;
+  lines: string[];
+  y: number;
+  drawn: boolean;
+  /** A camera-facing sprite, not a plane lying in the ceiling. */
+  sprite: boolean;
+  /** Whether a wall or furniture in front can hide it. */
+  depthTest: boolean;
+}
+
 describe("furnishing labels", () => {
   /** What the viewer reports for each furnishing label: its text, its height in metres and whether it is drawn. */
   const labelsOf = () =>
     page.evaluate(() => (window as unknown as Record<string, () => unknown>).__elmsteadFurnishingLabels!()) as Promise<
-      { id: string; lines: string[]; y: number; drawn: boolean }[]
+      LabelRow[]
     >;
   const open = async (name: string, query: string) => {
     await viewOf(name, query);
@@ -176,6 +189,91 @@ describe("furnishing labels", () => {
     expect(drawn(both)).toEqual(["chair-first"]);
     const groundOnly = await open("test-furnished-labels-two", "view=top&style=plan&labels=1&storeys=storey-ground");
     expect(drawn(groundOnly)).toEqual(["table-ground"]);
+  }, 120_000);
+});
+
+describe("label billboards", () => {
+  const rows = (hook: string) =>
+    page.evaluate((name) => (window as unknown as Record<string, () => unknown>)[name]!(), hook) as Promise<LabelRow[]>;
+  const room = () => rows("__elmsteadRoomLabelObjects");
+  const furniture = () => rows("__elmsteadFurnishingLabels");
+  /** Whether each storey's flat dimension lines are drawn. */
+  const dimensions = () =>
+    page.evaluate(() =>
+      (window as unknown as Record<string, () => { storey: string; drawn: boolean }[]>).__elmsteadDimensionOverlays!(),
+    );
+  const open = (name: string, query: string) => viewOf(name, query);
+
+  const furnishedCottage = async (name: string) => {
+    const cottage = structuredClone(await model("models/examples/example-cottage"));
+    cottage.storeys[0]!.furnishings = [
+      furnishing("sofa-a", "sofa", pt(mm(2000), mm(2000))),
+      furnishing("table-a", "table", pt(mm(2000), mm(4000))),
+    ];
+    await publish(name, cottage);
+    return cottage;
+  };
+
+  it("draws room and furnishing labels as camera-facing sprites that nothing in front can hide", async () => {
+    const cottage = await furnishedCottage("test-billboards");
+    await open("test-billboards", "view=sw&style=plan&labels=1");
+    const rooms = await room();
+    const furnishings = await furniture();
+    expect(rooms).toHaveLength(cottage.storeys[0]!.rooms.length);
+    expect(furnishings).toHaveLength(2);
+    for (const r of [...rooms, ...furnishings]) {
+      expect(r.sprite, r.id).toBe(true);
+      expect(r.depthTest, r.id).toBe(false);
+      expect(r.drawn, r.id).toBe(true);
+    }
+    // The plan's dimension lines are not labels: they stay flat and drawn.
+    expect((await dimensions()).every((d) => d.drawn)).toBe(true);
+  }, 120_000);
+
+  it("hides them on the Roof notch of a roofed model and shows them on the floor below it", async () => {
+    const roofed = roofedCottage();
+    roofed.storeys[0]!.furnishings = [furnishing("sofa-a", "sofa", pt(mm(2000), mm(2000)))];
+    await publish("test-billboards-roof", roofed);
+    await open("test-billboards-roof", "view=sw&style=plan&labels=1&roof=1");
+    expect((await room()).length).toBeGreaterThan(0);
+    expect((await room()).some((r) => r.drawn)).toBe(false);
+    expect((await furniture()).some((r) => r.drawn)).toBe(false);
+    // Only the text hides: the dimension lines are still the plan's, under the roof.
+    expect((await dimensions()).every((d) => d.drawn)).toBe(true);
+    await open("test-billboards-roof", "view=sw&style=plan&labels=1&roof=0");
+    expect((await room()).every((r) => r.drawn)).toBe(true);
+    expect((await furniture()).every((r) => r.drawn)).toBe(true);
+  }, 120_000);
+
+  it("leaves the labels of a model with no roof alone, whatever ?roof= says", async () => {
+    await furnishedCottage("test-billboards-bare");
+    await open("test-billboards-bare", "view=sw&style=plan&labels=1&roof=1");
+    expect((await room()).every((r) => r.drawn)).toBe(true);
+    expect((await furniture()).every((r) => r.drawn)).toBe(true);
+  }, 120_000);
+
+  it("hides them in first-person mode and draws them again when it ends", async () => {
+    await furnishedCottage("test-billboards-walk");
+    await open("test-billboards-walk", "view=top&style=plan&labels=1&walk=1");
+    expect(await page.isChecked("#walk")).toBe(true);
+    expect((await room()).some((r) => r.drawn)).toBe(false);
+    expect((await furniture()).some((r) => r.drawn)).toBe(false);
+    expect((await dimensions()).every((d) => d.drawn)).toBe(true);
+    await page.click("label:has(#walk)");
+    await page.waitForFunction(() => document.querySelector<HTMLInputElement>("#walk")?.checked === false);
+    // The switch clears first; the labels come back once the camera has been handed back, a moment later.
+    await page.waitForFunction(
+      () =>
+        (window as unknown as Record<string, () => { drawn: boolean }[]>).__elmsteadRoomLabelObjects!().every(
+          (r) => r.drawn,
+        ),
+      null,
+      {
+        timeout: 10_000,
+      },
+    );
+    expect((await room()).every((r) => r.drawn)).toBe(true);
+    expect((await furniture()).every((r) => r.drawn)).toBe(true);
   }, 120_000);
 });
 

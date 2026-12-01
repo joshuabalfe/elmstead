@@ -78,7 +78,7 @@ export function createWalkMode(ctx: SceneContext): WalkMode {
     if (lock) pointerLockControls.lock();
     await ctx.fragments.core.update(true);
     ctx.updateCompass();
-    ctx.updateLabelOrientation();
+    ctx.updateAnnotationVisibility(); // labels hide while walking
   }
 
   /** Leave first-person mode where the camera is, handing it back to orbit navigation. */
@@ -118,8 +118,6 @@ export function createWalkMode(ctx: SceneContext): WalkMode {
       void ctx.fragments.core.update();
       ctx.updateCompass();
     }
-    // The heading changes as the walker looks around, not only when the position moves.
-    ctx.updateLabelOrientation();
     walkLast = now;
     walkRaf = requestAnimationFrame(walkFrame);
   }

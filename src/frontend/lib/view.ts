@@ -15,15 +15,6 @@ export interface CameraForView {
   projection: "Orthographic" | "Perspective";
 }
 
-/**
- * The yaw (radians about the scene's +Y) that turns a flat label — a plane laid down with its
- * texture's up along plan north — so its text reads left-to-right across the screen. `right` is
- * the camera's screen-right direction in scene axes; only its plan components matter.
- */
-export function labelHeading(right: { x: number; z: number }): number {
-  return Math.atan2(-right.z, right.x);
-}
-
 /** `?orient=project` keeps plan +y up and plan-axis corners; anything else orients to true north. */
 export const parseOrient = (value: string | null): "north" | "project" => (value === "project" ? "project" : "north");
 

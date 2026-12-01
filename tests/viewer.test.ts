@@ -23,7 +23,7 @@ import {
 } from "../src/frontend/lib/measure.js";
 import { M_PER_PX, dashOf, overlayGroup, placeText, toRuns, toScene } from "../src/frontend/scene/overlay.js";
 import { confinedPath } from "../src/frontend/vite/serve.js";
-import { cameraForView, labelHeading, parseOrient, parseView, turnedTopFit } from "../src/frontend/lib/view.js";
+import { cameraForView, parseOrient, parseView, turnedTopFit } from "../src/frontend/lib/view.js";
 
 const dir = "/tmp/elmstead-out";
 
@@ -149,31 +149,6 @@ describe("true north views", () => {
     expect(parseOrient("north")).toBe("north");
     expect(parseOrient("sideways")).toBe("north");
     expect(parseOrient(null)).toBe("north");
-  });
-});
-
-describe("labelHeading", () => {
-  /** The direction the label's text reads in plan axes, for a camera with the given screen right. */
-  const reading = (right: { x: number; z: number }) => {
-    const h = labelHeading(right);
-    return { east: Math.cos(h), north: Math.sin(h) };
-  };
-
-  it("points the text along the camera's screen right", () => {
-    // Top view and a camera from the south: screen right is east, so the plan's orientation holds.
-    const top = reading({ x: 1, z: 0 });
-    expect(top.east).toBeCloseTo(1);
-    expect(top.north).toBeCloseTo(0);
-    // From the west: screen right is south. From the north: west. From the east: north.
-    const west = reading({ x: 0, z: 1 });
-    expect(west.east).toBeCloseTo(0);
-    expect(west.north).toBeCloseTo(-1);
-    const north = reading({ x: -1, z: 0 });
-    expect(north.east).toBeCloseTo(-1);
-    expect(north.north).toBeCloseTo(0);
-    const east = reading({ x: 0, z: -1 });
-    expect(east.east).toBeCloseTo(0);
-    expect(east.north).toBeCloseTo(1);
   });
 });
 
