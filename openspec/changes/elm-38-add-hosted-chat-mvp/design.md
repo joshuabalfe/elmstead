@@ -38,7 +38,7 @@
 
 - Accounts, a project list, sharing, long-term storage beyond the server's branches.
 - Bring-your-own-key in the UI (the key path must not block it).
-- Our own agent loop; hard enforcement that the agent edits only `models/`.
+- Our own agent loop; restricting what a model file's own code can do when the pipeline runs it.
 - Scaling past a handful of sessions on one server; strong sandboxing (gVisor, microVMs).
 - Stripping the repo's existing models from sessions: they stay in, as references and sample
   houses (owner's decision; revisit before strangers use it, since they are real houses).
@@ -66,7 +66,8 @@ Alternatives considered:
 
 OpenCode is pinned to an exact version after checking its current release and API at
 implementation time. Its config sets the provider and model from the server's configuration, adds
-the hosted-session instructions (below), and sets permissions: edit under `models/` allowed,
+the hosted-session instructions (below), and, until the scoped model tools (decision 12) land,
+sets permissions: edit under `models/` allowed,
 other edits denied, `npm run *` and `git *` allowed without asking.
 
 ### 2. One container and one clone per session
@@ -153,7 +154,8 @@ come from the viewer's model list: the base model and any `<model>@<revision>`.
   direct call to the configured provider otherwise.
 - **Models-only check:** after each turn the session manager also lists the files the turn's
   commits changed. A change outside `models/` is reverted with a new commit and reported in the
-  debug view. This backs up OpenCode's edit permissions, which may not express a folder rule.
+  debug view. This backs up OpenCode's edit permissions, which may not express a folder rule, and
+  stays as a backstop once the scoped model tools replace them.
 
 ### 8. Hosted-session instructions
 
@@ -185,11 +187,45 @@ A new top-level `hosted/` folder: `hosted/server/` (session manager, Node + Type
 Dockerfile and OpenCode config) and `hosted/instructions.md`. Tests live in `tests/hosted/`. The
 container runtime is Docker, driven through its CLI or API from the session manager.
 
+### 12. Scoped model tools over MCP (late in the MVP)
+
+Once the rest of the MVP works, the agent's shell and OpenCode's own file tools are turned off and
+replaced by an MCP server in the container that scopes every tool to the house being worked on.
+The agent still writes whole TypeScript files, so it keeps the same control over the model; only
+the paths it can reach change. The tools:
+
+- **Edit, in its house only:** read, write, edit, list and delete under `models/<home>/`, revisions
+  included. Paths are confined as the viewer's `confinedPath` (`src/frontend/vite/serve.ts`) does.
+- **Read only:** the other models (as references), `docs/`, `.agents/skills/`,
+  `src/backend/model/` (the helpers' API), the session's `out/` files and `/uploads`.
+- **Pipeline:** `check`, `build`, `render` on the house or one of its revisions, returning the
+  `--report` JSON, and the plan PNG as an image so the agent can look at its drawing.
+- **History:** commit with a message; undo the last commit.
+- **Fetch:** public web pages, refusing private, link-local and metadata addresses.
+- **`start_model(name)`:** fixes `<home>` once per session (the house is not known when the session
+  starts); writing is refused until then and the folder cannot change after.
+
+It is late in the MVP because everything before it (image, sessions, chat, guardrail) is easier to
+build and debug with a shell, and the tools wrap pieces those groups produce (`--report`, path
+confinement). It turns "models only" from best effort into enforcement, and the after-turn revert
+check stays as a backstop.
+
+What it does not do: the pipeline imports the model's TypeScript, so a model file can still run
+any code when `check` loads it. The container stays the security boundary; the scoped tools keep
+the agent's edits on its own house. A model check that allows imports only from
+`src/backend/model/` and the model's own folder would raise the bar further, and is left to a
+later change.
+
+Alternative considered: keep OpenCode's shell and rely on its permissions plus the revert check.
+Rejected as the MVP's end state, because a shell can reach anything in the clone.
+
 ## Risks / Trade-offs
 
 - [We don't own the agent loop] → OpenCode is pinned; the session manager talks to it only
   through one small adapter module, which is what a later change replaces.
-- [Agent has a shell, so "models only" is best effort] → the container isolation and the
+- [Until the scoped tools land, the agent has a shell, so "models only" is best effort] → the
+  scoped model tools (decision 12) remove the shell before the MVP is done; meanwhile the
+  container isolation and the
   network rules are the real boundary; the clone holds nothing secret; the branch is reviewed
   before anything merges.
 - [Progress mapping depends on OpenCode's event shapes] → unknown events fall back to a generic
@@ -200,7 +236,11 @@ container runtime is Docker, driven through its CLI or API from the session mana
 - [Real houses are in every session] → accepted for the MVP by the owner, behind the password.
 - [Docker isolation is weaker than a VM] → acceptable behind a shared password with few users.
 - [OpenCode may not express "edit only under `models/`"] → checked first, before the image is
-  built; the after-turn models-only check covers either way.
+  built; the after-turn models-only check covers either way until the scoped tools land.
+- [Agent misses ad hoc scripts once the shell is gone] → the debug view shows where it struggles;
+  add a scoped tool for what it actually needs rather than bringing the shell back.
+- [OpenCode cannot turn off its built-in tools] → checked in task 3.1; if it cannot, the scoped
+  tools are added beside them and the shell is denied by permission.
 - [Image drifts from `main`] → lockfile check at session start.
 - [A slow, long first build] → the agent builds storey by storey as the skill says, so the
   viewer fills in as it goes.

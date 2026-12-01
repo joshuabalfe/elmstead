@@ -40,22 +40,60 @@ a command.
 - **WHEN** a build fails because a window does not fit its wall
 - **THEN** the agent's reply describes the problem in plain words, or fixes it, and contains no file path, command or check output
 
-### Requirement: The agent edits models only
+### Requirement: The agent edits only its own house
 
-The agent SHALL be configured to edit files only under `models/` and to run `npm run` scripts and
-`git` without asking. After every turn, any change the turn committed outside `models/` SHALL be
-reverted with a new commit and shown in the debug view. This is best effort in the MVP: the agent
-has a shell.
+The agent SHALL have no shell and no general file tools. Its only tools for files, the pipeline,
+git and the web SHALL be the session's scoped model tools. After every turn, any change the turn
+committed outside `models/` SHALL still be reverted with a new commit and shown in the debug view,
+as a backstop.
 
-#### Scenario: Edit outside models
+#### Scenario: Edit outside its house
 
-- **WHEN** the agent tries to edit a file in `src/`
-- **THEN** the edit is refused, or if it lands, it is reverted after the turn
+- **WHEN** the agent asks to write `src/backend/model/index.ts` or `models/elmstead/shared.ts` in a session working on `models/my-house/`
+- **THEN** the tool refuses and nothing is written
 
-#### Scenario: Change through the shell
+#### Scenario: No shell
 
-- **WHEN** the agent changes and commits a file in `src/` through a shell command
-- **THEN** after the turn a new commit reverts it, and the debug view shows the revert
+- **WHEN** the agent tries to run a shell command
+- **THEN** no shell tool is available to it
+
+### Requirement: Choosing the house
+
+A session's agent SHALL fix the folder it works on once, by naming a new or existing model under
+`models/`. Until then it SHALL be able to read but not write. After that it SHALL NOT be able to
+change the folder.
+
+#### Scenario: Start a model
+
+- **WHEN** the agent names `my-house` for a new house
+- **THEN** it can write under `models/my-house/` and nowhere else for the rest of the session
+
+#### Scenario: Switch houses
+
+- **WHEN** the agent has fixed `models/my-house/` and asks to work on `models/elmstead/`
+- **THEN** the tool refuses
+
+### Requirement: Scoped model tools
+
+The scoped tools SHALL let the agent read, write, edit, list and delete files in its house's folder
+including revisions; read the other models, `docs/`, `.agents/skills/`, `src/backend/model/`,
+its session's outputs and uploads; run `check`, `build` and `render` on its house or a revision;
+commit and undo its last commit; and fetch public web pages.
+
+#### Scenario: Pipeline result
+
+- **WHEN** the agent runs `build` on its house
+- **THEN** the tool returns the machine-readable report and, after `render`, the plan PNG as an image
+
+#### Scenario: Path escape
+
+- **WHEN** the agent asks to read `models/my-house/../../.git/config`
+- **THEN** the tool refuses
+
+#### Scenario: Private address
+
+- **WHEN** the agent asks the fetch tool for a private-range or metadata address
+- **THEN** the tool refuses
 
 ### Requirement: Unsupported features are said plainly
 

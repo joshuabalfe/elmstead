@@ -15,7 +15,7 @@
 
 ## 3. Session image
 
-- [ ] 3.1 Before anything else in this group: check the current OpenCode release and SDK, pin both exactly, and find out (a) whether its permissions can allow edits under `models/` and refuse them elsewhere, and (b) whether the SDK can ask a side question outside a session's history. Record the version, both answers and the SDK calls used (send a message, stream events, resume, side question) in `hosted/README.md`. Verify each answer with a small script against a running `opencode serve`.
+- [ ] 3.1 Before anything else in this group: check the current OpenCode release and SDK, pin both exactly, and find out (a) whether its permissions can allow edits under `models/` and refuse them elsewhere, and (b) whether the SDK can ask a side question outside a session's history, and (c) whether its built-in shell, edit and write tools can be turned off while MCP tools stay on. Record the version, both answers and the SDK calls used (send a message, stream events, resume, side question) in `hosted/README.md`. Verify each answer with a small script against a running `opencode serve`.
 - [ ] 3.2 Write `hosted/image/Dockerfile`: Linux, Node ≥ 22, `npm ci`, `uv` with the validator's cache pre-filled, Chromium and its system libraries, Python 3.12–3.15 (so uv downloads no interpreter), OpenCode; the repo copied to a fixed folder for installing only; a label holding the hashes of `package-lock.json` and `validator/validate.py.lock`. Verify by starting the image with no network, mounting a fresh clone at the session path with `node_modules` linked to the image's copy, and running `npm run all -- models/examples/example-cottage`: the IfcOpenShell validation and the 3D snapshots must both succeed.
 - [ ] 3.3 Write `hosted/image/opencode.json`: provider and model from environment, `hosted/instructions.md` added, edit allowed under `models/` only if 3.1 found that expressible (otherwise edits allowed and the after-turn check in 7.3 is the rule), `npm run *` and `git *` allowed without asking. Verify in the image whichever behaviour 3.1 found: an edit to `src/` refused and one under `models/` allowed, or both allowed.
 
@@ -49,11 +49,20 @@
 - [ ] 7.2 Compare each report with the one before the turn: raise removed, replaced and changed constraints, not added ones, after asking whether the user confirmed each as a throwaway question outside the session (a side session if 3.1 found one, otherwise a direct call to the provider). Test a new revision constraints file that removes a base constraint (raised), a measurement added (not raised), a confirmed change (not raised), and that a reopened session's history holds no trace of the question, with a stubbed answer.
 - [ ] 7.3 After each turn, list the files the turn's commits changed and revert any change outside `models/` with a new commit, shown in the debug view. Test a shell-made, committed change to `src/` being reverted and a change under `models/` being kept.
 
-## 8. Docs and the demo
+## 8. Scoped model tools (MCP)
 
-- [ ] 8.1 Write `docs/hosted.md`: what the MVP is and is not, how to build the image, configure and start the server, push a session, and the accepted MVP risks; link it from `docs/README.md` and `README.md`. Verify the documented steps start a working server on a clean Linux machine.
-- [ ] 8.2 End-to-end demo with a real provider: start a session, paste a listing link, get a model built with progress shown, give a measurement, ask for an idea, switch to Diff, end and reopen the session, and check the branch is in the server's repo. Do it once with a vision model and once with a text-only model. Take screenshots with the `inspect-the-rendered-output` skill for the PR.
-- [ ] 8.3 Run `npm test`, `npm run typecheck`, `npm run format` and `npx openspec validate --all`, and verify all pass.
+- [ ] 8.1 Write the MCP server in `hosted/mcp/`, run inside the container: the file tools confined to the house's folder (write) and the read-only paths, reusing the viewer's path confinement. Unit-test reads and writes inside the house, refused writes to other models, `src/` and `.git`, and refused `..`, absolute and symlinked escapes.
+- [ ] 8.2 Add `start_model(name)`: writing refused until it is called, the folder fixed after. Test writing before it, a second call naming another house, and an existing house being accepted.
+- [ ] 8.3 Add the pipeline tools (`check`, `build`, `render` on the house or a revision, via `npm run <cmd> -- <path> --report=<file>`), returning the report and the plan PNG as an image. Test a passing and a failing build, and a revision path outside the house being refused.
+- [ ] 8.4 Add commit, undo-last-commit and fetch (public pages only). Test a commit, an undo, and the fetch tool refusing private, link-local and metadata addresses.
+- [ ] 8.5 Switch the image's OpenCode config to the MCP tools only, with its shell, edit and write tools off (or denied, per 3.1), and update `hosted/instructions.md` to name the tools. Verify in a session that no shell is available, that an edit outside the house is refused, and that the agent still builds the example cottage end to end.
+- [ ] 8.6 List the scoped tools and what each refuses in `hosted/README.md`, update the design's risk notes if anything differs from the plan, and verify the after-turn revert check (7.3) still passes.
+
+## 9. Docs and the demo
+
+- [ ] 9.1 Write `docs/hosted.md`: what the MVP is and is not, how to build the image, configure and start the server, push a session, and the accepted MVP risks; link it from `docs/README.md` and `README.md`. Verify the documented steps start a working server on a clean Linux machine.
+- [ ] 9.2 End-to-end demo with a real provider: start a session, paste a listing link, get a model built with progress shown, give a measurement, ask for an idea, switch to Diff, end and reopen the session, and check the branch is in the server's repo, all with the scoped tools only. Do it once with a vision model and once with a text-only model. Take screenshots with the `inspect-the-rendered-output` skill for the PR.
+- [ ] 9.3 Run `npm test`, `npm run typecheck`, `npm run format` and `npx openspec validate --all`, and verify all pass.
 
 ## Workflow follow-up
 

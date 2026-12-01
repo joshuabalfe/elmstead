@@ -21,6 +21,10 @@ that UX, not a production service.
   loop with the same `AGENTS.md` and skills. A hosted-session prompt adds: the user is a homeowner
   (no code, paths, check output or git in replies), unsupported features are left out and said so,
   and recorded measurements are never changed without asking.
+- **Scoped model tools, late in the MVP**: an MCP server in the container replaces the agent's
+  shell and general file tools, so it can write only its own house's folder (it still writes whole
+  TypeScript files), read references, and run the pipeline, git and web fetches through scoped
+  tools.
 - A **measurements guardrail**: after every turn the session manager compares the constraints the
   model resolves to before and after, and raises any unconfirmed removal or change in the chat.
 - The **LLM provider** (and its key) is deployment configuration; a text-only model is allowed.
@@ -33,8 +37,8 @@ that UX, not a production service.
     when the hosted page drives it.
 
 Out of scope for the MVP: accounts, long-term storage beyond the branch, bring-your-own-key in the
-UI, more than one server, our own agent loop (a later change), and hard enforcement that the agent
-edits only `models/`.
+UI, more than one server, our own agent loop (a later change), and restricting what a model file's
+own code can do when the pipeline runs it (the container stays the boundary).
 
 ## Capabilities
 
