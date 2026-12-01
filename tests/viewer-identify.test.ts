@@ -57,17 +57,31 @@ const hover = (p: Page) => p.evaluate(() => window.__elmsteadHover ?? null);
 // The label is a scene sprite, so the hook is the handle for shown/hidden.
 const tipVisible = (p: Page) => p.evaluate(() => window.__elmsteadHover !== null);
 
+/** Wait for the hover hook to read `null` or not, and say what the pointer and the label did if it never does. */
+async function waitHover(p: Page, label: "null" | "set", timeout = 15_000) {
+  try {
+    await p.waitForFunction((want) => (window.__elmsteadHover === null) === (want === "null"), label, { timeout });
+  } catch (e) {
+    const events = await p.evaluate(
+      () => (window as unknown as { __hoverLog?: string[] }).__hoverLog?.slice(-25) ?? [],
+    );
+    throw new Error(
+      `${(e as Error).message}\nthe label never became ${label}; the last events were:\n${events.join("\n")}`,
+    );
+  }
+}
+
 /** Park the pointer off the model (bottom-left, clear of the bar and compass) and wait for null. */
 async function hoverOff(p: Page) {
   await p.mouse.move(4, VIEWPORT.height - 4);
-  await p.waitForFunction(() => window.__elmsteadHover === null, null, { timeout: 15_000 });
+  await waitHover(p, "null");
 }
 
 /** Hover a point from a known-null state so the wait observes a real transition. */
 async function hoverAt(p: Page, x: number, y: number) {
   await hoverOff(p);
   await p.mouse.move(x, y);
-  await p.waitForFunction(() => window.__elmsteadHover !== null, null, { timeout: 15_000 });
+  await waitHover(p, "set");
   return hover(p);
 }
 
@@ -110,6 +124,20 @@ beforeAll(async () => {
   await server.listen();
   baseUrl = server.resolvedUrls!.local[0]!;
   page = await browser.newPage({ viewport: VIEWPORT, deviceScaleFactor: 1 });
+  // A timeline of what the pointer and the label did, for the error when a wait times out.
+  await page.addInitScript(`(() => {
+    const log = (window.__hoverLog = []);
+    const t0 = performance.now();
+    const note = (m) => { log.push(Math.round(performance.now() - t0) + "ms " + m); if (log.length > 200) log.shift(); };
+    let hover = null;
+    Object.defineProperty(window, "__elmsteadHover", {
+      configurable: true,
+      get: () => hover,
+      set: (v) => { hover = v; note("label " + (v ? v.id : "hidden")); },
+    });
+    for (const type of ["pointerdown", "pointerup"]) window.addEventListener(type, (e) => note(type + " buttons=" + e.buttons), true);
+    window.addEventListener("pointermove", (e) => note("pointermove buttons=" + e.buttons + " x=" + Math.round(e.clientX) + " y=" + Math.round(e.clientY)), true);
+  })();`);
 }, 60_000);
 
 afterAll(async () => {
@@ -164,14 +192,33 @@ describe("viewer hover identification", () => {
     expect([...ids].some((id) => id.startsWith("wall-"))).toBe(true);
   }, 120_000);
 
-  it("hides the label while dragging and restores it after", async () => {
+  it("hides the label on every move with a button down, and restores it after", async () => {
     await open(page, MODEL_A, "&ids=1");
+    // Read the hook right after the viewer's own pointermove handler: this listener is on window, which
+    // the event reaches after the canvas. Reading it later from the test races the viewer's re-pick,
+    // which names the element under a pointer that has rested for 120 ms, button down or not.
+    await page.evaluate(() => {
+      const moves: { buttons: number; hover: unknown }[] = [];
+      (window as unknown as { __moves: typeof moves }).__moves = moves;
+      window.addEventListener("pointermove", (e) => moves.push({ buttons: e.buttons, hover: window.__elmsteadHover }));
+    });
     await hoverAt(page, centre.x, centre.y);
+    await page.evaluate(() => ((window as unknown as { __moves: unknown[] }).__moves.length = 0));
     await page.mouse.down();
-    await page.mouse.move(centre.x + 100, centre.y, { steps: 4 });
-    expect(await tipVisible(page)).toBe(false);
-    expect(await hover(page)).toBeNull();
-    await page.mouse.up();
+    try {
+      await page.mouse.move(centre.x + 100, centre.y, { steps: 4 });
+      // Rest with the button down, past the re-pick delay: the label may come back, and the test must
+      // not depend on whether it has, however slowly this machine runs.
+      await page.waitForTimeout(400);
+    } finally {
+      // A failed assertion must not leave the button down for the next test.
+      await page.mouse.up();
+    }
+    const moves = await page.evaluate(
+      () => (window as unknown as { __moves: { buttons: number; hover: unknown }[] }).__moves,
+    );
+    expect(moves.filter((m) => m.buttons !== 0).length).toBeGreaterThanOrEqual(4);
+    expect(moves.filter((m) => m.buttons !== 0 && m.hover !== null)).toEqual([]);
     expect(await hoverAt(page, centre.x, centre.y)).toEqual({ id: "slab-ground", name: "Ground floor slab" });
   }, 120_000);
 
