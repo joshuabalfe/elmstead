@@ -4,7 +4,7 @@
 
 ### Requirement: Furnishing label text
 
-A furnishing SHALL have a label of two lines. The first line SHALL be its `name` when it has one,
+A furnishing SHALL have a label of two lines. The first line SHALL be its `name` when it has one that is not empty,
 otherwise its kind with hyphens as spaces and the first letter capitalised (`File cabinet`). The
 second line SHALL be its overall width, depth and height in millimetres, rounded to whole numbers
 and joined by `×`, in that order, after any size overrides. The label SHALL NOT depend on the
@@ -19,6 +19,11 @@ furnishing's position or rotation, and the plan and the viewer SHALL show the sa
 
 - **WHEN** a table has the name `Dining table`
 - **THEN** the first line of its label is `Dining table` and the second is its overall size
+
+#### Scenario: Empty name
+
+- **WHEN** a chair has `name: ""`
+- **THEN** the first line of its label is `Chair`, the same as if it had no `name`
 
 #### Scenario: Overridden size
 
