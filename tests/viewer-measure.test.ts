@@ -13,6 +13,7 @@ import { formatJson } from "../src/backend/cli/json-format.js";
 import { loadModel } from "../src/backend/cli/load.js";
 import { writeIfc } from "../src/backend/ifc/writer.js";
 import type { BuildingModel } from "../src/shared/schema/schema.js";
+import { withoutAntialiasing } from "./support/cheap-rendering.js";
 
 declare global {
   interface Window {
@@ -88,6 +89,7 @@ beforeAll(async () => {
   await server.listen();
   baseUrl = server.resolvedUrls!.local[0]!;
   page = await browser.newPage({ viewport: VIEWPORT, deviceScaleFactor: 1 });
+  await withoutAntialiasing(page);
 }, 60_000);
 
 afterAll(async () => {
@@ -181,6 +183,7 @@ describe("viewer measurement", () => {
 
   it("picks a point with a one-finger tap", async () => {
     const context = await browser!.newContext({ viewport: VIEWPORT, hasTouch: true, deviceScaleFactor: 1 });
+    await withoutAntialiasing(context);
     const touchPage = await context.newPage();
     try {
       await openMeasure(touchPage);

@@ -16,6 +16,7 @@ import { writeIfc } from "../../src/backend/ifc/writer.js";
 import { addTo, mm, pt, remove, revise, wall } from "../../src/backend/model/index.js";
 import type { BuildingModel } from "../../src/shared/schema/schema.js";
 import { isWallOpening } from "../../src/shared/schema/openings.js";
+import { withoutAntialiasing } from "./cheap-rendering.js";
 
 declare global {
   interface Window {
@@ -242,6 +243,7 @@ export function useDiffMode() {
     await server.listen();
     baseUrl = server.resolvedUrls!.local[0]!;
     page = await browser.newPage({ viewport: VIEWPORT, deviceScaleFactor: 1 });
+    await withoutAntialiasing(page);
   }, 180_000);
 
   afterAll(async () => {

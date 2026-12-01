@@ -20,6 +20,8 @@ export const FADE = 0.35;
 
 declare global {
   interface Window {
+    /** Tests set this to false before load to draw without antialiasing; absent means the default (on). */
+    __elmsteadAntialias?: boolean;
     __elmsteadReady?: boolean;
     __elmsteadError?: string;
     /** Increments after a storey choice has been applied and drawn; tests wait on it. */
