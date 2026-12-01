@@ -296,6 +296,7 @@ describe("a rebuild announced during startup", () => {
       await new Promise((resolve) => setTimeout(resolve, 1000));
       await route.continue();
     },
+    query = "",
   ) {
     await resetCottage();
     const requests = { ifc: 0 };
@@ -305,7 +306,7 @@ describe("a rebuild announced during startup", () => {
       await route.continue();
     });
     try {
-      await page.goto(`${baseUrl}?model=${COTTAGE}&view=top&style=plan`);
+      await page.goto(`${baseUrl}?model=${COTTAGE}&view=top&style=plan${query}`);
       await page.waitForFunction(() => window.__elmsteadReady || window.__elmsteadError, null, { timeout: 60_000 });
       return requests;
     } finally {
@@ -320,6 +321,20 @@ describe("a rebuild announced during startup", () => {
     expect(requests.ifc).toBeGreaterThanOrEqual(2);
     expect(await page.evaluate(() => window.__elmsteadRoomLabels?.length ?? 0)).toBeGreaterThan(0);
     expect(await page.textContent("#status")).toBe(`${COTTAGE}.ifc`);
+  }, 120_000);
+
+  it("applies ?walk=1 after that reload, so the reload does not end it", async () => {
+    const requests = await openAnnouncing(undefined, "&walk=1");
+    expect(requests.ifc).toBeGreaterThanOrEqual(2);
+    // The reload that the notice caused has been drawn by now, and walk mode is still on.
+    await page.waitForFunction(() => (window.__elmsteadReloads ?? 0) > 0, null, { timeout: 60_000 });
+    expect(await page.isChecked("#walk")).toBe(true);
+  }, 120_000);
+
+  it("applies ?measure=1 after that reload too", async () => {
+    await openAnnouncing(undefined, "&measure=1");
+    await page.waitForFunction(() => (window.__elmsteadReloads ?? 0) > 0, null, { timeout: 60_000 });
+    expect(await page.evaluate(() => document.body.classList.contains("measuring"))).toBe(true);
   }, 120_000);
 
   it("still reports ready when that reload fails", async () => {
