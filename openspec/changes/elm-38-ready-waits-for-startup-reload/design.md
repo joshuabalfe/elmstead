@@ -21,12 +21,10 @@ quiet machine the frames win; on a busy one the reload does, and the flag is set
   tests wait for `__elmsteadReloads`. Making ready go false and true again would change what every
   viewer test waits for.
 - No change to the dev server, the notice, or what a reload does.
-- No change to what a reload does to walk mode: it still ends walk first, so `?walk=1` opened
-  while a rebuild notice lands in startup is not in walk mode afterwards. Found when the tests
-  were run without #116's wait; the tests keep that wait, which stops the stray notice reaching
-  the page at all.
-- No fix for the three viewer test files with their own `publish` (they keep the race in their
-  setup); this removes the cause they work around.
+- No change to what a reload does to walk mode: it still ends walk first. A reload after ready ends
+  a walk as before.
+- No change to the diff-mode harness's own `publish` (`tests/support/diff-mode-page.ts`), whose
+  tests republish on purpose.
 
 ## Decisions
 
@@ -42,6 +40,19 @@ quiet machine the frames win; on a busy one the reload does, and the flag is set
 - **A notice during the first load replays as a full reload** of the model that just loaded. That
   costs a second load on an already slow path, and is rare outside development; skipping it when
   the first load began after the rebuild would need file times the page does not have.
+
+- **Apply `?walk=1` and `?measure=1` after the startup reloads.** A reload ends walk mode, and the
+  replay used to run after `start()` had entered it, so a notice in the first seconds dropped a
+  walk the URL asked for (found by running the viewer tests without the test-side wait: 3 of 5
+  runs failed on it). Moving the two lines below the wait fixes it without touching what a reload
+  does. Alternative: have the reload keep a walk that was requested by the URL. Rejected: it makes
+  the reload special-case its caller. A notice that lands in the two frames after the modes are
+  applied is a live reload and ends walk as usual.
+- **The tests keep #116's wait.** `viewer-identify`, `viewer-measure` and `viewer-revisions` publish
+  before they start their server, so nothing watches those files and they never had the stray
+  notice; the shared `publish` waits for the server to see the IFC. With the viewer change the flag
+  is honest and walk mode survives if a notice arrives anyway, but the wait still keeps the notice
+  away, so it stays.
 
 ## Risks / Trade-offs
 

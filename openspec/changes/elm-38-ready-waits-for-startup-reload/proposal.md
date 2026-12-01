@@ -22,6 +22,8 @@ in the tests by #116, which does not fix the viewer).
   loading is carried out first, then the two frames are drawn, then the flag is set.
 - The queue for reloads announced before the viewer has started moves from `App.tsx` into the
   engine, so the engine can wait for it.
+- `?walk=1` and `?measure=1` are applied after that reload, not before it. A reload ends walk
+  mode, so a rebuild announced during startup used to end a walk the URL had asked for.
 - Not changed: a rebuild after the viewer is ready is a live reload as today (the flag stays set;
   tests wait for `__elmsteadReloads`), the camera and framing kept across a reload, the dev
   server's notification, and `render`'s wait for `__elmsteadReady`.
@@ -40,8 +42,8 @@ None.
 
 - `src/frontend/scene/engine.ts` (`start`, `reloadModel`) and `src/frontend/App.tsx` (the
   `started` and `pending` bookkeeping).
-- A test in `tests/viewer-presentation.test.ts` or a new viewer test file that sends the rebuild
-  notice while the first load is in flight.
+- Tests in `tests/viewer-hot-reload.test.ts` that send the rebuild notice while the first load is
+  in flight.
 - `docs/rendering.md` says when the flag is set, if it does.
 - Nothing visible changes except that a page opened during a rebuild takes a moment longer to
   report ready.
