@@ -40,7 +40,13 @@ describe("reviseConstraints", () => {
     expect(find(r, "front-length").distance).toBe(9000);
     expect(ids(r).at(-1)).toBe("back-length");
     expect(JSON.stringify(b)).toBe(before);
-    expect((r as { [CONSTRAINT_EDITS]?: unknown })[CONSTRAINT_EDITS]).toEqual({ removed: 1, replaced: 1, added: 1 });
+    expect((r as { [CONSTRAINT_EDITS]?: unknown })[CONSTRAINT_EDITS]).toEqual({
+      removed: 1,
+      replaced: 1,
+      added: 1,
+      removedIds: ["hall-width"],
+      replacedIds: ["front-length"],
+    });
   });
 
   it("keeps a replaced constraint in its group and position", () => {
@@ -126,7 +132,13 @@ describe("loading a revision's constraints", () => {
       path: "tests/fixtures/revised/revisions/wide-window-revised/constraints.ts",
       revision: {
         ownPath: "tests/fixtures/revised/revisions/wide-window-revised/constraints.ts",
-        edits: { removed: 1, replaced: 1, added: 1 },
+        edits: {
+          removed: 1,
+          replaced: 1,
+          added: 1,
+          removedIds: ["living-corner-to-window"],
+          replacedIds: ["living-window-width"],
+        },
       },
     });
   });

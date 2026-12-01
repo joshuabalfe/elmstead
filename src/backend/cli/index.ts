@@ -15,8 +15,9 @@ import { outDir } from "../root.js";
 import type { BuildingModel } from "../../shared/schema/schema.js";
 import { formatJson } from "./json-format.js";
 import { loadModel, type LoadedModel } from "./load.js";
+import { NO_CONSTRAINTS, reportConstraints, reportPath, writeReport, type Report } from "./report.js";
 
-const USAGE = `usage: elmstead <build|render|check|all> <models/name.ts | models/name/> [--ids] [--no-3d]`;
+const USAGE = `usage: elmstead <build|render|check|all> <models/name.ts | models/name/> [--ids] [--no-3d] [--report=<file>]`;
 const COMMANDS = new Set(["build", "render", "check", "all"]);
 
 function print(issues: readonly Issue[]) {
@@ -45,6 +46,7 @@ function runChecks(
   loaded: LoadedModel,
   constraints: LoadedConstraints | undefined,
   issues: Issue[],
+  sink?: Report,
 ): { ok: boolean; resolved: ResolvedConstraint[] } {
   const checked = checkModel(loaded.model);
   let resolved: ResolvedConstraint[] = [];
@@ -59,6 +61,7 @@ function runChecks(
         : report.issues),
     );
     resolved = report.resolved;
+    if (sink) sink.constraints = reportConstraints(constraints, report);
     const edits = constraints.revision?.edits;
     const tally = edits ? ` (${edits.removed} removed, ${edits.replaced} replaced, ${edits.added} added)` : "";
     console.log(`constr  ${constraints.path}: ${report.met} of ${report.total} met${tally}`);
@@ -83,8 +86,9 @@ async function runBuild(
   constraints: LoadedConstraints | undefined,
   out: string,
   issues: Issue[],
+  sink: Report,
 ): Promise<boolean> {
-  const checked = runChecks(loaded, constraints, issues);
+  const checked = runChecks(loaded, constraints, issues, sink);
   const diff = printDiff(loaded); // informational: a revision adding and removing things is the point
   if (!checked.ok) return false; // nothing written: fix the model first
   // Build every artefact in memory first, so a writer failure cannot leave new JSON beside an old IFC.
@@ -115,8 +119,9 @@ async function runRender(
   out: string,
   flags: Set<string>,
   issues: Issue[],
+  sink: Report,
 ): Promise<void> {
-  if (!runChecks(loaded, constraints, issues).ok) return; // nothing written: fix the model first
+  if (!runChecks(loaded, constraints, issues, sink).ok) return; // nothing written: fix the model first
   for (const p of renderAll(loaded.name, loaded.model, out, { ids: flags.has("--ids") })) console.log(`render  ${p}`);
   if (flags.has("--no-3d")) return;
   if (!existsSync(join(out, `${loaded.name}.ifc`))) {
@@ -137,9 +142,11 @@ async function runRender(
   issues.push(...r.issues);
 }
 
-async function main(argv: string[]): Promise<number> {
+async function run(argv: string[], report: Report): Promise<number> {
   const flags = new Set(argv.filter((a) => a.startsWith("--")));
   const [command, modelPath] = argv.filter((a) => !a.startsWith("--"));
+  report.command = command ?? null;
+  report.model = modelPath ?? null;
   if (!command || !modelPath) {
     console.error(USAGE);
     return 2;
@@ -148,17 +155,20 @@ async function main(argv: string[]): Promise<number> {
     console.error(`unknown command "${command}"\n${USAGE}`);
     return 2;
   }
-  const issues: Issue[] = [];
+  const issues = report.issues;
   try {
     const result = await loadModel(modelPath);
     if (!result.ok) {
+      issues.push(...result.issues);
       print(result.issues);
       console.log(`FAILED  ${modelPath}: model did not validate`);
       return 1;
     }
     const loaded = result.value;
+    report.name = loaded.name;
     const constrained = await loadConstraints(modelPath);
     if (!constrained.ok) {
+      issues.push(...constrained.issues);
       print(constrained.issues);
       console.log(`FAILED  ${constrained.path}: constraints did not validate`);
       return 1;
@@ -167,17 +177,18 @@ async function main(argv: string[]): Promise<number> {
     const out = outDir();
     switch (command) {
       case "build":
-        await runBuild(loaded, constraints, out, issues);
+        await runBuild(loaded, constraints, out, issues, report);
         break;
       case "render":
-        await runRender(loaded, constraints, out, flags, issues);
+        await runRender(loaded, constraints, out, flags, issues, report);
         break;
       case "check":
-        runChecks(loaded, constraints, issues);
+        runChecks(loaded, constraints, issues, report);
         printDiff(loaded);
         break;
       case "all":
-        if (await runBuild(loaded, constraints, out, issues)) await runRender(loaded, undefined, out, flags, issues);
+        if (await runBuild(loaded, constraints, out, issues, report))
+          await runRender(loaded, undefined, out, flags, issues, report);
         break;
     }
   } catch (e) {
@@ -185,6 +196,34 @@ async function main(argv: string[]): Promise<number> {
   }
   print(issues);
   return hasErrors(issues) ? 1 : 0;
+}
+
+/** Runs the command, then writes the `--report` file, if one was asked for, whatever the outcome. */
+async function main(argv: string[]): Promise<number> {
+  const path = reportPath(argv);
+  if (path === "") {
+    console.error(`--report needs a file, as --report=<file>\n${USAGE}`);
+    return 2;
+  }
+  const report: Report = {
+    command: null,
+    model: null,
+    name: null,
+    passed: false,
+    issues: [],
+    constraints: NO_CONSTRAINTS,
+  };
+  const code = await run(argv, report);
+  if (path !== undefined) {
+    report.passed = code === 0;
+    try {
+      writeReport(path, report);
+    } catch (e) {
+      console.error(`ERROR   ${path}: could not write the report: ${messageOf(e)}`);
+      return code || 1;
+    }
+  }
+  return code;
 }
 
 process.exitCode = await main(process.argv.slice(2));

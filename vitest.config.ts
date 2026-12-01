@@ -19,7 +19,7 @@ export const GROUPS: Record<string, string[]> = {
   "viewer-diff-mode": ["tests/viewer-diff-mode.test.ts"],
   "viewer-diff-ghosts": ["tests/viewer-diff-ghosts.test.ts"],
   "viewer-identify": ["tests/viewer-identify.test.ts", "tests/viewer-measure.test.ts"],
-  cli: ["tests/cli.test.ts"],
+  cli: ["tests/cli.test.ts", "tests/cli-report.test.ts"],
   "cli-revisions": ["tests/cli-revisions.test.ts"],
   "cli-diff-snapshots": ["tests/cli-diff-snapshots.test.ts"],
   toolchain: ["tests/ifc.test.ts", "tests/snapshot.test.ts", "tests/toolchain.test.ts", "tests/watch-command.test.ts"],
