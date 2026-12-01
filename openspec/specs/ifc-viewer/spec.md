@@ -1022,21 +1022,6 @@ identification when it is on.
 - **WHEN** the user leaves walk mode with hover identification on
 - **THEN** hovering the model shows tooltips again
 
-### Requirement: Room id in room labels
-
-When labels are on, each room's label SHALL include the room's model id alongside its name and
-area, so a room can be referenced by id even though rooms have no pickable geometry.
-
-#### Scenario: Room label shows the id
-
-- **WHEN** the viewer shows a model with labels on
-- **THEN** each room label includes the room's model id
-
-#### Scenario: Snapshot
-
-- **WHEN** the viewer is opened with `?snapshot=1`
-- **THEN** no room labels or ids are drawn
-
 ### Requirement: Pitched wall plan overlay
 
 The flat wall-piece overlay SHALL cover only flat-topped walls, as one plane per wall height laid
