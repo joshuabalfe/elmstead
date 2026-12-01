@@ -8,4 +8,4 @@
 ## 2. Docs
 
 - [x] 2.1 Reword the room-label sentence in `docs/getting-started.md`, the room-label bullet in `docs/rendering.md` and the `engine.ts` header comment so none say a room label carries its id, and say where ids can be read; `npm run format:check` passes.
-- [ ] 2.2 Look at the furnished cottage's SW and top views in the viewer before and after, with the `inspect-the-rendered-output` skill, and say what you saw in the PR description; then `npm test`, `npm run typecheck`, `npm run format` and `npx openspec validate --all` pass.
+- [x] 2.2 Look at the furnished cottage's SW and top views in the viewer before and after, with the `inspect-the-rendered-output` skill, and say what you saw in the PR description; then `npm test`, `npm run typecheck`, `npm run format` and `npx openspec validate --all` pass.
