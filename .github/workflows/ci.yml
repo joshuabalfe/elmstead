@@ -74,6 +74,8 @@ jobs:
             args: --project viewer-storey-labels
           - group: viewer-roof
             args: --project viewer-roof
+          - group: viewer-roof-diff
+            args: --project viewer-roof-diff
           - group: viewer-storey-keys
             args: --project viewer-storey-keys
           - group: viewer-presentation
@@ -82,6 +84,8 @@ jobs:
             args: --project viewer-labels
           - group: viewer-revisions
             args: --project viewer-revisions
+          - group: viewer-hot-reload
+            args: --project viewer-hot-reload
           - group: viewer-diff-mode
             args: --project viewer-diff-mode
           - group: viewer-diff-ghosts
