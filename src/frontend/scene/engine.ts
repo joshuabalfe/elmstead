@@ -39,12 +39,15 @@ import { createDiffMode, type DiffMode } from "./diff-mode.js";
 import { createLabels } from "./labels.js";
 import type { DiffStatus } from "../../shared/diff/index.js";
 import {
+  builtRevisions,
   defaultName,
   groupModels,
   joinName,
+  parentName,
   splitName,
   stepRevision as nextRevision,
   type ModelGroup,
+  type RevisionNode,
 } from "../lib/revisions.js";
 import {
   drawnRoofs,
@@ -57,7 +60,7 @@ import {
   storeysLowestFirst,
 } from "../lib/storeys.js";
 import { cameraForView, parseOrient, parseView, turnedTopFit } from "../lib/view.js";
-import type { ViewerStore } from "../state/store.js";
+import type { RevisionOption, ViewerStore } from "../state/store.js";
 
 export interface ViewerApi {
   start(): Promise<void>;
@@ -890,17 +893,23 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
   /** The revision shown, or null for the existing building (the base). */
   let revision: string | null = null;
 
-  /** Reflect the shown model's states in the store, Existing first; Existing is disabled when unbuilt. */
+  /**
+   * Reflect the shown model's states in the store: one Existing row with the revisions nested
+   * beneath it. Existing, and a parent revision, is disabled when it is not built.
+   */
   function publishRevisionState(modelName: string, group: ModelGroup) {
+    const row = (n: RevisionNode): RevisionOption => ({
+      value: n.revision,
+      text: n.name,
+      ...(n.built ? {} : { disabled: true }),
+      children: n.children.map(row),
+    });
     store.set({
       models: [...groups.keys()],
       model: modelName,
-      revisions: [
-        { value: "", text: "Existing", disabled: !group.base },
-        ...group.revisions.map((r) => ({ value: r, text: r })),
-      ],
+      revisions: [{ value: "", text: "Existing", disabled: !group.base, children: group.revisions.map(row) }],
       revision,
-      revisionDisabled: group.revisions.length === 0,
+      revisionDisabled: builtRevisions(group).length === 0,
     });
   }
 
@@ -992,7 +1001,8 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
       diffMode.forget(name);
       const shown = currentName;
       if (name !== shown) {
-        if (viewState.diff && revision !== null && name === currentBaseModel) {
+        // The shown revision's base: the model, or a nested revision's parent.
+        if (viewState.diff && revision !== null && name === parentName(shown)) {
           await withHeldFrame(async () => {
             await dresser.clearGhost(currentModel);
             await disposeResident(name);

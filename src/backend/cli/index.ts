@@ -90,7 +90,7 @@ async function runBuild(
   // Build every artefact in memory first, so a writer failure cannot leave new JSON beside an old IFC.
   const json = formatJson(loaded.model);
   const resolvedJson = constraints ? formatJson(checked.resolved) : undefined;
-  const base = loaded.base ? (loaded.name.split("@")[0] ?? loaded.name) : undefined;
+  const base = loaded.base?.name;
   const diffJson = diff && base ? formatJson({ base, revision: loaded.name, ...diff }) : undefined;
   const ifc = await writeIfc(loaded.model, { fileName: `${loaded.name}.ifc` });
   mkdirSync(out, { recursive: true });
@@ -124,7 +124,7 @@ async function runRender(
     return;
   }
   // A revision is also snapshotted in Diff mode; its removed elements' ghosts need the base's IFC.
-  const base = loaded.base ? loaded.name.split("@")[0]! : undefined;
+  const base = loaded.base?.name;
   if (base && !existsSync(join(out, `${base}.ifc`))) {
     issues.push({
       level: "WARNING",

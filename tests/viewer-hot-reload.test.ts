@@ -15,6 +15,7 @@ import {
   REV,
   TWO,
   VIEWPORT,
+  NESTED,
   drawn,
   model,
   open,
@@ -222,6 +223,21 @@ describe("rebuilt IFCs", () => {
     const after = await page.evaluate(() => window.__elmsteadGhosts ?? []);
     expect(after).not.toEqual(before);
     expect(after).toContain("wall-hot-base");
+  }, 120_000);
+
+  it("redraws a nested revision's Diff when its parent is rebuilt", async () => {
+    const parentName = `${NESTED}@extension`;
+    const parent = await model("models/examples/example-cottage/revisions/rear-extension.ts");
+    await publishAtomic(parentName, parent);
+    await open(`model=${encodeURIComponent(`${parentName}@no-slab`)}&view=se&diff=1`);
+    expect(await page.evaluate(() => window.__elmsteadGhosts ?? [])).toEqual(["slab-lean-to"]);
+
+    const changed = revise(parent, [addTo(parent.storeys[0]!.id, { walls: [extraWall("wall-hot-parent")] })]);
+    const beforeReloads = await reloads();
+    await publishAtomic(parentName, changed);
+    await settled(beforeReloads);
+    expect(await page.evaluate(() => window.__elmsteadGhosts ?? [])).toContain("wall-hot-parent");
+    await publishAtomic(parentName, parent);
   }, 120_000);
 
   it("uses a rebuilt base when Diff is turned on later", async () => {

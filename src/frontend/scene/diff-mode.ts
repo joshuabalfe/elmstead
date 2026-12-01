@@ -7,7 +7,7 @@ import type { DiffStatus, ModelDiff } from "../../shared/diff/index.js";
 import { diffModels } from "../../shared/diff/index.js";
 import type { BuildingModel } from "../../shared/schema/schema.js";
 import { DIFF_COLOURS, statusById, type StatusById } from "../lib/diff.js";
-import { splitName } from "../lib/revisions.js";
+import { parentName, splitName } from "../lib/revisions.js";
 import type { ChangeCategory, ChangeGroup } from "../state/store.js";
 import type { SceneContext } from "./context.js";
 
@@ -87,11 +87,13 @@ export function createDiffMode(ctx: SceneContext): DiffMode {
   }
 
   /**
-   * The diff of revision `name` against its base, while Diff mode is on: fetched and computed, with
-   * each listed id's status for the categories the panel shows. Null on a base model or with Diff off.
+   * The diff of revision `name` against its base (the model, or a nested revision's parent), while
+   * Diff mode is on: fetched and computed, with each listed id's status for the categories the panel
+   * shows. Null on a base model or with Diff off.
    */
   async function refresh(name: string, json: BuildingModel | null) {
-    const { model: baseName, revision: rev } = splitName(name);
+    const { revision: rev } = splitName(name);
+    const baseName = parentName(name) ?? name;
     note = "";
     if (!ctx.viewState().diff || rev === null || !json) {
       shown = null;

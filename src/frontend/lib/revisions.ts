@@ -1,12 +1,25 @@
 /**
  * Revisions in the viewer: `/models.json` lists every IFC in out/, and a revision's name is
- * `<model>@<revision>`. These group the names by model for the model picker and revision tree.
+ * `<model>@<revision>`, or `<model>@<revision>@<nested>` for a nested revision, whose base is its
+ * parent. These group the names by model for the model picker and nest them for the revision tree.
  */
 
-/** A model's built outputs: whether the base is built, and its revisions in name order. */
+/** One revision in a model's tree: its full name below the model, its own name, and its nested revisions. */
+export interface RevisionNode {
+  /** Every revision's name from the top down, joined by `@`: `rear-extension@roof-terrace`. */
+  revision: string;
+  /** Its own name, the last segment: `roof-terrace`. */
+  name: string;
+  /** False for a parent that is not built but has a nested revision that is, so the tree keeps its place. */
+  built: boolean;
+  /** Its nested revisions, in name order. */
+  children: RevisionNode[];
+}
+
+/** A model's built outputs: whether the base is built, and its top-level revisions in name order. */
 export interface ModelGroup {
   base: boolean;
-  revisions: string[];
+  revisions: RevisionNode[];
 }
 
 /** `elmstead@rear-extension` → model `elmstead`, revision `rear-extension`; a base has none. */
@@ -18,30 +31,77 @@ export function splitName(name: string): { model: string; revision: string | nul
 export const joinName = (model: string, revision: string | null): string =>
   revision === null ? model : `${model}@${revision}`;
 
-/** The names grouped by model, models in name order. A model with only revisions built is listed too. */
+/**
+ * The name of a revision's base: the model for a top-level revision, the parent revision for a nested
+ * one (`elmstead@a@b` → `elmstead@a`). Null for a model, which has none.
+ */
+export function parentName(name: string): string | null {
+  const at = name.lastIndexOf("@");
+  return at < 0 ? null : name.slice(0, at);
+}
+
+const byName = (a: RevisionNode, b: RevisionNode) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+
+/**
+ * The names grouped by model, models in name order, each with its revision tree. A model with only
+ * revisions built is listed too, and a parent that is not built gets an unbuilt node.
+ */
 export function groupModels(names: readonly string[]): Map<string, ModelGroup> {
   const groups = new Map<string, ModelGroup>();
-  for (const name of [...names].sort()) {
+  for (const name of names) {
     const { model, revision } = splitName(name);
     const group = groups.get(model) ?? { base: false, revisions: [] };
-    if (revision === null) group.base = true;
-    else group.revisions.push(revision);
     groups.set(model, group);
+    if (revision === null) {
+      group.base = true;
+      continue;
+    }
+    let level = group.revisions;
+    const segments = revision.split("@");
+    segments.forEach((segment, i) => {
+      const chain = segments.slice(0, i + 1).join("@");
+      let node = level.find((n) => n.revision === chain);
+      if (!node) {
+        node = { revision: chain, name: segment, built: false, children: [] };
+        level.push(node);
+      }
+      if (i === segments.length - 1) node.built = true;
+      level = node.children;
+    });
   }
+  const sort = (nodes: RevisionNode[]) => {
+    nodes.sort(byName);
+    for (const n of nodes) sort(n.children);
+  };
+  for (const group of groups.values()) sort(group.revisions);
   return new Map([...groups].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
 }
 
-/** What a model's name opens as: the base when it is built, otherwise its first revision. */
+/** Every node of a model's tree, depth-first: each revision followed by its nested revisions. */
+export function revisionNodes(group: ModelGroup): RevisionNode[] {
+  const walk = (nodes: RevisionNode[]): RevisionNode[] => nodes.flatMap((n) => [n, ...walk(n.children)]);
+  return walk(group.revisions);
+}
+
+/** The model's built revisions, depth-first. */
+export const builtRevisions = (group: ModelGroup): string[] =>
+  revisionNodes(group)
+    .filter((n) => n.built)
+    .map((n) => n.revision);
+
+/** What a model's name opens as: the base when it is built, otherwise its first built revision. */
 export function defaultName(model: string, group: ModelGroup): string {
-  return group.base || !group.revisions.length ? model : joinName(model, group.revisions[0]!);
+  const first = builtRevisions(group)[0];
+  return group.base || first === undefined ? model : joinName(model, first);
 }
 
 /**
  * The revision tree's entry next to `current` (null for Existing), one step in `direction`;
- * undefined past either end. Existing is skipped when the base is not built. No wrap.
+ * undefined past either end. Entries are Existing then every built revision, depth-first; Existing
+ * and unbuilt parents are skipped when not built. No wrap.
  */
 export function stepRevision(group: ModelGroup, current: string | null, direction: 1 | -1): string | null | undefined {
-  const entries: (string | null)[] = [...(group.base ? [null] : []), ...group.revisions];
+  const entries: (string | null)[] = [...(group.base ? [null] : []), ...builtRevisions(group)];
   const i = entries.indexOf(current);
   const next = i + direction;
   return i < 0 || next < 0 || next >= entries.length ? undefined : entries[next];

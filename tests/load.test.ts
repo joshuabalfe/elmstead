@@ -39,6 +39,25 @@ describe("loadModel", () => {
       ]);
   });
 
+  it("rejects a nested revision whose own name, or a parent's, is not kebab-case, naming the bad one", async () => {
+    const leanTo = "tests/fixtures/revised/revisions/lean-to/revisions";
+    for (const [path, bad] of [
+      [`${leanTo}/terrace/revisions/Bad_Name.ts`, "Bad_Name"],
+      [`${leanTo}/Bad_Parent/revisions/child.ts`, "Bad_Parent"],
+    ] as const) {
+      const r = await loadModel(path);
+      expect(r.ok).toBe(false);
+      if (!r.ok)
+        expect(r.issues).toEqual([
+          {
+            level: "ERROR",
+            id: path,
+            message: `revision name "${bad}" must be lower-case kebab-case, e.g. rear-extension`,
+          },
+        ]);
+    }
+  });
+
   it("reports schema failures with the offending element id", async () => {
     const r = await loadModel("tests/fixtures/bad-thickness.ts");
     expect(r.ok).toBe(false);

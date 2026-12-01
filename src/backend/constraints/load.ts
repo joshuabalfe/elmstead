@@ -24,7 +24,7 @@ export type ConstraintsResult =
 
 /**
  * A model's constraints: its constraints file, evaluated, round-tripped through JSON and validated
- * as loadModel does for the model. A revision without its own file has its base model's.
+ * as loadModel does for the model. A revision without its own file has its nearest ancestor's.
  */
 export async function loadConstraints(modelPath: string): Promise<ConstraintsResult> {
   const ownPath = constraintsPath(modelPath);
@@ -34,9 +34,12 @@ export async function loadConstraints(modelPath: string): Promise<ConstraintsRes
     if (!own.ok || !own.value || !rev) return own;
     return { ok: true, value: { ...own.value, revision: { ownPath, ...(own.edits ? { edits: own.edits } : {}) } } };
   }
-  const inherited = await loadConstraintsFile(constraintsPath(rev.basePath));
+  // The nearest ancestor with a constraints file supplies them: the parent revision, its parent, up
+  // to the model. They are checked as they are there, so its edits are not this revision's.
+  const inherited = await loadConstraints(rev.basePath);
   if (!inherited.ok || !inherited.value) return inherited;
-  return { ok: true, value: { ...inherited.value, revision: { ownPath } } };
+  const { revision: _ancestors, ...value } = inherited.value;
+  return { ok: true, value: { ...value, revision: { ownPath } } };
 }
 
 type FileResult = ConstraintsResult & { edits?: ConstraintEdits };

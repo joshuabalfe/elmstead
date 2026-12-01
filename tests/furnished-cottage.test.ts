@@ -1,7 +1,8 @@
 /** The furnished example revision: a revision that furnishes the cottage and touches nothing else. */
 import { describe, expect, it } from "vitest";
 import cottage from "../models/examples/example-cottage/index.js";
-import furnished from "../models/examples/example-cottage/revisions/furnished.js";
+import furnished from "../models/examples/example-cottage/revisions/furnished/index.js";
+import homeOffice from "../models/examples/example-cottage/revisions/furnished/revisions/home-office.js";
 import { checkModel } from "../src/backend/checks/model.js";
 import { loadModel } from "../src/backend/cli/load.js";
 import { roundTripChecks } from "../src/backend/ifc/roundtrip.js";
@@ -58,5 +59,28 @@ describe("the furnished cottage", () => {
   it("leaves the base cottage's plan as it was", () => {
     const plan = renderPlan(base, base.storeys[0]!, { ids: false });
     expect(plan).not.toContain("furnishing");
+  });
+});
+
+describe("the home office, a nested revision of the furnished cottage", () => {
+  const office = parse(homeOffice);
+  const path = "models/examples/example-cottage/revisions/furnished/revisions/home-office.ts";
+
+  it("loads as example-cottage@furnished@home-office, with the furnished cottage as its base", async () => {
+    const r = await loadModel(path);
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.value.name).toBe("example-cottage@furnished@home-office");
+      expect(r.value.base?.name).toBe("example-cottage@furnished");
+    }
+    expect(checkModel(office).filter((i) => i.level === "ERROR")).toEqual([]);
+  });
+
+  it("changes only the bedroom, on top of the furniture", () => {
+    const d = diffModels(model, office);
+    expect(d.removed.map((e) => e.id)).toEqual(["bed-bedroom"]);
+    expect(d.changed.map((e) => e.id)).toEqual(["room-bedroom"]);
+    expect(d.added.map((e) => e.id)).toEqual(["sofa-bedroom", "chair-bedroom"]);
+    expect(office.storeys[0]!.rooms.find((r) => r.id === "room-bedroom")!.name).toBe("Home office");
   });
 });

@@ -12,8 +12,27 @@ function inside(parent: string, child: string): string | undefined {
 }
 
 /**
+ * The revision a file under `owner/revisions/` belongs to, where `owner` is a folder model or a
+ * folder revision and `parts` is the file's path from `owner`, starting `revisions`. A folder
+ * revision's own `revisions/` holds its nested revisions, at any depth.
+ */
+function revisionTarget(owner: string, parts: string[]): string | undefined {
+  const second = parts[1];
+  if (!second) return undefined;
+  if (MODULE_EXT.test(second)) {
+    const name = second.endsWith(CONSTRAINTS) ? second.slice(0, -CONSTRAINTS.length) : second.replace(MODULE_EXT, "");
+    const target = join(owner, "revisions", `${name}.ts`);
+    return existsSync(target) ? target : undefined;
+  }
+  const revisionDir = join(owner, "revisions", second);
+  if (!existsSync(join(revisionDir, "index.ts"))) return undefined;
+  return parts[2] === "revisions" && parts.length > 3 ? revisionTarget(revisionDir, parts.slice(2)) : revisionDir;
+}
+
+/**
  * The model or revision a changed source file belongs to: a folder model, a single-file model, a
- * file revision (`revisions/<name>.ts`) or a folder revision (`revisions/<name>/index.ts`).
+ * file revision (`revisions/<name>.ts`) or a folder revision (`revisions/<name>/index.ts`), nested
+ * revisions included.
  * Undefined for shared revision helpers, unrelated helpers and anything outside `models/`.
  */
 export function targetFor(modelsRoot: string, changed: string): string | undefined {
@@ -32,20 +51,7 @@ export function targetFor(modelsRoot: string, changed: string): string | undefin
 
   if (modelRoot) {
     const parts = relative(modelRoot, abs).split(sep);
-    if (parts[0] === "revisions") {
-      const second = parts[1];
-      if (!second) return undefined;
-      if (MODULE_EXT.test(second)) {
-        const name = second.endsWith(CONSTRAINTS)
-          ? second.slice(0, -CONSTRAINTS.length)
-          : second.replace(MODULE_EXT, "");
-        const target = join(modelRoot, "revisions", `${name}.ts`);
-        return existsSync(target) ? target : undefined;
-      }
-      const revisionDir = join(modelRoot, "revisions", second);
-      return existsSync(join(revisionDir, "index.ts")) ? revisionDir : undefined;
-    }
-    return modelRoot;
+    return parts[0] === "revisions" ? revisionTarget(modelRoot, parts) : modelRoot;
   }
 
   // A single-file model sits directly under models/ or models/examples/; its constraints file

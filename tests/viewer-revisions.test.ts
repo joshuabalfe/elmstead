@@ -26,6 +26,8 @@ const COTTAGE = "test-rev-cottage";
 const TWO = "test-rev-two";
 const ORPHAN = "test-rev-orphan";
 const PLAIN = "test-rev-plain";
+const NESTED = "test-rev-nested";
+const UNBUILT = "test-rev-unbuilt";
 const EXISTING = 'button[data-state="existing"]';
 const revisionRow = (rev: string) => `button[data-revision="${rev}"]`;
 
@@ -167,6 +169,14 @@ beforeAll(async () => {
   await publish(`${TWO}@moved`, revise(two, [replace({ ...moved, start: shift(moved.start), end: shift(moved.end) })]));
   await publish(`${ORPHAN}@only`, cottage);
   await publish(PLAIN, cottage);
+  // Nested revisions: extension, with terrace nested in it, and porch; and one under an unbuilt parent.
+  const extension = revise(cottage, [remove("window-kitchen")]);
+  await publish(NESTED, cottage);
+  await publish(`${NESTED}@extension`, extension);
+  await publish(`${NESTED}@extension@terrace`, revise(extension, [remove("window-living")]));
+  await publish(`${NESTED}@porch`, cottage);
+  await publish(UNBUILT, cottage);
+  await publish(`${UNBUILT}@missing@child`, extension);
   server = await createServer({
     configFile: "src/frontend/vite/vite.config.ts",
     server: { port: 0 },
@@ -188,7 +198,7 @@ describe("revision tree", () => {
   it("keeps the model picker and lists the shown model's states as a tree", async () => {
     await open(`model=${COTTAGE}&view=top&labels=0`);
     const models = await page.$$eval("#model option", (os) => os.map((o) => o.textContent));
-    expect(models).toEqual([COTTAGE, ORPHAN, PLAIN, TWO]);
+    expect(models).toEqual([COTTAGE, NESTED, ORPHAN, PLAIN, TWO, UNBUILT]);
     expect(await page.inputValue("#model")).toBe(COTTAGE);
     expect(await page.locator("#revision").count()).toBe(0);
     expect(await page.textContent(EXISTING)).toBe("Existing");
@@ -460,6 +470,68 @@ describe("revision keyboard shortcut", () => {
     await open(`model=${COTTAGE}&view=top&labels=0`);
     await ignored("Shift+ArrowRight");
     await open(`model=${COTTAGE}&view=top&labels=0&walk=1`);
+    await ignored("ArrowRight");
+  }, 120_000);
+});
+
+describe("nested revisions", () => {
+  /** The revision row's tree node, and the node of the row it is nested in. */
+  const parentRow = (rev: string) =>
+    page
+      .locator(revisionRow(rev))
+      .evaluate(
+        (button) =>
+          button.closest("li.bp6-tree-node")?.parentElement?.closest("li.bp6-tree-node")?.querySelector("button")
+            ?.dataset.revision ?? null,
+      );
+
+  it("nests a revision's nested revisions beneath it, each row showing its own name", async () => {
+    await open(`model=${NESTED}&view=top&labels=0`);
+    expect(await revisionNames()).toEqual(["extension", "terrace", "porch"]);
+    expect(await parentRow("extension@terrace")).toBe("extension");
+    expect(await parentRow("porch")).toBeNull(); // under Existing, which has no data-revision
+    expect(await page.getAttribute(revisionRow("extension@terrace"), "title")).toContain("Left / Right");
+  }, 120_000);
+
+  it("opens a shared link to a nested revision with every row above it expanded", async () => {
+    await open(`model=${encodeURIComponent(`${NESTED}@extension@terrace`)}&view=top&labels=0`);
+    expect(await page.locator(revisionRow("extension@terrace")).isVisible()).toBe(true);
+    expect(await rowSelected(revisionRow("extension@terrace"))).toBe(true);
+    expect(await page.textContent("#status")).toContain(`${NESTED}@extension@terrace.ifc`);
+  }, 120_000);
+
+  it("chooses a nested row in place, writing its full name and keeping the camera", async () => {
+    await open(`model=${encodeURIComponent(`${NESTED}@extension`)}&view=top&labels=0`);
+    const extension = await canvasPixels();
+    await choose("extension@terrace");
+    expect(modelParam()).toBe(`${NESTED}@extension@terrace`);
+    expect(samePixels(await canvasPixels(), extension)).toBe(false); // the living room window is gone
+    await choose("extension");
+    expect(samePixels(await canvasPixels(), extension)).toBe(true);
+  }, 180_000);
+
+  it("steps with the arrow keys into and out of a nested revision, depth-first", async () => {
+    await open(`model=${NESTED}&view=top&labels=0`);
+    await page.focus(EXISTING);
+    await step("ArrowRight");
+    expect(modelParam()).toBe(`${NESTED}@extension`);
+    await step("ArrowRight");
+    expect(modelParam()).toBe(`${NESTED}@extension@terrace`);
+    await step("ArrowRight");
+    expect(modelParam()).toBe(`${NESTED}@porch`);
+    await step("ArrowLeft");
+    expect(modelParam()).toBe(`${NESTED}@extension@terrace`);
+  }, 180_000);
+
+  it("shows an unbuilt parent as a disabled row, and steps past it", async () => {
+    await open(`model=${UNBUILT}&view=top&labels=0`);
+    expect(await revisionNames()).toEqual(["missing", "child"]);
+    expect(await page.isDisabled(revisionRow("missing"))).toBe(true);
+    expect(await page.getAttribute(revisionRow("missing"), "title")).toContain("missing is not built");
+    expect(await parentRow("missing@child")).toBe("missing");
+    await page.focus(EXISTING);
+    await step("ArrowRight");
+    expect(modelParam()).toBe(`${UNBUILT}@missing@child`);
     await ignored("ArrowRight");
   }, 120_000);
 });

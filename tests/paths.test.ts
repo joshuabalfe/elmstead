@@ -43,6 +43,31 @@ describe("revisions", () => {
     });
   });
 
+  it("names a nested revision by its model and every revision above it, and takes its parent as its base", () => {
+    const leanTo = "tests/fixtures/revised/revisions/lean-to";
+    expect(modelName(`${leanTo}/revisions/bench.ts`)).toBe("revised@lean-to@bench");
+    expect(revisionOf(`${leanTo}/revisions/bench.ts`)).toEqual({
+      basePath: leanTo,
+      model: "revised",
+      revision: "lean-to@bench",
+    });
+    expect(modelName(`${leanTo}/revisions/terrace`)).toBe("revised@lean-to@terrace");
+    expect(modelName(`${leanTo}/revisions/terrace/index.ts`)).toBe("revised@lean-to@terrace");
+    expect(revisionOf(`${leanTo}/revisions/terrace/revisions/Bad_Name.ts`)).toEqual({
+      basePath: `${leanTo}/revisions/terrace`,
+      model: "revised",
+      revision: "lean-to@terrace@Bad_Name",
+    });
+  });
+
+  it("does not take a nested helper folder, a module inside a nested revision or a file revision's 'children'", () => {
+    const leanTo = "tests/fixtures/revised/revisions/lean-to";
+    expect(revisionOf(`${leanTo}/revisions/shared`)).toBeUndefined();
+    expect(revisionOf(`${leanTo}/revisions/shared/bench.ts`)).toBeUndefined();
+    // A file revision has no folder, so nothing beneath its name is a revision.
+    expect(revisionOf("tests/fixtures/revised/revisions/wide-window/revisions/x.ts")).toBeUndefined();
+  });
+
   it("does not take a model, a helper folder under revisions/ or a module inside a revision for a revision", () => {
     expect(revisionOf("models/elmstead")).toBeUndefined();
     expect(revisionOf("models/elmstead/index.ts")).toBeUndefined();

@@ -10,7 +10,7 @@
  */
 import { describe, expect, it } from "vitest";
 import cottage from "../models/examples/example-cottage/index.js";
-import furnished from "../models/examples/example-cottage/revisions/furnished.js";
+import furnished from "../models/examples/example-cottage/revisions/furnished/index.js";
 import twoStorey from "./fixtures/two-storey/index.js";
 import winderStair from "./fixtures/winder-stair/index.js";
 import { C } from "../src/shared/render/style.js";

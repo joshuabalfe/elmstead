@@ -40,10 +40,10 @@ import {
   replace,
   revise,
   sub,
-} from "../../../src/backend/model/index.js";
-import { rooms } from "../first/rooms.js";
-import { bed2Bath, cross, partySouth, rear } from "../first/walls.js";
-import base from "../index.js";
+} from "../../../../src/backend/model/index.js";
+import { rooms } from "../../first/rooms.js";
+import { bed2Bath, cross, partySouth, rear } from "../../first/walls.js";
+import base from "../../index.js";
 
 const rearIn = face(rear, "east");
 const southIn = face(partySouth, "north");

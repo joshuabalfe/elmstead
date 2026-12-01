@@ -38,6 +38,21 @@ A real, small one to copy is `models/examples/example-cottage/revisions/rear-ext
 `rear-extension.constraints.ts`. Names are kebab-case. A revision has **exactly its base's storeys**:
 it cannot add, remove or change a storey (a half-landing or external storey belongs in the base).
 
+### Nest it, or make a sibling?
+
+Nest a revision under another when it only makes sense **on top of** that one, so its diff should
+show just its own step. "Now furnish the study the bathroom move frees up" is a nested revision of
+the bathroom move. Make a **sibling** in `models/<model>/revisions/` when it is an alternative to the
+others, to compare with Existing: "or put the bathroom in the box room instead".
+
+A nested revision lives in its parent's `revisions/` folder, so the parent must be a folder
+revision. Move a file revision to `<name>/index.ts` first, adding a `../` to each relative import,
+and check that its outputs and diff haven't changed. Then the nested revision imports its parent
+(`../index.js` from a file, `../../index.js` from a folder's `index.ts`) and revises it. Its output
+name is `<model>@<parent>@<name>`, and its base is the parent: its storeys, diff and inherited
+constraints all come from there. A real one to copy is
+`models/examples/example-cottage/revisions/furnished/revisions/home-office.ts`. See [docs/modelling.md](../../../docs/modelling.md#nested-revisions-a-revision-of-a-revision).
+
 ## Write it
 
 ```ts
