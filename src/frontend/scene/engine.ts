@@ -1097,10 +1097,6 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
       const group = groups.get(requested);
       await show(group && !names.includes(requested) ? defaultName(requested, group) : requested);
       if (identify.requested()) identify.setIdentifying(true);
-      // `?walk=1` and `?measure=1` apply once, at startup; a model change leaves both modes alone.
-      // Walk wins when both are present.
-      if (walk.requested()) void walk.enter(false, false);
-      else if (measure.requested()) measure.setMeasuring(true);
       // Rebuilds announced while the first model was loading are carried out now, and ready waits
       // for them, and for any announced meanwhile: each one runs on viewChain.
       releaseStartupNotices();
@@ -1108,6 +1104,10 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
         await chain;
         if (chain === viewChain) break;
       }
+      // `?walk=1` and `?measure=1` apply once, at startup, after those reloads (a reload ends walk
+      // mode); a model change leaves both modes alone. Walk wins when both are present.
+      if (walk.requested()) void walk.enter(false, false);
+      else if (measure.requested()) measure.setMeasuring(true);
       // Two frames so the renderer has drawn the final camera position before a snapshot.
       requestAnimationFrame(() =>
         requestAnimationFrame(() => {
