@@ -2,12 +2,12 @@
 
 ## 1. Fixture
 
-- [ ] 1.1 Turn `tests/fixtures/revised/revisions/lean-to/` into a parent. Add `revisions/bench.ts`, which imports `../index.js` and adds one element. Add `revisions/terrace/index.ts`, which removes an element `lean-to` added. Add `revisions/terrace/revisions/` with one nested revision, `Bad_Name.ts`. Add a helper folder `revisions/shared/` with no `index.ts`. Verify that `npm run check` on each valid fixture exits 0, and that the existing `cli-revisions` tests still pass.
+- [ ] 1.1 Turn `tests/fixtures/revised/revisions/lean-to/` into a parent. Add `revisions/bench.ts`, which imports `../index.js` and adds one element. Add `revisions/terrace/index.ts`, which imports `../../index.js` and removes an element `lean-to` added. Add `revisions/terrace/revisions/Bad_Name.ts` for a bad nested name, and `revisions/Bad_Parent/index.ts` with `revisions/Bad_Parent/revisions/child.ts` for a bad parent name. Add a helper folder `revisions/shared/` with no `index.ts`. Verify that `npm run check` on each valid fixture exits 0, and that the existing `cli-revisions` tests still pass.
 
 ## 2. Paths and names
 
 - [ ] 2.1 Make `revisionOf` in `src/backend/paths.ts` walk up nested `revisions/` folders. It returns the direct parent as `basePath`, the root model as `model`, and the `@`-joined chain as `revision`. `modelName` gives `model@a@b`. Verify with new `tests/paths.test.ts` cases: a nested file revision, a nested folder revision, its `index.ts`, the helper folder (undefined) and a file revision's sibling (not nested).
-- [ ] 2.2 Check every name in the chain for kebab-case in `src/backend/cli/load.ts`, and name the segment that fails. Verify with a `load.test.ts` case for `Bad_Name` and one for a bad parent segment.
+- [ ] 2.2 Check every name in the chain for kebab-case in `src/backend/cli/load.ts`, and name the segment that fails. Verify with a `load.test.ts` case for `terrace/revisions/Bad_Name.ts` and one for `Bad_Parent/revisions/child.ts`, whose ERROR names `Bad_Parent`.
 
 ## 3. Loading, CLI and diff
 
@@ -27,7 +27,7 @@
 
 ## 5. Watch
 
-- [ ] 5.1 Make `targetFor` in `scripts/watch-targets.ts` descend nested `revisions/` folders. Verify with `tests/watch-targets.test.ts` cases for each scenario in the `dev-loop` delta: nested file, nested folder helper, nested constraints file, a parent change that does not cascade, and a nested helper folder that is ignored.
+- [ ] 5.1 Make `targetFor` in `scripts/watch-targets.ts` descend nested `revisions/` folders. Verify with `tests/watch-targets.test.ts` cases for each scenario in the `dev-loop` delta: nested file, nested folder helper, nested constraints file, a parent change that does not cascade, a nested helper folder that is ignored, and `scopeFor` on a parent folder revision building a nested revision's change.
 
 ## 6. Viewer
 
@@ -46,16 +46,16 @@
 
   Verify with `tests/viewer-revisions.test.ts` cases for the tree, a shared link to a nested revision, choosing a nested row (the camera doesn't move) and Arrow Right into and out of a nested revision.
 
-- [ ] 6.3 Make `src/frontend/scene/diff-mode.ts`, and the ghost loading in the engine, use the parent's name for the base JSON and IFC. When the parent isn't built, the status line names the parent revision. Verify with a `tests/viewer-diff-mode.test.ts` case where only the nested step's changes are coloured, and a `tests/viewer-diff-ghosts.test.ts` case with a ghost of an element the parent added.
+- [ ] 6.3 Make `src/frontend/scene/diff-mode.ts`, and the ghost loading in the engine, use the parent's name for the base JSON and IFC, and make `reloadModel` in `src/frontend/scene/engine.ts` refresh Diff when the shown revision's parent is rebuilt, not only the root model. When the parent isn't built, the status line names the parent revision. Make the **Revision Diff** tooltip in `Toolbar.tsx` name the parent, or Existing for a top-level revision. Verify with a `tests/viewer-diff-mode.test.ts` case where only the nested step's changes are coloured, and a `tests/viewer-diff-ghosts.test.ts` case with a ghost of an element the parent added, plus a `tests/viewer-hot-reload.test.ts` case where rebuilding the parent refreshes a nested revision's Diff.
 
 ## 7. Docs
 
-- [ ] 7.1 Add a "Nested revisions" subsection to `docs/modelling.md#revisions`. It covers the layout, importing `../index.js`, the `@` names, the base being the parent (diff, storeys, constraints), and rebuilding the parent before Diff. Update the propose-a-model-revision skill (`.agents/skills/propose-a-model-revision/SKILL.md`) to say when to nest a revision and when to make a sibling. Verify that the documented commands run on the fixture as written.
+- [ ] 7.1 Add a "Nested revisions" subsection to `docs/modelling.md#revisions`. It covers the layout, importing the parent (`../index.js` from a file revision, `../../index.js` from a folder revision), the `@` names, the base being the parent (diff, storeys, constraints), and rebuilding the parent before Diff. Update the propose-a-model-revision skill (`.agents/skills/propose-a-model-revision/SKILL.md`) to say when to nest a revision and when to make a sibling. Verify that the documented commands run on the fixture as written.
 
 ## 8. Integration
 
 - [ ] 8.1 Run `npm run format`, `npm run typecheck` and `npm test`, and verify all three pass. Run `npx openspec validate elm-33-nested-revisions --strict` and verify it passes.
-- [ ] 8.2 Build an example on Williamson Street. Turn `bathroom-into-bedroom-2.ts` into a folder revision (`bathroom-into-bedroom-2/index.ts`) and add a nested revision under it, checking first that its outputs and Diff are unchanged. Open it in the viewer with `?diff=1`, and verify that the tree nests it and Diff shows only its own changes. Delete the example afterwards unless the user wants it kept.
+- [ ] 8.2 Build an example on Williamson Street. Turn `bathroom-into-bedroom-2.ts` into a folder revision (`bathroom-into-bedroom-2/index.ts`), adding a `../` to each relative import (`../../index.js`, `../../first/rooms.js`, `../../first/walls.js`, `../../../../src/...`). Check that its outputs and Diff are unchanged, then add a nested revision under it. Open it in the viewer with `?diff=1`, and verify that the tree nests it and Diff shows only its own changes. Delete the example afterwards unless the user wants it kept.
 
 ## Workflow follow-up
 

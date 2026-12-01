@@ -2,6 +2,22 @@
 
 ## MODIFIED Requirements
 
+### Requirement: Revision tree
+
+Beneath the model picker the viewer SHALL show the shown model's states as a tree: an Existing row
+with the model's built top-level revisions as child rows, or no children when it has none. Model and revision
+names SHALL be rendered as text. A model whose base is not built SHALL have its Existing row disabled.
+
+#### Scenario: Model with revisions
+
+- **WHEN** the viewer shows `elmstead` and `out/` holds `elmstead@rear-extension.ifc`
+- **THEN** the tree shows `Existing` with `rear-extension` beneath it
+
+#### Scenario: Only a revision built
+
+- **WHEN** `out/` holds `elmstead@rear-extension.ifc` but no `elmstead.ifc`
+- **THEN** the tree shows `Existing` disabled, with `rear-extension` beneath it selected
+
 ### Requirement: Revision tree selection
 
 Choosing a revision row SHALL write `?model=` with that revision's full output name, such as
@@ -126,7 +142,8 @@ a built nested revision SHALL have a disabled row, so its nested revisions keep 
 For a nested revision, Diff mode, its changes panel, its ghosts and its Diff snapshots SHALL compare
 it with its parent revision, using the parent's building JSON and IFC in place of the base model's.
 When the parent's IFC is not in `out/`, the status line and the `render` WARNING SHALL name the
-parent revision to build.
+parent revision to build. A rebuilt parent SHALL refresh the diff as a rebuilt base does. The
+**Revision Diff** tooltip SHALL name what the shown revision is compared with.
 
 #### Scenario: Only this step's changes
 
@@ -147,3 +164,13 @@ parent revision to build.
 
 - **WHEN** `render` runs on a built nested revision whose parent is built
 - **THEN** it writes five `<name>.3d-diff-<view>.png` snapshots, with ghosts drawn from the parent's IFC
+
+#### Scenario: Rebuilt parent
+
+- **WHEN** Diff mode is on for `elmstead@rear-extension@roof-terrace` and `elmstead@rear-extension` is rebuilt
+- **THEN** the diff, colours and ghosts follow the rebuilt parent without the user choosing the revision again
+
+#### Scenario: Tooltip names the parent
+
+- **WHEN** the viewer shows `elmstead@rear-extension@roof-terrace`
+- **THEN** the **Revision Diff** tooltip says it compares with `rear-extension`, and for `elmstead@rear-extension` it says Existing

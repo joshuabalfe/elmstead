@@ -42,7 +42,8 @@ rule breaks nothing.
 ### The parent comes from the path
 
 A nested revision lives at `<parent folder revision>/revisions/<name>.ts` or `<name>/index.ts`, and
-imports its parent from `../index.js`, as a top-level revision imports its model.
+imports its parent's `index.ts` as a top-level revision imports its model: `../index.js` from a file
+revision, `../../index.js` from a folder revision's `index.ts`.
 
 Alternatives:
 
@@ -111,6 +112,11 @@ children still have a row. These rules follow from it:
 - `diff-mode.ts` fetches `/out/<parent name>.building.json` and its IFC, where the parent name is
   the text before the last `@`. The existing per-base cache is keyed by name, so it already keeps a
   parent's JSON and a model's JSON apart.
+- `reloadModel` in `engine.ts` refreshes Diff today only when the rebuilt name is the root model
+  (`name === currentBaseModel`). It changes to compare with the shown revision's parent name, so a
+  rebuilt parent refreshes a nested revision's Diff as a rebuilt model does now.
+- The **Revision Diff** tooltip in `Toolbar.tsx` says "against Existing". It changes to name the
+  parent, keeping "Existing" for a top-level revision.
 - The model picker still groups by the text before the first `@`.
 
 ### The watcher loops the revisions step

@@ -47,3 +47,8 @@ does, at any depth, and a change there SHALL NOT rebuild the folder revision its
 
 - **WHEN** a file of `models/elmstead/revisions/rear-extension/` outside its `revisions/` folder changes while it has nested revisions
 - **THEN** only `rear-extension` is rebuilt; its nested revisions rebuild only when their own files change
+
+#### Scenario: Watching a parent revision
+
+- **WHEN** `npm run watch models/elmstead/revisions/rear-extension` is running and a nested revision's own file under it changes
+- **THEN** that nested revision is rebuilt, and `rear-extension` is not

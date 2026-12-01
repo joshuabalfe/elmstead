@@ -141,7 +141,7 @@ revision's base did not validate, and SHALL write nothing.
 
 #### Scenario: Edits on the parent
 
-- **WHEN** a nested revision imports its parent from `../index.js` and removes an element the parent added
+- **WHEN** a nested file revision imports its parent from `../index.js`, or a nested folder revision from `../../index.js`, and removes an element the parent added
 - **THEN** the nested revision builds without that element, and the parent still has it
 
 #### Scenario: Parent changes under it

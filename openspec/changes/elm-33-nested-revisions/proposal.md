@@ -13,7 +13,8 @@ its own, and the viewer shows the two as unrelated siblings.
 
 - A folder revision may have its own `revisions/` folder. A revision inside it is a **nested
   revision**, and the folder revision it sits in is its **parent**. Nesting can go to any depth.
-  Its file imports its parent from `../index.js`, the way a top-level revision imports the model.
+  It imports its parent's `index.ts` by a relative path, the way a top-level revision imports the
+  model: `../index.js` from a file revision, `../../index.js` from a folder revision's `index.ts`.
 - A nested revision's outputs are named by its path from the model, joined by `@`:
   `williamson-street@bathroom-into-bedroom-2@study-desk`. Every segment must be kebab-case. Building
   a nested revision leaves its parent's outputs untouched.
