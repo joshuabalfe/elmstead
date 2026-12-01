@@ -2,13 +2,13 @@
 
 ## 1. Label text
 
-- [ ] 1.1 Add `furnishingLabel` to `src/shared/geometry/furnishing.ts` with a unit test for each scenario in the furnishings delta (default, named, empty name, overridden, hyphenated kind, rotation); `npm run test:fast` passes.
+- [x] 1.1 Add `furnishingLabel` to `src/shared/geometry/furnishing.ts` with a unit test for each scenario in the furnishings delta (default, named, empty name, overridden, hyphenated kind, rotation); `npm run test:fast` passes.
 
 ## 2. Plan
 
-- [ ] 2.1 Draw the label in `drawFurnishings` (`src/shared/render/plan.ts`, with its 9 px and 8 px sizes in `style.ts`), in `C.ink`, upright, with no halo, at `at`, with the `--ids` id moved below it; tests cover the plan-rendering delta scenarios, including no labels from the shared renderers and an extent equal to the bounds of the geometry and footprints; `npm run test:fast` passes.
-- [ ] 2.2 Add a test beside "ignores furnishing pixels" in `tests/plan-vs-3d.test.ts` that the label text colour passes `isIgnoredColour` and that the label's text node carries no stroke or backing; `plan-vs-3d` lists no bad tiles for the furnished example cottage, checked with `npm test`.
-- [ ] 2.3 Regenerate the plan SVG snapshots (never by hand); `npm test` passes and the diffs show only labels.
+- [x] 2.1 Draw the label in `drawFurnishings` (`src/shared/render/plan.ts`, with its 9 px and 8 px sizes in `style.ts`), in `C.ink`, upright, with no halo, at `at`, with the `--ids` id moved below it; tests cover the plan-rendering delta scenarios, including no labels from the shared renderers and an extent equal to the bounds of the geometry and footprints; `npm run test:fast` passes.
+- [x] 2.2 Add a test beside "ignores furnishing pixels" in `tests/plan-vs-3d.test.ts` that the label text colour passes `isIgnoredColour` and that the label's text node carries no stroke or backing; `plan-vs-3d` lists no bad tiles for the furnished example cottage, checked with `npm test`.
+- [x] 2.3 Regenerate the plan SVG snapshots (never by hand); `npm test` passes and the diffs show only labels.
 
 ## 3. Viewer
 

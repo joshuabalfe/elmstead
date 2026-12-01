@@ -12,6 +12,7 @@ import {
   renderWallTops,
 } from "../src/shared/render/plan.js";
 import { svgToPng } from "../src/backend/render/png.js";
+import { isIgnoredColour } from "./support/plan-vs-3d.js";
 import { C, MARGIN, PX_PER_MM } from "../src/shared/render/style.js";
 import { el, group, line, polygon, polyline, serialise, text, type Node } from "../src/shared/render/svg.js";
 import { BuildingModelSchema } from "../src/shared/schema/schema.js";
@@ -435,6 +436,74 @@ describe("furnishings on the plan", () => {
       expect(render(outlying.storeys[0]!).bounds).toEqual(render(plain.storeys[0]!).bounds);
       expect(render(outlying.storeys[0]!).svg).not.toContain("furnishing");
     }
+  });
+
+  /** The `<text>` nodes of one furnishing's group: attributes and content. */
+  const labelTexts = (plan: string, id: string) => {
+    const body = plan.match(new RegExp(`<g class="furnishing" data-id="${id}">([\\s\\S]*?)</g>`))![1]!;
+    return [...body.matchAll(/<text ([^>]*)>([^<]*)<\/text>/g)].map((t) => ({
+      attrs: t[1]!,
+      content: t[2]!,
+      x: Number(/ ?x="([^"]+)"/.exec(t[1]!)![1]),
+      y: Number(/ y="([^"]+)"/.exec(t[1]!)![1]),
+    }));
+  };
+
+  it("labels a furnishing with what it is and its size, centred on it", () => {
+    const labels = labelTexts(furnished(furnishing("sofa-a", "sofa", pt(mm(2000), mm(2000)))), "sofa-a");
+    expect(labels.map((l) => l.content)).toEqual(["Sofa", "2000 × 900 × 850"]);
+    for (const l of labels) expect(l.x).toBeCloseTo(MARGIN.left + 2000 * PX_PER_MM, 5);
+  });
+
+  it("labels a named furnishing with its name", () => {
+    const f = furnishing("table-a", "table", pt(mm(2000), mm(1500)), { name: "Dining table", width: mm(1800) });
+    expect(labelTexts(furnished(f), "table-a").map((l) => l.content)).toEqual(["Dining table", "1800 × 800 × 750"]);
+  });
+
+  it("keeps a label upright and in place when the furnishing turns", () => {
+    const at = pt(mm(2000), mm(2000));
+    const flat = labelTexts(furnished(furnishing("sofa-a", "sofa", at)), "sofa-a");
+    const turned = labelTexts(furnished(furnishing("sofa-a", "sofa", at, { rotation: deg(90) })), "sofa-a");
+    expect(turned.map((l) => [l.x, l.y, l.content])).toEqual(flat.map((l) => [l.x, l.y, l.content]));
+    expect(turned.map((l) => l.attrs).join(" ")).not.toContain("transform");
+  });
+
+  it("draws a label in a colour the plan-versus-3D comparison ignores, with no halo or backing", () => {
+    const labels = labelTexts(furnished(furnishing("sofa-a", "sofa", pt(mm(2000), mm(2000)))), "sofa-a");
+    expect(labels).toHaveLength(2);
+    for (const l of labels) {
+      expect(l.attrs).toContain(`fill="${C.ink}"`);
+      expect(l.attrs).not.toMatch(/stroke|paint-order/);
+    }
+    expect(isIgnoredColour(C.ink)).toBe(true);
+  });
+
+  it("draws a label whether or not ids are on, and puts the id below it", () => {
+    const m = withFurnishings(furnishing("sofa-a", "sofa", pt(mm(2000), mm(2000))));
+    const plain = labelTexts(renderPlan(m, m.storeys[0]!, { ids: false, orientation: "project" }), "sofa-a");
+    const withIds = labelTexts(renderPlan(m, m.storeys[0]!, { ids: true, orientation: "project" }), "sofa-a");
+    expect(plain.map((l) => l.content)).toEqual(["Sofa", "2000 × 900 × 850"]);
+    expect(withIds.map((l) => l.content)).toEqual(["Sofa", "2000 × 900 × 850", "sofa-a"]);
+    const [, size, id] = withIds;
+    expect(id!.y).toBeGreaterThan(size!.y);
+  });
+
+  it("draws no label on the shared renderers", () => {
+    const m = withFurnishings(furnishing("sofa-a", "sofa", pt(mm(2000), mm(2000))));
+    for (const render of [renderFloor, renderWallTops, renderPlanAnnotations]) {
+      const { svg } = render(m.storeys[0]!);
+      expect(svg).not.toContain("Sofa");
+      expect(svg).not.toContain("2000 × 900 × 850");
+    }
+  });
+
+  it("does not widen the sheet to fit a label wider than its furnishing", () => {
+    const sheet = (name: string) => {
+      const m = withFurnishings(furnishing("chair-a", "chair", pt(mm(5600), mm(3000)), { name }));
+      const svg = renderPlan(m, m.storeys[0]!, project);
+      return [svg.match(/width="(\d+)"/)![1], svg.match(/height="(\d+)"/)![1]];
+    };
+    expect(sheet("A very long name for a small chair that would run past the sheet")).toEqual(sheet("C"));
   });
 
   it("draws the id only with the flag", () => {

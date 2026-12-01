@@ -6,8 +6,8 @@
 
 A furnishing SHALL have a label of two lines. The first line SHALL be its `name` when it has one that is not empty,
 otherwise its kind with hyphens as spaces and the first letter capitalised (`File cabinet`). The
-second line SHALL be its overall width, depth and height in millimetres, rounded to whole numbers
-and joined by `×`, in that order, after any size overrides. The label SHALL NOT depend on the
+second line SHALL be its overall width, depth and height in whole millimetres, as the schema
+stores them, joined by `×`, in that order, after any size overrides. The label SHALL NOT depend on the
 furnishing's position or rotation, and the plan and the viewer SHALL show the same text.
 
 #### Scenario: Unnamed furnishing with default size

@@ -31,6 +31,10 @@ describe("plan colours", () => {
     expect(isIgnoredColour(C.furniture)).toBe(true);
     expect(isIgnoredColour(C.sanitary)).toBe(true);
   });
+
+  it("ignores furnishing label pixels in the plan-versus-3D comparison", () => {
+    expect(isIgnoredColour(C.ink)).toBe(true);
+  });
 });
 
 describe("3D Top view against the plan", () => {
