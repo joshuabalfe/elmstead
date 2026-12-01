@@ -1,5 +1,6 @@
-/** First floor rooms, outlined along the wall faces. The landing includes the stairwell. */
+/** First floor rooms, outlined along the wall faces. The landing wraps the stairwell, which is open. */
 import { face, pt, rectRoom, type Room } from "../../../src/backend/model/index.js";
+import { stairSouthY, stairTopX } from "../shared.js";
 import {
   bathFront,
   bathNorth,
@@ -60,11 +61,14 @@ export const rooms: Room[] = [
   {
     id: "room-landing",
     name: "Landing",
+    // Wraps the front and south of the stairwell, which the first floor's slab leaves open.
     outline: [
       pt(bathE, face(bed2Lower, "north")),
       pt(crossW, face(bed2Lower, "north")),
       pt(crossW, northIn),
-      pt(rearIn, northIn),
+      pt(stairTopX, northIn),
+      pt(stairTopX, stairSouthY),
+      pt(rearIn, stairSouthY),
       pt(rearIn, face(bathNorth, "north")),
       pt(bathE, face(bathNorth, "north")),
     ],
