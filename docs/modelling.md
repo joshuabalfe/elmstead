@@ -188,8 +188,8 @@ one it is with `componentId`, so a design is described once and shared, and IFC 
 doors and windows as instances of one type.
 
 - The component is the design: how it is built. So far that is its name and, for doors and
-  windows, a frame (below); windows can also have glazing bars. Door panels and the like go here
-  as they are added.
+  windows, a frame (below); windows can also have glazing bars. Door panels are not part of a
+  design: internal doors get them from the rooms either side of the wall (below).
 - The opening holds its size and where it is: width, height, wall, offset, sill height, swing. One
   design comes in many sizes, as windows in an old house do. IFC does the same (`IfcWindow` carries
   its own overall width and height).
@@ -212,7 +212,14 @@ doorComponent("door-type-front", "Front door", { frame: { width: mm(50) } });
 The opening stays the same size and the leaf shrinks; the two jambs and the head tile the
 opening. On the plan the leaf and its swing arc are inset by the frame, and in IFC the frame is
 three 70 mm deep white pieces around a 50 mm leaf. `build` checks that the frame leaves room for
-a leaf. A window component's `frame` and `glazing` divide every window of that design into frame,
+a leaf.
+
+Door panels are not part of a door component. A door with a room on both sides of its wall is
+internal, and the 3D output draws its leaf as a four-panel door whatever its design; external
+doors and doors with no room beside them stay plain. There is nothing to set, and the plan is
+unchanged. [IFC: Internal doors](ifc.md#internal-doors) has the rule and the layout.
+
+A window component's `frame` and `glazing` divide every window of that design into frame,
 panes and bars:
 
 ```ts
