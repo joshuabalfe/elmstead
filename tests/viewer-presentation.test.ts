@@ -106,12 +106,44 @@ interface LabelRow {
   depthTest: boolean;
 }
 
+/**
+ * The rows a label hook reports. Every test here opens a model with labels, so an empty list is not
+ * "no labels": it is a viewer that said ready with its labels not built, usually because the model
+ * was being loaded again. Say that, with the viewer's state, instead of letting the caller's
+ * `toHaveLength` or `every` fail on `[]`.
+ */
+async function labelRows(hook: string): Promise<LabelRow[]> {
+  const { rows, ready, status } = await page.evaluate((name) => {
+    const read = (window as unknown as Record<string, (() => unknown) | undefined>)[name];
+    return {
+      rows: (read ? read() : null) as LabelRow[] | null,
+      ready: window.__elmsteadReady ?? false,
+      status: document.querySelector("#status")?.textContent ?? null,
+    };
+  }, hook);
+  if (!rows?.length)
+    throw new Error(
+      `${hook} returned no labels (ready: ${ready}, status: ${JSON.stringify(status)}): ` +
+        "the viewer reported ready before its labels were built, or this model has none",
+    );
+  return rows;
+}
+
+describe("label hooks", () => {
+  it("name the viewer's state when they report no labels", async () => {
+    await page.evaluate(() => {
+      (window as unknown as Record<string, () => unknown[]>).__elmsteadFurnishingLabels = () => [];
+    });
+    await expect(labelRows("__elmsteadFurnishingLabels")).rejects.toThrow(
+      /__elmsteadFurnishingLabels returned no labels \(ready: .*, status: .*\)/,
+    );
+    await expect(labelRows("__elmsteadNoSuchHook")).rejects.toThrow(/returned no labels/);
+  });
+});
+
 describe("furnishing labels", () => {
   /** What the viewer reports for each furnishing label: its text, its height in metres and whether it is drawn. */
-  const labelsOf = () =>
-    page.evaluate(() => (window as unknown as Record<string, () => unknown>).__elmsteadFurnishingLabels!()) as Promise<
-      LabelRow[]
-    >;
+  const labelsOf = () => labelRows("__elmsteadFurnishingLabels");
   const open = async (name: string, query: string) => {
     await viewOf(name, query);
     return labelsOf();
@@ -193,10 +225,8 @@ describe("furnishing labels", () => {
 });
 
 describe("label billboards", () => {
-  const rows = (hook: string) =>
-    page.evaluate((name) => (window as unknown as Record<string, () => unknown>)[name]!(), hook) as Promise<LabelRow[]>;
-  const room = () => rows("__elmsteadRoomLabelObjects");
-  const furniture = () => rows("__elmsteadFurnishingLabels");
+  const room = () => labelRows("__elmsteadRoomLabelObjects");
+  const furniture = () => labelRows("__elmsteadFurnishingLabels");
   /** Whether each storey's flat dimension lines are drawn. */
   const dimensions = () =>
     page.evaluate(() =>
