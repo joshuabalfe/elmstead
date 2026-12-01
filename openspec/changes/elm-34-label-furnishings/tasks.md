@@ -16,6 +16,6 @@
 
 ## 4. Look and docs
 
-- [ ] 4.1 Render the Williamson Street and example models and inspect the plan and the viewer's top and oblique views with the inspect-the-rendered-output skill; tune the size or placement if labels collide badly, and say what is left.
-- [ ] 4.2 Add a line each to `docs/rendering.md` and `docs/modelling.md`; `npm run format:check` passes.
-- [ ] 4.3 `npm test`, `npm run typecheck`, `npm run format` and `npx openspec validate --all` pass.
+- [x] 4.1 Render the Williamson Street and example models and inspect the plan and the viewer's top and oblique views with the inspect-the-rendered-output skill; tune the size or placement if labels collide badly, and say what is left.
+- [x] 4.2 Add a line each to `docs/rendering.md` and `docs/modelling.md`; `npm run format:check` passes.
+- [x] 4.3 `npm test`, `npm run typecheck`, `npm run format` and `npx openspec validate --all` pass.

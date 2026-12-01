@@ -31,7 +31,10 @@ north angle draws with plan +y up. The plan is drawn in this order:
    from above: a table is its top alone, a chair its seat and back, a bath its base outline and
    the four strips of its rim. The parts are the ones that make the IFC body
    (`src/shared/geometry/furnishing.ts`), turned by the furnishing's rotation like the rest of the
-   sheet
+   sheet. Each also carries a two-line label at its centre: its `name` (or its kind, `File cabinet`),
+   then its overall width × depth × height in mm. The label stays upright whatever the rotation and
+   has no halo, so the plan-versus-3D comparison skips it; a label wider than a small or narrow
+   furnishing runs past its outline, and past a wall the furnishing stands against
 6. railings: a line from start to end with a tick at each derived post, in the railing colour
 7. stairs, drawn in full rather than cut: each flight's footprint, a tread line per tread and a
    walking-direction arrow, each landing's outline, and each winder's outline with a line on every
@@ -201,6 +204,11 @@ routes.
     `src/frontend/scene/engine.ts`), so the text reads left-to-right across the screen from any view while
     still lying flat enough to be occluded by an upper floor. The id line makes rooms
     referenceable even though their 2D outlines carry no pickable geometry.
+  - Each furnishing's label (`furnishingLabel` in `src/shared/geometry/furnishing.ts`, the text the
+    plan draws) is a flat plane in the same label group, 10 mm above the furnishing's top (its storey's
+    elevation plus `elevationOffset` plus height), so a raised shelf's label rides above the shelf. It
+    follows the room labels' rules: the **Show Labels** switch and `?labels=`, the topmost shown
+    storey only, and off in snapshots. A revision's Diff ghosts get none.
   - All of it has a white halo so it reads over the model.
   - A compass in the bottom-right corner points to true north (`site.northAngle`) as it appears on
     screen. It projects a north-pointing line on the ground, so it is right in perspective views
