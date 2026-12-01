@@ -16,6 +16,7 @@ import { loadModel } from "../../src/backend/cli/load.js";
 import { writeIfc } from "../../src/backend/ifc/writer.js";
 import type { BuildingModel } from "../../src/shared/schema/schema.js";
 import type { Raster } from "./plan-vs-3d.js";
+import { withoutAntialiasing } from "./cheap-rendering.js";
 
 declare global {
   interface Window {
@@ -26,7 +27,7 @@ declare global {
   }
 }
 
-export const VIEWPORT = { width: 1600, height: 1200 };
+export const VIEWPORT = { width: 1200, height: 900 };
 
 export let outDir: string;
 export let server: ViteDevServer | undefined;
@@ -153,6 +154,7 @@ export function useViewer() {
     });
     await server.listen();
     page = await browser.newPage({ viewport: VIEWPORT, deviceScaleFactor: 1 });
+    await withoutAntialiasing(page);
   }, 60_000);
 
   afterAll(async () => {

@@ -111,6 +111,7 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
   world.scene.three.background = new THREE.Color(0xf4f4f2);
   world.renderer = new OBC.SimpleRenderer(components, container, {
     preserveDrawingBuffer: true,
+    ...(window.__elmsteadAntialias === false ? { antialias: false } : {}),
   });
   world.renderer.showLogo = false;
   const canvas = world.renderer.three.domElement;

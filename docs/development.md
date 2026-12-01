@@ -119,6 +119,11 @@ The viewer files above share Chromium, the viewer's server and the pixel helpers
 after another on one page, so a file is the unit CI can run in parallel: keep a new viewer file
 to about two minutes on CI, and split it when it grows past that.
 
+Software WebGL draws every pixel on the CPU, so the viewer pages in these tests turn antialiasing off
+(`withoutAntialiasing` in `tests/support/cheap-rendering.ts`) and the shared page is 1200 × 900.
+The CLI's 3D PNGs keep antialiasing. Tests that count pixels of a colour should use a tolerance, not
+an exact edge.
+
 The `plan-vs-3d` files build each model into a temporary folder, serves it with the viewer
 (`ELMSTEAD_OUT_DIR`), reads the WebGL canvas back and compares it with the plan's pixels
 (`tests/support/plan-vs-3d.ts`):
