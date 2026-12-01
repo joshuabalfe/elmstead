@@ -7,7 +7,7 @@
  */
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
 import { createServer, type ViteDevServer } from "vite";
 import { afterAll, beforeAll } from "vitest";
@@ -39,10 +39,32 @@ export async function model(path: string): Promise<BuildingModel> {
   return r.value.model;
 }
 
-/** Write the model where the viewer reads it, as `build` would. */
+/**
+ * Write the model where the viewer reads it, as `build` would, and wait until the viewer's server
+ * has seen the IFC. The server tells open pages about a rebuilt IFC, and a page that opens the model
+ * before that arrives is told to reload it mid-load: it reports ready while the second load is still
+ * running, and a test reads half a scene. The event usually comes within milliseconds but lags on a
+ * busy machine, so wait for it instead of guessing a delay.
+ */
 export async function publish(name: string, m: BuildingModel) {
+  const ifc = `${name}.ifc`;
+  const seen = new Promise<void>((resolve) => {
+    const onFile = (file: string) => {
+      if (basename(file) !== ifc) return;
+      server!.watcher.off("add", onFile).off("change", onFile);
+      clearTimeout(giveUp);
+      resolve();
+    };
+    // A write the watcher never reports (an unchanged file, say) must not hang the test.
+    const giveUp = setTimeout(() => {
+      server!.watcher.off("add", onFile).off("change", onFile);
+      resolve();
+    }, 10_000);
+    server!.watcher.on("add", onFile).on("change", onFile);
+  });
   writeFileSync(join(outDir, `${name}.building.json`), formatJson(m));
-  writeFileSync(join(outDir, `${name}.ifc`), await writeIfc(m, { fileName: `${name}.ifc` }));
+  writeFileSync(join(outDir, ifc), await writeIfc(m, { fileName: ifc }));
+  await seen;
 }
 
 /** The viewer's canvas as raw pixels. */
