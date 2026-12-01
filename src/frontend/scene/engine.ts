@@ -15,8 +15,7 @@
  * plan style are on by default and constraints start off, except in snapshots, which show the IFC alone; walk=1 enters
  * first-person free-fly mode and measure=1 starts the measurement tool, both ignored in snapshots).
  * The Ids button or ?ids=1 shows each element's model id and name at the hovered point on hover, in the constraint
- * label's style and above everything, and
- * room labels carry the room id under name and area. Room and furnishing labels are camera-facing
+ * label's style and above everything. Room labels show name and area. Room and furnishing labels are camera-facing
  * billboards that hide on the Roof notch and in first-person mode.
  */
 import * as OBC from "@thatopen/components";
@@ -993,11 +992,28 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     );
   }
 
+  /** Whether start() has shown the first model, and the rebuilt models announced before it had. */
+  let started = false;
+  const startupNotices = new Set<string>();
+
+  /** Start taking rebuild notices as they come, and carry out the ones held. */
+  function releaseStartupNotices(): void {
+    started = true;
+    for (const name of startupNotices) void reloadModel(name);
+    startupNotices.clear();
+  }
+
   /**
    * A rebuilt IFC: refresh the model picker and revision tree, release the stale copy and, when it is the shown model or the
    * base behind its Diff, swap the new model into the same view.
    */
   async function reloadModel(name: string): Promise<void> {
+    // A notice that arrives while the first model is still loading is held; start() carries it out
+    // before it reports ready, so the page never reports ready while a second load is running.
+    if (!started) {
+      startupNotices.add(name);
+      return;
+    }
     const turn = viewChain.then(async () => {
       await storeyMotion.finish();
       try {
@@ -1085,6 +1101,13 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
       // Walk wins when both are present.
       if (walk.requested()) void walk.enter(false, false);
       else if (measure.requested()) measure.setMeasuring(true);
+      // Rebuilds announced while the first model was loading are carried out now, and ready waits
+      // for them, and for any announced meanwhile: each one runs on viewChain.
+      releaseStartupNotices();
+      for (let chain = viewChain; ; chain = viewChain) {
+        await chain;
+        if (chain === viewChain) break;
+      }
       // Two frames so the renderer has drawn the final camera position before a snapshot.
       requestAnimationFrame(() =>
         requestAnimationFrame(() => {
@@ -1096,6 +1119,8 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
       setStatus(String(e));
       window.__elmsteadError = String(e);
       store.set({ error: String(e) });
+      // A failed start (no IFC built yet, say) still reloads when one is rebuilt.
+      releaseStartupNotices();
     }
   }
 

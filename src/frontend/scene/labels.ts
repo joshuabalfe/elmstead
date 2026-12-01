@@ -242,7 +242,7 @@ export function createLabels(ctx: SceneContext): Labels {
   }
 
   /**
-   * Each room's name, area and id as a camera-facing billboard at height `y`, so its text is never
+   * Each room's name and area as a camera-facing billboard at height `y`, so its text is never
    * foreshortened. It is not depth-tested, so a wall does not slice it; only the storey rule, the
    * roof and first-person mode hide it. Also records each label for the test hooks.
    */
@@ -252,11 +252,10 @@ export function createLabels(ctx: SceneContext): Labels {
       const lines = [
         { text: tag.name, size: ROOM_LABEL.name.size, bold: true, dy: ROOM_LABEL.name.dy },
         { text: tag.area, size: ROOM_LABEL.area.size, dy: ROOM_LABEL.area.dy },
-        { text: tag.id, size: 9, dy: ROOM_LABEL.area.dy + 12 },
       ];
       const label = billboard(lines, C.ink, 2); // over the dimension lines
       label.position.set(tag.at.x / 1000, y, -tag.at.y / 1000);
-      roomLabelObjects.push({ id: tag.id, lines: [tag.name, tag.area, tag.id], object: label });
+      roomLabelObjects.push({ id: tag.id, lines: [tag.name, tag.area], object: label });
       return label;
     });
   }
