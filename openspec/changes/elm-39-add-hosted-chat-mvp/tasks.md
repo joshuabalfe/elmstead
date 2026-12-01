@@ -8,10 +8,10 @@
 
 ## 2. Viewer: allowed hosts and embed mode
 
-- [ ] 2.1 Read `ELMSTEAD_VIEWER_HOSTS` in `src/frontend/vite/vite.config.ts` into `server.allowedHosts` and `preview.allowedHosts`, keeping the defaults. Test that a request with a listed `Host` is served and the rebuild event reaches it, and an unlisted one is refused, in the viewer's server tests.
-- [ ] 2.2 Add `?embed=1` to the viewer: hide the model picker and revision tree, otherwise unchanged. Test with the viewer's Playwright tests that both are hidden when embedded and shown otherwise, and that the starting model and Diff come from the URL.
-- [ ] 2.3 Add the parent-window message, only when the viewer is embedded (`?embed=1`), so a viewer opened on its own neither listens nor posts: accept `{ model, diff }` only from `window.parent`, ignore unknown models, show it as a revision switch would, and post the built-model list to the parent when it changes. Test switching base → revision → Diff without a reload, a message from another window being ignored, and the list being sent when a new revision is built.
-- [ ] 2.4 Document `ELMSTEAD_VIEWER_HOSTS` and embed mode in `docs/rendering.md` (the viewer section), and verify `npm run view` without them behaves as before.
+- [x] 2.1 Read `ELMSTEAD_VIEWER_HOSTS` in `src/frontend/vite/vite.config.ts` into `server.allowedHosts` and `preview.allowedHosts`, keeping the defaults. Test that a request with a listed `Host` is served and the rebuild event reaches it, and an unlisted one is refused, in the viewer's server tests.
+- [x] 2.2 Add `?embed=1` to the viewer: hide the model picker and revision tree, otherwise unchanged. Test with the viewer's Playwright tests that both are hidden when embedded and shown otherwise, and that the starting model and Diff come from the URL.
+- [x] 2.3 Add the parent-window message, only when the viewer is embedded (`?embed=1`), so a viewer opened on its own neither listens nor posts: accept `{ model, diff }` only from `window.parent`, ignore unknown models, show it as a revision switch would, and post the built-model list to the parent when it changes. Test switching base → revision → Diff without a reload, a message from another window being ignored, and the list being sent when a new revision is built.
+- [x] 2.4 Document `ELMSTEAD_VIEWER_HOSTS` and embed mode in `docs/rendering.md` (the viewer section), and verify `npm run view` without them behaves as before.
 
 ## 3. Session image
 

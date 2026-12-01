@@ -138,6 +138,18 @@ routes.
   sibling-directory prefixes and malformed percent-encoding return 404. In development it tells the
   viewer which model an IFC `change` or `add` belongs to, so an atomic rename is noticed too and the
   page does not reload; the preview build is unchanged.
+- `ELMSTEAD_VIEWER_HOSTS` lists extra host names, comma-separated, that the dev and preview servers
+  answer, for a viewer reached through a proxy, a tunnel or a LAN name:
+  `ELMSTEAD_VIEWER_HOSTS=my-laptop.local npm run view`. Unset, only Vite's defaults (localhost and
+  IP addresses) are answered.
+- **Embed mode**, `?embed=1`, is for the viewer in a frame of another page, such as the hosted
+  chat. The model picker and revision tree are hidden, because the embedding page chooses: it
+  posts `{ type: "elmstead:show", model: "<model>@<revision>", diff: true }` to the frame, and the
+  viewer shows it as a revision switch would, keeping the view. A message from any window but the
+  parent, or for a model that is not built, is ignored. The viewer posts
+  `{ type: "elmstead:models", models, shown, diff }` to the parent at startup and whenever the
+  built models, the shown model or Diff change. A viewer opened on its own, even with `?embed=1`,
+  neither listens nor posts (`src/frontend/lib/embed.ts`).
 - `scene/engine.ts` loads the IFC through ThatOpen's IFC loader and sets up the camera views.
   - In the scene Y is up and plan north is −Z.
   - The N, W, E and S camera snaps show true isometric views from true north, west, east and south:
