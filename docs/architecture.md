@@ -90,7 +90,11 @@ tests/               vitest suites, fixtures and the plan SVG snapshot
 ### The viewer's scene
 
 `src/frontend/scene/engine.ts` owns the world and camera, the URL state, loading and residency,
-storey selection, view framing and the `ViewerApi`. Each tool or mode is a module beside it,
+storey selection, view framing and the `ViewerApi`. Which model and revision is shown, and what a
+rebuilt IFC does to it, is `src/frontend/lib/model-session.ts`, with no three.js in it: the engine
+gives it the scene work as ports (load, dispose, leave walk mode), so its ordering rules are unit
+tested with fakes (`tests/model-session.test.ts`). It runs on the serial queue and the frame hold
+in `lib/sequencing.ts`, which view changes share. Each tool or mode is a module beside the engine,
 created with the `SceneContext` (`context.ts`, types plus the shared `FADE` constant), which reads engine-owned state through
 accessors so a module never holds a stale load-time value:
 

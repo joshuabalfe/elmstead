@@ -38,17 +38,9 @@ import { createIdentify, type Identify } from "./identify.js";
 import { createDiffMode, type DiffMode } from "./diff-mode.js";
 import { createLabels } from "./labels.js";
 import type { DiffStatus } from "../../shared/diff/index.js";
-import {
-  builtRevisions,
-  defaultName,
-  groupModels,
-  joinName,
-  parentName,
-  splitName,
-  stepRevision as nextRevision,
-  type ModelGroup,
-  type RevisionNode,
-} from "../lib/revisions.js";
+import { createModelSession, type ModelSession } from "../lib/model-session.js";
+import { splitName } from "../lib/revisions.js";
+import { createFrameHold, createTaskQueue } from "../lib/sequencing.js";
 import {
   drawnRoofs,
   hasRoofs,
@@ -61,7 +53,7 @@ import {
   storeysLowestFirst,
 } from "../lib/storeys.js";
 import { cameraForView, parseOrient, parseView, turnedTopFit } from "../lib/view.js";
-import type { RevisionOption, ViewerStore } from "../state/store.js";
+import type { ViewerStore } from "../state/store.js";
 
 export interface ViewerApi {
   start(): Promise<void>;
@@ -98,10 +90,6 @@ export interface ViewerApi {
 export async function createViewer(container: HTMLElement, store: ViewerStore): Promise<ViewerApi> {
   const params = new URLSearchParams(location.search);
   const snapshot = params.has("snapshot");
-  /** The full shown name: `model` or `model@revision`. */
-  let currentName = "";
-  /** The shown base model, without a revision. */
-  let currentBaseModel = "";
   const setStatus = (status: string) => store.set({ status });
 
   const components = new OBC.Components();
@@ -186,6 +174,8 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
   let dresser: Dresser;
   let storeyMotion: StoreyMotion;
   let diffMode: DiffMode;
+  /** Which model and revision is shown, and what a rebuild does to it (see lib/model-session.ts). */
+  let session: ModelSession;
 
   /** True north, degrees counter-clockwise from plan +y (site.northAngle); null when there is no model JSON. */
   let northAngle: number | null = null;
@@ -215,7 +205,7 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     setPlanVisible: (on) => labels.setPlanVisible(on),
     constraintLineMaterial: () => labels.constraintLineMaterial(),
     currentModel: () => currentModel,
-    currentName: () => currentName,
+    currentName: () => session.currentName(),
     modelJson: () => modelJson,
     viewState: () => viewState,
     isShown,
@@ -402,7 +392,7 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     const latestTop = viewState.roof ? ROOF_NOTCH : [...ordered].reverse().find((s) => shown.has(s.id))?.id;
     if (topId !== latestTop) return;
     updateLowestElevation();
-    setStatus(`${currentName}.ifc`);
+    setStatus(`${session.currentName()}.ifc`);
     // The camera stays put: only the drawings change, so floors compare from one viewpoint.
     await fragments.core.update(true);
     updateCompass();
@@ -710,8 +700,10 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     history.replaceState(null, "", `?${params}`);
   };
 
-  /** View changes run one after another, so two quick clicks can't interleave their dressing. */
-  let viewChain: Promise<void> = Promise.resolve();
+  /** View changes and rebuilds run one after another, so two quick clicks can't interleave their dressing. */
+  const queue = createTaskQueue();
+  /** Revision switches and view changes in flight; the renderer draws only when there are none. */
+  const frames = createFrameHold((on) => (world.renderer!.enabled = on));
 
   /** How long a Diff or Transparency toggle crossfades from the previous picture to the new one. */
   const VIEW_FADE_MS = 60;
@@ -763,13 +755,12 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
    * picture away. Tell tests the change has been drawn once the fade is done too.
    */
   function applyViewChange(change: () => void, animate = false): Promise<void> {
-    viewChain = viewChain.then(async () => {
+    return queue.enqueue(async () => {
       await storeyMotion.finish();
       const fade = animate && !snapshot && !prefersReducedMotion() ? beginViewFade() : null;
       const model = currentModel;
       try {
-        holdingFrame++;
-        world.renderer!.enabled = false;
+        const release = frames.hold();
         try {
           change();
           if (model && modelJson) {
@@ -783,7 +774,7 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
             window.__elmsteadNote = diffMode.note();
           }
         } finally {
-          world.renderer!.enabled = --holdingFrame === 0;
+          release();
         }
         // The new picture is ready to draw under the old one; fade it in straight away.
         if (fade) await fade.play();
@@ -793,7 +784,6 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
       }
       window.__elmsteadViewChanges = (window.__elmsteadViewChanges ?? 0) + 1;
     });
-    return viewChain;
   }
 
   const toggleDiff = () => applyViewChange(() => setFlag("diff", (viewState.diff = !viewState.diff)), true);
@@ -892,167 +882,33 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     if (!next) return;
     await applyStoreyChoice(next);
   }
-  /** Every model in out/, with its revisions; filled at startup. */
-  let groups = new Map<string, ModelGroup>();
-  /** The revision shown, or null for the existing building (the base). */
-  let revision: string | null = null;
-
-  /**
-   * Reflect the shown model's states in the store: one Existing row with the revisions nested
-   * beneath it. Existing, and a parent revision, is disabled when it is not built.
-   */
-  function publishRevisionState(modelName: string, group: ModelGroup) {
-    const row = (n: RevisionNode): RevisionOption => ({
-      value: n.revision,
-      text: n.name,
-      ...(n.built ? {} : { disabled: true }),
-      children: n.children.map(row),
-    });
-    store.set({
-      models: [...groups.keys()],
-      model: modelName,
-      revisions: [{ value: "", text: "Existing", disabled: !group.base, children: group.revisions.map(row) }],
-      revision,
-      revisionDisabled: builtRevisions(group).length === 0,
-    });
-  }
-
-  /** Show `name`, a model or one of its revisions, setting the model picker and revision tree and `?model=`. */
-  async function show(name: string, opts: { keepView?: boolean } = {}) {
-    const { model, revision: rev } = splitName(name);
-    revision = rev;
-    currentName = name;
-    currentBaseModel = model;
-    publishRevisionState(model, groups.get(model) ?? { base: true, revisions: [] });
-    params.set("model", name);
-    history.replaceState(null, "", `?${params}`);
-    await load(name, opts);
-  }
-
-  async function chooseModel(model: string): Promise<void> {
-    await walk.exit();
-    const group = groups.get(model);
-    if (group) await show(defaultName(model, group));
-  }
-
-  /** Revision switches in flight; the renderer draws only when there are none. */
-  let holdingFrame = 0;
-
-  /** Keep the old drawing buffer while `work` replaces the scene, then draw the finished result. */
-  async function withHeldFrame(work: () => Promise<void>): Promise<void> {
-    holdingFrame++;
-    world.renderer!.enabled = false;
-    try {
-      await work();
-    } finally {
-      world.renderer!.enabled = --holdingFrame === 0;
-    }
-  }
-
-  /** True while a revision step is loading, so a key press in that time is dropped rather than queued. */
-  let switching = false;
-
-  /**
-   * Choose a revision of the shown model, keeping the view, then tell tests it has been drawn. The
-   * renderer is paused while the revision loads, so the canvas keeps showing the previous revision
-   * (the drawing buffer is preserved) until the new one is complete: no blank frames while it
-   * converts, and no half-styled ones while its plan style, storeys and overlays are applied.
-   */
-  async function applyRevisionChoice(rev: string | null): Promise<void> {
-    await walk.exit(); // as a model change does; the view it restores is the one kept
-    await storeyMotion.finish();
-    await withHeldFrame(() => show(joinName(currentBaseModel, rev), { keepView: true }));
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => (window.__elmsteadRevisionChanges = (window.__elmsteadRevisionChanges ?? 0) + 1)),
-    );
-  }
-
-  async function stepRevision(direction: 1 | -1): Promise<void> {
-    if (snapshot || walk.isWalking() || store.getSnapshot().revisionDisabled || switching) return;
-    const group = groups.get(currentBaseModel);
-    if (!group) return;
-    const next = nextRevision(group, revision, direction);
-    if (next === undefined) return;
-    switching = true;
-    try {
-      await applyRevisionChoice(next);
-    } finally {
-      switching = false;
-    }
-  }
-
-  /** Tell tests a rebuilt model has been drawn. */
-  function announceReload(): void {
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => (window.__elmsteadReloads = (window.__elmsteadReloads ?? 0) + 1)),
-    );
-  }
-
-  /** Whether start() has shown the first model, and the rebuilt models announced before it had. */
-  let started = false;
-  const startupNotices = new Set<string>();
-
-  /** Start taking rebuild notices as they come, and carry out the ones held. */
-  function releaseStartupNotices(): void {
-    started = true;
-    for (const name of startupNotices) void reloadModel(name);
-    startupNotices.clear();
-  }
-
-  /**
-   * A rebuilt IFC: refresh the model picker and revision tree, release the stale copy and, when it is the shown model or the
-   * base behind its Diff, swap the new model into the same view.
-   */
-  async function reloadModel(name: string): Promise<void> {
-    // A notice that arrives while the first model is still loading is held; start() carries it out
-    // before it reports ready, so the page never reports ready while a second load is running.
-    if (!started) {
-      startupNotices.add(name);
-      return;
-    }
-    const turn = viewChain.then(async () => {
-      await storeyMotion.finish();
-      try {
-        const names: string[] = await (await fetch("/models.json")).json();
-        groups = groupModels(names);
-        publishRevisionState(currentBaseModel, groups.get(currentBaseModel) ?? { base: true, revisions: [] });
-      } catch {
-        // Keep the current picker and tree; the scene reload below still matters.
-      }
-      diffMode.forget(name);
-      const shown = currentName;
-      if (name !== shown) {
-        // The shown revision's base: the model, or a nested revision's parent.
-        if (viewState.diff && revision !== null && name === parentName(shown)) {
-          await withHeldFrame(async () => {
-            await dresser.clearGhost(currentModel);
-            await disposeResident(name);
-            if (currentName === shown) await show(shown, { keepView: true });
-          });
-          if (currentName === shown) announceReload();
-        } else {
-          await disposeResident(name);
-        }
-        return;
-      }
-      await walk.exit();
-      if (currentName !== name) {
-        await disposeResident(name);
-        return;
-      }
-      await withHeldFrame(async () => {
-        await disposeResident(name);
-        if (currentName === name) await show(name, { keepView: true });
-      });
-      if (currentName === name) announceReload();
-    });
-    viewChain = turn.catch((error: unknown) => {
-      const message = `could not reload ${name}.ifc: ${error instanceof Error ? error.message : String(error)}`;
-      console.error(message);
-      setStatus(message);
-    });
-    return viewChain;
-  }
+  session = createModelSession({
+    snapshot,
+    queue,
+    frames,
+    ports: {
+      listModels: async () => (await (await fetch("/models.json")).json()) as string[],
+      load,
+      disposeResident,
+      exitWalk: () => walk.exit(),
+      isWalking: () => walk.isWalking(),
+      finishStoreyMotion: () => storeyMotion.finish(),
+      forgetDiff: (name) => diffMode.forget(name),
+      clearGhost: () => dresser.clearGhost(currentModel),
+      diffOn: () => viewState.diff,
+      publish: (state) => store.set(state),
+      setModelParam: (name) => {
+        params.set("model", name);
+        history.replaceState(null, "", `?${params}`);
+      },
+      setStatus,
+      announce: (kind) => {
+        const counter = kind === "revision" ? "__elmsteadRevisionChanges" : "__elmsteadReloads";
+        requestAnimationFrame(() => requestAnimationFrame(() => (window[counter] = (window[counter] ?? 0) + 1)));
+      },
+      logError: (message) => console.error(message),
+    },
+  });
 
   async function chooseView(view: CameraView): Promise<void> {
     await walk.exit(); // choosing a view leaves walk mode before the view changes
@@ -1085,21 +941,9 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     try {
       const names: string[] = await (await fetch("/models.json")).json();
       if (!names.length) throw new Error("no IFC files in out/ — run npm run build <model> first");
-      groups = groupModels(names);
-      // No ?model= opens the first model. A model asked for by its base name opens its first revision
-      // when only revisions are built. Any other name is loaded as asked, so a missing one fails loudly
-      // rather than showing (or snapshotting) some other model.
-      const requested = params.get("model") ?? defaultName(...[...groups][0]!);
-      const group = groups.get(requested);
-      await show(group && !names.includes(requested) ? defaultName(requested, group) : requested);
+      await session.open(names, params.get("model"));
       if (identify.requested()) identify.setIdentifying(true);
-      // Rebuilds announced while the first model was loading are carried out now, and ready waits
-      // for them, and for any announced meanwhile: each one runs on viewChain.
-      releaseStartupNotices();
-      for (let chain = viewChain; ; chain = viewChain) {
-        await chain;
-        if (chain === viewChain) break;
-      }
+      await session.settleStartup();
       // `?walk=1` and `?measure=1` apply once, at startup, after those reloads (a reload ends walk
       // mode); a model change leaves both modes alone. Walk wins when both are present.
       if (walk.requested()) void walk.enter(false, false);
@@ -1116,7 +960,7 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
       window.__elmsteadError = String(e);
       store.set({ error: String(e) });
       // A failed start (no IFC built yet, say) still reloads when one is rebuilt.
-      releaseStartupNotices();
+      session.releaseStartupNotices();
     }
   }
 
@@ -1124,13 +968,13 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
   publishViewLabels();
   return {
     start,
-    show,
-    reloadModel,
-    chooseModel,
-    applyRevisionChoice,
+    show: session.show,
+    reloadModel: session.reloadModel,
+    chooseModel: session.chooseModel,
+    applyRevisionChoice: session.applyRevisionChoice,
     applyStoreyChoice,
     stepStorey,
-    stepRevision,
+    stepRevision: session.stepRevision,
     chooseView,
     setLabels,
     toggleLabels,
