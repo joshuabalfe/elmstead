@@ -169,7 +169,9 @@ routes.
   - `?camera=px,py,pz,tx,ty,tz` places a perspective camera at p looking at t, in the scene's
     metres (Y up, IFC +Y along −Z), for close-ups such as one window.
   - With `?snapshot=1` in the URL it hides the navigation and sets `window.__elmsteadReady` once the
-    first camera's frame is drawn. The driver then switches the remaining snapshot cameras through
+    first camera's frame is drawn. A rebuild announced while the first model is loading is carried
+    out first (the engine holds the notice in `reloadModel` until `start()` has shown the model), so
+    ready never comes while the model is loading a second time. The driver then switches the remaining snapshot cameras through
     `window.__elmsteadChooseView` and waits on `window.__elmsteadViews`, so one page load serves
     every camera of a snapshot set.
 - Roofs: a model with a roof has a **Roof** notch above its topmost storey on the Levels slider,
