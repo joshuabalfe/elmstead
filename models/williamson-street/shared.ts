@@ -35,6 +35,8 @@ export const rearRoomD = mm(3430); // dining room 3.4 m / bedroom 2 3.43 m, rear
 export const frontRoomD = mm(3580); // living room / bedroom 1, 3.58 m, cross wall to front wall
 export const kitchenD = mm(3350); // kitchen 3.35 m, out from the main rear wall
 export const kitchenW = mm(2620); // kitchen 2.62 m, from the north party wall
+/** Living room width 3.7 m (listing), so the hall is 1.03 m. */
+export const livingW = mm(3700);
 
 // ── Outline (derived) ───────────────────────────────────────────────────────────────────────
 export const southIn = partyT; // inside face of the south party wall
