@@ -16,7 +16,8 @@
  * first-person free-fly mode and measure=1 starts the measurement tool, both ignored in snapshots).
  * The Ids button or ?ids=1 shows each element's model id and name at the hovered point on hover, in the constraint
  * label's style and above everything, and
- * room labels carry the room id under name and area.
+ * room labels carry the room id under name and area. Room and furnishing labels are camera-facing
+ * billboards that hide on the Roof notch and in first-person mode.
  */
 import * as OBC from "@thatopen/components";
 import { LodMode, type FragmentsModel } from "@thatopen/fragments";
@@ -235,11 +236,11 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     setMeasuring: (on) => measure.setMeasuring(on),
     clearMeasurements: () => measure.clear(),
     updateCompass,
-    updateLabelOrientation: () => labels.updateOrientation(),
+    roofNotch: () => viewState.roof,
     updateAnnotationVisibility: () => labels.updateAnnotationVisibility(),
     onWalkExit: () => {
       updateCompass();
-      labels.updateOrientation();
+      labels.updateAnnotationVisibility(); // labels come back when walking ends
       identify.repick();
     },
     exitWalk: () => walk.exit(),
@@ -286,7 +287,6 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     emitCompass({ visible: true, turn: Math.atan2(dx, -dy) }); // clockwise from screen up
   }
   world.camera.controls.addEventListener("update", updateCompass);
-  world.camera.controls.addEventListener("update", labels.updateOrientation);
   // A moving camera leaves any hover label naming the wrong element. Hide while it moves, then
   // re-pick once the updates settle: a trailing update would otherwise hide a pick made at load end.
   let hoverRepickTimer = 0;
@@ -553,7 +553,6 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     await world.camera.controls.fitToSphere(sphere, false);
     await fragments.core.update(true);
     updateCompass();
-    labels.updateOrientation();
   }
 
   /**
@@ -568,7 +567,6 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     await world.camera.controls.setLookAt(v[0]!, v[1]!, v[2]!, v[3]!, v[4]!, v[5]!, false);
     await fragments.core.update(true);
     updateCompass();
-    labels.updateOrientation();
   }
 
   walk = createWalkMode(ctx);
@@ -687,7 +685,6 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     grid.three.position.y = box.min.y - 0.01; // under the lowest slab, so it doesn't show through floors
     if (keepView) {
       updateCompass();
-      labels.updateOrientation();
     } else {
       await setView(parseView(params.get("view"))); // the plan view, unless the URL asks for another
       if (epoch !== loadEpoch) return;

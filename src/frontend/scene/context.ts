@@ -50,9 +50,27 @@ declare global {
     __elmsteadHover?: { id: string; name: string | null; status?: DiffStatus } | null;
     /** The text lines of each room label, in storey order; tests read it. */
     __elmsteadRoomLabels?: string[][];
-    /** Each furnishing label's id, text lines, height in metres and whether it is drawn now, for tests. */
-    __elmsteadFurnishingLabels?: () => { id: string; lines: string[]; y: number; drawn: boolean }[];
+    /** Each furnishing label: its id, text lines, height in metres, whether it is drawn now and what it is, for tests. */
+    __elmsteadFurnishingLabels?: () => LabelObjectRow[];
+    /** The same for each room label. */
+    __elmsteadRoomLabelObjects?: () => LabelObjectRow[];
+    /** Whether each storey's flat dimension lines are drawn now, for tests. */
+    __elmsteadDimensionOverlays?: () => { storey: string; drawn: boolean }[];
   }
+}
+
+/** What a test hook reports for one room or furnishing label. */
+export interface LabelObjectRow {
+  id: string;
+  lines: string[];
+  /** Height in scene metres. */
+  y: number;
+  /** Whether it and every group above it is visible. */
+  drawn: boolean;
+  /** A camera-facing sprite, not a plane lying in the ceiling. */
+  sprite: boolean;
+  /** Whether a wall or furniture in front can hide it. */
+  depthTest: boolean;
 }
 
 export interface SceneContext {
@@ -110,10 +128,14 @@ export interface SceneContext {
   setMeasuring(on: boolean): void;
   clearMeasurements(): void;
   updateCompass(): void;
-  updateLabelOrientation(): void;
-  /** Show each storey's plan labels, dimensions and constraints only while no shown storey lies above it. */
+  /** Whether the Roof notch is chosen: the roof over the topmost storey is drawn. */
+  roofNotch(): boolean;
+  /**
+   * Show each storey's plan labels, dimensions and constraints only while no shown storey lies above it,
+   * and hide its room and furnishing labels while its roof is drawn or first-person mode is on.
+   */
   updateAnnotationVisibility(): void;
-  /** Refresh the compass, flat labels and hover after walk mode restores the camera. */
+  /** Refresh the compass, the labels' visibility and hover after walk mode restores the camera. */
   onWalkExit(): void;
   /** Leave walk mode, restoring the saved camera. */
   exitWalk(): Promise<void>;

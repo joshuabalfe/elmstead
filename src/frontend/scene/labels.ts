@@ -1,8 +1,9 @@
 /**
- * The scene's plan-derived drawings: each storey's room names and dimensions lying flat at its
- * ceiling, the plan's wall tops and floor fills, the constraints as red labels and dotted spans,
- * and the Diff's own plan layers. It owns those groups and the flat labels' camera-facing yaw; the
- * engine owns the model, the storey selection and the site angles.
+ * The scene's plan-derived drawings: each storey's dimensions lying flat at its ceiling and its room
+ * names and furnishing labels as camera-facing billboards, the plan's wall tops and floor fills, the
+ * constraints as red labels and dotted spans, and the Diff's own plan layers. It owns those groups
+ * and when the room and furnishing labels hide; the engine owns the model, the storey selection and
+ * the site angles.
  */
 import * as THREE from "three";
 import { Line2 } from "three/addons/lines/Line2.js";
@@ -18,7 +19,7 @@ import {
   roomTags,
   type Overlay,
 } from "../../shared/render/plan.js";
-import { C, FURNISHING_LABEL, PX_PER_MM, ROOM_LABEL } from "../../shared/render/style.js";
+import { C, FURNISHING_LABEL, ROOM_LABEL } from "../../shared/render/style.js";
 import { isWallOpening } from "../../shared/schema/openings.js";
 import type { BuildingModel, Storey } from "../../shared/schema/schema.js";
 import {
@@ -30,15 +31,13 @@ import {
   recolourPlan,
   removedPlan,
 } from "../lib/diff.js";
-import { labelledStoreys } from "../lib/storeys.js";
-import { labelHeading } from "../lib/view.js";
+import { labelledStoreys, roofsShown } from "../lib/storeys.js";
 import { billboard } from "./billboard.js";
 import { constraintLabels } from "./constraints.js";
 import type { SceneContext } from "./context.js";
 import { disposeTree } from "./dispose.js";
 import { FLOOR_LIFT, LABEL_LIFT, WALL_TOP_LIFT } from "./lifts.js";
 import { overlayGroup, type OverlayLayer } from "./overlay.js";
-import { labelTexture, type BillboardLine } from "./text.js";
 
 export interface Labels {
   /** Frees and empties the label, constraint and plan layers, ready for the next model. */
@@ -47,9 +46,11 @@ export interface Labels {
   constraints(name: string): Promise<ResolvedConstraint[]>;
   /** One storey's labels, plan layers and constraints, each in its own group. */
   build(model: BuildingModel, resolved: readonly ResolvedConstraint[]): void;
-  /** Turn every flat room label within its plane so its text reads left-to-right from the camera. */
-  updateOrientation(): void;
-  /** Show each storey's room labels, dimensions, constraints and furnishing labels only while no shown storey lies above it. */
+  /**
+   * Show each storey's room labels, dimensions, constraints and furnishing labels only while no shown
+   * storey lies above it, and hide its room and furnishing labels while its roof is drawn or
+   * first-person mode is on.
+   */
   updateAnnotationVisibility(): void;
   storeyLayers(): Map<string, THREE.Group[]>;
   planLayers(): THREE.Group;
@@ -92,46 +93,36 @@ export function createLabels(ctx: SceneContext): Labels {
   /** The storeys built for the current model; the annotation rule needs their heights. */
   let storeys: Storey[] = [];
 
-  /** Lays a flat label's texture up along plan north, on the floor plane before any heading yaw. */
-  const FLAT_LABEL_BASE = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
-  const labelYaw = new THREE.Quaternion();
-  const WORLD_UP = new THREE.Vector3(0, 1, 0);
-  /** Every flat label, so orienting them on a camera update need not traverse the whole label tree. */
-  const flatLabels: THREE.Mesh[] = [];
-  /** Each furnishing's label with its text, for the test hook (see `__elmsteadFurnishingLabels`). */
-  const furnishingLabelMeshes: { id: string; lines: string[]; mesh: THREE.Mesh }[] = [];
-  window.__elmsteadFurnishingLabels = () =>
-    furnishingLabelMeshes.map(({ id, lines, mesh }) => {
-      // Drawn only if it and every group above it is visible: Show Labels, the snapshot default and the storey rule.
-      let drawn = true;
-      for (let n: THREE.Object3D | null = mesh; n; n = n.parent) drawn &&= n.visible;
-      return { id, lines, y: mesh.position.y, drawn };
-    });
-
-  /**
-   * A label lying flat on a ceiling, at the plan's text scale, so an upper storey's floor can hide
-   * it. `updateOrientation` yaws it about its anchor so it reads across the screen.
-   */
-  function flatLabel(lines: BillboardLine[], fill: string, renderOrder: number): THREE.Mesh {
-    const { map, width, height } = labelTexture(lines, fill);
-    map.anisotropy = ctx.renderer.three.capabilities.getMaxAnisotropy();
-    const mPerPx = 1 / PX_PER_MM / 1000;
-    const mesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(width * mPerPx, height * mPerPx),
-      new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false }),
-    );
-    mesh.quaternion.copy(FLAT_LABEL_BASE);
-    mesh.renderOrder = renderOrder;
-    flatLabels.push(mesh);
-    return mesh;
+  /** A room or furnishing label and its text, for the test hooks. */
+  interface LabelObject {
+    id: string;
+    lines: string[];
+    object: THREE.Sprite;
   }
-
-  /** Turn every flat room label within its plane so its text reads left-to-right from the camera. */
-  function updateOrientation() {
-    const right = new THREE.Vector3(1, 0, 0).applyQuaternion(ctx.camera.three.quaternion);
-    labelYaw.setFromAxisAngle(WORLD_UP, labelHeading(right));
-    for (const label of flatLabels) label.quaternion.copy(labelYaw).multiply(FLAT_LABEL_BASE);
-  }
+  const roomLabelObjects: LabelObject[] = [];
+  const furnishingLabelObjects: LabelObject[] = [];
+  /** The room labels of each storey, in their own group so hiding them leaves the dimension lines. */
+  const roomTextGroups = new Map<string, THREE.Group>();
+  /** Each storey's flat dimension lines, for the test hook. */
+  const dimensionOverlays: { storey: string; object: THREE.Object3D }[] = [];
+  /** Whether an object and every group above it is visible. */
+  const isDrawn = (object: THREE.Object3D) => {
+    for (let n: THREE.Object3D | null = object; n; n = n.parent) if (!n.visible) return false;
+    return true;
+  };
+  const rowsOf = (list: LabelObject[]) =>
+    list.map(({ id, lines, object }) => ({
+      id,
+      lines,
+      y: object.position.y,
+      drawn: isDrawn(object),
+      sprite: object.isSprite,
+      depthTest: object.material.depthTest,
+    }));
+  window.__elmsteadFurnishingLabels = () => rowsOf(furnishingLabelObjects);
+  window.__elmsteadRoomLabelObjects = () => rowsOf(roomLabelObjects);
+  window.__elmsteadDimensionOverlays = () =>
+    dimensionOverlays.map(({ storey, object }) => ({ storey, drawn: isDrawn(object) }));
 
   /** Constraint labels draw above everything, including their dotted spans. */
   function constraintBillboard(lines: string[]): THREE.Sprite {
@@ -187,8 +178,10 @@ export function createLabels(ctx: SceneContext): Labels {
     planLayers.clear();
     storeyLayers.clear();
     storeys = [];
-    flatLabels.length = 0;
-    furnishingLabelMeshes.length = 0;
+    roomLabelObjects.length = 0;
+    furnishingLabelObjects.length = 0;
+    roomTextGroups.clear();
+    dimensionOverlays.length = 0;
   }
 
   async function constraintsOf(name: string): Promise<ResolvedConstraint[]> {
@@ -205,15 +198,22 @@ export function createLabels(ctx: SceneContext): Labels {
     model: BuildingModel,
     resolved: readonly ResolvedConstraint[],
   ): StoreyGroups {
-    // Dimensions lying flat at the ceiling: lying flat is what lets an upper storey's floor occlude
-    // them, which a camera-facing billboard could never be. Over the wall tops' layer.
+    // Dimensions lying flat at the ceiling, over the wall tops' layer: lines drawn on the plan, not
+    // text, so they stay a flat overlay while the labels are camera-facing billboards.
     const ceiling = Math.max(0, ...storey.walls.map((w) => wallHeight(w)));
     const y = (storey.elevation + ceiling + LABEL_LIFT) / 1000;
     const labelGroup = new THREE.Group();
-    labelGroup.add(
-      planGeometry(renderPlanAnnotations(storey, { names: false }), y, { kind: "overlay", renderOrder: 1 }),
-    );
-    for (const label of roomLabels(storey, y)) labelGroup.add(label);
+    const dimensions = planGeometry(renderPlanAnnotations(storey, { names: false }), y, {
+      kind: "overlay",
+      renderOrder: 1,
+    });
+    dimensionOverlays.push({ storey: storey.id, object: dimensions });
+    labelGroup.add(dimensions);
+    // The room labels get their own group, so a roof or first-person mode can hide them alone.
+    const roomText = new THREE.Group();
+    for (const label of roomLabels(storey, y)) roomText.add(label);
+    labelGroup.add(roomText);
+    roomTextGroups.set(storey.id, roomText);
     const furnishingGroup = new THREE.Group();
     for (const label of furnishingLabels(storey)) furnishingGroup.add(label);
     const layerGroup = new THREE.Group();
@@ -242,36 +242,33 @@ export function createLabels(ctx: SceneContext): Labels {
   }
 
   /**
-   * Each room's name and area as its own plane at height `y`, flat like the dimensions but yawed to
-   * the camera (updateOrientation), so it stays occludable without standing up through the floor
-   * above. Also records each label for the test hook.
+   * Each room's name, area and id as a camera-facing billboard at height `y`, so its text is never
+   * foreshortened. It is not depth-tested, so a wall does not slice it; only the storey rule, the
+   * roof and first-person mode hide it. Also records each label for the test hooks.
    */
-  function roomLabels(storey: Storey, y: number): THREE.Mesh[] {
+  function roomLabels(storey: Storey, y: number): THREE.Sprite[] {
     return roomTags(storey).map((tag) => {
       window.__elmsteadRoomLabels!.push([tag.name, tag.area, tag.id]);
-      const label = flatLabel(
-        [
-          { text: tag.name, size: ROOM_LABEL.name.size, bold: true, dy: ROOM_LABEL.name.dy },
-          { text: tag.area, size: ROOM_LABEL.area.size, dy: ROOM_LABEL.area.dy },
-          { text: tag.id, size: 9, dy: ROOM_LABEL.area.dy + 12 },
-        ],
-        C.ink,
-        2, // over the dimension lines, as the room billboards were
-      );
+      const lines = [
+        { text: tag.name, size: ROOM_LABEL.name.size, bold: true, dy: ROOM_LABEL.name.dy },
+        { text: tag.area, size: ROOM_LABEL.area.size, dy: ROOM_LABEL.area.dy },
+        { text: tag.id, size: 9, dy: ROOM_LABEL.area.dy + 12 },
+      ];
+      const label = billboard(lines, C.ink, 2); // over the dimension lines
       label.position.set(tag.at.x / 1000, y, -tag.at.y / 1000);
+      roomLabelObjects.push({ id: tag.id, lines: [tag.name, tag.area, tag.id], object: label });
       return label;
     });
   }
 
   /**
-   * Each furnishing's name or kind and size as a flat label just above its top, yawed to the camera
-   * like a room label, so the topmost-storey rule, Show Labels and the snapshot default all apply to
-   * it with its storey's label group. Records each for the test hook.
+   * Each furnishing's name or kind and size as a camera-facing billboard just above its top, in the
+   * furnishing group the **Show Furniture Labels** switch controls. Records each for the test hook.
    */
-  function furnishingLabels(storey: Storey): THREE.Mesh[] {
+  function furnishingLabels(storey: Storey): THREE.Sprite[] {
     const { title, size } = FURNISHING_LABEL;
     return furnishingTags(storey).map((tag) => {
-      const label = flatLabel(
+      const label = billboard(
         [
           { text: tag.title, size: title.size, bold: true, dy: title.dy },
           { text: tag.size, size: size.size, dy: size.dy },
@@ -280,7 +277,7 @@ export function createLabels(ctx: SceneContext): Labels {
         2, // with the room labels, over the dimension lines
       );
       label.position.set(tag.at.x / 1000, (tag.top + LABEL_LIFT) / 1000, -tag.at.y / 1000);
-      furnishingLabelMeshes.push({ id: tag.id, lines: [tag.title, tag.size], mesh: label });
+      furnishingLabelObjects.push({ id: tag.id, lines: [tag.title, tag.size], object: label });
       return label;
     });
   }
@@ -380,14 +377,23 @@ export function createLabels(ctx: SceneContext): Labels {
    * a wall can rise past the ceiling to carry a roof (the kitchen's lean-to), and then that plan
    * floats clear of the floor. So the storey selection, not the depth test, keeps lower floors'
    * annotations from showing over a roof.
+   *
+   * The room and furnishing labels are billboards that are not depth-tested, so the roof no longer
+   * hides them and a walker would see every room's through the walls: they hide while their storey's
+   * roof is drawn and in first-person mode. The dimension lines and constraints keep the storey rule.
    */
   function updateAnnotationVisibility() {
     const labelled = labelledStoreys({ storeys }, ctx.isShown);
     for (const [id, [labelGroup, , constraintGroup, furnishingGroup]] of storeyLayers) {
       const visible = labelled.has(id);
+      const roofed = (storeys.find((s) => s.id === id)?.roofs?.length ?? 0) > 0;
+      const covered = roofed && roofsShown({ storeys }, id, ctx.isShown, ctx.roofNotch());
+      const showText = visible && !covered && !ctx.isWalking();
       labelGroup.visible = visible;
       constraintGroup.visible = visible;
-      furnishingGroup.visible = visible;
+      furnishingGroup.visible = showText;
+      const roomText = roomTextGroups.get(id);
+      if (roomText) roomText.visible = showText;
     }
   }
 
@@ -403,14 +409,12 @@ export function createLabels(ctx: SceneContext): Labels {
       storeyLayers.set(storey.id, groups);
     }
     updateAnnotationVisibility();
-    updateOrientation();
   }
 
   return {
     clear,
     constraints: constraintsOf,
     build,
-    updateOrientation,
     updateAnnotationVisibility,
     storeyLayers: () => storeyLayers,
     planLayers: () => planLayers,

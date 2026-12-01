@@ -38,6 +38,6 @@ export const ROOM_LABEL = { name: { size: 13, dy: -4 }, area: { size: 11, dy: 12
  * `dy` is each baseline's offset from the furnishing's centre (px) and `idDy` where a `--ids` id
  * goes, below both. The text is `C.ink` with no halo, so the plan-versus-3D comparison skips it.
  */
-export const FURNISHING_LABEL = { title: { size: 9, dy: -1 }, size: { size: 8, dy: 9 }, idDy: 17 };
+export const FURNISHING_LABEL = { title: { size: 7, dy: -1 }, size: { size: 6, dy: 6 }, idDy: 12 };
 
 export const MARGIN = { top: 70, right: 110, bottom: 120, left: 60 };
