@@ -50,7 +50,8 @@ revision. Move a file revision to `<name>/index.ts` first, adding a `../` to eac
 and check that its outputs and diff haven't changed. Then the nested revision imports its parent
 (`../index.js` from a file, `../../index.js` from a folder's `index.ts`) and revises it. Its output
 name is `<model>@<parent>@<name>`, and its base is the parent: its storeys, diff and inherited
-constraints all come from there. See [docs/modelling.md](../../../docs/modelling.md#nested-revisions-a-revision-of-a-revision).
+constraints all come from there. A real one to copy is
+`models/examples/example-cottage/revisions/furnished/revisions/home-office.ts`. See [docs/modelling.md](../../../docs/modelling.md#nested-revisions-a-revision-of-a-revision).
 
 ## Write it
 

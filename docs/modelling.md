@@ -906,6 +906,12 @@ models/williamson-street/revisions/
       study-bed/index.ts         williamson-street@bathroom-into-bedroom-2@study-bed
 ```
 
+A real one to copy is the cottage's
+[`furnished/revisions/home-office.ts`](../models/examples/example-cottage/revisions/furnished/revisions/home-office.ts),
+`example-cottage@furnished@home-office`. It takes the furnished cottage and makes its bedroom a home
+office: it removes the bed, renames the room and adds a day bed and a desk chair. Its diff lists only
+those four changes, not the furniture its parent added.
+
 A nested revision imports its parent's `index.ts`, as a top-level revision imports the model:
 `../index.js` from a file revision, and `../../index.js` from a folder revision's `index.ts`. Then
 it calls `revise` on the parent. Nesting can go to any depth. Every name in the chain must be
