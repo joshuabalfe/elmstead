@@ -12,6 +12,7 @@ export const GROUPS: Record<string, string[]> = {
   "viewer-roof": ["tests/viewer-roof.test.ts"],
   "viewer-storey-keys": ["tests/viewer-storey-keys.test.ts"],
   "viewer-presentation": ["tests/viewer-presentation.test.ts"],
+  "viewer-labels": ["tests/viewer-labels.test.ts"],
   "viewer-revisions": ["tests/viewer-revisions.test.ts", "tests/viewer-hot-reload.test.ts"],
   "viewer-diff-mode": ["tests/viewer-diff-mode.test.ts"],
   "viewer-diff-ghosts": ["tests/viewer-diff-ghosts.test.ts"],
