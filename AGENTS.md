@@ -66,6 +66,14 @@ is the quick feedback loop while iterating.
 - **Format with Prettier.** Run `npm run format` before committing; `npm run format:check` runs in
   CI.
 - **Commit at milestones**, in small runnable steps. Push or open PRs only when asked.
+- **Show what a pull request changed.** When a PR changes what a model, a revision, the plan
+  drawing, the 3D output or the viewer looks like, put a screenshot of it in the PR description:
+  the plan PNG, a 3D view, or for a revision its Diff picture, plus a close-up (`camera=`) when
+  the change is small. Take it with the `inspect-the-rendered-output` skill, and say which view
+  each picture is. Show before and after when that makes the change clearer. Skip it for a PR
+  that changes nothing anyone can see, such as docs, tests or types. Don't commit the pictures to
+  the branch (`out/` is git-ignored). If you can't attach an image, say so in the description and
+  say what you looked at instead.
 
 ## Changes: OpenSpec
 
