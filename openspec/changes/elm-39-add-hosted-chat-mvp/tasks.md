@@ -66,5 +66,5 @@
 
 ## Workflow follow-up
 
-- Open the draft pull request `ELM-38: Add hosted chat MVP` as soon as the number is taken, per `AGENTS.md`.
+- The draft pull request is open (#118). It took ELM-38 at first; #117 merged ELM-38 first, so this change is ELM-39, per `AGENTS.md`.
 - Archive the change once it is merged and reviewed.
