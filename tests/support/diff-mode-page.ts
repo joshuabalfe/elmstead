@@ -33,6 +33,8 @@ export const COTTAGE = "test-dm-cottage";
 export const TWO = "test-dm-two";
 export const NOBASE = "test-dm-nobase";
 export const ELM = "test-dm-elmstead";
+/** A model with a nested revision: extension (the rear extension), and extension@no-slab, which removes its slab. */
+export const NESTED = "test-dm-nested";
 
 export let outDir: string;
 export let server: ViteDevServer | undefined;
@@ -225,6 +227,13 @@ export function useDiffMode() {
       `${NOBASE}@rear-extension`,
       await model("models/examples/example-cottage/revisions/rear-extension.ts"),
     );
+    // Nested revisions: one whose parent is built, and one whose parent has its JSON but no IFC.
+    const extension = await model("models/examples/example-cottage/revisions/rear-extension.ts");
+    await publish(NESTED, cottage);
+    await publish(`${NESTED}@extension`, extension);
+    await publish(`${NESTED}@extension@no-slab`, revise(extension, [remove("slab-lean-to")]));
+    await publish(`${NESTED}@noifc`, extension, { ifc: false });
+    await publish(`${NESTED}@noifc@no-slab`, revise(extension, [remove("slab-lean-to")]));
     server = await createServer({
       configFile: "src/frontend/vite/vite.config.ts",
       server: { port: 0 },

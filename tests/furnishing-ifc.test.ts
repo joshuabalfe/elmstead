@@ -2,7 +2,7 @@
 import * as WebIFC from "web-ifc";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import cottage from "../models/examples/example-cottage/index.js";
-import furnished from "../models/examples/example-cottage/revisions/furnished.js";
+import furnished from "../models/examples/example-cottage/revisions/furnished/index.js";
 import { ifcApi } from "../src/backend/ifc/api.js";
 import { ifcGuid } from "../src/backend/ifc/guid.js";
 import { ifcGeometry, roundTripChecks } from "../src/backend/ifc/roundtrip.js";

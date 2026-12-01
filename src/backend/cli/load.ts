@@ -9,8 +9,11 @@ export interface LoadedModel {
   /** Model name, e.g. "example-cottage", or the folder name for a multi-file model. Used for out/<name>.* */
   name: string;
   model: BuildingModel;
-  /** For a revision: its base model, loaded from the folder the revision sits in. */
-  base?: { path: string; model: BuildingModel };
+  /**
+   * For a revision: its base, loaded from the folder its `revisions/` sits in, and the base's output
+   * name. A nested revision's base is its parent revision.
+   */
+  base?: { path: string; name: string; model: BuildingModel };
 }
 
 export type LoadResult = { ok: true; value: LoadedModel } | { ok: false; issues: Issue[] };
@@ -20,17 +23,34 @@ const KEBAB = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 /** Evaluate a model file, round-trip it through JSON, and validate it against the schema. */
 export async function loadModel(path: string): Promise<LoadResult> {
   const rev = revisionOf(path);
-  if (rev && !KEBAB.test(rev.revision)) {
+  // A nested revision's name is every revision's from the top down; each must be kebab-case.
+  const badName = rev?.revision.split("@").find((name) => !KEBAB.test(name));
+  if (badName !== undefined) {
     return {
       ok: false,
       issues: [
         {
           level: "ERROR",
           id: path,
-          message: `revision name "${rev.revision}" must be lower-case kebab-case, e.g. rear-extension`,
+          message: `revision name "${badName}" must be lower-case kebab-case, e.g. rear-extension`,
         },
       ],
     };
+  }
+  // A revision's base loads first, so a broken parent is reported as such, not as this revision's
+  // import failing.
+  let base: LoadedModel | undefined;
+  if (rev) {
+    const loaded = await loadModel(rev.basePath);
+    if (!loaded.ok)
+      return {
+        ok: false,
+        issues: [
+          ...loaded.issues,
+          { level: "ERROR", id: path, message: `the revision's base, ${rev.basePath}, did not validate` },
+        ],
+      };
+    base = loaded.value;
   }
   let exported: unknown;
   try {
@@ -68,21 +88,16 @@ export async function loadModel(path: string): Promise<LoadResult> {
   }
   const parsed = BuildingModelSchema.safeParse(json);
   if (!parsed.success) return { ok: false, issues: parsed.error.issues.map((i) => schemaIssue(json, i)) };
-  if (!rev) return { ok: true, value: { name: modelName(path), model: parsed.data } };
-  const base = await loadModel(rev.basePath);
-  if (!base.ok)
-    return {
-      ok: false,
-      issues: [
-        ...base.issues,
-        { level: "ERROR", id: path, message: `the revision's base model, ${rev.basePath}, did not validate` },
-      ],
-    };
-  const issues = storeyMismatches(base.value.model, parsed.data, rev.model);
+  if (!rev || !base) return { ok: true, value: { name: modelName(path), model: parsed.data } };
+  const issues = storeyMismatches(base.model, parsed.data, base.name);
   if (issues.length) return { ok: false, issues };
   return {
     ok: true,
-    value: { name: modelName(path), model: parsed.data, base: { path: rev.basePath, model: base.value.model } },
+    value: {
+      name: modelName(path),
+      model: parsed.data,
+      base: { path: rev.basePath, name: base.name, model: base.model },
+    },
   };
 }
 

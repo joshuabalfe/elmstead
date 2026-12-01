@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import type { CSSProperties, HTMLAttributes } from "react";
 import { CARDINAL_NAMES, CARDINALS, ELEVATION_NAMES, ELEVATIONS, type CameraView } from "../../shared/render/views.js";
 import type { ViewerApi } from "../scene/engine.js";
-import type { ModelOption, ViewerState } from "../state/store.js";
+import type { RevisionOption, ViewerState } from "../state/store.js";
 
 const FALLBACK_VIEWS: { view: CameraView; label: string; title: string }[] = [
   ...CARDINALS.map((view) => ({
@@ -51,20 +51,85 @@ function ToolSwitch(props: {
   );
 }
 
+/** What the shown revision is diffed against: its parent revision's own name, or Existing. */
+function diffBase(chain: string | null): string {
+  const segments = chain?.split("@") ?? [];
+  return segments.length > 1 ? segments.at(-2)! : "Existing";
+}
+
+/** The tree node ids above revision `chain` (`a@b` → Existing and `a`), so they can be expanded. */
+function ancestorIds(chain: string | null): string[] {
+  if (chain === null) return [];
+  const segments = chain.split("@");
+  return [
+    "revision:existing",
+    ...segments.slice(0, -1).map((_, i) => `revision:${segments.slice(0, i + 1).join("@")}`),
+  ];
+}
+
 /**
- * The shown model's states: Existing, with its built revisions nested beneath it. Choosing a row
- * switches in place, keeping the view. A model with no revisions is a lone Existing row, and
- * Existing is disabled when the base is not built.
+ * The shown model's states: Existing, with its built revisions nested beneath it, and each
+ * revision's nested revisions beneath that, at any depth. Choosing a row switches in place, keeping
+ * the view. A model with no revisions is a lone Existing row; Existing, and a parent revision that
+ * is not built, is disabled.
  */
 function RevisionTree({ state, engine }: { state: ViewerState; engine: ViewerApi | null }) {
-  const [expanded, setExpanded] = useState(true);
-  useEffect(() => setExpanded(true), [state.model, state.revision]);
+  // Rows the user has collapsed. Another model opens fully expanded; another selection reopens the
+  // rows above it (Existing, for Existing itself).
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => setCollapsed(new Set()), [state.model]);
+  useEffect(
+    () =>
+      setCollapsed((was) => {
+        const open = new Set(state.revision === null ? ["revision:existing"] : ancestorIds(state.revision));
+        return new Set([...was].filter((id) => !open.has(id)));
+      }),
+    [state.revision],
+  );
 
-  const [existing, ...revisions] = state.revisions;
+  const [existing] = state.revisions;
   if (!existing) return null;
-  const choose = (revision: ModelOption) => {
+  const revisions = existing.children;
+  const choose = (revision: RevisionOption) => {
     if (revision.disabled) return;
     void engine?.applyRevisionChoice(revision.value || null);
+  };
+  const toNode = (revision: RevisionOption): TreeNodeInfo => {
+    const id = `revision:${revision.value}`;
+    const selected = state.revision === revision.value;
+    return {
+      id,
+      className: "revision-tree-node",
+      icon: "git-branch",
+      hasCaret: revision.children.length > 0,
+      isExpanded: !collapsed.has(id),
+      isSelected: selected,
+      label: (
+        <button
+          type="button"
+          className="revision-tree-button"
+          data-revision={revision.value}
+          disabled={revision.disabled}
+          aria-current={selected ? "true" : undefined}
+          title={
+            revision.disabled
+              ? `${revision.text} is not built`
+              : `${revision.text} (Left / Right arrows step revisions)`
+          }
+          onClick={() => choose(revision)}
+        >
+          {revision.text}
+        </button>
+      ),
+      childNodes: revision.children.map(toNode),
+    };
+  };
+  const firstBuilt = (rows: RevisionOption[]): RevisionOption | undefined => {
+    for (const r of rows) {
+      const found = r.disabled ? firstBuilt(r.children) : r;
+      if (found) return found;
+    }
+    return undefined;
   };
   const nodes: TreeNodeInfo[] = [
     {
@@ -72,7 +137,7 @@ function RevisionTree({ state, engine }: { state: ViewerState; engine: ViewerApi
       className: "revision-tree-node",
       icon: "office",
       hasCaret: revisions.length > 0,
-      isExpanded: expanded,
+      isExpanded: !collapsed.has("revision:existing"),
       isSelected: state.revision === null,
       label: (
         <button
@@ -83,7 +148,7 @@ function RevisionTree({ state, engine }: { state: ViewerState; engine: ViewerApi
           aria-current={state.revision === null ? "true" : undefined}
           title={
             existing.disabled
-              ? `Existing is not built; opens ${revisions[0]?.text ?? "no revision"}`
+              ? `Existing is not built; opens ${firstBuilt(revisions)?.text ?? "no revision"}`
               : `Existing${revisions.length ? " (Left / Right arrows step revisions)" : ""}`
           }
           onClick={() => choose(existing)}
@@ -91,34 +156,24 @@ function RevisionTree({ state, engine }: { state: ViewerState; engine: ViewerApi
           Existing
         </button>
       ),
-      childNodes: revisions.map((revision) => ({
-        id: `revision:${revision.value}`,
-        className: "revision-tree-node",
-        icon: "git-branch",
-        isSelected: state.revision === revision.value,
-        label: (
-          <button
-            type="button"
-            className="revision-tree-button"
-            data-revision={revision.value}
-            aria-current={state.revision === revision.value ? "true" : undefined}
-            title={`${revision.text} (Left / Right arrows step revisions)`}
-            onClick={() => choose(revision)}
-          >
-            {revision.text}
-          </button>
-        ),
-      })),
+      childNodes: revisions.map(toNode),
     },
   ];
+  const toggle = (node: TreeNodeInfo, open: boolean) =>
+    setCollapsed((was) => {
+      const next = new Set(was);
+      if (open) next.delete(String(node.id));
+      else next.add(String(node.id));
+      return next;
+    });
 
   return (
     <Tree
       className="revision-tree"
       compact
       contents={nodes}
-      onNodeExpand={() => setExpanded(true)}
-      onNodeCollapse={() => setExpanded(false)}
+      onNodeExpand={(node) => toggle(node, true)}
+      onNodeCollapse={(node) => toggle(node, false)}
     />
   );
 }
@@ -242,7 +297,7 @@ export function Toolbar({ state, engine }: { state: ViewerState; engine: ViewerA
           id="diff"
           icon="comparison"
           label="Revision Diff"
-          title="Colour what this revision adds, changes and removes, against Existing (D)"
+          title={`Colour what this revision adds, changes and removes, against ${diffBase(state.revision)} (D)`}
           checked={state.diff}
           disabled={!state.diffAvailable}
           innerLabel="Off"

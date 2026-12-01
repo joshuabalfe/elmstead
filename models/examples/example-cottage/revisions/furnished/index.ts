@@ -15,8 +15,8 @@
  * stands against a wall keeps standing against it if the wall is thickened. Sizes are the kinds'
  * defaults, except where an item stands flush against a wall and its size sets where it goes.
  */
-import { addTo, deg, furnishing, mm, pt, revise } from "../../../../src/backend/model/index.js";
-import base from "../index.js";
+import { addTo, deg, furnishing, mm, pt, revise } from "../../../../../src/backend/model/index.js";
+import base from "../../index.js";
 
 const ground = base.storeys[0]!;
 
