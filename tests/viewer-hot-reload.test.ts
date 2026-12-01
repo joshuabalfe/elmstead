@@ -5,8 +5,10 @@
  */
 import { renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import type { Route } from "playwright";
 import { describe, expect, it } from "vitest";
 import { formatJson } from "../src/backend/cli/json-format.js";
+import { IFC_EVENT } from "../src/frontend/lib/ifc-event.js";
 import { writeIfc } from "../src/backend/ifc/writer.js";
 import { addTo, mm, pt, revise, wall } from "../src/backend/model/index.js";
 import type { BuildingModel } from "../src/shared/schema/schema.js";
@@ -18,12 +20,14 @@ import {
   NESTED,
   drawn,
   model,
+  baseUrl,
   open,
   outDir,
   page,
   picturesDuring,
   pixels,
   same,
+  server,
   useDiffMode,
   viewChange,
 } from "./support/diff-mode-page.js";
@@ -277,5 +281,80 @@ describe("rebuilt IFCs", () => {
     await publishAtomic(COTTAGE, await cottage());
     await settled(beforeReloads);
     expect(await page.textContent("#status")).toContain(`${COTTAGE}.ifc`);
+  }, 120_000);
+});
+
+describe("a rebuild announced during startup", () => {
+  /**
+   * Open the cottage, announcing its rebuild while the page is fetching its IFC, so the notice
+   * reaches a viewer whose first load is still running. Every IFC request after the first is the
+   * reload the notice causes: `later` answers it, by default after a second, so the reload is
+   * certainly still running when a viewer that does not wait for it reports ready.
+   */
+  async function openAnnouncing(
+    later: (route: Route) => Promise<void> = async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      await route.continue();
+    },
+  ) {
+    await resetCottage();
+    const requests = { ifc: 0 };
+    await page.route(`**/out/${COTTAGE}.ifc`, async (route) => {
+      if (requests.ifc++ > 0) return later(route);
+      server!.hot.send(IFC_EVENT, { name: COTTAGE });
+      await route.continue();
+    });
+    try {
+      await page.goto(`${baseUrl}?model=${COTTAGE}&view=top&style=plan`);
+      await page.waitForFunction(() => window.__elmsteadReady || window.__elmsteadError, null, { timeout: 60_000 });
+      return requests;
+    } finally {
+      await page.unroute(`**/out/${COTTAGE}.ifc`);
+    }
+  }
+
+  it("is carried out before the viewer reports ready", async () => {
+    const requests = await openAnnouncing();
+    // The IFC was fetched again, and that load has finished: the labels are drawn and the status
+    // is the model's name, not `loading …`.
+    expect(requests.ifc).toBeGreaterThanOrEqual(2);
+    expect(await page.evaluate(() => window.__elmsteadRoomLabels?.length ?? 0)).toBeGreaterThan(0);
+    expect(await page.textContent("#status")).toBe(`${COTTAGE}.ifc`);
+  }, 120_000);
+
+  it("still reports ready when that reload fails", async () => {
+    const requests = await openAnnouncing((route) => route.fulfill({ status: 200, body: "not an ifc" }));
+    expect(requests.ifc).toBeGreaterThanOrEqual(2);
+    expect(await page.evaluate(() => window.__elmsteadError)).toBeUndefined();
+    expect(await page.textContent("#status")).toContain("could not reload");
+  }, 120_000);
+
+  it("leaves a rebuild after ready as a live reload that keeps the flag", async () => {
+    await resetCottage();
+    await open(`model=${COTTAGE}&view=top&style=plan`);
+    const before = await reloads();
+    await publishAtomic(COTTAGE, await cottage());
+    // Ready is never taken back while the model is swapped in.
+    await page.evaluate(() => {
+      (window as unknown as { __readyDropped: boolean }).__readyDropped = false;
+      const check = () => {
+        if (!window.__elmsteadReady) (window as unknown as { __readyDropped: boolean }).__readyDropped = true;
+        requestAnimationFrame(check);
+      };
+      check();
+    });
+    await settled(before);
+    expect(await page.evaluate(() => (window as unknown as { __readyDropped: boolean }).__readyDropped)).toBe(false);
+    expect(await page.evaluate(() => window.__elmsteadReady)).toBe(true);
+  }, 120_000);
+
+  it("reloads a model built after a start that found none", async () => {
+    const late = "test-dm-late";
+    await page.goto(`${baseUrl}?model=${late}&view=top&style=plan`);
+    await page.waitForFunction(() => window.__elmsteadError, null, { timeout: 60_000 });
+    const before = await reloads();
+    await publishAtomic(late, await cottage());
+    await settled(before);
+    expect(await page.textContent("#status")).toContain(`${late}.ifc`);
   }, 120_000);
 });
