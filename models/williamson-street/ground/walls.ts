@@ -13,6 +13,7 @@ import {
   kitchenOut,
   kitchenSouthOut,
   kitchenT,
+  livingW,
   northIn,
   northOut,
   partT,
@@ -29,8 +30,7 @@ const ext = (id: string, start: Point, end: Point, thickness: Mm) =>
   wall(id, start, end, { thickness, height: h, justification: "left" });
 const part = (id: string, start: Point, end: Point) => wall(id, start, end, { thickness: partT, height: h });
 
-/** Living room width 3.7 m (listing), so the hall is 1.03 m. */
-export const livingW = mm(3700);
+export { livingW };
 /** Dining room width 2.82 m (listing). */
 export const diningW = mm(2820);
 
