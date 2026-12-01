@@ -11,11 +11,11 @@ that UX, not a production service.
 ## What Changes
 
 - A new **hosted app**: a web page with a chat pane beside the existing viewer, and a small Node
-  server (the session manager) behind one shared password.
+  server (the session manager) behind one shared password, with a separate admin password for the debug view and pushing branches.
 - A **session per conversation**: its own `git clone --local` of the repo on a new branch
-  `session/<id>-<home>`, in its own container that runs OpenCode (an open-source,
+  `session/<id>`, in its own container that runs OpenCode (an open-source,
   provider-agnostic coding agent, in headless `opencode serve` mode) and the viewer's dev server.
-  The host fetches the branch back after every turn, so each session becomes a new branch of the
+  The host copies the branch back from a git bundle after every turn, so each session becomes a new branch of the
   repo; nothing is pushed or merged automatically. Reopening a session resumes its chat.
 - **The LLM keeps writing TypeScript** in `models/` and runs the same `check` / `build` / `render`
   loop with the same `AGENTS.md` and skills. A hosted-session prompt adds: the user is a homeowner

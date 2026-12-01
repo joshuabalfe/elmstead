@@ -12,7 +12,8 @@ after the session ends. This is the MVP: one server, one shared password.
 
 The hosted app SHALL require one shared password, set in the server's configuration, before it
 serves any page, session API or proxied viewer request. A request without a valid password SHALL
-be refused with no session data in the response.
+be refused with no session data in the response. Admin routes SHALL need the admin password
+instead (see Admin password).
 
 #### Scenario: No password
 
@@ -85,9 +86,10 @@ validation and the 3D snapshots.
 
 ### Requirement: Branch kept on the server
 
-After every agent turn and when a session ends, the server SHALL fetch the session's branch from
-its clone into the server's repo as `session/<id>`. Fetching SHALL run nothing from the clone. The
-server SHALL NOT push or merge a session branch by itself.
+After every agent turn and when a session ends, the server SHALL copy the session's branch into the
+server's repo as `session/<id>` from a git bundle the container writes, never by reading the
+clone's repository. Nothing from the clone SHALL run on the server. The server SHALL NOT push or
+merge a session branch by itself.
 
 #### Scenario: After a turn
 
@@ -99,9 +101,25 @@ server SHALL NOT push or merge a session branch by itself.
 - **WHEN** a session ends
 - **THEN** its branch exists in the server's repo, has not been pushed to any remote, and `main` is unchanged
 
+#### Scenario: Clone owned by another user
+
+- **WHEN** the clone's files belong to the container's user, not the server's
+- **THEN** the branch still reaches the server's repo, and no `safe.directory` exception is configured for the clone
+
+### Requirement: Admin password
+
+The server SHALL require a separate admin password, set in its configuration, for its admin
+routes: the session list, a session's debug view and pushing a session. The shared password SHALL
+NOT open an admin route.
+
+#### Scenario: Homeowner tries an admin route
+
+- **WHEN** a request with only the shared password asks for the session list
+- **THEN** it is refused
+
 ### Requirement: Push a session
 
-The server SHALL offer an admin action, protected by the shared password, that pushes one named
+The server SHALL offer an admin action, protected by the admin password, that pushes one named
 session branch to the repo's configured remote. It SHALL push only that branch.
 
 #### Scenario: Push

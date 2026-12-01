@@ -84,19 +84,38 @@ on the server the next time it runs git, and every session could read every othe
 The branch is named `session/<id>` (not `session/<id>-<home>`): the house is not known when the
 session starts, and the id is what the link and the server use.
 
-### 3. Branches come back by fetch
+### 3. Branches come back as bundles
 
-After every turn and when the session ends, the server runs
-`git fetch <clone-path> +session/<id>:session/<id>` in its own repo. Fetching from a local path
-runs none of the source repo's hooks or config. The server never pushes or merges by itself; an
-admin action pushes one named branch.
+After every turn and when the session ends, the session manager has the container run
+`git bundle create /handoff/session.bundle session/<id>` into a per-session hand-off folder, then
+runs `git fetch <bundle> +session/<id>:session/<id>` in the server's repo. A bundle is a plain data
+file: fetching from it reads nothing of the clone's config or hooks, and it avoids git's
+"dubious ownership" refusal when the clone's files belong to the container's user. The server
+never fetches from the clone directly, and never sets `safe.directory` for it. A one-branch
+bundle is small, so doing this every turn is cheap.
+
+Alternative considered: `git fetch <clone-path>`. It works when the server and container share a
+user, but fetching from a repo another user owns is refused by recent git, and allowing it with
+`safe.directory` turns off the protection added against crafted local repos.
+
+The server never pushes or merges by itself; an admin action pushes one named branch.
 
 ### 4. The image carries the toolchain
 
 One Linux image: Node ≥ 22, `npm ci` run at image build time, `uv` with its cache pre-filled for
 `validator/validate.py`, Chromium and its system libraries, and OpenCode. The repo is copied to a
-fixed folder in the image only to install dependencies; each session's clone is mounted inside that
-folder, so Node resolves `node_modules` from the parent folder exactly as local worktrees do today.
+fixed folder in the image only to install dependencies. The image also carries Python 3.12–3.15
+(the range `validator/validate.py` requires), so uv never downloads an interpreter.
+
+Each session's clone is mounted at a fixed path, and at session start the session manager creates
+`node_modules` in the clone as a symbolic link to the image's `node_modules` (git-ignored, so never
+committed). The clone must have its own `node_modules` path, not inherit one from a parent folder:
+the viewer serves the web-ifc WASM from `<project root>/node_modules/web-ifc`
+(`src/frontend/vite/vite.config.ts`), and Vite writes its bundled config and cache under
+`node_modules/`. Inside a container the image's `node_modules` sits in that container's own
+copy-on-write layer, so those writes stay per session. (Checked: a worktree nested in a checkout
+with no `node_modules` of its own renders plans but fails its 3D snapshots.)
+
 The image is rebuilt when `package-lock.json` or `validator/validate.py.lock` change on `main`;
 the session manager refuses to start a session on an image built from different lockfiles.
 
@@ -123,12 +142,18 @@ come from the viewer's model list: the base model and any `<model>@<revision>`.
   with a fallback "Working on it…". Only the agent's own messages and these steps reach the chat.
   The raw stream goes to the debug view.
 - **Status line and guardrail:** after each turn the session manager runs, inside the container,
-  `check --report=<file>` on each model and revision touched in the turn (found from the files the
+  `npm run check -- <model> --report=<file>` (npm would take `--report` as its own setting
+  without the `--`) on each model and revision touched in the turn (found from the files the
   turn changed), and compares each report with the one from before the turn. The status line uses
   the latest report. The guardrail raises a constraint that is in `removed` or `replaced`, or
   whose definition changed, unless the turn's user message confirmed it. "Confirmed" is decided by
-  asking the agent, as a follow-up question in the same session, whether the user agreed to that
-  change, so the server does not parse natural language itself.
+  a separate, throwaway question to the LLM, given the turn's messages and the changed
+  constraint, never asked in the session itself, so it does not enter the chat history a reopened
+  session resumes. It uses a side session through the OpenCode SDK if OpenCode offers one, and a
+  direct call to the configured provider otherwise.
+- **Models-only check:** after each turn the session manager also lists the files the turn's
+  commits changed. A change outside `models/` is reverted with a new commit and reported in the
+  debug view. This backs up OpenCode's edit permissions, which may not express a folder rule.
 
 ### 8. Hosted-session instructions
 
@@ -140,14 +165,20 @@ plain question; never ask the user to run anything; the user's uploads are in `/
 it out and say it is not supported yet, instead of the skill's "add an element type" step; ask
 before changing a recorded measurement; and whether the model can read images.
 
-### 9. Chat persistence
+### 9. Two passwords
+
+The shared password lets a homeowner start and use sessions. A separate admin password, also in
+the server's configuration, guards the session list, the debug view and "push this session". A
+homeowner's password never reaches an admin route.
+
+### 10. Chat persistence
 
 OpenCode's data directory is a per-session folder on the server, mounted into the container, so a
 reopened session's agent has the conversation. The session manager keeps its own small record per
 session (id, created, last message, state) in a JSON file per session on disk; no database for the
 MVP.
 
-### 10. Where the code lives
+### 11. Where the code lives
 
 A new top-level `hosted/` folder: `hosted/server/` (session manager, Node + TypeScript),
 `hosted/web/` (the chat page, React + Vite + Blueprint like the viewer), `hosted/image/` (the
@@ -168,6 +199,8 @@ container runtime is Docker, driven through its CLI or API from the session mana
   enforcement comes with our own loop.
 - [Real houses are in every session] → accepted for the MVP by the owner, behind the password.
 - [Docker isolation is weaker than a VM] → acceptable behind a shared password with few users.
+- [OpenCode may not express "edit only under `models/`"] → checked first, before the image is
+  built; the after-turn models-only check covers either way.
 - [Image drifts from `main`] → lockfile check at session start.
 - [A slow, long first build] → the agent builds storey by storey as the skill says, so the
   viewer fills in as it goes.

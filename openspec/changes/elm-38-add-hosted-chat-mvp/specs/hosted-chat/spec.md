@@ -43,13 +43,19 @@ a command.
 ### Requirement: The agent edits models only
 
 The agent SHALL be configured to edit files only under `models/` and to run `npm run` scripts and
-`git` without asking. Edits to any other path SHALL be refused. This is best effort in the MVP: the
-agent has a shell.
+`git` without asking. After every turn, any change the turn committed outside `models/` SHALL be
+reverted with a new commit and shown in the debug view. This is best effort in the MVP: the agent
+has a shell.
 
 #### Scenario: Edit outside models
 
 - **WHEN** the agent tries to edit a file in `src/`
-- **THEN** the edit is refused
+- **THEN** the edit is refused, or if it lands, it is reverted after the turn
+
+#### Scenario: Change through the shell
+
+- **WHEN** the agent changes and commits a file in `src/` through a shell command
+- **THEN** after the turn a new commit reverts it, and the debug view shows the revert
 
 ### Requirement: Unsupported features are said plainly
 
@@ -75,7 +81,7 @@ viewer SHALL reload after each build the agent runs.
 
 ### Requirement: Debug view
 
-The hosted app SHALL offer a debug view, behind the shared password, showing a session's raw agent
+The hosted app SHALL offer a debug view, behind the admin password, showing a session's raw agent
 events, tool calls and command output.
 
 #### Scenario: Owner looks at a session
@@ -135,6 +141,11 @@ measurement. A constraint added in that turn SHALL NOT be raised.
 
 - **WHEN** the agent asked to change a measurement, the user agreed in that turn, and the agent changed it
 - **THEN** nothing is raised
+
+#### Scenario: Guardrail stays out of the conversation
+
+- **WHEN** the guardrail decides whether a change was confirmed, and the session is later reopened
+- **THEN** the resumed chat and the agent's conversation contain no trace of that decision
 
 ### Requirement: LLM provider configuration
 
