@@ -21,6 +21,10 @@ quiet machine the frames win; on a busy one the reload does, and the flag is set
   tests wait for `__elmsteadReloads`. Making ready go false and true again would change what every
   viewer test waits for.
 - No change to the dev server, the notice, or what a reload does.
+- No change to what a reload does to walk mode: it still ends walk first, so `?walk=1` opened
+  while a rebuild notice lands in startup is not in walk mode afterwards. Found when the tests
+  were run without #116's wait; the tests keep that wait, which stops the stray notice reaching
+  the page at all.
 - No fix for the three viewer test files with their own `publish` (they keep the race in their
   setup); this removes the cause they work around.
 

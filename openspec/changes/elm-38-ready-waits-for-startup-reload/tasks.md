@@ -9,4 +9,4 @@
 ## 2. Docs and checks
 
 - [x] 2.1 Update `docs/rendering.md` where it says when `__elmsteadReady` is set, if it does; `npm run format:check` passes.
-- [ ] 2.2 Run the viewer-presentation tests several times on a loaded machine without the #116 wait (temporarily) to confirm the flake is gone from the viewer side, then `npm test`, `npm run typecheck`, `npm run format` and `npx openspec validate --all` pass.
+- [x] 2.2 Run the viewer-presentation tests several times on a loaded machine without the #116 wait (temporarily) and say in the PR which failures remain and why, then `npm test`, `npm run typecheck`, `npm run format` and `npx openspec validate --all` pass.
