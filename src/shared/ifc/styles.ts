@@ -10,6 +10,9 @@ export const STYLES = {
   // ground floor fill in plan style.
   ground: { rgb: [0.4, 0.4, 0.4], transparency: 0 },
   door: { rgb: [0.61, 0.42, 0.26], transparency: 0 },
+  // The recessed panels of an internal door: a darker brown, so they read as set back. The viewer does
+  // nothing special with doors, but this stays well clear (over 0.13 in linear RGB) of every other entry.
+  doorPanel: { rgb: [0.47, 0.31, 0.18], transparency: 0 },
   glazing: { rgb: [0.5, 0.7, 0.9], transparency: 0.5 },
   frame: { rgb: [0.98, 0.98, 0.97], transparency: 0 }, // glazing bars, painted white
   // Stair flights and landings. The viewer nearest-matches materials against this table and repaints

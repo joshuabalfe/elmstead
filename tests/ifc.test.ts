@@ -56,9 +56,9 @@ describe("IFC writer", () => {
     }
   });
 
-  it("keeps the furniture and sanitary colours far enough from every other style and from each other", () => {
+  it("keeps the furniture, sanitary and door panel colours far enough from every other style and from each other", () => {
     const toLinear = (c: number) => (c < 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
-    for (const mine of ["furniture", "sanitary"] as const) {
+    for (const mine of ["furniture", "sanitary", "doorPanel"] as const) {
       const rgb = STYLES[mine].rgb.map(toLinear);
       for (const [name, { rgb: other }] of Object.entries(STYLES)) {
         if (name === mine) continue;

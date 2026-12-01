@@ -34,7 +34,8 @@ The round-trip SHALL expect:
 - wall: side elevation area × thickness (length × height when flat), minus each opening's plan area
   within the wall × its height;
 - slab: outline area × thickness;
-- door: width × height × 50 mm, except a doorway, which has no filling;
+- door: leaf area × 50 mm plus frame area × 70 mm, except a doorway, which has no filling. A
+  panelled leaf is its framework area × 50 mm plus its panel area × 20 mm;
 - window: pane area × 50 mm plus frame and bar area × 70 mm.
 
 An opening's plan area SHALL be width × thickness, plus splay × thickness / 2 for a window with a
@@ -69,6 +70,11 @@ reveal, where splay is half the thickness × tan(angle).
 
 - **WHEN** a flat wall with a `height` and no `profile` is round-tripped
 - **THEN** the round-trip expects length × thickness × height, minus its openings, as before
+
+#### Scenario: Panelled door
+
+- **WHEN** an internal 800 mm by 2100 mm door has a 30 mm frame
+- **THEN** its expected volume is the framework at 50 mm plus the four panels at 20 mm plus the frame at 70 mm, and build reports no volume error when the IFC matches
 
 ### Requirement: IfcOpenShell validation
 

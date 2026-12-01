@@ -5,7 +5,7 @@
  */
 import type { Issue } from "../checks/issue.js";
 import { ifcApi } from "./api.js";
-import { doorDivision } from "../../shared/geometry/door.js";
+import { doorDivision, INSET_PANEL_THICKNESS, isInternalDoor } from "../../shared/geometry/door.js";
 import { revealSplay } from "../../shared/geometry/opening.js";
 import { area as polygonArea } from "../../shared/geometry/polygon.js";
 import { furnishingGeometry } from "../../shared/geometry/furnishing.js";
@@ -120,11 +120,19 @@ function openingVolumes(model: BuildingModel, s: Storey): ExpectedVolume[] {
   for (const o of s.openings) {
     if (o.kind === "door") {
       if (o.doorway) continue;
-      const { leaf, frame } = doorDivision(o, o.componentId ? doorDesigns.get(o.componentId) : undefined);
+      const wall = s.walls.find((w) => w.id === o.wallId);
+      const { leaf, frame, members, panels } = doorDivision(
+        o,
+        o.componentId ? doorDesigns.get(o.componentId) : undefined,
+        wall !== undefined && isInternalDoor(wall, o, s.rooms),
+      );
+      const leafVolume = panels.length
+        ? rectArea(members) * PANEL_THICKNESS + rectArea(panels) * INSET_PANEL_THICKNESS
+        : leaf.w * leaf.h * PANEL_THICKNESS;
       out.push({
         id: o.id,
-        volume: leaf.w * leaf.h * PANEL_THICKNESS + rectArea(frame) * GLAZING_BAR_DEPTH,
-        what: frame.length ? "door (frame and leaf)" : "door panel",
+        volume: leafVolume + rectArea(frame) * GLAZING_BAR_DEPTH,
+        what: panels.length ? "door (four panels)" : frame.length ? "door (frame and leaf)" : "door panel",
       });
       continue;
     }
