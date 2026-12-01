@@ -35,15 +35,28 @@ shown storey's labels, so that job is done. `billboard()` in `billboard.ts` is a
   `updateOrientation`, `Labels.updateOrientation`, `ctx.updateLabelOrientation` and its calls, the
   `controls` "update" listener that fed it, and `labelHeading` with its test. A sprite needs none of
   it. Nothing else reads them (checked).
-- **Hide labels while their storey's roof is drawn.** A depth-tested flat label under the roof should be
-  hidden by it today (task 3.1's "before" picture checks that); a sprite with no depth test would draw over the roof. So the label groups are
-  hidden while `roofsShown` is true for a storey that has roofs. `updateAnnotationVisibility` already
-  recomputes on a storey change; the engine calls it on a Roof-notch change as well.
+- **Room text gets its own group; furnishing labels already have one.** A storey's label group also
+  holds the flat dimension lines, so hiding that group would hide the dimensions too, which must
+  stay as they are. The room sprites go in a sub-group of the storey's label group, kept out of
+  `StoreyGroups` (the storey animation moves every group in that tuple, and a child moves with its
+  parent already). Hiding for the roof or first-person mode switches that sub-group and the
+  furnishing group, never the label group.
+- **Hide labels while their storey's roof is drawn.** A depth-tested flat label under the roof is
+  hidden by it today (checked on Williamson Street on the Roof notch: no room label shows on the
+  roof), while a sprite with no depth test would draw over it. `storey-motion.ts` already calls
+  `updateAnnotationVisibility()` after every selection change, after `viewState.roof` is set, so
+  nothing new calls it. What is missing is the roof state: a `roofNotch()` accessor on the scene
+  context, read with `roofsShown` and only for a storey that has roofs (`roofsShown` is true
+  whether or not it has any).
 - **Hide labels in first-person mode.** From inside a room, every room's label would show through
-  the walls at once. The hover label already hides in walk mode, so labels do too, and come back on exit. This is a behaviour change for walk mode, called out for review.
+  the walls at once. The hover label already hides in walk mode, so labels do too, and come back on
+  exit. `updateAnnotationVisibility()` also reads `ctx.isWalking()`, and the walk module calls it
+  on entry and exit where it now calls `updateLabelOrientation` (as does `onWalkExit` in
+  `engine.ts`).
 - **Hooks report what a label is.** `__elmsteadFurnishingLabels` rows gain `sprite` and `depthTest`,
-  and a sibling hook does the same for room labels, so the tests can say a label is a camera-facing
-  sprite that is not depth-tested without reading pixels.
+  and a sibling hook does the same for room labels. A test can then say a label is a camera-facing
+  sprite that is not depth-tested, which is how "faces the camera" and "in front of the wall" are
+  checked: by type and material, not by pixels.
 - **Dimension lines stay flat.** They are drawn geometry in a flat overlay; only the text labels
   change.
 

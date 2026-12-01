@@ -9,7 +9,7 @@ workaround is not needed, and a flat label seen from a low angle is squashed and
 
 ## What Changes
 
-- Room names, areas and ids, and furnishing labels, are camera-facing billboards: they turn to face
+- Room names and areas, and furnishing labels, are camera-facing billboards: they turn to face
   the camera directly in every view, so the text is never foreshortened.
 - They are not hidden by walls or furniture. This replaces ELM-34's "a wall SHALL be able to hide a
   label".
