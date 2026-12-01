@@ -12,7 +12,7 @@
 
 ## 3. Viewer
 
-- [ ] 3.1 Add `furnishingTags(storey)` beside `roomTags`, and draw its labels in `src/frontend/scene/labels.ts` above each furnishing, in the storey's label group, with the `window.__elmsteadFurnishingLabels` hook declared in `context.ts` and reset in `engine.ts`; a viewer test (Chromium) covers labels on, a raised furnishing's label height, `?labels=0`, `?snapshot=1`, a lower storey and the same text as the plan; `npm test` passes.
+- [x] 3.1 Add `furnishingTags(storey)` beside `roomTags`, and draw its labels in `src/frontend/scene/labels.ts` above each furnishing, in the storey's label group, with the `window.__elmsteadFurnishingLabels` hook declared in `context.ts` and reset in `engine.ts`; a viewer test (Chromium) covers labels on, a raised furnishing's label height, `?labels=0`, `?snapshot=1`, a lower storey and the same text as the plan; `npm test` passes.
 
 ## 4. Look and docs
 

@@ -6,6 +6,7 @@ import twoStorey from "./fixtures/two-storey/index.js";
 import { deg, door, furnishing, m, mm, pt, railing, roof, roofPlane, wall } from "../src/backend/model/index.js";
 import {
   doorGeometry,
+  furnishingTags,
   renderFloor,
   renderPlan,
   renderPlanAnnotations,
@@ -486,6 +487,18 @@ describe("furnishings on the plan", () => {
     expect(withIds.map((l) => l.content)).toEqual(["Sofa", "2000 × 900 × 850", "sofa-a"]);
     const [, size, id] = withIds;
     expect(id!.y).toBeGreaterThan(size!.y);
+  });
+
+  it("gives the viewer each label's text, centre and top, which counts the storey's elevation and the raise", () => {
+    const m = withFurnishings(
+      furnishing("sofa-a", "sofa", pt(mm(2000), mm(1500))),
+      furnishing("shelf-a", "shelf", pt(mm(500), mm(600)), { elevationOffset: mm(900) }),
+    );
+    const storey = { ...m.storeys[0]!, elevation: mm(3000) };
+    expect(furnishingTags(storey)).toEqual([
+      { id: "sofa-a", title: "Sofa", size: "2000 × 900 × 850", at: { x: 2000, y: 1500 }, top: 3850 },
+      { id: "shelf-a", title: "Shelf", size: "800 × 300 × 1800", at: { x: 500, y: 600 }, top: 5700 },
+    ]);
   });
 
   it("draws no label on the shared renderers", () => {

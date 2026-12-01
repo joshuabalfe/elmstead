@@ -3,9 +3,11 @@ import { jambEdges, openingOutline, openingProfile } from "../geometry/opening.j
 import { area, bounds, centroid, spans, type Bounds } from "../geometry/polygon.js";
 import {
   FURNISHING_IFC,
+  furnishingBase,
   furnishingFootprint,
   furnishingGeometry,
   furnishingLabel,
+  furnishingSize,
   partFootprint,
   visibleParts,
 } from "../geometry/furnishing.js";
@@ -408,6 +410,24 @@ export function roomTags(storey: Storey): { id: string; name: string; area: stri
   return storey.rooms.map((r) => {
     const pts = r.outline.map(toVec);
     return { id: r.id, name: r.name, area: m2(area(pts)), at: centroid(pts) };
+  });
+}
+
+/**
+ * Where each furnishing's label goes (its centre, mm, and the height of its top above the datum, mm,
+ * which is its storey's elevation plus its `elevationOffset` plus its height) and what it says. The
+ * plan draws the same text at the furnishing's centre; the viewer hangs it just above the top.
+ */
+export function furnishingTags(storey: Storey): { id: string; title: string; size: string; at: Vec; top: number }[] {
+  return (storey.furnishings ?? []).map((f) => {
+    const { title, size } = furnishingLabel(f);
+    return {
+      id: f.id,
+      title,
+      size,
+      at: toVec(f.at),
+      top: storey.elevation + furnishingBase(f) + furnishingSize(f).height,
+    };
   });
 }
 

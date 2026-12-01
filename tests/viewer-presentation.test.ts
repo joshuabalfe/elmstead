@@ -4,6 +4,7 @@ import {
   browser,
   model,
   near,
+  page,
   publish,
   samePixels,
   server,
@@ -12,6 +13,7 @@ import {
   VIEWPORT,
 } from "./support/viewer-page.js";
 import { furnishing, m, mm, pt } from "../src/backend/model/index.js";
+import { furnishingLabel } from "../src/shared/geometry/furnishing.js";
 
 useViewer();
 
@@ -88,6 +90,70 @@ describe("furnishing presentation", () => {
     const without = await viewOf("test-furnished-out-none", q);
     expect(near(without, furniture, 40)).toBeLessThan(50);
     expect(near(withSofa, furniture, 40)).toBeGreaterThan(500);
+  }, 120_000);
+});
+
+describe("furnishing labels", () => {
+  /** What the viewer reports for each furnishing label: its text, its height in metres and whether it is drawn. */
+  const labelsOf = () =>
+    page.evaluate(() => (window as unknown as Record<string, () => unknown>).__elmsteadFurnishingLabels!()) as Promise<
+      { id: string; lines: string[]; y: number; drawn: boolean }[]
+    >;
+  const open = async (name: string, query: string) => {
+    await viewOf(name, query);
+    return labelsOf();
+  };
+  const sofa = furnishing("sofa-a", "sofa", pt(mm(2000), mm(2000)));
+  const shelf = furnishing("shelf-a", "shelf", pt(mm(4000), mm(1000)), {
+    name: "Wall shelf",
+    elevationOffset: mm(900),
+  });
+
+  it("labels each furnishing above its top with the plan's text, and a raised one above its raised top", async () => {
+    const cottage = structuredClone(await model("models/examples/example-cottage"));
+    cottage.storeys[0]!.furnishings = [sofa, shelf];
+    await publish("test-furnished-labels", cottage);
+    const rows = await open("test-furnished-labels", "view=top&style=plan&labels=1");
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    expect([...byId.keys()].sort()).toEqual(["shelf-a", "sofa-a"]);
+    for (const f of [sofa, shelf]) {
+      const { title, size } = furnishingLabel(f);
+      expect(byId.get(f.id)!.lines).toEqual([title, size]);
+      expect(byId.get(f.id)!.drawn, f.id).toBe(true);
+    }
+    const elevation = cottage.storeys[0]!.elevation;
+    // Just above the top, 10 mm: the sofa is 850 mm tall; the shelf is 1800 mm tall and raised 900 mm.
+    expect(byId.get("sofa-a")!.y).toBeCloseTo((elevation + 850 + 10) / 1000, 3);
+    expect(byId.get("shelf-a")!.y).toBeCloseTo((elevation + 900 + 1800 + 10) / 1000, 3);
+  }, 120_000);
+
+  it("draws none with ?labels=0 or in a snapshot, unless a snapshot asks with ?labels=1", async () => {
+    for (const query of ["view=top&style=plan&labels=0", "view=top&style=plan&snapshot=1"]) {
+      const rows = await open("test-furnished-labels", query);
+      expect(rows, query).toHaveLength(2);
+      expect(
+        rows.some((r) => r.drawn),
+        query,
+      ).toBe(false);
+    }
+    const asked = await open("test-furnished-labels", "view=top&style=plan&snapshot=1&labels=1");
+    expect(asked.every((r) => r.drawn)).toBe(true);
+  }, 120_000);
+
+  it("draws a lower storey's furnishing labels only while no shown storey lies above it", async () => {
+    const two = structuredClone(await model("tests/fixtures/two-storey"));
+    two.storeys.find((s) => s.id === "storey-ground")!.furnishings = [
+      furnishing("table-ground", "table", pt(mm(2000), mm(2000))),
+    ];
+    two.storeys.find((s) => s.id === "storey-first")!.furnishings = [
+      furnishing("chair-first", "chair", pt(mm(2000), mm(2000))),
+    ];
+    await publish("test-furnished-labels-two", two);
+    const both = await open("test-furnished-labels-two", "view=top&style=plan&labels=1");
+    const drawn = (rows: typeof both) => rows.filter((r) => r.drawn).map((r) => r.id);
+    expect(drawn(both)).toEqual(["chair-first"]);
+    const groundOnly = await open("test-furnished-labels-two", "view=top&style=plan&labels=1&storeys=storey-ground");
+    expect(drawn(groundOnly)).toEqual(["table-ground"]);
   }, 120_000);
 });
 
