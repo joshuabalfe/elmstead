@@ -78,6 +78,8 @@ jobs:
             args: --project viewer-storey-keys
           - group: viewer-presentation
             args: --project viewer-presentation
+          - group: viewer-labels
+            args: --project viewer-labels
           - group: viewer-revisions
             args: --project viewer-revisions
           - group: viewer-diff-mode
