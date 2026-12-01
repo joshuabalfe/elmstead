@@ -91,13 +91,13 @@
 <polygon points="342.5,425 357.5,425 357.5,335 342.5,335" fill="none" stroke="#c29e6b" stroke-width="1"/>
 <polygon points="172.5,425 342.5,425 342.5,353 172.5,353" fill="none" stroke="#c29e6b" stroke-width="1"/>
 <polygon points="172.5,353 342.5,353 342.5,335 172.5,335" fill="none" stroke="#c29e6b" stroke-width="1"/>
-<text x="257.5" y="379" font-size="9" font-weight="bold" text-anchor="middle" fill="#1a1a1a">Sofa</text>
-<text x="257.5" y="389" font-size="8" text-anchor="middle" fill="#1a1a1a">2000 × 900 × 850</text>
+<text x="257.5" y="379" font-size="7" font-weight="bold" text-anchor="middle" fill="#1a1a1a">Sofa</text>
+<text x="257.5" y="386" font-size="6" text-anchor="middle" fill="#1a1a1a">2000 × 900 × 850</text>
 </g>
 <g class="furnishing" data-id="file-cabinet-living">
 <polygon points="390,635 435,635 435,575 390,575" fill="none" stroke="#c29e6b" stroke-width="1"/>
-<text x="412.5" y="604" font-size="9" font-weight="bold" text-anchor="middle" fill="#1a1a1a">File cabinet</text>
-<text x="412.5" y="614" font-size="8" text-anchor="middle" fill="#1a1a1a">450 × 600 × 1300</text>
+<text x="412.5" y="604" font-size="7" font-weight="bold" text-anchor="middle" fill="#1a1a1a">File cabinet</text>
+<text x="412.5" y="611" font-size="6" text-anchor="middle" fill="#1a1a1a">450 × 600 × 1300</text>
 </g>
 <g class="furnishing" data-id="sink-kitchen">
 <polygon points="120,150 240,150 240,90 120,90" fill="none" stroke="#9ec7db" stroke-width="1"/>
@@ -105,38 +105,38 @@
 <polygon points="120,96 240,96 240,90 120,90" fill="none" stroke="#9ec7db" stroke-width="1"/>
 <polygon points="120,144 126,144 126,96 120,96" fill="none" stroke="#9ec7db" stroke-width="1"/>
 <polygon points="234,144 240,144 240,96 234,96" fill="none" stroke="#9ec7db" stroke-width="1"/>
-<text x="180" y="119" font-size="9" font-weight="bold" text-anchor="middle" fill="#1a1a1a">Sink</text>
-<text x="180" y="129" font-size="8" text-anchor="middle" fill="#1a1a1a">1200 × 600 × 900</text>
+<text x="180" y="119" font-size="7" font-weight="bold" text-anchor="middle" fill="#1a1a1a">Sink</text>
+<text x="180" y="126" font-size="6" text-anchor="middle" fill="#1a1a1a">1200 × 600 × 900</text>
 </g>
 <g class="furnishing" data-id="table-kitchen">
 <polygon points="182.5,287.5 332.5,287.5 332.5,207.5 182.5,207.5" fill="none" stroke="#c29e6b" stroke-width="1"/>
-<text x="257.5" y="246.5" font-size="9" font-weight="bold" text-anchor="middle" fill="#1a1a1a">Table</text>
-<text x="257.5" y="256.5" font-size="8" text-anchor="middle" fill="#1a1a1a">1500 × 800 × 750</text>
+<text x="257.5" y="246.5" font-size="7" font-weight="bold" text-anchor="middle" fill="#1a1a1a">Table</text>
+<text x="257.5" y="253.5" font-size="6" text-anchor="middle" fill="#1a1a1a">1500 × 800 × 750</text>
 </g>
 <g class="furnishing" data-id="chair-kitchen">
 <polygon points="219.3,313.2 258.2,290.7 237.7,255.2 198.8,277.7" fill="none" stroke="#c29e6b" stroke-width="1"/>
 <polygon points="198.8,277.7 237.7,255.2 235.7,251.8 196.8,274.3" fill="none" stroke="#c29e6b" stroke-width="1"/>
-<text x="227.5" y="281.5" font-size="9" font-weight="bold" text-anchor="middle" fill="#1a1a1a">Chair</text>
-<text x="227.5" y="291.5" font-size="8" text-anchor="middle" fill="#1a1a1a">450 × 450 × 900</text>
+<text x="227.5" y="281.5" font-size="7" font-weight="bold" text-anchor="middle" fill="#1a1a1a">Chair</text>
+<text x="227.5" y="288.5" font-size="6" text-anchor="middle" fill="#1a1a1a">450 × 450 × 900</text>
 </g>
 <g class="furnishing" data-id="bed-bedroom">
 <polygon points="605,495 745,495 745,303 605,303" fill="none" stroke="#c29e6b" stroke-width="1"/>
 <polygon points="609,491 741,491 741,303 609,303" fill="none" stroke="#c29e6b" stroke-width="1"/>
 <polygon points="605,303 745,303 745,295 605,295" fill="none" stroke="#c29e6b" stroke-width="1"/>
-<text x="675" y="394" font-size="9" font-weight="bold" text-anchor="middle" fill="#1a1a1a">Bed</text>
-<text x="675" y="404" font-size="8" text-anchor="middle" fill="#1a1a1a">1400 × 2000 × 900</text>
+<text x="675" y="394" font-size="7" font-weight="bold" text-anchor="middle" fill="#1a1a1a">Bed</text>
+<text x="675" y="401" font-size="6" text-anchor="middle" fill="#1a1a1a">1400 × 2000 × 900</text>
 </g>
 <g class="furnishing" data-id="desk-bedroom">
 <polygon points="840,630 840,490 770,490 770,630" fill="none" stroke="#c29e6b" stroke-width="1"/>
-<text x="805" y="559" font-size="9" font-weight="bold" text-anchor="middle" fill="#1a1a1a">Desk</text>
-<text x="805" y="569" font-size="8" text-anchor="middle" fill="#1a1a1a">1400 × 700 × 750</text>
+<text x="805" y="559" font-size="7" font-weight="bold" text-anchor="middle" fill="#1a1a1a">Desk</text>
+<text x="805" y="566" font-size="6" text-anchor="middle" fill="#1a1a1a">1400 × 700 × 750</text>
 </g>
 <g class="furnishing" data-id="shelf-bedroom">
 <polygon points="810,400 810,402.4 840,402.4 840,400" fill="none" stroke="#c29e6b" stroke-width="1"/>
 <polygon points="810,477.6 810,480 840,480 840,477.6" fill="none" stroke="#c29e6b" stroke-width="1"/>
 <polygon points="810,402.4 810,477.6 840,477.6 840,402.4" fill="none" stroke="#c29e6b" stroke-width="1"/>
-<text x="825" y="439" font-size="9" font-weight="bold" text-anchor="middle" fill="#1a1a1a">Shelf</text>
-<text x="825" y="449" font-size="8" text-anchor="middle" fill="#1a1a1a">800 × 300 × 600</text>
+<text x="825" y="439" font-size="7" font-weight="bold" text-anchor="middle" fill="#1a1a1a">Shelf</text>
+<text x="825" y="446" font-size="6" text-anchor="middle" fill="#1a1a1a">800 × 300 × 600</text>
 </g>
 <g class="furnishing" data-id="bath-bathroom">
 <polygon points="670,160 840,160 840,90 670,90" fill="none" stroke="#9ec7db" stroke-width="1"/>
@@ -144,8 +144,8 @@
 <polygon points="670,96 840,96 840,90 670,90" fill="none" stroke="#9ec7db" stroke-width="1"/>
 <polygon points="670,154 676,154 676,96 670,96" fill="none" stroke="#9ec7db" stroke-width="1"/>
 <polygon points="834,154 840,154 840,96 834,96" fill="none" stroke="#9ec7db" stroke-width="1"/>
-<text x="755" y="124" font-size="9" font-weight="bold" text-anchor="middle" fill="#1a1a1a">Bath</text>
-<text x="755" y="134" font-size="8" text-anchor="middle" fill="#1a1a1a">1700 × 700 × 550</text>
+<text x="755" y="124" font-size="7" font-weight="bold" text-anchor="middle" fill="#1a1a1a">Bath</text>
+<text x="755" y="131" font-size="6" text-anchor="middle" fill="#1a1a1a">1700 × 700 × 550</text>
 </g>
 <g class="furnishing" data-id="shower-bathroom">
 <polygon points="565,285 655,285 655,195 565,195" fill="none" stroke="#9ec7db" stroke-width="1"/>
@@ -153,14 +153,14 @@
 <polygon points="565,199 655,199 655,195 565,195" fill="none" stroke="#9ec7db" stroke-width="1"/>
 <polygon points="565,281 569,281 569,199 565,199" fill="none" stroke="#9ec7db" stroke-width="1"/>
 <polygon points="651,281 655,281 655,199 651,199" fill="none" stroke="#9ec7db" stroke-width="1"/>
-<text x="610" y="239" font-size="9" font-weight="bold" text-anchor="middle" fill="#1a1a1a">Shower</text>
-<text x="610" y="249" font-size="8" text-anchor="middle" fill="#1a1a1a">900 × 900 × 150</text>
+<text x="610" y="239" font-size="7" font-weight="bold" text-anchor="middle" fill="#1a1a1a">Shower</text>
+<text x="610" y="246" font-size="6" text-anchor="middle" fill="#1a1a1a">900 × 900 × 150</text>
 </g>
 <g class="furnishing" data-id="toilet-bathroom">
 <polygon points="766,215 734,215 734,264 766,264" fill="none" stroke="#9ec7db" stroke-width="1"/>
 <polygon points="770,264 730,264 730,285 770,285" fill="none" stroke="#9ec7db" stroke-width="1"/>
-<text x="750" y="249" font-size="9" font-weight="bold" text-anchor="middle" fill="#1a1a1a">Toilet</text>
-<text x="750" y="259" font-size="8" text-anchor="middle" fill="#1a1a1a">400 × 700 × 800</text>
+<text x="750" y="249" font-size="7" font-weight="bold" text-anchor="middle" fill="#1a1a1a">Toilet</text>
+<text x="750" y="256" font-size="6" text-anchor="middle" fill="#1a1a1a">400 × 700 × 800</text>
 </g>
 <g class="furnishing" data-id="wash-basin-bathroom">
 <polygon points="595,135 650,135 650,90 595,90" fill="none" stroke="#9ec7db" stroke-width="1"/>
@@ -168,8 +168,8 @@
 <polygon points="595,94.5 650,94.5 650,90 595,90" fill="none" stroke="#9ec7db" stroke-width="1"/>
 <polygon points="595,130.5 599.5,130.5 599.5,94.5 595,94.5" fill="none" stroke="#9ec7db" stroke-width="1"/>
 <polygon points="645.5,130.5 650,130.5 650,94.5 645.5,94.5" fill="none" stroke="#9ec7db" stroke-width="1"/>
-<text x="622.5" y="111.5" font-size="9" font-weight="bold" text-anchor="middle" fill="#1a1a1a">Wash basin</text>
-<text x="622.5" y="121.5" font-size="8" text-anchor="middle" fill="#1a1a1a">550 × 450 × 850</text>
+<text x="622.5" y="111.5" font-size="7" font-weight="bold" text-anchor="middle" fill="#1a1a1a">Wash basin</text>
+<text x="622.5" y="118.5" font-size="6" text-anchor="middle" fill="#1a1a1a">550 × 450 × 850</text>
 </g>
 <text x="257.5" y="488.5" font-size="13" font-weight="bold" text-anchor="middle" fill="#1a1a1a">Living room</text>
 <text x="257.5" y="504.5" font-size="11" text-anchor="middle" fill="#1a1a1a">11.2 m²</text>
