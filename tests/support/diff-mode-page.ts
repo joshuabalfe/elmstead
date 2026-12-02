@@ -16,7 +16,7 @@ import { writeIfc } from "../../src/backend/ifc/writer.js";
 import { addTo, mm, pt, remove, revise, wall } from "../../src/backend/model/index.js";
 import type { BuildingModel } from "../../src/shared/schema/schema.js";
 import { isWallOpening } from "../../src/shared/schema/openings.js";
-import { VIEWPORT, withoutAntialiasing } from "./cheap-rendering.js";
+import { newViewerPage, VIEWPORT, type Viewport } from "./cheap-rendering.js";
 
 declare global {
   interface Window {
@@ -187,7 +187,7 @@ export async function findHover(status: string): Promise<{ x: number; y: number 
 }
 
 /** Starts Chromium, the viewer's server and one page, with the models these tests open published; closes them after. */
-export function useDiffMode() {
+export function useDiffMode(viewport: Viewport = VIEWPORT) {
   beforeAll(async () => {
     try {
       browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
@@ -242,8 +242,7 @@ export function useDiffMode() {
     });
     await server.listen();
     baseUrl = server.resolvedUrls!.local[0]!;
-    page = await browser.newPage({ viewport: VIEWPORT, deviceScaleFactor: 1 });
-    await withoutAntialiasing(page);
+    page = await newViewerPage(browser, viewport);
   }, 180_000);
 
   afterAll(async () => {

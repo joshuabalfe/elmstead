@@ -122,8 +122,10 @@ after another on one page, so a file is the unit CI can run in parallel: keep a 
 to about two minutes on CI, and split it when it grows past that.
 
 Software WebGL draws every pixel on the CPU, so the viewer pages in these tests turn antialiasing off
-(`withoutAntialiasing` in `tests/support/cheap-rendering.ts`) and the shared page is 1200 × 900.
-The CLI's 3D PNGs keep antialiasing. Tests that count pixels of a colour should use a tolerance, not
+(`withoutAntialiasing` in `tests/support/cheap-rendering.ts`) and the shared page is 800 × 600.
+The CLI's 3D PNGs keep antialiasing. A file that needs a bigger picture passes its own size, as
+`useViewer(DETAILED_VIEWPORT)` does in the two `plan-vs-3d` files, whose door-gap control cannot see
+its defect at 800 × 600; `useDiffMode(size)` and `newViewerPage(browser, size)` take one too. Tests that count pixels of a colour should use a tolerance, not
 an exact edge.
 
 The `plan-vs-3d` files build each model into a temporary folder, serves it with the viewer

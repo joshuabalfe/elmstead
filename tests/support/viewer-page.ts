@@ -16,7 +16,7 @@ import { loadModel } from "../../src/backend/cli/load.js";
 import { writeIfc } from "../../src/backend/ifc/writer.js";
 import type { BuildingModel } from "../../src/shared/schema/schema.js";
 import type { Raster } from "./plan-vs-3d.js";
-import { VIEWPORT, withoutAntialiasing } from "./cheap-rendering.js";
+import { newViewerPage, VIEWPORT, type Viewport } from "./cheap-rendering.js";
 
 declare global {
   interface Window {
@@ -143,7 +143,7 @@ export const near = (r: Raster, rgb: [number, number, number], tol: number): num
 };
 
 /** Starts Chromium, the viewer's server and one page for this test file; closes them after. */
-export function useViewer(viewport: { width: number; height: number } = VIEWPORT) {
+export function useViewer(viewport: Viewport = VIEWPORT) {
   beforeAll(async () => {
     try {
       browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
@@ -162,8 +162,7 @@ export function useViewer(viewport: { width: number; height: number } = VIEWPORT
       logLevel: "error",
     });
     await server.listen();
-    page = await browser.newPage({ viewport, deviceScaleFactor: 1 });
-    await withoutAntialiasing(page);
+    page = await newViewerPage(browser, viewport);
   }, 60_000);
 
   afterAll(async () => {

@@ -14,7 +14,7 @@ import { loadModel } from "../src/backend/cli/load.js";
 import { writeIfc } from "../src/backend/ifc/writer.js";
 import { furnishing, mm, pt } from "../src/backend/model/index.js";
 import type { BuildingModel } from "../src/shared/schema/schema.js";
-import { VIEWPORT, withoutAntialiasing } from "./support/cheap-rendering.js";
+import { newViewerPage, VIEWPORT } from "./support/cheap-rendering.js";
 
 declare global {
   interface Window {
@@ -123,8 +123,7 @@ beforeAll(async () => {
   });
   await server.listen();
   baseUrl = server.resolvedUrls!.local[0]!;
-  page = await browser.newPage({ viewport: VIEWPORT, deviceScaleFactor: 1 });
-  await withoutAntialiasing(page);
+  page = await newViewerPage(browser, VIEWPORT);
   // A timeline of what the pointer and the label did, for the error when a wait times out.
   await page.addInitScript(`(() => {
     const log = (window.__hoverLog = []);

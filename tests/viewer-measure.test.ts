@@ -13,7 +13,7 @@ import { formatJson } from "../src/backend/cli/json-format.js";
 import { loadModel } from "../src/backend/cli/load.js";
 import { writeIfc } from "../src/backend/ifc/writer.js";
 import type { BuildingModel } from "../src/shared/schema/schema.js";
-import { VIEWPORT, withoutAntialiasing } from "./support/cheap-rendering.js";
+import { newViewerPage, VIEWPORT, withoutAntialiasing } from "./support/cheap-rendering.js";
 
 declare global {
   interface Window {
@@ -87,8 +87,7 @@ beforeAll(async () => {
   });
   await server.listen();
   baseUrl = server.resolvedUrls!.local[0]!;
-  page = await browser.newPage({ viewport: VIEWPORT, deviceScaleFactor: 1 });
-  await withoutAntialiasing(page);
+  page = await newViewerPage(browser, VIEWPORT);
 }, 60_000);
 
 afterAll(async () => {
