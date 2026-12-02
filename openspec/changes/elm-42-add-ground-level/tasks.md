@@ -2,19 +2,19 @@
 
 ## 1. Prove the IFC can say "partly above ground"
 
-- [ ] 1.1 Spike: write one `Pset_BuildingStoreyCommon` with an `AboveGround` `IfcLogical` of `TRUE`, `FALSE` and `UNKNOWN` through the writer's library, and confirm IfcOpenShell reads all three back. Verify with a throwaway script in the scratchpad that prints the three values. If `UNKNOWN` cannot be written, stop and revisit design decision 5 with the user.
+- [x] 1.1 Spike: write one `Pset_BuildingStoreyCommon` with an `AboveGround` `IfcLogical` of `TRUE`, `FALSE` and `UNKNOWN` through the writer's library, and confirm IfcOpenShell reads all three back. Verify with a throwaway script in the scratchpad that prints the three values. If `UNKNOWN` cannot be written, stop and revisit design decision 5 with the user.
 
 ## 2. Schema
 
-- [ ] 2.1 Give the building its own schema with an optional `groundLevel` (`MmSchema`, may be negative) in `src/shared/schema/schema.ts`, keeping `project` on `NamedSchema`. Verify the four scenarios in `specs/building-schema/spec.md` as cases in `tests/schema.test.ts`.
-- [ ] 2.2 Add one helper that resolves a building's ground level, 0 when omitted, so no consumer hard-codes the default. Verify with a test that an omitted level gives 0 and a set level is returned as is.
-- [ ] 2.3 Run `npm run schema` and verify `schema/building.schema.json` changes only by the new optional field.
+- [x] 2.1 Give the building its own schema with an optional `groundLevel` (`MmSchema`, may be negative) in `src/shared/schema/schema.ts`, keeping `project` on `NamedSchema`. Verify the four scenarios in `specs/building-schema/spec.md` as cases in `tests/schema.test.ts`.
+- [x] 2.2 Add one helper that resolves a building's ground level, 0 when omitted, so no consumer hard-codes the default. Verify with a test that an omitted level gives 0 and a set level is returned as is.
+- [x] 2.3 Run `npm run schema` and verify `schema/building.schema.json` changes only by the new optional field.
 - [ ] 2.4 Add `groundLevel` to `docs/modelling.md`: what it is, the datum shared with `elevation`, the default of 0, one level for the whole plot, and "set it whenever the model has external storeys". Link it from the External works section. Verify the docs example matches the schema.
 
 ## 3. Shared storey top and status
 
-- [ ] 3.1 Move the storey-top rule from `src/frontend/lib/storeys.ts` to `src/shared`, returning mm, and have the frontend divide by 1000. Verify `tests/storeys.test.ts` and the viewer tests pass unchanged, and add a test of the mm value for a storey with walls, one without walls (the street level) and one with a stair.
-- [ ] 3.2 Add the above/below/partly status of a storey, per design decision 5, beside it. Verify with a test for each scenario in `specs/ifc-export/spec.md`: floor at ground, fully below, partly above, above the ground floor, and a model that omits `groundLevel`.
+- [x] 3.1 Move the storey-top rule from `src/frontend/lib/storeys.ts` to `src/shared`, returning mm, and have the frontend divide by 1000. Verify `tests/storeys.test.ts` and the viewer tests pass unchanged, and add a test of the mm value for a storey with walls, one without walls (the street level) and one with a stair.
+- [x] 3.2 Add the above/below/partly status of a storey, per design decision 5, beside it. Verify with a test for each scenario in `specs/ifc-export/spec.md`: floor at ground, fully below, partly above, above the ground floor, and a model that omits `groundLevel`.
 
 ## 4. IFC output
 
