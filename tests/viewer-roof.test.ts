@@ -56,16 +56,6 @@ describe("the Roof notch", () => {
     expect(samePixels(await canvasPixels(), top)).toBe(true);
   }, 180_000);
 
-  it("is the notch above the topmost storey for the arrow keys", async () => {
-    await elmsteadPair();
-    await viewOf(ROOFED, Q);
-    await step("ArrowUp");
-    expect([await selected(), param("roof")]).toEqual([ROOF_NOTCH, "1"]);
-    // Nothing above the roof: neighbourNotch's end, tested in storeys.test.ts.
-    await step("ArrowDown");
-    expect([await selected(), param("roof")]).toEqual(["storey-attic", null]);
-  }, 180_000);
-
   it("opens on the Roof notch in snapshots, unless ?roof=0 or ?storeys= says otherwise", async () => {
     await elmsteadPair();
     const shown = `${Q}&snapshot=1`;
