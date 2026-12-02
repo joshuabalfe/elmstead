@@ -9,7 +9,7 @@
 - [x] 2.1 Give the building its own schema with an optional `groundLevel` (`MmSchema`, may be negative) in `src/shared/schema/schema.ts`, keeping `project` on `NamedSchema`. Verify the four scenarios in `specs/building-schema/spec.md` as cases in `tests/schema.test.ts`.
 - [x] 2.2 Add one helper that resolves a building's ground level, 0 when omitted, so no consumer hard-codes the default. Verify with a test that an omitted level gives 0 and a set level is returned as is.
 - [x] 2.3 Run `npm run schema` and verify `schema/building.schema.json` changes only by the new optional field.
-- [ ] 2.4 Add `groundLevel` to `docs/modelling.md`: what it is, the datum shared with `elevation`, the default of 0, one level for the whole plot, and "set it whenever the model has external storeys". Link it from the External works section. Verify the docs example matches the schema.
+- [x] 2.4 Add `groundLevel` to `docs/modelling.md`: what it is, the datum shared with `elevation`, the default of 0, one level for the whole plot, and "set it whenever the model has external storeys". Link it from the External works section. Verify the docs example matches the schema.
 
 ## 3. Shared storey top and status
 
@@ -21,7 +21,7 @@
 - [x] 4.1 Write the ground level as `IfcBuilding.ElevationOfTerrain`. Verify with a test that reads back -450 for a model that sets it and 0 for one that omits it.
 - [x] 4.2 Add a small property-set helper to the writer and write `AboveGround` in `Pset_BuildingStoreyCommon` per storey from the shared status, with GlobalIds from `<storey>#common` and `<storey>#common-rel`. Verify with a test that reads each storey's property back, and that building the same model twice is byte-identical.
 - [ ] 4.3 Verify the web-ifc round-trip and IfcOpenShell validation (`npm test`) accept the new entities for every model in `models/`.
-- [ ] 4.4 Document the new output in `docs/ifc.md` (spatial structure, the property set, and its derived GlobalId keys) and update `docs/ifc-coverage.md`: tick off `ElevationOfTerrain` and `AboveGround`, and leave the remaining `Pset_*Common` values as the gap. Verify no row in the coverage page contradicts the writer.
+- [x] 4.4 Document the new output in `docs/ifc.md` (spatial structure, the property set, and its derived GlobalId keys) and update `docs/ifc-coverage.md`: tick off `ElevationOfTerrain` and `AboveGround`, and leave the remaining `Pset_*Common` values as the gap. Verify no row in the coverage page contradicts the writer.
 
 ## 5. Plan drawings
 

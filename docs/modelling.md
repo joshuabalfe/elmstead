@@ -94,6 +94,14 @@ After every change, run `npm run build` and `npm run render`, and look at the pl
   from plan +y. Leave it out if the front faces plan south. It doesn't change coordinates; the
   viewer's Front/Back/Left/Right elevations align to it. Elmstead sets 90 because its front wall
   is plan west.
+- `building.groundLevel` (optional) is the level of the ground against the building, in mm on the
+  same datum as storey `elevation`, and it may be negative. Leave it out when the ground floor is
+  at ground: it means 0. **Set it whenever the model has external storeys below the ground floor**,
+  such as a street level: set it to that level, since the default would call the street below
+  ground. It is one level for the whole plot, so a sloping site is an approximation you choose.
+  It doesn't change the geometry. It is written to the IFC (`ElevationOfTerrain`, and each
+  storey's `AboveGround`, see [Ground level](ifc.md#ground-level)), stated in each plan's title
+  block and drawn as the viewer's ground mesh. Elmstead sets it to its street level.
 
 ## Ids
 
@@ -495,7 +503,9 @@ viewer shows it with its roof. Roof windows are not constraint points yet.
 
 External ground is a storey below the building's ground floor: give it a negative `elevation`, no
 rooms, and a stair climbing to the ground storey. Front steps are then an ordinary stair, and the
-ground itself is a wide, thin slab with `material: "ground"`.
+ground itself is a wide, thin slab with `material: "ground"`. Set the building's
+[`groundLevel`](#coordinates) to that storey's elevation, so the IFC and the plans know where the
+ground is.
 
 ```ts
 const streetLevel: Storey = {

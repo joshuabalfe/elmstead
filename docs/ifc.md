@@ -10,8 +10,9 @@ is listed in [IFC coverage](ifc-coverage.md).
 ```
 IfcProject  project.id
 └─ IfcSite  site.id
-   └─ IfcBuilding  building.id
+   └─ IfcBuilding  building.id            (ElevationOfTerrain = building.groundLevel, 0 when omitted)
       └─ IfcBuildingStorey  storey.id        (Elevation = storey.elevation)
+         ├─ Pset_BuildingStoreyCommon.AboveGround   whether the storey is above ground (see below)
          ├─ IfcWall … IfcSlab … IfcDoor … IfcWindow   contained in the storey
          ├─ IfcFurniture … IfcSanitaryTerminal   contained in the storey, one per furnishing
          ├─ IfcStair  stair.id               contained in the storey it climbs from
@@ -20,6 +21,25 @@ IfcProject  project.id
 ```
 
 Units: millimetres for length, m² for area, m³ for volume and radians for plane angle.
+
+### Ground level
+
+The building's `groundLevel` (mm, on the datum of storey `elevation`; 0 when the model omits it)
+is written as `IfcBuilding.ElevationOfTerrain`. Every storey also gets a
+`Pset_BuildingStoreyCommon` with one property, `AboveGround`, an `IfcLogical` worked out from the
+levels, never authored:
+
+| `AboveGround` | When                                                                      |
+| ------------- | ------------------------------------------------------------------------- |
+| `TRUE`        | the storey's floor is at or above the ground level                        |
+| `FALSE`       | otherwise, and nothing on the storey reaches higher than the ground level |
+| `UNKNOWN`     | anything else: the storey is partly above ground                          |
+
+"Reaches" is the highest top of the storey's walls, openings, slabs, railings, furnishings and the
+storey a stair climbs to; roofs are left out. The rule is `groundStatus` in
+`src/shared/geometry/ground.ts`, shared with the plan drawings, so the two agree. A basement whose
+walls rise above the ground, such as elmstead's against its street, is `UNKNOWN`, not `FALSE`.
+The rest of `Pset_BuildingStoreyCommon` is not written ([IFC coverage](ifc-coverage.md)).
 
 ## Element mapping
 
@@ -125,6 +145,7 @@ The key is the element id for elements. Things that have no id of their own get 
 | doorway opening element                                                               | the doorway id, e.g. `doorway-west` (there is no door entity) |
 | voids / fills relationships                                                           | `<id>#voids`, `<id>#fills`                                    |
 | storey containment / space aggregation                                                | `<storey>#contains`, `<storey>#spaces`                        |
+| a storey's property set, and the relationship that attaches it                        | `<storey>#common`, `<storey>#common-rel`                      |
 | other aggregations, including a stair's flights, winder and landing under their stair | `<parent>#aggregates`, e.g. `stair-main#aggregates`           |
 | door or window type                                                                   | the component id, e.g. `door-type-internal`                   |
 | furnishing type, and its instances                                                    | `furnishing-type#<kind>`, `furnishing-type#<kind>#instances`  |
