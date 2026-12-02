@@ -7,6 +7,7 @@ import { deg, door, furnishing, m, mm, pt, railing, roof, roofPlane, wall } from
 import {
   doorGeometry,
   furnishingTags,
+  renderDormers,
   renderFloor,
   renderPlan,
   renderPlanAnnotations,
@@ -32,12 +33,18 @@ describe("plan renderer", () => {
     expect(renderPlan(model, storey, { ids: true })).toBe(renderPlan(model, storey, { ids: true }));
   });
 
-  it("does not draw a dormer, so the plan is unchanged", () => {
+  it("draws a dormer's opening, front wall and window as a plan indication", () => {
     const plain = roofedCottage();
     const dormered = dormerCottage();
     const [p, d] = [plain.storeys[0]!, dormered.storeys[0]!];
-    expect(renderPlan(dormered, d, { ids: false })).toBe(renderPlan(plain, p, { ids: false }));
-    expect(renderPlan(dormered, d, { ids: true })).not.toContain("dormer-gable");
+    const drawn = renderPlan(dormered, d, { ids: false });
+    expect(drawn).not.toBe(renderPlan(plain, p, { ids: false }));
+    expect(drawn).toContain('class="dormer" data-id="dormer-gable"');
+    expect(drawn).toContain('class="window" data-id="dormer-gable#window"');
+    expect(renderPlan(dormered, d, { ids: true })).toContain(">dormer-gable<");
+    expect(renderDormers(d, dormered.components).svg).toContain('class="dormer" data-id="dormer-gable"');
+    expect(renderDormers(p, plain.components).nodes).toEqual([]);
+    // The floor, wall tops and annotations are unchanged; the indication is its own plan layer.
     for (const render of [renderFloor, renderWallTops, renderPlanAnnotations]) {
       expect(render(d).svg).toBe(render(p).svg);
     }

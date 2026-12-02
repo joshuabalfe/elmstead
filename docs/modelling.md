@@ -542,8 +542,9 @@ The checks want the opening inside its plane at both faces, the dormer roof's lo
 above the host roof, the window inside the front wall with room for glass, and no overlap with other
 dormers or roof windows on the plane. In the IFC a dormer is an `IfcBuildingElementProxy` aggregating
 four `IfcWall`s, an `IfcSlab` `ROOF` and an `IfcWindow` `WINDOW`; every part carries the dormer's
-`Tag`. Plans don't draw dormers, and the viewer shows them with their roof. Not constraint points
-yet.
+`Tag`. A plan draws each dormer as an indication — its opening in the host roof, its front wall and
+its window — so an attic plan shows where its dormers are; the viewer shows the 3D dormer with its
+roof. Not constraint points yet.
 
 ## External works
 

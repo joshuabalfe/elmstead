@@ -34,7 +34,7 @@
 
 ## 6. Plan
 
-- [x] 6.1 Make the plan sheet and the viewer's plan overlay ignore `dormers`, including the drawing extent; verify a dormered storey's SVG is byte-identical to the same storey without the dormer (`tests/render.test.ts` and the snapshot)
+- [x] 6.1 Draw each dormer's opening, front wall and window on the storey plan, with the `--ids` label and the same indication in the viewer's plan floor layer, without widening the extent; verify `tests/render.test.ts` and the attic-notch viewer test cover it
 
 ## 7. Viewer and diff
 

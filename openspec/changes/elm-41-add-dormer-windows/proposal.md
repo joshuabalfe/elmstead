@@ -59,8 +59,8 @@ No existing type can express a dormer:
 - Round-trip: the host plane loses `width × depth × thickness` per dormer, and the dormer's parts
   (front wall, back wall, cheeks, roof and window) are expected to add up to the volume the shared
   geometry computes.
-- Plans: dormers stay off storey plans with their roof, so plans are byte-identical with and
-  without them.
+- Plans: a dormer draws as an indication on its storey's plan — its roof opening, front wall and
+  window — so an attic plan shows where its dormers are, without widening the plan's extent.
 - Viewer: a dormer and its parts belong to the host roof's `roof:<storey>` unit, show and hide with
   the roof, keep the wall, roof, glazing and frame colours, carry their own Diff status, and fly to
   their geometry. The roof's framing height includes a dormer that rises above it.
@@ -84,7 +84,7 @@ Out of scope:
 - more than one dormer roof form on one dormer;
 - chimneys, flashing, kerbs, blinds and sashes;
 - dormers as constraint points;
-- drawing dormers on a storey plan.
+- a fully detailed dormer plan (its cheeks, back wall, roof lines and dimensions).
 
 ## Capabilities
 

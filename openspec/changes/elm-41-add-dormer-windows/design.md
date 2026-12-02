@@ -38,7 +38,7 @@ starts 700 mm behind the front edge, above a 700 mm parapet.
 - Dormer roofs that die into the host roof along a mitred intersection. The dormer roof stands
   above the host roof at the back and the back wall fills the space down to it. A roof that dies
   into the host roof would need a non-rectangular host opening and clipping, both out of scope.
-- Drawing dormers on a storey plan.
+- A fully detailed dormer plan (its cheeks, back wall, roof lines and dimensions).
 - Dormers on hips, ridges or two planes; windows in the gable triangle; dormer overhangs or fascia.
 
 ## Decisions
@@ -214,8 +214,10 @@ element.
 
 ### 8. Plan and constraints
 
-The plan renderer ignores `dormers`, and `makeView` does not add them, so a dormered storey's plan
-is byte-identical. The shared overlay renderers likewise never draw a dormer.
+The plan renderer draws each dormer's opening, front wall and window as an indication, and
+`makeView` leaves them out of the extent, so a dormer never widens the drawing. The viewer's plan
+floor layer draws the same indication, so an attic notch shows where its dormers are. The cheeks,
+back wall, dormer roof and dimensions are not drawn in plan.
 
 Constraints keep accepting only `door` and `window` opening points. A `dormer` node gets the same
 explicit failure a `roof window` node gets: "… dormers are not constraint points yet".

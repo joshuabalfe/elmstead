@@ -50,13 +50,16 @@ north angle draws with plan +y up. The plan is drawn in this order:
 11. title, north arrow and a 5 m scale bar
 
 Every element is an SVG group with `class` (`wall`, `door`, `window`, `room`, `room-dimensions`,
-`slab`, `furnishing`, `railing`, `stair`, `stair-flight`, `stair-landing`, `stair-winder`) and `data-id` set to its
+`slab`, `dormer`, `dormer-opening`, `dormer-wall`, `furnishing`, `railing`, `stair`, `stair-flight`, `stair-landing`, `stair-winder`) and `data-id` set to its
 model id, so the SVG can be inspected or queried. A stair's flights, landings and winders are groups
 nested inside the stair's.
 
-Roofs, roof windows and dormers are not drawn: they lie above the cut, so a storey's plan is the same with
-or without its roof. Furnishings, railings and stairs are drawn by `renderPlan` alone. `renderFloor`, `renderWallTops` and
-`renderPlanAnnotations`, which the viewer composites into its plan-style overlay, draw none of them,
+Roofs and roof windows are not drawn: they lie above the cut, so a storey's plan is the same with
+or without its roof. A dormer is the exception: the plan draws its opening in the host roof, its
+front wall and its window as an indication, so an attic plan shows where its dormers are. Furnishings,
+railings and stairs are drawn by `renderPlan` alone. `renderFloor` and `renderWallTops`, which the
+viewer composites into its plan-style overlay, draw no dormer; `renderDormers` draws the indication
+alone, and the viewer lays it over the storey's floor.
 and their drawing extent stays clear of outlying furnishings and railings, while the plan sheet's
 grows to hold them. For readability the viewer recolours the
 stair solids in every viewer mode including snapshots — cream / darker-cream tread bands and an
@@ -186,7 +189,8 @@ routes.
   drawn as ghosts. Roof windows and dormers belong to their roof's unit (`roofPartIds`), so they show
   and hide with it; they keep their window, wall and roof colours and carry their own Diff status. A
   dormer's walls and roof get the plan style's usual wall and roof treatment, and its top counts
-  towards the roof framing.
+  towards the roof framing. On the storey's own notch the dormer's 3D parts are hidden, but its
+  plan floor layer still shows its opening, front wall and window, as the plan does.
 - Hover identification: the **Show IDs on Hover** switch or `?ids=1` (off by default, ignored in snapshots)
   shows a constraint-style haloed label at the hovered point with the model id and name of the
   element under it, drawn above everything like the measurement readout. `src/frontend/scene/identify.ts` maps each fragments item's `Tag`/`Name`/`LongName` to

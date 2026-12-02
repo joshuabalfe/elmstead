@@ -4,16 +4,18 @@
 
 ### Requirement: Dormers go with their roof
 
-A dormer SHALL belong to its host roof's `roof:<storey>` unit, so it is drawn exactly when its roof
-is. Its parts SHALL keep the wall, roof, glazing and frame colours in every style, and plan style
-SHALL give its walls (including the back wall) and roof the treatment it gives other walls and
-roofs. A drawn dormer's geometry SHALL count towards the camera's framed bounds and its storey's
-roof height; the plan bounds and the plan overlay SHALL NOT change.
+A dormer SHALL belong to its host roof's `roof:<storey>` unit, so its 3D parts are drawn exactly
+when its roof is. Its parts SHALL keep the wall, roof, glazing and frame colours in every style, and
+plan style SHALL give its walls (including the back wall) and roof the treatment it gives other walls
+and roofs. A drawn dormer's geometry SHALL count towards the camera's framed bounds and its storey's
+roof height; the plan bounds SHALL NOT change. The storey's plan floor layer SHALL show the dormer
+indication even while its 3D parts are hidden.
 
 #### Scenario: Hidden with the roof
 
 - **WHEN** a roofed model with a dormer over its topmost storey is shown on that storey's notch
-- **THEN** neither the roof nor the dormer is drawn
+- **THEN** neither the roof nor the dormer's 3D parts is drawn, but the storey's plan floor layer
+  still shows the dormer's opening, front wall and window
 
 #### Scenario: Shown on the Roof notch
 
@@ -34,7 +36,8 @@ roof height; the plan bounds and the plan overlay SHALL NOT change.
 #### Scenario: Plan bounds unchanged
 
 - **WHEN** a dormer is drawn on the Roof notch
-- **THEN** the viewer's plan overlay and plan bounds are the same as without it
+- **THEN** the viewer's plan bounds are the same as without it, and the storey's plan floor layer
+  adds the dormer's opening, front wall and window
 
 ### Requirement: Dormer diff status
 
