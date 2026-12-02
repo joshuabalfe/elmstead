@@ -168,3 +168,110 @@ export function roofTop(storey: Storey): number {
   const planes = (storey.roofs ?? []).flatMap((r) => r.planes);
   return (storey.elevation + Math.max(0, ...planes.map((p) => planeTop(p)))) / 1000;
 }
+
+/**
+ * Read `?storeys=` against the model's storeys: the ids it names that the model has, in the URL's
+ * order, or null (every storey) when it names none or the model is unknown, plus a status-line note
+ * for each id the model lacks.
+ */
+export function parseStoreysParam(
+  raw: string | null,
+  model: { storeys: readonly { id: string }[] } | null,
+): { shown: string[] | null; note: string } {
+  if (!model || !raw) return { shown: null, note: "" };
+  const ids = raw
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const known = ids.filter((id) => model.storeys.some((s) => s.id === id));
+  const unknown = ids.filter((id) => !known.includes(id));
+  return {
+    shown: known.length ? known : null,
+    note: unknown.length ? ` · no storey ${unknown.map((u) => `"${u}"`).join(", ")}, showing all` : "",
+  };
+}
+
+/** The storey selector: a notch per storey, lowest first, and the Roof notch above them for a roofed model. */
+export interface StoreySelector {
+  options: { value: string; text: string }[];
+  /** True for a model with a single notch, where there is nothing to choose. */
+  disabled: boolean;
+  /** The notch the selection reaches, as an index into `options`. */
+  index: number;
+  /** True when the URL asked for a set no single notch describes. */
+  custom: boolean;
+}
+
+/**
+ * What the selector shows for the shown storeys (`shown`, null for all) and whether the Roof notch is
+ * chosen. It points at the highest shown storey, or at the Roof notch when that is chosen with every
+ * storey shown. A list of storeys that is not a floor's prefix, or any list with the Roof notch's
+ * roofs (`?roof=1&storeys=`), reads as custom until a notch is chosen.
+ */
+export function storeySelector(
+  model: { storeys: readonly Storey[] } | null,
+  shown: readonly string[] | null,
+  roofChosen: boolean,
+): StoreySelector {
+  const ordered = model ? storeysLowestFirst(model) : [];
+  const roofs = model !== null && hasRoofs(model);
+  const options = [
+    ...ordered.map((s) => ({ value: s.id, text: s.name })),
+    ...(roofs ? [{ value: ROOF_NOTCH, text: "Roof" }] : []),
+  ];
+  const visible = new Set(shown ?? ordered.map((s) => s.id));
+  const index =
+    roofs && roofChosen && shown === null
+      ? ordered.length
+      : Math.max(
+          ordered.reduce((found, s, i) => (visible.has(s.id) ? i : found), -1),
+          0,
+        );
+  if (options.length < 2) return { options, disabled: true, index, custom: false };
+  const custom = shown !== null && (!isStoreyPrefix(shown, ordered) || (roofs && roofChosen));
+  return { options, disabled: false, index, custom };
+}
+
+/** The elevation (mm) of the lowest shown storey, or of the lowest storey when none is shown. */
+export function lowestShownElevation(
+  model: { storeys: readonly { id: string; elevation: number }[] },
+  isShown: (id: string) => boolean,
+): number {
+  const shown = model.storeys.filter((s) => isShown(s.id));
+  return (shown.length ? shown : model.storeys).reduce((a, b) => (b.elevation < a.elevation ? b : a)).elevation;
+}
+
+/**
+ * What choosing a change in the Changes panel must switch to, so it can be seen: the Roof notch for a
+ * roof change whose roofs are hidden (a roofless model has no such notch, so the change's storey
+ * instead), the change's storey when that is hidden, and nothing when it is already visible.
+ * `roofChange` says whether the change is a roof or one of its parts, from the model that has it.
+ */
+export function notchToReveal(
+  model: { storeys: readonly Storey[] } | null,
+  storey: string,
+  roofChange: boolean,
+  isShown: (id: string) => boolean,
+  roofNotch: boolean,
+): string | undefined {
+  if (roofChange && model && !roofsShown(model, storey, isShown, roofNotch)) {
+    if (hasRoofs(model)) return ROOF_NOTCH;
+    return isShown(storey) ? undefined : storey;
+  }
+  return isShown(storey) ? undefined : storey;
+}
+
+/**
+ * Whether a change id is a roof or one of its parts (a plane or a roof window) in `model`, and the
+ * model ids its picture is tagged with: a roof's planes, or the id itself.
+ */
+export function roofChangeOf(
+  model: { storeys: readonly Storey[] } | null | undefined,
+  id: string,
+): { roofChange: boolean; tags: string[] } {
+  const roof = model?.storeys.flatMap((s) => s.roofs ?? []).find((r) => r.id === id);
+  return {
+    roofChange: roof !== undefined || (!!model && roofPartIds(model).has(id)),
+    tags: roof ? roof.planes.map((p) => p.id) : [id],
+  };
+}
