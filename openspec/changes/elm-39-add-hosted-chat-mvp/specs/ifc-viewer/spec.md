@@ -21,13 +21,13 @@ for an allowed host name.
 
 ### Requirement: Embed mode
 
-With `?embed=1` the viewer SHALL hide its model picker and revision tree and otherwise behave as
+With `?embed=1` the viewer SHALL hide its model picker, keep its revision tree, and otherwise behave as
 without it, taking its starting model and Diff state from the URL.
 
 #### Scenario: Embedded viewer
 
 - **WHEN** the viewer is opened with `?embed=1&model=elmstead@rear-extension&diff=1`
-- **THEN** it shows Diff mode for that revision, with no model picker or revision tree
+- **THEN** it shows Diff mode for that revision, with the revision tree and no model picker
 
 #### Scenario: Not embedded
 

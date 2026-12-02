@@ -33,8 +33,8 @@ that UX, not a production service.
     report (issues by element id, constraint counts, revision constraint edits).
   - The viewer's dev server accepts extra host names from `ELMSTEAD_VIEWER_HOSTS`, so it can be
     reached through a proxy.
-  - The viewer gains an embed mode (`?embed=1`) that hides its own model picker and revision tree
-    when the hosted page drives it.
+  - The viewer gains an embed mode (`?embed=1`) that hides its own model picker when the hosted
+    page drives it, keeping the revision tree.
 
 Out of scope for the MVP: accounts, long-term storage beyond the branch, bring-your-own-key in the
 UI, more than one server, our own agent loop (a later change), and restricting what a model file's

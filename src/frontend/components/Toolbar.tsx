@@ -1,4 +1,5 @@
 import { Button, Divider, HTMLSelect, Icon, Slider, Switch, Tree } from "@blueprintjs/core";
+import { isEmbedded } from "../lib/embed.js";
 import type { IconName, TreeNodeInfo } from "@blueprintjs/core";
 import { useEffect, useState } from "react";
 import type { CSSProperties, HTMLAttributes } from "react";
@@ -179,6 +180,9 @@ function RevisionTree({ state, engine }: { state: ViewerState; engine: ViewerApi
 }
 
 export function Toolbar({ state, engine }: { state: ViewerState; engine: ViewerApi | null }) {
+  // The embedding page chooses the model, so the model picker is hidden (see lib/embed.ts). The
+  // revision tree stays: it switches between that model's revisions.
+  const embedded = isEmbedded();
   const views = state.viewLabels.length ? state.viewLabels : FALLBACK_VIEWS;
   const viewsById = new Map(views.map((item) => [item.view, item]));
   const cameraSnap = (view: CameraView) => {
@@ -212,20 +216,22 @@ export function Toolbar({ state, engine }: { state: ViewerState; engine: ViewerA
 
   return (
     <nav id="bar" aria-label="Viewer controls">
-      <HTMLSelect
-        id="model"
-        fill
-        aria-label="Model"
-        title="Model in out/"
-        value={state.model}
-        onChange={(e) => void engine?.chooseModel(e.target.value)}
-      >
-        {state.models.map((model) => (
-          <option key={model} value={model}>
-            {model}
-          </option>
-        ))}
-      </HTMLSelect>
+      {!embedded && (
+        <HTMLSelect
+          id="model"
+          fill
+          aria-label="Model"
+          title="Model in out/"
+          value={state.model}
+          onChange={(e) => void engine?.chooseModel(e.target.value)}
+        >
+          {state.models.map((model) => (
+            <option key={model} value={model}>
+              {model}
+            </option>
+          ))}
+        </HTMLSelect>
+      )}
       <div className="nav-group">
         <h2 className="nav-label">Model</h2>
         <div className="nav-field">

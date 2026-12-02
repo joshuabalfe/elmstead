@@ -4,6 +4,7 @@ import { Compass } from "./components/Compass.js";
 import { Hints } from "./components/Hints.js";
 import { MeasurementList } from "./components/MeasurementList.js";
 import { Toolbar } from "./components/Toolbar.js";
+import { useEmbedBridge } from "./hooks/useEmbedBridge.js";
 import { useViewerShortcuts } from "./hooks/useViewerShortcuts.js";
 import { IFC_EVENT, type IfcEventPayload } from "./lib/ifc-event.js";
 import { createViewer, type ViewerApi } from "./scene/engine.js";
@@ -18,6 +19,7 @@ export function App({ store }: AppProps) {
   const [engine, setEngine] = useState<ViewerApi | null>(null);
   const container = useRef<HTMLDivElement>(null);
   useViewerShortcuts(engine, state);
+  useEmbedBridge(engine, store, state);
 
   useEffect(() => {
     if (!container.current) return;
