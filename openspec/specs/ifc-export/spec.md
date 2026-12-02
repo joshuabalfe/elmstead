@@ -22,9 +22,9 @@ written from the raw TypeScript export.
 ### Requirement: Spatial structure and units
 
 The file SHALL nest `IfcProject` → `IfcSite` → `IfcBuilding` → `IfcBuildingStorey`. Each storey's
-`Elevation` SHALL be the storey elevation. Walls, slabs, doors, windows, railings and furnishings
-SHALL be contained in their storey, and spaces SHALL be aggregated under it. Units SHALL be mm for
-length, m² for area, m³ for volume and radians for plane angle.
+`Elevation` SHALL be the storey elevation. Walls, slabs, doors, windows, railings, furnishings and
+dormers SHALL be contained in their storey, and spaces SHALL be aggregated under it. Units SHALL be
+mm for length, m² for area, m³ for volume and radians for plane angle.
 
 #### Scenario: Storey contents
 
@@ -41,15 +41,28 @@ length, m² for area, m³ for volume and radians for plane angle.
 - **WHEN** a storey has a furnishing
 - **THEN** its `IfcFurniture` or `IfcSanitaryTerminal` is contained in its `IfcBuildingStorey`
 
+#### Scenario: Storey with a dormer
+
+- **WHEN** a storey has a dormer
+- **THEN** its `IfcBuildingElementProxy` is contained in its `IfcBuildingStorey`, and its parts are
+  aggregated under the proxy
+
 ### Requirement: Element names and tags
 
 Every element's `Tag` SHALL be its model id, and its `Name` SHALL be the model name, falling back to
-the id.
+the id. A dormer's derived parts SHALL carry the dormer's id as `Tag`, and their `Name` SHALL be a
+derived part name such as `dormer-attic front`, so every part names one model element.
 
 #### Scenario: Unnamed wall
 
 - **WHEN** a wall has no `name`
 - **THEN** its `IfcWall` `Name` is the wall id
+
+#### Scenario: Dormer parts
+
+- **WHEN** a dormer has id `dormer-attic`
+- **THEN** its front wall, cheeks, roof and window all have `Tag` `dormer-attic`, and each has its
+  own derived `Name` and GlobalId
 
 ### Requirement: Walls and openings
 
@@ -158,8 +171,9 @@ no height yet. Its `Name` SHALL be the room id and its `LongName` the room name.
 Each door component SHALL be an `IfcDoorType` (`DOOR`, operation `NOTDEFINED`). Each window
 component SHALL be an `IfcWindowType` whose `PartitioningType` follows its glazing grid; its
 instances SHALL carry the same value. A window component's `PredefinedType` SHALL be `SKYLIGHT`
-when it is used by at least one roof window and by no wall window, and `WINDOW` otherwise. Types
-SHALL carry the component name and id, be declared in the project and be linked to their openings.
+when it is used by at least one roof window and by no wall window or dormer window, and `WINDOW`
+otherwise. Types SHALL carry the component name and id, be declared in the project and be linked to
+their openings.
 
 #### Scenario: Shared design
 
@@ -204,6 +218,11 @@ SHALL carry the component name and id, be declared in the project and be linked 
 #### Scenario: Design shared by a wall window
 
 - **WHEN** a window component is used by a roof window and a wall window
+- **THEN** its `IfcWindowType` is `WINDOW`, and the roof window's `IfcWindow` is still `SKYLIGHT`
+
+#### Scenario: Design shared with a dormer window
+
+- **WHEN** a window component is used by a roof window and a dormer window, and by no wall window
 - **THEN** its `IfcWindowType` is `WINDOW`, and the roof window's `IfcWindow` is still `SKYLIGHT`
 
 ### Requirement: Deterministic GlobalIds
@@ -651,3 +670,63 @@ depth along the normal. The frame's outer face SHALL be flush with the plane's t
 - **WHEN** a roof window sits on a 200 mm plane
 - **THEN** its frame's outer face lies in the plane's top surface, 200 mm above the underside
   along the normal
+
+### Requirement: Dormer container and parts
+
+A dormer SHALL be an `IfcBuildingElementProxy` (`USERDEFINED`) contained in its storey, with `Tag`
+its id, its name or id as `Name`, and no body. It SHALL aggregate a front wall and two cheeks
+(`IfcWall`), a dormer roof (`IfcSlab` `ROOF`), and a window (`IfcWindow` `WINDOW`) filling an
+opening in the front wall; it SHALL NOT write a back wall. Each part SHALL carry the dormer's id as
+`Tag` and a derived GlobalId.
+
+#### Scenario: Gabled dormer parts
+
+- **WHEN** a gabled dormer is exported
+- **THEN** its proxy aggregates three `IfcWall`s, one `IfcSlab` `ROOF` and one `IfcWindow`
+  `WINDOW`, with one `IfcRelAggregates`
+
+#### Scenario: Open rear
+
+- **WHEN** a dormer is exported
+- **THEN** it has no back wall; its host opening ends where the dormer roof meets the host plane's
+  top surface
+
+#### Scenario: Shed dormer roof
+
+- **WHEN** a shed dormer is exported
+- **THEN** its dormer roof is one `IfcSlab` `ROOF` whose body is the shed cross-section extruded
+  vertically by `roofThickness / cos(pitch)`, so its front and back faces are plumb
+
+#### Scenario: Window fills its opening
+
+- **WHEN** a dormer window is exported
+- **THEN** an `IfcOpeningElement` voids the front wall, and the `IfcWindow` fills it
+
+#### Scenario: Part GlobalIds
+
+- **WHEN** the same dormer is exported twice
+- **THEN** each part's GlobalId is the same both times, derived from the dormer's id and the part's
+  name
+
+#### Scenario: Dormer colours
+
+- **WHEN** the IFC is opened in any viewer
+- **THEN** the dormer's walls (front, cheeks and back) use the wall colour, its roof the roof
+  colour, and its window the glazing and frame colours, with no new style
+
+### Requirement: Dormer opening in the host roof
+
+Each dormer SHALL cut its host plane with an `IfcOpeningElement` (`OPENING`) that voids the plane's
+`IfcSlab` through an `IfcRelVoidsElement`. The opening SHALL be the `width` × `depth` rectangle in
+the plane's frame from `offsetUpSlope`, square to the slope, and SHALL have no filling. Its
+GlobalId SHALL derive from the dormer's id.
+
+#### Scenario: Host void
+
+- **WHEN** a dormer sits on a roof plane
+- **THEN** an `IfcOpeningElement` voids that plane's `IfcSlab`, and no `IfcRelFillsElement` names it
+
+#### Scenario: Cut square to the slope
+
+- **WHEN** a dormer sits on a 45° plane
+- **THEN** its opening's extrusion direction is the plane frame's Z (the upward normal), not global Z

@@ -139,7 +139,8 @@ An opening point SHALL name a door or window and `start`, `end` or `centre`: the
 wall's start, the far jamb, or half way between. Without a face it SHALL lie on the host wall's
 start–end line; with a face, on that face of the host wall. On the face a window's reveal splays
 to, `start` and `end` SHALL be the splayed jambs, where the reveal meets the face. Naming a roof
-window SHALL fail the constraints file, because roof windows are not constraint points yet.
+window or a dormer SHALL fail the constraints file, because roof windows and dormers are not
+constraint points yet.
 
 #### Scenario: Window jamb on a face
 
@@ -165,6 +166,12 @@ window SHALL fail the constraints file, because roof windows are not constraint 
 
 - **WHEN** a constraint's point names a roof window
 - **THEN** the constraints fail with an error naming the roof window and saying roof windows are not
+  constraint points yet
+
+#### Scenario: Dormer as a point
+
+- **WHEN** a constraint's point names a dormer
+- **THEN** the constraints fail with an error naming the dormer and saying dormers are not
   constraint points yet
 
 ### Requirement: Room corner points
