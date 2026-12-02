@@ -62,9 +62,7 @@ describe("the Roof notch", () => {
     expect(near(await viewOf(ROOFED, shown), tile, 60)).toBeGreaterThan(
       near(await viewOf(BARE, shown), tile, 60) + 2000,
     );
-    for (const hidden of [`${Q}&snapshot=1&roof=0`, `view=top&snapshot=1&style=plan&storeys=storey-attic`]) {
-      expect(samePixels(await viewOf(ROOFED, hidden), await viewOf(BARE, hidden)), hidden).toBe(true);
-    }
+    // That ?roof=0 or ?storeys= leaves it off is roofNotchRequested's, tested in switches.test.ts.
     // ?roof=1 opens on the notch interactively, in either style.
     for (const style of ["plan", "ifc"])
       expect(near(await viewOf(ROOFED, `${Q}&style=${style}&roof=1`), tile, 60), style).toBeGreaterThan(2000);

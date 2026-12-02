@@ -31,7 +31,8 @@ import {
   recolourPlan,
   removedPlan,
 } from "../lib/diff.js";
-import { labelledStoreys, roofsShown } from "../lib/storeys.js";
+import { onUnlessSnapshot } from "../lib/switches.js";
+import { annotationVisibility } from "../lib/storeys.js";
 import { billboard } from "./billboard.js";
 import { constraintLabels } from "./constraints.js";
 import type { SceneContext } from "./context.js";
@@ -70,15 +71,14 @@ type StoreyGroups = [labels: THREE.Group, layers: THREE.Group, constraints: THRE
 
 export function createLabels(ctx: SceneContext): Labels {
   const labels = new THREE.Group();
-  labels.visible = ctx.params.get("labels") === "1" || (!ctx.snapshot && ctx.params.get("labels") !== "0");
+  labels.visible = onUnlessSnapshot(ctx.params, "labels", ctx.snapshot);
   ctx.scene.add(labels);
   /**
    * Furnishing labels, under their own switch: on by default and off in snapshots, like the room
    * labels, but turned on and off by **Show Furniture Labels** and `?furniture=0|1`, not by `labels`.
    */
   const furnishingLabelRoot = new THREE.Group();
-  furnishingLabelRoot.visible =
-    ctx.params.get("furniture") === "1" || (!ctx.snapshot && ctx.params.get("furniture") !== "0");
+  furnishingLabelRoot.visible = onUnlessSnapshot(ctx.params, "furniture", ctx.snapshot);
   ctx.scene.add(furnishingLabelRoot);
   /** Constraint labels and dotted spans, off until the Constraints button or `?constraints=1`. */
   const constraints = new THREE.Group();
@@ -382,17 +382,14 @@ export function createLabels(ctx: SceneContext): Labels {
    * roof is drawn and in first-person mode. The dimension lines and constraints keep the storey rule.
    */
   function updateAnnotationVisibility() {
-    const labelled = labelledStoreys({ storeys }, ctx.isShown);
+    const visibility = annotationVisibility({ storeys }, ctx.isShown, ctx.roofNotch(), ctx.isWalking());
     for (const [id, [labelGroup, , constraintGroup, furnishingGroup]] of storeyLayers) {
-      const visible = labelled.has(id);
-      const roofed = (storeys.find((s) => s.id === id)?.roofs?.length ?? 0) > 0;
-      const covered = roofed && roofsShown({ storeys }, id, ctx.isShown, ctx.roofNotch());
-      const showText = visible && !covered && !ctx.isWalking();
-      labelGroup.visible = visible;
-      constraintGroup.visible = visible;
-      furnishingGroup.visible = showText;
+      const { drawings, text } = visibility.get(id) ?? { drawings: false, text: false };
+      labelGroup.visible = drawings;
+      constraintGroup.visible = drawings;
+      furnishingGroup.visible = text;
       const roomText = roomTextGroups.get(id);
-      if (roomText) roomText.visible = showText;
+      if (roomText) roomText.visible = text;
     }
   }
 
