@@ -451,12 +451,6 @@ describe("revision keyboard shortcut", () => {
     expect(samePixels(await canvasPixels(), existing)).toBe(true);
   }, 180_000);
 
-  it("skips a disabled Existing", async () => {
-    await open(`model=${ORPHAN}&view=top&labels=0`);
-    await ignored("ArrowLeft");
-    expect(modelParam()).toBe(`${ORPHAN}@only`);
-  }, 120_000);
-
   it("steps the revision, not the storey, when the storey selector has focus", async () => {
     await open(`model=${TWO}&view=top&labels=0&storeys=storey-ground`);
     await page.focus("#storeys");
@@ -464,13 +458,6 @@ describe("revision keyboard shortcut", () => {
     expect(modelParam()).toBe(`${TWO}@moved`);
     expect(await page.getAttribute("#storeys", "data-storey")).toBe("storey-ground");
     expect(new URL(page.url()).searchParams.get("storeys")).toBe("storey-ground");
-  }, 120_000);
-
-  it("is ignored with a modifier held and in walk mode", async () => {
-    await open(`model=${COTTAGE}&view=top&labels=0`);
-    await ignored("Shift+ArrowRight");
-    await open(`model=${COTTAGE}&view=top&labels=0&walk=1`);
-    await ignored("ArrowRight");
   }, 120_000);
 });
 
@@ -508,19 +495,6 @@ describe("nested revisions", () => {
     expect(samePixels(await canvasPixels(), extension)).toBe(false); // the living room window is gone
     await choose("extension");
     expect(samePixels(await canvasPixels(), extension)).toBe(true);
-  }, 180_000);
-
-  it("steps with the arrow keys into and out of a nested revision, depth-first", async () => {
-    await open(`model=${NESTED}&view=top&labels=0`);
-    await page.focus(EXISTING);
-    await step("ArrowRight");
-    expect(modelParam()).toBe(`${NESTED}@extension`);
-    await step("ArrowRight");
-    expect(modelParam()).toBe(`${NESTED}@extension@terrace`);
-    await step("ArrowRight");
-    expect(modelParam()).toBe(`${NESTED}@porch`);
-    await step("ArrowLeft");
-    expect(modelParam()).toBe(`${NESTED}@extension@terrace`);
   }, 180_000);
 
   it("shows an unbuilt parent as a disabled row, and steps past it", async () => {

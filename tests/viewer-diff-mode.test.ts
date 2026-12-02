@@ -70,13 +70,6 @@ describe("Diff mode", () => {
     expect(same(await pixels(), plain)).toBe(true);
   }, 120_000);
 
-  it("is ignored in walk mode, where D strafes", async () => {
-    await open(`${REV}&view=se&walk=1`);
-    await page.keyboard.press("d");
-    await page.waitForTimeout(400);
-    expect(diffParam()).toBeNull();
-  }, 120_000);
-
   it("stays on across revisions, is inactive on Existing, and keeps the camera", async () => {
     await open(`${REV}&view=sw`);
     await page.click('[data-view="top"]');

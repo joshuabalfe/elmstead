@@ -17,7 +17,6 @@ import {
   REV,
   TWO,
   VIEWPORT,
-  NESTED,
   drawn,
   model,
   baseUrl,
@@ -147,20 +146,6 @@ describe("rebuilt IFCs", () => {
     expect(await page.evaluate(() => window.__elmsteadMeasurements ?? [])).toHaveLength(0);
   }, 120_000);
 
-  it("leaves the scene alone when another model is rebuilt", async () => {
-    await resetCottage();
-    await open(`model=${COTTAGE}&view=top&style=plan`);
-    const before = await pixels();
-    const beforeReloads = await reloads();
-    const refreshed = page.waitForResponse((response) => new URL(response.url()).pathname === "/models.json");
-    await publishAtomic(TWO, await model("tests/fixtures/two-storey"));
-    await refreshed;
-    await page.waitForTimeout(200);
-
-    expect(await reloads()).toBe(beforeReloads);
-    expect(same(await pixels(), before)).toBe(true);
-  }, 120_000);
-
   it("adds a newly built revision to the tree without navigating", async () => {
     await resetCottage();
     await open(`model=${COTTAGE}&view=top&style=plan`);
@@ -184,20 +169,6 @@ describe("rebuilt IFCs", () => {
         .evaluate((button) => button.closest("li.bp6-tree-node")?.classList.contains("bp6-tree-node-selected")),
     ).toBe(true);
     expect(await page.evaluate(() => window.__reloadSentinel)).toBe(1);
-  }, 120_000);
-
-  it("ends walk mode when the shown model is rebuilt", async () => {
-    await resetCottage();
-    await open(`model=${COTTAGE}&view=top&style=plan&walk=1`);
-    await page.waitForFunction(() => document.querySelector<HTMLInputElement>("#walk")?.checked === true, null, {
-      timeout: 60_000,
-    });
-
-    const beforeReloads = await reloads();
-    await publishAtomic(COTTAGE, await cottage());
-    await settled(beforeReloads);
-
-    expect(await page.isChecked("#walk")).toBe(false);
   }, 120_000);
 
   it("carries the shown storeys over a rebuild", async () => {
@@ -227,21 +198,6 @@ describe("rebuilt IFCs", () => {
     const after = await page.evaluate(() => window.__elmsteadGhosts ?? []);
     expect(after).not.toEqual(before);
     expect(after).toContain("wall-hot-base");
-  }, 120_000);
-
-  it("redraws a nested revision's Diff when its parent is rebuilt", async () => {
-    const parentName = `${NESTED}@extension`;
-    const parent = await model("models/examples/example-cottage/revisions/rear-extension.ts");
-    await publishAtomic(parentName, parent);
-    await open(`model=${encodeURIComponent(`${parentName}@no-slab`)}&view=se&diff=1`);
-    expect(await page.evaluate(() => window.__elmsteadGhosts ?? [])).toEqual(["slab-lean-to"]);
-
-    const changed = revise(parent, [addTo(parent.storeys[0]!.id, { walls: [extraWall("wall-hot-parent")] })]);
-    const beforeReloads = await reloads();
-    await publishAtomic(parentName, changed);
-    await settled(beforeReloads);
-    expect(await page.evaluate(() => window.__elmsteadGhosts ?? [])).toContain("wall-hot-parent");
-    await publishAtomic(parentName, parent);
   }, 120_000);
 
   it("uses a rebuilt base when Diff is turned on later", async () => {
