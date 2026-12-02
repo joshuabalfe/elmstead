@@ -55,22 +55,27 @@ export function sweepHeight(
  * Split a model's items among the storeys that own them. `items` are each item's local id with the
  * key it carries (its Tag, or its Name for a space), `owner` maps an element id to its storey, and
  * items whose key is a roof plane or roof window (`roofParts`) are the storey's roofs, not the storey.
- * Items that name no model element are left out.
+ * Items that name no model element are left out of the storeys. `furnishings` collects every item
+ * whose key is a furnishing (`furnitureIds`), whatever storey it is on, so hiding furniture can find
+ * them apart from the rest.
  */
 export function assignItems(
   items: Iterable<readonly [number, string | undefined]>,
   owner: ReadonlyMap<string, string>,
   roofParts: ReadonlySet<string>,
-): { byStorey: Map<string, number[]>; roofsByStorey: Map<string, number[]> } {
+  furnitureIds: ReadonlySet<string>,
+): { byStorey: Map<string, number[]>; roofsByStorey: Map<string, number[]>; furnishings: Set<number> } {
   const byStorey = new Map<string, number[]>();
   const roofsByStorey = new Map<string, number[]>();
+  const furnishings = new Set<number>();
   for (const [localId, key] of items) {
+    if (key && furnitureIds.has(key)) furnishings.add(localId);
     const storey = key ? owner.get(key) : undefined;
     if (!storey) continue;
     const into = roofParts.has(key!) ? roofsByStorey : byStorey;
     into.set(storey, [...(into.get(storey) ?? []), localId]);
   }
-  return { byStorey, roofsByStorey };
+  return { byStorey, roofsByStorey, furnishings };
 }
 
 /** A unit a retarget must act on: whether the selection now shows it, and whether it is already moving. */

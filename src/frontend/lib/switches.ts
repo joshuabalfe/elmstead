@@ -1,12 +1,17 @@
 /**
- * The viewer's URL switches (`?labels=`, `?furniture=`, `?ids=`, `?measure=`, `?walk=`, `?roof=`),
- * apart from the scene so what each asks for, and what a snapshot ignores, can be tested without a
- * browser.
+ * The viewer's URL switches (`?labels=`, `?furniture=`, `?furnishings=`, `?ids=`, `?measure=`,
+ * `?walk=`, `?roof=`), apart from the scene so what each asks for, and what a snapshot ignores, can
+ * be tested without a browser.
  */
 
 /** A switch that is on by default and off in a snapshot: `=1` turns it on anywhere, `=0` turns it off. */
 export function onUnlessSnapshot(params: URLSearchParams, key: string, snapshot: boolean): boolean {
   return params.get(key) === "1" || (!snapshot && params.get(key) !== "0");
+}
+
+/** A switch that is on by default everywhere, snapshots included: `=0` turns it off. */
+export function onUnlessOff(params: URLSearchParams, key: string): boolean {
+  return params.get(key) !== "0";
 }
 
 /** A switch that is off until the URL asks with `=1`, and that snapshots never honour. */

@@ -84,6 +84,8 @@ export interface ViewerState {
   labels: boolean;
   /** The furnishing labels' own switch, separate from `labels`. */
   furnishingLabels: boolean;
+  /** Whether furnishing geometry is drawn; furnishing labels follow it. */
+  furniture: boolean;
   constraints: boolean;
   ids: boolean;
   measuring: boolean;
@@ -119,6 +121,7 @@ export const initialState: ViewerState = {
   viewLabels: [],
   labels: true,
   furnishingLabels: true,
+  furniture: true,
   constraints: false,
   ids: false,
   measuring: false,

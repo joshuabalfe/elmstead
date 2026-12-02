@@ -57,7 +57,7 @@ export interface Labels {
   planLayers(): THREE.Group;
   constraintLineMaterial(): LineMaterial;
   labelsVisible(): boolean;
-  /** Whether the furnishing labels' own switch is on; **Show Labels** does not change it. */
+  /** Whether the furnishing labels' own switch is on; **Room Labels** does not change it. */
   furnishingLabelsVisible(): boolean;
   constraintsVisible(): boolean;
   setLabelsVisible(on: boolean): void;
@@ -75,7 +75,7 @@ export function createLabels(ctx: SceneContext): Labels {
   ctx.scene.add(labels);
   /**
    * Furnishing labels, under their own switch: on by default and off in snapshots, like the room
-   * labels, but turned on and off by **Show Furniture Labels** and `?furniture=0|1`, not by `labels`.
+   * labels, but turned on and off by **Furniture Labels** and `?furniture=0|1`, not by `labels`.
    */
   const furnishingLabelRoot = new THREE.Group();
   furnishingLabelRoot.visible = onUnlessSnapshot(ctx.params, "furniture", ctx.snapshot);
@@ -262,7 +262,7 @@ export function createLabels(ctx: SceneContext): Labels {
 
   /**
    * Each furnishing's name or kind and size as a camera-facing billboard just above its top, in the
-   * furnishing group the **Show Furniture Labels** switch controls. Records each for the test hook.
+   * furnishing group the **Furniture Labels** switch controls. Records each for the test hook.
    */
   function furnishingLabels(storey: Storey): THREE.Sprite[] {
     const { title, size } = FURNISHING_LABEL;
@@ -379,7 +379,7 @@ export function createLabels(ctx: SceneContext): Labels {
    *
    * The room and furnishing labels are billboards that are not depth-tested, so the roof no longer
    * hides them and a walker would see every room's through the walls: they hide while their storey's
-   * roof is drawn and in first-person mode. The dimension lines and constraints keep the storey rule.
+   * roof is drawn and in first-person mode. The furnishing labels also hide with their furniture. The dimension lines and constraints keep the storey rule.
    */
   function updateAnnotationVisibility() {
     const visibility = annotationVisibility({ storeys }, ctx.isShown, ctx.roofNotch(), ctx.isWalking());
@@ -387,7 +387,8 @@ export function createLabels(ctx: SceneContext): Labels {
       const { drawings, text } = visibility.get(id) ?? { drawings: false, text: false };
       labelGroup.visible = drawings;
       constraintGroup.visible = drawings;
-      furnishingGroup.visible = text;
+      // Furniture hidden takes its labels with it, without changing the label switch's own state.
+      furnishingGroup.visible = text && ctx.viewState().furniture;
       const roomText = roomTextGroups.get(id);
       if (roomText) roomText.visible = text;
     }

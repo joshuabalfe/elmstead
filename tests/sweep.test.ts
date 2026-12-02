@@ -101,6 +101,7 @@ describe("assignItems", () => {
       ],
       owner,
       roofParts,
+      new Set(),
     );
     expect(byStorey.get("ground")).toEqual([1, 2]);
     expect(byStorey.get("first")).toEqual([3]);
@@ -114,9 +115,25 @@ describe("assignItems", () => {
       ],
       owner,
       roofParts,
+      new Set(),
     );
     expect(byStorey.get("ground")).toEqual([1]);
     expect(roofsByStorey.get("ground")).toEqual([2]);
+  });
+
+  it("collects furnishings whatever storey they are on, and keeps them among their storey's items", () => {
+    const { byStorey, furnishings } = assignItems(
+      [
+        [1, "wall-a"],
+        [2, "sofa-a"],
+        [3, "sofa-unowned"],
+      ],
+      new Map([...owner, ["sofa-a", "ground"]]),
+      roofParts,
+      new Set(["sofa-a", "sofa-unowned"]),
+    );
+    expect([...furnishings]).toEqual([2, 3]);
+    expect(byStorey.get("ground")).toEqual([1, 2]);
   });
 
   it("leaves out items that name no model element", () => {
@@ -128,6 +145,7 @@ describe("assignItems", () => {
       ],
       owner,
       roofParts,
+      new Set(),
     );
     expect(byStorey.size + roofsByStorey.size).toBe(0);
   });

@@ -23,6 +23,7 @@ declare global {
     __elmsteadStoreyChanges?: number;
     __elmsteadStoreySweeps?: number;
     __elmsteadViews?: number;
+    __elmsteadViewChanges?: number;
     __elmsteadChooseView?: (view: string) => Promise<void>;
   }
 }
