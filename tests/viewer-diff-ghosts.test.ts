@@ -53,7 +53,7 @@ describe("Removed elements", () => {
   }, 180_000);
 
   it("are left out of measuring, which picks the geometry behind a ghost", async () => {
-    await open(`${REV}&view=se&diff=1&ids=1`);
+    await open(`${REV}&view=se&diff=1&ids=1&storeys=storey-ground`);
     const at = await findHover("removed");
     expect(at, "a pointer position over a ghost").not.toBeNull();
     await page.click("#measure");
@@ -130,7 +130,7 @@ describe("Transparency", () => {
 
 describe("Hover in Diff mode", () => {
   it("adds the status to an added element and names a ghost as removed", async () => {
-    await open(`${REV}&view=se&diff=1&ids=1`);
+    await open(`${REV}&view=se&diff=1&ids=1&storeys=storey-ground`);
     expect(await findHover("added"), "an added element under the pointer").not.toBeNull();
     expect(await findHover("removed"), "a ghost under the pointer").not.toBeNull();
   }, 300_000);

@@ -114,6 +114,8 @@ describe("IFC writer", () => {
         "window-bedroom": "window-type-sash",
         "window-kitchen": "window-type-sash",
         "window-bathroom": "window-type-sash",
+        "dormer-living": "window-type-sash",
+        "dormer-bedroom": "window-type-sash",
       });
       expect(ids(api, id, WebIFC.IFCDOORTYPE).map(tag).sort()).toEqual(["door-type-external", "door-type-internal"]);
       expect(ids(api, id, WebIFC.IFCWINDOWTYPE).map(tag)).toEqual(["window-type-sash"]);
@@ -155,15 +157,15 @@ describe("IFC writer", () => {
 
     expect(await read(model)).toEqual({
       types: [["SINGLE_PANEL", null]],
-      instances: Array(4).fill(["SINGLE_PANEL", null]),
+      instances: Array(6).fill(["SINGLE_PANEL", null]),
     });
     expect(await read(withGlazing([1, 1], [1]))).toEqual({
       types: [["DOUBLE_PANEL_VERTICAL", null]],
-      instances: Array(4).fill(["DOUBLE_PANEL_VERTICAL", null]),
+      instances: Array(6).fill(["DOUBLE_PANEL_VERTICAL", null]),
     });
     expect(await read(withGlazing([1, 2, 1], [1, 1]))).toEqual({
       types: [["USERDEFINED", "3x2 grid"]],
-      instances: Array(4).fill(["USERDEFINED", "3x2 grid"]),
+      instances: Array(6).fill(["USERDEFINED", "3x2 grid"]),
     });
   });
 

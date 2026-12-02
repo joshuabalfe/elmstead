@@ -358,7 +358,10 @@ describe("checkComponents", () => {
   it("accepts openings without a component, and models without components", () => {
     const m = model();
     delete m.components;
-    for (const o of m.storeys[0]!.openings) delete o.componentId;
+    for (const s of m.storeys) {
+      for (const o of s.openings) delete o.componentId;
+      for (const d of s.dormers ?? []) delete d.window.componentId;
+    }
     expect(checkComponents(m)).toEqual([]);
   });
 });

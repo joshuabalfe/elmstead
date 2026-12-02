@@ -24,7 +24,7 @@
 
 - [x] 4.1 Add the dormer writer: the host opening via `roofOpening()`, the `IfcBuildingElementProxy`, the front wall with its window opening and `IfcWindow` `WINDOW`, the two cheeks, the back wall and the dormer roof, aggregated under the proxy, with the derived GlobalIds and the dormer's `Tag` on every part; verify `tests/ifc.test.ts` checks the entities, aggregate, Tags and GlobalIds
 - [x] 4.2 Treat a dormer window's component instance as a wall window in the `IfcWindowType` rule; verify a component shared by a roof window and a dormer window is `WINDOW`
-- [x] 4.3 Verify the IFC with IfcOpenShell as `npm test` does, and by building the fixture with `npm run build`; no validation error may name the dormer
+- [x] 4.3 Verify the IFC with IfcOpenShell as `npm test` does, and by building the example cottage with `npm run build`; no validation error may name the dormer
 
 ## 5. Round-trip
 
@@ -45,7 +45,7 @@
 
 ## 8. Fixture, docs and looking at the output
 
-- [x] 8.1 Add a fixture model with a pitched roof, one shed dormer and one gabled dormer, and a revision that adds a dormer; verify `npm run build` and `npm run render` succeed and the diff lists the added dormer
+- [x] 8.1 Add an attic to the example cottage, with a pitched roof and a matching gabled dormer over each front room; verify `npm run check`, `npm run build` and `npm run render` succeed
 - [x] 8.2 Look at the plan PNG, the 3D PNGs, the dormer's storey alone, plan style, `style=ifc` and the Diff picture with the `inspect-the-rendered-output` skill; verify the front wall, cheeks, back wall, roof and window agree in all three views
 - [x] 8.3 Update `docs/modelling.md` (the dormer value, placement, derived parts including the back wall, the helper), `docs/ifc.md` (the proxy, parts, opening and window type) and `docs/rendering.md` (dormers go with the roof and stay off plans); verify each documented command or value runs as written
 - [x] 8.4 Remove dormers from `docs/ifc-coverage.md`'s "can't express" table and update its "Where to start" list; verify no stale "dormers" line remains

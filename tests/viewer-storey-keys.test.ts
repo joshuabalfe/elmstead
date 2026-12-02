@@ -133,7 +133,10 @@ describe("storey keyboard shortcut", () => {
   }, 120_000);
 
   it("does nothing for a single-storey model, in snapshots and in walk mode", async () => {
-    await publish("test-storey-keys-single", await model("models/examples/example-cottage"));
+    // The cottage now has an attic; drop it so the picker has a single notch.
+    const single = await model("models/examples/example-cottage");
+    single.storeys = [single.storeys[0]!];
+    await publish("test-storey-keys-single", single);
     await viewOf("test-storey-keys-single", "view=top&labels=0&style=plan");
     expect(await page.isDisabled("#storeys")).toBe(true);
     expect(await page.isVisible("#storeys")).toBe(true);

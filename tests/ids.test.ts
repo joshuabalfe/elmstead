@@ -61,6 +61,7 @@ describe("idNodes places", () => {
     expect([...placed].sort()).toEqual([
       "door",
       "door component",
+      "dormer",
       "railing",
       "roof",
       "room",

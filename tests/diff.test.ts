@@ -139,6 +139,8 @@ describe("diffModels: openings follow their wall and component", () => {
       "window-bedroom",
       "window-kitchen",
       "window-bathroom",
+      "dormer-living",
+      "dormer-bedroom",
       "window-type-sash",
     ]);
     expect(d.changed.at(-1)!.kind).toBe("window component");

@@ -67,8 +67,8 @@ No existing type can express a dormer:
 - Diff: a dormer is changed when the roof holding its plane changes, or its window component does.
 - Constraints: dormers are not constraint points yet; naming one is an error.
 - Add a `dormer()` model helper.
-- First use: a fixture model with a shed dormer and a gabled dormer on a pitched roof. Elmstead's
-  attic stays unplaced until the owner's attic plan arrives.
+- First use: the example cottage gains an attic under a gable roof, with a matching gabled dormer
+  over each front room. Elmstead's attic stays unplaced until the owner's attic plan arrives.
 - Regenerate the schema export and update docs and tests. Models without dormers stay
   byte-identical.
 
@@ -118,4 +118,4 @@ capabilities.
   `src/frontend/scene/*` (units, bounds, fly-to).
 - Diff: `src/shared/diff/index.ts` and `src/backend/model/revise.ts`.
 - Authoring: `src/backend/model/helpers.ts`.
-- `schema/building.schema.json` (regenerated), docs, tests, and a dormer fixture.
+- `schema/building.schema.json` (regenerated), docs, tests, and the example cottage's attic.

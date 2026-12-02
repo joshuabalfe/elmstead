@@ -27,6 +27,9 @@ const rect = (x0: number, x1: number, y0: number, y1: number) => [
 /** A cottage with roofs on its ground storey: a gable, a mono-pitch and a flat roof, side by side. */
 export const roofedCottage = (): BuildingModel => {
   const base = BuildingModelSchema.parse(JSON.parse(JSON.stringify(cottage)));
+  // These roof models are one-storey test harnesses: drop the cottage's attic (and its roof and
+  // dormers) so the extra roofs below are the only ones in the model.
+  base.storeys = [base.storeys[0]!];
   const pitch = deg(35);
   base.storeys[0]!.roofs = [
     roof("roof-gable", [

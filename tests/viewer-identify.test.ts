@@ -102,6 +102,8 @@ beforeAll(async () => {
   const cottage = await loadModel("models/examples/example-cottage");
   if (!cottage.ok) throw new Error(cottage.issues.map((i) => i.message).join("\n"));
   cottageModel = cottage.value.model;
+  // These tests identify ground-floor elements from the top view; the attic floor would cover them.
+  cottageModel.storeys = [cottageModel.storeys[0]!];
   const two = await loadModel("tests/fixtures/two-storey");
   if (!two.ok) throw new Error(two.issues.map((i) => i.message).join("\n"));
   twoModel = two.value.model;

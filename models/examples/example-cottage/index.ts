@@ -1,5 +1,5 @@
 /**
- * Example cottage: single storey, 8 m × 6 m overall, south-facing front.
+ * Example cottage: ground floor and attic, 8 m × 6 m overall, south-facing front.
  *
  *   +-----------+------+------------+   north
  *   |  Kitchen  |      |  Bathroom  |
@@ -7,14 +7,19 @@
  *   |  Living   |      |  Bedroom   |
  *   +-----------+------+------------+   south (front door)
  *
+ * Above it, a gable roof rises from the eaves at the floor of one attic room, its ridge running
+ * east–west, with a dormer over the living room and one over the bedroom on the front slope.
+ *
  * Plan origin is the outside south-west corner. x east, y north, mm.
  */
 import {
+  add,
   centredOn,
   defineBuilding,
   deg,
   door,
   doorComponent,
+  dormer,
   face,
   m,
   mid,
@@ -22,6 +27,9 @@ import {
   pt,
   rectRoom,
   rectWalls,
+  roof,
+  roofPlane,
+  sub,
   wall,
   window,
   windowComponent,
@@ -34,6 +42,15 @@ const houseDepth = m(6);
 const extWallT = mm(200);
 const intWallT = mm(100);
 const wallH = m(2.4);
+
+// The attic floor sits one structure thickness above the ground walls' tops, so its slab hangs
+// down onto them. The ridge is provisional: a 2.5 m rise over the 3 m half-depth, about 40°.
+const atticFloorStructure = mm(300);
+const atticElevation = add(wallH, atticFloorStructure);
+const atticRidgeHeight = mm(2500);
+const atticRidgeY = mid(mm(0), houseDepth);
+const atticPitch = deg((Math.atan(atticRidgeHeight / atticRidgeY) * 180) / Math.PI);
+const roofT = mm(200);
 
 const hallWestX = m(3.8); // centreline of the hall's west wall
 const hallEastX = m(5); //   centreline of the hall's east wall
@@ -149,6 +166,77 @@ const openings: Opening[] = [
   window("window-bathroom", ext.east, centredOn(ext.east, yMid(bathroom), windowW), sash, win),
 ];
 
+// ── Attic: a gable roof over the footprint, with two dormers on the front slope ──────────────
+const frontRoof = roofPlane(
+  "roof-attic-front",
+  [pt(mm(0), mm(0)), pt(houseWidth, mm(0)), pt(houseWidth, atticRidgeY), pt(mm(0), atticRidgeY)],
+  {
+    eaves: { start: pt(mm(0), mm(0)), end: pt(houseWidth, mm(0)) },
+    eavesHeight: mm(0),
+    pitch: atticPitch,
+    thickness: roofT,
+  },
+);
+const rearRoof = roofPlane(
+  "roof-attic-rear",
+  [pt(mm(0), atticRidgeY), pt(houseWidth, atticRidgeY), pt(houseWidth, houseDepth), pt(mm(0), houseDepth)],
+  {
+    eaves: { start: pt(houseWidth, houseDepth), end: pt(mm(0), houseDepth) },
+    eavesHeight: mm(0),
+    pitch: atticPitch,
+    thickness: roofT,
+  },
+);
+
+// The gable ends, their tops following the roof's underside from the floor at the eaves to the ridge.
+const atticGable = [
+  { along: mm(0), up: mm(0) },
+  { along: atticRidgeY, up: atticRidgeHeight },
+  { along: houseDepth, up: mm(0) },
+];
+const atticWalls = [
+  wall("wall-attic-west", pt(mm(0), houseDepth), pt(mm(0), mm(0)), {
+    thickness: extWallT,
+    justification: "left",
+    profile: atticGable,
+  }),
+  wall("wall-attic-east", pt(houseWidth, mm(0)), pt(houseWidth, houseDepth), {
+    thickness: extWallT,
+    justification: "left",
+    profile: atticGable,
+  }),
+];
+
+// Matching dormers on the front slope, each centred over a front room. One opening is 1.4 m wide
+// and 1.4 m up the slope; the gable rises 35°, so it stays below the host ridge.
+const dormerSize = {
+  width: mm(1400),
+  depth: mm(1400),
+  frontHeight: mm(1000),
+  wallThickness: mm(100),
+  roofThickness: mm(150),
+};
+const dormerRoof = { kind: "gabled" as const, pitch: deg(35) };
+const dormerWindow = { width: mm(800), height: mm(800), sillHeight: mm(150), component: sash };
+const frontDormer = (id: string, centreX: number, name: string) =>
+  dormer(
+    id,
+    frontRoof,
+    { alongEaves: sub(mm(centreX), mm(700)), upSlope: mm(700) },
+    dormerSize,
+    dormerRoof,
+    dormerWindow,
+    { name },
+  );
+
+// One attic room between the gable walls; the roof meets the floor at its south and north edges.
+const atticRoom = rectRoom("room-attic", "Attic", {
+  west: face(atticWalls[0]!, "east"),
+  east: face(atticWalls[1]!, "west"),
+  south: mm(0),
+  north: houseDepth,
+});
+
 export default defineBuilding({
   project: { id: "project-elmstead", name: "Elmstead" },
   site: { id: "site-default", name: "Default site", frontAngle: deg(180) },
@@ -171,6 +259,28 @@ export default defineBuilding({
         },
       ],
       rooms: [living, hall, kitchen, bedroom, bathroom],
+    },
+    {
+      id: "storey-attic",
+      name: "Attic",
+      elevation: atticElevation,
+      walls: atticWalls,
+      openings: [],
+      slabs: [
+        {
+          id: "slab-attic",
+          name: "Attic floor",
+          outline: [pt(mm(0), mm(0)), pt(houseWidth, mm(0)), pt(houseWidth, houseDepth), pt(mm(0), houseDepth)],
+          thickness: atticFloorStructure,
+          elevationOffset: mm(0),
+        },
+      ],
+      rooms: [atticRoom],
+      roofs: [roof("roof-attic", [frontRoof, rearRoof], { name: "Attic roof" })],
+      dormers: [
+        frontDormer("dormer-living", xMid(living), "Living room dormer"),
+        frontDormer("dormer-bedroom", xMid(bedroom), "Bedroom dormer"),
+      ],
     },
   ],
 });

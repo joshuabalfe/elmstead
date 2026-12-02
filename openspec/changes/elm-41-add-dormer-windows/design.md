@@ -246,7 +246,7 @@ explicit failure a `roof window` node gets: "… dormers are not constraint poin
 - **The back wall is a simplification.** The dormer roof stands above the host roof at the back,
   and a derived back wall closes the space down to the host top. A classic dormer whose roof dies
   into the host roof is out of scope; it would need a non-rectangular opening and clipping. → Say
-  so in the docs, and show the back wall in the fixture's 3D views.
+  so in the docs, and show the back wall in the example cottage's 3D views.
 - **The shed front wall's top is level at `hEave`.** The roof underside rises behind it, leaving a
   small internal wedge above the wall. → `dormerVolume` counts the wall and the roof separately;
   the test asserts the sum, not a single wall-and-roof solid.
@@ -256,7 +256,7 @@ explicit failure a `roof window` node gets: "… dormers are not constraint poin
 - **Shared Tags could confuse a strict IFC consumer.** `Tag` is not required to be unique in IFC4,
   and the parts are one aggregate. → Keep the proxy's and parts' `Name`s distinct, and document it.
 - **The attic's front slope is set back behind a parapet.** A dormer there is the owner's decision
-  later. → This change places no Elmstead dormer; the fixture proves the capability.
+  later. → This change places no Elmstead dormer; the example cottage's attic proves the capability.
 - **The spec's _Fixed set of element types_ scenario used `dormers` as its unsupported-field
   example.** That text is now wrong. → The delta changes the example to `chimneys` in the same
   requirement it edits.
