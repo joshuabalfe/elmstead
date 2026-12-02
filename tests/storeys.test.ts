@@ -9,10 +9,12 @@ import {
   storeysLowestFirst,
   storeyTop,
   roofPartIds,
+  roofTop,
   unitIndex,
   unitShown,
 } from "../src/frontend/lib/storeys.js";
-import { mm, pt, wall } from "../src/backend/model/index.js";
+import { mm, pt, wall, deg, dormer as makeDormer, roofPlane } from "../src/backend/model/index.js";
+import { dormerTop } from "../src/shared/geometry/dormer.js";
 import type { Storey } from "../src/shared/schema/schema.js";
 
 describe("storeysLowestFirst", () => {
@@ -153,6 +155,42 @@ describe("roof units", () => {
     expect([...roofPartIds(withWindow)].sort()).toEqual([...roofPartIds(model), "roof-window-a"].sort());
     const units = unitIndex(withWindow, new Map([["roof-window-a", "ground"]]));
     expect(units.get("roof-window-a")).toBe("roof:ground");
+  });
+
+  it("puts a dormer in its storey's roof unit", () => {
+    const plane = roofPlane(
+      "roof-out-plane",
+      [pt(mm(0), mm(0)), pt(mm(4000), mm(0)), pt(mm(4000), mm(6000)), pt(mm(0), mm(6000))],
+      {
+        eaves: { start: pt(mm(0), mm(6000)), end: pt(mm(0), mm(0)) },
+        eavesHeight: mm(2500),
+        pitch: deg(35),
+        thickness: mm(200),
+      },
+    );
+    const d = makeDormer(
+      "dormer-a",
+      plane,
+      { alongEaves: mm(1200), upSlope: mm(1000) },
+      {
+        width: mm(1500),
+        depth: mm(1500),
+        frontHeight: mm(2500),
+        wallThickness: mm(100),
+        roofThickness: mm(150),
+      },
+      { kind: "shed", pitch: deg(15) },
+      { width: mm(900), height: mm(1000), sillHeight: mm(300) },
+    );
+    const withDormer = {
+      storeys: model.storeys.map((s) =>
+        s.id === "ground" ? { ...s, roofs: [{ id: "roof-out", planes: [plane] }], dormers: [d] } : s,
+      ),
+    } as unknown as { storeys: Storey[] };
+    expect(roofPartIds(withDormer).has("dormer-a")).toBe(true);
+    const units = unitIndex(withDormer, new Map([["dormer-a", "ground"]]));
+    expect(units.get("dormer-a")).toBe("roof:ground");
+    expect(roofTop(withDormer.storeys[0]!)).toBeCloseTo((dormerTop(d, plane) + 0) / 1000, 6);
   });
 
   it("shows a storey's roofs by the roof rule, and a storey by the selection", () => {

@@ -1,6 +1,7 @@
 /** Storey ordering, selection and height, apart from the viewer so they can be tested without a browser. */
 import { furnishingGeometry } from "../../shared/geometry/furnishing.js";
 import { planeTop } from "../../shared/geometry/roof.js";
+import { dormerTop } from "../../shared/geometry/dormer.js";
 import { wallHeight } from "../../shared/geometry/wall.js";
 import { isRoofWindow, isWallOpening } from "../../shared/schema/openings.js";
 import type { Storey } from "../../shared/schema/schema.js";
@@ -96,12 +97,13 @@ export function roofsShown(
  */
 export const roofUnit = (storey: string): string => `roof:${storey}`;
 
-/** The ids that show and hide with their storey's roofs: every roof plane, and every roof window. */
+/** The ids that show and hide with their storey's roofs: every roof plane, roof window and dormer. */
 export function roofPartIds(model: { storeys: readonly Storey[] }): Set<string> {
   return new Set(
     model.storeys.flatMap((s) => [
       ...(s.roofs ?? []).flatMap((r) => r.planes.map((p) => p.id)),
       ...s.openings.filter(isRoofWindow).map((w) => w.id),
+      ...(s.dormers ?? []).map((d) => d.id),
     ]),
   );
 }
@@ -135,8 +137,12 @@ export function labelledStoreys<S extends { id: string; elevation: number }>(
   return new Set(shown.filter((s) => !shown.some((t) => t.elevation > s.elevation)).map((s) => s.id));
 }
 
-/** The height (scene m) a storey's roofs reach, or its floor when it has none. */
+/** The height (scene m) a storey's roofs and dormers reach, or its floor when it has neither. */
 export function roofTop(storey: Storey): number {
   const planes = (storey.roofs ?? []).flatMap((r) => r.planes);
-  return (storey.elevation + Math.max(0, ...planes.map((p) => planeTop(p)))) / 1000;
+  const dormers = (storey.dormers ?? []).flatMap((d) => {
+    const plane = planes.find((p) => p.id === d.roofPlaneId);
+    return plane ? [dormerTop(d, plane)] : [];
+  });
+  return (storey.elevation + Math.max(0, ...planes.map((p) => planeTop(p)), ...dormers)) / 1000;
 }

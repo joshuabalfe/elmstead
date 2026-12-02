@@ -1,5 +1,27 @@
-import type { BuildingModel } from "../../shared/schema/schema.js";
+import type { BuildingModel, WindowComponent } from "../../shared/schema/schema.js";
 import type { Issue } from "./issue.js";
+
+/** Twice the frame and the bars between panes must leave glass across and up. */
+function glassIssues(id: string, width: number, height: number, design: WindowComponent): Issue[] {
+  const issues: Issue[] = [];
+  const frame = 2 * (design.frame?.width ?? 0);
+  for (const [along, length, n] of [
+    ["across", width, design.glazing?.columns.length ?? 1],
+    ["up", height, design.glazing?.rows.length ?? 1],
+  ] as const) {
+    const bars = (n - 1) * (design.glazing?.barWidth ?? 0);
+    if (frame + bars < length) continue;
+    const parts = [frame ? `${frame} mm of frame` : "", bars ? `${bars} mm of bars between ${n} panes` : ""]
+      .filter(Boolean)
+      .join(" and ");
+    issues.push({
+      level: "ERROR",
+      id,
+      message: `${parts} leave no glass ${along}: the window is only ${length} mm ${along === "across" ? "wide" : "high"}`,
+    });
+  }
+  return issues;
+}
 
 /**
  * Door and window components: each opening's componentId names a component of its own kind, a
@@ -45,22 +67,20 @@ export function checkComponents(model: BuildingModel): Issue[] {
       }
       const design = windowDesigns.get(o.componentId);
       if (!design) continue;
-      const frame = 2 * (design.frame?.width ?? 0);
-      for (const [along, length, n] of [
-        ["across", o.width, design.glazing?.columns.length ?? 1],
-        ["up", o.height, design.glazing?.rows.length ?? 1],
-      ] as const) {
-        const bars = (n - 1) * (design.glazing?.barWidth ?? 0);
-        if (frame + bars < length) continue;
-        const parts = [frame ? `${frame} mm of frame` : "", bars ? `${bars} mm of bars between ${n} panes` : ""]
-          .filter(Boolean)
-          .join(" and ");
-        issues.push({
-          level: "ERROR",
-          id: o.id,
-          message: `${parts} leave no glass ${along}: the window is only ${length} mm ${along === "across" ? "wide" : "high"}`,
-        });
+      issues.push(...glassIssues(o.id, o.width, o.height, design));
+    }
+    for (const d of storey.dormers ?? []) {
+      const w = d.window;
+      if (w.componentId === undefined) continue;
+      const id = `${d.id}#window`;
+      if (!windows.has(w.componentId)) {
+        const why = doors.has(w.componentId) ? "is a door component" : "is not in components";
+        issues.push({ level: "ERROR", id, message: `componentId ${w.componentId} ${why}` });
+        continue;
       }
+      const design = windowDesigns.get(w.componentId);
+      if (!design) continue;
+      issues.push(...glassIssues(id, w.width, w.height, design));
     }
   }
   return issues;

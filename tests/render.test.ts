@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { roofedCottage, roofWindowCottage } from "./support/roof.js";
+import { roofedCottage, roofWindowCottage, dormerCottage } from "./support/roof.js";
 import cottage from "../models/examples/example-cottage/index.js";
 import elmstead from "../models/elmstead/index.js";
 import twoStorey from "./fixtures/two-storey/index.js";
@@ -30,6 +30,17 @@ describe("plan renderer", () => {
   it("is deterministic", () => {
     expect(renderPlan(model, storey, { ids: false })).toBe(svg);
     expect(renderPlan(model, storey, { ids: true })).toBe(renderPlan(model, storey, { ids: true }));
+  });
+
+  it("does not draw a dormer, so the plan is unchanged", () => {
+    const plain = roofedCottage();
+    const dormered = dormerCottage();
+    const [p, d] = [plain.storeys[0]!, dormered.storeys[0]!];
+    expect(renderPlan(dormered, d, { ids: false })).toBe(renderPlan(plain, p, { ids: false }));
+    expect(renderPlan(dormered, d, { ids: true })).not.toContain("dormer-gable");
+    for (const render of [renderFloor, renderWallTops, renderPlanAnnotations]) {
+      expect(render(d).svg).toBe(render(p).svg);
+    }
   });
 
   it("fills a ground slab with the ground colour in the plan and the floor overlay", () => {

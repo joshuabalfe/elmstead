@@ -13,12 +13,13 @@ import { ifcGuid } from "../src/backend/ifc/guid.js";
 import { STYLES } from "../src/shared/ifc/styles.js";
 import { railingGeometry } from "../src/shared/geometry/railing.js";
 import { planeVolume, roofWindowCut, verticalDepth } from "../src/shared/geometry/roof.js";
+import { dormerVolume } from "../src/shared/geometry/dormer.js";
 import { ifcGeometry, roundTripChecks } from "../src/backend/ifc/roundtrip.js";
 import { validateIfc } from "../src/backend/ifc/validate.js";
 import { writeIfc } from "../src/backend/ifc/writer.js";
 import { BuildingModelSchema, type BuildingModel } from "../src/shared/schema/schema.js";
 import { splayedCottage } from "./support/reveal.js";
-import { roofedCottage, roofWindowCottage } from "./support/roof.js";
+import { dormerCottage, roofedCottage, roofWindowCottage } from "./support/roof.js";
 
 const model = BuildingModelSchema.parse(JSON.parse(JSON.stringify(cottage)));
 const text = async (m: BuildingModel) => new TextDecoder().decode(await writeIfc(m, { fileName: "t.ifc" }));
@@ -871,6 +872,156 @@ describe("roof windows in IFC", () => {
   });
 });
 
+describe("dormers in IFC", () => {
+  const dormerModel = dormerCottage();
+  const write = (m: BuildingModel) => writeIfc(m, { fileName: "dormers.ifc" });
+  const enumValue = (v: unknown) => (typeof v === "string" ? v : ((v as { value?: string } | null)?.value ?? null));
+  const num = (v: { value?: number } | number) => (typeof v === "number" ? v : v.value!);
+
+  async function open<T>(ifc: Uint8Array, read: (api: WebIFC.IfcAPI, id: number) => T): Promise<T> {
+    const api = new WebIFC.IfcAPI();
+    await api.Init();
+    const id = api.OpenModel(ifc);
+    try {
+      return read(api, id);
+    } finally {
+      api.CloseModel(id);
+    }
+  }
+
+  it("writes a proxy aggregating four walls, a roof slab and a WINDOW, contained in the storey", async () => {
+    const got = await open(await write(dormerModel), (api, id) => {
+      const line = (h: { value: number }) => api.GetLine(id, h.value);
+      const tag = (h: { value: number }) => line(h).Tag?.value as string | undefined;
+      const proxies = ids(api, id, WebIFC.IFCBUILDINGELEMENTPROXY).map((e) => api.GetLine(id, e));
+      const proxy = proxies.find((p) => p.Tag.value === "dormer-gable")!;
+      const aggregate = ids(api, id, WebIFC.IFCRELAGGREGATES)
+        .map((e) => api.GetLine(id, e))
+        .find((a) => a.RelatingObject.value === proxy.expressID)!;
+      const walls = ids(api, id, WebIFC.IFCWALL)
+        .map((e) => api.GetLine(id, e))
+        .filter((w) => w.Tag.value === "dormer-gable");
+      const slabs = ids(api, id, WebIFC.IFCSLAB)
+        .map((e) => api.GetLine(id, e))
+        .filter((s) => s.Tag.value === "dormer-gable" && enumValue(s.PredefinedType) === "ROOF");
+      const windows = ids(api, id, WebIFC.IFCWINDOW)
+        .map((e) => api.GetLine(id, e))
+        .filter((w) => w.Tag.value === "dormer-gable");
+      const contained = ids(api, id, WebIFC.IFCRELCONTAINEDINSPATIALSTRUCTURE)
+        .map((e) => api.GetLine(id, e))
+        .flatMap((r) => r.RelatedElements.map(tag));
+      return {
+        proxy: proxy !== undefined,
+        parts: aggregate.RelatedObjects.map(tag),
+        walls: walls.length,
+        roofSlabs: slabs.length,
+        windows: windows.length,
+        type: enumValue(windows[0]!.PredefinedType),
+        size: [num(windows[0]!.OverallWidth), num(windows[0]!.OverallHeight)],
+        contained: contained.includes("dormer-gable"),
+      };
+    });
+    expect(got).toMatchObject({
+      proxy: true,
+      walls: 4,
+      roofSlabs: 1,
+      windows: 1,
+      type: "WINDOW",
+      size: [900, 1000],
+      contained: true,
+    });
+    expect(got.parts.filter((t: string | undefined) => t === "dormer-gable")).toHaveLength(6);
+  });
+
+  it("voids the host plane with no filling, and fills the front wall's opening with the window", async () => {
+    const got = await open(await write(dormerModel), (api, id) => {
+      const line = (h: { value: number }) => api.GetLine(id, h.value);
+      const tag = (h: { value: number }) => line(h).Tag?.value as string | undefined;
+      const voids = ids(api, id, WebIFC.IFCRELVOIDSELEMENT).map((e) => api.GetLine(id, e));
+      const fills = ids(api, id, WebIFC.IFCRELFILLSELEMENT).map((e) => api.GetLine(id, e));
+      const slab = ids(api, id, WebIFC.IFCSLAB)
+        .map((e) => api.GetLine(id, e))
+        .find((s) => s.Tag.value === "roof-gable-rear")!;
+      const wall = ids(api, id, WebIFC.IFCWALL)
+        .map((e) => api.GetLine(id, e))
+        .find((w) => w.Name.value === "dormer-gable front")!;
+      const hostVoid = voids.find((v) => v.RelatingBuildingElement.value === slab.expressID)!;
+      const wallVoid = voids.find((v) => v.RelatingBuildingElement.value === wall.expressID)!;
+      return {
+        hostOpening: line(hostVoid.RelatedOpeningElement).Name.value,
+        hostFilled: fills.some((f) => f.RelatingOpeningElement.value === hostVoid.RelatedOpeningElement.value),
+        wallOpening: line(wallVoid.RelatedOpeningElement).Name.value,
+        wallFilled: tag(
+          fills.find((f) => f.RelatingOpeningElement.value === wallVoid.RelatedOpeningElement.value)!
+            .RelatedBuildingElement,
+        ),
+      };
+    });
+    expect(got).toEqual({
+      hostOpening: "dormer-gable opening",
+      hostFilled: false,
+      wallOpening: "dormer-gable window opening",
+      wallFilled: "dormer-gable",
+    });
+  });
+
+  it("derives every GlobalId from the dormer's id", async () => {
+    const ifc = await text(dormerModel);
+    for (const key of [
+      "dormer-gable",
+      "dormer-gable#opening",
+      "dormer-gable#voids",
+      "dormer-gable#front",
+      "dormer-gable#cheek-start",
+      "dormer-gable#cheek-end",
+      "dormer-gable#back",
+      "dormer-gable#roof",
+      "dormer-gable#window",
+      "dormer-gable#window#opening",
+      "dormer-gable#window#voids",
+      "dormer-gable#window#fills",
+      "dormer-gable#aggregates",
+    ])
+      expect(globalIds(ifc)).toContain(ifcGuid(key));
+  });
+
+  it("writes a component used only by a dormer window as WINDOW", async () => {
+    const m = structuredClone(dormerModel);
+    m.components!.windows.push({ id: "window-type-casement", name: "Casement", frame: { width: mm(60) } });
+    m.storeys[0]!.dormers![0]!.window.componentId = "window-type-casement";
+    const typeOf = await open(await write(m), (api, id) =>
+      enumValue(
+        ids(api, id, WebIFC.IFCWINDOWTYPE)
+          .map((e) => api.GetLine(id, e))
+          .find((t) => t.Tag.value === "window-type-casement")!.PredefinedType,
+      ),
+    );
+    expect(typeOf).toBe("WINDOW");
+  });
+
+  it("round-trips: the plane loses the dormer's cut and the parts add up as COMPOUND", async () => {
+    const ifc = await write(dormerModel);
+    expect(await roundTripChecks(dormerModel, ifc)).toEqual([]);
+    const geom = await ifcGeometry(ifc);
+    const d = dormerModel.storeys[0]!.dormers![0]!;
+    const plane = dormerModel.storeys[0]!.roofs![0]!.planes[1]!;
+    expect(geom.get(plane.id)!.volume / 1e9).toBeCloseTo(
+      (planeVolume(plane) - d.width * d.depth * plane.thickness) / 1e9,
+      6,
+    );
+    expect(geom.get(d.id)!.volume / 1e9).toBeCloseTo(dormerVolume(d, plane) / 1e9, 6);
+    expect(geom.get(d.id)!.ifcType).toBe("COMPOUND");
+    expect(geom.get(d.id)!.parts).toBe(6);
+  });
+
+  it("reports a dormer whose IFC parts do not match the model", async () => {
+    const ifc = await write(dormerModel);
+    const thick = structuredClone(dormerModel);
+    thick.storeys[0]!.dormers![0]!.roofThickness = mm(thick.storeys[0]!.dormers![0]!.roofThickness + 20);
+    expect((await roundTripChecks(thick, ifc)).map((i) => i.id)).toContain("dormer-gable");
+  });
+});
+
 describe("IfcOpenShell validator", () => {
   const dir = mkdtempSync(join(tmpdir(), "elmstead-"));
 
@@ -893,6 +1044,14 @@ describe("IfcOpenShell validator", () => {
   it("passes roof windows (a cut through a roof plane, filled by a SKYLIGHT window) with no errors or warnings", async () => {
     const path = join(dir, "roof-windows.ifc");
     writeFileSync(path, await writeIfc(roofWindowCottage(), { fileName: "roof-windows.ifc" }));
+    const v = await validateIfc(path);
+    expect(v.issues).toEqual([]);
+    expect([v.errors, v.warnings]).toEqual([0, 0]);
+  }, 60_000);
+
+  it("passes dormers (a proxy of walls, a roof slab and a window) with no errors or warnings", async () => {
+    const path = join(dir, "dormers.ifc");
+    writeFileSync(path, await writeIfc(dormerCottage(), { fileName: "dormers.ifc" }));
     const v = await validateIfc(path);
     expect(v.issues).toEqual([]);
     expect([v.errors, v.warnings]).toEqual([0, 0]);

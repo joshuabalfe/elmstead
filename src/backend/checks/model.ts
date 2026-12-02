@@ -1,4 +1,5 @@
 import { openingExtent } from "../../shared/geometry/opening.js";
+import { dormerHeights, dormerOpeningRect } from "../../shared/geometry/dormer.js";
 import {
   centroid,
   convexOverlap,
@@ -166,6 +167,11 @@ export function checkRoofWindows(model: BuildingModel): Issue[] {
           });
       }
     }
+    for (const d of storey.dormers ?? []) {
+      const plane = planes.get(d.roofPlaneId);
+      if (!plane || eavesLength(plane) === 0) continue;
+      placed.push({ id: d.id, plane: plane.id, rect: dormerOpeningRect(d) });
+    }
     for (let i = 0; i < placed.length; i++)
       for (let j = i + 1; j < placed.length; j++) {
         const [a, b] = [placed[i]!, placed[j]!];
@@ -173,6 +179,72 @@ export function checkRoofWindows(model: BuildingModel): Issue[] {
         issues.push({ level: "ERROR", id: a.id, message: `overlaps ${b.id} on ${a.plane}` });
         issues.push({ level: "ERROR", id: b.id, message: `overlaps ${a.id} on ${a.plane}` });
       }
+  }
+  return issues;
+}
+
+/**
+ * Dormers sit on a roof plane on their own storey, their opening fits at both faces, their back
+ * wall stands at or above the host top, their front and back walls leave room for the cheeks, and
+ * their window fits the front wall. Dormer openings join roof windows in the overlap check.
+ */
+export function checkDormers(model: BuildingModel): Issue[] {
+  const issues: Issue[] = [];
+  const tolerance = 1e-6;
+  for (const storey of model.storeys) {
+    const planes = new Map((storey.roofs ?? []).flatMap((r) => r.planes).map((p) => [p.id, p]));
+    for (const d of storey.dormers ?? []) {
+      const plane = planes.get(d.roofPlaneId);
+      if (!plane) {
+        issues.push({
+          level: "ERROR",
+          id: d.id,
+          message: `roofPlaneId ${d.roofPlaneId} is not a roof plane on this storey`,
+        });
+        continue;
+      }
+      if (eavesLength(plane) === 0) continue; // reported by checkRoofs
+      const rect = dormerOpeningRect(d);
+      for (const [face, outline] of [
+        ["underside", profileOutline(plane)],
+        ["top surface", topProfileOutline(plane)],
+      ] as const) {
+        const out = rectOutside(rect, outline, tolerance);
+        if (out > tolerance)
+          issues.push({
+            level: "ERROR",
+            id: d.id,
+            message: `leaves its plane's ${face} by ${Math.round(out)} mm`,
+          });
+      }
+      const h = dormerHeights(d, plane);
+      const lowestBack = d.roof.kind === "shed" ? h.hBack : h.hEave;
+      const below = h.hHostBack - lowestBack;
+      if (below > tolerance)
+        issues.push({
+          level: "ERROR",
+          id: d.id,
+          message: `its back wall would be ${Math.round(below)} mm below the host roof`,
+        });
+      if (h.planDepth - 2 * d.wallThickness <= tolerance)
+        issues.push({
+          level: "ERROR",
+          id: d.id,
+          message: "its depth leaves no room between its walls",
+        });
+      if (d.window.width - (d.width - 2 * d.wallThickness) > tolerance)
+        issues.push({
+          level: "ERROR",
+          id: d.id,
+          message: "its window is wider than its front wall",
+        });
+      if (d.window.sillHeight + d.window.height - d.frontHeight > tolerance)
+        issues.push({
+          level: "ERROR",
+          id: d.id,
+          message: "its window is taller than its front wall",
+        });
+    }
   }
   return issues;
 }
@@ -470,6 +542,7 @@ export const checkModel = (model: BuildingModel): Issue[] => [
   ...checkFurnishings(model),
   ...checkRoofs(model),
   ...checkRoofWindows(model),
+  ...checkDormers(model),
   ...checkOpenings(model),
   ...checkOutlines(model),
   ...checkStairs(model),

@@ -310,6 +310,60 @@ export const RoofSchema = z
   })
   .meta({ id: "Roof" });
 
+/**
+ * A dormer's roof: one plane rising to the back (`shed`), or two planes meeting at a ridge
+ * (`gabled`). `pitch` is degrees above horizontal, with 0 <= pitch < 90.
+ */
+export const DormerRoofSchema = z
+  .discriminatedUnion("kind", [
+    z.strictObject({ kind: z.literal("shed"), pitch: degFrom(0, 90) }),
+    z.strictObject({ kind: z.literal("gabled"), pitch: degFrom(0, 90) }),
+  ])
+  .meta({ id: "DormerRoof" });
+
+/** A dormer's window: centred across its front wall, with the sill measured from the wall's base. */
+export const DormerWindowSchema = z
+  .strictObject({
+    /** The window component (in `components.windows`) this window is one of. */
+    componentId: IdSchema.optional(),
+    width: PositiveMmSchema,
+    height: PositiveMmSchema,
+    sillHeight: NonNegativeMmSchema,
+  })
+  .meta({ id: "DormerWindow" });
+
+/**
+ * A dormer: a projecting structure on a sloping roof plane with a vertical front wall and a window,
+ * two cheeks, a back wall and its own roof. It is placed in its host plane's frame
+ * (src/shared/geometry/dormer.ts): `offsetAlongEaves` from the eaves line's `start`, `offsetUpSlope`
+ * up the slope to the front wall's outer face on the plane's top surface, then `width` across the
+ * eaves and `depth` on the slope to the back wall. Every height and part is derived, never stored.
+ */
+export const DormerSchema = z
+  .strictObject({
+    id: IdSchema,
+    name: z.string().optional(),
+    /** The roof plane (an id in a roof's `planes` on this storey) the dormer sits on. */
+    roofPlaneId: IdSchema,
+    /** From the eaves line's `start`, along the eaves, to the front wall's outer face. */
+    offsetAlongEaves: NonNegativeMmSchema,
+    /** Up the slope, measured on it, to the front wall's outer face. */
+    offsetUpSlope: NonNegativeMmSchema,
+    /** Outside width across the eaves, cheek outer faces. */
+    width: PositiveMmSchema,
+    /** The opening's depth measured on the slope, from the front wall to the back wall. */
+    depth: PositiveMmSchema,
+    /** The front eave above the host plane's top surface at the front face. */
+    frontHeight: PositiveMmSchema,
+    /** The front, back and cheek walls' horizontal plan thickness. */
+    wallThickness: PositiveMmSchema,
+    /** The dormer roof's thickness, square to its slope. */
+    roofThickness: PositiveMmSchema,
+    roof: DormerRoofSchema,
+    window: DormerWindowSchema,
+  })
+  .meta({ id: "Dormer" });
+
 export const StoreySchema = z
   .strictObject({
     id: IdSchema,
@@ -328,6 +382,8 @@ export const StoreySchema = z
     furnishings: z.array(FurnishingSchema).optional(),
     /** Roofs over this storey, their heights relative to its floor. */
     roofs: z.array(RoofSchema).optional(),
+    /** Dormers projecting from this storey's roof planes. */
+    dormers: z.array(DormerSchema).optional(),
   })
   .meta({ id: "Storey" });
 
@@ -434,6 +490,9 @@ export type FurnishingKind = (typeof FURNISHING_KINDS)[number];
 export type Furnishing = z.infer<typeof FurnishingSchema>;
 export type RoofPlane = z.infer<typeof RoofPlaneSchema>;
 export type Roof = z.infer<typeof RoofSchema>;
+export type DormerRoof = z.infer<typeof DormerRoofSchema>;
+export type DormerWindow = z.infer<typeof DormerWindowSchema>;
+export type Dormer = z.infer<typeof DormerSchema>;
 export type Storey = z.infer<typeof StoreySchema>;
 export type Site = z.infer<typeof SiteSchema>;
 export type BuildingModel = z.infer<typeof BuildingModelSchema>;

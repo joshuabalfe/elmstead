@@ -134,6 +134,34 @@ describe("idNodes places", () => {
       true,
     ]);
   });
+  it("walks a dormer as one element, with a place, and no derived parts", () => {
+    const m = model(twoStorey);
+    const first = m.storeys[1]!;
+    first.dormers = BuildingModelSchema.shape.storeys.element.shape.dormers.parse([
+      {
+        id: "dormer-a",
+        roofPlaneId: "roof-plane-front",
+        offsetAlongEaves: 1000,
+        offsetUpSlope: 500,
+        width: 1500,
+        depth: 1600,
+        frontHeight: 1200,
+        wallThickness: 100,
+        roofThickness: 150,
+        roof: { kind: "shed", pitch: 15 },
+        window: { width: 900, height: 1000, sillHeight: 300 },
+      },
+    ]);
+    const node = idNodes(m).find((n) => n.element.id === "dormer-a")!;
+    expect([node.kind, "storey" in node ? node.storey : "-", "place" in node]).toEqual([
+      "dormer",
+      "storey-first",
+      true,
+    ]);
+    if (!("place" in node) || !("storey" in node.place)) throw new Error("dormer has no storey place");
+    expect(node.place.collection).toBe("dormers");
+    expect(idNodes(m).some((n) => n.element.id === "dormer-a#front")).toBe(false);
+  });
 });
 
 describe("furnishings in the id walk", () => {

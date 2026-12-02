@@ -40,7 +40,6 @@ written. Most of this needs little or no schema change.
 
 | Missing                                                                     | Notes                                                                                                               |
 | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Dormers (walls and a roof round a hole in a roof plane)                     | The next roof change (ELM-33), reusing the roof-plane opening roof windows cut                                      |
 | `IfcCovering` (ceilings, floor finishes, cladding)                          |                                                                                                                     |
 | `IfcColumn`, `IfcBeam`, `IfcMember`                                         |                                                                                                                     |
 | `IfcRamp`, `IfcCurtainWall`, `IfcFooting`, `IfcChimney`, `IfcShadingDevice` |                                                                                                                     |
@@ -87,7 +86,7 @@ This order is a judgement, not a decision. The first three keep the schema small
 2. **Room height, and `IfcRelSpaceBoundary`.** It turns rooms into volumes.
 3. **Site location.** `northAngle` is already written; a place on Earth is the rest.
 4. **Holes in slabs.** The first thing a real two-storey model is likely to need (a stairwell).
-5. **Dormers and ceilings.** Roofs (ELM-31) and roof windows (ELM-32) are done; dormers reuse their
-   roof-plane opening.
+5. **Ceilings.** Roofs (ELM-31), roof windows (ELM-32) and dormers (ELM-41) are done; ceilings
+   remain.
 
 Types for walls and slabs, `IfcMappedItem`, IDS and IFC4.3 are worth doing, later.

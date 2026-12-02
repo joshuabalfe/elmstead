@@ -4,7 +4,17 @@
  * frame the walls alone.
  */
 import cottage from "../../models/examples/example-cottage/index.js";
-import { deg, mm, pt, roof, roofPlane, roofWindow, windowComponent, type Mm } from "../../src/backend/model/index.js";
+import {
+  deg,
+  dormer,
+  mm,
+  pt,
+  roof,
+  roofPlane,
+  roofWindow,
+  windowComponent,
+  type Mm,
+} from "../../src/backend/model/index.js";
 import { BuildingModelSchema, type BuildingModel } from "../../src/shared/schema/schema.js";
 
 const rect = (x0: number, x1: number, y0: number, y1: number) => [
@@ -103,5 +113,28 @@ export const roofWindowCottage = (): BuildingModel => {
       height: mm(900),
     }),
   );
+  return m;
+};
+
+/** `roofedCottage` with a shed dormer on the gable's rear plane. */
+export const dormerCottage = (): BuildingModel => {
+  const m = roofedCottage();
+  const gable = m.storeys[0]!.roofs![0]!;
+  m.storeys[0]!.dormers = [
+    dormer(
+      "dormer-gable",
+      gable.planes[1]!,
+      { alongEaves: mm(1200), upSlope: mm(1000) },
+      {
+        width: mm(1500),
+        depth: mm(1500),
+        frontHeight: mm(1400),
+        wallThickness: mm(100),
+        roofThickness: mm(150),
+      },
+      { kind: "shed", pitch: deg(15) },
+      { width: mm(900), height: mm(1000), sillHeight: mm(300) },
+    ),
+  ];
   return m;
 };

@@ -54,7 +54,7 @@ Every element is an SVG group with `class` (`wall`, `door`, `window`, `room`, `r
 model id, so the SVG can be inspected or queried. A stair's flights, landings and winders are groups
 nested inside the stair's.
 
-Roofs and roof windows are not drawn: they lie above the cut, so a storey's plan is the same with
+Roofs, roof windows and dormers are not drawn: they lie above the cut, so a storey's plan is the same with
 or without its roof. Furnishings, railings and stairs are drawn by `renderPlan` alone. `renderFloor`, `renderWallTops` and
 `renderPlanAnnotations`, which the viewer composites into its plan-style overlay, draw none of them,
 and their drawing extent stays clear of outlying furnishings and railings, while the plan sheet's
@@ -183,8 +183,10 @@ routes.
   whether or not it is drawn, so choosing the notch never moves the camera. The viewer opens on the
   topmost storey interactively and on the Roof notch in a snapshot without `?storeys=`; `?roof=0|1`
   overrides either. In Diff mode a roof's status colours its planes, and a removed roof's planes are
-  drawn as ghosts. Roof windows belong to their roof's unit (`roofPartIds`), so they show and hide
-  with it; they keep the window colours and carry their own Diff status.
+  drawn as ghosts. Roof windows and dormers belong to their roof's unit (`roofPartIds`), so they show
+  and hide with it; they keep their window, wall and roof colours and carry their own Diff status. A
+  dormer's walls and roof get the plan style's usual wall and roof treatment, and its top counts
+  towards the roof framing.
 - Hover identification: the **Show IDs on Hover** switch or `?ids=1` (off by default, ignored in snapshots)
   shows a constraint-style haloed label at the hovered point with the model id and name of the
   element under it, drawn above everything like the measurement readout. `src/frontend/scene/identify.ts` maps each fragments item's `Tag`/`Name`/`LongName` to

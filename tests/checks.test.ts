@@ -5,6 +5,7 @@ import { z } from "zod";
 import { checkComponents } from "../src/backend/checks/components.js";
 import { schemaIssue } from "../src/backend/checks/issue.js";
 import {
+  checkDormers,
   checkFurnishings,
   checkIds,
   checkModel,
@@ -18,6 +19,7 @@ import {
 import { wallHeight, wallLength } from "../src/shared/geometry/wall.js";
 import {
   deg,
+  dormer as makeDormer,
   m as metres,
   mm,
   pt,
@@ -26,6 +28,7 @@ import {
   roofWindow,
   wall as makeWall,
   window as makeWindow,
+  type Dormer,
   type Reveal,
 } from "../src/backend/model/index.js";
 import { BuildingModelSchema, type BuildingModel } from "../src/shared/schema/schema.js";
@@ -176,6 +179,158 @@ describe("checkRoofWindows", () => {
         message: "200 mm of frame leave no glass up: the window is only 150 mm high",
       },
     ]);
+  });
+});
+
+describe("checkDormers", () => {
+  /** The same 45° plane as the roof-window tests, rising to +y from eaves along x. */
+  const slope = roofPlane(
+    "roof-plane-slope",
+    [pt(mm(0), mm(0)), pt(mm(4000), mm(0)), pt(mm(4000), mm(3000)), pt(mm(0), mm(3000))],
+    {
+      eaves: { start: pt(mm(0), mm(0)), end: pt(mm(4000), mm(0)) },
+      eavesHeight: mm(2400),
+      pitch: deg(45),
+      thickness: mm(200),
+    },
+  );
+  const at = (alongEaves: number, upSlope: number) => ({ alongEaves: mm(alongEaves), upSlope: mm(upSlope) });
+  const size = {
+    width: mm(1500),
+    depth: mm(1500),
+    frontHeight: mm(1400),
+    wallThickness: mm(100),
+    roofThickness: mm(150),
+  };
+  const win = { width: mm(900), height: mm(1000), sillHeight: mm(300) };
+  const make = (over: Partial<Dormer> = {}, id = "dormer-a"): Dormer => ({
+    ...makeDormer(id, slope, at(1000, 1000), size, { kind: "shed", pitch: deg(15) }, win),
+    ...over,
+  });
+  const withDormers = (...dormers: Dormer[]) => {
+    const m = model();
+    m.storeys[0]!.roofs = [makeRoof("roof-a", [slope])];
+    m.storeys[0]!.dormers = dormers;
+    return m;
+  };
+
+  it("accepts a dormer well inside its plane", () => {
+    expect(checkDormers(withDormers(make()))).toEqual([]);
+  });
+
+  it("reports a plane that is not on the dormer's storey, or a roof's own id", () => {
+    expect(checkDormers(withDormers(make({ roofPlaneId: "roof-plane-other" })))).toEqual([
+      {
+        level: "ERROR",
+        id: "dormer-a",
+        message: "roofPlaneId roof-plane-other is not a roof plane on this storey",
+      },
+    ]);
+    expect(checkDormers(withDormers(make({ roofPlaneId: "roof-a" }))).map((i) => i.message)).toEqual([
+      "roofPlaneId roof-a is not a roof plane on this storey",
+    ]);
+  });
+
+  it("reports an opening that leaves the plane at the underside or the top surface", () => {
+    expect(checkDormers(withDormers(make({ offsetUpSlope: mm(3500) }))).map((i) => i.message)).toContain(
+      "leaves its plane's underside by 757 mm",
+    );
+    expect(checkDormers(withDormers(make({ offsetUpSlope: mm(20) }))).map((i) => i.message)).toContain(
+      "leaves its plane's top surface by 180 mm",
+    );
+  });
+
+  it("reports a roof whose lowest back edge is below the host roof", () => {
+    const low = make({
+      frontHeight: mm(500),
+      roof: { kind: "shed", pitch: deg(0) },
+      window: { width: mm(500), height: mm(200), sillHeight: mm(100) },
+    });
+    expect(checkDormers(withDormers(low)).map((i) => i.message)).toContain(
+      "its back wall would be 561 mm below the host roof",
+    );
+    const gable = make({
+      frontHeight: mm(500),
+      roof: { kind: "gabled", pitch: deg(40) },
+      window: { width: mm(500), height: mm(200), sillHeight: mm(100) },
+    });
+    expect(checkDormers(withDormers(gable)).map((i) => i.message)).toContain(
+      "its back wall would be 561 mm below the host roof",
+    );
+  });
+
+  it("accepts a gable whose eave just meets the host roof", () => {
+    const meets = make({
+      frontHeight: mm(1061),
+      roof: { kind: "gabled", pitch: deg(40) },
+      window: { width: mm(500), height: mm(200), sillHeight: mm(100) },
+    });
+    expect(checkDormers(withDormers(meets))).toEqual([]);
+  });
+
+  it("reports a dormer too shallow for its two walls", () => {
+    const shallow = make({
+      depth: mm(100),
+      wallThickness: mm(200),
+      window: { width: mm(200), height: mm(200), sillHeight: mm(100) },
+    });
+    expect(checkDormers(withDormers(shallow)).map((i) => i.message)).toContain(
+      "its depth leaves no room between its walls",
+    );
+  });
+
+  it("reports a window too wide or too tall for its front wall", () => {
+    expect(
+      checkDormers(withDormers(make({ window: { width: mm(1400), height: mm(1000), sillHeight: mm(300) } }))).map(
+        (i) => i.message,
+      ),
+    ).toContain("its window is wider than its front wall");
+    expect(
+      checkDormers(withDormers(make({ window: { width: mm(900), height: mm(1200), sillHeight: mm(300) } }))).map(
+        (i) => i.message,
+      ),
+    ).toContain("its window is taller than its front wall");
+  });
+
+  it("checks a dormer window's design like a window's", () => {
+    const door = withDormers(
+      make({
+        window: { width: mm(900), height: mm(1000), sillHeight: mm(300), componentId: "door-type-external" },
+      }),
+    );
+    expect(checkComponents(door)).toEqual([
+      { level: "ERROR", id: "dormer-a#window", message: "componentId door-type-external is a door component" },
+    ]);
+    const heavy = withDormers(
+      make({ window: { width: mm(150), height: mm(1000), sillHeight: mm(300), componentId: "frame-100" } }),
+    );
+    heavy.components!.windows.push({ id: "frame-100", name: "Heavy frame", frame: { width: mm(100) } });
+    expect(checkComponents(heavy).map((i) => i.message)).toContain(
+      "200 mm of frame leave no glass across: the window is only 150 mm wide",
+    );
+  });
+
+  it("reports a dormer and a roof window that overlap on one plane", () => {
+    const m = withDormers(make());
+    m.storeys[0]!.openings.push(
+      roofWindow("roof-window-a", slope, at(1000, 1000), undefined, { width: mm(900), height: mm(900) }),
+    );
+    expect(
+      checkModel(m)
+        .map((i) => i.message)
+        .sort(),
+    ).toEqual(["overlaps dormer-a on roof-plane-slope", "overlaps roof-window-a on roof-plane-slope"]);
+  });
+
+  it("reports two dormers that overlap, but not two that meet", () => {
+    const touching = withDormers(make(), make({ offsetAlongEaves: mm(2500) }, "dormer-b"));
+    expect(checkModel(touching)).toEqual([]);
+    const overlapping = withDormers(make(), make({ offsetAlongEaves: mm(2400) }, "dormer-b"));
+    expect(
+      checkModel(overlapping)
+        .map((i) => i.message)
+        .sort(),
+    ).toEqual(["overlaps dormer-a on roof-plane-slope", "overlaps dormer-b on roof-plane-slope"]);
   });
 });
 

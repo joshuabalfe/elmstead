@@ -12,6 +12,7 @@ import type {
   BuildingModel,
   Door,
   DoorComponent,
+  Dormer,
   Furnishing,
   Railing,
   Roof,
@@ -73,7 +74,8 @@ export type IdNode =
   | (OnStorey<"railing", Railing> & Placed)
   | (OnStorey<"furnishing", Furnishing> & Placed)
   | (OnStorey<"roof", Roof> & Placed)
-  | OnStorey<"roof plane", RoofPlane>;
+  | OnStorey<"roof plane", RoofPlane>
+  | (OnStorey<"dormer", Dormer> & Placed);
 
 /** The kinds of node that live on a storey. */
 export type StoreyKind = Extract<IdNode, { storey: string }>["kind"];
