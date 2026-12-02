@@ -9,7 +9,7 @@
  * (`?model=<model>@<revision>`) without moving the camera. Every view uses the plan's colours, with
  * the plan's walls, doors and windows laid on the wall tops, so the Top view reads like the plan.
  * Query params:
- * ?model=<name>&view=<sw|se|ne|nw|top (default)>&snapshot=1&labels=0|1&furniture=0|1&furnishings=0|1&constraints=0|1&storeys=a,b
+ * ?model=<name>&view=<sw|se|ne|nw|top (default)>&snapshot=1&labels=0|1&furniture=0|1&furnishings=0|1&ground=0|1&constraints=0|1&storeys=a,b
  * &measure=1&style=plan|ifc&camera=px,py,pz,tx,ty,tz&walk=1&ids=0|1 (snapshot hides the UI and sets
  * window.__elmsteadReady once the first frame is drawn; labels, furnishing labels (furniture), the
  * furniture itself (furnishings) and the plan style are on by default and constraints start off, except in snapshots, which show the IFC alone; walk=1 enters
@@ -34,6 +34,7 @@ import { createStyle, type StairMesh, type Style } from "./style.js";
 import { createWalkMode, type WalkMode } from "./walk.js";
 import { createIdentify, type Identify } from "./identify.js";
 import { createDiffMode, type DiffMode } from "./diff-mode.js";
+import { createGround } from "./ground.js";
 import { createLabels } from "./labels.js";
 import type { DiffStatus } from "../../shared/diff/index.js";
 import { createModelSession, type ModelSession } from "../lib/model-session.js";
@@ -78,6 +79,7 @@ export interface ViewerApi {
   setFurnishingLabels(on: boolean): void;
   toggleFurnishingLabels(): void;
   toggleFurniture(): Promise<void>;
+  toggleGround(): void;
   setConstraints(on: boolean): void;
   toggleConstraints(): void;
   setIds(on: boolean): void;
@@ -183,6 +185,7 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     diff: params.get("diff") === "1",
     xray: params.get("xray") === "1",
     furniture: onUnlessOff(params, "furnishings"),
+    ground: onUnlessOff(params, "ground"),
     roof: roofNotchRequested(params, snapshot),
   };
   const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -258,11 +261,13 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
   };
 
   const labels = createLabels(ctx);
+  const ground = createGround(ctx);
   diffMode = createDiffMode(ctx);
   store.set({
     labels: labels.labelsVisible(),
     furnishingLabels: labels.furnishingLabelsVisible(),
     furniture: viewState.furniture,
+    ground: viewState.ground,
     constraints: labels.constraintsVisible(),
     diff: viewState.diff,
     xray: viewState.xray,
@@ -630,6 +635,7 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     if (fresh) style.addStairEdges(model, stairMeshes);
     style.applyStairPresentation(stairMeshes);
     box = model.box.clone();
+    ground.update(viewState.ground);
     grid.three.position.y = box.min.y - 0.01; // under the lowest slab, so it doesn't show through floors
     if (keepView) {
       updateCompass();
@@ -805,6 +811,16 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     );
   }
 
+  /** Show or hide the ground mesh, and keep the URL as it was asked for: `?ground=0` while it is off. */
+  function toggleGround() {
+    viewState.ground = !viewState.ground;
+    store.set({ ground: viewState.ground });
+    if (viewState.ground) params.delete("ground");
+    else params.set("ground", "0");
+    history.replaceState(null, "", `?${params}`);
+    ground.update(viewState.ground);
+  }
+
   function setConstraints(on: boolean) {
     labels.setConstraintsVisible(on);
     store.set({ constraints: on });
@@ -937,6 +953,7 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     setFurnishingLabels,
     toggleFurnishingLabels,
     toggleFurniture,
+    toggleGround,
     setConstraints,
     toggleConstraints,
     setIds: identify.setIdentifying,

@@ -11,6 +11,7 @@ import type { DiffStatus } from "../../shared/diff/index.js";
 import type { CameraView } from "../../shared/render/views.js";
 import type { BuildingModel } from "../../shared/schema/schema.js";
 import type { StatusById } from "../lib/diff.js";
+import type { GroundBounds } from "../lib/ground-mesh.js";
 import type { MeasurementValues, Point3 } from "../lib/measure.js";
 import type { ViewerStore } from "../state/store.js";
 import type { ElementLabel } from "./element-label.js";
@@ -56,6 +57,8 @@ declare global {
     __elmsteadFurnishingLabels?: () => LabelObjectRow[];
     /** The same for each room label. */
     __elmsteadRoomLabelObjects?: () => LabelObjectRow[];
+    /** The ground mesh as drawn now, in mm, or null when it is not drawn; tests read it. */
+    __elmsteadGround?: () => (GroundBounds & { opacity: number }) | null;
     /** Whether each storey's flat dimension lines are drawn now, for tests. */
     __elmsteadDimensionOverlays?: () => { storey: string; drawn: boolean }[];
   }

@@ -362,6 +362,15 @@ routes.
   its own state and takes effect again when furniture is shown. **Furniture Labels** is drawn
   as its child, indented beneath it and disabled while furniture is hidden. Under Diff, a hidden furnishing gets
   no outline or ghost either. The separate `?furniture=0|1` controls furnishing labels only.
+- **Ground** (`?ground=0|1`, on by default, snapshots and both styles included) draws the
+  building's ground level (`building.groundLevel`, 0 when omitted) as a thin, translucent slab: the
+  ground colour at 25% opacity, 2 mm below the level so a floor or ground slab at that level does not
+  flicker against it, and reaching 2 m past the plan extent of the whole building. It is a viewer
+  object, not part of the IFC: it is never picked, measured to or framed, and a storey choice does
+  not move or fade it. It has no hole where the building stands, so with the ground above a
+  storey's floor, as elmstead's street is above its basement, a view of that storey alone is tinted.
+  The viewer's picture-comparing tests (the plan-versus-3D comparison and the pixel counts on the 3D
+  views) take `?ground=0`. The URL says `ground=0` while the switch is off and nothing while it is on.
 - `?storeys=a,b` shows only those storeys: everything the IFC contains or aggregates in the others is
   hidden, with their labels and floor planes. An id that names no storey is noted in the status line
   and ignored; omitting the parameter shows every storey. With one storey shown, the Top view is

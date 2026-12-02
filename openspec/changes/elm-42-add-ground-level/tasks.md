@@ -20,7 +20,7 @@
 
 - [x] 4.1 Write the ground level as `IfcBuilding.ElevationOfTerrain`. Verify with a test that reads back -450 for a model that sets it and 0 for one that omits it.
 - [x] 4.2 Add a small property-set helper to the writer and write `AboveGround` in `Pset_BuildingStoreyCommon` per storey from the shared status, with GlobalIds from `<storey>#common` and `<storey>#common-rel`. Verify with a test that reads each storey's property back, and that building the same model twice is byte-identical.
-- [ ] 4.3 Verify the web-ifc round-trip and IfcOpenShell validation (`npm test`) accept the new entities for every model in `models/`.
+- [x] 4.3 Verify the web-ifc round-trip and IfcOpenShell validation (`npm test`) accept the new entities for every model in `models/`.
 - [x] 4.4 Document the new output in `docs/ifc.md` (spatial structure, the property set, and its derived GlobalId keys) and update `docs/ifc-coverage.md`: tick off `ElevationOfTerrain` and `AboveGround`, and leave the remaining `Pset_*Common` values as the gap. Verify no row in the coverage page contradicts the writer.
 
 ## 5. Plan drawings
@@ -32,13 +32,13 @@
 
 ## 6. Viewer ground mesh
 
-- [ ] 6.1 Add `ground: boolean` to `ViewerState` (on) and the **Ground** switch to `src/frontend/components/Toolbar.tsx`, and read `?ground=0|1` into the engine's view state (on by default and in snapshots). Verify with `npm run typecheck` and a viewer test that opens `?ground=0` with the switch reading off.
-- [ ] 6.2 Add a scene module that builds the thin translucent mesh from the shared ground-level resolver and the building's plan extent plus a 2 m margin, in the ground colour at 25% opacity, depth-tested and not writing depth, a few mm below the level; add it beside the grid in `src/frontend/scene/engine.ts` and dispose it on model change. Verify with a viewer test that the mesh is at the level (0 for a model that omits it, the street level for elmstead) and wider than the building.
-- [ ] 6.3 Draw the mesh in both styles, and show or hide it with the switch through the engine's view-change path. Verify with tests that the mesh is present in plan and ifc styles by default, that `?ground=0` has none, and that turning the switch off and on restores it without changing anything else.
-- [ ] 6.4 Pin down that the mesh is inert (design decision 10): it is not part of the fragments model, so picking and measuring should pass through it already. Verify with tests that picking and measuring through the mesh hit the element below, that framing is identical with the mesh on and off, that a storey change leaves the mesh in place unfaded, and that the section sweep does not clip it while the ground level is at or below the lowest shown storey's top. Fix whatever a test shows leaking.
+- [x] 6.1 Add `ground: boolean` to `ViewerState` (on) and the **Ground** switch to `src/frontend/components/Toolbar.tsx`, and read `?ground=0|1` into the engine's view state (on by default and in snapshots). Verify with `npm run typecheck` and a viewer test that opens `?ground=0` with the switch reading off.
+- [x] 6.2 Add a scene module that builds the thin translucent mesh from the shared ground-level resolver and the building's plan extent plus a 2 m margin, in the ground colour at 25% opacity, depth-tested and not writing depth, a few mm below the level; add it beside the grid in `src/frontend/scene/engine.ts` and dispose it on model change. Verify with a viewer test that the mesh is at the level (0 for a model that omits it, the street level for elmstead) and wider than the building.
+- [x] 6.3 Draw the mesh in both styles, and show or hide it with the switch through the engine's view-change path. Verify with tests that the mesh is present in plan and ifc styles by default, that `?ground=0` has none, and that turning the switch off and on restores it without changing anything else.
+- [x] 6.4 Pin down that the mesh is inert (design decision 10): it is not part of the fragments model, so picking and measuring should pass through it already. Verify with tests that picking and measuring through the mesh hit the element below, that framing is identical with the mesh on and off, that a storey change leaves the mesh in place unfaded, and that the section sweep does not clip it while the ground level is at or below the lowest shown storey's top. Fix whatever a test shows leaking.
 - [ ] 6.5 Verify the mesh does not flicker against a slab at the same level: render the elmstead street level and a default-0 model from a low angle with the `inspect-the-rendered-output` skill and look at the slab and mesh.
-- [ ] 6.6 Make snapshot and plan-versus-3D tests that compare pictures take `?ground=0`, and regenerate any other snapshot the mesh changes. Verify `npm test` passes and the plan-versus-3D comparison is unchanged.
-- [ ] 6.7 Document **Ground** and `?ground=0|1` in `docs/rendering.md` beside the furniture switch. Verify the documented query and wording match the toolbar.
+- [x] 6.6 Make snapshot and plan-versus-3D tests that compare pictures take `?ground=0`, and regenerate any other snapshot the mesh changes. Verify `npm test` passes and the plan-versus-3D comparison is unchanged.
+- [x] 6.7 Document **Ground** and `?ground=0|1` in `docs/rendering.md` beside the furniture switch. Verify the documented query and wording match the toolbar.
 
 ## 7. The models
 
