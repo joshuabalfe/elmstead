@@ -23,7 +23,15 @@ import {
 } from "../src/frontend/lib/measure.js";
 import { M_PER_PX, dashOf, overlayGroup, placeText, toRuns, toScene } from "../src/frontend/scene/overlay.js";
 import { confinedPath } from "../src/frontend/vite/serve.js";
-import { cameraForView, parseOrient, parseView, turnedTopFit } from "../src/frontend/lib/view.js";
+import {
+  cameraForView,
+  fitFactor,
+  parseCameraSpec,
+  parseOrient,
+  parseView,
+  turnedTopFit,
+  viewLabels,
+} from "../src/frontend/lib/view.js";
 
 const dir = "/tmp/elmstead-out";
 
@@ -450,5 +458,43 @@ describe("disposeTree", () => {
     disposeTree(sprite);
     expect(material).toHaveBeenCalledOnce();
     expect(map).toHaveBeenCalledOnce();
+  });
+});
+
+describe("fitFactor", () => {
+  it("fits an interactive Top view whole, and a snapshot's tighter, widened by a turned plan", () => {
+    expect(fitFactor("top", false, 1.4)).toBe(1);
+    expect(fitFactor("top", true, 1)).toBe(0.78);
+    expect(fitFactor("top", true, 1.5)).toBeCloseTo(1.17);
+  });
+
+  it("gives the other views air, a touch more interactively than in a snapshot", () => {
+    for (const view of ["sw", "n", "front", "left"] as const) {
+      expect(fitFactor(view, false, 1.5), view).toBe(1.1);
+      expect(fitFactor(view, true, 1.5), view).toBe(0.92);
+    }
+  });
+});
+
+describe("parseCameraSpec", () => {
+  it("reads a position and a target", () => {
+    expect(parseCameraSpec("16,11,6,5.2,1.5,-4.2")).toEqual([16, 11, 6, 5.2, 1.5, -4.2]);
+  });
+
+  it("names the spec when it is not six numbers", () => {
+    for (const spec of ["1,2,3", "1,2,3,4,5,6,7", "1,2,3,4,5,x", ""])
+      expect(() => parseCameraSpec(spec), spec).toThrow(`?camera needs six numbers, got "${spec}"`);
+    expect(() => parseCameraSpec("1,2,3,4,5,Infinity")).toThrow("six numbers");
+  });
+});
+
+describe("viewLabels", () => {
+  it("lists the cardinal snaps, the flat elevations and Top, in the camera bar's order", () => {
+    const labels = viewLabels();
+    expect(labels.map((l) => l.view)).toEqual(["n", "w", "e", "s", "front", "back", "left", "right", "top"]);
+    expect(labels[0]).toMatchObject({ view: "n", label: "N" });
+    expect(labels[0]!.title).toMatch(/^Isometric view from true /);
+    expect(labels[4]!.title).toMatch(/^Flat .* elevation$/);
+    expect(labels.at(-1)).toEqual({ view: "top", label: "Top", title: "Top view" });
   });
 });

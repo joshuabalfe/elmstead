@@ -1,5 +1,7 @@
 import {
   CAMERA_VIEWS,
+  CARDINAL_NAMES,
+  ELEVATION_NAMES,
   type CameraView,
   type CardinalView,
   type ElevationView,
@@ -89,4 +91,34 @@ export function turnedTopFit(halfX: number, halfZ: number, northAngle: number, a
   const [c, s] = [Math.abs(Math.cos(a)), Math.abs(Math.sin(a))];
   const fit = (w: number, h: number) => Math.max(w / aspect, h);
   return fit(halfX * c + halfZ * s, halfX * s + halfZ * c) / fit(halfX, halfZ);
+}
+
+/**
+ * How much of its bounding sphere the camera fits. Top looks straight down the height, so its sphere
+ * is loose: an interactive Top fits it whole, and a snapshot takes a tighter factor, widened by
+ * `turned` (see `turnedTopFit`) when the plan is turned. The other views fit the whole sphere plus a
+ * little air, so no corner of the building is cropped; interactive views sit a touch looser than the
+ * snapshots the PNGs were rendered with.
+ */
+export function fitFactor(view: CameraView, snapshot: boolean, turned: number): number {
+  if (view === "top") return snapshot ? 0.78 * turned : 1;
+  return snapshot ? 0.92 : 1.1;
+}
+
+/** `?camera=px,py,pz,tx,ty,tz`: a position and a target in scene metres. Throws unless it is six numbers. */
+export function parseCameraSpec(spec: string): [number, number, number, number, number, number] {
+  const v = spec.split(",").map(Number);
+  if (v.length !== 6 || v.some((n) => !Number.isFinite(n))) throw new Error(`?camera needs six numbers, got "${spec}"`);
+  return v as [number, number, number, number, number, number];
+}
+
+/** The camera bar's buttons, in their order: the cardinal snaps, the flat elevations, then Top. */
+export function viewLabels(): { view: CameraView; label: string; title: string }[] {
+  const views = ["n", "w", "e", "s", "front", "back", "left", "right", "top"] as const;
+  return views.map((view) => {
+    if (view === "top") return { view, label: "Top", title: "Top view" };
+    if (view === "front" || view === "back" || view === "left" || view === "right")
+      return { view, label: ELEVATION_NAMES[view], title: `Flat ${ELEVATION_NAMES[view].toLowerCase()} elevation` };
+    return { view, label: view.toUpperCase(), title: `Isometric view from true ${CARDINAL_NAMES[view]}` };
+  });
 }
