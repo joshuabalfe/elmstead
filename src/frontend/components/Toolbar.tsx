@@ -27,13 +27,15 @@ function ToolSwitch(props: {
   title: string;
   checked: boolean;
   disabled?: boolean;
+  /** Draw the switch as a child of the one above it: indented, with a connector rule. */
+  nested?: boolean;
   innerLabel?: string;
   innerLabelChecked?: string;
   onChange: () => void;
 }) {
   return (
     <Switch
-      className="nav-switch"
+      className={props.nested ? "nav-switch nav-switch-child" : "nav-switch"}
       id={props.id}
       checked={props.checked}
       disabled={props.disabled ?? false}
@@ -276,7 +278,7 @@ export function Toolbar({ state, engine }: { state: ViewerState; engine: ViewerA
         <ToolSwitch
           id="labels"
           icon="tag"
-          label="Show Labels"
+          label="Room Labels"
           title="Room labels and dimensions"
           checked={state.labels}
           innerLabel="Off"
@@ -284,11 +286,23 @@ export function Toolbar({ state, engine }: { state: ViewerState; engine: ViewerA
           onChange={() => engine?.toggleLabels()}
         />
         <ToolSwitch
+          id="furniture"
+          icon="cube"
+          label="Furniture"
+          title="Furniture and sanitary fittings in 3D"
+          checked={state.furniture}
+          innerLabel="Off"
+          innerLabelChecked="On"
+          onChange={() => void engine?.toggleFurniture()}
+        />
+        <ToolSwitch
           id="furniture-labels"
           icon="tag"
-          label="Show Furniture Labels"
-          title="Each furnishing's name and size"
+          label="Furniture Labels"
+          title="Each furnishing's name and size (no effect while furniture is hidden)"
           checked={state.furnishingLabels}
+          disabled={!state.furniture}
+          nested
           innerLabel="Off"
           innerLabelChecked="On"
           onChange={() => engine?.toggleFurnishingLabels()}

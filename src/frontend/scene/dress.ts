@@ -8,7 +8,7 @@ import * as THREE from "three";
 import type { DiffStatus } from "../../shared/diff/index.js";
 import { DIFF_COLOURS, type StatusById } from "../lib/diff.js";
 import { splitName } from "../lib/revisions.js";
-import { unitIndex, unitShown } from "../lib/storeys.js";
+import { furnishingIds, unitIndex, unitShown } from "../lib/storeys.js";
 import { FADE, type SceneContext } from "./context.js";
 import { disposeTree } from "./dispose.js";
 import { elementLabel, type ElementLabel } from "./element-label.js";
@@ -110,11 +110,16 @@ export function createDresser(ctx: SceneContext): Dresser {
     }
   }
 
-  /** Fragments items by status and storey, from their Tag (Name for spaces), for the ids in `status`. */
+  /**
+   * Fragments items by status and storey, from their Tag (Name for spaces), for the ids in `status`.
+   * An id in `skip` takes no part in the dressing: it is left with the plain items, which the ghost
+   * model hides, so a hidden furnishing shows neither a highlight, an outline nor a ghost.
+   */
   async function itemsByStatus(
     model: FragmentsModel,
     status: StatusById,
     storeyOf: (id: string) => string | undefined,
+    skip?: ReadonlySet<string>,
   ) {
     const out: Record<DiffStatus, Map<string, number[]>> = { added: new Map(), changed: new Map(), removed: new Map() };
     const plain: number[] = [];
@@ -123,7 +128,7 @@ export function createDresser(ctx: SceneContext): Dresser {
       if (!key) continue;
       const s = status.get(key);
       const storey = storeyOf(key);
-      if (!s || !storey) {
+      if (skip?.has(key) || !s || !storey) {
         plain.push(localId);
         continue;
       }
@@ -147,7 +152,8 @@ export function createDresser(ctx: SceneContext): Dresser {
     await ghost.resetHighlight();
     await ghost.resetOpacity(undefined);
     const there = unitIndex(diff.base, ctx.storeyIndex(diff.base));
-    const { byStatus, plain } = await itemsByStatus(ghost, removed, (id) => there.get(id));
+    const skipped = ctx.viewState().furniture ? undefined : furnishingIds(diff.base);
+    const { byStatus, plain } = await itemsByStatus(ghost, removed, (id) => there.get(id), skipped);
     if (plain.length) await ghost.setVisible(plain, false);
     ghostItems = byStatus.removed;
     const ids = [...ghostItems.values()].flat();
@@ -207,7 +213,8 @@ export function createDresser(ctx: SceneContext): Dresser {
     const json = ctx.modelJson();
     if (diff && json) {
       const here = unitIndex(json, ctx.storeyIndex(json));
-      const { byStatus } = await itemsByStatus(model, diff.status, (id) => here.get(id));
+      const skipped = view.furniture ? undefined : furnishingIds(json);
+      const { byStatus } = await itemsByStatus(model, diff.status, (id) => here.get(id), skipped);
       // Glazing keeps its transparency: windows are highlighted apart, see-through.
       const windows = new Set<number>();
       for (const [localId, item] of await model.getItems())
