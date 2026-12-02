@@ -18,8 +18,8 @@
 
 ## 4. IFC output
 
-- [ ] 4.1 Write the ground level as `IfcBuilding.ElevationOfTerrain`. Verify with a test that reads back -450 for a model that sets it and 0 for one that omits it.
-- [ ] 4.2 Add a small property-set helper to the writer and write `AboveGround` in `Pset_BuildingStoreyCommon` per storey from the shared status, with GlobalIds from `<storey>#common` and `<storey>#common-rel`. Verify with a test that reads each storey's property back, and that building the same model twice is byte-identical.
+- [x] 4.1 Write the ground level as `IfcBuilding.ElevationOfTerrain`. Verify with a test that reads back -450 for a model that sets it and 0 for one that omits it.
+- [x] 4.2 Add a small property-set helper to the writer and write `AboveGround` in `Pset_BuildingStoreyCommon` per storey from the shared status, with GlobalIds from `<storey>#common` and `<storey>#common-rel`. Verify with a test that reads each storey's property back, and that building the same model twice is byte-identical.
 - [ ] 4.3 Verify the web-ifc round-trip and IfcOpenShell validation (`npm test`) accept the new entities for every model in `models/`.
 - [ ] 4.4 Document the new output in `docs/ifc.md` (spatial structure, the property set, and its derived GlobalId keys) and update `docs/ifc-coverage.md`: tick off `ElevationOfTerrain` and `AboveGround`, and leave the remaining `Pset_*Common` values as the gap. Verify no row in the coverage page contradicts the writer.
 
@@ -42,9 +42,9 @@
 
 ## 7. The models
 
-- [ ] 7.1 Set the elmstead building's `groundLevel` to `streetFloor.elevation` (the owner's decision: the street elevation is the ground level), with a comment saying so and that the street level, four assumed 150 mm risers, is still provisional. Verify with `npm run all models/elmstead` that the build passes and the constraints still hold.
+- [x] 7.1 Set the elmstead building's `groundLevel` to `streetFloor.elevation` (the owner's decision: the street elevation is the ground level), with a comment saying so and that the street level, four assumed 150 mm risers, is still provisional. Verify with `npm run all models/elmstead` that the build passes and the constraints still hold.
 - [ ] 7.2 Verify the example cottage and williamson-street need no edit: their ground floors are at 0 mm, so the default is right. Run `npm run all` on each and check the plan title blocks and IFC show a ground level of 0.
-- [ ] 7.3 Read the IFC's `AboveGround` for each elmstead storey and check each against the building. Verify the street level, ground floor and upper floors are above ground (`TRUE`) and the basement is partly above ground (`UNKNOWN`): its floor is at -2550 mm and its walls stop at -150 mm, above the street at -600 mm. If anything else comes out, report it rather than moving the level to fix it.
+- [x] 7.3 Read the IFC's `AboveGround` for each elmstead storey and check each against the building. Verify the street level, ground floor and upper floors are above ground (`TRUE`) and the basement is partly above ground (`UNKNOWN`): its floor is at -2550 mm and its walls stop at -150 mm, above the street at -600 mm. If anything else comes out, report it rather than moving the level to fix it.
 
 ## 8. Integration
 

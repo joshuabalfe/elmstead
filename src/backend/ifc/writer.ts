@@ -8,6 +8,7 @@
 import * as WebIFC from "web-ifc";
 import { doorDivision, INSET_PANEL_THICKNESS, isInternalDoor } from "../../shared/geometry/door.js";
 import { FURNISHING_IFC, furnishingAngle, furnishingGeometry } from "../../shared/geometry/furnishing.js";
+import { groundLevel, groundStatuses, type GroundStatus } from "../../shared/geometry/ground.js";
 import { isSplayed, openingProfile } from "../../shared/geometry/opening.js";
 import { POST_SIZE, RAIL_DEPTH, RAIL_WIDTH, railingGeometry } from "../../shared/geometry/railing.js";
 import {
@@ -166,6 +167,8 @@ const guid = (key: string) => new IFC4.IfcGloballyUniqueId(ifcGuid(key));
 const len = (n: number) => new IFC4.IfcLengthMeasure(n);
 const posLen = (n: number) => new IFC4.IfcPositiveLengthMeasure(n);
 const real = (n: number) => new IFC4.IfcReal(n);
+/** The IfcLogical a storey's status is written as: above ground .T., below .F., partly above .U. */
+const LOGICAL: Record<GroundStatus, string> = { above: "T", below: "F", partly: "U" };
 
 class Writer {
   // Shared geometry, written once and referenced by every placement.
@@ -348,7 +351,9 @@ class Writer {
         null,
         IFC4.IfcElementCompositionEnum.ELEMENT,
         null,
-        null,
+        // ElevationOfTerrain: where the ground is against the building. ElevationOfRefHeight and
+        // the address stay unset.
+        len(groundLevel(model)),
         null,
       ),
     );
@@ -359,12 +364,37 @@ class Writer {
     this.doorDesigns = new Map((model.components?.doors ?? []).map((c) => [c.id, c]));
     this.windowDesigns = new Map((model.components?.windows ?? []).map((c) => [c.id, c]));
     const elevations = new Map(model.storeys.map((s) => [s.id, s.elevation]));
-    const storeys = model.storeys.map((s) => this.storey(s, buildingPlacement, elevations));
+    const statuses = groundStatuses(model);
+    const storeys = model.storeys.map((s) => this.storey(s, buildingPlacement, elevations, statuses.get(s.id)!));
     this.write(new IFC4.IfcRelAggregates(guid(`${model.building.id}#aggregates`), null, null, null, building, storeys));
     this.components(model, project);
   }
 
-  private storey(s: Storey, parent: InstanceType<typeof IFC4.IfcLocalPlacement>, elevations: Map<string, number>) {
+  /**
+   * A property set of single values on one object: the set, its properties and the
+   * IfcRelDefinesByProperties that attaches it. `key` is the object's id and gives the set's
+   * GlobalIds their derived keys (`<id>#<suffix>` and `<id>#<suffix>-rel`).
+   */
+  private propertySet(
+    owner: Line,
+    key: string,
+    suffix: string,
+    name: string,
+    properties: { name: string; value: any }[],
+  ) {
+    const written = properties.map((p) =>
+      this.write(new IFC4.IfcPropertySingleValue(ident(p.name), null, p.value, null)),
+    );
+    const set = this.write(new IFC4.IfcPropertySet(guid(`${key}#${suffix}`), null, label(name), null, written));
+    this.write(new IFC4.IfcRelDefinesByProperties(guid(`${key}#${suffix}-rel`), null, null, null, [owner as any], set));
+  }
+
+  private storey(
+    s: Storey,
+    parent: InstanceType<typeof IFC4.IfcLocalPlacement>,
+    elevations: Map<string, number>,
+    status: GroundStatus,
+  ) {
     const placement = this.placement(parent, 0, 0, s.elevation);
     const storey = this.write(
       new IFC4.IfcBuildingStorey(
@@ -380,6 +410,10 @@ class Writer {
         len(s.elevation),
       ),
     );
+    // AboveGround is an IfcLogical: .U. says the storey is partly above ground.
+    this.propertySet(storey, s.id, "common", "Pset_BuildingStoreyCommon", [
+      { name: "AboveGround", value: new IFC4.IfcLogical(LOGICAL[status]) },
+    ]);
 
     const contained: InstanceType<typeof IFC4.IfcProduct>[] = [];
     const written = new Map<

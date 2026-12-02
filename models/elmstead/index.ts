@@ -26,6 +26,7 @@ import { first } from "./first/index.js";
 import { atticHalfLandingStorey } from "./first/stair.js";
 import { ground } from "./ground/index.js";
 import { mainHalfLandingStorey } from "./ground/stair.js";
+import { streetFloor } from "./shared.js";
 import { street } from "./street.js";
 
 export default defineBuilding({
@@ -34,7 +35,13 @@ export default defineBuilding({
   // so the front faces about 063° (east-north-east). Good to about ±2°.
   // The front wall is plan west (see shared.ts), so the elevations' front faces plan 90°.
   site: { id: "site-default", name: "Default site", northAngle: deg(153), frontAngle: deg(90) },
-  building: { id: "building-elmstead", name: "Elmstead" },
+  building: {
+    id: "building-elmstead",
+    name: "Elmstead",
+    // The street is the ground (owner). Its level is provisional: four front steps at an assumed
+    // 150 mm riser below the ground floor (see shared.ts), so this follows it when it is measured.
+    groundLevel: streetFloor.elevation,
+  },
   components,
   storeys: [basement, street, ground, mainHalfLandingStorey, first, atticHalfLandingStorey, attic],
 });
