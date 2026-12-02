@@ -37,12 +37,23 @@ export interface Status {
   line: string;
 }
 
+/** How the homeowner knows a model: their home, or one of their ideas. */
+export function label(name: string): string {
+  const at = name.indexOf("@");
+  if (at < 0) return "Your home as it is";
+  return `Your idea (${name
+    .slice(at + 1)
+    .replaceAll("@", ", ")
+    .replaceAll("-", " ")})`;
+}
+
 export function statusLine(r: Report): string {
   const errors = r.issues.filter((i) => i.level === "ERROR").length;
   const c = r.constraints;
   const measured = c.file ? `, ${c.met} of ${c.total} measurements met` : "";
-  if (r.passed) return `${r.name}: checks pass${measured}`;
-  return `${r.name ?? "model"}: ${errors} ${errors === 1 ? "problem" : "problems"} to fix${measured}`;
+  const who = label(r.name ?? "model");
+  if (r.passed) return `${who}: checks pass${measured}`;
+  return `${who}: ${errors} ${errors === 1 ? "problem" : "problems"} to fix${measured}`;
 }
 
 /** Runs `check --report` on one model in the clone. */

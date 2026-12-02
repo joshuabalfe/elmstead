@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { modelOf, statusLine } from "../server/status.js";
+import { label, modelOf, statusLine } from "../server/status.js";
 
 const files = new Set([
   "models/house/index.ts",
@@ -30,7 +30,7 @@ test("says plainly how a model stands", () => {
   const c = { file: "c.ts", met: 6, total: 6 };
   assert.equal(
     statusLine({ name: "house", passed: true, issues: [], constraints: c }),
-    "house: checks pass, 6 of 6 measurements met",
+    "Your home as it is: checks pass, 6 of 6 measurements met",
   );
   assert.equal(
     statusLine({
@@ -39,10 +39,15 @@ test("says plainly how a model stands", () => {
       issues: [{ level: "ERROR", message: "x" }],
       constraints: { ...c, met: 5 },
     }),
-    "house: 1 problem to fix, 5 of 6 measurements met",
+    "Your home as it is: 1 problem to fix, 5 of 6 measurements met",
   );
   assert.equal(
     statusLine({ name: "house", passed: true, issues: [], constraints: { file: null, met: 0, total: 0 } }),
-    "house: checks pass",
+    "Your home as it is: checks pass",
   );
+});
+
+test("names an idea by its revision", () => {
+  assert.equal(label("house@rear-extension"), "Your idea (rear extension)");
+  assert.equal(label("house@a@b-c"), "Your idea (a, b c)");
 });

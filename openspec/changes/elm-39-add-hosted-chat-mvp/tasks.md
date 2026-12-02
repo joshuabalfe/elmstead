@@ -15,7 +15,7 @@
 
 ## 3. Session image
 
-- [ ] 3.1 Before anything else in this group: check the current OpenCode release and SDK, pin both exactly, and find out (a) whether its permissions can allow edits under `models/` and refuse them elsewhere, and (b) whether the SDK can ask a side question outside a session's history, and (c) whether its built-in shell, edit and write tools can be turned off while MCP tools stay on. Record the version, both answers and the SDK calls used (send a message, stream events, resume, side question) in `hosted/README.md`. Verify each answer with a small script against a running `opencode serve`.
+- [x] 3.1 Before anything else in this group: check the current OpenCode release and SDK, pin both exactly, and find out (a) whether its permissions can allow edits under `models/` and refuse them elsewhere, and (b) whether the SDK can ask a side question outside a session's history, and (c) whether its built-in shell, edit and write tools can be turned off while MCP tools stay on. Record the version, both answers and the SDK calls used (send a message, stream events, resume, side question) in `hosted/README.md`. Verify each answer with a small script against a running `opencode serve`.
 - [ ] 3.2 Write `hosted/image/Dockerfile`: Linux, Node ≥ 22, `npm ci`, `uv` with the validator's cache pre-filled, Chromium and its system libraries, Python 3.12–3.15 (so uv downloads no interpreter), OpenCode; the repo copied to a fixed folder for installing only; a label holding the hashes of `package-lock.json` and `validator/validate.py.lock`. Verify by starting the image with no network, mounting a fresh clone at the session path with `node_modules` linked to the image's copy, and running `npm run all -- models/examples/example-cottage`: the IfcOpenShell validation and the 3D snapshots must both succeed.
 - [ ] 3.3 Write `hosted/image/opencode.json`: provider and model from environment, `hosted/instructions.md` added, edit allowed under `models/` only if 3.1 found that expressible (otherwise edits allowed and the after-turn check in 7.3 is the rule), `npm run *` and `git *` allowed without asking. Verify in the image whichever behaviour 3.1 found: an edit to `src/` refused and one under `models/` allowed, or both allowed.
 
@@ -69,10 +69,10 @@
 A chat you can use on one machine before groups 3–8 exist: no containers, no network rules, no
 passwords, bound to `127.0.0.1` only. It is for trying the user experience, not for hosting.
 
-- [ ] 10.1 Answer 3.1's questions against a pinned OpenCode run locally, and record them in `hosted/README.md`.
-- [ ] 10.2 A local server in `hosted/` that starts a session as a `git clone --local` on `session/<id>` with `node_modules` linked, starts `opencode serve` and the viewer in it, and fetches the branch back after each turn.
-- [ ] 10.3 A chat page beside the embedded viewer: send a message, stream the agent's replies and plain progress steps, toggle as it is / your idea / Diff, and resume a session.
-- [ ] 10.4 A status line from `check --report` after each turn.
+- [x] 10.1 Answer 3.1's questions against a pinned OpenCode run locally, and record them in `hosted/README.md`.
+- [x] 10.2 A local server in `hosted/` that starts a session as a `git clone --local` on `session/<id>` with `node_modules` linked, starts `opencode serve` and the viewer in it, and fetches the branch back after each turn.
+- [x] 10.3 A chat page beside the embedded viewer: send a message, stream the agent's replies and plain progress steps, toggle as it is / your idea / Diff, and resume a session.
+- [x] 10.4 A status line from `check --report` after each turn.
 
 ## Workflow follow-up
 
