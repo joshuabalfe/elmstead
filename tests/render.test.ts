@@ -7,7 +7,6 @@ import { deg, door, furnishing, m, mm, pt, railing, roof, roofPlane, wall } from
 import {
   doorGeometry,
   furnishingTags,
-  renderDormers,
   renderFloor,
   renderPlan,
   renderPlanAnnotations,
@@ -42,8 +41,6 @@ describe("plan renderer", () => {
     expect(drawn).toContain('class="dormer" data-id="dormer-gable"');
     expect(drawn).toContain('class="window" data-id="dormer-gable#window"');
     expect(renderPlan(dormered, d, { ids: true })).toContain(">dormer-gable<");
-    expect(renderDormers(d, dormered.components).svg).toContain('class="dormer" data-id="dormer-gable"');
-    expect(renderDormers(p, plain.components).nodes).toEqual([]);
     // The floor, wall tops and annotations are unchanged; the indication is its own plan layer.
     for (const render of [renderFloor, renderWallTops, renderPlanAnnotations]) {
       expect(render(d).svg).toBe(render(p).svg);

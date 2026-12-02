@@ -59,8 +59,8 @@ or without its roof. A dormer is the exception: the plan draws its opening in th
 front wall and its window as an indication, so an attic plan shows where its dormers are. Furnishings,
 railings and stairs are drawn by `renderPlan` alone. `renderFloor` and `renderWallTops`, which the
 viewer composites into its plan-style overlay, draw none of them, and their drawing extent stays
-clear of outlying furnishings and railings, while the plan sheet's grows to hold them. `renderDormers`
-draws the plan indication for the sheet; the viewer draws the real dormer with its storey.
+clear of outlying furnishings and railings, while the plan sheet's grows to hold them. The plan
+sheet draws the dormer indication; the viewer draws the real dormer with its storey.
 For readability the viewer recolours the
 stair solids in every viewer mode including snapshots — cream / darker-cream tread bands and an
 edge outline. The base IFC stair colour stays classifier-safe; the recolour is presentation only.
