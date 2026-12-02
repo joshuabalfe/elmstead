@@ -43,7 +43,7 @@ default, snapshots included), and is mirrored into the store for the switch. Tog
 through `applyViewChange`, so it holds the frame, rebuilds labels and dressing, and keeps the queue
 that already serialises view changes.
 
-*Alternative:* reusing `?furniture=` — rejected because it already means furnishing labels, and
+_Alternative:_ reusing `?furniture=` — rejected because it already means furnishing labels, and
 changing it would silently alter existing links and snapshot URLs.
 
 ### Storey motion owns the item filtering
@@ -55,7 +55,7 @@ any running sweep and reapplies the storey selection instantly; when it turns fu
 items rejoin their storey's group, so they reappear only on shown storeys and at the stored opacity
 (Transparency keeps working).
 
-*Alternative:* a separate furniture module that hides items on toggle — rejected because storey
+_Alternative:_ a separate furniture module that hides items on toggle — rejected because storey
 changes would immediately show them again, and every future storey path would have to remember it.
 
 ### Labels read the flag where storey rules already apply

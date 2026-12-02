@@ -350,6 +350,11 @@ routes.
   than wrapping, and from a custom set they step from its highest storey. Holding either key keeps
   stepping at the auto-repeat rate. They are ignored in first-person mode (where the arrows move the camera), in
   snapshots, with a modifier held, and while a text field, a select or a textarea has focus.
+- **Show Furniture** (`?furnishings=0|1`, on by default, snapshots included) hides every furnishing
+  — furniture and sanitary fittings alike — on every shown storey, without changing which storeys
+  are shown. Their labels hide with them, whatever **Show Furniture Labels** says; that switch keeps
+  its own state and takes effect again when furniture is shown. Under Diff, a hidden furnishing gets
+  no outline or ghost either. The separate `?furniture=0|1` controls furnishing labels only.
 - `?storeys=a,b` shows only those storeys: everything the IFC contains or aggregates in the others is
   hidden, with their labels and floor planes. An id that names no storey is noted in the status line
   and ignored; omitting the parameter shows every storey. With one storey shown, the Top view is

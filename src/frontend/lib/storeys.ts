@@ -112,6 +112,13 @@ export function unitIndex(model: { storeys: readonly Storey[] }, storeyOf: Map<s
   return new Map([...storeyOf].map(([id, storey]) => [id, parts.has(id) ? roofUnit(storey) : storey]));
 }
 
+/** Every furnishing's id in a model: the elements the **Show Furniture** switch hides. */
+export function furnishingIds(model: {
+  storeys: readonly { furnishings?: readonly { id: string }[] | undefined }[];
+}): Set<string> {
+  return new Set(model.storeys.flatMap((s) => (s.furnishings ?? []).map((f) => f.id)));
+}
+
 /** Whether a unit is shown: a storey by the selection, a storey's roofs by `roofsShown`. */
 export function unitShown(
   model: { storeys: readonly Storey[] },

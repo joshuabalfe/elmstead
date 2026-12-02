@@ -294,6 +294,16 @@ export function Toolbar({ state, engine }: { state: ViewerState; engine: ViewerA
           onChange={() => engine?.toggleFurnishingLabels()}
         />
         <ToolSwitch
+          id="furniture"
+          icon="cube"
+          label="Show Furniture"
+          title="Furniture and sanitary fittings in 3D"
+          checked={state.furniture}
+          innerLabel="Off"
+          innerLabelChecked="On"
+          onChange={() => void engine?.toggleFurniture()}
+        />
+        <ToolSwitch
           id="xray"
           icon={state.xray ? "eye-open" : "eye-off"}
           label="Transparency"

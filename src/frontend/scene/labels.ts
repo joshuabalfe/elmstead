@@ -379,7 +379,7 @@ export function createLabels(ctx: SceneContext): Labels {
    *
    * The room and furnishing labels are billboards that are not depth-tested, so the roof no longer
    * hides them and a walker would see every room's through the walls: they hide while their storey's
-   * roof is drawn and in first-person mode. The dimension lines and constraints keep the storey rule.
+   * roof is drawn and in first-person mode. The furnishing labels also hide with their furniture. The dimension lines and constraints keep the storey rule.
    */
   function updateAnnotationVisibility() {
     const labelled = labelledStoreys({ storeys }, ctx.isShown);
@@ -390,7 +390,8 @@ export function createLabels(ctx: SceneContext): Labels {
       const showText = visible && !covered && !ctx.isWalking();
       labelGroup.visible = visible;
       constraintGroup.visible = visible;
-      furnishingGroup.visible = showText;
+      // Furniture hidden takes its labels with it, without changing the label switch's own state.
+      furnishingGroup.visible = showText && ctx.viewState().furniture;
       const roomText = roomTextGroups.get(id);
       if (roomText) roomText.visible = showText;
     }

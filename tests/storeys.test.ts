@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   drawnRoofs,
+  furnishingIds,
   isStoreyPrefix,
   labelledStoreys,
   neighbourNotch,
@@ -161,6 +162,19 @@ describe("roof units", () => {
     expect(unitShown(model, "ground", upTo(["ground"]), false)).toBe(true);
     // A storey whose roofs were all removed still follows the rule, so their ghosts do too.
     expect(roofsShown(model, "first", upTo(["ground", "first"]), true)).toBe(true);
+  });
+});
+
+describe("furnishingIds", () => {
+  it("collects every storey's furnishings, and nothing else", () => {
+    const model = {
+      storeys: [
+        { id: "ground", furnishings: [{ id: "sofa-a" }, { id: "bath-a" }] },
+        { id: "first" },
+        { id: "attic", furnishings: [{ id: "chair-a" }] },
+      ],
+    };
+    expect([...furnishingIds(model)].sort()).toEqual(["bath-a", "chair-a", "sofa-a"]);
   });
 });
 

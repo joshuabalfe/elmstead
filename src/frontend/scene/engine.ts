@@ -9,10 +9,10 @@
  * (`?model=<model>@<revision>`) without moving the camera. Every view uses the plan's colours, with
  * the plan's walls, doors and windows laid on the wall tops, so the Top view reads like the plan.
  * Query params:
- * ?model=<name>&view=<sw|se|ne|nw|top (default)>&snapshot=1&labels=0|1&furniture=0|1&constraints=0|1&storeys=a,b
+ * ?model=<name>&view=<sw|se|ne|nw|top (default)>&snapshot=1&labels=0|1&furniture=0|1&furnishings=0|1&constraints=0|1&storeys=a,b
  * &measure=1&style=plan|ifc&camera=px,py,pz,tx,ty,tz&walk=1&ids=0|1 (snapshot hides the UI and sets
- * window.__elmsteadReady once the first frame is drawn; labels, furnishing labels (furniture) and the
- * plan style are on by default and constraints start off, except in snapshots, which show the IFC alone; walk=1 enters
+ * window.__elmsteadReady once the first frame is drawn; labels, furnishing labels (furniture), the
+ * furniture itself (furnishings) and the plan style are on by default and constraints start off, except in snapshots, which show the IFC alone; walk=1 enters
  * first-person free-fly mode and measure=1 starts the measurement tool, both ignored in snapshots).
  * The Ids button or ?ids=1 shows each element's model id and name at the hovered point on hover, in the constraint
  * label's style and above everything. Room labels show name and area. Room and furnishing labels are camera-facing
@@ -69,6 +69,7 @@ export interface ViewerApi {
   toggleLabels(): void;
   setFurnishingLabels(on: boolean): void;
   toggleFurnishingLabels(): void;
+  toggleFurniture(): Promise<void>;
   setConstraints(on: boolean): void;
   toggleConstraints(): void;
   setIds(on: boolean): void;
@@ -154,15 +155,16 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
   let currentModel: FragmentsModel | null = null;
 
   /**
-   * The view toggles, from `?diff=1` and `?xray=1` (Diff, for revisions only, and Transparency), and
-   * whether the storey selector is on its Roof notch, from `?roof=0|1`. Interactively the viewer opens
-   * on the topmost storey, so the top view reads as its plan; a snapshot with no `?storeys=` opens on
-   * the Roof notch, so the snapshots show the roof.
+   * The view toggles, from `?diff=1`, `?xray=1` and `?furnishings=0` (Diff, for revisions only,
+   * Transparency and furniture), and whether the storey selector is on its Roof notch, from
+   * `?roof=0|1`. Interactively the viewer opens on the topmost storey, so the top view reads as its
+   * plan; a snapshot with no `?storeys=` opens on the Roof notch, so the snapshots show the roof.
    */
   const roofByDefault = snapshot && !params.has("storeys");
   const viewState = {
     diff: params.get("diff") === "1",
     xray: params.get("xray") === "1",
+    furniture: params.get("furnishings") !== "0",
     roof: params.get("roof") === "1" || (params.get("roof") !== "0" && roofByDefault),
   };
   const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -242,6 +244,7 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
   store.set({
     labels: labels.labelsVisible(),
     furnishingLabels: labels.furnishingLabelsVisible(),
+    furniture: viewState.furniture,
     constraints: labels.constraintsVisible(),
     diff: viewState.diff,
     xray: viewState.xray,
@@ -753,9 +756,11 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
   /**
    * Apply a change to the view (a toggle, a panel checkbox) to the shown model, with the old picture
    * held until the new one is complete. A Diff or Transparency toggle then crossfades the old
-   * picture away. Tell tests the change has been drawn once the fade is done too.
+   * picture away. A change to which items are drawn, such as furniture, reapplies the storey
+   * selection first so the items enter and leave with their storey. Tell tests the change has been
+   * drawn once the fade is done too.
    */
-  function applyViewChange(change: () => void, animate = false): Promise<void> {
+  function applyViewChange(change: () => void, animate = false, restageStoreys = false): Promise<void> {
     return queue.enqueue(async () => {
       await storeyMotion.finish();
       const fade = animate && !snapshot && !prefersReducedMotion() ? beginViewFade() : null;
@@ -766,6 +771,7 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
           change();
           if (model && modelJson) {
             const epoch = loadEpoch;
+            if (restageStoreys) await storeyMotion.apply(model);
             await diffMode.refresh(model.modelId, modelJson);
             await loadLabels(model.modelId, modelJson, epoch);
             if (epoch !== loadEpoch) return;
@@ -835,6 +841,19 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
 
   function toggleFurnishingLabels() {
     setFurnishingLabels(!labels.furnishingLabelsVisible());
+  }
+
+  /** Show or hide every furnishing; the storey selection is reapplied so the items leave and rejoin it. */
+  function toggleFurniture() {
+    return applyViewChange(
+      () => {
+        viewState.furniture = !viewState.furniture;
+        store.set({ furniture: viewState.furniture });
+        setFlag("furnishings", viewState.furniture);
+      },
+      false,
+      true,
+    );
   }
 
   function setConstraints(on: boolean) {
@@ -982,6 +1001,7 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     toggleLabels,
     setFurnishingLabels,
     toggleFurnishingLabels,
+    toggleFurniture,
     setConstraints,
     toggleConstraints,
     setIds: identify.setIdentifying,

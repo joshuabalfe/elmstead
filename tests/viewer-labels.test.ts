@@ -124,6 +124,20 @@ describe("furnishing labels", () => {
     expect(await drawn()).toBe(true);
   }, 120_000);
 
+  it("hides furnishing labels with the furniture, without changing the label switch", async () => {
+    const rows = await open("test-furnished-labels", "view=top&style=plan&furnishings=0");
+    expect(rows).toHaveLength(2);
+    expect(rows.some((r) => r.drawn)).toBe(false);
+    expect(await page.isChecked("#furniture")).toBe(false);
+    expect(await page.isChecked("#furniture-labels")).toBe(true);
+    // Showing furniture again restores the labels the label switch asks for.
+    const before = await page.evaluate(() => window.__elmsteadViewChanges ?? 0);
+    await page.click("label:has(#furniture)");
+    await page.waitForFunction((n: number) => (window.__elmsteadViewChanges ?? 0) > n, before, { timeout: 60_000 });
+    expect((await labelsOf()).every((r) => r.drawn)).toBe(true);
+    expect(await page.isChecked("#furniture-labels")).toBe(true);
+  }, 120_000);
+
   it("draws a lower storey's furnishing labels only while no shown storey lies above it", async () => {
     const two = structuredClone(await model("tests/fixtures/two-storey"));
     two.storeys.find((s) => s.id === "storey-ground")!.furnishings = [
