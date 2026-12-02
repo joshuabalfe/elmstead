@@ -18,8 +18,9 @@ import { isIgnoredColour } from "./support/plan-vs-3d.js";
 import { compareEveryStorey } from "./support/plan-compare.js";
 import { withGableOver } from "./support/roof.js";
 import { useViewer } from "./support/viewer-page.js";
+import { DETAILED_VIEWPORT } from "./support/cheap-rendering.js";
 
-useViewer();
+useViewer(DETAILED_VIEWPORT);
 
 describe("plan colours", () => {
   it("ignores ground and railing pixels in the plan-versus-3D comparison", () => {

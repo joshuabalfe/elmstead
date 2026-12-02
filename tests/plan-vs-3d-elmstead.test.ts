@@ -7,8 +7,9 @@ import elmstead from "../models/elmstead/index.js";
 import { comparePlanTo3d } from "./support/plan-vs-3d.js";
 import { compareEveryStorey, planPixels } from "./support/plan-compare.js";
 import { model, publish, topView, useViewer } from "./support/viewer-page.js";
+import { DETAILED_VIEWPORT } from "./support/cheap-rendering.js";
 
-useViewer();
+useViewer(DETAILED_VIEWPORT);
 
 describe("3D Top view against the plan", () => {
   compareEveryStorey([["models/elmstead", elmstead]]);

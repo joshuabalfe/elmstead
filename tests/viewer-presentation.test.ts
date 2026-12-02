@@ -12,7 +12,7 @@ import {
   VIEWPORT,
 } from "./support/viewer-page.js";
 import { furnishing, m, mm, pt } from "../src/backend/model/index.js";
-import { withoutAntialiasing } from "./support/cheap-rendering.js";
+import { newViewerPage } from "./support/cheap-rendering.js";
 
 useViewer();
 
@@ -154,8 +154,7 @@ describe("overlay textures", () => {
 
   it("uploads no texture over 1024 × 1024 texels, whatever the storey's footprint", async () => {
     await publish("test-overlay-textures", await model("models/elmstead"));
-    const p = await browser!.newPage({ viewport: VIEWPORT, deviceScaleFactor: 1 });
-    await withoutAntialiasing(p);
+    const p = await newViewerPage(browser!, VIEWPORT);
     try {
       await p.addInitScript(RECORD_TEXTURES);
       // Plan style with labels on, as the viewer opens: every overlay and label is drawn.
