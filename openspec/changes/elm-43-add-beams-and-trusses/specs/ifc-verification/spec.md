@@ -26,8 +26,8 @@ the shared beam geometry, and SHALL compare the beam as one element.
 
 The round-trip SHALL expect a truss's mesh volume, summed over every part carrying its `Tag`, to be
 its two top chords and its collar: each chord's 3D run × `width` × `depth`, and the collar's length
-between the chords at `collarTop` × `width` × `depth`. It SHALL compare the truss as one element;
-the assembly has no body.
+between the chord top lines at `collarTop` × `width` × `depth`. It SHALL compare the truss as one
+element; the assembly has no body.
 
 #### Scenario: Three-member truss volume
 

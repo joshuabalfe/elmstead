@@ -110,10 +110,11 @@ feet.
   square to their own top faces (vertical for the collar).
 
 The top chords and collar are separate prisms. At the apex the chord ends are plumb; the collar's
-ends meet the chord sides. They may overlap slightly at the joins, and no boolean is performed. The
-round-trip sums the three part volumes, so it matches the IFC meshes without needing a union.
+ends sit inside the chord bodies. The members may overlap at these joins, and no boolean is
+performed. The round-trip sums the three part volumes, so it matches the IFC meshes without needing
+a union.
 
-The truss's volume is `S₁ × width × depth + S₂ × width × depth + Lc × width × depth`.
+The truss's summed part volume is `S₁ × width × depth + S₂ × width × depth + Lc × width × depth`.
 
 The checks require `apexTop > baseTop`, `baseTop + depth < collarTop < apexTop`, and the plan
 collinearity above. A future change can host a truss on a roof plane; this one keeps heights
@@ -147,9 +148,11 @@ The plan draws structural members after walls and openings, before dormers and f
 1200 mm cut, and dashed when it is wholly above it. A truss draws its two chords and collar as three
 members inside one group.
 
-Each element is one SVG group with `class="beam"` or `class="truss"` and `data-id` its id. Beam and
-truss plan points join `makeView`'s extent. No dimensions, labels or ids are added beyond the
-standard `--ids` label.
+Each element is one SVG group with `class="beam"` or `class="truss"` and `data-id` its id. The
+members' plan footprints, including their width, join `makeView`'s extent through a new `structure`
+option: `renderPlan` passes it, while `renderFloor` and `renderWallTops` leave it off so the viewer's
+plan overlay keeps the extent it had. No dimensions, labels or ids are added beyond the standard
+`--ids` label.
 
 ### 6. Viewer
 
@@ -157,14 +160,16 @@ Beams and trusses belong to their storey's unit. All their IFC parts carry the e
 `assignItems` places them with the storey and Diff mode gives every part the element's status; no
 `roof:<storey>` split and no roof propagation.
 
-`storeyTop` adds a beam's highest top and a truss's `apexTop`; `shownPlanExtent` adds the plan
-points (and the beam's width extents); `shownHeightRange` adds the same tops. The structure colour
-is recognised in 3D and plan style, the plan overlay does not draw structural members, and the
-comparison ignores the colour.
+`storeyTop` adds a beam's highest top and a truss's `apexTop`. `shownPlanExtent` adds each member's
+plan footprint, including its width. `shownHeightRange` adds those tops and the lowest structural
+underside (the beam's or chord's bottom, or the collar's underside), so a member hanging below the
+floor is not cropped. The structure colour is recognised in 3D and plan style, the plan overlay does
+not draw structural members, and the comparison ignores the colour.
 
 ### 7. Checks
 
 - A beam's plan run is greater than 0 mm.
+- A truss's `start` and `end` are distinct.
 - A truss's apex is on the start–end line within 1 mm and strictly between the feet.
 - A truss's `apexTop > baseTop` and `baseTop + depth < collarTop < apexTop`.
 
@@ -172,18 +177,19 @@ No overlap checks: structural members may meet or cross at joints, unlike dormer
 
 ### 8. Tests and fixtures
 
-A test fixture (not a model under `models/`) carries a level beam, a sloped beam and a collar
-truss on one storey. Tests cover the schema, id walk, helpers, checks, geometry volumes, IFC
-entities and GlobalIds, round-trip, plan SVG groups and colours, viewer framing and diff. The
-existing plan snapshots and model outputs must not change. Docs update modelling, IFC and rendering.
+A committed test fixture at `tests/fixtures/structural.ts` carries a level beam, a sloped beam and a
+collar truss on one storey. Tests cover the schema, id walk, revisions and diff, helpers, checks,
+geometry volumes, IFC entities and GlobalIds, round-trip, plan SVG groups and colours, viewer framing
+and diff. The fixture can be built with `npm run all tests/fixtures/structural.ts` for a visual
+check; its `out/` files are ignored and no model is added. The existing plan snapshots and model
+outputs must not change. Docs update modelling, IFC and rendering.
 
 ## Risks / Trade-offs
 
 - **Only one truss shape.** → The type is deliberately a collar truss; other families can be added
   later without changing the beam.
-- **Joints are not booleaned.** → The three prisms may overlap slightly at the apex and collar
-  ends; the round-trip sums part volumes, and the drawings show the parts. A mitre or gusset is out
-  of scope.
+- **Joints are not booleaned.** → The three prisms may overlap at the apex and collar ends; the
+  round-trip sums part volumes, and the drawings show the parts. A mitre or gusset is out of scope.
 - **No roof check.** → The author can set heights that do not meet a roof. → A later change can
   add a roof reference or check; the Elmstead truss will be placed against its known roof.
 - **Plan shows whole footprints solid/dashed rather than exact cut slices.** → This is a

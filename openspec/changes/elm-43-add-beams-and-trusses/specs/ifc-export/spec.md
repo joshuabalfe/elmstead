@@ -69,10 +69,10 @@ such as `truss-attic start chord`.
 ### Requirement: Display colours
 
 Walls, slabs, doors, glazing, frames and bars, stair flights and stair landings, ground slabs,
-railings, roof planes, beams and trusses SHALL carry `IfcStyledItem` surface colours. The colours
-only help tell elements apart and have no building meaning. The stair, ground, railing, roof and
-structure colours SHALL each be at least 0.02 away in RGB distance from every other entry in
-`STYLES`, so the viewer's `styleOf` recognises them as themselves rather than as a wall or a slab
+railings, roof planes, beams and truss members SHALL carry `IfcStyledItem` surface colours. The
+colours only help tell elements apart and have no building meaning. The stair, ground, railing,
+roof and structure colours SHALL each be at least 0.02 away in RGB distance from every other entry
+in `STYLES`, so the viewer's `styleOf` recognises them as themselves rather than as a wall or a slab
 and patching their upward faces.
 
 #### Scenario: Viewer colours

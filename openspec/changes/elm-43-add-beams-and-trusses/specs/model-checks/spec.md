@@ -83,9 +83,15 @@ be an ERROR against the beam, because the section's orientation would be undefin
 
 ### Requirement: Trusses are well formed
 
-A truss's `apex` SHALL lie on the segment from `start` to `end` in plan, within 1 mm, and strictly
-between them. Its `apexTop` SHALL be above `baseTop`, and `collarTop` SHALL be above `baseTop +
-depth` and below `apexTop`. A truss that fails SHALL be an ERROR against it.
+A truss's `start` and `end` SHALL be distinct. Its `apex` SHALL lie on the segment from `start` to
+`end` in plan, within 1 mm, and strictly between them. Its `apexTop` SHALL be above `baseTop`, and
+`collarTop` SHALL be above `baseTop + depth` and below `apexTop`. A truss that fails SHALL be an
+ERROR against it.
+
+#### Scenario: Zero-span truss
+
+- **WHEN** a truss's `start` and `end` are the same point
+- **THEN** an ERROR against the truss says it has no span
 
 #### Scenario: Apex off the line
 

@@ -7,6 +7,7 @@
 - [ ] 1.3 Add `beam` and `truss` helpers to `src/backend/model/helpers.ts`; verify tests cover a level beam, a sloped beam, a collar truss, an asymmetric apex and an omitted name.
 - [ ] 1.4 Update `docs/modelling.md` with the element table, the beam and truss sections, and the helper table; verify the documented helper calls type-check.
 - [ ] 1.5 Run `npm run schema` and commit the regenerated `schema/building.schema.json`; verify it includes both new objects and the existing fields are unchanged.
+- [ ] 1.6 Verify a revision can add, replace and remove a beam and a truss and that the diff compares them as elements; add revision and diff tests.
 
 ## 2. Geometry
 
@@ -16,7 +17,7 @@
 
 ## 3. Checks
 
-- [ ] 3.1 Add and wire `checkBeams` and `checkTrusses` in `src/backend/checks/model.ts`; verify tests cover a zero plan run, an apex off the line, an apex outside the feet, a flat truss, a collar at or below the feet, a collar above the apex, and a valid truss.
+- [ ] 3.1 Add and wire `checkBeams` and `checkTrusses` in `src/backend/checks/model.ts`; verify tests cover a zero plan run, a zero-span truss, an apex off the line, an apex outside the feet, a flat truss, a collar at or below the feet, a collar above the apex, and a valid truss.
 - [ ] 3.2 Update `docs/modelling.md` (or its checks section) with the new rules; verify the docs name the error cases the tests exercise.
 
 ## 4. IFC
@@ -28,19 +29,19 @@
 
 ## 5. Plan
 
-- [ ] 5.1 Add the structural plan colour to `src/shared/render/style.ts`, draw beams and trusses in `src/shared/render/plan.ts` after walls and before furnishings, with solid footprints below the cut, dashed above it, one group and `data-id` per element, and add their points to the extent; verify the render tests and the SVG snapshot.
+- [ ] 5.1 Add the structural plan colour to `src/shared/render/style.ts`, draw beams and trusses in `src/shared/render/plan.ts` after walls and before furnishings, with solid footprints at or below the cut, dashed above it, one group and `data-id` per element, and add their footprints including width to the sheet's extent through a `structure` `makeView` option; verify the render tests and the SVG snapshot, and that the viewer floor overlay's extent is unchanged.
 - [ ] 5.2 Update `docs/rendering.md` with the draw order, classes, colour, extent and solid/dashed rule; verify the documented classes appear in the test output.
 
 ## 6. Viewer
 
-- [ ] 6.1 Include beams and trusses in `storeyTop`, `shownPlanExtent` and `shownHeightRange`, and keep all their parts in the storey unit; verify the storeys and framing tests cover visibility, height and an outlying member.
+- [ ] 6.1 Include beams and trusses in `storeyTop`, `shownPlanExtent` and `shownHeightRange` (tops, plan footprints including width, and lowest undersides), and keep all their parts in the storey unit; verify the storeys and framing tests cover visibility, height, a low member and an outlying member.
 - [ ] 6.2 Verify Diff mode gives every part the element's status and plan style leaves the structure colour alone; verify the viewer-presentation and diff tests.
 - [ ] 6.3 Update `docs/rendering.md` (viewer section) with structural visibility, colour and diff behaviour; verify the docs match the tests.
 
 ## 7. Integration
 
-- [ ] 7.1 Add a test fixture with a level beam, a sloped beam and a collar truss, and use it for the IFC round-trip, plan rendering and viewer tests; verify no output for the existing models changes.
-- [ ] 7.2 Inspect the fixture's plan PNG and 3D viewer views (storey alone, `style=ifc` and plan style) and record what was checked; verify the structural members are visible and correctly coloured.
+- [ ] 7.1 Add `tests/fixtures/structural.ts` with a level beam, a sloped beam and a collar truss, and use it for the IFC round-trip, plan rendering and viewer tests, including a check that the plan-versus-3D comparison skips the structural colour; verify no output for the existing models changes.
+- [ ] 7.2 Build the fixture with `npm run all tests/fixtures/structural.ts`, inspect its plan PNG and 3D viewer views (storey alone, `style=ifc` and plan style), and record what was checked; verify the structural members are visible and correctly coloured.
 - [ ] 7.3 Run `npm test`, `npm run typecheck`, `npm run format:check` and `npx openspec validate --all`; verify they pass and no generated file is stale.
 
 ## Workflow follow-up

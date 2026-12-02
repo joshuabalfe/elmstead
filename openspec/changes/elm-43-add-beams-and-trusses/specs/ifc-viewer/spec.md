@@ -34,9 +34,9 @@ no special recolour.
 
 A beam's and a truss's parts SHALL be hidden and shown with their storey, like its other geometry.
 A truss's assembly carries no body, and its members carry the truss's id. A drawn beam or truss
-SHALL count towards the storey's framed height. One outside the walls, slabs and rooms SHALL widen
-the shown bounds for 3D views and walk entry. In Diff mode each beam and truss SHALL carry its own
-added, changed or removed status on all its parts.
+SHALL count towards the storey's framed height, and its lowest point towards the framed bottom. One
+outside the walls, slabs and rooms SHALL widen the shown bounds for 3D views and walk entry. In Diff
+mode each beam and truss SHALL carry its own added, changed or removed status on all its parts.
 
 #### Scenario: Hiding the structural storey
 
@@ -52,6 +52,11 @@ added, changed or removed status on all its parts.
 
 - **WHEN** a truss's apex is above the storey's walls
 - **THEN** the framed view of that storey includes the apex
+
+#### Scenario: Lower than the storey floor
+
+- **WHEN** a beam hangs below its storey floor
+- **THEN** the framed view of that storey includes its underside
 
 #### Scenario: Outlying beam
 

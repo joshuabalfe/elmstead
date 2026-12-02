@@ -97,8 +97,8 @@ they handle from one table beside the schema. A storey array added to the schema
 entry SHALL be a type error. The table SHALL yield the id walk's nodes in model order, components
 last. A roof's planes SHALL be walked as its children, directly after it, as a stair's segments
 are. A dormer SHALL be walked as one element of kind `dormer`; its derived parts SHALL NOT be
-walked. A beam and a truss SHALL each be walked as one element of kind `beam` and `truss`; a
-truss's derived chords and collar SHALL NOT be walked.
+walked. A beam and a truss SHALL each be walked as one element, of kind `beam` and `truss`
+respectively; a truss's derived chords and collar SHALL NOT be walked.
 
 #### Scenario: Untabled collection
 
@@ -134,7 +134,8 @@ truss's derived chords and collar SHALL NOT be walked.
 
 A beam SHALL have an `id`, an optional `name`, plan `start` and `end` points, `startTop` and
 `endTop` heights relative to the storey floor, a positive `width` across the run and a positive
-`depth` square to the top face. It SHALL store no other height, outline or derived part.
+`depth` square to the top face. The `width` SHALL be horizontal and centred on the plan line. It
+SHALL store no other height, outline or derived part.
 
 #### Scenario: Valid beam
 
@@ -160,8 +161,10 @@ A beam SHALL have an `id`, an optional `name`, plan `start` and `end` points, `s
 ### Requirement: Truss shape
 
 A truss SHALL have an `id`, an optional `name`, plan `start`, `end` and `apex` points, `baseTop`
-and `apexTop` heights for the top chords' top faces, a `collarTop` for the collar's top face, and
-positive `width` and `depth`. It SHALL store no member positions, member list or derived part.
+and `apexTop` heights for the top chords' top faces relative to the storey floor, a `collarTop` for
+the collar's top face relative to the storey floor, and positive `width` and `depth`. All three
+members SHALL share the `width`, centred on the truss's vertical plane, and their `depth` SHALL be
+square to their own top faces. It SHALL store no member positions, member list or derived part.
 
 #### Scenario: Valid truss
 

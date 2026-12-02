@@ -2,13 +2,12 @@
 
 ## ADDED Requirements
 
-### Requirement: Beams and trusses on the plan
+### Requirement: Structural members on the plan
 
 A storey plan SHALL draw each beam and truss after its walls and openings and before its
 furnishings. A member's whole plan footprint SHALL be solid when any part of it is at or below the
 plan cut, and dashed when it is wholly above the cut. A truss SHALL draw its two top chords and its
-collar as three members inside one group. Each element SHALL be one SVG group with `class` `beam` or
-`truss` and `data-id` its id, and its plan points SHALL count towards the drawing extent.
+collar as three members.
 
 #### Scenario: Beam cut by the plan
 
@@ -20,11 +19,16 @@ collar as three members inside one group. Each element SHALL be one SVG group wi
 - **WHEN** a beam lies wholly above the cut
 - **THEN** its plan footprint is drawn dashed as overhead framing
 
-#### Scenario: Truss group
+#### Scenario: Truss members
 
 - **WHEN** a storey has a truss
-- **THEN** the plan has one `truss` group with the truss's id containing its two top chords and
-  its collar
+- **THEN** the plan draws its two top chords and its collar, each solid or dashed by the cut rule
+
+### Requirement: Structural plan groups and extent
+
+Each beam and truss SHALL be one SVG group with `class` `beam` or `truss` and `data-id` its id. Its
+plan footprint, including each member's width, SHALL count towards the sheet's drawing extent. The
+viewer's floor overlay SHALL keep its existing extent and SHALL NOT draw structural members.
 
 #### Scenario: Ids on
 
@@ -33,8 +37,13 @@ collar as three members inside one group. Each element SHALL be one SVG group wi
 
 #### Scenario: Extent
 
-- **WHEN** a beam or truss reaches beyond the storey's walls and rooms
+- **WHEN** a beam or truss, including its width, reaches beyond the storey's walls and rooms
 - **THEN** the plan's drawing extent includes it
+
+#### Scenario: Viewer overlay extent unchanged
+
+- **WHEN** the viewer composites its floor overlay for a storey with beams and trusses
+- **THEN** the overlay's extent is the same as without them
 
 ### Requirement: Structural plan colour
 
