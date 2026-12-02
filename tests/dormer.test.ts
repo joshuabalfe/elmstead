@@ -10,6 +10,7 @@ import {
   dormerRoof,
   dormerTop,
   dormerVolume,
+  dormerWallTop,
 } from "../src/shared/geometry/dormer.js";
 
 const plane = roofPlane(
@@ -62,6 +63,11 @@ describe("dormer geometry", () => {
       hHostBack,
     });
     expect(dormerHeights(gabled, plane)).toMatchObject({ h0, hEave, hRidge, hHostBack });
+  });
+
+  it("computes the wall top without the roof slab", () => {
+    expect(dormerWallTop(shed, plane)).toBeCloseTo(hBack, 6);
+    expect(dormerWallTop(gabled, plane)).toBeCloseTo(hRidge, 6);
   });
 
   it("computes the top at the roof slab's top surface", () => {

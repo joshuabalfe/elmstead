@@ -525,7 +525,7 @@ const rear = dormer(
   { alongEaves: mm(1200), upSlope: mm(1000) },
   {
     width: mm(1500),
-    depth: mm(1500),
+    depth: mm(1980), // its gable eave meets a 45° host roof at the back
     frontHeight: mm(1400),
     wallThickness: mm(100),
     roofThickness: mm(150),
@@ -542,8 +542,9 @@ const rear = dormer(
 
 The checks want the opening inside its plane at both faces, the dormer roof's lowest back edge to
 meet the host roof, the window inside the front wall's part above the host roof with room for glass,
-and no overlap with other
-dormers or roof windows on the plane. In the IFC a dormer is an `IfcBuildingElementProxy` aggregating
+and no overlap with other dormers or roof windows on the plane. `depth` is not free: a gabled
+dormer meets the roof when `depth ≈ frontHeight / sin(hostPitch)`, and a shed dormer when
+`depth ≈ frontHeight / (sin(hostPitch) − cos(hostPitch)·tan(dormerPitch))`. In the IFC a dormer is an `IfcBuildingElementProxy` aggregating
 three `IfcWall`s, an `IfcSlab` `ROOF` and an `IfcWindow` `WINDOW`; every part carries the dormer's
 `Tag`. A plan draws each dormer as an indication — its opening in the host roof, its front wall and
 its window — so an attic plan shows where its dormers are. The viewer shows the dormer's walls and

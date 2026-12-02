@@ -247,10 +247,10 @@ export const dormerVolume = (
   return parts.front + parts.cheeks[0] + parts.cheeks[1] + parts.roof + parts.window;
 };
 
-/** The highest point of the dormer's walls, without its roof slab: the gable ridge or the shed eave. */
+/** The highest point of the dormer's walls, without its roof slab: the gable ridge or the shed back eave. */
 export function dormerWallTop(d: Dormer, plane: RoofPlane): number {
-  const { hEave, hRidge } = dormerHeights(d, plane);
-  return d.roof.kind === "gabled" ? hRidge : hEave;
+  const { hBack, hRidge } = dormerHeights(d, plane);
+  return d.roof.kind === "gabled" ? hRidge : hBack;
 }
 
 /** The highest point of the dormer roof's top surface, for the viewer's roof framing. */

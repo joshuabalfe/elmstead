@@ -104,7 +104,11 @@ export function roofsShown(
  */
 export const roofUnit = (storey: string): string => `roof:${storey}`;
 
-/** The ids that show and hide with their storey's roofs: every roof plane, roof window and dormer. */
+/**
+ * The ids the viewer treats as roof parts for Diff and fly-to: every roof plane, roof window and
+ * dormer. Base visibility splits a dormer by part: its walls and window go with the storey and its
+ * roof slab with the roof (see `storey-motion.ts`).
+ */
 export function roofPartIds(model: { storeys: readonly Storey[] }): Set<string> {
   return new Set(
     model.storeys.flatMap((s) => [
@@ -115,7 +119,7 @@ export function roofPartIds(model: { storeys: readonly Storey[] }): Set<string> 
   );
 }
 
-/** Each element id's unit: its storey, or `roof:<storey>` for a roof plane or roof window. */
+/** Each element id's unit for Diff and fly-to: its storey, or `roof:<storey>` for a roof plane, roof window or dormer. */
 export function unitIndex(model: { storeys: readonly Storey[] }, storeyOf: Map<string, string>): Map<string, string> {
   const parts = roofPartIds(model);
   return new Map([...storeyOf].map(([id, storey]) => [id, parts.has(id) ? roofUnit(storey) : storey]));
@@ -282,7 +286,7 @@ export function notchToReveal(
 }
 
 /**
- * Whether a change id is a roof or one of its parts (a plane or a roof window) in `model`, and the
+ * Whether a change id is a roof or one of its parts (a plane, a roof window or a dormer) in `model`, and the
  * model ids its picture is tagged with: a roof's planes, or the id itself.
  */
 export function roofChangeOf(
