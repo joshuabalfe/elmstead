@@ -75,7 +75,7 @@ src/
     model/           authoring helpers: wall, rectWalls, face, rectRoom, door, window, centredOn; revise
     checks/          Issue type, formatting and schema-error mapping; model-level checks
     constraints/     constraint loading, point resolution and checking
-    cli/             command entry point, model loading, deterministic JSON formatting
+    cli/             command entry point (index.ts) and the commands (run.ts), model loading, JSON formatting
     paths.ts         a model's name, entry point and constraints file; a revision's base
     ifc/             IFC writer, GUIDs, round-trip geometry checks, validator bridge
     render/          PNG rasterising and the 3D snapshot driver
@@ -96,8 +96,19 @@ gives it the scene work as ports (load, dispose, leave walk mode), so its orderi
 tested with fakes (`tests/model-session.test.ts`). Rebuilds run on the serial queue in
 `lib/sequencing.ts`, one after another and after any view change ahead of them; a model or revision
 choice does not wait on the queue, so a rebuild checks the shown name again before it swaps a model
-in. Revision choices, rebuilds and view changes share the frame hold there, so the renderer draws
-only when none is in flight. Each tool or mode is a module beside the engine,
+in. The rules the engine applies to the storey selection and the framing are pure functions with no
+three.js, unit tested without a browser: `?storeys=` and the selector's notches in `lib/storeys.ts`,
+what the camera frames in `lib/framing.ts`, and the camera spec, fit factor and view labels in
+in. The rules the engine applies to the storey selection and the framing are pure functions with no
+three.js, unit tested without a browser: `?storeys=` and the selector's notches in `lib/storeys.ts`,
+what the camera frames in `lib/framing.ts`, and the camera spec, fit factor and view labels in
+`lib/view.ts`. The Changes panel's counts and lists are `changesState` in `lib/changes.ts`, and the
+revision tree's rules (which rows reopen, what Diff compares against, the tooltips) are in
+`lib/revision-tree.ts`, both unit tested. The section sweep's rules (which units a floor change shows,
+how high its plane reaches, which fade in or out, how an ease advances) are `lib/sweep.ts`, unit
+tested; `scene/storey-motion.ts` keeps the plane, the opacities and the frame loop. Revision choices,
+rebuilds and view changes share the frame hold there, so the renderer draws only when none is in
+flight. Each tool or mode is a module beside the engine,
 created with the `SceneContext` (`context.ts`, types plus the shared `FADE` constant), which reads engine-owned state through
 accessors so a module never holds a stale load-time value:
 

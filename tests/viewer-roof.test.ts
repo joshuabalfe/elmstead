@@ -4,7 +4,6 @@
  * windows are in viewer-roof-diff.test.ts.
  */
 import { describe, expect, it } from "vitest";
-import cottage from "../models/examples/example-cottage/index.js";
 import twoStorey from "./fixtures/two-storey/index.js";
 import { mm, pt, roof, roofPlane } from "../src/backend/model/index.js";
 import { BuildingModelSchema, type BuildingModel } from "../src/shared/schema/schema.js";
@@ -12,7 +11,6 @@ import { withGableOver } from "./support/roof.js";
 import { BARE, elmsteadPair, Q, ROOF_NOTCH, ROOFED, selected } from "./support/roof-page.js";
 import {
   canvasPixels,
-  model,
   near,
   page,
   publish,
@@ -62,9 +60,7 @@ describe("the Roof notch", () => {
     expect(near(await viewOf(ROOFED, shown), tile, 60)).toBeGreaterThan(
       near(await viewOf(BARE, shown), tile, 60) + 2000,
     );
-    for (const hidden of [`${Q}&snapshot=1&roof=0`, `view=top&snapshot=1&style=plan&storeys=storey-attic`]) {
-      expect(samePixels(await viewOf(ROOFED, hidden), await viewOf(BARE, hidden)), hidden).toBe(true);
-    }
+    // That ?roof=0 or ?storeys= leaves it off is roofNotchRequested's, tested in switches.test.ts.
     // ?roof=1 opens on the notch interactively, in either style.
     for (const style of ["plan", "ifc"])
       expect(near(await viewOf(ROOFED, `${Q}&style=${style}&roof=1`), tile, 60), style).toBeGreaterThan(2000);
@@ -112,19 +108,6 @@ describe("the Roof notch", () => {
         }
       }
     expect(top).toBeGreaterThan(5);
-  }, 120_000);
-
-  it("is absent for a model with no roofs, and enables the slider for a single roofed storey", async () => {
-    const none = await model("models/elmstead");
-    for (const s of none.storeys) delete s.roofs;
-    await publish("test-roof-nothing", none);
-    await viewOf("test-roof-nothing", Q);
-    expect(await notches()).not.toContain(ROOF_NOTCH);
-    await publish("test-roof-single", withGableOver(parsed(cottage), "storey-ground"));
-    await viewOf("test-roof-single", "view=sw&labels=0");
-    expect(await notches()).toEqual(["storey-ground", ROOF_NOTCH]);
-    await selectStorey(ROOF_NOTCH);
-    expect(param("roof")).toBe("1");
   }, 120_000);
 
   it("frames an overhanging roof when it is drawn, and not when it is hidden", async () => {

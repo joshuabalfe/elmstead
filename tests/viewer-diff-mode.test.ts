@@ -19,14 +19,17 @@ import {
   diffParam,
   drawn,
   greenish,
+  model,
   open,
   page,
   picturesDuring,
   pixels,
+  publish,
   same,
   viewChange,
   useDiffMode,
 } from "./support/diff-mode-page.js";
+import { addTo, furnishing, mm, pt, revise } from "../src/backend/model/index.js";
 
 useDiffMode();
 
@@ -176,10 +179,8 @@ describe("Changes panel", () => {
   }, 180_000);
 
   it("lists only the shown storeys' changes, and hides the other storeys' ghosts", async () => {
-    await open(`model=${encodeURIComponent(`${TWO}@both-floors`)}&view=se&diff=1`);
-    const all = await page.$$eval("#changes li button", (bs) => bs.map((b) => b.getAttribute("data-id")));
-    expect(all).toContain("wall-shed");
-    expect(all.length).toBe(2);
+    // Which storeys' changes the panel lists is changesState's, tested in changes.test.ts; this is that
+    // the panel and the ghosts follow the real selection.
     await open(`model=${encodeURIComponent(`${TWO}@both-floors`)}&view=se&diff=1&storeys=storey-ground`);
     expect(await page.$$eval("#changes li button", (bs) => bs.map((b) => b.getAttribute("data-id")))).toEqual([
       "wall-shed",
@@ -208,8 +209,33 @@ describe("Diff of a nested revision", () => {
     });
     // Nothing the extension added is coloured green: the parent is the base.
     expect(count(await pixels(), greenish).n).toBe(0);
+    // The tooltip names the base by diffBase, tested in revision-tree.test.ts, including Existing.
     expect(await page.getAttribute("label:has(#diff) .nav-switch-label", "title")).toContain("against extension");
-    await open(`model=${encodeURIComponent(`${NESTED}@extension`)}&view=se&diff=1`);
-    expect(await page.getAttribute("label:has(#diff) .nav-switch-label", "title")).toContain("against Existing");
+  }, 180_000);
+});
+
+describe("Furniture and Diff", () => {
+  it("leaves a hidden furnishing out of the outlines and ghosts", async () => {
+    const cottage = await model("models/examples/example-cottage");
+    const storey = cottage.storeys[0]!.id;
+    await publish(
+      "test-dm-furniture",
+      revise(cottage, [addTo(storey, { furnishings: [furnishing("chair-gone", "chair", pt(mm(1500), mm(1500)))] })]),
+    );
+    await publish(
+      "test-dm-furniture@rev",
+      revise(cottage, [addTo(storey, { furnishings: [furnishing("chair-added", "chair", pt(mm(3000), mm(1500)))] })]),
+    );
+    await open(`model=${encodeURIComponent("test-dm-furniture@rev")}&view=se&diff=1`);
+    expect(await page.evaluate(() => window.__elmsteadGhosts)).toEqual(["chair-gone"]);
+    expect((await page.evaluate(() => window.__elmsteadOutlines!)).added).toBeGreaterThan(0);
+    // Hidden furniture shows neither the added chair's outline nor the removed chair's ghost.
+    await viewChange(() => page.click("label:has(#furniture)"));
+    expect(await page.evaluate(() => window.__elmsteadGhosts)).toEqual([]);
+    expect((await page.evaluate(() => window.__elmsteadOutlines!)).added).toBe(0);
+    // Shown again, the Diff dressing comes back with it.
+    await viewChange(() => page.click("label:has(#furniture)"));
+    expect(await page.evaluate(() => window.__elmsteadGhosts)).toEqual(["chair-gone"]);
+    expect((await page.evaluate(() => window.__elmsteadOutlines!)).added).toBeGreaterThan(0);
   }, 180_000);
 });

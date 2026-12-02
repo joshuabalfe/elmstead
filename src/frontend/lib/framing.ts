@@ -1,0 +1,68 @@
+/**
+ * What the camera frames: the plan extent and height of the shown storeys, apart from three.js so
+ * the rule, including a drawn roof's overhang, can be tested without a browser. All in millimetres,
+ * plan x east and plan y north.
+ */
+import { furnishingFootprint } from "../../shared/geometry/furnishing.js";
+import { wallHeight } from "../../shared/geometry/wall.js";
+import type { Storey } from "../../shared/schema/schema.js";
+import { drawnRoofs, roofTop } from "./storeys.js";
+
+export interface PlanExtent {
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+}
+
+/**
+ * The plan extent of the shown storeys' walls, slabs, rooms, railings, furnishings and, only when
+ * their roofs are drawn, roof planes (a hidden roof's overhang must not widen the frame). Null when
+ * nothing shown has geometry.
+ */
+export function shownPlanExtent(
+  model: { storeys: readonly Storey[] },
+  isShown: (id: string) => boolean,
+  roofNotch: boolean,
+): PlanExtent | null {
+  const roofed = drawnRoofs(model, isShown, roofNotch);
+  const pts = model.storeys
+    .filter((s) => isShown(s.id))
+    .flatMap((s) => [
+      ...s.walls.flatMap((w) => [w.start, w.end]),
+      ...s.slabs.flatMap((sl) => sl.outline),
+      ...s.rooms.flatMap((r) => r.outline),
+      ...(s.railings ?? []).flatMap((r) => [r.start, r.end]),
+      ...(s.furnishings ?? []).flatMap(furnishingFootprint),
+      ...(roofed.has(s.id) ? (s.roofs ?? []).flatMap((r) => r.planes.flatMap((p) => p.outline)) : []),
+    ]);
+  if (!pts.length) return null;
+  const xs = pts.map((p) => p.x);
+  const ys = pts.map((p) => p.y);
+  return { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) };
+}
+
+/**
+ * The height range of the shown storeys: from the lowest slab underside to the tallest wall, slab
+ * or drawn roof. Null when no storey is shown.
+ */
+export function shownHeightRange(
+  model: { storeys: readonly Storey[] },
+  isShown: (id: string) => boolean,
+  roofNotch: boolean,
+): { bottom: number; top: number } | null {
+  const shown = model.storeys.filter((s) => isShown(s.id));
+  if (!shown.length) return null;
+  const roofed = drawnRoofs(model, isShown, roofNotch);
+  const tops = shown.flatMap((s) => [
+    s.elevation,
+    ...s.walls.map((w) => s.elevation + wallHeight(w)),
+    ...s.slabs.map((sl) => s.elevation + sl.elevationOffset),
+    ...(roofed.has(s.id) ? [roofTop(s) * 1000] : []),
+  ]);
+  const bottoms = shown.flatMap((s) => [
+    s.elevation,
+    ...s.slabs.map((sl) => s.elevation + sl.elevationOffset - sl.thickness),
+  ]);
+  return { bottom: Math.min(...bottoms), top: Math.max(...tops) };
+}
