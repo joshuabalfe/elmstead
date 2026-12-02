@@ -219,7 +219,13 @@ describe("loadConstraints", () => {
     const parent = "tests/fixtures/revised/revisions/wide-window-revised";
     const own = await loadConstraints(`${parent}/revisions/own.ts`);
     expect(own.ok && own.value?.path).toBe(`${parent}/revisions/own.constraints.ts`);
-    expect(own.ok && own.value?.revision?.edits).toEqual({ removed: 1, replaced: 0, added: 0 });
+    expect(own.ok && own.value?.revision?.edits).toEqual({
+      removed: 1,
+      replaced: 0,
+      added: 0,
+      removedIds: ["living-window-from-east"],
+      replacedIds: [],
+    });
     const ids = (r: typeof own) => (r.ok ? r.value!.groups.flatMap((g) => g.constraints.map((c) => c.id)) : []);
     expect(ids(own)).not.toContain("living-window-from-east");
     expect(ids(await loadConstraints(parent))).toContain("living-window-from-east");
@@ -520,21 +526,25 @@ describe("checkConstraints", () => {
   });
 
   it("counts a constraint that is met and records its resolved geometry", () => {
-    expect(check({ id: "c", from: sw, to: window, measure: along, distance: mm(1175) })).toEqual({
+    const c = { id: "c", from: sw, to: window, measure: along, distance: mm(1175) } as const;
+    expect(check(c)).toEqual({
       issues: [],
       met: 1,
       total: 1,
       resolved: [measured("c", 1175)],
+      results: [{ id: "c", met: true, constraint: c }],
     });
   });
 
   it("allows 10 mm by default, or the constraint's own tolerance", () => {
     expect(check({ id: "c", from: sw, to: window, measure: along, distance: mm(1167) }).met).toBe(1);
-    expect(check({ id: "c", from: sw, to: window, measure: along, distance: mm(1167), tolerance: mm(5) })).toEqual({
+    const c = { id: "c", from: sw, to: window, measure: along, distance: mm(1167), tolerance: mm(5) } as const;
+    expect(check(c)).toEqual({
       issues: [{ level: "ERROR", id: "c", message: "is 1175 mm, should be 1167 ±5 mm (room-living)" }],
       met: 0,
       total: 1,
       resolved: [measured("c", 1167)],
+      results: [{ id: "c", met: false, constraint: c }],
     });
   });
 
@@ -557,6 +567,10 @@ describe("checkConstraints", () => {
       met: 1,
       total: 2,
       resolved: [measured("ok", 1175)],
+      results: [
+        { id: "gone", met: false, constraint: expect.objectContaining({ id: "gone" }) },
+        { id: "ok", met: true, constraint: expect.objectContaining({ id: "ok" }) },
+      ],
     });
   });
 
@@ -573,6 +587,7 @@ describe("checkConstraints", () => {
       met: 0,
       total: 1,
       resolved: [],
+      results: [{ id: "c", met: false, constraint: expect.objectContaining({ id: "c" }) }],
     });
   });
 });

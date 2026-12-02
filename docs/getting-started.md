@@ -37,12 +37,23 @@ npm run build  models/elmstead              # same as models/elmstead/index.ts
 
 Flags:
 
-| Flag      | Command         | Effect                                                            |
-| --------- | --------------- | ----------------------------------------------------------------- |
-| `--ids`   | `render`, `all` | label every element with its id on the plan (useful when editing) |
-| `--no-3d` | `render`, `all` | skip the headless-browser 3D snapshots                            |
+| Flag              | Command         | Effect                                                            |
+| ----------------- | --------------- | ----------------------------------------------------------------- |
+| `--ids`           | `render`, `all` | label every element with its id on the plan (useful when editing) |
+| `--no-3d`         | `render`, `all` | skip the headless-browser 3D snapshots                            |
+| `--report=<file>` | every command   | also write a JSON report to `<file>`, whatever the outcome        |
 
 A command exits non-zero if any ERROR was reported.
+
+`--report=<file>` is for programs that run the CLI, such as the hosted chat. The report holds the
+command, the model path and output name, whether it passed, every issue and, when the model has a
+constraints file, each constraint checked: its id, its definition and whether it was met, plus
+for a revision the base constraints it removed and replaced. Printed output and the exit status
+don't change. With `npm run`, pass it after `--`, or npm takes the flag for itself:
+
+```sh
+npm run check -- models/examples/example-cottage --report=/tmp/report.json
+```
 
 ### Output
 

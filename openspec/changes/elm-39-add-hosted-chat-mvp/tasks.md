@@ -2,15 +2,15 @@
 
 ## 1. Machine-readable report from the CLI
 
-- [ ] 1.1 Add `--report=<file>` to `src/backend/cli/index.ts` for `check`, `build`, `render` and `all`, writing one JSON report atomically (`src/backend/io.ts`) whatever the outcome: command, model path, output name, passed, issues, constraints result. Add it to the usage line. Test in `tests/cli.test.ts`: a passing build, a model that fails to load, an unexpected failure, `check` writing nothing to `out/`, and printed lines and exit status unchanged with the flag.
-- [ ] 1.2 Include the constraints result: file, met of total, each constraint's id, definition as written and met, and for a revision its removed and replaced base ids (today `reviseConstraints` records only counts, in `CONSTRAINT_EDITS`, so extend it and `src/backend/constraints/load.ts` to keep the removed and replaced ids too, without changing the summary line). Test a base model, a revision that removes and replaces, and a model with no constraints file, in `tests/cli-revisions.test.ts`.
-- [ ] 1.3 Document `--report` in `docs/development.md` (or the CLI section that lists flags), including that it is passed after `--` with `npm run`, and verify the documented command runs as written.
+- [x] 1.1 Add `--report=<file>` to `src/backend/cli/index.ts` for `check`, `build`, `render` and `all`, writing one JSON report atomically (`src/backend/io.ts`) whatever the outcome: command, model path, output name, passed, issues, constraints result. Add it to the usage line. Test in `tests/cli.test.ts`: a passing build, a model that fails to load, an unexpected failure, `check` writing nothing to `out/`, and printed lines and exit status unchanged with the flag.
+- [x] 1.2 Include the constraints result: file, met of total, each constraint's id, definition as written and met, and for a revision its removed and replaced base ids (today `reviseConstraints` records only counts, in `CONSTRAINT_EDITS`, so extend it and `src/backend/constraints/load.ts` to keep the removed and replaced ids too, without changing the summary line). Test a base model, a revision that removes and replaces, and a model with no constraints file, in `tests/cli-revisions.test.ts`.
+- [x] 1.3 Document `--report` in `docs/development.md` (or the CLI section that lists flags), including that it is passed after `--` with `npm run`, and verify the documented command runs as written.
 
 ## 2. Viewer: allowed hosts and embed mode
 
 - [ ] 2.1 Read `ELMSTEAD_VIEWER_HOSTS` in `src/frontend/vite/vite.config.ts` into `server.allowedHosts` and `preview.allowedHosts`, keeping the defaults. Test that a request with a listed `Host` is served and the rebuild event reaches it, and an unlisted one is refused, in the viewer's server tests.
 - [ ] 2.2 Add `?embed=1` to the viewer: hide the model picker and revision tree, otherwise unchanged. Test with the viewer's Playwright tests that both are hidden when embedded and shown otherwise, and that the starting model and Diff come from the URL.
-- [ ] 2.3 Add the parent-window message: accept `{ model, diff }` only from `window.parent`, ignore unknown models, show it as a revision switch would, and post the built-model list to the parent when it changes. Test switching base → revision → Diff without a reload, a message from another window being ignored, and the list being sent when a new revision is built.
+- [ ] 2.3 Add the parent-window message, only when the viewer is embedded (`?embed=1`), so a viewer opened on its own neither listens nor posts: accept `{ model, diff }` only from `window.parent`, ignore unknown models, show it as a revision switch would, and post the built-model list to the parent when it changes. Test switching base → revision → Diff without a reload, a message from another window being ignored, and the list being sent when a new revision is built.
 - [ ] 2.4 Document `ELMSTEAD_VIEWER_HOSTS` and embed mode in `docs/rendering.md` (the viewer section), and verify `npm run view` without them behaves as before.
 
 ## 3. Session image
@@ -21,10 +21,10 @@
 
 ## 4. Session manager: sessions, clones and containers
 
-- [ ] 4.1 Scaffold `hosted/server/` (Node + TypeScript, pinned deps), its configuration (password, provider, model, key, reads-images, session limit, idle timeout, repo path, data folder) with validation, and a vitest project for hosted tests. Verify `npm run typecheck` covers it and a bad configuration fails at start with a clear message.
+- [ ] 4.1 Scaffold `hosted/` as its own package, with its own `package.json`, lockfile, typecheck and tests, so the root `npm ci`, `npm run typecheck` and `npm run test:fast` don't change. Then scaffold `hosted/server/` (Node + TypeScript, pinned deps), its configuration (password, provider, model, key, reads-images, session limit, idle timeout, repo path, data folder) with validation, and a vitest project for hosted tests. Verify the hosted package's typecheck covers it, the root commands are unchanged, and a bad configuration fails at start with a clear message.
 - [ ] 4.2 Add the shared password to every route, including the viewer proxy and websockets, and the separate admin password to the admin routes (session list, debug view, push). Test that an unauthenticated page, API and proxied viewer request are refused with no session data, and that the shared password opens no admin route.
 - [ ] 4.3 Implement starting a session: 128-bit id, `git clone --local` from `main`, branch `session/<id>`, per-session folders (uploads, OpenCode data, record JSON), and the session limit. Test two sessions get different ids, clones and branches, and the limit refuses a fourth of three.
-- [ ] 4.4 Run each session's container: clone mounted at the session path with `node_modules` created in it as a link to the image's copy (git-ignored, never committed), a hand-off folder for bundles, uploads at `/uploads`, OpenCode data mounted, the LLM key as an environment variable, OpenCode and the viewer dev server (`0.0.0.0`, no `--open`, `ELMSTEAD_OUT_DIR`, `ELMSTEAD_VIEWER_HOSTS`) started; refuse to start on an image whose lockfile hashes differ from the repo's. Test with Docker (in a named test project, like the uv and Chromium ones) that the container can see none of the server's repo or other sessions' files.
+- [ ] 4.4 Run each session's container: clone mounted at the session path with `node_modules` created in it as a link to the image's copy (never committed: the root `.gitignore` rule must be `node_modules`, not `node_modules/`, which misses a symlink), a hand-off folder for bundles, uploads at `/uploads`, OpenCode data mounted, the LLM key as an environment variable, OpenCode and the viewer dev server (`0.0.0.0`, no `--open`, `ELMSTEAD_OUT_DIR`, `ELMSTEAD_VIEWER_HOSTS`) started; refuse to start on an image whose lockfile hashes differ from the repo's. Test with Docker (in a named test project, like the uv and Chromium ones, skipped with a clear message where Docker isn't available) that the container can see none of the server's repo or other sessions' files.
 - [ ] 4.5 Set up the container network: outbound HTTP/HTTPS to the public internet only, no route to the host, other containers, private, link-local or metadata ranges. Test a public fetch succeeds and a private-range and metadata request fail.
 - [ ] 4.6 Bring `session/<id>` back into the server's repo after each turn and on end: the container runs `git bundle create /handoff/session.bundle session/<id>`, the server runs `git fetch <bundle> +session/<id>:session/<id>` and never reads the clone's repository. Test that a hook and a `core.fsmonitor` setting written in the clone do not run on the server, that it works when the clone's files belong to another user with no `safe.directory` set, and that nothing is pushed and `main` is unchanged.
 - [ ] 4.7 End sessions on request and after the idle timeout (fetch, then remove container and clone, keep branch, chat data and uploads), and reopen them (new clone on the branch, same OpenCode data). Test idle end keeps the branch, reopening shows the earlier chat, and an unknown id starts nothing.
@@ -63,6 +63,16 @@
 - [ ] 9.1 Write `docs/hosted.md`: what the MVP is and is not, how to build the image, configure and start the server, push a session, and the accepted MVP risks; link it from `docs/README.md` and `README.md`. Verify the documented steps start a working server on a clean Linux machine.
 - [ ] 9.2 End-to-end demo with a real provider: start a session, paste a listing link, get a model built with progress shown, give a measurement, ask for an idea, switch to Diff, end and reopen the session, and check the branch is in the server's repo, all with the scoped tools only. Do it once with a vision model and once with a text-only model. Take screenshots with the `inspect-the-rendered-output` skill for the PR.
 - [ ] 9.3 Run `npm test`, `npm run typecheck`, `npm run format` and `npx openspec validate --all`, and verify all pass.
+
+## 10. Proof of concept
+
+A chat you can use on one machine before groups 3–8 exist: no containers, no network rules, no
+passwords, bound to `127.0.0.1` only. It is for trying the user experience, not for hosting.
+
+- [ ] 10.1 Answer 3.1's questions against a pinned OpenCode run locally, and record them in `hosted/README.md`.
+- [ ] 10.2 A local server in `hosted/` that starts a session as a `git clone --local` on `session/<id>` with `node_modules` linked, starts `opencode serve` and the viewer in it, and fetches the branch back after each turn.
+- [ ] 10.3 A chat page beside the embedded viewer: send a message, stream the agent's replies and plain progress steps, toggle as it is / your idea / Diff, and resume a session.
+- [ ] 10.4 A status line from `check --report` after each turn.
 
 ## Workflow follow-up
 

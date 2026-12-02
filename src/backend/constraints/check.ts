@@ -9,7 +9,7 @@ import {
   type ModelIndex,
   type Scope,
 } from "./resolve.js";
-import { DEFAULT_TOLERANCE, type ConstraintGroup } from "../../shared/constraints/schema.js";
+import { DEFAULT_TOLERANCE, type Constraint, type ConstraintGroup } from "../../shared/constraints/schema.js";
 import type { ResolvedConstraint } from "../../shared/constraints/types.js";
 
 export interface ConstraintsReport {
@@ -18,6 +18,8 @@ export interface ConstraintsReport {
   total: number;
   /** Every constraint that could be measured, met or not. */
   resolved: ResolvedConstraint[];
+  /** Every constraint checked, as written, and whether it was met; one that could not be measured was not. */
+  results: { id: string; met: boolean; constraint: Constraint }[];
 }
 
 /** The group's scope, or an ERROR against the scope id when the model has no such storey or room. */
@@ -40,6 +42,7 @@ export function checkConstraints(model: BuildingModel, groups: readonly Constrai
   const ix = indexModel(model);
   const issues: Issue[] = [];
   const resolved: ResolvedConstraint[] = [];
+  const results: ConstraintsReport["results"] = [];
   let met = 0;
   let total = 0;
   for (const group of groups) {
@@ -47,6 +50,7 @@ export function checkConstraints(model: BuildingModel, groups: readonly Constrai
     const scope = scopeOf(ix, group);
     if ("level" in scope) {
       issues.push(scope);
+      for (const c of group.constraints) results.push({ id: c.id, met: false, constraint: c });
       continue;
     }
     for (const c of group.constraints) {
@@ -57,6 +61,7 @@ export function checkConstraints(model: BuildingModel, groups: readonly Constrai
       } catch (e) {
         if (!(e instanceof ConstraintError)) throw e;
         issues.push({ level: "ERROR", id: c.id, message: `${e.message} (${scope.id})` });
+        results.push({ id: c.id, met: false, constraint: c });
         continue;
       }
       resolved.push({
@@ -68,7 +73,9 @@ export function checkConstraints(model: BuildingModel, groups: readonly Constrai
         span: measurement.span,
         distance: c.distance,
       });
-      if (Math.abs(measurement.distance - c.distance) <= tolerance) met++;
+      const ok = Math.abs(measurement.distance - c.distance) <= tolerance;
+      results.push({ id: c.id, met: ok, constraint: c });
+      if (ok) met++;
       else
         issues.push({
           level: "ERROR",
@@ -77,5 +84,5 @@ export function checkConstraints(model: BuildingModel, groups: readonly Constrai
         });
     }
   }
-  return { issues, met, total, resolved };
+  return { issues, met, total, resolved, results };
 }

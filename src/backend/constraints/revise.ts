@@ -16,15 +16,18 @@ export type ConstraintEdit =
   | { op: "replace"; constraint: Constraint }
   | { op: "addGroups"; groups: ConstraintGroup[] };
 
-/** How a revision's constraints file edited its base's, for the summary line. */
+/** How a revision's constraints file edited its base's: counts for the summary line, ids for the report. */
 export interface ConstraintEdits {
   removed: number;
   replaced: number;
   added: number;
+  /** The base constraint ids removed and replaced, in the order the edits named them. */
+  removedIds: string[];
+  replacedIds: string[];
 }
 
 /**
- * Where `reviseConstraints` leaves its counts on the groups it returns. A symbol, so the JSON
+ * Where `reviseConstraints` leaves its counts and ids on the groups it returns. A symbol, so the JSON
  * round-trip the loader validates through drops it; the loader reads it from the module first.
  */
 export const CONSTRAINT_EDITS = Symbol("constraint edits");
@@ -53,7 +56,7 @@ export function reviseConstraints(
   edits: readonly ConstraintEdit[],
 ): ConstraintGroup[] {
   const groups = structuredClone(base) as ConstraintGroup[];
-  const counts: ConstraintEdits = { removed: 0, replaced: 0, added: 0 };
+  const counts: ConstraintEdits = { removed: 0, replaced: 0, added: 0, removedIds: [], replacedIds: [] };
   const ids = () => new Set(groups.flatMap((g) => g.constraints.map((c) => c.id)));
   for (const edit of edits) {
     switch (edit.op) {
@@ -63,6 +66,7 @@ export function reviseConstraints(
         const { group, index } = find(groups, edit.id, "remove");
         group.constraints.splice(index, 1);
         counts.removed++;
+        counts.removedIds.push(edit.id);
         break;
       }
       case "replace": {
@@ -72,6 +76,7 @@ export function reviseConstraints(
         if (!r.success) throw new RevisionError(id, `cannot replace constraint ${id}: ${issuesOf(r)}`);
         group.constraints[index] = structuredClone(edit.constraint);
         counts.replaced++;
+        counts.replacedIds.push(id);
         break;
       }
       case "addGroups":
