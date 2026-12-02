@@ -110,29 +110,33 @@ checks by eye.
 
 **9. The viewer draws a flat, translucent mesh with no cut-out, behind a switch.**
 A thin box (a few mm thick, so its edge reads in elevation views) covers the plan extent of the
-building plus a margin, in the ground colour from `src/shared/render/style.ts`, with low opacity,
-depth-tested and not writing depth, so it never hides what is behind it. It sits a few mm below the
+building plus a 2 m margin on every side, in the ground colour from `src/shared/render/style.ts`,
+at 25% opacity, depth-tested and not writing depth, so it never hides what is behind it. It sits a few mm below the
 level, clear of a floor or ground slab at the same level (elmstead's street slab top is exactly at
 the ground level, and every default-0 model has a floor slab there). Alternatives: a hole where the
 building stands, which needs a union of every storey's outline, so a polygon-clipping dependency or
-a stencil pass, for a first version that only needs to show where ground is; and drawing the
-mesh in plan style, which would disturb the plan-versus-3D comparison. A translucent plane through a
+a stencil pass, for a first version that only needs to show where ground is; and leaving the mesh
+out of plan style, rejected because plan is the viewer's default style, so the default view would
+never show it. The tests that compare pictures (the plan-versus-3D comparison, snapshots) take
+`?ground=0` instead. A translucent plane through a
 basement is also what a section drawing shows (where ground meets the wall), so the missing
 cut-out is a cosmetic cost, not a wrong picture.
 
 **10. The mesh is a viewer-only object, so it is inert and sits outside the IFC.**
 It is not an IFC element and not in the model's elements, so it has no id, label or constraint.
 The engine adds it beside the grid and owns its disposal. It is kept out of the things that read
-scene geometry: picking and snapping, walk-mode floors, framing (the same reason as a site-wide
-slab shrinking the house in a snapshot, `docs/modelling.md`), and the storey sweep's clip and
-fade. The level comes from the shared resolver (decision 2), so the viewer, the IFC and the plan
+scene geometry. Most of that is already true by construction: picking and measuring go through
+the fragments model's `raycast`, walk entry reads the model JSON, and framing reads the model's
+extent. The storey sweep clips everything above its section plane (renderer-global), but the plane
+always clears the lowest shown storey, so the mesh is only clipped if the ground level lies above
+that storey's top. Tests pin all of this down as regressions. The level comes from the shared resolver (decision 2), so the viewer, the IFC and the plan
 agree, including on the default.
 
 **11. It follows the furniture switch's pattern, on by default.**
 **Ground** is a `ViewerState` flag, a toolbar switch and `?ground=0|1`. The default is on, in
 snapshots too, because a ground level that has to be asked for would go unseen: the point is that
-the picture says where ground is. `?ground=0` gets the old picture back. In plan style the switch
-has no effect and the mesh is never built.
+the picture says where ground is. `?ground=0` gets the old picture back. It applies in plan style
+too, since plan is the default style.
 
 ## Risks / Trade-offs
 

@@ -20,7 +20,7 @@ upper floor. IFC4 has standard places for this, and we write none of them:
   as `AboveGround` in `Pset_BuildingStoreyCommon` (`TRUE`, `FALSE`, `UNKNOWN`).
 - Show the ground level and that flag in the title block of every plan drawing.
 - Draw the ground level in the 3D viewer as a thin, translucent mesh, behind a **Ground** switch and
-  `?ground=0|1`, on by default in 3D and IFC styles and never in plan style.
+  `?ground=0|1`, on by default in both viewer styles (`plan` and `ifc`).
 - Set `groundLevel` on the elmstead model, whose street level is below its ground floor. The example
   cottage and williamson-street keep the default: their ground floors are at 0 mm.
 - Document the property, the default and the derived flag in the modelling, IFC and rendering docs.
