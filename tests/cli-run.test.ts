@@ -113,6 +113,26 @@ describe("CLI build", () => {
   });
 });
 
+describe("CLI IFC verification", () => {
+  const failing = {
+    verifyIfc: async () => [{ level: "ERROR" as const, id: "example-cottage.ifc", message: "not valid IFC" }],
+  };
+
+  it("fails a build whose IFC the validator rejects, keeping the files for inspection", async () => {
+    const r = await runHere(["build", cottage], undefined, failing);
+    expect(r.status).toBe(1);
+    expect(output(r)).toContain("ERROR   example-cottage.ifc: not valid IFC");
+    expect(r.files).toContain("example-cottage.ifc");
+  });
+
+  it("stops all before rendering when the IFC is rejected", async () => {
+    const r = await runHere(["all", cottage], undefined, failing);
+    expect(r.status).toBe(1);
+    expect(r.files.some((f) => f.includes(".plan."))).toBe(false);
+    expect(r.renders).toEqual([]);
+  });
+});
+
 describe("CLI check", () => {
   it("checks a valid model without writing anything", async () => {
     const r = await runHere(["check", cottage]);

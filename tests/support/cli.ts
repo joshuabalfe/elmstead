@@ -57,7 +57,11 @@ export function tempOut(): string {
  * CLI decides (checks, constraints, what it writes and what it warns of); the real checks and render
  * are tested in cli.test.ts and ifc.test.ts.
  */
-export async function runHere(args: string[], out = tempOut()): Promise<InProcessResult> {
+export async function runHere(
+  args: string[],
+  out = tempOut(),
+  override: Partial<CliDeps> = {},
+): Promise<InProcessResult> {
   const stdout: string[] = [];
   const stderr: string[] = [];
   const renders: RenderCall[] = [];
@@ -67,6 +71,7 @@ export async function runHere(args: string[], out = tempOut()): Promise<InProces
       renders.push({ name, out: outDir, diff });
       return { written: [], issues: [] };
     },
+    ...override,
   };
   const status = await runCli(args, { out, log: (l) => stdout.push(l), error: (l) => stderr.push(l) }, deps);
   const lines = (l: string[]) => l.map((x) => `${x}\n`).join("");
