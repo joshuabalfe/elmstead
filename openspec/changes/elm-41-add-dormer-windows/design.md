@@ -93,7 +93,7 @@ _Derived heights, with `p` the host pitch, `t` the host thickness, `q` the dorme
 - shed back eave `hBack = hEave + (depth·cos p)·tan q`;
 - host top at the back `hHostBack = eavesHeight + (b + depth)·sin p + t·cos p`.
 
-`h0` is the height of `framePoint(plane, b, thickness)`, not `topAt()` at the underside's plan
+`h0` is the height of `framePoint(plane, x, b, thickness)`, not `topAt()` at the underside's plan
 point, which is `t·sin p·tan p` higher. All are relative to the storey floor, like roof-plane
 heights, and none is stored.
 
