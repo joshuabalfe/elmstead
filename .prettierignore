@@ -8,3 +8,4 @@ schema/building.schema.json
 tests/__snapshots__/
 validator/validate.py.lock
 openspec/changes/archive/
+hosted/data/

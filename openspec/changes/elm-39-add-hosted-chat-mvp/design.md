@@ -133,8 +133,10 @@ The container runs the viewer's dev server (live reload exists only there) on `0
 `--open`, with `ELMSTEAD_OUT_DIR` set to the clone's `out/` and `ELMSTEAD_VIEWER_HOSTS` set to the
 name the session manager proxies it under. The session manager proxies the session's path to the
 container, including websockets, after checking the password. The hosted page frames the viewer
-with `?embed=1` and drives it by `postMessage` (see the ifc-viewer delta). The toggle's choices
-come from the viewer's model list: the base model and any `<model>@<revision>`.
+with `?embed=1` and drives it by `postMessage` (see the ifc-viewer delta). The page has no
+controls of its own for what the viewer shows: the viewer's revision tree and Diff switch stay in
+embed mode and do that. The page only posts the model a turn built, so it appears as the agent
+replies.
 
 ### 7. Progress, status and the guardrail come from the session manager
 

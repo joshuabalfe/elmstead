@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Elmstead sketch</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <main id="start" hidden>
+      <h1>Sketch your home</h1>
+      <p>
+        Describe your home to the assistant, with a listing link, floor plans, photos or measurements, and it builds a
+        3D model you can look around. Then try out an extension or a remodel and compare it with the house as it is.
+      </p>
+      <button id="new" class="primary">Start a new sketch</button>
+      <section id="earlier" hidden>
+        <h2>Carry on with a sketch</h2>
+        <ul id="sessions"></ul>
+      </section>
+      <p class="note">Proof of concept: runs on this computer only.</p>
+    </main>
+
+    <div id="app" hidden>
+      <section id="chat" aria-label="Chat">
+        <header>
+          <a href="/" class="home" title="All sketches">Elmstead</a>
+          <div id="status" role="status" aria-live="polite"></div>
+        </header>
+        <ol id="messages" aria-live="polite"></ol>
+        <div id="working" hidden><span class="spinner" aria-hidden="true"></span><span id="step">Working</span></div>
+        <form id="composer">
+          <div id="attached"></div>
+          <textarea id="text" rows="3" placeholder="Tell me about your home…" aria-label="Message"></textarea>
+          <div class="row">
+            <label class="upload" title="Floor plans, photos or listing screenshots">
+              <input id="file" type="file" multiple hidden />
+              Add files
+            </label>
+            <button id="stop" type="button" hidden>Stop</button>
+            <button id="send" class="primary" type="submit">Send</button>
+          </div>
+        </form>
+      </section>
+      <section id="view" aria-label="Model">
+        <iframe id="viewer" title="3D model"></iframe>
+        <div id="starting">Starting your workspace…</div>
+      </section>
+    </div>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>
