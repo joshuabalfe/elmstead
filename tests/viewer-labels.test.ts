@@ -130,12 +130,16 @@ describe("furnishing labels", () => {
     expect(rows.some((r) => r.drawn)).toBe(false);
     expect(await page.isChecked("#furniture")).toBe(false);
     expect(await page.isChecked("#furniture-labels")).toBe(true);
+    // The label switch is a child of the furniture switch, and has no effect while furniture is off.
+    expect(await page.getAttribute("label:has(#furniture-labels)", "class")).toContain("nav-switch-child");
+    expect(await page.isDisabled("#furniture-labels")).toBe(true);
     // Showing furniture again restores the labels the label switch asks for.
     const before = await page.evaluate(() => window.__elmsteadViewChanges ?? 0);
     await page.click("label:has(#furniture)");
     await page.waitForFunction((n: number) => (window.__elmsteadViewChanges ?? 0) > n, before, { timeout: 60_000 });
     expect((await labelsOf()).every((r) => r.drawn)).toBe(true);
     expect(await page.isChecked("#furniture-labels")).toBe(true);
+    expect(await page.isDisabled("#furniture-labels")).toBe(false);
   }, 120_000);
 
   it("draws a lower storey's furnishing labels only while no shown storey lies above it", async () => {

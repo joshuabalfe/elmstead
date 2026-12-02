@@ -56,7 +56,7 @@ export interface Labels {
   planLayers(): THREE.Group;
   constraintLineMaterial(): LineMaterial;
   labelsVisible(): boolean;
-  /** Whether the furnishing labels' own switch is on; **Show Labels** does not change it. */
+  /** Whether the furnishing labels' own switch is on; **Labels** does not change it. */
   furnishingLabelsVisible(): boolean;
   constraintsVisible(): boolean;
   setLabelsVisible(on: boolean): void;
@@ -74,7 +74,7 @@ export function createLabels(ctx: SceneContext): Labels {
   ctx.scene.add(labels);
   /**
    * Furnishing labels, under their own switch: on by default and off in snapshots, like the room
-   * labels, but turned on and off by **Show Furniture Labels** and `?furniture=0|1`, not by `labels`.
+   * labels, but turned on and off by **Furniture Labels** and `?furniture=0|1`, not by `labels`.
    */
   const furnishingLabelRoot = new THREE.Group();
   furnishingLabelRoot.visible =
@@ -262,7 +262,7 @@ export function createLabels(ctx: SceneContext): Labels {
 
   /**
    * Each furnishing's name or kind and size as a camera-facing billboard just above its top, in the
-   * furnishing group the **Show Furniture Labels** switch controls. Records each for the test hook.
+   * furnishing group the **Furniture Labels** switch controls. Records each for the test hook.
    */
   function furnishingLabels(storey: Storey): THREE.Sprite[] {
     const { title, size } = FURNISHING_LABEL;

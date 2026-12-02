@@ -61,8 +61,24 @@ changes would immediately show them again, and every future storey path would ha
 ### Labels read the flag where storey rules already apply
 
 `updateAnnotationVisibility` already computes whether a storey's furnishing labels may draw; the
-flag is ANDed into that result. The **Show Furniture Labels** switch keeps its own visibility
+flag is ANDed into that result. The **Furniture Labels** switch keeps its own visibility
 state, so turning furniture off and on restores whatever the label switch asks for.
+
+### The label switch is drawn as a child of the furniture switch
+
+`ToolSwitch` gains a `nested` variant that indents the control and draws a connector, and
+**Furniture Labels** uses it under **Furniture**, disabled while the parent is off. The
+store keeps `furnishingLabels` throughout, so the child's checked state is the user's remembered
+choice rather than a second copy of the parent's. Disabling, not unchecking, is the point: it says
+"no effect right now" without destroying the preference.
+
+_Alternative:_ a true cascade, where turning furniture off unchecks labels — rejected because
+showing furniture again would have to guess whether the user wanted labels back, and the label
+switch would lose the setting it exists to keep.
+
+The three visible names shorten to **Labels**, **Furniture** and **Furniture Labels**: the old
+"Show …" prefixes made the indented child overflow the bar once it was pushed right by the
+connector.
 
 ### Diff dressing filters the same ids
 
@@ -86,6 +102,9 @@ that furnishing label rows report not drawn while the label switch is still on.
   copy to hide.
 - **Hiding furniture leaves the camera framed as though it were there.** Accepted: keeping the
   framing stable is less surprising than the camera jumping when a chair is hidden.
+- **`__elmsteadReady` could arrive before `?walk=1` finished entering**, so a reader sees labels
+  still drawn and the camera not yet handed over. → `start()` awaits `walk.enter` before the frames
+  that set ready, so ready always means the viewer is in its final state.
 - **Furnishing ids could exist in IFC but not in the JSON (or the reverse).** The filter is built
   from the JSON ids, like every other viewer-driven selection; items without a matching id are left
   as they are today.

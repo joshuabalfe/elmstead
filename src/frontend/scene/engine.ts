@@ -967,7 +967,9 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
       await session.settleStartup();
       // `?walk=1` and `?measure=1` apply once, at startup, after those reloads (a reload ends walk
       // mode); a model change leaves both modes alone. Walk wins when both are present.
-      if (walk.requested()) void walk.enter(false, false);
+      // Ready waits for walk mode: entering it hides the labels and hands over the camera, and a
+      // snapshot or test that reads the page at ready must see that finished state.
+      if (walk.requested()) await walk.enter(false, false);
       else if (measure.requested()) measure.setMeasuring(true);
       // Two frames so the renderer has drawn the final camera position before a snapshot.
       requestAnimationFrame(() =>

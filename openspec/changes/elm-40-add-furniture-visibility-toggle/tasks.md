@@ -23,5 +23,16 @@
 
 ## 5. Docs and full checks
 
-- [x] 5.1 Document **Show Furniture** and `?furnishings=0|1`, and its relationship to `?furniture=`, in `docs/rendering.md`, verified by reading the rendered Markdown.
+- [x] 5.1 Document **Furniture** and `?furnishings=0|1`, and its relationship to `?furniture=`, in `docs/rendering.md`, verified by reading the rendered Markdown.
 - [x] 5.2 Run `npm test`, `npm run typecheck` and `npm run format` and confirm all pass; regenerate any snapshots the toggle changes.
+
+## 6. Nest the labels switch under the furniture switch
+
+- [x] 6.1 Add a `nested` variant to `ToolSwitch` and draw **Furniture Labels** indented under **Furniture** with a connector in `Toolbar.tsx` and `styles.css`, verified by the switch appearing indented in a viewer screenshot.
+- [x] 6.2 Disable the child while furniture is hidden without changing its checked state, and re-enable it when furniture returns, verified by `tests/viewer-labels.test.ts` asserting the disabled flag and `isChecked` across a toggle.
+- [x] 6.3 Shorten the three switch labels to **Labels**, **Furniture** and **Furniture Labels**, and use those names in the docs and delta spec, verified by the labels fitting on one line in the viewer screenshot.
+- [x] 6.4 Update `docs/rendering.md`, then run `npm test`, `npm run typecheck` and `npm run format` and confirm all pass.
+
+## 7. Ready after first-person mode starts
+
+- [x] 7.1 Await `walk.enter` in `start()` so `window.__elmsteadReady` follows the label hiding and the camera handover, verified by the `tests/viewer-labels.test.ts` walk test passing in a full-file run.

@@ -9,14 +9,18 @@ keep the storey and hide only its furnishings.
 
 ## What Changes
 
-- The viewer gains a **Show Furniture** switch that hides or shows every furnishing — furniture and
+- The viewer gains a **Furniture** switch that hides or shows every furnishing — furniture and
   sanitary fittings alike — across every shown storey, without changing which storeys are shown.
 - The switch starts on. `?furnishings=0|1` sets it from the URL, so a snapshot or a link can ask for
   a room without its contents. The existing `?furniture=0|1` continues to control furnishing
   **labels** only; the new parameter name avoids changing that behaviour.
 - While furniture is hidden, furnishing labels hide with the geometry, so no label floats over an
-  empty space. The **Show Furniture Labels** switch keeps its own state and takes effect again when
+  empty space. The **Furniture Labels** switch keeps its own state and takes effect again when
   furniture is shown.
+- The **Furniture Labels** switch is drawn as a child of **Furniture**: indented beneath it
+  and greyed out while furniture is hidden, still showing the choice it will apply when furniture
+  returns. The three switches are labelled **Labels**, **Furniture** and **Furniture Labels**, short
+  enough to keep the indented child on one line.
 - Furniture stays hidden as the user changes storeys, and storey changes continue to hide and show
   the remaining elements as they do now.
 - Under Diff, a revision's furnishing outlines and ghosts follow the same rule: a hidden furnishing
@@ -32,7 +36,7 @@ None.
 
 ### Modified Capabilities
 
-- `ifc-viewer`: a **Show Furniture** switch and `?furnishings=0|1` hide and show all furnishing
+- `ifc-viewer`: a **Furniture** switch and `?furnishings=0|1` hide and show all furnishing
   geometry independently of the storey selection, and hide the furnishing labels with it.
 
 ## Impact

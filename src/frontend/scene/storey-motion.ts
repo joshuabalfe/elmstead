@@ -99,7 +99,7 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
   /**
    * Each storey's items, read once per loaded model so a sweep need not walk the model again, its
    * roof planes' and roof windows' items apart (a storey's roofs are drawn by their own rule, see
-   * `drawnRoofs`), and its furnishings' items apart, which the **Show Furniture** switch hides.
+   * `drawnRoofs`), and its furnishings' items apart, which the **Furniture** switch hides.
    */
   let itemCache: {
     modelId: string;
