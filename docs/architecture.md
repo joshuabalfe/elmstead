@@ -96,10 +96,14 @@ gives it the scene work as ports (load, dispose, leave walk mode), so its orderi
 tested with fakes (`tests/model-session.test.ts`). Rebuilds run on the serial queue in
 `lib/sequencing.ts`, one after another and after any view change ahead of them; a model or revision
 choice does not wait on the queue, so a rebuild checks the shown name again before it swaps a model
-in. Revision choices, rebuilds and view changes share the frame hold there, so the renderer draws
-only when none is in flight. The section sweep's rules (which units a floor change shows, how high its plane reaches, which fade in
-or out, how an ease advances) are `lib/sweep.ts`, unit tested; `scene/storey-motion.ts` keeps the plane,
-the opacities and the frame loop. Each tool or mode is a module beside the engine,
+in. The rules the engine applies to the storey selection and the framing are pure functions with no
+three.js, unit tested without a browser: `?storeys=` and the selector's notches in `lib/storeys.ts`,
+what the camera frames in `lib/framing.ts`, and the camera spec, fit factor and view labels in
+`lib/view.ts`. The section sweep's rules (which units a floor change shows, how high its plane reaches,
+which fade in or out, how an ease advances) are `lib/sweep.ts`, unit tested; `scene/storey-motion.ts`
+keeps the plane, the opacities and the frame loop. Revision choices, rebuilds and view changes share
+the frame hold there, so the renderer draws only when none is in flight. Each tool or mode is a module
+beside the engine,
 created with the `SceneContext` (`context.ts`, types plus the shared `FADE` constant), which reads engine-owned state through
 accessors so a module never holds a stale load-time value:
 

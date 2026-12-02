@@ -2,6 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   annotationVisibility,
   drawnRoofs,
+  lowestShownElevation,
+  notchToReveal,
+  parseStoreysParam,
+  roofChangeOf,
+  storeySelector,
   furnishingIds,
   isStoreyPrefix,
   labelledStoreys,
@@ -309,5 +314,152 @@ describe("annotationVisibility", () => {
 
   it("draws nothing for a hidden storey", () => {
     expect(of(upTo(["first"])).top).toEqual({ drawings: false, text: false });
+  });
+});
+
+describe("parseStoreysParam", () => {
+  const model = { storeys: [{ id: "ground" }, { id: "first" }, { id: "top" }] };
+
+  it("shows every storey when there is no parameter or no model", () => {
+    expect(parseStoreysParam(null, model)).toEqual({ shown: null, note: "" });
+    expect(parseStoreysParam("", model)).toEqual({ shown: null, note: "" });
+    expect(parseStoreysParam("ground", null)).toEqual({ shown: null, note: "" });
+  });
+
+  it("keeps the ids the model has, in the URL's order, trimmed", () => {
+    expect(parseStoreysParam("ground, first", model)).toEqual({ shown: ["ground", "first"], note: "" });
+    expect(parseStoreysParam("first,ground,,", model).shown).toEqual(["first", "ground"]);
+  });
+
+  it("notes each unknown id, and still shows the known ones", () => {
+    expect(parseStoreysParam("ground,nope", model)).toEqual({
+      shown: ["ground"],
+      note: ' · no storey "nope", showing all',
+    });
+  });
+
+  it("falls back to every storey when none is known, and says so", () => {
+    expect(parseStoreysParam("a,b", model)).toEqual({ shown: null, note: ' · no storey "a", "b", showing all' });
+  });
+});
+
+describe("storeySelector", () => {
+  const roofed = { roofs: [{ id: "r", planes: [] }] } as unknown as Partial<Storey>;
+  const storeys = [
+    { id: "top", name: "Top", elevation: 6000, ...roofed },
+    { id: "ground", name: "Ground", elevation: 0 },
+    { id: "first", name: "First", elevation: 3000 },
+  ] as unknown as Storey[];
+  const roofedModel = { storeys };
+  const bare = { storeys: storeys.map((s) => ({ ...s, roofs: undefined })) as Storey[] };
+
+  it("has a notch per storey, lowest first, and the Roof notch above them for a roofed model", () => {
+    expect(storeySelector(roofedModel, null, false).options).toEqual([
+      { value: "ground", text: "Ground" },
+      { value: "first", text: "First" },
+      { value: "top", text: "Top" },
+      { value: ROOF_NOTCH, text: "Roof" },
+    ]);
+    expect(storeySelector(bare, null, false).options.map((o) => o.value)).toEqual(["ground", "first", "top"]);
+  });
+
+  it("points at the topmost storey when all are shown, and at the Roof notch when it is chosen", () => {
+    expect(storeySelector(roofedModel, null, false)).toMatchObject({ index: 2, custom: false, disabled: false });
+    expect(storeySelector(roofedModel, null, true)).toMatchObject({ index: 3, custom: false });
+    // A model with no roofs has no Roof notch to point at.
+    expect(storeySelector(bare, null, true).index).toBe(2);
+  });
+
+  it("points at the highest shown storey of a floor's prefix", () => {
+    expect(storeySelector(roofedModel, ["ground", "first"], false)).toMatchObject({ index: 1, custom: false });
+  });
+
+  it("reads a set no floor describes as custom, pointing at its highest storey", () => {
+    expect(storeySelector(roofedModel, ["first"], false)).toMatchObject({ index: 1, custom: true });
+    expect(storeySelector(roofedModel, ["ground", "top"], false)).toMatchObject({ index: 2, custom: true });
+  });
+
+  it("reads any list with the Roof notch's roofs as custom", () => {
+    expect(storeySelector(roofedModel, ["ground", "first", "top"], true)).toMatchObject({ index: 2, custom: true });
+    expect(storeySelector(bare, ["ground", "first", "top"], true).custom).toBe(false);
+  });
+
+  it("is disabled for a single notch and without a model", () => {
+    const one = { storeys: [storeys[1]!] };
+    expect(storeySelector(one, null, false)).toMatchObject({ disabled: true, custom: false, index: 0 });
+    expect(storeySelector(null, null, false)).toEqual({ options: [], disabled: true, index: 0, custom: false });
+    // A single roofed storey has two notches, so it can choose.
+    expect(storeySelector({ storeys: [storeys[0]!] }, null, false).disabled).toBe(false);
+  });
+});
+
+describe("lowestShownElevation", () => {
+  const model = {
+    storeys: [
+      { id: "basement", elevation: -2500 },
+      { id: "ground", elevation: 0 },
+      { id: "first", elevation: 3000 },
+    ],
+  };
+
+  it("is the lowest shown storey's elevation", () => {
+    expect(lowestShownElevation(model, (id) => id !== "basement")).toBe(0);
+    expect(lowestShownElevation(model, (id) => id === "first")).toBe(3000);
+  });
+
+  it("falls back to the lowest storey when none is shown", () => {
+    expect(lowestShownElevation(model, () => false)).toBe(-2500);
+  });
+});
+
+describe("roofChangeOf and notchToReveal", () => {
+  const withRoofWindow = {
+    storeys: [
+      {
+        id: "ground",
+        elevation: 0,
+        openings: [{ id: "rw", kind: "roofWindow" }],
+        roofs: [{ id: "roof-a", planes: [{ id: "roof-a-front" }, { id: "roof-a-rear" }] }],
+      },
+      { id: "first", elevation: 3000, openings: [] },
+    ],
+  } as unknown as { storeys: Storey[] };
+  const upTo = (ids: string[]) => (id: string) => ids.includes(id);
+
+  it("tags a roof by its planes, and anything else by itself", () => {
+    expect(roofChangeOf(withRoofWindow, "roof-a")).toEqual({ roofChange: true, tags: ["roof-a-front", "roof-a-rear"] });
+    expect(roofChangeOf(withRoofWindow, "wall-x")).toEqual({ roofChange: false, tags: ["wall-x"] });
+    expect(roofChangeOf(undefined, "roof-a")).toEqual({ roofChange: false, tags: ["roof-a"] });
+  });
+
+  it("counts a roof's plane and a roof window as roof changes", () => {
+    expect(roofChangeOf(withRoofWindow, "roof-a-rear").roofChange).toBe(true);
+    expect(roofChangeOf(withRoofWindow, "rw").roofChange).toBe(true);
+  });
+
+  it("chooses the Roof notch for a hidden roof, and nothing for one already drawn", () => {
+    const all = upTo(["ground", "first"]);
+    expect(notchToReveal(withRoofWindow, "ground", true, all, false)).toBe(undefined); // a storey above is shown
+    expect(notchToReveal(withRoofWindow, "ground", true, upTo(["ground"]), false)).toBe(ROOF_NOTCH);
+    expect(notchToReveal(withRoofWindow, "ground", true, upTo(["ground"]), true)).toBe(undefined);
+  });
+
+  it("chooses a hidden storey for any change, and nothing for a visible one", () => {
+    expect(notchToReveal(withRoofWindow, "first", false, upTo(["ground"]), false)).toBe("first");
+    expect(notchToReveal(withRoofWindow, "ground", false, upTo(["ground"]), false)).toBe(undefined);
+    expect(notchToReveal(null, "first", true, upTo(["ground"]), false)).toBe("first");
+  });
+
+  it("chooses the storey, not a Roof notch, for a removed roof in a model that has no roofs", () => {
+    const bare = {
+      storeys: [
+        { id: "ground", elevation: 0 },
+        { id: "first", elevation: 3000 },
+      ],
+    } as unknown as {
+      storeys: Storey[];
+    };
+    expect(notchToReveal(bare, "first", true, upTo(["ground"]), false)).toBe("first");
+    expect(notchToReveal(bare, "ground", true, upTo(["ground"]), false)).toBe(undefined);
   });
 });

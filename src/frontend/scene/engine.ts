@@ -23,9 +23,7 @@ import { LodMode, type FragmentsModel } from "@thatopen/fragments";
 import workerUrl from "@thatopen/fragments/worker?url";
 import CameraControls from "camera-controls";
 import * as THREE from "three";
-import { furnishingFootprint } from "../../shared/geometry/furnishing.js";
-import { wallHeight } from "../../shared/geometry/wall.js";
-import { CARDINAL_NAMES, ELEVATION_NAMES, type CameraView } from "../../shared/render/views.js";
+import type { CameraView } from "../../shared/render/views.js";
 import { idNodes } from "../../shared/schema/ids.js";
 import type { BuildingModel } from "../../shared/schema/schema.js";
 import type { SceneContext } from "./context.js";
@@ -41,19 +39,28 @@ import type { DiffStatus } from "../../shared/diff/index.js";
 import { createModelSession, type ModelSession } from "../lib/model-session.js";
 import { splitName } from "../lib/revisions.js";
 import { createFrameHold, createTaskQueue } from "../lib/sequencing.js";
+import { shownHeightRange, shownPlanExtent } from "../lib/framing.js";
 import {
-  drawnRoofs,
   hasRoofs,
-  isStoreyPrefix,
+  lowestShownElevation,
   neighbourNotch,
+  notchToReveal,
+  parseStoreysParam,
   ROOF_NOTCH,
-  roofPartIds,
-  roofsShown,
-  roofTop,
+  roofChangeOf,
   storeysLowestFirst,
+  storeySelector,
 } from "../lib/storeys.js";
 import { onUnlessOff, roofNotchRequested } from "../lib/switches.js";
-import { cameraForView, parseOrient, parseView, turnedTopFit } from "../lib/view.js";
+import {
+  cameraForView,
+  fitFactor,
+  parseCameraSpec,
+  parseOrient,
+  parseView,
+  turnedTopFit,
+  viewLabels,
+} from "../lib/view.js";
 import type { ViewerStore } from "../state/store.js";
 
 export interface ViewerApi {
@@ -87,6 +94,19 @@ export interface ViewerApi {
   setChangeCategory(status: DiffStatus, on: boolean): Promise<void>;
   flyToChange(id: string, status: DiffStatus, storey: string): Promise<void>;
   onCompass(listener: (state: { visible: boolean; turn: number } | null) => void): () => void;
+}
+
+/** The counters the tests wait on: each goes up once a change has been applied and drawn. */
+type DrawnCounter =
+  | "__elmsteadViewChanges"
+  | "__elmsteadStoreyChanges"
+  | "__elmsteadViews"
+  | "__elmsteadRevisionChanges"
+  | "__elmsteadReloads";
+
+/** Add one to `counter` two frames from now, so the renderer has drawn what the change did. */
+function announceDrawn(counter: DrawnCounter): void {
+  requestAnimationFrame(() => requestAnimationFrame(() => (window[counter] = (window[counter] ?? 0) + 1)));
 }
 
 export async function createViewer(container: HTMLElement, store: ViewerStore): Promise<ViewerApi> {
@@ -292,9 +312,7 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
   /** Walk mode stands on the lowest storey the selection still shows. */
   function updateLowestElevation() {
     if (!modelJson) return;
-    const shown = modelJson.storeys.filter((s) => isShown(s.id));
-    const lowest = (shown.length ? shown : modelJson.storeys).reduce((a, b) => (b.elevation < a.elevation ? b : a));
-    lowestElevation = lowest.elevation / 1000; // the JSON is millimetres, the scene metres
+    lowestElevation = lowestShownElevation(modelJson, isShown) / 1000; // the JSON is millimetres, the scene metres
   }
 
   /**
@@ -325,46 +343,14 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
   let storeysNote = "";
 
   /** Read `?storeys=` against the model's storeys; unknown ids fall back to showing everything. */
-  function parseStoreysParam(model: BuildingModel | null) {
-    shownStoreys = null;
-    storeysNote = "";
-    const raw = params.get("storeys");
-    if (!model || !raw) return;
-    const ids = raw
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
-    const known = ids.filter((id) => model.storeys.some((s) => s.id === id));
-    const unknown = ids.filter((id) => !known.includes(id));
-    shownStoreys = known.length ? known : null;
-    if (unknown.length) storeysNote = ` · no storey ${unknown.map((u) => `"${u}"`).join(", ")}, showing all`;
+  function readStoreysParam(model: BuildingModel | null) {
+    ({ shown: shownStoreys, note: storeysNote } = parseStoreysParam(params.get("storeys"), model));
   }
 
   /** Fill the selector's store state, pointing at the floor the selection reaches. */
   function populateStoreySelector(model: BuildingModel | null) {
-    const ordered = model ? storeysLowestFirst(model) : [];
-    const roofs = model !== null && hasRoofs(model);
-    // A model with a roof has one more notch, above its topmost storey.
-    const options = [
-      ...ordered.map((s) => ({ value: s.id, text: s.name })),
-      ...(roofs ? [{ value: ROOF_NOTCH, text: "Roof" }] : []),
-    ];
-    const shown = new Set(shownStoreys ?? ordered.map((s) => s.id));
-    const storeyIndex =
-      roofs && viewState.roof && shownStoreys === null
-        ? ordered.length
-        : Math.max(
-            ordered.reduce((found, s, i) => (shown.has(s.id) ? i : found), -1),
-            0,
-          );
-    if (options.length < 2) {
-      store.set({ storeys: options, storeyDisabled: true, storeyIndex, storeyCustom: false });
-      return;
-    }
-    // The URL asked for a set no single notch describes, say so until one is chosen: storeys that are
-    // not a floor's prefix, or a list of storeys with the Roof notch's roofs (`?roof=1&storeys=`).
-    const storeyCustom = shownStoreys !== null && (!isStoreyPrefix(shownStoreys, ordered) || (roofs && viewState.roof));
-    store.set({ storeys: options, storeyDisabled: false, storeyIndex, storeyCustom });
+    const { options, disabled, index, custom } = storeySelector(model, shownStoreys, viewState.roof);
+    store.set({ storeys: options, storeyDisabled: disabled, storeyIndex: index, storeyCustom: custom });
   }
 
   /**
@@ -424,24 +410,11 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
   }
   function computeShownBox(): THREE.Box3 {
     if (!modelJson) return box;
-    // Only drawn roofs: a hidden roof's overhang must not widen the frame.
-    const roofed = drawnRoofs(modelJson, isShown, viewState.roof);
-    const pts = modelJson.storeys
-      .filter((s) => isShown(s.id))
-      .flatMap((s) => [
-        ...s.walls.flatMap((w) => [w.start, w.end]),
-        ...s.slabs.flatMap((sl) => sl.outline),
-        ...s.rooms.flatMap((r) => r.outline),
-        ...(s.railings ?? []).flatMap((r) => [r.start, r.end]),
-        ...(s.furnishings ?? []).flatMap(furnishingFootprint),
-        ...(roofed.has(s.id) ? (s.roofs ?? []).flatMap((r) => r.planes.flatMap((p) => p.outline)) : []),
-      ]);
-    if (!pts.length) return box;
-    const xs = pts.map((p) => p.x);
-    const ys = pts.map((p) => p.y);
+    const extent = shownPlanExtent(modelJson, isShown, viewState.roof);
+    if (!extent) return box;
     return new THREE.Box3(
-      new THREE.Vector3(Math.min(...xs) / 1000, 0, -Math.max(...ys) / 1000),
-      new THREE.Vector3(Math.max(...xs) / 1000, 1, -Math.min(...ys) / 1000),
+      new THREE.Vector3(extent.minX / 1000, 0, -extent.maxY / 1000),
+      new THREE.Vector3(extent.maxX / 1000, 1, -extent.minY / 1000),
     );
   }
 
@@ -492,22 +465,10 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     // The plan box is only 1 m tall; interactive views frame the shown storeys' real height so the
     // whole building fits. Snapshots keep the plan box and the framing their PNGs were rendered with.
     if (!snapshot && modelJson) {
-      const shown = modelJson.storeys.filter((s) => isShown(s.id));
-      if (shown.length) {
-        // A drawn roof rises above its walls, so it is in the height too.
-        const roofed = drawnRoofs(modelJson, isShown, viewState.roof);
-        const tops = shown.flatMap((s) => [
-          s.elevation,
-          ...s.walls.map((w) => s.elevation + wallHeight(w)),
-          ...s.slabs.map((sl) => s.elevation + sl.elevationOffset),
-          ...(roofed.has(s.id) ? [roofTop(s) * 1000] : []),
-        ]);
-        const bottoms = shown.flatMap((s) => [
-          s.elevation,
-          ...s.slabs.map((sl) => s.elevation + sl.elevationOffset - sl.thickness),
-        ]);
-        frame.min.y = Math.min(...bottoms) / 1000;
-        frame.max.y = Math.max(...tops) / 1000;
+      const heights = shownHeightRange(modelJson, isShown, viewState.roof);
+      if (heights) {
+        frame.min.y = heights.bottom / 1000;
+        frame.max.y = heights.top / 1000;
       }
     }
     const centre = frame.getCenter(new THREE.Vector3());
@@ -534,14 +495,11 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
       centre.z,
       false,
     );
-    // Top looks straight down the height, so its sphere is loose and takes a tighter factor; the
-    // other views fit the whole sphere plus a little air, so no corner of the building is cropped.
-    // Interactive views sit a touch looser than the snapshots the PNGs were rendered with.
     // A turned Top view widens the plan box on screen, so the snapshot's tight factor widens with it.
     const { clientWidth, clientHeight } = world.renderer!.three.domElement;
     const size = frame.getSize(new THREE.Vector3());
     const turned = turnedTopFit(size.x / 2, size.z / 2, angle, clientWidth / clientHeight);
-    sphere.radius *= view === "top" ? (snapshot ? 0.78 * turned : 1) : snapshot ? 0.92 : 1.1;
+    sphere.radius *= fitFactor(view, snapshot, turned);
     await world.camera.controls.fitToSphere(sphere, false);
     await fragments.core.update(true);
     updateCompass();
@@ -552,11 +510,9 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
    * IFC +Y along −Z), for close-ups such as one window. Overrides the view on load.
    */
   async function setCamera(spec: string) {
-    const v = spec.split(",").map(Number);
-    if (v.length !== 6 || v.some((n) => !Number.isFinite(n)))
-      throw new Error(`?camera needs six numbers, got "${spec}"`);
+    const [px, py, pz, tx, ty, tz] = parseCameraSpec(spec);
     await world.camera.projection.set("Perspective");
-    await world.camera.controls.setLookAt(v[0]!, v[1]!, v[2]!, v[3]!, v[4]!, v[5]!, false);
+    await world.camera.controls.setLookAt(px, py, pz, tx, ty, tz, false);
     await fragments.core.update(true);
     updateCompass();
   }
@@ -648,7 +604,7 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     const res = await fetch(`/out/${name}.building.json`);
     const json = res.ok ? ((await res.json()) as BuildingModel) : null;
     if (epoch !== loadEpoch) return;
-    parseStoreysParam(json);
+    readStoreysParam(json);
     populateStoreySelector(json);
     style.setModel(json);
     const loaded = await loadResident(name, group);
@@ -800,26 +756,21 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
    */
   async function flyToChange(id: string, status: DiffStatus, storey: string) {
     const json = status === "removed" ? diffMode.shown()?.base : modelJson;
-    const roof = json?.storeys.flatMap((s) => s.roofs ?? []).find((r) => r.id === id);
-    const withRoof = roof !== undefined || (!!json && roofPartIds(json).has(id));
-    if (withRoof && modelJson && !roofsShown(modelJson, storey, isShown, viewState.roof)) {
-      if (hasRoofs(modelJson)) await applyStoreyChoice(ROOF_NOTCH);
-      else if (!isShown(storey)) await applyStoreyChoice(storey);
-    } else if (!isShown(storey)) await applyStoreyChoice(storey);
+    const { roofChange, tags } = roofChangeOf(json, id);
+    const reveal = notchToReveal(modelJson, storey, roofChange, isShown, viewState.roof);
+    if (reveal !== undefined) await applyStoreyChoice(reveal);
     const model = status === "removed" ? dresser.ghostModel() : currentModel;
     if (!model) return;
-    const tags = new Set(roof ? roof.planes.map((p) => p.id) : [id]);
+    const wanted = new Set(tags);
     const ids: number[] = [];
     for (const [localId, item] of await model.getItems())
-      if (tags.has((item.data.Tag?.value ?? item.data.Name?.value) as string)) ids.push(localId);
+      if (wanted.has((item.data.Tag?.value ?? item.data.Name?.value) as string)) ids.push(localId);
     if (!ids.length) return;
     const sphere = (await model.getMergedBox(ids)).getBoundingSphere(new THREE.Sphere());
     sphere.radius = Math.max(sphere.radius * 1.8, 1.5); // some context round it
     await world.camera.controls.fitToSphere(sphere, false);
     await fragments.core.update(true);
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => (window.__elmsteadViewChanges = (window.__elmsteadViewChanges ?? 0) + 1)),
-    );
+    announceDrawn("__elmsteadViewChanges");
   }
 
   function setLabels(on: boolean) {
@@ -865,27 +816,13 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
 
   /** Name the compass snaps, the flat elevations and Top. */
   function publishViewLabels() {
-    const views = ["n", "w", "e", "s", "front", "back", "left", "right", "top"] as const;
-    store.set({
-      viewLabels: views.map((view) => {
-        if (view === "top") return { view, label: "Top", title: "Top view" };
-        if (view === "front" || view === "back" || view === "left" || view === "right")
-          return {
-            view,
-            label: ELEVATION_NAMES[view],
-            title: `Flat ${ELEVATION_NAMES[view].toLowerCase()} elevation`,
-          };
-        return { view, label: view.toUpperCase(), title: `Isometric view from true ${CARDINAL_NAMES[view]}` };
-      }),
-    });
+    store.set({ viewLabels: viewLabels() });
   }
 
   /** Choose a floor, then tell tests it has been applied and drawn. */
   async function applyStoreyChoice(topId: string): Promise<void> {
     await chooseStorey(topId);
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => (window.__elmsteadStoreyChanges = (window.__elmsteadStoreyChanges ?? 0) + 1)),
-    );
+    announceDrawn("__elmsteadStoreyChanges");
   }
 
   /** The notch above (+1) or below (-1) the current one, the Roof notch above the topmost storey. */
@@ -925,7 +862,7 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
       setStatus,
       announce: (kind) => {
         const counter = kind === "revision" ? "__elmsteadRevisionChanges" : "__elmsteadReloads";
-        requestAnimationFrame(() => requestAnimationFrame(() => (window[counter] = (window[counter] ?? 0) + 1)));
+        announceDrawn(counter);
       },
       logError: (message) => console.error(message),
     },
@@ -934,9 +871,7 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
   async function chooseView(view: CameraView): Promise<void> {
     await walk.exit(); // choosing a view leaves walk mode before the view changes
     await setView(view);
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => (window.__elmsteadViews = (window.__elmsteadViews ?? 0) + 1)),
-    );
+    announceDrawn("__elmsteadViews");
   }
 
   async function setXray(on: boolean): Promise<void> {
