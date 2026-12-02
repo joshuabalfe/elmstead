@@ -48,8 +48,12 @@ output is written and the command exits 1. The rules are:
 - component ids are unique, each `componentId` names a component of its own kind, a door's frame
   leaves room for a leaf, and a window's frame and glazing bars leave room for glass
 - every id-bearing node has a model-unique id (project, site, building, storeys, walls, openings,
-  slabs, rooms, stairs, stair flights, stair landings, stair winders, railings and components)
+  slabs, rooms, stairs, stair flights, stair landings, stair winders, railings, beams, trusses and
+  components)
 - walls have non-zero length
+- a beam has a non-zero plan run
+- a truss has distinct feet, an apex on the start–end line and between the feet, an apex above its
+  feet, and a collar between its feet and the apex
 - openings name a wall on their storey, fit within its length and height, and do not overlap
   another opening on the same wall in both directions
 - a doorway has no component or swing
@@ -76,6 +80,7 @@ tests table below).
 | `tests/helpers.test.ts`                 | `mid`, `rectWalls`, `face`, `faceCrossing`, `centredOn`, `door`/`window` with components                                                                                                                                                    |
 | `tests/polygon.test.ts`                 | `spans()`, and `polygonProblems()` for repeated points, zero area, crossings, touching and collinear overlaps                                                                                                                               |
 | `tests/roundtrip.test.ts`               | the volumes the round-trip check expects for every element                                                                                                                                                                                  |
+| `tests/structural.test.ts`              | beam and truss geometry, checks, plan drawing, framing, revisions and IFC entities and volumes                                                                                                                                              |
 | `tests/load.test.ts`                    | loading a model file; schema errors attributed to element ids; JSON formatting                                                                                                                                                              |
 | `tests/paths.test.ts`                   | a model's entry point, output name and constraints file                                                                                                                                                                                     |
 | `tests/watch-targets.test.ts`           | the watcher's source-to-target mapping: model roots, revisions, constraints, single-file models and ignored paths                                                                                                                           |

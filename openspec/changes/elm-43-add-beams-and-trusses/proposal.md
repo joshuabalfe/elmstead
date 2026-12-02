@@ -19,8 +19,8 @@ to approximate an unsupported element.
   `IfcMember`s.
 - Add shared geometry for both types, model checks, round-trip volume checks, plan drawing, viewer
   presentation, authoring helpers, the regenerated JSON Schema, tests and docs.
-- No model changes: Elmstead and the example models stay as they are. Test fixtures exercise the
-  new elements until a model uses them.
+- Add a demo collar truss in the middle of the example cottage's attic. Elmstead stays unchanged;
+  the demo is there to show the new element in a real model and in the rendered output.
 
 Out of scope: other truss types (king post, Fink, attic, scissor), columns, connections and joints,
 loading and structural analysis, member schedules, roof-plane references or checks, and constraint
@@ -50,5 +50,7 @@ None. The work extends the existing pipeline capabilities.
 - `src/shared/schema/` (schema, kinds, ids), `src/shared/geometry/` (beam and truss geometry),
   `src/backend/checks/`, `src/backend/ifc/` (writer and round-trip), `src/backend/model/`
   (helpers and revisions), `src/shared/render/` (plan and styles), `src/frontend/` (framing and
-  storey visibility), `schema/building.schema.json`, tests and docs.
-- No dependencies. Models without beams or trusses produce byte-identical output.
+  storey visibility), `models/examples/example-cottage/`, `schema/building.schema.json`, tests and
+  docs.
+- No dependencies. Models without beams or trusses produce byte-identical output; the example
+  cottage gains one truss, so its generated output changes.

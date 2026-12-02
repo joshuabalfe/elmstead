@@ -9,6 +9,7 @@ import {
   type StoreyCollection,
 } from "./kinds.js";
 import type {
+  Beam,
   BuildingModel,
   Door,
   DoorComponent,
@@ -25,6 +26,7 @@ import type {
   StairLanding,
   StairWinder,
   Storey,
+  Truss,
   Wall,
   RoofWindow,
   Window,
@@ -72,6 +74,8 @@ export type IdNode =
   | OnStorey<"stair landing", StairLanding>
   | OnStorey<"stair winder", StairWinder>
   | (OnStorey<"railing", Railing> & Placed)
+  | (OnStorey<"beam", Beam> & Placed)
+  | (OnStorey<"truss", Truss> & Placed)
   | (OnStorey<"furnishing", Furnishing> & Placed)
   | (OnStorey<"roof", Roof> & Placed)
   | OnStorey<"roof plane", RoofPlane>

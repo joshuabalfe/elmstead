@@ -4,6 +4,7 @@
  */
 import {
   SCHEMA_VERSION,
+  type Beam,
   type BuildingModel,
   type Door,
   type DoorComponent,
@@ -26,6 +27,7 @@ import {
   type StairSegment,
   type Storey,
   type Swing,
+  type Truss,
   type Wall,
   type Window,
   type WindowComponent,
@@ -332,6 +334,44 @@ export const railing = (id: string, start: Point, end: Point, opts: RailingOpts)
   height: opts.height,
   ...(opts.startBase === undefined ? {} : { startBase: opts.startBase }),
   ...(opts.endBase === undefined ? {} : { endBase: opts.endBase }),
+});
+
+export type BeamOpts = Pick<Beam, "startTop" | "endTop" | "width" | "depth"> & Pick<Beam, "name">;
+
+/**
+ * A straight structural member from `start` to `end` in plan. `startTop` and `endTop` are its top
+ * face's heights above the floor; `width` is horizontal across the run and `depth` is square to the
+ * top face. Computes no geometry (see src/shared/geometry/beam.ts).
+ */
+export const beam = (id: string, start: Point, end: Point, opts: BeamOpts): Beam => ({
+  id,
+  ...(opts.name === undefined ? {} : { name: opts.name }),
+  start,
+  end,
+  startTop: opts.startTop,
+  endTop: opts.endTop,
+  width: opts.width,
+  depth: opts.depth,
+});
+
+export type TrussOpts = Pick<Truss, "baseTop" | "apexTop" | "collarTop" | "width" | "depth"> & Pick<Truss, "name">;
+
+/**
+ * An A-shaped collar truss with feet at `start` and `end` and its chords meeting at `apex`, all
+ * collinear in plan. The chords' top faces run from `baseTop` to `apexTop`, and the collar's top
+ * face is at `collarTop`. Computes no parts (see src/shared/geometry/truss.ts).
+ */
+export const truss = (id: string, start: Point, end: Point, apex: Point, opts: TrussOpts): Truss => ({
+  id,
+  ...(opts.name === undefined ? {} : { name: opts.name }),
+  start,
+  end,
+  apex,
+  baseTop: opts.baseTop,
+  apexTop: opts.apexTop,
+  collarTop: opts.collarTop,
+  width: opts.width,
+  depth: opts.depth,
 });
 
 export type FurnishingOpts = Partial<

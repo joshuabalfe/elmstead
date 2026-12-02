@@ -3,6 +3,7 @@ import { z } from "zod";
 import cottage from "../models/examples/example-cottage/index.js";
 import elmstead from "../models/elmstead/index.js";
 import twoStorey from "./fixtures/two-storey/index.js";
+import structural from "./fixtures/structural.js";
 import winderStair from "./fixtures/winder-stair/index.js";
 import {
   COMPONENT_COLLECTIONS,
@@ -55,10 +56,12 @@ describe("idNodes places", () => {
       ...idNodes(model(winderStair)),
       ...idNodes(model(elmstead)),
       ...idNodes(model(cottage)),
+      ...idNodes(model(structural)),
     ];
     const placed = new Set(nodes.filter((n) => "place" in n).map((n) => n.kind));
     const unplaced = new Set(nodes.filter((n) => !("place" in n)).map((n) => n.kind));
     expect([...placed].sort()).toEqual([
+      "beam",
       "door",
       "door component",
       "dormer",
@@ -67,6 +70,7 @@ describe("idNodes places", () => {
       "room",
       "slab",
       "stair",
+      "truss",
       "wall",
       "window",
       "window component",

@@ -21,7 +21,8 @@ See [proposal.md](proposal.md) for why. The parts this builds on:
   indication. **Viewer** units are a storey or `roof:<storey>`; scene items are matched to model
   ids by IFC `Tag`; `storeyTop`, `shownPlanExtent` and `shownHeightRange` decide framing.
 
-No model changes are part of this change. Tests use a fixture that carries a beam and a truss.
+The example cottage gains one demo collar truss in the middle of its attic; Elmstead is not changed.
+Tests use a fixture that carries a beam and a truss as well.
 
 ## Goals / Non-Goals
 
@@ -181,8 +182,9 @@ A committed test fixture at `tests/fixtures/structural.ts` carries a level beam,
 collar truss on one storey. Tests cover the schema, id walk, revisions and diff, helpers, checks,
 geometry volumes, IFC entities and GlobalIds, round-trip, plan SVG groups and colours, viewer framing
 and diff. The fixture can be built with `npm run all tests/fixtures/structural.ts` for a visual
-check; its `out/` files are ignored and no model is added. The existing plan snapshots and model
-outputs must not change. Docs update modelling, IFC and rendering.
+check; its `out/` files are ignored. The example cottage also gets one demo collar truss in the
+middle of its attic, so its plan and IFC output change; every other existing model output stays the
+same. Docs update modelling, IFC and rendering.
 
 ## Risks / Trade-offs
 
@@ -202,5 +204,6 @@ outputs must not change. Docs update modelling, IFC and rendering.
 ## Migration Plan
 
 No migration. The new storey arrays are optional, `schemaVersion` stays 1, and a model without
-them serialises as before. `npm run schema` regenerates `schema/building.schema.json`; no existing
+them serialises as before. `npm run schema` regenerates `schema/building.schema.json`. The example
+cottage gains one truss in its attic, so its plan and IFC output is regenerated; no other existing
 model is edited.

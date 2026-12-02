@@ -4,7 +4,9 @@
  * plan x east and plan y north.
  */
 import { furnishingFootprint } from "../../shared/geometry/furnishing.js";
+import { beamBottom, beamFootprint, beamTop } from "../../shared/geometry/beam.js";
 import { dormerWallTop } from "../../shared/geometry/dormer.js";
+import { trussBottom, trussFootprint, trussTop } from "../../shared/geometry/truss.js";
 import { wallHeight } from "../../shared/geometry/wall.js";
 import type { Storey } from "../../shared/schema/schema.js";
 import { drawnRoofs, roofTop } from "./storeys.js";
@@ -34,6 +36,8 @@ export function shownPlanExtent(
       ...s.slabs.flatMap((sl) => sl.outline),
       ...s.rooms.flatMap((r) => r.outline),
       ...(s.railings ?? []).flatMap((r) => [r.start, r.end]),
+      ...(s.beams ?? []).flatMap(beamFootprint),
+      ...(s.trusses ?? []).flatMap(trussFootprint),
       ...(s.furnishings ?? []).flatMap(furnishingFootprint),
       ...(roofed.has(s.id) ? (s.roofs ?? []).flatMap((r) => r.planes.flatMap((p) => p.outline)) : []),
     ]);
@@ -59,6 +63,8 @@ export function shownHeightRange(
     s.elevation,
     ...s.walls.map((w) => s.elevation + wallHeight(w)),
     ...s.slabs.map((sl) => s.elevation + sl.elevationOffset),
+    ...(s.beams ?? []).map((b) => s.elevation + beamTop(b)),
+    ...(s.trusses ?? []).map((t) => s.elevation + trussTop(t)),
     ...(roofed.has(s.id) ? [roofTop(s) * 1000] : []),
     // A dormer's walls and window are storey elements; its roof slab comes with the roof.
     ...(s.dormers ?? []).flatMap((d) => {
@@ -69,6 +75,8 @@ export function shownHeightRange(
   const bottoms = shown.flatMap((s) => [
     s.elevation,
     ...s.slabs.map((sl) => s.elevation + sl.elevationOffset - sl.thickness),
+    ...(s.beams ?? []).map((b) => s.elevation + beamBottom(b)),
+    ...(s.trusses ?? []).map((t) => s.elevation + trussBottom(t)),
   ]);
   return { bottom: Math.min(...bottoms), top: Math.max(...tops) };
 }

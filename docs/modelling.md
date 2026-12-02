@@ -121,6 +121,8 @@ After every change, run `npm run build` and `npm run render`, and look at the pl
 | **Stair landing**           | `outline`, `thickness`                                                                                                                  | `kind: "landing"`; a flat platform between flights or at the top of the stair, its level derived from the flights below it                                                                     |
 | **Stair winder**            | `outline`, `pivot`, `entry`, `risers`                                                                                                   | `kind: "winder"`; a fan of equal-angle treads in a convex outline, turning about its `pivot`; the first segment of a stair, followed by a flight                                               |
 | **Railing**                 | `start`, `end`, `height`, `startBase?`, `endBase?`                                                                                      | a straight guard or handrail; `height` is to the top of the rail above the walking surface; an omitted base is 0, equal effective bases are level and different bases slope                    |
+| **Beam**                    | `start`, `end`, `startTop`, `endTop`, `width`, `depth`                                                                                  | a straight structural member at any angle; `startTop`/`endTop` are the top face, `width` is horizontal across the run and `depth` is square to the top face; see [Beams](#beams)               |
+| **Truss**                   | `start`, `end`, `apex`, `baseTop`, `apexTop`, `collarTop`, `width`, `depth`                                                             | an A-shaped collar truss: two top chords from the feet to the apex and a horizontal collar; see [Trusses](#trusses)                                                                            |
 | **Furnishing**              | `kind`, `at`, `rotation?`, `elevationOffset?`, `width?`, `depth?`, `height?`                                                            | a piece of furniture or a sanitary fitting from a fixed catalogue of twelve kinds; `at` is the centre of its footprint; an omitted size is the kind's default; see [Furnishings](#furnishings) |
 | **Roof**                    | `name?`, `planes`                                                                                                                       | a roof of one or more planes over its storey; ridges and hips are where planes share an outline edge                                                                                           |
 | **Roof plane**              | `outline`, `eaves`, `eavesHeight`, `pitch`, `thickness`                                                                                 | one flat, sloping surface; its underside is at `eavesHeight` along the `eaves` line and rises at `pitch` to the line's left; `thickness` is square to the slope                                |
@@ -354,6 +356,54 @@ const handrail = railing("railing-steps", pt(mm(0), mm(0)), pt(mm(900), mm(0)), 
 Nothing else vertical is stored: the rail follows the two bases and the writer, round-trip and
 plan derive the rest. A level rail along the front at street level can continue a step railing
 from the bottom of the steps, as `models/elmstead/street.ts` does.
+
+## Beams
+
+A beam is a straight structural member at any angle, in the storey's optional `beams` array. It
+stores a plan `start` and `end`, the top face's heights `startTop` and `endTop` above the storey
+floor, a horizontal `width` across the run and a `depth` square to the top face. The ends are plumb,
+so the top face covers the whole plan run. A level beam has equal top heights; a sloped or rafter-like
+one does not. The plan, IFC, round-trip and viewer derive every other dimension from these values.
+
+```ts
+const exposedBeam = beam("beam-living", pt(mm(0), mm(1500)), pt(m(4), mm(1500)), {
+  startTop: mm(2400),
+  endTop: mm(2400),
+  width: mm(200),
+  depth: mm(300),
+});
+```
+
+A beam's plan run must not be zero, because its width would have no direction. The plan draws its
+whole footprint, filled where the 1200 mm cut meets it and dashed where it is wholly overhead; the
+viewer frames it and gives it the structural colour. It exports as `IfcBeam` (`BEAM`).
+
+## Trusses
+
+A collar truss is an A-shaped assembly in the storey's optional `trusses` array: two feet `start`
+and `end`, a plan `apex` between them on the same line, the top chords' heights `baseTop` at the feet
+and `apexTop` at the apex, and the collar's horizontal top face at `collarTop`. One `width` across the
+truss's run and one `depth` square to each member's top face are shared by all three members. The
+collar is derived between the points where the two chord top lines reach `collarTop`.
+
+```ts
+const roofTruss = truss("truss-attic", pt(mm(4000), mm(0)), pt(mm(4000), mm(6000)), pt(mm(4000), mm(3000)), {
+  baseTop: mm(0),
+  apexTop: mm(2200),
+  collarTop: mm(1800),
+  width: mm(150),
+  depth: mm(200),
+});
+```
+
+The checks require distinct feet, an apex on the start–end line within 1 mm and strictly between the
+feet, `apexTop > baseTop`, and `baseTop + depth < collarTop < apexTop`. The three members may overlap
+at their joints; no boolean union is performed. It exports as an `IfcElementAssembly` (`TRUSS`) of two
+`RAFTER` top chords and one `COLLAR` member. The plan draws the three members, and the viewer and diff
+treat the truss as one element. The example cottage's attic has a demo truss in its middle.
+
+Only collar trusses are supported. King-post, queen-post, Fink, scissor and attic trusses, columns
+and connections are not modelled yet, and no check compares a member with a roof it sits under.
 
 ## Furnishings
 
@@ -667,6 +717,8 @@ build plain values, so a model can always write the JSON shape out directly inst
 | `stair(id, toStorey, segments)`                                                                                                    | a stair to `toStorey`, recording its id as `toStoreyId`; segments run bottom to top                            |
 | `furnishing(id, kind, at, { name?, rotation?, elevationOffset?, width?, depth?, height? })`                                        | a furnishing centred on `at`; options are recorded as given and an omitted size is the kind's default          |
 | `railing(id, start, end, { height, startBase?, endBase? })`                                                                        | a straight guard or handrail; bases are recorded as given and an omitted base means 0                          |
+| `beam(id, start, end, { startTop, endTop, width, depth, name? })`                                                                  | a straight structural member; the top face is the datum and the ends are plumb                                 |
+| `truss(id, start, end, apex, { baseTop, apexTop, collarTop, width, depth, name? })`                                                | an A-shaped collar truss; its two chords and collar are derived                                                |
 | `roofPlane(id, outline, { eaves, eavesHeight, pitch, thickness })`                                                                 | one sloping plane of a roof; its underside is the datum, rising to the eaves line's left; computes no heights  |
 | `roof(id, planes, { name? })`                                                                                                      | a roof of one or more planes                                                                                   |
 | `roofWindow(id, plane, { alongEaves, upSlope }, component \| undefined, { width, height }, { name? })`                             | a roof window in `plane`, placed and sized on the slope; computes no heights                                   |
@@ -847,12 +899,12 @@ export default revise(base, [
 ]);
 ```
 
-| Edit                                                                                     | Does                                                               |
-| ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `remove(...ids)`                                                                         | removes elements or components, by id or by the element itself     |
-| `replace(...elements)`                                                                   | puts each element or component in the place of the one with its id |
-| `addTo(storey, { walls, openings, slabs, rooms, stairs, railings, furnishings, roofs })` | adds elements to a storey, by collection                           |
-| `addComponents({ doors, windows })`                                                      | adds door and window designs                                       |
+| Edit                                                                                                     | Does                                                               |
+| -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `remove(...ids)`                                                                                         | removes elements or components, by id or by the element itself     |
+| `replace(...elements)`                                                                                   | puts each element or component in the place of the one with its id |
+| `addTo(storey, { walls, openings, slabs, rooms, stairs, railings, beams, trusses, furnishings, roofs })` | adds elements to a storey, by collection                           |
+| `addComponents({ doors, windows })`                                                                      | adds door and window designs                                       |
 
 An edit that names an id the model doesn't have, adds an id it already has, adds to a storey it
 doesn't have, touches a storey, or puts a value its collection doesn't accept (a railing in place

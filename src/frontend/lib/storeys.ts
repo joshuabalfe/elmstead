@@ -1,7 +1,9 @@
 /** Storey ordering, selection and height, apart from the viewer so they can be tested without a browser. */
 import { furnishingGeometry } from "../../shared/geometry/furnishing.js";
+import { beamTop } from "../../shared/geometry/beam.js";
 import { planeTop } from "../../shared/geometry/roof.js";
 import { dormerTop, dormerWallTop } from "../../shared/geometry/dormer.js";
+import { trussTop } from "../../shared/geometry/truss.js";
 import { wallHeight } from "../../shared/geometry/wall.js";
 import { isRoofWindow, isWallOpening } from "../../shared/schema/openings.js";
 import type { Storey } from "../../shared/schema/schema.js";
@@ -31,6 +33,8 @@ export function storeyTop(storey: Storey, byId: Map<string, Storey>): number {
   for (const slab of storey.slabs) top = Math.max(top, storey.elevation + slab.elevationOffset);
   for (const r of storey.railings ?? [])
     top = Math.max(top, storey.elevation + Math.max(r.startBase ?? 0, r.endBase ?? 0) + r.height);
+  for (const b of storey.beams ?? []) top = Math.max(top, storey.elevation + beamTop(b));
+  for (const t of storey.trusses ?? []) top = Math.max(top, storey.elevation + trussTop(t));
   for (const f of storey.furnishings ?? []) {
     const g = furnishingGeometry(f);
     top = Math.max(top, storey.elevation + g.base + g.size.height);
