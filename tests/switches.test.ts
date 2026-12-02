@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { askedFor, onUnlessSnapshot, roofNotchRequested } from "../src/frontend/lib/switches.js";
+import { askedFor, onUnlessOff, onUnlessSnapshot, roofNotchRequested } from "../src/frontend/lib/switches.js";
 
 const url = (query: string) => new URLSearchParams(query);
 
@@ -19,6 +19,16 @@ describe("onUnlessSnapshot", () => {
     expect(onUnlessSnapshot(url("labels=0"), "furniture", false)).toBe(true);
     expect(onUnlessSnapshot(url("furniture=0"), "labels", false)).toBe(true);
     expect(onUnlessSnapshot(url("snapshot=1&labels=1"), "furniture", true)).toBe(false);
+  });
+});
+
+describe("onUnlessOff", () => {
+  it("is on by default, snapshots included, and turned off only by =0", () => {
+    expect(onUnlessOff(url(""), "furnishings")).toBe(true);
+    expect(onUnlessOff(url("snapshot=1"), "furnishings")).toBe(true);
+    expect(onUnlessOff(url("furnishings=1"), "furnishings")).toBe(true);
+    expect(onUnlessOff(url("furnishings=0"), "furnishings")).toBe(false);
+    expect(onUnlessOff(url("snapshot=1&furnishings=0"), "furnishings")).toBe(false);
   });
 });
 

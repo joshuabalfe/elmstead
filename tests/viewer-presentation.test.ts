@@ -2,10 +2,13 @@
 import { describe, expect, it } from "vitest";
 import {
   browser,
+  canvasPixels,
   model,
   near,
+  page,
   publish,
   samePixels,
+  selectStorey,
   server,
   useViewer,
   viewOf,
@@ -78,6 +81,51 @@ describe("furnishing presentation", () => {
     const without = await viewOf("test-furnished-two-none", shown);
     expect(near(withTable, furniture, 40)).toBeGreaterThan(near(without, furniture, 40) + 500);
   }, 120_000);
+
+  it("hides every furnishing with ?furnishings=0, in plan style and IFC style", async () => {
+    const furnished = await model("models/examples/example-cottage/revisions/furnished");
+    await publish("test-furniture-toggle", furnished);
+    await publish("test-furniture-toggle-none", strip(furnished));
+    for (const style of ["plan", "ifc"]) {
+      const q = `view=top&labels=0&snapshot=1&storeys=storey-ground&style=${style}`;
+      const shown = await viewOf("test-furniture-toggle", q);
+      const hidden = await viewOf("test-furniture-toggle", `${q}&furnishings=0`);
+      const bare = await viewOf("test-furniture-toggle-none", q);
+      // Hiding furniture draws the same picture as a model that has none.
+      expect(samePixels(hidden, bare), style).toBe(true);
+      expect(near(shown, furniture, 40), `${style} furniture`).toBeGreaterThan(near(hidden, furniture, 40) + 500);
+      expect(near(shown, sanitary, 40), `${style} sanitary`).toBeGreaterThan(near(hidden, sanitary, 40) + 500);
+    }
+  }, 120_000);
+
+  it("hides furniture with the switch, and a storey change keeps it hidden", async () => {
+    const two = await model("tests/fixtures/two-storey");
+    const furnishedTwo = structuredClone(two);
+    furnishedTwo.storeys.find((s) => s.id === "storey-ground")!.furnishings = [
+      furnishing("table-ground", "table", pt(mm(2000), mm(2000))),
+    ];
+    furnishedTwo.storeys.find((s) => s.id === "storey-first")!.furnishings = [
+      furnishing("chair-first", "chair", pt(mm(2000), mm(2000))),
+    ];
+    await publish("test-furniture-switch", furnishedTwo);
+    await viewOf("test-furniture-switch", "view=top&labels=0&style=ifc&storeys=storey-ground");
+    expect(await page.isChecked("#furniture")).toBe(true);
+    expect(near(await canvasPixels(), furniture, 40)).toBeGreaterThan(500);
+    const before = await page.evaluate(() => window.__elmsteadViewChanges ?? 0);
+    await page.click("label:has(#furniture)");
+    await page.waitForFunction((n: number) => (window.__elmsteadViewChanges ?? 0) > n, before, { timeout: 60_000 });
+    expect(near(await canvasPixels(), furniture, 40)).toBeLessThan(50);
+    // A floor change must not bring hidden furniture back.
+    await selectStorey("storey-first");
+    expect(near(await canvasPixels(), furniture, 40)).toBeLessThan(50);
+    await selectStorey("storey-ground");
+    expect(near(await canvasPixels(), furniture, 40)).toBeLessThan(50);
+    // Showing furniture again restores it.
+    const after = await page.evaluate(() => window.__elmsteadViewChanges ?? 0);
+    await page.click("label:has(#furniture)");
+    await page.waitForFunction((n: number) => (window.__elmsteadViewChanges ?? 0) > n, after, { timeout: 60_000 });
+    expect(near(await canvasPixels(), furniture, 40)).toBeGreaterThan(500);
+  }, 180_000);
 
   it("frames a furnishing outside the walls instead of cropping it", async () => {
     const outlying = structuredClone(await model("models/examples/example-cottage"));
