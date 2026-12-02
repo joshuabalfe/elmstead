@@ -142,6 +142,34 @@ export function labelledStoreys<S extends { id: string; elevation: number }>(
   return new Set(shown.filter((s) => !shown.some((t) => t.elevation > s.elevation)).map((s) => s.id));
 }
 
+/** What one storey's annotations do: its dimensions and constraints draw, and its text labels draw. */
+export interface AnnotationVisibility {
+  drawings: boolean;
+  text: boolean;
+}
+
+/**
+ * Which of each storey's annotations draw. The dimension lines and constraints follow the storey
+ * rule in `labelledStoreys`. The room and furnishing labels are billboards that are not depth-tested,
+ * so the roof no longer hides them and a walker would see every room's through the walls: they hide
+ * as well while their storey's roof is drawn and in first-person mode.
+ */
+export function annotationVisibility(
+  model: { storeys: readonly Storey[] },
+  isShown: (id: string) => boolean,
+  roofNotch: boolean,
+  walking: boolean,
+): Map<string, AnnotationVisibility> {
+  const labelled = labelledStoreys(model, isShown);
+  return new Map(
+    model.storeys.map((s) => {
+      const drawings = labelled.has(s.id);
+      const covered = (s.roofs ?? []).length > 0 && roofsShown(model, s.id, isShown, roofNotch);
+      return [s.id, { drawings, text: drawings && !covered && !walking }];
+    }),
+  );
+}
+
 /** The height (scene m) a storey's roofs reach, or its floor when it has none. */
 export function roofTop(storey: Storey): number {
   const planes = (storey.roofs ?? []).flatMap((r) => r.planes);

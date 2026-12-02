@@ -9,6 +9,7 @@ import { C } from "../../shared/render/style.js";
 import { billboard } from "./billboard.js";
 import type { SceneContext } from "./context.js";
 import { disposeTree } from "./dispose.js";
+import { askedFor } from "../lib/switches.js";
 import { elementLabel, type ElementLabel } from "./element-label.js";
 
 export interface Identify {
@@ -142,7 +143,7 @@ export function createIdentify(ctx: SceneContext): Identify {
   }
 
   return {
-    requested: () => !ctx.snapshot && ctx.params.get("ids") === "1",
+    requested: () => askedFor(ctx.params, "ids", ctx.snapshot),
     setIdentifying,
     isIdentifying: () => identifying,
     repick: repickHover,

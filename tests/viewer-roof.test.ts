@@ -56,25 +56,13 @@ describe("the Roof notch", () => {
     expect(samePixels(await canvasPixels(), top)).toBe(true);
   }, 180_000);
 
-  it("is the notch above the topmost storey for the arrow keys", async () => {
-    await elmsteadPair();
-    await viewOf(ROOFED, Q);
-    await step("ArrowUp");
-    expect([await selected(), param("roof")]).toEqual([ROOF_NOTCH, "1"]);
-    // Nothing above the roof: neighbourNotch's end, tested in storeys.test.ts.
-    await step("ArrowDown");
-    expect([await selected(), param("roof")]).toEqual(["storey-attic", null]);
-  }, 180_000);
-
   it("opens on the Roof notch in snapshots, unless ?roof=0 or ?storeys= says otherwise", async () => {
     await elmsteadPair();
     const shown = `${Q}&snapshot=1`;
     expect(near(await viewOf(ROOFED, shown), tile, 60)).toBeGreaterThan(
       near(await viewOf(BARE, shown), tile, 60) + 2000,
     );
-    for (const hidden of [`${Q}&snapshot=1&roof=0`, `view=top&snapshot=1&style=plan&storeys=storey-attic`]) {
-      expect(samePixels(await viewOf(ROOFED, hidden), await viewOf(BARE, hidden)), hidden).toBe(true);
-    }
+    // That ?roof=0 or ?storeys= leaves it off is roofNotchRequested's, tested in switches.test.ts.
     // ?roof=1 opens on the notch interactively, in either style.
     for (const style of ["plan", "ifc"])
       expect(near(await viewOf(ROOFED, `${Q}&style=${style}&roof=1`), tile, 60), style).toBeGreaterThan(2000);

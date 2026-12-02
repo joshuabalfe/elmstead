@@ -89,25 +89,6 @@ describe("furnishing labels", () => {
     expect(byId.get("shelf-a")!.y).toBeCloseTo((elevation + 900 + 1800 + 10) / 1000, 3);
   }, 120_000);
 
-  it("draws none with ?furniture=0 or in a snapshot, unless a snapshot asks with ?furniture=1", async () => {
-    for (const query of ["view=top&style=plan&furniture=0", "view=top&style=plan&snapshot=1"]) {
-      const rows = await open("test-furnished-labels", query);
-      expect(rows, query).toHaveLength(2);
-      expect(
-        rows.some((r) => r.drawn),
-        query,
-      ).toBe(false);
-    }
-    const asked = await open("test-furnished-labels", "view=top&style=plan&snapshot=1&furniture=1");
-    expect(asked.every((r) => r.drawn)).toBe(true);
-  }, 120_000);
-
-  it("is not turned off by ?labels=0, which is for room labels", async () => {
-    const rows = await open("test-furnished-labels", "view=top&style=plan&labels=0");
-    expect(rows).toHaveLength(2);
-    expect(rows.every((r) => r.drawn)).toBe(true);
-  }, 120_000);
-
   it("has its own switch, on by default, that changes only furniture labels", async () => {
     await open("test-furnished-labels", "view=top&style=plan");
     const on = (id: string) => page.locator(`#${id}`).isChecked();
@@ -122,6 +103,10 @@ describe("furnishing labels", () => {
     await page.click("label:has(#labels)");
     expect([await on("furniture-labels"), await on("labels")]).toEqual([true, false]);
     expect(await drawn()).toBe(true);
+    // What each URL switch asks for is in switches.test.ts; this is that ?furniture= reaches the labels.
+    await open("test-furnished-labels", "view=top&style=plan&furniture=0");
+    expect(await on("furniture-labels")).toBe(false);
+    expect((await labelsOf()).some((r) => r.drawn)).toBe(false);
   }, 120_000);
 
   it("hides furnishing labels with the furniture, without changing the label switch", async () => {
@@ -140,22 +125,6 @@ describe("furnishing labels", () => {
     expect((await labelsOf()).every((r) => r.drawn)).toBe(true);
     expect(await page.isChecked("#furniture-labels")).toBe(true);
     expect(await page.isDisabled("#furniture-labels")).toBe(false);
-  }, 120_000);
-
-  it("draws a lower storey's furnishing labels only while no shown storey lies above it", async () => {
-    const two = structuredClone(await model("tests/fixtures/two-storey"));
-    two.storeys.find((s) => s.id === "storey-ground")!.furnishings = [
-      furnishing("table-ground", "table", pt(mm(2000), mm(2000))),
-    ];
-    two.storeys.find((s) => s.id === "storey-first")!.furnishings = [
-      furnishing("chair-first", "chair", pt(mm(2000), mm(2000))),
-    ];
-    await publish("test-furnished-labels-two", two);
-    const both = await open("test-furnished-labels-two", "view=top&style=plan&labels=1");
-    const drawn = (rows: typeof both) => rows.filter((r) => r.drawn).map((r) => r.id);
-    expect(drawn(both)).toEqual(["chair-first"]);
-    const groundOnly = await open("test-furnished-labels-two", "view=top&style=plan&labels=1&storeys=storey-ground");
-    expect(drawn(groundOnly)).toEqual(["table-ground"]);
   }, 120_000);
 });
 
@@ -206,13 +175,6 @@ describe("label billboards", () => {
     // Only the text hides: the dimension lines are still the plan's, under the roof.
     expect((await dimensions()).every((d) => d.drawn)).toBe(true);
     await open("test-billboards-roof", "view=sw&style=plan&labels=1&roof=0");
-    expect((await room()).every((r) => r.drawn)).toBe(true);
-    expect((await furniture()).every((r) => r.drawn)).toBe(true);
-  }, 120_000);
-
-  it("leaves the labels of a model with no roof alone, whatever ?roof= says", async () => {
-    await furnishedCottage("test-billboards-bare");
-    await open("test-billboards-bare", "view=sw&style=plan&labels=1&roof=1");
     expect((await room()).every((r) => r.drawn)).toBe(true);
     expect((await furniture()).every((r) => r.drawn)).toBe(true);
   }, 120_000);

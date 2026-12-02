@@ -45,7 +45,9 @@ describe("storey keyboard shortcut", () => {
     expect(await selected().catch(() => null)).toBe(value);
   }
 
-  it("steps down and up through every floor and stops at both ends", async () => {
+  it("steps down and up through the floors, and stops at the top", async () => {
+    // Two floors down and back is enough to prove the keys reach the selector and the URL. The order
+    // of every floor, the ends and a custom selection's start are neighbourNotch's, in storeys.test.ts.
     const all = await open();
     expect(await selected()).toBe("storey-attic");
 
@@ -53,16 +55,13 @@ describe("storey keyboard shortcut", () => {
     await ignored("ArrowUp");
     expect(samePixels(await canvasPixels(), all)).toBe(true);
 
-    for (let i = ALL.length - 2; i >= 0; i--) {
+    for (let i = ALL.length - 2; i >= ALL.length - 3; i--) {
       await step("ArrowDown");
       expect(await selected()).toBe(ALL[i]);
       expect(storeysParam()).toBe(ALL.slice(0, i + 1).join(","));
     }
-    // Nothing below the basement: no wrap round to the attic.
-    await ignored("ArrowDown");
-    expect(await selected()).toBe("storey-basement");
 
-    for (let i = 1; i < ALL.length; i++) {
+    for (let i = ALL.length - 2; i < ALL.length; i++) {
       await step("ArrowUp");
       expect(await selected()).toBe(ALL[i]);
     }
@@ -77,18 +76,6 @@ describe("storey keyboard shortcut", () => {
     const stepped = await canvasPixels();
     const chosen = await open(`&storeys=${ALL.slice(0, -1).join(",")}`);
     expect(samePixels(stepped, chosen)).toBe(true);
-  }, 120_000);
-
-  it("steps a custom selection from its highest storey", async () => {
-    await open("&storeys=storey-first-floor");
-    expect(await selected()).toBe("");
-    await step("ArrowDown");
-    expect(await selected()).toBe("storey-main-half-landing");
-    expect(storeysParam()).toBe("storey-basement,storey-street,storey-ground,storey-main-half-landing");
-
-    await open("&storeys=storey-street");
-    await step("ArrowUp");
-    expect(await selected()).toBe("storey-ground");
   }, 120_000);
 
   it("steps the selector exactly once while it has focus, and keeps stepping while held", async () => {

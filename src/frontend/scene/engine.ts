@@ -52,6 +52,7 @@ import {
   roofTop,
   storeysLowestFirst,
 } from "../lib/storeys.js";
+import { onUnlessOff, roofNotchRequested } from "../lib/switches.js";
 import { cameraForView, parseOrient, parseView, turnedTopFit } from "../lib/view.js";
 import type { ViewerStore } from "../state/store.js";
 
@@ -155,17 +156,14 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
   let currentModel: FragmentsModel | null = null;
 
   /**
-   * The view toggles, from `?diff=1`, `?xray=1` and `?furnishings=0` (Diff, for revisions only,
-   * Transparency and furniture), and whether the storey selector is on its Roof notch, from
-   * `?roof=0|1`. Interactively the viewer opens on the topmost storey, so the top view reads as its
-   * plan; a snapshot with no `?storeys=` opens on the Roof notch, so the snapshots show the roof.
+   * The view toggles: Diff and Transparency from the URL, and furniture from `?furnishings=0`
+   * (on by default, snapshots included).
    */
-  const roofByDefault = snapshot && !params.has("storeys");
   const viewState = {
     diff: params.get("diff") === "1",
     xray: params.get("xray") === "1",
-    furniture: params.get("furnishings") !== "0",
-    roof: params.get("roof") === "1" || (params.get("roof") !== "0" && roofByDefault),
+    furniture: onUnlessOff(params, "furnishings"),
+    roof: roofNotchRequested(params, snapshot),
   };
   const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   window.__elmsteadNote = "";
