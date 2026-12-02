@@ -546,8 +546,9 @@ and no overlap with other
 dormers or roof windows on the plane. In the IFC a dormer is an `IfcBuildingElementProxy` aggregating
 four `IfcWall`s, an `IfcSlab` `ROOF` and an `IfcWindow` `WINDOW`; every part carries the dormer's
 `Tag`. A plan draws each dormer as an indication — its opening in the host roof, its front wall and
-its window — so an attic plan shows where its dormers are; the viewer shows the 3D dormer with its
-storey, even when the host roof is hidden. Not constraint points yet.
+its window — so an attic plan shows where its dormers are. The viewer shows the 3D dormer with its
+roof; on the attic notch, where the roof is hidden, the plan floor layer shows the indication. Not
+constraint points yet.
 
 ## External works
 

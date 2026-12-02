@@ -342,6 +342,12 @@ function dormerNodes(storey: Storey, view: View, designs: Map<string, WindowComp
   });
 }
 
+/** A storey's dormer indications alone, for the viewer's floor layer beside the plan's floor. */
+export function renderDormers(storey: Storey, components?: Components): Overlay {
+  const designs = new Map((components?.windows ?? []).map((c) => [c.id, c]));
+  return overlay(storey, (view) => dormerNodes(storey, view, designs));
+}
+
 /**
  * Attributes laid over the plan's own on lines and on text: the plan uses none, and the 3D
  * annotations (`ANNOTATION_LOOK`) draw heavier lines and haloed text to read over the model.

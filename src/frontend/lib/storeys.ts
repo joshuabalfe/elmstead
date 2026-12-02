@@ -21,7 +21,7 @@ export function isStoreyPrefix(ids: readonly string[], ordered: readonly { id: s
  * The height (scene m) any of a storey's elements reaches. A storey with no walls, such as the
  * street level, is topped by its railings and furnishings; a stair climbs to the storey above. Roofs
  * are left out: they are drawn apart from their storey (see `drawnRoofs`), and `roofTop` is their
- * height. A dormer is a storey element drawn with its storey, so its roof slab's top counts.
+ * height. A dormer goes with its roof, so it is left out too.
  */
 export function storeyTop(storey: Storey, byId: Map<string, Storey>): number {
   let top = storey.elevation + Math.max(0, ...storey.walls.map((w) => wallHeight(w)));
@@ -33,11 +33,6 @@ export function storeyTop(storey: Storey, byId: Map<string, Storey>): number {
   for (const f of storey.furnishings ?? []) {
     const g = furnishingGeometry(f);
     top = Math.max(top, storey.elevation + g.base + g.size.height);
-  }
-  const planes = (storey.roofs ?? []).flatMap((r) => r.planes);
-  for (const d of storey.dormers ?? []) {
-    const plane = planes.find((p) => p.id === d.roofPlaneId);
-    if (plane) top = Math.max(top, storey.elevation + dormerTop(d, plane));
   }
   for (const st of storey.stairs ?? []) top = Math.max(top, byId.get(st.toStoreyId)?.elevation ?? storey.elevation);
   return top / 1000;
@@ -103,12 +98,13 @@ export function roofsShown(
  */
 export const roofUnit = (storey: string): string => `roof:${storey}`;
 
-/** The ids that show and hide with their storey's roofs: every roof plane and roof window. */
+/** The ids that show and hide with their storey's roofs: every roof plane, roof window and dormer. */
 export function roofPartIds(model: { storeys: readonly Storey[] }): Set<string> {
   return new Set(
     model.storeys.flatMap((s) => [
       ...(s.roofs ?? []).flatMap((r) => r.planes.map((p) => p.id)),
       ...s.openings.filter(isRoofWindow).map((w) => w.id),
+      ...(s.dormers ?? []).map((d) => d.id),
     ]),
   );
 }

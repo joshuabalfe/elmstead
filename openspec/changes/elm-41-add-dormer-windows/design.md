@@ -17,7 +17,8 @@ See [proposal.md](proposal.md) — Why. The pieces this design builds on:
   start on the plane's top surface. A dormer is one derived element, so its parts cannot be ordinary
   `Wall` values.
 - **Plans** cut at 1200 mm and draw no roofs or roof windows. **Viewer** units are storey or
-  `roof:<storey>`; a roof window and its plane belong to the roof unit, a dormer to its storey. Scene items are matched to
+  `roof:<storey>`; a roof window and its plane belong to the roof unit, and a dormer goes with its
+  roof. Scene items are matched to
   model ids by IFC `Tag`. **Diff** status is keyed by model id, and a roof's status is propagated to
   its planes because the `IfcRoof` has no body.
 
@@ -205,25 +206,24 @@ element.
 ### 7. Viewer and diff
 
 - The parts share the dormer's `Tag`, so `storeyIndex` maps them to the dormer's storey and
-  `unitIndex` leaves the dormer in its storey's unit. It shows on the attic notch, with the host
-  roof hidden, because its front wall stands on the attic floor.
+  `unitIndex` maps the dormer id to `roof:<storey>` once `roofPartIds` includes dormers. On the
+  storey's own notch the dormer is hidden; the plan floor layer shows its indication.
 - `statusById` already keys by model id; every part picks up the dormer's status. A removed
   dormer's parts are ghosts for the same reason.
-- `flyToChange` already frames every item whose Tag is the id; `withRoof` no longer claims dormers,
-  so a dormer change reveals its storey.
+- `flyToChange` already frames every item whose Tag is the id, and `withRoof` asks `roofPartIds`;
+  including dormers makes the Roof notch, framing and fly-to work.
 - `roofTop` includes `dormerTop`, so the front view on the Roof notch does not cut off a tall
-  dormer, and `storeyTop` includes it so the storey's own notch frames it too. `dormerTop` is the
-  top of the roof slab, thickness included. `computeShownBox` leaves dormers out: they sit within
-  the host plane's outline, and are not independent plan geometry.
+  dormer. `dormerTop` is the top of the roof slab, thickness included. `computeShownBox` leaves
+  dormers out: they sit within the host plane's outline, and are not independent plan geometry.
 - The diff rule: a dormer is changed when the roof holding its plane is changed, as a roof window
   is, and when its window component changes.
 
 ### 8. Plan and constraints
 
 The plan renderer draws each dormer's opening, front wall and window as an indication, and
-`makeView` leaves them out of the extent, so a dormer never widens the drawing. The viewer draws the
-real dormer on its storey instead. The cheeks, back wall, dormer roof and dimensions are not drawn
-in plan.
+`makeView` leaves them out of the extent, so a dormer never widens the drawing. The viewer's plan
+floor layer draws the same indication on the storey's own notch, where the dormer and its roof are
+hidden. The cheeks, back wall, dormer roof and dimensions are not drawn in plan.
 
 Constraints keep accepting only `door` and `window` opening points. A `dormer` node gets the same
 explicit failure a `roof window` node gets: "… dormers are not constraint points yet".
@@ -235,7 +235,7 @@ explicit failure a `roof window` node gets: "… dormers are not constraint poin
 | Shape            | `{ id, name?, roofPlaneId, offsetAlongEaves, offsetUpSlope, width, depth, frontHeight, wallThickness, roofThickness, roof: { kind: "shed" \| "gabled", pitch }, window: { width, height, sillHeight, componentId? } }` in `storey.dormers`               |
 | IFC              | `IfcBuildingElementProxy` (`USERDEFINED`) containing an `IfcWall` front wall with an `IfcWindow` `WINDOW`, two `IfcWall` cheeks, an `IfcWall` back wall and an `IfcSlab` `ROOF` dormer roof; an `IfcOpeningElement` voids the host plane with no filling |
 | Plan             | Drawn as an indication: the opening, front wall and window; no extent change                                                                                                                                                                             |
-| Viewer           | Belongs to its storey; walls, roof, glazing and frame colours; shows on the attic notch; its top counts towards storey and roof framing                                                                                                                  |
+| Viewer           | Belongs to `roof:<storey>`; walls, roof, glazing and frame colours; the attic floor shows its indication; its top counts towards roof framing                                                                                                            |
 | Checks           | Host plane on the storey; opening fits both faces; room behind the front wall for the back wall; the dormer roof's lowest back edge at or above the host roof; window fits the front wall; no overlap with dormers or roof windows                       |
 | Colour           | None new: `wall`, `roof`, `glazing` and `frame`                                                                                                                                                                                                          |
 | Revisions / diff | A new `dormer` kind in the element-kind table; changed with its host roof or its window component                                                                                                                                                        |

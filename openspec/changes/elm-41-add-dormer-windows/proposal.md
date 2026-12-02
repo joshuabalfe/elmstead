@@ -61,10 +61,10 @@ No existing type can express a dormer:
   geometry computes.
 - Plans: a dormer draws as an indication on its storey's plan — its roof opening, front wall and
   window — so an attic plan shows where its dormers are, without widening the plan's extent.
-- Viewer: a dormer and its parts belong to its storey's unit, show and hide with the storey
-  (including its own notch, where the host roof is hidden), keep the wall, roof, glazing and frame
-  colours, carry their own Diff status, and fly to their geometry. The storey's framing height
-  includes the dormer, and so does the roof's when the roof is drawn.
+- Viewer: a dormer and its parts belong to the host roof's `roof:<storey>` unit, so they show and
+  hide with the roof. On the storey's own notch, where the roof is hidden, the storey's plan floor
+  layer shows where the dormer is. The dormer keeps the wall, roof, glazing and frame colours,
+  carries its own Diff status, and flies to its geometry. The roof's framing height includes it.
 - Diff: a dormer is changed when the roof holding its plane changes, or its window component does.
 - Constraints: dormers are not constraint points yet; naming one is an error.
 - Add a `dormer()` model helper.
@@ -103,7 +103,7 @@ capabilities.
   host-plane opening, and the window type.
 - `ifc-verification`: a host plane's volume less its dormers, and a dormer's parts.
 - `plan-rendering`: dormers stay off storey plans with their roof.
-- `ifc-viewer`: dormers go with their storey's unit, Diff status, framing and fly-to.
+- `ifc-viewer`: dormers go with their roof's unit, Diff status, framing and fly-to.
 - `model-diff`: roof changes reach their dormers.
 - `model-authoring`: the `dormer` helper.
 - `model-constraints`: dormers are not opening points.

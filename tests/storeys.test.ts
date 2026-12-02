@@ -172,7 +172,7 @@ describe("roof units", () => {
     expect(units.get("roof-window-a")).toBe("roof:ground");
   });
 
-  it("leaves a dormer with its storey, not the roof", () => {
+  it("puts a dormer in its storey's roof unit", () => {
     const plane = roofPlane(
       "roof-out-plane",
       [pt(mm(0), mm(0)), pt(mm(4000), mm(0)), pt(mm(4000), mm(6000)), pt(mm(0), mm(6000))],
@@ -202,13 +202,10 @@ describe("roof units", () => {
         s.id === "ground" ? { ...s, roofs: [{ id: "roof-out", planes: [plane] }], dormers: [d] } : s,
       ),
     } as unknown as { storeys: Storey[] };
-    expect(roofPartIds(withDormer).has("dormer-a")).toBe(false);
+    expect(roofPartIds(withDormer).has("dormer-a")).toBe(true);
     const units = unitIndex(withDormer, new Map([["dormer-a", "ground"]]));
-    expect(units.get("dormer-a")).toBe("ground");
-    // The roof framing still includes a dormer when the roof is drawn, and the storey's own height
-    // includes it because it is shown with the storey.
+    expect(units.get("dormer-a")).toBe("roof:ground");
     expect(roofTop(withDormer.storeys[0]!)).toBeCloseTo((dormerTop(d, plane) + 0) / 1000, 6);
-    expect(storeyTop(withDormer.storeys[0]!, new Map())).toBeCloseTo((dormerTop(d, plane) + 0) / 1000, 6);
   });
 
   it("shows a storey's roofs by the roof rule, and a storey by the selection", () => {
