@@ -134,7 +134,9 @@ The container runs the viewer's dev server (live reload exists only there) on `0
 name the session manager proxies it under. The session manager proxies the session's path to the
 container, including websockets, after checking the password. The hosted page frames the viewer
 with `?embed=1` and drives it by `postMessage` (see the ifc-viewer delta). The toggle's choices
-come from the viewer's model list: the base model and any `<model>@<revision>`.
+come from the viewer's model list: the base model and any `<model>@<revision>`. With several
+revisions the user picks one in the viewer's revision tree, which stays in embed mode; the page
+has no revision list of its own.
 
 ### 7. Progress, status and the guardrail come from the session manager
 

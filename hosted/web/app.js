@@ -123,30 +123,19 @@ function showInViewer(model, diff) {
   viewer().contentWindow?.postMessage({ type: "elmstead:show", model, diff }, "*");
 }
 
+/** The idea "Your idea" and "Changes" show: the one shown last, else the newest one built. */
+let lastIdea = "";
+
+function ideaOf(base) {
+  const ideas = models.filter((m) => m.startsWith(`${base}@`));
+  return ideas.includes(lastIdea) ? lastIdea : ideas.at(-1);
+}
+
 function updateToggle() {
   const base = baseOf(shown);
-  const ideas = models.filter((m) => m.startsWith(`${base}@`));
-  const select = $("ideas");
-  const current = shown.includes("@")
-    ? shown
-    : select.value && ideas.includes(select.value)
-      ? select.value
-      : ideas.at(-1);
-  select.replaceChildren(
-    ...ideas.map((m) => {
-      const o = document.createElement("option");
-      o.value = m;
-      o.textContent = m
-        .slice(base.length + 1)
-        .replaceAll("@", " › ")
-        .replaceAll("-", " ");
-      return o;
-    }),
-  );
-  if (current) select.value = current;
-  select.hidden = ideas.length < 2;
+  if (shown.includes("@")) lastIdea = shown;
   const [asIs, idea, diff] = $("toggle").querySelectorAll("button");
-  idea.disabled = diff.disabled = ideas.length === 0;
+  idea.disabled = diff.disabled = !ideaOf(base);
   asIs.disabled = !models.includes(base);
   asIs.setAttribute("aria-pressed", String(!shown.includes("@")));
   idea.setAttribute("aria-pressed", String(shown.includes("@") && !diffOn));
@@ -158,11 +147,10 @@ function wireToggle() {
     const which = e.target.closest("button")?.dataset.show;
     if (!which) return;
     const base = baseOf(shown);
-    const idea = $("ideas").value || models.filter((m) => m.startsWith(`${base}@`)).at(-1);
+    const idea = ideaOf(base);
     if (which === "base") showInViewer(base, false);
     else if (idea) showInViewer(idea, which === "diff");
   });
-  $("ideas").addEventListener("change", () => showInViewer($("ideas").value, diffOn));
   window.addEventListener("message", (e) => {
     if (e.source !== viewer().contentWindow || e.data?.type !== "elmstead:models") return;
     viewerHeard = true;

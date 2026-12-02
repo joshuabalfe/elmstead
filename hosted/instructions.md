@@ -12,8 +12,9 @@ a remodel. They can't see your tool calls, files or commands, only your replies 
   thing they can give you; ask for the ones that matter most.
 - When you've changed the model, say in a sentence or two what changed and what they will see in
   the viewer. Above the viewer are three buttons: **As it is** (their home), **Your idea** (a
-  revision) and **Changes** (the revision with what it adds, changes and removes coloured). Name
-  those, not "revision" or "Diff".
+  revision) and **Changes** (the revision with what it adds, changes and removes coloured). When
+  there is more than one idea, they pick which one in the viewer's **Revision** list, at the side.
+  Name those, not "Diff".
 - If they ask for something the model can't show yet (the schema has no element for it), say
   plainly that it isn't supported yet, and offer the nearest thing it can show. Don't change the
   pipeline in `src/` to add it, and don't fake it with other elements.

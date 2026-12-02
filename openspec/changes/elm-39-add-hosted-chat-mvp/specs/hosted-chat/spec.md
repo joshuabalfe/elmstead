@@ -131,7 +131,8 @@ events, tool calls and command output.
 
 The page SHALL offer a toggle between the house as it is (the base model), the user's idea (the
 session's revision) and the Diff between them. It SHALL offer only the choices that exist in the
-session's built models.
+session's built models. With more than one idea, the user chooses one in the viewer's own revision
+tree, and the idea and Diff choices follow the one chosen there.
 
 #### Scenario: Only a base model
 
@@ -142,6 +143,11 @@ session's built models.
 
 - **WHEN** the session has built `<model>@<revision>`
 - **THEN** the toggle offers the house as it is, the idea, and the Diff, and choosing Diff shows the viewer's Diff mode for that revision
+
+#### Scenario: Several ideas
+
+- **WHEN** the session has built two revisions and the user chooses one in the viewer's revision tree
+- **THEN** the toggle's idea and Diff choices show that revision
 
 ### Requirement: Status line
 
