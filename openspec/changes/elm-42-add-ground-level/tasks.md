@@ -1,0 +1,52 @@
+# Tasks
+
+## 1. Prove the IFC can say "partly above ground"
+
+- [ ] 1.1 Spike: write one `Pset_BuildingStoreyCommon` with an `AboveGround` `IfcLogical` of `TRUE`, `FALSE` and `UNKNOWN` through the writer's library, and confirm IfcOpenShell reads all three back. Verify with a throwaway script in the scratchpad that prints the three values. If `UNKNOWN` cannot be written, stop and revisit design decision 5 with the user.
+
+## 2. Schema
+
+- [ ] 2.1 Give the building its own schema with an optional `groundLevel` (`MmSchema`, may be negative) in `src/shared/schema/schema.ts`, keeping `project` on `NamedSchema`. Verify the four scenarios in `specs/building-schema/spec.md` as cases in `tests/schema.test.ts`.
+- [ ] 2.2 Add one helper that resolves a building's ground level, 0 when omitted, so no consumer hard-codes the default. Verify with a test that an omitted level gives 0 and a set level is returned as is.
+- [ ] 2.3 Run `npm run schema` and verify `schema/building.schema.json` changes only by the new optional field.
+- [ ] 2.4 Add `groundLevel` to `docs/modelling.md`: what it is, the datum shared with `elevation`, the default of 0, one level for the whole plot, and "set it whenever the model has external storeys". Link it from the External works section. Verify the docs example matches the schema.
+
+## 3. Shared storey top and status
+
+- [ ] 3.1 Move the storey-top rule from `src/frontend/lib/storeys.ts` to `src/shared`, returning mm, and have the frontend divide by 1000. Verify `tests/storeys.test.ts` and the viewer tests pass unchanged, and add a test of the mm value for a storey with walls, one without walls (the street level) and one with a stair.
+- [ ] 3.2 Add the above/below/partly status of a storey, per design decision 5, beside it. Verify with a test for each scenario in `specs/ifc-export/spec.md`: floor at ground, fully below, partly above, above the ground floor, and a model that omits `groundLevel`.
+
+## 4. IFC output
+
+- [ ] 4.1 Write the ground level as `IfcBuilding.ElevationOfTerrain`. Verify with a test that reads back -450 for a model that sets it and 0 for one that omits it.
+- [ ] 4.2 Add a small property-set helper to the writer and write `AboveGround` in `Pset_BuildingStoreyCommon` per storey from the shared status, with GlobalIds from `<storey>#common` and `<storey>#common-rel`. Verify with a test that reads each storey's property back, and that building the same model twice is byte-identical.
+- [ ] 4.3 Verify the web-ifc round-trip and IfcOpenShell validation (`npm test`) accept the new entities for every model in `models/`.
+- [ ] 4.4 Document the new output in `docs/ifc.md` (spatial structure, the property set, and its derived GlobalId keys) and update `docs/ifc-coverage.md`: tick off `ElevationOfTerrain` and `AboveGround`, and leave the remaining `Pset_*Common` values as the gap. Verify no row in the coverage page contradicts the writer.
+
+## 5. Plan drawings
+
+- [ ] 5.1 State the ground level and the storey's status in the plan title block, from the shared status, per `specs/plan-rendering/spec.md`. Verify with tests that the title block text is right for a storey that is above, below and partly above ground, and for a model that omits `groundLevel`.
+- [ ] 5.2 Verify the geometry is untouched: a plan with the new title block differs from before only in that text, and the plan-versus-3D comparison tests pass unchanged. If the line is too long for the sheet, wrap it onto a second line and check by eye with the `inspect-the-rendered-output` skill.
+- [ ] 5.3 Review and update the example cottage's ground-floor SVG snapshot with `npx vitest run -u`. Verify the snapshot diff is the title block line and nothing else.
+- [ ] 5.4 Document the title block text in `docs/rendering.md`. Verify the documented wording matches the three phrases the renderer draws.
+
+## 6. Viewer ground mesh
+
+- [ ] 6.1 Add `ground: boolean` to `ViewerState` (on) and the **Ground** switch to `src/frontend/components/Toolbar.tsx`, and read `?ground=0|1` into the engine's view state (on by default and in snapshots). Verify with `npm run typecheck` and a viewer test that opens `?ground=0` with the switch reading off.
+- [ ] 6.2 Add a scene module that builds the thin translucent mesh from the shared ground-level resolver and the building's plan extent plus a margin, in the ground colour, depth-tested and not writing depth, a few mm below the level; add it beside the grid in `src/frontend/scene/engine.ts` and dispose it on model change. Verify with a viewer test that the mesh is at the level (0 for a model that omits it, the street level for elmstead) and wider than the building.
+- [ ] 6.3 Never build the mesh in plan style, and show or hide it with the switch through the engine's view-change path. Verify with tests that plan style has no mesh, that `?ground=0` has none, and that turning the switch off and on restores it without changing anything else.
+- [ ] 6.4 Keep it inert: out of picking and snapping, walk-mode floors, framing, and the storey sweep's clip and fade. Verify with tests that picking and measuring through the mesh hit the element below, that framing is identical with the mesh on and off, and that a storey change leaves the mesh in place unfaded.
+- [ ] 6.5 Verify the mesh does not flicker against a slab at the same level: render the elmstead street level and a default-0 model from a low angle with the `inspect-the-rendered-output` skill and look at the slab and mesh.
+- [ ] 6.6 Make snapshot and plan-versus-3D tests that compare pictures take `?ground=0`, and regenerate any other snapshot the mesh changes. Verify `npm test` passes and the plan-versus-3D comparison is unchanged.
+- [ ] 6.7 Document **Ground** and `?ground=0|1` in `docs/rendering.md` beside the furniture switch. Verify the documented query and wording match the toolbar.
+
+## 7. The models
+
+- [ ] 7.1 Set the elmstead building's `groundLevel` to `streetFloor.elevation` (the owner's decision: the street elevation is the ground level), with a comment saying so. Verify with `npm run all models/elmstead` that the build passes and the constraints still hold.
+- [ ] 7.2 Verify the example cottage and williamson-street need no edit: their ground floors are at 0 mm, so the default is right. Run `npm run all` on each and check the plan title blocks and IFC show a ground level of 0.
+- [ ] 7.3 Read the IFC's `AboveGround` for each elmstead storey and check each against the building. Verify the street level, ground floor and upper floors are above ground and that the basement's value matches what the model shows; if it surprises, report it rather than moving the level to fix it.
+
+## 8. Integration
+
+- [ ] 8.1 Run `npm run format`, `npm run typecheck` and `npm test`, and `npx openspec validate --all`. Verify all pass and that `git status` shows no hand-edited generated files.
+- [ ] 8.2 Render every model's plans and 3D views, take PNGs of elmstead's basement and ground-floor plans (a below or partly-above storey and an above-ground one) and of a 3D view with the ground mesh, with `&ground=0` as the before, and put them in the PR description as `AGENTS.md` asks, saying which view each is. Verify the title block and the mesh read correctly in each.
