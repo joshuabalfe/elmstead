@@ -97,7 +97,9 @@ tested with fakes (`tests/model-session.test.ts`). Rebuilds run on the serial qu
 `lib/sequencing.ts`, one after another and after any view change ahead of them; a model or revision
 choice does not wait on the queue, so a rebuild checks the shown name again before it swaps a model
 in. Revision choices, rebuilds and view changes share the frame hold there, so the renderer draws
-only when none is in flight. Each tool or mode is a module beside the engine,
+only when none is in flight. The Changes panel's counts and lists are `changesState` in `lib/changes.ts`, and the revision tree's
+rules (which rows reopen, what Diff compares against, the tooltips) are in `lib/revision-tree.ts`, both
+unit tested. Each tool or mode is a module beside the engine,
 created with the `SceneContext` (`context.ts`, types plus the shared `FADE` constant), which reads engine-owned state through
 accessors so a module never holds a stale load-time value:
 

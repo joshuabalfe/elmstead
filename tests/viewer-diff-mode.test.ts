@@ -176,10 +176,8 @@ describe("Changes panel", () => {
   }, 180_000);
 
   it("lists only the shown storeys' changes, and hides the other storeys' ghosts", async () => {
-    await open(`model=${encodeURIComponent(`${TWO}@both-floors`)}&view=se&diff=1`);
-    const all = await page.$$eval("#changes li button", (bs) => bs.map((b) => b.getAttribute("data-id")));
-    expect(all).toContain("wall-shed");
-    expect(all.length).toBe(2);
+    // Which storeys' changes the panel lists is changesState's, tested in changes.test.ts; this is that
+    // the panel and the ghosts follow the real selection.
     await open(`model=${encodeURIComponent(`${TWO}@both-floors`)}&view=se&diff=1&storeys=storey-ground`);
     expect(await page.$$eval("#changes li button", (bs) => bs.map((b) => b.getAttribute("data-id")))).toEqual([
       "wall-shed",
@@ -208,8 +206,7 @@ describe("Diff of a nested revision", () => {
     });
     // Nothing the extension added is coloured green: the parent is the base.
     expect(count(await pixels(), greenish).n).toBe(0);
+    // The tooltip names the base by diffBase, tested in revision-tree.test.ts, including Existing.
     expect(await page.getAttribute("label:has(#diff) .nav-switch-label", "title")).toContain("against extension");
-    await open(`model=${encodeURIComponent(`${NESTED}@extension`)}&view=se&diff=1`);
-    expect(await page.getAttribute("label:has(#diff) .nav-switch-label", "title")).toContain("against Existing");
   }, 180_000);
 });
