@@ -127,27 +127,21 @@ events, tool calls and command output.
 - **WHEN** the owner opens a session's debug view
 - **THEN** they see the agent's tool calls and command output for each turn
 
-### Requirement: Viewer toggle
+### Requirement: Viewer choices
 
-The page SHALL offer a toggle between the house as it is (the base model), the user's idea (the
-session's revision) and the Diff between them. It SHALL offer only the choices that exist in the
-session's built models. With more than one idea, the user chooses one in the viewer's own revision
-tree, and the idea and Diff choices follow the one chosen there.
+The page SHALL leave choosing what the viewer shows to the viewer's own controls: its revision
+tree for the house as it is and each idea, and its Diff switch. It SHALL NOT duplicate them. After
+a turn that built a model or revision, the page SHALL show that one in the viewer.
 
-#### Scenario: Only a base model
-
-- **WHEN** the session has built a base model and no revision
-- **THEN** the toggle offers only the house as it is
-
-#### Scenario: An idea
+#### Scenario: Compare an idea
 
 - **WHEN** the session has built `<model>@<revision>`
-- **THEN** the toggle offers the house as it is, the idea, and the Diff, and choosing Diff shows the viewer's Diff mode for that revision
+- **THEN** the viewer's revision tree offers the house as it is and the idea, and its Diff switch shows the Diff for the idea
 
-#### Scenario: Several ideas
+#### Scenario: A turn builds an idea
 
-- **WHEN** the session has built two revisions and the user chooses one in the viewer's revision tree
-- **THEN** the toggle's idea and Diff choices show that revision
+- **WHEN** a turn builds `<model>@<revision>`
+- **THEN** the viewer shows that revision without a reload
 
 ### Requirement: Status line
 

@@ -108,54 +108,22 @@ function showStatus(status) {
   );
 }
 
-// ---- the viewer and its toggle ----
+// ---- the viewer ----
+// The viewer's own revision tree and Diff switch choose what it shows. The page only shows what a
+// turn built, and listens for the viewer's model list to know it is running.
 
 let viewerUrl = "";
-let models = [];
-let shown = "";
-let diffOn = false;
 let viewerHeard = false;
 
 const viewer = () => $("viewer");
-const baseOf = (name) => name.split("@")[0];
 
 function showInViewer(model, diff) {
   viewer().contentWindow?.postMessage({ type: "elmstead:show", model, diff }, "*");
 }
 
-/** The idea "Your idea" and "Changes" show: the one shown last, else the newest one built. */
-let lastIdea = "";
-
-function ideaOf(base) {
-  const ideas = models.filter((m) => m.startsWith(`${base}@`));
-  return ideas.includes(lastIdea) ? lastIdea : ideas.at(-1);
-}
-
-function updateToggle() {
-  const base = baseOf(shown);
-  if (shown.includes("@")) lastIdea = shown;
-  const [asIs, idea, diff] = $("toggle").querySelectorAll("button");
-  idea.disabled = diff.disabled = !ideaOf(base);
-  asIs.disabled = !models.includes(base);
-  asIs.setAttribute("aria-pressed", String(!shown.includes("@")));
-  idea.setAttribute("aria-pressed", String(shown.includes("@") && !diffOn));
-  diff.setAttribute("aria-pressed", String(shown.includes("@") && diffOn));
-}
-
-function wireToggle() {
-  $("toggle").addEventListener("click", (e) => {
-    const which = e.target.closest("button")?.dataset.show;
-    if (!which) return;
-    const base = baseOf(shown);
-    const idea = ideaOf(base);
-    if (which === "base") showInViewer(base, false);
-    else if (idea) showInViewer(idea, which === "diff");
-  });
+function listenToViewer() {
   window.addEventListener("message", (e) => {
-    if (e.source !== viewer().contentWindow || e.data?.type !== "elmstead:models") return;
-    viewerHeard = true;
-    ({ models, shown, diff: diffOn } = e.data);
-    updateToggle();
+    if (e.source === viewer().contentWindow && e.data?.type === "elmstead:models") viewerHeard = true;
   });
 }
 
@@ -190,7 +158,7 @@ async function upload(files) {
 
 async function sessionScreen() {
   $("app").hidden = false;
-  wireToggle();
+  listenToViewer();
   let info;
   try {
     info = await api(`/api/sessions/${sessionId}`);

@@ -46,7 +46,7 @@ own code can do when the pipeline runs it (the container stays the boundary).
 
 - `hosted-sessions`: hosted session lifecycle: access, the per-session clone, branch and container,
   fetching the branch back, uploads, resuming, and ending a session.
-- `hosted-chat`: the homeowner's chat: the page layout and viewer toggle, progress and status, the
+- `hosted-chat`: the homeowner's chat: the page layout and what the viewer shows, progress and status, the
   hosted-session agent instructions, the measurements guardrail, and LLM provider configuration.
 
 ### Modified Capabilities

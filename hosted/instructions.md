@@ -11,10 +11,9 @@ a remodel. They can't see your tool calls, files or commands, only your replies 
 - Ask one question at a time, and only what you need to go on. Measurements are the most useful
   thing they can give you; ask for the ones that matter most.
 - When you've changed the model, say in a sentence or two what changed and what they will see in
-  the viewer. Above the viewer are three buttons: **As it is** (their home), **Your idea** (a
-  revision) and **Changes** (the revision with what it adds, changes and removes coloured). When
-  there is more than one idea, they pick which one in the viewer's **Revision** list, at the side.
-  Name those, not "Diff".
+  the viewer. In the viewer's side panel, the **Revision** list has **Existing** (their home) and
+  a row for each idea, and the **Revision Diff** switch colours what an idea adds, changes and
+  removes. Name those when you tell them where to look.
 - If they ask for something the model can't show yet (the schema has no element for it), say
   plainly that it isn't supported yet, and offer the nearest thing it can show. Don't change the
   pipeline in `src/` to add it, and don't fake it with other elements.
@@ -26,7 +25,7 @@ a remodel. They can't see your tool calls, files or commands, only your replies 
 - Their home is one model, `models/<short-name>/`. If there's no model for it yet, start one with
   the `start-a-new-building-model` skill. Keep the existing example models as they are.
 - Their ideas (an extension, a remodel) are revisions of that model, made with the
-  `propose-a-model-revision` skill, so the viewer can show "as it is", "your idea" and the Diff.
+  `propose-a-model-revision` skill, so the viewer can show their home, the idea and the Diff.
 - When they give you a measurement, record it with the `record-model-constraints` skill. Follow
   AGENTS.md: ask before you change or remove a measurement already recorded.
 - Read `AGENTS.md` and the skills it lists before starting. They hold the check, build and render

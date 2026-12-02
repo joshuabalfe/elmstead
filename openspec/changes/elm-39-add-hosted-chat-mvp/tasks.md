@@ -40,7 +40,7 @@
 
 - [ ] 6.1 Scaffold `hosted/web/` (React + Vite + Blueprint) with the password screen, a session start, and the chat beside the embedded viewer (`?embed=1`, proxied). Verify in a browser that a new session opens with the first-message invitation and an upload control, and that uploads land in `/uploads` and are never committed.
 - [ ] 6.2 Stream the agent's messages and progress steps into the chat; show no tool calls. Verify with the stub OpenCode server that progress shows during a long turn and no raw output appears.
-- [ ] 6.3 Add the viewer toggle (as it is / your idea / Diff) driven by the viewer's model-list messages, offering only choices that exist. Test with Playwright: base only offers one choice; after a revision is built all three appear and Diff shows Diff mode.
+- [ ] 6.3 After a turn, show the model or revision it built in the viewer, leaving every other choice to the viewer's revision tree and Diff switch. Test with Playwright that a built revision is shown without a reload and that the page has no controls duplicating the viewer's.
 - [ ] 6.4 Add the debug view for a session's raw events, behind the admin password. Verify it shows tool calls and command output for a turn.
 
 ## 7. Status line and measurements guardrail
@@ -71,7 +71,7 @@ passwords, bound to `127.0.0.1` only. It is for trying the user experience, not 
 
 - [x] 10.1 Answer 3.1's questions against a pinned OpenCode run locally, and record them in `hosted/README.md`.
 - [x] 10.2 A local server in `hosted/` that starts a session as a `git clone --local` on `session/<id>` with `node_modules` linked, starts `opencode serve` and the viewer in it, and fetches the branch back after each turn.
-- [x] 10.3 A chat page beside the embedded viewer: send a message, stream the agent's replies and plain progress steps, toggle as it is / your idea / Diff, and resume a session.
+- [x] 10.3 A chat page beside the embedded viewer: send a message, stream the agent's replies and plain progress steps, show what each turn built in the viewer, and resume a session.
 - [x] 10.4 A status line from `check --report` after each turn.
 
 ## Workflow follow-up
