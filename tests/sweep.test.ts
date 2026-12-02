@@ -121,6 +121,22 @@ describe("assignItems", () => {
     expect(roofsByStorey.get("ground")).toEqual([2]);
   });
 
+  it("keeps only a dormer's roof slab with the roof: its walls and window stay with the storey", () => {
+    const { byStorey, roofsByStorey } = assignItems(
+      [
+        [1, "dormer-a"],
+        [2, "dormer-a"],
+        [3, "dormer-a"],
+      ],
+      new Map([["dormer-a", "ground"]]),
+      new Set(), // the dormer id itself is split by the item, not a roof part
+      new Set(),
+      new Set([2]),
+    );
+    expect(byStorey.get("ground")).toEqual([1, 3]);
+    expect(roofsByStorey.get("ground")).toEqual([2]);
+  });
+
   it("collects furnishings whatever storey they are on, and keeps them among their storey's items", () => {
     const { byStorey, furnishings } = assignItems(
       [

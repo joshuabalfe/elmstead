@@ -13,8 +13,8 @@ No existing type can express a dormer:
   floor. A dormer's front wall is placed and sized by its host roof plane, and the window is in the
   front of a projecting structure.
 - A `wall` always starts at the storey floor: it has a `height` or a top `profile`, never a base. A
-  dormer's front wall runs from the storey floor to its eave; its cheeks and back wall start on the
-  roof's top surface, which rises along the slope.
+  dormer's front wall runs from the storey floor to its eave; its cheeks start on the roof's top
+  surface, which rises along the slope, and its rear is open to the attic.
 - A `roofWindow` is a glazing unit lying in a plane. It has no vertical front wall, cheeks or
   dormer roof, and its cut is exactly the window's rectangle, filled by the window.
 - A roof plane's only cut today is a roof window's rectangle, which the window fills. Nothing can
@@ -37,34 +37,34 @@ No existing type can express a dormer:
   - `roof`: `{ kind: "shed", pitch }` or `{ kind: "gabled", pitch }`;
   - `window`: a centred window with `width`, `height`, `sillHeight` and an optional `componentId`.
 - Derive the dormer's parts from that value, not store them: a front wall containing the window,
-  two cheeks, a back wall, the dormer roof, and a rectangular opening in the host roof plane. The
-  back wall stands on the host roof and closes the dormer at its back. Derived part ids extend the
-  dormer's id (`<id>#front`, `<id>#cheek-start`, `<id>#cheek-end`, `<id>#back`, `<id>#roof`,
-  `<id>#window`), so they cannot collide with model ids.
+  two cheeks, the dormer roof, and a rectangular opening in the host roof plane. The dormer's roof
+  meets the host roof at its back, so the dormer runs into the roof with no back wall and is open
+  to the attic. Derived part ids extend the dormer's id (`<id>#front`, `<id>#cheek-start`,
+  `<id>#cheek-end`, `<id>#roof`, `<id>#window`), so they cannot collide with model ids.
 - Model checks:
   - `roofPlaneId` names a roof plane on the same storey;
   - the dormer's opening fits the plane at both the underside and the top surface;
-  - the lowest edge of the dormer roof at its back is at or above the host roof's top surface
-    there, so the back wall has a positive height;
+  - the lowest edge of the dormer roof at its back meets the host roof's top surface there, so the
+    dormer runs into the roof and its rear is open;
   - the window fits the front wall, with room for glass, like a wall window;
   - dormers, and dormers and roof windows, on one plane do not overlap.
 - IFC export:
   - an `IfcBuildingElementProxy` for the dormer, contained in the storey, aggregating its parts;
   - the host plane is voided by an `IfcOpeningElement` with no filling, reusing the roof-window
     opening;
-  - the front wall, cheeks and back wall are `IfcWall`s, the dormer roof an `IfcSlab` `ROOF`,
+  - the front wall and cheeks are `IfcWall`s, the dormer roof an `IfcSlab` `ROOF`,
     the window an `IfcWindow` `WINDOW` filling an opening in the front wall;
   - every part carries the dormer's `Tag`, so the viewer and the diff treat the dormer as one
     element, while each part keeps a derived, stable GlobalId.
 - Round-trip: the host plane loses `width × depth × thickness` per dormer, and the dormer's parts
-  (front wall, back wall, cheeks, roof and window) are expected to add up to the volume the shared
-  geometry computes.
+  (front wall, cheeks, roof and window) are expected to add up to the volume the shared geometry
+  computes.
 - Plans: a dormer draws as an indication on its storey's plan — its roof opening, front wall and
   window — so an attic plan shows where its dormers are, without widening the plan's extent.
-- Viewer: a dormer and its parts belong to the host roof's `roof:<storey>` unit, so they show and
-  hide with the roof. On the storey's own notch, where the roof is hidden, the storey's plan floor
-  layer shows where the dormer is. The dormer keeps the wall, roof, glazing and frame colours,
-  carries its own Diff status, and flies to its geometry. The roof's framing height includes it.
+- Viewer: a dormer's walls and window belong to its storey's unit, so they show on the attic notch,
+  while its roof slab belongs to the host roof's `roof:<storey>` unit and shows with the roof. The
+  parts keep the wall, roof, glazing and frame colours, carry the dormer's Diff status, and fly to
+  its geometry. The walls count towards the storey's height and the roof towards the roof's.
 - Diff: a dormer is changed when the roof holding its plane changes, or its window component does.
 - Constraints: dormers are not constraint points yet; naming one is an error.
 - Add a `dormer()` model helper.
@@ -77,15 +77,15 @@ Out of scope:
 
 - extending the attic floor into the dormer, or a dormer on a flat roof;
 - windows in the gable triangle above the front eaves, and off-centre windows;
-- dormer roofs that die into the host roof along a mitred intersection; a derived back wall closes
-  the dormer instead;
+- dormer roofs that die into the host roof along a mitred or curved intersection beyond the straight
+  back edge where the roof meets the host top;
 - holes in a roof plane that are not rectangles (a gabled dormer's hole stays the full rectangle,
-  and its back wall fills the part above the host roof);
+  and its rear gable is open above the host roof);
 - dormers spanning a ridge, sitting on a hip, or crossing two planes;
 - more than one dormer roof form on one dormer;
 - chimneys, flashing, kerbs, blinds and sashes;
 - dormers as constraint points;
-- a fully detailed dormer plan (its cheeks, back wall, roof lines and dimensions).
+- a fully detailed dormer plan (its cheeks, rear opening, roof lines and dimensions).
 
 ## Capabilities
 
@@ -98,12 +98,13 @@ capabilities.
 
 - `building-schema`: the `dormers` storey collection, the `Dormer` shape and its derived parts, and
   the element-kind table.
-- `model-checks`: a dormer's host, fit, back-wall clearance and overlap, and its window's fit.
-- `ifc-export`: the dormer proxy, its walls (including the back wall), roof and window, the
+- `model-checks`: a dormer's host, fit, roof-to-host meeting at the back and overlap, and its
+  window's fit.
+- `ifc-export`: the dormer proxy, its front wall and cheeks, roof and window, the
   host-plane opening, and the window type.
 - `ifc-verification`: a host plane's volume less its dormers, and a dormer's parts.
 - `plan-rendering`: dormers stay off storey plans with their roof.
-- `ifc-viewer`: dormers go with their roof's unit, Diff status, framing and fly-to.
+- `ifc-viewer`: dormer walls with the storey, dormer roof with the roof, Diff status, framing and fly-to.
 - `model-diff`: roof changes reach their dormers.
 - `model-authoring`: the `dormer` helper.
 - `model-constraints`: dormers are not opening points.

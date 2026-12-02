@@ -21,7 +21,7 @@ import {
   unitShown,
 } from "../src/frontend/lib/storeys.js";
 import { mm, pt, wall, deg, dormer as makeDormer, roofPlane } from "../src/backend/model/index.js";
-import { dormerTop } from "../src/shared/geometry/dormer.js";
+import { dormerTop, dormerWallTop } from "../src/shared/geometry/dormer.js";
 import type { Storey } from "../src/shared/schema/schema.js";
 
 describe("storeysLowestFirst", () => {
@@ -172,7 +172,7 @@ describe("roof units", () => {
     expect(units.get("roof-window-a")).toBe("roof:ground");
   });
 
-  it("puts a dormer in its storey's roof unit", () => {
+  it("keeps a dormer id in the roof unit for Diff and fly-to, and its walls in the storey's height", () => {
     const plane = roofPlane(
       "roof-out-plane",
       [pt(mm(0), mm(0)), pt(mm(4000), mm(0)), pt(mm(4000), mm(6000)), pt(mm(0), mm(6000))],
@@ -206,6 +206,9 @@ describe("roof units", () => {
     const units = unitIndex(withDormer, new Map([["dormer-a", "ground"]]));
     expect(units.get("dormer-a")).toBe("roof:ground");
     expect(roofTop(withDormer.storeys[0]!)).toBeCloseTo((dormerTop(d, plane) + 0) / 1000, 6);
+    // The walls and window are storey elements, so the storey's height reaches the dormer's wall
+    // top, not the roof slab's.
+    expect(storeyTop(withDormer.storeys[0]!, new Map())).toBeCloseTo((dormerWallTop(d, plane) + 0) / 1000, 6);
   });
 
   it("shows a storey's roofs by the roof rule, and a storey by the selection", () => {

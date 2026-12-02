@@ -59,8 +59,8 @@ or without its roof. A dormer is the exception: the plan draws its opening in th
 front wall and its window as an indication, so an attic plan shows where its dormers are. Furnishings,
 railings and stairs are drawn by `renderPlan` alone. `renderFloor` and `renderWallTops`, which the
 viewer composites into its plan-style overlay, draw none of them, and their drawing extent stays
-clear of outlying furnishings and railings, while the plan sheet's grows to hold them. `renderDormers`
-draws the plan and viewer floor-layer indication.
+clear of outlying furnishings and railings, while the plan sheet's grows to hold them. The plan
+sheet draws the dormer indication; in the viewer the dormer's walls and window show with the storey.
 For readability the viewer recolours the
 stair solids in every viewer mode including snapshots — cream / darker-cream tread bands and an
 edge outline. The base IFC stair colour stays classifier-safe; the recolour is presentation only.
@@ -186,11 +186,11 @@ routes.
   whether or not it is drawn, so choosing the notch never moves the camera. The viewer opens on the
   topmost storey interactively and on the Roof notch in a snapshot without `?storeys=`; `?roof=0|1`
   overrides either. In Diff mode a roof's status colours its planes, and a removed roof's planes are
-  drawn as ghosts. Roof windows and dormers belong to their roof's unit (`roofPartIds`), so they show
-  and hide with it. They keep their window, wall and roof colours and carry their own Diff status.
-  On the storey's own notch, where its roof is hidden, the plan floor layer still shows each
-  dormer's indication. A dormer's walls and roof get the plan style's usual wall and roof treatment,
-  and its top counts towards the roof framing.
+  drawn as ghosts. Roof windows belong to their roof's unit (`roofPartIds`) and dormers split: their
+  walls and window show with their storey, their roof slab with the roof. They keep their window,
+  wall and roof colours and carry their own Diff status. A dormer's walls and roof get the plan
+  style's usual wall and roof treatment; the walls count towards the storey's framing and the roof
+  towards the roof's.
 - Hover identification: the **Show IDs on Hover** switch or `?ids=1` (off by default, ignored in snapshots)
   shows a constraint-style haloed label at the hovered point with the model id and name of the
   element under it, drawn above everything like the measurement readout. `src/frontend/scene/identify.ts` maps each fragments item's `Tag`/`Name`/`LongName` to

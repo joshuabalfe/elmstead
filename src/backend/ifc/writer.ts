@@ -8,7 +8,6 @@
 import * as WebIFC from "web-ifc";
 import { doorDivision, INSET_PANEL_THICKNESS, isInternalDoor } from "../../shared/geometry/door.js";
 import {
-  dormerBackWall,
   dormerCheeks,
   dormerFrontWall,
   dormerOpeningRect,
@@ -1300,8 +1299,8 @@ class Writer {
 
   /**
    * A dormer: its host-plane opening (no filling), an IfcBuildingElementProxy aggregating the front
-   * wall, two cheeks, back wall, roof slab and window. Every part carries the dormer's Tag, so the
-   * viewer and the diff see one element.
+   * wall, two cheeks, roof slab and window. Every part carries the dormer's Tag, so the viewer and
+   * the diff see one element.
    */
   private dormer(d: Dormer, host: WrittenPlane, parent: InstanceType<typeof IFC4.IfcLocalPlacement>) {
     this.roofOpening(host, dormerOpeningRect(d), d.id);
@@ -1322,7 +1321,6 @@ class Writer {
     const [cheekStart, cheekEnd] = dormerCheeks(d, host.plane);
     const start = this.dormerWall(cheekStart, parent, d.id, `${d.id} cheek start`);
     const end = this.dormerWall(cheekEnd, parent, d.id, `${d.id} cheek end`);
-    const back = this.dormerWall(dormerBackWall(d, host.plane), parent, d.id, `${d.id} back`);
     const roof = this.dormerSlab(dormerRoof(d, host.plane), parent, d.id, `${d.id} roof`);
     const window = this.dormerWindow(d, front);
     this.write(
@@ -1330,7 +1328,6 @@ class Writer {
         front.entity,
         start.entity,
         end.entity,
-        back.entity,
         roof,
         window,
       ]),

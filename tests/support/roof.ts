@@ -130,7 +130,8 @@ export const dormerCottage = (): BuildingModel => {
       { alongEaves: mm(1200), upSlope: mm(1000) },
       {
         width: mm(1500),
-        depth: mm(1500),
+        // The gable eave meets the 45° host roof at the back: depth = frontHeight / sin 45°.
+        depth: mm(1980),
         frontHeight: mm(1400),
         wallThickness: mm(100),
         roofThickness: mm(150),

@@ -4,6 +4,7 @@
  * plan x east and plan y north.
  */
 import { furnishingFootprint } from "../../shared/geometry/furnishing.js";
+import { dormerWallTop } from "../../shared/geometry/dormer.js";
 import { wallHeight } from "../../shared/geometry/wall.js";
 import type { Storey } from "../../shared/schema/schema.js";
 import { drawnRoofs, roofTop } from "./storeys.js";
@@ -59,6 +60,11 @@ export function shownHeightRange(
     ...s.walls.map((w) => s.elevation + wallHeight(w)),
     ...s.slabs.map((sl) => s.elevation + sl.elevationOffset),
     ...(roofed.has(s.id) ? [roofTop(s) * 1000] : []),
+    // A dormer's walls and window are storey elements; its roof slab comes with the roof.
+    ...(s.dormers ?? []).flatMap((d) => {
+      const plane = (s.roofs ?? []).flatMap((r) => r.planes).find((p) => p.id === d.roofPlaneId);
+      return plane ? [s.elevation + dormerWallTop(d, plane)] : [];
+    }),
   ]);
   const bottoms = shown.flatMap((s) => [
     s.elevation,

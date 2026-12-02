@@ -12,7 +12,6 @@ import { LineMaterial } from "three/addons/lines/LineMaterial.js";
 import type { ResolvedConstraint } from "../../shared/constraints/types.js";
 import { wallHeight } from "../../shared/geometry/wall.js";
 import {
-  renderDormers,
   renderFloor,
   renderPlanAnnotations,
   furnishingTags,
@@ -225,13 +224,6 @@ export function createLabels(ctx: SceneContext): Labels {
     // storey again without rebuilding it.
     const floor = renderFloor(storey, model.components);
     layerGroup.add(planGeometry(floor, (storey.elevation + FLOOR_LIFT) / 1000, { kind: "floor", renderOrder: -1 }));
-    // A dormer goes with its roof, so on the storey's own notch it is hidden; its floor layer still
-    // shows the indication of where it is, as the plan sheet does.
-    const dormers = renderDormers(storey, model.components);
-    if (dormers.nodes.length)
-      layerGroup.add(
-        planGeometry(dormers, (storey.elevation + FLOOR_LIFT + 3) / 1000, { kind: "overlay", renderOrder: 0 }),
-      );
     for (const layer of diffPlanLayers(storey, floor)) layerGroup.add(layer);
     // Constraints live in their own per-storey group inside the constraints layer, so the
     // Constraints button and the storey selection compose.

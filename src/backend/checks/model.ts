@@ -184,9 +184,10 @@ export function checkRoofWindows(model: BuildingModel): Issue[] {
 }
 
 /**
- * Dormers sit on a roof plane on their own storey, their opening fits at both faces, their back
- * wall stands at or above the host top, their front and back walls leave room for the cheeks, and
- * their window fits the front wall. Dormer openings join roof windows in the overlap check.
+ * Dormers sit on a roof plane on their own storey, their opening fits at both faces, their roof's
+ * lowest back edge meets the host top surface so they run into the roof (there is no back wall),
+ * their depth leaves room for the cheeks, and their window fits the front wall. Dormer openings
+ * join roof windows in the overlap check.
  */
 export function checkDormers(model: BuildingModel): Issue[] {
   const issues: Issue[] = [];
@@ -219,18 +220,20 @@ export function checkDormers(model: BuildingModel): Issue[] {
       }
       const h = dormerHeights(d, plane);
       const lowestBack = d.roof.kind === "shed" ? h.hBack : h.hEave;
-      const below = h.hHostBack - lowestBack;
-      if (below > tolerance)
+      const gap = lowestBack - h.hHostBack;
+      if (Math.abs(gap) > 1)
         issues.push({
           level: "ERROR",
           id: d.id,
-          message: `its back wall would be ${Math.round(below)} mm below the host roof`,
+          message: `its roof does not meet the host roof at its back: the lowest back edge is ${Math.round(
+            Math.abs(gap),
+          )} mm ${gap > 0 ? "above" : "below"} it`,
         });
-      if (h.planDepth - 2 * d.wallThickness <= tolerance)
+      if (h.planDepth - d.wallThickness <= tolerance)
         issues.push({
           level: "ERROR",
           id: d.id,
-          message: "its depth leaves no room between its walls",
+          message: "its depth leaves no room behind its front wall",
         });
       if (d.window.width - (d.width - 2 * d.wallThickness) > tolerance)
         issues.push({

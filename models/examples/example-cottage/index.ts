@@ -211,7 +211,8 @@ const atticWalls = [
 // and 1.4 m up the slope; the gable rises 35°, so it stays below the host ridge.
 const dormerSize = {
   width: mm(1400),
-  depth: mm(1400),
+  // Chosen so the gable's level eave meets the host roof at the back: depth = frontHeight / sin p.
+  depth: mm(1562),
   frontHeight: mm(1000),
   wallThickness: mm(100),
   roofThickness: mm(150),

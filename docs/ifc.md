@@ -73,7 +73,7 @@ Units: millimetres for length, m² for area, m³ for volume and radians for plan
   `SKYLIGHT` when only roof windows use the design. The round-trip takes width × height × thickness
   off the plane for each.
 - A dormer is an `IfcBuildingElementProxy` (`USERDEFINED`, `ObjectType` "Dormer") contained in its
-  storey, with no body, aggregating four `IfcWall`s (front, two cheeks, back), an `IfcSlab` `ROOF`
+  storey, with no body, aggregating three `IfcWall`s (front and two cheeks), an `IfcSlab` `ROOF`
   and an `IfcWindow` `WINDOW`. Every part carries the dormer's `Tag` and a derived GlobalId, so the
   viewer and the diff see one element. The host plane is voided by an `IfcOpeningElement` with no
   filling; the round-trip takes width × depth × thickness off the plane and sums the dormer's parts

@@ -49,9 +49,9 @@ window SHALL be expected to have the volume of a wall window of the same size an
 ### Requirement: Dormer volumes
 
 The round-trip SHALL expect a dormer's mesh volume, summed over every part that carries its `Tag`,
-to be the volume the shared dormer geometry gives: the front wall after its window's cut, the back
-wall, the two cheeks, the dormer roof, and the window's panes and frame and bars. It SHALL compare
-the dormer as one element.
+to be the volume the shared dormer geometry gives: the front wall after its window's cut, the two
+cheeks, the dormer roof, and the window's panes and frame and bars. It SHALL compare the dormer as
+one element; there is no back wall.
 
 #### Scenario: Dormer volume
 

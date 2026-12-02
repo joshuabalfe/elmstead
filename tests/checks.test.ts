@@ -197,7 +197,7 @@ describe("checkDormers", () => {
   const at = (alongEaves: number, upSlope: number) => ({ alongEaves: mm(alongEaves), upSlope: mm(upSlope) });
   const size = {
     width: mm(1500),
-    depth: mm(1500),
+    depth: mm(2705), // the shed roof meets the 45° host roof at the back
     frontHeight: mm(1400),
     wallThickness: mm(100),
     roofThickness: mm(150),
@@ -233,7 +233,7 @@ describe("checkDormers", () => {
 
   it("reports an opening that leaves the plane at the underside or the top surface", () => {
     expect(checkDormers(withDormers(make({ offsetUpSlope: mm(3500) }))).map((i) => i.message)).toContain(
-      "leaves its plane's underside by 757 mm",
+      "leaves its plane's underside by 1962 mm",
     );
     expect(checkDormers(withDormers(make({ offsetUpSlope: mm(20) }))).map((i) => i.message)).toContain(
       "leaves its plane's top surface by 180 mm",
@@ -247,7 +247,7 @@ describe("checkDormers", () => {
       window: { width: mm(500), height: mm(200), sillHeight: mm(100) },
     });
     expect(checkDormers(withDormers(low)).map((i) => i.message)).toContain(
-      "its back wall would be 561 mm below the host roof",
+      "its roof does not meet the host roof at its back: the lowest back edge is 1413 mm below it",
     );
     const gable = make({
       frontHeight: mm(500),
@@ -255,13 +255,14 @@ describe("checkDormers", () => {
       window: { width: mm(500), height: mm(200), sillHeight: mm(100) },
     });
     expect(checkDormers(withDormers(gable)).map((i) => i.message)).toContain(
-      "its back wall would be 561 mm below the host roof",
+      "its roof does not meet the host roof at its back: the lowest back edge is 1413 mm below it",
     );
   });
 
   it("accepts a gable whose eave just meets the host roof", () => {
     const meets = make({
-      frontHeight: mm(1061),
+      depth: mm(1980), // the gable eave meets the 45° host roof at the back
+      frontHeight: mm(1400),
       roof: { kind: "gabled", pitch: deg(40) },
       window: { width: mm(500), height: mm(200), sillHeight: mm(100) },
     });
@@ -275,7 +276,7 @@ describe("checkDormers", () => {
       window: { width: mm(200), height: mm(200), sillHeight: mm(100) },
     });
     expect(checkDormers(withDormers(shallow)).map((i) => i.message)).toContain(
-      "its depth leaves no room between its walls",
+      "its depth leaves no room behind its front wall",
     );
   });
 

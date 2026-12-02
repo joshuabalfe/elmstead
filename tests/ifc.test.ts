@@ -891,7 +891,7 @@ describe("dormers in IFC", () => {
     }
   }
 
-  it("writes a proxy aggregating four walls, a roof slab and a WINDOW, contained in the storey", async () => {
+  it("writes a proxy aggregating three walls, a roof slab and a WINDOW, contained in the storey", async () => {
     const got = await open(await write(dormerModel), (api, id) => {
       const line = (h: { value: number }) => api.GetLine(id, h.value);
       const tag = (h: { value: number }) => line(h).Tag?.value as string | undefined;
@@ -925,14 +925,14 @@ describe("dormers in IFC", () => {
     });
     expect(got).toMatchObject({
       proxy: true,
-      walls: 4,
+      walls: 3,
       roofSlabs: 1,
       windows: 1,
       type: "WINDOW",
       size: [900, 1000],
       contained: true,
     });
-    expect(got.parts.filter((t: string | undefined) => t === "dormer-gable")).toHaveLength(6);
+    expect(got.parts.filter((t: string | undefined) => t === "dormer-gable")).toHaveLength(5);
   });
 
   it("voids the host plane with no filling, and fills the front wall's opening with the window", async () => {
@@ -976,7 +976,6 @@ describe("dormers in IFC", () => {
       "dormer-gable#front",
       "dormer-gable#cheek-start",
       "dormer-gable#cheek-end",
-      "dormer-gable#back",
       "dormer-gable#roof",
       "dormer-gable#window",
       "dormer-gable#window#opening",
@@ -1013,7 +1012,7 @@ describe("dormers in IFC", () => {
     );
     expect(geom.get(d.id)!.volume / 1e9).toBeCloseTo(dormerVolume(d, plane) / 1e9, 6);
     expect(geom.get(d.id)!.ifcType).toBe("COMPOUND");
-    expect(geom.get(d.id)!.parts).toBe(6);
+    expect(geom.get(d.id)!.parts).toBe(5);
   });
 
   it("reports a dormer whose IFC parts do not match the model", async () => {

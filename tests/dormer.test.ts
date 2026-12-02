@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { deg, mm, pt, roofPlane, type Dormer } from "../src/backend/model/index.js";
 import {
-  dormerBackWall,
   dormerCheeks,
   dormerFrontWall,
   dormerHeights,
@@ -75,7 +74,6 @@ describe("dormer geometry", () => {
       front: "dormer-a#front",
       cheekStart: "dormer-a#cheek-start",
       cheekEnd: "dormer-a#cheek-end",
-      back: "dormer-a#back",
       roof: "dormer-a#roof",
       window: "dormer-a#window",
     });
@@ -111,7 +109,7 @@ describe("dormer geometry", () => {
     expect(start.origin).toBeDefined();
     expect(end.origin).toBeDefined();
     const s0 = 100;
-    const s1 = S - 100;
+    const s1 = S;
     const bottom0 = s0 * Math.tan(p);
     const top0 = 1000 + s0 * Math.tan(q15);
     const bottom1 = s1 * Math.tan(p);
@@ -136,22 +134,6 @@ describe("dormer geometry", () => {
     const [startBottom, startTop] = ysAt(start, 100) as [number, number];
     expect(endBottom).toBeCloseTo(startBottom, 6);
     expect(endTop).toBeCloseTo(startTop, 6);
-  });
-
-  it("stands the back wall on the host roof, with the shed or gable top", () => {
-    expect(dormerBackWall(shed, plane).outline).toEqual([
-      { x: 0, y: 0 },
-      { x: 1500, y: 0 },
-      { x: 1500, y: hBack - hHostBack },
-      { x: 0, y: hBack - hHostBack },
-    ]);
-    expect(dormerBackWall(gabled, plane).outline).toEqual([
-      { x: 0, y: 0 },
-      { x: 1500, y: 0 },
-      { x: 1500, y: hEave - hHostBack },
-      { x: 750, y: hRidge - hHostBack },
-      { x: 0, y: hEave - hHostBack },
-    ]);
   });
 
   it("builds the shed roof as a cross-section across the width", () => {
@@ -180,18 +162,16 @@ describe("dormer geometry", () => {
   it("computes each part's volume and their sum", () => {
     const parts = dormerPartVolumes(shed, plane);
     const frontArea = 1500 * hEave - 900 * 1000;
-    const backArea = 1500 * (hBack - hHostBack);
     const cheekArea =
-      ((S - 200) * (1000 + 100 * (Math.tan(q15) - Math.tan(p)) + 1000 + (S - 100) * (Math.tan(q15) - Math.tan(p)))) / 2;
+      ((S - 100) * (1000 + 100 * (Math.tan(q15) - Math.tan(p)) + 1000 + S * (Math.tan(q15) - Math.tan(p)))) / 2;
     const roofArea = (S * 150) / Math.cos(q15);
     expect(parts.front).toBeCloseTo(frontArea * 100, 6);
-    expect(parts.back).toBeCloseTo(backArea * 100, 6);
     expect(parts.cheeks[0]).toBeCloseTo(cheekArea * 100, 6);
     expect(parts.cheeks[1]).toBeCloseTo(cheekArea * 100, 6);
     expect(parts.roof).toBeCloseTo(roofArea * 1500, 6);
     expect(parts.window).toBeCloseTo(900 * 1000 * 50, 6);
     expect(dormerVolume(shed, plane)).toBeCloseTo(
-      parts.front + parts.back + parts.cheeks[0] + parts.cheeks[1] + parts.roof + parts.window,
+      parts.front + parts.cheeks[0] + parts.cheeks[1] + parts.roof + parts.window,
       6,
     );
   });

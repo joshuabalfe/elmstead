@@ -94,48 +94,43 @@ top surface. An ERROR SHALL say which face it leaves and by how much, to the nea
 - **WHEN** a dormer's rectangle crosses the notch in a concave plane outline
 - **THEN** an ERROR against the dormer says it leaves the plane
 
-### Requirement: A dormer's back wall stands on the host roof
+### Requirement: A dormer's roof meets the host roof
 
-A dormer's lowest back edge SHALL be at or above the host plane's top surface there: the back eave
-for a shed roof, and the eave for a gabled one. Below it the derived back wall would have negative
-height. A dormer roof below the host roof at the back SHALL be an ERROR against the dormer.
+A dormer's lowest back edge SHALL meet the host plane's top surface there within 1 mm: the back eave
+for a shed roof, and the eave for a gabled one. Above it the dormer does not run into the roof;
+below it the roof cuts into the host roof. Either SHALL be an ERROR against the dormer, and the
+dormer has no back wall.
 
 #### Scenario: Shed roof too low
 
 - **WHEN** a shed dormer's back eave is 100 mm below the host plane's top surface at the back edge
-- **THEN** an ERROR against the dormer says its back wall would be 100 mm below the host roof
+- **THEN** an ERROR against the dormer says its roof does not meet the host roof: its lowest back
+  edge is 100 mm below it
 
-#### Scenario: Gabled eave below
+#### Scenario: Shed roof too high
 
-- **WHEN** a gabled dormer's eave is below the host plane's top surface at the back edge
-- **THEN** an ERROR against the dormer is reported
+- **WHEN** a shed dormer's back eave is 100 mm above the host plane's top surface at the back edge
+- **THEN** an ERROR against the dormer says its roof does not meet the host roof
 
 #### Scenario: Gabled eave at the surface
 
 - **WHEN** a gabled dormer's eave meets the host plane's top surface at the back edge
-- **THEN** no back-wall ERROR is reported, and the back wall is the gable triangle above the host
-  roof
-
-#### Scenario: Ridge above
-
-- **WHEN** a gabled dormer's ridge is above the host plane's top surface at the back edge
-- **THEN** no back-wall ERROR is reported
+- **THEN** no ERROR is reported; the rear gable above the host roof is open
 
 ### Requirement: A dormer has room behind its front wall
 
-A dormer's `depth` SHALL leave room between its front and back walls: `depth·cos(hostPitch)` SHALL
-be greater than `2 × wallThickness`. A dormer too shallow for its two walls and a cheek SHALL be an
-ERROR against the dormer.
+A dormer's `depth` SHALL leave room behind its front wall: `depth·cos(hostPitch)` SHALL be greater
+than `wallThickness`. A dormer too shallow for a cheek SHALL be an ERROR against the dormer.
 
 #### Scenario: Too shallow
 
-- **WHEN** a dormer with `depth` 100 has 200 mm front and back walls on a 45° plane, so its plan
-  depth is about 71 mm
-- **THEN** an ERROR against the dormer says its depth leaves no room between its walls
+- **WHEN** a dormer with `depth` 100 has a 200 mm front wall on a 45° plane, so its plan depth is
+  about 71 mm
+- **THEN** an ERROR against the dormer says its depth leaves no room behind its front wall
 
 #### Scenario: Deep enough
 
-- **WHEN** a dormer with `depth` 1600 has 100 mm front and back walls on a 45° plane
+- **WHEN** a dormer with `depth` 1600 has a 100 mm front wall on a 45° plane
 - **THEN** no depth ERROR is reported
 
 ### Requirement: A dormer window fits its front wall

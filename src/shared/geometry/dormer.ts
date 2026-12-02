@@ -122,12 +122,12 @@ export function dormerFrontWall(d: Dormer, plane: RoofPlane): DormerSolid {
   };
 }
 
-/** The two cheeks, between the front and back walls, bounded by the host top and the dormer roof. */
+/** The two cheeks, bounded by the host top and the dormer roof, tapering out where the dormer meets the host roof. */
 export function dormerCheeks(d: Dormer, plane: RoofPlane): [DormerSolid, DormerSolid] {
   const { h0, p, q, planDepth } = dormerHeights(d, plane);
   const u = uphill(plane);
   const s0 = d.wallThickness;
-  const s1 = planDepth - d.wallThickness;
+  const s1 = planDepth;
   const bottom = (s: number): number => s * Math.tan(p);
   const top = (s: number): number => (d.roof.kind === "shed" ? d.frontHeight + s * Math.tan(q) : d.frontHeight);
 
@@ -142,45 +142,24 @@ export function dormerCheeks(d: Dormer, plane: RoofPlane): [DormerSolid, DormerS
   };
   // The end cheek is extruded inward, so its profile runs from the back towards the front. Its plan
   // origin is the back outer face, but its heights are measured from h0, as the start cheek's are:
-  // using the back's top-surface height here would lift the whole cheek by hHostBack - h0.
+  // using the back's top-surface height here would lift the whole cheek by hHostBack - h0. Its local
+  // x runs from 0 at the back to planDepth - wallThickness at the front, so it spans the same plan
+  // range as the start cheek (wallThickness to planDepth).
   const xEnd: Vec3 = opposite(u);
   const backPlan = framePoint(plane, d.offsetAlongEaves + d.width, d.offsetUpSlope + d.depth, plane.thickness);
   const at = (x: number): number => planDepth - x;
+  const e0 = 0;
+  const e1 = planDepth - d.wallThickness;
   const end = {
     id: `${d.id}#cheek-end`,
     origin: { x: backPlan.x, y: backPlan.y, z: h0 },
     x: xEnd,
     y: UP,
     z: cross3(xEnd, UP),
-    outline: [v2(s0, bottom(at(s0))), v2(s1, bottom(at(s1))), v2(s1, top(at(s1))), v2(s0, top(at(s0)))],
+    outline: [v2(e0, bottom(at(e0))), v2(e1, bottom(at(e1))), v2(e1, top(at(e1))), v2(e0, top(at(e0)))],
     depth: d.wallThickness,
   };
   return [start, end];
-}
-
-/** The back wall, standing on the host top surface at the dormer's back face. */
-export function dormerBackWall(d: Dormer, plane: RoofPlane): DormerSolid {
-  const { hEave, hBack, hHostBack, hRidge } = dormerHeights(d, plane);
-  const along = planeFrame(plane).x;
-  const outline: Vec[] =
-    d.roof.kind === "shed"
-      ? [v2(0, 0), v2(d.width, 0), v2(d.width, hBack - hHostBack), v2(0, hBack - hHostBack)]
-      : [
-          v2(0, 0),
-          v2(d.width, 0),
-          v2(d.width, hEave - hHostBack),
-          v2(d.width / 2, hRidge - hHostBack),
-          v2(0, hEave - hHostBack),
-        ];
-  return {
-    id: `${d.id}#back`,
-    origin: framePoint(plane, d.offsetAlongEaves, d.offsetUpSlope + d.depth, plane.thickness),
-    x: { x: along.x, y: along.y, z: 0 },
-    y: UP,
-    z: cross3({ x: along.x, y: along.y, z: 0 }, UP),
-    outline,
-    depth: d.wallThickness,
-  };
 }
 
 /** The dormer roof: a shed cross-section across the width, or a gable cross-section up the slope. */
@@ -226,7 +205,6 @@ export const dormerPartIds = (d: Dormer) => ({
   front: `${d.id}#front`,
   cheekStart: `${d.id}#cheek-start`,
   cheekEnd: `${d.id}#cheek-end`,
-  back: `${d.id}#back`,
   roof: `${d.id}#roof`,
   window: `${d.id}#window`,
 });
@@ -244,24 +222,19 @@ export function dormerPartVolumes(
   d: Dormer,
   plane: RoofPlane,
   design?: Pick<WindowComponent, "glazing" | "frame">,
-): { front: number; back: number; cheeks: [number, number]; roof: number; window: number } {
-  const { hEave, hBack, hHostBack, planDepth, p, q } = dormerHeights(d, plane);
+): { front: number; cheeks: [number, number]; roof: number; window: number } {
+  const { hEave, planDepth, p, q } = dormerHeights(d, plane);
   const wt = d.wallThickness;
   const frontArea = d.width * hEave + (d.roof.kind === "gabled" ? (d.width * (d.width / 2) * Math.tan(q)) / 2 : 0);
   const openingArea = d.window.width * d.window.height;
   const front = (frontArea - openingArea) * wt;
-  const backArea =
-    d.roof.kind === "shed"
-      ? d.width * (hBack - hHostBack)
-      : d.width * (hEave - hHostBack) + (d.width * (d.width / 2) * Math.tan(q)) / 2;
-  const back = backArea * wt;
   const s0 = wt;
-  const s1 = planDepth - wt;
+  const s1 = planDepth;
   const height = (s: number): number =>
     d.roof.kind === "shed" ? d.frontHeight + s * Math.tan(q) - s * Math.tan(p) : d.frontHeight - s * Math.tan(p);
   const cheek = ((s1 - s0) * (height(s0) + height(s1)) * wt) / 2;
   const roof = planDepth * d.width * (d.roofThickness / Math.cos(q));
-  return { front, back, cheeks: [cheek, cheek], roof, window: windowPiecesVolume(d, design) };
+  return { front, cheeks: [cheek, cheek], roof, window: windowPiecesVolume(d, design) };
 }
 
 /** The dormer's summed volume: its parts do not overlap. */
@@ -271,8 +244,14 @@ export const dormerVolume = (
   design?: Pick<WindowComponent, "glazing" | "frame">,
 ): number => {
   const parts = dormerPartVolumes(d, plane, design);
-  return parts.front + parts.back + parts.cheeks[0] + parts.cheeks[1] + parts.roof + parts.window;
+  return parts.front + parts.cheeks[0] + parts.cheeks[1] + parts.roof + parts.window;
 };
+
+/** The highest point of the dormer's walls, without its roof slab: the gable ridge or the shed eave. */
+export function dormerWallTop(d: Dormer, plane: RoofPlane): number {
+  const { hEave, hRidge } = dormerHeights(d, plane);
+  return d.roof.kind === "gabled" ? hRidge : hEave;
+}
 
 /** The highest point of the dormer roof's top surface, for the viewer's roof framing. */
 export function dormerTop(d: Dormer, plane: RoofPlane): number {

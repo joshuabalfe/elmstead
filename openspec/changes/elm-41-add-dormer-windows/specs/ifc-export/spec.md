@@ -44,8 +44,8 @@ derived part name such as `dormer-attic front`, so every part names one model el
 #### Scenario: Dormer parts
 
 - **WHEN** a dormer has id `dormer-attic`
-- **THEN** its front wall, cheeks, back wall, roof and window all have `Tag` `dormer-attic`, and
-  each has its own derived `Name` and GlobalId
+- **THEN** its front wall, cheeks, roof and window all have `Tag` `dormer-attic`, and each has its
+  own derived `Name` and GlobalId
 
 ### Requirement: Components as types
 
@@ -111,22 +111,22 @@ their openings.
 ### Requirement: Dormer container and parts
 
 A dormer SHALL be an `IfcBuildingElementProxy` (`USERDEFINED`) contained in its storey, with `Tag`
-its id, its name or id as `Name`, and no body. It SHALL aggregate a front wall, two cheeks and a
-back wall (`IfcWall`), a dormer roof (`IfcSlab` `ROOF`), and a window (`IfcWindow` `WINDOW`)
-filling an opening in the front wall. Each part SHALL carry the dormer's id as `Tag` and a derived
-GlobalId.
+its id, its name or id as `Name`, and no body. It SHALL aggregate a front wall and two cheeks
+(`IfcWall`), a dormer roof (`IfcSlab` `ROOF`), and a window (`IfcWindow` `WINDOW`) filling an
+opening in the front wall; it SHALL NOT write a back wall. Each part SHALL carry the dormer's id as
+`Tag` and a derived GlobalId.
 
 #### Scenario: Gabled dormer parts
 
 - **WHEN** a gabled dormer is exported
-- **THEN** its proxy aggregates four `IfcWall`s, one `IfcSlab` `ROOF` and one `IfcWindow`
+- **THEN** its proxy aggregates three `IfcWall`s, one `IfcSlab` `ROOF` and one `IfcWindow`
   `WINDOW`, with one `IfcRelAggregates`
 
-#### Scenario: Back wall
+#### Scenario: Open rear
 
 - **WHEN** a dormer is exported
-- **THEN** its back wall is an `IfcWall` standing on the host plane's top surface at the dormer's
-  back face, with a `Name` derived from the dormer id
+- **THEN** it has no back wall; its host opening ends where the dormer roof meets the host plane's
+  top surface
 
 #### Scenario: Shed dormer roof
 
