@@ -78,12 +78,13 @@ is the quick feedback loop while iterating.
     real viewer in headless Chromium and writes the PNG to a scratch directory. Put the query in
     the description, for example `model=example-cottage%40furnished&view=sw&style=ifc&labels=0`;
     for before and after, change only the switch under test, such as `&furnishings=0`.
-  - `gh` cannot upload images. Publish them on an orphan `smurf-evidence` branch, outside the PR's
-    history: in a scratch worktree, `git checkout --orphan smurf-evidence` (or fetch the branch if
-    `origin` has it), `git rm -rf .`, add only `pr-<number>/*.png`, then commit and push both with
-    `--no-verify` (the repo hooks fail in an orphan worktree). Remove the worktree afterwards.
+  - `gh` cannot upload images. Publish them on an orphan evidence branch such as `pr-evidence`,
+    outside the PR's history: in a scratch worktree, `git checkout --orphan pr-evidence` (or fetch
+    the branch if `origin` has it), `git rm -rf .`, add only `pr-<number>/*.png`, then commit and
+    push both with `--no-verify` (the repo hooks fail in an orphan worktree). Remove the worktree
+    afterwards.
   - Embed each picture in the description or a comment as
-    `![<name>](https://github.com/<org>/<repo>/raw/smurf-evidence/pr-<number>/<file>.png)`.
+    `![<name>](https://github.com/<org>/<repo>/raw/pr-evidence/pr-<number>/<file>.png)`.
 
 ## Changes: OpenSpec
 
