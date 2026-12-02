@@ -25,10 +25,10 @@
 
 ## 5. Plan drawings
 
-- [ ] 5.1 State the ground level and the storey's status in the plan title block, from the shared status, per `specs/plan-rendering/spec.md`. Verify with tests that the title block text is right for a storey that is above, below and partly above ground, and for a model that omits `groundLevel`.
-- [ ] 5.2 Verify the geometry is untouched: a plan with the new title block differs from before only in that text, and the plan-versus-3D comparison tests pass unchanged. If the line is too long for the sheet, wrap it onto a second line and check by eye with the `inspect-the-rendered-output` skill.
-- [ ] 5.3 Review and update the example cottage's ground-floor SVG snapshot with `npx vitest run -u`. Verify the snapshot diff is the title block line and nothing else.
-- [ ] 5.4 Document the title block text in `docs/rendering.md`. Verify the documented wording matches the three phrases the renderer draws.
+- [x] 5.1 State the ground level and the storey's status in the plan title block, from the shared status, per `specs/plan-rendering/spec.md`. Verify with tests that the title block text is right for a storey that is above, below and partly above ground, and for a model that omits `groundLevel`.
+- [x] 5.2 Verify the geometry is untouched: a plan with the new title block differs from before only in that text, and the plan-versus-3D comparison tests pass unchanged. If the line is too long for the sheet, wrap it onto a second line and check by eye with the `inspect-the-rendered-output` skill.
+- [x] 5.3 Review and update the example cottage's ground-floor SVG snapshot with `npx vitest run -u`. Verify the snapshot diff is the title block line and nothing else.
+- [x] 5.4 Document the title block text in `docs/rendering.md`. Verify the documented wording matches the three phrases the renderer draws.
 
 ## 6. Viewer ground mesh
 

@@ -47,7 +47,12 @@ north angle draws with plan +y up. The plan is drawn in this order:
    the room is wide enough
 9. element ids in red, only with `--ids`
 10. overall dimensions, along plan x and plan y
-11. title, north arrow and a 5 m scale bar
+11. title, north arrow and a 5 m scale bar. Under the title are two grey lines: the storey's
+    elevation and the scale, and the building's ground level with whether the storey is above it,
+    `Ground level -600 mm · Partly above ground`. The status is one of `Above ground`,
+    `Partly above ground` and `Below ground`, by the rule that sets the IFC's `AboveGround`
+    ([Ground level](ifc.md#ground-level)); a model with no `groundLevel` says `Ground level 0 mm`.
+    It is text only, so it never changes the drawing.
 
 Every element is an SVG group with `class` (`wall`, `door`, `window`, `room`, `room-dimensions`,
 `slab`, `furnishing`, `railing`, `stair`, `stair-flight`, `stair-landing`, `stair-winder`) and `data-id` set to its
