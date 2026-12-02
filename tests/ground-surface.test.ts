@@ -1,0 +1,220 @@
+/** The ground the IFC and the viewer draw: where it lies, how far it reaches and where the building cuts it out. */
+import polygonClipping from "polygon-clipping";
+import { describe, expect, it } from "vitest";
+import { defineBuilding, mm, pt, wall } from "../src/backend/model/index.js";
+import { storeysLowestFirst } from "../src/frontend/lib/storeys.js";
+import { sweepHeight, sweepUnits, targetUnits } from "../src/frontend/lib/sweep.js";
+import {
+  GROUND_MARGIN,
+  GROUND_THICKNESS,
+  buildingPlanExtent,
+  groundFootprint,
+  groundSurface,
+  storeyTopMm,
+} from "../src/shared/geometry/ground.js";
+import type { BuildingModel, Storey } from "../src/shared/schema/schema.js";
+
+type Ring = [number, number][];
+
+/** A storey of four walls round a rectangle, 200 mm thick, with the faces on the line. */
+const box = (id: string, x0: number, y0: number, x1: number, y1: number, elevation = 0): Storey => {
+  const w = (n: string, a: [number, number], b: [number, number]) =>
+    wall(`wall-${id}-${n}`, pt(mm(a[0]), mm(a[1])), pt(mm(b[0]), mm(b[1])), { thickness: mm(200), height: mm(2400) });
+  return {
+    id: `storey-${id}`,
+    name: id,
+    elevation: mm(elevation),
+    walls: [
+      w("s", [x0, y0], [x1, y0]),
+      w("e", [x1, y0], [x1, y1]),
+      w("n", [x1, y1], [x0, y1]),
+      w("w", [x0, y1], [x0, y0]),
+    ],
+    openings: [],
+    slabs: [],
+    rooms: [],
+  };
+};
+
+const room = (x0: number, y0: number, x1: number, y1: number) =>
+  ({
+    id: "room-a",
+    name: "Room",
+    outline: [pt(mm(x0), mm(y0)), pt(mm(x1), mm(y0)), pt(mm(x1), mm(y1)), pt(mm(x0), mm(y1))],
+  }) as unknown as Storey["rooms"][number];
+
+const withStoreys = (groundLevel: number | undefined, ...storeys: Storey[]): BuildingModel =>
+  defineBuilding({
+    project: { id: "p", name: "P" },
+    site: { id: "s", name: "S" },
+    building: { id: "b", name: "B", ...(groundLevel === undefined ? {} : { groundLevel: mm(groundLevel) }) },
+    storeys,
+  });
+
+/** Area of a ring (mm²), by the shoelace formula. */
+const ringArea = (ring: Ring) => {
+  let a = 0;
+  for (let i = 0; i < ring.length - 1; i++) a += ring[i]![0] * ring[i + 1]![1] - ring[i + 1]![0] * ring[i]![1];
+  return Math.abs(a) / 2;
+};
+const polygonArea = ([outline, ...holes]: Ring[]) =>
+  ringArea(outline!) - holes.reduce((sum, h) => sum + ringArea(h), 0);
+const multiArea = (mp: Ring[][]) => mp.reduce((sum, p) => sum + polygonArea(p), 0);
+
+describe("buildingPlanExtent", () => {
+  it("covers every storey, whatever order they are in", () => {
+    const a = box("a", 0, 0, 6000, 3000);
+    const b = box("b", 1000, 500, 5000, 2500);
+    expect(buildingPlanExtent(withStoreys(0, a, b))).toEqual(buildingPlanExtent(withStoreys(0, b, a)));
+    expect(buildingPlanExtent(withStoreys(0, a, b))).toEqual({ minX: 0, maxX: 6000, minY: 0, maxY: 3000 });
+  });
+
+  it("is null for a model with nothing to size it by", () => {
+    expect(buildingPlanExtent(withStoreys(0, { ...box("a", 0, 0, 1, 1), walls: [] }))).toBeNull();
+  });
+});
+
+describe("groundFootprint", () => {
+  it("is empty for a model with nothing standing", () => {
+    expect(groundFootprint(withStoreys(0, { ...box("a", 0, 0, 1000, 1000), walls: [] }))).toEqual([]);
+  });
+
+  it("is a band for walls round a rectangle, with the room inside it a hole", () => {
+    const fp = groundFootprint(withStoreys(0, box("a", 0, 0, 4000, 3000)));
+    expect(fp).toHaveLength(1);
+    expect(fp[0]!).toHaveLength(2);
+  });
+
+  it("is one solid polygon once a room fills the walls", () => {
+    const s = box("a", 0, 0, 4000, 3000);
+    s.rooms = [room(0, 0, 4000, 3000)];
+    const fp = groundFootprint(withStoreys(0, s));
+    expect(fp).toHaveLength(1);
+    expect(fp[0]!).toHaveLength(1);
+  });
+
+  it("joins storeys: separate buildings stay separate", () => {
+    const lower = box("lower", 0, 0, 4000, 3000);
+    expect(groundFootprint(withStoreys(0, lower, box("apart", 9000, 0, 11000, 2000)))).toHaveLength(2);
+  });
+
+  it("leaves a ground slab out: it is the ground, not the building", () => {
+    const s = box("a", 0, 0, 4000, 3000);
+    s.slabs = [
+      {
+        id: "slab-ground",
+        outline: [pt(mm(-5000), mm(-5000)), pt(mm(9000), mm(-5000)), pt(mm(9000), mm(8000)), pt(mm(-5000), mm(8000))],
+        thickness: mm(50),
+        elevationOffset: mm(0),
+        material: "ground",
+      } as never,
+    ];
+    const xs = groundFootprint(withStoreys(0, s)).flatMap((p) => p.flatMap((r) => r.map((pt2) => pt2[0])));
+    expect(Math.min(...xs)).toBeGreaterThan(-1000);
+  });
+});
+
+describe("groundSurface", () => {
+  it("lies at the model's ground level", () => {
+    expect(groundSurface(withStoreys(-600, box("a", 0, 0, 4000, 3000)))!.level).toBe(-600);
+  });
+
+  it("lies at 0 when the model omits a ground level", () => {
+    expect(groundSurface(withStoreys(undefined, box("a", 0, 0, 4000, 3000)))!.level).toBe(0);
+  });
+
+  it("reaches 2 m past the building's plan extent on every side", () => {
+    const g = groundSurface(withStoreys(0, box("a", 0, 0, 6000, 3000)))!;
+    expect(GROUND_MARGIN).toBe(2000);
+    expect([g.minX, g.maxX, g.minY, g.maxY]).toEqual([-2000, 8000, -2000, 5000]);
+  });
+
+  it("has a hole where the building stands, and its area plus the footprint's is the whole extent", () => {
+    const s = box("a", 0, 0, 4000, 3000);
+    s.rooms = [room(0, 0, 4000, 3000)];
+    const m = withStoreys(0, s);
+    const g = groundSurface(m)!;
+    const whole = (g.maxX - g.minX) * (g.maxY - g.minY);
+    expect(g.polygons).toHaveLength(1);
+    expect(g.polygons[0]!).toHaveLength(2);
+    expect(multiArea(g.polygons as Ring[][]) + multiArea(groundFootprint(m) as Ring[][])).toBeCloseTo(whole, 3);
+    // No point of the building is in the ground, and a point in the margin is.
+    expect(polygonClipping.intersection(g.polygons, groundFootprint(m))).toEqual([]);
+    expect(
+      polygonClipping.intersection(g.polygons, [
+        [
+          [
+            [3000, 1000],
+            [3100, 1000],
+            [3100, 1100],
+            [3000, 1100],
+            [3000, 1000],
+          ],
+        ],
+      ]),
+    ).toEqual([]);
+    expect(
+      polygonClipping.intersection(g.polygons, [
+        [
+          [
+            [-1500, 1000],
+            [-1400, 1000],
+            [-1400, 1100],
+            [-1500, 1100],
+            [-1500, 1000],
+          ],
+        ],
+      ]),
+    ).toHaveLength(1);
+  });
+
+  it("is a separate piece for a courtyard open to the sky, outside the building", () => {
+    // A ring of rooms round a 2 m courtyard.
+    const s = box("a", 0, 0, 8000, 8000);
+    const solid = (x0: number, y0: number, x1: number, y1: number) => room(x0, y0, x1, y1);
+    s.rooms = [
+      solid(0, 0, 8000, 3000),
+      solid(0, 5000, 8000, 8000),
+      solid(0, 3000, 3000, 5000),
+      solid(5000, 3000, 8000, 5000),
+    ].map((r, i) => ({ ...r, id: `room-${i}` }));
+    s.walls = []; // rooms alone, so the courtyard's walls do not fill it
+    const g = groundSurface(withStoreys(0, s))!;
+    // The margin, with the building cut out, and the courtyard on its own.
+    expect(g.polygons).toHaveLength(2);
+    const courtyard = g.polygons.find((p) => p.length === 1)!;
+    expect(polygonArea(courtyard as Ring[])).toBeCloseTo(2000 * 2000, 3);
+  });
+
+  it("is null for a model with nothing to size it by", () => {
+    expect(groundSurface(withStoreys(0, { ...box("a", 0, 0, 1, 1), walls: [] }))).toBeNull();
+  });
+
+  it("is a thin slab", () => {
+    expect(GROUND_THICKNESS).toBeLessThanOrEqual(200);
+  });
+});
+
+describe("the storey sweep and the ground", () => {
+  // The sweep clips everything above its section plane, renderer-wide, so the ground is clipped
+  // only where that plane lies below it. The plane always clears the lowest shown storey.
+  it("never lies below the ground while the ground is at or below the lowest shown storey's top", () => {
+    const m = withStoreys(
+      -600,
+      box("basement", 0, 0, 6000, 4000, -2550),
+      box("ground", 0, 0, 6000, 4000, 0),
+      box("first", 0, 0, 6000, 4000, 3050),
+    );
+    const ordered = storeysLowestFirst(m);
+    const byId = new Map(ordered.map((s) => [s.id, s]));
+    const units = sweepUnits(m);
+    const level = groundSurface(m)!.level;
+    expect(level).toBeLessThanOrEqual(storeyTopMm(ordered[0]!, byId));
+    // Every selection the selector can make is a prefix of the storeys, lowest first.
+    for (let n = 1; n <= ordered.length; n++) {
+      const shown = new Set(ordered.slice(0, n).map((s) => s.id));
+      const ids = targetUnits(m, (id) => shown.has(id), false);
+      expect(sweepHeight(units, ids, 0) * 1000, `${n} storeys`).toBeGreaterThanOrEqual(level);
+    }
+  });
+});

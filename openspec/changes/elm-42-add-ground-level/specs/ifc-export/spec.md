@@ -48,3 +48,46 @@ be `UNKNOWN`, meaning partly above ground.
 
 - **WHEN** the model omits `groundLevel` and every storey's floor is at or above 0 mm
 - **THEN** every storey's `AboveGround` is `TRUE`
+
+### Requirement: Derived ground
+
+The IFC SHALL contain one `IfcGeographicElement` of type `TERRAIN`, named Ground and tagged
+`ground-level`, in the `IfcSite`: a slab 100 mm thick whose top is at the ground level, covering
+the building's plan extent and 2 m beyond it on every side, in the `ground` display colour. It
+SHALL be derived from the model, not authored, and absent for a model with nothing to size it by.
+
+#### Scenario: Ground at the ground level
+
+- **WHEN** the building has `groundLevel: -600`
+- **THEN** the `TERRAIN` element's top face is at -600 mm and it extends 100 mm below that
+
+#### Scenario: Deterministic
+
+- **WHEN** the same model is built twice
+- **THEN** the `TERRAIN` element is identical, with a GlobalId derived from the building's id
+
+#### Scenario: Nothing to size it by
+
+- **WHEN** a model has no walls, slabs, rooms, railings, furnishings or roofs
+- **THEN** the IFC has no `TERRAIN` element
+
+### Requirement: Ground has a hole for the building
+
+The ground SHALL have a hole wherever a storey's walls, rooms or non-ground slabs stand, so it does
+not cover a storey below the ground level. A courtyard open to the sky SHALL be ground, and a slab
+with `material: "ground"` SHALL NOT make a hole.
+
+#### Scenario: Hole for the building
+
+- **WHEN** the model has a basement below the ground level
+- **THEN** the `TERRAIN` element has a hole where the building stands, so it does not cover the basement
+
+#### Scenario: Courtyard
+
+- **WHEN** the building's footprint surrounds a courtyard open to the sky
+- **THEN** the courtyard is covered by the `TERRAIN` element
+
+#### Scenario: Ground slab left out of the footprint
+
+- **WHEN** a storey has a slab with `material: "ground"`
+- **THEN** that slab does not make a hole in the `TERRAIN` element

@@ -39,10 +39,11 @@ describe("IFC writer", () => {
     const groundIfc = await text(ground);
     const style = /#(\d+)=IFCSURFACESTYLE\('ground'/.exec(groundIfc)![1];
     const styled = groundIfc.match(new RegExp(`IFCSTYLEDITEM\\(#\\d+,\\(#${style}\\)`, "g")) ?? [];
-    expect(styled).toHaveLength(1);
+    // The slab, and the derived ground element, which is the one other thing in the ground colour.
+    expect(styled).toHaveLength(2);
 
     const concreteIfc = await text(model);
-    expect(concreteIfc).not.toMatch(/IFCSURFACESTYLE\('ground'/);
+    expect(concreteIfc.match(/IFCSURFACESTYLE\('ground'/g) ?? []).toHaveLength(1); // the derived ground alone
     expect(concreteIfc).toMatch(/IFCSURFACESTYLE\('slab'/);
   });
 
@@ -969,9 +970,10 @@ describe("elmstead external storey", () => {
     const ifc = await writeIfc(elmsteadModel, { fileName: "t.ifc" });
     const text = new TextDecoder().decode(ifc);
     expect(text).toMatch(/Street level/);
-    // The street level is the building's ground level, drawn by the viewer: the IFC holds no ground surface.
-    expect(text).not.toMatch(/IFCSURFACESTYLE\('ground'/);
+    // The street level is the building's ground level: the ground is the derived element, not a slab.
     expect(text).not.toMatch(/slab-external-ground/);
+    expect(text.match(/IFCGEOGRAPHICELEMENT\(/g) ?? []).toHaveLength(1);
+    expect(text.match(/IFCSURFACESTYLE\('ground'/g) ?? []).toHaveLength(1);
     expect(text.match(/IFCRAILING\(/g) ?? []).toHaveLength(4);
     expect(text).toMatch(/railing-front-left/);
     expect(text).toMatch(/railing-front-right/);

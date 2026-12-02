@@ -10,6 +10,7 @@ is listed in [IFC coverage](ifc-coverage.md).
 ```
 IfcProject  project.id
 └─ IfcSite  site.id
+   ├─ IfcGeographicElement (TERRAIN)  Tag ground-level    the derived ground (see below)
    └─ IfcBuilding  building.id            (ElevationOfTerrain = building.groundLevel, 0 when omitted)
       └─ IfcBuildingStorey  storey.id        (Elevation = storey.elevation)
          ├─ Pset_BuildingStoreyCommon.AboveGround   whether the storey is above ground (see below)
@@ -40,6 +41,16 @@ storey a stair climbs to; roofs are left out. The rule is `groundStatus` in
 `src/shared/geometry/ground.ts`, shared with the plan drawings, so the two agree. A basement whose
 walls rise above the ground, such as elmstead's against its street, is `UNKNOWN`, not `FALSE`.
 The rest of `Pset_BuildingStoreyCommon` is not written ([IFC coverage](ifc-coverage.md)).
+
+The ground itself is written too: one `IfcGeographicElement` of type `TERRAIN`, named Ground and
+tagged `ground-level`, contained in the `IfcSite`. It is a 100 mm slab whose top is at the ground
+level, covering the building's plan extent plus 2 m on every side, in the `ground` colour, **with a
+hole where the building stands** (an `IfcArbitraryProfileDefWithVoids`), so that it does not run
+through a basement. The footprint is the union of every storey's walls, rooms and slabs, less any
+slab with `material: "ground"`, which is ground, not building; a courtyard open to the sky is ground.
+It is derived by `groundSurface` in `src/shared/geometry/ground.ts`, never authored, and the viewer
+shows this element. A model with nothing to size it by (no walls, slabs, rooms, railings,
+furnishings or roofs) has none. It is flat, at one level: it says nothing about slope.
 
 ## Element mapping
 
@@ -146,6 +157,7 @@ The key is the element id for elements. Things that have no id of their own get 
 | voids / fills relationships                                                           | `<id>#voids`, `<id>#fills`                                    |
 | storey containment / space aggregation                                                | `<storey>#contains`, `<storey>#spaces`                        |
 | a storey's property set, and the relationship that attaches it                        | `<storey>#common`, `<storey>#common-rel`                      |
+| the derived ground, and its containment in the site                                   | `<building>#ground`, `<building>#ground-contains`             |
 | other aggregations, including a stair's flights, winder and landing under their stair | `<parent>#aggregates`, e.g. `stair-main#aggregates`           |
 | door or window type                                                                   | the component id, e.g. `door-type-internal`                   |
 | furnishing type, and its instances                                                    | `furnishing-type#<kind>`, `furnishing-type#<kind>#instances`  |

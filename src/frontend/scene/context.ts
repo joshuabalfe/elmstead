@@ -11,7 +11,6 @@ import type { DiffStatus } from "../../shared/diff/index.js";
 import type { CameraView } from "../../shared/render/views.js";
 import type { BuildingModel } from "../../shared/schema/schema.js";
 import type { StatusById } from "../lib/diff.js";
-import type { GroundBounds } from "../lib/ground-mesh.js";
 import type { MeasurementValues, Point3 } from "../lib/measure.js";
 import type { ViewerStore } from "../state/store.js";
 import type { ElementLabel } from "./element-label.js";
@@ -57,8 +56,15 @@ declare global {
     __elmsteadFurnishingLabels?: () => LabelObjectRow[];
     /** The same for each room label. */
     __elmsteadRoomLabelObjects?: () => LabelObjectRow[];
-    /** The ground mesh as drawn now, in mm, or null when it is not drawn; tests read it. */
-    __elmsteadGround?: () => (GroundBounds & { opacity: number; innerOpacity: number; footprints: number }) | null;
+    /** The IFC's ground as drawn now (level and extent in mm, its polygon count), or null when it is hidden or absent; tests read it. */
+    __elmsteadGround?: () => Promise<{
+      level: number;
+      minX: number;
+      maxX: number;
+      minY: number;
+      maxY: number;
+      polygons: number;
+    } | null>;
     /** Whether each storey's flat dimension lines are drawn now, for tests. */
     __elmsteadDimensionOverlays?: () => { storey: string; drawn: boolean }[];
   }
@@ -101,7 +107,7 @@ export interface SceneContext {
   /** The shown model's JSON; null when it has none. */
   modelJson(): BuildingModel | null;
   /** The view toggles, Diff, Transparency and furniture, and whether the storey selector is on its Roof notch. */
-  viewState(): { diff: boolean; xray: boolean; furniture: boolean; roof: boolean };
+  viewState(): { diff: boolean; xray: boolean; furniture: boolean; ground: boolean; roof: boolean };
   /** Whether a storey is in the `?storeys=` selection (every storey when absent). */
   isShown(storey: string): boolean;
   /** The shown storeys' plan extent, for framing walk mode and the compass. */

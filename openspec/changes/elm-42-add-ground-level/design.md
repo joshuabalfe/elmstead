@@ -29,18 +29,17 @@ What the code gives us to build on:
 **Goals:**
 
 - One place in the model that says where the ground is, written to the standard IFC4 attribute,
-  stated on every plan and drawn in the 3D viewer.
+  stated on every plan, and written to the IFC as a ground slab every IFC viewer shows.
 - Each storey's above/below/partly status in the standard IFC4 property, derived, never authored.
 - The same rule for the IFC and the plan, so they cannot disagree.
 - Every model has a ground level without being edited.
 
 **Non-Goals:**
 
-- Terrain geometry, whether a surface on `IfcSite` or an `IfcGeographicElement` `TERRAIN`. A ground
-  _level_ is not a ground _surface_; the surface is a separate, larger decision.
+- A sloping or surveyed terrain surface. The ground is flat, at one level, and says nothing about
+  slope.
 - Using the above-ground status in the viewer (cut-away, tinting). The status makes that possible;
   it is a follow-up.
-- Making the mesh terrain: it is flat, one level, and says nothing about slope.
 - `IfcSlabTypeEnum.BASESLAB`, `IfcFooting`, and `IfcSite.RefElevation` (height above sea level).
 - A check tying ground slabs to `groundLevel`. Terraces and sloping plots make "the ground slab's
   top equals the ground level" wrong often enough that it would only generate noise.
@@ -107,40 +106,42 @@ cannot affect the geometry or the plan-versus-3D comparison. The wording is "Abo
 ground" or "Partly above ground". The line may need to wrap onto a second line, which a task
 checks by eye.
 
-**9. The viewer draws a thin mesh, fairly opaque outside the building and faint inside it, behind a switch.**
-A thin slab (a few mm thick, so its edge reads in elevation views) covers the plan extent of the
-building plus a 2 m margin on every side, in the ground colour from `src/shared/render/style.ts`,
-depth-tested and not writing depth, so it never hides what is behind it. It is two parts that do
-not overlap: outside the building's footprint it is 55% opaque, so it reads as ground; inside the
-footprint it is 20% opaque, so what lies below the ground (elmstead's basement, whose walls and
-rooms are under the street level) still shows through. It must not be opaque inside the building,
-or a basement could not be seen. The footprint is the union of every storey's walls, rooms and
-non-ground slabs, made with `polygon-clipping`, which the Diff code already uses, so there is no
-new dependency; a courtyard in it is outside the building and so opaque. It sits a few mm below the
-level, clear of a floor or ground slab at the same level (every default-0 model has a floor slab there,
-and a model with a ground slab has its top at the level). Alternatives: one uniformly translucent
-mesh (the first version), rejected because at an opacity low enough to see a basement through, the
-ground outside the building barely reads; a stencil pass to cut the footprint out, rejected because
-the renderer may not have a stencil buffer and the union is needed anyway; and leaving the mesh out
-of plan style, rejected because plan is the viewer's default style, so the default view would never
-show it. The tests that compare pictures (the plan-versus-3D comparison, snapshots) take
-`?ground=0` instead.
+**9. The IFC carries a derived ground, with a hole where the building stands; the viewer shows it.**
+The writer emits one `IfcGeographicElement` `TERRAIN` in the site: a 100 mm slab whose top is at
+the ground level, covering the building's plan extent plus a 2 m margin on every side, in the
+ground colour, with a hole where the building stands (an `IfcArbitraryProfileDefWithVoids`; a
+courtyard open to the sky is a separate piece, since it lies outside the building). It is derived
+from the model by `groundSurface` in `src/shared/geometry/ground.ts`, never authored: it has no id
+of its own, its Tag is `ground-level`, its GlobalId comes from `<building>#ground`, and it exists
+only for a model with something to size it by. The footprint is the union of every storey's walls,
+rooms and non-ground slabs, made with `polygon-clipping` (already used by the Diff code, now a
+runtime dependency because the backend uses it too).
+The hole is why this is safe: a solid slab at the ground level would run through a basement in
+every IFC viewer, and the ground must not hide what lies below it. Because the ground has no
+material inside the footprint, there is nothing to be see-through: the earlier viewer-only mesh,
+with a faint 20% inside and a 55% outside, is gone.
+Alternatives: keep a viewer-only mesh (the first version), rejected because the user wants the
+ground in other IFC viewers; a hand-modelled `material: "ground"` slab per model, rejected because
+it is a second source of truth that goes stale when the building changes and shrinks the framing,
+though it stays available for paving; a stencil pass or a second faint layer, rejected because
+the hole does the job in every viewer with no extra rendering.
 
-**10. The mesh is a viewer-only object, so it is inert and sits outside the IFC.**
-It is not an IFC element and not in the model's elements, so it has no id, label or constraint.
-The engine adds it beside the grid and owns its disposal. It is kept out of the things that read
-scene geometry. Most of that is already true by construction: picking and measuring go through
-the fragments model's `raycast`, walk entry reads the model JSON, and framing reads the model's
-extent. The storey sweep clips everything above its section plane (renderer-global), but the plane
-always clears the lowest shown storey, so the mesh is only clipped if the ground level lies above
-that storey's top. Tests pin all of this down as regressions. The level comes from the shared resolver (decision 2), so the viewer, the IFC and the plan
-agree, including on the default.
+**10. The ground is a real element, so it is pickable and measurable.**
+It is in the fragments model like any other IFC item, so the viewer can hover and measure to it
+(hovering names it "Ground"), which is useful: measuring to the ground level is a thing people
+do. It belongs to no storey, so a storey choice leaves it be (`assignItems` already leaves out
+items whose Tag names no model element). The storey sweep clips everything above its section
+plane (renderer-global), but the plane always clears the lowest shown storey, so the ground is
+only clipped if the ground level lies above that storey's top. Framing reads the model JSON, not the
+fragments box, so the margin does not shrink the house in a snapshot. The level comes from the
+shared resolver (decision 2), so the IFC, the viewer and the plan agree, including on the default.
 
-**11. It follows the furniture switch's pattern, on by default.**
-**Ground** is a `ViewerState` flag, a toolbar switch and `?ground=0|1`. The default is on, in
-snapshots too, because a ground level that has to be asked for would go unseen: the point is that
-the picture says where ground is. `?ground=0` gets the old picture back. It applies in plan style
-too, since plan is the default style.
+**11. The viewer's switch hides and shows the ground item, on by default.**
+**Ground** is a `ViewerState` flag, a toolbar switch and `?ground=0|1`, as **Furniture** is. It
+hides the ground's items with `setVisible`, and `storeyMotion.apply` reapplies it, so the storey
+selection and the switch cannot undo each other. The default is on, in snapshots too: the point is
+that the picture says where ground is. `?ground=0` gets the old picture back. It applies in plan
+style too, since plan is the default style, and the tests that compare pictures take it.
 
 ## Risks / Trade-offs
 
@@ -164,16 +165,19 @@ too, since plan is the default style.
 - **Every model's output changes.** Every IFC, every plan and every 3D view differs from before. →
   No model JSON changes except elmstead's. The example cottage's SVG snapshot is updated on
   purpose, and the PR shows the title block and the 3D view, with and without `?ground=0`.
-- **The mesh still tints a storey it passes through.** With elmstead's ground at the street, it
-  cuts through the basement, so a view of the basement alone is faintly tinted inside the footprint.
-  → That is what keeps the basement visible: opaque there would hide it. 20% opacity, a switch, and
-  tasks that check the basement view by eye.
+- **The IFC gains a synthetic element.** A model's IFC now holds a ground slab no one drew. → It is
+  derived and deterministic, tagged `ground-level`, named Ground, and left out of a model with
+  nothing to size it by; the docs say so.
 - **The footprint is the whole building's, not the shown storeys'.** It does not change with the
-  storey choice, so a view of one small storey still has the whole building's footprint faint. →
-  Intended: the mesh must not move or change when a storey is chosen.
-- **Scene objects leak into code that reads the scene.** Picking, walk mode, framing and the sweep
-  all look at scene geometry. → Each is covered by a test that the mesh is invisible to it
-  (`specs/ifc-viewer/spec.md`, "Ground mesh is inert").
+  storey choice, so the hole is the whole building's footprint even when one small storey is
+  shown. → Intended: the ground must not move or change when a storey is chosen.
+- **A hole is the building's footprint, not its true ground contact.** A bay or an upper storey that
+  overhangs the ground floor widens the hole, so a strip of bare hole shows under it. → Accepted: it
+  errs towards showing what is there.
+- **Holes in a profile are new to the writer.** `docs/ifc-coverage.md` listed holes in slabs as a
+  gap. → Only this element uses them; web-ifc meshes it, IfcOpenShell validates it, and a test
+  round-trips it.
+- **The ground can be picked and measured to.** → Intended (decision 10): it is a real element.
 - **Default-on changes every 3D snapshot.** → `?ground=0` restores the picture, and snapshot
   tests that compare pictures take it.
 - **Schema change.** `building.schema.json` changes, and consumers that read it see a new optional

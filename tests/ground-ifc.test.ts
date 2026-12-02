@@ -4,6 +4,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ifcApi } from "../src/backend/ifc/api.js";
 import { ifcGuid } from "../src/backend/ifc/guid.js";
 import { writeIfc } from "../src/backend/ifc/writer.js";
+import { roundTripChecks } from "../src/backend/ifc/roundtrip.js";
+import { GROUND_ELEMENT_ID, GROUND_THICKNESS } from "../src/shared/geometry/ground.js";
 import { defineBuilding, mm, pt, wall } from "../src/backend/model/index.js";
 import { BuildingModelSchema, type BuildingModel, type Storey } from "../src/shared/schema/schema.js";
 
@@ -150,5 +152,57 @@ describe("ground level in the IFC", () => {
 
   it("is byte-identical for the same model, built twice", async () => {
     expect(await write(model(-600))).toEqual(await write(model(-600)));
+  });
+});
+
+describe("the ground element in the IFC", () => {
+  const step = async (m: BuildingModel) => new TextDecoder().decode(await write(m));
+  const elements = (text: string) => text.match(/IFCGEOGRAPHICELEMENT\(/g) ?? [];
+
+  it("is one TERRAIN element named Ground, tagged ground-level, with a GlobalId derived from the building", async () => {
+    const text = await step(model(-600));
+    expect(elements(text)).toHaveLength(1);
+    const line = /#\d+=IFCGEOGRAPHICELEMENT\(([^;]*)\);/.exec(text)![1]!;
+    expect(line).toContain(`'${ifcGuid("building#ground")}'`);
+    expect(line).toContain("'Ground'");
+    expect(line).toContain(`'${GROUND_ELEMENT_ID}'`);
+    expect(line).toContain(".TERRAIN.");
+  });
+
+  it("is contained in the site, not a storey", async () => {
+    const o = await read(await write(model(-600)));
+    const api = o.api;
+    const rels = api.GetLineIDsWithType(o.id, WebIFC.IFCRELCONTAINEDINSPATIALSTRUCTURE);
+    const contained = Array.from({ length: rels.size() }, (_, i) => api.GetLine(o.id, rels.get(i))).filter((r) =>
+      r.RelatedElements.some(
+        (e: { value: number }) => api.GetLine(o.id, e.value).constructor.name === "IfcGeographicElement",
+      ),
+    );
+    expect(contained).toHaveLength(1);
+    expect(api.GetLine(o.id, contained[0]!.RelatingStructure.value).constructor.name).toBe("IfcSite");
+    expect(text(contained[0]!.GlobalId)).toBe(ifcGuid("building#ground-contains"));
+    o.close();
+  });
+
+  it("has its top at the ground level: a slab GROUND_THICKNESS thick placed that far below it", async () => {
+    expect(await step(model(-600))).toContain(`IFCCARTESIANPOINT((0.,0.,${-600 - GROUND_THICKNESS}.))`);
+    expect(await step(model())).toContain(`IFCCARTESIANPOINT((0.,0.,${-GROUND_THICKNESS}.))`);
+  });
+
+  it("has a hole where the building stands, and the ground colour", async () => {
+    const t = await step(model(-600));
+    expect(t).toMatch(/IFCARBITRARYPROFILEDEFWITHVOIDS\(\.AREA\.,\$,#\d+,\(#\d+\)\)/);
+    expect(t).toMatch(/IFCSURFACESTYLE\('ground'/);
+  });
+
+  it("meshes in web-ifc and round-trips", async () => {
+    const m = model(-600);
+    expect(await roundTripChecks(m, await write(m))).toEqual([]);
+  });
+
+  it("is left out of a model with nothing to size it by", async () => {
+    const m = model();
+    for (const storey of m.storeys) storey.walls = [];
+    expect(elements(await step(m))).toHaveLength(0);
   });
 });

@@ -276,11 +276,11 @@ export function Toolbar({ state, engine }: { state: ViewerState; engine: ViewerA
           id="ground"
           icon="layers"
           label="Ground"
-          title="A translucent slab at the building's ground level"
+          title="The ground at the building's ground level, with a hole where the building stands"
           checked={state.ground}
           innerLabel="Off"
           innerLabelChecked="On"
-          onChange={() => engine?.toggleGround()}
+          onChange={() => void engine?.toggleGround()}
         />
         <ToolSwitch
           id="xray"

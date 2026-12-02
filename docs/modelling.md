@@ -504,12 +504,13 @@ viewer shows it with its roof. Roof windows are not constraint points yet.
 External ground is a storey below the building's ground floor: give it a negative `elevation`, no
 rooms, and a stair climbing to the ground storey. Front steps are then an ordinary stair. Set the
 building's [`groundLevel`](#coordinates) to that storey's elevation, so the IFC and the plans know
-where the ground is, and the viewer draws it as its **Ground** mesh. Elmstead's street level is
-exactly this: a storey of its own, with its steps and railings and no slab.
+where the ground is. The IFC then holds a derived ground, a flat slab at that level with a hole where
+the building stands, which every IFC viewer shows and this viewer draws as its **Ground**. Elmstead's
+street level is exactly this: a storey of its own, with its steps and railings and no slab.
 
 The ground needs no slab for that. Add one, with `material: "ground"`, only when the ground is
-something to model and show in every IFC viewer, such as paving: the **Ground** mesh is only in this
-viewer, so the IFC itself holds just the ground level and each storey's `AboveGround`.
+something more to model, such as paving: it is drawn as well as the derived ground and does not
+cut a hole in it.
 
 ```ts
 const streetLevel: Storey = {

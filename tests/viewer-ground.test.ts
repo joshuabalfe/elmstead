@@ -1,75 +1,71 @@
 /**
- * The ground mesh: a thin translucent slab at the building's ground level, behind the Ground switch
- * and `?ground=0|1`. It is a viewer-only object, so these tests also pin down that it stays out of
- * picking, framing and the storey choice. See ground-mesh.test.ts for its size.
+ * The ground the viewer shows: the IFC's own ground element, a thin slab at the building's ground
+ * level with a hole where the building stands, behind the Ground switch and `?ground=0|1`. See
+ * ground-surface.test.ts for its geometry and ground-ifc.test.ts for the IFC element.
  */
 import { describe, expect, it } from "vitest";
 import { model, page, publish, selectStorey, useViewer, viewOf } from "./support/viewer-page.js";
 import { VIEWPORT } from "./support/cheap-rendering.js";
-import { GROUND_GAP, GROUND_INNER_OPACITY, GROUND_MARGIN, GROUND_OPACITY } from "../src/frontend/lib/ground-mesh.js";
-import { shownPlanExtent } from "../src/frontend/lib/framing.js";
+import { GROUND_MARGIN, buildingPlanExtent } from "../src/shared/geometry/ground.js";
 
 useViewer();
 
 interface Reported {
   level: number;
-  top: number;
-  innerOpacity: number;
-  footprints: number;
   minX: number;
   maxX: number;
   minY: number;
   maxY: number;
-  opacity: number;
+  polygons: number;
 }
-const ground = () =>
-  page.evaluate(() => (window.__elmsteadGround ? window.__elmsteadGround() : undefined)) as Promise<
-    Reported | null | undefined
-  >;
 
 declare global {
   interface Window {
     __elmsteadHover?: { id: string; name: string | null } | null;
-    __elmsteadGround?: () => Reported | null;
+    __elmsteadGround?: () => Promise<Reported | null>;
   }
 }
 
-/** The cottage, with a street level that sets the ground below the ground floor. */
+/** The ground as the viewer reports it: null while it is hidden or absent. */
+const ground = () => page.evaluate(() => window.__elmsteadGround!()) as Promise<Reported | null>;
+
+/** The cottage, and the cottage with a street level that puts the ground below its floor. */
 async function published() {
   const cottage = await model("models/examples/example-cottage");
   await publish("test-ground-default", cottage);
   const low = structuredClone(cottage);
   low.building.groundLevel = -600 as never;
   await publish("test-ground-low", low);
-  return { cottage, low };
+  return cottage;
 }
 
-describe("the ground mesh", () => {
+/** Click the Ground switch and wait for the viewer to have drawn the change. */
+async function clickGround() {
+  const before = await page.evaluate(() => window.__elmsteadViewChanges ?? 0);
+  await page.click("label:has(#ground)");
+  await page.waitForFunction((n: number) => (window.__elmsteadViewChanges ?? 0) > n, before, { timeout: 60_000 });
+}
+
+describe("the ground", () => {
   it("is drawn by default, in plan style (the default) and in IFC style, at the model's ground level", async () => {
-    const { cottage } = await published();
-    const extent = shownPlanExtent(cottage, () => true, true)!;
+    const cottage = await published();
+    const extent = buildingPlanExtent(cottage)!;
     for (const style of ["plan", "ifc"]) {
       await viewOf("test-ground-default", `view=top&labels=0&style=${style}`);
       const g = (await ground())!;
       expect(g, style).not.toBeNull();
       expect(g.level).toBe(0);
-      expect(g.top).toBe(-GROUND_GAP);
-      expect(g.opacity).toBe(GROUND_OPACITY);
-      expect(g.opacity).toBeLessThan(1);
-      expect(g.innerOpacity).toBe(GROUND_INNER_OPACITY);
-      expect(g.innerOpacity).toBeLessThan(g.opacity);
-      expect(g.footprints).toBe(1);
       expect([g.minX, g.maxX, g.minY, g.maxY]).toEqual([
         extent.minX - GROUND_MARGIN,
         extent.maxX + GROUND_MARGIN,
         extent.minY - GROUND_MARGIN,
         extent.maxY + GROUND_MARGIN,
       ]);
+      expect(g.polygons).toBeGreaterThanOrEqual(1);
       expect(await page.isChecked("#ground")).toBe(true);
     }
     await viewOf("test-ground-low", "view=top&labels=0");
     expect((await ground())!.level).toBe(-600);
-    expect((await ground())!.top).toBe(-600 - GROUND_GAP);
   }, 120_000);
 
   it("is drawn in a snapshot, and left out of one that asks for ?ground=0", async () => {
@@ -91,17 +87,29 @@ describe("the ground mesh", () => {
     await published();
     await viewOf("test-ground-low", "view=top&labels=0");
     const before = (await ground())!;
-    await page.click("label:has(#ground)");
+    await clickGround();
     expect(await ground()).toBeNull();
     expect(new URL(page.url()).searchParams.get("ground")).toBe("0");
-    await page.click("label:has(#ground)");
+    await clickGround();
     expect(await ground()).toEqual(before);
     expect(new URL(page.url()).searchParams.has("ground")).toBe(false);
   }, 120_000);
 
-  it("changes no other pixel of a view's walls: the framing is the same with it on and off", async () => {
+  it("is really drawn: it changes the picture beyond the building, and nothing the building covers", async () => {
     await published();
-    // Wall tops are plan charcoal and lie above the mesh, so where they are shows the framing.
+    const q = "view=sw&labels=0&snapshot=1&style=ifc";
+    const on = await viewOf("test-ground-low", q);
+    const off = await viewOf("test-ground-low", `${q}&ground=0`);
+    let changed = 0;
+    for (let i = 0; i < on.data.length; i += 4)
+      if (on.data[i] !== off.data[i] || on.data[i + 1] !== off.data[i + 1] || on.data[i + 2] !== off.data[i + 2])
+        changed++;
+    expect(changed).toBeGreaterThan(5000);
+  }, 120_000);
+
+  it("changes no wall pixel of a top view: the framing is the same with it on and off", async () => {
+    await published();
+    // Wall tops are plan charcoal and lie above the ground, so where they are shows the framing.
     const walls = (r: { width: number; height: number; data: Uint8Array }) => {
       const hit: number[] = [];
       for (let i = 0; i < r.data.length; i += 4)
@@ -115,7 +123,7 @@ describe("the ground mesh", () => {
     expect(on).toEqual(off);
   }, 120_000);
 
-  it("is not picked: hovering the middle of the house picks the floor, not the mesh", async () => {
+  it("has a hole where the building stands: hovering the middle of the house picks the floor", async () => {
     await published();
     await viewOf("test-ground-default", "view=top&labels=0&style=plan&ids=1");
     expect(await ground()).not.toBeNull();
@@ -123,15 +131,38 @@ describe("the ground mesh", () => {
     await page.mouse.move(VIEWPORT.width / 2, VIEWPORT.height / 2);
     await page.waitForFunction(() => window.__elmsteadHover != null, null, { timeout: 15_000 });
     const hover = await page.evaluate(() => window.__elmsteadHover);
-    expect(hover!.id).not.toMatch(/ground-level/);
     expect(hover!.id).toBe("slab-ground");
   }, 120_000);
 
-  it("stays where it is when a storey is chosen", async () => {
+  it("can be hovered: over the ground it names the ground, and the ground is not over the house", async () => {
+    const cottage = await published();
+    const e = buildingPlanExtent(cottage)!;
+    const [cx, cy] = [(e.minX + e.maxX) / 2000, (e.minY + e.maxY) / 2000]; // metres; scene z is minus plan y
+    // From above and a little south, so the ground's margin shows beside the house.
+    await viewOf("test-ground-default", `view=top&labels=0&style=ifc&ids=1&camera=${cx},22,${-cy + 14},${cx},0,${-cy}`);
+    const y = VIEWPORT.height / 2;
+    const seen = new Set<string>();
+    let name: string | null = null;
+    for (let x = 60; x < VIEWPORT.width - 60 && !seen.has("ground-level"); x += 40) {
+      await page.mouse.move(4, VIEWPORT.height - 4);
+      await page.mouse.move(x, y);
+      await page.waitForTimeout(250);
+      const hover = await page.evaluate(() => window.__elmsteadHover);
+      if (hover) {
+        seen.add(hover.id);
+        if (hover.id === "ground-level") name = hover.name;
+      }
+    }
+    expect(seen.has("ground-level")).toBe(true);
+    expect(name).toBe("Ground");
+  }, 120_000);
+
+  it("stays when a storey is chosen", async () => {
     const m = await model("tests/fixtures/two-storey");
     await publish("test-ground-two", m);
     await viewOf("test-ground-two", "view=top&labels=0");
     const before = (await ground())!;
+    expect(before).not.toBeNull();
     const ids = await page.$$eval("#bar .storey-option", (els) => els.map((e) => (e as HTMLElement).dataset.storey!));
     expect(ids.length).toBeGreaterThan(1);
     await selectStorey(ids[0]!);

@@ -23,6 +23,7 @@ import { LodMode, type FragmentsModel } from "@thatopen/fragments";
 import workerUrl from "@thatopen/fragments/worker?url";
 import CameraControls from "camera-controls";
 import * as THREE from "three";
+import { groundSurface } from "../../shared/geometry/ground.js";
 import type { CameraView } from "../../shared/render/views.js";
 import { idNodes } from "../../shared/schema/ids.js";
 import type { BuildingModel } from "../../shared/schema/schema.js";
@@ -34,7 +35,6 @@ import { createStyle, type StairMesh, type Style } from "./style.js";
 import { createWalkMode, type WalkMode } from "./walk.js";
 import { createIdentify, type Identify } from "./identify.js";
 import { createDiffMode, type DiffMode } from "./diff-mode.js";
-import { createGround } from "./ground.js";
 import { createLabels } from "./labels.js";
 import type { DiffStatus } from "../../shared/diff/index.js";
 import { createModelSession, type ModelSession } from "../lib/model-session.js";
@@ -79,7 +79,7 @@ export interface ViewerApi {
   setFurnishingLabels(on: boolean): void;
   toggleFurnishingLabels(): void;
   toggleFurniture(): Promise<void>;
-  toggleGround(): void;
+  toggleGround(): Promise<void>;
   setConstraints(on: boolean): void;
   toggleConstraints(): void;
   setIds(on: boolean): void;
@@ -261,7 +261,6 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
   };
 
   const labels = createLabels(ctx);
-  const ground = createGround(ctx);
   diffMode = createDiffMode(ctx);
   store.set({
     labels: labels.labelsVisible(),
@@ -635,7 +634,6 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     if (fresh) style.addStairEdges(model, stairMeshes);
     style.applyStairPresentation(stairMeshes);
     box = model.box.clone();
-    ground.update(viewState.ground);
     grid.three.position.y = box.min.y - 0.01; // under the lowest slab, so it doesn't show through floors
     if (keepView) {
       updateCompass();
@@ -798,6 +796,17 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     setFurnishingLabels(!labels.furnishingLabelsVisible());
   }
 
+  /** Where the IFC's ground is, while it is shown: tests read it, as they read the label hooks. */
+  window.__elmsteadGround = async () => {
+    const shown = currentModel;
+    const json = modelJson;
+    if (!shown || !json || !(await storeyMotion.groundDrawn(shown))) return null;
+    const g = groundSurface(json);
+    return g
+      ? { level: g.level, minX: g.minX, maxX: g.maxX, minY: g.minY, maxY: g.maxY, polygons: g.polygons.length }
+      : null;
+  };
+
   /** Show or hide every furnishing; the storey selection is reapplied so the items leave and rejoin it. */
   function toggleFurniture() {
     return applyViewChange(
@@ -811,14 +820,22 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     );
   }
 
-  /** Show or hide the ground mesh, and keep the URL as it was asked for: `?ground=0` while it is off. */
+  /**
+   * Show or hide the IFC's ground, and keep the URL as it was asked for: `?ground=0` while it is
+   * off. The storey selection is reapplied so the ground item is shown or hidden with it.
+   */
   function toggleGround() {
-    viewState.ground = !viewState.ground;
-    store.set({ ground: viewState.ground });
-    if (viewState.ground) params.delete("ground");
-    else params.set("ground", "0");
-    history.replaceState(null, "", `?${params}`);
-    ground.update(viewState.ground);
+    return applyViewChange(
+      () => {
+        viewState.ground = !viewState.ground;
+        store.set({ ground: viewState.ground });
+        if (viewState.ground) params.delete("ground");
+        else params.set("ground", "0");
+        history.replaceState(null, "", `?${params}`);
+      },
+      false,
+      true,
+    );
   }
 
   function setConstraints(on: boolean) {

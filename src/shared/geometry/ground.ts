@@ -2,10 +2,11 @@
  * Where the ground is, and how each storey sits against it. Shared by the IFC writer, the plan
  * renderer and the viewer, so they cannot disagree.
  */
+import polygonClipping, { type MultiPolygon, type Polygon } from "polygon-clipping";
 import { isWallOpening } from "../schema/openings.js";
 import type { BuildingModel, Storey } from "../schema/schema.js";
-import { furnishingGeometry } from "./furnishing.js";
-import { wallHeight } from "./wall.js";
+import { furnishingFootprint, furnishingGeometry } from "./furnishing.js";
+import { wallHeight, wallLength, wallSegmentFootprint } from "./wall.js";
 
 /** The ground level (mm, on the datum of storey elevation) of a building: 0 when it omits one. */
 export function groundLevel(model: Pick<BuildingModel, "building">): number {
@@ -58,3 +59,94 @@ export const GROUND_STATUS_TEXT: Record<GroundStatus, string> = {
   partly: "Partly above ground",
   below: "Below ground",
 };
+
+/**
+ * The ground the IFC and the viewer draw: a thin slab at the ground level, wider than the building,
+ * with a hole where the building stands. It is derived from the model, never authored, and written
+ * to the IFC as one `IfcGeographicElement` (`TERRAIN`) with this id as its Tag.
+ */
+export const GROUND_ELEMENT_ID = "ground-level";
+/** How far the ground reaches past the building's plan extent on every side (mm). */
+export const GROUND_MARGIN = 2000;
+/** The ground slab's thickness (mm); its top face is at the ground level and it extends down from there. */
+export const GROUND_THICKNESS = 100;
+
+/** Where the ground is and the plan area it covers (mm, plan x east, y north). */
+export interface GroundSurface {
+  /** The ground level: the height of the top face. */
+  level: number;
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+  /** The polygons the ground covers: the extent less the building's footprint. A polygon's first ring is its outline and any others are holes. Rings are closed. */
+  polygons: MultiPolygon;
+}
+
+/**
+ * The plan extent of the whole building: every storey's walls, slabs, rooms, railings, furnishings
+ * and roof planes, so a storey choice never changes it. Null when nothing has geometry.
+ */
+export function buildingPlanExtent(model: Pick<BuildingModel, "storeys">) {
+  const pts = model.storeys.flatMap((s) => [
+    ...s.walls.flatMap((w) => [w.start, w.end]),
+    ...s.slabs.flatMap((sl) => sl.outline),
+    ...s.rooms.flatMap((r) => r.outline),
+    ...(s.railings ?? []).flatMap((r) => [r.start, r.end]),
+    ...(s.furnishings ?? []).flatMap(furnishingFootprint),
+    ...(s.roofs ?? []).flatMap((r) => r.planes.flatMap((p) => p.outline)),
+  ]);
+  if (!pts.length) return null;
+  const xs = pts.map((p) => p.x);
+  const ys = pts.map((p) => p.y);
+  return { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) };
+}
+
+/**
+ * Where the building stands: the union of every storey's walls, rooms and slabs as polygons (mm,
+ * plan x east, y north) with closed rings. Ground slabs are left out, for they are the ground, not
+ * the building. Empty for a model with nothing to stand. A polygon's first ring is its outline and
+ * any others are holes in it, a courtyard open to the sky.
+ */
+export function groundFootprint(model: Pick<BuildingModel, "storeys">): MultiPolygon {
+  const polygons: Polygon[] = [];
+  const add = (ring: readonly { x: number; y: number }[]) => {
+    if (ring.length >= 3) polygons.push([ring.map((p): [number, number] => [p.x, p.y])]);
+  };
+  for (const storey of model.storeys) {
+    for (const w of storey.walls) {
+      const length = wallLength(w);
+      if (length > 0) add(wallSegmentFootprint(w, 0, length));
+    }
+    for (const room of storey.rooms) add(room.outline);
+    for (const slab of storey.slabs) if (slab.material !== "ground") add(slab.outline);
+  }
+  if (!polygons.length) return [];
+  const [first, ...rest] = polygons;
+  return polygonClipping.union(first!, ...rest);
+}
+
+/**
+ * The ground of a model: its plan extent plus a margin, less the building's footprint, at the
+ * ground level. Null for a model with nothing to size it by.
+ */
+export function groundSurface(model: BuildingModel): GroundSurface | null {
+  const extent = buildingPlanExtent(model);
+  if (!extent) return null;
+  const minX = extent.minX - GROUND_MARGIN;
+  const maxX = extent.maxX + GROUND_MARGIN;
+  const minY = extent.minY - GROUND_MARGIN;
+  const maxY = extent.maxY + GROUND_MARGIN;
+  const whole: Polygon = [
+    [
+      [minX, minY],
+      [maxX, minY],
+      [maxX, maxY],
+      [minX, maxY],
+      [minX, minY],
+    ],
+  ];
+  const footprint = groundFootprint(model);
+  const polygons = footprint.length ? polygonClipping.difference(whole, ...footprint) : [whole];
+  return { level: groundLevel(model), minX, maxX, minY, maxY, polygons };
+}

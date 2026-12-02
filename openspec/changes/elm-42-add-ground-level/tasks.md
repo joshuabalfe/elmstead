@@ -23,6 +23,9 @@
 - [x] 4.3 Verify the web-ifc round-trip and IfcOpenShell validation (`npm test`) accept the new entities for every model in `models/`.
 - [x] 4.4 Document the new output in `docs/ifc.md` (spatial structure, the property set, and its derived GlobalId keys) and update `docs/ifc-coverage.md`: tick off `ElevationOfTerrain` and `AboveGround`, and leave the remaining `Pset_*Common` values as the gap. Verify no row in the coverage page contradicts the writer.
 
+- [x] 4.5 Add the derived ground to the IFC: `groundSurface` in `src/shared/geometry/ground.ts` (the building's plan extent plus 2 m, less the union of every storey's walls, rooms and non-ground slabs, by `polygon-clipping`, which moves to dependencies), and one `IfcGeographicElement` `TERRAIN` in the site with the ground colour, a hole where the building stands and its own derived GlobalIds. Verify with `tests/ground-surface.test.ts` (level, margin, hole, courtyard, ground slabs left out, nothing to size by) and `tests/ground-ifc.test.ts` (one element, tagged `ground-level`, in the site, top at the level, voids, round-trip), and with IfcOpenShell validation of every model.
+- [x] 4.6 Document the ground element in `docs/ifc.md` (spatial structure, derived GlobalId keys) and `docs/ifc-coverage.md` (it is written; holes in profiles are used for it alone). Verify the coverage page's slab-holes row still describes what a model can't say.
+
 ## 5. Plan drawings
 
 - [x] 5.1 State the ground level and the storey's status in the plan title block, from the shared status, per `specs/plan-rendering/spec.md`. Verify with tests that the title block text is right for a storey that is above, below and partly above ground, and for a model that omits `groundLevel`.
@@ -30,17 +33,15 @@
 - [x] 5.3 Review and update the example cottage's ground-floor SVG snapshot with `npx vitest run -u`. Verify the snapshot diff is the title block line and nothing else.
 - [x] 5.4 Document the title block text in `docs/rendering.md`. Verify the documented wording matches the three phrases the renderer draws.
 
-## 6. Viewer ground mesh
+## 6. Viewer ground
 
 - [x] 6.1 Add `ground: boolean` to `ViewerState` (on) and the **Ground** switch to `src/frontend/components/Toolbar.tsx`, and read `?ground=0|1` into the engine's view state (on by default and in snapshots). Verify with `npm run typecheck` and a viewer test that opens `?ground=0` with the switch reading off.
-- [x] 6.2 Add a scene module that builds the thin translucent mesh from the shared ground-level resolver and the building's plan extent plus a 2 m margin, in the ground colour at 25% opacity, depth-tested and not writing depth, a few mm below the level; add it beside the grid in `src/frontend/scene/engine.ts` and dispose it on model change. Verify with a viewer test that the mesh is at the level (0 for a model that omits it, the street level for elmstead) and wider than the building.
-- [x] 6.3 Draw the mesh in both styles, and show or hide it with the switch through the engine's view-change path. Verify with tests that the mesh is present in plan and ifc styles by default, that `?ground=0` has none, and that turning the switch off and on restores it without changing anything else.
-- [x] 6.4 Pin down that the mesh is inert (design decision 10): it is not part of the fragments model, so picking and measuring should pass through it already. Verify with tests that picking and measuring through the mesh hit the element below, that framing is identical with the mesh on and off, that a storey change leaves the mesh in place unfaded, and that the section sweep does not clip it while the ground level is at or below the lowest shown storey's top. Fix whatever a test shows leaking.
-- [x] 6.5 Verify the mesh does not flicker against a slab at the same level: render the elmstead street level and a default-0 model from a low angle with the `inspect-the-rendered-output` skill and look at the slab and mesh.
-- [x] 6.6 Make snapshot and plan-versus-3D tests that compare pictures take `?ground=0`, and regenerate any other snapshot the mesh changes. Verify `npm test` passes and the plan-versus-3D comparison is unchanged.
+- [x] 6.2 Show the IFC's ground in the viewer: leave it visible, find its items by Tag (`ground-level`) in the storey motion's item cache, and hide or show them with the switch through the engine's view-change path, so a storey choice leaves them be. Expose `window.__elmsteadGround` for tests. Verify with viewer tests that it is drawn at the model's level (0 when omitted, the street level for a model that sets one) and extends 2 m past the building, in plan and ifc style, and that it is drawn in a snapshot.
+- [x] 6.3 Verify the switch: `?ground=0` has no ground and the switch reads off; clicking it hides and shows the ground and the URL says `ground=0` only while it is off; the picture changes beyond the building and no wall pixel moves. Verify with viewer tests.
+- [x] 6.4 Pin down that the ground belongs to no storey (design decision 10): a storey choice leaves it in place, framing is identical with it on and off, the sweep never lies below it while the ground is at or below the lowest shown storey's top, and hovering names it "Ground" while the middle of the house names the floor. Fix whatever a test shows leaking.
+- [x] 6.5 Verify by eye that the ground meets the walls and does not flicker against a slab at the same level, and that a basement shows through the hole: render elmstead's street level, its basement alone and a default-0 model with the `inspect-the-rendered-output` skill.
+- [x] 6.6 Make snapshot and plan-versus-3D tests that compare pictures take `?ground=0`, and regenerate any other snapshot the ground changes. Verify `npm test` passes and the plan-versus-3D comparison is unchanged.
 - [x] 6.7 Document **Ground** and `?ground=0|1` in `docs/rendering.md` beside the furniture switch. Verify the documented query and wording match the toolbar.
-
-- [x] 6.8 Split the mesh into an opaque outside and a faint inside the building's footprint (the union of every storey's walls, rooms and non-ground slabs, by `polygon-clipping`), per design decision 9, so a basement shows through. Verify with unit tests of the footprint and of the shapes (the two parts fill the mesh and do not overlap, the footprint is cut out of the outside, a ground slab is left out and a courtyard is outside), a viewer test that the hook reports the footprint and both opacities, and a look at elmstead's basement view with `inspect-the-rendered-output`.
 
 ## 7. The models
 
