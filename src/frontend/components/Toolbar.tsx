@@ -180,7 +180,8 @@ function RevisionTree({ state, engine }: { state: ViewerState; engine: ViewerApi
 }
 
 export function Toolbar({ state, engine }: { state: ViewerState; engine: ViewerApi | null }) {
-  // The embedding page chooses the model and revision, so their controls are hidden (see lib/embed.ts).
+  // The embedding page chooses the model, so the model picker is hidden (see lib/embed.ts). The
+  // revision tree stays: it switches between that model's revisions.
   const embedded = isEmbedded();
   const views = state.viewLabels.length ? state.viewLabels : FALLBACK_VIEWS;
   const viewsById = new Map(views.map((item) => [item.view, item]));
@@ -233,12 +234,10 @@ export function Toolbar({ state, engine }: { state: ViewerState; engine: ViewerA
       )}
       <div className="nav-group">
         <h2 className="nav-label">Model</h2>
-        {!embedded && (
-          <div className="nav-field">
-            <span className="nav-field-label">Revision</span>
-            <RevisionTree state={state} engine={engine} />
-          </div>
-        )}
+        <div className="nav-field">
+          <span className="nav-field-label">Revision</span>
+          <RevisionTree state={state} engine={engine} />
+        </div>
         <div className="nav-field">
           <span className="nav-field-label">Levels</span>
           <div className="storey-slider" style={{ "--storey-steps": storeySteps } as CSSProperties}>

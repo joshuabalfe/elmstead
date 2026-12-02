@@ -143,7 +143,8 @@ routes.
   `ELMSTEAD_VIEWER_HOSTS=my-laptop.local npm run view`. Unset, only Vite's defaults (localhost and
   IP addresses) are answered.
 - **Embed mode**, `?embed=1`, is for the viewer in a frame of another page, such as the hosted
-  chat. The model picker and revision tree are hidden, because the embedding page chooses: it
+  chat. The model picker is hidden, because the embedding page chooses the model; the revision
+  tree stays, to switch between that model's revisions. The embedding page can also switch: it
   posts `{ type: "elmstead:show", model: "<model>@<revision>", diff: true }` to the frame, and the
   viewer shows it as a revision switch would, keeping the view. A message from any window but the
   parent, or for a model that is not built, is ignored. The viewer posts

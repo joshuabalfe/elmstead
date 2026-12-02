@@ -113,17 +113,17 @@ afterAll(async () => {
 }, 60_000);
 
 describe("embed mode", () => {
-  it("keeps the model picker and revision tree in a viewer opened on its own, even with ?embed=1", async () => {
+  it("keeps the model picker in a viewer opened on its own, even with ?embed=1", async () => {
     await page.goto(`${baseUrl}?embed=1&model=${HOUSE}`);
     await ready(page);
     expect(await page.isVisible("#model")).toBe(true);
     expect(await page.isVisible('button[data-state="existing"]')).toBe(true);
   });
 
-  it("hides the model picker and revision tree when embedded, starting from the URL's model and Diff", async () => {
+  it("hides the model picker but keeps the revision tree when embedded, starting from the URL's model and Diff", async () => {
     const frame = await embed(`model=${IDEA}&diff=1`);
     expect(await frame.isVisible("#model")).toBe(false);
-    expect(await frame.isVisible('button[data-state="existing"]')).toBe(false);
+    expect(await frame.isVisible('button[data-state="existing"]')).toBe(true);
     expect(await shownIn(frame)).toBe(IDEA);
     expect(await frame.isChecked("#diff")).toBe(true);
   });
@@ -151,6 +151,15 @@ describe("embed mode", () => {
     expect(await shownIn(frame)).toBe(HOUSE);
     expect(await frame.isChecked("#diff")).toBe(false);
     expect(await frame.evaluate(() => window.__sentinel)).toBe(1);
+  });
+
+  it("tells the embedding page when a revision is chosen in the viewer's own revision tree", async () => {
+    const frame = await embed(`model=${HOUSE}`);
+    await waitForList(`m.shown === "${HOUSE}"`);
+    await frame.click('button[data-revision="idea"]');
+    await waitForList(`m.shown === "${IDEA}"`);
+    await frame.click('button[data-state="existing"]');
+    await waitForList(`m.shown === "${HOUSE}"`);
   });
 
   it("ignores a message from another window, and a model that is not built", async () => {
