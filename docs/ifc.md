@@ -72,6 +72,13 @@ Units: millimetres for length, m² for area, m³ for volume and radians for plan
   and depth into the roof, with the frame's outer face in the top surface. Its `IfcWindowType` is
   `SKYLIGHT` when only roof windows use the design. The round-trip takes width × height × thickness
   off the plane for each.
+- A dormer is an `IfcBuildingElementProxy` (`USERDEFINED`, `ObjectType` "Dormer") contained in its
+  storey, with no body, aggregating three `IfcWall`s (front and two cheeks), an `IfcSlab` `ROOF`
+  and an `IfcWindow` `WINDOW`. Every part carries the dormer's `Tag` and a derived GlobalId, so the
+  viewer and the diff see one element. The host plane is voided by an `IfcOpeningElement` with no
+  filling; the round-trip takes width × depth × thickness off the plane and sums the dormer's parts
+  under its Tag. A dormer window counts as a wall window for its `IfcWindowType`, so a design shared
+  with a roof window is `WINDOW`, not `SKYLIGHT`.
 - Door handing follows the IFC4 convention: look at the door from the side it opens towards. If
   the hinge is on your left, it is `SINGLE_SWING_LEFT`.
 

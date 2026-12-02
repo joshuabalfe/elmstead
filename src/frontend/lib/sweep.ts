@@ -64,6 +64,7 @@ export function assignItems(
   owner: ReadonlyMap<string, string>,
   roofParts: ReadonlySet<string>,
   furnitureIds: ReadonlySet<string>,
+  roofItemIds?: ReadonlySet<number>,
 ): { byStorey: Map<string, number[]>; roofsByStorey: Map<string, number[]>; furnishings: Set<number> } {
   const byStorey = new Map<string, number[]>();
   const roofsByStorey = new Map<string, number[]>();
@@ -72,7 +73,7 @@ export function assignItems(
     if (key && furnitureIds.has(key)) furnishings.add(localId);
     const storey = key ? owner.get(key) : undefined;
     if (!storey) continue;
-    const into = roofParts.has(key!) ? roofsByStorey : byStorey;
+    const into = roofParts.has(key!) || roofItemIds?.has(localId) ? roofsByStorey : byStorey;
     into.set(storey, [...(into.get(storey) ?? []), localId]);
   }
   return { byStorey, roofsByStorey, furnishings };

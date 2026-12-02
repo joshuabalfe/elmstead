@@ -4,6 +4,7 @@ import {
   deg,
   door,
   doorComponent,
+  dormer,
   face,
   faceCrossing,
   furnishing,
@@ -177,6 +178,59 @@ describe("model helpers", () => {
     });
     expect(plain).not.toHaveProperty("componentId");
     expect(plain.name).toBe("Rooflight");
+  });
+
+  it("dormer() records its placement, sizes, roof and window, with or without a design", () => {
+    const outline = [pt(mm(0), mm(0)), pt(mm(4512), mm(0)), pt(mm(4512), mm(6000)), pt(mm(0), mm(6000))];
+    const rear = roofPlane("roof-attic-rear", outline, {
+      eaves: { start: pt(mm(0), mm(6000)), end: pt(mm(0), mm(0)) },
+      eavesHeight: mm(0),
+      pitch: deg(35),
+      thickness: mm(200),
+    });
+    const casement = windowComponent("window-type-casement", "Casement");
+    const size = {
+      width: mm(1500),
+      depth: mm(1600),
+      frontHeight: mm(1200),
+      wallThickness: mm(100),
+      roofThickness: mm(150),
+    };
+    expect(
+      dormer(
+        "dormer-attic",
+        rear,
+        { alongEaves: mm(1200), upSlope: mm(800) },
+        size,
+        { kind: "shed", pitch: deg(15) },
+        { width: mm(900), height: mm(1000), sillHeight: mm(300), component: casement },
+        { name: "Rear dormer" },
+      ),
+    ).toEqual({
+      id: "dormer-attic",
+      name: "Rear dormer",
+      roofPlaneId: "roof-attic-rear",
+      offsetAlongEaves: 1200,
+      offsetUpSlope: 800,
+      width: 1500,
+      depth: 1600,
+      frontHeight: 1200,
+      wallThickness: 100,
+      roofThickness: 150,
+      roof: { kind: "shed", pitch: 15 },
+      window: { componentId: "window-type-casement", width: 900, height: 1000, sillHeight: 300 },
+    });
+    const plain = dormer(
+      "dormer-plain",
+      rear,
+      { alongEaves: mm(0), upSlope: mm(0) },
+      size,
+      { kind: "gabled", pitch: deg(40) },
+      { width: mm(900), height: mm(1000), sillHeight: mm(300) },
+    );
+    expect(plain).not.toHaveProperty("componentId");
+    expect(plain).not.toHaveProperty("name");
+    expect(plain.window).not.toHaveProperty("componentId");
   });
 
   it("railing() records the bases it is given and omits both otherwise", () => {

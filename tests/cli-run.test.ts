@@ -200,7 +200,12 @@ describe("CLI render and all", () => {
     const r = await runHere(["render", cottage]);
     expect(r.status).toBe(0);
     expect(r.stdout).toContain("no IFC yet — run build first");
-    expect(r.files).toEqual(["example-cottage.storey-ground.plan.png", "example-cottage.storey-ground.plan.svg"]);
+    expect(r.files).toEqual([
+      "example-cottage.storey-attic.plan.png",
+      "example-cottage.storey-attic.plan.svg",
+      "example-cottage.storey-ground.plan.png",
+      "example-cottage.storey-ground.plan.svg",
+    ]);
     expect(r.renders).toEqual([]);
   });
 
@@ -211,6 +216,8 @@ describe("CLI render and all", () => {
       "example-cottage.building.json",
       "example-cottage.constraints.json",
       "example-cottage.ifc",
+      "example-cottage.storey-attic.plan.png",
+      "example-cottage.storey-attic.plan.svg",
       "example-cottage.storey-ground.plan.png",
       "example-cottage.storey-ground.plan.svg",
     ]);

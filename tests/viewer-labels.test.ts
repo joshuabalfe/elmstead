@@ -73,6 +73,9 @@ describe("furnishing labels", () => {
 
   it("labels each furnishing above its top with the plan's text, and a raised one above its raised top", async () => {
     const cottage = structuredClone(await model("models/examples/example-cottage"));
+    // Labels draw for the topmost shown storey; this test is about the ground floor, so drop the
+    // attic that would be above it.
+    cottage.storeys = [cottage.storeys[0]!];
     cottage.storeys[0]!.furnishings = [sofa, shelf];
     await publish("test-furnished-labels", cottage);
     const rows = await open("test-furnished-labels", "view=top&style=plan&labels=1");
@@ -140,6 +143,7 @@ describe("label billboards", () => {
 
   const furnishedCottage = async (name: string) => {
     const cottage = structuredClone(await model("models/examples/example-cottage"));
+    cottage.storeys = [cottage.storeys[0]!]; // labels draw for the topmost shown storey
     cottage.storeys[0]!.furnishings = [
       furnishing("sofa-a", "sofa", pt(mm(2000), mm(2000))),
       furnishing("table-a", "table", pt(mm(2000), mm(4000))),

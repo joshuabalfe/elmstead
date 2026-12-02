@@ -488,7 +488,7 @@ describe("nested revisions", () => {
   }, 120_000);
 
   it("chooses a nested row in place, writing its full name and keeping the camera", async () => {
-    await open(`model=${encodeURIComponent(`${NESTED}@extension`)}&view=top&labels=0`);
+    await open(`model=${encodeURIComponent(`${NESTED}@extension`)}&view=top&labels=0&storeys=storey-ground`);
     const extension = await canvasPixels();
     await choose("extension@terrace");
     expect(modelParam()).toBe(`${NESTED}@extension@terrace`);

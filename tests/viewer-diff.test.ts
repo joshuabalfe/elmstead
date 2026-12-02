@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import cottage from "../models/examples/example-cottage/index.js";
 import rearExtension from "../models/examples/example-cottage/revisions/rear-extension.js";
 import { diffModels } from "../src/shared/diff/index.js";
+import { dormerCottage } from "./support/roof.js";
 import { renderFloor, renderWallTops } from "../src/shared/render/plan.js";
 import type { Node } from "../src/shared/render/svg.js";
 import { BuildingModelSchema, type BuildingModel, type Point, type Storey } from "../src/shared/schema/schema.js";
@@ -116,6 +117,14 @@ describe("statusById with roofs", () => {
     );
     expect(hidden.has("roof-a-front")).toBe(false);
     expect(statusById(diff).has("roof-a-front")).toBe(false);
+  });
+
+  it("gives a dormer its own status, which all its parts share by Tag", () => {
+    const before = dormerCottage();
+    const after = structuredClone(before);
+    after.storeys[0]!.dormers![0]!.name = "Renamed";
+    const s = statusById(diffModels(before, after), undefined, { base: before, revision: after });
+    expect(s.get("dormer-gable")).toBe("changed");
   });
 });
 

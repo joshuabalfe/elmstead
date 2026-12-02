@@ -18,7 +18,7 @@ import {
   windowComponent,
 } from "../src/backend/model/index.js";
 import { idNodes } from "../src/shared/schema/ids.js";
-import { roofWindowCottage } from "./support/roof.js";
+import { dormerCottage, roofWindowCottage } from "./support/roof.js";
 import {
   BuildingModelSchema,
   type BuildingModel,
@@ -139,6 +139,8 @@ describe("diffModels: openings follow their wall and component", () => {
       "window-bedroom",
       "window-kitchen",
       "window-bathroom",
+      "dormer-living",
+      "dormer-bedroom",
       "window-type-sash",
     ]);
     expect(d.changed.at(-1)!.kind).toBe("window component");
@@ -224,6 +226,41 @@ describe("diffModels: roof windows follow their roof", () => {
     const r = model(b);
     r.components!.windows.find((c) => c.id === "window-type-velux")!.frame = { width: mm(80) };
     expect(ids(diffModels(b, r)).changed).toEqual(["roof-window-gable", "window-type-velux"]);
+  });
+});
+
+describe("diffModels: dormers follow their roof", () => {
+  const roofOf = (m: BuildingModel, id: string) => ground(m).roofs!.find((r) => r.id === id)!;
+
+  it("counts a dormer whose plane's pitch changed as changed, with the roof", () => {
+    const b = dormerCottage();
+    const gable = roofOf(b, "roof-gable");
+    const steeper = {
+      ...gable,
+      planes: gable.planes.map((p, i) => (i === 1 ? { ...p, pitch: 40 as typeof p.pitch } : p)),
+    };
+    expect(ids(diffModels(b, model(revise(b, [replace(steeper)])))).changed).toEqual([
+      // In model order: a storey's roofs come before its dormers.
+      "roof-gable",
+      "dormer-gable",
+    ]);
+  });
+
+  it("leaves a dormer alone when another roof changes", () => {
+    const b = dormerCottage();
+    const mono = roofOf(b, "roof-mono");
+    expect(ids(diffModels(b, model(revise(b, [replace({ ...mono, name: "Lean-to" })])))).changed).toEqual([
+      "roof-mono",
+    ]);
+  });
+
+  it("counts a dormer whose window design changed as changed, with the design", () => {
+    const b = dormerCottage();
+    b.components!.windows.push({ id: "window-type-casement", name: "Casement", frame: { width: mm(60) } });
+    b.storeys[0]!.dormers![0]!.window.componentId = "window-type-casement";
+    const r = model(b);
+    r.components!.windows.find((c) => c.id === "window-type-casement")!.frame = { width: mm(80) };
+    expect(ids(diffModels(b, r)).changed).toEqual(["dormer-gable", "window-type-casement"]);
   });
 });
 

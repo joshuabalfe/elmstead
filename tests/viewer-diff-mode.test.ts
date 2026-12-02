@@ -147,7 +147,7 @@ describe("Diff mode", () => {
 
 describe("Diff in the plan drawing", () => {
   it("colours the walls, new floor and symbols from above, and leaves floor that only changed room untinted", async () => {
-    await open(`${REV}&view=top`);
+    await open(`${REV}&view=top&storeys=storey-ground`);
     const plain = await pixels();
     await viewChange(() => page.click("label:has(#diff)"));
     const top = await pixels();

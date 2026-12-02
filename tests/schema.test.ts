@@ -299,6 +299,66 @@ describe("building schema", () => {
     });
   });
 
+  describe("dormers", () => {
+    const dormer = (over: Record<string, unknown> = {}) => ({
+      id: "dormer-a",
+      roofPlaneId: "roof-plane-front",
+      offsetAlongEaves: 1000,
+      offsetUpSlope: 500,
+      width: 1500,
+      depth: 1600,
+      frontHeight: 1200,
+      wallThickness: 100,
+      roofThickness: 150,
+      roof: { kind: "shed", pitch: 15 },
+      window: { width: 900, height: 1000, sillHeight: 300 },
+      ...over,
+    });
+    const withDormer = (o: unknown) => {
+      const d = minimal() as any;
+      d.storeys[0].dormers = [o];
+      return d;
+    };
+
+    it("accepts a shed dormer and a gabled dormer", () => {
+      expect(issues(withDormer(dormer()))).toEqual([]);
+      expect(issues(withDormer(dormer({ name: "Rear dormer", roof: { kind: "gabled", pitch: 40 } })))).toEqual([]);
+    });
+
+    it("accepts a dormer window with a component and rejects a negative sill", () => {
+      expect(
+        issues(withDormer(dormer({ window: { width: 900, height: 1000, sillHeight: 300, componentId: "w" } }))),
+      ).toEqual([]);
+      expect(issues(withDormer(dormer({ window: { width: 900, height: 1000, sillHeight: -1 } }))).join()).toMatch(
+        /dormers\.0\.window\.sillHeight/,
+      );
+    });
+
+    it("rejects an unknown roof kind and a vertical roof", () => {
+      expect(issues(withDormer(dormer({ roof: { kind: "curved", pitch: 15 } }))).join()).toMatch(/dormers\.0\.roof/);
+      expect(issues(withDormer(dormer({ roof: { kind: "gabled", pitch: 90 } }))).join()).toMatch(
+        /dormers\.0\.roof\.pitch/,
+      );
+    });
+
+    it("rejects a stored outline or walls", () => {
+      expect(issues(withDormer(dormer({ outline: [] }))).join()).toMatch(/outline/);
+      expect(issues(withDormer(dormer({ walls: [] }))).join()).toMatch(/walls/);
+    });
+
+    it("rejects a dormer window with a wall", () => {
+      expect(
+        issues(withDormer(dormer({ window: { width: 900, height: 1000, sillHeight: 300, wallId: "wall-a" } }))).join(),
+      ).toMatch(/wallId/);
+    });
+
+    it("rejects negative offsets and zero sizes", () => {
+      expect(issues(withDormer(dormer({ offsetAlongEaves: -1 }))).join()).toMatch(/dormers\.0\.offsetAlongEaves/);
+      expect(issues(withDormer(dormer({ depth: 0 }))).join()).toMatch(/dormers\.0\.depth/);
+      expect(issues(withDormer(dormer({ wallThickness: 0 }))).join()).toMatch(/dormers\.0\.wallThickness/);
+    });
+  });
+
   it("rejects polygons with fewer than 3 points", () => {
     const d = minimal();
     d.storeys[0]!.rooms[0]!.outline.pop();

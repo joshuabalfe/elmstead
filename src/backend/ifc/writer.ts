@@ -7,6 +7,13 @@
  */
 import * as WebIFC from "web-ifc";
 import { doorDivision, INSET_PANEL_THICKNESS, isInternalDoor } from "../../shared/geometry/door.js";
+import {
+  dormerCheeks,
+  dormerFrontWall,
+  dormerOpeningRect,
+  dormerRoof,
+  type DormerSolid,
+} from "../../shared/geometry/dormer.js";
 import { FURNISHING_IFC, furnishingAngle, furnishingGeometry } from "../../shared/geometry/furnishing.js";
 import { isSplayed, openingProfile } from "../../shared/geometry/opening.js";
 import { POST_SIZE, RAIL_DEPTH, RAIL_WIDTH, railingGeometry } from "../../shared/geometry/railing.js";
@@ -38,6 +45,7 @@ import type {
   BuildingModel,
   Door,
   DoorComponent,
+  Dormer,
   Furnishing,
   FurnishingKind,
   WallOpening,
@@ -412,6 +420,11 @@ class Writer {
       const host = planes.get(w.roofPlaneId);
       if (!host) throw new Error(`${w.id}: roofPlaneId "${w.roofPlaneId}" is not a roof plane on ${s.id}`);
       contained.push(this.roofWindow(w, host));
+    }
+    for (const d of s.dormers ?? []) {
+      const host = planes.get(d.roofPlaneId);
+      if (!host) throw new Error(`${d.id}: roofPlaneId "${d.roofPlaneId}" is not a roof plane on ${s.id}`);
+      contained.push(this.dormer(d, host, placement));
     }
 
     if (contained.length) {
@@ -1130,6 +1143,196 @@ class Writer {
     }
     this.write(new IFC4.IfcRelFillsElement(guid(`${win.id}#fills`), null, null, null, opening, filling));
     return filling;
+  }
+
+  /** A dormer part's placement: profile origin, profile X, and local Z (the extrusion direction). */
+  private dormerFrame(part: DormerSolid, parent: InstanceType<typeof IFC4.IfcLocalPlacement>) {
+    const dir = (v: { x: number; y: number; z: number }) =>
+      new IFC4.IfcDirection([real(round9(v.x)), real(round9(v.y)), real(round9(v.z))]);
+    return new IFC4.IfcLocalPlacement(
+      parent,
+      new IFC4.IfcAxis2Placement3D(
+        this.pt3(round9(part.origin.x), round9(part.origin.y), round9(part.origin.z)),
+        dir(part.z),
+        dir(part.x),
+      ),
+    );
+  }
+
+  /** A dormer part's body: its closed profile extruded along the frame's local Z by `depth`. */
+  private dormerBody(part: DormerSolid, style: StyleName) {
+    const profile = new IFC4.IfcArbitraryClosedProfileDef(
+      IFC4.IfcProfileTypeEnum.AREA,
+      null,
+      this.closedPolyline(part.outline.map((q) => v(round9(q.x), round9(q.y)))),
+    );
+    const solid = new IFC4.IfcExtrudedAreaSolid(profile, null, this.zAxis, posLen(round9(part.depth)));
+    this.write(new IFC4.IfcStyledItem(solid, [this.surfaceStyle(style)], null));
+    return new IFC4.IfcShapeRepresentation(this.bodyCtx, label("Body"), label("SweptSolid"), [solid]);
+  }
+
+  /** A dormer wall: an IfcWall carrying the dormer's Tag, with a derived GlobalId. */
+  private dormerWall(
+    part: DormerSolid,
+    parent: InstanceType<typeof IFC4.IfcLocalPlacement>,
+    tag: string,
+    name: string,
+  ) {
+    const placement = this.dormerFrame(part, parent);
+    const entity = this.write(
+      new IFC4.IfcWall(
+        guid(part.id),
+        null,
+        label(name),
+        null,
+        null,
+        placement,
+        new IFC4.IfcProductDefinitionShape(null, null, [this.dormerBody(part, "wall")]),
+        ident(tag),
+        IFC4.IfcWallTypeEnum.NOTDEFINED,
+      ),
+    );
+    return { entity, placement };
+  }
+
+  /** A dormer roof slab: an IfcSlab ROOF carrying the dormer's Tag. */
+  private dormerSlab(
+    part: DormerSolid,
+    parent: InstanceType<typeof IFC4.IfcLocalPlacement>,
+    tag: string,
+    name: string,
+  ) {
+    const placement = this.dormerFrame(part, parent);
+    return this.write(
+      new IFC4.IfcSlab(
+        guid(part.id),
+        null,
+        label(name),
+        null,
+        null,
+        placement,
+        new IFC4.IfcProductDefinitionShape(null, null, [this.dormerBody(part, "roof")]),
+        ident(tag),
+        IFC4.IfcSlabTypeEnum.ROOF,
+      ),
+    );
+  }
+
+  /** A pane or frame box in the dormer's front wall, centred in its thickness. */
+  private dormerPiece(r: Rect, depth: number, style: StyleName, width: number, wallThickness: number) {
+    const profile = this.rectangle(r.x + r.w / 2 - width / 2, r.z + r.h / 2, r.w, r.h);
+    const at = new IFC4.IfcAxis2Placement3D(this.pt3(0, 0, wallThickness / 2 - depth / 2), null, null);
+    const solid = new IFC4.IfcExtrudedAreaSolid(profile, at, this.zAxis, posLen(depth));
+    this.write(new IFC4.IfcStyledItem(solid, [this.surfaceStyle(style)], null));
+    return solid;
+  }
+
+  /**
+   * The dormer's window: an IfcOpeningElement voids the front wall, and an IfcWindow WINDOW fills
+   * it. Both carry the dormer's Tag on the window, and their own derived GlobalIds.
+   */
+  private dormerWindow(
+    d: Dormer,
+    front: { entity: InstanceType<typeof IFC4.IfcWall>; placement: InstanceType<typeof IFC4.IfcLocalPlacement> },
+  ) {
+    const win = d.window;
+    const x = (d.width - win.width) / 2;
+    const openingPlacement = new IFC4.IfcLocalPlacement(
+      front.placement,
+      new IFC4.IfcAxis2Placement3D(this.pt3(round9(x), round9(win.sillHeight), -OPENING_CLEARANCE), null, null),
+    );
+    const openingBody = this.body(
+      this.rectangle(win.width / 2, win.height / 2, win.width, win.height),
+      d.wallThickness + 2 * OPENING_CLEARANCE,
+    );
+    const opening = this.write(
+      new IFC4.IfcOpeningElement(
+        guid(`${d.id}#window#opening`),
+        null,
+        label(`${d.id} window opening`),
+        null,
+        null,
+        openingPlacement,
+        new IFC4.IfcProductDefinitionShape(null, null, [openingBody]),
+        null,
+        IFC4.IfcOpeningElementTypeEnum.OPENING,
+      ),
+    );
+    this.write(new IFC4.IfcRelVoidsElement(guid(`${d.id}#window#voids`), null, null, null, front.entity, opening));
+
+    const winPlacement = new IFC4.IfcLocalPlacement(
+      front.placement,
+      new IFC4.IfcAxis2Placement3D(this.pt3(round9(x + win.width / 2), round9(win.sillHeight), 0), null, null),
+    );
+    const design = win.componentId ? this.windowDesigns.get(win.componentId) : undefined;
+    const { panes, bars, frame } = windowDivision(win, design);
+    const partitioning = windowPartitioning(design);
+    const items = [
+      ...panes.map((p) => this.dormerPiece(p, PANEL_THICKNESS, "glazing", win.width, d.wallThickness)),
+      ...[...frame, ...bars].map((b) => this.dormerPiece(b, GLAZING_BAR_DEPTH, "frame", win.width, d.wallThickness)),
+    ];
+    const body = new IFC4.IfcShapeRepresentation(this.bodyCtx, label("Body"), label("SweptSolid"), items);
+    const window = this.write(
+      new IFC4.IfcWindow(
+        guid(`${d.id}#window`),
+        null,
+        label(`${d.id} window`),
+        null,
+        null,
+        winPlacement,
+        new IFC4.IfcProductDefinitionShape(null, null, [body]),
+        ident(d.id),
+        posLen(win.height),
+        posLen(win.width),
+        IFC4.IfcWindowTypeEnum.WINDOW,
+        partitioning.value,
+        partitioning.userDefined === null ? null : label(partitioning.userDefined),
+      ),
+    );
+    if (win.componentId) {
+      this.instances.set(win.componentId, [...(this.instances.get(win.componentId) ?? []), window]);
+      this.usedInWalls.add(win.componentId);
+    }
+    this.write(new IFC4.IfcRelFillsElement(guid(`${d.id}#window#fills`), null, null, null, opening, window));
+    return window;
+  }
+
+  /**
+   * A dormer: its host-plane opening (no filling), an IfcBuildingElementProxy aggregating the front
+   * wall, two cheeks, roof slab and window. Every part carries the dormer's Tag, so the viewer and
+   * the diff see one element.
+   */
+  private dormer(d: Dormer, host: WrittenPlane, parent: InstanceType<typeof IFC4.IfcLocalPlacement>) {
+    this.roofOpening(host, dormerOpeningRect(d), d.id);
+    const proxy = this.write(
+      new IFC4.IfcBuildingElementProxy(
+        guid(d.id),
+        null,
+        label(d.name ?? d.id),
+        null,
+        label("Dormer"),
+        this.placement(parent, 0, 0, 0),
+        null,
+        ident(d.id),
+        IFC4.IfcBuildingElementProxyTypeEnum.USERDEFINED,
+      ),
+    );
+    const front = this.dormerWall(dormerFrontWall(d, host.plane), parent, d.id, `${d.id} front`);
+    const [cheekStart, cheekEnd] = dormerCheeks(d, host.plane);
+    const start = this.dormerWall(cheekStart, parent, d.id, `${d.id} cheek start`);
+    const end = this.dormerWall(cheekEnd, parent, d.id, `${d.id} cheek end`);
+    const roof = this.dormerSlab(dormerRoof(d, host.plane), parent, d.id, `${d.id} roof`);
+    const window = this.dormerWindow(d, front);
+    this.write(
+      new IFC4.IfcRelAggregates(guid(`${d.id}#aggregates`), null, null, null, proxy, [
+        front.entity,
+        start.entity,
+        end.entity,
+        roof,
+        window,
+      ]),
+    );
+    return proxy;
   }
 
   /**

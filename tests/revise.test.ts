@@ -175,7 +175,7 @@ describe("revise errors", () => {
   });
 
   it("rejects an unknown storey and any storey edit", () => {
-    expect(error(() => revise(base(), [addTo("storey-attic", {})])).message).toContain("not a storey");
+    expect(error(() => revise(base(), [addTo("storey-basement", {})])).message).toContain("not a storey");
     expect(error(() => revise(base(), [remove("storey-ground")])).message).toContain("revisions cannot change storeys");
   });
 
@@ -196,7 +196,7 @@ describe("loading a revision that cannot be applied", () => {
   for (const [fixture, id] of [
     ["unknown-id", "wall-rear-kitchen"],
     ["duplicate-id", "wall-north"],
-    ["unknown-storey", "storey-attic"],
+    ["unknown-storey", "storey-basement"],
     ["storey-edit", "storey-ground"],
     ["wrong-collection", "wall-north"],
   ] as const) {

@@ -1,6 +1,7 @@
 /** Storey ordering, selection and height, apart from the viewer so they can be tested without a browser. */
 import { furnishingGeometry } from "../../shared/geometry/furnishing.js";
 import { planeTop } from "../../shared/geometry/roof.js";
+import { dormerTop, dormerWallTop } from "../../shared/geometry/dormer.js";
 import { wallHeight } from "../../shared/geometry/wall.js";
 import { isRoofWindow, isWallOpening } from "../../shared/schema/openings.js";
 import type { Storey } from "../../shared/schema/schema.js";
@@ -19,7 +20,9 @@ export function isStoreyPrefix(ids: readonly string[], ordered: readonly { id: s
 /**
  * The height (scene m) any of a storey's elements reaches. A storey with no walls, such as the
  * street level, is topped by its railings and furnishings; a stair climbs to the storey above. Roofs
- * are left out: they are drawn apart from their storey (see `drawnRoofs`), and `roofTop` is their height.
+ * are left out: they are drawn apart from their storey (see `drawnRoofs`), and `roofTop` is their
+ * height. A dormer's walls and window are storey elements, so their height counts; its roof slab
+ * goes with the roof.
  */
 export function storeyTop(storey: Storey, byId: Map<string, Storey>): number {
   let top = storey.elevation + Math.max(0, ...storey.walls.map((w) => wallHeight(w)));
@@ -31,6 +34,11 @@ export function storeyTop(storey: Storey, byId: Map<string, Storey>): number {
   for (const f of storey.furnishings ?? []) {
     const g = furnishingGeometry(f);
     top = Math.max(top, storey.elevation + g.base + g.size.height);
+  }
+  const planes = (storey.roofs ?? []).flatMap((r) => r.planes);
+  for (const d of storey.dormers ?? []) {
+    const plane = planes.find((p) => p.id === d.roofPlaneId);
+    if (plane) top = Math.max(top, storey.elevation + dormerWallTop(d, plane));
   }
   for (const st of storey.stairs ?? []) top = Math.max(top, byId.get(st.toStoreyId)?.elevation ?? storey.elevation);
   return top / 1000;
@@ -96,17 +104,22 @@ export function roofsShown(
  */
 export const roofUnit = (storey: string): string => `roof:${storey}`;
 
-/** The ids that show and hide with their storey's roofs: every roof plane, and every roof window. */
+/**
+ * The ids the viewer treats as roof parts for Diff and fly-to: every roof plane, roof window and
+ * dormer. Base visibility splits a dormer by part: its walls and window go with the storey and its
+ * roof slab with the roof (see `storey-motion.ts`).
+ */
 export function roofPartIds(model: { storeys: readonly Storey[] }): Set<string> {
   return new Set(
     model.storeys.flatMap((s) => [
       ...(s.roofs ?? []).flatMap((r) => r.planes.map((p) => p.id)),
       ...s.openings.filter(isRoofWindow).map((w) => w.id),
+      ...(s.dormers ?? []).map((d) => d.id),
     ]),
   );
 }
 
-/** Each element id's unit: its storey, or `roof:<storey>` for a roof plane or roof window. */
+/** Each element id's unit for Diff and fly-to: its storey, or `roof:<storey>` for a roof plane, roof window or dormer. */
 export function unitIndex(model: { storeys: readonly Storey[] }, storeyOf: Map<string, string>): Map<string, string> {
   const parts = roofPartIds(model);
   return new Map([...storeyOf].map(([id, storey]) => [id, parts.has(id) ? roofUnit(storey) : storey]));
@@ -170,10 +183,14 @@ export function annotationVisibility(
   );
 }
 
-/** The height (scene m) a storey's roofs reach, or its floor when it has none. */
+/** The height (scene m) a storey's roofs and dormers reach, or its floor when it has neither. */
 export function roofTop(storey: Storey): number {
   const planes = (storey.roofs ?? []).flatMap((r) => r.planes);
-  return (storey.elevation + Math.max(0, ...planes.map((p) => planeTop(p)))) / 1000;
+  const dormers = (storey.dormers ?? []).flatMap((d) => {
+    const plane = planes.find((p) => p.id === d.roofPlaneId);
+    return plane ? [dormerTop(d, plane)] : [];
+  });
+  return (storey.elevation + Math.max(0, ...planes.map((p) => planeTop(p)), ...dormers)) / 1000;
 }
 
 /**
@@ -269,7 +286,7 @@ export function notchToReveal(
 }
 
 /**
- * Whether a change id is a roof or one of its parts (a plane or a roof window) in `model`, and the
+ * Whether a change id is a roof or one of its parts (a plane, a roof window or a dormer) in `model`, and the
  * model ids its picture is tagged with: a roof's planes, or the id itself.
  */
 export function roofChangeOf(

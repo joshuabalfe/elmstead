@@ -49,7 +49,7 @@ describe("glazing bars", () => {
       barWidth: mm(60),
     });
     const issues = checkComponents(m);
-    expect(issues.length).toBe(4); // every cottage window is 1200 wide: 20 bars of 60 fill it
+    expect(issues.length).toBe(6); // every sash window: four 1200-wide walls and two 800-wide dormers
     expect(issues[0]).toMatchObject({
       level: "ERROR",
       id: "window-living",
@@ -86,8 +86,9 @@ describe("glazing bars", () => {
     const m = barred(sixPanes);
     const ifc = await writeIfc(m, { fileName: "t.ifc" });
     expect(await roundTripChecks(m, ifc)).toEqual([]);
-    // Four windows of six panes and five bars, each a swept solid. A four-panel internal door also
-    // has 11 (seven members, four panels), so count what the barred windows add to the plain cottage.
+    // Six windows with six panes and five bars, each a swept solid: four wall windows and two
+    // dormer windows. A four-panel internal door also has 11 (seven members, four panels), so count
+    // what the barred windows add to the plain cottage.
     const bodies = async (model: BuildingModel) =>
       [
         ...new TextDecoder()
@@ -97,7 +98,7 @@ describe("glazing bars", () => {
         .map((x) => x[1]!.split(",").length)
         .filter((n) => n === 11).length;
     const plain = BuildingModelSchema.parse(JSON.parse(JSON.stringify(cottage)));
-    expect((await bodies(m)) - (await bodies(plain))).toBe(4);
+    expect((await bodies(m)) - (await bodies(plain))).toBe(6);
   });
 
   it("show on the plan where the cut passes through them: the vertical bars, and the frame's jambs", () => {

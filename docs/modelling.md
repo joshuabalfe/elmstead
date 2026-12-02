@@ -108,23 +108,24 @@ After every change, run `npm run build` and `npm run render`, and look at the pl
 
 ## Elements
 
-| Element                     | Key fields                                                                         | Notes                                                                                                                                                                                          |
-| --------------------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Wall**                    | `start`, `end`, `thickness`, `height`, `justification`                             | straight; `justification` is `centre`, `left` or `right`                                                                                                                                       |
-| **Door**                    | `wallId`, `offsetAlongWall`, `width`, `height`, `sillHeight`, `swing?`, `doorway?` | `kind: "door"`; a doorway has no leaf, component or swing                                                                                                                                      |
-| **Window**                  | `wallId`, `offsetAlongWall`, `width`, `height`, `sillHeight`, `reveal?`            | `kind: "window"`                                                                                                                                                                               |
-| **Roof window**             | `roofPlaneId`, `offsetAlongEaves`, `offsetUpSlope`, `width`, `height`              | `kind: "roofWindow"`; a window in a roof plane, such as a Velux, placed and sized on the slope; see [Roof windows](#roof-windows)                                                              |
-| **Slab**                    | `outline`, `thickness`, `elevationOffset`, `material?`                             | top of slab is at storey elevation + `elevationOffset`; the slab extends downwards from there; `material: "ground"` renders an external ground slab (default `concrete`)                       |
-| **Room**                    | `name`, `outline`, `dimensionOutline?`                                             | 2D outline only, for now; `dimensionOutline` optionally gives the part the plan measures, while the label, area and IFC space keep `outline`                                                   |
-| **Stair**                   | `toStoreyId`, `segments`                                                           | a storey element climbing to the next storey up; `segments` run bottom to top                                                                                                                  |
-| **Stair flight**            | `start`, `end`, `width`, `risers`                                                  | `kind: "flight"`; a straight run, centred on its start→end line, of at least 2 risers                                                                                                          |
-| **Stair landing**           | `outline`, `thickness`                                                             | `kind: "landing"`; a flat platform between flights or at the top of the stair, its level derived from the flights below it                                                                     |
-| **Stair winder**            | `outline`, `pivot`, `entry`, `risers`                                              | `kind: "winder"`; a fan of equal-angle treads in a convex outline, turning about its `pivot`; the first segment of a stair, followed by a flight                                               |
-| **Railing**                 | `start`, `end`, `height`, `startBase?`, `endBase?`                                 | a straight guard or handrail; `height` is to the top of the rail above the walking surface; an omitted base is 0, equal effective bases are level and different bases slope                    |
-| **Furnishing**              | `kind`, `at`, `rotation?`, `elevationOffset?`, `width?`, `depth?`, `height?`       | a piece of furniture or a sanitary fitting from a fixed catalogue of twelve kinds; `at` is the centre of its footprint; an omitted size is the kind's default; see [Furnishings](#furnishings) |
-| **Roof**                    | `name?`, `planes`                                                                  | a roof of one or more planes over its storey; ridges and hips are where planes share an outline edge                                                                                           |
-| **Roof plane**              | `outline`, `eaves`, `eavesHeight`, `pitch`, `thickness`                            | one flat, sloping surface; its underside is at `eavesHeight` along the `eaves` line and rises at `pitch` to the line's left; `thickness` is square to the slope                                |
-| **Door / window component** | `id`, `name`                                                                       | a design (not a size) shared by openings, in the building's `components: { doors, windows }`; written to IFC as `IfcDoorType` / `IfcWindowType`                                                |
+| Element                     | Key fields                                                                                                                              | Notes                                                                                                                                                                                          |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Wall**                    | `start`, `end`, `thickness`, `height`, `justification`                                                                                  | straight; `justification` is `centre`, `left` or `right`                                                                                                                                       |
+| **Door**                    | `wallId`, `offsetAlongWall`, `width`, `height`, `sillHeight`, `swing?`, `doorway?`                                                      | `kind: "door"`; a doorway has no leaf, component or swing                                                                                                                                      |
+| **Window**                  | `wallId`, `offsetAlongWall`, `width`, `height`, `sillHeight`, `reveal?`                                                                 | `kind: "window"`                                                                                                                                                                               |
+| **Roof window**             | `roofPlaneId`, `offsetAlongEaves`, `offsetUpSlope`, `width`, `height`                                                                   | `kind: "roofWindow"`; a window in a roof plane, such as a Velux, placed and sized on the slope; see [Roof windows](#roof-windows)                                                              |
+| **Slab**                    | `outline`, `thickness`, `elevationOffset`, `material?`                                                                                  | top of slab is at storey elevation + `elevationOffset`; the slab extends downwards from there; `material: "ground"` renders an external ground slab (default `concrete`)                       |
+| **Room**                    | `name`, `outline`, `dimensionOutline?`                                                                                                  | 2D outline only, for now; `dimensionOutline` optionally gives the part the plan measures, while the label, area and IFC space keep `outline`                                                   |
+| **Stair**                   | `toStoreyId`, `segments`                                                                                                                | a storey element climbing to the next storey up; `segments` run bottom to top                                                                                                                  |
+| **Stair flight**            | `start`, `end`, `width`, `risers`                                                                                                       | `kind: "flight"`; a straight run, centred on its start→end line, of at least 2 risers                                                                                                          |
+| **Stair landing**           | `outline`, `thickness`                                                                                                                  | `kind: "landing"`; a flat platform between flights or at the top of the stair, its level derived from the flights below it                                                                     |
+| **Stair winder**            | `outline`, `pivot`, `entry`, `risers`                                                                                                   | `kind: "winder"`; a fan of equal-angle treads in a convex outline, turning about its `pivot`; the first segment of a stair, followed by a flight                                               |
+| **Railing**                 | `start`, `end`, `height`, `startBase?`, `endBase?`                                                                                      | a straight guard or handrail; `height` is to the top of the rail above the walking surface; an omitted base is 0, equal effective bases are level and different bases slope                    |
+| **Furnishing**              | `kind`, `at`, `rotation?`, `elevationOffset?`, `width?`, `depth?`, `height?`                                                            | a piece of furniture or a sanitary fitting from a fixed catalogue of twelve kinds; `at` is the centre of its footprint; an omitted size is the kind's default; see [Furnishings](#furnishings) |
+| **Roof**                    | `name?`, `planes`                                                                                                                       | a roof of one or more planes over its storey; ridges and hips are where planes share an outline edge                                                                                           |
+| **Roof plane**              | `outline`, `eaves`, `eavesHeight`, `pitch`, `thickness`                                                                                 | one flat, sloping surface; its underside is at `eavesHeight` along the `eaves` line and rises at `pitch` to the line's left; `thickness` is square to the slope                                |
+| **Dormer**                  | `roofPlaneId`, `offsetAlongEaves`, `offsetUpSlope`, `width`, `depth`, `frontHeight`, `wallThickness`, `roofThickness`, `roof`, `window` | a projecting dormer on a roof plane, with a shed or gabled roof and a centred window; see [Dormers](#dormers)                                                                                  |
+| **Door / window component** | `id`, `name`                                                                                                                            | a design (not a size) shared by openings, in the building's `components: { doors, windows }`; written to IFC as `IfcDoorType` / `IfcWindowType`                                                |
 
 - Outlines are open polygons: at least three distinct points, no repeated adjacent points, the
   first point is not repeated at the end, the area is non-zero and the outline does not cross
@@ -459,7 +460,7 @@ its storey: the main roof on the **Roof** notch above the top floor, an outrigge
 the floor above it is shown. Snapshots open on the Roof notch, so they show the roof. The IFC is an `IfcRoof` aggregating one
 `IfcSlab` `ROOF` per plane. `models/elmstead/attic/roof.ts` is a worked gable.
 
-Not modelled yet: dormers and other openings in a roof, curved roofs, and eaves, fascia, gutter
+Not modelled yet: roof openings other than roof windows and dormers, curved roofs, and eaves, fascia, gutter
 and tile detail.
 
 ### Roof windows
@@ -490,6 +491,64 @@ to the downhill edge can fit the underside and still leave the top. Two roof win
 may not overlap. In the IFC the window cuts its plane square to the slope and fills the cut with an
 `IfcWindow` `SKYLIGHT`, its frame flush with the roof's top surface. Plans don't draw it, and the
 viewer shows it with its roof. Roof windows are not constraint points yet.
+
+### Dormers
+
+A dormer is a projecting structure on a sloping roof plane: a front wall standing on the storey
+floor with a window, two cheeks, and its own shed or gabled roof. Its roof meets the host roof at
+the back, so the dormer runs into the roof and its rear is open to the attic; there is no back wall. It lives in the
+storey's `dormers` and names its host plane by `roofPlaneId`, a plane of a roof on the same storey.
+Its place and size are measured **on the slope**, in the plane's frame:
+
+- `offsetAlongEaves` and `offsetUpSlope`: from the eaves line's `start`, along the eaves and up the
+  slope to the front wall's outer face **on the plane's top surface**;
+- `width` across the eaves (the outside width) and `depth` up the slope, from the front face to the
+  back face;
+- `frontHeight`: the front eave above the host roof's top surface at the front face;
+- `wallThickness`: the front, back and cheek walls' horizontal plan thickness;
+- `roofThickness`: the dormer roof's thickness, square to its slope;
+- `roof`: `{ kind: "shed" | "gabled", pitch }`;
+- `window`: a centred window with `width`, `height`, `sillHeight` (above the host roof's top surface
+  at the front face) and an optional `componentId`.
+
+The front wall runs from the storey floor to its eave; the cheeks stand on the host roof and taper
+out where the dormer meets it at the back. All parts are derived (`src/shared/geometry/dormer.ts`);
+their ids extend the dormer's (`#front`, `#cheek-start`, `#cheek-end`, `#roof`, `#window`). The
+host plane gets a `width` × `depth` opening with no filling, ending where the dormer roof meets the
+host roof at the back.
+
+```ts
+const casement = windowComponent("window-type-casement", "Casement", { frame: { width: mm(60) } });
+const rear = dormer(
+  "dormer-rear",
+  rearPlane,
+  { alongEaves: mm(1200), upSlope: mm(1000) },
+  {
+    width: mm(1500),
+    depth: mm(1980), // its gable eave meets a 45° host roof at the back
+    frontHeight: mm(1400),
+    wallThickness: mm(100),
+    roofThickness: mm(150),
+  },
+  { kind: "shed", pitch: deg(15) },
+  {
+    width: mm(900),
+    height: mm(1000),
+    sillHeight: mm(300),
+    component: casement,
+  },
+);
+```
+
+The checks want the opening inside its plane at both faces, the dormer roof's lowest back edge to
+meet the host roof, the window inside the front wall's part above the host roof with room for glass,
+and no overlap with other dormers or roof windows on the plane. `depth` is not free: a gabled
+dormer meets the roof when `depth ≈ frontHeight / sin(hostPitch)`, and a shed dormer when
+`depth ≈ frontHeight / (sin(hostPitch) − cos(hostPitch)·tan(dormerPitch))`. In the IFC a dormer is an `IfcBuildingElementProxy` aggregating
+three `IfcWall`s, an `IfcSlab` `ROOF` and an `IfcWindow` `WINDOW`; every part carries the dormer's
+`Tag`. A plan draws each dormer as an indication — its opening in the host roof, its front wall and
+its window — so an attic plan shows where its dormers are. The viewer shows the dormer's walls and
+window with the attic storey and its roof with the roof. Not constraint points yet.
 
 ## External works
 
@@ -588,29 +647,30 @@ extension's walls in `extension.ts`.
 All of these are in `src/backend/model/helpers.ts` and exported from `src/backend/model/index.ts`. They only
 build plain values, so a model can always write the JSON shape out directly instead.
 
-| Helper                                                                                                 | What it does                                                                                                   |
-| ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
-| `defineBuilding(b)`                                                                                    | fills in `schemaVersion` and type-checks the whole model                                                       |
-| `pt(x, y)`                                                                                             | a plan point                                                                                                   |
-| `wall(id, start, end, { thickness, height, justification?, name? })`                                   | a wall, `centre`-justified by default                                                                          |
-| `rectWalls(prefix, origin, width, depth, { thickness, height })`                                       | four external walls `<prefix>-south/east/north/west` whose outer faces form the rectangle                      |
-| `face(wall, "north" \| "south" \| "east" \| "west")`                                                   | the coordinate of one face of an axis-aligned wall                                                             |
-| `rectRoom(id, name, { west, east, south, north })`                                                     | a rectangular room outline                                                                                     |
-| `centredOn(wall, at, width)`                                                                           | the `offsetAlongWall` that centres an opening of `width` on plan coordinate `at`                               |
-| `doorComponent(id, name, { frame? })`, `windowComponent(id, name, { frame?, glazing? })`               | a door or window design for `components`                                                                       |
-| `door(id, wall, offset, component?, { width, height }, swing?)`                                        | a door, with `sillHeight` 0, linked to the component if given one                                              |
-| `doorway(id, wall, offset, { width, height })`                                                         | a plain doorway: no leaf, frame or swing                                                                       |
-| `window(id, wall, offset, component?, { width, height, sillHeight }, reveal?)`                         | a window, linked to the component if given one, with splayed jambs if given a reveal                           |
-| `faceCrossing(wall, "left" \| "right", "x" \| "y", at)`                                                | where a face of a wall at any angle crosses the line x = `at` or y = `at`: room corners against diagonal walls |
-| `stairFlight(id, start, end, { width, risers })`                                                       | a straight flight of steps, for `stair()`                                                                      |
-| `stairLanding(id, outline, { thickness })`                                                             | a flat platform between flights, for `stair()`                                                                 |
-| `stairWinder(id, outline, { pivot, entry, risers })`                                                   | a fan of winder treads turning about `pivot`, for `stair()`; recorded as given, the checks test the points     |
-| `stair(id, toStorey, segments)`                                                                        | a stair to `toStorey`, recording its id as `toStoreyId`; segments run bottom to top                            |
-| `furnishing(id, kind, at, { name?, rotation?, elevationOffset?, width?, depth?, height? })`            | a furnishing centred on `at`; options are recorded as given and an omitted size is the kind's default          |
-| `railing(id, start, end, { height, startBase?, endBase? })`                                            | a straight guard or handrail; bases are recorded as given and an omitted base means 0                          |
-| `roofPlane(id, outline, { eaves, eavesHeight, pitch, thickness })`                                     | one sloping plane of a roof; its underside is the datum, rising to the eaves line's left; computes no heights  |
-| `roof(id, planes, { name? })`                                                                          | a roof of one or more planes                                                                                   |
-| `roofWindow(id, plane, { alongEaves, upSlope }, component \| undefined, { width, height }, { name? })` | a roof window in `plane`, placed and sized on the slope; computes no heights                                   |
+| Helper                                                                                                                             | What it does                                                                                                   |
+| ---------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `defineBuilding(b)`                                                                                                                | fills in `schemaVersion` and type-checks the whole model                                                       |
+| `pt(x, y)`                                                                                                                         | a plan point                                                                                                   |
+| `wall(id, start, end, { thickness, height, justification?, name? })`                                                               | a wall, `centre`-justified by default                                                                          |
+| `rectWalls(prefix, origin, width, depth, { thickness, height })`                                                                   | four external walls `<prefix>-south/east/north/west` whose outer faces form the rectangle                      |
+| `face(wall, "north" \| "south" \| "east" \| "west")`                                                                               | the coordinate of one face of an axis-aligned wall                                                             |
+| `rectRoom(id, name, { west, east, south, north })`                                                                                 | a rectangular room outline                                                                                     |
+| `centredOn(wall, at, width)`                                                                                                       | the `offsetAlongWall` that centres an opening of `width` on plan coordinate `at`                               |
+| `doorComponent(id, name, { frame? })`, `windowComponent(id, name, { frame?, glazing? })`                                           | a door or window design for `components`                                                                       |
+| `door(id, wall, offset, component?, { width, height }, swing?)`                                                                    | a door, with `sillHeight` 0, linked to the component if given one                                              |
+| `doorway(id, wall, offset, { width, height })`                                                                                     | a plain doorway: no leaf, frame or swing                                                                       |
+| `window(id, wall, offset, component?, { width, height, sillHeight }, reveal?)`                                                     | a window, linked to the component if given one, with splayed jambs if given a reveal                           |
+| `faceCrossing(wall, "left" \| "right", "x" \| "y", at)`                                                                            | where a face of a wall at any angle crosses the line x = `at` or y = `at`: room corners against diagonal walls |
+| `stairFlight(id, start, end, { width, risers })`                                                                                   | a straight flight of steps, for `stair()`                                                                      |
+| `stairLanding(id, outline, { thickness })`                                                                                         | a flat platform between flights, for `stair()`                                                                 |
+| `stairWinder(id, outline, { pivot, entry, risers })`                                                                               | a fan of winder treads turning about `pivot`, for `stair()`; recorded as given, the checks test the points     |
+| `stair(id, toStorey, segments)`                                                                                                    | a stair to `toStorey`, recording its id as `toStoreyId`; segments run bottom to top                            |
+| `furnishing(id, kind, at, { name?, rotation?, elevationOffset?, width?, depth?, height? })`                                        | a furnishing centred on `at`; options are recorded as given and an omitted size is the kind's default          |
+| `railing(id, start, end, { height, startBase?, endBase? })`                                                                        | a straight guard or handrail; bases are recorded as given and an omitted base means 0                          |
+| `roofPlane(id, outline, { eaves, eavesHeight, pitch, thickness })`                                                                 | one sloping plane of a roof; its underside is the datum, rising to the eaves line's left; computes no heights  |
+| `roof(id, planes, { name? })`                                                                                                      | a roof of one or more planes                                                                                   |
+| `roofWindow(id, plane, { alongEaves, upSlope }, component \| undefined, { width, height }, { name? })`                             | a roof window in `plane`, placed and sized on the slope; computes no heights                                   |
+| `dormer(id, plane, { alongEaves, upSlope }, { width, depth, frontHeight, wallThickness, roofThickness }, roof, window, { name? })` | a dormer on `plane`, placed and sized on the slope; computes no heights or parts                               |
 
 ### Make dimensions follow each other
 
@@ -954,7 +1014,7 @@ proposed one before applying `revise` for the rest.
 ## Things the schema does not have yet
 
 Room heights (rooms are 2D outlines in IFC), wall types (external or internal),
-dormers, curved walls, spiral stairs, winders anywhere but at the start of a stair, and furnishings
+curved walls, spiral stairs, winders anywhere but at the start of a stair, and furnishings
 beyond the twelve kinds (kitchen units, wardrobes, appliances, round tables). Don't approximate these with the existing types. Propose a
 schema change instead (see [Development](development.md#adding-a-new-element-type), and the
 [add-support-for-new-element-types](../.agents/skills/add-support-for-new-element-types/SKILL.md) skill).
