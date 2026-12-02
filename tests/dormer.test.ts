@@ -81,15 +81,15 @@ describe("dormer geometry", () => {
     });
   });
 
-  it("builds a shed front wall as a rectangle and a gabled one with its gable", () => {
+  it("builds a shed front wall from the floor and a gabled one with its gable", () => {
     const wall = dormerFrontWall(shed, plane);
     expect(wall.origin.z).toBeCloseTo(h0, 6);
     expect(wall.x).toEqual({ x: 0, y: 1, z: 0 });
     expect(wall.y).toEqual({ x: 0, y: 0, z: 1 });
     expect(wall.z).toEqual({ x: 1, y: 0, z: 0 });
     expect(wall.outline).toEqual([
-      { x: 0, y: 0 },
-      { x: 1500, y: 0 },
+      { x: 0, y: -h0 },
+      { x: 1500, y: -h0 },
       { x: 1500, y: 1000 },
       { x: 0, y: 1000 },
     ]);
@@ -97,8 +97,8 @@ describe("dormer geometry", () => {
 
     const gable = dormerFrontWall(gabled, plane);
     expect(gable.outline).toEqual([
-      { x: 0, y: 0 },
-      { x: 1500, y: 0 },
+      { x: 0, y: -h0 },
+      { x: 1500, y: -h0 },
       { x: 1500, y: 1000 },
       { x: 750, y: 1000 + 750 * Math.tan(q40) },
       { x: 0, y: 1000 },
@@ -179,7 +179,7 @@ describe("dormer geometry", () => {
 
   it("computes each part's volume and their sum", () => {
     const parts = dormerPartVolumes(shed, plane);
-    const frontArea = 1500 * 1000 - 900 * 1000;
+    const frontArea = 1500 * hEave - 900 * 1000;
     const backArea = 1500 * (hBack - hHostBack);
     const cheekArea =
       ((S - 200) * (1000 + 100 * (Math.tan(q15) - Math.tan(p)) + 1000 + (S - 100) * (Math.tan(q15) - Math.tan(p)))) / 2;

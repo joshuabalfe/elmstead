@@ -140,8 +140,9 @@ height, outline or derived part.
 ### Requirement: Dormer window
 
 A dormer's `window` SHALL have a positive `width` and `height` and a non-negative `sillHeight`,
-measured from the front wall's base, and MAY name a window `componentId`. It SHALL be centred
-across the front wall. It SHALL NOT carry an `offsetAlongWall`, `wallId`, `reveal` or `swing`.
+measured above the host plane's top surface at the front face, and MAY name a window `componentId`.
+It SHALL be centred across the front wall. It SHALL NOT carry an `offsetAlongWall`, `wallId`,
+`reveal` or `swing`.
 
 #### Scenario: Component and sill
 
@@ -170,9 +171,10 @@ wall, two cheeks, back wall, dormer roof and window SHALL be derived, never stor
 
 - **WHEN** a dormer with `offsetUpSlope` 1000 and `depth` 1500 sits on a 200 mm plane with
   `eavesHeight` 2500 and a 45° pitch
-- **THEN** its front wall's base is 2500 + 1000 × sin 45° + 200 × cos 45° ≈ 3348 mm above the
-  floor, its back wall's outer face is 2500 mm up the slope, and its opening runs from 1000 to
-  2500 mm up the slope
+- **THEN** its front wall's outer face stands 2500 + 1000 × sin 45° + 200 × cos 45° ≈ 3348 mm
+  above the floor, where its eave datum is; the wall itself runs down to the floor, its back
+  wall's outer face is 2500 mm up the slope, and its opening runs from 1000 to 2500 mm up the
+  slope
 
 #### Scenario: Derived part ids
 

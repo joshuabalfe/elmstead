@@ -26,7 +26,7 @@ describe("storey selection", () => {
     expect(await page.textContent("#status")).toContain('no storey "storey-nope"');
   }, 120_000);
 
-  it("shows an attic storey's dormers on its plan floor, as another floor shows its windows", async () => {
+  it("draws an attic storey's dormers when that floor is chosen", async () => {
     const m = await model("models/examples/example-cottage");
     await publish("test-attic-dormers", m);
     const none = structuredClone(m);

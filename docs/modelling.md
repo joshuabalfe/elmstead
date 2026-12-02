@@ -494,8 +494,9 @@ viewer shows it with its roof. Roof windows are not constraint points yet.
 
 ### Dormers
 
-A dormer is a projecting structure on a sloping roof plane: a vertical front wall with a window, two
-cheeks, a back wall standing on the host roof, and its own shed or gabled roof. It lives in the
+A dormer is a projecting structure on a sloping roof plane: a front wall standing on the storey
+floor with a window, two cheeks, a back wall standing on the host roof, and its own shed or gabled
+roof. It lives in the
 storey's `dormers` and names its host plane by `roofPlaneId`, a plane of a roof on the same storey.
 Its place and size are measured **on the slope**, in the plane's frame:
 
@@ -507,13 +508,14 @@ Its place and size are measured **on the slope**, in the plane's frame:
 - `wallThickness`: the front, back and cheek walls' horizontal plan thickness;
 - `roofThickness`: the dormer roof's thickness, square to its slope;
 - `roof`: `{ kind: "shed" | "gabled", pitch }`;
-- `window`: a centred window with `width`, `height`, `sillHeight` and an optional `componentId`.
+- `window`: a centred window with `width`, `height`, `sillHeight` (above the host roof's top surface
+  at the front face) and an optional `componentId`.
 
-The front wall, cheeks, back wall, roof and window are derived (`src/shared/geometry/dormer.ts`);
-their ids extend the dormer's (`#front`, `#cheek-start`, `#cheek-end`, `#back`, `#roof`,
-`#window`). The host plane gets a `width` × `depth` opening with no filling; the back wall stands on
-the host roof at that opening's back edge, so the dormer roof never leaves the host roof and the
-cheeks cannot invert.
+The front wall runs from the storey floor to its eave; the cheeks and back wall stand on the host
+roof. All parts are derived (`src/shared/geometry/dormer.ts`); their ids extend the dormer's
+(`#front`, `#cheek-start`, `#cheek-end`, `#back`, `#roof`, `#window`). The host plane gets a
+`width` × `depth` opening with no filling; the back wall stands on the host roof at that opening's
+back edge, so the dormer roof never leaves the host roof and the cheeks cannot invert.
 
 ```ts
 const casement = windowComponent("window-type-casement", "Casement", { frame: { width: mm(60) } });
@@ -539,12 +541,13 @@ const rear = dormer(
 ```
 
 The checks want the opening inside its plane at both faces, the dormer roof's lowest back edge at or
-above the host roof, the window inside the front wall with room for glass, and no overlap with other
+above the host roof, the window inside the front wall's part above the host roof with room for glass,
+and no overlap with other
 dormers or roof windows on the plane. In the IFC a dormer is an `IfcBuildingElementProxy` aggregating
 four `IfcWall`s, an `IfcSlab` `ROOF` and an `IfcWindow` `WINDOW`; every part carries the dormer's
 `Tag`. A plan draws each dormer as an indication — its opening in the host roof, its front wall and
 its window — so an attic plan shows where its dormers are; the viewer shows the 3D dormer with its
-roof. Not constraint points yet.
+storey, even when the host roof is hidden. Not constraint points yet.
 
 ## External works
 

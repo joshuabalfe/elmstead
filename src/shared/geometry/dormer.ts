@@ -100,15 +100,17 @@ function uphill(plane: RoofPlane): Vec3 {
   return { x: f.y.x / len, y: f.y.y / len, z: 0 };
 }
 
-/** The front wall: a rectangle below the eave, with the gable triangle above it for a gabled roof. */
+/** The front wall: from the storey floor up to the eave, with the gable triangle for a gabled roof. */
 export function dormerFrontWall(d: Dormer, plane: RoofPlane): DormerSolid {
-  const { q } = dormerHeights(d, plane);
+  const { h0, q } = dormerHeights(d, plane);
   const along = planeFrame(plane).x;
   // From the end side towards the start side, so the profile's +Z is inward (up the slope).
   const x: Vec3 = opposite({ x: along.x, y: along.y, z: 0 });
-  const outline: Vec[] = [v2(0, 0), v2(d.width, 0), v2(d.width, d.frontHeight)];
-  if (d.roof.kind === "gabled") outline.push(v2(d.width / 2, d.frontHeight + (d.width / 2) * Math.tan(q)));
-  outline.push(v2(0, d.frontHeight));
+  // The front wall is a real wall on the attic floor; the roof's top surface is only its eaves datum.
+  const top = d.frontHeight; // local to the origin at h0
+  const outline: Vec[] = [v2(0, -h0), v2(d.width, -h0), v2(d.width, top)];
+  if (d.roof.kind === "gabled") outline.push(v2(d.width / 2, top + (d.width / 2) * Math.tan(q)));
+  outline.push(v2(0, top));
   return {
     id: `${d.id}#front`,
     origin: framePoint(plane, d.offsetAlongEaves + d.width, d.offsetUpSlope, plane.thickness),
@@ -245,8 +247,7 @@ export function dormerPartVolumes(
 ): { front: number; back: number; cheeks: [number, number]; roof: number; window: number } {
   const { hEave, hBack, hHostBack, planDepth, p, q } = dormerHeights(d, plane);
   const wt = d.wallThickness;
-  const frontArea =
-    d.width * d.frontHeight + (d.roof.kind === "gabled" ? (d.width * (d.width / 2) * Math.tan(q)) / 2 : 0);
+  const frontArea = d.width * hEave + (d.roof.kind === "gabled" ? (d.width * (d.width / 2) * Math.tan(q)) / 2 : 0);
   const openingArea = d.window.width * d.window.height;
   const front = (frontArea - openingArea) * wt;
   const backArea =

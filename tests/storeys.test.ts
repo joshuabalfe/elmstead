@@ -124,8 +124,16 @@ describe("drawnRoofs", () => {
 describe("roof units", () => {
   const model = {
     storeys: [
-      { id: "ground", elevation: 0, openings: [], roofs: [{ id: "roof-out", planes: [{ id: "roof-out-plane" }] }] },
-      { id: "first", elevation: 3000, openings: [] },
+      {
+        id: "ground",
+        elevation: 0,
+        walls: [],
+        openings: [],
+        slabs: [],
+        rooms: [],
+        roofs: [{ id: "roof-out", planes: [{ id: "roof-out-plane" }] }],
+      },
+      { id: "first", elevation: 3000, walls: [], openings: [], slabs: [], rooms: [] },
     ] as unknown as Storey[],
   };
   const upTo = (ids: string[]) => (id: string) => ids.includes(id);
@@ -164,7 +172,7 @@ describe("roof units", () => {
     expect(units.get("roof-window-a")).toBe("roof:ground");
   });
 
-  it("puts a dormer in its storey's roof unit", () => {
+  it("leaves a dormer with its storey, not the roof", () => {
     const plane = roofPlane(
       "roof-out-plane",
       [pt(mm(0), mm(0)), pt(mm(4000), mm(0)), pt(mm(4000), mm(6000)), pt(mm(0), mm(6000))],
@@ -194,10 +202,13 @@ describe("roof units", () => {
         s.id === "ground" ? { ...s, roofs: [{ id: "roof-out", planes: [plane] }], dormers: [d] } : s,
       ),
     } as unknown as { storeys: Storey[] };
-    expect(roofPartIds(withDormer).has("dormer-a")).toBe(true);
+    expect(roofPartIds(withDormer).has("dormer-a")).toBe(false);
     const units = unitIndex(withDormer, new Map([["dormer-a", "ground"]]));
-    expect(units.get("dormer-a")).toBe("roof:ground");
+    expect(units.get("dormer-a")).toBe("ground");
+    // The roof framing still includes a dormer when the roof is drawn, and the storey's own height
+    // includes it because it is shown with the storey.
     expect(roofTop(withDormer.storeys[0]!)).toBeCloseTo((dormerTop(d, plane) + 0) / 1000, 6);
+    expect(storeyTop(withDormer.storeys[0]!, new Map())).toBeCloseTo((dormerTop(d, plane) + 0) / 1000, 6);
   });
 
   it("shows a storey's roofs by the roof rule, and a storey by the selection", () => {

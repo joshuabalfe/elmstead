@@ -58,10 +58,10 @@ Roofs and roof windows are not drawn: they lie above the cut, so a storey's plan
 or without its roof. A dormer is the exception: the plan draws its opening in the host roof, its
 front wall and its window as an indication, so an attic plan shows where its dormers are. Furnishings,
 railings and stairs are drawn by `renderPlan` alone. `renderFloor` and `renderWallTops`, which the
-viewer composites into its plan-style overlay, draw no dormer; `renderDormers` draws the indication
-alone, and the viewer lays it over the storey's floor.
-and their drawing extent stays clear of outlying furnishings and railings, while the plan sheet's
-grows to hold them. For readability the viewer recolours the
+viewer composites into its plan-style overlay, draw none of them, and their drawing extent stays
+clear of outlying furnishings and railings, while the plan sheet's grows to hold them. `renderDormers`
+draws the plan indication for the sheet; the viewer draws the real dormer with its storey.
+For readability the viewer recolours the
 stair solids in every viewer mode including snapshots — cream / darker-cream tread bands and an
 edge outline. The base IFC stair colour stays classifier-safe; the recolour is presentation only.
 Railings keep their IFC slate colour, and furniture and sanitary fittings their own two colours
@@ -186,11 +186,11 @@ routes.
   whether or not it is drawn, so choosing the notch never moves the camera. The viewer opens on the
   topmost storey interactively and on the Roof notch in a snapshot without `?storeys=`; `?roof=0|1`
   overrides either. In Diff mode a roof's status colours its planes, and a removed roof's planes are
-  drawn as ghosts. Roof windows and dormers belong to their roof's unit (`roofPartIds`), so they show
-  and hide with it; they keep their window, wall and roof colours and carry their own Diff status. A
-  dormer's walls and roof get the plan style's usual wall and roof treatment, and its top counts
-  towards the roof framing. On the storey's own notch the dormer's 3D parts are hidden, but its
-  plan floor layer still shows its opening, front wall and window, as the plan does.
+  drawn as ghosts. Roof windows belong to their roof's unit (`roofPartIds`) and dormers to their
+  storey's, so each shows and hides with it. They keep their window, wall and roof colours and carry
+  their own Diff status. A dormer is drawn on the attic's own notch too, with its front wall standing
+  on the floor; its top counts towards both the storey's and the roof's framing. A dormer's walls
+  and roof get the plan style's usual wall and roof treatment.
 - Hover identification: the **Show IDs on Hover** switch or `?ids=1` (off by default, ignored in snapshots)
   shows a constraint-style haloed label at the hovered point with the model id and name of the
   element under it, drawn above everything like the measurement readout. `src/frontend/scene/identify.ts` maps each fragments item's `Tag`/`Name`/`LongName` to

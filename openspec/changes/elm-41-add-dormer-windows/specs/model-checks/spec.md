@@ -140,9 +140,9 @@ ERROR against the dormer.
 
 ### Requirement: A dormer window fits its front wall
 
-A dormer's window SHALL fit the front wall's inner rectangle: its `width` SHALL be no more than
-`width − 2 × wallThickness`, and `sillHeight + height` no more than `frontHeight`. A window that
-does not fit SHALL be an ERROR against the dormer, naming across or up.
+A dormer's window SHALL fit the part of the front wall above the host plane's top surface: its
+`width` SHALL be no more than `width − 2 × wallThickness`, and `sillHeight + height` no more than
+`frontHeight`. A window that does not fit SHALL be an ERROR against the dormer, naming across or up.
 
 #### Scenario: Too wide
 
