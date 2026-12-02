@@ -7,7 +7,15 @@
 import type { FragmentsModel } from "@thatopen/fragments";
 import * as THREE from "three";
 import type { Storey } from "../../shared/schema/schema.js";
-import { drawnRoofs, roofPartIds, roofTop, roofUnit, storeysLowestFirst, storeyTop } from "../lib/storeys.js";
+import {
+  drawnRoofs,
+  furnishingIds,
+  roofPartIds,
+  roofTop,
+  roofUnit,
+  storeysLowestFirst,
+  storeyTop,
+} from "../lib/storeys.js";
 import { FADE, type SceneContext } from "./context.js";
 import { LABEL_LIFT } from "./lifts.js";
 
@@ -89,11 +97,16 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
   ctx.renderer.three.clippingPlanes = sweepPlanes;
 
   /**
-   * Each storey's items, read once per loaded model so a sweep need not walk the model again, and its
-   * roof planes' and roof windows' items apart: a storey's roofs are drawn by their own rule (see `drawnRoofs`).
+   * Each storey's items, read once per loaded model so a sweep need not walk the model again, its
+   * roof planes' and roof windows' items apart (a storey's roofs are drawn by their own rule, see
+   * `drawnRoofs`), and its furnishings' items apart, which the **Furniture** switch hides.
    */
-  let itemCache: { modelId: string; byStorey: Map<string, number[]>; roofsByStorey: Map<string, number[]> } | null =
-    null;
+  let itemCache: {
+    modelId: string;
+    byStorey: Map<string, number[]>;
+    roofsByStorey: Map<string, number[]>;
+    furnishings: Set<number>;
+  } | null = null;
 
   /** The storeys last fully shown; null until the first model's storeys have been applied. */
   let settledStoreys: Set<string> | null = null;
@@ -151,12 +164,15 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
    * groups and the height the section plane must clear to show it.
    */
   async function unitsOf(model: FragmentsModel, ordered: Storey[]): Promise<Unit[]> {
-    const { byStorey, roofsByStorey } = await itemsOf(model);
+    const { byStorey, roofsByStorey, furnishings } = await itemsOf(model);
     const byId = new Map(ordered.map((s) => [s.id, s]));
+    // With furniture hidden, a storey's furnishings are not in its items, so no floor change can
+    // show them; `apply` hides them apart below.
+    const furniture = ctx.viewState().furniture;
     return [
       ...ordered.map((s) => ({
         id: s.id,
-        items: byStorey.get(s.id) ?? [],
+        items: (byStorey.get(s.id) ?? []).filter((id) => furniture || !furnishings.has(id)),
         groups: ctx.storeyLayers().get(s.id) ?? [],
         top: storeyTop(s, byId),
       })),
@@ -179,20 +195,23 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
     if (itemCache?.modelId === model.modelId) return itemCache;
     const byStorey = new Map<string, number[]>();
     const roofsByStorey = new Map<string, number[]>();
+    const furnishings = new Set<number>();
     const json = ctx.modelJson();
-    if (!json) return { byStorey, roofsByStorey };
+    if (!json) return { byStorey, roofsByStorey, furnishings };
     const owner = ctx.storeyIndex(json);
     const parts = roofPartIds(json);
+    const furnitureIds = furnishingIds(json);
     // Fragments' spatial tree does not surface every storey, so map items by their Tag (elements) or
     // Name (spaces, whose Tag the writer leaves empty) instead of walking it.
     for (const [localId, item] of await model.getItems()) {
       const key = (item.data.Tag?.value ?? item.data.Name?.value) as string | undefined;
+      if (key && furnitureIds.has(key)) furnishings.add(localId);
       const storey = key ? owner.get(key) : undefined;
       if (!storey) continue;
       const into = parts.has(key!) ? roofsByStorey : byStorey;
       into.set(storey, [...(into.get(storey) ?? []), localId]);
     }
-    itemCache = { modelId: model.modelId, byStorey, roofsByStorey };
+    itemCache = { modelId: model.modelId, byStorey, roofsByStorey, furnishings };
     return itemCache;
   }
 
@@ -378,7 +397,8 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
    * Show exactly the selected storeys through fragments: each item is visible when the storey its Tag
    * — or its Name, for spaces — belongs to is. Items that name no model element are left alone; they
    * carry no geometry. Storey layers follow the same selection, so labels, floors and constraints
-   * travel with their storey. A floor choice sweeps a section plane between the two floor levels,
+   * travel with their storey; with furniture hidden, the furnishings stay hidden whichever storey is
+   * shown. A floor choice sweeps a section plane between the two floor levels,
    * fading the storeys at Transparency's opacity when it is on; snapshots, Diff and reduced motion
    * apply the choice at once, as does a model's first application.
    */
@@ -392,6 +412,12 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
       await finish();
       for (const unit of await unitsOf(model, ordered))
         if (unit.items.length) await model.setVisible(unit.items, target.has(unit.id));
+      // Hidden furniture is left out of the units above, so it would keep its last visibility; hide
+      // it outright, whatever storey it is on.
+      if (!ctx.viewState().furniture) {
+        const { furnishings } = await itemsOf(model);
+        if (furnishings.size) await model.setVisible([...furnishings], false);
+      }
       for (const [id, groups] of ctx.storeyLayers()) for (const g of groups) g.visible = ctx.isShown(id);
       // Only the topmost shown storey keeps its annotations: a lower floor's plan lies under the
       // floor above it, and a wall raised to carry a roof can lift that plan clear of it.

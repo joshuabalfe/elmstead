@@ -19,14 +19,17 @@ import {
   diffParam,
   drawn,
   greenish,
+  model,
   open,
   page,
   picturesDuring,
   pixels,
+  publish,
   same,
   viewChange,
   useDiffMode,
 } from "./support/diff-mode-page.js";
+import { addTo, furnishing, mm, pt, revise } from "../src/backend/model/index.js";
 
 useDiffMode();
 
@@ -208,5 +211,31 @@ describe("Diff of a nested revision", () => {
     expect(count(await pixels(), greenish).n).toBe(0);
     // The tooltip names the base by diffBase, tested in revision-tree.test.ts, including Existing.
     expect(await page.getAttribute("label:has(#diff) .nav-switch-label", "title")).toContain("against extension");
+  }, 180_000);
+});
+
+describe("Furniture and Diff", () => {
+  it("leaves a hidden furnishing out of the outlines and ghosts", async () => {
+    const cottage = await model("models/examples/example-cottage");
+    const storey = cottage.storeys[0]!.id;
+    await publish(
+      "test-dm-furniture",
+      revise(cottage, [addTo(storey, { furnishings: [furnishing("chair-gone", "chair", pt(mm(1500), mm(1500)))] })]),
+    );
+    await publish(
+      "test-dm-furniture@rev",
+      revise(cottage, [addTo(storey, { furnishings: [furnishing("chair-added", "chair", pt(mm(3000), mm(1500)))] })]),
+    );
+    await open(`model=${encodeURIComponent("test-dm-furniture@rev")}&view=se&diff=1`);
+    expect(await page.evaluate(() => window.__elmsteadGhosts)).toEqual(["chair-gone"]);
+    expect((await page.evaluate(() => window.__elmsteadOutlines!)).added).toBeGreaterThan(0);
+    // Hidden furniture shows neither the added chair's outline nor the removed chair's ghost.
+    await viewChange(() => page.click("label:has(#furniture)"));
+    expect(await page.evaluate(() => window.__elmsteadGhosts)).toEqual([]);
+    expect((await page.evaluate(() => window.__elmsteadOutlines!)).added).toBe(0);
+    // Shown again, the Diff dressing comes back with it.
+    await viewChange(() => page.click("label:has(#furniture)"));
+    expect(await page.evaluate(() => window.__elmsteadGhosts)).toEqual(["chair-gone"]);
+    expect((await page.evaluate(() => window.__elmsteadOutlines!)).added).toBeGreaterThan(0);
   }, 180_000);
 });

@@ -213,8 +213,9 @@ routes.
   - Each furnishing's label (`furnishingLabel` in `src/shared/geometry/furnishing.ts`, the text the
     plan draws) is the same kind of billboard 10 mm above the furnishing's top (its storey's elevation plus
     `elevationOffset` plus height), so a raised shelf's label rides above the shelf. It has its own
-    **Show Furniture Labels** switch and `?furniture=0|1`, independent of **Show Labels**, so room
-    text and furniture text can be hidden separately. Like the room labels it is on by default, off in
+    **Furniture Labels** switch and `?furniture=0|1`, independent of **Room Labels**, so room
+    text and furniture text can be hidden separately; the switch is drawn as a child of
+    **Furniture** and disabled while furniture is hidden. Like the room labels it is on by default, off in
     snapshots (`?snapshot=1&furniture=1` asks for it) and drawn for the topmost shown storey only. It
     hides on the Roof notch and in first-person mode, like the room labels. A revision's Diff ghosts
     get none.
@@ -223,7 +224,7 @@ routes.
     screen. It projects a north-pointing line on the ground, so it is right in perspective views
     too, and it turns as the camera moves.
   - They come from the model JSON, not the IFC, because the IFC has no room dimensions.
-  - The **Show Labels** switch toggles the room labels, dimensions and compass. `?labels=0` or `?labels=1` in the URL sets it.
+  - The **Room Labels** switch toggles the room labels, dimensions and compass. `?labels=0` or `?labels=1` in the URL sets it.
   - They are on by default, but off in snapshots (`?snapshot=1`), so the 3D PNGs show only the IFC.
 - Constraint labels: when `build` has written `out/<name>.constraints.json`, each measured
   constraint is a red billboard at the midpoint of the span its measurement covers on its storey,
@@ -242,7 +243,7 @@ routes.
   - Measurements are viewer-only: they are cleared on a model change or when walk mode starts,
     survive camera and view changes, and are ignored in snapshots. Escape cancels a pending point;
     **Clear** removes all measurements.
-  - The measure layer is independent of **Show Labels** and **Show Constraints**; completed measurements
+  - The measure layer is independent of **Room Labels** and **Show Constraints**; completed measurements
     stay visible when measure mode is off.
 - The plan overlays (floors, wall tops and dimensions) are drawn as scene geometry, not as images
   of the plan (`src/frontend/scene/overlay.ts`). `renderFloor`, `renderWallTops` and `renderPlanAnnotations`
@@ -350,6 +351,12 @@ routes.
   than wrapping, and from a custom set they step from its highest storey. Holding either key keeps
   stepping at the auto-repeat rate. They are ignored in first-person mode (where the arrows move the camera), in
   snapshots, with a modifier held, and while a text field, a select or a textarea has focus.
+- **Furniture** (`?furnishings=0|1`, on by default, snapshots included) hides every furnishing
+  — furniture and sanitary fittings alike — on every shown storey, without changing which storeys
+  are shown. Their labels hide with them, whatever **Furniture Labels** says; that switch keeps
+  its own state and takes effect again when furniture is shown. **Furniture Labels** is drawn
+  as its child, indented beneath it and disabled while furniture is hidden. Under Diff, a hidden furnishing gets
+  no outline or ghost either. The separate `?furniture=0|1` controls furnishing labels only.
 - `?storeys=a,b` shows only those storeys: everything the IFC contains or aggregates in the others is
   hidden, with their labels and floor planes. An id that names no storey is noted in the status line
   and ignored; omitting the parameter shows every storey. With one storey shown, the Top view is

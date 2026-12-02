@@ -98,7 +98,7 @@ When labels are on, the viewer SHALL read `out/<name>.building.json` and draw:
   instead of being hidden by them;
 - a compass pointing to true north.
 
-Labels SHALL be on by default and off in snapshots. The **Show Labels** switch or `?labels=0|1` SHALL
+Labels SHALL be on by default and off in snapshots. The **Room Labels** switch or `?labels=0|1` SHALL
 toggle them.
 
 #### Scenario: Snapshot labels
@@ -665,7 +665,7 @@ height as its label. Lines SHALL be drawn over the model and SHALL follow the co
 ### Requirement: Constraint visibility
 
 Constraint labels and lines SHALL follow the **Show Constraints** switch and `?constraints=0|1`,
-independently of the **Show Labels** switch and `?labels=0|1`. They SHALL be hidden by default,
+independently of the **Room Labels** switch and `?labels=0|1`. They SHALL be hidden by default,
 interactively and in rendered snapshots, and SHALL show only when the switch is on or
 `?constraints=1` is given. They SHALL follow the room labels' storey rule: only the topmost shown
 storey's constraints are drawn, and hiding their storey hides them.
@@ -1496,6 +1496,22 @@ status line SHALL say that removed elements need the base built.
 - **WHEN** the base model's IFC is rebuilt after "Existing" was shown
 - **THEN** turning Diff mode on for a revision fetches the rebuilt base IFC, and the ghosts follow it
 
+### Requirement: Hidden furniture in Diff
+
+While furniture is hidden, a revision's Diff SHALL NOT draw an outline or ghost for a furnishing,
+and SHALL still draw the Diff for every other element. Showing furniture SHALL restore the
+furnishing outlines and ghosts.
+
+#### Scenario: Diff with furniture hidden
+
+- **WHEN** a revision is shown with Diff on, furniture hidden and a furnishing added or changed
+- **THEN** the furnishing has no diff outline, while the revision's other changes still show theirs
+
+#### Scenario: Removed furnishing
+
+- **WHEN** a revision removes a furnishing and furniture is hidden
+- **THEN** the removed furnishing's ghost is hidden too
+
 ### Requirement: Transparency
 
 The viewer SHALL offer a **Transparency** switch, for any model, that draws elements see-through.
@@ -2078,6 +2094,41 @@ Hovering or picking a furnishing SHALL show its id, like any other element.
 - **WHEN** the pointer is over one part of a chair
 - **THEN** the label shows the chair's id, not a part name
 
+### Requirement: Furniture visibility switch
+
+The viewer SHALL provide a **Furniture** switch and `?furnishings=0|1` that hide or show every
+furnishing — furniture and sanitary fittings alike — on every shown storey. The switch SHALL be on
+by default, including in snapshots, and `?furnishings=0` SHALL start it off. The existing
+`?furniture=0|1` parameter SHALL continue to control furnishing labels only.
+
+#### Scenario: Default
+
+- **WHEN** the viewer is opened with no `furnishings` override
+- **THEN** every furnishing is drawn and the **Furniture** switch is on
+
+#### Scenario: Furniture off
+
+- **WHEN** the viewer is opened with `?furnishings=0`
+- **THEN** no furnishing geometry is drawn on any shown storey, while walls, floors, railings and
+  stairs are drawn as before
+
+#### Scenario: Switched off in the viewer
+
+- **WHEN** the user turns **Furniture** off and then on
+- **THEN** every furnishing on the shown storeys disappears and comes back, and no other element
+  changes
+
+#### Scenario: A storey change keeps furniture hidden
+
+- **WHEN** furniture is hidden and the user shows another storey
+- **THEN** that storey's furnishings are hidden too, and the storey's other elements follow the
+  storey selection as they normally do
+
+#### Scenario: Snapshot that asks for an unfurnished room
+
+- **WHEN** the viewer is opened with `?snapshot=1&furnishings=0`
+- **THEN** the snapshot has no furnishing geometry
+
 ### Requirement: Roof windows go with their roof
 
 A roof window SHALL belong to its roof's `roof:<storey>` unit, so it is drawn exactly when its roof
@@ -2204,8 +2255,8 @@ directly in every view and be drawn in front of walls and furniture instead of b
 
 ### Requirement: Furnishing labels have their own switch
 
-Furnishing labels SHALL be on and off with the **Show Furniture Labels** switch and
-`?furniture=0|1`, independently of the **Show Labels** switch and `?labels=0|1`, which control room
+Furnishing labels SHALL be on and off with the **Furniture Labels** switch and
+`?furniture=0|1`, independently of the **Room Labels** switch and `?labels=0|1`, which control room
 labels, dimensions and the compass and SHALL NOT change furnishing labels. Furnishing labels SHALL be
 on by default, and off in snapshots unless `?furniture=1` asks for them. They SHALL follow the room
 labels' storey rule: only the topmost shown storey's furnishing labels are drawn.
@@ -2213,7 +2264,7 @@ labels' storey rule: only the topmost shown storey's furnishing labels are drawn
 #### Scenario: Default
 
 - **WHEN** the viewer is opened with no `furniture` or `labels` override
-- **THEN** furnishing labels are drawn and the **Show Furniture Labels** switch is on
+- **THEN** furnishing labels are drawn and the **Furniture Labels** switch is on
 
 #### Scenario: Furniture labels off
 
@@ -2227,7 +2278,7 @@ labels' storey rule: only the topmost shown storey's furnishing labels are drawn
 
 #### Scenario: The switches are independent
 
-- **WHEN** the user turns **Show Furniture Labels** off, then back on, and turns **Show Labels** off
+- **WHEN** the user turns **Furniture Labels** off, then back on, and turns **Room Labels** off
 - **THEN** each switch changes only its own labels, and the other switch's state does not change
 
 #### Scenario: Snapshot
@@ -2244,6 +2295,48 @@ labels' storey rule: only the topmost shown storey's furnishing labels are drawn
 
 - **WHEN** more than one storey is shown and a lower storey has a furnishing
 - **THEN** that furnishing's label is not drawn
+
+### Requirement: Furniture labels follow the furniture switch
+
+When furniture is hidden, furnishing labels SHALL NOT be drawn, whatever the **Furniture Labels**
+switch and `?furniture=` say. Hiding furniture SHALL NOT change the **Furniture Labels** switch's own
+state, and showing furniture again SHALL restore the labels it asks for.
+
+#### Scenario: Furniture off with labels on
+
+- **WHEN** the viewer is opened with `?furnishings=0` and furnishing labels are on
+- **THEN** no furnishing label is drawn and the **Furniture Labels** switch still reads on
+
+#### Scenario: Furniture back on
+
+- **WHEN** furniture is hidden with furnishing labels on, and the user turns **Furniture** back on
+- **THEN** the furnishing labels are drawn again
+
+#### Scenario: Labels off independently
+
+- **WHEN** furniture is shown and the user turns **Furniture Labels** off
+- **THEN** the furnishing geometry is still drawn, as it is today
+
+### Requirement: Nested furniture-labels switch
+
+The **Furniture Labels** switch SHALL be drawn as a child of **Furniture**, indented
+beneath it, and SHALL be disabled while furniture is hidden. Its checked state SHALL be unchanged by
+the parent, so it still shows the choice that takes effect when furniture returns.
+
+#### Scenario: Child of the furniture switch
+
+- **WHEN** the viewer shows its controls
+- **THEN** **Furniture Labels** is drawn indented beneath **Furniture**
+
+#### Scenario: Disabled while furniture is hidden
+
+- **WHEN** the user turns **Furniture** off
+- **THEN** **Furniture Labels** is disabled and greyed out, and its checked state is unchanged
+
+#### Scenario: Enabled when furniture returns
+
+- **WHEN** the user turns **Furniture** back on after hiding it
+- **THEN** **Furniture Labels** is enabled again, showing the state it had before
 
 ### Requirement: Labels hide with their storey's roof
 
