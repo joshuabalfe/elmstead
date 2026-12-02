@@ -6,16 +6,18 @@
  */
 import type { FragmentsModel } from "@thatopen/fragments";
 import * as THREE from "three";
-import type { Storey } from "../../shared/schema/schema.js";
 import {
-  drawnRoofs,
-  furnishingIds,
-  roofPartIds,
-  roofTop,
-  roofUnit,
-  storeysLowestFirst,
-  storeyTop,
-} from "../lib/storeys.js";
+  assignItems,
+  easeFactor,
+  easeToward,
+  planTransitions,
+  sameSet,
+  shouldSweep,
+  sweepHeight,
+  sweepUnits,
+  targetUnits,
+} from "../lib/sweep.js";
+import { furnishingIds, roofPartIds } from "../lib/storeys.js";
 import { FADE, type SceneContext } from "./context.js";
 import { LABEL_LIFT } from "./lifts.js";
 
@@ -163,55 +165,39 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
    * outrigger's roof appearing as the floor above is chosen). Each unit has its items, its overlay
    * groups and the height the section plane must clear to show it.
    */
-  async function unitsOf(model: FragmentsModel, ordered: Storey[]): Promise<Unit[]> {
+  async function unitsOf(model: FragmentsModel): Promise<Unit[]> {
     const { byStorey, roofsByStorey, furnishings } = await itemsOf(model);
-    const byId = new Map(ordered.map((s) => [s.id, s]));
     // With furniture hidden, a storey's furnishings are not in its items, so no floor change can
     // show them; `apply` hides them apart below.
     const furniture = ctx.viewState().furniture;
-    return [
-      ...ordered.map((s) => ({
-        id: s.id,
-        items: (byStorey.get(s.id) ?? []).filter((id) => furniture || !furnishings.has(id)),
-        groups: ctx.storeyLayers().get(s.id) ?? [],
-        top: storeyTop(s, byId),
-      })),
-      ...ordered
-        .filter((s) => (s.roofs ?? []).length)
-        .map((s) => ({ id: roofUnit(s.id), items: roofsByStorey.get(s.id) ?? [], groups: [], top: roofTop(s) })),
-    ];
-  }
-
-  /** The units the selection shows: the shown storeys and the roofs drawn with them. */
-  function targetOf(ordered: Storey[]): Set<string> {
-    const json = ctx.modelJson()!;
-    return new Set([
-      ...ordered.filter((s) => ctx.isShown(s.id)).map((s) => s.id),
-      ...[...drawnRoofs(json, ctx.isShown, ctx.viewState().roof)].map(roofUnit),
-    ]);
+    return sweepUnits(ctx.modelJson()!).map((u) => ({
+      id: u.id,
+      items: u.roof
+        ? (roofsByStorey.get(u.storey) ?? [])
+        : (byStorey.get(u.storey) ?? []).filter((id) => furniture || !furnishings.has(id)),
+      groups: u.roof ? [] : (ctx.storeyLayers().get(u.storey) ?? []),
+      top: u.top,
+    }));
   }
 
   async function itemsOf(model: FragmentsModel) {
     if (itemCache?.modelId === model.modelId) return itemCache;
-    const byStorey = new Map<string, number[]>();
-    const roofsByStorey = new Map<string, number[]>();
-    const furnishings = new Set<number>();
     const json = ctx.modelJson();
-    if (!json) return { byStorey, roofsByStorey, furnishings };
-    const owner = ctx.storeyIndex(json);
-    const parts = roofPartIds(json);
-    const furnitureIds = furnishingIds(json);
+    if (!json)
+      return {
+        byStorey: new Map<string, number[]>(),
+        roofsByStorey: new Map<string, number[]>(),
+        furnishings: new Set<number>(),
+      };
     // Fragments' spatial tree does not surface every storey, so map items by their Tag (elements) or
     // Name (spaces, whose Tag the writer leaves empty) instead of walking it.
-    for (const [localId, item] of await model.getItems()) {
-      const key = (item.data.Tag?.value ?? item.data.Name?.value) as string | undefined;
-      if (key && furnitureIds.has(key)) furnishings.add(localId);
-      const storey = key ? owner.get(key) : undefined;
-      if (!storey) continue;
-      const into = parts.has(key!) ? roofsByStorey : byStorey;
-      into.set(storey, [...(into.get(storey) ?? []), localId]);
-    }
-    itemCache = { modelId: model.modelId, byStorey, roofsByStorey, furnishings };
+    const keyed = [...(await model.getItems())].map(
+      ([localId, item]) => [localId, (item.data.Tag?.value ?? item.data.Name?.value) as string | undefined] as const,
+    );
+    itemCache = {
+      modelId: model.modelId,
+      ...assignItems(keyed, ctx.storeyIndex(json), roofPartIds(json), furnishingIds(json)),
+    };
     return itemCache;
   }
 
@@ -309,16 +295,13 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
     let last = performance.now();
     const tick = (now: number) => {
       if (motion !== current) return;
-      const dt = Math.min(64, Math.max(0, now - last));
+      const k = easeFactor(now - last, STOREY_TAU_MS);
       last = now;
-      const k = 1 - Math.exp(-dt / STOREY_TAU_MS);
-      current.plane += (current.targetPlane - current.plane) * k;
-      if (Math.abs(current.targetPlane - current.plane) < 0.0005) current.plane = current.targetPlane;
+      current.plane = easeToward(current.plane, current.targetPlane, k, 0.0005);
       sweepPlane.constant = current.plane;
       let moving = current.plane !== current.targetPlane;
       for (const entry of current.entries.values()) {
-        entry.opacity += (entry.target - entry.opacity) * k;
-        if (Math.abs(entry.target - entry.opacity) < 0.01) entry.opacity = entry.target;
+        entry.opacity = easeToward(entry.opacity, entry.target, k, 0.01);
         if (entry.layers) applyLayerFade(entry.layers, entry.opacity / entry.rest);
         if (entry.items.length) void current.model.setOpacity(entry.items, entry.opacity);
         if (entry.opacity !== entry.target) moving = true;
@@ -335,42 +318,47 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
   }
 
   /** Point the running floor change at `target`, creating or flipping storeys and roofs as needed. */
-  function retarget(model: FragmentsModel, ordered: Storey[], target: Set<string>): Promise<void> {
+  function retarget(model: FragmentsModel, target: Set<string>): Promise<void> {
     chain = chain.then(async () => {
-      const units = await unitsOf(model, ordered);
-      const highest = (ids: Set<string>) => Math.max(0, ...units.filter((u) => ids.has(u.id)).map((u) => u.top));
+      const units = await unitsOf(model);
+      const highest = (ids: Set<string>) => sweepHeight(units, ids, SWEEP_MARGIN);
       const rest = storeyRestOpacity();
       if (!motion || motion.model !== model) {
         await finishNow();
         const shown = settledStoreys ?? new Set(units.map((u) => u.id));
-        const plane = highest(shown) + SWEEP_MARGIN;
+        const plane = highest(shown);
         sweepPlane.constant = plane;
         motion = {
           model,
           entries: new Map(),
           target,
           plane,
-          targetPlane: highest(target) + SWEEP_MARGIN,
+          targetPlane: highest(target),
           running: false,
           waiters: [],
         };
         window.__elmsteadStoreySweeps = (window.__elmsteadStoreySweeps ?? 0) + 1;
       } else {
         motion.target = target;
-        motion.targetPlane = highest(target) + SWEEP_MARGIN;
+        motion.targetPlane = highest(target);
       }
       const current = motion;
       const shown = settledStoreys ?? new Set(units.map((u) => u.id));
-      for (const unit of units) {
-        const entry = current.entries.get(unit.id);
-        const inTarget = target.has(unit.id);
-        if (entry) {
+      const unitsById = new Map(units.map((u) => [u.id, u]));
+      const plan = planTransitions(
+        units.map((u) => u.id),
+        new Set(current.entries.keys()),
+        shown,
+        target,
+      );
+      for (const { id, inTarget, moving } of plan) {
+        const unit = unitsById.get(id)!;
+        if (moving) {
+          const entry = current.entries.get(id)!;
           entry.target = inTarget ? entry.rest : 0;
           if (!inTarget && !entry.layers) entry.layers = beginLayerFade(entry.groups);
           continue;
         }
-        const wasShown = shown.has(unit.id);
-        if (inTarget === wasShown) continue;
         const { groups, items } = unit;
         const layers = beginLayerFade(groups);
         if (inTarget) {
@@ -381,10 +369,10 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
             await model.setOpacity(items, 0);
             await model.setVisible(items, true);
           }
-          current.entries.set(unit.id, { id: unit.id, items, groups, layers, opacity: 0, rest, target: rest });
+          current.entries.set(id, { id, items, groups, layers, opacity: 0, rest, target: rest });
         } else {
           applyLayerFade(layers, 1);
-          current.entries.set(unit.id, { id: unit.id, items, groups, layers, opacity: rest, rest, target: 0 });
+          current.entries.set(id, { id, items, groups, layers, opacity: rest, rest, target: 0 });
         }
       }
       ctx.updateAnnotationVisibility();
@@ -405,12 +393,16 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
   async function apply(model: FragmentsModel, animate = false) {
     const json = ctx.modelJson();
     if (!json) return;
-    const ordered = storeysLowestFirst(json);
-    const target = targetOf(ordered);
-    const sweepNow = animate && !ctx.snapshot && !ctx.viewState().diff && !ctx.prefersReducedMotion();
+    const target = targetUnits(json, ctx.isShown, ctx.viewState().roof);
+    const sweepNow = shouldSweep({
+      animate,
+      snapshot: ctx.snapshot,
+      diff: ctx.viewState().diff,
+      reducedMotion: ctx.prefersReducedMotion(),
+    });
     if (!sweepNow) {
       await finish();
-      for (const unit of await unitsOf(model, ordered))
+      for (const unit of await unitsOf(model))
         if (unit.items.length) await model.setVisible(unit.items, target.has(unit.id));
       // Hidden furniture is left out of the units above, so it would keep its last visibility; hide
       // it outright, whatever storey it is on.
@@ -427,16 +419,11 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
       ctx.publishChanges();
       return;
     }
-    if (
-      !motion &&
-      settledStoreys &&
-      target.size === settledStoreys.size &&
-      [...target].every((id) => settledStoreys!.has(id))
-    ) {
+    if (!motion && settledStoreys && sameSet(target, settledStoreys)) {
       ctx.publishChanges();
       return;
     }
-    await retarget(model, ordered, target);
+    await retarget(model, target);
     ctx.publishChanges();
     await motionSettled();
   }
