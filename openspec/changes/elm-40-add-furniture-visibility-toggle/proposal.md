@@ -19,7 +19,7 @@ keep the storey and hide only its furnishings.
   furniture is shown.
 - The **Furniture Labels** switch is drawn as a child of **Furniture**: indented beneath it
   and greyed out while furniture is hidden, still showing the choice it will apply when furniture
-  returns. The three switches are labelled **Labels**, **Furniture** and **Furniture Labels**, short
+  returns. The three switches are labelled **Room Labels**, **Furniture** and **Furniture Labels**, short
   enough to keep the indented child on one line.
 - Furniture stays hidden as the user changes storeys, and storey changes continue to hide and show
   the remaining elements as they do now.

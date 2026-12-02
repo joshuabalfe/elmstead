@@ -76,7 +76,7 @@ _Alternative:_ a true cascade, where turning furniture off unchecks labels — r
 showing furniture again would have to guess whether the user wanted labels back, and the label
 switch would lose the setting it exists to keep.
 
-The three visible names shorten to **Labels**, **Furniture** and **Furniture Labels**: the old
+The three visible names shorten to **Room Labels**, **Furniture** and **Furniture Labels**: the old
 "Show …" prefixes made the indented child overflow the bar once it was pushed right by the
 connector.
 

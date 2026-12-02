@@ -56,7 +56,7 @@ export interface Labels {
   planLayers(): THREE.Group;
   constraintLineMaterial(): LineMaterial;
   labelsVisible(): boolean;
-  /** Whether the furnishing labels' own switch is on; **Labels** does not change it. */
+  /** Whether the furnishing labels' own switch is on; **Room Labels** does not change it. */
   furnishingLabelsVisible(): boolean;
   constraintsVisible(): boolean;
   setLabelsVisible(on: boolean): void;

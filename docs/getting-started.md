@@ -96,7 +96,7 @@ aligned to the model's front, with Top in the middle, and N/W/E/S isometric view
 Top view. The Top view is drawn true north up, like the plans, and the N/W/E/S buttons are
 isometric views from those true directions. It shows the plan's room labels and
 dimensions at ceiling height, the model's measured constraints as red labels and dotted spans, and
-a compass pointing to true north, and each furnishing's name and size. The **Labels** switch hides
+a compass pointing to true north, and each furnishing's name and size. The **Room Labels** switch hides
 the room text, the **Furniture Labels** switch hides the furnishing labels alone, and the
 **Show Constraints** switch shows or hides the red constraints, which start hidden. A model with a roof
 has a **Roof** notch above its top floor on the Levels slider (Arrow Up from the top floor), which

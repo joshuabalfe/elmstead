@@ -30,7 +30,7 @@
 
 - [x] 6.1 Add a `nested` variant to `ToolSwitch` and draw **Furniture Labels** indented under **Furniture** with a connector in `Toolbar.tsx` and `styles.css`, verified by the switch appearing indented in a viewer screenshot.
 - [x] 6.2 Disable the child while furniture is hidden without changing its checked state, and re-enable it when furniture returns, verified by `tests/viewer-labels.test.ts` asserting the disabled flag and `isChecked` across a toggle.
-- [x] 6.3 Shorten the three switch labels to **Labels**, **Furniture** and **Furniture Labels**, and use those names in the docs and delta spec, verified by the labels fitting on one line in the viewer screenshot.
+- [x] 6.3 Shorten the three switch labels to **Room Labels**, **Furniture** and **Furniture Labels**, and use those names in the docs and delta spec, verified by the labels fitting on one line in the viewer screenshot.
 - [x] 6.4 Update `docs/rendering.md`, then run `npm test`, `npm run typecheck` and `npm run format` and confirm all pass.
 
 ## 7. Ready after first-person mode starts

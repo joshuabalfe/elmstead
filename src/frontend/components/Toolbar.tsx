@@ -278,7 +278,7 @@ export function Toolbar({ state, engine }: { state: ViewerState; engine: ViewerA
         <ToolSwitch
           id="labels"
           icon="tag"
-          label="Labels"
+          label="Room Labels"
           title="Room labels and dimensions"
           checked={state.labels}
           innerLabel="Off"

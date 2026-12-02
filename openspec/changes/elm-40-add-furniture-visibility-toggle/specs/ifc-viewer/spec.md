@@ -107,7 +107,7 @@ When labels are on, the viewer SHALL read `out/<name>.building.json` and draw:
   instead of being hidden by them;
 - a compass pointing to true north.
 
-Labels SHALL be on by default and off in snapshots. The **Labels** switch or `?labels=0|1` SHALL
+Labels SHALL be on by default and off in snapshots. The **Room Labels** switch or `?labels=0|1` SHALL
 toggle them.
 
 #### Scenario: Snapshot labels
@@ -133,7 +133,7 @@ toggle them.
 ### Requirement: Constraint visibility
 
 Constraint labels and lines SHALL follow the **Show Constraints** switch and `?constraints=0|1`,
-independently of the **Labels** switch and `?labels=0|1`. They SHALL be hidden by default,
+independently of the **Room Labels** switch and `?labels=0|1`. They SHALL be hidden by default,
 interactively and in rendered snapshots, and SHALL show only when the switch is on or
 `?constraints=1` is given. They SHALL follow the room labels' storey rule: only the topmost shown
 storey's constraints are drawn, and hiding their storey hides them.
@@ -171,7 +171,7 @@ storey's constraints are drawn, and hiding their storey hides them.
 ### Requirement: Furnishing labels have their own switch
 
 Furnishing labels SHALL be on and off with the **Furniture Labels** switch and
-`?furniture=0|1`, independently of the **Labels** switch and `?labels=0|1`, which control room
+`?furniture=0|1`, independently of the **Room Labels** switch and `?labels=0|1`, which control room
 labels, dimensions and the compass and SHALL NOT change furnishing labels. Furnishing labels SHALL be
 on by default, and off in snapshots unless `?furniture=1` asks for them. They SHALL follow the room
 labels' storey rule: only the topmost shown storey's furnishing labels are drawn.
@@ -193,7 +193,7 @@ labels' storey rule: only the topmost shown storey's furnishing labels are drawn
 
 #### Scenario: The switches are independent
 
-- **WHEN** the user turns **Furniture Labels** off, then back on, and turns **Labels** off
+- **WHEN** the user turns **Furniture Labels** off, then back on, and turns **Room Labels** off
 - **THEN** each switch changes only its own labels, and the other switch's state does not change
 
 #### Scenario: Snapshot
