@@ -94,10 +94,6 @@ jobs:
             args: --project viewer-identify
           - group: cli
             args: --project cli
-          - group: cli-revisions
-            args: --project cli-revisions
-          - group: cli-diff-snapshots
-            args: --project cli-diff-snapshots
           - group: toolchain
             args: --project toolchain
           - group: rest

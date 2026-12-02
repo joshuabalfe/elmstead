@@ -1,0 +1,210 @@
+import { existsSync, mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { formatIssue, hasErrors, type Issue } from "../checks/issue.js";
+import { checkModel } from "../checks/model.js";
+import { checkConstraints } from "../constraints/check.js";
+import type { ResolvedConstraint } from "../../shared/constraints/types.js";
+import { diffModels, type ModelDiff } from "../../shared/diff/index.js";
+import { loadConstraints, type LoadedConstraints } from "../constraints/load.js";
+import { writeIfc } from "../ifc/writer.js";
+import { roundTripChecks } from "../ifc/roundtrip.js";
+import { validateIfc } from "../ifc/validate.js";
+import { writeFileAtomic } from "../io.js";
+import { render3d, renderAll } from "../render/index.js";
+import type { BuildingModel } from "../../shared/schema/schema.js";
+import { formatJson } from "./json-format.js";
+import { loadModel, type LoadedModel } from "./load.js";
+
+/** Where a run writes and reports. `log` takes stdout lines, `error` stderr lines. */
+export interface CliIo {
+  out: string;
+  log: (line: string) => void;
+  error: (line: string) => void;
+}
+
+/** The two slow steps of a run, so a test can leave out the IfcOpenShell check and the browser. */
+export interface CliDeps {
+  /** Geometry round-trip and IfcOpenShell validation of an IFC already written to disk; returns its issues. */
+  verifyIfc: (model: BuildingModel, ifc: Uint8Array, ifcPath: string, log: CliIo["log"]) => Promise<Issue[]>;
+  render3d: typeof render3d;
+}
+
+const USAGE = `usage: elmstead <build|render|check|all> <models/name.ts | models/name/> [--ids] [--no-3d]`;
+const COMMANDS = new Set(["build", "render", "check", "all"]);
+
+function print(issues: readonly Issue[], log: CliIo["log"]) {
+  for (const i of issues) log(formatIssue(i));
+}
+
+const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+
+/** The real check: web-ifc's geometry round-trip and IfcOpenShell's validator, each reported on a line. */
+export async function verifyIfc(
+  model: BuildingModel,
+  ifc: Uint8Array,
+  ifcPath: string,
+  log: CliIo["log"],
+): Promise<Issue[]> {
+  // Independent checks run together; issues and lines keep the round-trip-first order.
+  const [rt, v] = await Promise.all([roundTripChecks(model, ifc), validateIfc(ifcPath)]);
+  log(
+    `geom    ${ifcPath}: ${rt.length ? `${rt.length} problems` : "every element meshes in web-ifc; opening cuts verified by volume"}`,
+  );
+  log(`valid   ${ifcPath}: ${v.errors} errors, ${v.warnings} warnings (ifcopenshell.validate)`);
+  return [...rt, ...v.issues];
+}
+
+const REAL: CliDeps = { verifyIfc, render3d };
+
+/**
+ * The model checks, then the model's constraints when it has them, printing how many were met.
+ * Returns whether neither reported an ERROR, and the constraints' resolved geometry.
+ */
+function runChecks(
+  loaded: LoadedModel,
+  constraints: LoadedConstraints | undefined,
+  issues: Issue[],
+  log: CliIo["log"],
+): { ok: boolean; resolved: ResolvedConstraint[] } {
+  const checked = checkModel(loaded.model);
+  let resolved: ResolvedConstraint[] = [];
+  if (constraints) {
+    const report = checkConstraints(loaded.model, constraints.groups);
+    const own = constraints.revision?.ownPath;
+    // A revision checked against its base's constraints says where it can take a broken one back.
+    const inherited = own !== undefined && own !== constraints.path;
+    checked.push(
+      ...(inherited
+        ? report.issues.map((i) => ({ ...i, message: `${i.message}; the revision can remove or replace it in ${own}` }))
+        : report.issues),
+    );
+    resolved = report.resolved;
+    const edits = constraints.revision?.edits;
+    const tally = edits ? ` (${edits.removed} removed, ${edits.replaced} replaced, ${edits.added} added)` : "";
+    log(`constr  ${constraints.path}: ${report.met} of ${report.total} met${tally}`);
+  }
+  issues.push(...checked);
+  return { ok: !hasErrors(checked), resolved };
+}
+
+/** A revision's diff against its base, printed as one line; undefined for a base model. */
+function printDiff(loaded: LoadedModel, log: CliIo["log"]): ModelDiff | undefined {
+  if (!loaded.base) return undefined;
+  const d = diffModels(loaded.base.model, loaded.model);
+  log(`diff    ${loaded.name}: ${d.added.length} added, ${d.changed.length} changed, ${d.removed.length} removed`);
+  return d;
+}
+
+/** Returns true when the build wrote its files without an ERROR. */
+async function runBuild(
+  loaded: LoadedModel,
+  constraints: LoadedConstraints | undefined,
+  { out, log }: CliIo,
+  deps: CliDeps,
+  issues: Issue[],
+): Promise<boolean> {
+  const checked = runChecks(loaded, constraints, issues, log);
+  const diff = printDiff(loaded, log); // informational: a revision adding and removing things is the point
+  if (!checked.ok) return false; // nothing written: fix the model first
+  // Build every artefact in memory first, so a writer failure cannot leave new JSON beside an old IFC.
+  const json = formatJson(loaded.model);
+  const resolvedJson = constraints ? formatJson(checked.resolved) : undefined;
+  const base = loaded.base?.name;
+  const diffJson = diff && base ? formatJson({ base, revision: loaded.name, ...diff }) : undefined;
+  const ifc = await writeIfc(loaded.model, { fileName: `${loaded.name}.ifc` });
+  mkdirSync(out, { recursive: true });
+  const jsonPath = join(out, `${loaded.name}.building.json`);
+  const ifcPath = join(out, `${loaded.name}.ifc`);
+  const resolvedPath = join(out, `${loaded.name}.constraints.json`);
+  const diffPath = join(out, `${loaded.name}.diff.json`);
+  writeFileAtomic(jsonPath, json);
+  writeFileAtomic(ifcPath, ifc);
+  if (resolvedJson !== undefined) writeFileAtomic(resolvedPath, resolvedJson);
+  if (diffJson !== undefined) writeFileAtomic(diffPath, diffJson);
+  log(`json    ${jsonPath}`);
+  log(`ifc     ${ifcPath}`);
+  issues.push(...(await deps.verifyIfc(loaded.model, ifc, ifcPath, log)));
+  return !hasErrors(issues);
+}
+
+/** `constraints` is undefined in `all`, whose build step has already checked them. */
+async function runRender(
+  loaded: LoadedModel,
+  constraints: LoadedConstraints | undefined,
+  { out, log }: CliIo,
+  deps: CliDeps,
+  flags: Set<string>,
+  issues: Issue[],
+): Promise<void> {
+  if (!runChecks(loaded, constraints, issues, log).ok) return; // nothing written: fix the model first
+  for (const p of renderAll(loaded.name, loaded.model, out, { ids: flags.has("--ids") })) log(`render  ${p}`);
+  if (flags.has("--no-3d")) return;
+  if (!existsSync(join(out, `${loaded.name}.ifc`))) {
+    issues.push({ level: "WARNING", id: loaded.name, message: "3D snapshots skipped: no IFC yet — run build first" });
+    return;
+  }
+  // A revision is also snapshotted in Diff mode; its removed elements' ghosts need the base's IFC.
+  const base = loaded.base?.name;
+  if (base && !existsSync(join(out, `${base}.ifc`))) {
+    issues.push({
+      level: "WARNING",
+      id: loaded.name,
+      message: `Diff snapshots drawn without removed elements: no ${base}.ifc yet — build ${loaded.base!.path} first`,
+    });
+  }
+  const r = await deps.render3d(loaded.name, out, { diff: base !== undefined });
+  for (const p of r.written) log(`render  ${p}`);
+  issues.push(...r.issues);
+}
+
+/** Runs one command and returns the exit status: 0, 1 when it reported an ERROR, 2 for bad usage. */
+export async function runCli(argv: string[], io: CliIo, deps: CliDeps = REAL): Promise<number> {
+  const { log, error } = io;
+  const flags = new Set(argv.filter((a) => a.startsWith("--")));
+  const [command, modelPath] = argv.filter((a) => !a.startsWith("--"));
+  if (!command || !modelPath) {
+    error(USAGE);
+    return 2;
+  }
+  if (!COMMANDS.has(command)) {
+    error(`unknown command "${command}"\n${USAGE}`);
+    return 2;
+  }
+  const issues: Issue[] = [];
+  try {
+    const result = await loadModel(modelPath);
+    if (!result.ok) {
+      print(result.issues, log);
+      log(`FAILED  ${modelPath}: model did not validate`);
+      return 1;
+    }
+    const loaded = result.value;
+    const constrained = await loadConstraints(modelPath);
+    if (!constrained.ok) {
+      print(constrained.issues, log);
+      log(`FAILED  ${constrained.path}: constraints did not validate`);
+      return 1;
+    }
+    const constraints = constrained.value;
+    switch (command) {
+      case "build":
+        await runBuild(loaded, constraints, io, deps, issues);
+        break;
+      case "render":
+        await runRender(loaded, constraints, io, deps, flags, issues);
+        break;
+      case "check":
+        runChecks(loaded, constraints, issues, log);
+        printDiff(loaded, log);
+        break;
+      case "all":
+        if (await runBuild(loaded, constraints, io, deps, issues))
+          await runRender(loaded, undefined, io, deps, flags, issues);
+        break;
+    }
+  } catch (e) {
+    issues.push({ level: "ERROR", id: modelPath, message: messageOf(e) });
+  }
+  print(issues, log);
+  return hasErrors(issues) ? 1 : 0;
+}
