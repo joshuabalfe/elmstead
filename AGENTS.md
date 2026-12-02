@@ -29,7 +29,7 @@ Skills for working on a model and its output (the OpenSpec skills are under
 
 ```sh
 npm test                           # vitest; needs uv (IfcOpenShell) and the bundled Chromium
-npm run test:fast                  # vitest without uv, Chromium or CLI subprocess tests
+npm run test:unit                  # the unit tests: no uv, Chromium or CLI subprocess
 npm run typecheck
 npm run format                     # prettier --write
 npm run format:check               # prettier --check (CI)
@@ -42,7 +42,7 @@ npm run view                       # local viewer
 npm run schema                     # regenerate schema/building.schema.json after a schema change
 ```
 
-Run `npm test`, `npm run typecheck` and `npm run format` before every commit. `npm run test:fast`
+Run `npm test`, `npm run typecheck` and `npm run format` before every commit. `npm run test:unit`
 is the quick feedback loop while iterating.
 
 ## Rules
