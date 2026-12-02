@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  annotationVisibility,
   drawnRoofs,
   isStoreyPrefix,
   labelledStoreys,
@@ -245,5 +246,54 @@ describe("neighbourNotch", () => {
   it("has nowhere to step when no storey is shown", () => {
     expect(neighbourNotch(roofedModel, 1, false, upTo([]))).toBeUndefined();
     expect(neighbourNotch({ storeys: [] }, 1, false, all)).toBeUndefined();
+  });
+});
+
+describe("annotationVisibility", () => {
+  // A roofed ground floor (an outrigger's roof), a bare first floor and a roofed top floor.
+  const roofed = { roofs: [{ id: "r", planes: [] }] } as unknown as Partial<Storey>;
+  const model = {
+    storeys: [
+      { id: "ground", elevation: 0, ...roofed },
+      { id: "first", elevation: 3000 },
+      { id: "top", elevation: 6000, ...roofed },
+    ] as unknown as Storey[],
+  };
+  const upTo = (ids: string[]) => (id: string) => ids.includes(id);
+  const all = upTo(["ground", "first", "top"]);
+  const of = (isShown: (id: string) => boolean, roofNotch = false, walking = false) =>
+    Object.fromEntries(annotationVisibility(model, isShown, roofNotch, walking));
+
+  it("draws only the topmost shown storey's annotations", () => {
+    expect(of(all)).toEqual({
+      ground: { drawings: false, text: false },
+      first: { drawings: false, text: false },
+      top: { drawings: true, text: true },
+    });
+    expect(of(upTo(["ground", "first"])).first).toEqual({ drawings: true, text: true });
+  });
+
+  it("hides the text but keeps the dimensions under the roof on the Roof notch", () => {
+    expect(of(all, true).top).toEqual({ drawings: true, text: false });
+  });
+
+  it("hides a roofed storey's text once a storey above it is shown, and not before", () => {
+    // The outrigger's roof is drawn under the first floor, so the ground floor's text hides; ground alone shows it.
+    expect(of(upTo(["ground", "first"])).ground).toEqual({ drawings: false, text: false });
+    expect(of(upTo(["ground"])).ground).toEqual({ drawings: true, text: true });
+  });
+
+  it("leaves a storey with no roof alone, whatever the notch", () => {
+    expect(of(upTo(["ground", "first"]), true).first).toEqual({ drawings: true, text: true });
+  });
+
+  it("hides every storey's text, and only the text, while walking", () => {
+    const walking = of(all, false, true);
+    expect(walking.top).toEqual({ drawings: true, text: false });
+    expect(Object.values(walking).every((v) => !v.text)).toBe(true);
+  });
+
+  it("draws nothing for a hidden storey", () => {
+    expect(of(upTo(["first"])).top).toEqual({ drawings: false, text: false });
   });
 });

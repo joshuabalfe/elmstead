@@ -4,6 +4,7 @@
  * unit-testable in node. The scene is Y-up with plan north along −Z (see docs/rendering.md).
  */
 import * as THREE from "three";
+import { askedFor } from "./switches.js";
 
 /** Camera height above the floor when first-person mode starts, in metres. */
 export const EYE_HEIGHT = 1.6;
@@ -110,5 +111,5 @@ export function entryPosition(box: THREE.Box3, lowestElevationM: number | null):
 
 /** Whether the URL asks for first-person mode (`?walk=1`); snapshots never walk. */
 export function walkRequested(params: URLSearchParams, snapshot: boolean): boolean {
-  return params.get("walk") === "1" && !snapshot;
+  return askedFor(params, "walk", snapshot);
 }

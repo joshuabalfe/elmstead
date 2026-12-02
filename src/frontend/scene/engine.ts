@@ -52,6 +52,7 @@ import {
   roofTop,
   storeysLowestFirst,
 } from "../lib/storeys.js";
+import { roofNotchRequested } from "../lib/switches.js";
 import { cameraForView, parseOrient, parseView, turnedTopFit } from "../lib/view.js";
 import type { ViewerStore } from "../state/store.js";
 
@@ -159,11 +160,10 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
    * on the topmost storey, so the top view reads as its plan; a snapshot with no `?storeys=` opens on
    * the Roof notch, so the snapshots show the roof.
    */
-  const roofByDefault = snapshot && !params.has("storeys");
   const viewState = {
     diff: params.get("diff") === "1",
     xray: params.get("xray") === "1",
-    roof: params.get("roof") === "1" || (params.get("roof") !== "0" && roofByDefault),
+    roof: roofNotchRequested(params, snapshot),
   };
   const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   window.__elmsteadNote = "";

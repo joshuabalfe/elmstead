@@ -23,6 +23,7 @@ import {
 import { billboard } from "./billboard.js";
 import type { SceneContext } from "./context.js";
 import { disposeTree } from "./dispose.js";
+import { askedFor } from "../lib/switches.js";
 
 export interface MeasureTool {
   /** Whether `?measure=1` asks for the tool at startup (snapshots never measure). */
@@ -313,7 +314,7 @@ export function createMeasureTool(ctx: SceneContext): MeasureTool {
   updateUi();
 
   return {
-    requested: () => !ctx.snapshot && ctx.params.get("measure") === "1",
+    requested: () => askedFor(ctx.params, "measure", ctx.snapshot),
     setMeasuring,
     toggle,
     clear,
