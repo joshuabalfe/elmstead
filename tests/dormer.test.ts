@@ -122,6 +122,22 @@ describe("dormer geometry", () => {
     expect(start.outline[3]).toEqual({ x: s0, y: top0 });
   });
 
+  it("puts both cheeks on the same base, so the back cheek is not lifted by the host top", () => {
+    const [start, end] = dormerCheeks(shed, plane);
+    expect(end.origin.z).toBeCloseTo(h0, 6);
+    expect(end.origin.z).toBeCloseTo(start.origin.z, 6);
+    // The end cheek's x runs from the back, so its x = S - 100 is the start cheek's x = 100.
+    const ysAt = (solid: { outline: { x: number; y: number }[] }, x: number) =>
+      solid.outline
+        .filter((p) => Math.abs(p.x - x) < 1e-6)
+        .map((p) => p.y)
+        .sort((a, b) => a - b);
+    const [endBottom, endTop] = ysAt(end, S - 100) as [number, number];
+    const [startBottom, startTop] = ysAt(start, 100) as [number, number];
+    expect(endBottom).toBeCloseTo(startBottom, 6);
+    expect(endTop).toBeCloseTo(startTop, 6);
+  });
+
   it("stands the back wall on the host roof, with the shed or gable top", () => {
     expect(dormerBackWall(shed, plane).outline).toEqual([
       { x: 0, y: 0 },

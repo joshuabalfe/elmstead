@@ -122,7 +122,7 @@ export function dormerFrontWall(d: Dormer, plane: RoofPlane): DormerSolid {
 
 /** The two cheeks, between the front and back walls, bounded by the host top and the dormer roof. */
 export function dormerCheeks(d: Dormer, plane: RoofPlane): [DormerSolid, DormerSolid] {
-  const { p, q, planDepth } = dormerHeights(d, plane);
+  const { h0, p, q, planDepth } = dormerHeights(d, plane);
   const u = uphill(plane);
   const s0 = d.wallThickness;
   const s1 = planDepth - d.wallThickness;
@@ -138,12 +138,15 @@ export function dormerCheeks(d: Dormer, plane: RoofPlane): [DormerSolid, DormerS
     outline: [v2(s0, bottom(s0)), v2(s1, bottom(s1)), v2(s1, top(s1)), v2(s0, top(s0))],
     depth: d.wallThickness,
   };
-  // The end cheek is extruded inward, so its profile runs from the back towards the front.
+  // The end cheek is extruded inward, so its profile runs from the back towards the front. Its plan
+  // origin is the back outer face, but its heights are measured from h0, as the start cheek's are:
+  // using the back's top-surface height here would lift the whole cheek by hHostBack - h0.
   const xEnd: Vec3 = opposite(u);
+  const backPlan = framePoint(plane, d.offsetAlongEaves + d.width, d.offsetUpSlope + d.depth, plane.thickness);
   const at = (x: number): number => planDepth - x;
   const end = {
     id: `${d.id}#cheek-end`,
-    origin: framePoint(plane, d.offsetAlongEaves + d.width, d.offsetUpSlope + d.depth, plane.thickness),
+    origin: { x: backPlan.x, y: backPlan.y, z: h0 },
     x: xEnd,
     y: UP,
     z: cross3(xEnd, UP),
