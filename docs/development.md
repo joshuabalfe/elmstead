@@ -125,8 +125,9 @@ Software WebGL draws every pixel on the CPU, so the viewer pages in these tests 
 (`withoutAntialiasing` in `tests/support/cheap-rendering.ts`) and the shared page is 800 × 600.
 The CLI's 3D PNGs keep antialiasing. A file that needs a bigger picture passes its own size, as
 `useViewer(DETAILED_VIEWPORT)` does in the two `plan-vs-3d` files, whose door-gap control cannot see
-its defect at 800 × 600; `useDiffMode(size)` and `newViewerPage(browser, size)` take one too. Tests that count pixels of a colour should use a tolerance, not
-an exact edge.
+its defect at 800 × 600; `useDiffMode(size)` and `newViewerPage(browser, size)` take one too.
+Tests that count pixels of a colour should use a tolerance, not an exact edge, and one that
+needs a count should scale it with the canvas, not fix a number of pixels.
 
 The `plan-vs-3d` files build each model into a temporary folder, serves it with the viewer
 (`ELMSTEAD_OUT_DIR`), reads the WebGL canvas back and compares it with the plan's pixels

@@ -30,7 +30,7 @@ export async function withoutAntialiasing(target: Page | BrowserContext): Promis
   });
 }
 
-/** A page for the viewer: `viewport` wide (the default size unless a test asks otherwise), 1:1 pixels, no antialiasing. */
+/** A page for the viewer at `viewport` (800 × 600 unless a test asks for another size), 1:1 pixels, no antialiasing. */
 export async function newViewerPage(browser: Browser, viewport: Viewport = VIEWPORT): Promise<Page> {
   const page = await browser.newPage({ viewport, deviceScaleFactor: 1 });
   await withoutAntialiasing(page);
