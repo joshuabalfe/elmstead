@@ -75,7 +75,7 @@ src/
     model/           authoring helpers: wall, rectWalls, face, rectRoom, door, window, centredOn; revise
     checks/          Issue type, formatting and schema-error mapping; model-level checks
     constraints/     constraint loading, point resolution and checking
-    cli/             command entry point, model loading, deterministic JSON formatting
+    cli/             command entry point (index.ts) and the commands (run.ts), model loading, JSON formatting
     paths.ts         a model's name, entry point and constraints file; a revision's base
     ifc/             IFC writer, GUIDs, round-trip geometry checks, validator bridge
     render/          PNG rasterising and the 3D snapshot driver
