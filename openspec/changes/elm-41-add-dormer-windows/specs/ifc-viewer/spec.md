@@ -6,8 +6,9 @@
 
 A dormer SHALL belong to its host roof's `roof:<storey>` unit, so it is drawn exactly when its roof
 is. Its parts SHALL keep the wall, roof, glazing and frame colours in every style, and plan style
-SHALL give its walls and roof the treatment it gives other walls and roofs. A drawn dormer's
-geometry SHALL count towards the shown bounds and its storey's roof height.
+SHALL give its walls (including the back wall) and roof the treatment it gives other walls and
+roofs. A drawn dormer's geometry SHALL count towards the camera's framed bounds and its storey's
+roof height; the plan bounds and the plan overlay SHALL NOT change.
 
 #### Scenario: Hidden with the roof
 
@@ -17,7 +18,8 @@ geometry SHALL count towards the shown bounds and its storey's roof height.
 #### Scenario: Shown on the Roof notch
 
 - **WHEN** the Roof notch is chosen
-- **THEN** the dormer is drawn with its walls, roof and window in their colours
+- **THEN** the dormer is drawn with its front wall, cheeks, back wall, roof and window in their
+  colours
 
 #### Scenario: Taller than the roof
 
@@ -28,6 +30,11 @@ geometry SHALL count towards the shown bounds and its storey's roof height.
 
 - **WHEN** the plan style shows a dormered model on the Roof notch
 - **THEN** the dormer's walls and roof are treated as walls and roofs, with no new presentation
+
+#### Scenario: Plan bounds unchanged
+
+- **WHEN** a dormer is drawn on the Roof notch
+- **THEN** the viewer's plan overlay and plan bounds are the same as without it
 
 ### Requirement: Dormer diff status
 

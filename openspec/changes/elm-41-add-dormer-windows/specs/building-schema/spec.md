@@ -105,10 +105,12 @@ walked.
 
 ### Requirement: Dormer shape
 
-A dormer SHALL have an `id`, an optional `name`, and a host roof plane `roofPlaneId`. It SHALL have
-non-negative `offsetAlongEaves` and `offsetUpSlope`, and positive `width`, `depth`, `frontHeight`,
-`wallThickness` and `roofThickness`. It SHALL have a `roof` and a `window`. It SHALL store no other
-height, no plan outline and no derived part.
+A dormer SHALL have an `id`, an optional `name`, a host plane `roofPlaneId`, non-negative
+`offsetAlongEaves` and `offsetUpSlope`, and positive `width` (outside), `depth` (on the slope),
+`frontHeight` (front eave above the host top at the front), `wallThickness` (horizontal) and
+`roofThickness` (square to the roof). Its `roof` SHALL have `kind` `shed` or `gabled` and a
+`pitch` from 0 to less than 90 degrees, and it SHALL have a `window`. It SHALL store no other
+height, outline or derived part.
 
 #### Scenario: Shed dormer
 
@@ -160,23 +162,24 @@ across the front wall. It SHALL NOT carry an `offsetAlongWall`, `wallId`, `revea
 
 A dormer SHALL be placed in its host plane's frame: X along the eaves from the eaves line's
 `start`, Y up the slope. Its front wall's outer face SHALL stand at (`offsetAlongEaves`,
-`offsetUpSlope`) on the plane's top surface. The opening in the plane SHALL be the `width` ×
-`depth` rectangle from `offsetUpSlope` up the slope. The front wall, two cheeks, dormer roof and
-window SHALL be derived from the dormer's value, never stored.
+`offsetUpSlope`) on the plane's top surface, its back wall's outer face at `offsetUpSlope + depth`.
+The opening SHALL be the `width` × `depth` rectangle from `offsetUpSlope` up the slope. The front
+wall, two cheeks, back wall, dormer roof and window SHALL be derived, never stored.
 
 #### Scenario: Front wall up a 45° slope
 
-- **WHEN** a dormer with `offsetUpSlope` 1000 and `depth` 1500 sits on a plane with
+- **WHEN** a dormer with `offsetUpSlope` 1000 and `depth` 1500 sits on a 200 mm plane with
   `eavesHeight` 2500 and a 45° pitch
-- **THEN** its front wall's base is 2500 + 1000 × sin 45° ≈ 3207 mm above the floor, and its
-  opening runs from 1000 to 2500 mm up the slope
+- **THEN** its front wall's base is 2500 + 1000 × sin 45° + 200 × cos 45° ≈ 3348 mm above the
+  floor, its back wall's outer face is 2500 mm up the slope, and its opening runs from 1000 to
+  2500 mm up the slope
 
 #### Scenario: Derived part ids
 
 - **WHEN** a dormer with id `dormer-attic` is placed
-- **THEN** its front wall, start cheek, end cheek, roof and window have the derived ids
+- **THEN** its front wall, start cheek, end cheek, back wall, roof and window have the derived ids
   `dormer-attic#front`, `dormer-attic#cheek-start`, `dormer-attic#cheek-end`,
-  `dormer-attic#roof` and `dormer-attic#window`
+  `dormer-attic#back`, `dormer-attic#roof` and `dormer-attic#window`
 
 #### Scenario: Derived ids are not model ids
 

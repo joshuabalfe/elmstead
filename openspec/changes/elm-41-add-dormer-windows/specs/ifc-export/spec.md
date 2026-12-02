@@ -33,8 +33,8 @@ mm for length, m² for area, m³ for volume and radians for plane angle.
 ### Requirement: Element names and tags
 
 Every element's `Tag` SHALL be its model id, and its `Name` SHALL be the model name, falling back to
-the id. A dormer's derived parts SHALL carry the dormer's id as `Tag`, so every part names one
-model element.
+the id. A dormer's derived parts SHALL carry the dormer's id as `Tag`, and their `Name` SHALL be a
+derived part name such as `dormer-attic front`, so every part names one model element.
 
 #### Scenario: Unnamed wall
 
@@ -44,8 +44,8 @@ model element.
 #### Scenario: Dormer parts
 
 - **WHEN** a dormer has id `dormer-attic`
-- **THEN** its front wall, cheeks, roof and window all have `Tag` `dormer-attic`, and their own
-  `Name` and GlobalId are derived from it
+- **THEN** its front wall, cheeks, back wall, roof and window all have `Tag` `dormer-attic`, and
+  each has its own derived `Name` and GlobalId
 
 ### Requirement: Components as types
 
@@ -111,21 +111,28 @@ their openings.
 ### Requirement: Dormer container and parts
 
 A dormer SHALL be an `IfcBuildingElementProxy` (`USERDEFINED`) contained in its storey, with `Tag`
-its id, its name or id as `Name`, and no body. It SHALL aggregate a front wall and two cheeks
-(`IfcWall`), a dormer roof (`IfcSlab` `ROOF`), and a window (`IfcWindow` `WINDOW`) filling an
-opening in the front wall. Each part SHALL carry the dormer's id as `Tag` and a derived GlobalId.
+its id, its name or id as `Name`, and no body. It SHALL aggregate a front wall, two cheeks and a
+back wall (`IfcWall`), a dormer roof (`IfcSlab` `ROOF`), and a window (`IfcWindow` `WINDOW`)
+filling an opening in the front wall. Each part SHALL carry the dormer's id as `Tag` and a derived
+GlobalId.
 
 #### Scenario: Gabled dormer parts
 
 - **WHEN** a gabled dormer is exported
-- **THEN** its proxy aggregates three `IfcWall`s, one `IfcSlab` `ROOF` and one `IfcWindow`
+- **THEN** its proxy aggregates four `IfcWall`s, one `IfcSlab` `ROOF` and one `IfcWindow`
   `WINDOW`, with one `IfcRelAggregates`
+
+#### Scenario: Back wall
+
+- **WHEN** a dormer is exported
+- **THEN** its back wall is an `IfcWall` standing on the host plane's top surface at the dormer's
+  back face, with a `Name` derived from the dormer id
 
 #### Scenario: Shed dormer roof
 
 - **WHEN** a shed dormer is exported
-- **THEN** its dormer roof is one `IfcSlab` `ROOF` whose body is the roof profile extruded up the
-  slope
+- **THEN** its dormer roof is one `IfcSlab` `ROOF` whose body is the shed cross-section extruded
+  vertically by `roofThickness / cos(pitch)`, so its front and back faces are plumb
 
 #### Scenario: Window fills its opening
 
@@ -141,8 +148,8 @@ opening in the front wall. Each part SHALL carry the dormer's id as `Tag` and a 
 #### Scenario: Dormer colours
 
 - **WHEN** the IFC is opened in any viewer
-- **THEN** the dormer's walls use the wall colour, its roof the roof colour, and its window the
-  glazing and frame colours, with no new style
+- **THEN** the dormer's walls (front, cheeks and back) use the wall colour, its roof the roof
+  colour, and its window the glazing and frame colours, with no new style
 
 ### Requirement: Dormer opening in the host roof
 
