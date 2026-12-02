@@ -6,9 +6,9 @@
 import type { DiffStatus, ModelDiff } from "../../shared/diff/index.js";
 import { diffModels } from "../../shared/diff/index.js";
 import type { BuildingModel } from "../../shared/schema/schema.js";
-import { DIFF_COLOURS, statusById, type StatusById } from "../lib/diff.js";
+import { changesState } from "../lib/changes.js";
+import { statusById, type StatusById } from "../lib/diff.js";
 import { parentName, splitName } from "../lib/revisions.js";
-import type { ChangeCategory, ChangeGroup } from "../state/store.js";
 import type { SceneContext } from "./context.js";
 
 export interface ShownDiff {
@@ -34,8 +34,6 @@ export interface DiffMode {
   /** Drop a rebuilt base's cached JSON so the next refresh fetches it again. */
   forget(name: string): void;
 }
-
-const SIGN: Record<DiffStatus, string> = { added: "+", changed: "~", removed: "−" };
 
 export function createDiffMode(ctx: SceneContext): DiffMode {
   /** The shown revision's diff while Diff mode is on: its base, the diff, and each listed id's status. */
@@ -63,27 +61,8 @@ export function createDiffMode(ctx: SceneContext): DiffMode {
       return;
     }
     const { diff, base } = shown;
-    const listed: ChangeCategory[] = (["added", "changed", "removed"] as const).map((status) => ({
-      status,
-      count: diff[status].length,
-      checked: categories[status],
-      fill: DIFF_COLOURS[status].fill,
-      accent: DIFF_COLOURS[status].accent,
-    }));
     const storeys = ctx.modelJson()?.storeys ?? base.storeys;
-    const groups: ChangeGroup[] = [];
-    for (const storey of storeys) {
-      if (!ctx.isShown(storey.id)) continue;
-      const entries = (["added", "changed", "removed"] as const).flatMap((status) =>
-        categories[status]
-          ? diff[status]
-              .filter((e) => e.storey === storey.id)
-              .map((e) => ({ id: e.id, status, label: `${SIGN[status]} ${e.id}`, color: DIFF_COLOURS[status].accent }))
-          : [],
-      );
-      if (entries.length) groups.push({ storeyId: storey.id, storeyName: storey.name, entries });
-    }
-    ctx.store.set({ changes: { categories: listed, groups } });
+    ctx.store.set({ changes: changesState(diff, categories, storeys, ctx.isShown) });
   }
 
   /**
