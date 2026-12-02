@@ -40,11 +40,15 @@
 - [x] 6.6 Make snapshot and plan-versus-3D tests that compare pictures take `?ground=0`, and regenerate any other snapshot the mesh changes. Verify `npm test` passes and the plan-versus-3D comparison is unchanged.
 - [x] 6.7 Document **Ground** and `?ground=0|1` in `docs/rendering.md` beside the furniture switch. Verify the documented query and wording match the toolbar.
 
+- [x] 6.8 Split the mesh into an opaque outside and a faint inside the building's footprint (the union of every storey's walls, rooms and non-ground slabs, by `polygon-clipping`), per design decision 9, so a basement shows through. Verify with unit tests of the footprint and of the shapes (the two parts fill the mesh and do not overlap, the footprint is cut out of the outside, a ground slab is left out and a courtyard is outside), a viewer test that the hook reports the footprint and both opacities, and a look at elmstead's basement view with `inspect-the-rendered-output`.
+
 ## 7. The models
 
 - [x] 7.1 Set the elmstead building's `groundLevel` to `streetFloor.elevation` (the owner's decision: the street elevation is the ground level), with a comment saying so and that the street level, four assumed 150 mm risers, is still provisional. Verify with `npm run all models/elmstead` that the build passes and the constraints still hold.
 - [x] 7.2 Verify the example cottage and williamson-street need no edit: their ground floors are at 0 mm, so the default is right. Run `npm run all` on each and check the plan title blocks and IFC show a ground level of 0.
 - [x] 7.3 Read the IFC's `AboveGround` for each elmstead storey and check each against the building. Verify the street level, ground floor and upper floors are above ground (`TRUE`) and the basement is partly above ground (`UNKNOWN`): its floor is at -2550 mm and its walls stop at -150 mm, above the street at -600 mm. If anything else comes out, report it rather than moving the level to fix it.
+
+- [x] 7.4 Remove elmstead's external ground slab (`slab-external-ground`) and keep the street level as a storey of its own, with its steps and railings, since the **Ground** mesh now shows the ground. Verify with `tests/elmstead.test.ts` that the street storey has no slab, keeps its railings and stair, and that the building's `groundLevel` is its elevation, and with `npm run all models/elmstead` that the build and constraints pass. Update `docs/modelling.md` (External works) to say a ground slab is optional, and that the IFC then holds no ground surface.
 
 ## 8. Integration
 

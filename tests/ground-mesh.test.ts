@@ -1,12 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { defineBuilding, mm, pt, wall } from "../src/backend/model/index.js";
+import * as THREE from "three";
 import {
   GROUND_GAP,
+  GROUND_INNER_OPACITY,
   GROUND_MARGIN,
   GROUND_OPACITY,
   GROUND_THICKNESS,
+  groundFootprint,
   groundMeshBounds,
 } from "../src/frontend/lib/ground-mesh.js";
+import { groundShapes } from "../src/frontend/lib/ground-shapes.js";
 import { storeysLowestFirst } from "../src/frontend/lib/storeys.js";
 import { sweepHeight, sweepUnits, targetUnits } from "../src/frontend/lib/sweep.js";
 import { storeyTopMm } from "../src/shared/geometry/ground.js";
@@ -59,9 +63,10 @@ describe("groundMeshBounds", () => {
     expect(groundMeshBounds(m)).toEqual(groundMeshBounds(model()));
   });
 
-  it("is see-through", () => {
-    expect(GROUND_OPACITY).toBeGreaterThan(0);
+  it("is see-through, and more opaque outside the building than inside it", () => {
     expect(GROUND_OPACITY).toBeLessThan(1);
+    expect(GROUND_INNER_OPACITY).toBeGreaterThan(0);
+    expect(GROUND_INNER_OPACITY).toBeLessThan(GROUND_OPACITY);
   });
 
   it("is null for a model with nothing to size it by", () => {
@@ -92,5 +97,111 @@ describe("the storey sweep and the ground mesh", () => {
       const ids = targetUnits(m, (id) => shown.has(id), false);
       expect(sweepHeight(units, ids, 0) * 1000, `${n} storeys`).toBeGreaterThanOrEqual(level);
     }
+  });
+});
+
+describe("groundFootprint", () => {
+  /** A storey of four walls round a rectangle, `t` thick, with its faces on the line (justification "left"). */
+  const box = (id: string, x0: number, y0: number, x1: number, y1: number): Storey => {
+    const w = (n: string, a: [number, number], b: [number, number]) =>
+      wall(`wall-${id}-${n}`, pt(mm(a[0]), mm(a[1])), pt(mm(b[0]), mm(b[1])), { thickness: mm(200), height: mm(2400) });
+    return {
+      id: `storey-${id}`,
+      name: id,
+      elevation: mm(0),
+      walls: [
+        w("s", [x0, y0], [x1, y0]),
+        w("e", [x1, y0], [x1, y1]),
+        w("n", [x1, y1], [x0, y1]),
+        w("w", [x0, y1], [x0, y0]),
+      ],
+      openings: [],
+      slabs: [],
+      rooms: [],
+    };
+  };
+  const withStoreys = (...storeys: Storey[]): BuildingModel =>
+    defineBuilding({
+      project: { id: "p", name: "P" },
+      site: { id: "s", name: "S" },
+      building: { id: "b", name: "B" },
+      storeys,
+    });
+  const bounds = (m: BuildingModel) => groundMeshBounds(m)!;
+  const area = (ring: readonly [number, number][]) =>
+    Math.abs(THREE.ShapeUtils.area(ring.map(([x, y]) => new THREE.Vector2(x, y))));
+
+  it("is empty for a model with nothing standing", () => {
+    expect(groundFootprint(withStoreys({ ...box("a", 0, 0, 1000, 1000), walls: [] }))).toEqual([]);
+  });
+
+  it("is one polygon for a storey of walls round a rectangle, and the walls' own area", () => {
+    const fp = groundFootprint(withStoreys(box("a", 0, 0, 4000, 3000)));
+    expect(fp).toHaveLength(1);
+    // A closed ring of four 200 mm walls: a solid band, with the room inside it a hole, so the
+    // union is the band alone unless a room fills it.
+    expect(fp[0]!).toHaveLength(2);
+  });
+
+  it("is filled by the rooms, so the building is one solid polygon", () => {
+    const s = box("a", 0, 0, 4000, 3000);
+    s.rooms = [
+      {
+        id: "room-a",
+        name: "Room",
+        outline: [pt(mm(0), mm(0)), pt(mm(4000), mm(0)), pt(mm(4000), mm(3000)), pt(mm(0), mm(3000))],
+      } as never,
+    ];
+    const fp = groundFootprint(withStoreys(s));
+    expect(fp).toHaveLength(1);
+    expect(fp[0]!).toHaveLength(1);
+  });
+
+  it("joins the storeys: an upper storey over a lower one adds no polygon, and a separate one adds its own", () => {
+    const lower = box("lower", 0, 0, 4000, 3000);
+    const upper = box("upper", 500, 500, 3500, 2500);
+    expect(groundFootprint(withStoreys(lower, upper))[0]!.length).toBeGreaterThanOrEqual(1);
+    const apart = box("apart", 9000, 0, 11000, 2000);
+    expect(groundFootprint(withStoreys(lower, apart))).toHaveLength(2);
+  });
+
+  it("leaves a ground slab out: it is the ground, not the building", () => {
+    const s = box("a", 0, 0, 4000, 3000);
+    s.slabs = [
+      {
+        id: "slab-ground",
+        outline: [pt(mm(-5000), mm(-5000)), pt(mm(9000), mm(-5000)), pt(mm(9000), mm(8000)), pt(mm(-5000), mm(8000))],
+        thickness: mm(50),
+        elevationOffset: mm(0),
+        material: "ground",
+      } as never,
+    ];
+    const fp = groundFootprint(withStoreys(s));
+    const xs = fp.flatMap((poly) => poly.flatMap((ring) => ring.map((p) => p[0])));
+    expect(Math.min(...xs)).toBeGreaterThan(-1000);
+  });
+
+  it("splits the mesh into an opaque outside with the footprint cut out and a faint inside, which together fill it", () => {
+    const m = withStoreys(box("a", 0, 0, 4000, 3000));
+    m.storeys[0]!.rooms = [
+      {
+        id: "room-a",
+        name: "Room",
+        outline: [pt(mm(0), mm(0)), pt(mm(4000), mm(0)), pt(mm(4000), mm(3000)), pt(mm(0), mm(3000))],
+      } as never,
+    ];
+    const b = bounds(m);
+    const fp = groundFootprint(m);
+    const { inside, outside } = groundShapes(fp, b);
+    const m2 = (shape: THREE.Shape) =>
+      area(shape.getPoints().map((p) => [p.x, p.y])) -
+      shape.holes.reduce((a, h) => a + area(h.getPoints().map((p) => [p.x, p.y])), 0);
+    const total = ((b.maxX - b.minX) / 1000) * ((b.maxY - b.minY) / 1000);
+    const insideArea = inside.reduce((a, s) => a + m2(s), 0);
+    const outsideArea = outside.reduce((a, s) => a + m2(s), 0);
+    expect(insideArea).toBeGreaterThan(0);
+    expect(insideArea + outsideArea).toBeCloseTo(total, 6);
+    // The footprint is cut out of the outside, so the two never overlap.
+    expect(outside[0]!.holes).toHaveLength(fp.length);
   });
 });

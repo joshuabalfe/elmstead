@@ -2,7 +2,9 @@
  * The ground mesh's size and place, apart from three.js so they can be tested without a browser.
  * All in millimetres, plan x east and plan y north, heights up from the building's zero.
  */
+import polygonClipping, { type MultiPolygon, type Polygon } from "polygon-clipping";
 import { groundLevel } from "../../shared/geometry/ground.js";
+import { wallLength, wallSegmentFootprint } from "../../shared/geometry/wall.js";
 import type { BuildingModel } from "../../shared/schema/schema.js";
 import { shownPlanExtent } from "./framing.js";
 
@@ -12,8 +14,10 @@ export const GROUND_MARGIN = 2000;
 export const GROUND_GAP = 2;
 /** The mesh's thickness: enough for its edge to read in an elevation view. */
 export const GROUND_THICKNESS = 4;
-/** How see-through the mesh is. */
-export const GROUND_OPACITY = 0.25;
+/** How see-through the mesh is outside the building, where nothing is behind it that needs to be seen. */
+export const GROUND_OPACITY = 0.55;
+/** How see-through it is inside the building's footprint, so a storey below the ground (a basement) shows through. */
+export const GROUND_INNER_OPACITY = 0.2;
 
 export interface GroundBounds {
   minX: number;
@@ -47,4 +51,28 @@ export function groundMeshBounds(model: BuildingModel): GroundBounds | null {
     bottom: top - GROUND_THICKNESS,
     level,
   };
+}
+
+/**
+ * Where the building stands: the union of every storey's walls, rooms and slabs, as polygons (mm,
+ * plan x east, y north) whose rings are closed. Ground slabs are left out, for they are the ground,
+ * not the building. Empty for a model with nothing to stand. A polygon's first ring is its outline
+ * and any others are holes in it, a courtyard open to the sky.
+ */
+export function groundFootprint(model: BuildingModel): MultiPolygon {
+  const polygons: Polygon[] = [];
+  const add = (ring: readonly { x: number; y: number }[]) => {
+    if (ring.length >= 3) polygons.push([ring.map((p): [number, number] => [p.x, p.y])]);
+  };
+  for (const storey of model.storeys) {
+    for (const w of storey.walls) {
+      const length = wallLength(w);
+      if (length > 0) add(wallSegmentFootprint(w, 0, length));
+    }
+    for (const room of storey.rooms) add(room.outline);
+    for (const slab of storey.slabs) if (slab.material !== "ground") add(slab.outline);
+  }
+  if (!polygons.length) return [];
+  const [first, ...rest] = polygons;
+  return polygonClipping.union(first!, ...rest);
 }

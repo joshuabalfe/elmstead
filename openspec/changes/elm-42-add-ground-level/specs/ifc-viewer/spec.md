@@ -5,15 +5,30 @@
 ### Requirement: Ground level mesh
 
 In both viewer styles (`plan` and `ifc`) the viewer SHALL draw the building's ground level as a
-thin, translucent mesh at that level, covering the plan extent of the building and a margin of 2 m
-beyond it on every side. The level SHALL be the model's `groundLevel`, 0 when omitted. The mesh
-SHALL sit clear of the slabs, so it does not flicker against a floor or ground slab at the same
-level.
+thin mesh at that level, covering the plan extent of the building and a margin of 2 m beyond it on
+every side. Outside the building's footprint it SHALL be more opaque than inside, and inside it
+SHALL stay see-through, so a storey below the ground shows. The level SHALL be the model's
+`groundLevel`, 0 when omitted. The mesh SHALL sit clear of the slabs, so it does not flicker.
 
 #### Scenario: Building with a street level
 
 - **WHEN** a model sets `groundLevel` to its street level and is shown
-- **THEN** a translucent mesh, with an opacity below 1, lies at the street level and extends 2 m beyond the building's plan extent on every side
+- **THEN** a mesh lies at the street level and extends 2 m beyond the building's plan extent on every side, with an opacity below 1 everywhere
+
+#### Scenario: More opaque outside the building
+
+- **WHEN** a model is shown with its ground mesh
+- **THEN** the mesh's opacity outside the building's footprint is greater than inside it, and inside it is greater than 0
+
+#### Scenario: A storey below the ground shows through
+
+- **WHEN** a model's basement lies below the ground level and is shown
+- **THEN** the mesh over the basement's footprint is see-through, so the basement's walls and rooms can be seen
+
+#### Scenario: Courtyard
+
+- **WHEN** the building's footprint has a hole open to the sky
+- **THEN** the mesh over the hole is as opaque as the rest of the ground outside the building
 
 #### Scenario: Default ground level
 

@@ -17,7 +17,7 @@ models/elmstead/
   index.ts          defineBuilding(...): components, storeys: [basement, street, ground, first]
   constraints.ts    real measurements the model must keep (see Constraints)
   shared.ts         dimensions every floor uses: outline, external wall thicknesses, floor levels
-  street.ts         external works: street level, ground slab, front steps and railings
+  street.ts         external works: street level, front steps and railings
   components/       door and window designs, shared by every floor
     doors.ts        front door, internal door
     windows.ts      front window, fanlight, standard window
@@ -502,10 +502,14 @@ viewer shows it with its roof. Roof windows are not constraint points yet.
 ## External works
 
 External ground is a storey below the building's ground floor: give it a negative `elevation`, no
-rooms, and a stair climbing to the ground storey. Front steps are then an ordinary stair, and the
-ground itself is a wide, thin slab with `material: "ground"`. Set the building's
-[`groundLevel`](#coordinates) to that storey's elevation, so the IFC and the plans know where the
-ground is.
+rooms, and a stair climbing to the ground storey. Front steps are then an ordinary stair. Set the
+building's [`groundLevel`](#coordinates) to that storey's elevation, so the IFC and the plans know
+where the ground is, and the viewer draws it as its **Ground** mesh. Elmstead's street level is
+exactly this: a storey of its own, with its steps and railings and no slab.
+
+The ground needs no slab for that. Add one, with `material: "ground"`, only when the ground is
+something to model and show in every IFC viewer, such as paving: the **Ground** mesh is only in this
+viewer, so the IFC itself holds just the ground level and each storey's `AboveGround`.
 
 ```ts
 const streetLevel: Storey = {
@@ -514,16 +518,7 @@ const streetLevel: Storey = {
   elevation: mm(-450),
   walls: [],
   openings: [],
-  slabs: [
-    {
-      id: "slab-ground-external",
-      name: "External ground",
-      outline,
-      thickness: mm(50),
-      elevationOffset: mm(0),
-      material: "ground",
-    },
-  ],
+  slabs: [],
   rooms: [],
   stairs: [
     stair("stair-front", ground, [stairFlight("stair-flight-front", bottom, top, { width: m(1.2), risers: 3 })]),
@@ -532,10 +527,11 @@ const streetLevel: Storey = {
 ```
 
 The stair derives its rise and risers from the two storeys, so the steps follow if the street level
-changes. Keep the ground slab a few metres beyond the building — and outside the footprint when a
-basement is planned, because it cannot extend underneath. Walls start at their storey's floor, so
-the wall base needs a basement storey (as elmstead has) or a plinth to close the face below it.
-Snapshots frame on everything shown, and a site-wide slab shrinks the house in the picture.
+changes. If you do add a ground slab, keep it a few metres beyond the building — and outside the
+footprint when a basement is planned, because it cannot extend underneath. Walls start at their
+storey's floor, so the wall base needs a basement storey (as elmstead has) or a plinth to close the
+face below it. Snapshots frame on everything shown, and a site-wide slab shrinks the house in the
+picture.
 
 ## Half-landing storeys
 

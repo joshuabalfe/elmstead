@@ -965,10 +965,13 @@ describe("IfcOpenShell validator", () => {
 describe("elmstead external storey", () => {
   const elmsteadModel = BuildingModelSchema.parse(JSON.parse(JSON.stringify(elmstead)));
 
-  it("writes the street storey, ground slab, front-step stair and railings, and round-trips", async () => {
+  it("writes the street storey, front-step stair and railings, with no ground slab, and round-trips", async () => {
     const ifc = await writeIfc(elmsteadModel, { fileName: "t.ifc" });
     const text = new TextDecoder().decode(ifc);
-    expect(text).toMatch(/IFCSURFACESTYLE\('ground'/);
+    expect(text).toMatch(/Street level/);
+    // The street level is the building's ground level, drawn by the viewer: the IFC holds no ground surface.
+    expect(text).not.toMatch(/IFCSURFACESTYLE\('ground'/);
+    expect(text).not.toMatch(/slab-external-ground/);
     expect(text.match(/IFCRAILING\(/g) ?? []).toHaveLength(4);
     expect(text).toMatch(/railing-front-left/);
     expect(text).toMatch(/railing-front-right/);

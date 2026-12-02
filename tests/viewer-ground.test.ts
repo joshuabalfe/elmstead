@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest";
 import { model, page, publish, selectStorey, useViewer, viewOf } from "./support/viewer-page.js";
 import { VIEWPORT } from "./support/cheap-rendering.js";
-import { GROUND_GAP, GROUND_MARGIN, GROUND_OPACITY } from "../src/frontend/lib/ground-mesh.js";
+import { GROUND_GAP, GROUND_INNER_OPACITY, GROUND_MARGIN, GROUND_OPACITY } from "../src/frontend/lib/ground-mesh.js";
 import { shownPlanExtent } from "../src/frontend/lib/framing.js";
 
 useViewer();
@@ -14,6 +14,8 @@ useViewer();
 interface Reported {
   level: number;
   top: number;
+  innerOpacity: number;
+  footprints: number;
   minX: number;
   maxX: number;
   minY: number;
@@ -54,6 +56,9 @@ describe("the ground mesh", () => {
       expect(g.top).toBe(-GROUND_GAP);
       expect(g.opacity).toBe(GROUND_OPACITY);
       expect(g.opacity).toBeLessThan(1);
+      expect(g.innerOpacity).toBe(GROUND_INNER_OPACITY);
+      expect(g.innerOpacity).toBeLessThan(g.opacity);
+      expect(g.footprints).toBe(1);
       expect([g.minX, g.maxX, g.minY, g.maxY]).toEqual([
         extent.minX - GROUND_MARGIN,
         extent.maxX + GROUND_MARGIN,

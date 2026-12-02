@@ -1,12 +1,22 @@
 /**
- * The ground mesh: a thin, translucent slab at the building's ground level, wider than the building,
- * that says where the ground is. It is a viewer-only object: not in the IFC, never picked or
- * measured (picking reads the Fragments model, not the scene), and it does not enter the framing,
- * which reads the model's own extent. This module owns it and everything it adds to the scene.
+ * The ground mesh: a thin slab at the building's ground level, wider than the building, that says
+ * where the ground is. Outside the building's footprint it is fairly opaque, like ground; inside
+ * it is faint, so that what lies below the ground (a basement) still shows through. It is a
+ * viewer-only object: not in the IFC, never picked or measured (picking reads the Fragments model,
+ * not the scene), and it does not enter the framing, which reads the model's own extent. This
+ * module owns it and everything it adds to the scene.
  */
 import * as THREE from "three";
 import { STYLES } from "../../shared/ifc/styles.js";
-import { GROUND_OPACITY, GROUND_THICKNESS, groundMeshBounds, type GroundBounds } from "../lib/ground-mesh.js";
+import {
+  GROUND_INNER_OPACITY,
+  GROUND_OPACITY,
+  GROUND_THICKNESS,
+  groundFootprint,
+  groundMeshBounds,
+  type GroundBounds,
+} from "../lib/ground-mesh.js";
+import { groundShapes } from "../lib/ground-shapes.js";
 import type { SceneContext } from "./context.js";
 import { disposeTree } from "./dispose.js";
 
@@ -17,47 +27,61 @@ export interface Ground {
   dispose(): void;
 }
 
+/** One slab of the mesh: the shapes extruded to the mesh's thickness, then laid flat at the right height. */
+function slab(shapes: THREE.Shape[], opacity: number, bottom: number, name: string): THREE.Mesh {
+  const [r, g, b] = STYLES.ground.rgb;
+  const material = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(r, g, b),
+    transparent: true,
+    opacity,
+    // It never hides what is behind it, and a see-through slab must not occlude the model drawn after it.
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const geometry = new THREE.ExtrudeGeometry(shapes, { depth: GROUND_THICKNESS / 1000, bevelEnabled: false });
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.name = name;
+  // The shapes are in plan x and y, extruded along z. Turning them about x puts plan x on scene x,
+  // plan y on scene −z (north is −z) and the extrusion on scene y, which is up.
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.y = bottom / 1000;
+  return mesh;
+}
+
 export function createGround(ctx: SceneContext): Ground {
-  let mesh: THREE.Mesh | null = null;
+  let group: THREE.Group | null = null;
   let bounds: GroundBounds | null = null;
+  let polygons = 0;
 
   const remove = () => {
-    if (!mesh) return;
-    ctx.scene.remove(mesh);
-    disposeTree(mesh);
-    mesh = null;
+    if (!group) return;
+    ctx.scene.remove(group);
+    disposeTree(group);
+    group = null;
     bounds = null;
+    polygons = 0;
   };
 
   window.__elmsteadGround = () =>
-    mesh && bounds ? { ...bounds, opacity: (mesh.material as THREE.Material).opacity } : null;
+    group && bounds
+      ? { ...bounds, opacity: GROUND_OPACITY, innerOpacity: GROUND_INNER_OPACITY, footprints: polygons }
+      : null;
 
   return {
     update(on) {
       remove();
       const model = ctx.modelJson();
       const b = on && model ? groundMeshBounds(model) : null;
-      if (!b) return;
-      const [r, g, bl] = STYLES.ground.rgb;
-      const material = new THREE.MeshBasicMaterial({
-        color: new THREE.Color(r, g, bl),
-        transparent: true,
-        opacity: GROUND_OPACITY,
-        // It never hides what is behind it, and a see-through slab must not occlude the model drawn after it.
-        depthWrite: false,
-        side: THREE.DoubleSide,
-      });
-      // Scene x is plan x, scene z is minus plan y (north is −z) and scene y is up, all in metres.
-      const geometry = new THREE.BoxGeometry(
-        (b.maxX - b.minX) / 1000,
-        GROUND_THICKNESS / 1000,
-        (b.maxY - b.minY) / 1000,
-      );
-      mesh = new THREE.Mesh(geometry, material);
-      mesh.name = "ground-level";
-      mesh.position.set((b.minX + b.maxX) / 2 / 1000, (b.top + b.bottom) / 2 / 1000, -((b.minY + b.maxY) / 2) / 1000);
+      if (!b || !model) return;
+      const footprint = groundFootprint(model);
+      const { inside, outside } = groundShapes(footprint, b);
+      group = new THREE.Group();
+      group.name = "ground-level";
+      group.add(slab(outside, GROUND_OPACITY, b.bottom, "ground-level-outside"));
+      if (inside.length) group.add(slab(inside, GROUND_INNER_OPACITY, b.bottom, "ground-level-inside"));
       bounds = b;
-      ctx.scene.add(mesh);
+      polygons = footprint.length;
+      ctx.scene.add(group);
     },
     dispose: remove,
   };

@@ -19,9 +19,13 @@ upper floor. IFC4 has standard places for this, and we write none of them:
 - For every storey, work out whether it is above ground, below ground or partly above, and write it
   as `AboveGround` in `Pset_BuildingStoreyCommon` (`TRUE`, `FALSE`, `UNKNOWN`).
 - Show the ground level and that flag in the title block of every plan drawing.
-- Draw the ground level in the 3D viewer as a thin, translucent mesh, behind a **Ground** switch and
-  `?ground=0|1`, on by default in both viewer styles (`plan` and `ifc`).
-- Set `groundLevel` on the elmstead model, whose street level is below its ground floor. The example
+- Draw the ground level in the 3D viewer as a thin mesh, behind a **Ground** switch and
+  `?ground=0|1`, on by default in both viewer styles (`plan` and `ifc`). Outside the building it is
+  fairly opaque, like ground; inside the building's footprint it stays faint, so a storey below the
+  ground (a basement) still shows through.
+- Set `groundLevel` on the elmstead model, whose street level is below its ground floor, and remove
+  that model's external ground slab: the street stays a storey of its own (steps and railings), but
+  the viewer's ground mesh now shows the ground, so the slab is not modelled. The example
   cottage and williamson-street keep the default: their ground floors are at 0 mm.
 - Document the property, the default and the derived flag in the modelling, IFC and rendering docs.
 
@@ -30,8 +34,7 @@ storey, every plan's title block gains a line, and every 3D view and snapshot sh
 unless `?ground=0`. The JSON is unchanged for a model that omits `groundLevel`, and still valid.
 
 Not in this change: terrain geometry (a surface on `IfcSite`, or an `IfcGeographicElement`
-`TERRAIN`), cutting the ground mesh away where the building stands, using the above-ground status
-in the viewer (cut-away, tinting), `IfcSlabTypeEnum.BASESLAB`, footings, and a site elevation above
+`TERRAIN`), using the above-ground status in the viewer (cut-away, tinting), `IfcSlabTypeEnum.BASESLAB`, footings, and a site elevation above
 sea level. See design.md.
 
 This adds a property, not an element type, so the schema's fixed set of element types is unchanged.

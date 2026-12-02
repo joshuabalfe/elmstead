@@ -58,7 +58,7 @@ declare global {
     /** The same for each room label. */
     __elmsteadRoomLabelObjects?: () => LabelObjectRow[];
     /** The ground mesh as drawn now, in mm, or null when it is not drawn; tests read it. */
-    __elmsteadGround?: () => (GroundBounds & { opacity: number }) | null;
+    __elmsteadGround?: () => (GroundBounds & { opacity: number; innerOpacity: number; footprints: number }) | null;
     /** Whether each storey's flat dimension lines are drawn now, for tests. */
     __elmsteadDimensionOverlays?: () => { storey: string; drawn: boolean }[];
   }

@@ -40,7 +40,6 @@ What the code gives us to build on:
   _level_ is not a ground _surface_; the surface is a separate, larger decision.
 - Using the above-ground status in the viewer (cut-away, tinting). The status makes that possible;
   it is a follow-up.
-- Cutting the ground mesh away where the building stands. See decision 9.
 - Making the mesh terrain: it is flat, one level, and says nothing about slope.
 - `IfcSlabTypeEnum.BASESLAB`, `IfcFooting`, and `IfcSite.RefElevation` (height above sea level).
 - A check tying ground slabs to `groundLevel`. Terraces and sloping plots make "the ground slab's
@@ -108,19 +107,24 @@ cannot affect the geometry or the plan-versus-3D comparison. The wording is "Abo
 ground" or "Partly above ground". The line may need to wrap onto a second line, which a task
 checks by eye.
 
-**9. The viewer draws a flat, translucent mesh with no cut-out, behind a switch.**
-A thin box (a few mm thick, so its edge reads in elevation views) covers the plan extent of the
+**9. The viewer draws a thin mesh, fairly opaque outside the building and faint inside it, behind a switch.**
+A thin slab (a few mm thick, so its edge reads in elevation views) covers the plan extent of the
 building plus a 2 m margin on every side, in the ground colour from `src/shared/render/style.ts`,
-at 25% opacity, depth-tested and not writing depth, so it never hides what is behind it. It sits a few mm below the
-level, clear of a floor or ground slab at the same level (elmstead's street slab top is exactly at
-the ground level, and every default-0 model has a floor slab there). Alternatives: a hole where the
-building stands, which needs a union of every storey's outline, so a polygon-clipping dependency or
-a stencil pass, for a first version that only needs to show where ground is; and leaving the mesh
-out of plan style, rejected because plan is the viewer's default style, so the default view would
-never show it. The tests that compare pictures (the plan-versus-3D comparison, snapshots) take
-`?ground=0` instead. A translucent plane through a
-basement is also what a section drawing shows (where ground meets the wall), so the missing
-cut-out is a cosmetic cost, not a wrong picture.
+depth-tested and not writing depth, so it never hides what is behind it. It is two parts that do
+not overlap: outside the building's footprint it is 55% opaque, so it reads as ground; inside the
+footprint it is 20% opaque, so what lies below the ground (elmstead's basement, whose walls and
+rooms are under the street level) still shows through. It must not be opaque inside the building,
+or a basement could not be seen. The footprint is the union of every storey's walls, rooms and
+non-ground slabs, made with `polygon-clipping`, which the Diff code already uses, so there is no
+new dependency; a courtyard in it is outside the building and so opaque. It sits a few mm below the
+level, clear of a floor or ground slab at the same level (every default-0 model has a floor slab there,
+and a model with a ground slab has its top at the level). Alternatives: one uniformly translucent
+mesh (the first version), rejected because at an opacity low enough to see a basement through, the
+ground outside the building barely reads; a stencil pass to cut the footprint out, rejected because
+the renderer may not have a stencil buffer and the union is needed anyway; and leaving the mesh out
+of plan style, rejected because plan is the viewer's default style, so the default view would never
+show it. The tests that compare pictures (the plan-versus-3D comparison, snapshots) take
+`?ground=0` instead.
 
 **10. The mesh is a viewer-only object, so it is inert and sits outside the IFC.**
 It is not an IFC element and not in the model's elements, so it has no id, label or constraint.
@@ -160,9 +164,13 @@ too, since plan is the default style.
 - **Every model's output changes.** Every IFC, every plan and every 3D view differs from before. →
   No model JSON changes except elmstead's. The example cottage's SVG snapshot is updated on
   purpose, and the PR shows the title block and the 3D view, with and without `?ground=0`.
-- **The mesh tints a storey it passes through.** With elmstead's ground at the street, it cuts
-  through the basement, so a view of the basement alone is tinted. → Low opacity, a switch, and a
-  cut-out left as a follow-up if it proves annoying. Tasks check the basement view by eye.
+- **The mesh still tints a storey it passes through.** With elmstead's ground at the street, it
+  cuts through the basement, so a view of the basement alone is faintly tinted inside the footprint.
+  → That is what keeps the basement visible: opaque there would hide it. 20% opacity, a switch, and
+  tasks that check the basement view by eye.
+- **The footprint is the whole building's, not the shown storeys'.** It does not change with the
+  storey choice, so a view of one small storey still has the whole building's footprint faint. →
+  Intended: the mesh must not move or change when a storey is chosen.
 - **Scene objects leak into code that reads the scene.** Picking, walk mode, framing and the sweep
   all look at scene geometry. → Each is covered by a test that the mesh is invisible to it
   (`specs/ifc-viewer/spec.md`, "Ground mesh is inert").
