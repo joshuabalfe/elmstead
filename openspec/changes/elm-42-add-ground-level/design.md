@@ -143,7 +143,7 @@ terrain's own `STYLES` entry lets the viewer recognise its material and patch it
 `src/frontend/scene/style.ts`): alpha is 1 within 35% of the margin outside the building's plan
 extent and falls to 0 at the margin's outer edge, by straight-line distance so the corners round
 off. The material is transparent, which is safe because the ground is the lowest thing drawn and
-the building's hole is not covered. The IFC keeps its opaque slab, so other viewers show a hard edge.
+the building's hole is not covered. The IFC keeps its slab, 10% transparent like the viewer's, so other viewers show a hard edge.
 
 **11. The viewer's switch hides and shows the ground item, on by default.**
 **Ground** is a `ViewerState` flag, a toolbar switch and `?ground=0|1`, as **Furniture** is. It

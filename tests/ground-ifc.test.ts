@@ -195,6 +195,12 @@ describe("the ground element in the IFC", () => {
     expect(t).toMatch(/IFCSURFACESTYLE\('terrain'/);
   });
 
+  it("is very faintly transparent: 10% in its surface style", async () => {
+    const t = await step(model(-600));
+    const shading = /IFCSURFACESTYLE\('terrain',\.BOTH\.,\(#(\d+)\)\)/.exec(t)![1];
+    expect(t).toMatch(new RegExp(`#${shading}=IFCSURFACESTYLESHADING\\(#\\d+,0\\.1\\);`));
+  });
+
   it("meshes in web-ifc and round-trips", async () => {
     const m = model(-600);
     expect(await roundTripChecks(m, await write(m))).toEqual([]);

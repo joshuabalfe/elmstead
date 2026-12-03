@@ -11,10 +11,10 @@ export const STYLES = {
   ground: { rgb: [0.4, 0.4, 0.4], transparency: 0 },
   // The derived ground (an IfcGeographicElement TERRAIN). Its own entry, not `ground`: the viewer
   // discards the tops of `slab` and `ground` in plan style, so the plan's floor fill shows, and the
-  // terrain's top is the one thing it must keep. A light neutral grey: visible on the viewer's white
-  // page without competing with the building, and clear of every other entry (the nearest, `wall`
+  // terrain's top is the one thing it must keep. A light neutral grey, very faintly transparent (10%) so what is
+  // under or behind it shows a little: visible on the viewer's white page without competing with the building, and clear of every other entry (the nearest, `wall`
   // and `frame`, are about 0.1 away in linear RGB).
-  terrain: { rgb: [0.88, 0.88, 0.88], transparency: 0 },
+  terrain: { rgb: [0.88, 0.88, 0.88], transparency: 0.1 },
   door: { rgb: [0.61, 0.42, 0.26], transparency: 0 },
   // The recessed panels of an internal door: a darker brown, so they read as set back. The viewer does
   // nothing special with doors, but this stays well clear (over 0.13 in linear RGB) of every other entry.

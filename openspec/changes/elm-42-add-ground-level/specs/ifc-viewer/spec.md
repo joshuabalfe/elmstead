@@ -7,7 +7,7 @@
 In both viewer styles (`plan` and `ifc`) the viewer SHALL draw the IFC's ground element: a slab at
 the building's ground level, 5 m wider than the building on every side, with a hole where the
 building stands, so a storey below the ground is not covered. The level SHALL be the model's
-`groundLevel`, 0 when omitted. The ground SHALL be opaque and in its own colour, and its top face SHALL be drawn in plan style too, where the tops of floor slabs are not.
+`groundLevel`, 0 when omitted. The ground SHALL be in its own colour and very faintly transparent (10%), and its top face SHALL be drawn in plan style too, where the tops of floor slabs are not.
 
 #### Scenario: Building with a street level
 
@@ -43,7 +43,7 @@ its margin. The fade SHALL be drawn by the viewer only: the IFC's ground element
 #### Scenario: Other viewers
 
 - **WHEN** the IFC is opened in another viewer
-- **THEN** the ground is the same opaque slab as before, with a hard edge
+- **THEN** the ground is the same very faintly transparent slab as before, with a hard edge
 
 ### Requirement: Ground switch
 
