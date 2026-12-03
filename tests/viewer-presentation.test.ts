@@ -175,12 +175,12 @@ describe("ground presentation", () => {
     await publish("test-ground-concrete", plain);
 
     // The plan-style floor fill is unlit, so the ground colour is exact.
-    const plan = await viewOf("test-ground-presentation", "view=top&labels=0&style=plan");
+    const plan = await viewOf("test-ground-presentation", "view=top&labels=0&style=plan&ground=0");
     expect(near(plan, [102, 102, 102], 6)).toBeGreaterThan(1000);
 
     // In IFC style the slab top is lit, so compare the ground model against a concrete copy.
-    const withGround = await viewOf("test-ground-presentation", "view=top&labels=0&style=ifc");
-    const concrete = await viewOf("test-ground-concrete", "view=top&labels=0&style=ifc");
+    const withGround = await viewOf("test-ground-presentation", "view=top&labels=0&style=ifc&ground=0");
+    const concrete = await viewOf("test-ground-concrete", "view=top&labels=0&style=ifc&ground=0");
     expect(near(withGround, ground, 30)).toBeGreaterThan(near(concrete, ground, 30) + 1000);
   }, 120_000);
 });

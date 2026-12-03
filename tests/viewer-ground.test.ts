@@ -112,11 +112,12 @@ describe("the ground", () => {
     const q = "view=top&labels=0&snapshot=1&style=plan";
     const on = await viewOf("test-ground-low", q);
     const off = await viewOf("test-ground-low", `${q}&ground=0`);
-    // Beside the house the ground is solid: paper with it off, visibly darker with it on.
+    // The ground is white, lit a little under the paper white of the page: beside the house it is
+    // visibly darker than the page with the ground off.
     let darker = 0;
     for (let i = 0; i < on.data.length; i += 4)
-      if (off.data[i]! > 230 && off.data[i + 1]! > 230 && off.data[i + 2]! > 230 && on.data[i]! < 200) darker++;
-    expect(darker).toBeGreaterThan(5000);
+      if (off.data[i]! >= 250 && off.data[i + 1]! >= 250 && off.data[i + 2]! >= 250 && on.data[i]! <= 247) darker++;
+    expect(darker).toBeGreaterThan(2000);
   }, 120_000);
 
   it("fades out at its outer edge rather than ending hard", async () => {
@@ -127,19 +128,19 @@ describe("the ground", () => {
     const q = `view=top&labels=0&snapshot=1&style=plan&camera=${cx},30,${-cy + 0.01},${cx},0,${-cy}`;
     const on = await viewOf("test-ground-low", q);
     const off = await viewOf("test-ground-low", `${q}&ground=0`);
-    // Along the middle row, from the right edge in: paper, then the ground coming up through every
-    // grey in between (a hard edge has none), to the ground's full colour next to the house.
+    // Along the middle row, from the right edge in: the page's white, then the ground's shade coming
+    // up through every value in between (a hard edge has none), to its full shade next to the house.
     const row = Math.floor(on.height / 2);
     const lum = (r: { width: number; data: Uint8Array }, x: number) => r.data[(row * r.width + x) * 4]!;
     const between: number[] = [];
     let solid = 0;
     let started = false;
     for (let x = on.width - 1; x >= 0; x--) {
-      if (lum(off, x) <= 230) break; // reached the house
+      if (lum(off, x) < 250) break; // reached the house
       const l = lum(on, x);
-      if (l <= 225) started = true;
+      if (l < 255) started = true;
       if (!started) continue;
-      if (l > 140) between.push(x);
+      if (l > 244) between.push(x);
       else solid++;
     }
     expect(between.length).toBeGreaterThan(12);
