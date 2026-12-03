@@ -13,10 +13,11 @@ pull request titled `ELM-<N>: `; look there before starting on a row.
 
 The spatial tree (`IfcProject`, `IfcSite`, `IfcBuilding`, `IfcBuildingStorey`), `IfcWall`,
 `IfcSlab`, `IfcDoor`, `IfcWindow` with `IfcOpeningElement` (in walls, and `SKYLIGHT` in roof
-planes), `IfcStair` with its flights and landings, `IfcRailing`, `IfcRoof` with `IfcSlab` `ROOF`
-planes, `IfcSpace`, `IfcFurniture` and `IfcSanitaryTerminal`. Doors, windows and
-furnishings have `IfcXxxType`s. GlobalIds are deterministic, and `TrueNorth` is written from the
-site's `northAngle`. See [Element mapping](ifc.md#element-mapping).
+planes), `IfcStair` with its flights and landings, `IfcRailing`, `IfcBeam`, `IfcElementAssembly`
+(`TRUSS`) with its `IfcMember` chords and collar, `IfcRoof` with `IfcSlab` `ROOF` planes,
+`IfcSpace`, `IfcFurniture` and `IfcSanitaryTerminal`. Doors, windows and furnishings have
+`IfcXxxType`s. GlobalIds are deterministic, and `TrueNorth` is written from the site's
+`northAngle`. See [Element mapping](ifc.md#element-mapping).
 
 ## The data layer
 
@@ -28,7 +29,7 @@ written. Most of this needs little or no schema change.
 | Property sets (`Pset_WallCommon`, `Pset_DoorCommon`, `Pset_SpaceCommon` and so on) | No `IsExternal`, `LoadBearing`, `FireRating` or `FireExit`. Wall types (external or internal) are already listed as missing from the schema                             |
 | Materials and layers (`IfcMaterial`, `IfcMaterialLayerSetUsage`)                   | Colour is the only material, and it has no building meaning ([Colours](ifc.md#colours)). A wall is one solid                                                            |
 | Quantities (`IfcElementQuantity`, `Qto_*BaseQuantities`)                           | No schema change needed: the round-trip check already computes wall, slab and furnishing volumes ([Verification](ifc.md#1-geometry-round-trip-web-ifc))                 |
-| Wall, slab, stair and railing types                                                | Only doors, windows and furnishings have an `IfcXxxType`                                                                                                                |
+| Wall, slab, stair, railing, beam and truss types                                   | Only doors, windows and furnishings have an `IfcXxxType`; `IfcBeam` and its members are written per instance                                                            |
 | `IfcRelSpaceBoundary`                                                              | A room is not linked to the walls around it                                                                                                                             |
 | `IfcRelConnectsPathElements`                                                       | Wall joints are not recorded, so an IFC tool can't tell how walls meet                                                                                                  |
 | Classification (`IfcClassification`: Uniclass, OmniClass)                          | Nothing is classified                                                                                                                                                   |
@@ -41,7 +42,7 @@ written. Most of this needs little or no schema change.
 | Missing                                                                     | Notes                                                                                                               |
 | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | `IfcCovering` (ceilings, floor finishes, cladding)                          |                                                                                                                     |
-| `IfcColumn`, `IfcBeam`, `IfcMember`                                         |                                                                                                                     |
+| `IfcColumn`                                                                 | Beams and trusses are covered; columns, connections and structural analysis are not                                 |
 | `IfcRamp`, `IfcCurtainWall`, `IfcFooting`, `IfcChimney`, `IfcShadingDevice` |                                                                                                                     |
 | Curved walls, spiral stairs                                                 | Listed as unsupported in [Modelling](modelling.md#things-the-schema-does-not-have-yet)                              |
 | Holes in slabs and rooms                                                    | Inferred, not tested: `PolygonSchema` is a single ring, so a stairwell or an atrium has to be drawn around, not cut |

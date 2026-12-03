@@ -1,4 +1,5 @@
 import { openingExtent } from "../../shared/geometry/opening.js";
+import { beamRun } from "../../shared/geometry/beam.js";
 import { dormerHeights, dormerOpeningRect } from "../../shared/geometry/dormer.js";
 import {
   centroid,
@@ -536,12 +537,60 @@ function checkFlightMeetsWinder(
   else if (dot(d, vsub(centroid(outline), start)) >= 0) err(winder.id, `${flight.id} runs back into this winder`);
 }
 
+/** A beam's `start` and `end` must define a plan direction for its width. */
+export function checkBeams(model: BuildingModel): Issue[] {
+  const issues: Issue[] = [];
+  for (const storey of model.storeys)
+    for (const b of storey.beams ?? [])
+      if (beamRun(b) === 0)
+        issues.push({ level: "ERROR", id: b.id, message: "beam has no plan run, so its width has no direction" });
+  return issues;
+}
+
+/**
+ * A truss's feet must be distinct, its apex on the start–end line within 1 mm and strictly between
+ * the feet, and its heights must leave room for the chords and the collar. The collar's underside
+ * must stay above the feet, and its top face below the apex.
+ */
+export function checkTrusses(model: BuildingModel): Issue[] {
+  const issues: Issue[] = [];
+  const tolerance = 1; // mm; authored points are integer, and the line check is deliberately loose
+  for (const storey of model.storeys)
+    for (const t of storey.trusses ?? []) {
+      const a = toVec(t.start);
+      const b = toVec(t.end);
+      const apex = toVec(t.apex);
+      const delta = vsub(b, a);
+      const span = Math.hypot(delta.x, delta.y);
+      if (span === 0) {
+        issues.push({ level: "ERROR", id: t.id, message: "truss has no span between its feet" });
+        continue;
+      }
+      const off = Math.abs(cross(delta, vsub(apex, a))) / span;
+      if (off > tolerance) issues.push({ level: "ERROR", id: t.id, message: "its apex is not on the start–end line" });
+      const at = dot(vsub(apex, a), delta) / (span * span);
+      if (at <= 0 || at >= 1) issues.push({ level: "ERROR", id: t.id, message: "its apex is not between its feet" });
+      if (t.apexTop <= t.baseTop) {
+        issues.push({ level: "ERROR", id: t.id, message: "its apex is not above its feet" });
+        continue;
+      }
+      if (t.collarTop > t.apexTop) issues.push({ level: "ERROR", id: t.id, message: "its collar is above the apex" });
+      else if (t.collarTop === t.apexTop)
+        issues.push({ level: "ERROR", id: t.id, message: "the collar leaves no room between the chords" });
+      if (t.collarTop - t.depth <= t.baseTop)
+        issues.push({ level: "ERROR", id: t.id, message: "its collar is at or below its feet" });
+    }
+  return issues;
+}
+
 /** Every cross-element rule, run before any output is written. */
 export const checkModel = (model: BuildingModel): Issue[] => [
   ...checkComponents(model),
   ...checkIds(model),
   ...checkWalls(model),
   ...checkRailings(model),
+  ...checkBeams(model),
+  ...checkTrusses(model),
   ...checkFurnishings(model),
   ...checkRoofs(model),
   ...checkRoofWindows(model),

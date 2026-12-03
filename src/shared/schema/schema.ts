@@ -239,6 +239,59 @@ export const RailingSchema = z
   .meta({ id: "Railing" });
 
 /**
+ * A straight structural member at any angle. `start`→`end` is its plan run; `startTop` and `endTop`
+ * are the top face's heights at each end, relative to the storey floor. `width` is horizontal across
+ * the run and `depth` is square to the top face. The ends are plumb, so the top face covers the whole
+ * plan run. Every other dimension is derived, never stored.
+ */
+export const BeamSchema = z
+  .strictObject({
+    id: IdSchema,
+    name: z.string().optional(),
+    start: PointSchema,
+    end: PointSchema,
+    /** The top face at `start`, relative to the storey floor. */
+    startTop: MmSchema,
+    /** The top face at `end`, relative to the storey floor. */
+    endTop: MmSchema,
+    /** Horizontal, across the plan run. */
+    width: PositiveMmSchema,
+    /** Square to the top face. */
+    depth: PositiveMmSchema,
+  })
+  .meta({ id: "Beam" });
+
+/**
+ * An A-shaped collar truss: two top chords from `start` and `end` up to `apex`, and a horizontal
+ * collar between them. All three points are collinear in plan, with the apex between the feet. The
+ * chords' top faces run from `baseTop` at the feet to `apexTop` at the apex; the collar's top face is
+ * at `collarTop`. `width` and `depth` are shared by every member. The three members are derived from
+ * these values, never stored.
+ */
+export const TrussSchema = z
+  .strictObject({
+    id: IdSchema,
+    name: z.string().optional(),
+    /** One foot. */
+    start: PointSchema,
+    /** The other foot. */
+    end: PointSchema,
+    /** The top chords' meeting point, between the feet in plan. */
+    apex: PointSchema,
+    /** The chords' top faces at the feet, relative to the storey floor. */
+    baseTop: MmSchema,
+    /** The chords' top faces at the apex. */
+    apexTop: MmSchema,
+    /** The collar's horizontal top face. */
+    collarTop: MmSchema,
+    /** Horizontal, across the truss's plan run, shared by every member. */
+    width: PositiveMmSchema,
+    /** Square to each member's own top face, shared by every member. */
+    depth: PositiveMmSchema,
+  })
+  .meta({ id: "Truss" });
+
+/**
  * The kinds of furniture and sanitary fitting a storey can hold, named for the IFC4 predefined
  * types they export as: `IfcFurnitureTypeEnum` for the first seven, `IfcSanitaryTerminalTypeEnum`
  * (`BATH`, `SHOWER`, `SINK`, `TOILETPAN`, `WASHHANDBASIN`) for the rest.
@@ -378,6 +431,10 @@ export const StoreySchema = z
     stairs: z.array(StairSchema).optional(),
     /** Straight guard rails and handrails on this storey. */
     railings: z.array(RailingSchema).optional(),
+    /** Straight structural members on this storey. */
+    beams: z.array(BeamSchema).optional(),
+    /** A-shaped collar trusses on this storey. */
+    trusses: z.array(TrussSchema).optional(),
     /** Furniture and sanitary fittings standing on this storey. */
     furnishings: z.array(FurnishingSchema).optional(),
     /** Roofs over this storey, their heights relative to its floor. */
@@ -486,6 +543,8 @@ export type StairWinder = z.infer<typeof StairWinderSchema>;
 export type StairSegment = z.infer<typeof StairSegmentSchema>;
 export type Stair = z.infer<typeof StairSchema>;
 export type Railing = z.infer<typeof RailingSchema>;
+export type Beam = z.infer<typeof BeamSchema>;
+export type Truss = z.infer<typeof TrussSchema>;
 export type FurnishingKind = (typeof FURNISHING_KINDS)[number];
 export type Furnishing = z.infer<typeof FurnishingSchema>;
 export type RoofPlane = z.infer<typeof RoofPlaneSchema>;

@@ -30,6 +30,7 @@ import {
   roof,
   roofPlane,
   sub,
+  truss,
   wall,
   window,
   windowComponent,
@@ -238,6 +239,25 @@ const atticRoom = rectRoom("room-attic", "Attic", {
   north: houseDepth,
 });
 
+// A demo collar truss in the middle of the attic: it spans the gable from the front eave to the
+// rear eave, its apex sits just under the ridge (the roof's underside at the ridge is about
+// 2240 mm), and its collar's top face is at ceiling height. It shows the structural type in a real
+// model; Elmstead's own truss comes later.
+const atticTruss = truss(
+  "truss-attic",
+  pt(mid(mm(0), houseWidth), mm(0)),
+  pt(mid(mm(0), houseWidth), houseDepth),
+  pt(mid(mm(0), houseWidth), atticRidgeY),
+  {
+    baseTop: mm(0),
+    apexTop: mm(2200),
+    collarTop: mm(1800),
+    width: mm(150),
+    depth: mm(200),
+    name: "Attic truss",
+  },
+);
+
 export default defineBuilding({
   project: { id: "project-elmstead", name: "Elmstead" },
   site: { id: "site-default", name: "Default site", frontAngle: deg(180) },
@@ -282,6 +302,7 @@ export default defineBuilding({
         frontDormer("dormer-living", xMid(living), "Living room dormer"),
         frontDormer("dormer-bedroom", xMid(bedroom), "Bedroom dormer"),
       ],
+      trusses: [atticTruss],
     },
   ],
 });

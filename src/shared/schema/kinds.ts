@@ -6,6 +6,7 @@
 import type { z } from "zod";
 import type { IdNode } from "./ids.js";
 import {
+  BeamSchema,
   DoorComponentSchema,
   DormerSchema,
   FurnishingSchema,
@@ -15,6 +16,7 @@ import {
   RoomSchema,
   SlabSchema,
   StairSchema,
+  TrussSchema,
   WallSchema,
   WindowComponentSchema,
   type BuildingModel,
@@ -69,6 +71,8 @@ export const STOREY_KINDS = {
       })),
   },
   railings: { schema: RailingSchema, kind: () => "railing" },
+  beams: { schema: BeamSchema, kind: () => "beam" },
+  trusses: { schema: TrussSchema, kind: () => "truss" },
   furnishings: { schema: FurnishingSchema, kind: () => "furnishing" },
   roofs: {
     schema: RoofSchema,

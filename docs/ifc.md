@@ -13,7 +13,9 @@ IfcProject  project.id
    └─ IfcBuilding  building.id
       └─ IfcBuildingStorey  storey.id        (Elevation = storey.elevation)
          ├─ IfcWall … IfcSlab … IfcDoor … IfcWindow   contained in the storey
-         ├─ IfcFurniture … IfcSanitaryTerminal   contained in the storey, one per furnishing
+         ├─ IfcBeam … IfcRailing … IfcFurniture … IfcSanitaryTerminal   contained in the storey
+         ├─ IfcElementAssembly (TRUSS)  truss.id  contained in the storey
+         │  └─ IfcMember (RAFTER, RAFTER, COLLAR)   aggregated under the truss
          ├─ IfcStair  stair.id               contained in the storey it climbs from
          │  └─ IfcStairFlight (flights, winders) … IfcSlab (LANDING)   aggregated under the stair
          └─ IfcSpace  room.id                            aggregated under the storey
@@ -31,6 +33,9 @@ Units: millimetres for length, m² for area, m³ for volume and radians for plan
 | Doorway                      | `IfcOpeningElement` + `IfcRelVoidsElement` only                                                                                                     | no `IfcDoor` or `IfcRelFillsElement`; the opening's `Tag` is the doorway id and its `Name` the doorway's name                                                                                                                                                                                                                                                                                             |
 | Window                       | `IfcWindow` + `IfcRelFillsElement`                                                                                                                  | 50 mm glazing panel at the sill height; with its component's frame and glazing bars, one panel per pane and a 70 mm deep `frame`-coloured box per frame piece and bar, none overlapping (`src/shared/geometry/window.ts`)                                                                                                                                                                                 |
 | Slab                         | `IfcSlab` (`FLOOR`)                                                                                                                                 | outline extruded up to `elevationOffset`, `thickness` deep                                                                                                                                                                                                                                                                                                                                                |
+| Beam                         | `IfcBeam` (`BEAM`)                                                                                                                                  | the top-face prism from `src/shared/geometry/beam.ts`: a parallelogram profile in the vertical plane of the run, extruded horizontally across the `width` and centred on the plan line. Local X runs along the plan run, local Y is up and local Z is across, so the depth is square to the top face                                                                                                      |
+| Truss                        | `IfcElementAssembly` (`TRUSS`, `AssemblyPlace` `SITE`), contained in the storey                                                                     | none. A container only, aggregating its two `IfcMember` (`RAFTER`) top chords and one `IfcMember` (`COLLAR`) by `IfcRelAggregates`. Every member carries the truss's `Tag` and a derived GlobalId and `Name` (`<id> start chord`, `<id> end chord`, `<id> collar`), so the viewer and the diff see one element                                                                                            |
+| Truss member                 | `IfcMember` (`RAFTER` or `COLLAR`), aggregated under its truss                                                                                      | a beam-like prism from `src/shared/geometry/beam.ts`. The chords run from a foot's `baseTop` to the apex's `apexTop`; the collar is horizontal with its top face at `collarTop` and spans between the chord top lines. The members may overlap at their joints; the round-trip sums their volumes                                                                                                         |
 | Stair                        | `IfcStair`, `PredefinedType` from its flights' turn, or its winder's                                                                                | none. A container only, so its geometry is counted once, through its flights, winders and landings, which are aggregated under it by one `IfcRelAggregates`                                                                                                                                                                                                                                               |
 | Stair flight                 | `IfcStairFlight` (`STRAIGHT`), aggregated under its stair                                                                                           | the stepped side profile with a flat tapered soffit (a hollow waist, not a solid block) extruded across the flight's `width`. Local X runs along the flight and local Y is up, so the extrusion goes across. `NumberOfRisers`, `NumberOfTreads` (risers − 1), `RiserHeight` and `TreadLength` are the derived values                                                                                      |
 | Stair winder                 | `IfcStairFlight` (`WINDER`), aggregated under its stair                                                                                             | one extruded solid per tread, the tread's plan polygon from the winder's base up to its level, so the treads together fill the winder's outline. `NumberOfRisers` and `NumberOfTreads` are both its risers, and `TreadLength` is left out                                                                                                                                                                 |
@@ -49,7 +54,7 @@ Units: millimetres for length, m² for area, m³ for volume and radians for plan
   `TRIPLE_PANEL_HORIZONTAL`. Any other grid, such as 3 × 2, is `USERDEFINED` with
   `UserDefinedPartitioningType` `"3x2 grid"`. IFC4 has no `MULTIPLE_PANEL` value.
 - Walls, slabs, doors, glazing, frames and glazing bars, stair flights, winders and landings, railings,
-  furnishings and roof planes carry `IfcStyledItem` surface colours (see [Colours](#colours)). They are only so the elements can
+  beams, truss members, furnishings and roof planes carry `IfcStyledItem` surface colours (see [Colours](#colours)). They are only so the elements can
   be told apart in any viewer; they have no building meaning.
 - A stair's `PredefinedType` comes from the turning angle between its flights: one flight is
   `STRAIGHT_RUN_STAIR`, two flights at 0°, 90° or 180° are `TWO_STRAIGHT_RUN_STAIR`,
@@ -102,7 +107,7 @@ leaf's outline and swing. The round-trip expects the framework at 50 mm plus the
 ## Colours
 
 The surface colours are the `STYLES` table in `src/shared/ifc/styles.ts`: `wall`, `slab`, `ground`, `door`, `doorPanel`,
-`glazing`, `frame`, `stair`, `railing`, `furniture`, `sanitary` and `roof`. They are presentation only, but the viewer depends on them:
+`glazing`, `frame`, `stair`, `railing`, `furniture`, `sanitary`, `roof` and `structure`. They are presentation only, but the viewer depends on them:
 
 - `styleOfColour` in `src/frontend/scene/style-of.ts` matches each material's colour to the nearest `STYLES`
   entry, within a distance of 0.02 in three.js's linear working space, and `patchMaterial` in
@@ -111,9 +116,10 @@ The surface colours are the `STYLES` table in `src/shared/ifc/styles.ts`: `wall`
 - So **a new entry must be well clear of every existing one**, above all `wall`, `slab` and
   `ground`. A colour too close to `wall` has its upward faces painted charcoal; too close to `slab`
   and they vanish. An element the viewer should leave alone needs a colour no entry is near.
-- `tests/ifc.test.ts` checks the `ground`, `furniture` and `sanitary` distances in linear RGB; the others are
-  not tested. When adding an entry, compute it against each existing one and check the element in the
-  viewer in plan style and with `?style=ifc`.
+- `tests/ifc.test.ts` checks the `ground`, `furniture`, `sanitary` and `roof` distances in linear RGB;
+  `tests/structural.test.ts` checks `structure`. The others are not tested. When adding an entry,
+  compute it against each existing one and check the element in the viewer in plan style and with
+  `?style=ifc`.
 - The plan has its own colour table ([Rendering](rendering.md#colours)). The two tables are
   separate, and each has its own rule.
 
@@ -133,6 +139,7 @@ The key is the element id for elements. Things that have no id of their own get 
 | voids / fills relationships                                                           | `<id>#voids`, `<id>#fills`                                    |
 | storey containment / space aggregation                                                | `<storey>#contains`, `<storey>#spaces`                        |
 | other aggregations, including a stair's flights, winder and landing under their stair | `<parent>#aggregates`, e.g. `stair-main#aggregates`           |
+| a truss's chords and collar                                                           | `<truss>#chord-start`, `<truss>#chord-end`, `<truss>#collar`  |
 | door or window type                                                                   | the component id, e.g. `door-type-internal`                   |
 | furnishing type, and its instances                                                    | `furnishing-type#<kind>`, `furnishing-type#<kind>#instances`  |
 | its instances / the project's type declarations                                       | `<component>#instances`, `<project>#types`                    |
@@ -164,6 +171,9 @@ the model:
 - **Furnishing:** the sum of its parts' volumes (`furnishingGeometry` in `src/shared/geometry/furnishing.ts`);
   rotation does not change it.
 - **Door or window panel:** width × height × 50 mm. A doorway has no fill, so it has no panel volume; its opening still cuts the wall.
+- **Beam:** 3D top-face length × `width` × `depth`, not the plan length.
+- **Truss:** the sum of its two chords' 3D length × `width` × `depth` and its collar's length between
+  the chord top lines × `width` × `depth`; all three meshes share the truss's `Tag`.
 
 The tolerance is 0.1% relative. A mismatch is an ERROR against the element id.
 

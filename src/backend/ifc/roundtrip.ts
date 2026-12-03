@@ -10,8 +10,10 @@ import { revealSplay } from "../../shared/geometry/opening.js";
 import { area as polygonArea } from "../../shared/geometry/polygon.js";
 import { furnishingGeometry } from "../../shared/geometry/furnishing.js";
 import { planeVolume, roofWindowCut } from "../../shared/geometry/roof.js";
+import { beamSpec, beamGeometry } from "../../shared/geometry/beam.js";
 import { dormerVolume } from "../../shared/geometry/dormer.js";
 import { railingGeometry } from "../../shared/geometry/railing.js";
+import { trussVolume } from "../../shared/geometry/truss.js";
 import { flightProfileArea, stairLevels, winderFan } from "../../shared/geometry/stair.js";
 import { wallSideArea } from "../../shared/geometry/wall.js";
 import { GLAZING_BAR_DEPTH, PANEL_THICKNESS, windowDivision, type Rect } from "../../shared/geometry/window.js";
@@ -209,6 +211,12 @@ export function expectedVolumes(model: BuildingModel): ExpectedVolume[] {
     ...openingVolumes(model, s),
     ...stairVolumes(model, s),
     ...(s.railings ?? []).map((r) => ({ id: r.id, volume: railingGeometry(r).volume, what: "railing" })),
+    ...(s.beams ?? []).map((b) => ({ id: b.id, volume: beamGeometry(beamSpec(b)).volume, what: "beam" })),
+    ...(s.trusses ?? []).map((t) => ({
+      id: t.id,
+      volume: trussVolume(t),
+      what: "truss (two top chords and collar)",
+    })),
     ...(s.furnishings ?? []).map((f) => ({ id: f.id, volume: furnishingGeometry(f).volume, what: "furnishing" })),
     // The IfcRoof container has no body: its geometry is counted once, through its planes.
     ...roofPlaneVolumes(s),

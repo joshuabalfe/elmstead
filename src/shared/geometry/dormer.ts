@@ -9,6 +9,7 @@
  * `topAt()` at the underside's plan point.
  */
 import type { Dormer, RoofPlane, WindowComponent } from "../schema/schema.js";
+import type { PrismSolid } from "./prism.js";
 import { framePoint, planeFrame, type Vec3 } from "./roof.js";
 import { v as v2, type Vec } from "./vec.js";
 import { GLAZING_BAR_DEPTH, PANEL_THICKNESS, windowDivision, type Rect } from "./window.js";
@@ -28,23 +29,8 @@ const opposite = (v: Vec3): Vec3 => ({ x: nz(-v.x), y: nz(-v.y), z: nz(-v.z) });
 
 const UP: Vec3 = { x: 0, y: 0, z: 1 };
 
-/** A profile in a local plane, extruded along its frame's Z (the profile plane's normal). */
-export interface DormerSolid {
-  /** The derived part id. */
-  id: string;
-  /** The profile's origin in storey coordinates. */
-  origin: Vec3;
-  /** The profile's X axis, unit. */
-  x: Vec3;
-  /** The profile's Y axis, unit. */
-  y: Vec3;
-  /** The extrusion direction, unit: `x × y`, the profile plane's normal. */
-  z: Vec3;
-  /** Closed outline in the profile's X–Y, mm, relative to `origin`. */
-  outline: Vec[];
-  /** Extrusion depth along +Z, mm. */
-  depth: number;
-}
+/** A dormer part: a prism in the shared form the writer extrudes. */
+export type DormerSolid = PrismSolid;
 
 export interface DormerHeights {
   /** The front wall's base: the top-surface point at the front face. */

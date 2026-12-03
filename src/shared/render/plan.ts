@@ -1,8 +1,10 @@
 import { faceOffsets, wallDirection, wallLength, wallPoint, wallSegmentFootprint } from "../geometry/wall.js";
+import { beamGeometry, beamSpec, type BeamGeometry } from "../geometry/beam.js";
 import { jambEdges, openingOutline, openingProfile } from "../geometry/opening.js";
 import { area, bounds, centroid, spans, type Bounds } from "../geometry/polygon.js";
 import { dormerHeights } from "../geometry/dormer.js";
 import { framePoint, planeFrame } from "../geometry/roof.js";
+import { trussGeometry } from "../geometry/truss.js";
 import {
   FURNISHING_IFC,
   furnishingBase,
@@ -63,8 +65,9 @@ function makeView(
   {
     railings = false,
     furnishings = false,
+    structure = false,
     turn = 0,
-  }: { railings?: boolean; furnishings?: boolean; turn?: number } = {},
+  }: { railings?: boolean; furnishings?: boolean; structure?: boolean; turn?: number } = {},
 ): View {
   const pts: Vec[] = [
     ...storey.walls.flatMap((w) => (wallLength(w) > 0 ? wallSegmentFootprint(w, 0, wallLength(w)) : [toVec(w.start)])),
@@ -73,7 +76,10 @@ function makeView(
     ...stairPoints(storey),
     // Only the plan sheet includes railings; the viewer's overlay keeps the extent it had.
     ...(railings ? (storey.railings ?? []).flatMap((r) => [toVec(r.start), toVec(r.end)]) : []),
-    // Likewise furnishing footprints: only the plan sheet is widened to hold an outlying one.
+    // Likewise structural members and furnishing footprints: only the plan sheet is widened to hold
+    // an outlying one.
+    ...(structure ? (storey.beams ?? []).flatMap((b) => beamGeometry(beamSpec(b)).footprint) : []),
+    ...(structure ? (storey.trusses ?? []).flatMap((t) => trussGeometry(t).footprint) : []),
     ...(furnishings ? (storey.furnishings ?? []).flatMap(furnishingFootprint) : []),
   ];
   const extent = pts.length ? bounds(pts) : { minX: 0, minY: 0, maxX: 1000, maxY: 1000 };
@@ -761,6 +767,40 @@ const idLabel = (p: Vec, id: string): Node =>
  * shows a stair as its own IFC geometry.
  */
 /**
+ * A structural member's plan footprint: filled where its section reaches the cut, and a dashed
+ * outline where the whole member is overhead. The footprint includes the member's width.
+ */
+function structureFootprint(g: BeamGeometry, view: View): Node {
+  const atCut = g.bottom <= CUT_HEIGHT;
+  return polygon(
+    g.footprint.map(view.toPx),
+    atCut
+      ? { fill: C.structure, stroke: "none" }
+      : { fill: "none", stroke: C.structure, "stroke-width": 1.2, "stroke-dasharray": "6 3" },
+  );
+}
+
+/**
+ * Beams and trusses, drawn after the walls and openings and before the dormers and furnishings.
+ * Each element is one group; a truss draws its two top chords and collar as three members.
+ */
+function drawStructure(storey: Storey, view: View, opts: PlanOptions): Node[] {
+  const out: Node[] = [];
+  for (const b of storey.beams ?? []) {
+    const parts = [structureFootprint(beamGeometry(beamSpec(b)), view)];
+    if (opts.ids) parts.push(idLabel(view.toPx(v((b.start.x + b.end.x) / 2, (b.start.y + b.end.y) / 2)), b.id));
+    out.push(group({ class: "beam", "data-id": b.id }, parts));
+  }
+  for (const t of storey.trusses ?? []) {
+    const g = trussGeometry(t);
+    const parts = g.members.map((member) => structureFootprint(beamGeometry(member.beam), view));
+    if (opts.ids) parts.push(idLabel(view.toPx(v((t.start.x + t.end.x) / 2, (t.start.y + t.end.y) / 2)), t.id));
+    out.push(group({ class: "truss", "data-id": t.id }, parts));
+  }
+  return out;
+}
+
+/**
  * Railings: a line from start to end with a tick at each derived post. Drawn after the walls and
  * before the stairs, so the stairs remain the last geometry layer. Only `renderPlan` draws them.
  */
@@ -875,6 +915,7 @@ export function renderPlan(model: BuildingModel, storey: Storey, opts: PlanOptio
   const view = makeView(storey, {
     railings: true,
     furnishings: true,
+    structure: true,
     turn: opts.orientation === "project" ? 0 : northAngle,
   });
   const walls = storey.walls.filter((w) => wallLength(w) > 0);
@@ -916,6 +957,8 @@ export function renderPlan(model: BuildingModel, storey: Storey, opts: PlanOptio
   }
 
   out.push(...wallsAndOpenings(storey, view, model.components));
+
+  out.push(...drawStructure(storey, view, opts));
 
   // Dormers sit above the cut, but an attic plan still shows where they are, as a wall plan shows
   // its windows.

@@ -6,14 +6,11 @@
  * IFC X/Y, Z is up. Every IfcRoot gets a GlobalId from ifcGuid(key); see guid.ts for the key scheme.
  */
 import * as WebIFC from "web-ifc";
+import { beamGeometry, beamSpec, type BeamSpec } from "../../shared/geometry/beam.js";
 import { doorDivision, INSET_PANEL_THICKNESS, isInternalDoor } from "../../shared/geometry/door.js";
-import {
-  dormerCheeks,
-  dormerFrontWall,
-  dormerOpeningRect,
-  dormerRoof,
-  type DormerSolid,
-} from "../../shared/geometry/dormer.js";
+import { dormerCheeks, dormerFrontWall, dormerOpeningRect, dormerRoof } from "../../shared/geometry/dormer.js";
+import type { PrismSolid } from "../../shared/geometry/prism.js";
+import { trussMembers } from "../../shared/geometry/truss.js";
 import { FURNISHING_IFC, furnishingAngle, furnishingGeometry } from "../../shared/geometry/furnishing.js";
 import { isSplayed, openingProfile } from "../../shared/geometry/opening.js";
 import { POST_SIZE, RAIL_DEPTH, RAIL_WIDTH, railingGeometry } from "../../shared/geometry/railing.js";
@@ -42,6 +39,7 @@ import { GLAZING_BAR_DEPTH, PANEL_THICKNESS, windowDivision, type Rect } from ".
 import { FURNISHING_KINDS } from "../../shared/schema/schema.js";
 import { isRoofWindow, isWallOpening } from "../../shared/schema/openings.js";
 import type {
+  Beam,
   BuildingModel,
   Door,
   DoorComponent,
@@ -61,6 +59,7 @@ import type {
   StairSegment,
   StairWinder,
   Storey,
+  Truss,
   Wall,
   Window,
   WindowComponent,
@@ -413,6 +412,8 @@ class Writer {
       contained.push(this.stair(stair, placement, to - s.elevation));
     }
     for (const railing of s.railings ?? []) contained.push(this.railing(railing, placement));
+    for (const beam of s.beams ?? []) contained.push(this.beam(beam, placement));
+    for (const truss of s.trusses ?? []) contained.push(this.truss(truss, placement));
     for (const furnishing of s.furnishings ?? []) contained.push(this.furnishing(furnishing, placement));
     const planes = new Map<string, WrittenPlane>();
     for (const roof of s.roofs ?? []) contained.push(this.roof(roof, placement, planes));
@@ -882,6 +883,86 @@ class Writer {
   }
 
   /**
+   * A straight structural member: an IfcBeam in the storey, with the top-face prism from the shared
+   * beam geometry and the `structure` colour.
+   */
+  private beam(b: Beam, parent: InstanceType<typeof IFC4.IfcLocalPlacement>) {
+    const part = beamGeometry(beamSpec(b)).solid;
+    const placement = this.prismFrame(part, parent);
+    return this.write(
+      new IFC4.IfcBeam(
+        guid(b.id),
+        null,
+        label(b.name ?? b.id),
+        null,
+        null,
+        placement,
+        new IFC4.IfcProductDefinitionShape(null, null, [this.prismBody(part, "structure")]),
+        ident(b.id),
+        IFC4.IfcBeamTypeEnum.BEAM,
+      ),
+    );
+  }
+
+  /**
+   * An A-shaped collar truss: an IfcElementAssembly (TRUSS) with no body, aggregating its two
+   * RAFTER top chords and one COLLAR member. Every member carries the truss's Tag and a derived
+   * GlobalId, so the round-trip sums their volumes under the truss id and the viewer and diff treat
+   * the truss as one element.
+   */
+  private truss(t: Truss, parent: InstanceType<typeof IFC4.IfcLocalPlacement>) {
+    const assembly = this.write(
+      new IFC4.IfcElementAssembly(
+        guid(t.id),
+        null,
+        label(t.name ?? t.id),
+        null,
+        null,
+        this.placement(parent, 0, 0, 0),
+        null,
+        ident(t.id),
+        IFC4.IfcAssemblyPlaceEnum.SITE,
+        IFC4.IfcElementAssemblyTypeEnum.TRUSS,
+      ),
+    );
+    const members = trussMembers(t).map((member) =>
+      this.member(
+        member.beam,
+        parent,
+        t.id,
+        member.name,
+        member.role === "collar" ? IFC4.IfcMemberTypeEnum.COLLAR : IFC4.IfcMemberTypeEnum.RAFTER,
+      ),
+    );
+    this.write(new IFC4.IfcRelAggregates(guid(`${t.id}#aggregates`), null, null, null, assembly, members));
+    return assembly;
+  }
+
+  /** A truss member: an IfcMember carrying its truss's Tag, with a derived GlobalId and name. */
+  private member(
+    part: BeamSpec,
+    parent: InstanceType<typeof IFC4.IfcLocalPlacement>,
+    tag: string,
+    name: string,
+    predefinedType: (typeof IFC4.IfcMemberTypeEnum)[keyof typeof IFC4.IfcMemberTypeEnum],
+  ) {
+    const solid = beamGeometry(part).solid;
+    return this.write(
+      new IFC4.IfcMember(
+        guid(part.id),
+        null,
+        label(name),
+        null,
+        null,
+        this.prismFrame(solid, parent),
+        new IFC4.IfcProductDefinitionShape(null, null, [this.prismBody(solid, "structure")]),
+        ident(tag),
+        predefinedType,
+      ),
+    );
+  }
+
+  /**
    * A furnishing: an IfcFurniture or IfcSanitaryTerminal in the storey, placed at the centre of its
    * footprint with its local X turned by the rotation and its base at the storey floor plus
    * `elevationOffset`. The body is one extruded rectangle per part, in the furniture or sanitary
@@ -1145,8 +1226,8 @@ class Writer {
     return filling;
   }
 
-  /** A dormer part's placement: profile origin, profile X, and local Z (the extrusion direction). */
-  private dormerFrame(part: DormerSolid, parent: InstanceType<typeof IFC4.IfcLocalPlacement>) {
+  /** A prism's placement: profile origin, profile X, and local Z (the extrusion direction). */
+  private prismFrame(part: PrismSolid, parent: InstanceType<typeof IFC4.IfcLocalPlacement>) {
     const dir = (v: { x: number; y: number; z: number }) =>
       new IFC4.IfcDirection([real(round9(v.x)), real(round9(v.y)), real(round9(v.z))]);
     return new IFC4.IfcLocalPlacement(
@@ -1159,8 +1240,8 @@ class Writer {
     );
   }
 
-  /** A dormer part's body: its closed profile extruded along the frame's local Z by `depth`. */
-  private dormerBody(part: DormerSolid, style: StyleName) {
+  /** A prism's body: its closed profile extruded along the frame's local Z by `depth`. */
+  private prismBody(part: PrismSolid, style: StyleName) {
     const profile = new IFC4.IfcArbitraryClosedProfileDef(
       IFC4.IfcProfileTypeEnum.AREA,
       null,
@@ -1172,13 +1253,8 @@ class Writer {
   }
 
   /** A dormer wall: an IfcWall carrying the dormer's Tag, with a derived GlobalId. */
-  private dormerWall(
-    part: DormerSolid,
-    parent: InstanceType<typeof IFC4.IfcLocalPlacement>,
-    tag: string,
-    name: string,
-  ) {
-    const placement = this.dormerFrame(part, parent);
+  private dormerWall(part: PrismSolid, parent: InstanceType<typeof IFC4.IfcLocalPlacement>, tag: string, name: string) {
+    const placement = this.prismFrame(part, parent);
     const entity = this.write(
       new IFC4.IfcWall(
         guid(part.id),
@@ -1187,7 +1263,7 @@ class Writer {
         null,
         null,
         placement,
-        new IFC4.IfcProductDefinitionShape(null, null, [this.dormerBody(part, "wall")]),
+        new IFC4.IfcProductDefinitionShape(null, null, [this.prismBody(part, "wall")]),
         ident(tag),
         IFC4.IfcWallTypeEnum.NOTDEFINED,
       ),
@@ -1196,13 +1272,8 @@ class Writer {
   }
 
   /** A dormer roof slab: an IfcSlab ROOF carrying the dormer's Tag. */
-  private dormerSlab(
-    part: DormerSolid,
-    parent: InstanceType<typeof IFC4.IfcLocalPlacement>,
-    tag: string,
-    name: string,
-  ) {
-    const placement = this.dormerFrame(part, parent);
+  private dormerSlab(part: PrismSolid, parent: InstanceType<typeof IFC4.IfcLocalPlacement>, tag: string, name: string) {
+    const placement = this.prismFrame(part, parent);
     return this.write(
       new IFC4.IfcSlab(
         guid(part.id),
@@ -1211,7 +1282,7 @@ class Writer {
         null,
         null,
         placement,
-        new IFC4.IfcProductDefinitionShape(null, null, [this.dormerBody(part, "roof")]),
+        new IFC4.IfcProductDefinitionShape(null, null, [this.prismBody(part, "roof")]),
         ident(tag),
         IFC4.IfcSlabTypeEnum.ROOF,
       ),
