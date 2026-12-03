@@ -364,12 +364,12 @@ routes.
   no outline or ghost either. The separate `?furniture=0|1` controls furnishing labels only.
 - **Ground** (`?ground=0|1`, on by default, snapshots and both styles included) shows or hides the
   IFC's ground ([Ground level](ifc.md#ground-level)): a slab at the building's ground level
-  (`building.groundLevel`, 0 when omitted), in the ground colour, reaching 2 m past the plan extent
+  (`building.groundLevel`, 0 when omitted), in the `terrain` colour, reaching 5 m past the plan extent
   of the whole building, with a hole where the building stands (every storey's walls, rooms and
   non-ground slabs), so a storey below the ground, such as elmstead's basement under its street,
   is not covered. It is a real element: hovering it names it "Ground" and measuring can snap to
   it. It fades out towards its outer edge in the viewer (solid beside the building, transparent at the
-  edge of its 2 m margin; the IFC keeps a hard edge). It belongs to no storey, so a storey choice does not move or
+  edge of its 5 m margin; the IFC keeps a hard edge). It belongs to no storey, so a storey choice does not move or
   hide it, and it does not change the framing. The viewer's picture-comparing tests (the plan-versus-3D comparison and the pixel counts on the 3D
   views) take `?ground=0`. The URL says `ground=0` while the switch is off and nothing while it is on.
 - `?storeys=a,b` shows only those storeys: everything the IFC contains or aggregates in the others is

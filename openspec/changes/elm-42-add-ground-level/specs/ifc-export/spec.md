@@ -53,7 +53,7 @@ be `UNKNOWN`, meaning partly above ground.
 
 The IFC SHALL contain one `IfcGeographicElement` of type `TERRAIN`, named Ground and tagged
 `ground-level`, in the `IfcSite`: a slab 100 mm thick whose top is at the ground level, covering
-the building's plan extent and 2 m beyond it on every side, in the `terrain` display colour. It
+the building's plan extent and 5 m beyond it on every side, in the `terrain` display colour. It
 SHALL be derived from the model, not authored, and absent for a model with nothing to size it by.
 
 #### Scenario: Ground at the ground level

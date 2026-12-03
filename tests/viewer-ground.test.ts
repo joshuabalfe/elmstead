@@ -124,7 +124,7 @@ describe("the ground", () => {
     const e = buildingPlanExtent(cottage)!;
     const [cx, cy] = [(e.minX + e.maxX) / 2000, (e.minY + e.maxY) / 2000]; // metres; scene z is minus plan y
     // Framing ignores the ground, so pull the camera back until the whole ground is in the picture.
-    const q = `view=top&labels=0&snapshot=1&style=plan&camera=${cx},18,${-cy + 0.01},${cx},0,${-cy}`;
+    const q = `view=top&labels=0&snapshot=1&style=plan&camera=${cx},30,${-cy + 0.01},${cx},0,${-cy}`;
     const on = await viewOf("test-ground-low", q);
     const off = await viewOf("test-ground-low", `${q}&ground=0`);
     // Along the middle row, from the right edge in: paper, then the ground coming up through every

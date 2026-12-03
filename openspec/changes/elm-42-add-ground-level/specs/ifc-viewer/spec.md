@@ -5,14 +5,14 @@
 ### Requirement: Ground in the viewer
 
 In both viewer styles (`plan` and `ifc`) the viewer SHALL draw the IFC's ground element: a slab at
-the building's ground level, 2 m wider than the building on every side, with a hole where the
+the building's ground level, 5 m wider than the building on every side, with a hole where the
 building stands, so a storey below the ground is not covered. The level SHALL be the model's
 `groundLevel`, 0 when omitted. The ground SHALL be opaque and in its own colour, and its top face SHALL be drawn in plan style too, where the tops of floor slabs are not.
 
 #### Scenario: Building with a street level
 
 - **WHEN** a model sets `groundLevel` to its street level and is shown
-- **THEN** the ground is drawn at the street level and extends 2 m beyond the building's plan extent on every side
+- **THEN** the ground is drawn at the street level and extends 5 m beyond the building's plan extent on every side
 
 #### Scenario: A storey below the ground shows
 

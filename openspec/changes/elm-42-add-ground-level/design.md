@@ -108,7 +108,7 @@ checks by eye.
 
 **9. The IFC carries a derived ground, with a hole where the building stands; the viewer shows it.**
 The writer emits one `IfcGeographicElement` `TERRAIN` in the site: a 100 mm slab whose top is at
-the ground level, covering the building's plan extent plus a 2 m margin on every side, in the
+the ground level, covering the building's plan extent plus a 5 m margin on every side, in the
 `terrain` colour (its own `STYLES` entry: the viewer discards the tops of `slab` and `ground`
 in plan style, and the terrain's top must stay), with a hole where the building stands (an `IfcArbitraryProfileDefWithVoids`; a
 courtyard open to the sky is a separate piece, since it lies outside the building). It is derived

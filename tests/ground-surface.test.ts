@@ -123,10 +123,10 @@ describe("groundSurface", () => {
     expect(groundSurface(withStoreys(undefined, box("a", 0, 0, 4000, 3000)))!.level).toBe(0);
   });
 
-  it("reaches 2 m past the building's plan extent on every side", () => {
+  it("reaches 5 m past the building's plan extent on every side", () => {
     const g = groundSurface(withStoreys(0, box("a", 0, 0, 6000, 3000)))!;
-    expect(GROUND_MARGIN).toBe(2000);
-    expect([g.minX, g.maxX, g.minY, g.maxY]).toEqual([-2000, 8000, -2000, 5000]);
+    expect(GROUND_MARGIN).toBe(5000);
+    expect([g.minX, g.maxX, g.minY, g.maxY]).toEqual([-5000, 11000, -5000, 8000]);
   });
 
   it("has a hole where the building stands, and its area plus the footprint's is the whole extent", () => {

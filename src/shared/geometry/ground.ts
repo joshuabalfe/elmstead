@@ -67,7 +67,7 @@ export const GROUND_STATUS_TEXT: Record<GroundStatus, string> = {
  */
 export const GROUND_ELEMENT_ID = "ground-level";
 /** How far the ground reaches past the building's plan extent on every side (mm). */
-export const GROUND_MARGIN = 2000;
+export const GROUND_MARGIN = 5000;
 /** The ground slab's thickness (mm); its top face is at the ground level and it extends down from there. */
 export const GROUND_THICKNESS = 100;
 
