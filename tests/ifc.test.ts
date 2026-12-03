@@ -39,12 +39,23 @@ describe("IFC writer", () => {
     const groundIfc = await text(ground);
     const style = /#(\d+)=IFCSURFACESTYLE\('ground'/.exec(groundIfc)![1];
     const styled = groundIfc.match(new RegExp(`IFCSTYLEDITEM\\(#\\d+,\\(#${style}\\)`, "g")) ?? [];
-    // The slab, and the derived ground element, which is the one other thing in the ground colour.
-    expect(styled).toHaveLength(2);
+    // Just the slab: the derived ground element has its own `terrain` colour.
+    expect(styled).toHaveLength(1);
+    expect(groundIfc).toMatch(/IFCSURFACESTYLE\('terrain'/);
 
     const concreteIfc = await text(model);
-    expect(concreteIfc.match(/IFCSURFACESTYLE\('ground'/g) ?? []).toHaveLength(1); // the derived ground alone
+    expect(concreteIfc).not.toMatch(/IFCSURFACESTYLE\('ground'/);
     expect(concreteIfc).toMatch(/IFCSURFACESTYLE\('slab'/);
+  });
+
+  it("keeps the terrain colour far enough from every other style for the viewer to recognise it", () => {
+    const toLinear = (c: number) => (c < 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+    const terrain = STYLES.terrain.rgb.map(toLinear);
+    for (const [name, { rgb }] of Object.entries(STYLES)) {
+      if (name === "terrain") continue;
+      const d = Math.hypot(...rgb.map((c, i) => toLinear(c) - terrain[i]!));
+      expect(d, name).toBeGreaterThanOrEqual(0.02);
+    }
   });
 
   it("keeps the ground colour far enough from every other style for the viewer to recognise it", () => {
@@ -973,7 +984,8 @@ describe("elmstead external storey", () => {
     // The street level is the building's ground level: the ground is the derived element, not a slab.
     expect(text).not.toMatch(/slab-external-ground/);
     expect(text.match(/IFCGEOGRAPHICELEMENT\(/g) ?? []).toHaveLength(1);
-    expect(text.match(/IFCSURFACESTYLE\('ground'/g) ?? []).toHaveLength(1);
+    expect(text.match(/IFCSURFACESTYLE\('terrain'/g) ?? []).toHaveLength(1);
+    expect(text).not.toMatch(/IFCSURFACESTYLE\('ground'/);
     expect(text.match(/IFCRAILING\(/g) ?? []).toHaveLength(4);
     expect(text).toMatch(/railing-front-left/);
     expect(text).toMatch(/railing-front-right/);

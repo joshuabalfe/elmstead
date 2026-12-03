@@ -9,6 +9,10 @@ export const STYLES = {
   // External ground slabs. Distinct from `slab` so the viewer can paint ground in 3D and use the
   // ground floor fill in plan style.
   ground: { rgb: [0.4, 0.4, 0.4], transparency: 0 },
+  // The derived ground (an IfcGeographicElement TERRAIN). Its own entry, not `ground`: the viewer
+  // discards the tops of `slab` and `ground` in plan style, so the plan's floor fill shows, and the
+  // terrain's top is the one thing it must keep. A grey-green, clear of every other entry.
+  terrain: { rgb: [0.46, 0.48, 0.42], transparency: 0 },
   door: { rgb: [0.61, 0.42, 0.26], transparency: 0 },
   // The recessed panels of an internal door: a darker brown, so they read as set back. The viewer does
   // nothing special with doors, but this stays well clear (over 0.13 in linear RGB) of every other entry.

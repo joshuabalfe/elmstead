@@ -189,10 +189,10 @@ describe("the ground element in the IFC", () => {
     expect(await step(model())).toContain(`IFCCARTESIANPOINT((0.,0.,${-GROUND_THICKNESS}.))`);
   });
 
-  it("has a hole where the building stands, and the ground colour", async () => {
+  it("has a hole where the building stands, and the terrain colour", async () => {
     const t = await step(model(-600));
     expect(t).toMatch(/IFCARBITRARYPROFILEDEFWITHVOIDS\(\.AREA\.,\$,#\d+,\(#\d+\)\)/);
-    expect(t).toMatch(/IFCSURFACESTYLE\('ground'/);
+    expect(t).toMatch(/IFCSURFACESTYLE\('terrain'/);
   });
 
   it("meshes in web-ifc and round-trips", async () => {

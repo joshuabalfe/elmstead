@@ -44,7 +44,7 @@ The rest of `Pset_BuildingStoreyCommon` is not written ([IFC coverage](ifc-cover
 
 The ground itself is written too: one `IfcGeographicElement` of type `TERRAIN`, named Ground and
 tagged `ground-level`, contained in the `IfcSite`. It is a 100 mm slab whose top is at the ground
-level, covering the building's plan extent plus 2 m on every side, in the `ground` colour, **with a
+level, covering the building's plan extent plus 2 m on every side, in the `terrain` colour, **with a
 hole where the building stands** (an `IfcArbitraryProfileDefWithVoids`), so that it does not run
 through a basement. The footprint is the union of every storey's walls, rooms and slabs, less any
 slab with `material: "ground"`, which is ground, not building; a courtyard open to the sky is ground.
@@ -125,7 +125,7 @@ leaf's outline and swing. The round-trip expects the framework at 50 mm plus the
 
 ## Colours
 
-The surface colours are the `STYLES` table in `src/shared/ifc/styles.ts`: `wall`, `slab`, `ground`, `door`, `doorPanel`,
+The surface colours are the `STYLES` table in `src/shared/ifc/styles.ts`: `wall`, `slab`, `ground`, `terrain`, `door`, `doorPanel`,
 `glazing`, `frame`, `stair`, `railing`, `furniture`, `sanitary` and `roof`. They are presentation only, but the viewer depends on them:
 
 - `styleOfColour` in `src/frontend/scene/style-of.ts` matches each material's colour to the nearest `STYLES`

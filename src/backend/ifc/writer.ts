@@ -408,7 +408,7 @@ class Writer {
         null,
         null,
         this.placement(sitePlacement, 0, 0, surface.level - GROUND_THICKNESS),
-        new IFC4.IfcProductDefinitionShape(null, null, [this.bodyOf(parts, "ground")]),
+        new IFC4.IfcProductDefinitionShape(null, null, [this.bodyOf(parts, "terrain")]),
         ident(GROUND_ELEMENT_ID),
         IFC4.IfcGeographicElementTypeEnum.TERRAIN,
       ),

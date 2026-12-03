@@ -107,6 +107,22 @@ describe("the ground", () => {
     expect(changed).toBeGreaterThan(5000);
   }, 120_000);
 
+  it("draws the top face in plan style too, not just its edges and underside", async () => {
+    await published();
+    // From above and a little south: the margin beside the house is ground and nothing else.
+    const q = "view=top&labels=0&snapshot=1&style=plan";
+    const on = await viewOf("test-ground-low", q);
+    const off = await viewOf("test-ground-low", `${q}&ground=0`);
+    // The corner pixel is in the margin: paper with the ground off, the ground's grey with it on.
+    const at = (r: { width: number; data: Uint8Array }, x: number, y: number) => {
+      const i = (y * r.width + x) * 4;
+      return [r.data[i]!, r.data[i + 1]!, r.data[i + 2]!];
+    };
+    const [x, y] = [on.width - 20, on.height - 20];
+    expect(at(off, x, y).every((c) => c > 230)).toBe(true);
+    expect(at(on, x, y).every((c) => c < 200)).toBe(true);
+  }, 120_000);
+
   it("changes no wall pixel of a top view: the framing is the same with it on and off", async () => {
     await published();
     // Wall tops are plan charcoal and lie above the ground, so where they are shows the framing.
