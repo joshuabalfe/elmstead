@@ -112,7 +112,7 @@ describe("the ground", () => {
     const q = "view=top&labels=0&snapshot=1&style=plan";
     const on = await viewOf("test-ground-low", q);
     const off = await viewOf("test-ground-low", `${q}&ground=0`);
-    // The ground is white, lit a little under the paper white of the page: beside the house it is
+    // The ground is a light grey, darker than the page's paper white: beside the house it is
     // visibly darker than the page with the ground off.
     let darker = 0;
     for (let i = 0; i < on.data.length; i += 4)
@@ -128,8 +128,8 @@ describe("the ground", () => {
     const q = `view=top&labels=0&snapshot=1&style=plan&camera=${cx},30,${-cy + 0.01},${cx},0,${-cy}`;
     const on = await viewOf("test-ground-low", q);
     const off = await viewOf("test-ground-low", `${q}&ground=0`);
-    // Along the middle row, from the right edge in: the page's white, then the ground's shade coming
-    // up through every value in between (a hard edge has none), to its full shade next to the house.
+    // Along the middle row, from the right edge in: the page's white, then the ground's grey coming
+    // up through every value in between (a hard edge has none), to its full grey next to the house.
     const row = Math.floor(on.height / 2);
     const lum = (r: { width: number; data: Uint8Array }, x: number) => r.data[(row * r.width + x) * 4]!;
     const between: number[] = [];
