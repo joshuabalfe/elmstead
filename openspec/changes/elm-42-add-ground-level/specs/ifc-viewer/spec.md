@@ -29,6 +29,22 @@ building stands, so a storey below the ground is not covered. The level SHALL be
 - **WHEN** the viewer is opened with no `style` parameter and not as a snapshot
 - **THEN** the viewer is in plan style and the ground is drawn
 
+### Requirement: Ground fades at its edge
+
+The viewer SHALL fade the ground out towards its outer edge, in both styles, so it has no hard border.
+The ground SHALL be solid beside the building and SHALL reach full transparency at the outer edge of
+its margin. The fade SHALL be drawn by the viewer only: the IFC's ground element is unchanged.
+
+#### Scenario: Edge of the ground
+
+- **WHEN** the ground is shown from above
+- **THEN** it is solid near the building and gets steadily more transparent outwards, with no hard edge
+
+#### Scenario: Other viewers
+
+- **WHEN** the IFC is opened in another viewer
+- **THEN** the ground is the same opaque slab as before, with a hard edge
+
 ### Requirement: Ground switch
 
 The viewer SHALL provide a **Ground** switch and `?ground=0|1` that hide or show the ground. The
@@ -62,14 +78,14 @@ tests that compare pictures SHALL open the viewer with `?ground=0`.
 
 ### Requirement: Ground belongs to no storey
 
-A storey choice SHALL NOT hide, move or fade the ground, and the ground SHALL NOT change how the
+A storey choice SHALL NOT hide, move or change the ground, and the ground SHALL NOT change how the
 view is framed. The storey section sweep MAY clip it only where the ground level lies above the
 lowest shown storey's top. The ground MAY be picked and measured to, as any element is.
 
 #### Scenario: Storey change
 
 - **WHEN** the user shows a different storey
-- **THEN** the ground stays where it is and is not faded or hidden
+- **THEN** the ground stays where it is and is not hidden
 
 #### Scenario: Framing
 

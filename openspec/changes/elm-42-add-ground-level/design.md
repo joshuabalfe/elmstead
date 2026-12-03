@@ -137,6 +137,14 @@ only clipped if the ground level lies above that storey's top. Framing reads the
 fragments box, so the margin does not shrink the house in a snapshot. The level comes from the
 shared resolver (decision 2), so the IFC, the viewer and the plan agree, including on the default.
 
+**12. The viewer fades the ground's edge; the IFC does not.**
+An IFC surface style has one flat transparency, so a gradient can only be a viewer effect. The
+terrain's own `STYLES` entry lets the viewer recognise its material and patch it (`patchTerrain` in
+`src/frontend/scene/style.ts`): alpha is 1 within 35% of the margin outside the building's plan
+extent and falls to 0 at the margin's outer edge, by straight-line distance so the corners round
+off. The material is transparent, which is safe because the ground is the lowest thing drawn and
+the building's hole is not covered. The IFC keeps its opaque slab, so other viewers show a hard edge.
+
 **11. The viewer's switch hides and shows the ground item, on by default.**
 **Ground** is a `ViewerState` flag, a toolbar switch and `?ground=0|1`, as **Furniture** is. It
 hides the ground's items with `setVisible`, and `storeyMotion.apply` reapplies it, so the storey

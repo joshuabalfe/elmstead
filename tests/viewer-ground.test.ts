@@ -109,18 +109,41 @@ describe("the ground", () => {
 
   it("draws the top face in plan style too, not just its edges and underside", async () => {
     await published();
-    // From above and a little south: the margin beside the house is ground and nothing else.
     const q = "view=top&labels=0&snapshot=1&style=plan";
     const on = await viewOf("test-ground-low", q);
     const off = await viewOf("test-ground-low", `${q}&ground=0`);
-    // The corner pixel is in the margin: paper with the ground off, the ground's grey with it on.
-    const at = (r: { width: number; data: Uint8Array }, x: number, y: number) => {
-      const i = (y * r.width + x) * 4;
-      return [r.data[i]!, r.data[i + 1]!, r.data[i + 2]!];
-    };
-    const [x, y] = [on.width - 20, on.height - 20];
-    expect(at(off, x, y).every((c) => c > 230)).toBe(true);
-    expect(at(on, x, y).every((c) => c < 200)).toBe(true);
+    // Beside the house the ground is solid: paper with it off, visibly darker with it on.
+    let darker = 0;
+    for (let i = 0; i < on.data.length; i += 4)
+      if (off.data[i]! > 230 && off.data[i + 1]! > 230 && off.data[i + 2]! > 230 && on.data[i]! < 200) darker++;
+    expect(darker).toBeGreaterThan(5000);
+  }, 120_000);
+
+  it("fades out at its outer edge rather than ending hard", async () => {
+    const cottage = await published();
+    const e = buildingPlanExtent(cottage)!;
+    const [cx, cy] = [(e.minX + e.maxX) / 2000, (e.minY + e.maxY) / 2000]; // metres; scene z is minus plan y
+    // Framing ignores the ground, so pull the camera back until the whole ground is in the picture.
+    const q = `view=top&labels=0&snapshot=1&style=plan&camera=${cx},18,${-cy + 0.01},${cx},0,${-cy}`;
+    const on = await viewOf("test-ground-low", q);
+    const off = await viewOf("test-ground-low", `${q}&ground=0`);
+    // Along the middle row, from the right edge in: paper, then the ground coming up through every
+    // grey in between (a hard edge has none), to the ground's full colour next to the house.
+    const row = Math.floor(on.height / 2);
+    const lum = (r: { width: number; data: Uint8Array }, x: number) => r.data[(row * r.width + x) * 4]!;
+    const between: number[] = [];
+    let solid = 0;
+    let started = false;
+    for (let x = on.width - 1; x >= 0; x--) {
+      if (lum(off, x) <= 230) break; // reached the house
+      const l = lum(on, x);
+      if (l <= 225) started = true;
+      if (!started) continue;
+      if (l > 140) between.push(x);
+      else solid++;
+    }
+    expect(between.length).toBeGreaterThan(12);
+    expect(solid).toBeGreaterThan(3);
   }, 120_000);
 
   it("changes no wall pixel of a top view: the framing is the same with it on and off", async () => {

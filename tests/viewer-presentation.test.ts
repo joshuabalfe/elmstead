@@ -108,7 +108,7 @@ describe("furnishing presentation", () => {
       furnishing("chair-first", "chair", pt(mm(2000), mm(2000))),
     ];
     await publish("test-furniture-switch", furnishedTwo);
-    await viewOf("test-furniture-switch", "view=top&labels=0&style=ifc&storeys=storey-ground");
+    await viewOf("test-furniture-switch", "view=top&labels=0&style=ifc&storeys=storey-ground&ground=0");
     expect(await page.isChecked("#furniture")).toBe(true);
     expect(near(await canvasPixels(), furniture, 40)).toBeGreaterThan(500);
     const before = await page.evaluate(() => window.__elmsteadViewChanges ?? 0);
@@ -132,7 +132,7 @@ describe("furnishing presentation", () => {
     outlying.storeys[0]!.furnishings = [furnishing("sofa-out", "sofa", pt(m(20), m(20)))];
     await publish("test-furnished-out", outlying);
     await publish("test-furnished-out-none", strip(outlying));
-    const q = "view=top&labels=0&snapshot=1&style=ifc";
+    const q = "view=top&labels=0&snapshot=1&style=ifc&ground=0";
     const withSofa = await viewOf("test-furnished-out", q);
     const without = await viewOf("test-furnished-out-none", q);
     expect(near(without, furniture, 40)).toBeLessThan(50);

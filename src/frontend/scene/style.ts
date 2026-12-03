@@ -7,6 +7,7 @@ import type { FragmentsModel } from "@thatopen/fragments";
 import * as THREE from "three";
 import { STYLES } from "../../shared/ifc/styles.js";
 import { C } from "../../shared/render/style.js";
+import { GROUND_MARGIN, buildingPlanExtent } from "../../shared/geometry/ground.js";
 import type { BuildingModel } from "../../shared/schema/schema.js";
 import type { SceneContext } from "./context.js";
 import { stairBandRiser } from "./stair-bands.js";
@@ -122,12 +123,52 @@ export function createStyle(ctx: SceneContext, grid: THREE.Object3D): Style {
     m.needsUpdate = true;
   }
 
-  /** The viewer's presentation on one material, by the IFC colour it carries: plan-style tops, stair bands. */
+  /**
+   * The ground's soft edge, in the viewer only (the IFC's ground is one flat slab). The ground is
+   * solid within GROUND_FADE_START of the margin outside the building's plan extent and fades to
+   * nothing at the margin's outer edge, so it has no hard border. The extent is in scene metres:
+   * x is plan x, z is minus plan y. Until a model is set the box is huge, so nothing fades.
+   */
+  const GROUND_FADE_START = 0.35; // the fraction of the margin that stays solid
+  const groundBox = { value: new THREE.Vector4(-1e6, 1e6, -1e6, 1e6) }; // minX, maxX, minZ, maxZ
+  const groundFade = { value: new THREE.Vector2((GROUND_MARGIN * GROUND_FADE_START) / 1000, GROUND_MARGIN / 1000) };
+  function patchTerrain(m: THREE.MeshLambertMaterial) {
+    m.transparent = true; // a fading material is drawn as transparent; it is the lowest thing, so nothing sorts behind it
+    m.onBeforeCompile = (shader) => {
+      shader.uniforms.uGroundBox = groundBox;
+      shader.uniforms.uGroundFade = groundFade;
+      shader.vertexShader = shader.vertexShader
+        .replace("void main() {", "varying vec3 vGroundPos;\nvoid main() {")
+        .replace(
+          "#include <begin_vertex>",
+          "#include <begin_vertex>\nvGroundPos = (modelMatrix * vec4(position, 1.0)).xyz;",
+        );
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          "void main() {",
+          "uniform vec4 uGroundBox;\nuniform vec2 uGroundFade;\nvarying vec3 vGroundPos;\nvoid main() {",
+        )
+        .replace(
+          "#include <color_fragment>",
+          `#include <color_fragment>
+        // How far outside the building's extent this point is, straight-line, so the corners round off.
+        float groundOutX = max(max(uGroundBox.x - vGroundPos.x, vGroundPos.x - uGroundBox.y), 0.0);
+        float groundOutZ = max(max(uGroundBox.z - vGroundPos.z, vGroundPos.z - uGroundBox.w), 0.0);
+        diffuseColor.a *= 1.0 - smoothstep(uGroundFade.x, uGroundFade.y, length(vec2(groundOutX, groundOutZ)));
+        if (diffuseColor.a < 0.004) discard;`,
+        );
+    };
+    m.customProgramCacheKey = () => "elmstead-terrain-fade";
+    m.needsUpdate = true;
+  }
+
+  /** The viewer's presentation on one material, by the IFC colour it carries: plan-style tops, stair bands, the ground's soft edge. */
   function patchMaterial(m: THREE.MeshLambertMaterial) {
     const name = styleOf(m);
     if (style === "plan" && name === "wall") patchTops(m, 1);
     if (style === "plan" && (name === "slab" || name === "ground")) patchTops(m, 2);
     if (name === "stair") patchStairBands(m);
+    if (name === "terrain") patchTerrain(m);
   }
 
   function patchStairMaterials() {
@@ -164,6 +205,9 @@ export function createStyle(ctx: SceneContext, grid: THREE.Object3D): Style {
 
   function setModel(model: BuildingModel | null) {
     stairRiser = stairBandRiser(model);
+    const e = model ? buildingPlanExtent(model) : null;
+    if (e) groundBox.value.set(e.minX / 1000, e.maxX / 1000, -e.maxY / 1000, -e.minY / 1000);
+    else groundBox.value.set(-1e6, 1e6, -1e6, 1e6);
   }
 
   return { setModel, apply, patchMaterial, addStairEdges, applyStairPresentation };
