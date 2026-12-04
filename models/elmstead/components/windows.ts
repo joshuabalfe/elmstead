@@ -49,3 +49,12 @@ export const smallPaneWindow = windowComponent("window-type-small-pane", "Small-
   frame: { width: mm(100) },
   glazing: { columns: [1, 1, 1], rows: [1, 1, 1, 1], barWidth: mm(30) },
 });
+/**
+ * The attic dormers' window, from the owner's photo of the rear dormer: three lights across, each
+ * with a short top light, so six panes. The frame and bars take the other windows' 100 mm and
+ * 60 mm; the top lights' share is traced from the photo.
+ */
+export const dormerWindow = windowComponent("window-type-dormer", "Dormer window", {
+  frame: { width: mm(100) },
+  glazing: { columns: [1, 1, 1], rows: [3, 1], barWidth: mm(60) },
+});

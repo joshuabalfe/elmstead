@@ -702,7 +702,7 @@ describe("Elmstead's attic roof", () => {
     // The wall into the front dormer stands at the ceiling under the dormer roof, as far as its back.
     const inDormer = (w: { id: string }, x: number) =>
       w.id === "wall-small-room-right-attic" && x <= frontDormerBack.topX;
-    const partitions = attic.walls.filter((w) => !outer.has(w.id));
+    const partitions = attic.walls.filter((w) => !outer.has(w.id) && !w.id.startsWith("wall-dormer-"));
     expect(partitions.length).toBeGreaterThan(0);
     for (const w of partitions) {
       const { left, right } = faceOffsets(w);
@@ -713,6 +713,19 @@ describe("Elmstead's attic roof", () => {
           const limit = inDormer(w, at.x) ? 2400 : Math.min(2400, Math.max(0, undersideAt(plane, at)));
           expect(wallTopAt(w, along), `${w.id} at ${along}`).toBeLessThanOrEqual(limit + 1);
         }
+      }
+    }
+  });
+
+  it("closes each dormer's bay off from the eaves with walls up to the roof's top surface", () => {
+    const bay = attic.walls.filter((w) => w.id.startsWith("wall-dormer-"));
+    expect(bay).toHaveLength(4);
+    for (const w of bay) {
+      for (const along of [0, wallLength(w)]) {
+        const at = wallPoint(w, along, 0);
+        const plane = roof.planes.find((p) => (at.x <= 4512 ? p.id.endsWith("front") : p.id.endsWith("rear")))!;
+        const top = undersideAt(plane, at) + plane.thickness / Math.cos((plane.pitch * Math.PI) / 180);
+        expect(wallTopAt(w, along), `${w.id} at ${along}`).toBeCloseTo(top, -1);
       }
     }
   });

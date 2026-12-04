@@ -1,40 +1,48 @@
 /**
- * Elmstead's two attic dormers, one in each slope, their front walls standing on the knee-wall
- * lines (./layout.ts). The 2 m windows, each as wide as its dormer, and the gabled roofs are the
- * owner's; the heights, the window's height and sill, and the gable pitch are provisional. Each is placed by its front face's plan
+ * Elmstead's two attic dormers, one in each slope, their front walls standing forward of the knee
+ * walls, close to the eaves (./layout.ts). The 2 m windows, each as wide as its dormer, the gabled
+ * roofs and the low place on the slope are the owner's; the window's 1.7 m height, the gable's 32°
+ * pitch and the distance from the eaves are traced from the owner's photo of the rear dormer, and
+ * the two dormers are taken to match. Each is placed by its front face's plan
  * position: `upSlope` is measured on the roof's top surface, so it is the plan distance from the
  * eaves plus the roof's horizontal offset there, over cos(pitch).
  *
- * The front height is chosen so the gable's level eave clears the 2.4 m ceiling, and the depth so
- * that eave meets the host roof at the back (depth = frontHeight / sin p). The window has to sit
- * above the host roof's top surface at the front face, so on this pitch its sill is about 1.6 m
- * above the attic floor.
+ * The front height is the window and 100 mm above and below it, and the depth is chosen so the
+ * gable's level eave meets the host roof at the back (depth = frontHeight / sin p). The window sits
+ * above the host roof's top surface at the front face, so its sill is about 0.85 m above the attic
+ * floor, and the gable's ridge stays just under the main ridge.
  */
-import { deg, dormer, mm, sub, type Mm } from "../../../src/backend/model/index.js";
-import { framedWindow } from "../components/index.js";
-import { atticRoofThickness, coreD, coreW } from "../shared.js";
+import { add, deg, dormer, mm, sub, type Mm } from "../../../src/backend/model/index.js";
+import { dormerWindow as dormerWindowType } from "../components/index.js";
+import { atticRoofThickness, coreD } from "../shared.js";
 import { front, rear } from "./roof.js";
 import {
   dormerCheekT,
   dormerWidth,
   dormerWindowWidth,
   frontDormerLeftY,
-  kneeFrontX,
-  kneeRearX,
+  dormerFromEaves,
   rearDormerRightY,
   type DormerBack,
 } from "./layout.js";
 
 const rad = (degrees: number): number => (degrees * Math.PI) / 180;
 
+const windowHeight = mm(1700);
+const windowSill = mm(100);
 const size = {
   width: dormerWidth,
-  frontHeight: mm(1000),
+  frontHeight: add(add(windowSill, windowHeight), mm(100)),
   wallThickness: dormerCheekT,
   roofThickness: mm(150),
 };
-const gable = { kind: "gabled" as const, pitch: deg(35) };
-const dormerWindow = { width: dormerWindowWidth, height: mm(800), sillHeight: mm(100), component: framedWindow };
+const gable = { kind: "gabled" as const, pitch: deg(32) };
+const dormerWindow = {
+  width: dormerWindowWidth,
+  height: windowHeight,
+  sillHeight: windowSill,
+  component: dormerWindowType,
+};
 
 /** Slope offset and depth for a dormer whose front face is `fromEaves` in plan from the eaves line. */
 function onSlope(pitch: number, fromEaves: number): { upSlope: Mm; depth: Mm; back: DormerBack } {
@@ -46,8 +54,8 @@ function onSlope(pitch: number, fromEaves: number): { upSlope: Mm; depth: Mm; ba
   return { upSlope, depth, back: { topX: topBack, undersideX: topBack + t * Math.sin(p) } };
 }
 
-const frontSlope = onSlope(front.pitch, kneeFrontX);
-const rearSlope = onSlope(rear.pitch, sub(coreW, kneeRearX));
+const frontSlope = onSlope(front.pitch, dormerFromEaves);
+const rearSlope = onSlope(rear.pitch, dormerFromEaves);
 
 /** Where the front dormer's back meets the roof, in plan x, for the wall that runs into it. */
 export const frontDormerBack = frontSlope.back;
