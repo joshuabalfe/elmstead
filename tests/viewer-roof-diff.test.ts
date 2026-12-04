@@ -5,14 +5,14 @@
 import { describe, expect, it } from "vitest";
 import { mm, roofWindow } from "../src/backend/model/index.js";
 import type { BuildingModel } from "../src/shared/schema/schema.js";
-import { elmsteadPair, Q, ROOF_NOTCH, ROOFED, selected } from "./support/roof-page.js";
-import { canvasPixels, model, near, page, publish, samePixels, useViewer, viewOf } from "./support/viewer-page.js";
+import { elmsteadPair, elmsteadWithoutDormers, Q, ROOF_NOTCH, ROOFED, selected } from "./support/roof-page.js";
+import { canvasPixels, near, page, publish, samePixels, useViewer, viewOf } from "./support/viewer-page.js";
 
 useViewer();
 
 describe("roofs in Diff mode", () => {
   const revise = async (name: string, change: (m: BuildingModel) => void) => {
-    const m = structuredClone(await model("models/elmstead"));
+    const m = await elmsteadWithoutDormers();
     change(m);
     await publish(`${ROOFED}@${name}`, m);
   };

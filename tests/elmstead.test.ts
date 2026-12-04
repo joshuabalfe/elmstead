@@ -11,7 +11,15 @@ import { checkModel } from "../src/backend/checks/model.js";
 import { railingGeometry } from "../src/shared/geometry/railing.js";
 import { sharedEdges, undersideAt } from "../src/shared/geometry/roof.js";
 import { flightFootprint, stairLevels } from "../src/shared/geometry/stair.js";
-import { wallDirection, wallHeight, wallLength, wallPoint, wallTopAt } from "../src/shared/geometry/wall.js";
+import {
+  faceOffsets,
+  wallDirection,
+  wallHeight,
+  wallLength,
+  wallPoint,
+  wallTopAt,
+} from "../src/shared/geometry/wall.js";
+import { frontDormerBack } from "../models/elmstead/attic/dormers.js";
 import { face, faceCrossing, mm } from "../src/backend/model/index.js";
 import { renderFloor, renderPlan } from "../src/shared/render/plan.js";
 import { C } from "../src/shared/render/style.js";
@@ -190,7 +198,7 @@ describe("Elmstead's floor structure", () => {
   it("makes every internal door and both doorways 768 mm wide", () => {
     const openings = elmstead.storeys.flatMap((s) => s.openings);
     const doors = openings.filter((o) => o.kind === "door" && !o.doorway && o.componentId === "door-type-internal");
-    expect(doors).toHaveLength(10);
+    expect(doors).toHaveLength(14);
     for (const door of doors) expect(door.width, door.id).toBe(mm(768));
     for (const id of ["door-dining-first", "door-lobby"]) {
       expect(openings.find((o) => o.id === id)).toMatchObject({ kind: "door", doorway: true, width: 768 });
@@ -678,11 +686,33 @@ describe("Elmstead's attic roof", () => {
   });
 
   it("lays each plane's underside along the gable walls' top edges", () => {
-    for (const w of attic.walls.filter((w) => w.profile)) {
+    for (const w of attic.walls.filter((w) => w.id === "wall-party-attic" || w.id === "wall-end-attic")) {
       for (let along = 0; along <= wallLength(w); along += 500) {
         const at = wallPoint(w, along, 0);
         const plane = roof.planes.find((p) => (at.x <= 4512 ? p.id.endsWith("front") : p.id.endsWith("rear")))!;
         expect(undersideAt(plane, at), `${w.id} at ${along}`).toBeCloseTo(wallTopAt(w, along), 6);
+      }
+    }
+  });
+
+  it("stops every attic partition at the 2.4 m ceiling or the roof underside, whichever is lower", () => {
+    const outer = new Set(["wall-party-attic", "wall-end-attic", "wall-front-attic"]);
+    const dormers = attic.dormers ?? [];
+    expect(dormers.map((d) => d.id)).toEqual(["dormer-front-attic", "dormer-rear-attic"]);
+    // The wall into the front dormer stands at the ceiling under the dormer roof, as far as its back.
+    const inDormer = (w: { id: string }, x: number) =>
+      w.id === "wall-small-room-right-attic" && x <= frontDormerBack.topX;
+    const partitions = attic.walls.filter((w) => !outer.has(w.id));
+    expect(partitions.length).toBeGreaterThan(0);
+    for (const w of partitions) {
+      const { left, right } = faceOffsets(w);
+      for (let along = 0; along <= wallLength(w); along += 250) {
+        for (const across of [left, right]) {
+          const at = wallPoint(w, along, across);
+          const plane = roof.planes.find((p) => (at.x <= 4512 ? p.id.endsWith("front") : p.id.endsWith("rear")))!;
+          const limit = inDormer(w, at.x) ? 2400 : Math.min(2400, Math.max(0, undersideAt(plane, at)));
+          expect(wallTopAt(w, along), `${w.id} at ${along}`).toBeLessThanOrEqual(limit + 1);
+        }
       }
     }
   });
