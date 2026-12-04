@@ -4,7 +4,7 @@
 
 ```sh
 npm test              # vitest: units, schema, helpers, loading, rendering, GUIDs, IFC + validator, 3D vs plan
-npm run test:fast     # the same without uv, Chromium or CLI subprocess tests
+npm run test:unit     # the unit tests only: no uv, Chromium or CLI subprocess
 npm run typecheck     # tsc for src/, models/, tests/ and scripts/, then separately for src/frontend/
 npm run format        # prettier --write
 npm run format:check  # prettier --check (CI)
@@ -48,8 +48,12 @@ output is written and the command exits 1. The rules are:
 - component ids are unique, each `componentId` names a component of its own kind, a door's frame
   leaves room for a leaf, and a window's frame and glazing bars leave room for glass
 - every id-bearing node has a model-unique id (project, site, building, storeys, walls, openings,
-  slabs, rooms, stairs, stair flights, stair landings, stair winders, railings and components)
+  slabs, rooms, stairs, stair flights, stair landings, stair winders, railings, beams, trusses and
+  components)
 - walls have non-zero length
+- a beam has a non-zero plan run
+- a truss has distinct feet, an apex on the start–end line and between the feet, an apex above its
+  feet, and a collar between its feet and the apex
 - openings name a wall on their storey, fit within its length and height, and do not overlap
   another opening on the same wall in both directions
 - a doorway has no component or swing
@@ -76,6 +80,7 @@ tests table below).
 | `tests/helpers.test.ts`                 | `mid`, `rectWalls`, `face`, `faceCrossing`, `centredOn`, `door`/`window` with components                                                                                                                                                    |
 | `tests/polygon.test.ts`                 | `spans()`, and `polygonProblems()` for repeated points, zero area, crossings, touching and collinear overlaps                                                                                                                               |
 | `tests/roundtrip.test.ts`               | the volumes the round-trip check expects for every element                                                                                                                                                                                  |
+| `tests/structural.test.ts`              | beam and truss geometry, checks, plan drawing, framing, revisions and IFC entities and volumes                                                                                                                                              |
 | `tests/load.test.ts`                    | loading a model file; schema errors attributed to element ids; JSON formatting                                                                                                                                                              |
 | `tests/paths.test.ts`                   | a model's entry point, output name and constraints file                                                                                                                                                                                     |
 | `tests/watch-targets.test.ts`           | the watcher's source-to-target mapping: model roots, revisions, constraints, single-file models and ignored paths                                                                                                                           |
@@ -176,25 +181,27 @@ Both serve this checkout's `out/`, so build the model first.
 
 `.github/workflows/ci.yml` runs on pull requests and on pushes to `main` (a branch with a pull
 request runs once, not once for the push and once for the PR). A new push to a pull request
-cancels its stale run. Three kinds of job, all started together:
+cancels its stale run. Four kinds of job, all started together:
 
-- **scope**: decides whether **full** is needed. A pull request that only changes `docs/`,
-  `openspec/`, `.agents/` or `*.md` skips it; pushes to `main` always run it. It needs no
-  checkout, so it finishes in seconds.
-- **fast**: `npm ci`, `npm run typecheck`, `npm run format:check`, a schema freshness check
-  (`npm run schema && git diff --exit-code schema/`), `npm run viewer:build` and
-  `npm run test:fast`. It is the quick signal; **full** does not wait for it.
-- **full**: installs uv, then runs `npm test`, including the
-  IfcOpenShell validator and the 3D-versus-plan comparison. It runs as a matrix of groups, one
-  runner each, because the browser and CLI tests fight over the cores of a single runner. The
-  groups are defined once, in `vitest.config.ts`'s `GROUPS` table, each a vitest project; **rest**
-  runs every file no group names, so a new test file is always run. When you add a heavy file,
-  give it a group in the table and a `- group:` line in the matrix; `tests/ci-config.test.ts`
-  fails until the names agree and the groups partition the files. `npm run test:fast` is
-  `vitest run --project rest`, so it skips every named group by construction. Keep a group to
-  about two minutes on CI: a file's tests run one after another, so split a longer file (the
-  viewer and CLI files share `tests/support/viewer-page.ts`, `diff-mode-page.ts` and `cli.ts`
-  for this).
+- **scope**: decides whether the heavy groups are needed. A pull request that only changes
+  `docs/`, `openspec/`, `.agents/` or `*.md` skips them; pushes to `main` always run them. It
+  needs no checkout, so it finishes in seconds.
+- **checks**: `npm ci`, `npm run typecheck`, `npm run format:check`, a schema freshness check
+  (`npm run schema && git diff --exit-code schema/`) and `npm run viewer:build`. No tests.
+- **unit**: `npm ci` and `npm run test:unit`, which is `vitest run --project unit`. It runs every
+  test file no group names, with no uv, Chromium or subprocess, so a new test file is a unit test
+  until you give it a group. It always runs, including on a docs-only pull request, which is how
+  `openspec.test.ts` still checks the specs there.
+- **one job per heavy group**, named for what its files need: `browser-*` (the viewer and
+  3D-versus-plan tests, in headless Chromium), `subprocess-cli` (the CLI run under `tsx`) and
+  `ifc-validation` (web-ifc and uv/IfcOpenShell). Each installs uv and runs `npm test` for its
+  project, one runner each, because the browser and CLI tests fight over the cores of a single
+  runner. The groups are defined once, in `vitest.config.ts`'s `GROUPS` table, each a vitest
+  project. When you add a heavy file, give it a group in the table and a `- group:` line in the
+  matrix; `tests/ci-config.test.ts` fails until the names agree and the groups partition the files.
+  Keep a group to about two minutes on CI: a file's tests run one after another, so split a longer
+  file (the viewer and CLI files share `tests/support/viewer-page.ts`, `diff-mode-page.ts` and
+  `cli.ts` for this).
 
 The actions are pinned by commit SHA, matching the repo's exact-version rule.
 

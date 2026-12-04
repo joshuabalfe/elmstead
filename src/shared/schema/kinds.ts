@@ -6,7 +6,9 @@
 import type { z } from "zod";
 import type { IdNode } from "./ids.js";
 import {
+  BeamSchema,
   DoorComponentSchema,
+  DormerSchema,
   FurnishingSchema,
   OpeningSchema,
   RailingSchema,
@@ -14,6 +16,7 @@ import {
   RoomSchema,
   SlabSchema,
   StairSchema,
+  TrussSchema,
   WallSchema,
   WindowComponentSchema,
   type BuildingModel,
@@ -68,12 +71,15 @@ export const STOREY_KINDS = {
       })),
   },
   railings: { schema: RailingSchema, kind: () => "railing" },
+  beams: { schema: BeamSchema, kind: () => "beam" },
+  trusses: { schema: TrussSchema, kind: () => "truss" },
   furnishings: { schema: FurnishingSchema, kind: () => "furnishing" },
   roofs: {
     schema: RoofSchema,
     kind: () => "roof",
     children: (roof: Roof): ElementChild[] => roof.planes.map((plane) => ({ kind: "roof plane", element: plane })),
   },
+  dormers: { schema: DormerSchema, kind: () => "dormer" },
 } satisfies { [K in StoreyArrayKey]: StoreyKindEntry<K> };
 
 /** The component collections, after the storeys. */

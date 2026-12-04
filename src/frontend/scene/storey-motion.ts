@@ -197,12 +197,20 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
       };
     // Fragments' spatial tree does not surface every storey, so map items by their Tag (elements) or
     // Name (spaces, whose Tag the writer leaves empty) instead of walking it.
-    const keyed = [...(await model.getItems())].map(
-      ([localId, item]) => [localId, (item.data.Tag?.value ?? item.data.Name?.value) as string | undefined] as const,
-    );
+    const dormerIds = new Set(json.storeys.flatMap((s) => (s.dormers ?? []).map((d) => d.id)));
+    // A dormer's roof slab is the one part that belongs to the roof unit; its walls and window are
+    // storey elements, so they stay with the storey.
+    const roofItemIds = new Set<number>();
+    const keyed = [...(await model.getItems())].map(([localId, item]) => {
+      const tag = (item.data.Tag?.value ?? item.data.Name?.value) as string | undefined;
+      if (tag && dormerIds.has(tag) && item.data.Name?.value?.endsWith(" roof")) roofItemIds.add(localId);
+      return [localId, tag] as const;
+    });
+    // Every other roof part follows its roof; a dormer id itself is split by the item above.
+    const roofParts = new Set([...roofPartIds(json)].filter((id) => !dormerIds.has(id)));
     itemCache = {
       modelId: model.modelId,
-      ...assignItems(keyed, ctx.storeyIndex(json), roofPartIds(json), furnishingIds(json)),
+      ...assignItems(keyed, ctx.storeyIndex(json), roofParts, furnishingIds(json), roofItemIds),
       ground: new Set(keyed.filter(([, key]) => key === GROUND_ELEMENT_ID).map(([localId]) => localId)),
     };
     return itemCache;

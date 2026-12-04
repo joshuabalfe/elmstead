@@ -156,7 +156,8 @@ describe("the ground", () => {
         if (r.data[i]! < 70 && r.data[i + 1]! < 70 && r.data[i + 2]! < 70) hit.push(i / 4);
       return hit;
     };
-    const q = "view=top&labels=0&snapshot=1&style=plan&orient=project";
+    // The ground storey alone: the cottage has an attic and a roof now, which would cover the wall tops.
+    const q = "view=top&labels=0&snapshot=1&style=plan&orient=project&storeys=storey-ground";
     const on = walls(await viewOf("test-ground-default", q));
     const off = walls(await viewOf("test-ground-default", `${q}&ground=0`));
     expect(on.length).toBeGreaterThan(1000);
@@ -165,7 +166,8 @@ describe("the ground", () => {
 
   it("has a hole where the building stands: hovering the middle of the house picks the floor", async () => {
     await published();
-    await viewOf("test-ground-default", "view=top&labels=0&style=plan&ids=1");
+    // The ground storey alone: with the attic shown, the middle of the house is its truss and floor.
+    await viewOf("test-ground-default", "view=top&labels=0&style=plan&ids=1&storeys=storey-ground");
     expect(await ground()).not.toBeNull();
     await page.mouse.move(4, VIEWPORT.height - 4);
     await page.mouse.move(VIEWPORT.width / 2, VIEWPORT.height / 2);

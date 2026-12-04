@@ -1,7 +1,11 @@
 import { GROUND_STATUS_TEXT, groundLevel, groundStatus } from "../geometry/ground.js";
 import { faceOffsets, wallDirection, wallLength, wallPoint, wallSegmentFootprint } from "../geometry/wall.js";
+import { beamGeometry, beamSpec, type BeamGeometry } from "../geometry/beam.js";
 import { jambEdges, openingOutline, openingProfile } from "../geometry/opening.js";
 import { area, bounds, centroid, spans, type Bounds } from "../geometry/polygon.js";
+import { dormerHeights } from "../geometry/dormer.js";
+import { framePoint, planeFrame } from "../geometry/roof.js";
+import { trussGeometry } from "../geometry/truss.js";
 import {
   FURNISHING_IFC,
   furnishingBase,
@@ -20,8 +24,10 @@ import type {
   BuildingModel,
   Components,
   Door,
+  Dormer,
   Opening,
   WallOpening,
+  RoofPlane,
   Stair,
   StairFlight,
   Storey,
@@ -60,8 +66,9 @@ function makeView(
   {
     railings = false,
     furnishings = false,
+    structure = false,
     turn = 0,
-  }: { railings?: boolean; furnishings?: boolean; turn?: number } = {},
+  }: { railings?: boolean; furnishings?: boolean; structure?: boolean; turn?: number } = {},
 ): View {
   const pts: Vec[] = [
     ...storey.walls.flatMap((w) => (wallLength(w) > 0 ? wallSegmentFootprint(w, 0, wallLength(w)) : [toVec(w.start)])),
@@ -70,7 +77,10 @@ function makeView(
     ...stairPoints(storey),
     // Only the plan sheet includes railings; the viewer's overlay keeps the extent it had.
     ...(railings ? (storey.railings ?? []).flatMap((r) => [toVec(r.start), toVec(r.end)]) : []),
-    // Likewise furnishing footprints: only the plan sheet is widened to hold an outlying one.
+    // Likewise structural members and furnishing footprints: only the plan sheet is widened to hold
+    // an outlying one.
+    ...(structure ? (storey.beams ?? []).flatMap((b) => beamGeometry(beamSpec(b)).footprint) : []),
+    ...(structure ? (storey.trusses ?? []).flatMap((t) => trussGeometry(t).footprint) : []),
     ...(furnishings ? (storey.furnishings ?? []).flatMap(furnishingFootprint) : []),
   ];
   const extent = pts.length ? bounds(pts) : { minX: 0, minY: 0, maxX: 1000, maxY: 1000 };
@@ -240,6 +250,103 @@ function drawUncut(w: Wall, o: WallOpening, view: View): Node {
       "stroke-dasharray": "4 2",
     }),
   ]);
+}
+
+/**
+ * A dormer's plan indication: the opening it cuts in the host roof (dashed), its front wall, and
+ * the window in that wall, so an attic plan shows where its dormers are as another floor's wall
+ * plan shows its windows. The cut is at the plan's own height above the attic floor.
+ */
+function drawDormer(d: Dormer, plane: RoofPlane, view: View, design?: WindowComponent): Node {
+  const { h0 } = dormerHeights(d, plane);
+  const frontStart = framePoint(plane, d.offsetAlongEaves, d.offsetUpSlope, plane.thickness);
+  const frontEnd = framePoint(plane, d.offsetAlongEaves + d.width, d.offsetUpSlope, plane.thickness);
+  const backStart = framePoint(plane, d.offsetAlongEaves, d.offsetUpSlope + d.depth, plane.thickness);
+  const backEnd = framePoint(plane, d.offsetAlongEaves + d.width, d.offsetUpSlope + d.depth, plane.thickness);
+  const [a, b] = [v(frontStart.x, frontStart.y), v(frontEnd.x, frontEnd.y)];
+  const along = unit(vsub(b, a));
+  const frame = planeFrame(plane);
+  const uphill = unit(v(frame.y.x, frame.y.y));
+  const t = d.wallThickness;
+  const startX = (d.width - d.window.width) / 2;
+  const endX = startX + d.window.width;
+  const point = (x: number, y: number) => vadd(vadd(a, vscale(along, x)), vscale(uphill, y));
+  const sill = h0 + d.window.sillHeight;
+  const cut = sill < CUT_HEIGHT && sill + d.window.height > CUT_HEIGHT;
+  const windowOutline = [point(startX, 0), point(endX, 0), point(endX, t), point(startX, t)].map(view.toPx);
+  const parts: Node[] = [
+    polygon([a, b, v(backEnd.x, backEnd.y), v(backStart.x, backStart.y)].map(view.toPx), {
+      class: "dormer-opening",
+      fill: "none",
+      stroke: C.slab,
+      "stroke-width": 0.8,
+      "stroke-dasharray": "6 3",
+    }),
+    polygon([point(0, 0), point(d.width, 0), point(d.width, t), point(0, t)].map(view.toPx), {
+      class: "dormer-wall",
+      fill: C.wall,
+      stroke: "none",
+    }),
+  ];
+  if (!cut) {
+    parts.push(
+      polygon(windowOutline, {
+        class: "window",
+        "data-id": `${d.id}#window`,
+        fill: "none",
+        stroke: C.glass,
+        "stroke-width": 1,
+        "stroke-dasharray": "4 2",
+      }),
+    );
+  } else {
+    const mid = t / 2;
+    const glassGap = Math.min(25, t / 6);
+    const cutZ = CUT_HEIGHT - sill;
+    const division = windowDivision({ width: d.window.width, height: d.window.height }, design);
+    const bars = [...division.frame, ...division.bars].filter((r) => r.z < cutZ && r.z + r.h > cutZ);
+    const barHalf = Math.min(GLAZING_BAR_DEPTH, t) / 2;
+    parts.push(
+      polygon(windowOutline, {
+        class: "window",
+        "data-id": `${d.id}#window`,
+        fill: C.paper,
+        stroke: C.opening,
+        "stroke-width": 0.8,
+      }),
+      line(view.toPx(point(startX, mid + glassGap)), view.toPx(point(endX, mid + glassGap)), {
+        stroke: C.glass,
+        "stroke-width": 1,
+      }),
+      line(view.toPx(point(startX, mid - glassGap)), view.toPx(point(endX, mid - glassGap)), {
+        stroke: C.glass,
+        "stroke-width": 1,
+      }),
+      ...bars.map((r) =>
+        polygon(
+          [
+            point(startX + r.x, mid - barHalf),
+            point(startX + r.x + r.w, mid - barHalf),
+            point(startX + r.x + r.w, mid + barHalf),
+            point(startX + r.x, mid + barHalf),
+          ].map(view.toPx),
+          { class: "glazing-bar", fill: C.opening, stroke: "none" },
+        ),
+      ),
+    );
+  }
+  return group({ class: "dormer", "data-id": d.id }, parts);
+}
+
+/** A storey's dormers, in the drawing's view, with the window designs their windows name. */
+function dormerNodes(storey: Storey, view: View, designs: Map<string, WindowComponent>): Node[] {
+  const planes = new Map((storey.roofs ?? []).flatMap((r) => r.planes).map((p) => [p.id, p]));
+  return (storey.dormers ?? []).flatMap((d) => {
+    const plane = planes.get(d.roofPlaneId);
+    if (!plane) return []; // reported by the checks
+    const design = d.window.componentId ? designs.get(d.window.componentId) : undefined;
+    return [drawDormer(d, plane, view, design)];
+  });
 }
 
 /**
@@ -661,6 +768,40 @@ const idLabel = (p: Vec, id: string): Node =>
  * shows a stair as its own IFC geometry.
  */
 /**
+ * A structural member's plan footprint: filled where its section reaches the cut, and a dashed
+ * outline where the whole member is overhead. The footprint includes the member's width.
+ */
+function structureFootprint(g: BeamGeometry, view: View): Node {
+  const atCut = g.bottom <= CUT_HEIGHT;
+  return polygon(
+    g.footprint.map(view.toPx),
+    atCut
+      ? { fill: C.structure, stroke: "none" }
+      : { fill: "none", stroke: C.structure, "stroke-width": 1.2, "stroke-dasharray": "6 3" },
+  );
+}
+
+/**
+ * Beams and trusses, drawn after the walls and openings and before the dormers and furnishings.
+ * Each element is one group; a truss draws its two top chords and collar as three members.
+ */
+function drawStructure(storey: Storey, view: View, opts: PlanOptions): Node[] {
+  const out: Node[] = [];
+  for (const b of storey.beams ?? []) {
+    const parts = [structureFootprint(beamGeometry(beamSpec(b)), view)];
+    if (opts.ids) parts.push(idLabel(view.toPx(v((b.start.x + b.end.x) / 2, (b.start.y + b.end.y) / 2)), b.id));
+    out.push(group({ class: "beam", "data-id": b.id }, parts));
+  }
+  for (const t of storey.trusses ?? []) {
+    const g = trussGeometry(t);
+    const parts = g.members.map((member) => structureFootprint(beamGeometry(member.beam), view));
+    if (opts.ids) parts.push(idLabel(view.toPx(v((t.start.x + t.end.x) / 2, (t.start.y + t.end.y) / 2)), t.id));
+    out.push(group({ class: "truss", "data-id": t.id }, parts));
+  }
+  return out;
+}
+
+/**
  * Railings: a line from start to end with a tick at each derived post. Drawn after the walls and
  * before the stairs, so the stairs remain the last geometry layer. Only `renderPlan` draws them.
  */
@@ -775,6 +916,7 @@ export function renderPlan(model: BuildingModel, storey: Storey, opts: PlanOptio
   const view = makeView(storey, {
     railings: true,
     furnishings: true,
+    structure: true,
     turn: opts.orientation === "project" ? 0 : northAngle,
   });
   const walls = storey.walls.filter((w) => wallLength(w) > 0);
@@ -817,6 +959,13 @@ export function renderPlan(model: BuildingModel, storey: Storey, opts: PlanOptio
 
   out.push(...wallsAndOpenings(storey, view, model.components));
 
+  out.push(...drawStructure(storey, view, opts));
+
+  // Dormers sit above the cut, but an attic plan still shows where they are, as a wall plan shows
+  // its windows.
+  const windowDesigns = new Map((model.components?.windows ?? []).map((c) => [c.id, c]));
+  out.push(...dormerNodes(storey, view, windowDesigns));
+
   out.push(...drawFurnishings(storey, view, opts));
 
   out.push(...drawRailings(storey, view, opts));
@@ -836,6 +985,13 @@ export function renderPlan(model: BuildingModel, storey: Storey, opts: PlanOptio
       const { left, right } = faceOffsets(w);
       const p = view.toPx(wallPoint(w, o.offsetAlongWall + o.width / 2, (left + right) / 2));
       out.push(idLabel(p, o.id));
+    }
+    const planeById = new Map((storey.roofs ?? []).flatMap((r) => r.planes).map((p) => [p.id, p]));
+    for (const d of storey.dormers ?? []) {
+      const plane = planeById.get(d.roofPlaneId);
+      if (!plane) continue;
+      const q = framePoint(plane, d.offsetAlongEaves + d.width / 2, d.offsetUpSlope + d.depth / 2, plane.thickness);
+      out.push(idLabel(view.toPx(v(q.x, q.y)), d.id));
     }
   }
 

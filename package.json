@@ -11,7 +11,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
-    "test:fast": "vitest run --project rest",
+    "test:unit": "vitest run --project unit",
     "schema": "tsx scripts/export-json-schema.ts",
     "build": "tsx src/backend/cli/index.ts build",
     "render": "tsx src/backend/cli/index.ts render",

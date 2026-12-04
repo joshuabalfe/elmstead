@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { roofedCottage, roofWindowCottage } from "./support/roof.js";
+import { roofedCottage, roofWindowCottage, dormerCottage } from "./support/roof.js";
 import cottage from "../models/examples/example-cottage/index.js";
 import elmstead from "../models/elmstead/index.js";
 import twoStorey from "./fixtures/two-storey/index.js";
@@ -30,6 +30,21 @@ describe("plan renderer", () => {
   it("is deterministic", () => {
     expect(renderPlan(model, storey, { ids: false })).toBe(svg);
     expect(renderPlan(model, storey, { ids: true })).toBe(renderPlan(model, storey, { ids: true }));
+  });
+
+  it("draws a dormer's opening, front wall and window as a plan indication", () => {
+    const plain = roofedCottage();
+    const dormered = dormerCottage();
+    const [p, d] = [plain.storeys[0]!, dormered.storeys[0]!];
+    const drawn = renderPlan(dormered, d, { ids: false });
+    expect(drawn).not.toBe(renderPlan(plain, p, { ids: false }));
+    expect(drawn).toContain('class="dormer" data-id="dormer-gable"');
+    expect(drawn).toContain('class="window" data-id="dormer-gable#window"');
+    expect(renderPlan(dormered, d, { ids: true })).toContain(">dormer-gable<");
+    // The floor, wall tops and annotations are unchanged; the indication is its own plan layer.
+    for (const render of [renderFloor, renderWallTops, renderPlanAnnotations]) {
+      expect(render(d).svg).toBe(render(p).svg);
+    }
   });
 
   it("fills a ground slab with the ground colour in the plan and the floor overlay", () => {

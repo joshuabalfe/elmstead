@@ -87,8 +87,8 @@ of truth.
 
 **6. "Highest element" reuses the viewer's `storeyTop` rule, and the status is computed once.**
 The IFC writer, the plan and the viewer must not disagree about how high a storey reaches.
-`storeyTop` already covers walls, openings, slabs, railings, furnishings and stairs, and
-deliberately leaves out roofs. It moves to `src/shared`, returning mm (the frontend divides by
+`storeyTop` already covers walls, openings, slabs, railings, furnishings and stairs (and, since ELM-41 and ELM-43, beams, trusses and a
+dormer's walls and window), and deliberately leaves out roofs. It moves to `src/shared`, returning mm (the frontend divides by
 1000), and the status rule sits beside it. Both the writer and the plan call that one function.
 The alternative, a copy in each, was rejected because two copies of that rule would drift.
 

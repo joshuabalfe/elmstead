@@ -5,7 +5,10 @@
 import polygonClipping, { type MultiPolygon, type Polygon } from "polygon-clipping";
 import { isWallOpening } from "../schema/openings.js";
 import type { BuildingModel, Storey } from "../schema/schema.js";
+import { beamTop } from "./beam.js";
+import { dormerWallTop } from "./dormer.js";
 import { furnishingFootprint, furnishingGeometry } from "./furnishing.js";
+import { trussTop } from "./truss.js";
 import { wallHeight, wallLength, wallSegmentFootprint } from "./wall.js";
 
 /** The ground level (mm, on the datum of storey elevation) of a building: 0 when it omits one. */
@@ -15,8 +18,10 @@ export function groundLevel(model: Pick<BuildingModel, "building">): number {
 
 /**
  * The height (mm) any of a storey's elements reaches. A storey with no walls, such as the street
- * level, is topped by its railings and furnishings; a stair climbs to the storey above. Roofs are
- * left out: they are drawn apart from their storey, so the viewer treats their height on its own.
+ * level, is topped by its railings and furnishings; a stair climbs to the storey above. Beams and
+ * trusses count, and so do a dormer's walls and window (its roof slab goes with the roof). Roofs
+ * are left out: they are drawn apart from their storey, so the viewer treats their height on its
+ * own.
  */
 export function storeyTopMm(storey: Storey, byId: ReadonlyMap<string, Storey>): number {
   let top = storey.elevation + Math.max(0, ...storey.walls.map((w) => wallHeight(w)));
@@ -25,9 +30,16 @@ export function storeyTopMm(storey: Storey, byId: ReadonlyMap<string, Storey>): 
   for (const slab of storey.slabs) top = Math.max(top, storey.elevation + slab.elevationOffset);
   for (const r of storey.railings ?? [])
     top = Math.max(top, storey.elevation + Math.max(r.startBase ?? 0, r.endBase ?? 0) + r.height);
+  for (const b of storey.beams ?? []) top = Math.max(top, storey.elevation + beamTop(b));
+  for (const t of storey.trusses ?? []) top = Math.max(top, storey.elevation + trussTop(t));
   for (const f of storey.furnishings ?? []) {
     const g = furnishingGeometry(f);
     top = Math.max(top, storey.elevation + g.base + g.size.height);
+  }
+  const planes = (storey.roofs ?? []).flatMap((r) => r.planes);
+  for (const d of storey.dormers ?? []) {
+    const plane = planes.find((p) => p.id === d.roofPlaneId);
+    if (plane) top = Math.max(top, storey.elevation + dormerWallTop(d, plane));
   }
   for (const st of storey.stairs ?? []) top = Math.max(top, byId.get(st.toStoreyId)?.elevation ?? storey.elevation);
   return top;
@@ -84,8 +96,8 @@ export interface GroundSurface {
 }
 
 /**
- * The plan extent of the whole building: every storey's walls, slabs, rooms, railings, furnishings
- * and roof planes, so a storey choice never changes it. Null when nothing has geometry.
+ * The plan extent of the whole building: every storey's walls, slabs, rooms, railings, beams,
+ * trusses, furnishings and roof planes, so a storey choice never changes it. Null when nothing has geometry.
  */
 export function buildingPlanExtent(model: Pick<BuildingModel, "storeys">) {
   const pts = model.storeys.flatMap((s) => [
@@ -93,6 +105,8 @@ export function buildingPlanExtent(model: Pick<BuildingModel, "storeys">) {
     ...s.slabs.flatMap((sl) => sl.outline),
     ...s.rooms.flatMap((r) => r.outline),
     ...(s.railings ?? []).flatMap((r) => [r.start, r.end]),
+    ...(s.beams ?? []).flatMap((b) => [b.start, b.end]),
+    ...(s.trusses ?? []).flatMap((t) => [t.start, t.end, t.apex]),
     ...(s.furnishings ?? []).flatMap(furnishingFootprint),
     ...(s.roofs ?? []).flatMap((r) => r.planes.flatMap((p) => p.outline)),
   ]);

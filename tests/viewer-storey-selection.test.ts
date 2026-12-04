@@ -26,6 +26,16 @@ describe("storey selection", () => {
     expect(await page.textContent("#status")).toContain('no storey "storey-nope"');
   }, 120_000);
 
+  it("draws a dormer's walls and window on the attic storey, with its roof hidden until the Roof notch", async () => {
+    const m = await model("models/examples/example-cottage");
+    await publish("test-attic-dormers", m);
+    const none = structuredClone(m);
+    none.storeys.find((s) => s.id === "storey-attic")!.dormers = [];
+    await publish("test-attic-dormers-none", none);
+    const q = "view=top&labels=0&snapshot=1&style=plan&storeys=storey-attic";
+    expect(samePixels(await viewOf("test-attic-dormers", q), await viewOf("test-attic-dormers-none", q))).toBe(false);
+  }, 120_000);
+
   it("hides a storey's geometry, not just its drawings", async () => {
     // This identity is about storey geometry, so compare a stair-less copy: a stair's parts are
     // aggregated under an IfcStair and fragments does not hide them per-item with their storey, so

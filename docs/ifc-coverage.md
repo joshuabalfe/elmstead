@@ -13,13 +13,13 @@ pull request titled `ELM-<N>: `; look there before starting on a row.
 
 The spatial tree (`IfcProject`, `IfcSite`, `IfcBuilding`, `IfcBuildingStorey`), `IfcWall`,
 `IfcSlab`, `IfcDoor`, `IfcWindow` with `IfcOpeningElement` (in walls, and `SKYLIGHT` in roof
-planes), `IfcStair` with its flights and landings, `IfcRailing`, `IfcRoof` with `IfcSlab` `ROOF`
-planes, `IfcSpace`, `IfcFurniture` and `IfcSanitaryTerminal`. Doors, windows and
-furnishings have `IfcXxxType`s. GlobalIds are deterministic, and `TrueNorth` is written from the
-site's `northAngle`. The building's `ElevationOfTerrain` and each storey's `AboveGround` are written
+planes), `IfcStair` with its flights and landings, `IfcRailing`, `IfcBeam`, `IfcElementAssembly`
+(`TRUSS`) with its `IfcMember` chords and collar, `IfcRoof` with `IfcSlab` `ROOF` planes,
+`IfcSpace`, `IfcFurniture` and `IfcSanitaryTerminal`. Doors, windows and furnishings have
+`IfcXxxType`s. GlobalIds are deterministic, and `TrueNorth` is written from the site's
+`northAngle`. The building's `ElevationOfTerrain` and each storey's `AboveGround` are written
 from its `groundLevel`, with a derived flat ground (`IfcGeographicElement` `TERRAIN`) in the site
-([Ground level](ifc.md#ground-level)). See
-[Element mapping](ifc.md#element-mapping).
+([Ground level](ifc.md#ground-level)). See [Element mapping](ifc.md#element-mapping).
 
 ## The data layer
 
@@ -31,7 +31,7 @@ written. Most of this needs little or no schema change.
 | Property sets (`Pset_WallCommon`, `Pset_DoorCommon`, `Pset_SpaceCommon` and so on) | Only `AboveGround`, in `Pset_BuildingStoreyCommon`, is written. No `IsExternal`, `LoadBearing`, `FireRating` or `FireExit`. Wall types (external or internal) are already listed as missing from the schema |
 | Materials and layers (`IfcMaterial`, `IfcMaterialLayerSetUsage`)                   | Colour is the only material, and it has no building meaning ([Colours](ifc.md#colours)). A wall is one solid                                                                                                |
 | Quantities (`IfcElementQuantity`, `Qto_*BaseQuantities`)                           | No schema change needed: the round-trip check already computes wall, slab and furnishing volumes ([Verification](ifc.md#1-geometry-round-trip-web-ifc))                                                     |
-| Wall, slab, stair and railing types                                                | Only doors, windows and furnishings have an `IfcXxxType`                                                                                                                                                    |
+| Wall, slab, stair, railing, beam and truss types                                   | Only doors, windows and furnishings have an `IfcXxxType`; `IfcBeam` and its members are written per instance                                                                                                |
 | `IfcRelSpaceBoundary`                                                              | A room is not linked to the walls around it                                                                                                                                                                 |
 | `IfcRelConnectsPathElements`                                                       | Wall joints are not recorded, so an IFC tool can't tell how walls meet                                                                                                                                      |
 | Classification (`IfcClassification`: Uniclass, OmniClass)                          | Nothing is classified                                                                                                                                                                                       |
@@ -43,9 +43,8 @@ written. Most of this needs little or no schema change.
 
 | Missing                                                                     | Notes                                                                                                                                                                                       |
 | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Dormers (walls and a roof round a hole in a roof plane)                     | The next roof change (ELM-33), reusing the roof-plane opening roof windows cut                                                                                                              |
 | `IfcCovering` (ceilings, floor finishes, cladding)                          |                                                                                                                                                                                             |
-| `IfcColumn`, `IfcBeam`, `IfcMember`                                         |                                                                                                                                                                                             |
+| `IfcColumn`                                                                 | Beams and trusses are covered; columns, connections and structural analysis are not                                                                                                         |
 | `IfcRamp`, `IfcCurtainWall`, `IfcFooting`, `IfcChimney`, `IfcShadingDevice` |                                                                                                                                                                                             |
 | Curved walls, spiral stairs                                                 | Listed as unsupported in [Modelling](modelling.md#things-the-schema-does-not-have-yet)                                                                                                      |
 | Holes in slabs and rooms                                                    | Inferred, not tested: `PolygonSchema` is a single ring, so a stairwell or an atrium has to be drawn around, not cut. The writer can write a profile with voids: the derived ground uses one |
@@ -90,7 +89,7 @@ This order is a judgement, not a decision. The first three keep the schema small
 2. **Room height, and `IfcRelSpaceBoundary`.** It turns rooms into volumes.
 3. **Site location.** `northAngle` is already written; a place on Earth is the rest.
 4. **Holes in slabs.** The first thing a real two-storey model is likely to need (a stairwell).
-5. **Dormers and ceilings.** Roofs (ELM-31) and roof windows (ELM-32) are done; dormers reuse their
-   roof-plane opening.
+5. **Ceilings.** Roofs (ELM-31), roof windows (ELM-32) and dormers (ELM-41) are done; ceilings
+   remain.
 
 Types for walls and slabs, `IfcMappedItem`, IDS and IFC4.3 are worth doing, later.

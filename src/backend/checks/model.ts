@@ -1,4 +1,6 @@
 import { openingExtent } from "../../shared/geometry/opening.js";
+import { beamRun } from "../../shared/geometry/beam.js";
+import { dormerHeights, dormerOpeningRect } from "../../shared/geometry/dormer.js";
 import {
   centroid,
   convexOverlap,
@@ -166,6 +168,11 @@ export function checkRoofWindows(model: BuildingModel): Issue[] {
           });
       }
     }
+    for (const d of storey.dormers ?? []) {
+      const plane = planes.get(d.roofPlaneId);
+      if (!plane || eavesLength(plane) === 0) continue;
+      placed.push({ id: d.id, plane: plane.id, rect: dormerOpeningRect(d) });
+    }
     for (let i = 0; i < placed.length; i++)
       for (let j = i + 1; j < placed.length; j++) {
         const [a, b] = [placed[i]!, placed[j]!];
@@ -173,6 +180,75 @@ export function checkRoofWindows(model: BuildingModel): Issue[] {
         issues.push({ level: "ERROR", id: a.id, message: `overlaps ${b.id} on ${a.plane}` });
         issues.push({ level: "ERROR", id: b.id, message: `overlaps ${a.id} on ${a.plane}` });
       }
+  }
+  return issues;
+}
+
+/**
+ * Dormers sit on a roof plane on their own storey, their opening fits at both faces, their roof's
+ * lowest back edge meets the host top surface so they run into the roof (there is no back wall),
+ * their depth leaves room for the cheeks, and their window fits the front wall. Dormer openings
+ * join roof windows in the overlap check.
+ */
+export function checkDormers(model: BuildingModel): Issue[] {
+  const issues: Issue[] = [];
+  const tolerance = 1e-6;
+  for (const storey of model.storeys) {
+    const planes = new Map((storey.roofs ?? []).flatMap((r) => r.planes).map((p) => [p.id, p]));
+    for (const d of storey.dormers ?? []) {
+      const plane = planes.get(d.roofPlaneId);
+      if (!plane) {
+        issues.push({
+          level: "ERROR",
+          id: d.id,
+          message: `roofPlaneId ${d.roofPlaneId} is not a roof plane on this storey`,
+        });
+        continue;
+      }
+      if (eavesLength(plane) === 0) continue; // reported by checkRoofs
+      const rect = dormerOpeningRect(d);
+      for (const [face, outline] of [
+        ["underside", profileOutline(plane)],
+        ["top surface", topProfileOutline(plane)],
+      ] as const) {
+        const out = rectOutside(rect, outline, tolerance);
+        if (out > tolerance)
+          issues.push({
+            level: "ERROR",
+            id: d.id,
+            message: `leaves its plane's ${face} by ${Math.round(out)} mm`,
+          });
+      }
+      const h = dormerHeights(d, plane);
+      const lowestBack = d.roof.kind === "shed" ? h.hBack : h.hEave;
+      const gap = lowestBack - h.hHostBack;
+      if (Math.abs(gap) > 1)
+        issues.push({
+          level: "ERROR",
+          id: d.id,
+          message: `its roof does not meet the host roof at its back: the lowest back edge is ${Math.round(
+            Math.abs(gap),
+          )} mm ${gap > 0 ? "above" : "below"} it`,
+        });
+      if (h.planDepth - d.wallThickness <= tolerance)
+        issues.push({
+          level: "ERROR",
+          id: d.id,
+          message: "its depth leaves no room behind its front wall",
+        });
+      if (d.window.width - (d.width - 2 * d.wallThickness) > tolerance)
+        issues.push({
+          level: "ERROR",
+          id: d.id,
+          message: "its window is wider than its front wall",
+        });
+      if (d.window.sillHeight + d.window.height - d.frontHeight > tolerance)
+        issues.push({
+          level: "ERROR",
+          id: d.id,
+          message: "its window is taller than its front wall",
+        });
+    }
   }
   return issues;
 }
@@ -461,15 +537,64 @@ function checkFlightMeetsWinder(
   else if (dot(d, vsub(centroid(outline), start)) >= 0) err(winder.id, `${flight.id} runs back into this winder`);
 }
 
+/** A beam's `start` and `end` must define a plan direction for its width. */
+export function checkBeams(model: BuildingModel): Issue[] {
+  const issues: Issue[] = [];
+  for (const storey of model.storeys)
+    for (const b of storey.beams ?? [])
+      if (beamRun(b) === 0)
+        issues.push({ level: "ERROR", id: b.id, message: "beam has no plan run, so its width has no direction" });
+  return issues;
+}
+
+/**
+ * A truss's feet must be distinct, its apex on the start–end line within 1 mm and strictly between
+ * the feet, and its heights must leave room for the chords and the collar. The collar's underside
+ * must stay above the feet, and its top face below the apex.
+ */
+export function checkTrusses(model: BuildingModel): Issue[] {
+  const issues: Issue[] = [];
+  const tolerance = 1; // mm; authored points are integer, and the line check is deliberately loose
+  for (const storey of model.storeys)
+    for (const t of storey.trusses ?? []) {
+      const a = toVec(t.start);
+      const b = toVec(t.end);
+      const apex = toVec(t.apex);
+      const delta = vsub(b, a);
+      const span = Math.hypot(delta.x, delta.y);
+      if (span === 0) {
+        issues.push({ level: "ERROR", id: t.id, message: "truss has no span between its feet" });
+        continue;
+      }
+      const off = Math.abs(cross(delta, vsub(apex, a))) / span;
+      if (off > tolerance) issues.push({ level: "ERROR", id: t.id, message: "its apex is not on the start–end line" });
+      const at = dot(vsub(apex, a), delta) / (span * span);
+      if (at <= 0 || at >= 1) issues.push({ level: "ERROR", id: t.id, message: "its apex is not between its feet" });
+      if (t.apexTop <= t.baseTop) {
+        issues.push({ level: "ERROR", id: t.id, message: "its apex is not above its feet" });
+        continue;
+      }
+      if (t.collarTop > t.apexTop) issues.push({ level: "ERROR", id: t.id, message: "its collar is above the apex" });
+      else if (t.collarTop === t.apexTop)
+        issues.push({ level: "ERROR", id: t.id, message: "the collar leaves no room between the chords" });
+      if (t.collarTop - t.depth <= t.baseTop)
+        issues.push({ level: "ERROR", id: t.id, message: "its collar is at or below its feet" });
+    }
+  return issues;
+}
+
 /** Every cross-element rule, run before any output is written. */
 export const checkModel = (model: BuildingModel): Issue[] => [
   ...checkComponents(model),
   ...checkIds(model),
   ...checkWalls(model),
   ...checkRailings(model),
+  ...checkBeams(model),
+  ...checkTrusses(model),
   ...checkFurnishings(model),
   ...checkRoofs(model),
   ...checkRoofWindows(model),
+  ...checkDormers(model),
   ...checkOpenings(model),
   ...checkOutlines(model),
   ...checkStairs(model),

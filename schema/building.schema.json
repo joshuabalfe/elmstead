@@ -272,6 +272,18 @@
             "$ref": "#/$defs/Railing"
           }
         },
+        "beams": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Beam"
+          }
+        },
+        "trusses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Truss"
+          }
+        },
         "furnishings": {
           "type": "array",
           "items": {
@@ -282,6 +294,12 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/Roof"
+          }
+        },
+        "dormers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Dormer"
           }
         }
       },
@@ -866,6 +884,112 @@
       ],
       "additionalProperties": false
     },
+    "Beam": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "name": {
+          "type": "string"
+        },
+        "start": {
+          "$ref": "#/$defs/Point"
+        },
+        "end": {
+          "$ref": "#/$defs/Point"
+        },
+        "startTop": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "endTop": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "width": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "depth": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "id",
+        "start",
+        "end",
+        "startTop",
+        "endTop",
+        "width",
+        "depth"
+      ],
+      "additionalProperties": false
+    },
+    "Truss": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "name": {
+          "type": "string"
+        },
+        "start": {
+          "$ref": "#/$defs/Point"
+        },
+        "end": {
+          "$ref": "#/$defs/Point"
+        },
+        "apex": {
+          "$ref": "#/$defs/Point"
+        },
+        "baseTop": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "apexTop": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "collarTop": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "width": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "depth": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "id",
+        "start",
+        "end",
+        "apex",
+        "baseTop",
+        "apexTop",
+        "collarTop",
+        "width",
+        "depth"
+      ],
+      "additionalProperties": false
+    },
     "Furnishing": {
       "type": "object",
       "properties": {
@@ -1004,6 +1128,149 @@
         "eavesHeight",
         "pitch",
         "thickness"
+      ],
+      "additionalProperties": false
+    },
+    "Dormer": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "name": {
+          "type": "string"
+        },
+        "roofPlaneId": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "offsetAlongEaves": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "offsetUpSlope": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "width": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "depth": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "frontHeight": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "wallThickness": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "roofThickness": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "roof": {
+          "$ref": "#/$defs/DormerRoof"
+        },
+        "window": {
+          "$ref": "#/$defs/DormerWindow"
+        }
+      },
+      "required": [
+        "id",
+        "roofPlaneId",
+        "offsetAlongEaves",
+        "offsetUpSlope",
+        "width",
+        "depth",
+        "frontHeight",
+        "wallThickness",
+        "roofThickness",
+        "roof",
+        "window"
+      ],
+      "additionalProperties": false
+    },
+    "DormerRoof": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "shed"
+            },
+            "pitch": {
+              "type": "number",
+              "minimum": 0,
+              "exclusiveMaximum": 90
+            }
+          },
+          "required": [
+            "kind",
+            "pitch"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "gabled"
+            },
+            "pitch": {
+              "type": "number",
+              "minimum": 0,
+              "exclusiveMaximum": 90
+            }
+          },
+          "required": [
+            "kind",
+            "pitch"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "DormerWindow": {
+      "type": "object",
+      "properties": {
+        "componentId": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "width": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "height": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "sillHeight": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "width",
+        "height",
+        "sillHeight"
       ],
       "additionalProperties": false
     }

@@ -52,6 +52,9 @@ describe("furnishing presentation", () => {
 
   it("shows furniture and sanitary fittings in their own colours, in plan style and IFC style", async () => {
     const furnished = await model("models/examples/example-cottage/revisions/furnished");
+    // These pictures compare the ground floor's furniture: leave out the attic, whose floor and roof
+    // would cover it from above.
+    furnished.storeys = [furnished.storeys[0]!];
     await publish("test-furnished-view", furnished);
     await publish("test-furnished-none", strip(furnished));
     const q = "view=top&labels=0&snapshot=1";
@@ -167,10 +170,12 @@ describe("ground presentation", () => {
 
   it("shows a ground slab in the ground colour and not as concrete", async () => {
     const m = await model("models/examples/example-cottage");
+    m.storeys = [m.storeys[0]!]; // the attic would cover the slab from above
     m.storeys[0]!.slabs[0]!.material = "ground";
     m.storeys[0]!.rooms = []; // expose the slab's fill in the plan-style floor
     await publish("test-ground-presentation", m);
     const plain = await model("models/examples/example-cottage");
+    plain.storeys = [plain.storeys[0]!];
     plain.storeys[0]!.rooms = [];
     await publish("test-ground-concrete", plain);
 

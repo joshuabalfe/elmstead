@@ -3,6 +3,7 @@ import { z } from "zod";
 import cottage from "../models/examples/example-cottage/index.js";
 import elmstead from "../models/elmstead/index.js";
 import twoStorey from "./fixtures/two-storey/index.js";
+import structural from "./fixtures/structural.js";
 import winderStair from "./fixtures/winder-stair/index.js";
 import {
   COMPONENT_COLLECTIONS,
@@ -55,17 +56,21 @@ describe("idNodes places", () => {
       ...idNodes(model(winderStair)),
       ...idNodes(model(elmstead)),
       ...idNodes(model(cottage)),
+      ...idNodes(model(structural)),
     ];
     const placed = new Set(nodes.filter((n) => "place" in n).map((n) => n.kind));
     const unplaced = new Set(nodes.filter((n) => !("place" in n)).map((n) => n.kind));
     expect([...placed].sort()).toEqual([
+      "beam",
       "door",
       "door component",
+      "dormer",
       "railing",
       "roof",
       "room",
       "slab",
       "stair",
+      "truss",
       "wall",
       "window",
       "window component",
@@ -133,6 +138,34 @@ describe("idNodes places", () => {
       "storey-first",
       true,
     ]);
+  });
+  it("walks a dormer as one element, with a place, and no derived parts", () => {
+    const m = model(twoStorey);
+    const first = m.storeys[1]!;
+    first.dormers = BuildingModelSchema.shape.storeys.element.shape.dormers.parse([
+      {
+        id: "dormer-a",
+        roofPlaneId: "roof-plane-front",
+        offsetAlongEaves: 1000,
+        offsetUpSlope: 500,
+        width: 1500,
+        depth: 1600,
+        frontHeight: 1200,
+        wallThickness: 100,
+        roofThickness: 150,
+        roof: { kind: "shed", pitch: 15 },
+        window: { width: 900, height: 1000, sillHeight: 300 },
+      },
+    ]);
+    const node = idNodes(m).find((n) => n.element.id === "dormer-a")!;
+    expect([node.kind, "storey" in node ? node.storey : "-", "place" in node]).toEqual([
+      "dormer",
+      "storey-first",
+      true,
+    ]);
+    if (!("place" in node) || !("storey" in node.place)) throw new Error("dormer has no storey place");
+    expect(node.place.collection).toBe("dormers");
+    expect(idNodes(m).some((n) => n.element.id === "dormer-a#front")).toBe(false);
   });
 });
 

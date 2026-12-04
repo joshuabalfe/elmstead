@@ -68,7 +68,7 @@ SHALL be derived from the model, not authored, and absent for a model with nothi
 
 #### Scenario: Nothing to size it by
 
-- **WHEN** a model has no walls, slabs, rooms, railings, furnishings or roofs
+- **WHEN** a model has no walls, slabs, rooms, railings, beams, trusses, furnishings or roofs
 - **THEN** the IFC has no `TERRAIN` element
 
 ### Requirement: Ground has a hole for the building

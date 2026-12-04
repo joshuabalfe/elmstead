@@ -10,7 +10,10 @@ import { revealSplay } from "../../shared/geometry/opening.js";
 import { area as polygonArea } from "../../shared/geometry/polygon.js";
 import { furnishingGeometry } from "../../shared/geometry/furnishing.js";
 import { planeVolume, roofWindowCut } from "../../shared/geometry/roof.js";
+import { beamSpec, beamGeometry } from "../../shared/geometry/beam.js";
+import { dormerVolume } from "../../shared/geometry/dormer.js";
 import { railingGeometry } from "../../shared/geometry/railing.js";
+import { trussVolume } from "../../shared/geometry/truss.js";
 import { flightProfileArea, stairLevels, winderFan } from "../../shared/geometry/stair.js";
 import { wallSideArea } from "../../shared/geometry/wall.js";
 import { GLAZING_BAR_DEPTH, PANEL_THICKNESS, windowDivision, type Rect } from "../../shared/geometry/window.js";
@@ -26,6 +29,8 @@ export interface ElementGeometry {
   /** mm³ */
   volume: number;
   triangles: number;
+  /** How many meshes share this Tag; more than one is a compound element such as a dormer. */
+  parts: number;
 }
 
 /** Signed volume of a closed triangle mesh (divergence theorem), in the units of `positions`. */
@@ -83,7 +88,21 @@ export async function ifcGeometry(ifc: Uint8Array): Promise<Map<string, ElementG
           triangles += idx.length / 3;
           geom.delete();
         }
-        out.set(tag, { tag, ifcType: api.GetNameFromTypeCode(line.type), volume: Math.abs(volume), triangles });
+        const existing = out.get(tag);
+        if (existing) {
+          existing.volume += Math.abs(volume);
+          existing.triangles += triangles;
+          existing.parts += 1;
+          existing.ifcType = "COMPOUND";
+        } else {
+          out.set(tag, {
+            tag,
+            ifcType: api.GetNameFromTypeCode(line.type),
+            volume: Math.abs(volume),
+            triangles,
+            parts: 1,
+          });
+        }
       },
       false,
     );
@@ -192,22 +211,47 @@ export function expectedVolumes(model: BuildingModel): ExpectedVolume[] {
     ...openingVolumes(model, s),
     ...stairVolumes(model, s),
     ...(s.railings ?? []).map((r) => ({ id: r.id, volume: railingGeometry(r).volume, what: "railing" })),
+    ...(s.beams ?? []).map((b) => ({ id: b.id, volume: beamGeometry(beamSpec(b)).volume, what: "beam" })),
+    ...(s.trusses ?? []).map((t) => ({
+      id: t.id,
+      volume: trussVolume(t),
+      what: "truss (two top chords and collar)",
+    })),
     ...(s.furnishings ?? []).map((f) => ({ id: f.id, volume: furnishingGeometry(f).volume, what: "furnishing" })),
     // The IfcRoof container has no body: its geometry is counted once, through its planes.
     ...roofPlaneVolumes(s),
+    ...dormerVolumes(model, s),
   ]);
 }
 
-/** Each roof plane, less the box each of its roof windows cuts square to the slope. */
+/** Each dormer's parts, summed under its Tag. A missing host plane is a check error, so skip it. */
+function dormerVolumes(model: BuildingModel, s: Storey): ExpectedVolume[] {
+  const designs = new Map((model.components?.windows ?? []).map((c) => [c.id, c]));
+  const planes = new Map((s.roofs ?? []).flatMap((r) => r.planes).map((p) => [p.id, p]));
+  return (s.dormers ?? []).flatMap((d) => {
+    const plane = planes.get(d.roofPlaneId);
+    if (!plane) return [];
+    const design = d.window.componentId ? designs.get(d.window.componentId) : undefined;
+    return [{ id: d.id, volume: dormerVolume(d, plane, design), what: "dormer (walls, roof and window)" }];
+  });
+}
+
+/** Each roof plane, less the box each of its roof windows and dormers cuts square to the slope. */
 function roofPlaneVolumes(s: Storey): ExpectedVolume[] {
   const windows = s.openings.filter(isRoofWindow);
+  const dormers = s.dormers ?? [];
   return (s.roofs ?? []).flatMap((r) =>
     r.planes.map((p) => {
       const cuts = windows.filter((w) => w.roofPlaneId === p.id);
+      const dormerCuts = dormers.filter((d) => d.roofPlaneId === p.id);
+      const kinds = [cuts.length ? "roof window" : "", dormerCuts.length ? "dormer" : ""].filter(Boolean).join(" and ");
       return {
         id: p.id,
-        volume: planeVolume(p) - cuts.reduce((sum, w) => sum + roofWindowCut(p, w), 0),
-        what: cuts.length ? "roof plane (after roof window cuts)" : "roof plane",
+        volume:
+          planeVolume(p) -
+          cuts.reduce((sum, w) => sum + roofWindowCut(p, w), 0) -
+          dormerCuts.reduce((sum, d) => sum + d.width * d.depth * p.thickness, 0),
+        what: kinds ? `roof plane (after ${kinds} cuts)` : "roof plane",
       };
     }),
   );

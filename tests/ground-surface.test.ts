@@ -69,6 +69,35 @@ describe("buildingPlanExtent", () => {
     expect(buildingPlanExtent(withStoreys(0, a, b))).toEqual({ minX: 0, maxX: 6000, minY: 0, maxY: 3000 });
   });
 
+  it("counts a beam and a truss, wherever they are placed", () => {
+    const a: any = box("a", 0, 0, 6000, 3000);
+    a.beams = [
+      {
+        id: "b",
+        start: { x: -4000, y: 1000 },
+        end: { x: 0, y: 1000 },
+        startTop: 2400,
+        endTop: 2400,
+        width: 100,
+        depth: 200,
+      },
+    ];
+    a.trusses = [
+      {
+        id: "t",
+        start: { x: 6000, y: 0 },
+        end: { x: 9000, y: 0 },
+        apex: { x: 7500, y: 4500 },
+        baseTop: 2400,
+        apexTop: 3400,
+        collarTop: 3000,
+        width: 50,
+        depth: 150,
+      },
+    ];
+    expect(buildingPlanExtent(withStoreys(0, a))).toEqual({ minX: -4000, maxX: 9000, minY: 0, maxY: 4500 });
+  });
+
   it("is null for a model with nothing to size it by", () => {
     expect(buildingPlanExtent(withStoreys(0, { ...box("a", 0, 0, 1, 1), walls: [] }))).toBeNull();
   });

@@ -4,9 +4,12 @@
  */
 import {
   SCHEMA_VERSION,
+  type Beam,
   type BuildingModel,
   type Door,
   type DoorComponent,
+  type Dormer,
+  type DormerRoof,
   type Furnishing,
   type FurnishingKind,
   type Point,
@@ -24,6 +27,7 @@ import {
   type StairSegment,
   type Storey,
   type Swing,
+  type Truss,
   type Wall,
   type Window,
   type WindowComponent,
@@ -332,6 +336,44 @@ export const railing = (id: string, start: Point, end: Point, opts: RailingOpts)
   ...(opts.endBase === undefined ? {} : { endBase: opts.endBase }),
 });
 
+export type BeamOpts = Pick<Beam, "startTop" | "endTop" | "width" | "depth"> & Pick<Beam, "name">;
+
+/**
+ * A straight structural member from `start` to `end` in plan. `startTop` and `endTop` are its top
+ * face's heights above the floor; `width` is horizontal across the run and `depth` is square to the
+ * top face. Computes no geometry (see src/shared/geometry/beam.ts).
+ */
+export const beam = (id: string, start: Point, end: Point, opts: BeamOpts): Beam => ({
+  id,
+  ...(opts.name === undefined ? {} : { name: opts.name }),
+  start,
+  end,
+  startTop: opts.startTop,
+  endTop: opts.endTop,
+  width: opts.width,
+  depth: opts.depth,
+});
+
+export type TrussOpts = Pick<Truss, "baseTop" | "apexTop" | "collarTop" | "width" | "depth"> & Pick<Truss, "name">;
+
+/**
+ * An A-shaped collar truss with feet at `start` and `end` and its chords meeting at `apex`, all
+ * collinear in plan. The chords' top faces run from `baseTop` to `apexTop`, and the collar's top
+ * face is at `collarTop`. Computes no parts (see src/shared/geometry/truss.ts).
+ */
+export const truss = (id: string, start: Point, end: Point, apex: Point, opts: TrussOpts): Truss => ({
+  id,
+  ...(opts.name === undefined ? {} : { name: opts.name }),
+  start,
+  end,
+  apex,
+  baseTop: opts.baseTop,
+  apexTop: opts.apexTop,
+  collarTop: opts.collarTop,
+  width: opts.width,
+  depth: opts.depth,
+});
+
 export type FurnishingOpts = Partial<
   Pick<Furnishing, "name" | "rotation" | "elevationOffset" | "width" | "depth" | "height">
 >;
@@ -394,4 +436,60 @@ export const roofWindow = (
   offsetUpSlope: offset.upSlope,
   width: size.width,
   height: size.height,
+});
+
+export interface DormerSize {
+  /** Outside width across the eaves. */
+  width: Mm;
+  /** The opening's depth measured on the slope, front wall to back wall. */
+  depth: Mm;
+  /** The front eave above the host plane's top surface at the front face. */
+  frontHeight: Mm;
+  /** Horizontal plan thickness of the front, back and cheek walls. */
+  wallThickness: Mm;
+  /** The dormer roof's thickness, square to its slope. */
+  roofThickness: Mm;
+}
+
+export interface DormerWindowOpts {
+  width: Mm;
+  height: Mm;
+  sillHeight: Mm;
+  /** The window design, or undefined. */
+  component?: WindowComponent;
+}
+
+/**
+ * A dormer on `plane`, placed and sized in the plane's frame: `alongEaves` from the eaves line's
+ * `start` and `upSlope` up the slope to the front wall's outer face, both measured on the slope,
+ * then `width` across the eaves and `depth` on the slope to the back wall. `roof` is a shed or
+ * gabled roof and `window` its centred front window. Computes no heights or parts (see
+ * src/shared/geometry/dormer.ts).
+ */
+export const dormer = (
+  id: string,
+  plane: RoofPlane,
+  offset: { alongEaves: Mm; upSlope: Mm },
+  size: DormerSize,
+  roof: DormerRoof,
+  window: DormerWindowOpts,
+  opts: { name?: string } = {},
+): Dormer => ({
+  id,
+  ...(opts.name === undefined ? {} : { name: opts.name }),
+  roofPlaneId: plane.id,
+  offsetAlongEaves: offset.alongEaves,
+  offsetUpSlope: offset.upSlope,
+  width: size.width,
+  depth: size.depth,
+  frontHeight: size.frontHeight,
+  wallThickness: size.wallThickness,
+  roofThickness: size.roofThickness,
+  roof,
+  window: {
+    ...(window.component ? { componentId: window.component.id } : {}),
+    width: window.width,
+    height: window.height,
+    sillHeight: window.sillHeight,
+  },
 });
