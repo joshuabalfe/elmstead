@@ -174,9 +174,13 @@ export const atticRoofThickness = mm(200);
  * slope continues past the eaves, so the underside drops below the wall top there.
  */
 export const gutterOverhang = mm(150);
+/**
+ * The attic rooms have a flat ceiling at 2.4 m (owner); below it they follow the roof slope, so
+ * the partitions stop at whichever is lower.
+ */
 export const atticFloor = {
   elevation: add(add(firstFloor.elevation, firstFloor.ceilingHeight), atticFloorStructure),
-  ceilingHeight: atticRidgeHeight,
+  ceilingHeight: m(2.4),
 };
 /**
  * Each half landing is a storey of its own, so walls and openings can stand on it. Its level is the

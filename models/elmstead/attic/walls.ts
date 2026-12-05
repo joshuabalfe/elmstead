@@ -5,11 +5,26 @@
  * the rear and the extension are open at floor level (the roof runs down to the floor there). The
  * extension's roof is a later pass.
  *
- * Heights and the ridge position are provisional (see ../shared.ts). The internal layout awaits the
- * owner's attic plan.
+ * Heights and the ridge position are provisional (see ../shared.ts). The internal layout, traced
+ * from the owner's attic plan, is in ./layout.ts.
  */
 import { mm, pt, sub, wall } from "../../../src/backend/model/index.js";
 import { atticRidgeHeight, atticRidgeX, coreD, coreW, externalRuns, frontT } from "../shared.js";
+import { frontDormerBack } from "./dormers.js";
+import {
+  kneeFrontLeft,
+  kneeFrontRight,
+  kneeRearLeft,
+  kneeRearRight,
+  landingFront,
+  landingLeft,
+  landingRight,
+  roomsWall,
+  showerRear,
+  showerRight,
+  smallRoomRight,
+  wellRight,
+} from "./layout.js";
 
 const ridge = atticRidgeHeight;
 const floor = mm(0);
@@ -45,4 +60,20 @@ export const front = wall("wall-front-attic", pt(mm(0), coreD), pt(mm(0), mm(0))
   justification: "left",
 });
 
-export const walls = [party, end, front];
+export const walls = [
+  party,
+  end,
+  front,
+  kneeFrontRight,
+  kneeFrontLeft,
+  kneeRearRight,
+  kneeRearLeft,
+  smallRoomRight(frontDormerBack),
+  landingFront,
+  landingRight,
+  roomsWall,
+  showerRight,
+  landingLeft,
+  showerRear,
+  wellRight,
+];

@@ -1,6 +1,6 @@
 import { openingExtent } from "../../shared/geometry/opening.js";
 import { beamRun } from "../../shared/geometry/beam.js";
-import { dormerHeights, dormerOpeningRect } from "../../shared/geometry/dormer.js";
+import { dormerFootprintRect, dormerHeights, dormerOpeningRect, gableMeeting } from "../../shared/geometry/dormer.js";
 import {
   centroid,
   convexOverlap,
@@ -171,7 +171,8 @@ export function checkRoofWindows(model: BuildingModel): Issue[] {
     for (const d of storey.dormers ?? []) {
       const plane = planes.get(d.roofPlaneId);
       if (!plane || eavesLength(plane) === 0) continue;
-      placed.push({ id: d.id, plane: plane.id, rect: dormerOpeningRect(d) });
+      // The whole dormer, so a roof window under a gabled roof behind the opening is caught.
+      placed.push({ id: d.id, plane: plane.id, rect: dormerFootprintRect(d, plane) });
     }
     for (let i = 0; i < placed.length; i++)
       for (let j = i + 1; j < placed.length; j++) {
@@ -230,6 +231,19 @@ export function checkDormers(model: BuildingModel): Issue[] {
             Math.abs(gap),
           )} mm ${gap > 0 ? "above" : "below"} it`,
         });
+      // A gabled roof runs on behind the opening until its ridge meets the host's top surface, so
+      // that meeting must be on the plane: below its ridge, and inside its outline.
+      if (d.roof.kind === "gabled") {
+        const centre = d.offsetAlongEaves + d.width / 2;
+        const y = d.offsetUpSlope + gableMeeting(d, plane).ridge / Math.cos(h.p);
+        const out = rectOutside({ x0: centre, x1: centre, y0: y, y1: y }, topProfileOutline(plane), tolerance);
+        if (out > tolerance)
+          issues.push({
+            level: "ERROR",
+            id: d.id,
+            message: `its ridge meets the host roof ${Math.round(out)} mm beyond its plane's top surface`,
+          });
+      }
       if (h.planDepth - d.wallThickness <= tolerance)
         issues.push({
           level: "ERROR",

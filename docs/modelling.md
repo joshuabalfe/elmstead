@@ -546,7 +546,9 @@ viewer shows it with its roof. Roof windows are not constraint points yet.
 
 A dormer is a projecting structure on a sloping roof plane: a front wall standing on the storey
 floor with a window, two cheeks, and its own shed or gabled roof. Its roof meets the host roof at
-the back, so the dormer runs into the roof and its rear is open to the attic; there is no back wall. It lives in the
+the back, so the dormer runs into the roof and its rear is open to the attic; there is no back wall.
+A gabled roof runs on behind the opening until its ridge meets the host roof, so each side ends in
+a valley. It lives in the
 storey's `dormers` and names its host plane by `roofPlaneId`, a plane of a roof on the same storey.
 Its place and size are measured **on the slope**, in the plane's frame:
 
@@ -591,7 +593,7 @@ const rear = dormer(
 ```
 
 The checks want the opening inside its plane at both faces, the dormer roof's lowest back edge to
-meet the host roof, the window inside the front wall's part above the host roof with room for glass,
+meet the host roof, a gabled ridge to meet the host roof inside its plane (below its ridge), the window inside the front wall's part above the host roof with room for glass,
 and no overlap with other dormers or roof windows on the plane. `depth` is not free: a gabled
 dormer meets the roof when `depth ≈ frontHeight / sin(hostPitch)`, and a shed dormer when
 `depth ≈ frontHeight / (sin(hostPitch) − cos(hostPitch)·tan(dormerPitch))`. In the IFC a dormer is an `IfcBuildingElementProxy` aggregating

@@ -148,42 +148,89 @@ export function dormerCheeks(d: Dormer, plane: RoofPlane): [DormerSolid, DormerS
   return [start, end];
 }
 
-/** The dormer roof: a shed cross-section across the width, or a gable cross-section up the slope. */
-export function dormerRoof(d: Dormer, plane: RoofPlane): DormerSolid {
+/**
+ * How far back, in plan from the front face, a gabled roof's top surface runs before it meets the
+ * host's top surface: at its eaves and at its ridge. Between the two it meets the host along a
+ * valley on each side, so the ridge runs on into the host roof and nothing is left open above it.
+ */
+export function gableMeeting(d: Dormer, plane: RoofPlane): { eave: number; ridge: number } {
+  const { p, q } = dormerHeights(d, plane);
+  const top = d.frontHeight + d.roofThickness / Math.cos(q); // the roof's top surface at the eaves, above h0
+  return {
+    eave: top / Math.tan(p),
+    ridge: (top + (d.width / 2) * Math.tan(q)) / Math.tan(p),
+  };
+}
+
+/**
+ * The dormer roof. A shed roof is one cross-section across the width, extruded up the slope. A
+ * gabled roof is its two sides, each a slab lying on its own slope from the eave to the ridge,
+ * extruded straight up by its vertical thickness. Each side runs back from the front face as far as
+ * the host's top surface: to the eave's meeting at its eave and the ridge's at its ridge, so its
+ * back edge is the valley where it meets the host roof. Behind the cheeks the slabs' undersides
+ * dip into the host roof; their top surfaces meet the host's along the valley.
+ */
+export function dormerRoof(d: Dormer, plane: RoofPlane): DormerSolid[] {
   const { h0, planDepth, q } = dormerHeights(d, plane);
   const depth = d.roofThickness / Math.cos(q);
   const u = uphill(plane);
   const along = planeFrame(plane).x;
   if (d.roof.kind === "shed") {
     const back = dormerHeights(d, plane).hBack - h0;
-    return {
-      id: `${d.id}#roof`,
-      origin: framePoint(plane, d.offsetAlongEaves, d.offsetUpSlope, plane.thickness),
-      x: u,
-      y: UP,
-      z: cross3(u, UP),
-      outline: [v2(0, d.frontHeight), v2(planDepth, back), v2(planDepth, back + depth), v2(0, d.frontHeight + depth)],
-      depth: d.width,
-    };
+    return [
+      {
+        id: `${d.id}#roof`,
+        origin: framePoint(plane, d.offsetAlongEaves, d.offsetUpSlope, plane.thickness),
+        x: u,
+        y: UP,
+        z: cross3(u, UP),
+        outline: [v2(0, d.frontHeight), v2(planDepth, back), v2(planDepth, back + depth), v2(0, d.frontHeight + depth)],
+        depth: d.width,
+      },
+    ];
   }
-  const x: Vec3 = opposite({ x: along.x, y: along.y, z: 0 });
-  const ridge = d.frontHeight + (d.width / 2) * Math.tan(q);
-  return {
-    id: `${d.id}#roof`,
-    origin: framePoint(plane, d.offsetAlongEaves + d.width, d.offsetUpSlope, plane.thickness),
-    x,
-    y: UP,
-    z: cross3(x, UP),
-    outline: [
-      v2(0, d.frontHeight),
-      v2(d.width / 2, ridge),
-      v2(d.width, d.frontHeight),
-      v2(d.width, d.frontHeight + depth),
-      v2(d.width / 2, ridge + depth),
-      v2(0, d.frontHeight + depth),
-    ],
-    depth: planDepth,
+  const meet = gableMeeting(d, plane);
+  const slope = d.width / 2 / Math.cos(q); // eave to ridge, on the slope
+  const side = (name: "start" | "end", edge: number, inward: Vec3): DormerSolid => {
+    const base = framePoint(plane, edge, d.offsetUpSlope, plane.thickness);
+    // Up the side's slope, from its eave towards the ridge.
+    const y: Vec3 = {
+      x: nz(inward.x * Math.cos(q)),
+      y: nz(inward.y * Math.cos(q)),
+      z: nz(Math.sin(q)),
+    };
+    // Back from the front face along x, flipped where that would point the profile's normal down.
+    const flip = cross3(u, y).z < 0;
+    const x = flip ? opposite(u) : u;
+    const z = cross3(x, y);
+    const s = flip ? -1 : 1;
+    return {
+      id: `${d.id}#roof-${name}`,
+      origin: { x: base.x, y: base.y, z: base.z + d.frontHeight },
+      x,
+      y,
+      z,
+      outline: [v2(0, 0), v2(s * meet.eave, 0), v2(s * meet.ridge, slope), v2(0, slope)],
+      depth,
+      direction: { x: 0, y: Math.sin(q), z: Math.cos(q) },
+    };
   };
+  return [
+    side("start", d.offsetAlongEaves, { x: along.x, y: along.y, z: 0 }),
+    side("end", d.offsetAlongEaves + d.width, opposite({ x: along.x, y: along.y, z: 0 })),
+  ];
+}
+
+/**
+ * The rectangle the whole dormer covers on its plane, in the plane's frame: its opening, run on up
+ * the slope for a gabled roof as far as its ridge meets the host's top surface. It bounds the
+ * valleys, so it is a little larger than the roof's own footprint either side of the ridge.
+ */
+export function dormerFootprintRect(d: Dormer, plane: RoofPlane): { x0: number; x1: number; y0: number; y1: number } {
+  const rect = dormerOpeningRect(d);
+  if (d.roof.kind !== "gabled") return rect;
+  const ridge = d.offsetUpSlope + gableMeeting(d, plane).ridge / Math.cos(dormerHeights(d, plane).p);
+  return { ...rect, y1: Math.max(rect.y1, ridge) };
 }
 
 /** The derived part ids, all extending the dormer id so they cannot collide with model ids. */
@@ -219,7 +266,15 @@ export function dormerPartVolumes(
   const height = (s: number): number =>
     d.roof.kind === "shed" ? d.frontHeight + s * Math.tan(q) - s * Math.tan(p) : d.frontHeight - s * Math.tan(p);
   const cheek = ((s1 - s0) * (height(s0) + height(s1)) * wt) / 2;
-  const roof = planDepth * d.width * (d.roofThickness / Math.cos(q));
+  // A gabled roof's two sides are trapezoids in plan, from the eave's meeting to the ridge's.
+  const plan =
+    d.roof.kind === "gabled"
+      ? (() => {
+          const meet = gableMeeting(d, plane);
+          return d.width * ((meet.eave + meet.ridge) / 2);
+        })()
+      : planDepth * d.width;
+  const roof = plan * (d.roofThickness / Math.cos(q));
   return { front, cheeks: [cheek, cheek], roof, window: windowPiecesVolume(d, design) };
 }
 

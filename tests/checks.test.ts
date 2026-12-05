@@ -269,6 +269,19 @@ describe("checkDormers", () => {
     expect(checkDormers(withDormers(meets))).toEqual([]);
   });
 
+  it("reports a gable whose ridge would meet the host roof beyond its plane", () => {
+    const high = make({
+      offsetUpSlope: mm(1500),
+      depth: mm(1980),
+      frontHeight: mm(1400),
+      roof: { kind: "gabled", pitch: deg(40) },
+      window: { width: mm(500), height: mm(200), sillHeight: mm(100) },
+    });
+    const messages = checkDormers(withDormers(high)).map((i) => i.message);
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toMatch(/^its ridge meets the host roof \d+ mm beyond its plane's top surface$/);
+  });
+
   it("reports a dormer too shallow for its two walls", () => {
     const shallow = make({
       depth: mm(100),
@@ -315,6 +328,24 @@ describe("checkDormers", () => {
     const m = withDormers(make());
     m.storeys[0]!.openings.push(
       roofWindow("roof-window-a", slope, at(1000, 1000), undefined, { width: mm(900), height: mm(900) }),
+    );
+    expect(
+      checkModel(m)
+        .map((i) => i.message)
+        .sort(),
+    ).toEqual(["overlaps dormer-a on roof-plane-slope", "overlaps roof-window-a on roof-plane-slope"]);
+  });
+
+  it("reports a roof window under a gabled dormer's roof, behind its opening", () => {
+    // The opening ends 2980 mm up the slope; the roof runs on until its ridge meets the host roof.
+    const gable = make({
+      depth: mm(1980),
+      roof: { kind: "gabled", pitch: deg(40) },
+      window: { width: mm(500), height: mm(200), sillHeight: mm(100) },
+    });
+    const m = withDormers(gable);
+    m.storeys[0]!.openings.push(
+      roofWindow("roof-window-a", slope, at(1500, 3100), undefined, { width: mm(500), height: mm(500) }),
     );
     expect(
       checkModel(m)
