@@ -691,6 +691,15 @@ opening in the front wall; it SHALL NOT write a back wall. Each part SHALL carry
 - **THEN** it has no back wall; its host opening ends where the dormer roof meets the host plane's
   top surface
 
+#### Scenario: Gabled dormer roof meets the host roof
+
+- **WHEN** a gabled dormer is exported
+- **THEN** its dormer roof is one `IfcSlab` `ROOF` with two extruded solids, one per side. Each
+  lies on its side's slope from the eave to the ridge and is extruded vertically by
+  `roofThickness / cos(pitch)`, and runs back from the front face until its top surface meets the
+  host plane's top surface. Its ridge runs on into the host roof, its back edges are the valleys,
+  and nothing is open above the host roof behind the dormer
+
 #### Scenario: Shed dormer roof
 
 - **WHEN** a shed dormer is exported
