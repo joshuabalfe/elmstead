@@ -12,7 +12,8 @@ before anything downstream runs, exported as JSON Schema for other tools.
 The schema SHALL describe a building as one project, one site, one building, optional door and
 window components, and at least one storey. Each storey SHALL hold only walls, openings (doors,
 windows and roof windows), slabs, rooms, optional stairs, optional railings, optional furnishings,
-optional roofs and optional dormers. The schema SHALL carry `schemaVersion: 1`.
+optional roofs, optional dormers, optional beams and optional trusses. The schema SHALL carry
+`schemaVersion: 1`.
 
 #### Scenario: Model with no storeys
 
@@ -72,6 +73,26 @@ optional roofs and optional dormers. The schema SHALL carry `schemaVersion: 1`.
 #### Scenario: Storey without dormers
 
 - **WHEN** a storey omits `dormers`
+- **THEN** schema validation passes
+
+#### Scenario: Storey with beams
+
+- **WHEN** a storey has a valid `beams` array
+- **THEN** schema validation passes
+
+#### Scenario: Storey without beams
+
+- **WHEN** a storey omits `beams`
+- **THEN** schema validation passes
+
+#### Scenario: Storey with trusses
+
+- **WHEN** a storey has a valid `trusses` array
+- **THEN** schema validation passes
+
+#### Scenario: Storey without trusses
+
+- **WHEN** a storey omits `trusses`
 - **THEN** schema validation passes
 
 ### Requirement: Strict objects
@@ -466,7 +487,8 @@ they handle from one table beside the schema. A storey array added to the schema
 entry SHALL be a type error. The table SHALL yield the id walk's nodes in model order, components
 last. A roof's planes SHALL be walked as its children, directly after it, as a stair's segments
 are. A dormer SHALL be walked as one element of kind `dormer`; its derived parts SHALL NOT be
-walked.
+walked. A beam and a truss SHALL each be walked as one element, of kind `beam` and `truss`
+respectively; a truss's derived chords and collar SHALL NOT be walked.
 
 #### Scenario: Untabled collection
 
@@ -476,7 +498,7 @@ walked.
 #### Scenario: Every kind walked
 
 - **WHEN** a model carries walls, openings, slabs, rooms, stairs with segments, railings, roofs with
-  planes, dormers and components
+  planes, dormers, beams, trusses and components
 - **THEN** the id walk names each element once with its kind, storey and place, in model order,
   components last
 
@@ -490,6 +512,11 @@ walked.
 
 - **WHEN** a storey has two dormers
 - **THEN** the id walk yields one `dormer` node per dormer and no node for any derived part
+
+#### Scenario: Trusses are walked once
+
+- **WHEN** a storey has two trusses
+- **THEN** the id walk yields one `truss` node per truss and no node for a derived chord or collar
 
 ### Requirement: Winder treads are derived
 
@@ -697,3 +724,59 @@ back wall. The front wall, two cheeks, dormer roof and window SHALL be derived, 
 
 - **WHEN** the model's id walk visits a dormer
 - **THEN** it yields only the dormer's own id, not its derived part ids
+
+### Requirement: Beam shape
+
+A beam SHALL have an `id`, an optional `name`, plan `start` and `end` points, `startTop` and
+`endTop` heights relative to the storey floor, a positive `width` across the run and a positive
+`depth` square to the top face. The `width` SHALL be horizontal and centred on the plan line. It
+SHALL store no other height, outline or derived part.
+
+#### Scenario: Valid beam
+
+- **WHEN** a beam has integer-mm `start`, `end`, `startTop` and `endTop` and positive `width` and
+  `depth`
+- **THEN** schema validation passes
+
+#### Scenario: Missing depth
+
+- **WHEN** a beam omits `depth`
+- **THEN** schema validation fails
+
+#### Scenario: Zero width
+
+- **WHEN** a beam has `width: 0`
+- **THEN** schema validation fails
+
+#### Scenario: Fractional height
+
+- **WHEN** a beam has `startTop: 2400.5`
+- **THEN** schema validation fails
+
+### Requirement: Truss shape
+
+A truss SHALL have an `id`, an optional `name`, plan `start`, `end` and `apex` points, `baseTop`
+and `apexTop` heights for the top chords' top faces relative to the storey floor, a `collarTop` for
+the collar's top face relative to the storey floor, and positive `width` and `depth`. All three
+members SHALL share the `width`, centred on the truss's vertical plane, and their `depth` SHALL be
+square to their own top faces. It SHALL store no member positions, member list or derived part.
+
+#### Scenario: Valid truss
+
+- **WHEN** a truss has integer-mm points and heights and positive `width` and `depth`
+- **THEN** schema validation passes
+
+#### Scenario: Missing apex
+
+- **WHEN** a truss omits `apex`
+- **THEN** schema validation fails
+
+#### Scenario: Zero depth
+
+- **WHEN** a truss has `depth: 0`
+- **THEN** schema validation fails
+
+#### Scenario: Unknown member field
+
+- **WHEN** a truss carries a `members` array
+- **THEN** schema validation fails, because the strict object does not define it
