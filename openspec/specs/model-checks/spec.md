@@ -84,7 +84,8 @@ they report an ERROR.
 
 Every id-bearing node SHALL have an id unique across the project, site, building, storeys, walls,
 openings, slabs, rooms, stairs, stair flights, stair landings, stair winders, railings, furnishings,
-roofs, roof planes and components. A duplicate SHALL be an ERROR against that id whose message names both kinds involved.
+roofs, roof planes, dormers, beams, trusses and components. A duplicate SHALL be an ERROR against
+that id whose message names both kinds involved.
 
 #### Scenario: Element and component share an id
 
@@ -135,6 +136,11 @@ roofs, roof planes and components. A duplicate SHALL be an ERROR against that id
 
 - **WHEN** a roof and one of its planes have the same id
 - **THEN** the checks report an ERROR against that id saying it is used by a roof and a roof plane
+
+#### Scenario: Beam and truss share an id
+
+- **WHEN** a beam and a truss have the same id
+- **THEN** the checks report an ERROR against that id saying it is used by a beam and a truss
 
 ### Requirement: Openings belong to a wall on their storey
 
@@ -675,3 +681,65 @@ window's rectangle on the same plane. An overlap SHALL be an ERROR against both 
 
 - **WHEN** two dormers on one plane share part of their rectangles
 - **THEN** an ERROR is reported against both
+
+### Requirement: Beams have a plan run
+
+A beam's `start` and `end` SHALL define a plan run of more than 0 mm. A zero-length plan run SHALL
+be an ERROR against the beam, because the section's orientation would be undefined.
+
+#### Scenario: Zero-length beam
+
+- **WHEN** a beam's `start` and `end` are the same point
+- **THEN** an ERROR against the beam says it has no plan run
+
+#### Scenario: Short beam
+
+- **WHEN** a beam runs 1 mm in plan
+- **THEN** no plan-run ERROR is reported
+
+### Requirement: Trusses are well formed
+
+A truss's `start` and `end` SHALL be distinct. Its `apex` SHALL lie on the segment from `start` to
+`end` in plan, within 1 mm, and strictly between them. Its `apexTop` SHALL be above `baseTop`, and
+`collarTop` SHALL be above `baseTop + depth` and below `apexTop`. A truss that fails SHALL be an
+ERROR against it.
+
+#### Scenario: Zero-span truss
+
+- **WHEN** a truss's `start` and `end` are the same point
+- **THEN** an ERROR against the truss says it has no span
+
+#### Scenario: Apex off the line
+
+- **WHEN** a truss's apex is 20 mm to one side of the line from its feet
+- **THEN** an ERROR against the truss says its apex is not on the start–end line
+
+#### Scenario: Apex outside the feet
+
+- **WHEN** a truss's apex lies beyond its end foot
+- **THEN** an ERROR against the truss says its apex is not between its feet
+
+#### Scenario: Collar above the apex
+
+- **WHEN** a truss's `collarTop` is 50 mm above `apexTop`
+- **THEN** an ERROR against the truss says its collar is above the apex
+
+#### Scenario: Collar at the apex
+
+- **WHEN** a truss's `collarTop` equals its `apexTop`
+- **THEN** an ERROR against the truss says the collar leaves no room between the chords
+
+#### Scenario: Collar below the feet
+
+- **WHEN** a truss's `collarTop` minus `depth` is at or below `baseTop`
+- **THEN** an ERROR against the truss says its collar is at or below its feet
+
+#### Scenario: Collar between the feet and apex
+
+- **WHEN** a truss has `baseTop` 0, `depth` 150, `collarTop` 2400 and `apexTop` 2500
+- **THEN** no collar-height ERROR is reported
+
+#### Scenario: Flat truss
+
+- **WHEN** a truss's `apexTop` equals its `baseTop`
+- **THEN** an ERROR against the truss says its apex is not above its feet
