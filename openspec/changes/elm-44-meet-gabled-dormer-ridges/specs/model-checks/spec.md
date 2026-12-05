@@ -33,3 +33,31 @@ meet it beyond the plane, such as above the host's ridge, SHALL be an ERROR agai
   outline
 - **THEN** an ERROR against the dormer says its ridge meets the host roof that far beyond its
   plane's top surface
+
+### Requirement: Dormers and roof windows on one plane do not overlap
+
+A dormer's rectangle in its plane's frame SHALL NOT share area with another dormer's or a roof
+window's rectangle on the same plane. A shed dormer's rectangle is its opening; a gabled dormer's
+runs on up the slope as far as its ridge meets the host's top surface, so it covers the roof behind
+the opening too. An overlap SHALL be an ERROR against both elements.
+
+#### Scenario: Dormer and roof window
+
+- **WHEN** a dormer and a roof window on one plane share part of their rectangles
+- **THEN** an ERROR is reported against both
+
+#### Scenario: Roof window under a gabled roof
+
+- **WHEN** a roof window on a plane lies behind a gabled dormer's opening, under the dormer's roof
+  before its ridge meets the host roof
+- **THEN** an ERROR is reported against both
+
+#### Scenario: Two dormers side by side
+
+- **WHEN** two dormers on one plane meet along one edge and share no area
+- **THEN** no overlap is reported
+
+#### Scenario: Two dormers overlapping
+
+- **WHEN** two dormers on one plane share part of their rectangles
+- **THEN** an ERROR is reported against both

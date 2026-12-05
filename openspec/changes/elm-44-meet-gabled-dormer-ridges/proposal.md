@@ -16,7 +16,8 @@ dormer has no back wall there, because its ridge runs on until it meets the main
 - Let a shared prism carry an oblique extrusion direction, and let the writer put several prisms in
   one `IfcSlab`, each at its own position.
 - Check that a gabled dormer's ridge meets the host roof inside the plane, so it cannot run past the
-  host's ridge.
+  host's ridge, and count the roof behind the opening when checking dormers and roof windows for
+  overlaps.
 - The dormer roof volume follows the two sides. The shed roof, the host opening, the walls and the
   window are unchanged.
 - Lower Elmstead's attic dormers by 100 mm, so their ridges meet the main roof just under its
@@ -27,7 +28,8 @@ dormer has no back wall there, because its ridge runs on until it meets the main
 ### Modified Capabilities
 
 - `ifc-export`: a gabled dormer roof is two sides meeting the host roof.
-- `model-checks`: a gabled dormer's ridge must meet the host roof inside its plane.
+- `model-checks`: a gabled dormer's ridge must meet the host roof inside its plane, and its roof
+  behind the opening counts in the overlap check.
 
 ## Impact
 

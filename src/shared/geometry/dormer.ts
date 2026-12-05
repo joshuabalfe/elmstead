@@ -221,6 +221,18 @@ export function dormerRoof(d: Dormer, plane: RoofPlane): DormerSolid[] {
   ];
 }
 
+/**
+ * The rectangle the whole dormer covers on its plane, in the plane's frame: its opening, run on up
+ * the slope for a gabled roof as far as its ridge meets the host's top surface. It bounds the
+ * valleys, so it is a little larger than the roof's own footprint either side of the ridge.
+ */
+export function dormerFootprintRect(d: Dormer, plane: RoofPlane): { x0: number; x1: number; y0: number; y1: number } {
+  const rect = dormerOpeningRect(d);
+  if (d.roof.kind !== "gabled") return rect;
+  const ridge = d.offsetUpSlope + gableMeeting(d, plane).ridge / Math.cos(dormerHeights(d, plane).p);
+  return { ...rect, y1: Math.max(rect.y1, ridge) };
+}
+
 /** The derived part ids, all extending the dormer id so they cannot collide with model ids. */
 export const dormerPartIds = (d: Dormer) => ({
   front: `${d.id}#front`,

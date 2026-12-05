@@ -1,6 +1,6 @@
 import { openingExtent } from "../../shared/geometry/opening.js";
 import { beamRun } from "../../shared/geometry/beam.js";
-import { dormerHeights, dormerOpeningRect, gableMeeting } from "../../shared/geometry/dormer.js";
+import { dormerFootprintRect, dormerHeights, dormerOpeningRect, gableMeeting } from "../../shared/geometry/dormer.js";
 import {
   centroid,
   convexOverlap,
@@ -171,7 +171,8 @@ export function checkRoofWindows(model: BuildingModel): Issue[] {
     for (const d of storey.dormers ?? []) {
       const plane = planes.get(d.roofPlaneId);
       if (!plane || eavesLength(plane) === 0) continue;
-      placed.push({ id: d.id, plane: plane.id, rect: dormerOpeningRect(d) });
+      // The whole dormer, so a roof window under a gabled roof behind the opening is caught.
+      placed.push({ id: d.id, plane: plane.id, rect: dormerFootprintRect(d, plane) });
     }
     for (let i = 0; i < placed.length; i++)
       for (let j = i + 1; j < placed.length; j++) {

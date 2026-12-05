@@ -9,7 +9,8 @@
 ## 2. Checks and models
 
 - [x] 2.1 Report a gabled dormer whose ridge would meet the host roof beyond its plane; verify a check test.
-- [x] 2.2 Lower Elmstead's attic dormers so their ridges meet the main roof under its ridge; verify `npm run check` passes and the viewer shows the dormers running into the roof.
+- [x] 2.2 Count a gabled dormer's roof behind its opening in the dormer and roof window overlap check; verify a roof window under the roof is reported.
+- [x] 2.3 Lower Elmstead's attic dormers so their ridges meet the main roof under its ridge; verify `npm run check` passes and the viewer shows the dormers running into the roof.
 
 ## 3. Docs
 
