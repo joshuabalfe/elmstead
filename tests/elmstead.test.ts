@@ -733,6 +733,28 @@ describe("Elmstead's attic roof", () => {
     }
   });
 
+  it("keeps every attic door clear of the walls that meet its wall, either face", () => {
+    // Every attic wall runs square to the axes, so each body is a plan box.
+    const box = (w: (typeof attic.walls)[number], from: number, to: number) => {
+      const { left, right } = faceOffsets(w);
+      const [a, b] = [wallPoint(w, from, left), wallPoint(w, to, right)];
+      return { x0: Math.min(a.x, b.x), x1: Math.max(a.x, b.x), y0: Math.min(a.y, b.y), y1: Math.max(a.y, b.y) };
+    };
+    const doors = attic.openings.filter(isWallOpening).filter((o) => o.kind === "door");
+    expect(doors).toHaveLength(4);
+    for (const d of doors) {
+      const host = attic.walls.find((w) => w.id === d.wallId)!;
+      const door = box(host, d.offsetAlongWall, d.offsetAlongWall + d.width);
+      for (const w of attic.walls.filter((w) => w.id !== host.id)) {
+        const body = box(w, 0, wallLength(w));
+        const across = Math.min(door.x1, body.x1) - Math.max(door.x0, body.x0);
+        const along = Math.min(door.y1, body.y1) - Math.max(door.y0, body.y0);
+        // A wall that only touches the door's face still stands in the doorway, so touching counts.
+        expect(across > -1 && along > 1, `${d.id} runs into ${w.id}`).toBe(false);
+      }
+    }
+  });
+
   it("stays off the attic plan", () => {
     const plan = renderPlan(elmstead, attic, { ids: true });
     expect(plan).not.toContain("roof");

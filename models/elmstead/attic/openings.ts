@@ -5,7 +5,7 @@
 import { door, m, mm, sub, type Opening } from "../../../src/backend/model/index.js";
 import { wallLength } from "../../../src/shared/geometry/wall.js";
 import { internalDoor } from "../components/index.js";
-import { landingFront, landingRight, roomsWall, showerRightY } from "./layout.js";
+import { landingFront, landingLeftY, landingRight, roomsWall, showerRightY } from "./layout.js";
 
 const internal = { width: mm(768), height: m(2.1) };
 // The shower room's, the small room's and the rear room's doors stand this far from each room's
@@ -24,7 +24,9 @@ export const openings: Opening[] = [
     hinge: "end",
     side: "left",
   }),
-  door("door-shower-attic", landingFront, before(wallLength(landingFront)), internalDoor, internal, {
+  // The landing's left wall meets this wall's landing face short of its end, so the shower door's
+  // nib is measured from that wall's face, clear of it on both sides.
+  door("door-shower-attic", landingFront, before(sub(landingLeftY, landingFront.start.y)), internalDoor, internal, {
     hinge: "end",
     side: "left",
   }),
