@@ -269,6 +269,19 @@ describe("checkDormers", () => {
     expect(checkDormers(withDormers(meets))).toEqual([]);
   });
 
+  it("reports a gable whose ridge would meet the host roof beyond its plane", () => {
+    const high = make({
+      offsetUpSlope: mm(1500),
+      depth: mm(1980),
+      frontHeight: mm(1400),
+      roof: { kind: "gabled", pitch: deg(40) },
+      window: { width: mm(500), height: mm(200), sillHeight: mm(100) },
+    });
+    const messages = checkDormers(withDormers(high)).map((i) => i.message);
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toMatch(/^its ridge meets the host roof \d+ mm beyond its plane's top surface$/);
+  });
+
   it("reports a dormer too shallow for its two walls", () => {
     const shallow = make({
       depth: mm(100),

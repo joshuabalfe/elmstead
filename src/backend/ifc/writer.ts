@@ -1242,14 +1242,42 @@ class Writer {
 
   /** A prism's body: its closed profile extruded along the frame's local Z by `depth`. */
   private prismBody(part: PrismSolid, style: StyleName) {
+    return new IFC4.IfcShapeRepresentation(this.bodyCtx, label("Body"), label("SweptSolid"), [
+      this.prismSolid(part, style, null),
+    ]);
+  }
+
+  /**
+   * A prism's extruded solid, at `position` in its placement (null: the placement itself), along
+   * the part's oblique `direction` when it has one, else its local Z.
+   */
+  private prismSolid(
+    part: PrismSolid,
+    style: StyleName,
+    position: InstanceType<typeof IFC4.IfcAxis2Placement3D> | null,
+  ) {
     const profile = new IFC4.IfcArbitraryClosedProfileDef(
       IFC4.IfcProfileTypeEnum.AREA,
       null,
       this.closedPolyline(part.outline.map((q) => v(round9(q.x), round9(q.y)))),
     );
-    const solid = new IFC4.IfcExtrudedAreaSolid(profile, null, this.zAxis, posLen(round9(part.depth)));
+    const along = part.direction ? this.direction(part.direction) : this.zAxis;
+    const solid = new IFC4.IfcExtrudedAreaSolid(profile, position, along, posLen(round9(part.depth)));
     this.write(new IFC4.IfcStyledItem(solid, [this.surfaceStyle(style)], null));
-    return new IFC4.IfcShapeRepresentation(this.bodyCtx, label("Body"), label("SweptSolid"), [solid]);
+    return solid;
+  }
+
+  private direction(v: { x: number; y: number; z: number }) {
+    return new IFC4.IfcDirection([real(round9(v.x)), real(round9(v.y)), real(round9(v.z))]);
+  }
+
+  /** A prism's frame as a position inside a placement at the storey origin. */
+  private prismPosition(part: PrismSolid) {
+    return new IFC4.IfcAxis2Placement3D(
+      this.pt3(round9(part.origin.x), round9(part.origin.y), round9(part.origin.z)),
+      this.direction(part.z),
+      this.direction(part.x),
+    );
   }
 
   /** A dormer wall: an IfcWall carrying the dormer's Tag, with a derived GlobalId. */
@@ -1271,18 +1299,36 @@ class Writer {
     return { entity, placement };
   }
 
-  /** A dormer roof slab: an IfcSlab ROOF carrying the dormer's Tag. */
-  private dormerSlab(part: PrismSolid, parent: InstanceType<typeof IFC4.IfcLocalPlacement>, tag: string, name: string) {
-    const placement = this.prismFrame(part, parent);
+  /**
+   * A dormer roof slab: an IfcSlab ROOF carrying the dormer's Tag. A shed roof is one prism placed
+   * at its own frame; a gabled roof's two sides are two solids, each at its own position.
+   */
+  private dormerSlab(
+    parts: PrismSolid[],
+    parent: InstanceType<typeof IFC4.IfcLocalPlacement>,
+    tag: string,
+    name: string,
+  ) {
+    const [only] = parts;
+    const single = parts.length === 1 && only;
+    const placement = single ? this.prismFrame(only, parent) : this.placement(parent, 0, 0, 0);
+    const body = single
+      ? this.prismBody(only, "roof")
+      : new IFC4.IfcShapeRepresentation(
+          this.bodyCtx,
+          label("Body"),
+          label("SweptSolid"),
+          parts.map((part) => this.prismSolid(part, "roof", this.prismPosition(part))),
+        );
     return this.write(
       new IFC4.IfcSlab(
-        guid(part.id),
+        guid(`${tag}#roof`),
         null,
         label(name),
         null,
         null,
         placement,
-        new IFC4.IfcProductDefinitionShape(null, null, [this.prismBody(part, "roof")]),
+        new IFC4.IfcProductDefinitionShape(null, null, [body]),
         ident(tag),
         IFC4.IfcSlabTypeEnum.ROOF,
       ),
