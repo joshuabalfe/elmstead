@@ -1,15 +1,15 @@
 /**
- * Elmstead's two attic dormers, one in each slope, their front walls standing forward of the knee
- * walls, close to the eaves (./layout.ts). The 2 m windows, each as wide as its dormer, the gabled
- * roofs and the low place on the slope are the owner's; the window's 1.7 m height, the gable's 32°
- * pitch and the distance from the eaves are traced from the owner's photo of the rear dormer, and
- * the two dormers are taken to match. Each is placed by its front face's plan
+ * Elmstead's two attic dormers, one in each slope, their front walls in line with the knee walls
+ * (./layout.ts). The 2 m windows, each as wide as its dormer, the gabled roofs and the front walls'
+ * line are the owner's; the gable's 32° pitch and the ridge just under the main ridge are traced
+ * from the owner's photo of the rear dormer, and the two dormers are taken to match. The window's
+ * 1.3 m height is what is left under that ridge. Each is placed by its front face's plan
  * position: `upSlope` is measured on the roof's top surface, so it is the plan distance from the
  * eaves plus the roof's horizontal offset there, over cos(pitch).
  *
  * The front height is the window and 100 mm above and below it, and the depth is chosen so the
  * gable's level eave meets the host roof at the back (depth = frontHeight / sin p). The window sits
- * above the host roof's top surface at the front face, so its sill is about 0.85 m above the attic
+ * above the host roof's top surface at the front face, so its sill is about 1.25 m above the attic
  * floor, and the gable's ridge stays just under the main ridge.
  */
 import { add, deg, dormer, mm, sub, type Mm } from "../../../src/backend/model/index.js";
@@ -21,14 +21,15 @@ import {
   dormerWidth,
   dormerWindowWidth,
   frontDormerLeftY,
-  dormerFromEaves,
+  frontDormerFromEaves,
+  rearDormerFromEaves,
   rearDormerRightY,
   type DormerBack,
 } from "./layout.js";
 
 const rad = (degrees: number): number => (degrees * Math.PI) / 180;
 
-const windowHeight = mm(1700);
+const windowHeight = mm(1300);
 const windowSill = mm(100);
 const size = {
   width: dormerWidth,
@@ -54,8 +55,8 @@ function onSlope(pitch: number, fromEaves: number): { upSlope: Mm; depth: Mm; ba
   return { upSlope, depth, back: { topX: topBack, undersideX: topBack + t * Math.sin(p) } };
 }
 
-const frontSlope = onSlope(front.pitch, dormerFromEaves);
-const rearSlope = onSlope(rear.pitch, dormerFromEaves);
+const frontSlope = onSlope(front.pitch, frontDormerFromEaves);
+const rearSlope = onSlope(rear.pitch, rearDormerFromEaves);
 
 /** Where the front dormer's back meets the roof, in plan x, for the wall that runs into it. */
 export const frontDormerBack = frontSlope.back;

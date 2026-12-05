@@ -4,7 +4,9 @@
  * shower room and three attic rooms. The drawing is not to scale (about 7.1 mm per px across and
  * 8.2 mm per px front to back), so every position here is traced and provisional, rounded to
  * 25 mm, except where it is snapped to the stair well or the stair spine below. The owner gave the
- * dormers' 2 m windows, each the dormer's width, their gabled roofs, their place near the eaves, and the rooms' flat 2.4 m ceiling.
+ * knee walls' 900 mm height, running straight along each slope with the dormers' front walls in
+ * line with them, the dormers' 2 m windows, each the dormer's width, their gabled roofs, and the
+ * rooms' flat 2.4 m ceiling.
  *
  * The rooms have a flat ceiling at atticFloor.ceilingHeight and follow the roof's underside below
  * it, so a partition that runs front to back (across the slope) has a profile: up from its knee
@@ -12,16 +14,7 @@
  * along the slope stand at the lower of the ceiling and the roof underside at their face.
  */
 import { add, divRound, mm, pt, scale, sub, wall, type Mm, type Wall } from "../../../src/backend/model/index.js";
-import {
-  atticFloor,
-  atticRidgeHeight,
-  atticRidgeX,
-  atticRoofPitch,
-  atticRoofThickness,
-  coreW,
-  partT,
-  studT,
-} from "../shared.js";
+import { atticFloor, atticRidgeHeight, atticRidgeX, coreW, partT, studT } from "../shared.js";
 import { partyIn, endIn, stairArrivalX, stairRightY } from "../first/walls.js";
 import { spineY } from "../ground/walls.js";
 
@@ -55,12 +48,14 @@ function acrossSlope(x0: number, x1: number, flat?: { to: number; dropTo: number
 }
 
 // ── Traced positions ─────────────────────────────────────────────────────────
-// Knee walls: the faces towards the eaves. The dormers' front walls stand on the same lines.
-export const kneeFrontX = mm(1750);
-export const kneeRearX = mm(7450);
+// Knee walls: the faces towards the eaves, where the roof underside is at the knee walls' height
+// (owner: about 900 mm in both large rooms). The dormers' front walls stand on the same lines, so
+// each knee wall runs straight along its slope, the rear one as far as the stair well.
+export const kneeHeight = mm(900);
+export const kneeFrontX = mm(Math.round((kneeHeight * atticRidgeX) / atticRidgeHeight));
+export const kneeRearX = sub(coreW, mm(Math.round((kneeHeight * (coreW - atticRidgeX)) / atticRidgeHeight)));
 export const kneeT = studT;
 const kneeFrontIn = add(kneeFrontX, kneeT);
-const kneeRearIn = sub(kneeRearX, kneeT);
 
 // Dormers across the eaves, centred where the plan draws their windows. Each is as wide as its 2 m
 // window (owner): the window fills the front wall between the cheeks.
@@ -73,13 +68,10 @@ export const frontDormerRightY = sub(frontDormerCentreY, divRound(dormerWidth, 2
 export const frontDormerLeftY = add(frontDormerRightY, dormerWidth);
 export const rearDormerRightY = sub(rearDormerCentreY, divRound(dormerWidth, 2));
 export const rearDormerLeftY = add(rearDormerRightY, dormerWidth);
-// The dormers stand forward of the knee walls, close to the eaves, which gains them their height
-// (owner's photo of the rear dormer). Their front walls' outer faces, in plan from each eaves line:
-export const dormerFromEaves = mm(700);
-export const frontDormerX = dormerFromEaves;
-export const rearDormerX = sub(coreW, dormerFromEaves);
-const frontDormerIn = add(frontDormerX, dormerCheekT);
-const rearDormerIn = sub(rearDormerX, dormerCheekT);
+// Each dormer's front wall fills the gap in its knee wall; its outer face, in plan from the eaves:
+export const frontDormerFromEaves = kneeFrontX;
+export const rearDormerFromEaves = sub(coreW, kneeRearX);
+const frontDormerIn = add(kneeFrontX, dormerCheekT);
 
 // The wall between the small attic room and the front attic room runs into the front dormer, its
 // centreline 2/3 of the dormer's width from its right cheek (owner), so 1/3 is in the small room.
@@ -227,28 +219,3 @@ export const wellRight = wall("wall-well-right-attic", pt(roomsWallX, wellRightY
   profile: acrossSlope(roomsWallX, coreW),
   justification: "right",
 });
-
-// ── Dormer bays ──────────────────────────────────────────────────────────────
-// Each dormer's bay, between its front wall and the knee-wall line, is open to the room. Under the
-// cheeks, on the cheek lines, a light wall closes it off from the eaves: it rises to the roof's top
-// surface, where the cheek stands, so it fills the roof's cut edge too.
-const pitchOf = (x: number) => (x <= atticRidgeX ? atticRoofPitch.front : atticRoofPitch.rear);
-const topSurfaceAt = (x: number): number =>
-  undersideAt(x) + atticRoofThickness / Math.cos((pitchOf(x) * Math.PI) / 180);
-function underCheek(id: string, x0: Mm, x1: Mm, y: Mm, side: "left" | "right"): Wall {
-  return wall(id, pt(x0, y), pt(x1, y), {
-    thickness: dormerCheekT,
-    profile: [x0, x1].map((x) => ({ along: mm(Math.abs(x - x0)), up: mm(Math.floor(topSurfaceAt(x))) })),
-    justification: side,
-  });
-}
-// Runs towards the rear (+x): "left" is +y, into the dormer from its right edge.
-export const dormerBayWalls = [
-  underCheek("wall-dormer-front-right-attic", frontDormerIn, kneeFrontIn, frontDormerRightY, "left"),
-  underCheek("wall-dormer-front-left-attic", frontDormerIn, kneeFrontIn, frontDormerLeftY, "right"),
-  underCheek("wall-dormer-rear-right-attic", kneeRearIn, rearDormerIn, rearDormerRightY, "left"),
-  underCheek("wall-dormer-rear-left-attic", kneeRearIn, rearDormerIn, rearDormerLeftY, "right"),
-];
-
-/** Plan x of each dormer's front-wall inner face, for the rooms that take in its bay. */
-export const dormerInX = { front: frontDormerIn, rear: rearDormerIn };

@@ -702,7 +702,7 @@ describe("Elmstead's attic roof", () => {
     // The wall into the front dormer stands at the ceiling under the dormer roof, as far as its back.
     const inDormer = (w: { id: string }, x: number) =>
       w.id === "wall-small-room-right-attic" && x <= frontDormerBack.topX;
-    const partitions = attic.walls.filter((w) => !outer.has(w.id) && !w.id.startsWith("wall-dormer-"));
+    const partitions = attic.walls.filter((w) => !outer.has(w.id));
     expect(partitions.length).toBeGreaterThan(0);
     for (const w of partitions) {
       const { left, right } = faceOffsets(w);
@@ -717,16 +717,19 @@ describe("Elmstead's attic roof", () => {
     }
   });
 
-  it("closes each dormer's bay off from the eaves with walls up to the roof's top surface", () => {
-    const bay = attic.walls.filter((w) => w.id.startsWith("wall-dormer-"));
-    expect(bay).toHaveLength(4);
-    for (const w of bay) {
-      for (const along of [0, wallLength(w)]) {
-        const at = wallPoint(w, along, 0);
-        const plane = roof.planes.find((p) => (at.x <= 4512 ? p.id.endsWith("front") : p.id.endsWith("rear")))!;
-        const top = undersideAt(plane, at) + plane.thickness / Math.cos((plane.pitch * Math.PI) / 180);
-        expect(wallTopAt(w, along), `${w.id} at ${along}`).toBeCloseTo(top, -1);
-      }
+  it("stands the knee walls at the owner's 900 mm, the dormers' front walls in line", () => {
+    const knees = attic.walls.filter((w) => w.id.startsWith("wall-knee-"));
+    expect(knees).toHaveLength(4);
+    for (const w of knees) expect(Math.abs((w.height ?? 0) - 900), w.id).toBeLessThanOrEqual(1);
+    for (const [side, x] of [
+      ["front", knees[0]!.start.x],
+      ["rear", knees[2]!.start.x],
+    ] as const) {
+      const d = (attic.dormers ?? []).find((d) => d.id === `dormer-${side}-attic`)!;
+      const plane = roof.planes.find((p) => p.id === d.roofPlaneId)!;
+      const p = (plane.pitch * Math.PI) / 180;
+      const fromEaves = d.offsetUpSlope * Math.cos(p) - plane.thickness * Math.sin(p);
+      expect(Math.abs(fromEaves - (side === "front" ? x : 9025 - x)), side).toBeLessThanOrEqual(1);
     }
   });
 

@@ -12,7 +12,6 @@ import { mm, pt, sub, wall } from "../../../src/backend/model/index.js";
 import { atticRidgeHeight, atticRidgeX, coreD, coreW, externalRuns, frontT } from "../shared.js";
 import { frontDormerBack } from "./dormers.js";
 import {
-  dormerBayWalls,
   kneeFrontLeft,
   kneeFrontRight,
   kneeRearLeft,
@@ -77,5 +76,4 @@ export const walls = [
   landingLeft,
   showerRear,
   wellRight,
-  ...dormerBayWalls,
 ];
