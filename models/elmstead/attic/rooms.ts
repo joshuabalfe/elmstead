@@ -44,8 +44,8 @@ export const rooms: Room[] = [
   {
     id: "room-attic-front",
     name: "Attic room",
-    // L-shaped: a passage runs up beside the small room to the door from the landing. Two thirds of
-    // the front dormer's bay open off it.
+    // L-shaped: a passage runs up beside the small room to the door from the landing. Half of the
+    // front dormer opens off it.
     outline: [
       pt(kneeFrontIn, endIn),
       pt(roomsWallX, endIn),
@@ -58,7 +58,7 @@ export const rooms: Room[] = [
   {
     id: "room-attic-small",
     name: "Attic room",
-    // With the other third of the front dormer.
+    // With the other half of the front dormer.
     outline: [
       pt(kneeFrontIn, smallRoomRightFaceY),
       pt(landingFrontX, smallRoomRightFaceY),

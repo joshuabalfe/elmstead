@@ -13,7 +13,7 @@
  * floor, and the gable's ridge stays just under the main ridge.
  */
 import { add, deg, dormer, mm, sub, type Mm } from "../../../src/backend/model/index.js";
-import { dormerWindow as dormerWindowType } from "../components/index.js";
+import { dormerWindow as dormerWindowType, frontDormerWindow as frontDormerWindowType } from "../components/index.js";
 import { atticRoofThickness, coreD } from "../shared.js";
 import { front, rear } from "./roof.js";
 import {
@@ -70,7 +70,7 @@ export const dormers = [
     { alongEaves: sub(coreD, frontDormerLeftY), upSlope: frontSlope.upSlope },
     { ...size, depth: frontSlope.depth },
     gable,
-    dormerWindow,
+    { ...dormerWindow, component: frontDormerWindowType },
     { name: "Front dormer" },
   ),
   dormer(

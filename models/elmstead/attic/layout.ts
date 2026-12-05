@@ -15,7 +15,8 @@
  */
 import { add, divRound, mm, pt, scale, sub, wall, type Mm, type Wall } from "../../../src/backend/model/index.js";
 import { atticFloor, atticRidgeHeight, atticRidgeX, coreW, partT, studT } from "../shared.js";
-import { partyIn, endIn, stairArrivalX, stairRightY } from "../first/walls.js";
+import { bayFrontLeftY, bayFrontRightY, partyIn, endIn, stairArrivalX, stairRightY } from "../first/walls.js";
+import { bedroomWindowCentreY } from "../first/openings.js";
 import { spineY } from "../ground/walls.js";
 
 const ceiling = atticFloor.ceilingHeight;
@@ -57,13 +58,14 @@ export const kneeRearX = sub(coreW, mm(Math.round((kneeHeight * (coreW - atticRi
 export const kneeT = studT;
 const kneeFrontIn = add(kneeFrontX, kneeT);
 
-// Dormers across the eaves, centred where the plan draws their windows. Each is as wide as its 2 m
-// window (owner): the window fills the front wall between the cheeks.
+// Each dormer is centred over the first-floor windows below it (owner): the front one over the
+// bay, the rear one over the bedroom window. Each is as wide as its 2 m window (owner): the window
+// fills the front wall between the cheeks.
 export const dormerWindowWidth = mm(2000);
 export const dormerCheekT = studT;
 export const dormerWidth = add(dormerWindowWidth, scale(dormerCheekT, 2));
-const frontDormerCentreY = mm(3050);
-const rearDormerCentreY = mm(3000);
+const frontDormerCentreY = divRound(add(bayFrontLeftY, bayFrontRightY), 2);
+const rearDormerCentreY = bedroomWindowCentreY;
 export const frontDormerRightY = sub(frontDormerCentreY, divRound(dormerWidth, 2));
 export const frontDormerLeftY = add(frontDormerRightY, dormerWidth);
 export const rearDormerRightY = sub(rearDormerCentreY, divRound(dormerWidth, 2));
@@ -74,8 +76,8 @@ export const rearDormerFromEaves = sub(coreW, kneeRearX);
 const frontDormerIn = add(kneeFrontX, dormerCheekT);
 
 // The wall between the small attic room and the front attic room runs into the front dormer, its
-// centreline 2/3 of the dormer's width from its right cheek (owner), so 1/3 is in the small room.
-export const smallRoomRightY = sub(add(frontDormerRightY, divRound(scale(dormerWidth, 2), 3)), divRound(partT, 2)); // front-room face
+// centreline halfway across the dormer (owner), so each room has half its window.
+export const smallRoomRightY = sub(frontDormerCentreY, divRound(partT, 2)); // front-room face
 export const smallRoomRightFaceY = add(smallRoomRightY, partT);
 
 // The landing's front wall, with the shower-room and small-room doors in it.
