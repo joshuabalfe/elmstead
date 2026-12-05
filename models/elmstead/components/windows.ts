@@ -59,8 +59,8 @@ export const dormerWindow = windowComponent("window-type-dormer", "Dormer window
   glazing: { columns: [1, 1, 1], rows: [3, 1], barWidth: mm(60) },
 });
 
-/** The front dormer's window: eight lights across in two equal rows (owner). */
+/** The front dormer's window: four lights across in two equal rows (owner). */
 export const frontDormerWindow = windowComponent("window-type-front-dormer", "Front dormer window", {
   frame: { width: mm(100) },
-  glazing: { columns: [1, 1, 1, 1, 1, 1, 1, 1], rows: [1, 1], barWidth: mm(60) },
+  glazing: { columns: [1, 1, 1, 1], rows: [1, 1], barWidth: mm(60) },
 });
