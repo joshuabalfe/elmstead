@@ -300,6 +300,8 @@ skill walks through that. Then work through this list in order. Gutters and down
     do. Add it to the example cottage only when authors should see it there as a demo, and say so
     in the change: every cottage change rewrites its snapshots and the tests that measure it. Then
     run the pipeline on the fixture (`npm run all tests/fixtures/<kind>.ts`) and look at the plan
-    PNG, the 3D PNGs and the viewer, with the element's storey shown alone and in a Diff view of a
-    revision that adds it.
+    PNG, the 3D PNGs and the viewer, with the element's storey shown alone. A single-file fixture
+    cannot have revisions, so for the Diff view write a scratch revision that adds the element to a
+    folder model, such as `models/examples/example-cottage/revisions/<scratch>.ts`, look at it, and
+    delete it without committing.
 17. **Docs:** update [modelling.md](modelling.md), [ifc.md](ifc.md) and [rendering.md](rendering.md).
