@@ -13,8 +13,8 @@ import {
 const query = (q: string) => new URLSearchParams(q);
 
 describe("the style list", () => {
-  it("has the five styles, plan and ifc first, in the selector's order", () => {
-    expect([...STYLE_IDS]).toEqual(["plan", "ifc", "blueprint", "sketch", "tiltshift"]);
+  it("has the four styles, plan and ifc first, in the selector's order", () => {
+    expect([...STYLE_IDS]).toEqual(["plan", "ifc", "blueprint", "sketch"]);
     expect(STYLE_INFO.map((s) => s.id)).toEqual([...STYLE_IDS]);
   });
 
@@ -46,6 +46,12 @@ describe("parseStyle", () => {
     expect(parseStyle(query("snapshot=1"), true)).toBe("ifc");
   });
 
+  it("treats ?style=tiltshift, a style that was built and parked, like any unknown value", () => {
+    expect(isStyleId("tiltshift")).toBe(false);
+    expect(parseStyle(query("style=tiltshift"), false)).toBe("plan");
+    expect(parseStyle(query("style=tiltshift"), true)).toBe("ifc");
+  });
+
   it("ignores an unknown or empty value, giving the mode's default", () => {
     for (const q of ["style=watercolour", "style=", "style=PLAN", "style=plan,ifc"]) {
       expect(parseStyle(query(q), false), q).toBe("plan");
@@ -55,8 +61,8 @@ describe("parseStyle", () => {
 });
 
 describe("isPostProcessed", () => {
-  it("is true for the three effect styles and false for plan and ifc", () => {
-    expect(STYLE_IDS.filter(isPostProcessed)).toEqual(["blueprint", "sketch", "tiltshift"]);
+  it("is true for the two effect styles and false for plan and ifc", () => {
+    expect(STYLE_IDS.filter(isPostProcessed)).toEqual(["blueprint", "sketch"]);
   });
 });
 

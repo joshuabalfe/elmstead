@@ -4,10 +4,9 @@
 
 ### Requirement: Viewer styles
 
-The viewer SHALL have five styles, identified by `plan`, `ifc`, `blueprint`, `sketch` and
-`tiltshift`. `plan` SHALL be the default in the interactive viewer and `ifc` the default in
+The viewer SHALL have four styles, identified by `plan`, `ifc`, `blueprint` and `sketch`. `plan` SHALL be the default in the interactive viewer and `ifc` the default in
 snapshots (`?snapshot=1`). `?style=<id>` SHALL choose the style at startup in either mode, and a
-`style` value that is none of the five SHALL be ignored, giving the default. The `plan` and `ifc`
+`style` value that is none of the four SHALL be ignored, giving the default. The `plan` and `ifc`
 styles SHALL look as they do without this requirement.
 
 #### Scenario: Interactive default
@@ -22,13 +21,18 @@ styles SHALL look as they do without this requirement.
 
 #### Scenario: A style is forced
 
-- **WHEN** the viewer is opened with `?style=blueprint`, `?style=sketch` or `?style=tiltshift`, with or without `snapshot=1`
+- **WHEN** the viewer is opened with `?style=blueprint` or `?style=sketch`, with or without `snapshot=1`
 - **THEN** the viewer is in that style
 
 #### Scenario: Unknown style
 
 - **WHEN** the viewer is opened with `?style=watercolour`
 - **THEN** the viewer is in the default style for its mode, as if `style` were omitted
+
+#### Scenario: Dropped style
+
+- **WHEN** the viewer is opened with `?style=tiltshift`
+- **THEN** the viewer is in the default style for its mode, as for any other unknown value
 
 #### Scenario: Rendered snapshots are unchanged
 
@@ -37,7 +41,7 @@ styles SHALL look as they do without this requirement.
 
 ### Requirement: Style selector
 
-The viewer SHALL provide a **Style** selector listing the five styles by name, showing the current
+The viewer SHALL provide a **Style** selector listing the four styles by name, showing the current
 style. Choosing a style SHALL change the viewer to it at once
 without reloading the model, and SHALL NOT change the camera, the shown storeys, the shown revision,
 Diff, Transparency, or the value of any switch. The URL SHALL follow the choice: `style=<id>` SHALL be
@@ -51,7 +55,7 @@ shortcuts work. The selector SHALL NOT be drawn in snapshots, where the UI is hi
 #### Scenario: Selector present
 
 - **WHEN** the viewer shows its controls
-- **THEN** the **Style** selector lists `plan`, `ifc`, `blueprint`, `sketch` and `tiltshift` and shows the current style
+- **THEN** the **Style** selector lists `plan`, `ifc`, `blueprint` and `sketch` and shows the current style
 
 #### Scenario: Switching at runtime
 
@@ -222,49 +226,16 @@ in CSS pixels, so a 2x display draws the same weight of ink per CSS pixel.
 - **WHEN** the same view is drawn twice in `sketch` style
 - **THEN** the two pictures are identical, and the lines do not move between frames
 
-### Requirement: Tilt-shift style
-
-The `tiltshift` style SHALL draw the model as a miniature: a horizontal band across the picture
-sharp, the top and bottom blurred more the farther they are from it, in every view, and the colour
-more saturated than in `ifc` style. The ground SHALL be drawn as a green lawn ending in a clean
-edge with a darker rim, like the base of a diorama, on a pale page with no grid. In Transparency
-the lawn SHALL stay green and the lawn, the shells and the page SHALL stay apart in brightness.
-
-#### Scenario: Tilt-shift picture
-
-- **WHEN** a model is shown in `tiltshift` style
-- **THEN** the band keeps its edges, the picture above and below it has far fewer, the colours are more saturated than in `ifc` style, and the ground is a green lawn on a pale page
-
-#### Scenario: Edge of the lawn
-
-- **WHEN** the lawn is shown from above in `tiltshift` style
-- **THEN** it ends in a clean edge with a darker rim, and the page beyond it is pale
-
-#### Scenario: Transparency in tilt-shift
-
-- **WHEN** Transparency is on in `tiltshift` style
-- **THEN** the lawn is still green and the brightest and darkest parts of the picture are well apart, with no milky haze
-
-#### Scenario: Diff in tilt-shift
-
-- **WHEN** Diff is on in `tiltshift` style
-- **THEN** the changed element is yellow and the added element is a green ghost
-
-#### Scenario: Deterministic
-
-- **WHEN** the same view is drawn twice in `tiltshift` style
-- **THEN** the two pictures are identical
-
 ### Requirement: Overlays stay crisp in every style
 
 Room labels, furnishing labels, dimensions, the compass, constraint labels and lines, measure
 markers and every other overlay SHALL be drawn after a style's effect, over it, in front of the
 building, and SHALL NOT be blurred, tinted, hatched or otherwise changed by it.
 
-#### Scenario: Labels in a blurred style
+#### Scenario: Labels in sketch
 
-- **WHEN** room labels are on and the viewer is in `tiltshift` style
-- **THEN** the labels are as sharp and as coloured as in `ifc` style, including in the blurred bands
+- **WHEN** room labels are on and the viewer is in `sketch` style
+- **THEN** the labels are as sharp and as coloured as in `ifc` style, not hatched or inked
 
 #### Scenario: Labels in blueprint
 
@@ -273,7 +244,7 @@ building, and SHALL NOT be blurred, tinted, hatched or otherwise changed by it.
 
 #### Scenario: Constraints in an effect style
 
-- **WHEN** constraint labels and spans are on in `blueprint`, `sketch` or `tiltshift` style
+- **WHEN** constraint labels and spans are on in `blueprint` or `sketch` style
 - **THEN** they are drawn as they are in `ifc` style
 
 #### Scenario: Measurement in another style
@@ -394,7 +365,7 @@ building stands, so a storey below the ground is not covered. The level SHALL be
 
 #### Scenario: Ground in another style
 
-- **WHEN** the viewer is opened with `?style=sketch` or `?style=tiltshift`
+- **WHEN** the viewer is opened with `?style=sketch`
 - **THEN** the ground is drawn, in that style's look
 
 #### Scenario: Ground in blueprint

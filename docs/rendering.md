@@ -293,7 +293,7 @@ routes.
   texels at most.
 
 - **Styles** (`?style=`, and the **Style** selector in the toolbar): the viewer draws the model in one
-  of five styles, and the selector changes it at any time without reloading the model. Choosing a
+  of four styles, and the selector changes it at any time without reloading the model. Choosing a
   style keeps the camera, the shown storeys, the revision, Diff, Transparency and every switch, and
   `?style=<id>` follows the choice (it is dropped from the URL when the mode's default is chosen).
   The ids, labels and one-line descriptions are in `src/frontend/lib/view-style.ts`, which the
@@ -305,10 +305,9 @@ routes.
   | `ifc`       | the IFC's own colours, as other viewers show them (the snapshot default)       | the materials as loaded   |
   | `blueprint` | blue paper, white line-work                                                    | material patches + effect |
   | `sketch`    | hand-drawn ink outlines on grained paper, with hatched shading                 | ground patch + effect     |
-  | `tiltshift` | a blurred miniature: sharp middle, blurred top and bottom, boosted colour      | ground patch + effect     |
 
   The ground (the IFC's terrain) follows the style: `plan`, `ifc` and `sketch` draw it (in the sketch
-  as a ragged wash), `tiltshift` draws it as a green lawn with a clean edge, and `blueprint` does not
+  as a ragged wash), and `blueprint` does not
   draw it, because the drafting grid stands in for it, so the **Ground** switch is disabled there, shown off
   and followed by a note that says why.
 
@@ -320,7 +319,7 @@ routes.
     applied to every material Fragments has made and to each it makes later (Transparency's faded
     copies, the stair materials), and switching back restores the old shaders exactly
     (`createStyle` in `scene/style.ts`).
-  - `blueprint`, `sketch` and `tiltshift` are a `StyleEffect` each, in `scene/effects/<id>.ts`
+  - `blueprint` and `sketch` are a `StyleEffect` each, in `scene/effects/<id>.ts`
     (the contract is `scene/effects/types.ts`, the registry `scene/effects/index.ts`): optionally a
     background colour and grid, a per-material shader patch, and screen-space passes. The renderer
     (`StyledRenderer` in `scene/post.ts`, a `SimpleRenderer` subclass) draws such a frame in two stages. The building, with
@@ -442,42 +441,6 @@ routes.
       composite. That is fine on a GPU and slow in software GL, where a snapshot takes several seconds.
       The tone thresholds for the hatching were tuned to the viewer's lights, so a change to them moves
       where the hatching starts.
-  - `tiltshift` (`scene/effects/tiltshift.ts`, `tiltshift-grade.ts`, `tiltshift-lawn.ts`) is a
-    photograph of a miniature. It draws no second copy of the scene: the picture goes through four
-    blur passes, a bloom and a grade, all in screen space.
-    - Blur: a sharp horizontal band, centred `BAND_CENTRE` (0.55) of the way down the picture and
-      `BAND_HALF` (0.19) either side, so 38% of the height. Beyond it the blur width rises along a
-      smoothstep over `BAND_FALLOFF` (0.36 of the height) to a Gaussian of `MAX_BLUR` (7 CSS px). It is
-      two horizontal and two vertical passes of `BLUR_TAPS` (8) taps each side, `BLUR_STEP` (0.4)
-      deviations apart, the second round half a tap off the first so the two fill each other's gaps.
-      The width depends only on the row, and the vertical taps are weighted by how blurred they are, so
-      the sharp band does not bleed into the blur beside it. The band is a fraction of the canvas, in
-      every view, so it stays horizontal in a top view or an elevation.
-    - Bloom: an `UnrealBloomPass` with `BLOOM_STRENGTH` 0.16, `BLOOM_RADIUS` 0.55 and
-      `BLOOM_THRESHOLD` 0.95.
-    - Grade (`tiltshift-grade.ts`, in gamma space): `SHARPEN` 0.7 (radius 1.5 px, inside the band only)
-      and `AO` 0.55 (radius 6 px, darkening only, a screen-space soft contact shadow); `WARMTH` 0.5
-      toward `WARM`; `SATURATION` 1.18 plus `VIBRANCE` 0.3 times the pixel's own lack of saturation;
-      `CURVE` 0.42 and `CONTRAST` 1.05; `LIFT` (1.05, 1.03, 0.985); a `VIGNETTE` of 0.13 that only
-      touches the corners; and a one-step dither so gradients do not band.
-    - Ground: `patchLawn` (`tiltshift-lawn.ts`) repaints the IFC terrain as a lawn (`LAWN` 0x9fba78
-      with a darker rim, mown stripes and a slow mottle). The viewer's soft 5 m fade is moved in to
-      `LAWN_EDGE` (3.4 m) outside the building's plan extent and made `EDGE_SOFT` (5 cm) wide, so the
-      lawn is a rounded rectangle like a diorama base, on a soft off-white page (`BACKGROUND` 0xdde4e6)
-      with no grid. The terrain is made solid. Under Transparency its opacity is not allowed below
-      `XRAY_ALPHA_FLOOR` (0.55). The patch reads the `uGroundBox` uniform of the viewer's terrain patch
-      and replaces `uGroundFade`, so it breaks if `scene/style.ts` renames them.
-    - Limits and cost: the least miniature-like views are the top view and the orthographic
-      elevations, where the band cuts across the building (an elevation is a flat cutout on the page
-      with no ground). The blur depends on the row alone, so a sharp object just outside the band is a
-      little blurred, with no per-object depth. The vignette is centred on the whole canvas, which the
-      sidebar partly covers, so the building can look off-centre. The contact darkening is not true
-      ambient occlusion and can leave a faint halo around small bright items such as sills seen from
-      above. Labels and dimensions are drawn sharp over the blur, so in the blurred bands they can look
-      like a screen overlay. Removed elements' red ghosts in Diff have been seen hidden behind the
-      building in some views. The four
-      blur passes, the bloom and the grade are several full-screen passes per frame, slow only in
-      software GL.
   - Every effect re-renders and re-runs its passes on every frame, even while the camera is still,
     like the plan style's own redraw. A frame is not skipped when nothing changed.
   - To add a style: add its id and description to `lib/view-style.ts` (and to `POST_PROCESSED` there
@@ -625,7 +588,7 @@ routes.
     as usual, with no prompt and no walk input, so the 3D PNGs stay deterministic.
 - Snapshots (`?snapshot=1`) show the IFC's own colours apart from the stair readability presentation,
   so the 3D PNGs still check what other viewers will show for everything but the stair recolour.
-  `?style=` with any of the five ids (`plan`, `ifc`, `blueprint`, `sketch`, `tiltshift`) forces a
+  `?style=` with any of the four ids (`plan`, `ifc`, `blueprint`, `sketch`) forces a
   style in either mode.
 - `npm run view` runs the same app for interactive use. It updates the changed model in place,
   keeping the camera and the page; a rebuild of a model that is not on screen only refreshes the

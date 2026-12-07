@@ -26,7 +26,7 @@ which holds the frame so no half-styled frame is drawn.
 - Switch style at runtime, with no reload and no change to camera, storeys, revision or Diff.
 - Make `plan` and `ifc` switchable and exactly as they look today.
 - A post-processing seam that costs nothing for `plan` and `ifc`.
-- Three looks that are each one file, so they can be developed independently.
+- Looks that are each one file, so they can be developed independently.
 - Deterministic output, so a snapshot can be reproduced.
 
 **Non-Goals:**
@@ -41,7 +41,7 @@ which holds the frame so no half-styled frame is drawn.
 
 ### The style list is a pure module
 
-`lib/view-style.ts` holds the five ids, a label and one-line description for each, `parseStyle`
+`lib/view-style.ts` holds the four ids, a label and one-line description for each, `parseStyle`
 (an unknown value, or none, gives `plan` interactively and `ifc` in a snapshot) and
 `isPostProcessed(id)`. It has no three.js or DOM import, so it is a unit test, and both the toolbar
 and the engine read the same list.
@@ -82,16 +82,14 @@ renderer's `xray()` provider is pointed at `viewState.xray` by the engine, and `
 copies it into the context each frame.
 
 `effects/patch.ts` has `chainShaderPatch`, which an effect's `patchMaterial` uses to add to the viewer's
-own patch on a material rather than replace it. `effects/index.ts` maps an id to a factory (`createBlueprintEffect`, `createSketchEffect`,
-`createTiltshiftEffect`), and `plan` and `ifc` are not effects: they stay in `style.ts`. The
-foundation fixed this interface and registry so that the three effects could be developed by
-editing only their own files and tests. Each look is one effect file (`blueprint.ts`, `sketch.ts`,
-`tiltshift.ts`) with its passes, shaders and palette beside it (`blueprint-pass.ts` and
-`blueprint-palette.ts`, `sketch-pass.ts` and `sketch-shaders.ts`, `tiltshift-grade.ts` and
-`tiltshift-lawn.ts`). Blueprint and sketch draw the scene a second time with an override material
+own patch on a material rather than replace it. `effects/index.ts` maps an id to a factory (`createBlueprintEffect`, `createSketchEffect`), and `plan` and `ifc` are not effects: they stay in `style.ts`. The
+foundation fixed this interface and registry so that the effects could be developed by
+editing only their own files and tests. Each look is one effect file (`blueprint.ts`, `sketch.ts`)
+with its passes, shaders and palette beside it (`blueprint-pass.ts` and `blueprint-palette.ts`,
+`sketch-pass.ts` and `sketch-shaders.ts`). Blueprint and sketch draw the scene a second time with an override material
 into a G-buffer of normals and depth (cut by the same clipping plane as the colour pass, so a
 storey sweep cuts both), and read it to find their line-work. Blueprint replaces the background with
-paper and the ground with a drafting grid; tilt-shift replaces the ground with a lawn.
+paper and the ground with a drafting grid.
 
 ### The G-buffer pass for blueprint and sketch
 
@@ -122,12 +120,6 @@ detection directions that fires, so they follow diagonal edges too (a phase take
 into bands). Sketch draws its second buffer only while something is faded (the targets are allocated
 regardless), and both geometry buffers are multisampled when the canvas is, at full resolution.
 
-Tilt-shift needs no second draw: its blur, bloom and grade read the colour picture only. Its blur is
-four passes (two rounds of horizontal and vertical, the second half a tap off the first, so the
-taps fill each other's gaps), its width depends on the picture row alone, and the vertical taps are
-weighted by how blurred they are so the sharp band does not bleed. The grade works in a gamma-2.2
-space, where saturation and contrast read as they do in a photograph.
-
 ### Transparency and hidden storeys in the effects
 
 Fragments hides a storey by fading its materials to nothing and leaves them resting a little above 4
@@ -136,9 +128,7 @@ effect would ink those, so blueprint and sketch leave out any material below `GO
 in `effects/types.ts`, one value for both). Sketch treats a `transparent` material below
 `GHOST_OPACITY` (0.97) as faded, which is Transparency and glazing, and inks it in its own buffer as
 a lighter ghost. Blueprint reads Transparency from the viewer's switch (see `xray` above) and draws
-the edges of what stands behind the shell as dashes. Tilt-shift needs no rule: it reads the
-picture, and its lawn is held to an opacity of at least `XRAY_ALPHA_FLOOR` (0.55) so the base stays
-green.
+the edges of what stands behind the shell as dashes.
 
 ### Blueprint hides the terrain, and the Ground switch follows
 
@@ -151,10 +141,7 @@ groundDrawn`, so it returns to its old value when another style is chosen), with
 (`drawsGround` in `lib/view-style.ts`, one place for both). The first version showed it on while
 disabled, with the reason only in a tooltip.
 Sketch keeps the ground as a ragged wash (a patch makes it flat grey, marked so the pass leaves it out
-of the ink buffers, and the shader turns its fade into the wash edge); tilt-shift repaints it as a
-lawn and moves the viewer's fade in to 3.4 m outside the building and makes it 5 cm wide, so it ends
-as a diorama base. The lawn patch depends on the viewer's terrain patch having declared `uGroundBox`
-and `uGroundFade`.
+of the ink buffers, and the shader turns its fade into the wash edge).
 
 ### Overlays keep the plan's colours
 
@@ -175,7 +162,7 @@ framebuffer would otherwise leave an empty frame. After a lost WebGL context the
 in a new `WebGLRenderer`, so the composer is released and rebuilt (and with it the effect's passes)
 when it was made on another renderer.
 
-_Alternative:_ one big switch in `style.ts` — rejected because three looks edited in parallel would
+_Alternative:_ one big switch in `style.ts` — rejected because several looks edited in parallel would
 conflict, and the post-processing code would be tangled with the material patches.
 
 ### Runtime switching of the material patches
@@ -251,11 +238,11 @@ switch is cheap and keeps the view. Choosing the style in use returns before any
 
 ### The selector is a Blueprint.js `HTMLSelect`
 
-One `HTMLSelect` (id `style`) of five options, directly under the model select at the top of the
+One `HTMLSelect` (id `style`) of four options, directly under the model select at the top of the
 sidebar, in a `nav-field` with a visible **Style** label (`htmlFor`) and the current style's
 description beneath it (the select is `aria-describedby` it), and each option's description as its
 tooltip. The first version had a tooltip only; it was the one control in the bar with no visible
-name. The select is disabled until a model is shown. A select, not a segmented control, because five
+name. The select is disabled until a model is shown. A select, not a segmented control, because four
 options with labels and a description fit a single row and will take more later without reflow. Its
 options come from `view-style.ts`.
 
@@ -332,14 +319,6 @@ These shipped on purpose or were judged not worth the risk, and are documented f
   viewer's lights, and the shade on the ground leans a fixed screen direction, not the light's. It
   needs `patchMaterial` to mark every terrain material, or the ground gets an outline. It is the
   slowest style in software GL.
-- **Tilt-shift** is least like a miniature in a top view or an elevation, where its screen-space band
-  cuts across the building; the band, like the vignette, is relative to the whole canvas, which the
-  sidebar partly covers, so the building can look off-centre. The blur is per row, with no depth, so a
-  sharp object just outside the band is a little blurred; the contact darkening is a screen-space
-  approximation, not ambient occlusion; labels sit crisp over the blur and can look like a screen
-  overlay. The lawn patch reads the viewer's `uGroundBox` and replaces its `uGroundFade`, so it breaks
-  if `scene/style.ts` renames them. Removed elements' ghosts in Diff can be hidden behind the
-  building in some views.
 - **The fallbacks have no test.** The skip for a GPU without float render targets and the rebuild
   after a lost context are in `post.ts` and are not forced by any test, so the spec does not yet
   require them.
@@ -355,3 +334,27 @@ These shipped on purpose or were judged not worth the risk, and are documented f
   in `lib/view-style.ts`).
 - Whether a post-processed style should be allowed in `npm run render`'s default snapshot set. It is
   not: the snapshots stay `ifc`, and a snapshot of another style is requested with `?style=`.
+
+## Parked
+
+**Tilt-shift** was built, tested and documented in this change as a fifth style, then dropped: it
+did not achieve the intended look, so the viewer ships four styles. The complete implementation (the
+effect, its grade and lawn, `tests/viewer-style-tiltshift.test.ts`, the docs and the spec
+requirement) is kept on the local branch `elm-52-tiltshift-parked` (commit `f0450ba`). `?style=tiltshift`
+is now an unknown value and gives the mode's default. No shared code was left behind for it: the
+viewer's `uGroundBox` and `uGroundFade` terrain uniforms, the effect seam and the renderer were all
+there for other styles before it.
+
+What was learned, for anyone who picks it up:
+
+- A screen-space band (sharp middle, blur growing with the row's distance from it) looks flat from
+  the top and in elevations, where the band cuts across the building instead of following depth. A
+  real tilt-shift blurs by distance from the focal plane, so it wants a ground and a horizon, which
+  the `StyleEffect` contract cannot give an effect (it has the picture, the camera and the size, not
+  the depth of the model).
+- Overlays (labels, dimensions, constraints) are drawn crisp over the result by design, so over the
+  blurred bands they look like a screen overlay and break the illusion; blurring them would break
+  the guarantee that overlays are never changed by an effect.
+- The band and the vignette are relative to the whole canvas, which the sidebar partly covers, so the
+  building could look off-centre, and the blur has no per-object depth, so a sharp object just
+  outside the band was a little blurred.

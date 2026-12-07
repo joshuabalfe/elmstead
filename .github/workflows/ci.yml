@@ -96,6 +96,14 @@ jobs:
             args: --project browser-presentation
           - group: browser-styles
             args: --project browser-styles
+          - group: browser-style-features
+            args: --project browser-style-features
+          - group: browser-style-blueprint
+            args: --project browser-style-blueprint
+          - group: browser-style-sketch
+            args: --project browser-style-sketch
+          - group: browser-sketch-behaviour
+            args: --project browser-sketch-behaviour
           - group: browser-labels
             args: --project browser-labels
           - group: browser-revisions

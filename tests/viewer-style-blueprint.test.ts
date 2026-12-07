@@ -10,18 +10,18 @@ import { C } from "../src/shared/render/style.js";
 import { BACKGROUND, FILLS, LINE, PAPER } from "../src/frontend/scene/effects/blueprint-palette.js";
 import type { Raster } from "./support/plan-vs-3d.js";
 import {
-  browser,
   canvasPixels,
   differingPixels,
   model,
   near,
   page,
+  pictureOf,
   publish,
   samePixels,
   selectStorey,
-  server,
   useViewer,
   viewOf,
+  viewOnNewPage,
 } from "./support/viewer-page.js";
 
 useViewer();
@@ -37,9 +37,19 @@ const publishModels = () =>
     await publish(REV, await model("models/examples/example-cottage/revisions/rear-extension.ts"));
   })());
 
+/** Load the viewer on the shared page and read it: for a test that goes on to use the page, or to load a picture twice. */
 const open = async (query: string, name = COTTAGE) => {
   await publishModels();
   return viewOf(name, query);
+};
+/**
+ * The same picture, loaded once for the whole file (a load is most of what a test costs) and then
+ * remembered, with the page parked so the effect stops drawing while the pixels are analysed. The
+ * tests that load a query twice and compare them are what make this fair.
+ */
+const picture = async (query: string, name = COTTAGE) => {
+  await publishModels();
+  return pictureOf(name, query);
 };
 
 const rgb = (hex: number): [number, number, number] => [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255];
@@ -80,7 +90,7 @@ const TOP = "view=top&labels=0&furniture=0&snapshot=1&ground=0&storeys=storey-gr
 
 describe("the paper", () => {
   it("is blue, darker at the edges, with a grid on the ground and no halo", async () => {
-    const r = await open(SW);
+    const r = await picture(SW);
     const total = r.width * r.height;
     // Blue dominates the picture: paper, grid and fills are all blue.
     expect(count(r, (R, G, B) => B > R * 1.5 && B > G)).toBeGreaterThan(total * 0.9);
@@ -113,7 +123,7 @@ describe("the paper", () => {
 
 describe("elevations", () => {
   it("have the drafting grid too, standing behind the building", async () => {
-    const r = await open("view=front&labels=0&furniture=0&snapshot=1&style=blueprint");
+    const r = await picture("view=front&labels=0&furniture=0&snapshot=1&style=blueprint");
     // The bottom right corner is paper, past the building: grid lines make its lightness vary.
     let lo = 255;
     let hi = 0;
@@ -129,10 +139,10 @@ describe("elevations", () => {
 
 describe("Transparency", () => {
   it("changes the picture and is the same each time", async () => {
-    const solid = await open(SW);
-    const xray = await open(`${SW}&xray=1`);
+    const solid = await picture(SW);
+    const xray = await picture(`${SW}&xray=1`);
     expect(differingPixels(xray, solid)).toBeGreaterThan(3000);
-    expect(samePixels(xray, await open(`${SW}&xray=1`))).toBe(true);
+    expect(samePixels(xray, await open(`${SW}&xray=1`))).toBe(true); // a second, real load
   }, 180_000);
 });
 
@@ -231,7 +241,7 @@ describe("a wide canvas", () => {
 
 describe("fills and line-work", () => {
   it("fills walls, slabs and openings in their class's flat colour", async () => {
-    const r = await open(TOP);
+    const r = await picture(TOP);
     const wallTop = hexOf(FILLS.wall.colour, FILLS.wall.top);
     expect(near(r, rgb(wallTop), 8), "wall tops").toBeGreaterThan(5000);
     expect(near(r, rgb(hexOf(FILLS.slab.colour)), 8), "slab").toBeGreaterThan(5000);
@@ -241,7 +251,7 @@ describe("fills and line-work", () => {
   }, 120_000);
 
   it("draws line-work in the light colour, a small share of the picture", async () => {
-    const r = await open(SW);
+    const r = await picture(SW);
     const white = near(r, rgb(LINE.silhouette), 14);
     expect(white).toBeGreaterThan(1500);
     expect(white).toBeLessThan(r.width * r.height * 0.12);
@@ -253,7 +263,7 @@ describe("fills and line-work", () => {
   }, 120_000);
 
   it("anti-aliases the lines", async () => {
-    const r = await open(SW);
+    const r = await picture(SW);
     // Partly covered pixels land between the line colour and what is under it, in many steps, which a
     // hard-edged line (a handful of colours) would not make.
     const shades = new Set<number>();
@@ -263,8 +273,8 @@ describe("fills and line-work", () => {
   }, 120_000);
 
   it("is the same picture each time", async () => {
-    const first = await open(SW);
-    const second = await open(SW);
+    const first = await picture(SW);
+    const second = await open(SW); // a second, real load
     expect(samePixels(first, second)).toBe(true);
   }, 180_000);
 });
@@ -286,44 +296,21 @@ function silhouetteWidth(r: Raster): number {
 describe("line width follows the pixel ratio", () => {
   it("draws a silhouette about 2.5 CSS pixels wide at pixel ratios 1 and 2", async () => {
     await publishModels();
-    const one = silhouetteWidth(await viewOf(COTTAGE, TOP));
-    const context = await browser!.newContext({ viewport: { width: 400, height: 300 }, deviceScaleFactor: 2 });
-    const dense = await context.newPage();
-    await dense.addInitScript(
-      () => ((window as unknown as { __elmsteadAntialias: boolean }).__elmsteadAntialias = false),
-    );
-    try {
-      await dense.goto(`${server!.resolvedUrls!.local[0]}?model=${encodeURIComponent(COTTAGE)}&${TOP}`);
-      await dense.waitForFunction(() => window.__elmsteadReady || window.__elmsteadError, null, { timeout: 90_000 });
-      const { width, height, b64 } = await dense.evaluate(async () => {
-        const gl = document.querySelector<HTMLCanvasElement>("#container canvas")!;
-        const c = document.createElement("canvas");
-        [c.width, c.height] = [gl.width, gl.height];
-        const ctx = c.getContext("2d")!;
-        ctx.drawImage(gl, 0, 0);
-        const d = ctx.getImageData(0, 0, c.width, c.height).data;
-        const url = await new Promise<string>((resolve) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(reader.result as string);
-          reader.readAsDataURL(new Blob([d]));
-        });
-        return { width: c.width, height: c.height, b64: url.slice(url.indexOf(",") + 1) };
-      });
-      const two = silhouetteWidth({ width, height, data: new Uint8Array(Buffer.from(b64, "base64")) });
-      expect(one, "pixel ratio 1").toBeGreaterThanOrEqual(2);
-      expect(one, "pixel ratio 1").toBeLessThanOrEqual(4);
-      expect(two / one, `${two} px at ratio 2 against ${one} at 1`).toBeGreaterThan(1.4);
-      expect(two / one).toBeLessThan(2.6);
-    } finally {
-      await context.close();
-    }
-  }, 240_000);
+    // The same 400 x 300 CSS pixel picture, drawn with 1 and with 4 device pixels to each.
+    const viewport = { width: 400, height: 300 };
+    const one = silhouetteWidth(await viewOnNewPage(COTTAGE, TOP, { viewport }));
+    const two = silhouetteWidth(await viewOnNewPage(COTTAGE, TOP, { viewport, deviceScaleFactor: 2 }));
+    expect(one, "pixel ratio 1").toBeGreaterThanOrEqual(2);
+    expect(one, "pixel ratio 1").toBeLessThanOrEqual(4);
+    expect(two / one, `${two} px at ratio 2 against ${one} at 1`).toBeGreaterThan(1.4);
+    expect(two / one).toBeLessThan(2.6);
+  }, 120_000);
 });
 
 describe("diff and overlays", () => {
   it("keeps the hue of Diff's green and yellow", async () => {
-    const plain = await open(`${SW}&diff=0`, REV);
-    const diff = await open(`${SW}&diff=1`, REV);
+    const plain = await picture(`${SW}&diff=0`, REV);
+    const diff = await picture(`${SW}&diff=1`, REV);
     const green = (R: number, G: number, B: number) => G > R + 25 && G > B + 10;
     const yellow = (R: number, G: number, B: number) => R > 150 && G > 120 && B < 110 && R - B > 70;
     expect(count(plain, green)).toBeLessThan(200);
@@ -334,7 +321,7 @@ describe("diff and overlays", () => {
 
   it("draws a runtime switch as a fresh load does, and leaves room labels crisp", async () => {
     const base = "view=top&storeys=storey-ground&ground=0";
-    const fresh = await open(`${base}&labels=1&style=blueprint`);
+    const fresh = await picture(`${base}&labels=1&style=blueprint`);
     await open(`${base}&labels=1`);
     const before = await page.evaluate(() => window.__elmsteadViewChanges ?? 0);
     await page.selectOption("#style", "blueprint");

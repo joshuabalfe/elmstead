@@ -89,7 +89,7 @@ export interface ViewerState {
   furniture: boolean;
   /** Whether the ground mesh, the translucent slab at the building's ground level, is drawn. */
   ground: boolean;
-  /** The viewer's style: plan, ifc, blueprint, sketch or tiltshift. */
+  /** The viewer's style: plan, ifc, blueprint or sketch. */
   style: StyleId;
   constraints: boolean;
   ids: boolean;
