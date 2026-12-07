@@ -48,6 +48,7 @@ import { v, type Vec } from "../../shared/geometry/vec.js";
 import { faceOffsets, wallDirection, wallHeight, wallLength, wallSideProfile } from "../../shared/geometry/wall.js";
 import { GLAZING_BAR_DEPTH, PANEL_THICKNESS, windowDivision, type Rect } from "../../shared/geometry/window.js";
 import { FURNISHING_KINDS } from "../../shared/schema/schema.js";
+import type { StoreyCollection } from "../../shared/schema/kinds.js";
 import { isRoofWindow, isWallOpening } from "../../shared/schema/openings.js";
 import type {
   Beam,
@@ -189,6 +190,30 @@ const posLen = (n: number) => new IFC4.IfcPositiveLengthMeasure(n);
 const real = (n: number) => new IFC4.IfcReal(n);
 /** The IfcLogical a storey's status is written as: above ground .T., below .F., partly above .U. */
 const LOGICAL: Record<GroundStatus, string> = { above: "T", below: "F", partly: "U" };
+
+/**
+ * Whether and when `Writer.storey` writes each storey collection: hosts before what they host. The
+ * table records the decision and storey() carries it out, so an entry says only that, not how the
+ * entity is built (the code says that, and the two would drift). Typed over every collection, so a
+ * new one fails typecheck here until the writer decides; tests/every-kind.test.ts and the round
+ * trip's body coverage check that every element with a body reaches the IFC.
+ */
+export const STOREY_WRITES = {
+  walls: "written first: they host openings and recesses",
+  openings: "written after their wall; a roof window after the roofs",
+  recesses: "written after their wall",
+  slabs: "written",
+  rooms: "written after the storey's contained elements, as the spaces it aggregates",
+  stairs: "written",
+  railings: "written",
+  beams: "written",
+  trusses: "written",
+  gutters: "written",
+  downpipes: "written",
+  furnishings: "written",
+  roofs: "written before what they host: roof windows and dormers",
+  dormers: "written after the roofs",
+} as const satisfies Record<StoreyCollection, string>;
 
 class Writer {
   // Shared geometry, written once and referenced by every placement.
@@ -541,6 +566,7 @@ class Writer {
       { name: "AboveGround", value: new IFC4.IfcLogical(LOGICAL[status]) },
     ]);
 
+    // Every collection is written as STOREY_WRITES says, in this order: hosts before what they host.
     const contained: InstanceType<typeof IFC4.IfcProduct>[] = [];
     const written = new Map<
       string,

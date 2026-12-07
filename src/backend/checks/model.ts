@@ -29,7 +29,7 @@ import {
   wallTopMin,
 } from "../../shared/geometry/wall.js";
 import { cross, dot, perpLeft, toVec, vadd, vscale, vsub, type Vec } from "../../shared/geometry/vec.js";
-import { idNodes } from "../../shared/schema/ids.js";
+import { idNodes, type StoreyCollection } from "../../shared/schema/ids.js";
 import { isRoofWindow, isWallOpening } from "../../shared/schema/openings.js";
 import type {
   BuildingModel,
@@ -877,23 +877,52 @@ export function checkOutlets(model: BuildingModel): Issue[] {
     .filter((issue): issue is Issue => issue !== undefined);
 }
 
-/** Every cross-element rule, run before any output is written. */
-export const checkModel = (model: BuildingModel): Issue[] => [
-  ...checkComponents(model),
-  ...checkIds(model),
-  ...checkWalls(model),
-  ...checkRailings(model),
-  ...checkBeams(model),
-  ...checkTrusses(model),
-  ...checkGutters(model),
-  ...checkDownpipes(model),
-  ...checkFurnishings(model),
-  ...checkRoofs(model),
-  ...checkRoofWindows(model),
-  ...checkDormers(model),
-  ...checkOpenings(model),
-  ...checkRecesses(model),
-  ...checkOutlets(model),
-  ...checkOutlines(model),
-  ...checkStairs(model),
+/** A cross-element rule over the whole model. */
+export type ModelCheck = (model: BuildingModel) => Issue[];
+
+/** Every cross-element rule, in the order checkModel runs them and reports their issues. */
+export const MODEL_CHECKS: readonly ModelCheck[] = [
+  checkComponents,
+  checkIds,
+  checkWalls,
+  checkRailings,
+  checkBeams,
+  checkTrusses,
+  checkGutters,
+  checkDownpipes,
+  checkFurnishings,
+  checkRoofs,
+  checkRoofWindows,
+  checkDormers,
+  checkOpenings,
+  checkRecesses,
+  checkOutlets,
+  checkOutlines,
+  checkStairs,
 ];
+
+/**
+ * The rules that check each storey collection, besides checkIds, which checks every element's id.
+ * Typed over every collection, so a new one fails typecheck here until the checks decide what to
+ * check of it; tests/checks.test.ts makes sure each rule named here is in MODEL_CHECKS, and each
+ * rule in MODEL_CHECKS but checkIds is named here.
+ */
+export const CHECKS_BY_COLLECTION = {
+  walls: [checkWalls],
+  openings: [checkOpenings, checkRoofWindows, checkComponents],
+  recesses: [checkRecesses],
+  slabs: [checkOutlines],
+  rooms: [checkOutlines],
+  stairs: [checkStairs, checkOutlines],
+  railings: [checkRailings],
+  beams: [checkBeams],
+  trusses: [checkTrusses],
+  gutters: [checkGutters, checkOutlets],
+  downpipes: [checkDownpipes, checkOutlets],
+  furnishings: [checkFurnishings],
+  roofs: [checkRoofs, checkOutlines],
+  dormers: [checkDormers, checkComponents],
+} satisfies Record<StoreyCollection, readonly ModelCheck[] | `none: ${string}`>;
+
+/** Every cross-element rule, run before any output is written. */
+export const checkModel = (model: BuildingModel): Issue[] => MODEL_CHECKS.flatMap((check) => check(model));

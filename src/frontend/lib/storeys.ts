@@ -3,6 +3,7 @@ import { dormerTop } from "../../shared/geometry/dormer.js";
 import { storeyTopMm } from "../../shared/geometry/ground.js";
 import { planeTop } from "../../shared/geometry/roof.js";
 import { isRoofWindow } from "../../shared/schema/openings.js";
+import type { StoreyCollection } from "../../shared/schema/kinds.js";
 import type { Storey } from "../../shared/schema/schema.js";
 
 /** The model's storeys, lowest first: the selector's order and a cumulative choice's order. */
@@ -84,6 +85,28 @@ export function roofsShown(
  * `roof:<storey>`, because a roof's visibility can change while its storey stays shown.
  */
 export const roofUnit = (storey: string): string => `roof:${storey}`;
+
+/**
+ * Which storey collections hold roof parts (roofPartIds), shown and hidden with the storey's roofs
+ * rather than the storey. Typed over every collection, so a new one fails typecheck here until it
+ * is decided.
+ */
+export const ROOF_PARTS = {
+  walls: "none: goes with its storey",
+  openings: "roof windows; wall openings go with their storey",
+  recesses: "none: goes with its storey",
+  slabs: "none: goes with its storey",
+  rooms: "none: goes with its storey",
+  stairs: "none: goes with its storey",
+  railings: "none: goes with its storey",
+  beams: "none: goes with its storey",
+  trusses: "none: goes with its storey",
+  gutters: "none: goes with its storey",
+  downpipes: "none: goes with its storey",
+  furnishings: "none: goes with its storey",
+  roofs: "each roof plane",
+  dormers: "each dormer; base visibility splits its roof slab from its walls and window",
+} as const satisfies Record<StoreyCollection, string>;
 
 /**
  * The ids the viewer treats as roof parts for Diff and fly-to: every roof plane, roof window and

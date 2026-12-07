@@ -1,3 +1,7 @@
+/**
+ * Gutter and downpipe geometry, checks (including the outlet link), plan drawing, framing,
+ * revisions, IFC entities, volumes and the example cottage's demo.
+ */
 import { describe, expect, it } from "vitest";
 import cottage from "../models/examples/example-cottage/index.js";
 import rainwater from "./fixtures/rainwater.js";

@@ -1,10 +1,11 @@
-import { writeFileSync, mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+/**
+ * The IFC writer: byte-identical output, GlobalIds, element types, partitioning and round-trip
+ * volumes, read back with web-ifc. No uv: the IfcOpenShell validator cases are in
+ * ifc-validator.test.ts, in the ifc-validation group.
+ */
 import * as WebIFC from "web-ifc";
 import { describe, expect, it } from "vitest";
 import cottage from "../models/examples/example-cottage/index.js";
-import furnished from "../models/examples/example-cottage/revisions/furnished/index.js";
 import elmstead from "../models/elmstead/index.js";
 import twoStorey from "./fixtures/two-storey/index.js";
 import winderStair from "./fixtures/winder-stair/index.js";
@@ -16,7 +17,6 @@ import { railingGeometry } from "../src/shared/geometry/railing.js";
 import { planeVolume, roofWindowCut, verticalDepth } from "../src/shared/geometry/roof.js";
 import { dormerVolume } from "../src/shared/geometry/dormer.js";
 import { ifcGeometry, roundTripChecks } from "../src/backend/ifc/roundtrip.js";
-import { validateIfc } from "../src/backend/ifc/validate.js";
 import { writeIfc } from "../src/backend/ifc/writer.js";
 import { BuildingModelSchema, type BuildingModel } from "../src/shared/schema/schema.js";
 import { recessedCottage } from "./support/recess.js";
@@ -1133,113 +1133,6 @@ describe("recesses in IFC", () => {
     expect(await text(withEmpty)).toBe(await text(model));
     expect(await text(model)).not.toMatch(/\.RECESS\./);
   });
-});
-
-describe("IfcOpenShell validator", () => {
-  const dir = mkdtempSync(join(tmpdir(), "elmstead-"));
-
-  it("passes the cottage with no errors or warnings", async () => {
-    const path = join(dir, "ok.ifc");
-    writeFileSync(path, await writeIfc(model, { fileName: "ok.ifc" }));
-    const v = await validateIfc(path);
-    expect(v.issues).toEqual([]);
-    expect([v.errors, v.warnings]).toEqual([0, 0]);
-  }, 60_000);
-
-  it("passes roofs (an oblique extrusion, IfcRoof and IfcSlab ROOF) with no errors or warnings", async () => {
-    const path = join(dir, "roofs.ifc");
-    writeFileSync(path, await writeIfc(roofedCottage(), { fileName: "roofs.ifc" }));
-    const v = await validateIfc(path);
-    expect(v.issues).toEqual([]);
-    expect([v.errors, v.warnings]).toEqual([0, 0]);
-  }, 60_000);
-
-  it("passes roof windows (a cut through a roof plane, filled by a SKYLIGHT window) with no errors or warnings", async () => {
-    const path = join(dir, "roof-windows.ifc");
-    writeFileSync(path, await writeIfc(roofWindowCottage(), { fileName: "roof-windows.ifc" }));
-    const v = await validateIfc(path);
-    expect(v.issues).toEqual([]);
-    expect([v.errors, v.warnings]).toEqual([0, 0]);
-  }, 60_000);
-
-  it("passes recesses (a blind void in a wall, with no filling) with no errors or warnings", async () => {
-    const path = join(dir, "recesses.ifc");
-    writeFileSync(path, await writeIfc(recessedCottage(), { fileName: "recesses.ifc" }));
-    const v = await validateIfc(path);
-    expect(v.issues).toEqual([]);
-    expect([v.errors, v.warnings]).toEqual([0, 0]);
-  }, 60_000);
-
-  it("passes dormers (a proxy of walls, a roof slab and a window) with no errors or warnings", async () => {
-    const path = join(dir, "dormers.ifc");
-    writeFileSync(path, await writeIfc(dormerCottage(), { fileName: "dormers.ifc" }));
-    const v = await validateIfc(path);
-    expect(v.issues).toEqual([]);
-    expect([v.errors, v.warnings]).toEqual([0, 0]);
-  }, 60_000);
-
-  it("passes a splayed reveal with no errors or warnings", async () => {
-    const path = join(dir, "splayed.ifc");
-    writeFileSync(path, await writeIfc(splayedCottage(), { fileName: "splayed.ifc" }));
-    const v = await validateIfc(path);
-    expect(v.issues).toEqual([]);
-    expect([v.errors, v.warnings]).toEqual([0, 0]);
-  }, 60_000);
-
-  it("passes railings with no errors or warnings", async () => {
-    const withRailings = structuredClone(elmstead);
-    const path = join(dir, "railings.ifc");
-    writeFileSync(path, await writeIfc(withRailings, { fileName: "railings.ifc" }));
-    const v = await validateIfc(path);
-    expect(v.issues).toEqual([]);
-    expect([v.errors, v.warnings]).toEqual([0, 0]);
-  }, 60_000);
-
-  it("passes every kind of furnishing, with its type and footprint, with no errors or warnings", async () => {
-    const path = join(dir, "furnished.ifc");
-    writeFileSync(
-      path,
-      await writeIfc(BuildingModelSchema.parse(JSON.parse(JSON.stringify(furnished))), { fileName: "furnished.ifc" }),
-    );
-    const v = await validateIfc(path);
-    expect(v.issues).toEqual([]);
-    expect([v.errors, v.warnings]).toEqual([0, 0]);
-  }, 60_000);
-
-  it("passes a winder and its flight with no errors or warnings", async () => {
-    const path = join(dir, "winder.ifc");
-    writeFileSync(
-      path,
-      await writeIfc(BuildingModelSchema.parse(JSON.parse(JSON.stringify(winderStair))), { fileName: "winder.ifc" }),
-    );
-    const v = await validateIfc(path);
-    expect(v.issues).toEqual([]);
-    expect([v.errors, v.warnings]).toEqual([0, 0]);
-  }, 60_000);
-
-  it("passes a stair, its flights and its landing with no errors or warnings", async () => {
-    const path = join(dir, "stair.ifc");
-    writeFileSync(
-      path,
-      await writeIfc(BuildingModelSchema.parse(JSON.parse(JSON.stringify(twoStorey))), { fileName: "stair.ifc" }),
-    );
-    const v = await validateIfc(path);
-    expect(v.issues).toEqual([]);
-    expect([v.errors, v.warnings]).toEqual([0, 0]);
-  }, 60_000);
-
-  it("reports broken files one line per problem, attributed to our element id", async () => {
-    const good = new TextDecoder().decode(await writeIfc(model, { fileName: "bad.ifc" }));
-    const bad = good
-      .replace(/(IFCDOOR\('[^']+',\$,'door-front'.*?)\.SINGLE_SWING_\w+\./, "$1.BOGUS.")
-      .replace(/(IFCEXTRUDEDAREASOLID\(#\d+,\$,#\d+,)2400\./, "$1-2400.");
-    const path = join(dir, "bad.ifc");
-    writeFileSync(path, bad);
-    const v = await validateIfc(path);
-    expect(v.errors).toBe(2);
-    expect(v.issues.map((i) => i.id).sort()).toEqual(["door-front", "wall-south"]);
-    expect(v.issues.find((i) => i.id === "wall-south")!.message).toMatch(/WR1/);
-  }, 60_000);
 });
 
 describe("elmstead external storey", () => {

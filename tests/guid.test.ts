@@ -1,3 +1,6 @@
+/**
+ * UUIDv5 and IFC GUID compression against reference vectors; fixed GlobalIds for known ids.
+ */
 import { describe, expect, it } from "vitest";
 import { compressGuid, ifcGuid, uuidv5 } from "../src/backend/ifc/guid.js";
 

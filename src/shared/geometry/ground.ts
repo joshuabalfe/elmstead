@@ -3,6 +3,7 @@
  * renderer and the viewer, so they cannot disagree.
  */
 import polygonClipping, { type MultiPolygon, type Polygon } from "polygon-clipping";
+import type { StoreyCollection } from "../schema/kinds.js";
 import { isWallOpening } from "../schema/openings.js";
 import type { BuildingModel, Storey } from "../schema/schema.js";
 import { beamTop } from "./beam.js";
@@ -17,6 +18,28 @@ import { wallHeight, wallLength, wallSegmentFootprint } from "./wall.js";
 export function groundLevel(model: Pick<BuildingModel, "building">): number {
   return model.building.groundLevel ?? 0;
 }
+
+/**
+ * What each storey collection adds to a storey's top (storeyTopMm) and to the building's plan
+ * extent (buildingPlanExtent), which sizes the ground. Typed over every collection, so a new one
+ * fails typecheck here until both decide.
+ */
+export const GROUND_EXTENTS = {
+  walls: { top: "each wall's height", extent: "each wall's start and end" },
+  openings: { top: "each wall opening's head", extent: "none: within their walls" },
+  recesses: { top: "none: within their walls", extent: "none: within their walls" },
+  slabs: { top: "each slab's top", extent: "each slab's outline" },
+  rooms: { top: "none: rooms have no height", extent: "each room's outline" },
+  stairs: { top: "the storey each climbs to", extent: "none: within the rooms and slabs" },
+  railings: { top: "each railing's top", extent: "each railing's start and end" },
+  beams: { top: "each beam's top", extent: "each beam's start and end" },
+  trusses: { top: "each truss's top", extent: "each truss's feet and apex" },
+  gutters: { top: "each gutter's top", extent: "each gutter's footprint" },
+  downpipes: { top: "each downpipe's top", extent: "each downpipe's footprint" },
+  furnishings: { top: "each furnishing's top", extent: "each furnishing's footprint" },
+  roofs: { top: "none: drawn apart from their storey", extent: "each roof plane's outline" },
+  dormers: { top: "each dormer's wall top; its roof goes with the roof", extent: "none: within the roof" },
+} as const satisfies Record<StoreyCollection, { top: string; extent: string }>;
 
 /**
  * The height (mm) any of a storey's elements reaches. A storey with no walls, such as the street

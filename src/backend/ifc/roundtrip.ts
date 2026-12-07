@@ -20,6 +20,7 @@ import { trussVolume } from "../../shared/geometry/truss.js";
 import { flightProfileArea, stairLevels, winderFan } from "../../shared/geometry/stair.js";
 import { wallSideArea } from "../../shared/geometry/wall.js";
 import { GLAZING_BAR_DEPTH, PANEL_THICKNESS, windowDivision, type Rect } from "../../shared/geometry/window.js";
+import { idNodes, type IdNode, type StoreyCollection } from "../../shared/schema/ids.js";
 import { isRoofWindow, isWallOpening } from "../../shared/schema/openings.js";
 import type { BuildingModel, Storey } from "../../shared/schema/schema.js";
 
@@ -245,30 +246,58 @@ function stairVolumes(model: BuildingModel, s: Storey): ExpectedVolume[] {
   return out;
 }
 
-/** Every element volume the model implies, for comparison with what web-ifc builds from the IFC. */
-export function expectedVolumes(model: BuildingModel): ExpectedVolume[] {
-  return model.storeys.flatMap((s) => [
-    ...wallVolumes(s),
-    ...s.slabs.map((sl) => ({ id: sl.id, volume: polygonArea(sl.outline) * sl.thickness, what: "slab" })),
-    ...openingVolumes(model, s),
-    ...stairVolumes(model, s),
-    ...(s.railings ?? []).map((r) => ({ id: r.id, volume: railingGeometry(r).volume, what: "railing" })),
-    ...(s.beams ?? []).map((b) => ({ id: b.id, volume: beamGeometry(beamSpec(b)).volume, what: "beam" })),
-    ...(s.trusses ?? []).map((t) => ({
+/** The volumes one storey collection's elements imply. */
+type CollectionVolumes = (model: BuildingModel, s: Storey) => ExpectedVolume[];
+
+/**
+ * The expected volumes of each storey collection, in the order they are reported, or `none:` and why
+ * the collection has none of its own. Typed over every collection, so a new one fails typecheck here
+ * until the round trip decides what volume it expects.
+ */
+const EXPECTED_VOLUMES = {
+  walls: (_model, s) => wallVolumes(s),
+  slabs: (_model, s) =>
+    s.slabs.map((sl) => ({ id: sl.id, volume: polygonArea(sl.outline) * sl.thickness, what: "slab" })),
+  // Wall openings and roof windows; doorways have no filling.
+  openings: openingVolumes,
+  stairs: stairVolumes,
+  railings: (_model, s) =>
+    (s.railings ?? []).map((r) => ({ id: r.id, volume: railingGeometry(r).volume, what: "railing" })),
+  beams: (_model, s) =>
+    (s.beams ?? []).map((b) => ({ id: b.id, volume: beamGeometry(beamSpec(b)).volume, what: "beam" })),
+  trusses: (_model, s) =>
+    (s.trusses ?? []).map((t) => ({
       id: t.id,
       volume: trussVolume(t),
       what: "truss (two top chords and collar)",
     })),
-    ...(s.gutters ?? []).map((g) => ({ id: g.id, volume: gutterGeometry(gutterSpec(g)).volume, what: "gutter" })),
-    ...(s.downpipes ?? []).map((d) => {
+  gutters: (_model, s) =>
+    (s.gutters ?? []).map((g) => ({ id: g.id, volume: gutterGeometry(gutterSpec(g)).volume, what: "gutter" })),
+  downpipes: (_model, s) =>
+    (s.downpipes ?? []).map((d) => {
       const volume = downpipeGeometry(downpipeSpec(d)).volume;
       return { id: d.id, volume, what: "downpipe", meshed: hollowCircleMeshed(volume) };
     }),
-    ...(s.furnishings ?? []).map((f) => ({ id: f.id, volume: furnishingGeometry(f).volume, what: "furnishing" })),
-    // The IfcRoof container has no body: its geometry is counted once, through its planes.
-    ...roofPlaneVolumes(s),
-    ...dormerVolumes(model, s),
-  ]);
+  furnishings: (_model, s) =>
+    (s.furnishings ?? []).map((f) => ({ id: f.id, volume: furnishingGeometry(f).volume, what: "furnishing" })),
+  // The IfcRoof container has no body: its geometry is counted once, through its planes.
+  roofs: (_model, s) => roofPlaneVolumes(s),
+  dormers: dormerVolumes,
+  recesses: "none: a recess has no body; its box comes out of its wall's volume",
+  rooms: "none: an IfcSpace has only a 2D footprint",
+} satisfies Record<StoreyCollection, CollectionVolumes | `none: ${string}`>;
+
+// `Object.keys` is typed `string[]`; the `satisfies` clause makes the keys exactly the collections.
+const VOLUME_ORDER = Object.keys(EXPECTED_VOLUMES) as StoreyCollection[];
+
+/** Every element volume the model implies, for comparison with what web-ifc builds from the IFC. */
+export function expectedVolumes(model: BuildingModel): ExpectedVolume[] {
+  return model.storeys.flatMap((s) =>
+    VOLUME_ORDER.flatMap((collection) => {
+      const volumes: CollectionVolumes | string = EXPECTED_VOLUMES[collection];
+      return typeof volumes === "function" ? volumes(model, s) : [];
+    }),
+  );
 }
 
 /** Each dormer's parts, summed under its Tag. A missing host plane is a check error, so skip it. */
@@ -304,11 +333,91 @@ function roofPlaneVolumes(s: Storey): ExpectedVolume[] {
   );
 }
 
+/**
+ * How the writer represents a node kind in the IFC: `body`, an element with a mesh under its id;
+ * `aggregate`, a bodiless element whose parts each carry its id as their Tag; `container`, a
+ * bodiless element whose parts carry their own ids; `none`, nothing meshed under its id.
+ */
+export type IfcTreatment = "body" | "aggregate" | "container" | "none";
+
+type ElementOf<K extends IdNode["kind"]> = Extract<IdNode, { kind: K }>["element"];
+
+/**
+ * Every node kind's IFC treatment. Typed over every kind, so a new kind fails typecheck here until
+ * someone decides how it appears in the IFC, and the round trip then checks it has geometry.
+ */
+export const IFC_TREATMENT: { [K in IdNode["kind"]]: IfcTreatment | ((element: ElementOf<K>) => IfcTreatment) } = {
+  project: "container",
+  site: "container",
+  building: "container",
+  storey: "container",
+  wall: "body",
+  // A doorway is an unfilled opening, which a viewer builds no mesh for.
+  door: (d) => (d.doorway ? "none" : "body"),
+  window: "body",
+  "roof window": "body",
+  // A blind IfcOpeningElement: it voids its wall, which carries the cut, and has no mesh of its own.
+  recess: "none",
+  slab: "body",
+  // An IfcSpace with a 2D footprint only: rooms have no height yet.
+  room: "none",
+  stair: "container",
+  "stair flight": "body",
+  "stair landing": "body",
+  "stair winder": "body",
+  railing: "body",
+  beam: "body",
+  // An IfcElementAssembly whose chords and collar carry the truss's Tag.
+  truss: "aggregate",
+  gutter: "body",
+  downpipe: "body",
+  furnishing: "body",
+  roof: "container",
+  "roof plane": "body",
+  // Walls, cheeks, roof and window, each carrying the dormer's Tag.
+  dormer: "aggregate",
+  "door component": "none",
+  "window component": "none",
+};
+
+/** A node's IFC treatment, from the table. */
+export function ifcTreatment(node: IdNode): IfcTreatment {
+  // Indexing the table by a union of kinds loses the pairing of kind and element, as in idNodes.
+  const entry = IFC_TREATMENT[node.kind] as IfcTreatment | ((element: IdNode["element"]) => IfcTreatment);
+  return typeof entry === "function" ? entry(node.element) : entry;
+}
+
+/** Whether the IFC should hold geometry under a node's id. */
+export const hasIfcBody = (node: IdNode): boolean => {
+  const t = ifcTreatment(node);
+  return t === "body" || t === "aggregate";
+};
+
+/**
+ * Every node whose kind has a body but which has no geometry under its id in the IFC. Ids the
+ * expected volumes list are left to their own, more specific, missing-geometry error. This catches a
+ * kind left out of both the writer and the expected volumes.
+ */
+export function bodyCoverage(
+  model: BuildingModel,
+  written: ReadonlySet<string>,
+  expected: ReadonlySet<string>,
+): Issue[] {
+  return idNodes(model)
+    .filter((n) => hasIfcBody(n) && !expected.has(n.element.id) && !written.has(n.element.id))
+    .map((n) => ({
+      level: "ERROR",
+      id: n.element.id,
+      message: `round-trip: the writer wrote no geometry for this ${n.kind}`,
+    }));
+}
+
 /** Expected volumes from the model vs what web-ifc actually builds from the IFC. */
 export async function roundTripChecks(model: BuildingModel, ifc: Uint8Array): Promise<Issue[]> {
   const geom = await ifcGeometry(ifc);
   const issues: Issue[] = [];
-  for (const { id, volume: analytic, what, meshed } of expectedVolumes(model)) {
+  const volumes = expectedVolumes(model);
+  for (const { id, volume: analytic, what, meshed } of volumes) {
     const g = geom.get(id);
     if (!g) {
       issues.push({ level: "ERROR", id, message: `round-trip: web-ifc produced no geometry for this ${what}` });
@@ -340,5 +449,6 @@ export async function roundTripChecks(model: BuildingModel, ifc: Uint8Array): Pr
       });
     }
   }
+  issues.push(...bodyCoverage(model, new Set(geom.keys()), new Set(volumes.map((e) => e.id))));
   return issues;
 }

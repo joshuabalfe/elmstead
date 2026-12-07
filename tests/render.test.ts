@@ -1,3 +1,7 @@
+/**
+ * Plan determinism, SVG snapshot, wall splitting, door and window symbols, labels, PNG size, door
+ * geometry, drawing primitives and their SVG.
+ */
 import { describe, expect, it } from "vitest";
 import { roofedCottage, roofWindowCottage, dormerCottage } from "./support/roof.js";
 import cottage from "../models/examples/example-cottage/index.js";

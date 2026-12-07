@@ -14,7 +14,7 @@ export const GROUPS = {
   "browser-roof": ["tests/viewer-roof.test.ts"],
   "browser-roof-diff": ["tests/viewer-roof-diff.test.ts"],
   "browser-storey-keys": ["tests/viewer-storey-keys.test.ts"],
-  "browser-presentation": ["tests/viewer-presentation.test.ts"],
+  "browser-presentation": ["tests/viewer-presentation.test.ts", "tests/viewer-ground.test.ts"],
   "browser-styles": ["tests/viewer-styles.test.ts"],
   "browser-style-features": ["tests/viewer-style-features.test.ts"],
   "browser-style-blueprint": ["tests/viewer-style-blueprint.test.ts"],
@@ -28,7 +28,7 @@ export const GROUPS = {
   "browser-identify": ["tests/viewer-identify.test.ts", "tests/viewer-measure.test.ts"],
   "subprocess-cli": ["tests/cli.test.ts"],
   "ifc-validation": [
-    "tests/ifc.test.ts",
+    "tests/ifc-validator.test.ts",
     "tests/snapshot.test.ts",
     "tests/toolchain.test.ts",
     "tests/watch-command.test.ts",
@@ -44,6 +44,12 @@ export const UNIT_PROJECT = "unit";
 /** The groups that drive headless Chromium are named with this prefix. */
 export const BROWSER_PREFIX = "browser-";
 
+/**
+ * Where the unit project tells Playwright its browsers are: nowhere. npm ci installs Chromium, so
+ * without this a unit file that launches it, by whatever route, would pass; with it, it fails.
+ */
+export const UNIT_NO_BROWSER = "/nonexistent/elmstead-unit-project-has-no-browser";
+
 const named: string[] = Object.values(GROUPS).flat();
 
 export default defineConfig({
@@ -51,7 +57,14 @@ export default defineConfig({
     projects: [
       ...Object.entries(GROUPS).map(([name, include]) => ({ test: { name, include: [...include] } })),
       // Setting exclude overrides vitest's defaults, so they are re-added explicitly.
-      { test: { name: UNIT_PROJECT, include: ["tests/**/*.test.ts"], exclude: [...named, ...defaultExclude] } },
+      {
+        test: {
+          name: UNIT_PROJECT,
+          include: ["tests/**/*.test.ts"],
+          exclude: [...named, ...defaultExclude],
+          env: { PLAYWRIGHT_BROWSERS_PATH: UNIT_NO_BROWSER },
+        },
+      },
     ],
   },
 });

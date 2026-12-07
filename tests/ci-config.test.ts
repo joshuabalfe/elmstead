@@ -2,11 +2,12 @@
  * The test groups are defined once, in vitest.config.ts's GROUPS table. Check that the CI matrix
  * names exactly those projects, that the unit job runs the project for every file no group names,
  * and that the groups partition the test files: no file in two groups, no named file missing, every
- * file on disk covered.
+ * file on disk covered. Also that each heavy job runs its project by its group name, that only the
+ * non-browser heavy jobs install uv, and that the checks job validates OpenSpec.
  */
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { GROUPS } from "../vitest.config.js";
+import { BROWSER_PREFIX, GROUPS } from "../vitest.config.js";
 
 const workflow = readFileSync(".github/workflows/ci.yml", "utf8");
 const packageScripts = JSON.parse(readFileSync("package.json", "utf8")).scripts as Record<string, string>;
@@ -27,6 +28,28 @@ describe("CI test groups", () => {
     expect(packageScripts["test:unit"]).toBe("vitest run --project unit");
     expect(workflow).toMatch(/^ {2}unit:\n(?:.*\n)*? {6}- run: npm run test:unit$/m);
     expect(Object.keys(GROUPS)).not.toContain("unit");
+  });
+
+  it("runs each heavy job's project by its group name", () => {
+    expect(workflow).toContain("- run: npm test -- --passWithNoTests --project ${{ matrix.group }}");
+    expect(workflow).not.toMatch(/matrix\.args|^\s+args:/m);
+  });
+
+  it("installs uv for every heavy job but the browser ones", () => {
+    expect(workflow).toMatch(
+      new RegExp(
+        `- if: \\$\\{\\{ !startsWith\\(matrix\\.group, '${BROWSER_PREFIX}'\\) \\}\\}\\n {8}uses: astral-sh/setup-uv@`,
+      ),
+    );
+  });
+
+  it("validates every OpenSpec spec and change in the checks job", () => {
+    // The span stops at the next job header, so the step must sit in checks, not a later job.
+    const inChecks = /^ {2}checks:\n(?:(?! {2}\S).*\n)*? {6}- run: npx openspec validate --all$/m;
+    expect(workflow).toMatch(inChecks);
+    expect("  checks:\n    steps: []\n  unit:\n    steps:\n      - run: npx openspec validate --all\n").not.toMatch(
+      inChecks,
+    );
   });
 
   it("names no file twice, and only files that exist", () => {
