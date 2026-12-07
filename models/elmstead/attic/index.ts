@@ -5,7 +5,7 @@
  * rectangle (../first/walls.ts), clipped to the core: the rear is open at floor level, so the cut
  * runs out to the core's rear edge, and the left band stays under the gable. The layout, traced from
  * the owner's attic plan, is in ./layout.ts, with its doors in ./openings.ts, rooms in ./rooms.ts and
- * the two dormers in ./dormers.ts. The roof over it is in ./roof.ts. The stair up to this floor is in ../first/stair.ts.
+ * the two dormers in ./dormers.ts. The roof over it is in ./roof.ts, and the collar truss under it in ./truss.ts. The stair up to this floor is in ../first/stair.ts.
  */
 import { mm, pt, type Storey } from "../../../src/backend/model/index.js";
 import { atticFloor, atticFloorStructure, coreD, coreW } from "../shared.js";
@@ -14,6 +14,7 @@ import { dormers } from "./dormers.js";
 import { openings } from "./openings.js";
 import { roofs } from "./roof.js";
 import { rooms } from "./rooms.js";
+import { trusses } from "./truss.js";
 import { walls } from "./walls.js";
 
 export const attic: Storey = {
@@ -43,4 +44,5 @@ export const attic: Storey = {
   rooms,
   roofs,
   dormers,
+  trusses,
 };
