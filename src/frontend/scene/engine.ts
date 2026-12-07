@@ -66,7 +66,6 @@ import type { ViewerStore } from "../state/store.js";
 
 export interface ViewerApi {
   start(): Promise<void>;
-  show(name: string, opts?: { keepView?: boolean }): Promise<void>;
   reloadModel(name: string): Promise<void>;
   chooseModel(model: string): Promise<void>;
   applyRevisionChoice(rev: string | null): Promise<void>;
@@ -74,24 +73,16 @@ export interface ViewerApi {
   stepStorey(direction: 1 | -1): Promise<void>;
   stepRevision(direction: 1 | -1): Promise<void>;
   chooseView(view: CameraView): Promise<void>;
-  setLabels(on: boolean): void;
   toggleLabels(): void;
-  setFurnishingLabels(on: boolean): void;
   toggleFurnishingLabels(): void;
   toggleFurniture(): Promise<void>;
   toggleGround(): Promise<void>;
-  setConstraints(on: boolean): void;
   toggleConstraints(): void;
-  setIds(on: boolean): void;
   toggleIds(): void;
-  setMeasuring(on: boolean): void;
   toggleMeasure(): Promise<void>;
   clearMeasurements(): void;
   toggleWalk(): Promise<void>;
-  enterWalk(lock: boolean, keepPose?: boolean): Promise<void>;
-  exitWalk(): Promise<void>;
   toggleDiff(): Promise<void>;
-  setXray(on: boolean): Promise<void>;
   toggleXray(): Promise<void>;
   setChangeCategory(status: DiffStatus, on: boolean): Promise<void>;
   flyToChange(id: string, status: DiffStatus, storey: string): Promise<void>;
@@ -120,6 +111,14 @@ function announceDrawn(counter: DrawnCounter): void {
 export async function createViewer(container: HTMLElement, store: ViewerStore): Promise<ViewerApi> {
   const params = new URLSearchParams(location.search);
   const snapshot = params.has("snapshot");
+  /** Set `?key=value` in the address bar, or drop it for null, without a navigation. */
+  const writeParam = (key: string, value: string | null) => {
+    if (value === null) params.delete(key);
+    else params.set(key, value);
+    history.replaceState(null, "", `?${params}`);
+  };
+  /** A switch written as `=1` while on and left out while off. */
+  const flag = (on: boolean) => (on ? "1" : null);
   /** Set once dispose starts: a stale task must not write to the store the next viewer shares. */
   let disposed = false;
   const setStatus = (status: string) => {
@@ -409,11 +408,8 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     shownStoreys = ids.length === ordered.length ? null : ids;
     storeysNote = "";
     viewState.roof = roof;
-    if (shownStoreys === null) params.delete("storeys");
-    else params.set("storeys", shownStoreys.join(","));
-    if (roof) params.set("roof", "1");
-    else params.delete("roof");
-    history.replaceState(null, "", `?${params}`);
+    writeParam("storeys", shownStoreys?.join(",") ?? null);
+    writeParam("roof", flag(roof));
     populateStoreySelector(modelJson);
     await storeyMotion.apply(currentModel, true);
     // A later choice may have taken over while this one animated; that choice owns the finishing work.
@@ -692,12 +688,6 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
 
   dresser = createDresser(ctx);
 
-  const setFlag = (key: string, on: boolean) => {
-    if (on) params.set(key, "1");
-    else params.delete(key);
-    history.replaceState(null, "", `?${params}`);
-  };
-
   /** View changes and rebuilds run one after another, so two quick clicks can't interleave their dressing. */
   const queue = createTaskQueue();
   /** Revision switches and view changes in flight; the renderer draws only when there are none. */
@@ -786,7 +776,7 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     });
   }
 
-  const toggleDiff = () => applyViewChange(() => setFlag("diff", (viewState.diff = !viewState.diff)), true);
+  const toggleDiff = () => applyViewChange(() => writeParam("diff", flag((viewState.diff = !viewState.diff))), true);
 
   /**
    * Frame the camera on a change, in the direction it is looking, showing its storey first if hidden.
@@ -812,23 +802,17 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     announceDrawn("__elmsteadViewChanges");
   }
 
-  function setLabels(on: boolean) {
+  function toggleLabels() {
+    const on = !labels.labelsVisible();
     labels.setLabelsVisible(on);
     store.set({ labels: on });
     updateCompass();
   }
 
-  function toggleLabels() {
-    setLabels(!labels.labelsVisible());
-  }
-
-  function setFurnishingLabels(on: boolean) {
+  function toggleFurnishingLabels() {
+    const on = !labels.furnishingLabelsVisible();
     labels.setFurnishingLabelsVisible(on);
     store.set({ furnishingLabels: on });
-  }
-
-  function toggleFurnishingLabels() {
-    setFurnishingLabels(!labels.furnishingLabelsVisible());
   }
 
   /** Where the IFC's ground is, while it is shown: tests read it, as they read the label hooks. */
@@ -842,44 +826,32 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
       : null;
   };
 
-  /** Show or hide every furnishing; the storey selection is reapplied so the items leave and rejoin it. */
-  function toggleFurniture() {
-    return applyViewChange(
-      () => {
-        viewState.furniture = !viewState.furniture;
-        store.set({ furniture: viewState.furniture });
-        setFlag("furnishings", viewState.furniture);
-      },
-      false,
-      true,
-    );
-  }
-
   /**
-   * Show or hide the IFC's ground, and keep the URL as it was asked for: `?ground=0` while it is
-   * off. The storey selection is reapplied so the ground item is shown or hidden with it.
+   * Flip a switch that decides which items are drawn, and write it to the URL as `param`. The storey
+   * selection is reapplied so the items leave and rejoin it.
    */
-  function toggleGround() {
+  function toggleRestaged(key: "furniture" | "ground", param: string, value: (on: boolean) => string | null) {
     return applyViewChange(
       () => {
-        viewState.ground = !viewState.ground;
-        store.set({ ground: viewState.ground });
-        if (viewState.ground) params.delete("ground");
-        else params.set("ground", "0");
-        history.replaceState(null, "", `?${params}`);
+        const on = (viewState[key] = !viewState[key]);
+        store.set(key === "furniture" ? { furniture: on } : { ground: on });
+        writeParam(param, value(on));
       },
       false,
       true,
     );
   }
 
-  function setConstraints(on: boolean) {
-    labels.setConstraintsVisible(on);
-    store.set({ constraints: on });
-  }
+  /** Show or hide every furnishing: `?furnishings=1` while on. */
+  const toggleFurniture = () => toggleRestaged("furniture", "furnishings", flag);
+
+  /** Show or hide the IFC's ground, keeping the URL as it was asked for: `?ground=0` while it is off. */
+  const toggleGround = () => toggleRestaged("ground", "ground", (on) => (on ? null : "0"));
 
   function toggleConstraints() {
-    setConstraints(!labels.constraintsVisible());
+    const on = !labels.constraintsVisible();
+    labels.setConstraintsVisible(on);
+    store.set({ constraints: on });
   }
 
   /** Name the compass snaps, the flat elevations and Top. */
@@ -925,10 +897,7 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
       publish: (state) => {
         if (!disposed) store.set(state);
       },
-      setModelParam: (name) => {
-        params.set("model", name);
-        history.replaceState(null, "", `?${params}`);
-      },
+      setModelParam: (name) => writeParam("model", name),
       setStatus,
       announce: (kind) => {
         const counter = kind === "revision" ? "__elmsteadRevisionChanges" : "__elmsteadReloads";
@@ -944,12 +913,8 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     announceDrawn("__elmsteadViews");
   }
 
-  async function setXray(on: boolean): Promise<void> {
-    await applyViewChange(() => setFlag("xray", (viewState.xray = on)), true);
-  }
-
   async function toggleXray(): Promise<void> {
-    await setXray(!viewState.xray);
+    await applyViewChange(() => writeParam("xray", flag((viewState.xray = !viewState.xray))), true);
   }
 
   async function setChangeCategory(status: DiffStatus, on: boolean): Promise<void> {
@@ -1014,7 +979,6 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
   publishViewLabels();
   return {
     start,
-    show: session.show,
     reloadModel: session.reloadModel,
     chooseModel: session.chooseModel,
     applyRevisionChoice: session.applyRevisionChoice,
@@ -1022,24 +986,16 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     stepStorey,
     stepRevision: session.stepRevision,
     chooseView,
-    setLabels,
     toggleLabels,
-    setFurnishingLabels,
     toggleFurnishingLabels,
     toggleFurniture,
     toggleGround,
-    setConstraints,
     toggleConstraints,
-    setIds: identify.setIdentifying,
     toggleIds: () => identify.setIdentifying(!identify.isIdentifying()),
-    setMeasuring: measure.setMeasuring,
     toggleMeasure: () => measure.toggle(),
     clearMeasurements: measure.clear,
     toggleWalk: () => walk.toggle(),
-    enterWalk: walk.enter,
-    exitWalk: walk.exit,
     toggleDiff,
-    setXray,
     toggleXray,
     setChangeCategory,
     flyToChange,
