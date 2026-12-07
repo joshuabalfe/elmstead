@@ -146,7 +146,12 @@ describe("runtime style switching", () => {
     expect(s.grid.visible).toBe(true);
     expect(s.planVisible.at(-1)).toBe(false);
     s.style.setStyle("blueprint");
-    expect((s.scene.background as THREE.Color).getHexString()).toBe("1d4f91");
+    // The effect owns its colours: whatever the blueprint effect says its background is.
+    const blueprint = createEffect("blueprint");
+    expect((s.scene.background as THREE.Color).getHexString()).toBe(
+      new THREE.Color(blueprint?.background).getHexString(),
+    );
+    blueprint?.dispose();
     expect(s.grid.visible).toBe(false);
     expect(s.planVisible.at(-1)).toBe(false);
   });

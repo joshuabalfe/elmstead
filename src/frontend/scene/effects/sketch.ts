@@ -1,48 +1,40 @@
 /**
- * The sketch style. A working stub: a flat colour tint through one ShaderPass, so the whole chain
- * (selector, URL, composer, overlays over the result, resize, dispose) is provable before the look
- * is made. Replace the shader and the passes; the rest of the file's shape (a `createSketchEffect`
- * returning a `StyleEffect`) stays.
+ * The sketch style: an architect's pen-and-wash drawing on warm paper. The viewer draws the scene as
+ * usual; one pass (`SketchPass`) then rebuilds the picture as flat, mottled washes slightly off the
+ * ink, wobbly pen outlines found from the scene's normals and depths, hatching in the shade, and
+ * paper grain over all of it. See sketch-pass.ts and sketch-shaders.ts for how, and `docs/rendering.md`
+ * for the constants to tune.
  */
-import * as THREE from "three";
-import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
+import { chainShaderPatch } from "./patch.js";
+import { NO_INK, SketchPass } from "./sketch-pass.js";
 import type { StyleEffect } from "./types.js";
 
-const vertexShader = /* glsl */ `
-  varying vec2 vUv;
-  void main() {
-    vUv = uv;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-  }
-`;
-
-const fragmentShader = /* glsl */ `
-  uniform sampler2D tDiffuse;
-  uniform vec3 uTint;
-  uniform float uAmount;
-  varying vec2 vUv;
-  void main() {
-    vec4 c = texture2D(tDiffuse, vUv);
-    gl_FragColor = vec4(mix(c.rgb, uTint, uAmount), c.a);
-  }
-`;
+/**
+ * The sketch's background is white: the washes are multiplied onto the paper afterwards, so an empty
+ * pixel is exactly the paper, and the ground, which fades to nothing at its edge, fades into the
+ * paper with no pale halo.
+ */
+const BACKGROUND = 0xffffff;
 
 export function createSketchEffect(): StyleEffect {
-  const pass = new ShaderPass({
-    name: "sketch-stub",
-    uniforms: {
-      tDiffuse: { value: null },
-      uTint: { value: new THREE.Vector3(0.9, 0.85, 0.65) }, // linear RGB
-      uAmount: { value: 0.35 },
-    },
-    vertexShader,
-    fragmentShader,
-  });
   return {
     id: "sketch",
-    background: 0xf3ecd8,
+    background: BACKGROUND,
     grid: false,
-    createPasses: () => [pass],
+    patchMaterial(material, kind) {
+      if (kind !== "terrain") return;
+      // The ground is a wash and a few strokes, with no outline: the pass leaves it out of its buffers.
+      material.userData[NO_INK] = true;
+      // Flat mid grey whatever the light: over the white background, its opacity (the soft edge)
+      // is then 2 * (1 - brightness), which the pass turns into a ragged-edged wash.
+      chainShaderPatch(material, "elmstead-sketch-ground", (shader) => {
+        shader.fragmentShader = shader.fragmentShader.replace(
+          "#include <opaque_fragment>",
+          "#include <opaque_fragment>\n        gl_FragColor.rgb = vec3(0.5);",
+        );
+      });
+    },
+    createPasses: (ctx) => [new SketchPass(ctx)],
     dispose: () => {}, // the viewer disposes the passes; nothing else to free
   };
 }
