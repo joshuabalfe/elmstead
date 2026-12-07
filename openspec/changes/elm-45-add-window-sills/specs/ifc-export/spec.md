@@ -170,7 +170,7 @@ upward faces.
 - **THEN** it finds neither, so the classifier neither paints the roof's upward faces charcoal nor
   discards them
 
-#### Scenario: Sill material is recognised as a sill
+#### Scenario: Sill material is not recognised as a wall or slab
 
 - **WHEN** the viewer's plan style looks for the wall and slab colours among a sill's material
-- **THEN** it finds a sill, not a wall or slab, and treats its upward faces like a wall's
+- **THEN** it finds neither, so the classifier leaves the sill alone

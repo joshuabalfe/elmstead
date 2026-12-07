@@ -131,7 +131,7 @@ The surface colours are the `STYLES` table in `src/shared/ifc/styles.ts`: `wall`
 
 - `styleOfColour` in `src/frontend/scene/style-of.ts` matches each material's colour to the nearest `STYLES`
   entry, within a distance of 0.02 in three.js's linear working space, and `patchMaterial` in
-  `src/frontend/main.ts` repaints what it recognises. In plan style a `wall` or `sill` entry gets charcoal tops, a
+  `src/frontend/main.ts` repaints what it recognises. In plan style a `wall` entry gets charcoal tops, a
   `slab` or `ground` entry has its tops discarded, and a `stair` entry gets tread bands.
 - So **a new entry must be well clear of every existing one**, above all `wall`, `slab` and
   `ground`. A colour too close to `wall` has its upward faces painted charcoal; too close to `slab`

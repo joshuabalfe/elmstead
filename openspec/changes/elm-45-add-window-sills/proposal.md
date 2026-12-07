@@ -43,8 +43,8 @@ None.
 - `ifc-export`: the sill board in the `IfcWindow` body, the `Pset_WindowCommon.HasSillExternal`
   property, and the new `sill` display colour.
 - `ifc-verification`: the round-trip expects the sill's volume for wall and dormer windows.
-- `ifc-viewer`: the viewer shows the sill in white, like the window frames, and plan style paints
-  its upward faces charcoal like a wall's, so the top joins the wall's own sill face.
+- `ifc-viewer`: the viewer shows the sill in white, like the window frames, in 3D and in plan
+  style.
 
 ## Impact
 

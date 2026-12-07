@@ -30,8 +30,8 @@ export const STYLES = {
   // a roof as itself and the plan style neither paints its tops charcoal nor discards them.
   roof: { rgb: [0.62, 0.3, 0.22], transparency: 0 },
   // External window sills. White, to match the window frames, but a shade off `frame` (over 0.06 in
-  // linear RGB, the nearest entry) so styleOf recognises a sill as itself. In plan style the viewer
-  // paints its upward faces charcoal, as it does the wall's, so the top joins the wall's own sill face.
+  // linear RGB, the nearest entry) so styleOf recognises a sill as itself. The viewer leaves a
+  // sill white in plan style too, while the wall's own tops are charcoal.
   sill: { rgb: [0.96, 0.96, 0.95], transparency: 0 },
   // Beams and truss members. Dark oak, clear of every other entry (the nearest is `doorPanel`) so
   // the viewer recognises structure and plan style leaves it alone.
