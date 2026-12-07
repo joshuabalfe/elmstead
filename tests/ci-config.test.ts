@@ -2,7 +2,8 @@
  * The test groups are defined once, in vitest.config.ts's GROUPS table. Check that the CI matrix
  * names exactly those projects, that the unit job runs the project for every file no group names,
  * and that the groups partition the test files: no file in two groups, no named file missing, every
- * file on disk covered.
+ * file on disk covered. Also that each heavy job runs its project by its group name, that only the
+ * non-browser heavy jobs install uv, and that the checks job validates OpenSpec.
  */
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";

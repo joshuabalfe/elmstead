@@ -1,6 +1,7 @@
 /**
  * Which plan colours the plan-versus-3D comparison ignores (tests/support/plan-vs-3d.ts): what the
- * viewer's Top view draws differently from the plan, or not at all. Pure, so it runs in unit; the
+ * viewer's Top view draws differently from the plan, or not at all (ground, railings, furnishings,
+ * sills and furnishing labels). Pure, so it runs in unit; the
  * comparison itself is plan-vs-3d.test.ts, in headless Chromium.
  */
 import { describe, expect, it } from "vitest";

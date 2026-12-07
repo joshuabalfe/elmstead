@@ -1,6 +1,7 @@
 /**
  * Rebuilt IFCs in the viewer: a save replaces only the changed model, keeps the camera and the
- * page, and refreshes the revision tree, JSON, Diff and ghosts. Uses the Diff-mode harness for the
+ * page, and refreshes the revision tree, JSON, Diff and ghosts; it clears measurements, keeps walk mode
+ * and recovers from an unreadable rebuild. Uses the Diff-mode harness for the
  * cottage and its revisions.
  */
 import { renameSync, writeFileSync } from "node:fs";

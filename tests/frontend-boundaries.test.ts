@@ -1,3 +1,7 @@
+/**
+ * The import boundary: shared stays browser-safe, and browser frontend code imports no Node or
+ * backend modules.
+ */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { describe, expect, it } from "vitest";

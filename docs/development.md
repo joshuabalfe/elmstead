@@ -72,8 +72,8 @@ output is written and the command exits 1. The rules are:
   edge, no wider than the edge, running away from it
 
 Add new rules to the matching `check*` function, keep them pure (no writes or exits), and report
-them as an `Issue` against the element id. Add a fixture test to the matching test file (see the
-tests table below).
+them as an `Issue` against the element id. Add a fixture test to the matching test file (each test file's header comment says what it covers;
+see [Tests](#tests)).
 
 ## Running the tests that a change can affect
 
@@ -107,64 +107,16 @@ reaches it.
 
 ## Tests
 
-| File                                    | Covers                                                                                                                                                                                                                                      |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `tests/units.test.ts`                   | `mm()`, `m()`, arithmetic helpers, and the branded type (with `@ts-expect-error`)                                                                                                                                                           |
-| `tests/schema.test.ts`                  | valid and invalid models, and a check that `schema/building.schema.json` is up to date                                                                                                                                                      |
-| `tests/helpers.test.ts`                 | `mid`, `rectWalls`, `face`, `faceCrossing`, `centredOn`, `door`/`window` with components                                                                                                                                                    |
-| `tests/polygon.test.ts`                 | `spans()`, and `polygonProblems()` for repeated points, zero area, crossings, touching and collinear overlaps                                                                                                                               |
-| `tests/roundtrip.test.ts`               | the volumes the round-trip check expects for every element                                                                                                                                                                                  |
-| `tests/structural.test.ts`              | beam and truss geometry, checks, plan drawing, framing, revisions and IFC entities and volumes                                                                                                                                              |
-| `tests/rainwater.test.ts`               | gutter and downpipe geometry, checks (including the outlet link), plan drawing, framing, revisions, IFC entities, volumes and the example cottage's demo                                                                                    |
-| `tests/load.test.ts`                    | loading a model file; schema errors attributed to element ids; JSON formatting                                                                                                                                                              |
-| `tests/paths.test.ts`                   | a model's entry point, output name and constraints file                                                                                                                                                                                     |
-| `tests/watch-targets.test.ts`           | the watcher's source-to-target mapping: model roots, revisions, constraints, single-file models and ignored paths                                                                                                                           |
-| `tests/watch-queue.test.ts`             | the watcher's debounce and single-build queue: bursts, saves during a build, failed builds and stop                                                                                                                                         |
-| `tests/watch-command.test.ts`           | the watcher process: an atomic save builds into a temporary output folder, SIGTERM exits 0, and an unknown path exits 2                                                                                                                     |
-| `tests/render.test.ts`                  | plan determinism, SVG snapshot, wall splitting, door and window symbols, labels, PNG size, door geometry, drawing primitives and their SVG                                                                                                  |
-| `tests/door.test.ts`                    | door frames; doorways: no component/swing, plan gap without leaf/swing, opening-only IFC                                                                                                                                                    |
-| `tests/guid.test.ts`                    | UUIDv5 and IFC GUID compression against reference vectors; fixed GlobalIds for known ids                                                                                                                                                    |
-| `tests/io.test.ts`                      | atomic writes leave the previous file and no temp file after a failure                                                                                                                                                                      |
-| `tests/ifc.test.ts`                     | byte-identical IFC, GlobalId stability, door and window types, window partitioning, round-trip volumes, read back with web-ifc (no uv)                                                                                                      |
-| `tests/ifc-validator.test.ts`           | IfcOpenShell passes every element kind with no errors or warnings, and reports a broken file one line per problem (real uv)                                                                                                                 |
-| `tests/plan-vs-3d.test.ts`              | the viewer's Top view shows the same walls, rooms and openings as the plan, for the example cottage and the two-storey fixture                                                                                                              |
-| `tests/plan-vs-3d-elmstead.test.ts`     | the same for each Elmstead storey, and that the check catches a room outline run to a wall's centreline                                                                                                                                     |
-| `tests/plan-vs-3d-colours.test.ts`      | which plan colours the plan-versus-3D comparison ignores: ground, railings, furnishings, sills and furnishing labels                                                                                                                        |
-| `tests/viewer-storey-selection.test.ts` | the floor picker: an unknown storey id, hidden storeys' geometry, the slider, choosing a floor, and a change retargeted or swept while it runs                                                                                              |
-| `tests/viewer-storey-labels.test.ts`    | only the topmost shown storey's room labels, dimensions and constraints are drawn                                                                                                                                                           |
-| `tests/viewer-camera-controls.test.ts`  | the elevation cross order, the First Person switch and its free flight                                                                                                                                                                      |
-| `tests/viewer-roof.test.ts`             | the Roof notch: which roofs each notch draws, the default selection, the arrow keys and an overhang in the framing                                                                                                                          |
-| `tests/viewer-roof-diff.test.ts`        | roofs in Diff mode (colours, outlines, ghosts, fly-to) and roof windows going with their roof                                                                                                                                               |
-| `tests/viewer-storey-keys.test.ts`      | the storey keyboard shortcut: stepping through floors, the ends, the slider's focus, modifiers, single-storey models, snapshots and walk mode                                                                                               |
-| `tests/viewer-presentation.test.ts`     | the railings, furnishings' colours and framing, the stair's tread bands, the ground slab's colour, and that no uploaded texture exceeds 1024 × 1024 texels                                                                                  |
-| `tests/viewer-ground.test.ts`           | the viewer's ground: its level and extent, the hole under the building, the Ground switch and `?ground=`                                                                                                                                    |
-| `tests/viewer-labels.test.ts`           | furnishing and room labels: their text and height, their switches, which storeys draw them, and the camera-facing billboards                                                                                                                |
-| `tests/window.test.ts`                  | frames and glazing bars: pane ratios, no overlaps, frame inside the window's size, fit checks, IFC volumes, plan symbol                                                                                                                     |
-| `tests/checks.test.ts`                  | schema-issue attribution, component checks plus id, zero-length wall, opening host/fit/overlap and outline rules                                                                                                                            |
-| `tests/cli.test.ts`                     | the CLI in a real subprocess: a build with the IFC round-trip and IfcOpenShell checks, the missing-Chromium warning, and one revision's real 3D and Diff snapshots                                                                          |
-| `tests/cli-run.test.ts`                 | what the CLI decides, in this process (`runCli`, with the IfcOpenShell check and the browser stubbed): usage, `build`/`check`/`all`, failure fixtures, exit statuses, constraints, render-before-build, what is written                     |
-| `tests/cli-run-revisions.test.ts`       | the same for revisions: where they build, inherited and own constraints, the diff file and summary, nested revisions, and the Diff snapshots asked for and the warnings until the base is built                                             |
-| `tests/viewer-diff-mode.test.ts`        | Diff mode in the viewer: the toggles, colours and outlines, the plan drawing and the changes panel                                                                                                                                          |
-| `tests/viewer-diff-ghosts.test.ts`      | Diff mode's removed elements (ghosts), Transparency and hover status                                                                                                                                                                        |
-| `tests/viewer-hot-reload.test.ts`       | a rebuilt IFC in place: camera, page, sidecar JSON, measurements, walk mode, the revision tree, Diff base and recovery                                                                                                                      |
-| `tests/ci-config.test.ts`               | the CI matrix names exactly the `vitest.config.ts` projects and runs each by its group name, the groups partition the test files, browser jobs skip uv, and `checks` validates OpenSpec                                                     |
-| `tests/unit-isolation.test.ts`          | the unit project has no browser (`UNIT_NO_BROWSER`), so a unit file that launches Chromium fails with the fix, and no unit file runs the CLI in a subprocess                                                                                |
-| `tests/test-scope.test.ts`              | which heavy groups a changed file selects: each rule, the no-effect list, the fallback, and the rule table checked against the config, the tracked files and CI's `scope` job                                                               |
-| `tests/test-routes.test.ts`             | the string-reference scan on fixtures and on this repo, and the import-graph resolver against the pinned vitest                                                                                                                             |
-| `tests/test-changed.test.ts`            | `npm run test:changed` in a temporary git repository: the changed files, the vitest arguments, a hostile or missing base, a git failure, and the exit status                                                                                |
-| `tests/validate.test.ts`                | validator bridge: non-JSON output, truncated JSON, wrong-shaped lines, summary defaults, crash status and exit 1 with findings (fake `uv`)                                                                                                  |
-| `tests/viewer.test.ts`                  | layer disposal keeping shared materials, path confinement, malformed encoding and `?view=` fallback; measurement maths, snap choice and click slop; element id/name labels; plan-overlay geometry (scale, run order, depth, text placement) |
-| `tests/model-session.test.ts`           | the model session's ordering rules against fake ports: showing a model, choosing and stepping a revision, what a rebuilt IFC does, and rebuilds held during startup                                                                         |
-| `tests/sequencing.test.ts`              | the serial task queue and the frame hold the session and the view changes share                                                                                                                                                             |
-| `tests/switches.test.ts`                | what `?labels=`, `?furniture=`, `?ids=`, `?measure=`, `?walk=` and `?roof=` ask for, and what a snapshot ignores                                                                                                                            |
-| `tests/frontend-boundaries.test.ts`     | the import boundary: shared stays browser-safe, and browser frontend code imports no Node or backend modules                                                                                                                                |
-| `tests/viewer-plugin.test.ts`           | the dev and preview routes: model list, IFCs, WASM, 404s and request confinement                                                                                                                                                            |
-| `tests/viewer-identify.test.ts`         | the Ids toggle, hover tooltip content, drag/view/walk/storey composition, the `?ids` lifecycle, room-id labels and the snapshot exemption in headless Chromium                                                                              |
-| `tests/viewer-measure.test.ts`          | snapped picks, drag/tap handling, Clear/Escape, model changes and the snapshot exemption in headless Chromium                                                                                                                               |
-| `tests/snapshot.test.ts`                | a viewer failure is an ERROR and the server closes; switching snapshot cameras in one page matches fresh loads pixel for pixel                                                                                                              |
-| `tests/toolchain.test.ts`               | web-ifc and uv/IfcOpenShell are available                                                                                                                                                                                                   |
+Each test file in `tests/` is named for what it covers, and most open with a comment that says
+what that is. Read those rather than a list here, which would drift. Some files have no such
+comment yet: give one to each new test file, and to an old one when you change it. `GROUPS` in
+`vitest.config.ts` says which group runs each file: a file no group names is a `unit` test, and
+the groups it names are the heavy ones (see
+[Running the tests that a change can affect](#running-the-tests-that-a-change-can-affect)).
+Fixtures, small models that each carry the cases one set of tests needs, are in `tests/fixtures/`,
+and the helpers the test files share are in `tests/support/`.
 
-The viewer files above share Chromium, the viewer's server and the pixel helpers through
+The `browser-*` groups' files share Chromium, the viewer's server and the pixel helpers through
 `tests/support/viewer-page.ts` (call `useViewer()` at the top of the file). Their tests run one
 after another on one page, so a file is the unit CI can run in parallel: keep a new viewer file
 to about two minutes on CI, and split it when it grows past that.
@@ -172,12 +124,12 @@ to about two minutes on CI, and split it when it grows past that.
 Software WebGL draws every pixel on the CPU, so the viewer pages in these tests turn antialiasing off
 (`withoutAntialiasing` in `tests/support/cheap-rendering.ts`) and the shared page is 800 × 600.
 The CLI's 3D PNGs keep antialiasing. A file that needs a bigger picture passes its own size, as
-`useViewer(DETAILED_VIEWPORT)` does in the two `plan-vs-3d` files, whose door-gap control cannot see
+`useViewer(DETAILED_VIEWPORT)` does in `plan-vs-3d.test.ts` and `plan-vs-3d-elmstead.test.ts`, whose door-gap control cannot see
 its defect at 800 × 600; `useDiffMode(size)` and `newViewerPage(browser, size)` take one too.
 Tests that count pixels of a colour should use a tolerance, not an exact edge, and one that
 needs a count should scale it with the canvas, not fix a number of pixels.
 
-The `plan-vs-3d` files build each model into a temporary folder, serves it with the viewer
+The `browser-plan-vs-3d` files build each model into a temporary folder, serves it with the viewer
 (`ELMSTEAD_OUT_DIR`), reads the WebGL canvas back and compares it with the plan's pixels
 (`tests/support/plan-vs-3d.ts`):
 
@@ -293,8 +245,10 @@ storeys are) often does the job.
 The plan SVG, the IFC and the viewer are three separate renderings of one model. A type that is
 right in two and wrong in the third passes every unit test, so decide how it looks in each, and its
 colours, before you write code. The [`add-support-for-new-element-types`](../.agents/skills/add-support-for-new-element-types/SKILL.md)
-skill walks through that. Then work through this list in order. The railing (`src/shared/geometry/railing.ts`
-and every file that mentions `railing`) is the most recent example.
+skill walks through that. Then work through this list in order. Gutters and downpipes (ELM-48:
+`src/shared/geometry/gutter.ts`, `src/shared/geometry/downpipe.ts` and every file that mentions
+`gutter` or `downpipe`) are the most recent example of a new type; wall recesses (ELM-46,
+`recess`) came just before.
 
 **The model**
 
@@ -311,7 +265,7 @@ and every file that mentions `railing`) is the most recent example.
 5. **Checks:** add model-level rules for it to `src/backend/checks/`. Constraints can point at a kind
    only if `src/backend/constraints/` looks it up; add it there only when a measurement needs it.
 6. **Geometry** (when the IFC, the round-trip and the plan share it): put it in
-   `src/shared/geometry/<kind>.ts`, as the railing and stair do, so the three cannot disagree.
+   `src/shared/geometry/<kind>.ts`, as the gutter, railing and stair do, so the three cannot disagree.
 
 **The IFC**
 
@@ -336,8 +290,8 @@ and every file that mentions `railing`) is the most recent example.
 12. **Bounds:** add its points to `shownBox`, and its height to `setView`'s vertical extent, if
     either can reach beyond the walls, slabs and rooms.
 13. **Presentation:** if it needs a recolour in plan style or a shader patch, add it to
-    `patchMaterial`. The viewer recognises it by its IFC colour (`src/frontend/scene/style-of.ts`), so step 8
-    decides whether this is possible.
+    `patchMaterial`. The viewer recognises it by its IFC colour
+    (`src/frontend/scene/style-of.ts`), so step 8 decides whether this is possible.
 14. **Plan-versus-3D:** the comparison either compares the element or ignores it. A plan colour
     that matches none of wall, room or paper is ignored (`isIgnoredColour` in
     `tests/support/plan-vs-3d.ts`); a storey with pitched walls or walls under 2 m across is
@@ -351,7 +305,14 @@ and every file that mentions `railing`) is the most recent example.
     validation), the round-trip, the renderer with its SVG snapshot, and the viewer's
     presentation (`tests/viewer-presentation.test.ts`). `tests/railing.test.ts` is a model for a
     geometry module's own test.
-16. **Example:** use it in a model, then run the pipeline and look at the plan PNG, the 3D PNGs
-    and the viewer, with the element's storey shown alone and in a Diff view of a revision that
-    adds it.
+16. **Fixture and example:** give the type its own small fixture in `tests/fixtures/`, carrying
+    every case its tests need, and test against it, as `tests/fixtures/rainwater.ts` (with
+    `tests/rainwater.test.ts`) and `tests/fixtures/structural.ts` (with `tests/structural.test.ts`)
+    do. Add it to the example cottage only when authors should see it there as a demo, and say so
+    in the change: every cottage change rewrites its snapshots and the tests that measure it. Then
+    run the pipeline on the fixture (`npm run all tests/fixtures/<kind>.ts`) and look at the plan
+    PNG, the 3D PNGs and the viewer, with the element's storey shown alone. A single-file fixture
+    cannot have revisions, so for the Diff view write a scratch revision that adds the element to a
+    folder model, such as `models/examples/example-cottage/revisions/<scratch>.ts`, look at it, and
+    delete it without committing.
 17. **Docs:** update [modelling.md](modelling.md), [ifc.md](ifc.md) and [rendering.md](rendering.md).

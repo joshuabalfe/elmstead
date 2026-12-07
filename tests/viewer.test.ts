@@ -1,3 +1,8 @@
+/**
+ * Layer disposal keeping shared materials, path confinement, malformed encoding and `?view=`
+ * fallback; measurement maths, snap choice and click slop; element id/name labels; plan-overlay
+ * geometry (scale, run order, depth, text placement).
+ */
 import { resolve } from "node:path";
 import { LineSegments2 } from "three/addons/lines/LineSegments2.js";
 import * as THREE from "three";

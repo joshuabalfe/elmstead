@@ -1,3 +1,6 @@
+/**
+ * Loading a model file; schema errors attributed to element ids; JSON formatting.
+ */
 import { describe, expect, it } from "vitest";
 import { formatJson } from "../src/backend/cli/json-format.js";
 import { loadModel } from "../src/backend/cli/load.js";

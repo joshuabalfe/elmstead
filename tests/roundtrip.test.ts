@@ -1,3 +1,6 @@
+/**
+ * The volumes the round-trip check expects for every element.
+ */
 import { describe, expect, it } from "vitest";
 import cottage from "../models/examples/example-cottage/index.js";
 import elmstead from "../models/elmstead/index.js";
