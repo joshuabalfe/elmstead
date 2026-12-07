@@ -122,11 +122,11 @@ external sill SHALL also carry the board described in _External window sills_.
 ### Requirement: Display colours
 
 Walls, slabs, doors, glazing, frames and bars, window sills, stair flights and stair landings,
-ground slabs, railings and roof planes SHALL carry `IfcStyledItem` surface colours. The colours only
-help tell elements apart and have no building meaning. The sill, stair, ground, railing and roof
-colours SHALL each be at least 0.02 away in RGB distance from every other entry in `STYLES`, so the
-viewer's `styleOf` recognises them as themselves rather than as a wall or a slab and patching their
-upward faces.
+ground slabs, railings, roof planes, beams and truss members SHALL carry `IfcStyledItem` surface
+colours. The colours only help tell elements apart and have no building meaning. The sill, stair,
+ground, railing, roof and structure colours SHALL each be at least 0.02 away in RGB distance from
+every other entry in `STYLES`, so the viewer's `styleOf` recognises them as themselves rather than
+as a wall or a slab and patching their upward faces.
 
 #### Scenario: Viewer colours
 
@@ -170,6 +170,18 @@ upward faces.
 - **WHEN** the viewer's plan style looks for the wall and slab colours among a roof plane's material
 - **THEN** it finds neither, so the classifier neither paints the roof's upward faces charcoal nor
   discards them
+
+#### Scenario: Structure colour
+
+- **WHEN** the IFC is opened in any viewer
+- **THEN** beams and trusses appear in a structure colour distinct from walls, slabs, doors,
+  glazing, stairs, ground, railings and roof planes
+
+#### Scenario: Structure material is not recognised as a wall or slab
+
+- **WHEN** the viewer's plan style looks for the wall and slab colours among a beam's or truss's
+  material
+- **THEN** it finds neither, so the classifier leaves the structural material alone
 
 #### Scenario: Sill material is not recognised as a wall or slab
 
