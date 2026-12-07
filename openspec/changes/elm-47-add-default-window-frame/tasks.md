@@ -14,5 +14,5 @@
 ## 3. Docs and finish
 
 - [x] 3.1 Update `docs/modelling.md` (what a window gets when its design has no frame), `docs/ifc.md` and `docs/rendering.md`; verify `npm run format:check` passes.
-- [ ] 3.2 Put before and after pictures in the PR (a 3D close-up and a plan close-up); verify they show the frame.
+- [x] 3.2 Put before and after pictures in the PR (a 3D close-up and a plan close-up); verify they show the frame.
 - [x] 3.3 Run `npm test`, `npm run typecheck` and `npx openspec validate elm-47-add-default-window-frame`; verify all pass.
