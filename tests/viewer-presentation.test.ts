@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   browser,
   canvasPixels,
+  differingPixels,
   model,
   near,
   page,
@@ -187,6 +188,52 @@ describe("ground presentation", () => {
     const withGround = await viewOf("test-ground-presentation", "view=top&labels=0&style=ifc");
     const concrete = await viewOf("test-ground-concrete", "view=top&labels=0&style=ifc");
     expect(near(withGround, ground, 30)).toBeGreaterThan(near(concrete, ground, 30) + 1000);
+  }, 120_000);
+});
+
+describe("window sill presentation", () => {
+  const sill: [number, number, number] = [184, 176, 161]; // STYLES.sill, sRGB
+
+  async function pair() {
+    const withSills = await model("models/examples/example-cottage");
+    withSills.storeys = [withSills.storeys[0]!]; // no attic over the walls, and no dormers
+    withSills.storeys[0]!.dormers = [];
+    await publish("test-sill-view", withSills);
+    const without = structuredClone(withSills);
+    for (const o of without.storeys[0]!.openings) if (o.kind === "window") o.externalSill = false;
+    await publish("test-sill-none", without);
+  }
+
+  it("shows each board in the sill colour in 3D, in IFC style and in plan style", async () => {
+    await pair();
+    // A fixed south-west view: the boards stand out from the walls' faces and show their tops.
+    for (const style of ["ifc", "plan"]) {
+      const q = `view=sw&labels=0&snapshot=1&style=${style}`;
+      const withSills = await viewOf("test-sill-view", q);
+      const without = await viewOf("test-sill-none", q);
+      expect(differingPixels(withSills, without), style).toBeGreaterThan(100);
+      expect(near(withSills, sill, 40), style).toBeGreaterThan(near(without, sill, 40) + 50);
+    }
+  }, 120_000);
+
+  it("hides a storey's boards with it", async () => {
+    const m = await model("models/elmstead");
+    await publish("test-sill-storeys", m);
+    // The same building with the first floor's boards switched off.
+    const bare = structuredClone(m);
+    for (const o of bare.storeys.find((s) => s.id === "storey-first-floor")!.openings)
+      if (o.kind === "window") o.externalSill = false;
+    await publish("test-sill-storeys-bare", bare);
+    const q = "view=sw&labels=0&snapshot=1&style=ifc";
+    const both = async (query: string) => {
+      const first = await viewOf("test-sill-storeys", query); // one page: load them in turn
+      return [first, await viewOf("test-sill-storeys-bare", query)] as const;
+    };
+    // Seen, the first floor's boards change the picture; with the first floor hidden they cannot.
+    const [shown, shownBare] = await both(q);
+    expect(differingPixels(shown, shownBare)).toBeGreaterThan(50);
+    const [hidden, hiddenBare] = await both(`${q}&storeys=storey-ground`);
+    expect(samePixels(hidden, hiddenBare)).toBe(true);
   }, 120_000);
 });
 

@@ -112,7 +112,7 @@ After every change, run `npm run build` and `npm run render`, and look at the pl
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Wall**                    | `start`, `end`, `thickness`, `height`, `justification`                                                                                  | straight; `justification` is `centre`, `left` or `right`                                                                                                                                       |
 | **Door**                    | `wallId`, `offsetAlongWall`, `width`, `height`, `sillHeight`, `swing?`, `doorway?`                                                      | `kind: "door"`; a doorway has no leaf, component or swing                                                                                                                                      |
-| **Window**                  | `wallId`, `offsetAlongWall`, `width`, `height`, `sillHeight`, `reveal?`                                                                 | `kind: "window"`                                                                                                                                                                               |
+| **Window**                  | `wallId`, `offsetAlongWall`, `width`, `height`, `sillHeight`, `reveal?`, `externalSill?`                                                | `kind: "window"`; has an [external sill](#external-sills) unless `externalSill: false`                                                                                                         |
 | **Roof window**             | `roofPlaneId`, `offsetAlongEaves`, `offsetUpSlope`, `width`, `height`                                                                   | `kind: "roofWindow"`; a window in a roof plane, such as a Velux, placed and sized on the slope; see [Roof windows](#roof-windows)                                                              |
 | **Slab**                    | `outline`, `thickness`, `elevationOffset`, `material?`                                                                                  | top of slab is at storey elevation + `elevationOffset`; the slab extends downwards from there; `material: "ground"` renders an external ground slab (default `concrete`)                       |
 | **Room**                    | `name`, `outline`, `dimensionOutline?`                                                                                                  | 2D outline only, for now; `dimensionOutline` optionally gives the part the plan measures, while the label, area and IFC space keep `outline`                                                   |
@@ -183,6 +183,32 @@ window("window-living", west, offset, frontWindow, size, { face: "left", angle: 
   at 45° is 1600 mm wide on the splayed face.
 - The head and sill stay square. Doors have no reveals.
 - The splayed face must still fit within the wall and clear the other openings on it.
+
+#### External sills
+
+Every window outside the building has an external sill: a stone board under the opening, 40 mm
+proud of the outer face of the wall, so it shows in the 3D views and the silhouette. It is on by
+default. Switch it off for one window with `externalSill: false`:
+
+```ts
+window("window-bathroom", north, offset, {
+  width: mm(600),
+  height: mm(900),
+  sillHeight: mm(1200),
+  externalSill: false,
+});
+```
+
+- A dormer window takes the same field in its window option (`dormer(…, { …, externalSill: false })`).
+  A roof window has no sill.
+- The board is 30 mm thick, level with the bottom of the opening, and as wide as the opening at the
+  outside face (a [reveal](#splayed-reveals) splayed to that face widens it). It is 40 mm proud of the
+  wall and runs 20 mm into it.
+- The outside is the wall face with no room beside it: a room on the left means the sill is on the
+  right. With no room on either side it is on the right face, the outside of a wall `rectWalls`
+  draws; a window with a room on each side is internal and has no sill.
+- Plans do not draw sills. They are in the IFC (see [IFC output](ifc.md#window-sills)) and so in the
+  viewer and the 3D pictures.
 
 ### Components
 
@@ -711,7 +737,7 @@ build plain values, so a model can always write the JSON shape out directly inst
 | `doorComponent(id, name, { frame? })`, `windowComponent(id, name, { frame?, glazing? })`                                           | a door or window design for `components`                                                                       |
 | `door(id, wall, offset, component?, { width, height }, swing?)`                                                                    | a door, with `sillHeight` 0, linked to the component if given one                                              |
 | `doorway(id, wall, offset, { width, height })`                                                                                     | a plain doorway: no leaf, frame or swing                                                                       |
-| `window(id, wall, offset, component?, { width, height, sillHeight }, reveal?)`                                                     | a window, linked to the component if given one, with splayed jambs if given a reveal                           |
+| `window(id, wall, offset, component?, { width, height, sillHeight, externalSill? }, reveal?)`                                      | a window, linked to the component if given one, with splayed jambs if given a reveal                           |
 | `faceCrossing(wall, "left" \| "right", "x" \| "y", at)`                                                                            | where a face of a wall at any angle crosses the line x = `at` or y = `at`: room corners against diagonal walls |
 | `stairFlight(id, start, end, { width, risers })`                                                                                   | a straight flight of steps, for `stair()`                                                                      |
 | `stairLanding(id, outline, { thickness })`                                                                                         | a flat platform between flights, for `stair()`                                                                 |

@@ -22,6 +22,21 @@ export interface DoorDivision {
   panels: Rect[];
 }
 
+/** Whether a room of the storey lies just beyond each face of a wall, level with the middle of an opening. */
+export function roomSides(
+  wall: Wall,
+  opening: { offsetAlongWall: number; width: number },
+  rooms: readonly Pick<Room, "outline">[],
+): { left: boolean; right: boolean } {
+  const { left, right } = faceOffsets(wall);
+  const along = opening.offsetAlongWall + opening.width / 2;
+  const inRoom = (across: number): boolean => {
+    const p = wallPoint(wall, along, across);
+    return rooms.some((r) => pointInPolygon(p, r.outline));
+  };
+  return { left: inRoom(left + ROOM_PROBE), right: inRoom(right - ROOM_PROBE) };
+}
+
 /**
  * Whether a door is internal: a room of its storey on each side of its wall, level with the middle
  * of the door. A door with outdoors, or nothing modelled, on either side is not, and keeps a plain leaf.
@@ -31,13 +46,8 @@ export function isInternalDoor(
   door: Pick<Door, "offsetAlongWall" | "width">,
   rooms: readonly Pick<Room, "outline">[],
 ): boolean {
-  const { left, right } = faceOffsets(wall);
-  const along = door.offsetAlongWall + door.width / 2;
-  const inRoom = (across: number): boolean => {
-    const p = wallPoint(wall, along, across);
-    return rooms.some((r) => pointInPolygon(p, r.outline));
-  };
-  return inRoom(left + ROOM_PROBE) && inRoom(right - ROOM_PROBE);
+  const sides = roomSides(wall, door, rooms);
+  return sides.left && sides.right;
 }
 
 /**
