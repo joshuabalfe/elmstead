@@ -43,7 +43,12 @@ describe("CI test groups", () => {
   });
 
   it("validates every OpenSpec spec and change in the checks job", () => {
-    expect(workflow).toMatch(/^ {2}checks:\n(?:.*\n)*? {6}- run: npx openspec validate --all$/m);
+    // The span stops at the next job header, so the step must sit in checks, not a later job.
+    const inChecks = /^ {2}checks:\n(?:(?! {2}\S).*\n)*? {6}- run: npx openspec validate --all$/m;
+    expect(workflow).toMatch(inChecks);
+    expect("  checks:\n    steps: []\n  unit:\n    steps:\n      - run: npx openspec validate --all\n").not.toMatch(
+      inChecks,
+    );
   });
 
   it("names no file twice, and only files that exist", () => {
