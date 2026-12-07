@@ -110,7 +110,7 @@ export const landingRightFaceY = add(landingRightY, partT);
 export const roomsWallX = mm(4725);
 export const roomsWallFaceX = add(roomsWallX, partT);
 // The shower room's right wall.
-export const showerRightY = mm(5500); // small-room face
+export const showerRightY = mm(5750); // small-room face (owner: 250 mm nearer the party wall than traced)
 export const showerRightFaceY = add(showerRightY, partT);
 // The landing's left wall stands over the stair spine, and the shower room's rear wall on the
 // attic well's front edge.
