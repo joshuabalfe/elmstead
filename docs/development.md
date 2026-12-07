@@ -115,6 +115,12 @@ which group runs each file: a file no group names is a `unit` test, and the `bro
 Fixtures, small models that each carry the cases one set of tests needs, are in `tests/fixtures/`,
 and the helpers the test files share are in `tests/support/`.
 
+Three `ifc-validation` files have no header yet: `tests/ifc.test.ts` (byte-identical IFC, GlobalId
+stability, door and window types, window partitioning, round-trip volumes, validator pass and fail
+cases), `tests/snapshot.test.ts` (a viewer failure is an ERROR and the server closes; switching
+snapshot cameras in one page matches fresh loads pixel for pixel) and `tests/toolchain.test.ts`
+(web-ifc and uv/IfcOpenShell are available).
+
 The `browser-*` groups' files share Chromium, the viewer's server and the pixel helpers through
 `tests/support/viewer-page.ts` (call `useViewer()` at the top of the file). Their tests run one
 after another on one page, so a file is the unit CI can run in parallel: keep a new viewer file
