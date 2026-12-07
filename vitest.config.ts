@@ -7,7 +7,7 @@ import { defaultExclude, defineConfig } from "vitest/config";
  * none of those, so a new test file is a unit test until it is given a group. tests/ci-config.test.ts
  * checks the CI matrix against this table.
  */
-export const GROUPS: Record<string, string[]> = {
+export const GROUPS = {
   "browser-plan-vs-3d": ["tests/plan-vs-3d.test.ts", "tests/plan-vs-3d-elmstead.test.ts"],
   "browser-storey-selection": ["tests/viewer-storey-selection.test.ts"],
   "browser-storey-labels": ["tests/viewer-storey-labels.test.ts", "tests/viewer-camera-controls.test.ts"],
@@ -28,14 +28,17 @@ export const GROUPS: Record<string, string[]> = {
     "tests/toolchain.test.ts",
     "tests/watch-command.test.ts",
   ],
-};
+} as const satisfies Record<string, readonly string[]>;
 
-const named = Object.values(GROUPS).flat();
+/** The name of a test group, and so of its vitest project. */
+export type GroupName = keyof typeof GROUPS;
+
+const named: string[] = Object.values(GROUPS).flat();
 
 export default defineConfig({
   test: {
     projects: [
-      ...Object.entries(GROUPS).map(([name, include]) => ({ test: { name, include } })),
+      ...Object.entries(GROUPS).map(([name, include]) => ({ test: { name, include: [...include] } })),
       // Setting exclude overrides vitest's defaults, so they are re-added explicitly.
       { test: { name: "unit", include: ["tests/**/*.test.ts"], exclude: [...named, ...defaultExclude] } },
     ],

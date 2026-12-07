@@ -50,8 +50,8 @@ SHALL still select that test's group. A Markdown file elsewhere SHALL not be on 
 ### Requirement: Dependencies the import graph cannot see are selected
 
 A heavy group SHALL be selected when a changed file reaches it by an import of one of its tests, directly
-or through a support file; by a test or support file that names the file's path, or the path of its
-immediate parent directory, as a string literal other than an import specifier; or by a path rule. The
+or through a support file; by a test or support file that names the file's path, or a directory
+above it of two or more segments, as a string literal other than an import specifier; or by a path rule. The
 rules SHALL cover the viewer served to the browser tests, the CLI run in a subprocess, the validator
 run by the IFC tests, and every directory a test reads without naming it.
 

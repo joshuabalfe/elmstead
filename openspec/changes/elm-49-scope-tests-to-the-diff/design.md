@@ -58,9 +58,13 @@ seconds and adds exactly the blind spot being worked around.
    template literal without `${}`; import and export specifiers, `import("…")` and `require("…")` are
    removed first, using the same specifier patterns as `tests/frontend-boundaries.test.ts` (the TypeScript
    compiler API is not used: 7.x is the native port and its JS API is not relied on). A changed path
-   hits when a literal equals it, or equals its immediate parent directory, matched on whole path
-   segments after normalising a leading `./`. Each changed file is then a lookup in the index. Ancestors
-   above the immediate parent do not hit: `src/shared` would match nearly every test's imports.
+   hits when a literal equals it, or equals a directory above it that has two or more segments
+   (`models/elmstead` for `models/elmstead/ground/walls.ts`), matched on whole path segments after
+   normalising a leading `./`. Tests name a model by its directory, so the immediate parent alone would
+   never find a file below it. A single segment (`src`, `models`) is too broad to count. Imports are
+   already excluded, so an ancestor like `src/shared` is only named by a test that really uses the
+   path. A support file stands for every test that imports it. Each changed file is then a lookup in
+   the index.
 3. _Rules._ A table for what neither route can see.
 
 _Alternative:_ the rules alone. Rejected: they must name every model and every by-path read and would
@@ -80,6 +84,7 @@ the repo root only). Every row that matches a file contributes; there is no prec
 | `src/shared/`                                                                        | every `browser-*`, `subprocess-cli`, `ifc-validation` |
 | `src/backend/ifc/`, `validator/`                                                     | `ifc-validation`, `subprocess-cli`                    |
 | `src/backend/`                                                                       | `subprocess-cli`                                      |
+| `tests/__snapshots__/`                                                               | none: classified, and only unit tests use snapshots   |
 | `package.json`, `package-lock.json`, `vitest.config.ts`, `tsconfig.json`, `.github/` | everything                                            |
 
 `src/shared/` is the schema, geometry and renderers every output uses, so it selects everything heavy.
