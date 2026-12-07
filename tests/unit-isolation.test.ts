@@ -11,19 +11,21 @@ import { scanSource } from "../scripts/test-routes.js";
 import { BROWSER_PREFIX, GROUPS } from "../vitest.config.js";
 
 /** What a test file reaches that the unit job lacks. The ones in `NEEDS_UV` also need uv. */
-export type NeedKind = "browser-helper" | "playwright" | "cli-subprocess" | "chromium-src" | "uv-src" | "real-uv";
+export type NeedKind =
+  "browser-helper" | "playwright" | "cli-subprocess" | "uv-subprocess" | "chromium-src" | "uv-src" | "real-uv";
 export interface Need {
   kind: NeedKind;
   text: string;
 }
 /** The needs a browser-group job, which skips setup-uv, cannot meet. */
-export const NEEDS_UV: readonly NeedKind[] = ["cli-subprocess", "uv-src", "real-uv"];
+export const NEEDS_UV: readonly NeedKind[] = ["cli-subprocess", "uv-subprocess", "uv-src", "real-uv"];
 
 /**
  * Why a test file cannot run in unit: it reaches, itself or through the support files it imports or
  * re-exports from, the viewer page helpers (which launch Chromium), a value import of playwright,
  * the CLI subprocess helper (`run` or `CLI` from tests/support/cli.ts; `runHere` runs in this
- * process), the src/ functions that launch Chromium or the real uv themselves (`render3d`,
+ * process), a node:child_process call that runs `uv` or spawns node, tsx or npx on the CLI or
+ * scripts/watch.ts (whose builds run the CLI and so uv), the src/ functions that launch Chromium or the real uv themselves (`render3d`,
  * `snapshot3d`, and `runCli` or `verifyIfc` outside tests/support/cli.ts, whose `runHere` passes
  * stubs for both), or validateIfc with no fake `uv` put first on PATH. `read` returns a file's
  * source, or undefined when it is not a file under tests/ (an import of src/ or a package is not
@@ -44,6 +46,8 @@ export function heavyNeeds(file: string, read: (path: string) => string | undefi
     };
     if (BROWSER_HELPERS.includes(path)) need("browser-helper", `imports ${path}`);
     if (PLAYWRIGHT_VALUE.test(source)) need("playwright", `${path} imports playwright`);
+    if (SPAWNS_CLI.test(source)) need("cli-subprocess", `${path} spawns the CLI or scripts/watch.ts`);
+    if (SPAWNS_UV.test(source)) need("uv-subprocess", `${path} runs uv in a subprocess`);
     let importsValidateIfc = false;
     for (const specifier of scanSource(source).imports) {
       const target = posix.join(posix.dirname(path), specifier).replace(/\.[cm]?js$/, ".ts");
@@ -75,6 +79,18 @@ const HEAVY_SRC: Record<string, { names: string[]; kind: NeedKind }> = {
   "src/backend/render/snapshot3d.ts": { names: ["snapshot3d"], kind: "chromium-src" },
   "src/backend/cli/run.ts": { names: ["runCli", "verifyIfc"], kind: "uv-src" },
 };
+
+/** A node:child_process call, up to its first argument. */
+const CHILD = String.raw`\b(?:spawn|spawnSync|exec|execSync|execFile|execFileSync)\s*\(\s*`;
+/** A child_process call whose command is uv, as a program or the first word of a shell line. */
+const SPAWNS_UV = new RegExp(String.raw`${CHILD}["'\`]uv(?:["'\`]|\s)`);
+/**
+ * A child_process call that starts node, tsx or npx with the CLI entry or scripts/watch.ts in the
+ * same statement.
+ */
+const SPAWNS_CLI = new RegExp(
+  String.raw`${CHILD}(?:process\.execPath|["'\`](?:node|tsx|npx)["'\`])[^;]*?(?:src/backend/cli/|scripts/watch\.ts)`,
+);
 
 /** playwright, playwright-core or @playwright/test, or a subpath of one. */
 const PLAYWRIGHT = `["'](?:@playwright/test|playwright(?:-core)?)(?:/[^"']*)?["']`;
@@ -132,6 +148,18 @@ describe("the unit project", () => {
       ),
     );
     expect(heavy).toEqual([]);
+  });
+});
+
+describe("the non-browser heavy groups", () => {
+  // Their files are heavy by definition, so each must be one the check would keep out of unit:
+  // this runs the check against the real heavy files, not only the fixtures below.
+  it("have no file the check would let into unit", () => {
+    const files = Object.entries(GROUPS)
+      .filter(([name]) => !name.startsWith(BROWSER_PREFIX))
+      .flatMap(([, files]) => [...files]);
+    expect(files.length).toBeGreaterThan(0);
+    expect(files.filter((file) => heavyNeeds(file, fromDisk).length === 0)).toEqual([]);
   });
 });
 
@@ -284,6 +312,37 @@ describe("heavyNeeds", () => {
       "playwright",
     ]);
     expect(uv("tests/d.test.ts")).toEqual([]);
+  });
+
+  it("finds uv run directly through node:child_process, but not another command", () => {
+    const read = files({
+      "tests/a.test.ts": `const r = spawnSync("uv", ["run", "validator/validate.py", f]);`,
+      "tests/b.test.ts": `execFileSync( 'uv' , ["--version"]);`,
+      "tests/c.test.ts": `execSync("uv run --quiet validator/validate.py");`,
+      "tests/d.test.ts": `execFileSync("git", ["ls-files"]);\nconst uv = "uv";`,
+      "tests/e.test.ts": `spawn("uvicorn", []);`,
+    });
+    expect(texts("tests/a.test.ts", read)).toEqual(["tests/a.test.ts runs uv in a subprocess"]);
+    expect(texts("tests/b.test.ts", read)).toEqual(["tests/b.test.ts runs uv in a subprocess"]);
+    expect(texts("tests/c.test.ts", read)).toEqual(["tests/c.test.ts runs uv in a subprocess"]);
+    expect(texts("tests/d.test.ts", read)).toEqual([]);
+    expect(texts("tests/e.test.ts", read)).toEqual([]);
+    expect(heavyNeeds("tests/a.test.ts", read).map((n) => n.kind)).toEqual(["uv-subprocess"]);
+    expect(NEEDS_UV).toContain("uv-subprocess");
+  });
+
+  it("finds the CLI or the watch script spawned directly, but not another script", () => {
+    const read = files({
+      "tests/a.test.ts": `spawn(process.execPath, ["--import", "tsx", join(ROOT, "scripts/watch.ts"), ...args], {});`,
+      "tests/b.test.ts": `spawnSync("tsx", ["src/backend/cli/index.ts", "build", m]);`,
+      "tests/c.test.ts": `execFileSync("npx", ["tsx", "src/backend/cli/index.ts"]);`,
+      "tests/d.test.ts": `spawnSync(process.execPath, ["--import", "tsx", "scripts/test-changed.ts"]);\nconst s = "scripts/watch.ts";`,
+    });
+    expect(texts("tests/a.test.ts", read)).toEqual(["tests/a.test.ts spawns the CLI or scripts/watch.ts"]);
+    expect(texts("tests/b.test.ts", read)).toEqual(["tests/b.test.ts spawns the CLI or scripts/watch.ts"]);
+    expect(texts("tests/c.test.ts", read)).toEqual(["tests/c.test.ts spawns the CLI or scripts/watch.ts"]);
+    expect(texts("tests/d.test.ts", read)).toEqual([]);
+    expect(heavyNeeds("tests/a.test.ts", read).map((n) => n.kind)).toEqual(["cli-subprocess"]);
   });
 
   it("follows an import cycle without looping", () => {

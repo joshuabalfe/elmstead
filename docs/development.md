@@ -236,9 +236,12 @@ cancels its stale run. Four kinds of job, all started together:
   until you give it a group. `tests/unit-isolation.test.ts` fails, naming the file, when a unit
   file reaches the viewer page helpers, playwright, the CLI subprocess helper (`run` in
   `tests/support/cli.ts`), `render3d`, `runCli` or `verifyIfc` imported directly (use `runHere`
-  from `tests/support/cli.ts`, which stubs both), or `validateIfc` against the real uv. It matches
-  the usual ways in rather than parsing, so it is a lint, not a proof. It always runs, including
-  on a docs-only pull request, which is how `openspec.test.ts` still checks the specs there.
+  from `tests/support/cli.ts`, which stubs both), `validateIfc` against the real uv, or a
+  `node:child_process` call that runs `uv` or spawns the CLI or `scripts/watch.ts`. It also checks
+  that every file in `subprocess-cli` and `ifc-validation` is one it would keep out of unit. It
+  matches the usual ways in rather than parsing, so it is a lint, not a proof. It always runs,
+  including on a docs-only pull request, which is how `openspec.test.ts` still checks the specs
+  there.
 - **one job per heavy group**, named for what its files need: `browser-*` (the viewer and
   3D-versus-plan tests, in headless Chromium), `subprocess-cli` (the CLI run under `tsx`) and
   `ifc-validation` (web-ifc and uv/IfcOpenShell). Each runs `npm test -- --project <group>` for
