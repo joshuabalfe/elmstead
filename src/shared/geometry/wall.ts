@@ -1,6 +1,6 @@
 import type { Wall } from "../schema/schema.js";
 import { area } from "./polygon.js";
-import { len, perpLeft, toVec, unit, v, vadd, vscale, vsub, type Vec } from "./vec.js";
+import { dot, len, perpLeft, toVec, unit, v, vadd, vscale, vsub, type Vec } from "./vec.js";
 
 export const wallLength = (w: Wall): number => len(vsub(toVec(w.end), toVec(w.start)));
 
@@ -18,6 +18,23 @@ export function faceOffsets(w: Wall): { left: number; right: number } {
     case "centre":
       return { left: t / 2, right: -t / 2 };
   }
+}
+
+export type Compass = "north" | "south" | "east" | "west";
+
+const COMPASS_NORMALS: Record<Compass, Vec> = { north: v(0, 1), south: v(0, -1), east: v(1, 0), west: v(-1, 0) };
+
+/**
+ * Which side of the wall a compass face is, looking from its start to its end. `diagonal` when the wall
+ * runs along neither plan axis, so no compass face names a side of it; `none` when the face is one the
+ * wall does not have (the east face of a wall running east). The one rule for it, so `face()`,
+ * `recess()` and the constraint resolver agree.
+ */
+export function compassSide(w: Wall, face: Compass): "left" | "right" | "diagonal" | "none" {
+  const d = wallDirection(w);
+  if (d.x !== 0 && d.y !== 0) return "diagonal";
+  const side = dot(perpLeft(d), COMPASS_NORMALS[face]);
+  return side === 0 ? "none" : side > 0 ? "left" : "right";
 }
 
 /** Point at distance `along` from the wall start, offset `across` to the left of the wall line. */

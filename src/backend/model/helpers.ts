@@ -35,7 +35,7 @@ import {
   type Window,
   type WindowComponent,
 } from "../../shared/schema/schema.js";
-import { faceOffsets, wallDirection, wallLength } from "../../shared/geometry/wall.js";
+import { compassSide, faceOffsets, wallDirection, wallLength, type Compass } from "../../shared/geometry/wall.js";
 import { add, divRound, mm, sub, type Mm } from "../../shared/schema/units.js";
 
 export const pt = (x: Mm, y: Mm): Point => ({ x, y });
@@ -96,8 +96,6 @@ export function rectWalls(
   };
 }
 
-type Compass = "north" | "south" | "east" | "west";
-
 /**
  * Coordinate of one face of an axis-aligned wall: the y of its north/south face for an east–west
  * wall, the x of its east/west face for a north–south wall. Throws for diagonal walls or a side
@@ -152,15 +150,17 @@ export function rectRoom(id: string, name: string, b: { west: Mm; east: Mm; sout
  * walls, a y for north–south walls. Handles walls drawn in either direction.
  */
 export function centredOn(w: Wall, at: Mm, width: Mm): Mm {
+  return sub(distanceAlong(w, at, "centredOn"), divRound(width, 2));
+}
+
+/** Distance from an axis-aligned wall's start to plan coordinate `at`, whichever way the wall runs; `caller` names the helper in errors. */
+function distanceAlong(w: Wall, at: Mm, caller: string): Mm {
   const d = wallDirection(w);
   const startCoord = d.y === 0 ? w.start.x : d.x === 0 ? w.start.y : undefined;
-  if (startCoord === undefined) throw new Error(`centredOn(${w.id}): wall is not axis-aligned`);
-  const sign = d.y === 0 ? Math.sign(d.x) : Math.sign(d.y);
-  const centreAlong = (at - startCoord) * sign;
-  if (centreAlong < 0 || centreAlong > wallLength(w)) {
-    throw new Error(`centredOn(${w.id}, ${at}): point is beyond the wall`);
-  }
-  return sub(mm(centreAlong), divRound(width, 2));
+  if (startCoord === undefined) throw new Error(`${caller}(${w.id}): wall is not axis-aligned`);
+  const along = (at - startCoord) * (d.y === 0 ? Math.sign(d.x) : Math.sign(d.y));
+  if (along < 0 || along > wallLength(w)) throw new Error(`${caller}(${w.id}, ${at}): point is beyond the wall`);
+  return mm(along);
 }
 
 /**
@@ -169,12 +169,7 @@ export function centredOn(w: Wall, at: Mm, width: Mm): Mm {
  * edge, such as where a recess begins. Handles walls drawn in either direction.
  */
 export function alongWall(w: Wall, at: Mm): Mm {
-  const d = wallDirection(w);
-  const startCoord = d.y === 0 ? w.start.x : d.x === 0 ? w.start.y : undefined;
-  if (startCoord === undefined) throw new Error(`alongWall(${w.id}): wall is not axis-aligned`);
-  const along = (at - startCoord) * (d.y === 0 ? Math.sign(d.x) : Math.sign(d.y));
-  if (along < 0 || along > wallLength(w)) throw new Error(`alongWall(${w.id}, ${at}): point is beyond the wall`);
-  return mm(along);
+  return distanceAlong(w, at, "alongWall");
 }
 
 type OpeningSize = Pick<Door, "width" | "height">;
@@ -192,18 +187,15 @@ export function recess(
   offsetAlongWall: Mm,
   size: Pick<Recess, "width" | "depth" | "height"> & Partial<Pick<Recess, "sillHeight" | "name">>,
 ): Recess {
-  const d = wallDirection(w);
-  if (!((d.y === 0 && d.x !== 0) || (d.x === 0 && d.y !== 0)))
+  const faceSide = compassSide(w, side);
+  if (faceSide === "diagonal")
     throw new Error(`recess(${id}): wall ${w.id} is not axis-aligned, so it has no ${side} face`);
-  // The wall's left normal is (-d.y, d.x): a face is the left one if it points that way, the right one if the other.
-  const normal = { north: { x: 0, y: 1 }, south: { x: 0, y: -1 }, east: { x: 1, y: 0 }, west: { x: -1, y: 0 } }[side];
-  const towardsLeft = normal.x * -d.y + normal.y * d.x;
-  if (towardsLeft === 0) throw new Error(`recess(${id}): wall ${w.id} has no ${side} face`);
+  if (faceSide === "none") throw new Error(`recess(${id}): wall ${w.id} has no ${side} face`);
   return {
     id,
     ...(size.name === undefined ? {} : { name: size.name }),
     wallId: w.id,
-    face: towardsLeft > 0 ? "left" : "right",
+    face: faceSide,
     offsetAlongWall,
     width: size.width,
     depth: size.depth,

@@ -49,6 +49,17 @@ import type { Issue } from "./issue.js";
 
 const isComponent = (kind: string): boolean => kind === "door component" || kind === "window component";
 
+/** mm; wall lengths are square roots of integer coordinates, so lengths and offsets compare with a margin. */
+const GEOMETRY_TOLERANCE = 1e-6;
+
+/** Whether two ranges overlap by more than the tolerance: ranges that only touch at an edge do not. */
+const rangesOverlap = (a0: number, a1: number, b0: number, b1: number): boolean =>
+  a0 < b1 - GEOMETRY_TOLERANCE && b0 < a1 - GEOMETRY_TOLERANCE;
+
+/** How far (mm) a box over [from, to] along a wall, `height` tall from `sill`, rises above the wall's lowest top edge there. */
+const riseAboveWallTop = (wall: Wall, from: number, to: number, sill: number, height: number): number =>
+  sill + height - wallTopMin(wall, from, to);
+
 /** Ids are the GlobalId keyspace: a duplicate anywhere in the model would collide in IFC. */
 export function checkIds(model: BuildingModel): Issue[] {
   const issues: Issue[] = [];
@@ -279,7 +290,7 @@ export function checkDormers(model: BuildingModel): Issue[] {
 
 export function checkWalls(model: BuildingModel): Issue[] {
   const issues: Issue[] = [];
-  const tolerance = 1e-6; // mm; wall lengths are square roots of integer coordinates
+  const tolerance = GEOMETRY_TOLERANCE;
   for (const storey of model.storeys) {
     for (const w of storey.walls) {
       const length = wallLength(w);
@@ -299,7 +310,7 @@ export function checkWalls(model: BuildingModel): Issue[] {
 /** Openings must sit wholly inside a wall on their own storey, and two openings may not cut the same volume. */
 export function checkOpenings(model: BuildingModel): Issue[] {
   const issues: Issue[] = [];
-  const tolerance = 1e-6; // mm; wall lengths are square roots of integer coordinates
+  const tolerance = GEOMETRY_TOLERANCE;
   for (const storey of model.storeys) {
     const walls = new Map(storey.walls.map((w) => [w.id, w]));
     const hosted = new Map<string, { opening: WallOpening; wall: Wall; faces: [number, number][] }>();
@@ -335,10 +346,13 @@ export function checkOpenings(model: BuildingModel): Issue[] {
           id: opening.id,
           message: `opening is ${Math.round(pastEnd)} mm past the wall end`,
         });
-      const aboveTop =
-        opening.sillHeight +
-        opening.height -
-        wallTopMin(wall, opening.offsetAlongWall, opening.offsetAlongWall + opening.width);
+      const aboveTop = riseAboveWallTop(
+        wall,
+        opening.offsetAlongWall,
+        opening.offsetAlongWall + opening.width,
+        opening.sillHeight,
+        opening.height,
+      );
       if (aboveTop > tolerance)
         issues.push({
           level: "ERROR",
@@ -353,10 +367,7 @@ export function checkOpenings(model: BuildingModel): Issue[] {
         const b = list[j]!;
         if (a.opening.wallId !== b.opening.wallId) continue;
         // Outlines only widen towards a face, so two that meet anywhere in one half of the wall meet at its face.
-        const along = a.faces.some(([a0, a1], i) => {
-          const [b0, b1] = b.faces[i]!;
-          return a0 < b1 - tolerance && b0 < a1 - tolerance;
-        });
+        const along = a.faces.some(([a0, a1], i) => rangesOverlap(a0, a1, ...b.faces[i]!));
         const up =
           a.opening.sillHeight < b.opening.sillHeight + b.opening.height &&
           b.opening.sillHeight < a.opening.sillHeight + a.opening.height;
@@ -369,6 +380,92 @@ export function checkOpenings(model: BuildingModel): Issue[] {
   return issues;
 }
 
+/** A recess on a hosted wall: inside the wall's length, below its top edge, and short of its far face. */
+function recessFit(recess: Recess, wall: Wall): Issue[] {
+  const issues: Issue[] = [];
+  const end = recess.offsetAlongWall + recess.width;
+  const pastEnd = end - wallLength(wall);
+  if (pastEnd > GEOMETRY_TOLERANCE)
+    issues.push({ level: "ERROR", id: recess.id, message: `recess is ${Math.round(pastEnd)} mm past the wall end` });
+  const aboveTop = riseAboveWallTop(wall, recess.offsetAlongWall, end, recess.sillHeight, recess.height);
+  if (aboveTop > GEOMETRY_TOLERANCE)
+    issues.push({ level: "ERROR", id: recess.id, message: `recess is ${Math.round(aboveTop)} mm above the wall top` });
+  if (recess.depth >= wall.thickness)
+    issues.push({
+      level: "ERROR",
+      id: recess.id,
+      message: `recess is as deep as its ${wall.thickness} mm wall (${recess.depth} mm); a hole right through a wall is an opening`,
+    });
+  return issues;
+}
+
+/** Two recesses in one face of a wall may not cut the same volume. The later one is reported, naming the earlier. */
+function recessOverlaps(recesses: readonly Recess[]): Issue[] {
+  const issues: Issue[] = [];
+  const byFace = new Map<string, Recess[]>();
+  for (const recess of recesses) {
+    const key = `${recess.wallId}:${recess.face}`;
+    const earlier = byFace.get(key) ?? [];
+    for (const other of earlier)
+      if (
+        rangesOverlap(
+          other.offsetAlongWall,
+          other.offsetAlongWall + other.width,
+          recess.offsetAlongWall,
+          recess.offsetAlongWall + recess.width,
+        ) &&
+        rangesOverlap(
+          other.sillHeight,
+          other.sillHeight + other.height,
+          recess.sillHeight,
+          recess.sillHeight + recess.height,
+        )
+      )
+        issues.push({ level: "ERROR", id: recess.id, message: `recess overlaps ${other.id}` });
+    byFace.set(key, [...earlier, recess]);
+  }
+  return issues;
+}
+
+/** A recess may not cut the same volume as an opening on its wall, which goes through both faces. */
+function recessOpeningClashes(
+  hosted: readonly { recess: Recess; wall: Wall }[],
+  openings: readonly WallOpening[],
+): Issue[] {
+  const issues: Issue[] = [];
+  const reachByWall = new Map<string, { opening: WallOpening; from: number; to: number }[]>();
+  for (const { wall } of hosted) {
+    if (reachByWall.has(wall.id)) continue;
+    reachByWall.set(
+      wall.id,
+      openings
+        .filter((opening) => opening.wallId === wall.id)
+        .map((opening) => {
+          // A splay is widest at a face, so the opening's reach is its widest extent at either face.
+          const extents = (["left", "right"] as const).map((face) => openingExtent(wall, opening, face));
+          return {
+            opening,
+            from: Math.min(...extents.map(([from]) => from)),
+            to: Math.max(...extents.map(([, to]) => to)),
+          };
+        }),
+    );
+  }
+  for (const { recess, wall } of hosted)
+    for (const { opening, from, to } of reachByWall.get(wall.id) ?? [])
+      if (
+        rangesOverlap(recess.offsetAlongWall, recess.offsetAlongWall + recess.width, from, to) &&
+        rangesOverlap(
+          recess.sillHeight,
+          recess.sillHeight + recess.height,
+          opening.sillHeight,
+          opening.sillHeight + opening.height,
+        )
+      )
+        issues.push({ level: "ERROR", id: recess.id, message: `recess overlaps ${opening.id}` });
+  return issues;
+}
+
 /**
  * A recess must stand on a wall of its own storey, lie inside the wall's length and below its top
  * edge, and stop short of the wall's far face: a hole right through is an opening. It may not cut
@@ -376,73 +473,21 @@ export function checkOpenings(model: BuildingModel): Issue[] {
  */
 export function checkRecesses(model: BuildingModel): Issue[] {
   const issues: Issue[] = [];
-  const tolerance = 1e-6; // mm; wall lengths are square roots of integer coordinates
-  const overlap = (a0: number, a1: number, b0: number, b1: number) => a0 < b1 - tolerance && b0 < a1 - tolerance;
   for (const storey of model.storeys) {
     const walls = new Map(storey.walls.map((w) => [w.id, w]));
     const hosted: { recess: Recess; wall: Wall }[] = [];
     for (const recess of storey.recesses ?? []) {
       const wall = walls.get(recess.wallId);
       if (!wall) {
-        issues.push({
-          level: "ERROR",
-          id: recess.id,
-          message: `wallId ${recess.wallId} is not a wall on this storey`,
-        });
+        issues.push({ level: "ERROR", id: recess.id, message: `wallId ${recess.wallId} is not a wall on this storey` });
         continue;
       }
-      const length = wallLength(wall);
-      if (length === 0) continue; // reported by checkWalls
+      if (wallLength(wall) === 0) continue; // reported by checkWalls
       hosted.push({ recess, wall });
-      const pastEnd = recess.offsetAlongWall + recess.width - length;
-      if (pastEnd > tolerance)
-        issues.push({
-          level: "ERROR",
-          id: recess.id,
-          message: `recess is ${Math.round(pastEnd)} mm past the wall end`,
-        });
-      const aboveTop =
-        recess.sillHeight +
-        recess.height -
-        wallTopMin(wall, recess.offsetAlongWall, recess.offsetAlongWall + recess.width);
-      if (aboveTop > tolerance)
-        issues.push({
-          level: "ERROR",
-          id: recess.id,
-          message: `recess is ${Math.round(aboveTop)} mm above the wall top`,
-        });
-      if (recess.depth >= wall.thickness)
-        issues.push({
-          level: "ERROR",
-          id: recess.id,
-          message: `recess is as deep as its ${wall.thickness} mm wall (${recess.depth} mm); a hole right through a wall is an opening`,
-        });
+      issues.push(...recessFit(recess, wall));
     }
-    for (let j = 0; j < hosted.length; j++) {
-      const b = hosted[j]!.recess;
-      for (let i = 0; i < j; i++) {
-        const a = hosted[i]!.recess;
-        if (a.wallId !== b.wallId || a.face !== b.face) continue;
-        if (
-          overlap(a.offsetAlongWall, a.offsetAlongWall + a.width, b.offsetAlongWall, b.offsetAlongWall + b.width) &&
-          overlap(a.sillHeight, a.sillHeight + a.height, b.sillHeight, b.sillHeight + b.height)
-        )
-          issues.push({ level: "ERROR", id: b.id, message: `recess overlaps ${a.id}` });
-      }
-    }
-    for (const { recess, wall } of hosted)
-      for (const o of storey.openings.filter(isWallOpening)) {
-        if (o.wallId !== recess.wallId) continue;
-        // A splay is widest at a face, so the opening's reach is its widest extent at either face.
-        const reach = (["left", "right"] as const).map((face) => openingExtent(wall, o, face));
-        const from = Math.min(...reach.map(([f]) => f));
-        const to = Math.max(...reach.map(([, t]) => t));
-        if (
-          overlap(recess.offsetAlongWall, recess.offsetAlongWall + recess.width, from, to) &&
-          overlap(recess.sillHeight, recess.sillHeight + recess.height, o.sillHeight, o.sillHeight + o.height)
-        )
-          issues.push({ level: "ERROR", id: recess.id, message: `recess overlaps ${o.id}` });
-      }
+    issues.push(...recessOverlaps(hosted.map(({ recess }) => recess)));
+    issues.push(...recessOpeningClashes(hosted, storey.openings.filter(isWallOpening)));
   }
   return issues;
 }

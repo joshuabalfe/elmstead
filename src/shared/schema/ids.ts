@@ -101,18 +101,23 @@ export function idNodes(model: BuildingModel): IdNode[] {
     const storey = s.id;
     nodes.push({ kind: "storey", element: s, storey });
     for (const collection of STOREY_COLLECTIONS) {
+      // The table's `satisfies` clause pairs each collection with its own schema and kind, but indexing it by a
+      // union of collections loses that pairing, so the entry and its elements are read as one loosely typed kind.
       const entry = STOREY_KINDS[collection] as KindEntry<any>;
       const elements = (s[collection] ?? []) as { id: string }[];
       elements.forEach((element, index) => {
+        // The node's kind and element come from the same table entry, so they match; the compiler cannot see it.
         nodes.push({ kind: entry.kind(element), element, storey, place: { storey, collection, index } } as IdNode);
         for (const child of entry.children?.(element) ?? []) nodes.push({ ...child, storey } as IdNode);
       });
     }
   }
   for (const collection of COMPONENT_COLLECTIONS) {
+    // As for storeys: the pairing of collection and entry is lost by indexing with a union.
     const entry = COMPONENT_KINDS[collection] as KindEntry<any>;
     const elements = (model.components?.[collection] ?? []) as { id: string }[];
     elements.forEach((element, index) =>
+      // Kind and element come from the same entry, so they match; the compiler cannot see it.
       nodes.push({ kind: entry.kind(element), element, place: { collection, index } } as IdNode),
     );
   }

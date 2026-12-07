@@ -383,7 +383,14 @@ describe("diffModels coverage", () => {
       const was = withAlcove();
       const moved: Wall = { ...south(was), thickness: mm(250) };
       const d = diffModels(was, revise(was, [replace(moved)]));
-      expect(d.changed.map((e) => e.id)).toEqual(expect.arrayContaining(["wall-south", "recess-alcove", "door-front"]));
+      // The wall, the door and windows in it, and the recess: all placed along the wall.
+      expect(d.changed.map((e) => e.id)).toEqual([
+        "wall-south",
+        "door-front",
+        "window-living",
+        "window-bedroom",
+        "recess-alcove",
+      ]);
     });
 
     it("does not list a sibling recess when only another one changed", () => {
@@ -412,7 +419,8 @@ describe("diffModels coverage", () => {
         height: mm(2000),
       });
       const d = diffModels(was, revise(was, [replace(moved)]));
-      expect(ids(d).changed).toEqual(expect.arrayContaining(["wall-south", "wall-north", "recess-alcove"]));
+      // Both walls change, the old one for losing the recess and the new one for gaining it; no opening moves.
+      expect(ids(d).changed).toEqual(["wall-south", "wall-north", "recess-alcove"]);
     });
   });
 });

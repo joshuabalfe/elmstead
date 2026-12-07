@@ -1,7 +1,7 @@
 import { idNodes, type IdNode, type StoreyKind } from "../../shared/schema/ids.js";
 import { openingExtent } from "../../shared/geometry/opening.js";
-import { faceOffsets, wallDirection, wallLength, wallPoint } from "../../shared/geometry/wall.js";
-import { cross, dot, len, perpLeft, toVec, v, vadd, vscale, vsub, type Vec } from "../../shared/geometry/vec.js";
+import { compassSide, faceOffsets, wallDirection, wallLength, wallPoint } from "../../shared/geometry/wall.js";
+import { cross, dot, len, toVec, v, vadd, vscale, vsub, type Vec } from "../../shared/geometry/vec.js";
 import type { BuildingModel, Room, Wall } from "../../shared/schema/schema.js";
 import type {
   Constraint,
@@ -53,20 +53,17 @@ const wallOf = (ix: ModelIndex, id: string) => {
   return found;
 };
 
-const NORMALS = { north: v(0, 1), south: v(0, -1), east: v(1, 0), west: v(-1, 0) } as const;
-
 /**
  * Which side of the wall a face is, looking from start to end. A compass face is accepted only on a
  * wall running along plan x or y, and only for the two sides it has.
  */
 export function faceSide(w: Wall, face: Face): "left" | "right" {
   if (face === "left" || face === "right") return face;
-  const d = wallDirection(w);
-  if (d.x !== 0 && d.y !== 0)
-    fail(`${w.id} is not axis-aligned, so it has no ${face} face: name its face left or right`);
-  const side = dot(perpLeft(d), NORMALS[face]);
-  if (side === 0) fail(`${w.id} runs ${d.x === 0 ? "north–south" : "east–west"}, so it has no ${face} face`);
-  return side > 0 ? "left" : "right";
+  const side = compassSide(w, face);
+  if (side === "diagonal") fail(`${w.id} is not axis-aligned, so it has no ${face} face: name its face left or right`);
+  if (side === "none")
+    fail(`${w.id} runs ${wallDirection(w).x === 0 ? "north–south" : "east–west"}, so it has no ${face} face`);
+  return side;
 }
 
 /** Offset of a wall face from the wall's start→end line, positive to the left. */

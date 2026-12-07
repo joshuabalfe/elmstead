@@ -332,9 +332,8 @@ describe("building schema", () => {
       ...over,
     });
     const withRecess = (o: unknown) => {
-      const d = minimal() as any;
-      d.storeys[0].recesses = [o];
-      return d;
+      const d = minimal();
+      return { ...d, storeys: [{ ...d.storeys[0]!, recesses: [o] }] };
     };
 
     it("accepts a recess, with or without a name, and a storey with none", () => {
@@ -356,14 +355,18 @@ describe("building schema", () => {
     });
 
     it("rejects unknown fields and fractional lengths", () => {
-      expect(issues(withRecess(recess({ filling: "door" }))).length).toBeGreaterThan(0);
+      expect(issues(withRecess(recess({ filling: "door" }))).join()).toMatch(/recesses\.0: Unrecognized key.*filling/);
       expect(issues(withRecess(recess({ depth: 100.5 }))).join()).toMatch(/recesses\.0\.depth/);
     });
 
     it("is not a kind of opening", () => {
-      const d = minimal() as any;
-      d.storeys[0].openings.push({ kind: "recess", ...recess() });
-      expect(issues(d).join()).toMatch(/openings\.2\.kind/);
+      const d = minimal();
+      const storey = d.storeys[0]!;
+      const listed = {
+        ...d,
+        storeys: [{ ...storey, openings: [...storey.openings, { kind: "recess", ...recess() }] }],
+      };
+      expect(issues(listed).join()).toMatch(/openings\.2\.kind/);
     });
   });
 

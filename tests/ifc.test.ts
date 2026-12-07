@@ -8,7 +8,7 @@ import furnished from "../models/examples/example-cottage/revisions/furnished/in
 import elmstead from "../models/elmstead/index.js";
 import twoStorey from "./fixtures/two-storey/index.js";
 import winderStair from "./fixtures/winder-stair/index.js";
-import { m, mm, pt, railing, wall as makeWall } from "../src/backend/model/index.js";
+import { m, mm, pt, railing, recess, wall as makeWall } from "../src/backend/model/index.js";
 import { checkModel } from "../src/backend/checks/model.js";
 import { ifcGuid } from "../src/backend/ifc/guid.js";
 import { STYLES } from "../src/shared/ifc/styles.js";
@@ -277,6 +277,19 @@ describe("a pitched wall", () => {
     const geom = await ifcGeometry(ifc);
     // Side area = 4000×1200 + (2600−1200)×4000/2 = 7.6e6 mm²; × 200 mm = 1.52 m³.
     expect(geom.get("wall-gable")!.volume / 1e9).toBeCloseTo(1.52, 6);
+  });
+
+  it("cuts a recess from the gable by its width × depth × height, whatever the wall's top does", async () => {
+    const m = gable();
+    const wall = m.storeys[0]!.walls[0]!;
+    // 700 wide, 100 deep and 1000 tall from the floor, in the inside (north) face where the top edge is over 1.5 m.
+    m.storeys[0]!.recesses = [
+      recess("recess-alcove", wall, "north", mm(500), { width: mm(700), depth: mm(100), height: mm(1000) }),
+    ];
+    expect(checkModel(m).filter((i) => i.id === "recess-alcove")).toEqual([]);
+    const ifc = await writeIfc(m, { fileName: "t.ifc" });
+    expect(await roundTripChecks(m, ifc)).toEqual([]);
+    expect((await ifcGeometry(ifc)).get("wall-gable")!.volume / 1e9).toBeCloseTo(1.52 - 0.7 * 0.1 * 1.0, 6);
   });
 });
 
@@ -1049,17 +1062,34 @@ describe("recesses in IFC", () => {
   it("cuts the pocket from the wall and leaves the rest, as the round-trip expects", async () => {
     const m2 = recessed();
     const ifc = await writeIfc(m2, { fileName: "t.ifc" });
-    expect(await roundTripChecks(m2, ifc)).toEqual([]);
+    const [issues, geometry] = await Promise.all([roundTripChecks(m2, ifc), ifcGeometry(ifc)]);
+    expect(issues).toEqual([]);
     // 8 × 0.2 × 2.4 = 3.84 m³, less the door (0.378) and two windows (0.288 each) already in it, and the
     // 0.7 × 0.1 × 2.0 m pocket: the wall is blind-cut, not cut through.
-    const south = (await ifcGeometry(ifc)).get("wall-south")!;
+    const south = geometry.get("wall-south")!;
     expect(south.volume / 1e9).toBeCloseTo(3.84 - 0.378 - 2 * 0.288 - 0.7 * 0.1 * 2, 6);
   });
 
   it("cuts only as deep as asked", async () => {
-    const shallow = await wallVolume(recessed({ depth: 50 }));
-    const deep = await wallVolume(recessed({ depth: 150 }));
+    const [shallow, deep] = await Promise.all([
+      wallVolume(recessed({ depth: 50 })),
+      wallVolume(recessed({ depth: 150 })),
+    ]);
     expect((shallow - deep) / 1e9).toBeCloseTo(0.7 * 0.1 * 2, 6);
+  });
+
+  it("leaves the wall's body behind a recess: 200 mm deep in a 450 mm wall keeps 250 mm", async () => {
+    const m2 = recessed({ depth: 200 });
+    m2.storeys[0]!.walls.find((w) => w.id === "wall-south")!.thickness = mm(450);
+    const ifc = await writeIfc(m2, { fileName: "t.ifc" });
+    const [issues, geometry] = await Promise.all([roundTripChecks(m2, ifc), ifcGeometry(ifc)]);
+    expect(issues).toEqual([]);
+    // 8 × 0.45 × 2.4 = 8.64 m³, less the door (0.9 × 0.45 × 2.1) and two windows (1.2 × 0.45 × 1.2 each) cut through it,
+    // and the 0.7 × 0.2 × 2.0 m pocket: exactly the pocket's volume, so the 250 mm behind it is still there.
+    expect(geometry.get("wall-south")!.volume / 1e9).toBeCloseTo(
+      8.64 - 0.9 * 0.45 * 2.1 - 2 * 1.2 * 0.45 * 1.2 - 0.28,
+      6,
+    );
   });
 
   it("reports the wall when the IFC has no void for the model's recess", async () => {
@@ -1069,14 +1099,20 @@ describe("recesses in IFC", () => {
     expect(issues[0]!.message).toMatch(/wall \(after opening and recess cuts\) volume/);
   });
 
-  it("keeps the recess's GlobalId when it changes size, and gives different recesses different ones", async () => {
-    const guidOf = (ifc: string) => /IFCOPENINGELEMENT\('([^']+)'[^\n]*'recess-alcove'/.exec(ifc)![1];
-    const a = guidOf(await text(recessed()));
-    expect(a).toBeDefined();
-    expect(guidOf(await text(recessed({ width: 900 })))).toBe(a);
-    expect(guidOf(await text(recessed({ id: "recess-alcove" })))).toBe(a);
-    expect(a).toBe(ifcGuid("recess-alcove"));
-    expect(ifcGuid("recess-other")).not.toBe(a);
+  it("keeps the recess's GlobalId when it is built twice or changes size, and gives another recess its own", async () => {
+    const guidOf = (ifc: string, id: string) => new RegExp(`IFCOPENINGELEMENT\\('([^']+)'[^\\n]*'${id}'`).exec(ifc)![1];
+    const [first, again, wider, other] = await Promise.all([
+      text(recessed()),
+      text(recessed()),
+      text(recessed({ width: 900 })),
+      text(recessed({ id: "recess-other" })),
+    ]);
+    const guid = guidOf(first, "recess-alcove");
+    expect(guid).toBe(ifcGuid("recess-alcove"));
+    expect(guidOf(again, "recess-alcove")).toBe(guid);
+    expect(guidOf(wider, "recess-alcove")).toBe(guid);
+    expect(guidOf(other, "recess-other")).toBe(ifcGuid("recess-other"));
+    expect(guidOf(other, "recess-other")).not.toBe(guid);
   });
 
   it("leaves a model without recesses exactly as it was", async () => {

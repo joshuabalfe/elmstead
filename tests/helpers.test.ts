@@ -354,9 +354,27 @@ describe("model helpers", () => {
     });
 
     it("takes its position from the model's names, so it follows them", () => {
-      const at = (x: number) => recess("r", w.south, "north", alongWall(w.south, mm(x)), size).offsetAlongWall;
-      expect(at(450)).toBe(450);
-      expect(at(650)).toBe(650);
+      // An alcove from the west wall's inner face to x = 1000, in the south wall's inside face.
+      const alcoveFrom = (westThickness: number) => {
+        const walls = rectWalls("wall", pt(mm(0), mm(0)), m(8), m(6), { thickness: mm(westThickness), height: m(2.4) });
+        const inner = face(walls.west, "east");
+        return recess("r", walls.south, "north", alongWall(walls.south, inner), {
+          width: mm(1000 - inner),
+          depth: mm(50),
+          height: m(2),
+        });
+      };
+      expect(alcoveFrom(200)).toMatchObject({ offsetAlongWall: 200, width: 800 });
+      expect(alcoveFrom(300)).toMatchObject({ offsetAlongWall: 300, width: 700 });
+    });
+
+    it("takes a position centred on a coordinate, as an opening does", () => {
+      expect(
+        recess("r", w.south, "north", centredOn(w.south, m(4), mm(600)), { ...size, width: mm(600) }),
+      ).toMatchObject({
+        offsetAlongWall: 3700,
+        width: 600,
+      });
     });
   });
 });

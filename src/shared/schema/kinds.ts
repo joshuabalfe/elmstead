@@ -95,9 +95,11 @@ export const COMPONENT_KINDS = {
 } satisfies { [K in ComponentArrayKey]: ComponentKindEntry<K> };
 
 /** The storey collections, in model order. */
+// `Object.keys` is typed `string[]`; the table's `satisfies` clause makes its keys exactly the storey collections.
 export const STOREY_COLLECTIONS = Object.keys(STOREY_KINDS) as readonly StoreyArrayKey[];
 export type StoreyCollection = StoreyArrayKey;
 
 /** The component collections, after the storeys. */
+// As above, for the component table.
 export const COMPONENT_COLLECTIONS = Object.keys(COMPONENT_KINDS) as readonly ComponentArrayKey[];
 export type ComponentCollection = ComponentArrayKey;

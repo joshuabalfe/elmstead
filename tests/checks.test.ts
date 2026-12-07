@@ -856,6 +856,40 @@ describe("checkRecesses", () => {
     expect(checkRecesses(withRecesses([recess({ offsetAlongWall: mm(1500), height: mm(900) })], window))).toEqual([]);
   });
 
+  it("leaves a recess on a zero-length wall to checkWalls, which reports the wall", () => {
+    const point = makeWall("wall-gable", pt(mm(0), mm(0)), pt(mm(0), mm(0)), { thickness: mm(450), height: mm(2400) });
+    const m = withRecesses([recess()]);
+    m.storeys[0]!.walls = [point];
+    expect(checkRecesses(m)).toEqual([]);
+    expect(checkWalls(m).map((i) => i.id)).toEqual(["wall-gable"]);
+  });
+
+  it("reports a recess within a window's splay, which reaches further than its width", () => {
+    // A 450 mm wall, so a 45° reveal splays each jamb 225 mm at the left face: the window reaches 775 to 2425 there.
+    const splayed = makeWindow(
+      "window-a",
+      w,
+      mm(1000),
+      { width: mm(1200), height: mm(1200), sillHeight: mm(900) },
+      { face: "left", angle: deg(45) },
+    );
+    const clear = withRecesses([recess({ offsetAlongWall: mm(2200), width: mm(200) })], splayed);
+    expect(checkRecesses(clear).map((i) => i.message)).toEqual(["recess overlaps window-a"]);
+    // 2200 is past the window's own 1000 to 2200, so only the splay makes it overlap: a square window does not.
+    const square = makeWindow("window-a", w, mm(1000), { width: mm(1200), height: mm(1200), sillHeight: mm(900) });
+    expect(checkRecesses(withRecesses([recess({ offsetAlongWall: mm(2200), width: mm(200) })], square))).toEqual([]);
+  });
+
+  it("allows recesses in the same face at the same place on different walls", () => {
+    const other = makeWall("wall-other", pt(mm(0), mm(5000)), pt(mm(4000), mm(5000)), {
+      thickness: mm(450),
+      height: mm(2400),
+    });
+    const m = withRecesses([recess(), recess({ id: "recess-b", wallId: "wall-other" })]);
+    m.storeys[0]!.walls = [w, other];
+    expect(checkRecesses(m)).toEqual([]);
+  });
+
   it("is part of checkModel", () => {
     const m = withRecesses([recess({ depth: mm(450) })]);
     expect(checkModel(m).map((i) => i.message)).toContain(
