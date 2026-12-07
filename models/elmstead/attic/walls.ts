@@ -18,7 +18,6 @@ import {
   coreD,
   coreW,
   externalRuns,
-  externalWall,
   frontT,
 } from "../shared.js";
 import { frontDormerBack } from "./dormers.js";
@@ -36,6 +35,7 @@ import {
   smallRoomRight,
   wellRight,
 } from "./layout.js";
+import { stairRightY } from "../first/walls.js";
 
 const ridge = atticRidgeHeight;
 const eaves = atticRearEaves.height;
@@ -103,8 +103,14 @@ export const returnParty = wall("wall-return-party-attic", pt(returnLength, core
 
 // The short wall the rear wall plate sits on (owner): the rear wall carried up through the attic
 // floor to the plate's height, as thick as the rear wall below. The rear slope's underside meets its
-// outer top edge, and the truss's rear foot bears on it. The plate itself is not modelled.
-export const rearPlateWall = externalWall("wall-rear-attic", externalRuns.rear, atticRearEaves.height);
+// outer top edge, and both trusses' rear feet bear on it. It runs on past the rear wall below, which
+// stops at the extension, to the stair well's edge, so the stair truss's foot sits on it too. The
+// plate itself is not modelled.
+export const rearPlateWall = wall("wall-rear-attic", externalRuns.rear.start, pt(coreW, stairRightY), {
+  thickness: externalRuns.rear.thickness,
+  height: atticRearEaves.height,
+  justification: externalRuns.rear.justification,
+});
 
 export const walls = [
   party,
