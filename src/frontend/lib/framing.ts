@@ -26,8 +26,11 @@ export const FRAMING = {
   slabs: { extent: "each slab's outline", height: "each slab's top and underside" },
   rooms: { extent: "each room's outline", height: "none: rooms have no height" },
   stairs: { extent: "none: within the rooms and slabs", height: "none: within the storey" },
-  // Railings and furnishings are left out of the height range today, though storeyTopMm counts
-  // them: a wall-less storey framed alone is framed short. The camera-framing fix changes these.
+  // The height column is shownHeightRange's hand-listed tops, which leave out railings, furnishings,
+  // wall-opening heads and stairs, though storeyTopMm counts them: a wall-less storey framed alone
+  // is framed short. When the range moves to storeyTopMm (PR #169), the openings, stairs, railings
+  // and furnishings rows take GROUND_EXTENTS' `top` wording and this comment goes; the FRAMING test
+  // in tests/framing.test.ts fails until they do.
   railings: { extent: "each railing's start and end", height: "none: not counted" },
   beams: { extent: "each beam's footprint", height: "each beam's top and underside" },
   trusses: { extent: "each truss's footprint", height: "each truss's top and underside" },

@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { shownHeightRange, shownPlanExtent } from "../src/frontend/lib/framing.js";
+import everyKind from "./fixtures/every-kind.js";
+import { FRAMING, shownHeightRange, shownPlanExtent } from "../src/frontend/lib/framing.js";
+import { STOREY_COLLECTIONS } from "../src/shared/schema/kinds.js";
+import { BuildingModelSchema, type BuildingModel } from "../src/shared/schema/schema.js";
 import { roofedCottage } from "./support/roof.js";
 
 // A cottage 8 m by 6 m whose ground storey also carries a gable over it and a mono-pitch roof that
@@ -36,5 +39,23 @@ describe("shownHeightRange", () => {
 
   it("is null when no storey is shown", () => {
     expect(shownHeightRange(model, () => false, true)).toBeNull();
+  });
+});
+
+describe("FRAMING", () => {
+  // The table is plain strings, so this pins its height column to what shownHeightRange does: each
+  // collection marked "none" in the height column, framed alone on its storey, leaves the top at the
+  // storey's floor. When the range starts counting one, this fails until its row says so.
+  const fixture = (): BuildingModel => BuildingModelSchema.parse(JSON.parse(JSON.stringify(everyKind)));
+  const uncounted = STOREY_COLLECTIONS.filter((c) => FRAMING[c].height.startsWith("none"));
+
+  it.each(uncounted)("does not count %s in the height range, as its row says", (collection) => {
+    const m = fixture();
+    const storey = m.storeys.find((s) => (s[collection] ?? []).length);
+    expect(storey, `the every-kind fixture has ${collection}`).toBeDefined();
+    for (const other of STOREY_COLLECTIONS)
+      if (other !== collection && other !== "roofs") (storey as Record<string, unknown>)[other] = [];
+    const { top } = shownHeightRange(m, (id) => id === storey!.id, false)!;
+    expect(top).toBe(storey!.elevation);
   });
 });
