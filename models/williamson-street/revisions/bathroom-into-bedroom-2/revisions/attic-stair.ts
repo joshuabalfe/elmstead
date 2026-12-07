@@ -52,9 +52,7 @@ import {
   railing,
   rectRoom,
   remove,
-  replace,
   revise,
-  roofWindow,
   runFor,
   slopeLength,
   stair,
@@ -65,12 +63,13 @@ import {
   update,
   wall,
   wallOf,
+  type RoofWindow,
   type Room,
   type Slab,
   type Wall,
 } from "../../../../../src/backend/model/index.js";
-import { atticFloorRearX, rearCeilingX, rearPitch, rearPlane } from "../../../attic/roof.js";
-import { internalDoor, roofWindowDesign } from "../../../components.js";
+import { atticFloorRearX, rearCeilingX, rearPitch } from "../../../attic/roof.js";
+import { internalDoor } from "../../../components.js";
 import { underRearSlope } from "../../../first/walls.js";
 import {
   ceilingH,
@@ -86,8 +85,9 @@ import {
 } from "../../../shared.js";
 import parent from "../index.js";
 
-// Every element this changes is read from the parent, never rebuilt from the base model's modules,
-// so a change the parent makes to it is kept.
+// Every element this changes is read from the parent or changed with update, never rebuilt from the
+// base model's modules, so a change the parent makes to it is kept. The base's modules give only
+// named dimensions and helpers.
 const rear = wallOf(parent, "wall-first-rear");
 const cross = wallOf(parent, "wall-first-cross");
 const bed2Bath = wallOf(parent, "wall-first-bed2-bath");
@@ -198,20 +198,15 @@ const landing = update("room-landing", (r: Room) => ({
 }));
 
 // ── The roof window, moved north off the cupboards to light the landing ──────────────────────
-const windowSize = { width: mm(550), height: mm(780) };
 const onSlope = (x: number) => slopeLength(x, rearPitch);
 const landingWindowY = mid(cupboardsN, stairSouthY);
-const landingRoofWindow = roofWindow(
-  "roof-window-bathroom",
-  rearPlane,
-  {
-    alongEaves: mm(Math.round(northOut - landingWindowY - windowSize.width / 2)),
-    upSlope: mm(Math.round((onSlope(rearIn) + onSlope(rearCeilingX)) / 2 - windowSize.height / 2)),
-  },
-  roofWindowDesign,
-  windowSize,
-  { name: "Landing roof window" },
-);
+/** The parent's window, its plane, design and size kept, moved and renamed. */
+const landingRoofWindow = update("roof-window-bathroom", (w: RoofWindow) => ({
+  ...w,
+  name: "Landing roof window",
+  offsetAlongEaves: mm(Math.round(northOut - landingWindowY - w.width / 2)),
+  offsetUpSlope: mm(Math.round((onSlope(rearIn) + onSlope(rearCeilingX)) / 2 - w.height / 2)),
+}));
 
 export default revise(parent, [
   // The old bathroom's walls to the stairwell and the landing, its door, and the airing cupboard.
@@ -225,7 +220,11 @@ export default revise(parent, [
   ),
   bathReturn,
   landing,
-  replace(cupboardRoom("room-airing-cupboard", "Airing", insides.airing)),
+  update("room-airing-cupboard", (r: Room) => ({
+    ...r,
+    name: "Airing",
+    outline: cupboardRoom(r.id, "Airing", insides.airing).outline,
+  })),
   addTo("storey-first", {
     walls: [cupboardsFront, airingEast, airingWest, storeDivider],
     openings: [
@@ -241,6 +240,6 @@ export default revise(parent, [
     railings: [wellRailing],
   }),
   openSlab,
-  replace(landingRoofWindow),
+  landingRoofWindow,
   addTo("storey-attic", { railings: [atticRailing] }),
 ]);
