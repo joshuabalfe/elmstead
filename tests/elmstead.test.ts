@@ -130,13 +130,19 @@ describe("Elmstead's floor structure", () => {
     for (const id of ["wall-party-attic", "wall-end-attic"]) {
       const gable = wall(id);
       const L = wallLength(gable);
-      // The gable runs to the floor at the rear eaves; at the front it returns the parapet.
+      // The gable runs to the floor at the rear eaves; at the front the end wall returns the parapet
+      // and the party wall (owner) has no return, so it runs down to the floor.
       const [rearEnd, frontEnd] =
         id === "wall-end-attic"
           ? [gable.profile!.at(-1)!, gable.profile![0]!]
           : [gable.profile![0]!, gable.profile!.at(-1)!];
       expect(rearEnd.up, id).toBe(mm(0));
-      expect(frontEnd.up, id).toBe(mm(700));
+      expect(frontEnd.up, id).toBe(id === "wall-end-attic" ? mm(700) : mm(0));
+      if (id === "wall-party-attic") {
+        expect(attic.walls.some((w) => w.id === "wall-return-party-attic")).toBe(false);
+        expect(Math.max(...gable.profile!.map((p) => p.up))).toBe(mm(3200));
+        continue;
+      }
       // The return is flat: it holds the parapet's height until the roof's underside rises to meet it.
       const front = id === "wall-end-attic" ? gable.profile![1]! : gable.profile!.at(-2)!;
       expect(front.up, id).toBe(mm(700));
@@ -713,13 +719,7 @@ describe("Elmstead's attic roof", () => {
   });
 
   it("stops every attic partition at the 2.4 m ceiling or the roof underside, whichever is lower", () => {
-    const outer = new Set([
-      "wall-party-attic",
-      "wall-end-attic",
-      "wall-front-attic",
-      "wall-return-party-attic",
-      "wall-return-end-attic",
-    ]);
+    const outer = new Set(["wall-party-attic", "wall-end-attic", "wall-front-attic", "wall-return-end-attic"]);
     const dormers = attic.dormers ?? [];
     expect(dormers.map((d) => d.id)).toEqual(["dormer-front-attic", "dormer-rear-attic"]);
     // The wall into the front dormer stands at the ceiling under the dormer roof, as far as its back.
@@ -764,7 +764,9 @@ describe("Elmstead's attic roof", () => {
       return { x0: Math.min(a.x, b.x), x1: Math.max(a.x, b.x), y0: Math.min(a.y, b.y), y1: Math.max(a.y, b.y) };
     };
     const doors = attic.openings.filter(isWallOpening).filter((o) => o.kind === "door");
-    expect(doors).toHaveLength(4);
+    // Four internal doors, and the doorway the front parapet gutter drains through, which has to
+    // stay clear of the parapet's party-side return.
+    expect(doors).toHaveLength(5);
     for (const d of doors) {
       const host = attic.walls.find((w) => w.id === d.wallId)!;
       const door = box(host, d.offsetAlongWall, d.offsetAlongWall + d.width);
@@ -773,7 +775,22 @@ describe("Elmstead's attic roof", () => {
         const across = Math.min(door.x1, body.x1) - Math.max(door.x0, body.x0);
         const along = Math.min(door.y1, body.y1) - Math.max(door.y0, body.y0);
         // A wall that only touches the door's face still stands in the doorway, so touching counts.
-        expect(across > -1 && along > 1, `${d.id} runs into ${w.id}`).toBe(false);
+        const touches = across > -1 && along > 1;
+        // A hole above the floor only runs into a wall that stands up to its sill there.
+        const sill = d.sillHeight ?? 0;
+        const tall =
+          sill === 0 ||
+          Array.from({ length: Math.ceil(wallLength(w) / 25) + 1 }, (_, i) => i * 25).some((at) => {
+            const p = wallPoint(w, Math.min(at, wallLength(w)), 0);
+            return (
+              p.x >= door.x0 - 1 &&
+              p.x <= door.x1 + 1 &&
+              p.y >= door.y0 - 1 &&
+              p.y <= door.y1 + 1 &&
+              wallTopAt(w, Math.min(at, wallLength(w))) > sill
+            );
+          });
+        expect(touches && tall, `${d.id} runs into ${w.id}`).toBe(false);
       }
     }
   });
