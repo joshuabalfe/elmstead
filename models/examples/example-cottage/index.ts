@@ -20,7 +20,9 @@ import {
   door,
   doorComponent,
   dormer,
+  downpipe,
   face,
+  gutter,
   m,
   mid,
   mm,
@@ -258,6 +260,45 @@ const atticTruss = truss(
   },
 );
 
+// Demo rainwater goods: a gutter hung along each eave, falling 50 mm to the east on the front and to
+// the west on the rear, with a downpipe from its low end to the ground. Each gutter is 120 mm wide
+// and sits just outside the wall, its underside 100 to 150 mm below the attic floor. They show the
+// drainage types in a real model; Elmstead's own parapet gutter comes later.
+const gutterSize = { width: mm(120), depth: mm(100), thickness: mm(3) };
+const pipeSize = { diameter: mm(68), thickness: mm(2) };
+const gutterOutside = mm(60); // from the wall's outside face to the gutter's centre line
+const gutterLow = mm(-150); // the underside at the low end, below the attic floor
+const gutterHigh = mm(-100);
+const pipeTop = add(atticElevation, gutterLow); // the low end's underside, from the ground floor
+const eaveGutters = [
+  gutter("gutter-front", pt(mm(0), mm(-gutterOutside)), pt(houseWidth, mm(-gutterOutside)), {
+    ...gutterSize,
+    startBase: gutterHigh,
+    endBase: gutterLow,
+    name: "Front gutter",
+  }),
+  gutter("gutter-rear", pt(houseWidth, add(houseDepth, gutterOutside)), pt(mm(0), add(houseDepth, gutterOutside)), {
+    ...gutterSize,
+    startBase: gutterHigh,
+    endBase: gutterLow,
+    name: "Rear gutter",
+  }),
+];
+const eavePipes = [
+  downpipe("downpipe-front", pt(sub(houseWidth, mm(60)), mm(-gutterOutside)), {
+    ...pipeSize,
+    top: pipeTop,
+    bottom: mm(0),
+    name: "Front downpipe",
+  }),
+  downpipe("downpipe-rear", pt(mm(60), add(houseDepth, gutterOutside)), {
+    ...pipeSize,
+    top: pipeTop,
+    bottom: mm(0),
+    name: "Rear downpipe",
+  }),
+];
+
 export default defineBuilding({
   project: { id: "project-elmstead", name: "Elmstead" },
   site: { id: "site-default", name: "Default site", frontAngle: deg(180) },
@@ -280,6 +321,7 @@ export default defineBuilding({
         },
       ],
       rooms: [living, hall, kitchen, bedroom, bathroom],
+      downpipes: eavePipes,
     },
     {
       id: "storey-attic",
@@ -303,6 +345,7 @@ export default defineBuilding({
         frontDormer("dormer-bedroom", xMid(bedroom), "Bedroom dormer"),
       ],
       trusses: [atticTruss],
+      gutters: eaveGutters,
     },
   ],
 });

@@ -48,7 +48,8 @@ See [proposal.md](proposal.md) for why. The parts this builds on:
 - `IfcDistributionPort`, `IfcRelConnectsPorts` and an `IfcDistributionSystem`. A later change can
   group the elements into a `RAINWATER` system; the `outletId` link is the connection until then.
 - Checking a gutter against a parapet or roof plane. Heights are explicit, as for beams.
-- Changing Elmstead's model or recording constraints for it.
+- Changing Elmstead's model or recording constraints for it. The example cottage gets demo eaves
+  gutters and downpipes only.
 - Flow, capacity or rainfall calculation.
 
 ## Decisions
@@ -103,9 +104,12 @@ A downpipe stores a plan `at` point, `top` and `bottom` heights relative to the 
 
 The writer gives it an `IfcExtrudedAreaSolid` of an `IfcCircleHollowProfileDef` extruded up from
 `bottom`. A polygon would also work, but a circle is exact in the IFC, and an `IfcCircleHollowProfileDef`
-is what a pipe is. The round-trip volume is the analytic `π(R² − r²) × length`; the meshed volume of a circle
-is a little smaller, so the comparison needs a stated tolerance, or compares against a regular
-polygon with the same segment count (decided in implementation, see Risks).
+is what a pipe is. The round-trip volume cannot be the analytic one: web-ifc meshes the circle as a regular polygon
+(measured: 11 sides for a 68 mm pipe, 88 triangles, 5.35 % under the analytic volume, and within
+6e-7 of the 11-gon's). The check takes the side count from the mesh (`triangles / 8`: two walls and
+two caps, 2 triangles per side each), expects the analytic volume times that polygon's area ratio,
+and fails a mesh that is not a whole number of sides. That keeps the 1e-3 tolerance and still catches
+a wrong length, diameter or wall.
 
 A downpipe is vertical in this change. A pipe that must offset round a cornice is two downpipes and a
 fitting, which is a follow-up.
@@ -130,11 +134,11 @@ ids are unique across the model, so a downpipe on the ground floor can name a ho
 The elements stay independent: removing or moving one in a revision does not change the others, and
 the checks report what no longer lines up.
 
-- **Gutter.** `outletId` must name a doorway on the same storey. The gutter's `end` must lie on
-  that wall within the opening's span along it and between the wall's two faces (`faceOffsets`, so a
-  left- or right-justified wall is handled), and the
-  opening's sill must lie between the gutter's inside floor (`endBase + thickness`) and its top
-  (`endBase + depth`), so the water can leave.
+- **Gutter.** `outletId` must name a doorway on the same storey. The gutter's `end` must lie within
+  the opening's span along its wall and within one gutter `width` of the wall's body (measured from
+  its two faces, `faceOffsets`, so a left- or right-justified wall is handled; a gutter running along
+  a parapet ends beside the wall, not in it), and the opening's sill must lie between the gutter's
+  inside floor (`endBase + thickness`) and its top (`endBase + depth`), so the water can leave.
 - **Downpipe.** `outletId` must name a doorway on any storey. The pipe's `at` must be within one
   pipe diameter of either face of that wall, clear of the wall body, and within the opening's span. The
   model has no outside face (walls have a left and a right, and "internal" is inferred from rooms), so
@@ -206,13 +210,13 @@ comparison ignores the colour.
 
 ### 10. Tests and fixtures
 
-A committed fixture at `tests/fixtures/rainwater.ts` carries a short 700 mm parapet wall on a
-storey, a roof plane meeting its back, a gutter along the parapet with a fall, a raised doorway
-hole, and a downpipe from the hole to the ground on the storey below. Tests cover the schema, id
+A committed fixture at `tests/fixtures/rainwater.ts` carries a 700 mm parapet wall on an upper
+storey, a gutter along its inner face with a fall, a raised doorway hole, and a downpipe on the
+storey below from the hole to the ground. Tests cover the schema, id
 walk, revisions and diff, helpers, checks (including a moved hole and a gutter that rises),
 geometry volumes, IFC entities, GlobalIds and `PredefinedType`s, round-trip, plan SVG groups and
 colours, viewer framing and diff. The fixture builds with `npm run all tests/fixtures/rainwater.ts`
-for a visual check; its `out/` files are ignored. No existing model changes.
+for a visual check; its `out/` files are ignored. The example cottage also gets a gutter along each of its front and rear eaves, each falling to one end with a downpipe to the ground floor, so its plan and IFC output change; every other existing model output stays the same.
 
 ## Risks / Trade-offs
 
@@ -220,8 +224,8 @@ for a visual check; its `out/` files are ignored. No existing model changes.
   the fall's angle. This does not change the volume and is invisible at real falls; a fascia-fitted
   gutter would need plumb ends, which this change does not model.
 - **Round-trip volume of a circle.** → web-ifc meshes the circle as a polygon, so its volume is
-  slightly below `π(R² − r²) × length`. → The check uses a stated tolerance, or compares against the
-  polygon at the same segment count; whichever is chosen is stated in the test.
+  below `π(R² − r²) × length`. → The check compares against the polygon with the mesh's own side
+  count (decision 3). If a web-ifc upgrade changes the tessellation, the check follows it.
 - **Explicit heights.** → The author can set a gutter that is not inside a parapet or does not meet
   the roof. → A later change can add a wall or roof reference. Elmstead's gutter will be placed
   against its known parapet and roof plane.

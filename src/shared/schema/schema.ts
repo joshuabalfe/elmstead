@@ -292,6 +292,56 @@ export const TrussSchema = z
   .meta({ id: "Truss" });
 
 /**
+ * A straight open gutter: a rectangular channel with a floor and two sides, open at the top. `start`
+ * to `end` is its plan run and it drains to `end`. `startBase` and `endBase` are the heights of its
+ * outside underside at each end, relative to the storey floor, so the difference is the fall.
+ * `width` and `depth` are outside dimensions, `thickness` the wall of the channel. `outletId` is the
+ * wall opening (a doorway) it drains through, if any. Every other dimension is derived, never stored.
+ */
+export const GutterSchema = z
+  .strictObject({
+    id: IdSchema,
+    name: z.string().optional(),
+    start: PointSchema,
+    end: PointSchema,
+    /** The outside underside at `start`, relative to the storey floor. */
+    startBase: MmSchema,
+    /** The outside underside at `end`, relative to the storey floor. */
+    endBase: MmSchema,
+    /** Outside, horizontal, across the run. */
+    width: PositiveMmSchema,
+    /** Outside, from the underside up to the open top. */
+    depth: PositiveMmSchema,
+    /** The wall of the channel: its floor and both sides. */
+    thickness: PositiveMmSchema,
+    /** The wall opening this gutter drains through: an unfilled doorway on this storey. */
+    outletId: IdSchema.optional(),
+  })
+  .meta({ id: "Gutter" });
+
+/**
+ * A vertical round downpipe standing at plan point `at`, from `bottom` up to `top` (heights relative
+ * to the storey floor; either may be above or below the storey, so a pipe can reach other storeys).
+ * `diameter` is outside and `thickness` is the wall of the tube. `outletId` is the wall opening (a
+ * doorway, on any storey) it collects from, if any.
+ */
+export const DownpipeSchema = z
+  .strictObject({
+    id: IdSchema,
+    name: z.string().optional(),
+    at: PointSchema,
+    top: MmSchema,
+    bottom: MmSchema,
+    /** Outside. */
+    diameter: PositiveMmSchema,
+    /** The wall of the tube. */
+    thickness: PositiveMmSchema,
+    /** The wall opening this pipe collects from: an unfilled doorway, on any storey. */
+    outletId: IdSchema.optional(),
+  })
+  .meta({ id: "Downpipe" });
+
+/**
  * The kinds of furniture and sanitary fitting a storey can hold, named for the IFC4 predefined
  * types they export as: `IfcFurnitureTypeEnum` for the first seven, `IfcSanitaryTerminalTypeEnum`
  * (`BATH`, `SHOWER`, `SINK`, `TOILETPAN`, `WASHHANDBASIN`) for the rest.
@@ -435,6 +485,10 @@ export const StoreySchema = z
     beams: z.array(BeamSchema).optional(),
     /** A-shaped collar trusses on this storey. */
     trusses: z.array(TrussSchema).optional(),
+    /** Straight open gutters on this storey. */
+    gutters: z.array(GutterSchema).optional(),
+    /** Vertical round downpipes standing on this storey. */
+    downpipes: z.array(DownpipeSchema).optional(),
     /** Furniture and sanitary fittings standing on this storey. */
     furnishings: z.array(FurnishingSchema).optional(),
     /** Roofs over this storey, their heights relative to its floor. */
@@ -545,6 +599,8 @@ export type Stair = z.infer<typeof StairSchema>;
 export type Railing = z.infer<typeof RailingSchema>;
 export type Beam = z.infer<typeof BeamSchema>;
 export type Truss = z.infer<typeof TrussSchema>;
+export type Gutter = z.infer<typeof GutterSchema>;
+export type Downpipe = z.infer<typeof DownpipeSchema>;
 export type FurnishingKind = (typeof FURNISHING_KINDS)[number];
 export type Furnishing = z.infer<typeof FurnishingSchema>;
 export type RoofPlane = z.infer<typeof RoofPlaneSchema>;

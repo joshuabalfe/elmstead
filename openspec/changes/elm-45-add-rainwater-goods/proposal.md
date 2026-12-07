@@ -28,8 +28,9 @@ say not to do.
 - Add shared geometry for both types, model checks, round-trip volume checks, plan drawing, viewer
   presentation, authoring helpers, the regenerated JSON Schema, tests and docs.
 - Add a committed fixture with a parapet, a gutter, a hole and a downpipe, to show the elements in
-  rendered output. Elmstead's own model is not changed: it needs measurements the owner has not
-  given yet, and goes in a follow-up that records them as constraints.
+  rendered output, and add demo eaves gutters and downpipes to the example cottage, as the beams
+  and trusses change did with a truss. Elmstead's own model is not changed: it needs measurements
+  the owner has not given yet, and goes in a follow-up that records them as constraints.
 
 Out of scope: bends, offsets, hopper heads, shoes and other fittings; downpipes that are not
 vertical; branches, joints between gutters and gutter profiles other than a rectangular channel
@@ -62,5 +63,5 @@ None. The work extends the existing pipeline capabilities.
   `src/backend/model/` (helpers and revisions), `src/shared/render/` (plan and styles),
   `src/frontend/` (framing and storey visibility), `tests/fixtures/`,
   `schema/building.schema.json`, tests and docs.
-- No dependencies. Models without gutters or downpipes produce byte-identical output; no existing
-  model changes, so no existing generated output changes.
+- No dependencies. Models without gutters or downpipes produce byte-identical output; the example
+  cottage gains gutters and downpipes, so its generated output changes.

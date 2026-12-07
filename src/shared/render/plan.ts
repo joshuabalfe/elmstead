@@ -1,5 +1,7 @@
 import { faceOffsets, wallDirection, wallLength, wallPoint, wallSegmentFootprint } from "../geometry/wall.js";
 import { beamGeometry, beamSpec, type BeamGeometry } from "../geometry/beam.js";
+import { downpipeGeometry, downpipeSpec } from "../geometry/downpipe.js";
+import { gutterGeometry, gutterSpec } from "../geometry/gutter.js";
 import { jambEdges, openingOutline, openingProfile } from "../geometry/opening.js";
 import { area, bounds, centroid, spans, type Bounds } from "../geometry/polygon.js";
 import { dormerHeights } from "../geometry/dormer.js";
@@ -66,8 +68,9 @@ function makeView(
     railings = false,
     furnishings = false,
     structure = false,
+    drainage = false,
     turn = 0,
-  }: { railings?: boolean; furnishings?: boolean; structure?: boolean; turn?: number } = {},
+  }: { railings?: boolean; furnishings?: boolean; structure?: boolean; drainage?: boolean; turn?: number } = {},
 ): View {
   const pts: Vec[] = [
     ...storey.walls.flatMap((w) => (wallLength(w) > 0 ? wallSegmentFootprint(w, 0, wallLength(w)) : [toVec(w.start)])),
@@ -80,6 +83,9 @@ function makeView(
     // an outlying one.
     ...(structure ? (storey.beams ?? []).flatMap((b) => beamGeometry(beamSpec(b)).footprint) : []),
     ...(structure ? (storey.trusses ?? []).flatMap((t) => trussGeometry(t).footprint) : []),
+    // And gutters and downpipes, for the same reason.
+    ...(drainage ? (storey.gutters ?? []).flatMap((g) => gutterGeometry(gutterSpec(g)).footprint) : []),
+    ...(drainage ? (storey.downpipes ?? []).flatMap((d) => downpipeGeometry(downpipeSpec(d)).footprint) : []),
     ...(furnishings ? (storey.furnishings ?? []).flatMap(furnishingFootprint) : []),
   ];
   const extent = pts.length ? bounds(pts) : { minX: 0, minY: 0, maxX: 1000, maxY: 1000 };
@@ -800,6 +806,42 @@ function drawStructure(storey: Storey, view: View, opts: PlanOptions): Node[] {
   return out;
 }
 
+/** How a drainage element is drawn: filled where any of it is at or below the cut, else dashed. */
+const drainageAttrs = (atCut: boolean): Attrs =>
+  atCut
+    ? { fill: C.drainage, stroke: "none" }
+    : { fill: "none", stroke: C.drainage, "stroke-width": 1.2, "stroke-dasharray": "6 3" };
+
+/**
+ * Gutters (their footprint, a band as wide as the channel) and downpipes (a circle of their outside
+ * diameter), drawn after structure and before furnishings. Each element is one group. A downpipe
+ * draws on its own storey's plan only, even where it reaches other storeys.
+ */
+function drawDrainage(storey: Storey, view: View, opts: PlanOptions): Node[] {
+  const out: Node[] = [];
+  for (const g of storey.gutters ?? []) {
+    const geometry = gutterGeometry(gutterSpec(g));
+    const parts = [polygon(geometry.footprint.map(view.toPx), drainageAttrs(geometry.bottom <= CUT_HEIGHT))];
+    if (opts.ids) parts.push(idLabel(view.toPx(v((g.start.x + g.end.x) / 2, (g.start.y + g.end.y) / 2)), g.id));
+    out.push(group({ class: "gutter", "data-id": g.id }, parts));
+  }
+  for (const d of storey.downpipes ?? []) {
+    const geometry = downpipeGeometry(downpipeSpec(d));
+    const centre = view.toPx(v(d.at.x, d.at.y));
+    const parts = [
+      el("circle", {
+        cx: num(centre.x),
+        cy: num(centre.y),
+        r: num(geometry.outerRadius * PX_PER_MM),
+        ...drainageAttrs(Math.min(d.top, d.bottom) <= CUT_HEIGHT),
+      }),
+    ];
+    if (opts.ids) parts.push(idLabel(centre, d.id));
+    out.push(group({ class: "downpipe", "data-id": d.id }, parts));
+  }
+  return out;
+}
+
 /**
  * Railings: a line from start to end with a tick at each derived post. Drawn after the walls and
  * before the stairs, so the stairs remain the last geometry layer. Only `renderPlan` draws them.
@@ -916,6 +958,7 @@ export function renderPlan(model: BuildingModel, storey: Storey, opts: PlanOptio
     railings: true,
     furnishings: true,
     structure: true,
+    drainage: true,
     turn: opts.orientation === "project" ? 0 : northAngle,
   });
   const walls = storey.walls.filter((w) => wallLength(w) > 0);
@@ -959,6 +1002,8 @@ export function renderPlan(model: BuildingModel, storey: Storey, opts: PlanOptio
   out.push(...wallsAndOpenings(storey, view, model.components));
 
   out.push(...drawStructure(storey, view, opts));
+
+  out.push(...drawDrainage(storey, view, opts));
 
   // Dormers sit above the cut, but an attic plan still shows where they are, as a wall plan shows
   // its windows.

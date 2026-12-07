@@ -121,8 +121,9 @@ A downpipe's `top` SHALL be above its `bottom`. Twice its `thickness` SHALL be l
 ### Requirement: A gutter's outlet is a hole it drains through
 
 A gutter's `outletId`, when given, SHALL name a doorway on the gutter's own storey. The gutter's
-`end` SHALL lie within the doorway's span along its wall and between the wall's two faces, whatever
-the wall's justification. The doorway's `sillHeight` SHALL lie between the gutter's inside floor
+`end` SHALL lie within the doorway's span along its wall and within one gutter `width` of the
+wall's body, measured from either face whatever the wall's justification, so a gutter running along
+a parapet may end beside the wall. The doorway's `sillHeight` SHALL lie between the gutter's inside floor
 (`endBase + thickness`) and its top (`endBase + depth`) at `end`. A gutter that fails any of these
 SHALL be an ERROR against the gutter. A gutter with no `outletId` SHALL NOT be checked against any
 opening.

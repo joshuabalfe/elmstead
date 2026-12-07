@@ -14,7 +14,9 @@ import type {
   Door,
   DoorComponent,
   Dormer,
+  Downpipe,
   Furnishing,
+  Gutter,
   Railing,
   Roof,
   RoofPlane,
@@ -76,6 +78,8 @@ export type IdNode =
   | (OnStorey<"railing", Railing> & Placed)
   | (OnStorey<"beam", Beam> & Placed)
   | (OnStorey<"truss", Truss> & Placed)
+  | (OnStorey<"gutter", Gutter> & Placed)
+  | (OnStorey<"downpipe", Downpipe> & Placed)
   | (OnStorey<"furnishing", Furnishing> & Placed)
   | (OnStorey<"roof", Roof> & Placed)
   | OnStorey<"roof plane", RoofPlane>

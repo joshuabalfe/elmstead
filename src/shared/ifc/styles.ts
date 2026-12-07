@@ -32,5 +32,8 @@ export const STYLES = {
   // Beams and truss members. Dark oak, clear of every other entry (the nearest is `doorPanel`) so
   // the viewer recognises structure and plan style leaves it alone.
   structure: { rgb: [0.3803921569, 0.2509803922, 0.1647058824], transparency: 0 },
+  // Gutters and downpipes. Verdigris, clear of every other entry (the nearest are `stair` and
+  // `sanitary`) so the viewer recognises drainage and plan style leaves it alone.
+  drainage: { rgb: [0.1490196078, 0.5019607843, 0.5490196078], transparency: 0 },
 } as const;
 export type StyleName = keyof typeof STYLES;

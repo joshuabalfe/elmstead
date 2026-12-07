@@ -15,7 +15,7 @@ The spatial tree (`IfcProject`, `IfcSite`, `IfcBuilding`, `IfcBuildingStorey`), 
 `IfcSlab`, `IfcDoor`, `IfcWindow` with `IfcOpeningElement` (in walls, and `SKYLIGHT` in roof
 planes), `IfcStair` with its flights and landings, `IfcRailing`, `IfcBeam`, `IfcElementAssembly`
 (`TRUSS`) with its `IfcMember` chords and collar, `IfcRoof` with `IfcSlab` `ROOF` planes,
-`IfcSpace`, `IfcFurniture` and `IfcSanitaryTerminal`. Doors, windows and furnishings have
+`IfcPipeSegment` (`GUTTER` and `RIGIDSEGMENT`), `IfcSpace`, `IfcFurniture` and `IfcSanitaryTerminal`. Doors, windows and furnishings have
 `IfcXxxType`s. GlobalIds are deterministic, and `TrueNorth` is written from the site's
 `northAngle`. See [Element mapping](ifc.md#element-mapping).
 
@@ -54,8 +54,11 @@ written. Most of this needs little or no schema change.
 - **Furnishing depth.** Only `IfcFurniture` is used, so no `IfcSystemFurnitureElement` (kitchen
   units, wardrobes). Five `IfcSanitaryTerminal` values are used; bidet, cistern, urinal and the
   rest are not.
-- **Services.** There are no `IfcDistributionElement` classes (lights, sockets, switches,
-  radiators, boilers, pipes, ducts), and no `IfcSystem` or `IfcZone`.
+- **Services.** The only distribution elements are gutters and downpipes (`IfcPipeSegment`). There are
+  no lights, sockets, switches, radiators, boilers or ducts, no pipe fittings (bends, offsets,
+  hoppers), no `IfcDistributionPort` or `IfcRelConnectsPorts`, and no `IfcDistributionSystem`
+  (`RAINWATER`), `IfcSystem` or `IfcZone`. A gutter and downpipe are linked to their hole only by
+  `outletId` in the model.
 
 ## How the geometry is written
 

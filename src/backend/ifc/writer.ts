@@ -7,6 +7,8 @@
  */
 import * as WebIFC from "web-ifc";
 import { beamGeometry, beamSpec, type BeamSpec } from "../../shared/geometry/beam.js";
+import { downpipeGeometry, downpipeSpec } from "../../shared/geometry/downpipe.js";
+import { gutterGeometry, gutterSpec } from "../../shared/geometry/gutter.js";
 import { doorDivision, INSET_PANEL_THICKNESS, isInternalDoor } from "../../shared/geometry/door.js";
 import { dormerCheeks, dormerFrontWall, dormerOpeningRect, dormerRoof } from "../../shared/geometry/dormer.js";
 import type { PrismSolid } from "../../shared/geometry/prism.js";
@@ -44,8 +46,10 @@ import type {
   Door,
   DoorComponent,
   Dormer,
+  Downpipe,
   Furnishing,
   FurnishingKind,
+  Gutter,
   WallOpening,
   Railing,
   Roof,
@@ -414,6 +418,8 @@ class Writer {
     for (const railing of s.railings ?? []) contained.push(this.railing(railing, placement));
     for (const beam of s.beams ?? []) contained.push(this.beam(beam, placement));
     for (const truss of s.trusses ?? []) contained.push(this.truss(truss, placement));
+    for (const gutter of s.gutters ?? []) contained.push(this.gutter(gutter, placement));
+    for (const pipe of s.downpipes ?? []) contained.push(this.downpipe(pipe, placement));
     for (const furnishing of s.furnishings ?? []) contained.push(this.furnishing(furnishing, placement));
     const planes = new Map<string, WrittenPlane>();
     for (const roof of s.roofs ?? []) contained.push(this.roof(roof, placement, planes));
@@ -900,6 +906,58 @@ class Writer {
         new IFC4.IfcProductDefinitionShape(null, null, [this.prismBody(part, "structure")]),
         ident(b.id),
         IFC4.IfcBeamTypeEnum.BEAM,
+      ),
+    );
+  }
+
+  /**
+   * An open gutter: an IfcPipeSegment (GUTTER) in the storey, the U section from the shared gutter
+   * geometry extruded along its run, in the `drainage` colour.
+   */
+  private gutter(g: Gutter, parent: InstanceType<typeof IFC4.IfcLocalPlacement>) {
+    const part = gutterGeometry(gutterSpec(g)).solid;
+    return this.write(
+      new IFC4.IfcPipeSegment(
+        guid(g.id),
+        null,
+        label(g.name ?? g.id),
+        null,
+        null,
+        this.prismFrame(part, parent),
+        new IFC4.IfcProductDefinitionShape(null, null, [this.prismBody(part, "drainage")]),
+        ident(g.id),
+        IFC4.IfcPipeSegmentTypeEnum.GUTTER,
+      ),
+    );
+  }
+
+  /**
+   * A vertical downpipe: an IfcPipeSegment (RIGIDSEGMENT) in the storey, a hollow circle extruded up
+   * from its bottom, in the `drainage` colour.
+   */
+  private downpipe(d: Downpipe, parent: InstanceType<typeof IFC4.IfcLocalPlacement>) {
+    const g = downpipeGeometry(downpipeSpec(d));
+    const profile = new IFC4.IfcCircleHollowProfileDef(
+      IFC4.IfcProfileTypeEnum.AREA,
+      null,
+      null,
+      posLen(round9(g.outerRadius)),
+      posLen(round9(d.thickness)),
+    );
+    const solid = new IFC4.IfcExtrudedAreaSolid(profile, null, this.zAxis, posLen(round9(g.length)));
+    this.write(new IFC4.IfcStyledItem(solid, [this.surfaceStyle("drainage")], null));
+    const body = new IFC4.IfcShapeRepresentation(this.bodyCtx, label("Body"), label("SweptSolid"), [solid]);
+    return this.write(
+      new IFC4.IfcPipeSegment(
+        guid(d.id),
+        null,
+        label(d.name ?? d.id),
+        null,
+        null,
+        this.placement(parent, round9(d.at.x), round9(d.at.y), round9(d.bottom)),
+        new IFC4.IfcProductDefinitionShape(null, null, [body]),
+        ident(d.id),
+        IFC4.IfcPipeSegmentTypeEnum.RIGIDSEGMENT,
       ),
     );
   }
