@@ -12,6 +12,7 @@ import {
   FurnishingSchema,
   OpeningSchema,
   RailingSchema,
+  RecessSchema,
   RoofSchema,
   RoomSchema,
   SlabSchema,
@@ -58,6 +59,7 @@ export const STOREY_KINDS = {
     schema: OpeningSchema,
     kind: (opening: Opening) => (opening.kind === "roofWindow" ? "roof window" : opening.kind),
   },
+  recesses: { schema: RecessSchema, kind: () => "recess" },
   slabs: { schema: SlabSchema, kind: () => "slab" },
   rooms: { schema: RoomSchema, kind: () => "room" },
   stairs: {

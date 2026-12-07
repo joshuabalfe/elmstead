@@ -16,6 +16,7 @@ import type {
   Dormer,
   Furnishing,
   Railing,
+  Recess,
   Roof,
   RoofPlane,
   Room,
@@ -67,6 +68,7 @@ export type IdNode =
   | (OnStorey<"door", Door> & Placed)
   | (OnStorey<"window", Window> & Placed)
   | (OnStorey<"roof window", RoofWindow> & Placed)
+  | (OnStorey<"recess", Recess> & Placed)
   | (OnStorey<"slab", Slab> & Placed)
   | (OnStorey<"room", Room> & Placed)
   | (OnStorey<"stair", Stair> & Placed)

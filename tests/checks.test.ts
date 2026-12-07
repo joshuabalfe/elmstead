@@ -12,6 +12,7 @@ import {
   checkOpenings,
   checkOutlines,
   checkRailings,
+  checkRecesses,
   checkRoofWindows,
   checkRoofs,
   checkWalls,
@@ -29,6 +30,7 @@ import {
   wall as makeWall,
   window as makeWindow,
   type Dormer,
+  type Recess,
   type Reveal,
 } from "../src/backend/model/index.js";
 import { BuildingModelSchema, type BuildingModel } from "../src/shared/schema/schema.js";
@@ -757,6 +759,127 @@ describe("checkOpenings", () => {
       const o = makeWindow("window-ridge", w, mm(1400), { width: mm(1200), height: mm(1500), sillHeight: mm(0) });
       expect(checkOpenings(withOpenings(o))).toEqual([]);
     });
+  });
+});
+
+describe("checkRecesses", () => {
+  // A 4 m wall, 450 mm thick and 2400 mm high, with nothing else on the storey.
+  const w = makeWall("wall-gable", pt(mm(0), mm(0)), pt(mm(4000), mm(0)), { thickness: mm(450), height: mm(2400) });
+  const recess = (over: Partial<Recess> = {}): Recess => ({
+    id: "recess-a",
+    wallId: "wall-gable",
+    face: "left",
+    offsetAlongWall: mm(700),
+    width: mm(700),
+    depth: mm(200),
+    sillHeight: mm(0),
+    height: mm(2400),
+    ...over,
+  });
+  const withRecesses = (recesses: Recess[], ...openings: ReturnType<typeof makeWindow>[]): BuildingModel => {
+    const m = model();
+    m.storeys[0]!.walls = [w];
+    m.storeys[0]!.openings = openings;
+    m.storeys[0]!.recesses = recesses;
+    return m;
+  };
+
+  it("allows a recess that fits, and a storey with none", () => {
+    expect(checkRecesses(withRecesses([recess()]))).toEqual([]);
+    expect(checkRecesses(model())).toEqual([]);
+  });
+
+  it("reports a recess whose wall is not on its storey", () => {
+    expect(checkRecesses(withRecesses([recess({ wallId: "wall-missing" })]))).toEqual([
+      { level: "ERROR", id: "recess-a", message: "wallId wall-missing is not a wall on this storey" },
+    ]);
+  });
+
+  it("reports a recess whose wall is on another storey", () => {
+    const m = withRecesses([recess({ wallId: "wall-south" })]);
+    expect(checkRecesses(m).map((i) => i.message)).toEqual(["wallId wall-south is not a wall on this storey"]);
+  });
+
+  it("reports a recess past the wall end and one above the wall top", () => {
+    expect(checkRecesses(withRecesses([recess({ offsetAlongWall: mm(3500) })]))).toEqual([
+      { level: "ERROR", id: "recess-a", message: "recess is 200 mm past the wall end" },
+    ]);
+    expect(checkRecesses(withRecesses([recess({ sillHeight: mm(300) })]))).toEqual([
+      { level: "ERROR", id: "recess-a", message: "recess is 300 mm above the wall top" },
+    ]);
+  });
+
+  it("reports a recess above the low end of a gable's top edge", () => {
+    const gable = makeWall("wall-gable", pt(mm(0), mm(0)), pt(mm(4000), mm(0)), {
+      thickness: mm(450),
+      profile: [
+        { along: mm(0), up: mm(1200) },
+        { along: mm(2000), up: mm(2600) },
+        { along: mm(4000), up: mm(1200) },
+      ],
+    });
+    const m = withRecesses([recess({ offsetAlongWall: mm(100), width: mm(1200), height: mm(1400) })]);
+    m.storeys[0]!.walls = [gable];
+    expect(checkRecesses(m).map((i) => i.message)).toEqual(["recess is 130 mm above the wall top"]);
+  });
+
+  it("reports a recess as deep as its wall, but allows one a millimetre short", () => {
+    expect(checkRecesses(withRecesses([recess({ depth: mm(450) })])).map((i) => i.message)).toEqual([
+      "recess is as deep as its 450 mm wall (450 mm); a hole right through a wall is an opening",
+    ]);
+    expect(checkRecesses(withRecesses([recess({ depth: mm(449) })]))).toEqual([]);
+  });
+
+  it("reports two recesses in one face that cut the same volume, against the later one", () => {
+    const later = recess({ id: "recess-b", offsetAlongWall: mm(1000) });
+    expect(checkRecesses(withRecesses([recess(), later]))).toEqual([
+      { level: "ERROR", id: "recess-b", message: "recess overlaps recess-a" },
+    ]);
+  });
+
+  it("allows recesses that touch at an edge, are at different heights, or are in opposite faces", () => {
+    const beside = recess({ id: "recess-b", offsetAlongWall: mm(1400) });
+    expect(checkRecesses(withRecesses([recess(), beside]))).toEqual([]);
+    const above = recess({ id: "recess-b", sillHeight: mm(1200), height: mm(600) });
+    const low = recess({ height: mm(1200) });
+    expect(checkRecesses(withRecesses([low, above]))).toEqual([]);
+    const behind = recess({ id: "recess-b", face: "right" });
+    expect(checkRecesses(withRecesses([recess(), behind]))).toEqual([]);
+  });
+
+  it("reports a recess over a window, but allows one beside it", () => {
+    const window = makeWindow("window-a", w, mm(1000), { width: mm(1200), height: mm(1200), sillHeight: mm(900) });
+    expect(checkRecesses(withRecesses([recess({ offsetAlongWall: mm(1500) })], window))).toEqual([
+      { level: "ERROR", id: "recess-a", message: "recess overlaps window-a" },
+    ]);
+    expect(checkRecesses(withRecesses([recess({ offsetAlongWall: mm(2200) })], window))).toEqual([]);
+    expect(checkRecesses(withRecesses([recess({ offsetAlongWall: mm(1500), height: mm(900) })], window))).toEqual([]);
+  });
+
+  it("is part of checkModel", () => {
+    const m = withRecesses([recess({ depth: mm(450) })]);
+    expect(checkModel(m).map((i) => i.message)).toContain(
+      "recess is as deep as its 450 mm wall (450 mm); a hole right through a wall is an opening",
+    );
+  });
+});
+
+describe("checkIds with recesses", () => {
+  it("reports a recess that reuses a wall's id", () => {
+    const m = model();
+    m.storeys[0]!.recesses = [
+      {
+        id: "wall-south",
+        wallId: "wall-south",
+        face: "left",
+        offsetAlongWall: mm(0),
+        width: mm(500),
+        depth: mm(50),
+        sillHeight: mm(0),
+        height: mm(500),
+      },
+    ];
+    expect(checkIds(m)).toEqual([{ level: "ERROR", id: "wall-south", message: "id is used by a wall and a recess" }]);
   });
 });
 

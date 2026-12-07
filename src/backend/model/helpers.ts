@@ -15,6 +15,7 @@ import {
   type Point,
   type Polygon,
   type Railing,
+  type Recess,
   type Roof,
   type RoofPlane,
   type RoofWindow,
@@ -160,7 +161,53 @@ export function centredOn(w: Wall, at: Mm, width: Mm): Mm {
   return sub(mm(centreAlong), divRound(width, 2));
 }
 
+/**
+ * Distance along an axis-aligned wall from its start to plan coordinate `at`: an x for an east–west
+ * wall, a y for a north–south wall. `centredOn` is this for the middle of an opening; this is for an
+ * edge, such as where a recess begins. Handles walls drawn in either direction.
+ */
+export function alongWall(w: Wall, at: Mm): Mm {
+  const d = wallDirection(w);
+  const startCoord = d.y === 0 ? w.start.x : d.x === 0 ? w.start.y : undefined;
+  if (startCoord === undefined) throw new Error(`alongWall(${w.id}): wall is not axis-aligned`);
+  const along = (at - startCoord) * (d.y === 0 ? Math.sign(d.x) : Math.sign(d.y));
+  if (along < 0 || along > wallLength(w)) throw new Error(`alongWall(${w.id}, ${at}): point is beyond the wall`);
+  return mm(along);
+}
+
 type OpeningSize = Pick<Door, "width" | "height">;
+
+/**
+ * A blind recess, such as an alcove, in one face of an axis-aligned wall: `side` is the compass face
+ * it is cut into, the one `face()` takes, and `depth` how far it goes in. The sill defaults to the
+ * floor. Throws for a face the wall does not have, as `face()` does.
+ */
+export function recess(
+  id: string,
+  w: Wall,
+  side: Compass,
+  offsetAlongWall: Mm,
+  size: Pick<Recess, "width" | "depth" | "height"> & Partial<Pick<Recess, "sillHeight" | "name">>,
+): Recess {
+  const d = wallDirection(w);
+  if (!((d.y === 0 && d.x !== 0) || (d.x === 0 && d.y !== 0)))
+    throw new Error(`recess(${id}): wall ${w.id} is not axis-aligned, so it has no ${side} face`);
+  // The wall's left normal is (-d.y, d.x): a face is the left one if it points that way, the right one if the other.
+  const normal = { north: { x: 0, y: 1 }, south: { x: 0, y: -1 }, east: { x: 1, y: 0 }, west: { x: -1, y: 0 } }[side];
+  const towardsLeft = normal.x * -d.y + normal.y * d.x;
+  if (towardsLeft === 0) throw new Error(`recess(${id}): wall ${w.id} has no ${side} face`);
+  return {
+    id,
+    ...(size.name === undefined ? {} : { name: size.name }),
+    wallId: w.id,
+    face: towardsLeft > 0 ? "left" : "right",
+    offsetAlongWall,
+    width: size.width,
+    depth: size.depth,
+    sillHeight: size.sillHeight ?? mm(0),
+    height: size.height,
+  };
+}
 
 /** A door design (see `components` in the schema), for `door()`, optionally with a frame. */
 export const doorComponent = (

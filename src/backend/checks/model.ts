@@ -26,6 +26,7 @@ import { idNodes } from "../../shared/schema/ids.js";
 import { isRoofWindow, isWallOpening } from "../../shared/schema/openings.js";
 import type {
   BuildingModel,
+  Recess,
   WallOpening,
   Polygon,
   Stair,
@@ -359,6 +360,84 @@ export function checkOpenings(model: BuildingModel): Issue[] {
   return issues;
 }
 
+/**
+ * A recess must stand on a wall of its own storey, lie inside the wall's length and below its top
+ * edge, and stop short of the wall's far face: a hole right through is an opening. It may not cut
+ * the same volume as another recess in the same face, or as an opening, which goes through both.
+ */
+export function checkRecesses(model: BuildingModel): Issue[] {
+  const issues: Issue[] = [];
+  const tolerance = 1e-6; // mm; wall lengths are square roots of integer coordinates
+  const overlap = (a0: number, a1: number, b0: number, b1: number) => a0 < b1 - tolerance && b0 < a1 - tolerance;
+  for (const storey of model.storeys) {
+    const walls = new Map(storey.walls.map((w) => [w.id, w]));
+    const hosted: { recess: Recess; wall: Wall }[] = [];
+    for (const recess of storey.recesses ?? []) {
+      const wall = walls.get(recess.wallId);
+      if (!wall) {
+        issues.push({
+          level: "ERROR",
+          id: recess.id,
+          message: `wallId ${recess.wallId} is not a wall on this storey`,
+        });
+        continue;
+      }
+      const length = wallLength(wall);
+      if (length === 0) continue; // reported by checkWalls
+      hosted.push({ recess, wall });
+      const pastEnd = recess.offsetAlongWall + recess.width - length;
+      if (pastEnd > tolerance)
+        issues.push({
+          level: "ERROR",
+          id: recess.id,
+          message: `recess is ${Math.round(pastEnd)} mm past the wall end`,
+        });
+      const aboveTop =
+        recess.sillHeight +
+        recess.height -
+        wallTopMin(wall, recess.offsetAlongWall, recess.offsetAlongWall + recess.width);
+      if (aboveTop > tolerance)
+        issues.push({
+          level: "ERROR",
+          id: recess.id,
+          message: `recess is ${Math.round(aboveTop)} mm above the wall top`,
+        });
+      if (recess.depth >= wall.thickness)
+        issues.push({
+          level: "ERROR",
+          id: recess.id,
+          message: `recess is as deep as its ${wall.thickness} mm wall (${recess.depth} mm); a hole right through a wall is an opening`,
+        });
+    }
+    for (let j = 0; j < hosted.length; j++) {
+      const b = hosted[j]!.recess;
+      for (let i = 0; i < j; i++) {
+        const a = hosted[i]!.recess;
+        if (a.wallId !== b.wallId || a.face !== b.face) continue;
+        if (
+          overlap(a.offsetAlongWall, a.offsetAlongWall + a.width, b.offsetAlongWall, b.offsetAlongWall + b.width) &&
+          overlap(a.sillHeight, a.sillHeight + a.height, b.sillHeight, b.sillHeight + b.height)
+        )
+          issues.push({ level: "ERROR", id: b.id, message: `recess overlaps ${a.id}` });
+      }
+    }
+    for (const { recess, wall } of hosted)
+      for (const o of storey.openings.filter(isWallOpening)) {
+        if (o.wallId !== recess.wallId) continue;
+        // A splay is widest at a face, so the opening's reach is its widest extent at either face.
+        const reach = (["left", "right"] as const).map((face) => openingExtent(wall, o, face));
+        const from = Math.min(...reach.map(([f]) => f));
+        const to = Math.max(...reach.map(([, t]) => t));
+        if (
+          overlap(recess.offsetAlongWall, recess.offsetAlongWall + recess.width, from, to) &&
+          overlap(recess.sillHeight, recess.sillHeight + recess.height, o.sillHeight, o.sillHeight + o.height)
+        )
+          issues.push({ level: "ERROR", id: recess.id, message: `recess overlaps ${o.id}` });
+      }
+  }
+  return issues;
+}
+
 /** Every outline-bearing element on a storey: rooms, slabs, stair landings, stair winders and roof planes. */
 function outlined(storey: Storey): { id: string; outline: Polygon }[] {
   return [
@@ -610,6 +689,7 @@ export const checkModel = (model: BuildingModel): Issue[] => [
   ...checkRoofWindows(model),
   ...checkDormers(model),
   ...checkOpenings(model),
+  ...checkRecesses(model),
   ...checkOutlines(model),
   ...checkStairs(model),
 ];

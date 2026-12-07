@@ -2,20 +2,20 @@
 
 ## 1. Schema
 
-- [ ] 1.1 Add `RecessSchema` and the `recesses` storey collection (`src/shared/schema/schema.ts`, `kinds.ts`, `ids.ts`), with the `Recess` type. Verify with `tests/schema.test.ts` cases: a valid recess passes; a compass `face`, a zero `depth` and a recess in `openings` fail; a storey with no `recesses` passes.
-- [ ] 1.2 Run `npm run schema` and commit the regenerated `schema/building.schema.json`. Verify `npm run test:unit` has no schema-export drift.
+- [x] 1.1 Add `RecessSchema` and the `recesses` storey collection (`src/shared/schema/schema.ts`, `kinds.ts`, `ids.ts`), with the `Recess` type. Verify with `tests/schema.test.ts` cases: a valid recess passes; a compass `face`, a zero `depth` and a recess in `openings` fail; a storey with no `recesses` passes.
+- [x] 1.2 Run `npm run schema` and commit the regenerated `schema/building.schema.json`. Verify `npm run test:unit` has no schema-export drift.
 
 ## 2. Checks
 
-- [ ] 2.1 Add the host check: `wallId` names a wall on the same storey. Verify with a test for an unknown wall and a wall on another storey.
-- [ ] 2.2 Add the fit check, sharing the opening fit helper: within the wall's length, below its top edge over the recess's width (`wallTopMin`), `depth` less than `thickness`. Verify with tests for a recess past the end, above a gable's top edge, as deep as the wall, and one that fits.
-- [ ] 2.3 Add the overlap checks: same face and overlapping height, and recess against opening. Verify with tests for overlapping recesses, recesses on opposite faces, a recess over a window and one beside it.
-- [ ] 2.4 Add recesses to the id-uniqueness check. Verify with a test where a recess reuses a wall's id.
+- [x] 2.1 Add the host check: `wallId` names a wall on the same storey. Verify with a test for an unknown wall and a wall on another storey.
+- [x] 2.2 Add the fit check, sharing the opening fit helper: within the wall's length, below its top edge over the recess's width (`wallTopMin`), `depth` less than `thickness`. Verify with tests for a recess past the end, above a gable's top edge, as deep as the wall, and one that fits.
+- [x] 2.3 Add the overlap checks: same face and overlapping height, and recess against opening. Verify with tests for overlapping recesses, recesses on opposite faces, a recess over a window and one beside it.
+- [x] 2.4 Add recesses to the id-uniqueness check. Verify with a test where a recess reuses a wall's id.
 
 ## 3. Model authoring
 
-- [ ] 3.1 Add `recess()` to `src/backend/model/helpers.ts`: a compass face turned into left or right from the wall's direction, `centredOn` and `face()` positions accepted. Verify with tests for north and south faces on an east-running wall, a diagonal wall, a face the wall does not have, and a position derived from another wall's face.
-- [ ] 3.2 Let revisions `replace`, `addTo` and `remove` recesses (`src/backend/model/revise.ts`) through the registry. Verify with a revision test that adds and replaces a recess and rejects an invalid one.
+- [x] 3.1 Add `recess()` to `src/backend/model/helpers.ts`: a compass face turned into left or right from the wall's direction, `centredOn` and `face()` positions accepted. Verify with tests for north and south faces on an east-running wall, a diagonal wall, a face the wall does not have, and a position derived from another wall's face.
+- [x] 3.2 Let revisions `replace`, `addTo` and `remove` recesses (`src/backend/model/revise.ts`) through the registry. Verify with a revision test that adds and replaces a recess and rejects an invalid one.
 
 ## 4. IFC
 
