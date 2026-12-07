@@ -25,18 +25,21 @@
 
 ## 5. Plan, viewer and diff
 
-- [x] 5.1 Notch each recess the plan's cut height crosses out of its wall's drawn pieces, beside the existing `wallPieces`, and draw one the cut misses as a dashed outline (`src/shared/geometry/wall.ts`, `src/shared/render/plan.ts`). Verify with unit tests that a floor-to-ceiling recess's pieces have the footprint's area less the recess area, that a recess above the cut leaves the fill whole and is dashed, and that a wall without recesses draws as before.
+- [x] 5.1 Notch each recess the plan's cut height crosses out of its wall's drawn pieces, beside the existing `wallPieces`, and draw one the cut misses as a dashed outline (`src/shared/render/plan.ts`). Verify with render tests that a floor-to-ceiling recess's drawn wall has the plain wall's area less the recess area, that a recess above the cut leaves the fill whole and is dashed, and that a wall without recesses draws as before.
 - [x] 5.2 Give each recess an element group in the plan that carries its id. Verify with a plan test that the group exists and has no door or window symbols.
 - [x] 5.3 Mark a recess changed when its host wall is, and a wall changed when a recess on it is added, removed or changed (`src/shared/diff/index.ts`). Verify with the three diff scenarios.
 - [x] 5.4 Check the viewer shows the pocket in the wall and, in Diff mode, paints the host wall when a recess changes (a recess has no mesh of its own). Verify by driving the real viewer with the `inspect-the-rendered-output` recipe on a revision that adds a recess. Change the viewer only if this fails.
 
-## 6. Elmstead's ground floor
+## 6. Elmstead's end walls
 
-- [x] 6.1 Make `wall-end` `frontT` thick at the ground floor only, ending the front and rear walls' runs at its new inner face (`models/elmstead/ground/walls.ts`, with a named ground end thickness in `shared.ts` if needed). Verify with `npm run check models/elmstead`: no overlap, room outlines unchanged.
-- [x] 6.2 Add the two living-room alcoves as recesses 200 mm deep in `wall-end`'s inner face, derived from `livingBreast` and the thicknesses, in `models/elmstead/ground/recesses.ts`, and add them to the storey. Verify that `alcove-front` and `alcove-rear` still pass with `constraints.ts` untouched.
-- [x] 6.3 Make `wall-breast-living` and `wall-breast-bedroom` 150 mm thick, derived as `breastT` less the recess depth, keeping their ids and extent. Verify that the living room, bedroom and hallway outlines and all constraints are unchanged, and that the plan-versus-3D test for the ground floor passes.
+- [x] 6.1 Make `endT` the front wall's thickness in `models/elmstead/shared.ts`, so every storey's end wall is 450 mm and the front and rear walls' runs end at its inner face, and name the breast front (`breastFaceY`, 600 mm) and alcove back (`alcoveBackY`, 250 mm) faces the owner's room sizes fix. Verify with `npm run check models/elmstead`: no overlap, room outlines unchanged.
+- [x] 6.2 Add the two living-room alcoves as recesses 200 mm deep in `wall-end`'s inner face, derived from `livingBreast` and `alcoveDepth`, in `models/elmstead/ground/recesses.ts`, and add them to the storey. Verify that `alcove-front` and `alcove-rear` still pass with `constraints.ts` untouched.
+- [x] 6.3 Make every breast (ground living and bedroom, first-floor dining and bedroom, basement) `breastProjection` (150 mm) thick, keeping their ids and extent. Verify that the living room, bedroom and hallway outlines and all constraints are unchanged, and that the plan-versus-3D test for the ground floor passes.
 - [x] 6.4 Update Elmstead's pinned tests for the end wall's thickness, the breasts and the new element count, saying why in the commit. Verify with `npm test`.
 - [x] 6.5 Render and look: `npm run all models/elmstead`, then the ground plan PNG with `--ids`, and a 3D close-up (`camera=`) of the living room's end wall, and the first-floor plan to confirm the step in the inner face. Verify the alcoves read as pockets in a 450 mm wall, with the breast between them.
+
+- [x] 6.6 Add the dining room's two alcoves on the first floor, above the living room's (`models/elmstead/first/recesses.ts`). Verify the dining room is still 4200 × 4550 and every room the owner measured is unchanged, with `npm run all models/elmstead` and a comparison of room outlines against the model before.
+- [x] 6.7 Look at the rooms that did move: the first-floor bedroom (3565 → 3365 deep) and the attic's four rooms touching the end wall. Verify with the plans, and update the bedroom's pinned measurement in `tests/elmstead.test.ts`, saying why.
 
 ## 7. Docs and finish
 

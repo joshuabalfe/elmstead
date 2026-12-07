@@ -242,7 +242,10 @@ describe("Elmstead's floor structure", () => {
     const xs = bedroom.dimensionOutline.map((p) => p.x);
     const ys = bedroom.dimensionOutline.map((p) => p.y);
     expect(Math.max(...xs) - Math.min(...xs)).toBe(mm(3850));
-    expect(Math.max(...ys) - Math.min(...ys)).toBe(mm(3565));
+    // From the end wall's inside face to the ensuite's right wall. It was 3565 while the end wall was 250 mm; now
+    // the wall is as thick as the front wall (450 mm) and there is no alcove or breast on this stretch of it,
+    // so the room is 200 mm shallower.
+    expect(Math.max(...ys) - Math.min(...ys)).toBe(mm(3365));
   });
 
   it("gives the ground-floor bedroom window the owner's size and twelve panes", () => {
@@ -428,6 +431,100 @@ describe("Elmstead's floor structure", () => {
       ).toBe(true);
       expect(contains(stairwellOutline, at), `${room.id}'s centroid is inside the stairwell`).toBe(false);
     }
+  });
+});
+
+describe("Elmstead's end walls", () => {
+  const storey = (id: string) => elmstead.storeys.find((s) => s.id === id)!;
+  const ground = storey("storey-ground");
+  const end = ground.walls.find((w) => w.id === "wall-end")!;
+  const front = ground.walls.find((w) => w.id === "wall-front")!;
+  const outlineOf = (s: Storey, id: string) => s.rooms.find((r) => r.id === id)!.outline;
+
+  it("are as thick as the front wall on every storey that has one", () => {
+    for (const [storeyId, wallId] of [
+      ["storey-basement", "wall-end-basement"],
+      ["storey-ground", "wall-end"],
+      ["storey-first-floor", "wall-end-first"],
+      ["storey-attic", "wall-end-attic"],
+    ] as const)
+      expect(storey(storeyId).walls.find((w) => w.id === wallId)!.thickness, wallId).toBe(front.thickness);
+  });
+
+  it("have recesses only for the living room's alcoves and the dining room's above them", () => {
+    for (const s of elmstead.storeys) {
+      const expected = {
+        "storey-ground": ["recess-alcove-front", "recess-alcove-rear"],
+        "storey-first-floor": ["recess-alcove-front-first", "recess-alcove-rear-first"],
+      }[s.id as string];
+      expect(
+        (s.recesses ?? []).map((r) => r.id),
+        s.id,
+      ).toEqual(expected ?? []);
+    }
+  });
+
+  it("cut each alcove 700 mm wide, floor to ceiling, back to 250 mm from the outside", () => {
+    for (const [s, wallId] of [
+      [ground, "wall-end"],
+      [storey("storey-first-floor"), "wall-end-first"],
+    ] as const) {
+      const wall = s.walls.find((w) => w.id === wallId)!;
+      for (const alcove of s.recesses!) {
+        expect(alcove, alcove.id).toMatchObject({
+          wallId,
+          face: "left",
+          width: 700,
+          sillHeight: 0,
+          height: wallHeight(wall),
+        });
+        expect(wall.thickness - alcove.depth, alcove.id).toBe(250);
+      }
+    }
+  });
+
+  it("put each pair of alcoves either side of the breast above and below, beside the front wall and the partition", () => {
+    for (const [s, breastId] of [
+      [ground, "wall-breast-living"],
+      [storey("storey-first-floor"), "wall-breast-dining-first"],
+    ] as const) {
+      const [frontAlcove, rearAlcove] = s.recesses!;
+      const breast = s.walls.find((w) => w.id === breastId)!;
+      // The end wall runs east from x = 0, so offsets along it are plan x.
+      expect(frontAlcove!.offsetAlongWall, breastId).toBe(face(front, "east"));
+      expect(frontAlcove!.offsetAlongWall + frontAlcove!.width, breastId).toBe(breast.start.x);
+      expect(rearAlcove!.offsetAlongWall, breastId).toBe(breast.end.x);
+    }
+  });
+
+  it("stand each chimney breast out to 600 mm from the outside, wherever it is", () => {
+    for (const [storeyId, wallId] of [
+      ["storey-basement", "wall-breast-right-basement"],
+      ["storey-ground", "wall-breast-living"],
+      ["storey-ground", "wall-breast-bedroom"],
+      ["storey-first-floor", "wall-breast-dining-first"],
+      ["storey-first-floor", "wall-breast-bedroom-first"],
+    ] as const) {
+      const breast = storey(storeyId).walls.find((w) => w.id === wallId)!;
+      expect(breast.thickness + end.thickness, wallId).toBe(600);
+    }
+  });
+
+  it("leave every room the owner measured where it was", () => {
+    // The living room is 4.2 × 5.8 m from the breast's front face (600 mm from the outside) to the hall wall.
+    const living = outlineOf(ground, "room-living");
+    const [xs, ys] = [living.map((p) => p.x), living.map((p) => p.y)];
+    expect(Math.max(...xs) - Math.min(...xs)).toBe(4200);
+    expect(Math.min(...ys)).toBe(600);
+    expect(Math.max(...ys) - Math.min(...ys)).toBe(5800);
+    // The dining room is 4.55 m from the kitchen wall to the same breast face.
+    const dining = outlineOf(storey("storey-first-floor"), "room-dining-first").map((p) => p.y);
+    expect(Math.min(...dining)).toBe(600);
+    expect(Math.max(...dining) - Math.min(...dining)).toBe(4550);
+  });
+
+  it("pass the model checks", () => {
+    expect(checkModel(elmstead)).toEqual([]);
   });
 });
 

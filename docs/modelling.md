@@ -248,10 +248,11 @@ recess("recess-alcove-front", end, "north", alongWall(end, frontIn), {
 - Recess edges are not constraint points yet. Constrain the wall or the elements that bound it
   instead, such as the breast beside an alcove.
 
-Elmstead's ground-floor end wall is an example: it is as thick as the front wall, 450 mm, and the
-living room's two alcoves are 200 mm recesses in its inner face, either side of the chimney breast.
-The alcove depth is derived, not measured: it is the depth that keeps the room where the owner's
-measurements put it.
+Elmstead's end walls are an example: on every storey the end wall is as thick as the front wall, 450 mm,
+and the living room's two alcoves, with the dining room's above them, are 200 mm recesses in its inner
+face, either side of the chimney breast. The chimney breasts are 150 mm walls standing out from that
+face. The alcove depth is derived, not measured: with the breast's front face, it is what keeps the
+rooms where the owner's measurements put them (`models/elmstead/shared.ts`).
 
 ### Components
 

@@ -2,7 +2,7 @@
 
 ## Why
 
-Elmstead's ground-floor gable (end) wall is modelled 250 mm thick, where the front wall is 450 mm,
+Elmstead's gable (end) wall is modelled 250 mm thick on every storey, where the front wall is 450 mm,
 because the owner's alcoves either side of the living room's chimney breast have to be somewhere:
 the wall was made thin and a 350 mm breast wall stands in front of it, so the thin stretches read as
 alcoves. The wall is therefore wrong in the IFC (its thickness, its volume, its type), and every
@@ -54,11 +54,14 @@ No existing type can say "a full-thickness wall with a pocket cut into one face"
   can only paint meshes, shows the wall.
 - Constraints: recess edges are not constraint points yet; naming a recess is an error.
 - Add a `recess()` model helper that centres on a face position the way `centredOn` does for openings, and takes a compass face for an axis-aligned wall, as `face()` does.
-- First use, in Elmstead's ground floor (a model change, applied after the schema change):
-  `wall-end` takes the front wall's thickness, 450 mm, and the living room's two 700 mm alcoves are
-  recesses 200 mm deep in its inner face, back to where the thin wall's face is now. The 350 mm
-  breast walls become 150 mm walls, the part of the breast that projects past the new inner face, so
-  every room outline, constraint and floor area stays exactly where it is.
+- First use, in Elmstead (a model change, applied after the schema change): every storey's end wall
+  takes the front wall's thickness, 450 mm, and the owner's two 700 mm alcoves either side of the
+  living room's chimney breast, and the dining room's above it, are recesses 200 mm deep in its
+  inner face. The chimney breasts and the thickened wall along the bedrooms become 150 mm walls, the
+  part that projects past the new inner face, so the breasts' front faces stay 600 mm from the
+  outside and every owner-measured room, constraint and floor area stays exactly where it is. Rooms
+  that met a stretch of end wall with no breast and no alcove (the first-floor bedroom, the attic
+  rooms) are that much smaller.
 - Regenerate the schema export and update docs and tests. Models without recesses stay
   byte-identical.
 
@@ -67,8 +70,7 @@ Out of scope:
 - recesses through a wall's thickness (an opening), curved or splayed recesses, or recesses on a
   wall's top edge or floor;
 - a recess hosting a window or a door (a window set in an alcove);
-- the first-floor, basement and attic end walls and their breasts. Only the ground floor's end wall
-  is wrong today, so those stay as they are until the owner says otherwise;
+- recesses anywhere but the living room and the dining room above it;
 - recess edges as constraint points;
 - a wall's `type` (external or internal).
 
@@ -95,7 +97,6 @@ None: a recess is part of the existing wall, check, IFC, plan and diff behaviour
 - `src/shared/geometry/` (a recess's plan footprint and the wall's cut-through outline).
 - `src/backend/checks/`, `src/backend/model/helpers.ts`, `src/backend/ifc/writer.ts` and
   `roundtrip.ts`, `src/shared/render/plan.ts`, `src/shared/diff/index.ts`.
-- `models/elmstead/ground/` (`walls.ts`, `recesses.ts`, `index.ts`) and `models/elmstead/shared.ts`
-  if a ground-only end thickness is named there.
+- `models/elmstead/` (`shared.ts`, and each storey's `walls.ts`; new `ground/recesses.ts` and `first/recesses.ts`).
 - `docs/modelling.md`, `docs/ifc.md`, `docs/rendering.md`.
 - Tests: new recess tests, and Elmstead's pinned snapshot and wall-thickness expectations.

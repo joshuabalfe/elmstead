@@ -28,7 +28,7 @@ alcoves are the stretches of thin wall either side of `wall-breast-living`. The 
 **Non-Goals:**
 
 - A general boolean or void system. Recesses are rectangular, vertical and cut into one face.
-- Changing any storey but the ground floor, or any constraint.
+- Changing any constraint.
 
 ## Decisions
 
@@ -47,9 +47,10 @@ alcoves are the stretches of thin wall either side of `wall-breast-living`. The 
 **`face` is `"left"` or `"right"`, looking from the wall's start to its end.** The same convention as
 a door's swing `side`, a window's `reveal.face` and `faceOffsets`. A face name in compass terms
 (`"north"`) is what `face()` takes, but a recess belongs to the wall, which can run at any angle, so
-the wall's own left and right are the unambiguous choice. **`face` is `"left"` or `"right"` takes a compass face,
-as `face()` does, and works out left or right for the author. Like `face()`, it throws for a
-diagonal wall and for a face the wall does not have.
+the wall's own left and right are the unambiguous choice. The `recess()` helper takes a compass side, as
+`face()` does, and works out left or right for the author. Like `face()`, it throws for a diagonal wall
+and for a face the wall does not have. One shared function (`compassSide`) makes that decision for the
+helper and the constraint resolver.
 
 **Depth is strictly less than the thickness; a hole through a wall is an opening.** This keeps two
 kinds of void with different meanings (blind and through) apart, and means a wall always has a body
@@ -80,40 +81,43 @@ polygon: the wall's far face and the step down each recess, walked in order alon
 on the same face do not overlap (checked), so the pieces do not cross. A recess on the other face
 steps the other edge.
 
-**Elmstead's numbers.**
+**Elmstead's numbers.** Defined once in `shared.ts`, so every storey agrees.
 
-- `wall-end` thickness is `frontT` (450 mm) at the ground floor only, so "the same as the front wall"
-  is a name, not a copy. Its outer face stays on the building's edge (`justification` is still
-  `left`), so only its inner face (`endIn`) moves, from 250 to 450 mm.
-- The front and rear walls' runs end at the end wall's inner face, so on the ground floor they are
-  built with that end at 450 mm and not the shared `endInY` (250 mm). Overlapping the end wall by
-  200 mm would double-count the corner.
-- Each living-room alcove is a recess in `wall-end`'s inner face, `endGroundT − endT` (200 mm) deep, so
-  its back face is exactly where the thin wall's face is now. Its width and position come from the
-  breast walls' ends (`livingBreast`), so the 0.7 m derives from the owner's number once.
-- The breast walls keep their ids and their plan extent and take a thickness of
-  `breastT − (endGroundT − endT)` = 150 mm: the part of the breast that projects beyond the new inner
-  face. Their front faces stay 600 mm from the outer face, so the room outlines, which derive from
-  `face(breast…)`, do not move, and `alcove-front` and `alcove-rear` keep measuring what they did.
-  Nothing in `constraints.ts` changes.
-- The bedroom's breast wall is likewise 150 mm, along its whole width: it has no alcoves.
-- `breastT` stays 350 mm for the basement and first floor, which are not touched.
+- `endT`, the end wall's thickness on every storey, is `frontT` (450 mm), so "the same as the front
+  wall" is a name, not a copy. The outer face stays on the building's edge (`justification` is still
+  `left`), so only the inner face (`endIn`) moves, from 250 to 450 mm. The front and rear walls' runs
+  end at that face, so they follow.
+- Two faces on the end wall's inside are fixed by the owner's room sizes, which are measured from them,
+  so they do not move: a breast's front face is `breastFaceY` (600 mm) in from the outside, and an
+  alcove's back is `alcoveBackY` (250 mm) in.
+- A breast's thickness is `breastProjection` = `breastFaceY − endT` = 150 mm: what stands proud of the
+  new face. Breasts keep their ids and plan extent on every storey (basement, ground, first), so the room
+  outlines, which derive from `face(breast…)`, do not move, and `alcove-front` and `alcove-rear` keep
+  measuring what they did. Nothing in `constraints.ts` changes.
+- An alcove is a recess `alcoveDepth` = `endT − alcoveBackY` = 200 mm deep. The living room's two are
+  from the front wall to the breast and from the breast to the living/bedroom partition; the dining room
+  above has the same two at the same x. Widths and positions come from the breast walls' ends
+  (`livingBreast`), so the 0.7 m derives from the owner's number once.
+- The bedrooms have no alcoves: their breasts run their whole width on the ground floor and basement. On
+  the first floor the bedroom's breast covers only part of it, so the rest of its end-wall face moves in
+  200 mm (the room is 3365 mm deep there, not 3565). The attic's rooms derive from the first floor's inner
+  face and move the same way.
 
 ## Risks / Trade-offs
 
 - [A recess's fit rules duplicate an opening's] → share the fit helper the opening check uses
   (offsets in range, top edge via `wallTopMin`) and test both through it.
 - [Elmstead's tests pin walls and thicknesses] → update the expectations deliberately and say why in
-  the commit, as the edit skill asks; the plan-versus-3D comparison for the ground floor must still
-  pass without change to its room outlines.
+  the commit, as the edit skill asks; the plan-versus-3D comparison must still pass.
 - [The 200 mm recess depth is derived, not measured] → the owner gave the alcove widths, not their
-  depth: it is the thin wall's face today, which the earlier model traced. Say so in a comment, and
+  depth: it is where the thin wall's face was, which the earlier model traced. Say so in a comment, and
   do not add a constraint for it until the owner measures it.
 - [Upper storeys' end walls are 250 mm over a 450 mm wall below] → the outer faces stay flush and only
   the inner faces step, a normal masonry step. The slabs are drawn from the footprint and not from
   wall faces, so they do not move; confirm by rendering the first floor and a 3D view.
-- [Plan outline of a wall with a recess is hand-built geometry] → test it against the area of
-  `wallSegmentFootprint` less the recess areas.
+- [Plan outline of a wall with a recess is hand-built geometry] → test that the drawn wall loses exactly
+  the recess's plan area against the same wall without it, including a recess flush with a stretch's
+  edge, two in one stretch, and a stretch beside a splayed reveal.
 
 ## Migration Plan
 
