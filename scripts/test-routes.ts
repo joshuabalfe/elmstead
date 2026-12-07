@@ -42,30 +42,138 @@ export async function resolveRelated(
   return found;
 }
 
-const SPECIFIERS = [
-  /\b(?:import|export)\b[^;'"]*?\bfrom\s*["'][^"']+["']/g,
-  /\bimport\s*["'][^"']+["']/g,
-  /\b(?:import|require)\s*\(\s*["'][^"']+["']\s*\)/g,
-];
 const IMPORT_SPECIFIER = /(?:\bfrom\s*|\bimport\s*\(?\s*)["'](\.[^"']*)["']/g;
-const STRING_LITERAL = /(["'`])((?:\\.|(?!\1)[^\\\n])*)\1/g;
 const PATH_LIKE = /^[\w.@~-]+(?:\/[\w.@~-]+)+$/;
+/** After one of these a `/` starts a regular expression; after anything else it divides. */
+const REGEX_AFTER = new Set([
+  "",
+  "(",
+  ",",
+  "=",
+  ":",
+  "[",
+  "!",
+  "&",
+  "|",
+  "?",
+  "{",
+  "}",
+  ";",
+  "+",
+  "-",
+  "*",
+  "%",
+  "<",
+  ">",
+  "~",
+  "^",
+]);
+const REGEX_AFTER_WORD = new Set([
+  "return",
+  "typeof",
+  "case",
+  "in",
+  "of",
+  "void",
+  "delete",
+  "throw",
+  "else",
+  "do",
+  "yield",
+  "await",
+]);
+
+/** The end of a quoted string or template starting at `start` (the quote), and its text. */
+function readString(src: string, start: number): { end: number; text: string; dynamic: boolean } {
+  const quote = src[start];
+  let text = "";
+  let dynamic = false;
+  let i = start + 1;
+  while (i < src.length && src[i] !== quote) {
+    if (src[i] === "\\") {
+      text += src.slice(i, i + 2);
+      i += 2;
+    } else if (quote === "`" && src[i] === "$" && src[i + 1] === "{") {
+      dynamic = true;
+      for (let depth = 1, j = i + 2; ; j++) {
+        if (src[j] === "{") depth++;
+        else if (src[j] === "}" && --depth === 0) {
+          i = j + 1;
+          break;
+        }
+        if (j >= src.length) return { end: src.length, text, dynamic };
+      }
+    } else if (quote !== "`" && src[i] === "\n") {
+      break;
+    } else {
+      text += src[i];
+      i++;
+    }
+  }
+  return { end: i + 1, text, dynamic };
+}
+
+/** The end of a regular expression literal starting at `start` (the slash), flags included. */
+function readRegex(src: string, start: number): number {
+  let inClass = false;
+  let i = start + 1;
+  for (; i < src.length && src[i] !== "\n"; i++) {
+    if (src[i] === "\\") i++;
+    else if (src[i] === "[") inClass = true;
+    else if (src[i] === "]") inClass = false;
+    else if (src[i] === "/" && !inClass) break;
+  }
+  i++;
+  while (/[a-z]/.test(src[i] ?? "")) i++;
+  return i;
+}
 
 /**
  * The repo paths a source file names as strings: literals of two or more segments, with a leading
- * `./` and a trailing `/` removed. Comments, import and export specifiers, `import()` and
- * `require()` are removed first: an import is the import graph's business, and counting it would
- * make every test name `src/shared`. A template literal with `${}` is skipped.
+ * `./` and a trailing `/` removed. A scanner, not a regular expression, so a quote inside a regex
+ * literal or a `//` inside a string cannot hide the literal after it: a missed path selects fewer
+ * tests than it should. Comments, import and export specifiers, `import()` and `require()` are not
+ * paths: an import is the import graph's business, and counting it would make every test name
+ * `src/shared`. A template literal with `${}` is skipped.
  */
 export function stringPaths(source: string): string[] {
-  let code = source.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/(^|\s)\/\/.*$/gm, "$1");
-  for (const pattern of SPECIFIERS) code = code.replace(pattern, " ");
   const found = new Set<string>();
-  for (const match of code.matchAll(STRING_LITERAL)) {
-    const text = match[2] ?? "";
-    if (match[1] === "`" && text.includes("${")) continue;
-    const path = text.replace(/^\.\//, "").replace(/\/+$/, "");
-    if (PATH_LIKE.test(path)) found.add(path);
+  let prev = "";
+  let beforePrev = "";
+  const token = (value: string): void => {
+    beforePrev = prev;
+    prev = value;
+  };
+  for (let i = 0; i < source.length;) {
+    const char = source[i] ?? "";
+    const next = source[i + 1];
+    if (char === "/" && next === "/") {
+      while (i < source.length && source[i] !== "\n") i++;
+    } else if (char === "/" && next === "*") {
+      const close = source.indexOf("*/", i + 2);
+      i = close < 0 ? source.length : close + 2;
+    } else if (char === '"' || char === "'" || char === "`") {
+      const { end, text, dynamic } = readString(source, i);
+      const isImport =
+        prev === "from" || prev === "import" || (prev === "(" && (beforePrev === "import" || beforePrev === "require"));
+      const path = text.replace(/^\.\//, "").replace(/\/+$/, "");
+      if (!dynamic && !isImport && PATH_LIKE.test(path)) found.add(path);
+      token("string");
+      i = end;
+    } else if (char === "/" && (REGEX_AFTER.has(prev) || REGEX_AFTER_WORD.has(prev))) {
+      i = readRegex(source, i);
+      token("regex");
+    } else if (/\s/.test(char)) {
+      i++;
+    } else if (/[\w$]/.test(char)) {
+      let end = i;
+      while (/[\w$]/.test(source[end] ?? "")) end++;
+      token(source.slice(i, end));
+      i = end;
+    } else {
+      token(char);
+      i++;
+    }
   }
   return [...found];
 }

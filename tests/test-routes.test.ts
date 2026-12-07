@@ -48,6 +48,38 @@ describe("stringPaths", () => {
     expect(stringPaths(source)).toEqual([]);
   });
 
+  // A scanner that loses a literal selects fewer tests than it should, the unsafe direction.
+  it("keeps a path that follows ` // ` inside a string on the same line", () => {
+    expect(stringPaths(`const u = "see // models/in/string"; const v = "models/kept/here";`)).toEqual([
+      "models/kept/here",
+    ]);
+  });
+
+  it("keeps a path that follows a regex literal containing quotes, as ifc.test.ts and others have", () => {
+    expect(stringPaths(`const r = /["']/; const g = "models/after/regex";`)).toEqual(["models/after/regex"]);
+    expect(stringPaths(`if (/Executable doesn't exist/i.test(e)) load("models/after/apostrophe");`)).toEqual([
+      "models/after/apostrophe",
+    ]);
+  });
+
+  it("does not read a division as a regex", () => {
+    expect(stringPaths(`const half = (a + b) / 2; const p = "models/after/division"; const q = n / "x";`)).toEqual([
+      "models/after/division",
+    ]);
+  });
+
+  it("reads paths on either side of a multi-line template literal", () => {
+    const tick = "`";
+    const source = `const a = "models/before/it"; const t = ${tick}\n  models/inside/it\n${tick}; const b = "models/after/it";`;
+    expect(stringPaths(source).sort()).toEqual(["models/after/it", "models/before/it"]);
+  });
+
+  it("counts a property or variable named from, but not an import", () => {
+    expect(
+      stringPaths(`const o = { from: "models/a/b" }; const from = "models/c/d"; load("models/e/f");`).sort(),
+    ).toEqual(["models/a/b", "models/c/d", "models/e/f"]);
+  });
+
   it("removes a leading ./ and a trailing /", () => {
     expect(stringPaths(`const a = "./models/elmstead/"; const b = "tests/fixtures/revised/";`).sort()).toEqual([
       "models/elmstead",

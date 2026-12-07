@@ -7,7 +7,7 @@ import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { GROUPS } from "../vitest.config.js";
 import { parseNameStatus, plan, realDeps, run, type Deps } from "../scripts/test-changed.js";
 
@@ -15,7 +15,10 @@ const dirs: string[] = [];
 afterEach(() => {
   for (const dir of dirs.splice(0).filter((path) => path !== template)) rmSync(dir, { recursive: true, force: true });
 });
-afterAll(() => rmSync(template, { recursive: true, force: true }));
+afterAll(() => {
+  vi.unstubAllEnvs();
+  rmSync(template, { recursive: true, force: true });
+});
 
 const heavy = Object.keys(GROUPS);
 const browser = heavy.filter((name) => name.startsWith("browser-"));
@@ -23,6 +26,10 @@ const browser = heavy.filter((name) => name.startsWith("browser-"));
 /** The base repository, built once: copying it is much cheaper than running git eight times a test. */
 let template: string;
 beforeAll(() => {
+  // The developer's own git config must not reach these repositories: a global `commit.gpgsign` would
+  // wait on a passphrase prompt, and a global ignore file or hooks path would change what is listed.
+  vi.stubEnv("GIT_CONFIG_GLOBAL", "/dev/null");
+  vi.stubEnv("GIT_CONFIG_SYSTEM", "/dev/null");
   template = mkdtempSync(join(tmpdir(), "elmstead-test-changed-template-"));
   dirs.push(template);
   const git = (...args: string[]) => execFileSync("git", ["-C", template, ...args], { encoding: "utf8" });
