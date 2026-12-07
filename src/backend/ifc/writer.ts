@@ -48,6 +48,7 @@ import type {
   FurnishingKind,
   WallOpening,
   Railing,
+  Recess,
   Roof,
   RoofPlane,
   RoofWindow,
@@ -404,6 +405,11 @@ class Writer {
       const filling = this.opening(o, host.wall, host.placement, host.entity, s.rooms);
       if (filling) contained.push(filling);
     }
+    for (const r of s.recesses ?? []) {
+      const host = written.get(r.wallId);
+      if (!host) throw new Error(`${r.id}: wallId "${r.wallId}" is not a wall on ${s.id}`);
+      this.recess(r, host.wall, host.placement, host.entity);
+    }
     for (const slab of s.slabs) contained.push(this.slab(slab, placement));
     for (const stair of s.stairs ?? []) {
       const to = elevations.get(stair.toStoreyId);
@@ -545,6 +551,40 @@ class Writer {
     }
     this.write(new IFC4.IfcRelFillsElement(guid(`${o.id}#fills`), null, null, null, opening, filling));
     return filling;
+  }
+
+  /**
+   * A recess is a blind void: an IfcOpeningElement RECESS that voids the wall and has no filling. Its
+   * box runs along the wall from `offsetAlongWall` for `width`, from the host face inward by `depth`,
+   * and a little past the face so the cut is clean, up from `sillHeight` for `height`. It carries
+   * the recess's id as its Tag, as a doorway's opening does, but a viewer builds no mesh for an
+   * unfilled opening, so the id is only in the file.
+   */
+  private recess(
+    r: Recess,
+    w: Wall,
+    wallPlacement: InstanceType<typeof IFC4.IfcLocalPlacement>,
+    wallEntity: InstanceType<typeof IFC4.IfcElement>,
+  ): void {
+    const { left, right } = faceOffsets(w);
+    const [from, to] =
+      r.face === "left" ? [left - r.depth, left + OPENING_CLEARANCE] : [right - OPENING_CLEARANCE, right + r.depth];
+    const placement = this.placement(wallPlacement, r.offsetAlongWall, 0, r.sillHeight);
+    const body = this.body(this.rectangle(r.width / 2, (from + to) / 2, r.width, to - from), r.height);
+    const opening = this.write(
+      new IFC4.IfcOpeningElement(
+        guid(r.id),
+        null,
+        label(r.name ?? r.id),
+        null,
+        null,
+        placement,
+        new IFC4.IfcProductDefinitionShape(null, null, [body]),
+        ident(r.id),
+        IFC4.IfcOpeningElementTypeEnum.RECESS,
+      ),
+    );
+    this.write(new IFC4.IfcRelVoidsElement(guid(`${r.id}#voids`), null, null, null, wallEntity, opening));
   }
 
   /**

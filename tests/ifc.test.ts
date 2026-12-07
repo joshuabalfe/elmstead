@@ -9,6 +9,7 @@ import elmstead from "../models/elmstead/index.js";
 import twoStorey from "./fixtures/two-storey/index.js";
 import winderStair from "./fixtures/winder-stair/index.js";
 import { m, mm, pt, railing, wall as makeWall } from "../src/backend/model/index.js";
+import { checkModel } from "../src/backend/checks/model.js";
 import { ifcGuid } from "../src/backend/ifc/guid.js";
 import { STYLES } from "../src/shared/ifc/styles.js";
 import { railingGeometry } from "../src/shared/geometry/railing.js";
@@ -18,6 +19,7 @@ import { ifcGeometry, roundTripChecks } from "../src/backend/ifc/roundtrip.js";
 import { validateIfc } from "../src/backend/ifc/validate.js";
 import { writeIfc } from "../src/backend/ifc/writer.js";
 import { BuildingModelSchema, type BuildingModel } from "../src/shared/schema/schema.js";
+import { recessedCottage } from "./support/recess.js";
 import { splayedCottage } from "./support/reveal.js";
 import { dormerCottage, roofedCottage, roofWindowCottage } from "./support/roof.js";
 
@@ -1023,6 +1025,68 @@ describe("dormers in IFC", () => {
   });
 });
 
+describe("recesses in IFC", () => {
+  const recessed = recessedCottage;
+  const wallVolume = async (m2: BuildingModel) =>
+    (await ifcGeometry(await writeIfc(m2, { fileName: "t.ifc" }))).get("wall-south")!.volume;
+
+  it("is a valid model", () => {
+    expect(checkModel(recessed())).toEqual([]);
+  });
+
+  it("is an IfcOpeningElement RECESS voiding the wall, with nothing filling it", async () => {
+    const ifc = await text(recessed());
+    const line = (re: RegExp) => [...ifc.matchAll(re)].map((x) => x[0]);
+    const recesses = line(/^#\d+=IFCOPENINGELEMENT\([^\n]*'recess-alcove'[^\n]*\.RECESS\.\);$/gm);
+    expect(recesses).toHaveLength(1);
+    const id = /^#(\d+)=/.exec(recesses[0]!)![1]!;
+    const voids = line(new RegExp(`^#\\d+=IFCRELVOIDSELEMENT\\([^\\n]*,#\\d+,#${id}\\);$`, "gm"));
+    expect(voids).toHaveLength(1);
+    expect(ifc).not.toMatch(new RegExp(`IFCRELFILLSELEMENT\\([^\\n]*#${id}[,)]`));
+    expect(ifc.match(/IFCWALL\('[^']+',\$,'wall-south'/g)).toHaveLength(1);
+  });
+
+  it("cuts the pocket from the wall and leaves the rest, as the round-trip expects", async () => {
+    const m2 = recessed();
+    const ifc = await writeIfc(m2, { fileName: "t.ifc" });
+    expect(await roundTripChecks(m2, ifc)).toEqual([]);
+    // 8 × 0.2 × 2.4 = 3.84 m³, less the door (0.378) and two windows (0.288 each) already in it, and the
+    // 0.7 × 0.1 × 2.0 m pocket: the wall is blind-cut, not cut through.
+    const south = (await ifcGeometry(ifc)).get("wall-south")!;
+    expect(south.volume / 1e9).toBeCloseTo(3.84 - 0.378 - 2 * 0.288 - 0.7 * 0.1 * 2, 6);
+  });
+
+  it("cuts only as deep as asked", async () => {
+    const shallow = await wallVolume(recessed({ depth: 50 }));
+    const deep = await wallVolume(recessed({ depth: 150 }));
+    expect((shallow - deep) / 1e9).toBeCloseTo(0.7 * 0.1 * 2, 6);
+  });
+
+  it("reports the wall when the IFC has no void for the model's recess", async () => {
+    const plain = await writeIfc(model, { fileName: "t.ifc" });
+    const issues = await roundTripChecks(recessed(), plain);
+    expect(issues.map((i) => i.id)).toEqual(["wall-south"]);
+    expect(issues[0]!.message).toMatch(/wall \(after opening and recess cuts\) volume/);
+  });
+
+  it("keeps the recess's GlobalId when it changes size, and gives different recesses different ones", async () => {
+    const guidOf = (ifc: string) => /IFCOPENINGELEMENT\('([^']+)'[^\n]*'recess-alcove'/.exec(ifc)![1];
+    const a = guidOf(await text(recessed()));
+    expect(a).toBeDefined();
+    expect(guidOf(await text(recessed({ width: 900 })))).toBe(a);
+    expect(guidOf(await text(recessed({ id: "recess-alcove" })))).toBe(a);
+    expect(a).toBe(ifcGuid("recess-alcove"));
+    expect(ifcGuid("recess-other")).not.toBe(a);
+  });
+
+  it("leaves a model without recesses exactly as it was", async () => {
+    const withEmpty = BuildingModelSchema.parse(JSON.parse(JSON.stringify(cottage)));
+    withEmpty.storeys[0]!.recesses = [];
+    expect(await text(withEmpty)).toBe(await text(model));
+    expect(await text(model)).not.toMatch(/\.RECESS\./);
+  });
+});
+
 describe("IfcOpenShell validator", () => {
   const dir = mkdtempSync(join(tmpdir(), "elmstead-"));
 
@@ -1045,6 +1109,14 @@ describe("IfcOpenShell validator", () => {
   it("passes roof windows (a cut through a roof plane, filled by a SKYLIGHT window) with no errors or warnings", async () => {
     const path = join(dir, "roof-windows.ifc");
     writeFileSync(path, await writeIfc(roofWindowCottage(), { fileName: "roof-windows.ifc" }));
+    const v = await validateIfc(path);
+    expect(v.issues).toEqual([]);
+    expect([v.errors, v.warnings]).toEqual([0, 0]);
+  }, 60_000);
+
+  it("passes recesses (a blind void in a wall, with no filling) with no errors or warnings", async () => {
+    const path = join(dir, "recesses.ifc");
+    writeFileSync(path, await writeIfc(recessedCottage(), { fileName: "recesses.ifc" }));
     const v = await validateIfc(path);
     expect(v.issues).toEqual([]);
     expect([v.errors, v.warnings]).toEqual([0, 0]);

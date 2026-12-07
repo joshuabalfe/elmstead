@@ -19,9 +19,9 @@
 
 ## 4. IFC
 
-- [ ] 4.1 Write each recess as an `IfcOpeningElement` `RECESS` with `IfcRelVoidsElement` and no fill, with a box body, the id as `Tag` and a GlobalId from the id (`src/backend/ifc/writer.ts`). Verify with an IfcOpenShell test that the wall has one void of type `RECESS` and nothing fills it, and a snapshot that a model without recesses is byte-identical.
-- [ ] 4.2 Subtract each recess's `width × depth × height` from the wall's expected volume (`src/backend/ifc/roundtrip.ts`). Verify with a unit test of the 0.336 m³ case, and that `npm run build` on a recess model reports no volume error and that deleting the void reports one.
-- [ ] 4.3 Check the recess box does not leave the wall's far face. Verify that a 450 mm wall with a 200 mm recess has material across its full thickness behind the recess in the mesh.
+- [x] 4.1 Write each recess as an `IfcOpeningElement` `RECESS` with `IfcRelVoidsElement` and no fill, with a box body, the id as `Tag` and a GlobalId from the id (`src/backend/ifc/writer.ts`). Verify with an IfcOpenShell test that the wall has one void of type `RECESS` and nothing fills it, and a snapshot that a model without recesses is byte-identical.
+- [x] 4.2 Subtract each recess's `width × depth × height` from the wall's expected volume (`src/backend/ifc/roundtrip.ts`). Verify with a unit test of the 0.336 m³ case, and that `npm run build` on a recess model reports no volume error and that deleting the void reports one.
+- [x] 4.3 Check the recess box does not leave the wall's far face. Verify that a 450 mm wall with a 200 mm recess has material across its full thickness behind the recess in the mesh.
 
 ## 5. Plan, viewer and diff
 
