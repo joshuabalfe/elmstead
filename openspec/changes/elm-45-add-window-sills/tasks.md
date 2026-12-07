@@ -24,15 +24,15 @@
 ## 4. Viewer presentation
 
 - [x] 4.1 Verify `styleOf` recognises the `sill` colour and plan style leaves the board in that colour rather than charcoal; add a viewer test for both.
-- [ ] 4.2 Verify the board hides with its window's storey and follows a changed window in Diff mode; add a viewer test.
+- [x] 4.2 Verify the board hides with its window's storey and follows a changed window in Diff mode; add a viewer test.
 - [x] 4.3 Verify the plan-versus-3D comparison skips the sill: add a test that `isIgnoredColour` is true for the sill colour, and run the plan-versus-3D tests on the example cottage and Elmstead, whose lit top view shades the board, so the extra board outside the wall does not fail a storey.
 - [x] 4.4 Document the sill presentation and the unchanged plan overlay in `docs/rendering.md`; verify the text matches the viewer's behaviour.
 
 ## 5. Integration and visual check
 
-- [ ] 5.1 Run `npm test`, `npm run typecheck` and `npm run format:check`; verify all pass.
-- [ ] 5.2 Build and render the example cottage and Elmstead, then use the `inspect-the-rendered-output` skill to check the 3D views and plan style: the board reads on the outside silhouette, the top view does not crop it, and the plan PNGs are unchanged.
-- [ ] 5.3 If the top view crops the board, widen `shownPlanExtent` by the sill projection and re-run the plan-versus-3D tests.
+- [x] 5.1 Run `npm test`, `npm run typecheck` and `npm run format:check`; verify all pass.
+- [x] 5.2 Build and render the example cottage and Elmstead, then use the `inspect-the-rendered-output` skill to check the 3D views and plan style: the board reads on the outside silhouette, the top view does not crop it, and the plan PNGs are unchanged.
+- [x] 5.3 If the top view crops the board, widen `shownPlanExtent` by the sill projection and re-run the plan-versus-3D tests. (Checked: the top views do not crop it and the plan-versus-3D tests pass, so the extent is unchanged.)
 
 ## Workflow follow-up
 
