@@ -135,7 +135,8 @@ upward faces.
 #### Scenario: Sill colour
 
 - **WHEN** the IFC is opened in any viewer
-- **THEN** window sills appear in a colour distinct from walls, slabs, doors and glazing
+- **THEN** window sills appear in a colour all but the wall's, so a sill reads as one block with its
+  wall, yet distinct from slabs, doors and glazing, and the viewer can still tell it from a wall
 
 #### Scenario: Stair colours
 
@@ -169,7 +170,7 @@ upward faces.
 - **THEN** it finds neither, so the classifier neither paints the roof's upward faces charcoal nor
   discards them
 
-#### Scenario: Sill material is not recognised as a wall or slab
+#### Scenario: Sill material is recognised as a sill
 
 - **WHEN** the viewer's plan style looks for the wall and slab colours among a sill's material
-- **THEN** it finds neither, so the classifier leaves the sill alone
+- **THEN** it finds a sill, not a wall or slab, and treats its upward faces like a wall's

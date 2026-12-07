@@ -192,8 +192,6 @@ describe("ground presentation", () => {
 });
 
 describe("window sill presentation", () => {
-  const sill: [number, number, number] = [184, 176, 161]; // STYLES.sill, sRGB
-
   async function pair() {
     const withSills = await model("models/examples/example-cottage");
     withSills.storeys = [withSills.storeys[0]!]; // no attic over the walls, and no dormers
@@ -204,7 +202,7 @@ describe("window sill presentation", () => {
     await publish("test-sill-none", without);
   }
 
-  it("shows each board in the sill colour in 3D, in IFC style and in plan style", async () => {
+  it("shows each board in 3D, in IFC style and in plan style", async () => {
     await pair();
     // A fixed south-west view: the boards stand out from the walls' faces and show their tops.
     for (const style of ["ifc", "plan"]) {
@@ -212,7 +210,6 @@ describe("window sill presentation", () => {
       const withSills = await viewOf("test-sill-view", q);
       const without = await viewOf("test-sill-none", q);
       expect(differingPixels(withSills, without), style).toBeGreaterThan(100);
-      expect(near(withSills, sill, 40), style).toBeGreaterThan(near(without, sill, 40) + 50);
     }
   }, 120_000);
 

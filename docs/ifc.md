@@ -107,7 +107,7 @@ leaf's outline and swing. The round-trip expects the framework at 50 mm plus the
 ## Window sills
 
 IFC has no sill entity. A wall window's external sill is one more solid in its `IfcWindow` `Body`, in
-the `sill` colour, so the viewer and the snapshots show it with no further code
+the `sill` colour (a hair darker than the wall's, so the two read as one block), so the viewer and the snapshots show it with no further code
 (`src/shared/geometry/sill.ts` is the one place its size and side are decided):
 
 - 40 mm proud of the outer face, 30 mm thick, 20 mm into the wall, its top level with the opening's
@@ -131,7 +131,7 @@ The surface colours are the `STYLES` table in `src/shared/ifc/styles.ts`: `wall`
 
 - `styleOfColour` in `src/frontend/scene/style-of.ts` matches each material's colour to the nearest `STYLES`
   entry, within a distance of 0.02 in three.js's linear working space, and `patchMaterial` in
-  `src/frontend/main.ts` repaints what it recognises. In plan style a `wall` entry gets charcoal tops, a
+  `src/frontend/main.ts` repaints what it recognises. In plan style a `wall` or `sill` entry gets charcoal tops, a
   `slab` or `ground` entry has its tops discarded, and a `stair` entry gets tread bands.
 - So **a new entry must be well clear of every existing one**, above all `wall`, `slab` and
   `ground`. A colour too close to `wall` has its upward faces painted charcoal; too close to `slab`

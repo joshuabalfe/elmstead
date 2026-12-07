@@ -186,7 +186,7 @@ window("window-living", west, offset, frontWindow, size, { face: "left", angle: 
 
 #### External sills
 
-Every window outside the building has an external sill: a stone board under the opening, 40 mm
+Every window outside the building has an external sill: a board under the opening, 40 mm
 proud of the outer face of the wall, so it shows in the 3D views and the silhouette. It is on by
 default. Switch it off for one window with `externalSill: false`:
 

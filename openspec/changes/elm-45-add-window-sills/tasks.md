@@ -23,9 +23,9 @@
 
 ## 4. Viewer presentation
 
-- [x] 4.1 Verify `styleOf` recognises the `sill` colour and plan style leaves the board in that colour rather than charcoal; add a viewer test for both.
+- [x] 4.1 Verify `styleOf` recognises the `sill` colour and plan style paints the board's upward faces charcoal like a wall's, so the board and the wall are one block; add a test for both.
 - [x] 4.2 Verify the board hides with its window's storey and follows a changed window in Diff mode; add a viewer test.
-- [x] 4.3 Verify the plan-versus-3D comparison skips the sill: add a test that `isIgnoredColour` is true for the sill colour, and run the plan-versus-3D tests on the example cottage and Elmstead, whose lit top view shades the board, so the extra board outside the wall does not fail a storey.
+- [x] 4.3 Keep the sill out of the plan-versus-3D comparison: it publishes the model with `externalSill: false`, because the plan draws no sills and a charcoal board top would widen the 3D wall box; run the comparison on the cottage and Elmstead.
 - [x] 4.4 Document the sill presentation and the unchanged plan overlay in `docs/rendering.md`; verify the text matches the viewer's behaviour.
 
 ## 5. Integration and visual check

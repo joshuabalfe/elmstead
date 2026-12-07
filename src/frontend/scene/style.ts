@@ -125,7 +125,7 @@ export function createStyle(ctx: SceneContext, grid: THREE.Object3D): Style {
   /** The viewer's presentation on one material, by the IFC colour it carries: plan-style tops, stair bands. */
   function patchMaterial(m: THREE.MeshLambertMaterial) {
     const name = styleOf(m);
-    if (style === "plan" && name === "wall") patchTops(m, 1);
+    if (style === "plan" && (name === "wall" || name === "sill")) patchTops(m, 1);
     if (style === "plan" && (name === "slab" || name === "ground")) patchTops(m, 2);
     if (name === "stair") patchStairBands(m);
   }

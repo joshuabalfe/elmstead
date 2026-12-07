@@ -4,27 +4,22 @@
 
 ### Requirement: External sill presentation
 
-The viewer SHALL recognise a sill's IFC colour as a sill and show it in that colour in 3D and in
-plan style, as it shows other IFC geometry. The plan overlay SHALL NOT draw sills and SHALL NOT
-change because of them. Sill pixels SHALL classify as neither wall, room nor paper in the
-plan-versus-3D comparison, so the comparison skips them. A sill SHALL be hidden with its window's
-storey, and in Diff mode it SHALL follow its window's status.
+The viewer SHALL recognise a sill's IFC colour as a sill, which is all but the wall's colour, so a
+sill reads as one block with its wall. In plan style it SHALL paint a sill's upward faces in the
+plan's charcoal, as it paints a wall's. The plan overlay SHALL NOT draw sills and SHALL NOT change
+because of them. A sill SHALL be hidden with its window's storey, and in Diff mode it SHALL follow
+its window's status.
 
 #### Scenario: Sill in 3D
 
 - **WHEN** the viewer shows a model with window sills in 3D or `?style=ifc`
-- **THEN** each board appears in the sill colour
+- **THEN** each board appears in the sill colour, which is all but the wall's
 
 #### Scenario: Sill in plan style
 
 - **WHEN** the viewer shows a model with window sills in plan style
-- **THEN** the board appears as IFC geometry in the sill colour, not charcoal, and the plan overlay
-  is unchanged
-
-#### Scenario: Sill pixels are not compared
-
-- **WHEN** the plan-versus-3D comparison sees the sill colour
-- **THEN** it classifies as neither wall, room nor paper and is skipped
+- **THEN** the board's upward faces are charcoal like the wall's, so the board and the wall's own
+  sill face below the opening read as one block, and the plan overlay is unchanged
 
 #### Scenario: Hiding the sill's storey
 
@@ -43,8 +38,8 @@ storey, and in Diff mode it SHALL follow its window's status.
 Interactively, the viewer SHALL use a plan style:
 
 - each shown storey's room fills and door swings as its floor, at its own level, hiding the storeys below;
-- wall tops and the wall's own sill faces in the plan's charcoal, unlit, while an external sill
-  board keeps its sill colour;
+- wall tops, the wall's own sill faces and an external sill board's upward faces in the plan's
+  charcoal, unlit;
 - the plan's wall pieces, door gaps and window symbols 5 mm above the flat wall tops;
 - the topmost shown storey's room names and areas as camera-facing labels, and its dimensions on a plane, at its ceiling, with no lower storey's labels drawn;
 - a white background and no grid.
@@ -69,4 +64,4 @@ Interactively, the viewer SHALL use a plan style:
 #### Scenario: External sill in plan style
 
 - **WHEN** the top view shows a wall with an external sill
-- **THEN** the wall's top is charcoal, and the board outside it keeps the sill colour
+- **THEN** the wall's top and the board's top are both charcoal, one block

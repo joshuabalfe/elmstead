@@ -116,12 +116,16 @@ property sets, so this is the first one; it has no effect on the other elements.
 
 ### D5: A new `sill` colour, not a reused one
 
-`STYLES.sill = { rgb: [0.72, 0.69, 0.63], transparency: 0 }` (a stone grey). It is more than 0.02
-from every other entry in linear RGB, so `styleOf` recognises it as itself, and it is clear of the
-plan's wall, room and paper colours, so the plan-versus-3D comparison skips it. Reusing `frame`
-would lose the element's identity and make the comparison harder to keep out. The viewer needs no
-new branch: `styleOf` reads `STYLES`, and `patchMaterial` patches only wall, slab, ground and stair,
-so in plan style the board keeps its sill colour while the wall's own sill faces stay charcoal.
+`STYLES.sill = { rgb: [0.9, 0.88, 0.84], transparency: 0 }`: a hair darker than `wall`
+(`[0.91, 0.89, 0.85]`), so a board reads as one block with the wall it stands on, yet 0.033 from it
+in linear RGB, over the 0.02 `styleOf` needs to recognise it as itself. Reusing `wall` outright would
+make the two indistinguishable to the viewer. `patchMaterial` treats a `sill` like a `wall` in plan
+style: its upward faces are the plan's charcoal, so the board's top and the wall's own sill face
+below the opening are one charcoal block, not charcoal beside stone.
+
+The plan does not draw sills, so a board's charcoal top outside the wall would widen the 3D wall box
+in the plan-versus-3D comparison. That comparison therefore publishes the model with
+`externalSill: false`; it compares walls, rooms and openings, which sills do not change.
 
 ### D6: Round-trip, checks and viewer placement
 

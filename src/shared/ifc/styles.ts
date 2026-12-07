@@ -29,10 +29,10 @@ export const STYLES = {
   // Roof planes. Tile red, clear of every other entry (the nearest is `door`) so styleOf recognises
   // a roof as itself and the plan style neither paints its tops charcoal nor discards them.
   roof: { rgb: [0.62, 0.3, 0.22], transparency: 0 },
-  // External window sills. Stone grey, clear of every other entry (the nearest is `furniture`) so
-  // styleOf recognises a sill as itself, and clear of the plan's wall, room and paper colours so the
-  // plan-versus-3D comparison skips it.
-  sill: { rgb: [0.72, 0.69, 0.63], transparency: 0 },
+  // External window sills. A hair darker than `wall`, so a sill reads as one block with the wall it
+  // stands on, yet still over 0.02 from every other entry (0.033 from `wall`, the nearest) so styleOf
+  // recognises it. In plan style the viewer paints its upward faces charcoal, as it does the wall's.
+  sill: { rgb: [0.9, 0.88, 0.84], transparency: 0 },
   // Beams and truss members. Dark oak, clear of every other entry (the nearest is `doorPanel`) so
   // the viewer recognises structure and plan style leaves it alone.
   structure: { rgb: [0.3803921569, 0.2509803922, 0.1647058824], transparency: 0 },
