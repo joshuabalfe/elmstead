@@ -419,6 +419,7 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     writeParam("roof", flag(roof));
     populateStoreySelector(modelJson);
     await storeyMotion.apply(currentModel, true);
+    if (disposed) return; // dispose is taking the models down: leave them alone
     // A later choice may have taken over while this one animated; that choice owns the finishing work.
     const shown = new Set(shownStoreys ?? ordered.map((s) => s.id));
     const latestTop = viewState.roof ? ROOF_NOTCH : [...ordered].reverse().find((s) => shown.has(s.id))?.id;
