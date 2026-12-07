@@ -9,6 +9,7 @@ import { add, face, faceCrossing, mm, pt, sub, wall } from "../../../src/backend
 import {
   coreD,
   coreW,
+  breastProjection,
   rearT,
   externalRuns,
   externalWall,
@@ -21,7 +22,6 @@ import {
 // Walls stop at the clear ceiling. The first-floor slab sits on them, and its exposed edges are
 // the floor structure between storeys, including the band at the facade.
 export const wallH = groundFloor.ceilingHeight;
-const breastT = mm(350); // chimney breasts and thickened masonry walls, per the owner
 const bathLeftT = mm(225); // bathroom left wall, 9-inch brick per the owner
 
 // ── Internal layout (plan faces) ─────────────────────────────────────────────
@@ -55,8 +55,8 @@ export const partyIn = face(party, "south");
 export const front = externalWall("wall-front", externalRuns.front, wallH);
 export const frontIn = face(front, "east");
 
-const alcove = mm(700); // each side of the living room's chimney breast (owner)
-export const livingBreast = { front: add(frontIn, alcove), rear: sub(partitionX, alcove) };
+const alcoveWidth = mm(700); // each side of the living room's chimney breast (owner)
+export const livingBreast = { front: add(frontIn, alcoveWidth), rear: sub(partitionX, alcoveWidth) };
 
 // Bathroom left wall first: the core's rear wall stops at its left face, level with the extension's right wall.
 export const bathLeft = wall("wall-bathroom-left", pt(sub(coreW, rearT), bathLeftY), pt(bathFrontX, bathLeftY), {
@@ -77,7 +77,7 @@ export const extRight = externalWall("wall-extension-right", externalRuns.extRig
 
 // Chimney breast in the living room and the thickened wall along the bedroom, both against the end wall.
 export const breastLiving = wall("wall-breast-living", pt(livingBreast.front, endIn), pt(livingBreast.rear, endIn), {
-  thickness: breastT,
+  thickness: breastProjection,
   height: wallH,
   justification: "left",
 });
@@ -96,7 +96,7 @@ export const hallLiving = wall("wall-hall-living", pt(frontIn, hallWallY), pt(pa
   justification: "left",
 });
 export const breastBedroom = wall("wall-breast-bedroom", pt(partitionRear, endIn), pt(rearIn, endIn), {
-  thickness: breastT,
+  thickness: breastProjection,
   height: wallH,
   justification: "left",
 });

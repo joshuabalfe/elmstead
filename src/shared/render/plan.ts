@@ -30,6 +30,7 @@ import type {
   Downpipe,
   Gutter,
   Opening,
+  Recess,
   WallOpening,
   RoofPlane,
   Stair,
@@ -119,8 +120,8 @@ function makeView(
 
 const m2 = (a: number) => `${(a / 1e6).toFixed(1)} m²`;
 
-/** Whether the plan's cut plane passes through the opening. */
-const isCut = (o: WallOpening) => o.sillHeight < CUT_HEIGHT && o.sillHeight + o.height > CUT_HEIGHT;
+/** Whether the plan's cut plane passes through the opening, or the recess. */
+const isCut = (o: WallOpening | Recess) => o.sillHeight < CUT_HEIGHT && o.sillHeight + o.height > CUT_HEIGHT;
 
 /**
  * Where a stretch of wall ends against an opening's jamb, in wall (along, across) coordinates from
@@ -130,10 +131,45 @@ function jambEdge(w: Wall, o: WallOpening, jamb: "near" | "far", L: number): Vec
   return jambEdges(openingProfile(w, o))[jamb].map((p) => v(Math.min(L, Math.max(0, p.x)), p.y));
 }
 
-/** Wall body minus the gaps cut by its openings, as plan polygons. */
-function wallPieces(w: Wall, openings: readonly Opening[]): Vec[][] {
+/**
+ * The corners of the steps a run of recesses makes in one face of a stretch of wall, in order along
+ * that face, each in wall (along, across) coordinates: out from the face to the recess's back, along
+ * it and back to the face. `inward` is +1 for the right face (the wall's body is to its left) and -1
+ * for the left. Only the part of each recess inside the stretch counts.
+ */
+function notchCorners(rs: readonly Recess[], from: number, to: number, face: number, inward: 1 | -1): Vec[] {
+  return rs
+    .map((r) => [Math.max(r.offsetAlongWall, from), Math.min(r.offsetAlongWall + r.width, to), r.depth] as const)
+    .filter(([a, b]) => b > a)
+    .sort(([a], [b]) => a - b)
+    .flatMap(([a, b, depth]) => [v(a, face), v(a, face + inward * depth), v(b, face + inward * depth), v(b, face)]);
+}
+
+/**
+ * The outline of one stretch of wall, in wall (along, across) coordinates: the start edge's first
+ * point, the right face with the recesses cut into it, the end edge, then the left face coming back
+ * with its recesses, so one polygon with no seam. The stretch's two edges each run right face to left.
+ */
+function steppedOutline(start: Vec[], end: Vec[], onRight: readonly Recess[], onLeft: readonly Recess[]): Vec[] {
+  const rightSteps = notchCorners(onRight, start[0]!.x, end[0]!.x, start[0]!.y, 1);
+  // The left face runs back along the wall, so its steps come in the opposite order.
+  const leftSteps = notchCorners(onLeft, start.at(-1)!.x, end.at(-1)!.x, start.at(-1)!.y, -1).reverse();
+  const outline = [start[0]!, ...rightSteps, ...end, ...leftSteps, ...start.slice(1).reverse()];
+  // A recess flush with a stretch's end repeats that corner.
+  return outline.filter((point, i) => i === 0 || point.x !== outline[i - 1]!.x || point.y !== outline[i - 1]!.y);
+}
+
+/**
+ * Wall body minus the gaps cut by its openings, as plan polygons. A recess the cut plane passes
+ * through steps its stretch's outline back at its face (the one polygon, so no seam shows); a
+ * recess it misses is drawn apart, over the whole wall.
+ */
+function wallPieces(w: Wall, openings: readonly Opening[], recesses: readonly Recess[] = []): Vec[][] {
   const L = wallLength(w);
   const { left, right } = faceOffsets(w);
+  const cutRecesses = recesses.filter((r) => r.wallId === w.id && isCut(r));
+  const onRight = cutRecesses.filter((r) => r.face === "right");
+  const onLeft = cutRecesses.filter((r) => r.face === "left");
   const cuts = openings
     .filter(isWallOpening)
     .filter((o) => o.wallId === w.id && isCut(o))
@@ -144,11 +180,10 @@ function wallPieces(w: Wall, openings: readonly Opening[]): Vec[][] {
   // drawn only if neither face runs backwards (a splay into a neighbour, reported by the checks),
   // which would twist the outline, and at least one has length.
   const piece = (start: Vec[], end: Vec[]) => {
-    const right = end[0]!.x - start[0]!.x;
-    const left = end.at(-1)!.x - start.at(-1)!.x;
-    if (right >= 0 && left >= 0 && right + left > 0) {
-      pieces.push([start[0]!, ...end, ...start.slice(1).reverse()].map((p) => wallPoint(w, p.x, p.y)));
-    }
+    const rightRun = end[0]!.x - start[0]!.x;
+    const leftRun = end.at(-1)!.x - start.at(-1)!.x;
+    if (rightRun >= 0 && leftRun >= 0 && rightRun + leftRun > 0)
+      pieces.push(steppedOutline(start, end, onRight, onLeft).map((p) => wallPoint(w, p.x, p.y)));
   };
   let start = [v(0, right), v(0, left)];
   let at = 0;
@@ -161,6 +196,35 @@ function wallPieces(w: Wall, openings: readonly Opening[]): Vec[][] {
   }
   piece(start, [v(L, right), v(L, left)]);
   return pieces;
+}
+
+/**
+ * Where a recess lies across its wall, from the face it is cut into inwards: the `across` values at
+ * the face and at its back, which of the two is nearer the wall's right face first.
+ */
+function recessAcross(w: Wall, r: Recess): [number, number] {
+  const { left, right } = faceOffsets(w);
+  return r.face === "left" ? [left - r.depth, left] : [right, right + r.depth];
+}
+
+/** The outline of a recess the cut passes through is invisible: the wall's notch already shows it. It only carries the id. */
+const HIDDEN_OUTLINE: Attrs = { fill: "none", stroke: "none" };
+/** A recess the cut misses is a dashed outline over the whole wall, as an uncut opening's is. */
+const DASHED_OUTLINE: Attrs = { fill: "none", stroke: C.dim, "stroke-width": 1, "stroke-dasharray": "4 2" };
+
+/** A recess's plan group: the notch is in the wall's fill when the cut passes through it, so this adds only its id, or the dashed outline when it misses. */
+function drawRecess(w: Wall, r: Recess, view: View): Node {
+  const [near, far] = recessAcross(w, r);
+  const outline = [
+    wallPoint(w, r.offsetAlongWall, near),
+    wallPoint(w, r.offsetAlongWall + r.width, near),
+    wallPoint(w, r.offsetAlongWall + r.width, far),
+    wallPoint(w, r.offsetAlongWall, far),
+  ].map(view.toPx);
+  const cut = isCut(r);
+  return group({ class: "recess", "data-id": r.id, "data-cut": String(cut) }, [
+    polygon(outline, cut ? HIDDEN_OUTLINE : DASHED_OUTLINE),
+  ]);
 }
 
 /**
@@ -648,9 +712,13 @@ function wallsAndOpenings(
   const out: Node[] = [];
   // Walls: filled pieces with no outline, so butt joints look continuous.
   for (const w of walls) {
-    for (const piece of wallPieces(w, storey.openings)) {
+    for (const piece of wallPieces(w, storey.openings, storey.recesses)) {
       out.push(polygon(piece.map(view.toPx), { class: "wall", "data-id": w.id, fill: C.wall, stroke: "none" }));
     }
+  }
+  for (const r of storey.recesses ?? []) {
+    const w = wallById.get(r.wallId);
+    if (w) out.push(drawRecess(w, r, view)); // a missing wall is reported by checks
   }
   // Uncut openings last, so a fanlight's dashed outline lies over the gap of the door below it.
   for (const o of storey.openings.filter(isWallOpening).sort((a, b) => Number(!isCut(a)) - Number(!isCut(b)))) {

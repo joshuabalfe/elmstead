@@ -319,6 +319,57 @@ describe("building schema", () => {
     });
   });
 
+  describe("recesses", () => {
+    const recess = (over: Record<string, unknown> = {}) => ({
+      id: "recess-a",
+      wallId: "wall-a",
+      face: "left",
+      offsetAlongWall: 700,
+      width: 700,
+      depth: 100,
+      sillHeight: 0,
+      height: 2400,
+      ...over,
+    });
+    const withRecess = (o: unknown) => {
+      const d = minimal();
+      return { ...d, storeys: [{ ...d.storeys[0]!, recesses: [o] }] };
+    };
+
+    it("accepts a recess, with or without a name, and a storey with none", () => {
+      expect(issues(withRecess(recess()))).toEqual([]);
+      expect(issues(withRecess(recess({ name: "Alcove", face: "right" })))).toEqual([]);
+      expect(issues(minimal())).toEqual([]);
+    });
+
+    it("takes the wall's left or right, not a compass face", () => {
+      expect(issues(withRecess(recess({ face: "north" }))).join()).toMatch(/recesses\.0\.face/);
+    });
+
+    it("needs a positive width, depth and height, and a non-negative offset and sill", () => {
+      expect(issues(withRecess(recess({ width: 0 }))).join()).toMatch(/recesses\.0\.width/);
+      expect(issues(withRecess(recess({ depth: 0 }))).join()).toMatch(/recesses\.0\.depth/);
+      expect(issues(withRecess(recess({ height: 0 }))).join()).toMatch(/recesses\.0\.height/);
+      expect(issues(withRecess(recess({ offsetAlongWall: -1 }))).join()).toMatch(/recesses\.0\.offsetAlongWall/);
+      expect(issues(withRecess(recess({ sillHeight: -1 }))).join()).toMatch(/recesses\.0\.sillHeight/);
+    });
+
+    it("rejects unknown fields and fractional lengths", () => {
+      expect(issues(withRecess(recess({ filling: "door" }))).join()).toMatch(/recesses\.0: Unrecognized key.*filling/);
+      expect(issues(withRecess(recess({ depth: 100.5 }))).join()).toMatch(/recesses\.0\.depth/);
+    });
+
+    it("is not a kind of opening", () => {
+      const d = minimal();
+      const storey = d.storeys[0]!;
+      const listed = {
+        ...d,
+        storeys: [{ ...storey, openings: [...storey.openings, { kind: "recess", ...recess() }] }],
+      };
+      expect(issues(listed).join()).toMatch(/openings\.2\.kind/);
+    });
+  });
+
   describe("dormers", () => {
     const dormer = (over: Record<string, unknown> = {}) => ({
       id: "dormer-a",

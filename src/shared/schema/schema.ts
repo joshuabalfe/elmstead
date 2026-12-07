@@ -107,6 +107,28 @@ export const WindowSchema = z
   .meta({ id: "Window" });
 
 /**
+ * A blind pocket cut into one face of a wall, with no filling: an alcove, a niche. It is placed like
+ * an opening, along its wall from the wall's start, and goes `depth` into the wall from `face`
+ * (looking from the wall's start towards its end). It never goes right through: `depth` is less than
+ * the wall's thickness (a check), because a hole through a wall is an opening.
+ */
+export const RecessSchema = z
+  .strictObject({
+    id: IdSchema,
+    name: z.string().optional(),
+    wallId: IdSchema,
+    face: z.enum(["left", "right"]),
+    /** Distance along the wall from its start to the recess's near edge. */
+    offsetAlongWall: NonNegativeMmSchema,
+    width: PositiveMmSchema,
+    /** How far the recess goes into the wall from its face. */
+    depth: PositiveMmSchema,
+    sillHeight: NonNegativeMmSchema,
+    height: PositiveMmSchema,
+  })
+  .meta({ id: "Recess" });
+
+/**
  * A window in a roof plane, such as a Velux, placed and sized on the slope in the plane's frame
  * (src/shared/geometry/roof.ts): X along the eaves from `start`, Y up the slope from the eaves line,
  * both measured on the slope, so a catalogue size goes in as it is. Heights and the plan footprint
@@ -479,6 +501,8 @@ export const StoreySchema = z
     elevation: MmSchema,
     walls: z.array(WallSchema),
     openings: z.array(OpeningSchema),
+    /** Blind pockets in this storey's walls, such as alcoves. */
+    recesses: z.array(RecessSchema).optional(),
     slabs: z.array(SlabSchema),
     rooms: z.array(RoomSchema),
     /** Stairs climbing from this storey to the next one up. */
@@ -599,6 +623,7 @@ export type Swing = z.infer<typeof SwingSchema>;
 export type Door = z.infer<typeof DoorSchema>;
 export type Window = z.infer<typeof WindowSchema>;
 export type RoofWindow = z.infer<typeof RoofWindowSchema>;
+export type Recess = z.infer<typeof RecessSchema>;
 export type Opening = z.infer<typeof OpeningSchema>;
 /** An opening hosted by a wall: a door or a window, with a `wallId`. */
 export type WallOpening = Door | Window;

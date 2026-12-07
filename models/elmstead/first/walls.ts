@@ -9,6 +9,8 @@
  */
 import { add, face, mm, pt, sub, wall } from "../../../src/backend/model/index.js";
 import {
+  breastFaceY,
+  breastProjection,
   brickT,
   coreD,
   coreW,
@@ -24,7 +26,6 @@ import {
 import { livingBreast, partitionRear, partitionX } from "../ground/walls.js";
 
 export const wallH = firstFloor.ceilingHeight;
-export const breastDepth = mm(350); // chimney breasts, as on the ground floor
 
 // ── Traced plan positions ────────────────────────────────────────────────────
 // Kitchen, front-left; its rear wall steps towards the rear above the dining-room wall.
@@ -62,7 +63,7 @@ export const party = wall("wall-party-first", pt(coreW, coreD), pt(mm(0), coreD)
 export const end = externalWall("wall-end-first", externalRuns.end, wallH);
 export const endIn = face(end, "north");
 export const partyIn = face(party, "south");
-export const breastLeftY = add(endIn, breastDepth);
+export const breastLeftY = breastFaceY; // the chimney breasts' front face, as on the ground floor
 export const bedroomBreastFrontX = mm(7850);
 
 export const frontLeft = wall("wall-front-first-left", externalRuns.front.start, pt(mm(0), bayLeftY), {
@@ -176,10 +177,10 @@ export const breastDining = wall(
   "wall-breast-dining-first",
   pt(livingBreast.front, endIn),
   pt(livingBreast.rear, endIn),
-  { thickness: breastDepth, height: wallH, justification: "left" },
+  { thickness: breastProjection, height: wallH, justification: "left" },
 );
 export const breastBedroom = wall("wall-breast-bedroom-first", pt(bedroomBreastFrontX, endIn), pt(rearIn, endIn), {
-  thickness: breastDepth,
+  thickness: breastProjection,
   height: wallH,
   justification: "left",
 });

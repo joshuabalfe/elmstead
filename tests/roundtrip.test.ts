@@ -6,6 +6,7 @@ import { dormerVolume } from "../src/shared/geometry/dormer.js";
 import { planeVolume } from "../src/shared/geometry/roof.js";
 import { expectedVolumes } from "../src/backend/ifc/roundtrip.js";
 import { BuildingModelSchema, type BuildingModel } from "../src/shared/schema/schema.js";
+import { recessedCottage } from "./support/recess.js";
 import { dormerCottage } from "./support/roof.js";
 
 const parse = (source: unknown): BuildingModel => BuildingModelSchema.parse(JSON.parse(JSON.stringify(source)));
@@ -35,6 +36,23 @@ describe("expectedVolumes", () => {
     ]);
     expect(new Set(ids).size).toBe(ids.length);
     expect([...ids].sort()).toEqual([...wanted].sort());
+  });
+
+  it("takes each recess's width, depth and height out of its wall's expected volume", () => {
+    const plain = new Map(expectedVolumes(parse(cottage)).map((e) => [e.id, e]));
+    const recessed = new Map(expectedVolumes(recessedCottage()).map((e) => [e.id, e]));
+    // The default alcove is 700 mm wide, 100 mm deep and 2000 mm high.
+    expect(plain.get("wall-south")!.volume - recessed.get("wall-south")!.volume).toBe(700 * 100 * 2000);
+    expect(recessed.get("wall-south")!.what).toBe("wall (after opening and recess cuts)");
+    expect(plain.get("wall-south")!.what).toBe("wall (after opening cuts)");
+    // Entries can carry a `meshed` callback, which toEqual would compare by reference.
+    const essence = (e: { id: string; volume: number; what: string } | undefined) =>
+      e && { id: e.id, volume: e.volume, what: e.what };
+    for (const [id, e] of plain) if (id !== "wall-south") expect(essence(recessed.get(id)), id).toEqual(essence(e));
+  });
+
+  it("gives a recess no expected volume of its own", () => {
+    expect(expectedVolumes(recessedCottage()).map((e) => e.id)).not.toContain("recess-alcove");
   });
 
   it("expects a positive volume for every element of both models", () => {

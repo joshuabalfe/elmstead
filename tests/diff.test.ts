@@ -11,6 +11,7 @@ import {
   furnishing,
   mm,
   pt,
+  recess,
   remove,
   replace,
   revise,
@@ -312,6 +313,7 @@ describe("diffModels coverage", () => {
       "downpipe",
       "gutter",
       "railing",
+      "recess",
       "roof",
       "roof window",
       "room",
@@ -336,7 +338,7 @@ describe("diffModels coverage", () => {
   it("reports a revision changing one element of every storey kind", () => {
     const b = model(elmstead);
     const nodes = idNodes(b);
-    const kinds = ["wall", "door", "window", "slab", "room", "stair", "railing", "roof"] as const;
+    const kinds = ["wall", "door", "window", "recess", "slab", "room", "stair", "railing", "roof"] as const;
     const elements = kinds.map((kind) => {
       const node = nodes.find((n) => n.kind === kind)!;
       return { ...node.element, name: `changed ${kind}` };
@@ -344,5 +346,81 @@ describe("diffModels coverage", () => {
     const d = diffModels(b, model(revise(b, [replace(...elements)])));
     const changed = new Set(d.changed.map((e) => e.id));
     for (const element of elements) expect(changed.has(element.id), element.id).toBe(true);
+  });
+
+  describe("recesses", () => {
+    const south = (m: BuildingModel) => wallOf(m, "wall-south");
+    const alcove = (m: BuildingModel, width = 700) =>
+      recess("recess-alcove", south(m), "north", mm(2800), { width: mm(width), depth: mm(100), height: mm(2000) });
+    const withAlcove = () => revise(base(), [addTo("storey-ground", { recesses: [alcove(base())] })]);
+
+    it("lists an added recess and its wall as changed, and nothing on the wall besides", () => {
+      const d = diffModels(base(), withAlcove());
+      expect(ids(d)).toEqual({ added: ["recess-alcove"], removed: [], changed: ["wall-south"] });
+      expect(d.added[0]).toEqual({ id: "recess-alcove", kind: "recess", storey: "storey-ground" });
+    });
+
+    it("lists a widened recess and its wall as changed, not the windows beside it", () => {
+      const was = withAlcove();
+      const wider = revise(was, [replace(alcove(was, 900))]);
+      expect(ids(diffModels(was, wider))).toEqual({
+        added: [],
+        removed: [],
+        changed: ["wall-south", "recess-alcove"],
+      });
+    });
+
+    it("lists a removed recess as removed and its wall as changed", () => {
+      const was = withAlcove();
+      expect(ids(diffModels(was, revise(was, [remove("recess-alcove")])))).toEqual({
+        added: [],
+        removed: ["recess-alcove"],
+        changed: ["wall-south"],
+      });
+    });
+
+    it("lists the recess as changed when its wall is, even if its own JSON is identical", () => {
+      const was = withAlcove();
+      const moved: Wall = { ...south(was), thickness: mm(250) };
+      const d = diffModels(was, revise(was, [replace(moved)]));
+      // The wall, the door and windows in it, and the recess: all placed along the wall.
+      expect(d.changed.map((e) => e.id)).toEqual([
+        "wall-south",
+        "door-front",
+        "window-living",
+        "window-bedroom",
+        "recess-alcove",
+      ]);
+    });
+
+    it("does not list a sibling recess when only another one changed", () => {
+      const was = revise(base(), [
+        addTo("storey-ground", {
+          recesses: [
+            alcove(base()),
+            recess("recess-niche", south(base()), "north", mm(5000), {
+              width: mm(300),
+              depth: mm(50),
+              height: mm(500),
+            }),
+          ],
+        }),
+      ]);
+      const d = diffModels(was, revise(was, [replace(alcove(was, 900))]));
+      expect(ids(d).changed).toEqual(["wall-south", "recess-alcove"]);
+    });
+
+    it("lists the old wall too when a recess moves to another wall", () => {
+      const was = withAlcove();
+      const north = wallOf(was, "wall-north");
+      const moved = recess("recess-alcove", north, "south", mm(2800), {
+        width: mm(700),
+        depth: mm(100),
+        height: mm(2000),
+      });
+      const d = diffModels(was, revise(was, [replace(moved)]));
+      // Both walls change, the old one for losing the recess and the new one for gaining it; no opening moves.
+      expect(ids(d).changed).toEqual(["wall-south", "wall-north", "recess-alcove"]);
+    });
   });
 });

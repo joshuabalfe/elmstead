@@ -159,7 +159,14 @@ function wallVolumes(s: Storey): ExpectedVolume[] {
       .filter(isWallOpening)
       .filter((o) => o.wallId === w.id)
       .reduce((sum, o) => sum + (o.width + revealSplay(w, o) / 2) * w.thickness * o.height, 0);
-    return { id: w.id, volume: wallSideArea(w) * w.thickness - cut, what: "wall (after opening cuts)" };
+    // Each recess takes its box out of the wall's body; it never goes through, so there is no splay.
+    const recesses = (s.recesses ?? []).filter((r) => r.wallId === w.id);
+    const pocketed = recesses.reduce((sum, r) => sum + r.width * r.depth * r.height, 0);
+    return {
+      id: w.id,
+      volume: wallSideArea(w) * w.thickness - cut - pocketed,
+      what: recesses.length ? "wall (after opening and recess cuts)" : "wall (after opening cuts)",
+    };
   });
 }
 
