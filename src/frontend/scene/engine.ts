@@ -96,6 +96,12 @@ export interface ViewerApi {
   setChangeCategory(status: DiffStatus, on: boolean): Promise<void>;
   flyToChange(id: string, status: DiffStatus, storey: string): Promise<void>;
   onCompass(listener: (state: { visible: boolean; turn: number } | null) => void): () => void;
+  /**
+   * Tear the viewer down: remove its listeners, stop its timers and frame loops, let queued work
+   * finish, and dispose its models, renderer and Fragments worker. React calls it when the effect
+   * that created the viewer is cleaned up (Fast Refresh, a remount).
+   */
+  dispose(): Promise<void>;
 }
 
 /** The counters the tests wait on: each goes up once a change has been applied and drawn. */
@@ -114,7 +120,20 @@ function announceDrawn(counter: DrawnCounter): void {
 export async function createViewer(container: HTMLElement, store: ViewerStore): Promise<ViewerApi> {
   const params = new URLSearchParams(location.search);
   const snapshot = params.has("snapshot");
-  const setStatus = (status: string) => store.set({ status });
+  /** Set once dispose starts: a stale task must not write to the store the next viewer shares. */
+  let disposed = false;
+  const setStatus = (status: string) => {
+    if (!disposed) store.set({ status });
+  };
+  /** Aborts every DOM listener the viewer and its scene modules add (see dispose). */
+  const lifetime = new AbortController();
+  const { signal } = lifetime;
+  /** Undo the subscriptions an AbortSignal cannot reach: camera-controls and OBC events. */
+  const disposers: (() => void)[] = [];
+  const onControlsUpdate = (listener: () => void) => {
+    world.camera.controls.addEventListener("update", listener);
+    disposers.push(() => world.camera.controls.removeEventListener("update", listener));
+  };
 
   const components = new OBC.Components();
   const world = components.get(OBC.Worlds).create<OBC.SimpleScene, OBC.OrthoPerspectiveCamera, OBC.SimpleRenderer>();
@@ -136,14 +155,19 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
   const defaultPerspTarget = world.camera.controls.getTarget(new THREE.Vector3());
   setNavigationInput();
   world.camera.projection.onChanged.add(setNavigationInput);
+  disposers.push(() => world.camera.projection.onChanged.remove(setNavigationInput));
   // A pinch spreading the fingers 4× should zoom about 4×; camera-controls' one dollySpeed also sets
   // the wheel's, so pick it per gesture. The container's capture listeners run before the canvas's.
   container.addEventListener(
     "pointerdown",
     (e) => (world.camera.controls.dollySpeed = e.pointerType === "touch" ? 1.5 : 1),
-    { capture: true },
+    { capture: true, signal },
   );
-  container.addEventListener("wheel", () => (world.camera.controls.dollySpeed = 1), { capture: true, passive: true });
+  container.addEventListener("wheel", () => (world.camera.controls.dollySpeed = 1), {
+    capture: true,
+    passive: true,
+    signal,
+  });
   const grid = components.get(OBC.Grids).create(world);
   grid.config.color = new THREE.Color(0xd8d8d4);
 
@@ -152,8 +176,8 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
   let style: Style;
   const fragments = components.get(OBC.FragmentsManager);
   fragments.init(workerUrl);
-  world.camera.controls.addEventListener("update", () => fragments.core.update());
-  fragments.core.models.materials.list.onItemSet.add(({ value: material }) => {
+  onControlsUpdate(() => fragments.core.update());
+  const patchMaterial = ({ value: material }: { value: THREE.Material }) => {
     // Avoid z-fighting where faces coincide (e.g. door panels inside wall openings).
     if (!("isLodMaterial" in material && material.isLodMaterial)) {
       material.polygonOffset = true;
@@ -164,7 +188,10 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     // Transparency's setOpacity, for example. Patch each as it arrives, or a faded stair shows the IFC's
     // safe green instead of its tread bands.
     if (style && material instanceof THREE.MeshLambertMaterial) style.patchMaterial(material);
-  });
+  };
+  const materials = fragments.core.models.materials.list;
+  materials.onItemSet.add(patchMaterial);
+  disposers.push(() => materials.onItemSet.remove(patchMaterial));
 
   const ifcLoader = components.get(OBC.IfcLoader);
   // Keep IFC coordinates as they are (no shift to the origin) so the room labels line up with the model.
@@ -224,6 +251,7 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     renderer: world.renderer!,
     fragments,
     canvas,
+    signal,
     prefersReducedMotion,
     storeyLayers: () => labels.storeyLayers(),
     setPlanVisible: (on) => labels.setPlanVisible(on),
@@ -302,16 +330,16 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     }
     emitCompass({ visible: true, turn: Math.atan2(dx, -dy) }); // clockwise from screen up
   }
-  world.camera.controls.addEventListener("update", updateCompass);
+  onControlsUpdate(updateCompass);
   // A moving camera leaves any hover label naming the wrong element. Hide while it moves, then
   // re-pick once the updates settle: a trailing update would otherwise hide a pick made at load end.
   let hoverRepickTimer = 0;
-  world.camera.controls.addEventListener("update", () => {
+  onControlsUpdate(() => {
     identify.hide();
     clearTimeout(hoverRepickTimer);
     hoverRepickTimer = window.setTimeout(identify.repick, 120);
   });
-  window.addEventListener("resize", updateCompass);
+  window.addEventListener("resize", updateCompass, { signal });
 
   /** Walk mode stands on the lowest storey the selection still shows. */
   function updateLowestElevation() {
@@ -894,7 +922,9 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
       forgetDiff: (name) => diffMode.forget(name),
       clearGhost: () => dresser.clearGhost(currentModel),
       diffOn: () => viewState.diff,
-      publish: (state) => store.set(state),
+      publish: (state) => {
+        if (!disposed) store.set(state);
+      },
       setModelParam: (name) => {
         params.set("model", name);
         history.replaceState(null, "", `?${params}`);
@@ -936,8 +966,10 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
   async function start(): Promise<void> {
     try {
       await session.open(await listModels(), params.get("model"));
+      if (disposed) return; // torn down mid-start: the next viewer reports ready
       if (identify.requested()) identify.setIdentifying(true);
       await session.settleStartup();
+      if (disposed) return;
       // `?walk=1` and `?measure=1` apply once, at startup, after those reloads (a reload ends walk
       // mode); a model change leaves both modes alone. Walk wins when both are present.
       // Ready waits for walk mode: entering it hides the labels and hands over the camera, and a
@@ -947,17 +979,35 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
       // Two frames so the renderer has drawn the final camera position before a snapshot.
       requestAnimationFrame(() =>
         requestAnimationFrame(() => {
+          if (disposed) return;
           window.__elmsteadReady = true;
           store.set({ ready: true });
         }),
       );
     } catch (e) {
+      if (disposed) return; // a load torn down by dispose is not an error to show
       setStatus(String(e));
       window.__elmsteadError = String(e);
       store.set({ error: String(e) });
       // A failed start (no IFC built yet, say) still reloads when one is rebuilt.
       session.releaseStartupNotices();
     }
+  }
+
+  async function dispose(): Promise<void> {
+    if (disposed) return;
+    disposed = true;
+    loadEpoch++; // an in-flight load stops at its next epoch check
+    lifetime.abort();
+    for (const undo of disposers.splice(0)) undo();
+    clearTimeout(hoverRepickTimer);
+    walk.dispose();
+    compassListeners.clear();
+    // Let queued view changes and reloads, and a running floor sweep, finish before the scene goes.
+    await queue.idle().catch(() => {});
+    await storeyMotion.finish().catch(() => {});
+    for (const name of [...resident.keys()]) await disposeResident(name);
+    components.dispose(); // the world, its renderer and canvas, and the Fragments worker
   }
 
   if (snapshot) window.__elmsteadChooseView = chooseView;
@@ -994,5 +1044,6 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     setChangeCategory,
     flyToChange,
     onCompass,
+    dispose,
   };
 }

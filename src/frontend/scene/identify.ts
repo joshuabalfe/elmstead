@@ -117,17 +117,21 @@ export function createIdentify(ctx: SceneContext): Identify {
     }
   }
 
-  ctx.canvas.addEventListener("pointermove", (e) => {
-    lastPointer = { x: e.clientX, y: e.clientY };
-    // Walk mode keeps pointermove firing when pointer lock is refused, so gate on it here too.
-    if (!identifying || ctx.snapshot || ctx.isWalking() || e.buttons !== 0) {
-      hideHover();
-      return;
-    }
-    hoverQueued = { x: e.clientX, y: e.clientY };
-    void runHoverPicks();
-  });
-  ctx.canvas.addEventListener("pointerleave", hideHover);
+  ctx.canvas.addEventListener(
+    "pointermove",
+    (e) => {
+      lastPointer = { x: e.clientX, y: e.clientY };
+      // Walk mode keeps pointermove firing when pointer lock is refused, so gate on it here too.
+      if (!identifying || ctx.snapshot || ctx.isWalking() || e.buttons !== 0) {
+        hideHover();
+        return;
+      }
+      hoverQueued = { x: e.clientX, y: e.clientY };
+      void runHoverPicks();
+    },
+    { signal: ctx.signal },
+  );
+  ctx.canvas.addEventListener("pointerleave", hideHover, { signal: ctx.signal });
 
   function reset() {
     hoverEpoch++;

@@ -93,6 +93,8 @@ export interface SceneContext {
   readonly renderer: SimpleRenderer;
   readonly fragments: FragmentsManager;
   readonly canvas: HTMLCanvasElement;
+  /** Aborted when the viewer is disposed: pass it to every DOM addEventListener as `{ signal }`. */
+  readonly signal: AbortSignal;
   prefersReducedMotion(): boolean;
   /** The label, plan and constraint groups drawn for each storey. */
   storeyLayers(): Map<string, THREE.Group[]>;
