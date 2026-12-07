@@ -16,12 +16,6 @@ import { mm, remove, replace, revise } from "../src/backend/model/index.js";
 import type { BuildingModel, Wall } from "../src/shared/schema/schema.js";
 import { newViewerPage, VIEWPORT } from "./support/cheap-rendering.js";
 
-declare global {
-  interface Window {
-    __elmsteadRevisionChanges?: number;
-  }
-}
-
 const COTTAGE = "test-rev-cottage";
 const TWO = "test-rev-two";
 const ORPHAN = "test-rev-orphan";

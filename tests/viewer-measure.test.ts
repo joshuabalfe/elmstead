@@ -15,17 +15,6 @@ import { writeIfc } from "../src/backend/ifc/writer.js";
 import type { BuildingModel } from "../src/shared/schema/schema.js";
 import { newViewerPage, VIEWPORT, withoutAntialiasing } from "./support/cheap-rendering.js";
 
-declare global {
-  interface Window {
-    __elmsteadMeasurements?: {
-      id: number;
-      from: { x: number; y: number; z: number };
-      to: { x: number; y: number; z: number };
-      values: { straightMm: number; horizontalMm: number; verticalMm: number };
-    }[];
-  }
-}
-
 const MODEL_A = "test-measure-a";
 const MODEL_B = "test-measure-b";
 

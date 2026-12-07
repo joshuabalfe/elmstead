@@ -10,16 +10,6 @@ import { writeFileAtomic } from "../io.js";
 import { PROJECT_ROOT } from "../root.js";
 import { VIEWS, type View } from "../../shared/render/views.js";
 
-// Set by the viewer (src/frontend/scene/engine.ts).
-declare global {
-  interface Window {
-    __elmsteadReady?: boolean;
-    __elmsteadError?: string;
-    __elmsteadViews?: number;
-    __elmsteadChooseView?: (view: string) => Promise<void>;
-  }
-}
-
 /** A set of snapshots: what the file names gain (`.3d-diff-sw.png`) and the URL parameters that draw it. */
 export interface SnapshotVariant {
   suffix: string;

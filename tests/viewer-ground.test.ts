@@ -19,13 +19,6 @@ interface Reported {
   polygons: number;
 }
 
-declare global {
-  interface Window {
-    __elmsteadHover?: { id: string; name: string | null } | null;
-    __elmsteadGround?: () => Promise<Reported | null>;
-  }
-}
-
 /** The ground as the viewer reports it: null while it is hidden or absent. */
 const ground = () => page.evaluate(() => window.__elmsteadGround!()) as Promise<Reported | null>;
 
