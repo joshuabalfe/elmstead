@@ -1,5 +1,6 @@
 /**
- * The volumes the round-trip check expects for every element.
+ * The volumes the round-trip check expects for every element, and its body coverage: an element
+ * that should have a body but that neither the writer nor the expected volumes cover is reported.
  */
 import { describe, expect, it } from "vitest";
 import cottage from "../models/examples/example-cottage/index.js";

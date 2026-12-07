@@ -1,3 +1,7 @@
+/**
+ * The id walk: where idNodes places each element (its storey, its host), furnishings in it, and the
+ * element-kind table it is driven by.
+ */
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import cottage from "../models/examples/example-cottage/index.js";

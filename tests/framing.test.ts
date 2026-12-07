@@ -1,3 +1,7 @@
+/**
+ * The viewer's framing: the plan extent and the height range of the shown storeys, and the FRAMING
+ * table that says, for every storey collection, how it counts toward them.
+ */
 import { describe, expect, it } from "vitest";
 import everyKind from "./fixtures/every-kind.js";
 import { FRAMING, shownHeightRange, shownPlanExtent } from "../src/frontend/lib/framing.js";

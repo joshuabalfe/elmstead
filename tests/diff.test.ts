@@ -1,3 +1,8 @@
+/**
+ * diffModels: what a revision added, removed and changed, with openings following their wall and
+ * component, roof windows and dormers their roof, furnishings, and coverage of every storey kind
+ * (pinned against the every-kind fixture).
+ */
 import { describe, expect, it } from "vitest";
 import cottage from "../models/examples/example-cottage/index.js";
 import rearExtension from "../models/examples/example-cottage/revisions/rear-extension.js";

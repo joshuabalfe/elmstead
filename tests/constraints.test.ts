@@ -1,3 +1,8 @@
+/**
+ * Model constraints: the schema, the helpers, loading a constraints file, the points a constraint
+ * measures between (wall faces, corners, wall ends, openings, room corners), the measures and
+ * checkConstraints. Whether each real model meets its constraints is tests/models.test.ts.
+ */
 import { describe, expect, it } from "vitest";
 import { recessedCottage } from "./support/recess.js";
 import { dormerCottage, roofWindowCottage } from "./support/roof.js";
