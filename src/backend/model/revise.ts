@@ -170,6 +170,8 @@ export function revise(base: BuildingModel, edits: readonly Edit[]): BuildingMod
 }
 
 // ── Lookups, for reading what a revision changes from the model it revises ──────────────────────
+// Each returns the model's own value, not a copy. The model is a module export shared with every
+// other importer, so spread a result into a new value; never change it in place.
 
 /** The storey with an id. Throws a RevisionError naming the id if the model has none. */
 export function storeyOf(model: BuildingModel, id: string): Storey {

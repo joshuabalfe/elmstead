@@ -1115,7 +1115,9 @@ To read a value from the base, such as a wall to put a door in or a room's outli
 furniture in, use the lookups: `storeyOf(model, id)`, `wallOf`, `roomOf`, `slabOf`, `openingOf`,
 `doorOf`, `windowOf` and `furnishingOf`. Each finds the element on any storey, typed, and fails the
 revision with an ERROR naming the id when the model has no element of that kind with it, so there is
-no `find(...)!` or `as Door`.
+no `find(...)!` or `as Door`. A lookup returns the model's own value, not a copy, and the model is
+shared with everything else that imports it, so read it or spread it (`{ ...wall, name }`), never
+change it in place.
 
 An edit that names an id the model doesn't have, adds an id it already has, adds to a storey it
 doesn't have, touches a storey, or puts a value its collection doesn't accept (a railing in place
