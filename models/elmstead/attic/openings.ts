@@ -83,7 +83,8 @@ export const stairRoofWindow = roofWindow(
 
 export const openings: Opening[] = [
   // The small room's and the shower room's doors, in the landing's front wall, open into their rooms
-  // and hinge at each room's south corner.
+  // and hinge at each room's south corner, which is plan north (the swing's compass words name plan
+  // axes; see the nib note above).
   door("door-small-room-attic", landingFront, before(sub(showerRightY, landingFront.start.y)), internalDoor, internal, {
     opensInto: "west",
     hingeAt: "north",
@@ -99,7 +100,8 @@ export const openings: Opening[] = [
     opensInto: "south",
     hingeAt: "west",
   }),
-  // The rear attic room's door, off the landing by the room's south corner at the stair well.
+  // The rear attic room's door, off the landing by the room's south corner (plan north) at the stair
+  // well.
   door("door-rear-room-attic", roomsWall, before(wallLength(roomsWall)), internalDoor, internal, {
     opensInto: "east",
     hingeAt: "north",
