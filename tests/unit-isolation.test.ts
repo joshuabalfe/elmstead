@@ -8,7 +8,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { posix } from "node:path";
 import { describe, expect, it } from "vitest";
 import { scanSource } from "../scripts/test-routes.js";
-import { GROUPS } from "../vitest.config.js";
+import { BROWSER_PREFIX, GROUPS } from "../vitest.config.js";
 
 /**
  * Why a test file cannot run in unit: it reaches, itself or through the support files it imports,
@@ -91,6 +91,22 @@ describe("the unit project", () => {
       ),
     );
     expect(heavy).toEqual([]);
+  });
+});
+
+describe("the browser groups", () => {
+  // Their CI jobs skip setup-uv (.github/workflows/ci.yml), so none of their files may need it.
+  it("run no file that calls validateIfc against the real uv", () => {
+    const browserFiles = Object.entries(GROUPS)
+      .filter(([name]) => name.startsWith(BROWSER_PREFIX))
+      .flatMap(([, files]) => [...files]);
+    expect(browserFiles.length).toBeGreaterThan(0);
+    const needUv = browserFiles.flatMap((file) =>
+      heavyNeeds(file, fromDisk)
+        .filter((reason) => reason.includes("validateIfc"))
+        .map((reason) => `${file}: ${reason}; move it out of its browser group, or install uv for that job`),
+    );
+    expect(needUv).toEqual([]);
   });
 });
 
