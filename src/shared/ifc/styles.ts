@@ -35,8 +35,15 @@ export const STYLES = {
   // Roof planes. Tile red, clear of every other entry (the nearest is `door`) so styleOf recognises
   // a roof as itself and the plan style neither paints its tops charcoal nor discards them.
   roof: { rgb: [0.62, 0.3, 0.22], transparency: 0 },
+  // External window sills. White, to match the window frames, but a shade off `frame` (over 0.06 in
+  // linear RGB, the nearest entry) so styleOf recognises a sill as itself. In plan style the
+  // viewer paints a sill all charcoal, like the wall's tops; in IFC style it stays white.
+  sill: { rgb: [0.96, 0.96, 0.95], transparency: 0 },
   // Beams and truss members. Dark oak, clear of every other entry (the nearest is `doorPanel`) so
   // the viewer recognises structure and plan style leaves it alone.
   structure: { rgb: [0.3803921569, 0.2509803922, 0.1647058824], transparency: 0 },
+  // Gutters and downpipes. Verdigris, clear of every other entry (the nearest are `stair` and
+  // `sanitary`) so the viewer recognises drainage and plan style leaves it alone.
+  drainage: { rgb: [0.1490196078, 0.5019607843, 0.5490196078], transparency: 0 },
 } as const;
 export type StyleName = keyof typeof STYLES;

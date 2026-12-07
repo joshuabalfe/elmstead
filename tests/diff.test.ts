@@ -308,8 +308,12 @@ describe("diffModels coverage", () => {
     expect(kinds.sort()).toEqual([
       "door",
       "door component",
+      "dormer",
+      "downpipe",
+      "gutter",
       "railing",
       "roof",
+      "roof window",
       "room",
       "slab",
       "stair",

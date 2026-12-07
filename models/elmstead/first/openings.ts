@@ -37,6 +37,8 @@ const kitchenWindowOffset = add(frontDoorOffset, divRound(sub(frontDoorWidth, ki
 // The rear bedroom window's left jamb runs into the corner against the ensuite's right wall.
 const bedroomWindowWidth = mm(1100);
 const bedroomWindowOffset = sub(sub(ensuiteRight.start.y, rear.start.y), bedroomWindowWidth);
+/** Plan y of the rear bedroom window's centre, which the rear attic dormer stands over. */
+export const bedroomWindowCentreY = sub(ensuiteRight.start.y, divRound(bedroomWindowWidth, 2));
 
 // The ensuite's longer front wall leaves an 885 mm entrance strip, so the bedroom door is centred.
 const bedroomDoorWidth = internal.width;

@@ -98,10 +98,10 @@ angle crosses a given x or y, and `rectRoom` a rectangular room.
 ### Requirement: Opening and component helpers
 
 `door` and `window` SHALL make openings on a wall, linked to a component if given one. `door` SHALL
-set `sillHeight: 0`. `window` SHALL take an optional reveal last, as `door` takes a swing.
-`doorway` SHALL make a plain door opening with `doorway: true`, no component and no swing.
-`doorComponent` and `windowComponent` SHALL make designs. `centredOn` SHALL give the offset that
-centres an opening on a plan coordinate.
+set `sillHeight: 0`. `window` SHALL take an optional reveal last, as `door` takes a swing, and
+SHALL record `externalSill` when its size gives it. `doorway` SHALL make a plain door opening with
+`doorway: true`, no component and no swing. `doorComponent` and `windowComponent` SHALL make
+designs. `centredOn` SHALL give the offset that centres an opening on a plan coordinate.
 
 #### Scenario: Door with a component
 
@@ -127,6 +127,16 @@ centres an opening on a plan coordinate.
 
 - **WHEN** `window` is called without a reveal
 - **THEN** the window has no `reveal` field
+
+#### Scenario: Window with its external sill switched off
+
+- **WHEN** `window("window-living", wall, offset, frontWindow, { width, height, sillHeight, externalSill: false })` is called
+- **THEN** the window has `externalSill: false`
+
+#### Scenario: Window without a sill option
+
+- **WHEN** `window` is called without `externalSill` in its size
+- **THEN** the window has no `externalSill` field, so the default sill applies
 
 ### Requirement: Plan coordinates
 
@@ -280,8 +290,8 @@ when one is given. It SHALL compute no heights or plan positions.
 `dormer(id, plane, { alongEaves, upSlope }, { width, depth, frontHeight, wallThickness,
 roofThickness }, roof, window, { name? })` SHALL make a dormer on `plane`, its `roofPlaneId` the
 plane's id. It SHALL record the roof's `kind` and `pitch`, and the window's `width`, `height`,
-`sillHeight` and the component's id when one is given. It SHALL compute no heights, parts or plan
-positions, and SHALL omit every option that is not given.
+`sillHeight`, `externalSill` when given, and the component's id when one is given. It SHALL compute
+no heights, parts or plan positions, and SHALL omit every option that is not given.
 
 #### Scenario: Shed dormer
 
@@ -303,3 +313,49 @@ positions, and SHALL omit every option that is not given.
 
 - **WHEN** `dormer` is called with no name option
 - **THEN** the returned dormer has no `name` field
+
+#### Scenario: Dormer window with its external sill switched off
+
+- **WHEN** `dormer` is called with `externalSill: false` in its window option
+- **THEN** the dormer's window has `externalSill: false`
+
+### Requirement: Beam helper
+
+`beam(id, start, end, { startTop, endTop, width, depth, name? })` SHALL make a beam with those
+points and values. It SHALL record no derived geometry and SHALL omit `name` when it is not given.
+
+#### Scenario: Level beam
+
+- **WHEN** `beam("beam-attic", pt(0, 3000), pt(8000, 3000), { startTop: mm(2400), endTop: mm(2400), width: mm(200), depth: mm(250) })` is called
+- **THEN** it returns a beam with those points, heights, width and depth
+
+#### Scenario: Sloped beam
+
+- **WHEN** `beam` is called with different `startTop` and `endTop`
+- **THEN** the returned beam carries both heights unchanged
+
+#### Scenario: Without a name
+
+- **WHEN** `beam` is called with no name option
+- **THEN** the returned beam has no `name` field
+
+### Requirement: Truss helper
+
+`truss(id, start, end, apex, { baseTop, apexTop, collarTop, width, depth, name? })` SHALL make a
+truss with those points and values. It SHALL record no derived member, and SHALL omit `name` when
+it is not given.
+
+#### Scenario: Collar truss
+
+- **WHEN** `truss("truss-attic", pt(0, 4000), pt(8000, 4000), pt(4000, 4000), { baseTop: mm(0), apexTop: mm(2500), collarTop: mm(2400), width: mm(100), depth: mm(150) })` is called
+- **THEN** it returns a truss with those points, heights, width and depth
+
+#### Scenario: Asymmetric apex
+
+- **WHEN** `truss` is called with an apex closer to its start than its end
+- **THEN** the returned truss carries that apex unchanged
+
+#### Scenario: Without a name
+
+- **WHEN** `truss` is called with no name option
+- **THEN** the returned truss has no `name` field

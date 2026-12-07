@@ -120,7 +120,7 @@ After every change, run `npm run build` and `npm run render`, and look at the pl
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Wall**                    | `start`, `end`, `thickness`, `height`, `justification`                                                                                  | straight; `justification` is `centre`, `left` or `right`                                                                                                                                       |
 | **Door**                    | `wallId`, `offsetAlongWall`, `width`, `height`, `sillHeight`, `swing?`, `doorway?`                                                      | `kind: "door"`; a doorway has no leaf, component or swing                                                                                                                                      |
-| **Window**                  | `wallId`, `offsetAlongWall`, `width`, `height`, `sillHeight`, `reveal?`                                                                 | `kind: "window"`                                                                                                                                                                               |
+| **Window**                  | `wallId`, `offsetAlongWall`, `width`, `height`, `sillHeight`, `reveal?`, `externalSill?`                                                | `kind: "window"`; has an [external sill](#external-sills) unless `externalSill: false`                                                                                                         |
 | **Roof window**             | `roofPlaneId`, `offsetAlongEaves`, `offsetUpSlope`, `width`, `height`                                                                   | `kind: "roofWindow"`; a window in a roof plane, such as a Velux, placed and sized on the slope; see [Roof windows](#roof-windows)                                                              |
 | **Slab**                    | `outline`, `thickness`, `elevationOffset`, `material?`                                                                                  | top of slab is at storey elevation + `elevationOffset`; the slab extends downwards from there; `material: "ground"` renders an external ground slab (default `concrete`)                       |
 | **Room**                    | `name`, `outline`, `dimensionOutline?`                                                                                                  | 2D outline only, for now; `dimensionOutline` optionally gives the part the plan measures, while the label, area and IFC space keep `outline`                                                   |
@@ -131,6 +131,8 @@ After every change, run `npm run build` and `npm run render`, and look at the pl
 | **Railing**                 | `start`, `end`, `height`, `startBase?`, `endBase?`                                                                                      | a straight guard or handrail; `height` is to the top of the rail above the walking surface; an omitted base is 0, equal effective bases are level and different bases slope                    |
 | **Beam**                    | `start`, `end`, `startTop`, `endTop`, `width`, `depth`                                                                                  | a straight structural member at any angle; `startTop`/`endTop` are the top face, `width` is horizontal across the run and `depth` is square to the top face; see [Beams](#beams)               |
 | **Truss**                   | `start`, `end`, `apex`, `baseTop`, `apexTop`, `collarTop`, `width`, `depth`                                                             | an A-shaped collar truss: two top chords from the feet to the apex and a horizontal collar; see [Trusses](#trusses)                                                                            |
+| **Gutter**                  | `start`, `end`, `startBase`, `endBase`, `width`, `depth`, `thickness`, `outletId?`                                                      | a straight open channel with a fall, draining to `end`; see [Gutters and downpipes](#gutters-and-downpipes)                                                                                    |
+| **Downpipe**                | `at`, `top`, `bottom`, `diameter`, `thickness`, `outletId?`                                                                             | a vertical round tube that may reach other storeys; see [Gutters and downpipes](#gutters-and-downpipes)                                                                                        |
 | **Furnishing**              | `kind`, `at`, `rotation?`, `elevationOffset?`, `width?`, `depth?`, `height?`                                                            | a piece of furniture or a sanitary fitting from a fixed catalogue of twelve kinds; `at` is the centre of its footprint; an omitted size is the kind's default; see [Furnishings](#furnishings) |
 | **Roof**                    | `name?`, `planes`                                                                                                                       | a roof of one or more planes over its storey; ridges and hips are where planes share an outline edge                                                                                           |
 | **Roof plane**              | `outline`, `eaves`, `eavesHeight`, `pitch`, `thickness`                                                                                 | one flat, sloping surface; its underside is at `eavesHeight` along the `eaves` line and rises at `pitch` to the line's left; `thickness` is square to the slope                                |
@@ -160,7 +162,7 @@ east and west walls fit between them, so the corners neither overlap nor leave g
 
 - `offsetAlongWall` is measured along the wall from its `start` to the near edge of the opening.
 - `sillHeight` is measured from the storey floor. Doors have `sillHeight: 0`.
-- A doorway is a door with `doorway: true`: it opens the wall with no leaf, component or swing. Use the `doorway()` helper.
+- A doorway is a door with `doorway: true`: it opens the wall with no leaf, component or swing. Use the `doorway()` helper. Give it a `sillHeight` for a hole above the floor, such as a gutter's outlet through a parapet.
 - An opening must fit inside its wall: `offsetAlongWall + width` may not exceed the wall length,
   and `sillHeight + height` may not exceed the wall height. Two openings on one wall may touch at
   an edge but may not overlap in both directions. The checks report violations before anything is
@@ -191,6 +193,32 @@ window("window-living", west, offset, frontWindow, size, { face: "left", angle: 
   at 45° is 1600 mm wide on the splayed face.
 - The head and sill stay square. Doors have no reveals.
 - The splayed face must still fit within the wall and clear the other openings on it.
+
+#### External sills
+
+Every window outside the building has an external sill: a board under the opening, 60 mm
+proud of the outer face of the wall, so it shows in the 3D views and the silhouette. It is on by
+default. Switch it off for one window with `externalSill: false`:
+
+```ts
+window("window-bathroom", north, offset, {
+  width: mm(600),
+  height: mm(900),
+  sillHeight: mm(1200),
+  externalSill: false,
+});
+```
+
+- A dormer window takes the same field in its window option (`dormer(…, { …, externalSill: false })`).
+  A roof window has no sill.
+- The board is 30 mm thick, just below the bottom of the opening, and as wide as the opening at the
+  outside face (a [reveal](#splayed-reveals) splayed to that face widens it) plus a 50 mm horn each
+  side. It is 60 mm proud of the wall and runs 20 mm into it.
+- The outside is the wall face with no room beside it: a room on the left means the sill is on the
+  right. With no room on either side it is on the right face, the outside of a wall `rectWalls`
+  draws; a window with a room on each side is internal and has no sill.
+- Plans do not draw sills. They are in the IFC (see [IFC output](ifc.md#window-sills)) and so in the
+  viewer and the 3D pictures.
 
 ### Components
 
@@ -251,6 +279,10 @@ windowComponent("window-type-front", "Front window", {
 - On the plan, every frame or bar piece the cut passes through shows as a small block across the
   glazing lines: the jambs and the vertical bars.
 - `build` checks that the frame and bars leave room for glass in every window of the design.
+- **Default frame.** A window whose design has no `frame`, or that has no component at all, gets a
+  50 mm frame (`DEFAULT_FRAME_WIDTH` in `src/shared/geometry/window.ts`). A design's own `frame` is
+  used instead, and a window cannot be made frameless. A window under 100 mm wide or high fails
+  the glass check even with no design.
 - Openings without a `componentId` are still allowed.
 
 ```ts
@@ -413,6 +445,72 @@ treat the truss as one element. The example cottage's attic has a demo truss in 
 Only collar trusses are supported. King-post, queen-post, Fink, scissor and attic trusses, columns
 and connections are not modelled yet, and no check compares a member with a roof it sits under.
 
+## Gutters and downpipes
+
+A gutter is a straight open channel in the storey's optional `gutters` array. It stores a plan
+`start` and `end`, the height of its outside underside at each end above the storey floor
+(`startBase`, `endBase`, so the difference is the fall), an outside `width` and `depth`, and the
+`thickness` of its floor and two sides. It drains to its `end`, so `endBase` may not be above
+`startBase`; a level gutter is fine. A downpipe is a vertical round tube in the storey's optional
+`downpipes` array: a plan point `at`, the `top` and `bottom` heights above the storey floor, an
+outside `diameter` and a wall `thickness`. Either height may be above or below the storey, so a
+pipe can reach other storeys. Put it on the storey it ends on, usually the ground floor, so it shows
+and hides with its foot.
+
+```ts
+const hole = doorway("hole-parapet", parapet, mm(10950), { width: mm(100), height: mm(80), sillHeight: mm(340) });
+const eaves = gutter("gutter-front", pt(mm(1000), mm(260)), pt(mm(11000), mm(260)), {
+  startBase: mm(380),
+  endBase: mm(330),
+  width: mm(120),
+  depth: mm(100),
+  thickness: mm(3),
+  outletId: hole.id,
+});
+const pipe = downpipe("downpipe-front", pt(mm(11000), mm(-40)), {
+  top: mm(3060),
+  bottom: mm(0),
+  diameter: mm(68),
+  thickness: mm(2),
+  outletId: hole.id,
+});
+```
+
+The hole a gutter drains through needs no new type: it is a `doorway` with a `sillHeight`, an
+opening with no door in it. `outletId` on a gutter or downpipe names that doorway. It is optional (a
+hung gutter has no hole), but when it is given the checks require:
+
+- a gutter's outlet is on its own storey, its `end` is within the hole's span along the wall and
+  within one gutter `width` of the wall's body (so a gutter running along a parapet ends beside the
+  wall, not in it), and the hole's sill is between the gutter's inside floor (`endBase + thickness`)
+  and its top (`endBase + depth`);
+- a downpipe's outlet may be on any storey, its centre is within the hole's span along the wall,
+  clear of the wall and within one diameter of either face (the model has no outside face), and the
+  hole's sill, in absolute elevation, is between the pipe's `bottom` and `top`.
+
+The checks report each of these as an ERROR against the gutter or downpipe:
+
+| Message                                  | Cause                                                                                                        |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `its outlet X does not exist`            | no opening has that id                                                                                       |
+| `its outlet X is not a hole (a doorway)` | the opening is a window, a door with a leaf or a roof window                                                 |
+| `its outlet X is not on its storey`      | a gutter names a hole on another storey                                                                      |
+| `it does not reach its outlet X`         | the gutter's end is off the hole's span or too far from the wall, or the pipe's bottom and top miss the sill |
+| `its outlet X is below its floor`        | the sill is below the gutter's inside floor at `end`                                                         |
+| `its outlet X is above its top`          | the sill is above the gutter's top at `end`                                                                  |
+| `it is not under its outlet X`           | the pipe's centre is off the hole's span, or more than one diameter from both wall faces                     |
+| `it is not clear of its wall`            | the pipe stands inside the wall's body                                                                       |
+
+A gutter also needs a plan run, a fall towards `end`, and walls that leave a channel; a downpipe needs a
+`top` above its `bottom` and walls that leave a bore. They export as `IfcPipeSegment` (`GUTTER`,
+`RIGIDSEGMENT`). The plan draws a gutter's footprint and a downpipe's circle, solid when any part is at
+or below the 1200 mm cut and dashed when wholly above it, on the storey that owns it. The example
+cottage has a gutter along each eave with a downpipe from its low end to the ground.
+
+Not modelled yet: fittings (bends, offsets, hoppers, shoes), pipes that are not vertical, branches,
+gutter sections other than a rectangular channel, ports and a drainage system, and any check that a
+gutter sits inside a parapet or meets a roof plane (its heights are explicit).
+
 ## Furnishings
 
 A furnishing is a piece of furniture or a sanitary fitting standing on a storey, in the storey's
@@ -518,8 +616,8 @@ its storey: the main roof on the **Roof** notch above the top floor, an outrigge
 the floor above it is shown. Snapshots open on the Roof notch, so they show the roof. The IFC is an `IfcRoof` aggregating one
 `IfcSlab` `ROOF` per plane. `models/elmstead/attic/roof.ts` is a worked gable.
 
-Not modelled yet: roof openings other than roof windows and dormers, curved roofs, and eaves, fascia, gutter
-and tile detail.
+Not modelled yet: roof openings other than roof windows and dormers, curved roofs, and eaves, fascia and tile detail.
+Gutters and downpipes are [their own elements](#gutters-and-downpipes).
 
 ### Roof windows
 
@@ -554,7 +652,9 @@ viewer shows it with its roof. Roof windows are not constraint points yet.
 
 A dormer is a projecting structure on a sloping roof plane: a front wall standing on the storey
 floor with a window, two cheeks, and its own shed or gabled roof. Its roof meets the host roof at
-the back, so the dormer runs into the roof and its rear is open to the attic; there is no back wall. It lives in the
+the back, so the dormer runs into the roof and its rear is open to the attic; there is no back wall.
+A gabled roof runs on behind the opening until its ridge meets the host roof, so each side ends in
+a valley. It lives in the
 storey's `dormers` and names its host plane by `roofPlaneId`, a plane of a roof on the same storey.
 Its place and size are measured **on the slope**, in the plane's frame:
 
@@ -599,7 +699,7 @@ const rear = dormer(
 ```
 
 The checks want the opening inside its plane at both faces, the dormer roof's lowest back edge to
-meet the host roof, the window inside the front wall's part above the host roof with room for glass,
+meet the host roof, a gabled ridge to meet the host roof inside its plane (below its ridge), the window inside the front wall's part above the host roof with room for glass,
 and no overlap with other dormers or roof windows on the plane. `depth` is not free: a gabled
 dormer meets the roof when `depth ≈ frontHeight / sin(hostPitch)`, and a shed dormer when
 `depth ≈ frontHeight / (sin(hostPitch) − cos(hostPitch)·tan(dormerPitch))`. In the IFC a dormer is an `IfcBuildingElementProxy` aggregating
@@ -715,8 +815,8 @@ build plain values, so a model can always write the JSON shape out directly inst
 | `centredOn(wall, at, width)`                                                                                                       | the `offsetAlongWall` that centres an opening of `width` on plan coordinate `at`                               |
 | `doorComponent(id, name, { frame? })`, `windowComponent(id, name, { frame?, glazing? })`                                           | a door or window design for `components`                                                                       |
 | `door(id, wall, offset, component?, { width, height }, swing?)`                                                                    | a door, with `sillHeight` 0, linked to the component if given one                                              |
-| `doorway(id, wall, offset, { width, height })`                                                                                     | a plain doorway: no leaf, frame or swing                                                                       |
-| `window(id, wall, offset, component?, { width, height, sillHeight }, reveal?)`                                                     | a window, linked to the component if given one, with splayed jambs if given a reveal                           |
+| `doorway(id, wall, offset, { width, height, sillHeight? })`                                                                        | a plain doorway: no leaf, frame or swing; a `sillHeight` raises it into a hole above the floor                 |
+| `window(id, wall, offset, component?, { width, height, sillHeight, externalSill? }, reveal?)`                                      | a window, linked to the component if given one, with splayed jambs if given a reveal                           |
 | `faceCrossing(wall, "left" \| "right", "x" \| "y", at)`                                                                            | where a face of a wall at any angle crosses the line x = `at` or y = `at`: room corners against diagonal walls |
 | `stairFlight(id, start, end, { width, risers })`                                                                                   | a straight flight of steps, for `stair()`                                                                      |
 | `stairLanding(id, outline, { thickness })`                                                                                         | a flat platform between flights, for `stair()`                                                                 |
@@ -726,6 +826,8 @@ build plain values, so a model can always write the JSON shape out directly inst
 | `railing(id, start, end, { height, startBase?, endBase? })`                                                                        | a straight guard or handrail; bases are recorded as given and an omitted base means 0                          |
 | `beam(id, start, end, { startTop, endTop, width, depth, name? })`                                                                  | a straight structural member; the top face is the datum and the ends are plumb                                 |
 | `truss(id, start, end, apex, { baseTop, apexTop, collarTop, width, depth, name? })`                                                | an A-shaped collar truss; its two chords and collar are derived                                                |
+| `gutter(id, start, end, { startBase, endBase, width, depth, thickness, outletId?, name? })`                                        | an open gutter draining to `end`; `outletId` names the doorway it drains through                               |
+| `downpipe(id, at, { top, bottom, diameter, thickness, outletId?, name? })`                                                         | a vertical downpipe; either height may lie beyond its storey; `outletId` names the doorway it collects from    |
 | `roofPlane(id, outline, { eaves, eavesHeight, pitch, thickness })`                                                                 | one sloping plane of a roof; its underside is the datum, rising to the eaves line's left; computes no heights  |
 | `roof(id, planes, { name? })`                                                                                                      | a roof of one or more planes                                                                                   |
 | `roofWindow(id, plane, { alongEaves, upSlope }, component \| undefined, { width, height }, { name? })`                             | a roof window in `plane`, placed and sized on the slope; computes no heights                                   |
@@ -906,12 +1008,12 @@ export default revise(base, [
 ]);
 ```
 
-| Edit                                                                                                     | Does                                                               |
-| -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `remove(...ids)`                                                                                         | removes elements or components, by id or by the element itself     |
-| `replace(...elements)`                                                                                   | puts each element or component in the place of the one with its id |
-| `addTo(storey, { walls, openings, slabs, rooms, stairs, railings, beams, trusses, furnishings, roofs })` | adds elements to a storey, by collection                           |
-| `addComponents({ doors, windows })`                                                                      | adds door and window designs                                       |
+| Edit                                                                                                                         | Does                                                               |
+| ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `remove(...ids)`                                                                                                             | removes elements or components, by id or by the element itself     |
+| `replace(...elements)`                                                                                                       | puts each element or component in the place of the one with its id |
+| `addTo(storey, { walls, openings, slabs, rooms, stairs, railings, beams, trusses, gutters, downpipes, furnishings, roofs })` | adds elements to a storey, by collection                           |
+| `addComponents({ doors, windows })`                                                                                          | adds door and window designs                                       |
 
 An edit that names an id the model doesn't have, adds an id it already has, adds to a storey it
 doesn't have, touches a storey, or puts a value its collection doesn't accept (a railing in place

@@ -8,7 +8,7 @@
  *   ground/       ground floor: walls, openings, rooms, traced from the owner's plan image
  *   first/        first floor: traced from the owner's first-floor plan, with the stair well open
  *   extension.ts  the split-level rear extension's walls, on the half-landing storeys
- *   attic/        attic (top storey): empty floor and open stair well, layout awaiting the owner's plan
+ *   attic/        attic (top storey): traced from the owner's attic plan, with two dormers and the stair well open
  *
  * The main stair (ground/stair.ts) climbs to the first floor, and the attic stair (first/stair.ts)
  * climbs over it to the attic, each through a well left open in the slab above. Each stair's half

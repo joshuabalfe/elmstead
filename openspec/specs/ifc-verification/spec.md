@@ -36,7 +36,8 @@ The round-trip SHALL expect:
 - slab: outline area × thickness;
 - door: leaf area × 50 mm plus frame area × 70 mm, except a doorway, which has no filling. A
   panelled leaf is its framework area × 50 mm plus its panel area × 20 mm;
-- window: pane area × 50 mm plus frame and bar area × 70 mm.
+- window: pane area × 50 mm plus frame and bar area × 70 mm, plus the external sill's width at its
+  face × 60 mm × 30 mm when one is written.
 
 An opening's plan area SHALL be width × thickness, plus splay × thickness / 2 for a window with a
 reveal, where splay is half the thickness × tan(angle).
@@ -75,6 +76,16 @@ reveal, where splay is half the thickness × tan(angle).
 
 - **WHEN** an internal 800 mm by 2100 mm door has a 30 mm frame
 - **THEN** its expected volume is the framework at 50 mm plus the four panels at 20 mm plus the frame at 70 mm, and build reports no volume error when the IFC matches
+
+#### Scenario: Window sill volume
+
+- **WHEN** a 1200 mm wide wall window has an external sill
+- **THEN** the round-trip expects its panes, frame and bars plus 1200 × 60 × 30 mm³ of sill board
+
+#### Scenario: Window sill suppressed
+
+- **WHEN** a wall window has `externalSill: false`
+- **THEN** the round-trip expects no sill volume for it
 
 ### Requirement: IfcOpenShell validation
 
@@ -280,8 +291,8 @@ predefined type is `USERDEFINED` without an element type SHALL NOT be written.
 
 The round-trip SHALL expect a dormer's mesh volume, summed over every part that carries its `Tag`,
 to be the volume the shared dormer geometry gives: the front wall after its window's cut, the two
-cheeks, the dormer roof, and the window's panes and frame and bars. It SHALL compare the dormer as
-one element; there is no back wall.
+cheeks, the dormer roof, and the window's panes, frame and bars and external sill when present. It
+SHALL compare the dormer as one element; there is no back wall.
 
 #### Scenario: Dormer volume
 
@@ -299,6 +310,16 @@ one element; there is no back wall.
 - **WHEN** a dormer's cheek is written with no body
 - **THEN** the dormer's summed volume is short and the round-trip reports it
 
+#### Scenario: Dormer window sill
+
+- **WHEN** a dormer's window has an external sill
+- **THEN** the dormer's expected volume includes the sill board
+
+#### Scenario: Dormer window sill suppressed
+
+- **WHEN** a dormer's window has `externalSill: false`
+- **THEN** the dormer's expected volume excludes the sill board
+
 ### Requirement: Shared Tags accumulate
 
 The geometry map SHALL sum the volume and triangles of every mesh with the same `Tag`, and report
@@ -314,3 +335,51 @@ The geometry map SHALL sum the volume and triangles of every mesh with the same 
 
 - **WHEN** a roof plane has its own `Tag` and one mesh
 - **THEN** the map reports `IfcSlab` for it, as before
+
+### Requirement: Beam volume
+
+The round-trip SHALL expect a beam's mesh volume to be its 3D run length × `width` × `depth`, using
+the shared beam geometry, and SHALL compare the beam as one element.
+
+#### Scenario: Level beam volume
+
+- **WHEN** a level beam 4000 mm long, 200 mm wide and 250 mm deep is round-tripped
+- **THEN** the round-trip expects 4000 × 200 × 250 = 0.2 m³
+
+#### Scenario: Sloped beam volume
+
+- **WHEN** a beam rises 2000 mm over a 4000 mm plan run, with `width` 100 and `depth` 150
+- **THEN** the round-trip expects its 3D length √(4000² + 2000²) × 100 × 150, not its plan length
+
+#### Scenario: Wrong depth
+
+- **WHEN** the writer extrudes a beam 20 mm deeper than the model says
+- **THEN** the beam's mesh volume is larger and the round-trip reports it
+
+### Requirement: Truss volumes
+
+The round-trip SHALL expect a truss's mesh volume, summed over every part carrying its `Tag`, to be
+its two top chords and its collar: each chord's 3D run × `width` × `depth`, and the collar's length
+between the chord top lines at `collarTop` × `width` × `depth`. It SHALL compare the truss as one
+element; the assembly has no body.
+
+#### Scenario: Three-member truss volume
+
+- **WHEN** a truss's summed IFC mesh volume differs from the shared geometry's volume for its value
+- **THEN** build reports an ERROR against the truss saying its volume differs from the model
+
+#### Scenario: Missing member
+
+- **WHEN** a truss collar is written with no body
+- **THEN** the truss's summed volume is short and the round-trip reports it
+
+#### Scenario: Collar not at the stored height
+
+- **WHEN** the writer places the collar 100 mm above `collarTop`
+- **THEN** its length between the chords is shorter, the summed volume differs, and the round-trip
+  reports it
+
+#### Scenario: Shared tag
+
+- **WHEN** a truss's three members share its `Tag`
+- **THEN** the geometry map reports `COMPOUND` for that `Tag`, and its volume is their sum

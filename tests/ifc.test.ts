@@ -1162,15 +1162,25 @@ describe("elmstead external storey", () => {
   it("writes the attic, extension and bay roofs as IfcRoof over IfcSlab ROOF planes, and round-trips their volumes", async () => {
     const ifc = await writeIfc(elmsteadModel, { fileName: "t.ifc" });
     const text = new TextDecoder().decode(ifc);
-    // The attic's gable (2 planes), the extension's lean-to (1) and the bay's hipped roof (3).
+    // The attic's gable (2 planes), the extension's lean-to (1) and the bay's hipped roof (3), plus
+    // the two attic dormers' roofs, each an IfcSlab ROOF in its dormer rather than an IfcRoof.
     expect(text.match(/IFCROOF\(/g) ?? []).toHaveLength(3);
-    expect(text.match(/\.ROOF\.\);/g) ?? []).toHaveLength(6);
+    expect(text.match(/\.ROOF\.\);/g) ?? []).toHaveLength(8);
     expect(text).toMatch(/IFCROOF\('[^']+',\$,'Extension roof',\$,\$,#\d+,\$,'roof-extension',\.SHED_ROOF\.\)/);
     const geom = await ifcGeometry(ifc);
     const attic = elmsteadModel.storeys.find((s) => s.id === "storey-attic")!;
     for (const p of attic.roofs![0]!.planes) {
       expect(geom.get(p.id)?.ifcType, p.id).toBe("IfcSlab");
-      expect(geom.get(p.id)!.volume / 1e9, p.id).toBeCloseTo(planeVolume(p) / 1e9, 6);
+      // Less each dormer's and roof window's opening, a box square to the slope.
+      const dormerCut = (attic.dormers ?? [])
+        .filter((d) => d.roofPlaneId === p.id)
+        .reduce((sum, d) => sum + d.width * d.depth * p.thickness, 0);
+      const windowCut = attic.openings
+        .flatMap((o) => (o.kind === "roofWindow" && o.roofPlaneId === p.id ? [o] : []))
+        .reduce((sum, w) => sum + w.width * w.height * p.thickness, 0);
+      const cut = dormerCut + windowCut;
+      expect(cut, p.id).toBeGreaterThan(0);
+      expect(geom.get(p.id)!.volume / 1e9, p.id).toBeCloseTo((planeVolume(p) - cut) / 1e9, 6);
     }
     expect(await roundTripChecks(elmsteadModel, ifc)).toEqual([]);
   });

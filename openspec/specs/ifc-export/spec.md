@@ -22,9 +22,9 @@ written from the raw TypeScript export.
 ### Requirement: Spatial structure and units
 
 The file SHALL nest `IfcProject` → `IfcSite` → `IfcBuilding` → `IfcBuildingStorey`. Each storey's
-`Elevation` SHALL be the storey elevation. Walls, slabs, doors, windows, railings, furnishings and
-dormers SHALL be contained in their storey, and spaces SHALL be aggregated under it. Units SHALL be
-mm for length, m² for area, m³ for volume and radians for plane angle.
+`Elevation` SHALL be the storey elevation. Walls, slabs, doors, windows, railings, furnishings,
+dormers, beams and trusses SHALL be contained in their storey, and spaces SHALL be aggregated under
+it. Units SHALL be mm for length, m² for area, m³ for volume and radians for plane angle.
 
 #### Scenario: Storey contents
 
@@ -47,11 +47,24 @@ mm for length, m² for area, m³ for volume and radians for plane angle.
 - **THEN** its `IfcBuildingElementProxy` is contained in its `IfcBuildingStorey`, and its parts are
   aggregated under the proxy
 
+#### Scenario: Storey with a beam
+
+- **WHEN** a storey has a beam
+- **THEN** its `IfcBeam` is contained in its `IfcBuildingStorey`
+
+#### Scenario: Storey with a truss
+
+- **WHEN** a storey has a truss
+- **THEN** its `IfcElementAssembly` is contained in its `IfcBuildingStorey`, and its members are
+  aggregated under the assembly
+
 ### Requirement: Element names and tags
 
 Every element's `Tag` SHALL be its model id, and its `Name` SHALL be the model name, falling back to
 the id. A dormer's derived parts SHALL carry the dormer's id as `Tag`, and their `Name` SHALL be a
-derived part name such as `dormer-attic front`, so every part names one model element.
+derived part name such as `dormer-attic front`, so every part names one model element. A truss's
+derived members SHALL carry the truss's id as `Tag`, and their `Name` SHALL be a derived member name
+such as `truss-attic start chord`.
 
 #### Scenario: Unnamed wall
 
@@ -63,6 +76,12 @@ derived part name such as `dormer-attic front`, so every part names one model el
 - **WHEN** a dormer has id `dormer-attic`
 - **THEN** its front wall, cheeks, roof and window all have `Tag` `dormer-attic`, and each has its
   own derived `Name` and GlobalId
+
+#### Scenario: Truss members
+
+- **WHEN** a truss has id `truss-attic`
+- **THEN** its two top chords and its collar all have `Tag` `truss-attic`, and each has its own
+  derived `Name` and GlobalId
 
 ### Requirement: Walls and openings
 
@@ -148,12 +167,23 @@ carry the doorway's id as `Tag` and its name as `Name`.
 ### Requirement: Windows
 
 A window SHALL fill its opening with an `IfcWindow`: one 50 mm glass panel per pane, plus a 70 mm
-deep box for each frame piece and glazing bar. These pieces SHALL NOT overlap.
+deep box for each frame piece and glazing bar. These pieces SHALL NOT overlap. A window with an
+external sill SHALL also carry the board described in _External window sills_.
 
 #### Scenario: Window with glazing bars
 
 - **WHEN** a window's design has a frame and a 3 × 2 grid of panes
 - **THEN** the `IfcWindow` has six glass panels plus frame and bar boxes, and their areas add up to the opening's
+
+#### Scenario: External sill
+
+- **WHEN** a wall window has an external sill
+- **THEN** its `IfcWindow` body contains the sill board, and the panes, frame and bars do not overlap it
+
+#### Scenario: No sill
+
+- **WHEN** a wall window has `externalSill: false`
+- **THEN** its `IfcWindow` body has no sill board
 
 ### Requirement: Slabs and spaces
 
@@ -255,16 +285,23 @@ The same model SHALL always give a byte-identical IFC file. The header timestamp
 
 ### Requirement: Display colours
 
-Walls, slabs, doors, glazing, frames and bars, stair flights and stair landings, ground slabs,
-railings and roof planes SHALL carry `IfcStyledItem` surface colours. The colours only help tell
-elements apart and have no building meaning. The stair, ground, railing and roof colours SHALL each
-be at least 0.02 away in RGB distance from every other entry in `STYLES`, so the viewer's `styleOf`
-recognises them as themselves rather than as a wall or a slab and patching their upward faces.
+Walls, slabs, doors, glazing, frames and bars, window sills, stair flights and stair landings,
+ground slabs, railings, roof planes, beams and truss members SHALL carry `IfcStyledItem` surface
+colours. The colours only help tell elements apart and have no building meaning. The sill, stair,
+ground, railing, roof and structure colours SHALL each be at least 0.02 away in RGB distance from
+every other entry in `STYLES`, so the viewer's `styleOf` recognises them as themselves rather than
+as a wall or a slab and patching their upward faces.
 
 #### Scenario: Viewer colours
 
 - **WHEN** the IFC is opened in any viewer
 - **THEN** walls, slabs, doors and glazing appear in distinct colours
+
+#### Scenario: Sill colour
+
+- **WHEN** the IFC is opened in any viewer
+- **THEN** window sills appear white, like the window frames, distinct from walls, slabs, doors
+  and glazing, and the viewer can still tell a sill from a frame
 
 #### Scenario: Stair colours
 
@@ -297,6 +334,23 @@ recognises them as themselves rather than as a wall or a slab and patching their
 - **WHEN** the viewer's plan style looks for the wall and slab colours among a roof plane's material
 - **THEN** it finds neither, so the classifier neither paints the roof's upward faces charcoal nor
   discards them
+
+#### Scenario: Structure colour
+
+- **WHEN** the IFC is opened in any viewer
+- **THEN** beams and trusses appear in a structure colour distinct from walls, slabs, doors,
+  glazing, stairs, ground, railings and roof planes
+
+#### Scenario: Structure material is not recognised as a wall or slab
+
+- **WHEN** the viewer's plan style looks for the wall and slab colours among a beam's or truss's
+  material
+- **THEN** it finds neither, so the classifier leaves the structural material alone
+
+#### Scenario: Sill material is not recognised as a wall or slab
+
+- **WHEN** the viewer's plan style looks for the wall and slab colours among a sill's material
+- **THEN** it finds neither, so the classifier leaves the sill alone
 
 ### Requirement: Ground display colour
 
@@ -691,6 +745,15 @@ opening in the front wall; it SHALL NOT write a back wall. Each part SHALL carry
 - **THEN** it has no back wall; its host opening ends where the dormer roof meets the host plane's
   top surface
 
+#### Scenario: Gabled dormer roof meets the host roof
+
+- **WHEN** a gabled dormer is exported
+- **THEN** its dormer roof is one `IfcSlab` `ROOF` with two extruded solids, one per side. Each
+  lies on its side's slope from the eave to the ridge and is extruded vertically by
+  `roofThickness / cos(pitch)`, and runs back from the front face until its top surface meets the
+  host plane's top surface. Its ridge runs on into the host roof, its back edges are the valleys,
+  and nothing is open above the host roof behind the dormer
+
 #### Scenario: Shed dormer roof
 
 - **WHEN** a shed dormer is exported
@@ -730,3 +793,163 @@ GlobalId SHALL derive from the dormer's id.
 
 - **WHEN** a dormer sits on a 45° plane
 - **THEN** its opening's extrusion direction is the plane frame's Z (the upward normal), not global Z
+
+### Requirement: Beam export
+
+A beam SHALL be an `IfcBeam` (`BEAM`) contained in its storey, with `Tag` its id and `Name` its
+name or id. Its body SHALL be a prism from the top-face line: a side profile whose top edge runs
+from `startTop` at `start` to `endTop` at `end`, whose bottom edge is `depth` square to it, and
+whose ends are plumb, extruded `width` across the run and centred on the plan line. It SHALL carry
+the structure colour.
+
+#### Scenario: Level beam body
+
+- **WHEN** a level beam is exported
+- **THEN** its body is a rectangular prism `width` across and `depth` deep, with its top face at
+  the stored height
+
+#### Scenario: Sloped beam body
+
+- **WHEN** a beam rises from `startTop` to `endTop`
+- **THEN** its top face follows that rise and its bottom face is `depth` square to it
+
+#### Scenario: Beam identity
+
+- **WHEN** a beam has id `beam-attic` and no name
+- **THEN** its `IfcBeam` has `Tag` `beam-attic`, `Name` `beam-attic`, and `PredefinedType` `BEAM`
+
+### Requirement: Truss assembly
+
+A truss SHALL be an `IfcElementAssembly` (`TRUSS`) contained in its storey, with `Tag` its id, its
+name or id as `Name`, and no body. It SHALL aggregate two top-chord `IfcMember`s (`RAFTER`) and one
+collar `IfcMember` (`COLLAR`). Each member SHALL carry the truss's id as `Tag`, a derived GlobalId
+and a derived `Name`, and the structure colour.
+
+#### Scenario: Truss parts
+
+- **WHEN** a truss is exported
+- **THEN** its assembly aggregates two top-chord `IfcMember`s and one collar `IfcMember`, with one
+  `IfcRelAggregates`
+
+#### Scenario: Assembly has no body
+
+- **WHEN** a truss is exported
+- **THEN** its `IfcElementAssembly` has no representation, and its geometry is counted once through
+  its members
+
+#### Scenario: Member predefined types
+
+- **WHEN** a truss is exported
+- **THEN** its top chords use `RAFTER` and its collar uses `COLLAR`
+
+### Requirement: External window sills
+
+A window's external sill SHALL be one board in its `IfcWindow` body: 60 mm proud of the outer wall
+face, 30 mm thick, embedded 20 mm, its top 1 mm below the opening's bottom, spanning the opening's
+width at that face plus a 50 mm horn each side, in the `sill` colour. It SHALL NOT overlap the panes, frame or bars. A dormer
+window's board SHALL sit on its front wall's outer face, the face at the front wall's local Z = 0,
+and end 20 mm inside the wall.
+
+#### Scenario: Sill dimensions
+
+- **WHEN** a 1200 mm wide wall window has an external sill
+- **THEN** its board is 1300 mm along the wall (the opening plus a 50 mm horn each side), 80 mm across it (20 mm embedded plus 60 mm proud)
+  and 30 mm high, with its top 1 mm below the opening's bottom, so it does not share a plane with the
+  wall's own sill face
+
+#### Scenario: Dormer window sill
+
+- **WHEN** a dormer window has an external sill
+- **THEN** its board sits on the front wall's outer face, with the same dimensions, 60 mm proud of
+  that face and 20 mm into the wall, and its top 1 mm below the window's `sillHeight`
+
+#### Scenario: Dormer window low on its wall
+
+- **WHEN** a dormer window's `sillHeight` is under 30 mm
+- **THEN** its board is still written with the same dimensions, its underside below the front wall's base
+
+### Requirement: Sill side inference
+
+The outside face SHALL be the wall face without a room: a room on one side means the other face is
+outside, no room on either side means the wall's right face, and rooms on both sides means no sill.
+
+#### Scenario: Outside inferred from a room
+
+- **WHEN** a wall window has a room on only one side of its wall
+- **THEN** its sill board is on the other face
+
+#### Scenario: No room modelled
+
+- **WHEN** a wall window's wall has no room on either side
+- **THEN** its sill board is on the wall's right face
+
+#### Scenario: Splayed outside face
+
+- **WHEN** a wall window's reveal splays to the outside face
+- **THEN** its sill board spans the opening's widened extent at that face
+
+#### Scenario: Internal window
+
+- **WHEN** a wall window has a room on both sides of its wall
+- **THEN** it has no sill board
+
+### Requirement: Window sill property set
+
+Every wall window and dormer window SHALL carry `Pset_WindowCommon` with the boolean property
+`HasSillExternal`, TRUE when the sill board is written and FALSE otherwise, linked to the window by
+`IfcRelDefinesByProperties`. Windows with the same value SHALL share one property set and one
+relationship, each with a GlobalId derived from that value, and a set no window uses SHALL NOT be
+written. A roof window SHALL NOT carry the property set.
+
+#### Scenario: Sill property true
+
+- **WHEN** a wall window's sill board is written
+- **THEN** its `Pset_WindowCommon` has `HasSillExternal` TRUE
+
+#### Scenario: Sill property false
+
+- **WHEN** a window has `externalSill: false`
+- **THEN** its `Pset_WindowCommon` has `HasSillExternal` FALSE and its body has no board
+
+#### Scenario: Internal window property
+
+- **WHEN** a wall window has rooms on both sides and no sill is written
+- **THEN** its `Pset_WindowCommon` has `HasSillExternal` FALSE
+
+#### Scenario: Roof window has no property set
+
+- **WHEN** a roof window is exported
+- **THEN** it has no `Pset_WindowCommon` and no sill board
+
+#### Scenario: Shared property set
+
+- **WHEN** a model has three windows with a sill board and one with `externalSill: false`
+- **THEN** it has two `Pset_WindowCommon` sets, one TRUE linked to the three and one FALSE linked to the one
+
+#### Scenario: Unused property set
+
+- **WHEN** every window has a sill board
+- **THEN** no FALSE property set is written
+
+#### Scenario: Deterministic property set
+
+- **WHEN** the same model is exported twice
+- **THEN** its property sets and their `IfcRelDefinesByProperties` have the same GlobalIds both times
+
+### Requirement: Default window frame pieces
+
+A window whose design does not specify a frame SHALL be written with the 50 mm default frame: the
+same four 70 mm deep frame boxes in the frame colour as a design's own frame, and glass panels
+reduced to what is inside it. The frame, bars and panels SHALL NOT overlap and their areas SHALL add
+up to the opening's. Roof windows and dormer windows SHALL follow the same rule in their own
+frames.
+
+#### Scenario: Window with no component
+
+- **WHEN** a 900 × 1200 window has no component
+- **THEN** its `IfcWindow` has one glass panel 800 × 1100 and four frame boxes, and their areas add up to 900 × 1200
+
+#### Scenario: Round-trip
+
+- **WHEN** a model with frameless windows is built
+- **THEN** the round-trip volume check passes, expecting the default frame

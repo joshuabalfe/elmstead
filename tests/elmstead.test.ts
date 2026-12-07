@@ -9,9 +9,17 @@ import { stairArrivalX, stairLeftY, stairRightY } from "../models/elmstead/first
 import { coreW, extRearX } from "../models/elmstead/shared.js";
 import { checkModel } from "../src/backend/checks/model.js";
 import { railingGeometry } from "../src/shared/geometry/railing.js";
-import { sharedEdges, undersideAt } from "../src/shared/geometry/roof.js";
+import { roofWindowFootprint, sharedEdges, undersideAt } from "../src/shared/geometry/roof.js";
 import { flightFootprint, stairLevels } from "../src/shared/geometry/stair.js";
-import { wallDirection, wallHeight, wallLength, wallPoint, wallTopAt } from "../src/shared/geometry/wall.js";
+import {
+  faceOffsets,
+  wallDirection,
+  wallHeight,
+  wallLength,
+  wallPoint,
+  wallTopAt,
+} from "../src/shared/geometry/wall.js";
+import { frontDormerBack } from "../models/elmstead/attic/dormers.js";
 import { face, faceCrossing, mm } from "../src/backend/model/index.js";
 import { renderFloor, renderPlan } from "../src/shared/render/plan.js";
 import { C } from "../src/shared/render/style.js";
@@ -91,7 +99,7 @@ describe("Elmstead's floor structure", () => {
     expect(extRight.profile!.at(-1)!.up).toBe(extRear.height); // the right wall's slope meets the rear wall flush too
     // The taper continues the attic gable's pitch, derived from the attic ridge rather than hardcoded.
     const attic = elmstead.storeys.find((s) => s.id === "storey-attic")!;
-    const ridge = attic.walls.find((w) => w.id === "wall-end-attic")!.profile![1]!;
+    const ridge = attic.walls.find((w) => w.id === "wall-end-attic")!.profile!.find((p) => p.up === 3200)!;
     const pitch = ridge.up / ridge.along;
     expect(level(extRear.height!)).toBe(Math.round(ceiling - pitch * (extRearX - coreW)));
   });
@@ -122,8 +130,26 @@ describe("Elmstead's floor structure", () => {
     for (const id of ["wall-party-attic", "wall-end-attic"]) {
       const gable = wall(id);
       const L = wallLength(gable);
-      expect(gable.profile![0]!.up, id).toBe(mm(0)); // gable runs to the floor at both eaves
-      expect(gable.profile!.at(-1)!.up, id).toBe(mm(0));
+      // The gable runs to the floor at the rear eaves; at the front the end wall returns the parapet
+      // and the party wall (owner) has no return, so it runs down to the floor.
+      const [rearEnd, frontEnd] =
+        id === "wall-end-attic"
+          ? [gable.profile!.at(-1)!, gable.profile![0]!]
+          : [gable.profile![0]!, gable.profile!.at(-1)!];
+      expect(rearEnd.up, id).toBe(mm(0));
+      expect(frontEnd.up, id).toBe(id === "wall-end-attic" ? mm(700) : mm(0));
+      if (id === "wall-party-attic") {
+        expect(attic.walls.some((w) => w.id === "wall-return-party-attic")).toBe(false);
+        expect(Math.max(...gable.profile!.map((p) => p.up))).toBe(mm(3200));
+        continue;
+      }
+      // The return is flat: it holds the parapet's height until the roof's underside rises to meet it.
+      const front = id === "wall-end-attic" ? gable.profile![1]! : gable.profile!.at(-2)!;
+      expect(front.up, id).toBe(mm(700));
+      // Each return is as thick as the front wall (owner), flush with the gable's outer face.
+      const ret = wall(id === "wall-end-attic" ? "wall-return-end-attic" : "wall-return-party-attic");
+      expect(ret.thickness, id).toBe(wall("wall-front-attic").thickness);
+      expect(wallLength(ret), id).toBe(mm(id === "wall-end-attic" ? front.along : Math.round(L) - front.along));
       expect(Math.max(...gable.profile!.map((p) => p.up)), id).toBe(mm(3200)); // owner's ridge estimate
       expect(gable.profile!.at(-1)!.along, id).toBe(mm(Math.round(L)));
     }
@@ -190,7 +216,7 @@ describe("Elmstead's floor structure", () => {
   it("makes every internal door and both doorways 768 mm wide", () => {
     const openings = elmstead.storeys.flatMap((s) => s.openings);
     const doors = openings.filter((o) => o.kind === "door" && !o.doorway && o.componentId === "door-type-internal");
-    expect(doors).toHaveLength(10);
+    expect(doors).toHaveLength(14);
     for (const door of doors) expect(door.width, door.id).toBe(mm(768));
     for (const id of ["door-dining-first", "door-lobby"]) {
       expect(openings.find((o) => o.id === id)).toMatchObject({ kind: "door", doorway: true, width: 768 });
@@ -676,11 +702,93 @@ describe("Elmstead's attic roof", () => {
   });
 
   it("lays each plane's underside along the gable walls' top edges", () => {
-    for (const w of attic.walls.filter((w) => w.profile)) {
+    for (const w of attic.walls.filter((w) => w.id === "wall-party-attic" || w.id === "wall-end-attic")) {
       for (let along = 0; along <= wallLength(w); along += 500) {
         const at = wallPoint(w, along, 0);
         const plane = roof.planes.find((p) => (at.x <= 4512 ? p.id.endsWith("front") : p.id.endsWith("rear")))!;
+        // At the front, the parapet's return stands above the underside, up through the roof.
+        if (at.x < 1000) {
+          expect(wallTopAt(w, along), `${w.id} at ${along}`).toBeGreaterThanOrEqual(undersideAt(plane, at) - 1e-6);
+          continue;
+        }
         expect(undersideAt(plane, at), `${w.id} at ${along}`).toBeCloseTo(wallTopAt(w, along), 6);
+      }
+    }
+  });
+
+  it("stops every attic partition at the 2.4 m ceiling or the roof underside, whichever is lower", () => {
+    const outer = new Set(["wall-party-attic", "wall-end-attic", "wall-front-attic", "wall-return-end-attic"]);
+    const dormers = attic.dormers ?? [];
+    expect(dormers.map((d) => d.id)).toEqual(["dormer-front-attic", "dormer-rear-attic"]);
+    // The wall into the front dormer stands at the ceiling under the dormer roof, as far as its back.
+    const inDormer = (w: { id: string }, x: number) =>
+      w.id === "wall-small-room-right-attic" && x <= frontDormerBack.topX;
+    const partitions = attic.walls.filter((w) => !outer.has(w.id));
+    expect(partitions.length).toBeGreaterThan(0);
+    for (const w of partitions) {
+      const { left, right } = faceOffsets(w);
+      for (let along = 0; along <= wallLength(w); along += 250) {
+        for (const across of [left, right]) {
+          const at = wallPoint(w, along, across);
+          const plane = roof.planes.find((p) => (at.x <= 4512 ? p.id.endsWith("front") : p.id.endsWith("rear")))!;
+          const limit = inDormer(w, at.x) ? 2400 : Math.min(2400, Math.max(0, undersideAt(plane, at)));
+          expect(wallTopAt(w, along), `${w.id} at ${along}`).toBeLessThanOrEqual(limit + 1);
+        }
+      }
+    }
+  });
+
+  it("stands the knee walls at the owner's 900 mm, the dormers' front walls in line", () => {
+    const knees = attic.walls.filter((w) => w.id.startsWith("wall-knee-"));
+    expect(knees).toHaveLength(4);
+    for (const w of knees) expect(Math.abs((w.height ?? 0) - 900), w.id).toBeLessThanOrEqual(1);
+    for (const [side, x] of [
+      ["front", knees[0]!.start.x],
+      ["rear", knees[2]!.start.x],
+    ] as const) {
+      const d = (attic.dormers ?? []).find((d) => d.id === `dormer-${side}-attic`)!;
+      const plane = roof.planes.find((p) => p.id === d.roofPlaneId)!;
+      const p = (plane.pitch * Math.PI) / 180;
+      const fromEaves = d.offsetUpSlope * Math.cos(p) - plane.thickness * Math.sin(p);
+      expect(Math.abs(fromEaves - (side === "front" ? x : 9025 - x)), side).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it("keeps every attic door clear of the walls that meet its wall, either face", () => {
+    // Every attic wall runs square to the axes, so each body is a plan box.
+    const box = (w: (typeof attic.walls)[number], from: number, to: number) => {
+      const { left, right } = faceOffsets(w);
+      const [a, b] = [wallPoint(w, from, left), wallPoint(w, to, right)];
+      return { x0: Math.min(a.x, b.x), x1: Math.max(a.x, b.x), y0: Math.min(a.y, b.y), y1: Math.max(a.y, b.y) };
+    };
+    const doors = attic.openings.filter(isWallOpening).filter((o) => o.kind === "door");
+    // Four internal doors, and the doorway the front parapet gutter drains through, which has to
+    // stay clear of the parapet's party-side return.
+    expect(doors).toHaveLength(5);
+    for (const d of doors) {
+      const host = attic.walls.find((w) => w.id === d.wallId)!;
+      const door = box(host, d.offsetAlongWall, d.offsetAlongWall + d.width);
+      for (const w of attic.walls.filter((w) => w.id !== host.id)) {
+        const body = box(w, 0, wallLength(w));
+        const across = Math.min(door.x1, body.x1) - Math.max(door.x0, body.x0);
+        const along = Math.min(door.y1, body.y1) - Math.max(door.y0, body.y0);
+        // A wall that only touches the door's face still stands in the doorway, so touching counts.
+        const touches = across > -1 && along > 1;
+        // A hole above the floor only runs into a wall that stands up to its sill there.
+        const sill = d.sillHeight ?? 0;
+        const tall =
+          sill === 0 ||
+          Array.from({ length: Math.ceil(wallLength(w) / 25) + 1 }, (_, i) => i * 25).some((at) => {
+            const p = wallPoint(w, Math.min(at, wallLength(w)), 0);
+            return (
+              p.x >= door.x0 - 1 &&
+              p.x <= door.x1 + 1 &&
+              p.y >= door.y0 - 1 &&
+              p.y <= door.y1 + 1 &&
+              wallTopAt(w, Math.min(at, wallLength(w))) > sill
+            );
+          });
+        expect(touches && tall, `${d.id} runs into ${w.id}`).toBe(false);
       }
     }
   });
@@ -688,5 +796,40 @@ describe("Elmstead's attic roof", () => {
   it("stays off the attic plan", () => {
     const plan = renderPlan(elmstead, attic, { ids: true });
     expect(plan).not.toContain("roof");
+  });
+});
+
+describe("Elmstead's attic roof windows", () => {
+  const attic = elmstead.storeys.find((s) => s.id === "storey-attic")!;
+  const planes = attic.roofs![0]!.planes;
+  const footprint = (id: string) => {
+    const w = attic.openings.find((o) => o.id === id);
+    if (w?.kind !== "roofWindow") throw new Error(`Elmstead's attic has no roof window ${id}`);
+    const plane = planes.find((p) => p.id === w.roofPlaneId)!;
+    return { w, plane, points: roofWindowFootprint(plane, w) };
+  };
+  const bounds = (points: { x: number; y: number }[]) => ({
+    x: [Math.min(...points.map((p) => p.x)), Math.max(...points.map((p) => p.x))],
+    y: [Math.min(...points.map((p) => p.y)), Math.max(...points.map((p) => p.y))],
+  });
+
+  it("puts a Velux in the front slope, centred in the shower room", () => {
+    const { w, plane, points } = footprint("roof-window-shower-attic");
+    expect(plane.id).toBe("roof-attic-front");
+    expect([w.width, w.height]).toEqual([780, 980]);
+    const b = bounds(points);
+    expect((b.x[0]! + b.x[1]!) / 2).toBeCloseTo(2540, -2); // centred front to back
+    expect((b.y[0]! + b.y[1]!) / 2).toBeCloseTo(6875, 0); // centred across the room (5675 to 8075)
+  });
+
+  it("puts a Velux in the rear slope over the attic stair well", () => {
+    const { w, plane, points } = footprint("roof-window-stair-attic");
+    expect(plane.id).toBe("roof-attic-rear");
+    expect([w.width, w.height]).toEqual([780, 980]);
+    const b = bounds(points);
+    expect(b.x[0]).toBeGreaterThanOrEqual(stairArrivalX);
+    expect(b.x[1]).toBeLessThanOrEqual(coreW);
+    expect(b.y[0]).toBeGreaterThanOrEqual(stairRightY);
+    expect(b.y[1]).toBeLessThanOrEqual(stairLeftY);
   });
 });

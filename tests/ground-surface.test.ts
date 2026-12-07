@@ -98,6 +98,24 @@ describe("buildingPlanExtent", () => {
     expect(buildingPlanExtent(withStoreys(0, a))).toEqual({ minX: -4000, maxX: 9000, minY: 0, maxY: 4500 });
   });
 
+  it("counts a gutter and a downpipe, wherever they are placed", () => {
+    const a: any = box("a", 0, 0, 6000, 3000);
+    a.gutters = [
+      {
+        id: "g",
+        start: { x: -6000, y: 0 },
+        end: { x: -6000, y: 3000 },
+        startBase: 2400,
+        endBase: 2400,
+        width: 200,
+        depth: 100,
+        thickness: 3,
+      },
+    ];
+    a.downpipes = [{ id: "d", at: { x: 3000, y: -3000 }, top: 2400, bottom: 0, diameter: 100, thickness: 3 }];
+    expect(buildingPlanExtent(withStoreys(0, a))).toEqual({ minX: -6100, maxX: 6000, minY: -3050, maxY: 3000 });
+  });
+
   it("is null for a model with nothing to size it by", () => {
     expect(buildingPlanExtent(withStoreys(0, { ...box("a", 0, 0, 1, 1), walls: [] }))).toBeNull();
   });

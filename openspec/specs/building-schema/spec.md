@@ -12,7 +12,8 @@ before anything downstream runs, exported as JSON Schema for other tools.
 The schema SHALL describe a building as one project, one site, one building, optional door and
 window components, and at least one storey. Each storey SHALL hold only walls, openings (doors,
 windows and roof windows), slabs, rooms, optional stairs, optional railings, optional furnishings,
-optional roofs and optional dormers. The schema SHALL carry `schemaVersion: 1`.
+optional roofs, optional dormers, optional beams and optional trusses. The schema SHALL carry
+`schemaVersion: 1`.
 
 #### Scenario: Model with no storeys
 
@@ -72,6 +73,26 @@ optional roofs and optional dormers. The schema SHALL carry `schemaVersion: 1`.
 #### Scenario: Storey without dormers
 
 - **WHEN** a storey omits `dormers`
+- **THEN** schema validation passes
+
+#### Scenario: Storey with beams
+
+- **WHEN** a storey has a valid `beams` array
+- **THEN** schema validation passes
+
+#### Scenario: Storey without beams
+
+- **WHEN** a storey omits `beams`
+- **THEN** schema validation passes
+
+#### Scenario: Storey with trusses
+
+- **WHEN** a storey has a valid `trusses` array
+- **THEN** schema validation passes
+
+#### Scenario: Storey without trusses
+
+- **WHEN** a storey omits `trusses`
 - **THEN** schema validation passes
 
 ### Requirement: Strict objects
@@ -153,7 +174,8 @@ An opening SHALL be a `door`, a `window` or a `roofWindow` (see _Roof window sha
 by `kind`, and MAY name its design by `componentId`. A door or window SHALL name its host wall by
 `wallId` and have an `offsetAlongWall`, `width`, `height` and `sillHeight`. A door MAY have a
 `swing` of `{ hinge: start|end, side: left|right }`, or `doorway: true` for an opening with no leaf,
-component or swing. A window MAY have a `reveal` of `{ face: left|right, angle }`.
+component or swing. A window MAY have a `reveal` of `{ face: left|right, angle }` and MAY have
+`externalSill: false` to turn off its default external sill.
 
 #### Scenario: Unknown opening kind
 
@@ -466,7 +488,8 @@ they handle from one table beside the schema. A storey array added to the schema
 entry SHALL be a type error. The table SHALL yield the id walk's nodes in model order, components
 last. A roof's planes SHALL be walked as its children, directly after it, as a stair's segments
 are. A dormer SHALL be walked as one element of kind `dormer`; its derived parts SHALL NOT be
-walked.
+walked. A beam and a truss SHALL each be walked as one element, of kind `beam` and `truss`
+respectively; a truss's derived chords and collar SHALL NOT be walked.
 
 #### Scenario: Untabled collection
 
@@ -476,7 +499,7 @@ walked.
 #### Scenario: Every kind walked
 
 - **WHEN** a model carries walls, openings, slabs, rooms, stairs with segments, railings, roofs with
-  planes, dormers and components
+  planes, dormers, beams, trusses and components
 - **THEN** the id walk names each element once with its kind, storey and place, in model order,
   components last
 
@@ -490,6 +513,11 @@ walked.
 
 - **WHEN** a storey has two dormers
 - **THEN** the id walk yields one `dormer` node per dormer and no node for any derived part
+
+#### Scenario: Trusses are walked once
+
+- **WHEN** a storey has two trusses
+- **THEN** the id walk yields one `truss` node per truss and no node for a derived chord or collar
 
 ### Requirement: Winder treads are derived
 
@@ -651,9 +679,9 @@ height, outline or derived part.
 ### Requirement: Dormer window
 
 A dormer's `window` SHALL have a positive `width` and `height` and a non-negative `sillHeight`,
-measured above the host plane's top surface at the front face, and MAY name a window `componentId`.
-It SHALL be centred across the front wall. It SHALL NOT carry an `offsetAlongWall`, `wallId`,
-`reveal` or `swing`.
+measured above the host plane's top surface at the front face, MAY name a window `componentId`, and
+MAY have `externalSill: false` to turn off its default external sill. It SHALL be centred across the
+front wall. It SHALL NOT carry an `offsetAlongWall`, `wallId`, `reveal` or `swing`.
 
 #### Scenario: Component and sill
 
@@ -669,6 +697,11 @@ It SHALL be centred across the front wall. It SHALL NOT carry an `offsetAlongWal
 
 - **WHEN** a dormer window has `sillHeight: -1`
 - **THEN** schema validation fails
+
+#### Scenario: External sill switched off
+
+- **WHEN** a dormer window has `externalSill: false`
+- **THEN** schema validation passes
 
 ### Requirement: Dormer placement and derived parts
 
@@ -697,3 +730,113 @@ back wall. The front wall, two cheeks, dormer roof and window SHALL be derived, 
 
 - **WHEN** the model's id walk visits a dormer
 - **THEN** it yields only the dormer's own id, not its derived part ids
+
+### Requirement: Beam shape
+
+A beam SHALL have an `id`, an optional `name`, plan `start` and `end` points, `startTop` and
+`endTop` heights relative to the storey floor, a positive `width` across the run and a positive
+`depth` square to the top face. The `width` SHALL be horizontal and centred on the plan line. It
+SHALL store no other height, outline or derived part.
+
+#### Scenario: Valid beam
+
+- **WHEN** a beam has integer-mm `start`, `end`, `startTop` and `endTop` and positive `width` and
+  `depth`
+- **THEN** schema validation passes
+
+#### Scenario: Missing depth
+
+- **WHEN** a beam omits `depth`
+- **THEN** schema validation fails
+
+#### Scenario: Zero width
+
+- **WHEN** a beam has `width: 0`
+- **THEN** schema validation fails
+
+#### Scenario: Fractional height
+
+- **WHEN** a beam has `startTop: 2400.5`
+- **THEN** schema validation fails
+
+### Requirement: Truss shape
+
+A truss SHALL have an `id`, an optional `name`, plan `start`, `end` and `apex` points, `baseTop`
+and `apexTop` heights for the top chords' top faces relative to the storey floor, a `collarTop` for
+the collar's top face relative to the storey floor, and positive `width` and `depth`. All three
+members SHALL share the `width`, centred on the truss's vertical plane, and their `depth` SHALL be
+square to their own top faces. It SHALL store no member positions, member list or derived part.
+
+#### Scenario: Valid truss
+
+- **WHEN** a truss has integer-mm points and heights and positive `width` and `depth`
+- **THEN** schema validation passes
+
+#### Scenario: Missing apex
+
+- **WHEN** a truss omits `apex`
+- **THEN** schema validation fails
+
+#### Scenario: Zero depth
+
+- **WHEN** a truss has `depth: 0`
+- **THEN** schema validation fails
+
+#### Scenario: Unknown member field
+
+- **WHEN** a truss carries a `members` array
+- **THEN** schema validation fails, because the strict object does not define it
+
+### Requirement: External window sills
+
+A wall window and a dormer window SHALL have an external sill by default. `externalSill: false`
+SHALL suppress it; omitting the field or giving `externalSill: true` SHALL leave it on. The field
+SHALL be a boolean and SHALL NOT appear on a roof window.
+
+#### Scenario: Sill by default
+
+- **WHEN** a wall window omits `externalSill`
+- **THEN** schema validation passes and the window has an external sill
+
+#### Scenario: Sill suppressed
+
+- **WHEN** a wall window has `externalSill: false`
+- **THEN** schema validation passes and the window has no external sill
+
+#### Scenario: Dormer window sill
+
+- **WHEN** a dormer's window has `externalSill: false`
+- **THEN** schema validation passes and that window has no external sill
+
+#### Scenario: Roof window has no sill
+
+- **WHEN** a roof window carries `externalSill`
+- **THEN** schema validation fails, because the strict object does not define it
+
+#### Scenario: Non-boolean sill
+
+- **WHEN** a wall window has `externalSill: "yes"`
+- **THEN** schema validation fails
+
+### Requirement: Default window frame
+
+A window, roof window or dormer window SHALL have a 50 mm frame, the same width all round, when its
+design does not specify a `frame`: either the window has no `componentId`, or its component has no
+`frame`. A design's own `frame` SHALL always be used instead. The default SHALL lie inside the
+window's width and height as a design's frame does. The schema SHALL NOT change, and a window SHALL
+NOT be able to opt out.
+
+#### Scenario: Window with no component
+
+- **WHEN** a window has no `componentId`
+- **THEN** it divides into a 50 mm frame around a single pane
+
+#### Scenario: Component with no frame
+
+- **WHEN** a window's component has glazing bars but no `frame`
+- **THEN** the window has a 50 mm frame, and the bars divide what is inside it
+
+#### Scenario: Component with a frame
+
+- **WHEN** a window's component has a 100 mm frame
+- **THEN** the window has a 100 mm frame and no default

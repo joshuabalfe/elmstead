@@ -126,7 +126,8 @@ toggle them.
 Interactively, the viewer SHALL use a plan style:
 
 - each shown storey's room fills and door swings as its floor, at its own level, hiding the storeys below;
-- wall tops and sills in the plan's charcoal, unlit;
+- wall tops, the wall's own sill faces and every face of an external sill board in the plan's
+  charcoal, unlit;
 - the plan's wall pieces, door gaps and window symbols 5 mm above the flat wall tops;
 - the topmost shown storey's room names and areas as camera-facing labels, and its dimensions on a plane, at its ceiling, with no lower storey's labels drawn;
 - a white background and no grid.
@@ -147,6 +148,11 @@ Interactively, the viewer SHALL use a plan style:
 
 - **WHEN** a storey is hidden by `?storeys=`
 - **THEN** its room names, areas and dimensions are hidden with it
+
+#### Scenario: External sill in plan style
+
+- **WHEN** the top view shows a wall with an external sill
+- **THEN** the wall's top and the whole board are charcoal, one block
 
 ### Requirement: Plan and 3D agree
 
@@ -2467,3 +2473,103 @@ selection does not draw its roof.
 
 - **WHEN** the user clicks a changed dormer in the changes panel while its roof is hidden
 - **THEN** the Roof notch is chosen and the camera frames the dormer's parts
+
+### Requirement: Structural presentation
+
+The viewer SHALL recognise a beam's and a truss's structure colour as structural and show it in that
+colour in 3D and in plan style. The plan overlay SHALL NOT draw beams or trusses and SHALL NOT
+change because of them. Structural pixels SHALL classify as neither wall, room nor paper in the
+plan-versus-3D comparison, so the comparison skips them. Plan style SHALL give structural material
+no special recolour.
+
+#### Scenario: Beam in 3D
+
+- **WHEN** the viewer shows a model with a beam in 3D or `?style=ifc`
+- **THEN** the beam appears in the structure colour
+
+#### Scenario: Truss in 3D
+
+- **WHEN** the viewer shows a model with a truss in 3D or `?style=ifc`
+- **THEN** its top chords and collar appear in the structure colour
+
+#### Scenario: Structural in plan style
+
+- **WHEN** the viewer shows a model with beams and trusses in plan style
+- **THEN** they appear as IFC geometry in the structure colour, and the plan overlay is unchanged
+
+#### Scenario: Structural pixels are not compared
+
+- **WHEN** the plan-versus-3D comparison sees the structure colour
+- **THEN** it classifies as neither wall, room nor paper and is skipped
+
+### Requirement: Structural storey visibility and framing
+
+A beam's and a truss's parts SHALL be hidden and shown with their storey, like its other geometry.
+A truss's assembly carries no body, and its members carry the truss's id. A drawn beam or truss
+SHALL count towards the storey's framed height, and its lowest point towards the framed bottom. One
+outside the walls, slabs and rooms SHALL widen the shown bounds for 3D views and walk entry. In Diff
+mode each beam and truss SHALL carry its own added, changed or removed status on all its parts.
+
+#### Scenario: Hiding the structural storey
+
+- **WHEN** a storey with a beam and a truss is hidden with `?storeys=` or the selector
+- **THEN** the beam and both truss members are hidden with it
+
+#### Scenario: Showing the structural storey
+
+- **WHEN** that storey is shown again
+- **THEN** the beam and the truss appear again
+
+#### Scenario: Taller than the storey's walls
+
+- **WHEN** a truss's apex is above the storey's walls
+- **THEN** the framed view of that storey includes the apex
+
+#### Scenario: Lower than the storey floor
+
+- **WHEN** a beam hangs below its storey floor
+- **THEN** the framed view of that storey includes its underside
+
+#### Scenario: Outlying beam
+
+- **WHEN** a beam reaches beyond the walls, slabs and rooms
+- **THEN** the 3D views and walk entry include it in the framed bounds
+
+#### Scenario: Added truss in Diff
+
+- **WHEN** a revision adds a truss and Diff mode is on
+- **THEN** the changes panel lists the truss as added, and its two chords and collar are drawn in
+  the added colour
+
+#### Scenario: Removed beam in Diff
+
+- **WHEN** a revision removes a beam and Diff mode is on
+- **THEN** the beam is drawn as a removed ghost from the base model
+
+### Requirement: External sill presentation
+
+The viewer SHALL recognise a sill's IFC colour as a sill, which is white like the window frames. In
+plan style it SHALL paint every face of a sill in the plan's charcoal, unlit, as a wall's tops are. The plan overlay SHALL NOT draw sills and SHALL NOT change
+because of them. A sill SHALL be hidden with its window's storey, and in Diff mode it SHALL follow
+its window's status.
+
+#### Scenario: Sill in 3D
+
+- **WHEN** the viewer shows a model with window sills in 3D or `?style=ifc`
+- **THEN** each board appears in the sill colour, white like the window frames
+
+#### Scenario: Sill in plan style
+
+- **WHEN** the viewer shows a model with window sills in plan style
+- **THEN** every face of the board is charcoal, so the board and the wall's own sill face read as one
+  block with no white edge, and the plan overlay is unchanged
+
+#### Scenario: Hiding the sill's storey
+
+- **WHEN** a window's storey is hidden with `?storeys=` or the selector
+- **THEN** its sill is hidden with it
+
+#### Scenario: Changed window's sill
+
+- **WHEN** Diff mode is on and a window with a sill is changed by the revision
+- **THEN** the board is drawn with the window's pale colour and see-through, like its glazing

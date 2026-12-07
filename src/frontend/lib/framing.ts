@@ -6,6 +6,8 @@
 import { furnishingFootprint } from "../../shared/geometry/furnishing.js";
 import { beamBottom, beamFootprint, beamTop } from "../../shared/geometry/beam.js";
 import { dormerWallTop } from "../../shared/geometry/dormer.js";
+import { downpipeBottom, downpipeFootprint, downpipeTop } from "../../shared/geometry/downpipe.js";
+import { gutterBottom, gutterFootprint, gutterTop } from "../../shared/geometry/gutter.js";
 import { trussBottom, trussFootprint, trussTop } from "../../shared/geometry/truss.js";
 import { wallHeight } from "../../shared/geometry/wall.js";
 import type { Storey } from "../../shared/schema/schema.js";
@@ -19,7 +21,7 @@ export interface PlanExtent {
 }
 
 /**
- * The plan extent of the shown storeys' walls, slabs, rooms, railings, furnishings and, only when
+ * The plan extent of the shown storeys' walls, slabs, rooms, railings, structure, drainage, furnishings and, only when
  * their roofs are drawn, roof planes (a hidden roof's overhang must not widen the frame). Null when
  * nothing shown has geometry.
  */
@@ -38,6 +40,8 @@ export function shownPlanExtent(
       ...(s.railings ?? []).flatMap((r) => [r.start, r.end]),
       ...(s.beams ?? []).flatMap(beamFootprint),
       ...(s.trusses ?? []).flatMap(trussFootprint),
+      ...(s.gutters ?? []).flatMap(gutterFootprint),
+      ...(s.downpipes ?? []).flatMap(downpipeFootprint),
       ...(s.furnishings ?? []).flatMap(furnishingFootprint),
       ...(roofed.has(s.id) ? (s.roofs ?? []).flatMap((r) => r.planes.flatMap((p) => p.outline)) : []),
     ]);
@@ -65,6 +69,8 @@ export function shownHeightRange(
     ...s.slabs.map((sl) => s.elevation + sl.elevationOffset),
     ...(s.beams ?? []).map((b) => s.elevation + beamTop(b)),
     ...(s.trusses ?? []).map((t) => s.elevation + trussTop(t)),
+    ...(s.gutters ?? []).map((g) => s.elevation + gutterTop(g)),
+    ...(s.downpipes ?? []).map((d) => s.elevation + downpipeTop(d)),
     ...(roofed.has(s.id) ? [roofTop(s) * 1000] : []),
     // A dormer's walls and window are storey elements; its roof slab comes with the roof.
     ...(s.dormers ?? []).flatMap((d) => {
@@ -77,6 +83,8 @@ export function shownHeightRange(
     ...s.slabs.map((sl) => s.elevation + sl.elevationOffset - sl.thickness),
     ...(s.beams ?? []).map((b) => s.elevation + beamBottom(b)),
     ...(s.trusses ?? []).map((t) => s.elevation + trussBottom(t)),
+    ...(s.gutters ?? []).map((g) => s.elevation + gutterBottom(g)),
+    ...(s.downpipes ?? []).map((d) => s.elevation + downpipeBottom(d)),
   ]);
   return { bottom: Math.min(...bottoms), top: Math.max(...tops) };
 }

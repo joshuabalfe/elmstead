@@ -12,11 +12,25 @@ export const BARE = "test-roof-none";
 export const ROOF_NOTCH = "@roof";
 
 /**
- * Elmstead, and Elmstead without its main (attic) roof. The bay's and the extension's roofs stay in
+ * Elmstead without its attic dormers. These tests change or remove the attic roof, and a dormer
+ * or roof window cannot stay without its host plane, so they leave both out of every version alike.
+ */
+export async function elmsteadWithoutDormers() {
+  const m = structuredClone(await model("models/elmstead"));
+  for (const s of m.storeys) {
+    delete s.dormers;
+    // Roof windows cannot stand without their host plane either.
+    s.openings = s.openings.filter((o) => o.kind !== "roofWindow");
+  }
+  return m;
+}
+
+/**
+ * Elmstead, and Elmstead without its main (attic) roof, both without dormers. The bay's and the extension's roofs stay in
  * both: they are under the attic's notch, so they are drawn alike whenever the attic is shown.
  */
 export async function elmsteadPair() {
-  const m = await model("models/elmstead");
+  const m = await elmsteadWithoutDormers();
   const bare = structuredClone(m);
   delete bare.storeys.find((s) => s.id === "storey-attic")!.roofs;
   await publish(ROOFED, m);
