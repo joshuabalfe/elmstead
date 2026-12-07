@@ -32,7 +32,7 @@ missing.
 The round-trip SHALL expect:
 
 - wall: side elevation area × thickness (length × height when flat), minus each opening's plan area
-  within the wall × its height;
+  within the wall × its height, minus each recess's width × depth × height;
 - slab: outline area × thickness;
 - door: leaf area × 50 mm plus frame area × 70 mm, except a doorway, which has no filling. A
   panelled leaf is its framework area × 50 mm plus its panel area × 20 mm;
@@ -86,6 +86,16 @@ reveal, where splay is half the thickness × tan(angle).
 
 - **WHEN** a wall window has `externalSill: false`
 - **THEN** the round-trip expects no sill volume for it
+
+#### Scenario: Recess cuts the wall
+
+- **WHEN** a 450 mm wall 4000 mm long and 2400 mm high has a recess 700 mm wide, 200 mm deep and 2400 mm high
+- **THEN** the round-trip expects the wall to lose 0.336 m³ for it
+
+#### Scenario: Recess missing from the IFC
+
+- **WHEN** a wall has a recess but its IFC wall has no void for it
+- **THEN** build reports an ERROR against the wall saying its volume differs from the model
 
 ### Requirement: IfcOpenShell validation
 
