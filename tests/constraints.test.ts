@@ -23,7 +23,6 @@ import {
   resolvePoint,
   type Scope,
 } from "../src/backend/constraints/resolve.js";
-import { loadModel } from "../src/backend/cli/load.js";
 import { checkConstraints } from "../src/backend/constraints/check.js";
 import { ConstraintsFileSchema, type Constraint, type Measure, type Point } from "../src/shared/constraints/schema.js";
 import { deg, pt } from "../src/backend/model/index.js";
@@ -584,21 +583,4 @@ describe("checkConstraints", () => {
       resolved: [],
     });
   });
-});
-
-describe("the models' constraints", () => {
-  for (const [path, count] of [
-    ["models/examples/example-cottage", 6],
-    ["models/elmstead", 32],
-  ] as const) {
-    it(`${path} meets all ${count} of its constraints`, async () => {
-      const loaded = await loadModel(path);
-      const constraints = await loadConstraints(path);
-      expect(loaded.ok && constraints.ok && constraints.value).toBeTruthy();
-      if (!loaded.ok || !constraints.ok || !constraints.value) return;
-      const report = checkConstraints(loaded.value.model, constraints.value.groups);
-      expect(report).toMatchObject({ issues: [], met: count, total: count });
-      expect(report.resolved).toHaveLength(count);
-    });
-  }
 });

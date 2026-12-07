@@ -2,8 +2,8 @@
 
 ## 1. Every model and revision
 
-- [ ] 1.1 Add `tests/models.test.ts`: discover every model under `models/` and every revision under it, at any depth, using `src/backend/paths.ts`; for each assert `loadModel` ok, `checkModel` clean, constraints met === total from the report, and `writeIfc` + `roundTripChecks` clean; verify with `npx vitest run tests/models.test.ts` that it lists all three models and their revisions
-- [ ] 1.2 Delete the hand lists it supersedes (the `["models/elmstead", 32]` counts in `tests/constraints.test.ts`, "accepts every example model" in `tests/checks.test.ts`, the per-model positive-volume loop in `tests/roundtrip.test.ts`); verify `npm run test:unit` passes
+- [x] 1.1 Add `tests/models.test.ts`: discover every model under `models/` and every revision under it, at any depth, using `src/backend/paths.ts`; for each assert `loadModel` ok, `checkModel` clean, constraints met === total from the report, and `writeIfc` + `roundTripChecks` clean; verify with `npx vitest run tests/models.test.ts` that it lists all three models and their revisions
+- [x] 1.2 Delete the hand lists it supersedes (the `["models/elmstead", 32]` counts in `tests/constraints.test.ts`, "accepts every example model" in `tests/checks.test.ts`, the per-model positive-volume loop in `tests/roundtrip.test.ts`); verify `npm run test:unit` passes
 
 ## 2. One-of-every-kind fixture
 

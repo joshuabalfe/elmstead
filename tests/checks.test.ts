@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import cottage from "../models/examples/example-cottage/index.js";
-import elmstead from "../models/elmstead/index.js";
 import { z } from "zod";
 import { checkComponents } from "../src/backend/checks/components.js";
 import { schemaIssue } from "../src/backend/checks/issue.js";
@@ -955,9 +954,8 @@ describe("checkOutlines", () => {
 });
 
 describe("checkModel", () => {
-  it("accepts every example model", () => {
+  it("accepts the cottage", () => {
     expect(checkModel(model())).toEqual([]);
-    expect(checkModel(model(elmstead))).toEqual([]);
   });
 
   it("aggregates the component, id, wall, opening and outline rules", () => {

@@ -56,12 +56,6 @@ describe("expectedVolumes", () => {
     expect(expectedVolumes(recessedCottage()).map((e) => e.id)).not.toContain("recess-alcove");
   });
 
-  it("expects a positive volume for every element of both models", () => {
-    for (const source of [cottage, elmstead]) {
-      for (const e of expectedVolumes(parse(source))) expect(e.volume, e.id).toBeGreaterThan(0);
-    }
-  });
-
   it("takes a dormer's cut off its host plane and expects the dormer's parts", () => {
     const model = parse(dormerCottage());
     const d = model.storeys[0]!.dormers![0]!;
