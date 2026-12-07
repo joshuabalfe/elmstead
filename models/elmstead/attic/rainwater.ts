@@ -15,7 +15,7 @@
  * model has no fittings, so the pipe stands directly under the hole, about 200 mm off the boundary.
  */
 import { doorway, downpipe, gutter, mm, pt, sub, add, div } from "../../../src/backend/model/index.js";
-import { atticFloor, coreD, frontT } from "../shared.js";
+import { atticFloor, basementFloor, coreD, coreW, extRightY, frontT, gutterOverhang } from "../shared.js";
 import { front as parapet } from "./walls.js";
 
 const gutterWidth = mm(120);
@@ -75,3 +75,46 @@ export const frontDownpipe = downpipe(
     name: "Front downpipe",
   },
 );
+
+/**
+ * The rear gutter: a hung gutter along the main rear slope's eaves, outside the roof (no hole, so no
+ * `outletId`). The slope runs 150 mm past the rear wall, from the end wall to the extension (./roof.ts);
+ * the gutter sits under that edge with its inner half beneath the slope, and falls the whole 5.8 m to
+ * the internal corner against the extension's right wall, where a downpipe drops to the ground. The
+ * extension's own roof eaves (../extension.ts) has no gutter yet.
+ *
+ * Provisional, like the front: a 115 mm channel and a 68 mm pipe (the usual domestic sizes), the
+ * gutter's top 14 mm below the slope's underside at its edge (about 106 mm below the attic floor).
+ */
+const rearWidth = mm(115);
+const rearDepth = mm(70);
+const rearEndBase = mm(-210); // the low end's underside, below the attic floor
+const rearStartBase = mm(-190); // 20 mm of fall over the run
+const rearPipeDiameter = mm(68);
+/** The channel's centre line: the slope's edge plus a little, so the edge overhangs its inner half. */
+const rearX = add(add(coreW, gutterOverhang), mm(20));
+/** The pipe stands a bracket's depth (30 mm) off the extension's right wall face (y = extRightY). */
+const rearPipeY = sub(extRightY, add(div(rearPipeDiameter, 2), mm(30)));
+
+export const rearGutter = gutter(
+  "gutter-rear",
+  pt(rearX, mm(50)),
+  pt(rearX, add(rearPipeY, div(rearPipeDiameter, 2))),
+  {
+    startBase: rearStartBase,
+    endBase: rearEndBase,
+    width: rearWidth,
+    depth: rearDepth,
+    thickness: mm(3),
+    name: "Rear gutter",
+  },
+);
+
+/** On the ground floor, in its heights; it runs down past the ground to the basement floor (owner). */
+export const rearDownpipe = downpipe("downpipe-rear", pt(rearX, rearPipeY), {
+  top: add(atticFloor.elevation, add(rearEndBase, mm(3))),
+  bottom: basementFloor.elevation,
+  diameter: rearPipeDiameter,
+  thickness: mm(2),
+  name: "Rear downpipe",
+});
