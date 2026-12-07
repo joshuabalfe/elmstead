@@ -804,8 +804,7 @@ describe("Elmstead's attic roof windows", () => {
     expect([w.width, w.height]).toEqual([780, 980]);
     const b = bounds(points);
     expect((b.x[0]! + b.x[1]!) / 2).toBeCloseTo(2540, -2); // centred front to back
-    expect(b.y[0]).toBeGreaterThanOrEqual(5675); // within the shower room's width
-    expect(b.y[1]).toBeLessThanOrEqual(6990);
+    expect((b.y[0]! + b.y[1]!) / 2).toBeCloseTo(6875, 0); // centred across the room (5675 to 8075)
   });
 
   it("puts a Velux in the rear slope over the attic stair well", () => {
