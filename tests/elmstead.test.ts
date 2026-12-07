@@ -137,6 +137,9 @@ describe("Elmstead's floor structure", () => {
           : [gable.profile![0]!, gable.profile!.at(-1)!];
       expect(rearEnd.up, id).toBe(mm(0));
       expect(frontEnd.up, id).toBe(mm(700));
+      // The return is flat: it holds the parapet's height until the roof's underside rises to meet it.
+      const front = id === "wall-end-attic" ? gable.profile![1]! : gable.profile!.at(-2)!;
+      expect(front.up, id).toBe(mm(700));
       expect(Math.max(...gable.profile!.map((p) => p.up)), id).toBe(mm(3200)); // owner's ridge estimate
       expect(gable.profile!.at(-1)!.along, id).toBe(mm(Math.round(L)));
     }
