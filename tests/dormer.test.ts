@@ -201,7 +201,11 @@ describe("dormer geometry", () => {
     expect(parts.cheeks[0]).toBeCloseTo(cheekArea * 100, 6);
     expect(parts.cheeks[1]).toBeCloseTo(cheekArea * 100, 6);
     expect(parts.roof).toBeCloseTo(roofArea * 1500, 6);
-    expect(parts.window).toBeCloseTo(900 * 1000 * 50, 6);
+    // Pane plus the external sill board: 1000 wide (a horn each side), 80 across the wall, 30 thick.
+    expect(parts.window).toBeCloseTo(900 * 1000 * 50 + 1000 * 80 * 30, 6);
+    const bare = structuredClone(shed);
+    bare.window.externalSill = false;
+    expect(dormerPartVolumes(bare, plane).window).toBeCloseTo(900 * 1000 * 50, 6);
     const gable = dormerPartVolumes(gabled, plane);
     const top = 1000 + 150 / Math.cos(q40);
     const meet = (top / Math.tan(p) + (top + 750 * Math.tan(q40)) / Math.tan(p)) / 2;

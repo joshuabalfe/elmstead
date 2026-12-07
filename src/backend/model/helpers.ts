@@ -161,6 +161,7 @@ export function centredOn(w: Wall, at: Mm, width: Mm): Mm {
 }
 
 type OpeningSize = Pick<Door, "width" | "height">;
+type WindowSize = OpeningSize & Pick<Window, "sillHeight" | "externalSill">;
 
 /** A door design (see `components` in the schema), for `door()`, optionally with a frame. */
 export const doorComponent = (
@@ -227,33 +228,26 @@ export function doorway(id: string, w: Wall, offsetAlongWall: Mm, size: OpeningS
 /**
  * A window: `window(id, wall, offset, component, { width, height, sillHeight })`, linked to the
  * component, or `window(id, wall, offset, { width, height, sillHeight })` without one. A last
- * `reveal` splays its jambs.
+ * `reveal` splays its jambs. `externalSill: false` in the size drops the default external sill.
  */
 export function window(
   id: string,
   w: Wall,
   offsetAlongWall: Mm,
   component: WindowComponent,
-  size: OpeningSize & Pick<Window, "sillHeight">,
+  size: WindowSize,
   reveal?: Reveal,
 ): Window;
+export function window(id: string, w: Wall, offsetAlongWall: Mm, size: WindowSize, reveal?: Reveal): Window;
 export function window(
   id: string,
   w: Wall,
   offsetAlongWall: Mm,
-  size: OpeningSize & Pick<Window, "sillHeight">,
-  reveal?: Reveal,
-): Window;
-export function window(
-  id: string,
-  w: Wall,
-  offsetAlongWall: Mm,
-  a: WindowComponent | (OpeningSize & Pick<Window, "sillHeight">),
-  b?: (OpeningSize & Pick<Window, "sillHeight">) | Reveal,
+  a: WindowComponent | WindowSize,
+  b?: WindowSize | Reveal,
   c?: Reveal,
 ): Window {
-  const [component, size, reveal] =
-    "id" in a ? [a, b as OpeningSize & Pick<Window, "sillHeight">, c] : [undefined, a, b as Reveal | undefined];
+  const [component, size, reveal] = "id" in a ? [a, b as WindowSize, c] : [undefined, a, b as Reveal | undefined];
   return {
     kind: "window",
     id,
@@ -263,6 +257,7 @@ export function window(
     width: size.width,
     height: size.height,
     sillHeight: size.sillHeight,
+    ...(size.externalSill === undefined ? {} : { externalSill: size.externalSill }),
     ...(reveal ? { reveal } : {}),
   };
 }
@@ -455,6 +450,8 @@ export interface DormerWindowOpts {
   width: Mm;
   height: Mm;
   sillHeight: Mm;
+  /** `false` drops the default external sill. */
+  externalSill?: boolean;
   /** The window design, or undefined. */
   component?: WindowComponent;
 }
@@ -491,5 +488,6 @@ export const dormer = (
     width: window.width,
     height: window.height,
     sillHeight: window.sillHeight,
+    ...(window.externalSill === undefined ? {} : { externalSill: window.externalSill }),
   },
 });

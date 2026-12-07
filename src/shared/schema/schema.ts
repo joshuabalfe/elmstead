@@ -101,6 +101,8 @@ export const WindowSchema = z
     ...openingBase,
     /** Splayed jambs. `width` stays the width in the middle of the wall, where the frame sits. */
     reveal: RevealSchema.optional(),
+    /** An external sill board on the outside face. On unless `false`. */
+    externalSill: z.boolean().optional(),
   })
   .meta({ id: "Window" });
 
@@ -382,6 +384,8 @@ export const DormerWindowSchema = z
     width: PositiveMmSchema,
     height: PositiveMmSchema,
     sillHeight: NonNegativeMmSchema,
+    /** An external sill board on the front wall's outer face. On unless `false`. */
+    externalSill: z.boolean().optional(),
   })
   .meta({ id: "DormerWindow" });
 

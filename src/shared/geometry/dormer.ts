@@ -8,6 +8,7 @@
  * wall's outer face ON THE TOP SURFACE, so the front wall's base is the top-surface point, not
  * `topAt()` at the underside's plan point.
  */
+import { dormerSill } from "./sill.js";
 import type { Dormer, RoofPlane, WindowComponent } from "../schema/schema.js";
 import type { PrismSolid } from "./prism.js";
 import { framePoint, planeFrame, type Vec3 } from "./roof.js";
@@ -244,10 +245,12 @@ export const dormerPartIds = (d: Dormer) => ({
 
 const rectArea = (rs: readonly Rect[]): number => rs.reduce((a, r) => a + r.w * r.h, 0);
 
-/** The volume of the window's panes, frame and bars, as a wall window's. */
+/** The volume of the window's panes, frame, bars and external sill, as a wall window's. */
 function windowPiecesVolume(d: Dormer, design?: Pick<WindowComponent, "glazing" | "frame">): number {
   const { panes, bars, frame } = windowDivision(d.window, design);
-  return rectArea(panes) * PANEL_THICKNESS + rectArea([...frame, ...bars]) * GLAZING_BAR_DEPTH;
+  return (
+    rectArea(panes) * PANEL_THICKNESS + rectArea([...frame, ...bars]) * GLAZING_BAR_DEPTH + (dormerSill(d)?.volume ?? 0)
+  );
 }
 
 /** Each part's volume, and the sum the round-trip expects for the dormer's shared Tag. */
