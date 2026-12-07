@@ -259,7 +259,11 @@ skill walks through that. Then work through this list in order. Gutters and down
    `src/shared/schema/kinds.ts`, give it a `kind` (and `children`, for nested elements such as a
    stair's segments), and add its kind to the `IdNode` union in `src/shared/schema/ids.ts`. The table
    drives the id walk, revisions, the diff and the viewer's storey ownership; a storey array without
-   an entry fails typecheck.
+   an entry fails typecheck. So does every stage that lists storey collections, until it decides
+   what to do with the new one: `STOREY_WRITES` (writer), `EXPECTED_VOLUMES` and, for the new node
+   kind, `IFC_TREATMENT` (round-trip), `CHECKS_BY_COLLECTION` (checks), `PLAN_COLLECTIONS` (plan),
+   `GROUND_EXTENTS` (ground), and `FRAMING` and `ROOF_PARTS` (viewer). Fix those type errors as you
+   reach each step below.
 3. **JSON Schema:** run `npm run schema` and commit `schema/building.schema.json`.
 4. **Helpers** (optional): add authoring helpers to `src/backend/model/helpers.ts`.
 5. **Checks:** add model-level rules for it to `src/backend/checks/`. Constraints can point at a kind
@@ -300,11 +304,13 @@ skill walks through that. Then work through this list in order. Gutters and down
 
 **Tests, example and docs**
 
-15. **Tests:** cover the schema, the ids (`tests/ids.test.ts`), the revision and the diff
-    (`tests/revise.test.ts`, `tests/diff.test.ts`), the checks, the writer (GlobalIds and
-    validation), the round-trip, the renderer with its SVG snapshot, and the viewer's
-    presentation (`tests/viewer-presentation.test.ts`). `tests/railing.test.ts` is a model for a
-    geometry module's own test.
+15. **Tests:** add one to `tests/fixtures/every-kind.ts`. `tests/every-kind.test.ts` fails until the
+    fixture has one, then checks that it reaches the IFC with geometry, the round-trip's expected
+    volumes and, as its `PLAN_DRAWS` row says, the plan. Cover the schema, the ids
+    (`tests/ids.test.ts`), the revision and the diff (`tests/revise.test.ts`, `tests/diff.test.ts`),
+    the checks, the writer (GlobalIds and validation), the round-trip, the renderer with its SVG
+    snapshot, and the viewer's presentation (`tests/viewer-presentation.test.ts`).
+    `tests/railing.test.ts` is a model for a geometry module's own test.
 16. **Fixture and example:** give the type its own small fixture in `tests/fixtures/`, carrying
     every case its tests need, and test against it, as `tests/fixtures/rainwater.ts` (with
     `tests/rainwater.test.ts`) and `tests/fixtures/structural.ts` (with `tests/structural.test.ts`)

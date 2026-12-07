@@ -96,7 +96,10 @@ Traps that have each cost a change:
    `tests/fixtures/rainwater.ts` and `tests/fixtures/structural.ts` do, and test each place you
    touched against it. Add it to the example cottage only when authors should see it there as a
    demo, and say so in the change: every cottage change rewrites its snapshots and the tests that
-   measure it.
+   measure it. Also add one to `tests/fixtures/every-kind.ts`: `tests/every-kind.test.ts` fails
+   until every node kind is there, and the stage tables (`STOREY_WRITES` and the others in
+   [development.md](../../../docs/development.md#adding-a-new-element-type)) fail typecheck until each
+   stage decides what it does with the new kind.
 2. **The comparison.** `tests/plan-vs-3d*.test.ts` either compares the element or you have made it
    an explicit exception.
 3. **Look.** Use [inspect-the-rendered-output](../inspect-the-rendered-output/SKILL.md): the plan

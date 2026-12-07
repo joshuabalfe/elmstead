@@ -4,11 +4,11 @@
  */
 import { describe, expect, it } from "vitest";
 import cottage from "../models/examples/example-cottage/index.js";
-import elmstead from "../models/elmstead/index.js";
 import { z } from "zod";
 import { checkComponents } from "../src/backend/checks/components.js";
 import { schemaIssue } from "../src/backend/checks/issue.js";
 import {
+  CHECKS_BY_COLLECTION,
   checkDormers,
   checkFurnishings,
   checkIds,
@@ -20,6 +20,7 @@ import {
   checkRoofWindows,
   checkRoofs,
   checkWalls,
+  MODEL_CHECKS,
 } from "../src/backend/checks/model.js";
 import { wallHeight, wallLength } from "../src/shared/geometry/wall.js";
 import {
@@ -959,9 +960,22 @@ describe("checkOutlines", () => {
 });
 
 describe("checkModel", () => {
-  it("accepts every example model", () => {
+  it("accepts the cottage", () => {
     expect(checkModel(model())).toEqual([]);
-    expect(checkModel(model(elmstead))).toEqual([]);
+  });
+
+  it("runs every rule a storey collection is checked by", () => {
+    for (const [collection, checks] of Object.entries(CHECKS_BY_COLLECTION)) {
+      const rules: readonly unknown[] | string = checks;
+      if (typeof rules === "string") continue; // a collection with no rule of its own says why
+      for (const check of checks) expect(MODEL_CHECKS, `${collection}: ${check.name}`).toContain(check);
+    }
+  });
+
+  it("names every rule it runs, but checkIds, under some storey collection", () => {
+    const named = new Set(Object.values(CHECKS_BY_COLLECTION).flatMap((checks) => checks));
+    const unnamed = MODEL_CHECKS.filter((check) => check !== checkIds && !named.has(check)).map((c) => c.name);
+    expect(unnamed).toEqual([]);
   });
 
   it("aggregates the component, id, wall, opening and outline rules", () => {

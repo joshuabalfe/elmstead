@@ -40,6 +40,7 @@ import type {
   Window,
   WindowComponent,
 } from "../schema/schema.js";
+import type { StoreyCollection } from "../schema/kinds.js";
 import { isWallOpening } from "../schema/openings.js";
 import { C, CUT_HEIGHT, FONT, FURNISHING_LABEL, MARGIN, PX_PER_MM, ROOM_LABEL } from "./style.js";
 import { el, group, line, num, polygon, polyline, serialise, text, type Attrs, type Node } from "./svg.js";
@@ -65,6 +66,31 @@ interface View {
   width: number;
   height: number;
 }
+
+/**
+ * What the plan decides for each storey collection: whether renderPlan draws it, and whether it
+ * widens the sheet in makeView. An entry records the decision only, not how it is drawn (the code
+ * says that, and the two would drift). Typed over every collection, so a new one fails typecheck
+ * here until the plan decides; tests/every-kind.test.ts checks every drawn kind has a `data-id` on
+ * its plan. "widens, with its flag" means only the plan sheet, when its makeView flag is set; the
+ * viewer's overlay keeps the extent of the rest.
+ */
+export const PLAN_COLLECTIONS = {
+  walls: { draws: "drawn", sheet: "widens" },
+  openings: { draws: "wall openings drawn; roof windows are above the cut", sheet: "none: within their walls" },
+  recesses: { draws: "drawn", sheet: "none: within their walls" },
+  slabs: { draws: "drawn", sheet: "widens" },
+  rooms: { draws: "drawn", sheet: "widens" },
+  stairs: { draws: "drawn", sheet: "widens" },
+  railings: { draws: "drawn", sheet: "widens, with its flag" },
+  beams: { draws: "drawn", sheet: "widens, with its flag" },
+  trusses: { draws: "drawn", sheet: "widens, with its flag" },
+  gutters: { draws: "drawn", sheet: "widens, with its flag" },
+  downpipes: { draws: "drawn", sheet: "widens, with its flag" },
+  furnishings: { draws: "drawn", sheet: "widens, with its flag" },
+  roofs: { draws: "none: the plan is cut below the roof", sheet: "none: the plan is cut below the roof" },
+  dormers: { draws: "drawn where it cuts its roof", sheet: "none: within the roof" },
+} as const satisfies Record<StoreyCollection, { draws: string; sheet: string }>;
 
 function makeView(
   storey: Storey,
