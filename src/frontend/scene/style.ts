@@ -47,8 +47,9 @@ export function createStyle(ctx: SceneContext, grid: THREE.Object3D): Style {
    * Patch a material for plan style. `mode` 1 paints upward faces in the plan's wall colour; `mode` 2
    * keeps only downward faces, so a slab contributes its underside — the ceiling of the storey below —
    * and nothing else: no grey top over the room fills, and no grey edges floating on the facade.
+   * `mode` 3 paints every face in the wall colour, unlit: a sill, all charcoal like the wall's tops.
    */
-  function patchTops(m: THREE.MeshLambertMaterial, mode: 1 | 2) {
+  function patchTops(m: THREE.MeshLambertMaterial, mode: 1 | 2 | 3) {
     m.onBeforeCompile = (shader) => {
       shader.uniforms.planTopColour = { value: wallTop };
       shader.fragmentShader = shader.fragmentShader
@@ -58,7 +59,7 @@ export function createStyle(ctx: SceneContext, grid: THREE.Object3D): Style {
         .replace(
           "#include <opaque_fragment>",
           `float planTopNy = (normal * mat3(viewMatrix)).y;
-        ${mode === 1 ? "if (planTopNy > 0.7) { outgoingLight = planTopColour; }" : "if (planTopNy > 0.7) discard;"}
+        ${mode === 3 ? "outgoingLight = planTopColour;" : mode === 1 ? "if (planTopNy > 0.7) { outgoingLight = planTopColour; }" : "if (planTopNy > 0.7) discard;"}
         #include <opaque_fragment>`,
         );
     };
@@ -126,6 +127,7 @@ export function createStyle(ctx: SceneContext, grid: THREE.Object3D): Style {
   function patchMaterial(m: THREE.MeshLambertMaterial) {
     const name = styleOf(m);
     if (style === "plan" && name === "wall") patchTops(m, 1);
+    if (style === "plan" && name === "sill") patchTops(m, 3);
     if (style === "plan" && (name === "slab" || name === "ground")) patchTops(m, 2);
     if (name === "stair") patchStairBands(m);
   }

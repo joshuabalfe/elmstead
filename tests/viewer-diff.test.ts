@@ -259,5 +259,7 @@ describe("diff colours and plan style", () => {
     const { STYLES } = await import("../src/shared/ifc/styles.js");
     const wall = STYLES.wall.rgb;
     expect(styleOfColour(new THREE.Color().setRGB(wall[0], wall[1], wall[2], THREE.SRGBColorSpace))).toBe("wall");
+    const sill = STYLES.sill.rgb;
+    expect(styleOfColour(new THREE.Color().setRGB(sill[0], sill[1], sill[2], THREE.SRGBColorSpace))).toBe("sill");
   });
 });

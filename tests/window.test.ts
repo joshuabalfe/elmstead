@@ -99,9 +99,10 @@ describe("glazing bars", () => {
     const m = barred(sixPanes);
     const ifc = await writeIfc(m, { fileName: "t.ifc" });
     expect(await roundTripChecks(m, ifc)).toEqual([]);
-    // Six windows with six panes and five bars, each a swept solid: four wall windows and two
-    // dormer windows. A four-panel internal door also has 11 (seven members, four panels), so count
-    // what the barred windows add to the plain cottage.
+    // Six windows with six panes, five bars and an external sill, each a swept solid: four wall
+    // windows and two dormer windows, 12 solids each. A four-panel internal door has 11 (seven
+    // members, four panels), so counting 12 leaves the doors out; count what the barred windows add
+    // to the plain cottage.
     const bodies = async (model: BuildingModel) =>
       [
         ...new TextDecoder()
@@ -109,7 +110,7 @@ describe("glazing bars", () => {
           .matchAll(/IFCSHAPEREPRESENTATION\([^,]+,'Body','SweptSolid',\(([^)]*)\)\)/g),
       ]
         .map((x) => x[1]!.split(",").length)
-        .filter((n) => n === 15).length; // 6 panes + 4 frame boxes + 5 bars
+        .filter((n) => n === 16).length; // 6 panes + 4 frame boxes + 5 bars + the sill
     const plain = BuildingModelSchema.parse(JSON.parse(JSON.stringify(cottage)));
     expect((await bodies(m)) - (await bodies(plain))).toBe(6);
   });
