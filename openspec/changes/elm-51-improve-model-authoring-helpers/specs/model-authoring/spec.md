@@ -124,8 +124,8 @@ the mm.
 
 #### Scenario: Underside of a plane
 
-- **WHEN** the underside of a plane whose eaves are at 2000 mm, rising at 45 degrees, is asked for 999.5 mm uphill of the eaves
-- **THEN** it is 2999 mm, rounded down
+- **WHEN** the underside of a plane whose eaves are at 2000 mm, rising at 30 degrees, is asked for 1000 mm uphill of the eaves
+- **THEN** it is 2577 mm, the exact 2577.35 mm rounded down
 
 ### Requirement: Models import the authoring API only
 
