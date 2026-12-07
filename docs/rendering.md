@@ -23,7 +23,7 @@ north angle draws with plan +y up. The plan is drawn in this order:
    reveal the wall ends square from one face to the middle, then at the reveal's angle to the
    splayed face (`src/shared/geometry/opening.ts`)
 4. door leaves with swing arcs (inset by the door's frame), and window symbols (outline, two
-   glazing lines, and a small block for each frame piece or glazing bar the cut passes through:
+   glazing lines, and a small block for each frame piece (the 50 mm default frame when the design has none) or glazing bar the cut passes through:
    jambs and vertical bars). A splayed window's outline, and the dashed outline of one the cut
    misses, follow its reveal. A doorway has no leaf or swing: its wall pieces leave the opening.
 5. beams and trusses: each member's plan footprint, filled in the structural colour when any part

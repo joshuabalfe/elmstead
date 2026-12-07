@@ -2,6 +2,14 @@ import type { Window, WindowComponent } from "../schema/schema.js";
 
 /** Depth (mm, across the wall) of frames and glazing bars; deeper than the glass so they stand proud of it. */
 export const GLAZING_BAR_DEPTH = 70;
+/** Width (mm) of the frame a window has when its design does not specify one. */
+export const DEFAULT_FRAME_WIDTH = 50;
+
+/** The width of a window's frame: its design's, or the default when there is no design or it has no frame. */
+export function windowFrameWidth(design?: Pick<WindowComponent, "frame">): number {
+  return design?.frame?.width ?? DEFAULT_FRAME_WIDTH;
+}
+
 /** Thickness of the simple door leaf / glazing panel bodies. */
 export const PANEL_THICKNESS = 50;
 
@@ -21,7 +29,7 @@ export interface WindowDivision {
 
 /**
  * How a window's opening divides into frame, glass panes and the bars between them, from its
- * component (ratios and widths, so one design fits any size). Without either it is one pane.
+ * component (ratios and widths, so one design fits any size). Without a design's frame it has the default frame; without glazing it is one pane.
  *
  * The pieces never overlap: the frame's head and sill run the full width with the jambs between
  * them; inside it, vertical bars run the full height and horizontal bars only between them. So
@@ -31,7 +39,7 @@ export function windowDivision(
   win: Pick<Window, "width" | "height">,
   design?: Pick<WindowComponent, "glazing" | "frame">,
 ): WindowDivision {
-  const f = design?.frame?.width ?? 0;
+  const f = windowFrameWidth(design);
   const frame: Rect[] = f
     ? [
         { x: 0, z: 0, w: win.width, h: f },

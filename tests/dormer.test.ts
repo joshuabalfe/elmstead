@@ -201,7 +201,8 @@ describe("dormer geometry", () => {
     expect(parts.cheeks[0]).toBeCloseTo(cheekArea * 100, 6);
     expect(parts.cheeks[1]).toBeCloseTo(cheekArea * 100, 6);
     expect(parts.roof).toBeCloseTo(roofArea * 1500, 6);
-    expect(parts.window).toBeCloseTo(900 * 1000 * 50, 6);
+    // A 50 mm default frame: one 800 × 900 pane and the frame's 70 mm boxes around it.
+    expect(parts.window).toBeCloseTo(800 * 900 * 50 + (900 * 1000 - 800 * 900) * 70, 6);
     const gable = dormerPartVolumes(gabled, plane);
     const top = 1000 + 150 / Math.cos(q40);
     const meet = (top / Math.tan(p) + (top + 750 * Math.tan(q40)) / Math.tan(p)) / 2;
