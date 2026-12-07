@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   dormerSill,
   outsideFace,
+  SILL_DROP,
   SILL_EMBED,
   SILL_PROUD,
   SILL_THICKNESS,
@@ -69,6 +70,8 @@ describe("wallSill", () => {
     const s = wallSill(wall, win(), [roomOn("left")])!;
     expect(s).toMatchObject({ side: "right", width: 1200, centreX: 0, depth: 60, thickness: SILL_THICKNESS });
     expect(s.volume).toBe(1200 * 60 * 30);
+    // Its top is 2 mm below the opening's bottom, clear of the wall's own sill face.
+    expect(s.bottom + s.thickness).toBe(-SILL_DROP);
     // Spans -150 - 40 to -150 + 20 across the wall, from mid-thickness.
     expect(s.centreY - s.depth / 2).toBe(-150 - SILL_PROUD);
     expect(s.centreY + s.depth / 2).toBe(-150 + SILL_EMBED);

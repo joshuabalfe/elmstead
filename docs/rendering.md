@@ -197,8 +197,8 @@ routes.
   towards the roof's.
 - Window sills are part of their `IfcWindow`, so they show and hide with its storey and take its Diff
   status (pale and see-through, like its glazing). Their IFC `sill` colour is white, like the
-  window frames, and they stay white in plan style too, where the wall's own tops are charcoal; the plan
-  overlay does not draw them.
+  window frames, and in plan style every face of a sill is the plan's charcoal, unlit, like the wall's tops, so the
+  board and the wall's own sill face are one block; the plan overlay does not draw them.
 - Beams and trusses show and hide with their storey, not with its roof. They keep the IFC
   `structure` colour in 3D and in plan style, and the plan overlay does not draw them. A truss's
   assembly has no body; its two chords and collar carry the truss's `Tag`, so the viewer and Diff

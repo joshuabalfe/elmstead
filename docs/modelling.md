@@ -201,7 +201,7 @@ window("window-bathroom", north, offset, {
 
 - A dormer window takes the same field in its window option (`dormer(…, { …, externalSill: false })`).
   A roof window has no sill.
-- The board is 30 mm thick, level with the bottom of the opening, and as wide as the opening at the
+- The board is 30 mm thick, just below the bottom of the opening, and as wide as the opening at the
   outside face (a [reveal](#splayed-reveals) splayed to that face widens it). It is 40 mm proud of the
   wall and runs 20 mm into it.
 - The outside is the wall face with no room beside it: a room on the left means the sill is on the

@@ -5,8 +5,14 @@ import { faceOffsets } from "./wall.js";
 
 /** How far (mm) an external sill board stands proud of the outer face. */
 export const SILL_PROUD = 40;
-/** The board's thickness (mm), its top level with the opening's bottom. */
+/** The board's thickness (mm). */
 export const SILL_THICKNESS = 30;
+/**
+ * How far (mm) the board's top sits below the opening's bottom. The wall's own sill face is in that
+ * plane, and the board's embedded strip would share it, so the two would z-fight, speckling the
+ * white board with the face's colour.
+ */
+export const SILL_DROP = 1;
 /** How far (mm) the board runs into the wall, so it sits in the masonry rather than against it. */
 export const SILL_EMBED = 20;
 
@@ -23,6 +29,8 @@ export interface WallSill {
   /** Across the wall: embedded plus proud. */
   depth: number;
   thickness: number;
+  /** Its underside, up from the opening's bottom (negative). */
+  bottom: number;
   volume: number;
 }
 
@@ -36,6 +44,8 @@ export interface DormerSill {
   /** Through the wall: proud plus embedded. */
   depth: number;
   thickness: number;
+  /** Its underside, up from the window's sill (negative). */
+  bottom: number;
   volume: number;
 }
 
@@ -74,6 +84,7 @@ export function wallSill(wall: Wall, window: Window, rooms: readonly Pick<Room, 
     centreY: face + ((side === "left" ? 1 : -1) * (SILL_PROUD - SILL_EMBED)) / 2,
     depth: DEPTH,
     thickness: SILL_THICKNESS,
+    bottom: -(SILL_DROP + SILL_THICKNESS),
     volume: volumeOf(width),
   };
 }
@@ -87,6 +98,7 @@ export function dormerSill(d: Pick<Dormer, "window">): DormerSill | undefined {
     z: -SILL_PROUD,
     depth: DEPTH,
     thickness: SILL_THICKNESS,
+    bottom: -(SILL_DROP + SILL_THICKNESS),
     volume: volumeOf(d.window.width),
   };
 }

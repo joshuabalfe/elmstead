@@ -13,7 +13,7 @@ import type { PrismSolid } from "../../shared/geometry/prism.js";
 import { trussMembers } from "../../shared/geometry/truss.js";
 import { FURNISHING_IFC, furnishingAngle, furnishingGeometry } from "../../shared/geometry/furnishing.js";
 import { isSplayed, openingProfile } from "../../shared/geometry/opening.js";
-import { dormerSill, SILL_THICKNESS, wallSill, type DormerSill, type WallSill } from "../../shared/geometry/sill.js";
+import { dormerSill, wallSill, type DormerSill, type WallSill } from "../../shared/geometry/sill.js";
 import { POST_SIZE, RAIL_DEPTH, RAIL_WIDTH, railingGeometry } from "../../shared/geometry/railing.js";
 import {
   extrusionDirection,
@@ -285,10 +285,10 @@ class Writer {
     return solid;
   }
 
-  /** A wall window's sill board: its plan rectangle swept up from 30 mm below the opening's bottom. */
+  /** A wall window's sill board: its plan rectangle swept up from its underside, just below the opening's bottom. */
   private sillBoard(s: WallSill) {
     const profile = this.rectangle(s.centreX, s.centreY, s.width, s.depth);
-    const at = new IFC4.IfcAxis2Placement3D(this.pt3(0, 0, -SILL_THICKNESS), null, null);
+    const at = new IFC4.IfcAxis2Placement3D(this.pt3(0, 0, s.bottom), null, null);
     const solid = new IFC4.IfcExtrudedAreaSolid(profile, at, this.zAxis, posLen(s.thickness));
     this.write(new IFC4.IfcStyledItem(solid, [this.surfaceStyle("sill")], null));
     return solid;
@@ -296,7 +296,7 @@ class Writer {
 
   /** A dormer window's sill board, in the front wall's frame: its elevation swept through the wall from its outer end. */
   private dormerSillBoard(s: DormerSill) {
-    const profile = this.rectangle(s.centreX, -s.thickness / 2, s.width, s.thickness);
+    const profile = this.rectangle(s.centreX, s.bottom + s.thickness / 2, s.width, s.thickness);
     const at = new IFC4.IfcAxis2Placement3D(this.pt3(0, 0, s.z), null, null);
     const solid = new IFC4.IfcExtrudedAreaSolid(profile, at, this.zAxis, posLen(s.depth));
     this.write(new IFC4.IfcStyledItem(solid, [this.surfaceStyle("sill")], null));

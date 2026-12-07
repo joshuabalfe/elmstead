@@ -83,12 +83,13 @@ Geometry in each frame:
 
 - **Wall window:** the board's plan rectangle is `width` × `SILL_EMBED + SILL_PROUD`, centred on the
   opening and at `centreY = side === "left" ? t/2 + 10 : -t/2 - 10` in the window frame, extruded
-  up `SILL_THICKNESS` from Z = `-SILL_THICKNESS`. Its top is the opening's bottom.
+  up `SILL_THICKNESS` from Z = `-(SILL_THICKNESS + SILL_DROP)`. Its top is `SILL_DROP` (1 mm) below the
+  opening's bottom, so it does not share a plane with the wall's own sill face (they would z-fight).
 - **Dormer window:** the front-wall frame (`dormerFrontWall` in `src/shared/geometry/dormer.ts`, the
   frame `dormerPiece` writes in) has X across, Y up and Z through the wall. Its Z = 0 is the front
   wall's outer face, because the profile's +Z is inward, up the slope, so the wall spans
   Z = 0 to `wallThickness` and outward is negative. The board's elevation rectangle is `width` ×
-  `SILL_THICKNESS` with its top at Y = 0 (the window's `sillHeight`), extruded along Z by
+  `SILL_THICKNESS` with its top `SILL_DROP` below Y = 0 (the window's `sillHeight`), extruded along Z by
   `SILL_EMBED + SILL_PROUD` from Z = `-SILL_PROUD`, so it ends 20 mm inside the wall. A dormer
   window with a `sillHeight` under 30 mm puts the board's underside below the front wall's base,
   where the attic floor and the roof hide it; this is accepted like the wall case.
@@ -119,12 +120,14 @@ property sets, so this is the first one; it has no effect on the other elements.
 `STYLES.sill = { rgb: [0.96, 0.96, 0.95], transparency: 0 }`: white, to match the window frames
 (`frame` is `[0.98, 0.98, 0.97]`), and more than 0.06 from it in linear RGB, over the 0.02 `styleOf`
 needs to recognise it as itself. Reusing `frame` outright would make the two indistinguishable to
-the viewer. `patchMaterial` patches only wall, slab, ground and stair, so in plan style the board
-stays white while the wall's own tops, including the face below the opening, are charcoal. (A
-charcoal board top was tried and rejected: the board reads as black.)
+the viewer. `patchMaterial` paints a `sill` all charcoal in plan style (every face, unlit, like the
+wall's tops), so the board and the wall's own sill face under the opening read as one black block
+with no white edge. In IFC style it stays white. (White in plan style was tried and rejected: the
+white board beside the charcoal sill face looked wrong, and a charcoal top with white edges looked
+speckled and two-tone.)
 
-The plan does not draw sills, so a board outside the wall has no counterpart in the plan-versus-3D
-comparison. That comparison therefore publishes the model with `externalSill: false`; it compares
+The plan does not draw sills, so a charcoal board outside the wall would widen the 3D wall box in the
+plan-versus-3D comparison. That comparison therefore publishes the model with `externalSill: false`; it compares
 walls, rooms and openings, which sills do not change.
 
 ### D6: Round-trip, checks and viewer placement

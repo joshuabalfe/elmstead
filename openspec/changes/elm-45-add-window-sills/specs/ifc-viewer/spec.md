@@ -5,7 +5,7 @@
 ### Requirement: External sill presentation
 
 The viewer SHALL recognise a sill's IFC colour as a sill, which is white like the window frames. In
-plan style it SHALL leave the sill white, while a wall's upward faces are the plan's charcoal. The plan overlay SHALL NOT draw sills and SHALL NOT change
+plan style it SHALL paint every face of a sill in the plan's charcoal, unlit, as a wall's tops are. The plan overlay SHALL NOT draw sills and SHALL NOT change
 because of them. A sill SHALL be hidden with its window's storey, and in Diff mode it SHALL follow
 its window's status.
 
@@ -17,7 +17,8 @@ its window's status.
 #### Scenario: Sill in plan style
 
 - **WHEN** the viewer shows a model with window sills in plan style
-- **THEN** the board stays white, not charcoal, and the plan overlay is unchanged
+- **THEN** every face of the board is charcoal, so the board and the wall's own sill face read as one
+  block with no white edge, and the plan overlay is unchanged
 
 #### Scenario: Hiding the sill's storey
 
@@ -36,8 +37,8 @@ its window's status.
 Interactively, the viewer SHALL use a plan style:
 
 - each shown storey's room fills and door swings as its floor, at its own level, hiding the storeys below;
-- wall tops and the wall's own sill faces in the plan's charcoal, unlit, while an external sill
-  board stays white;
+- wall tops, the wall's own sill faces and every face of an external sill board in the plan's
+  charcoal, unlit;
 - the plan's wall pieces, door gaps and window symbols 5 mm above the flat wall tops;
 - the topmost shown storey's room names and areas as camera-facing labels, and its dimensions on a plane, at its ceiling, with no lower storey's labels drawn;
 - a white background and no grid.
@@ -62,4 +63,4 @@ Interactively, the viewer SHALL use a plan style:
 #### Scenario: External sill in plan style
 
 - **WHEN** the top view shows a wall with an external sill
-- **THEN** the wall's top is charcoal, and the board outside it stays white
+- **THEN** the wall's top and the whole board are charcoal, one block

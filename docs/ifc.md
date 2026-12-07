@@ -110,8 +110,8 @@ IFC has no sill entity. A wall window's external sill is one more solid in its `
 the `sill` colour (white, to match the window frames), so the viewer and the snapshots show it with no further code
 (`src/shared/geometry/sill.ts` is the one place its size and side are decided):
 
-- 40 mm proud of the outer face, 30 mm thick, 20 mm into the wall, its top level with the opening's
-  bottom, as wide as the opening at that face (a reveal splayed to it widens it).
+- 40 mm proud of the outer face, 30 mm thick, 20 mm into the wall, its top 1 mm below the opening's
+  bottom (so it does not share a plane with the wall's own sill face), as wide as the opening at that face (a reveal splayed to it widens it).
 - The outer face is the one with no room beside it, found like an internal door's sides: a room on
   one side means the other is outside; none on either side means the wall's right face; rooms on
   both sides mean no sill.
@@ -131,7 +131,7 @@ The surface colours are the `STYLES` table in `src/shared/ifc/styles.ts`: `wall`
 
 - `styleOfColour` in `src/frontend/scene/style-of.ts` matches each material's colour to the nearest `STYLES`
   entry, within a distance of 0.02 in three.js's linear working space, and `patchMaterial` in
-  `src/frontend/main.ts` repaints what it recognises. In plan style a `wall` entry gets charcoal tops, a
+  `src/frontend/main.ts` repaints what it recognises. In plan style a `wall` entry gets charcoal tops, a `sill` entry is charcoal all over, a
   `slab` or `ground` entry has its tops discarded, and a `stair` entry gets tread bands.
 - So **a new entry must be well clear of every existing one**, above all `wall`, `slab` and
   `ground`. A colour too close to `wall` has its upward faces painted charcoal; too close to `slab`

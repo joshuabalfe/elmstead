@@ -14,7 +14,7 @@ there.
 - Add `externalSill?: boolean` to wall windows and dormer windows. Omitted means true: every window
   gets an external sill unless it opts out with `externalSill: false`.
 - Write the sill as a board in the `IfcWindow` body: 40 mm proud of the outer wall face, 30 mm
-  thick, 20 mm embedded in the wall, its top level with the opening's bottom, spanning the opening
+  thick, 20 mm embedded in the wall, its top 1 mm below the opening's bottom, spanning the opening
   width, in a new `sill` display colour. It sits below the opening and does not overlap the panes,
   frame or bars.
 - Infer the outside face as internal doors infer inside: a room on one side means the other side is
@@ -43,8 +43,8 @@ None.
 - `ifc-export`: the sill board in the `IfcWindow` body, the `Pset_WindowCommon.HasSillExternal`
   property, and the new `sill` display colour.
 - `ifc-verification`: the round-trip expects the sill's volume for wall and dormer windows.
-- `ifc-viewer`: the viewer shows the sill in white, like the window frames, in 3D and in plan
-  style.
+- `ifc-viewer`: the viewer shows the sill in white in 3D and all charcoal, like the wall's tops,
+  in plan style.
 
 ## Impact
 

@@ -210,6 +210,9 @@ describe("window sill presentation", () => {
       const withSills = await viewOf("test-sill-view", q);
       const without = await viewOf("test-sill-none", q);
       expect(differingPixels(withSills, without), style).toBeGreaterThan(100);
+      // In plan style every face of the board is the plan's charcoal (#2b2b2b), so there is more of it.
+      if (style === "plan")
+        expect(near(withSills, [43, 43, 43], 6)).toBeGreaterThan(near(without, [43, 43, 43], 6) + 50);
     }
   }, 120_000);
 

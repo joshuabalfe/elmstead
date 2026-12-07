@@ -49,8 +49,8 @@ export function compareEveryStorey(models: readonly (readonly [path: string, sou
       it(`shows the same walls, rooms and openings as the plan: ${path} ${storey.id}`, async () => {
         const m = structuredClone(source) as BuildingModel;
         const name = `test-${path.replace(/\W+/g, "-")}`;
-        // The plan does not draw external sills, so a board outside the wall is extra in the 3D view
-        // that the plan has no counterpart for. Compare walls, rooms and openings without them.
+        // The plan does not draw external sills, and the viewer paints a sill charcoal like a wall's, so a board outside the wall
+        // would widen the 3D wall box. Compare walls, rooms and openings without them.
         const bare = structuredClone(m);
         for (const s of bare.storeys) {
           for (const o of s.openings) if (o.kind === "window") o.externalSill = false;
