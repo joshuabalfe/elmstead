@@ -23,6 +23,7 @@ import {
   type Storey,
 } from "../../../src/backend/model/index.js";
 import { atticHalfLandingWalls, extensionRoof, roofAt } from "../extension.js";
+import { extensionGutter } from "../attic/rainwater.js";
 import { atticHalfLanding, atticStairRisers, coreW, studT } from "../shared.js";
 import { bathLeft, partyIn, spine, spineEndX, spineY } from "../ground/walls.js";
 import { stairArrivalX, stairRearX, stairLeftY, stairRightY } from "./walls.js";
@@ -72,6 +73,7 @@ export const atticHalfLandingStorey: Storey = {
   openings: [],
   // The extension roof rests on this storey's tapering walls.
   roofs: [extensionRoof],
+  gutters: [extensionGutter],
   // The attic well stops at the core's rear edge, so this half landing stays out of the extension.
   slabs: [
     {

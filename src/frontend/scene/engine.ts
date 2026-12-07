@@ -9,7 +9,7 @@
  * (`?model=<model>@<revision>`) without moving the camera. Every view uses the plan's colours, with
  * the plan's walls, doors and windows laid on the wall tops, so the Top view reads like the plan.
  * Query params:
- * ?model=<name>&view=<sw|se|ne|nw|top (default)>&snapshot=1&labels=0|1&furniture=0|1&furnishings=0|1&constraints=0|1&storeys=a,b
+ * ?model=<name>&view=<sw|se|ne|nw|top (default)>&snapshot=1&labels=0|1&furniture=0|1&furnishings=0|1&ground=0|1&constraints=0|1&storeys=a,b
  * &measure=1&style=plan|ifc&camera=px,py,pz,tx,ty,tz&walk=1&ids=0|1 (snapshot hides the UI and sets
  * window.__elmsteadReady once the first frame is drawn; labels, furnishing labels (furniture), the
  * furniture itself (furnishings) and the plan style are on by default and constraints start off, except in snapshots, which show the IFC alone; walk=1 enters
@@ -23,6 +23,7 @@ import { LodMode, type FragmentsModel } from "@thatopen/fragments";
 import workerUrl from "@thatopen/fragments/worker?url";
 import CameraControls from "camera-controls";
 import * as THREE from "three";
+import { groundSurface } from "../../shared/geometry/ground.js";
 import type { CameraView } from "../../shared/render/views.js";
 import { idNodes } from "../../shared/schema/ids.js";
 import type { BuildingModel } from "../../shared/schema/schema.js";
@@ -78,6 +79,7 @@ export interface ViewerApi {
   setFurnishingLabels(on: boolean): void;
   toggleFurnishingLabels(): void;
   toggleFurniture(): Promise<void>;
+  toggleGround(): Promise<void>;
   setConstraints(on: boolean): void;
   toggleConstraints(): void;
   setIds(on: boolean): void;
@@ -183,6 +185,7 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     diff: params.get("diff") === "1",
     xray: params.get("xray") === "1",
     furniture: onUnlessOff(params, "furnishings"),
+    ground: onUnlessOff(params, "ground"),
     roof: roofNotchRequested(params, snapshot),
   };
   const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -263,6 +266,7 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     labels: labels.labelsVisible(),
     furnishingLabels: labels.furnishingLabelsVisible(),
     furniture: viewState.furniture,
+    ground: viewState.ground,
     constraints: labels.constraintsVisible(),
     diff: viewState.diff,
     xray: viewState.xray,
@@ -792,6 +796,17 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     setFurnishingLabels(!labels.furnishingLabelsVisible());
   }
 
+  /** Where the IFC's ground is, while it is shown: tests read it, as they read the label hooks. */
+  window.__elmsteadGround = async () => {
+    const shown = currentModel;
+    const json = modelJson;
+    if (!shown || !json || !(await storeyMotion.groundDrawn(shown))) return null;
+    const g = groundSurface(json);
+    return g
+      ? { level: g.level, minX: g.minX, maxX: g.maxX, minY: g.minY, maxY: g.maxY, polygons: g.polygons.length }
+      : null;
+  };
+
   /** Show or hide every furnishing; the storey selection is reapplied so the items leave and rejoin it. */
   function toggleFurniture() {
     return applyViewChange(
@@ -799,6 +814,24 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
         viewState.furniture = !viewState.furniture;
         store.set({ furniture: viewState.furniture });
         setFlag("furnishings", viewState.furniture);
+      },
+      false,
+      true,
+    );
+  }
+
+  /**
+   * Show or hide the IFC's ground, and keep the URL as it was asked for: `?ground=0` while it is
+   * off. The storey selection is reapplied so the ground item is shown or hidden with it.
+   */
+  function toggleGround() {
+    return applyViewChange(
+      () => {
+        viewState.ground = !viewState.ground;
+        store.set({ ground: viewState.ground });
+        if (viewState.ground) params.delete("ground");
+        else params.set("ground", "0");
+        history.replaceState(null, "", `?${params}`);
       },
       false,
       true,
@@ -937,6 +970,7 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     setFurnishingLabels,
     toggleFurnishingLabels,
     toggleFurniture,
+    toggleGround,
     setConstraints,
     toggleConstraints,
     setIds: identify.setIdentifying,

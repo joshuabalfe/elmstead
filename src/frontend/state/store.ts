@@ -86,6 +86,8 @@ export interface ViewerState {
   furnishingLabels: boolean;
   /** Whether furnishing geometry is drawn; furnishing labels follow it. */
   furniture: boolean;
+  /** Whether the ground mesh, the translucent slab at the building's ground level, is drawn. */
+  ground: boolean;
   constraints: boolean;
   ids: boolean;
   measuring: boolean;
@@ -122,6 +124,7 @@ export const initialState: ViewerState = {
   labels: true,
   furnishingLabels: true,
   furniture: true,
+  ground: true,
   constraints: false,
   ids: false,
   measuring: false,

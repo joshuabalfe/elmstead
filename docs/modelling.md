@@ -17,7 +17,7 @@ models/elmstead/
   index.ts          defineBuilding(...): components, storeys: [basement, street, ground, first]
   constraints.ts    real measurements the model must keep (see Constraints)
   shared.ts         dimensions every floor uses: outline, external wall thicknesses, floor levels
-  street.ts         external works: street level, ground slab, front steps and railings
+  street.ts         external works: street level, front steps and railings
   components/       door and window designs, shared by every floor
     doors.ts        front door, internal door
     windows.ts      front window, fanlight, standard window
@@ -94,6 +94,14 @@ After every change, run `npm run build` and `npm run render`, and look at the pl
   from plan +y. Leave it out if the front faces plan south. It doesn't change coordinates; the
   viewer's Front/Back/Left/Right elevations align to it. Elmstead sets 90 because its front wall
   is plan west.
+- `building.groundLevel` (optional) is the level of the ground against the building, in mm on the
+  same datum as storey `elevation`, and it may be negative. Leave it out when the ground floor is
+  at ground: it means 0. **Set it whenever the model has external storeys below the ground floor**,
+  such as a street level: set it to that level, since the default would call the street below
+  ground. It is one level for the whole plot, so a sloping site is an approximation you choose.
+  It doesn't change the geometry. It is written to the IFC (`ElevationOfTerrain`, and each
+  storey's `AboveGround`, see [Ground level](ifc.md#ground-level)), stated in each plan's title
+  block and drawn as the viewer's ground mesh. Elmstead sets it to its street level.
 
 ## Ids
 
@@ -745,8 +753,15 @@ window with the attic storey and its roof with the roof. Not constraint points y
 ## External works
 
 External ground is a storey below the building's ground floor: give it a negative `elevation`, no
-rooms, and a stair climbing to the ground storey. Front steps are then an ordinary stair, and the
-ground itself is a wide, thin slab with `material: "ground"`.
+rooms, and a stair climbing to the ground storey. Front steps are then an ordinary stair. Set the
+building's [`groundLevel`](#coordinates) to that storey's elevation, so the IFC and the plans know
+where the ground is. The IFC then holds a derived ground, a flat slab at that level with a hole where
+the building stands, which every IFC viewer shows and this viewer draws as its **Ground**. Elmstead's
+street level is exactly this: a storey of its own, with its steps and railings and no slab.
+
+The ground needs no slab for that. Add one, with `material: "ground"`, only when the ground is
+something more to model, such as paving: it is drawn as well as the derived ground and does not
+cut a hole in it.
 
 ```ts
 const streetLevel: Storey = {
@@ -755,16 +770,7 @@ const streetLevel: Storey = {
   elevation: mm(-450),
   walls: [],
   openings: [],
-  slabs: [
-    {
-      id: "slab-ground-external",
-      name: "External ground",
-      outline,
-      thickness: mm(50),
-      elevationOffset: mm(0),
-      material: "ground",
-    },
-  ],
+  slabs: [],
   rooms: [],
   stairs: [
     stair("stair-front", ground, [stairFlight("stair-flight-front", bottom, top, { width: m(1.2), risers: 3 })]),
@@ -773,10 +779,11 @@ const streetLevel: Storey = {
 ```
 
 The stair derives its rise and risers from the two storeys, so the steps follow if the street level
-changes. Keep the ground slab a few metres beyond the building — and outside the footprint when a
-basement is planned, because it cannot extend underneath. Walls start at their storey's floor, so
-the wall base needs a basement storey (as elmstead has) or a plinth to close the face below it.
-Snapshots frame on everything shown, and a site-wide slab shrinks the house in the picture.
+changes. If you do add a ground slab, keep it a few metres beyond the building — and outside the
+footprint when a basement is planned, because it cannot extend underneath. Walls start at their
+storey's floor, so the wall base needs a basement storey (as elmstead has) or a plinth to close the
+face below it. Snapshots frame on everything shown, and a site-wide slab shrinks the house in the
+picture.
 
 ## Half-landing storeys
 
