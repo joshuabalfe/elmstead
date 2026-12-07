@@ -15,10 +15,11 @@
  * The new door's position and size are ESTIMATES: a 762 mm door, its east jamb 100 mm from the
  * cross wall, hinged on that jamb and opening into the dining room.
  */
-import { addTo, door, mm, remove, revise, sub } from "../../../src/backend/model/index.js";
+import { addTo, door, mm, remove, revise, sub, wallOf } from "../../../src/backend/model/index.js";
 import { internalDoor } from "../components.js";
 import base from "../index.js";
-import { dining } from "../ground/walls.js";
+
+const dining = wallOf(base, "wall-dining-hall");
 
 const width = mm(762);
 const height = mm(1980);

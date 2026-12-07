@@ -38,11 +38,11 @@ import {
   mm,
   pt,
   remove,
-  replace,
   revise,
   sub,
+  update,
+  type Room,
 } from "../../../../src/backend/model/index.js";
-import { rooms } from "../../first/rooms.js";
 import { bathFront, bed2Bath, cross, partySouth, rear } from "../../first/walls.js";
 import base from "../../index.js";
 
@@ -52,12 +52,6 @@ const eastIn = face(cross, "west"); // the landing's side
 const northIn = face(bed2Bath, "south"); // the old bathroom's side
 /** The west face of the door's return: the end of the bathroom's front wall, closing the door's recess. */
 const returnW = face(bathFront, "west");
-
-const room = (id: string) => {
-  const r = rooms.find((r) => r.id === id);
-  if (!r) throw new Error(`no room ${id}`);
-  return r;
-};
 
 // ── Fittings (typical sizes) ────────────────────────────────────────────────────────────────
 const bathL = mm(1650);
@@ -107,6 +101,7 @@ const basin = furnishing(
 
 export default revise(base, [
   remove("bath-bathroom", "toilet-bathroom", "wash-basin-bathroom"),
-  replace({ ...room("room-bed2"), name: "Bathroom" }, { ...room("room-bathroom"), name: "Study" }),
+  update("room-bed2", (r: Room) => ({ ...r, name: "Bathroom" })),
+  update("room-bathroom", (r: Room) => ({ ...r, name: "Study" })),
   addTo("storey-first", { furnishings: [bath, shower, toilet, basin] }),
 ]);
