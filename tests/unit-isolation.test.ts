@@ -25,12 +25,13 @@ export const NEEDS_UV: readonly NeedKind[] = ["cli-subprocess", "uv-subprocess",
  * re-exports from, the viewer page helpers (which launch Chromium), a value import of playwright,
  * the CLI subprocess helper (`run` or `CLI` from tests/support/cli.ts; `runHere` runs in this
  * process), a node:child_process call that runs `uv` or spawns node, tsx or npx on the CLI or
- * scripts/watch.ts (whose builds run the CLI and so uv), the src/ functions that launch Chromium or the real uv themselves (`render3d`,
- * `snapshot3d`, and `runCli` or `verifyIfc` outside tests/support/cli.ts, whose `runHere` passes
- * stubs for both), or validateIfc with no fake `uv` put first on PATH. `read` returns a file's
- * source, or undefined when it is not a file under tests/ (an import of src/ or a package is not
- * followed). It matches patterns rather than parsing, so it catches the usual ways in, not every
- * one: a file that sets `process.env.PATH` anywhere is taken to use a fake uv.
+ * scripts/watch.ts (whose builds run the CLI and so uv), the src/ functions that launch Chromium
+ * or the real uv themselves (`render3d`, `snapshot3d`, and `runCli` or `verifyIfc` outside
+ * tests/support/cli.ts, whose `runHere` passes stubs for both), or validateIfc with no fake `uv`
+ * put first on PATH. `read` returns a file's source, or undefined when it is not a file under
+ * tests/ (an import of src/ or a package is not followed). It matches patterns rather than
+ * parsing, so it catches the usual ways in, not every one: a file that sets `process.env.PATH`
+ * anywhere is taken to use a fake uv.
  */
 export function heavyNeeds(file: string, read: (path: string) => string | undefined): Need[] {
   const needs: Need[] = [];
