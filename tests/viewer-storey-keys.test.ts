@@ -23,11 +23,12 @@ describe("storey keyboard shortcut", () => {
 
   beforeAll(async () => {
     // Without its roof, so the attic is the top notch; the Roof notch's keys are in viewer-roof.test.ts.
-    // The dormers go with it: they cannot stand without their host roof plane.
+    // The dormers and roof windows go with it: they cannot stand without their host roof plane.
     const m = structuredClone(await model("models/elmstead"));
     for (const s of m.storeys) {
       delete s.roofs;
       delete s.dormers;
+      s.openings = s.openings.filter((o) => o.kind !== "roofWindow");
     }
     await publish("test-storey-keys", m);
   }, 120_000);

@@ -1154,10 +1154,14 @@ describe("elmstead external storey", () => {
     const attic = elmsteadModel.storeys.find((s) => s.id === "storey-attic")!;
     for (const p of attic.roofs![0]!.planes) {
       expect(geom.get(p.id)?.ifcType, p.id).toBe("IfcSlab");
-      // Less each dormer's opening, a box square to the slope.
-      const cut = (attic.dormers ?? [])
+      // Less each dormer's and roof window's opening, a box square to the slope.
+      const dormerCut = (attic.dormers ?? [])
         .filter((d) => d.roofPlaneId === p.id)
         .reduce((sum, d) => sum + d.width * d.depth * p.thickness, 0);
+      const windowCut = attic.openings
+        .flatMap((o) => (o.kind === "roofWindow" && o.roofPlaneId === p.id ? [o] : []))
+        .reduce((sum, w) => sum + w.width * w.height * p.thickness, 0);
+      const cut = dormerCut + windowCut;
       expect(cut, p.id).toBeGreaterThan(0);
       expect(geom.get(p.id)!.volume / 1e9, p.id).toBeCloseTo((planeVolume(p) - cut) / 1e9, 6);
     }
