@@ -1,32 +1,56 @@
 # Modelling
 
-A model is a TypeScript module in `models/` that default-exports a `BuildingModel`. Start from
-[`models/examples/example-cottage/`](../models/examples/example-cottage/), a full working example: an `index.ts` and
-its `constraints.ts`.
+A model is a TypeScript module in `models/` that default-exports a `BuildingModel`.
 
 The [start-a-new-building-model](../.agents/skills/start-a-new-building-model/SKILL.md) skill is what to ask and in what
 order to build when there is no model yet. The
 [edit-an-existing-building-model](../.agents/skills/edit-an-existing-building-model/SKILL.md) skill is the order of
 work for changing a model, and says when to stop and add a type to the schema instead.
 
+## Which model to start from
+
+Copy the layout of the model nearest in size to the one you are starting:
+
+| Model                                                                     | Layout                                                                                                     | Start from it for                                                                                                          |
+| ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| [`models/examples/example-cottage/`](../models/examples/example-cottage/) | one `index.ts` with its `constraints.ts`: a ground floor and an attic                                      | a small model kept in one file. It is also the demo of most element types, so it carries more than a real cottage would    |
+| [`models/williamson-street/`](../models/williamson-street/)               | a folder split by role: `shared.ts`, `components.ts`, and per storey `walls.ts`, `openings.ts`, `rooms.ts` | a model of several storeys, which is most houses                                                                           |
+| [`models/elmstead/`](../models/elmstead/)                                 | the same split, over seven storeys, with a basement, a street level and two half-landing storeys           | the patterns a larger house needs: see [External works](#external-works) and [Half-landing storeys](#half-landing-storeys) |
+
+A model that might later have [revisions](#revisions) must be a folder (an `index.ts`), as all three
+are.
+
 A larger model splits across more files in its folder, as in
 [`models/elmstead/`](../models/elmstead/):
 
 ```
 models/elmstead/
-  index.ts          defineBuilding(...): components, storeys: [basement, street, ground, first]
+  index.ts          defineBuilding(...): site, components, and the seven storeys
+                    [basement, street, ground, mainHalfLandingStorey, first, atticHalfLandingStorey, attic]
   constraints.ts    real measurements the model must keep (see Constraints)
-  shared.ts         dimensions every floor uses: outline, external wall thicknesses, floor levels
-  street.ts         external works: street level, front steps and railings
+  shared.ts         dimensions every floor uses: plan axes, outline, wall thicknesses, floor levels
+  street.ts         external works: the street-level storey, front steps and railings
+  extension.ts      the split-level rear extension's walls on the half-landing storeys, and its roof
   components/       door and window designs, shared by every floor
     doors.ts        front door, internal door
-    windows.ts      front window, fanlight, standard window
+    windows.ts      front, bay, dormer, roof and other window designs
     index.ts        the building's `components`
-  ground/           one folder per storey
+  basement/         one folder per storey
     walls.ts        walls, and the plan positions everything else derives from
     openings.ts     doors and windows: which component, which wall, where, what size, which way it swings
     rooms.ts        room outlines along the wall faces
-    index.ts        exports the ground-floor Storey
+    index.ts        exports the basement Storey
+  ground/           as basement/, plus
+    recesses.ts     the living room's alcoves, cut into the end wall
+    stair.ts        the stair to the first floor, and its half-landing storey
+  first/            as ground/, plus
+    roof.ts         the front bay's hipped roof
+  attic/            as basement/, plus
+    layout.ts       the traced positions the attic's walls and rooms share
+    roof.ts         the main gable roof
+    dormers.ts      the two dormers
+    truss.ts        the two collar trusses
+    rainwater.ts    gutters and the downpipes that run down to the ground floor
 ```
 
 Split a storey by role (walls, openings, rooms), not by room: walls and doors are shared between

@@ -278,8 +278,10 @@ storeys are) often does the job.
 The plan SVG, the IFC and the viewer are three separate renderings of one model. A type that is
 right in two and wrong in the third passes every unit test, so decide how it looks in each, and its
 colours, before you write code. The [`add-support-for-new-element-types`](../.agents/skills/add-support-for-new-element-types/SKILL.md)
-skill walks through that. Then work through this list in order. The railing (`src/shared/geometry/railing.ts`
-and every file that mentions `railing`) is the most recent example.
+skill walks through that. Then work through this list in order. Gutters and downpipes (ELM-48:
+`src/shared/geometry/gutter.ts`, `src/shared/geometry/downpipe.ts` and every file that mentions
+`gutter` or `downpipe`) are the most recent example of a new type; wall recesses (ELM-46,
+`recess`) came just before.
 
 **The model**
 
@@ -296,7 +298,7 @@ and every file that mentions `railing`) is the most recent example.
 5. **Checks:** add model-level rules for it to `src/backend/checks/`. Constraints can point at a kind
    only if `src/backend/constraints/` looks it up; add it there only when a measurement needs it.
 6. **Geometry** (when the IFC, the round-trip and the plan share it): put it in
-   `src/shared/geometry/<kind>.ts`, as the railing and stair do, so the three cannot disagree.
+   `src/shared/geometry/<kind>.ts`, as the gutter, railing and stair do, so the three cannot disagree.
 
 **The IFC**
 
@@ -336,7 +338,12 @@ and every file that mentions `railing`) is the most recent example.
     validation), the round-trip, the renderer with its SVG snapshot, and the viewer's
     presentation (`tests/viewer-presentation.test.ts`). `tests/railing.test.ts` is a model for a
     geometry module's own test.
-16. **Example:** use it in a model, then run the pipeline and look at the plan PNG, the 3D PNGs
-    and the viewer, with the element's storey shown alone and in a Diff view of a revision that
-    adds it.
+16. **Fixture and example:** give the type its own small fixture in `tests/fixtures/`, carrying
+    every case its tests need, and test against it, as `tests/fixtures/rainwater.ts` (with
+    `tests/rainwater.test.ts`) and `tests/fixtures/structural.ts` (with `tests/structural.test.ts`)
+    do. Add it to the example cottage only when authors should see it there as a demo, and say so
+    in the change: every cottage change rewrites its snapshots and the tests that measure it. Then
+    run the pipeline on the fixture (`npm run all tests/fixtures/<kind>.ts`) and look at the plan
+    PNG, the 3D PNGs and the viewer, with the element's storey shown alone and in a Diff view of a
+    revision that adds it.
 17. **Docs:** update [modelling.md](modelling.md), [ifc.md](ifc.md) and [rendering.md](rendering.md).
