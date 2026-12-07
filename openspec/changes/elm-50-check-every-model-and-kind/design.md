@@ -30,8 +30,9 @@ Model-level assertions live in pipeline test files: `constraints.test.ts` holds
 
 - Splitting `writer.ts`, `plan.ts` or `checks/model.ts`, or a uniform per-kind handler signature.
 - Unifying the stages' intentional differences (centreline vs footprint, which kinds widen what).
-- Fixing `shownHeightRange` leaving out railings and furnishings: another change owns that. Its table
-  marks them `none` with a comment, so that fix is a one-line table edit.
+- Fixing `shownHeightRange` leaving out wall-opening heads, stairs, railings and furnishings: another
+  change owns that. Its table marks those four rows `none` with a comment, and the FRAMING test in
+  `tests/framing.test.ts` fails until all four rows are rewritten when the range starts counting them.
 - Moving `tests/elmstead.test.ts` or turning its numbers into constraints.
 
 ## Decisions
