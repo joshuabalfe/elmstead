@@ -18,9 +18,10 @@ npm run watch         # rebuild a model on save, beside npm run view
 npm run schema        # regenerate schema/building.schema.json from the zod schema
 ```
 
-The IFC tests call the real validator, so `uv` must be installed. The first run downloads
-IfcOpenShell into uv's cache. The 3D-versus-plan test runs the viewer in Chromium,
-which `npm install` downloads (see [Getting started](getting-started.md#prerequisites)).
+`tests/ifc-validator.test.ts` and the CLI tests call the real validator, so `uv` must be
+installed. The first run downloads IfcOpenShell into uv's cache. The 3D-versus-plan test runs the
+viewer in Chromium, which `npm install` downloads (see
+[Getting started](getting-started.md#prerequisites)).
 
 ## Watching models
 
@@ -124,9 +125,11 @@ reaches it.
 | `tests/door.test.ts`                    | door frames; doorways: no component/swing, plan gap without leaf/swing, opening-only IFC                                                                                                                                                    |
 | `tests/guid.test.ts`                    | UUIDv5 and IFC GUID compression against reference vectors; fixed GlobalIds for known ids                                                                                                                                                    |
 | `tests/io.test.ts`                      | atomic writes leave the previous file and no temp file after a failure                                                                                                                                                                      |
-| `tests/ifc.test.ts`                     | byte-identical IFC, GlobalId stability, door and window types, window partitioning, round-trip volumes, validator pass and fail cases                                                                                                       |
+| `tests/ifc.test.ts`                     | byte-identical IFC, GlobalId stability, door and window types, window partitioning, round-trip volumes, read back with web-ifc (no uv)                                                                                                      |
+| `tests/ifc-validator.test.ts`           | IfcOpenShell passes every element kind with no errors or warnings, and reports a broken file one line per problem (real uv)                                                                                                                 |
 | `tests/plan-vs-3d.test.ts`              | the viewer's Top view shows the same walls, rooms and openings as the plan, for the example cottage and the two-storey fixture                                                                                                              |
 | `tests/plan-vs-3d-elmstead.test.ts`     | the same for each Elmstead storey, and that the check catches a room outline run to a wall's centreline                                                                                                                                     |
+| `tests/plan-vs-3d-colours.test.ts`      | which plan colours the plan-versus-3D comparison ignores: ground, railings, furnishings, sills and furnishing labels                                                                                                                        |
 | `tests/viewer-storey-selection.test.ts` | the floor picker: an unknown storey id, hidden storeys' geometry, the slider, choosing a floor, and a change retargeted or swept while it runs                                                                                              |
 | `tests/viewer-storey-labels.test.ts`    | only the topmost shown storey's room labels, dimensions and constraints are drawn                                                                                                                                                           |
 | `tests/viewer-camera-controls.test.ts`  | the elevation cross order, the First Person switch and its free flight                                                                                                                                                                      |
@@ -134,6 +137,7 @@ reaches it.
 | `tests/viewer-roof-diff.test.ts`        | roofs in Diff mode (colours, outlines, ghosts, fly-to) and roof windows going with their roof                                                                                                                                               |
 | `tests/viewer-storey-keys.test.ts`      | the storey keyboard shortcut: stepping through floors, the ends, the slider's focus, modifiers, single-storey models, snapshots and walk mode                                                                                               |
 | `tests/viewer-presentation.test.ts`     | the railings, furnishings' colours and framing, the stair's tread bands, the ground slab's colour, and that no uploaded texture exceeds 1024 × 1024 texels                                                                                  |
+| `tests/viewer-ground.test.ts`           | the viewer's ground: its level and extent, the hole under the building, the Ground switch and `?ground=`                                                                                                                                    |
 | `tests/viewer-labels.test.ts`           | furnishing and room labels: their text and height, their switches, which storeys draw them, and the camera-facing billboards                                                                                                                |
 | `tests/window.test.ts`                  | frames and glazing bars: pane ratios, no overlaps, frame inside the window's size, fit checks, IFC volumes, plan symbol                                                                                                                     |
 | `tests/checks.test.ts`                  | schema-issue attribution, component checks plus id, zero-length wall, opening host/fit/overlap and outline rules                                                                                                                            |
@@ -143,7 +147,8 @@ reaches it.
 | `tests/viewer-diff-mode.test.ts`        | Diff mode in the viewer: the toggles, colours and outlines, the plan drawing and the changes panel                                                                                                                                          |
 | `tests/viewer-diff-ghosts.test.ts`      | Diff mode's removed elements (ghosts), Transparency and hover status                                                                                                                                                                        |
 | `tests/viewer-hot-reload.test.ts`       | a rebuilt IFC in place: camera, page, sidecar JSON, measurements, walk mode, the revision tree, Diff base and recovery                                                                                                                      |
-| `tests/ci-config.test.ts`               | the CI matrix names exactly the `vitest.config.ts` projects, and the groups partition the test files                                                                                                                                        |
+| `tests/ci-config.test.ts`               | the CI matrix names exactly the `vitest.config.ts` projects and runs each by its group name, the groups partition the test files, browser jobs skip uv, and `checks` validates OpenSpec                                                     |
+| `tests/unit-isolation.test.ts`          | the unit project has no browser (`UNIT_NO_BROWSER`), so a unit file that launches Chromium fails with the fix, and no unit file runs the CLI in a subprocess                                                                                |
 | `tests/test-scope.test.ts`              | which heavy groups a changed file selects: each rule, the no-effect list, the fallback, and the rule table checked against the config, the tracked files and CI's `scope` job                                                               |
 | `tests/test-routes.test.ts`             | the string-reference scan on fixtures and on this repo, and the import-graph resolver against the pinned vitest                                                                                                                             |
 | `tests/test-changed.test.ts`            | `npm run test:changed` in a temporary git repository: the changed files, the vitest arguments, a hostile or missing base, a git failure, and the exit status                                                                                |
@@ -224,21 +229,31 @@ cancels its stale run. Four kinds of job, all started together:
   `docs/`, `openspec/`, `.agents/` or `*.md` skips them; pushes to `main` always run them. It
   needs no checkout, so it finishes in seconds.
 - **checks**: `npm ci`, `npm run typecheck`, `npm run format:check`, a schema freshness check
-  (`npm run schema && git diff --exit-code schema/`) and `npm run viewer:build`. No tests.
+  (`npm run schema && git diff --exit-code schema/`), `npm run viewer:build` and
+  `npx openspec validate --all`. No tests.
 - **unit**: `npm ci` and `npm run test:unit`, which is `vitest run --project unit`. It runs every
   test file no group names, with no uv, Chromium or subprocess, so a new test file is a unit test
-  until you give it a group. It always runs, including on a docs-only pull request, which is how
-  `openspec.test.ts` still checks the specs there.
+  until you give it a group. A heavy file left there fails on what the job lacks. The unit project
+  points Playwright at no browsers (`UNIT_NO_BROWSER` in `vitest.config.ts`), so a file that
+  launches Chromium, by whatever route, fails; through `tests/support/chromium.ts` it says to give
+  the file a browser group. The job has no uv, so a file that runs IfcOpenShell fails there (on
+  your machine, where uv is installed, it passes, so CI is what catches it). A CLI subprocess works,
+  only slowly, so `tests/unit-isolation.test.ts` fails, naming the file, when a unit file imports
+  `run` or `CLI` from `tests/support/cli.ts`; use `runHere`, which runs the CLI in this process
+  with the IfcOpenShell check and the browser stubbed. It always runs,
+  including on a docs-only pull request, which is how `openspec.test.ts` still checks the specs
+  there.
 - **one job per heavy group**, named for what its files need: `browser-*` (the viewer and
   3D-versus-plan tests, in headless Chromium), `subprocess-cli` (the CLI run under `tsx`) and
-  `ifc-validation` (web-ifc and uv/IfcOpenShell). Each installs uv and runs `npm test` for its
-  project, one runner each, because the browser and CLI tests fight over the cores of a single
-  runner. The groups are defined once, in `vitest.config.ts`'s `GROUPS` table, each a vitest
-  project. When you add a heavy file, give it a group in the table and a `- group:` line in the
-  matrix; `tests/ci-config.test.ts` fails until the names agree and the groups partition the files.
-  Keep a group to about two minutes on CI: a file's tests run one after another, so split a longer
-  file (the viewer and CLI files share `tests/support/viewer-page.ts`, `diff-mode-page.ts` and
-  `cli.ts` for this).
+  `ifc-validation` (web-ifc and uv/IfcOpenShell). Each runs `npm test -- --project <group>` for
+  its own group, one runner each, because the browser and CLI tests fight over the cores of a
+  single runner. Only the non-browser jobs install uv: the browser tests write IFC with web-ifc and
+  never validate it or run the CLI; a browser file that did would fail in its job. The groups are
+  defined once, in `vitest.config.ts`'s `GROUPS` table, each a vitest project. When you add a heavy
+  file, give it a group in the table and a `- group:` line in the matrix; `tests/ci-config.test.ts`
+  fails until the names agree and the groups partition the files. Keep a group to about two
+  minutes on CI: a file's tests run one after another, so split a longer file (the viewer and CLI
+  files share `tests/support/viewer-page.ts`, `diff-mode-page.ts` and `cli.ts` for this).
 
 The actions are pinned by commit SHA, matching the repo's exact-version rule.
 

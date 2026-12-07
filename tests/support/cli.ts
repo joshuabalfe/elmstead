@@ -55,7 +55,7 @@ export function tempOut(): string {
  * Run the CLI in this process, as `run` does in a subprocess, but without the IfcOpenShell check and
  * the browser: the IFC is still written, the 3D render is recorded rather than drawn. For what the
  * CLI decides (checks, constraints, what it writes and what it warns of); the real checks and render
- * are tested in cli.test.ts and ifc.test.ts.
+ * are tested in cli.test.ts and ifc-validator.test.ts.
  */
 export async function runHere(
   args: string[],
