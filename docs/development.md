@@ -113,6 +113,8 @@ reaches it.
 | `tests/helpers.test.ts`                 | `mid`, `rectWalls`, `face`, `faceCrossing`, `centredOn`, `door`/`window` with components                                                                                                                                                    |
 | `tests/polygon.test.ts`                 | `spans()`, and `polygonProblems()` for repeated points, zero area, crossings, touching and collinear overlaps                                                                                                                               |
 | `tests/roundtrip.test.ts`               | the volumes the round-trip check expects for every element                                                                                                                                                                                  |
+| `tests/models.test.ts`                  | every model under `models/` and every revision under it, found on disk: it loads, passes the model checks, meets all its constraints and round-trips its IFC                                                                                |
+| `tests/every-kind.test.ts`              | the one-of-every-kind fixture has every node kind, and each reaches the IFC, the expected volumes and the plan                                                                                                                              |
 | `tests/structural.test.ts`              | beam and truss geometry, checks, plan drawing, framing, revisions and IFC entities and volumes                                                                                                                                              |
 | `tests/rainwater.test.ts`               | gutter and downpipe geometry, checks (including the outlet link), plan drawing, framing, revisions, IFC entities, volumes and the example cottage's demo                                                                                    |
 | `tests/load.test.ts`                    | loading a model file; schema errors attributed to element ids; JSON formatting                                                                                                                                                              |
@@ -290,7 +292,11 @@ and every file that mentions `railing`) is the most recent example.
    `src/shared/schema/kinds.ts`, give it a `kind` (and `children`, for nested elements such as a
    stair's segments), and add its kind to the `IdNode` union in `src/shared/schema/ids.ts`. The table
    drives the id walk, revisions, the diff and the viewer's storey ownership; a storey array without
-   an entry fails typecheck.
+   an entry fails typecheck. So does every stage that lists storey collections, until it decides
+   what to do with the new one: `STOREY_WRITES` (writer), `EXPECTED_VOLUMES` and, for the new node
+   kind, `IFC_TREATMENT` (round-trip), `CHECKS_BY_COLLECTION` (checks), `PLAN_COLLECTIONS` (plan),
+   `GROUND_EXTENTS` (ground), and `FRAMING` and `ROOF_PARTS` (viewer). Fix those type errors as you
+   reach each step below.
 3. **JSON Schema:** run `npm run schema` and commit `schema/building.schema.json`.
 4. **Helpers** (optional): add authoring helpers to `src/backend/model/helpers.ts`.
 5. **Checks:** add model-level rules for it to `src/backend/checks/`. Constraints can point at a kind
@@ -331,7 +337,9 @@ and every file that mentions `railing`) is the most recent example.
 
 **Tests, example and docs**
 
-15. **Tests:** cover the schema, the ids (`tests/ids.test.ts`), the revision and the diff
+15. **Tests:** add one to `tests/fixtures/every-kind.ts`. `tests/every-kind.test.ts` fails until the
+    fixture has one, then checks that it reaches the IFC with geometry, the round-trip's expected
+    volumes and, as its `PLAN_DRAWS` row says, the plan. Cover the schema, the ids (`tests/ids.test.ts`), the revision and the diff
     (`tests/revise.test.ts`, `tests/diff.test.ts`), the checks, the writer (GlobalIds and
     validation), the round-trip, the renderer with its SVG snapshot, and the viewer's
     presentation (`tests/viewer-presentation.test.ts`). `tests/railing.test.ts` is a model for a

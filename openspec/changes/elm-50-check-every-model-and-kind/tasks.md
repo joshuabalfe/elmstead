@@ -23,8 +23,8 @@
 
 - [x] 5.1 Add tables typed `satisfies Record<StoreyArrayKey, …>` to the writer's storey dispatch, `expectedVolumes` (iterated), `checkModel` (with a test that its per-collection checks are all run), `makeView`/`renderPlan`, `storeyTopMm`/`buildingPlanExtent`, `shownPlanExtent`/`shownHeightRange` (railings and furnishings marked `none` in the height range, as today) and `roofPartIds`; verify `npm run typecheck` passes and fails when a key is removed from one table
 - [x] 5.2 Verify output is unchanged: `npx vitest run tests/snapshot.test.ts` (IFC and SVG snapshots) passes with no snapshot update
-- [ ] 5.3 Update `docs/development.md`'s new-element-type checklist to say the tables enforce the stages and the every-kind fixture must gain the new kind; verify `npm run format:check`
+- [x] 5.3 Update `docs/development.md`'s new-element-type checklist to say the tables enforce the stages and the every-kind fixture must gain the new kind; verify `npm run format:check`
 
 ## 6. Integration
 
-- [ ] 6.1 `npm run typecheck`, `npm run test:unit`, `npm run format:check` and `npx openspec validate --all` pass
+- [x] 6.1 `npm run typecheck`, `npm run test:unit`, `npm run format:check` and `npx openspec validate --all` pass
