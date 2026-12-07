@@ -10,8 +10,33 @@ import { downpipeBottom, downpipeFootprint, downpipeTop } from "../../shared/geo
 import { gutterBottom, gutterFootprint, gutterTop } from "../../shared/geometry/gutter.js";
 import { trussBottom, trussFootprint, trussTop } from "../../shared/geometry/truss.js";
 import { wallHeight } from "../../shared/geometry/wall.js";
+import type { StoreyCollection } from "../../shared/schema/kinds.js";
 import type { Storey } from "../../shared/schema/schema.js";
 import { drawnRoofs, roofTop } from "./storeys.js";
+
+/**
+ * What each storey collection adds to the camera's frame: to the plan extent (shownPlanExtent) and
+ * to the height range (shownHeightRange). Typed over every collection, so a new one fails typecheck
+ * here until both decide.
+ */
+export const FRAMING = {
+  walls: { extent: "each wall's start and end", height: "each wall's top" },
+  openings: { extent: "none: within their walls", height: "none: within their walls" },
+  recesses: { extent: "none: within their walls", height: "none: within their walls" },
+  slabs: { extent: "each slab's outline", height: "each slab's top and underside" },
+  rooms: { extent: "each room's outline", height: "none: rooms have no height" },
+  stairs: { extent: "none: within the rooms and slabs", height: "none: within the storey" },
+  // Railings and furnishings are left out of the height range today, though storeyTopMm counts
+  // them: a wall-less storey framed alone is framed short. The camera-framing fix changes these.
+  railings: { extent: "each railing's start and end", height: "none: not counted" },
+  beams: { extent: "each beam's footprint", height: "each beam's top and underside" },
+  trusses: { extent: "each truss's footprint", height: "each truss's top and underside" },
+  gutters: { extent: "each gutter's footprint", height: "each gutter's top and underside" },
+  downpipes: { extent: "each downpipe's footprint", height: "each downpipe's top and bottom" },
+  furnishings: { extent: "each furnishing's footprint", height: "none: not counted" },
+  roofs: { extent: "each roof plane's outline, when drawn", height: "the roof's top, when drawn" },
+  dormers: { extent: "none: within the roof", height: "each dormer's wall top" },
+} as const satisfies Record<StoreyCollection, { extent: string; height: string }>;
 
 export interface PlanExtent {
   minX: number;
