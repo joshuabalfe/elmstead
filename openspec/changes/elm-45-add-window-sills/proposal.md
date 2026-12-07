@@ -13,9 +13,9 @@ there.
 
 - Add `externalSill?: boolean` to wall windows and dormer windows. Omitted means true: every window
   gets an external sill unless it opts out with `externalSill: false`.
-- Write the sill as a board in the `IfcWindow` body: 40 mm proud of the outer wall face, 30 mm
+- Write the sill as a board in the `IfcWindow` body: 60 mm proud of the outer wall face, 30 mm
   thick, 20 mm embedded in the wall, its top 1 mm below the opening's bottom, spanning the opening
-  width, in a new `sill` display colour. It sits below the opening and does not overlap the panes,
+  width plus a 50 mm horn each side, in a new `sill` display colour. It sits below the opening and does not overlap the panes,
   frame or bars.
 - Infer the outside face as internal doors infer inside: a room on one side means the other side is
   outside; with no room on either side, use the wall's right face; with rooms on both sides, write

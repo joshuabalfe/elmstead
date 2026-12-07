@@ -186,7 +186,7 @@ window("window-living", west, offset, frontWindow, size, { face: "left", angle: 
 
 #### External sills
 
-Every window outside the building has an external sill: a board under the opening, 40 mm
+Every window outside the building has an external sill: a board under the opening, 60 mm
 proud of the outer face of the wall, so it shows in the 3D views and the silhouette. It is on by
 default. Switch it off for one window with `externalSill: false`:
 
@@ -202,8 +202,8 @@ window("window-bathroom", north, offset, {
 - A dormer window takes the same field in its window option (`dormer(…, { …, externalSill: false })`).
   A roof window has no sill.
 - The board is 30 mm thick, just below the bottom of the opening, and as wide as the opening at the
-  outside face (a [reveal](#splayed-reveals) splayed to that face widens it). It is 40 mm proud of the
-  wall and runs 20 mm into it.
+  outside face (a [reveal](#splayed-reveals) splayed to that face widens it) plus a 50 mm horn each
+  side. It is 60 mm proud of the wall and runs 20 mm into it.
 - The outside is the wall face with no room beside it: a room on the left means the sill is on the
   right. With no room on either side it is on the right face, the outside of a wall `rectWalls`
   draws; a window with a room on each side is internal and has no sill.

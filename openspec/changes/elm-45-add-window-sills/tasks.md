@@ -15,7 +15,7 @@
 ## 3. IFC export and verification
 
 - [x] 3.1 Write the wall window's board into its `IfcWindow` `Body` with the `sill` style; verify `npm run build models/examples/example-cottage/index.ts` passes the round-trip and the IFC validation.
-- [x] 3.2 Write the dormer window's board into its `IfcWindow` `Body` in the front wall's frame, outward at Z = 0 and negative; verify the dormer round-trip volume includes it and a test reads the board's extent outside the front wall's outer face, 40 mm proud and 20 mm in.
+- [x] 3.2 Write the dormer window's board into its `IfcWindow` `Body` in the front wall's frame, outward at Z = 0 and negative; verify the dormer round-trip volume includes it and a test reads the board's extent outside the front wall's outer face, 60 mm proud and 20 mm in.
 - [x] 3.3 Write the writer's first property sets: one shared `Pset_WindowCommon` with `HasSillExternal` per value (TRUE, FALSE), each linked to its windows by one `IfcRelDefinesByProperties` and written only when used; verify IfcOpenShell validation passes and a test reads TRUE for a board, FALSE for `externalSill: false`, no property set on a roof window, two sets for a mixed model and one for a uniform one, and the same GlobalIds across two exports.
 - [x] 3.4 Add the `sill` entry to `STYLES` and verify it is at least 0.02 from every other entry in linear RGB.
 - [x] 3.5 Extend the expected volumes in `src/backend/ifc/roundtrip.ts` and `dormerVolume`; verify a test reports a deliberately wrong board volume and that `externalSill: false` expects none.

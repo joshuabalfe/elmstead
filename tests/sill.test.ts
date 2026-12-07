@@ -4,6 +4,7 @@ import {
   outsideFace,
   SILL_DROP,
   SILL_EMBED,
+  SILL_HORN,
   SILL_PROUD,
   SILL_THICKNESS,
   wallSill,
@@ -66,13 +67,19 @@ describe("outsideFace", () => {
 });
 
 describe("wallSill", () => {
-  it("is a 1200 by 60 by 30 board outside the right face when the room is on the left", () => {
+  it("is a 1300 by 80 by 30 board outside the right face when the room is on the left", () => {
     const s = wallSill(wall, win(), [roomOn("left")])!;
-    expect(s).toMatchObject({ side: "right", width: 1200, centreX: 0, depth: 60, thickness: SILL_THICKNESS });
-    expect(s.volume).toBe(1200 * 60 * 30);
-    // Its top is 2 mm below the opening's bottom, clear of the wall's own sill face.
+    expect(s).toMatchObject({
+      side: "right",
+      width: 1200 + 2 * SILL_HORN,
+      centreX: 0,
+      depth: SILL_EMBED + SILL_PROUD,
+      thickness: SILL_THICKNESS,
+    });
+    expect(s.volume).toBe(1300 * 80 * 30);
+    // Its top is 1 mm below the opening's bottom, clear of the wall's own sill face.
     expect(s.bottom + s.thickness).toBe(-SILL_DROP);
-    // Spans -150 - 40 to -150 + 20 across the wall, from mid-thickness.
+    // Spans -150 - proud to -150 + 20 across the wall, from mid-thickness.
     expect(s.centreY - s.depth / 2).toBe(-150 - SILL_PROUD);
     expect(s.centreY + s.depth / 2).toBe(-150 + SILL_EMBED);
   });
@@ -101,14 +108,14 @@ describe("wallSill", () => {
     const reveal = { face: "right", angle: deg(45) } as const;
     const s = wallSill(wall, win({ reveal }), [roomOn("left")])!;
     // The splay is half the wall thickness × tan 45° = 150 on each side.
-    expect(s.width).toBe(1200 + 2 * 150);
+    expect(s.width).toBe(1200 + 2 * 150 + 2 * SILL_HORN);
     expect(s.centreX).toBe(0);
-    expect(s.volume).toBe((1200 + 300) * 60 * 30);
+    expect(s.volume).toBe((1200 + 300 + 100) * 80 * 30);
   });
 
   it("ignores a reveal that splays to the inside face", () => {
     const reveal = { face: "left", angle: deg(45) } as const;
-    expect(wallSill(wall, win({ reveal }), [roomOn("left")])!.width).toBe(1200);
+    expect(wallSill(wall, win({ reveal }), [roomOn("left")])!.width).toBe(1300);
   });
 });
 
@@ -116,10 +123,10 @@ describe("dormerSill", () => {
   const dormer = (extra: Partial<Dormer["window"]> = {}) =>
     ({ window: { width: 900, height: 1000, sillHeight: 300, ...extra } }) as Pick<Dormer, "window">;
 
-  it("stands 40 mm proud of the front wall's outer face and 20 mm into it", () => {
+  it("stands 60 mm proud of the front wall's outer face and 20 mm into it, a horn wider each side", () => {
     const s = dormerSill(dormer())!;
-    expect(s).toMatchObject({ width: 900, centreX: 0, z: -SILL_PROUD, depth: 60, thickness: 30 });
-    expect(s.volume).toBe(900 * 60 * 30);
+    expect(s).toMatchObject({ width: 1000, centreX: 0, z: -SILL_PROUD, depth: 80, thickness: 30 });
+    expect(s.volume).toBe(1000 * 80 * 30);
   });
 
   it("is undefined when switched off", () => {

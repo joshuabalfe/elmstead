@@ -100,7 +100,7 @@ describe("external window sills in the IFC", () => {
     if (living.kind !== "window") throw new Error("window-living is not a window");
     living.reveal = { face: "right", angle: deg(45) };
     expect(await roundTripChecks(m, new TextEncoder().encode(await text(m)))).toEqual([]);
-    // Against an IFC written without the reveal, the window's board (1200 mm, not 1400) is the wrong size too.
+    // Against an IFC written without the reveal, the window's board (1300 mm, not 1500) is the wrong size too.
     const issues = await roundTripChecks(m, new TextEncoder().encode(await text(parse(cottage))));
     expect(issues.map((i) => i.id)).toContain("window-living");
   });

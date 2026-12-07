@@ -4,23 +4,23 @@
 
 ### Requirement: External window sills
 
-A window's external sill SHALL be one board in its `IfcWindow` body: 40 mm proud of the outer wall
+A window's external sill SHALL be one board in its `IfcWindow` body: 60 mm proud of the outer wall
 face, 30 mm thick, embedded 20 mm, its top 1 mm below the opening's bottom, spanning the opening's
-width at that face, in the `sill` colour. It SHALL NOT overlap the panes, frame or bars. A dormer
+width at that face plus a 50 mm horn each side, in the `sill` colour. It SHALL NOT overlap the panes, frame or bars. A dormer
 window's board SHALL sit on its front wall's outer face, the face at the front wall's local Z = 0,
 and end 20 mm inside the wall.
 
 #### Scenario: Sill dimensions
 
 - **WHEN** a 1200 mm wide wall window has an external sill
-- **THEN** its board is 1200 mm along the wall, 60 mm across it (20 mm embedded plus 40 mm proud)
+- **THEN** its board is 1300 mm along the wall (the opening plus a 50 mm horn each side), 80 mm across it (20 mm embedded plus 60 mm proud)
   and 30 mm high, with its top 1 mm below the opening's bottom, so it does not share a plane with the
   wall's own sill face
 
 #### Scenario: Dormer window sill
 
 - **WHEN** a dormer window has an external sill
-- **THEN** its board sits on the front wall's outer face, with the same dimensions, 40 mm proud of
+- **THEN** its board sits on the front wall's outer face, with the same dimensions, 60 mm proud of
   that face and 20 mm into the wall, and its top 1 mm below the window's `sillHeight`
 
 #### Scenario: Dormer window low on its wall

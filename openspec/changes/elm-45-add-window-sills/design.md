@@ -49,9 +49,10 @@ exactly as its frame and glazing bars are.
 A new `src/shared/geometry/sill.ts` exports:
 
 ```ts
-export const SILL_PROUD = 40;
+export const SILL_PROUD = 60;
 export const SILL_THICKNESS = 30;
 export const SILL_EMBED = 20;
+export const SILL_HORN = 50;
 
 export function outsideFace(wall, opening, rooms): "left" | "right" | undefined;
 export function wallSill(wall, window, rooms): Sill | undefined;
@@ -66,8 +67,8 @@ functions, so the drawn board and the expected volume cannot drift.
   no room on either side falls back to the wall's right face (the outside convention of
   `rectWalls`); rooms on both sides mean no outside face.
 - `wallSill` returns `undefined` when `externalSill === false` or `outsideFace` is undefined. Its
-  width is the opening's extent at the outside face from `openingExtent`, so a reveal that splays to
-  that face widens the board with it.
+  width is the opening's extent at the outside face from `openingExtent`, plus `SILL_HORN` each side,
+  so a reveal that splays to that face widens the board with it.
 - `dormerSill` returns a board unless `externalSill === false`; the dormer's front wall is always
   outside.
 
@@ -141,7 +142,7 @@ walls, rooms and openings, which sills do not change.
 - The board is part of the `IfcWindow`, so storey visibility and Diff follow the window with no
   viewer change. The plan overlay is unchanged.
 - The shown bounds use wall centre lines, which already sit half a wall thickness inside the outer
-  face, so the 40 mm projection should not crop. The 3D snapshots verify it; if the top view does
+  face, so the 60 mm projection should not crop. The 3D snapshots verify it; if the top view does
   crop, `shownPlanExtent` gains the sill projection.
 
 ## Risks / Trade-offs

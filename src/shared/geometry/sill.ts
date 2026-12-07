@@ -4,7 +4,9 @@ import { openingExtent } from "./opening.js";
 import { faceOffsets } from "./wall.js";
 
 /** How far (mm) an external sill board stands proud of the outer face. */
-export const SILL_PROUD = 40;
+export const SILL_PROUD = 60;
+/** How far (mm) the board runs past each side of the opening, like a sill's horns. */
+export const SILL_HORN = 50;
 /** The board's thickness (mm). */
 export const SILL_THICKNESS = 30;
 /**
@@ -20,7 +22,7 @@ export const SILL_EMBED = 20;
 export interface WallSill {
   /** The wall face the board stands on, the outside one. */
   side: "left" | "right";
-  /** Its length along the wall: the opening's extent at that face. */
+  /** Its length along the wall: the opening's extent at that face, plus a horn each side. */
   width: number;
   /** Its centre along the wall, from the opening's centre. */
   centreX: number;
@@ -76,7 +78,7 @@ export function wallSill(wall: Wall, window: Window, rooms: readonly Pick<Room, 
   const [from, to] = openingExtent(wall, window, side);
   const { left, right } = faceOffsets(wall);
   const face = (side === "left" ? left : right) - (left + right) / 2;
-  const width = to - from;
+  const width = to - from + 2 * SILL_HORN;
   return {
     side,
     width,
@@ -93,12 +95,12 @@ export function wallSill(wall: Wall, window: Window, rooms: readonly Pick<Room, 
 export function dormerSill(d: Pick<Dormer, "window">): DormerSill | undefined {
   if (d.window.externalSill === false) return undefined;
   return {
-    width: d.window.width,
+    width: d.window.width + 2 * SILL_HORN,
     centreX: 0,
     z: -SILL_PROUD,
     depth: DEPTH,
     thickness: SILL_THICKNESS,
     bottom: -(SILL_DROP + SILL_THICKNESS),
-    volume: volumeOf(d.window.width),
+    volume: volumeOf(d.window.width + 2 * SILL_HORN),
   };
 }
