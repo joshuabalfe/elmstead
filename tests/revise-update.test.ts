@@ -81,14 +81,21 @@ describe("update", () => {
   });
 
   it("gives the function a copy, so changing it in place does not change the model", () => {
+    // The slab shares the room's outline array, and revise's copy of the model keeps that sharing,
+    // so a change in place to the room the function is given would show in the slab.
     const b = base();
+    const ground = storeyOf(b, "storey-ground");
+    const outline = roomOf(b, "room-bedroom").outline;
+    ground.slabs = ground.slabs.map((s) => (s.id === "slab-ground" ? { ...s, outline } : s));
+    const fresh = [pt(mm(0), mm(0)), pt(mm(1000), mm(0)), pt(mm(1000), mm(1000))];
     const r = revise(b, [
       update("room-bedroom", (room: Room) => {
         room.outline.push(pt(mm(0), mm(0)));
-        return { ...roomOf(b, "room-bedroom"), name: "Study" };
+        return { ...room, outline: fresh };
       }),
     ]);
-    expect(roomOf(r, "room-bedroom").outline).toEqual(roomOf(b, "room-bedroom").outline);
+    expect(roomOf(r, "room-bedroom").outline).toEqual(fresh);
+    expect(slabOf(r, "slab-ground").outline).toEqual(outline);
   });
 
   it("in a nested revision, sees the parent's version of the element", () => {
