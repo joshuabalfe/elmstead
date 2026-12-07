@@ -14,7 +14,7 @@
 
 ## 3. Model authoring
 
-- [ ] 3.1 Add `recess()` to `src/backend/model/helpers.ts`: a compass face turned into left or right from the wall's direction, `centredOn` and `face()` positions accepted. Verify with tests for north and south faces on an east-running wall, a face the wall does not have, and a position derived from another wall's face.
+- [ ] 3.1 Add `recess()` to `src/backend/model/helpers.ts`: a compass face turned into left or right from the wall's direction, `centredOn` and `face()` positions accepted. Verify with tests for north and south faces on an east-running wall, a diagonal wall, a face the wall does not have, and a position derived from another wall's face.
 - [ ] 3.2 Let revisions `replace`, `addTo` and `remove` recesses (`src/backend/model/revise.ts`) through the registry. Verify with a revision test that adds and replaces a recess and rejects an invalid one.
 
 ## 4. IFC
@@ -25,10 +25,10 @@
 
 ## 5. Plan, viewer and diff
 
-- [ ] 5.1 Build the wall's drawn outline with each recess notched out (`src/shared/geometry/wall.ts`, `src/shared/render/plan.ts`). Verify with a unit test that the outline's area is the footprint less the recess areas, and that a wall without recesses draws as before.
+- [ ] 5.1 Notch each recess the plan's cut height crosses out of its wall's drawn pieces, beside the existing `wallPieces`, and draw one the cut misses as a dashed outline (`src/shared/geometry/wall.ts`, `src/shared/render/plan.ts`). Verify with unit tests that a floor-to-ceiling recess's pieces have the footprint's area less the recess area, that a recess above the cut leaves the fill whole and is dashed, and that a wall without recesses draws as before.
 - [ ] 5.2 Give each recess an element group in the plan that carries its id. Verify with a plan test that the group exists and has no door or window symbols.
-- [ ] 5.3 Mark a recess changed when its host wall is (`src/shared/diff/index.ts`), and a wall not changed by its recess alone. Verify with the three diff scenarios.
-- [ ] 5.4 Check the viewer picks the recess in the style and Diff modes. Verify by driving the real viewer with the `inspect-the-rendered-output` recipe: select a recess, and see the notch in the `ifc` style. Change the viewer only if this fails.
+- [ ] 5.3 Mark a recess changed when its host wall is, and a wall changed when a recess on it is added, removed or changed (`src/shared/diff/index.ts`). Verify with the three diff scenarios.
+- [ ] 5.4 Check the viewer shows the pocket in the wall and, in Diff mode, paints the host wall when a recess changes (a recess has no mesh of its own). Verify by driving the real viewer with the `inspect-the-rendered-output` recipe on a revision that adds a recess. Change the viewer only if this fails.
 
 ## 6. Elmstead's ground floor
 

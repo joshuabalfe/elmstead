@@ -39,22 +39,23 @@ alcoves are the stretches of thin wall either side of `wall-breast-living`. The 
   fills, plan symbols, round-trip volumes) would treat a recess as one. About seventeen places
   test an opening's `kind`; widening the union risks a recess being drawn as a door.
 - A `recesses` array inside `Wall` keeps the pocket with its wall, but a recess would have no id of
-  its own: no stable GlobalId, no selection in the viewer, no diff entry, and an index in place of a
+  its own: no stable GlobalId, no diff entry, and an index in place of a
   name when a check fails.
-- A collection of its own, hosted by `wallId`, gets ids, checks, IFC identity, selection and the diff
+- A collection of its own, hosted by `wallId`, gets ids, checks, IFC identity and the diff
   from the registry, and reuses the opening's field names, so an author already knows them.
 
 **`face` is `"left"` or `"right"`, looking from the wall's start to its end.** The same convention as
 a door's swing `side`, a window's `reveal.face` and `faceOffsets`. A face name in compass terms
 (`"north"`) is what `face()` takes, but a recess belongs to the wall, which can run at any angle, so
-the wall's own left and right are the unambiguous choice. The `recess()` helper takes a compass face,
-as `face()` does, and works out left or right for the author.
+the wall's own left and right are the unambiguous choice. **`face` is `"left"` or `"right"` takes a compass face,
+as `face()` does, and works out left or right for the author. Like `face()`, it throws for a
+diagonal wall and for a face the wall does not have.
 
 **Depth is strictly less than the thickness; a hole through a wall is an opening.** This keeps two
 kinds of void with different meanings (blind and through) apart, and means a wall always has a body
 left behind a recess, so an IFC wall with a recess never has a hole it did not declare.
 
-**A recess and an opening on one wall must not overlap.** A window set in an alcove is real, but it
+**A recess and an opening on one wall must not overlap, along the wall and in height.** A window set in an alcove is real, but it
 needs a defined meaning (does the window fill the recess's back, or the wall through it?). It is out
 of scope, and the check makes the gap explicit so it can be added later without a silent change.
 
@@ -62,15 +63,22 @@ of scope, and the check makes the gap explicit so it can be added later without 
 IFC4 has this type for exactly this. The body is a box in wall coordinates: along the wall from
 `offsetAlongWall` for `width`, across from the host face inward by `depth`, and `OPENING_CLEARANCE`
 beyond the face so the cut is clean, up from `sillHeight` for `height`. The `Tag` is the recess's id,
-so the viewer and the diff treat it as one element.
+as a doorway's opening does, so the id is in the IFC. web-ifc builds no mesh for an opening element
+with no filling (checked: a doorway's has none, so the round-trip and the viewer never see it), so
+the viewer cannot pick or colour a recess. That is why the diff marks the host wall changed when a
+recess is: the wall is what the viewer can paint.
 
 **Round-trip: expected wall volume is the wall's less the sum of `width × depth × height`.** The
 opening's clearance is outside the wall, so it does not alter the volume.
 
-**Plan: the wall's drawn outline is the wall footprint with each recess's rectangle taken out.** For
-a wall with recesses that is a concave polygon built from the footprint's edges, not a boolean
-library call. Recesses on the same face do not overlap (checked), so the outline is the face's edge
-with a notch per recess, walked in order along the wall.
+**Plan: a recess the cut plane crosses notches the wall's drawn fill; one it misses is dashed.** The
+plan draws a wall as filled pieces between the gaps its cut openings leave (`wallPieces`), and an
+opening is cut only if it spans the plan's cut height (`isCut`), otherwise it is a dashed outline
+(`drawUncut`). A recess follows the same split, so a floor-to-ceiling alcove is a notch and a recess
+above or below the cut (a niche over a shelf) is a dashed outline. A notched piece is a concave
+polygon: the wall's far face and the step down each recess, walked in order along the wall. Recesses
+on the same face do not overlap (checked), so the pieces do not cross. A recess on the other face
+steps the other edge.
 
 **Elmstead's numbers.**
 

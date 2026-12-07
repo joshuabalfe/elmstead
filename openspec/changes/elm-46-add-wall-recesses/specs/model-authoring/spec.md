@@ -15,6 +15,11 @@ opening does.
 - **WHEN** a recess is made on the north face of a wall that runs east
 - **THEN** the recess's `face` is `"left"`, and on the south face it is `"right"`
 
+#### Scenario: Diagonal wall
+
+- **WHEN** a recess is made on a compass face of a wall that is not axis-aligned
+- **THEN** the helper reports an error, as `face()` does
+
 #### Scenario: Face the wall does not have
 
 - **WHEN** a recess is made on the east face of a wall that runs east

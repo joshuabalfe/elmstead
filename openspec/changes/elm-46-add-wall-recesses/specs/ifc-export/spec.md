@@ -7,8 +7,7 @@
 A recess SHALL be written as an `IfcOpeningElement` with `PredefinedType` `RECESS`, voiding its host
 wall through `IfcRelVoidsElement`, and SHALL have no `IfcRelFillsElement`. Its body SHALL be a box in
 the wall's coordinates, from `offsetAlongWall` for `width`, from the host face inward by `depth`
-and from `sillHeight` for `height`, extended slightly beyond the face so the cut is clean. It SHALL
-carry the recess's id as its `Tag`, and its GlobalId SHALL come from that id, so it is stable.
+and from `sillHeight` for `height`, extended slightly beyond the face so the cut is clean. It SHALL carry the recess's id as its `Tag`, and its GlobalId SHALL come from that id, so it is stable.
 
 #### Scenario: Recess in a wall
 

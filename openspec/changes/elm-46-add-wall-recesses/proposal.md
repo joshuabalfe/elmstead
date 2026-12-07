@@ -38,19 +38,22 @@ No existing type can say "a full-thickness wall with a pocket cut into one face"
   - `depth` is less than the wall's thickness, so the recess never goes through (a hole through a
     wall is an opening);
   - two recesses on the same face of a wall do not overlap;
-  - a recess does not overlap an opening on its wall.
+  - a recess does not overlap an opening on its wall, along the wall and in height.
 - IFC export: an `IfcOpeningElement` with `PredefinedType` `RECESS`, voiding the host wall through
-  `IfcRelVoidsElement`, with no `IfcRelFillsElement`. It carries the recess's id as its `Tag`, so the
-  recess is one element in the viewer and the diff, and its GlobalId comes from the id.
+  `IfcRelVoidsElement`, with no `IfcRelFillsElement`. Its GlobalId comes from the recess's id, and it
+  carries the id as its `Tag`, as a doorway's opening does.
 - Round-trip: a wall's expected volume loses `width × depth × height` for each of its recesses.
-- Plans: a recess is cut out of the wall's cut-through fill on the plan, so the alcove shows as the
-  wall's profile stepping back and not as a gap in the wall.
-- Viewer: nothing new to draw; the wall's IFC geometry already has the pocket, and the recess is
-  selectable and flies to its geometry like an opening.
+- Plans: a recess that crosses the plan's cut height is cut out of the wall's fill, so the alcove
+  shows as the wall's outline stepping back and not as a gap in the wall. One the cut plane misses
+  is drawn as a dashed outline over the wall, as an uncut opening is.
+- Viewer: nothing new to draw; the wall's IFC geometry already has the pocket. web-ifc builds no
+  mesh for an opening element with no filling (a doorway has none today), so a recess is not
+  selectable or coloured on its own: it is seen, and shown in Diff, as part of its wall.
 - Diff: a recess is changed when its JSON changes or its host wall is changed, as an opening is. A
-  wall is not marked changed by its recesses; the recess is.
+  wall is also changed when a recess on it is added, removed or changed, so the viewer's Diff, which
+  can only paint meshes, shows the wall.
 - Constraints: recess edges are not constraint points yet; naming a recess is an error.
-- Add a `recess()` model helper that centres on a face position the way `centredOn` does for openings.
+- Add a `recess()` model helper that centres on a face position the way `centredOn` does for openings, and takes a compass face for an axis-aligned wall, as `face()` does.
 - First use, in Elmstead's ground floor (a model change, applied after the schema change):
   `wall-end` takes the front wall's thickness, 450 mm, and the living room's two 700 mm alcoves are
   recesses 200 mm deep in its inner face, back to where the thin wall's face is now. The 350 mm
@@ -83,7 +86,7 @@ None: a recess is part of the existing wall, check, IFC, plan and diff behaviour
 - `ifc-export`: a recess is an `IfcOpeningElement` `RECESS` voiding its wall.
 - `ifc-verification`: a wall's round-trip volume loses its recesses.
 - `plan-rendering`: a recess is cut out of the wall's fill.
-- `model-diff`: a recess is changed when its host wall is.
+- `model-diff`: a recess is changed when its host wall is, and a wall when its recess is.
 
 ## Impact
 
