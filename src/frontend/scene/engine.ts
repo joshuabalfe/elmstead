@@ -346,6 +346,15 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
   /** Note for the status line, set when `?storeys=` names ids the model does not have. */
   let storeysNote = "";
 
+  /**
+   * Show the model's name in the status line, with what could not be drawn: unknown `?storeys=` ids
+   * and the Diff note. The snapshot note (__elmsteadNote) gets the Diff note too, so the two agree.
+   */
+  function publishStatus(name: string) {
+    setStatus(`${name}.ifc${storeysNote}${diffMode.note()}`);
+    window.__elmsteadNote = diffMode.note();
+  }
+
   /** Read `?storeys=` against the model's storeys; unknown ids fall back to showing everything. */
   function readStoreysParam(model: BuildingModel | null) {
     ({ shown: shownStoreys, note: storeysNote } = parseStoreysParam(params.get("storeys"), model));
@@ -384,7 +393,7 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     const latestTop = viewState.roof ? ROOF_NOTCH : [...ordered].reverse().find((s) => shown.has(s.id))?.id;
     if (topId !== latestTop) return;
     updateLowestElevation();
-    setStatus(`${session.currentName()}.ifc`);
+    publishStatus(session.currentName());
     // The camera stays put: only the drawings change, so floors compare from one viewpoint.
     await fragments.core.update(true);
     updateCompass();
@@ -645,8 +654,7 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     if (epoch !== loadEpoch) return;
     await dresser.dress(model, name);
     if (epoch !== loadEpoch) return;
-    setStatus(`${name}.ifc${storeysNote}${diffMode.note()}`);
-    window.__elmsteadNote = diffMode.note();
+    publishStatus(name);
     identify.repick();
   }
 
@@ -735,8 +743,7 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
             if (epoch !== loadEpoch) return;
             style.apply();
             await dresser.dress(model, model.modelId);
-            setStatus(`${model.modelId}.ifc${storeysNote}${diffMode.note()}`);
-            window.__elmsteadNote = diffMode.note();
+            publishStatus(model.modelId);
           }
         } finally {
           release();

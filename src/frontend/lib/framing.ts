@@ -4,12 +4,11 @@
  * plan x east and plan y north.
  */
 import { furnishingFootprint } from "../../shared/geometry/furnishing.js";
-import { beamBottom, beamFootprint, beamTop } from "../../shared/geometry/beam.js";
-import { dormerWallTop } from "../../shared/geometry/dormer.js";
-import { downpipeBottom, downpipeFootprint, downpipeTop } from "../../shared/geometry/downpipe.js";
-import { gutterBottom, gutterFootprint, gutterTop } from "../../shared/geometry/gutter.js";
-import { trussBottom, trussFootprint, trussTop } from "../../shared/geometry/truss.js";
-import { wallHeight } from "../../shared/geometry/wall.js";
+import { beamBottom, beamFootprint } from "../../shared/geometry/beam.js";
+import { downpipeBottom, downpipeFootprint } from "../../shared/geometry/downpipe.js";
+import { storeyTopMm } from "../../shared/geometry/ground.js";
+import { gutterBottom, gutterFootprint } from "../../shared/geometry/gutter.js";
+import { trussBottom, trussFootprint } from "../../shared/geometry/truss.js";
 import type { Storey } from "../../shared/schema/schema.js";
 import { drawnRoofs, roofTop } from "./storeys.js";
 
@@ -52,8 +51,9 @@ export function shownPlanExtent(
 }
 
 /**
- * The height range of the shown storeys: from the lowest slab underside to the tallest wall, slab
- * or drawn roof. Null when no storey is shown.
+ * The height range of the shown storeys: from the lowest slab underside to the highest point any
+ * of their elements reaches (storeyTopMm: walls, slabs, railings, furnishings, structure, drainage,
+ * dormers, a stair up to the next floor) or a drawn roof. Null when no storey is shown.
  */
 export function shownHeightRange(
   model: { storeys: readonly Storey[] },
@@ -63,21 +63,9 @@ export function shownHeightRange(
   const shown = model.storeys.filter((s) => isShown(s.id));
   if (!shown.length) return null;
   const roofed = drawnRoofs(model, isShown, roofNotch);
-  const tops = shown.flatMap((s) => [
-    s.elevation,
-    ...s.walls.map((w) => s.elevation + wallHeight(w)),
-    ...s.slabs.map((sl) => s.elevation + sl.elevationOffset),
-    ...(s.beams ?? []).map((b) => s.elevation + beamTop(b)),
-    ...(s.trusses ?? []).map((t) => s.elevation + trussTop(t)),
-    ...(s.gutters ?? []).map((g) => s.elevation + gutterTop(g)),
-    ...(s.downpipes ?? []).map((d) => s.elevation + downpipeTop(d)),
-    ...(roofed.has(s.id) ? [roofTop(s) * 1000] : []),
-    // A dormer's walls and window are storey elements; its roof slab comes with the roof.
-    ...(s.dormers ?? []).flatMap((d) => {
-      const plane = (s.roofs ?? []).flatMap((r) => r.planes).find((p) => p.id === d.roofPlaneId);
-      return plane ? [s.elevation + dormerWallTop(d, plane)] : [];
-    }),
-  ]);
+  const byId = new Map(model.storeys.map((s) => [s.id, s]));
+  // Roofs are drawn apart from their storey, so they count only while drawn.
+  const tops = shown.flatMap((s) => [storeyTopMm(s, byId), ...(roofed.has(s.id) ? [roofTop(s) * 1000] : [])]);
   const bottoms = shown.flatMap((s) => [
     s.elevation,
     ...s.slabs.map((sl) => s.elevation + sl.elevationOffset - sl.thickness),

@@ -26,6 +26,8 @@ declare global {
     __elmsteadDiff?: Record<"added" | "changed" | "removed", string[]> | null;
     __elmsteadOutlines?: Record<"added" | "changed" | "removed", number>;
     __elmsteadGhosts?: string[];
+    __elmsteadStoreyChanges?: number;
+    __elmsteadNote?: string;
   }
 }
 

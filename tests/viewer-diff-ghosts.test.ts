@@ -81,6 +81,12 @@ describe("Removed elements", () => {
     expect(count(await pixels(), greenish).n).toBeGreaterThan(2000);
     expect(await page.evaluate(() => window.__elmsteadGhosts)).toEqual([]);
     expect(await page.textContent("#status")).toContain(`removed elements need ${NOBASE} built`);
+    // A floor change keeps the note: the status line and the snapshot note say the same.
+    const before = await page.evaluate(() => window.__elmsteadStoreyChanges ?? 0);
+    await page.keyboard.press("ArrowUp");
+    await page.waitForFunction((n: number) => (window.__elmsteadStoreyChanges ?? 0) > n, before, { timeout: 60_000 });
+    expect(await page.textContent("#status")).toContain(`removed elements need ${NOBASE} built`);
+    expect(await page.evaluate(() => window.__elmsteadNote)).toContain(`removed elements need ${NOBASE} built`);
   }, 120_000);
 });
 
