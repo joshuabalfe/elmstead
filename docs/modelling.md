@@ -113,6 +113,7 @@ After every change, run `npm run build` and `npm run render`, and look at the pl
 | **Wall**                    | `start`, `end`, `thickness`, `height`, `justification`                                                                                  | straight; `justification` is `centre`, `left` or `right`                                                                                                                                       |
 | **Door**                    | `wallId`, `offsetAlongWall`, `width`, `height`, `sillHeight`, `swing?`, `doorway?`                                                      | `kind: "door"`; a doorway has no leaf, component or swing                                                                                                                                      |
 | **Window**                  | `wallId`, `offsetAlongWall`, `width`, `height`, `sillHeight`, `reveal?`                                                                 | `kind: "window"`                                                                                                                                                                               |
+| **Recess**                  | `wallId`, `face`, `offsetAlongWall`, `width`, `depth`, `sillHeight`, `height`                                                           | a blind pocket cut into one face of a wall, such as an alcove, with no filling; see [Recesses](#recesses)                                                                                      |
 | **Roof window**             | `roofPlaneId`, `offsetAlongEaves`, `offsetUpSlope`, `width`, `height`                                                                   | `kind: "roofWindow"`; a window in a roof plane, such as a Velux, placed and sized on the slope; see [Roof windows](#roof-windows)                                                              |
 | **Slab**                    | `outline`, `thickness`, `elevationOffset`, `material?`                                                                                  | top of slab is at storey elevation + `elevationOffset`; the slab extends downwards from there; `material: "ground"` renders an external ground slab (default `concrete`)                       |
 | **Room**                    | `name`, `outline`, `dimensionOutline?`                                                                                                  | 2D outline only, for now; `dimensionOutline` optionally gives the part the plan measures, while the label, area and IFC space keep `outline`                                                   |
@@ -183,6 +184,46 @@ window("window-living", west, offset, frontWindow, size, { face: "left", angle: 
   at 45° is 1600 mm wide on the splayed face.
 - The head and sill stay square. Doors have no reveals.
 - The splayed face must still fit within the wall and clear the other openings on it.
+
+### Recesses
+
+A recess is a blind pocket in one face of a wall, such as an alcove or a niche. It is how a wall
+keeps its real thickness and still has somewhere thinner, in place of modelling the thin part as a
+thinner wall. It is placed like an opening, in the storey's `recesses`:
+
+```ts
+// The living room's alcove in the end wall's inner (north) face, from the front wall to the breast.
+recess("recess-alcove-front", end, "north", alongWall(end, frontIn), {
+  width: sub(livingBreast.front, frontIn),
+  depth: mm(200),
+  height: wallH,
+});
+```
+
+- `face` is `left` or `right`, looking from wall start to end, as for door swings. `recess()` takes a
+  compass face, as `face()` does, and works out which: it throws for a face the wall does not have
+  and for a wall that is not axis-aligned.
+- `offsetAlongWall` and `width` run along the wall from its start, and `sillHeight` and `height` up
+  from the storey floor, as for an opening. `alongWall(wall, at)` is the distance from a wall's start
+  to plan coordinate `at`, in either direction, for where a recess begins; `centredOn()` is the same
+  for the middle of something.
+- `depth` is how far in from the face, and must be less than the wall's thickness. A hole right
+  through a wall is an opening.
+- A recess must fit the wall like an opening: within its length and below its top edge. Two recesses
+  in one face may touch but not overlap, and a recess may not overlap a door or window on its wall,
+  along the wall and in height. Recesses in opposite faces may overlap.
+- In IFC it is an `IfcOpeningElement` `RECESS` voiding the wall, with nothing filling it. On the plan
+  a recess the 1200 mm cut passes through steps the wall's fill back; one it misses is a dashed
+  outline over the wall.
+- A viewer builds no mesh for an unfilled opening, so a recess cannot be picked or coloured on its
+  own: it is seen as a pocket in its wall, and a revision that changes one shows its wall as changed.
+- Recess edges are not constraint points yet. Constrain the wall or the elements that bound it
+  instead, such as the breast beside an alcove.
+
+Elmstead's ground-floor end wall is an example: it is as thick as the front wall, 450 mm, and the
+living room's two alcoves are 200 mm recesses in its inner face, either side of the chimney breast.
+The alcove depth is derived, not measured: it is the depth that keeps the room where the owner's
+measurements put it.
 
 ### Components
 
@@ -710,6 +751,8 @@ build plain values, so a model can always write the JSON shape out directly inst
 | `centredOn(wall, at, width)`                                                                                                       | the `offsetAlongWall` that centres an opening of `width` on plan coordinate `at`                               |
 | `doorComponent(id, name, { frame? })`, `windowComponent(id, name, { frame?, glazing? })`                                           | a door or window design for `components`                                                                       |
 | `door(id, wall, offset, component?, { width, height }, swing?)`                                                                    | a door, with `sillHeight` 0, linked to the component if given one                                              |
+| `recess(id, wall, "north" \| "south" \| "east" \| "west", offset, { width, depth, height, sillHeight?, name? })`                   | a blind recess in one face of an axis-aligned wall, with the sill on the floor by default                      |
+| `alongWall(wall, at)`                                                                                                              | the distance along an axis-aligned wall from its start to plan coordinate `at`, in either direction            |
 | `doorway(id, wall, offset, { width, height })`                                                                                     | a plain doorway: no leaf, frame or swing                                                                       |
 | `window(id, wall, offset, component?, { width, height, sillHeight }, reveal?)`                                                     | a window, linked to the component if given one, with splayed jambs if given a reveal                           |
 | `faceCrossing(wall, "left" \| "right", "x" \| "y", at)`                                                                            | where a face of a wall at any angle crosses the line x = `at` or y = `at`: room corners against diagonal walls |
@@ -986,8 +1029,8 @@ constr  models/elmstead/revisions/rear-extension/constraints.ts: 33 of 33 met (2
 
 ### Openings move with their wall
 
-An opening is placed by `offsetAlongWall` from its wall's start. Replacing a wall with one whose
-start has moved shifts every opening in it, although the openings themselves aren't edited.
+An opening is placed by `offsetAlongWall` from its wall's start, and so is a recess. Replacing a wall
+with one whose start has moved shifts every opening and recess in it, although they themselves aren't edited.
 Lengthen a wall at its end, or re-place its openings in the same revision.
 
 ### What a revision changes: the diff
@@ -1008,6 +1051,8 @@ which the viewer's Diff mode draws:
   count.
 - **An opening is also changed** when its host wall or its component changes, since either moves or
   reshapes it without touching its own JSON.
+- **A recess** follows its host wall as an opening does, and its wall is also changed when a recess
+  on it is added, removed or changed: the viewer paints meshes, and an unfilled void has none.
 - **A stair** is compared as a whole, its flights, landings and winders included.
 - **A furnishing** is compared like any other element, so a moved or resized one is changed.
 

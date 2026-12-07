@@ -21,7 +21,9 @@ north angle draws with plan +y up. The plan is drawn in this order:
 2. room fills (the same cream, on top of the slab)
 3. walls at their true thickness, split around the openings. Beside a window with a splayed
    reveal the wall ends square from one face to the middle, then at the reveal's angle to the
-   splayed face (`src/shared/geometry/opening.ts`)
+   splayed face (`src/shared/geometry/opening.ts`). A recess the 1200 mm cut passes through steps
+   the wall's outline back at its face, as one polygon; one the cut misses is a dashed outline over
+   the whole wall
 4. door leaves with swing arcs (inset by the door's frame), and window symbols (outline, two
    glazing lines, and a small block for each frame piece or glazing bar the cut passes through:
    jambs and vertical bars). A splayed window's outline, and the dashed outline of one the cut
