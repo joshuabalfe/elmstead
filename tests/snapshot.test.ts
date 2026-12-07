@@ -1,3 +1,7 @@
+/**
+ * The 3D snapshot renderer: a viewer failure is an ERROR and the server closes, and switching
+ * snapshot cameras in one page matches fresh loads pixel for pixel.
+ */
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

@@ -1,3 +1,6 @@
+/**
+ * Valid and invalid models, and a check that `schema/building.schema.json` is up to date.
+ */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { BuildingModelSchema, FURNISHING_KINDS } from "../src/shared/schema/schema.js";
