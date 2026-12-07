@@ -14,7 +14,7 @@ export const GROUPS = {
   "browser-roof": ["tests/viewer-roof.test.ts"],
   "browser-roof-diff": ["tests/viewer-roof-diff.test.ts"],
   "browser-storey-keys": ["tests/viewer-storey-keys.test.ts"],
-  "browser-presentation": ["tests/viewer-presentation.test.ts"],
+  "browser-presentation": ["tests/viewer-presentation.test.ts", "tests/viewer-ground.test.ts"],
   "browser-labels": ["tests/viewer-labels.test.ts"],
   "browser-revisions": ["tests/viewer-revisions.test.ts"],
   "browser-hot-reload": ["tests/viewer-hot-reload.test.ts"],
@@ -23,7 +23,7 @@ export const GROUPS = {
   "browser-identify": ["tests/viewer-identify.test.ts", "tests/viewer-measure.test.ts"],
   "subprocess-cli": ["tests/cli.test.ts"],
   "ifc-validation": [
-    "tests/ifc.test.ts",
+    "tests/ifc-validator.test.ts",
     "tests/snapshot.test.ts",
     "tests/toolchain.test.ts",
     "tests/watch-command.test.ts",
