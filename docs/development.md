@@ -5,6 +5,7 @@
 ```sh
 npm test              # vitest: units, schema, helpers, loading, rendering, GUIDs, IFC + validator, 3D vs plan
 npm run test:unit     # the unit tests only: no uv, Chromium or CLI subprocess
+npm run test:changed  # unit, plus only the heavy groups the branch's diff can affect
 npm run typecheck     # tsc for src/, models/, tests/ and scripts/, then separately for src/frontend/
 npm run format        # prettier --write
 npm run format:check  # prettier --check (CI)
@@ -73,6 +74,35 @@ Add new rules to the matching `check*` function, keep them pure (no writes or ex
 them as an `Issue` against the element id. Add a fixture test to the matching test file (see the
 tests table below).
 
+## Running the tests that a change can affect
+
+`npm test` runs every group: about 80 seconds on an idle laptop with Chromium and uv, and several times
+that when the machine is busy.
+`npm run test:changed` runs the `unit` project in full, which takes seconds, plus only the heavy
+groups the files changed since the branch left `main` can affect, in one vitest process. It counts
+committed, uncommitted and untracked files, and not git-ignored ones. Add `-- --dry-run` to see the
+base commit, the changed files and the reason for each group without running anything, and
+`-- --base <ref>` to compare with another commit.
+
+A group is selected by any of four routes (`scripts/test-scope.ts`):
+
+- a **rule** for what no import shows: `src/frontend/` (the viewer, served by Vite) selects the
+  `browser-*` groups and `ifc-validation`, `src/backend/` (the CLI, run under `tsx`) selects
+  `subprocess-cli`, `src/shared/` selects all three kinds, and so on;
+- a **test file** a group names;
+- a **string reference**: a test or support file names the changed path, or a directory of two or
+  more segments above it (`"models/elmstead"`), as a string rather than an import;
+- an **import**: vitest's own import graph says a test imports it, directly or through a support file.
+
+Everything is selected when a change cannot be classified: a file no route knows, a deleted file
+nothing names, a base that is not a commit, or any git failure. The summary says why. Documentation
+(`docs/`, `openspec/`, `.agents/`, root `*.md`) selects nothing unless a test names it.
+
+This is for iterating. CI still runs every group, and `npm test` stays the check before a commit.
+Run `npm test` instead when the summary says every group, or when you change something a test
+reaches in a way none of the routes can see. When you add a directory a test reads at run time, or a
+group, `tests/test-scope.test.ts` fails until a rule reaches it.
+
 ## Tests
 
 | File                                    | Covers                                                                                                                                                                                                                                      |
@@ -113,6 +143,9 @@ tests table below).
 | `tests/viewer-diff-ghosts.test.ts`      | Diff mode's removed elements (ghosts), Transparency and hover status                                                                                                                                                                        |
 | `tests/viewer-hot-reload.test.ts`       | a rebuilt IFC in place: camera, page, sidecar JSON, measurements, walk mode, the revision tree, Diff base and recovery                                                                                                                      |
 | `tests/ci-config.test.ts`               | the CI matrix names exactly the `vitest.config.ts` projects, and the groups partition the test files                                                                                                                                        |
+| `tests/test-scope.test.ts`              | which heavy groups a changed file selects: each rule, the no-effect list, the fallback, and the rule table checked against the config, the tracked files and CI's `scope` job                                                               |
+| `tests/test-routes.test.ts`             | the string-reference scan on fixtures and on this repo, and the import-graph resolver against the pinned vitest                                                                                                                             |
+| `tests/test-changed.test.ts`            | `npm run test:changed` in a temporary git repository: the changed files, the vitest arguments, a hostile or missing base, a git failure, and the exit status                                                                                |
 | `tests/validate.test.ts`                | validator bridge: non-JSON output, truncated JSON, wrong-shaped lines, summary defaults, crash status and exit 1 with findings (fake `uv`)                                                                                                  |
 | `tests/viewer.test.ts`                  | layer disposal keeping shared materials, path confinement, malformed encoding and `?view=` fallback; measurement maths, snap choice and click slop; element id/name labels; plan-overlay geometry (scale, run order, depth, text placement) |
 | `tests/model-session.test.ts`           | the model session's ordering rules against fake ports: showing a model, choosing and stepping a revision, what a rebuilt IFC does, and rebuilds held during startup                                                                         |
