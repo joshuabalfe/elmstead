@@ -316,6 +316,25 @@ describe("rainwater checks", () => {
     expect(messages(checkOutlets(wrongStorey))).toEqual(["its outlet hole-parapet is not on its storey"]);
   });
 
+  it("reports a roof window named as an outlet as not a hole, not as missing", () => {
+    const m = parse(rainwater);
+    upper(m).openings.push({
+      kind: "roofWindow",
+      id: "roof-window-x",
+      roofPlaneId: "plane-x",
+      offsetAlongEaves: mm(0),
+      offsetUpSlope: mm(0),
+      width: mm(500),
+      height: mm(500),
+    });
+    gutterOf(m).outletId = "roof-window-x";
+    pipeOf(m).outletId = "roof-window-x";
+    expect(messages(checkOutlets(m))).toEqual([
+      "its outlet roof-window-x is not a hole (a doorway)",
+      "its outlet roof-window-x is not a hole (a doorway)",
+    ]);
+  });
+
   it("reports a gutter that has moved from its hole, or whose hole is below its floor or above its top", () => {
     const moved = parse(rainwater);
     gutterOf(moved).end = pt(mm(10000), mm(260));

@@ -648,8 +648,12 @@ export function checkOutlets(model: BuildingModel): Issue[] {
   const issues: Issue[] = [];
   const tolerance = 1e-6;
   const holes = new Map<string, { storey: Storey; opening: WallOpening }>();
+  const roofWindows = new Set<string>();
   for (const storey of model.storeys)
-    for (const opening of storey.openings.filter(isWallOpening)) holes.set(opening.id, { storey, opening });
+    for (const opening of storey.openings) {
+      if (isWallOpening(opening)) holes.set(opening.id, { storey, opening });
+      else roofWindows.add(opening.id);
+    }
   /** Where plan point `p` is relative to the opening's wall: along from its start, across to its left. */
   const place = (storey: Storey, opening: WallOpening, p: Vec) => {
     const wall = storey.walls.find((w) => w.id === opening.wallId);
@@ -660,6 +664,10 @@ export function checkOutlets(model: BuildingModel): Issue[] {
   };
   const find = (id: string, outletId: string) => {
     const hole = holes.get(outletId);
+    if (!hole && roofWindows.has(outletId)) {
+      issues.push({ level: "ERROR", id, message: `its outlet ${outletId} is not a hole (a doorway)` });
+      return undefined;
+    }
     if (!hole) {
       issues.push({ level: "ERROR", id, message: `its outlet ${outletId} does not exist` });
       return undefined;

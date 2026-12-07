@@ -29,7 +29,7 @@ import {
   viewChange,
   useDiffMode,
 } from "./support/diff-mode-page.js";
-import { addTo, furnishing, mm, pt, revise } from "../src/backend/model/index.js";
+import { addTo, furnishing, gutter, mm, pt, remove, revise } from "../src/backend/model/index.js";
 
 useDiffMode();
 
@@ -237,5 +237,40 @@ describe("Furniture and Diff", () => {
     await viewChange(() => page.click("label:has(#furniture)"));
     expect(await page.evaluate(() => window.__elmsteadGhosts)).toEqual(["chair-gone"]);
     expect((await page.evaluate(() => window.__elmsteadOutlines!)).added).toBeGreaterThan(0);
+  }, 180_000);
+});
+
+describe("Rainwater goods and Diff", () => {
+  it("shows an added gutter and a removed downpipe as changes, with the removed pipe as a ghost", async () => {
+    const cottage = await model("models/examples/example-cottage");
+    const attic = cottage.storeys.find((s) => s.id === "storey-attic")!.id;
+    await publish("test-dm-rain", cottage);
+    await publish(
+      "test-dm-rain@rev",
+      revise(cottage, [
+        addTo(attic, {
+          gutters: [
+            gutter("gutter-gable", pt(mm(0), mm(1000)), pt(mm(0), mm(5000)), {
+              startBase: mm(-100),
+              endBase: mm(-150),
+              width: mm(120),
+              depth: mm(100),
+              thickness: mm(3),
+            }),
+          ],
+        }),
+        remove("downpipe-front"),
+      ]),
+    );
+    await open(`model=${encodeURIComponent("test-dm-rain@rev")}&view=se&diff=1`);
+    expect(await page.evaluate(() => window.__elmsteadDiff)).toEqual({
+      added: ["gutter-gable"],
+      changed: [],
+      removed: ["downpipe-front"],
+    });
+    expect(await page.evaluate(() => window.__elmsteadGhosts)).toEqual(["downpipe-front"]);
+    const outlines = await page.evaluate(() => window.__elmsteadOutlines!);
+    expect(outlines.added).toBeGreaterThan(0);
+    expect(outlines.removed).toBeGreaterThan(0);
   }, 180_000);
 });
