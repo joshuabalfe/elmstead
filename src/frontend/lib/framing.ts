@@ -76,8 +76,8 @@ export function shownPlanExtent(
 
 /**
  * The height range of the shown storeys: from the lowest slab underside to the highest point any
- * of their elements reaches (storeyTopMm: walls, slabs, railings, furnishings, structure, drainage,
- * dormers, a stair up to the next floor) or a drawn roof. Null when no storey is shown.
+ * of their elements reaches (storeyTopMm: walls and their openings' heads, slabs, railings,
+ * furnishings, structure, drainage, dormers, a stair up to the next floor) or a drawn roof. Null when no storey is shown.
  */
 export function shownHeightRange(
   model: { storeys: readonly Storey[] },

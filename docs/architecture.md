@@ -99,9 +99,6 @@ choice does not wait on the queue, so a rebuild checks the shown name again befo
 in. The rules the engine applies to the storey selection and the framing are pure functions with no
 three.js, unit tested without a browser: `?storeys=` and the selector's notches in `lib/storeys.ts`,
 what the camera frames in `lib/framing.ts`, and the camera spec, fit factor and view labels in
-in. The rules the engine applies to the storey selection and the framing are pure functions with no
-three.js, unit tested without a browser: `?storeys=` and the selector's notches in `lib/storeys.ts`,
-what the camera frames in `lib/framing.ts`, and the camera spec, fit factor and view labels in
 `lib/view.ts`. The Changes panel's counts and lists are `changesState` in `lib/changes.ts`, and the
 revision tree's rules (which rows reopen, what Diff compares against, the tooltips) are in
 `lib/revision-tree.ts`, both unit tested. The section sweep's rules (which units a floor change shows,
