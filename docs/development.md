@@ -18,9 +18,10 @@ npm run watch         # rebuild a model on save, beside npm run view
 npm run schema        # regenerate schema/building.schema.json from the zod schema
 ```
 
-The IFC tests call the real validator, so `uv` must be installed. The first run downloads
-IfcOpenShell into uv's cache. The 3D-versus-plan test runs the viewer in Chromium,
-which `npm install` downloads (see [Getting started](getting-started.md#prerequisites)).
+`tests/ifc-validator.test.ts` and the CLI tests call the real validator, so `uv` must be
+installed. The first run downloads IfcOpenShell into uv's cache. The 3D-versus-plan test runs the
+viewer in Chromium, which `npm install` downloads (see
+[Getting started](getting-started.md#prerequisites)).
 
 ## Watching models
 
@@ -180,21 +181,31 @@ cancels its stale run. Four kinds of job, all started together:
   `docs/`, `openspec/`, `.agents/` or `*.md` skips them; pushes to `main` always run them. It
   needs no checkout, so it finishes in seconds.
 - **checks**: `npm ci`, `npm run typecheck`, `npm run format:check`, a schema freshness check
-  (`npm run schema && git diff --exit-code schema/`) and `npm run viewer:build`. No tests.
+  (`npm run schema && git diff --exit-code schema/`), `npm run viewer:build` and
+  `npx openspec validate --all`. No tests.
 - **unit**: `npm ci` and `npm run test:unit`, which is `vitest run --project unit`. It runs every
   test file no group names, with no uv, Chromium or subprocess, so a new test file is a unit test
-  until you give it a group. It always runs, including on a docs-only pull request, which is how
-  `openspec.test.ts` still checks the specs there.
+  until you give it a group. A heavy file left there fails on what the job lacks. The unit project
+  points Playwright at no browsers (`UNIT_NO_BROWSER` in `vitest.config.ts`), so a file that
+  launches Chromium, by whatever route, fails; through `tests/support/chromium.ts` it says to give
+  the file a browser group. The job has no uv, so a file that runs IfcOpenShell fails there (on
+  your machine, where uv is installed, it passes, so CI is what catches it). A CLI subprocess works,
+  only slowly, so `tests/unit-isolation.test.ts` fails, naming the file, when a unit file imports
+  `run` or `CLI` from `tests/support/cli.ts`; use `runHere`, which runs the CLI in this process
+  with the IfcOpenShell check and the browser stubbed. It always runs,
+  including on a docs-only pull request, which is how `openspec.test.ts` still checks the specs
+  there.
 - **one job per heavy group**, named for what its files need: `browser-*` (the viewer and
   3D-versus-plan tests, in headless Chromium), `subprocess-cli` (the CLI run under `tsx`) and
-  `ifc-validation` (web-ifc and uv/IfcOpenShell). Each installs uv and runs `npm test` for its
-  project, one runner each, because the browser and CLI tests fight over the cores of a single
-  runner. The groups are defined once, in `vitest.config.ts`'s `GROUPS` table, each a vitest
-  project. When you add a heavy file, give it a group in the table and a `- group:` line in the
-  matrix; `tests/ci-config.test.ts` fails until the names agree and the groups partition the files.
-  Keep a group to about two minutes on CI: a file's tests run one after another, so split a longer
-  file (the viewer and CLI files share `tests/support/viewer-page.ts`, `diff-mode-page.ts` and
-  `cli.ts` for this).
+  `ifc-validation` (web-ifc and uv/IfcOpenShell). Each runs `npm test -- --project <group>` for
+  its own group, one runner each, because the browser and CLI tests fight over the cores of a
+  single runner. Only the non-browser jobs install uv: the browser tests write IFC with web-ifc and
+  never validate it or run the CLI; a browser file that did would fail in its job. The groups are
+  defined once, in `vitest.config.ts`'s `GROUPS` table, each a vitest project. When you add a heavy
+  file, give it a group in the table and a `- group:` line in the matrix; `tests/ci-config.test.ts`
+  fails until the names agree and the groups partition the files. Keep a group to about two
+  minutes on CI: a file's tests run one after another, so split a longer file (the viewer and CLI
+  files share `tests/support/viewer-page.ts`, `diff-mode-page.ts` and `cli.ts` for this).
 
 The actions are pinned by commit SHA, matching the repo's exact-version rule.
 
