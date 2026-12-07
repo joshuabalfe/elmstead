@@ -39,7 +39,7 @@ Every migration task is verified by building every model and revision into a scr
 
 ## 8. Integration
 
-- [ ] 8.1 `npm run typecheck`, `npm run test:unit` and `npx openspec validate --all` pass, and the final hashes match the baseline
+- [x] 8.1 `npm run typecheck`, `npm run test:unit` and `npx openspec validate --all` pass, and the final hashes match the baseline
 
 ## Workflow follow-up
 
