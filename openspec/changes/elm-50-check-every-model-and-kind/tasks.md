@@ -12,8 +12,8 @@
 
 ## 3. Round-trip coverage
 
-- [ ] 3.1 Write a failing test that a model whose furnishing has no IFC geometry and no expected volume gets "round-trip: the writer wrote no geometry for this furnishing"
-- [ ] 3.2 Add the typed `IFC_TREATMENT` table over `IdNode` kinds and the coverage pass in `src/backend/ifc/roundtrip.ts`; verify the new tests pass and the existing round-trip tests are unchanged
+- [x] 3.1 Write a failing test that a model whose furnishing has no IFC geometry and no expected volume gets "round-trip: the writer wrote no geometry for this furnishing"
+- [x] 3.2 Add the typed `IFC_TREATMENT` table over `IdNode` kinds and the coverage pass in `src/backend/ifc/roundtrip.ts`; verify the new tests pass and the existing round-trip tests are unchanged
 
 ## 4. Cross-stage coverage
 

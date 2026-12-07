@@ -3,7 +3,9 @@ import cottage from "../models/examples/example-cottage/index.js";
 import { area } from "../src/shared/geometry/polygon.js";
 import { dormerVolume } from "../src/shared/geometry/dormer.js";
 import { planeVolume } from "../src/shared/geometry/roof.js";
-import { expectedVolumes } from "../src/backend/ifc/roundtrip.js";
+import { bodyCoverage, expectedVolumes, roundTripChecks } from "../src/backend/ifc/roundtrip.js";
+import { writeIfc } from "../src/backend/ifc/writer.js";
+import { idNodes } from "../src/shared/schema/ids.js";
 import { BuildingModelSchema, type BuildingModel } from "../src/shared/schema/schema.js";
 import everyKind from "./fixtures/every-kind.js";
 import { recessedCottage } from "./support/recess.js";
@@ -70,5 +72,57 @@ describe("expectedVolumes", () => {
       volume: dormerVolume(d, plane),
       what: "dormer (walls, roof and window)",
     });
+  });
+});
+
+describe("round-trip body coverage", () => {
+  const ids = (model: BuildingModel) => new Set(idNodes(model).map((n) => n.element.id));
+  const without = (set: Set<string>, id: string) => new Set([...set].filter((x) => x !== id));
+
+  it("reports an element with a body that the writer and the expected volumes both miss", () => {
+    const model = parse(everyKind);
+    const all = ids(model);
+    expect(bodyCoverage(model, without(all, "sofa-ground"), without(all, "sofa-ground"))).toEqual([
+      { level: "ERROR", id: "sofa-ground", message: "round-trip: the writer wrote no geometry for this furnishing" },
+    ]);
+  });
+
+  it("leaves an element the expected volumes list to their own missing-geometry error", () => {
+    const model = parse(everyKind);
+    const all = ids(model);
+    expect(bodyCoverage(model, without(all, "wall-south"), all)).toEqual([]);
+  });
+
+  it("checks a truss and a dormer, whose parts carry their id", () => {
+    const model = parse(everyKind);
+    const none = new Set<string>();
+    const missing = bodyCoverage(model, none, none).map((i) => i.id);
+    expect(missing).toContain("truss-attic");
+    expect(missing).toContain("dormer-front");
+  });
+
+  it("does not check containers, rooms, recesses, doorways, components or the project", () => {
+    const model = parse(everyKind);
+    const none = new Set<string>();
+    const missing = new Set(bodyCoverage(model, none, none).map((i) => i.id));
+    for (const id of [
+      "project-every-kind",
+      "site-every-kind",
+      "building-every-kind",
+      "storey-ground",
+      "stair-half-turn",
+      "roof-attic",
+      "room-ground",
+      "recess-east",
+      "doorway-west",
+      "door-type-every-kind",
+      "window-type-every-kind",
+    ])
+      expect(missing.has(id), id).toBe(false);
+  });
+
+  it("finds nothing missing in the every-kind fixture's IFC", async () => {
+    const model = parse(everyKind);
+    expect(await roundTripChecks(model, await writeIfc(model, { fileName: "every-kind.ifc" }))).toEqual([]);
   });
 });
