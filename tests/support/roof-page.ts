@@ -13,11 +13,15 @@ export const ROOF_NOTCH = "@roof";
 
 /**
  * Elmstead without its attic dormers. These tests change or remove the attic roof, and a dormer
- * cannot stay without its host plane, so they leave the dormers out of every version alike.
+ * or roof window cannot stay without its host plane, so they leave both out of every version alike.
  */
 export async function elmsteadWithoutDormers() {
   const m = structuredClone(await model("models/elmstead"));
-  for (const s of m.storeys) delete s.dormers;
+  for (const s of m.storeys) {
+    delete s.dormers;
+    // Roof windows cannot stand without their host plane either.
+    s.openings = s.openings.filter((o) => o.kind !== "roofWindow");
+  }
   return m;
 }
 

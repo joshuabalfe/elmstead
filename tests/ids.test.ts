@@ -69,6 +69,7 @@ describe("idNodes places", () => {
       "gutter",
       "railing",
       "roof",
+      "roof window",
       "room",
       "slab",
       "stair",

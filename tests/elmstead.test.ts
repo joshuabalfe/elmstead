@@ -9,7 +9,7 @@ import { stairArrivalX, stairLeftY, stairRightY } from "../models/elmstead/first
 import { coreW, extRearX } from "../models/elmstead/shared.js";
 import { checkModel } from "../src/backend/checks/model.js";
 import { railingGeometry } from "../src/shared/geometry/railing.js";
-import { sharedEdges, undersideAt } from "../src/shared/geometry/roof.js";
+import { roofWindowFootprint, sharedEdges, undersideAt } from "../src/shared/geometry/roof.js";
 import { flightFootprint, stairLevels } from "../src/shared/geometry/stair.js";
 import {
   faceOffsets,
@@ -781,5 +781,40 @@ describe("Elmstead's attic roof", () => {
   it("stays off the attic plan", () => {
     const plan = renderPlan(elmstead, attic, { ids: true });
     expect(plan).not.toContain("roof");
+  });
+});
+
+describe("Elmstead's attic roof windows", () => {
+  const attic = elmstead.storeys.find((s) => s.id === "storey-attic")!;
+  const planes = attic.roofs![0]!.planes;
+  const footprint = (id: string) => {
+    const w = attic.openings.find((o) => o.id === id);
+    if (w?.kind !== "roofWindow") throw new Error(`Elmstead's attic has no roof window ${id}`);
+    const plane = planes.find((p) => p.id === w.roofPlaneId)!;
+    return { w, plane, points: roofWindowFootprint(plane, w) };
+  };
+  const bounds = (points: { x: number; y: number }[]) => ({
+    x: [Math.min(...points.map((p) => p.x)), Math.max(...points.map((p) => p.x))],
+    y: [Math.min(...points.map((p) => p.y)), Math.max(...points.map((p) => p.y))],
+  });
+
+  it("puts a Velux in the front slope, centred in the shower room", () => {
+    const { w, plane, points } = footprint("roof-window-shower-attic");
+    expect(plane.id).toBe("roof-attic-front");
+    expect([w.width, w.height]).toEqual([780, 980]);
+    const b = bounds(points);
+    expect((b.x[0]! + b.x[1]!) / 2).toBeCloseTo(2540, -2); // centred front to back
+    expect((b.y[0]! + b.y[1]!) / 2).toBeCloseTo(6875, 0); // centred across the room (5675 to 8075)
+  });
+
+  it("puts a Velux in the rear slope over the attic stair well", () => {
+    const { w, plane, points } = footprint("roof-window-stair-attic");
+    expect(plane.id).toBe("roof-attic-rear");
+    expect([w.width, w.height]).toEqual([780, 980]);
+    const b = bounds(points);
+    expect(b.x[0]).toBeGreaterThanOrEqual(stairArrivalX);
+    expect(b.x[1]).toBeLessThanOrEqual(coreW);
+    expect(b.y[0]).toBeGreaterThanOrEqual(stairRightY);
+    expect(b.y[1]).toBeLessThanOrEqual(stairLeftY);
   });
 });
