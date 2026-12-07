@@ -174,7 +174,8 @@ An opening SHALL be a `door`, a `window` or a `roofWindow` (see _Roof window sha
 by `kind`, and MAY name its design by `componentId`. A door or window SHALL name its host wall by
 `wallId` and have an `offsetAlongWall`, `width`, `height` and `sillHeight`. A door MAY have a
 `swing` of `{ hinge: start|end, side: left|right }`, or `doorway: true` for an opening with no leaf,
-component or swing. A window MAY have a `reveal` of `{ face: left|right, angle }`.
+component or swing. A window MAY have a `reveal` of `{ face: left|right, angle }` and MAY have
+`externalSill: false` to turn off its default external sill.
 
 #### Scenario: Unknown opening kind
 
@@ -678,9 +679,9 @@ height, outline or derived part.
 ### Requirement: Dormer window
 
 A dormer's `window` SHALL have a positive `width` and `height` and a non-negative `sillHeight`,
-measured above the host plane's top surface at the front face, and MAY name a window `componentId`.
-It SHALL be centred across the front wall. It SHALL NOT carry an `offsetAlongWall`, `wallId`,
-`reveal` or `swing`.
+measured above the host plane's top surface at the front face, MAY name a window `componentId`, and
+MAY have `externalSill: false` to turn off its default external sill. It SHALL be centred across the
+front wall. It SHALL NOT carry an `offsetAlongWall`, `wallId`, `reveal` or `swing`.
 
 #### Scenario: Component and sill
 
@@ -696,6 +697,11 @@ It SHALL be centred across the front wall. It SHALL NOT carry an `offsetAlongWal
 
 - **WHEN** a dormer window has `sillHeight: -1`
 - **THEN** schema validation fails
+
+#### Scenario: External sill switched off
+
+- **WHEN** a dormer window has `externalSill: false`
+- **THEN** schema validation passes
 
 ### Requirement: Dormer placement and derived parts
 
@@ -780,3 +786,34 @@ square to their own top faces. It SHALL store no member positions, member list o
 
 - **WHEN** a truss carries a `members` array
 - **THEN** schema validation fails, because the strict object does not define it
+
+### Requirement: External window sills
+
+A wall window and a dormer window SHALL have an external sill by default. `externalSill: false`
+SHALL suppress it; omitting the field or giving `externalSill: true` SHALL leave it on. The field
+SHALL be a boolean and SHALL NOT appear on a roof window.
+
+#### Scenario: Sill by default
+
+- **WHEN** a wall window omits `externalSill`
+- **THEN** schema validation passes and the window has an external sill
+
+#### Scenario: Sill suppressed
+
+- **WHEN** a wall window has `externalSill: false`
+- **THEN** schema validation passes and the window has no external sill
+
+#### Scenario: Dormer window sill
+
+- **WHEN** a dormer's window has `externalSill: false`
+- **THEN** schema validation passes and that window has no external sill
+
+#### Scenario: Roof window has no sill
+
+- **WHEN** a roof window carries `externalSill`
+- **THEN** schema validation fails, because the strict object does not define it
+
+#### Scenario: Non-boolean sill
+
+- **WHEN** a wall window has `externalSill: "yes"`
+- **THEN** schema validation fails

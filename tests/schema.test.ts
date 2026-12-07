@@ -133,6 +133,26 @@ describe("building schema", () => {
     expect(issues(d).join()).toMatch(/reveal/);
   });
 
+  it("allows a boolean externalSill on windows and dormer windows, and not on roof windows", () => {
+    const d = minimal() as any;
+    d.storeys[0].openings[1].externalSill = false;
+    expect(issues(d)).toEqual([]);
+    d.storeys[0].openings[1].externalSill = "no";
+    expect(issues(d).join()).toMatch(/openings\.1\.externalSill/);
+    d.storeys[0].openings[1].externalSill = undefined;
+    d.storeys[0].openings.push({
+      kind: "roofWindow",
+      id: "roof-window-a",
+      roofPlaneId: "plane-a",
+      offsetAlongEaves: 0,
+      offsetUpSlope: 0,
+      width: 600,
+      height: 800,
+      externalSill: true,
+    });
+    expect(issues(d).join()).toMatch(/externalSill/);
+  });
+
   it("exports the reveal angle's range to the JSON Schema", () => {
     const reveal = JSON.parse(jsonSchemaText()).$defs.Reveal;
     expect(reveal.properties.angle).toMatchObject({ exclusiveMinimum: 0, exclusiveMaximum: 90 });

@@ -280,3 +280,27 @@ describe("Rainwater goods and Diff", () => {
     expect(outlines.removed).toBeGreaterThan(0);
   }, 180_000);
 });
+
+describe("Window sills and Diff", () => {
+  const yellowish = (r: number, g: number, b: number) => r > 190 && g > 170 && r - b > 60 && r - g < 60;
+
+  it("draws a changed window's sill in the changed colour with the window", async () => {
+    const bare = (m: Awaited<ReturnType<typeof model>>) => {
+      for (const o of m.storeys.flatMap((s) => s.openings)) if (o.kind === "window") o.externalSill = false;
+      for (const d of m.storeys.flatMap((s) => s.dormers ?? [])) d.window.externalSill = false;
+      return m;
+    };
+    const extension = "models/examples/example-cottage/revisions/rear-extension.ts";
+    // The same revision twice: once with every sill, once with none on either side of the diff.
+    await publish("test-dm-sill", await model("models/examples/example-cottage"));
+    await publish("test-dm-sill@rev", await model(extension));
+    await publish("test-dm-nosill", bare(await model("models/examples/example-cottage")));
+    await publish("test-dm-nosill@rev", bare(await model(extension)));
+    await open(`model=${encodeURIComponent("test-dm-sill@rev")}&orient=project&camera=3.2,1.5,2.4,2,0.9,0&diff=1`);
+    const withSill = count(await pixels(), yellowish).n;
+    await open(`model=${encodeURIComponent("test-dm-nosill@rev")}&orient=project&camera=3.2,1.5,2.4,2,0.9,0&diff=1`);
+    const without = count(await pixels(), yellowish).n;
+    // The widened window's board is part of the changed window, so it is painted yellow too.
+    expect(withSill).toBeGreaterThan(without + 100);
+  }, 180_000);
+});

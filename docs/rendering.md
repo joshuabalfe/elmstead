@@ -23,7 +23,7 @@ north angle draws with plan +y up. The plan is drawn in this order:
    reveal the wall ends square from one face to the middle, then at the reveal's angle to the
    splayed face (`src/shared/geometry/opening.ts`)
 4. door leaves with swing arcs (inset by the door's frame), and window symbols (outline, two
-   glazing lines, and a small block for each frame piece or glazing bar the cut passes through:
+   glazing lines, and a small block for each frame piece (the 50 mm default frame when the design has none) or glazing bar the cut passes through:
    jambs and vertical bars). A splayed window's outline, and the dashed outline of one the cut
    misses, follow its reveal. A doorway has no leaf or swing: its wall pieces leave the opening.
 5. beams and trusses: each member's plan footprint, filled in the structural colour when any part
@@ -202,6 +202,10 @@ routes.
   with the one it is authored on), not with its roof. They keep the IFC `drainage` colour in 3D and in
   plan style, and the plan overlay does not draw them. Their tops and lowest points count towards the
   storey's framing, and their footprints widen the shown bounds.
+- Window sills are part of their `IfcWindow`, so they show and hide with its storey and take its Diff
+  status (pale and see-through, like its glazing). Their IFC `sill` colour is white, like the
+  window frames, and in plan style every face of a sill is the plan's charcoal, unlit, like the wall's tops, so the
+  board and the wall's own sill face are one block; the plan overlay does not draw them.
 - Beams and trusses show and hide with their storey, not with its roof. They keep the IFC
   `structure` colour in 3D and in plan style, and the plan overlay does not draw them. A truss's
   assembly has no body; its two chords and collar carry the truss's `Tag`, so the viewer and Diff

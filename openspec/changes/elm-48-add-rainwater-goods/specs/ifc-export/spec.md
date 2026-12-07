@@ -86,17 +86,23 @@ carrying its id as `Tag`.
 
 ### Requirement: Display colours
 
-Walls, slabs, doors, glazing, frames and bars, stair flights and stair landings, ground slabs,
-railings, roof planes, beams, truss members, gutters and downpipes SHALL carry `IfcStyledItem`
-surface colours. The colours only help tell elements apart and have no building meaning. The stair,
-ground, railing, roof, structure and drainage colours SHALL each be at least 0.02 away in RGB
-distance from every other entry in `STYLES`, so the viewer's `styleOf` recognises them as themselves
-rather than as a wall or a slab and patching their upward faces.
+Walls, slabs, doors, glazing, frames and bars, window sills, stair flights and stair landings,
+ground slabs, railings, roof planes, beams, truss members, gutters and downpipes SHALL carry
+`IfcStyledItem` surface colours. The colours only help tell elements apart and have no building
+meaning. The sill, stair, ground, railing, roof, structure and drainage colours SHALL each be at
+least 0.02 away in RGB distance from every other entry in `STYLES`, so the viewer's `styleOf`
+recognises them as themselves rather than as a wall or a slab and patching their upward faces.
 
 #### Scenario: Viewer colours
 
 - **WHEN** the IFC is opened in any viewer
 - **THEN** walls, slabs, doors and glazing appear in distinct colours
+
+#### Scenario: Sill colour
+
+- **WHEN** the IFC is opened in any viewer
+- **THEN** window sills appear white, like the window frames, distinct from walls, slabs, doors
+  and glazing, and the viewer can still tell a sill from a frame
 
 #### Scenario: Stair colours
 
@@ -141,6 +147,11 @@ rather than as a wall or a slab and patching their upward faces.
 - **WHEN** the viewer's plan style looks for the wall and slab colours among a beam's or truss's
   material
 - **THEN** it finds neither, so the classifier leaves the structural material alone
+
+#### Scenario: Sill material is not recognised as a wall or slab
+
+- **WHEN** the viewer's plan style looks for the wall and slab colours among a sill's material
+- **THEN** it finds neither, so the classifier leaves the sill alone
 
 #### Scenario: Drainage colour
 

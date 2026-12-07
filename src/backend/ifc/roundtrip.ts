@@ -6,6 +6,7 @@
 import type { Issue } from "../checks/issue.js";
 import { ifcApi } from "./api.js";
 import { doorDivision, INSET_PANEL_THICKNESS, isInternalDoor } from "../../shared/geometry/door.js";
+import { wallSill } from "../../shared/geometry/sill.js";
 import { revealSplay } from "../../shared/geometry/opening.js";
 import { area as polygonArea } from "../../shared/geometry/polygon.js";
 import { furnishingGeometry } from "../../shared/geometry/furnishing.js";
@@ -190,10 +191,12 @@ function openingVolumes(model: BuildingModel, s: Storey): ExpectedVolume[] {
     // Frame, panes and bars never overlap, so their volumes add up.
     const { panes, bars, frame } = windowDivision(o, o.componentId ? windowDesigns.get(o.componentId) : undefined);
     const solid = [...frame, ...bars];
+    const wall = o.kind === "window" ? s.walls.find((w) => w.id === o.wallId) : undefined;
+    const sill = o.kind === "window" && wall ? wallSill(wall, o, s.rooms) : undefined;
     out.push({
       id: o.id,
-      volume: rectArea(panes) * PANEL_THICKNESS + rectArea(solid) * GLAZING_BAR_DEPTH,
-      what: solid.length ? "window (frame, panes and bars)" : "window panel",
+      volume: rectArea(panes) * PANEL_THICKNESS + rectArea(solid) * GLAZING_BAR_DEPTH + (sill?.volume ?? 0),
+      what: `${solid.length ? "window (frame, panes and bars)" : "window panel"}${sill ? " and sill" : ""}`,
     });
   }
   return out;

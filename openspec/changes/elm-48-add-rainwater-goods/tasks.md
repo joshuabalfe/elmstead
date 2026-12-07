@@ -55,6 +55,6 @@
 
 ## Workflow follow-up
 
-- Open a draft pull request titled `ELM-45: Add rainwater goods` as soon as the number is taken, and update it with the implementation summary and screenshots (the fixture's plan PNG, a 3D view and a close-up of the hole), following `AGENTS.md`.
+- Open a draft pull request titled `ELM-48: Add rainwater goods` as soon as the number is taken, and update it with the implementation summary and screenshots (the fixture's plan PNG, a 3D view and a close-up of the hole), following `AGENTS.md`.
 - A follow-up change models Elmstead's own gutter, hole and downpipe once the owner supplies the measurements, recording each as a constraint with a `note` saying where it came from.
 - Archive the change after review and merge, and sync its delta specs into `openspec/specs/`.

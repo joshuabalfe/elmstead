@@ -70,21 +70,29 @@
 <polygon points="197.5,679.4 317.5,679.4 317.5,659.4 197.5,659.4" fill="#ffffff" stroke="#1a1a1a" stroke-width="0.8"/>
 <line x1="197.5" y1="666.9" x2="317.5" y2="666.9" stroke="#3a7bd5" stroke-width="1"/>
 <line x1="197.5" y1="671.9" x2="317.5" y2="671.9" stroke="#3a7bd5" stroke-width="1"/>
+<polygon points="197.5,672.9 202.5,672.9 202.5,665.9 197.5,665.9" class="glazing-bar" fill="#1a1a1a" stroke="none"/>
+<polygon points="312.5,672.9 317.5,672.9 317.5,665.9 312.5,665.9" class="glazing-bar" fill="#1a1a1a" stroke="none"/>
 </g>
 <g class="window" data-id="window-bedroom">
 <polygon points="642.5,679.4 762.5,679.4 762.5,659.4 642.5,659.4" fill="#ffffff" stroke="#1a1a1a" stroke-width="0.8"/>
 <line x1="642.5" y1="666.9" x2="762.5" y2="666.9" stroke="#3a7bd5" stroke-width="1"/>
 <line x1="642.5" y1="671.9" x2="762.5" y2="671.9" stroke="#3a7bd5" stroke-width="1"/>
+<polygon points="642.5,672.9 647.5,672.9 647.5,665.9 642.5,665.9" class="glazing-bar" fill="#1a1a1a" stroke="none"/>
+<polygon points="757.5,672.9 762.5,672.9 762.5,665.9 757.5,665.9" class="glazing-bar" fill="#1a1a1a" stroke="none"/>
 </g>
 <g class="window" data-id="window-kitchen">
 <polygon points="317.5,79.4 197.5,79.4 197.5,99.4 317.5,99.4" fill="#ffffff" stroke="#1a1a1a" stroke-width="0.8"/>
 <line x1="317.5" y1="91.9" x2="197.5" y2="91.9" stroke="#3a7bd5" stroke-width="1"/>
 <line x1="317.5" y1="86.9" x2="197.5" y2="86.9" stroke="#3a7bd5" stroke-width="1"/>
+<polygon points="317.5,85.9 312.5,85.9 312.5,92.9 317.5,92.9" class="glazing-bar" fill="#1a1a1a" stroke="none"/>
+<polygon points="202.5,85.9 197.5,85.9 197.5,92.9 202.5,92.9" class="glazing-bar" fill="#1a1a1a" stroke="none"/>
 </g>
 <g class="window" data-id="window-bathroom">
 <polygon points="860,256.9 860,136.9 840,136.9 840,256.9" fill="#ffffff" stroke="#1a1a1a" stroke-width="0.8"/>
 <line x1="847.5" y1="256.9" x2="847.5" y2="136.9" stroke="#3a7bd5" stroke-width="1"/>
 <line x1="852.5" y1="256.9" x2="852.5" y2="136.9" stroke="#3a7bd5" stroke-width="1"/>
+<polygon points="853.5,256.9 853.5,251.9 846.5,251.9 846.5,256.9" class="glazing-bar" fill="#1a1a1a" stroke="none"/>
+<polygon points="853.5,141.9 853.5,136.9 846.5,136.9 846.5,141.9" class="glazing-bar" fill="#1a1a1a" stroke="none"/>
 </g>
 <g class="downpipe" data-id="downpipe-front">
 <circle cx="854" cy="685.4" r="3.4" fill="#26808c" stroke="none"/>

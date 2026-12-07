@@ -134,7 +134,7 @@ describe("recolourPlan", () => {
   it("draws an added wall in the accent and a changed window's symbol in the fill with accent strokes", () => {
     expect(paintOf(tops.nodes, "wall-lean-to-north").fills).toEqual([DIFF_COLOURS.added.accent]);
     const win = paintOf(tops.nodes, "window-living");
-    expect(win.fills).toEqual([DIFF_COLOURS.changed.fill]);
+    expect(new Set(win.fills)).toEqual(new Set([DIFF_COLOURS.changed.fill]));
     expect(new Set(win.strokes)).toEqual(new Set([DIFF_COLOURS.changed.accent]));
   });
 
@@ -259,5 +259,7 @@ describe("diff colours and plan style", () => {
     const { STYLES } = await import("../src/shared/ifc/styles.js");
     const wall = STYLES.wall.rgb;
     expect(styleOfColour(new THREE.Color().setRGB(wall[0], wall[1], wall[2], THREE.SRGBColorSpace))).toBe("wall");
+    const sill = STYLES.sill.rgb;
+    expect(styleOfColour(new THREE.Color().setRGB(sill[0], sill[1], sill[2], THREE.SRGBColorSpace))).toBe("sill");
   });
 });
