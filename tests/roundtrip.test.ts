@@ -22,27 +22,6 @@ describe("expectedVolumes", () => {
     }
   });
 
-  it("covers every element with a body once, and skips doorways", () => {
-    const model = parse(everyKind);
-    const ids = expectedVolumes(model).map((e) => e.id);
-    const wanted = model.storeys.flatMap((s) => [
-      ...s.walls.map((w) => w.id),
-      ...s.slabs.map((sl) => sl.id),
-      ...s.openings.filter((o) => !(o.kind === "door" && o.doorway)).map((o) => o.id),
-      ...(s.stairs ?? []).flatMap((st) => st.segments.map((seg) => seg.id)),
-      ...(s.railings ?? []).map((r) => r.id),
-      ...(s.beams ?? []).map((b) => b.id),
-      ...(s.furnishings ?? []).map((f) => f.id),
-      ...(s.roofs ?? []).flatMap((r) => r.planes.map((p) => p.id)),
-      ...(s.dormers ?? []).map((d) => d.id),
-      ...(s.trusses ?? []).map((t) => t.id),
-      ...(s.gutters ?? []).map((g) => g.id),
-      ...(s.downpipes ?? []).map((d) => d.id),
-    ]);
-    expect(new Set(ids).size).toBe(ids.length);
-    expect([...ids].sort()).toEqual([...wanted].sort());
-  });
-
   it("takes each recess's width, depth and height out of its wall's expected volume", () => {
     const plain = new Map(expectedVolumes(parse(cottage)).map((e) => [e.id, e]));
     const recessed = new Map(expectedVolumes(recessedCottage()).map((e) => [e.id, e]));

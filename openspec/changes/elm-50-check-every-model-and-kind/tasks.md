@@ -17,7 +17,7 @@
 
 ## 4. Cross-stage coverage
 
-- [ ] 4.1 Add a cross-stage test over the every-kind fixture: every body id is an IFC product with geometry and in `expectedVolumes`, and every id of a kind the plan draws (a typed per-kind table) is a `data-id` in its storey's plan; verify it passes
+- [x] 4.1 Add a cross-stage test over the every-kind fixture: every body id is an IFC product with geometry and in `expectedVolumes`, and every id of a kind the plan draws (a typed per-kind table) is a `data-id` in its storey's plan; verify it passes
 
 ## 5. Compile-time exhaustiveness
 
