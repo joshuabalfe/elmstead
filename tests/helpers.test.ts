@@ -19,6 +19,7 @@ import {
   roof,
   roofPlane,
   roofWindow,
+  swing,
   wall,
   window,
   windowComponent,
@@ -375,6 +376,67 @@ describe("model helpers", () => {
         offsetAlongWall: 3700,
         width: 600,
       });
+    });
+  });
+
+  describe("compass swings", () => {
+    const size = { width: mm(800), height: m(2.0) };
+    const diagonal = wall("wall-d", pt(mm(0), mm(0)), pt(m(3), m(3)), opts);
+
+    it("turns the side a door opens into and its hinge end into the schema's side and hinge", () => {
+      // south runs east, north runs west, east runs north, west runs south
+      expect(swing(w.south, { opensInto: "north", hingeAt: "west" })).toEqual({ hinge: "start", side: "left" });
+      expect(swing(w.south, { opensInto: "south", hingeAt: "east" })).toEqual({ hinge: "end", side: "right" });
+      expect(swing(w.north, { opensInto: "north", hingeAt: "west" })).toEqual({ hinge: "end", side: "right" });
+      expect(swing(w.east, { opensInto: "west", hingeAt: "south" })).toEqual({ hinge: "start", side: "left" });
+      expect(swing(w.west, { opensInto: "east", hingeAt: "south" })).toEqual({ hinge: "end", side: "left" });
+    });
+
+    it("takes the relative words as they are, on any wall", () => {
+      expect(swing(diagonal, { opensInto: "left", hingeAt: "start" })).toEqual({ hinge: "start", side: "left" });
+      expect(swing(w.south, { opensInto: "right", hingeAt: "end" })).toEqual({ hinge: "end", side: "right" });
+      expect(swing(w.south, { opensInto: "north", hingeAt: "end" })).toEqual({ hinge: "end", side: "left" });
+    });
+
+    it("rejects compass words on a diagonal wall, and directions the wall does not have", () => {
+      expect(() => swing(diagonal, { opensInto: "north", hingeAt: "start" })).toThrow(/wall-d.*not axis-aligned/);
+      expect(() => swing(diagonal, { opensInto: "left", hingeAt: "west" })).toThrow(/wall-d.*not axis-aligned/);
+      expect(() => swing(w.south, { opensInto: "east", hingeAt: "west" })).toThrow(/runs along/);
+      expect(() => swing(w.south, { opensInto: "north", hingeAt: "north" })).toThrow(/runs across/);
+    });
+
+    it("door() takes the compass form, and the schema's form as given", () => {
+      expect(door("door-a", w.south, mm(100), size, { opensInto: "north", hingeAt: "east" }).swing).toEqual({
+        hinge: "end",
+        side: "left",
+      });
+      expect(door("door-a", w.south, mm(100), size, { hinge: "end", side: "right" }).swing).toEqual({
+        hinge: "end",
+        side: "right",
+      });
+      expect(() => door("door-a", diagonal, mm(100), size, { opensInto: "north", hingeAt: "west" })).toThrow(
+        /door-a.*wall-d/,
+      );
+      const c = doorComponent("door-type", "Door");
+      expect(door("door-b", w.north, mm(100), c, size, { opensInto: "south", hingeAt: "west" })).toMatchObject({
+        componentId: "door-type",
+        swing: { hinge: "end", side: "left" },
+      });
+    });
+
+    it("window() takes a compass reveal face", () => {
+      const ws = { width: m(1), height: m(1), sillHeight: mm(900) };
+      expect(window("window-a", w.west, mm(100), ws, { face: "east", angle: deg(45) }).reveal).toEqual({
+        face: "left",
+        angle: 45,
+      });
+      expect(window("window-a", w.west, mm(100), ws, { face: "right", angle: deg(30) }).reveal).toEqual({
+        face: "right",
+        angle: 30,
+      });
+      expect(() => window("window-a", w.west, mm(100), ws, { face: "north", angle: deg(45) })).toThrow(
+        /window-a.*wall-west.*no north face/,
+      );
     });
   });
 });

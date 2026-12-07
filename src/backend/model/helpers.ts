@@ -218,8 +218,64 @@ export const windowComponent = (
 ): WindowComponent => ({ id, name, ...detail });
 
 /**
+ * Which way a door swings, said in plan terms: the side of its wall it `opensInto` and the end of the
+ * opening it is hinged at (`hingeAt`), as compass words, so it does not depend on which way the wall
+ * was drawn. On a diagonal wall, or to say it relative to the wall, `opensInto` takes `left`/`right`
+ * and `hingeAt` takes `start`/`end` (looking from the wall's start towards its end), as the schema's
+ * `Swing` does.
+ */
+export interface SwingDirection {
+  opensInto: Compass | Swing["side"];
+  hingeAt: Compass | Swing["hinge"];
+}
+
+const COMPASS_VECTORS: Record<Compass, { x: number; y: number }> = {
+  north: { x: 0, y: 1 },
+  south: { x: 0, y: -1 },
+  east: { x: 1, y: 0 },
+  west: { x: -1, y: 0 },
+};
+const isRelativeSide = (s: Compass | "left" | "right"): s is "left" | "right" => s === "left" || s === "right";
+
+/** A compass face of a wall as the schema's left or right; `who` names the caller in errors. */
+function sideOf(w: Wall, face: Compass | "left" | "right", who: string): "left" | "right" {
+  if (isRelativeSide(face)) return face;
+  const side = compassSide(w, face);
+  if (side === "diagonal") throw new Error(`${who}: wall ${w.id} is not axis-aligned, so it has no ${face} side`);
+  if (side === "none") throw new Error(`${who}: wall ${w.id} runs along ${face}, so it has no ${face} face`);
+  return side;
+}
+
+/** A compass end of an opening along its wall as the schema's start or end; `who` names the caller in errors. */
+function endOf(w: Wall, end: Compass | "start" | "end", who: string): "start" | "end" {
+  if (end === "start" || end === "end") return end;
+  const d = wallDirection(w);
+  if (d.x !== 0 && d.y !== 0) throw new Error(`${who}: wall ${w.id} is not axis-aligned, so it has no ${end} end`);
+  const along = d.x * COMPASS_VECTORS[end].x + d.y * COMPASS_VECTORS[end].y;
+  if (along === 0) throw new Error(`${who}: wall ${w.id} runs across ${end}, so it has no ${end} end`);
+  return along > 0 ? "end" : "start";
+}
+
+/**
+ * The schema's `Swing` for a door on `w` that opens into a compass side of it and is hinged at a
+ * compass end, e.g. `swing(wall, { opensInto: "south", hingeAt: "west" })`. Throws for compass words
+ * on a diagonal wall, a side the wall runs along or an end it runs across. `door()` takes the same
+ * form directly; this is for a door written out by hand or by spread.
+ */
+export function swing(w: Wall, direction: SwingDirection, who = `swing(${w.id})`): Swing {
+  return { hinge: endOf(w, direction.hingeAt, who), side: sideOf(w, direction.opensInto, who) };
+}
+
+const resolveSwing = (id: string, w: Wall, s: Swing | SwingDirection): Swing =>
+  "side" in s ? s : swing(w, s, `door(${id})`);
+
+/** A window's reveal, with its `face` as a compass side of the wall or the schema's left or right. */
+export type RevealDirection = Omit<Reveal, "face"> & { face: Compass | Reveal["face"] };
+
+/**
  * A door, with `sillHeight` 0: `door(id, wall, offset, component, size, swing?)`, linked to the
- * component, or `door(id, wall, offset, size, swing?)` without one.
+ * component, or `door(id, wall, offset, size, swing?)` without one. The swing is either
+ * `{ opensInto, hingeAt }` in compass words (see `SwingDirection`) or the schema's `{ hinge, side }`.
  */
 export function door(
   id: string,
@@ -227,18 +283,20 @@ export function door(
   offsetAlongWall: Mm,
   component: DoorComponent,
   size: OpeningSize,
-  swing?: Swing,
+  swing?: Swing | SwingDirection,
 ): Door;
-export function door(id: string, w: Wall, offsetAlongWall: Mm, size: OpeningSize, swing?: Swing): Door;
+export function door(id: string, w: Wall, offsetAlongWall: Mm, size: OpeningSize, swing?: Swing | SwingDirection): Door;
 export function door(
   id: string,
   w: Wall,
   offsetAlongWall: Mm,
   a: DoorComponent | OpeningSize,
-  b?: OpeningSize | Swing,
-  c?: Swing,
+  b?: OpeningSize | Swing | SwingDirection,
+  c?: Swing | SwingDirection,
 ): Door {
-  const [component, size, swing] = "id" in a ? [a, b as OpeningSize, c] : [undefined, a, b as Swing | undefined];
+  const [component, size, given] =
+    "id" in a ? [a, b as OpeningSize, c] : [undefined, a, b as Swing | SwingDirection | undefined];
+  const swing = given ? resolveSwing(id, w, given) : undefined;
   return {
     kind: "door",
     id,
@@ -272,7 +330,8 @@ export function doorway(id: string, w: Wall, offsetAlongWall: Mm, size: OpeningS
 /**
  * A window: `window(id, wall, offset, component, { width, height, sillHeight })`, linked to the
  * component, or `window(id, wall, offset, { width, height, sillHeight })` without one. A last
- * `reveal` splays its jambs. `externalSill: false` in the size drops the default external sill.
+ * `reveal` splays its jambs towards its `face`: a compass side of the wall, or the schema's left or
+ * right. `externalSill: false` in the size drops the default external sill.
  */
 export function window(
   id: string,
@@ -280,18 +339,20 @@ export function window(
   offsetAlongWall: Mm,
   component: WindowComponent,
   size: WindowSize,
-  reveal?: Reveal,
+  reveal?: RevealDirection,
 ): Window;
-export function window(id: string, w: Wall, offsetAlongWall: Mm, size: WindowSize, reveal?: Reveal): Window;
+export function window(id: string, w: Wall, offsetAlongWall: Mm, size: WindowSize, reveal?: RevealDirection): Window;
 export function window(
   id: string,
   w: Wall,
   offsetAlongWall: Mm,
   a: WindowComponent | WindowSize,
-  b?: WindowSize | Reveal,
-  c?: Reveal,
+  b?: WindowSize | RevealDirection,
+  c?: RevealDirection,
 ): Window {
-  const [component, size, reveal] = "id" in a ? [a, b as WindowSize, c] : [undefined, a, b as Reveal | undefined];
+  const [component, size, given] =
+    "id" in a ? [a, b as WindowSize, c] : [undefined, a, b as RevealDirection | undefined];
+  const reveal: Reveal | undefined = given && { ...given, face: sideOf(w, given.face, `window(${id})`) };
   return {
     kind: "window",
     id,

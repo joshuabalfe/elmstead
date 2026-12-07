@@ -5,11 +5,11 @@ Every migration task is verified by building every model and revision into a scr
 
 ## 1. Baseline
 
-- [ ] 1.1 Build every model and revision on `origin/main` into a scratch directory and record the hashes of every `building.json`, `constraints.json` and `diff.json`; verify a second build gives the same hashes
+- [x] 1.1 Build every model and revision on `origin/main` into a scratch directory and record the hashes of every `building.json`, `constraints.json` and `diff.json`; verify a second build gives the same hashes
 
 ## 2. Compass swings and reveals
 
-- [ ] 2.1 Add `swing(wall, { opensInto, hingeAt })`, accept that form in `door()` and a compass reveal face in `window()`, with tests in `tests/helpers.test.ts` for each scenario of "Door swings in compass terms" and "Window reveals in compass terms"; verify `npm run test:unit`
+- [x] 2.1 Add `swing(wall, { opensInto, hingeAt })`, accept that form in `door()` and a compass reveal face in `window()`, with tests in `tests/helpers.test.ts` for each scenario of "Door swings in compass terms" and "Window reveals in compass terms"; verify `npm run test:unit`
 - [ ] 2.2 Migrate every door swing and window reveal on an axis-aligned wall in `models/` to compass form and delete the "the wall runs plan X, so left is …" comments; verify the hashes match
 
 ## 3. Revisions: lookups and update
