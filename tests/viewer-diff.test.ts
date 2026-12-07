@@ -134,7 +134,7 @@ describe("recolourPlan", () => {
   it("draws an added wall in the accent and a changed window's symbol in the fill with accent strokes", () => {
     expect(paintOf(tops.nodes, "wall-lean-to-north").fills).toEqual([DIFF_COLOURS.added.accent]);
     const win = paintOf(tops.nodes, "window-living");
-    expect(win.fills).toEqual([DIFF_COLOURS.changed.fill]);
+    expect(new Set(win.fills)).toEqual(new Set([DIFF_COLOURS.changed.fill]));
     expect(new Set(win.strokes)).toEqual(new Set([DIFF_COLOURS.changed.accent]));
   });
 

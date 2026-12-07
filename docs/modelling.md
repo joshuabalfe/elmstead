@@ -269,6 +269,10 @@ windowComponent("window-type-front", "Front window", {
 - On the plan, every frame or bar piece the cut passes through shows as a small block across the
   glazing lines: the jambs and the vertical bars.
 - `build` checks that the frame and bars leave room for glass in every window of the design.
+- **Default frame.** A window whose design has no `frame`, or that has no component at all, gets a
+  50 mm frame (`DEFAULT_FRAME_WIDTH` in `src/shared/geometry/window.ts`). A design's own `frame` is
+  used instead, and a window cannot be made frameless. A window under 100 mm wide or high fails
+  the glass check even with no design.
 - Openings without a `componentId` are still allowed.
 
 ```ts

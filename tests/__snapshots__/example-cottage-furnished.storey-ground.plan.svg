@@ -70,21 +70,29 @@
 <polygon points="197.5,670 317.5,670 317.5,650 197.5,650" fill="#ffffff" stroke="#1a1a1a" stroke-width="0.8"/>
 <line x1="197.5" y1="657.5" x2="317.5" y2="657.5" stroke="#3a7bd5" stroke-width="1"/>
 <line x1="197.5" y1="662.5" x2="317.5" y2="662.5" stroke="#3a7bd5" stroke-width="1"/>
+<polygon points="197.5,663.5 202.5,663.5 202.5,656.5 197.5,656.5" class="glazing-bar" fill="#1a1a1a" stroke="none"/>
+<polygon points="312.5,663.5 317.5,663.5 317.5,656.5 312.5,656.5" class="glazing-bar" fill="#1a1a1a" stroke="none"/>
 </g>
 <g class="window" data-id="window-bedroom">
 <polygon points="642.5,670 762.5,670 762.5,650 642.5,650" fill="#ffffff" stroke="#1a1a1a" stroke-width="0.8"/>
 <line x1="642.5" y1="657.5" x2="762.5" y2="657.5" stroke="#3a7bd5" stroke-width="1"/>
 <line x1="642.5" y1="662.5" x2="762.5" y2="662.5" stroke="#3a7bd5" stroke-width="1"/>
+<polygon points="642.5,663.5 647.5,663.5 647.5,656.5 642.5,656.5" class="glazing-bar" fill="#1a1a1a" stroke="none"/>
+<polygon points="757.5,663.5 762.5,663.5 762.5,656.5 757.5,656.5" class="glazing-bar" fill="#1a1a1a" stroke="none"/>
 </g>
 <g class="window" data-id="window-kitchen">
 <polygon points="317.5,70 197.5,70 197.5,90 317.5,90" fill="#ffffff" stroke="#1a1a1a" stroke-width="0.8"/>
 <line x1="317.5" y1="82.5" x2="197.5" y2="82.5" stroke="#3a7bd5" stroke-width="1"/>
 <line x1="317.5" y1="77.5" x2="197.5" y2="77.5" stroke="#3a7bd5" stroke-width="1"/>
+<polygon points="317.5,76.5 312.5,76.5 312.5,83.5 317.5,83.5" class="glazing-bar" fill="#1a1a1a" stroke="none"/>
+<polygon points="202.5,76.5 197.5,76.5 197.5,83.5 202.5,83.5" class="glazing-bar" fill="#1a1a1a" stroke="none"/>
 </g>
 <g class="window" data-id="window-bathroom">
 <polygon points="860,247.5 860,127.5 840,127.5 840,247.5" fill="#ffffff" stroke="#1a1a1a" stroke-width="0.8"/>
 <line x1="847.5" y1="247.5" x2="847.5" y2="127.5" stroke="#3a7bd5" stroke-width="1"/>
 <line x1="852.5" y1="247.5" x2="852.5" y2="127.5" stroke="#3a7bd5" stroke-width="1"/>
+<polygon points="853.5,247.5 853.5,242.5 846.5,242.5 846.5,247.5" class="glazing-bar" fill="#1a1a1a" stroke="none"/>
+<polygon points="853.5,132.5 853.5,127.5 846.5,127.5 846.5,132.5" class="glazing-bar" fill="#1a1a1a" stroke="none"/>
 </g>
 <g class="furnishing" data-id="sofa-living">
 <polygon points="157.5,425 172.5,425 172.5,335 157.5,335" fill="none" stroke="#c29e6b" stroke-width="1"/>
