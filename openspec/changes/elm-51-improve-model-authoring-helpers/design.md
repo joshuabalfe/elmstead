@@ -92,8 +92,9 @@ resolves relative specifiers, and fails on any target under `src/` other than
 separate entry point: its `Point` and `Face` types are the constraint schema's, which clash with the
 building schema's `Point`.
 
-`wallLength(w): Mm` is exported from the model API, rounded to the mm; the two sites that use it
-are on axis-aligned walls of whole-mm length, so it does not change their output.
+`wallLength(w): Mm` is exported from the model API, rounded down to the mm, so an opening sized from
+it fits the wall. Elmstead's sites either floor it already (the bay's diagonal walls) or use it on
+axis-aligned walls of whole-mm length, so it does not change their output.
 
 ## Risks / Trade-offs
 

@@ -22,6 +22,7 @@ import {
   slab,
   swing,
   wall,
+  wallLength,
   window,
   windowComponent,
 } from "../src/backend/model/index.js";
@@ -439,6 +440,11 @@ describe("model helpers", () => {
         /window-a.*wall-west.*no north face/,
       );
     });
+  });
+
+  it("wallLength() is a wall's length in whole mm, rounded down", () => {
+    expect(wallLength(wall("wall-a", pt(mm(0), mm(0)), pt(m(3), m(4)), opts))).toBe(5000);
+    expect(wallLength(wall("wall-b", pt(mm(0), mm(0)), pt(mm(1000), mm(1000)), opts))).toBe(1414); // 1414.2
   });
 
   describe("slab()", () => {

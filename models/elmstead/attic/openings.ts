@@ -3,8 +3,16 @@
  * room, then two roof windows. Door sizes are the first floor's internal doors. The plan's radiators
  * are not modelled.
  */
-import { door, m, mm, roofWindow, slopeLength, sub, type Opening } from "../../../src/backend/model/index.js";
-import { wallLength } from "../../../src/shared/geometry/wall.js";
+import {
+  door,
+  m,
+  mm,
+  roofWindow,
+  slopeLength,
+  sub,
+  wallLength,
+  type Opening,
+} from "../../../src/backend/model/index.js";
 import { internalDoor, roofWindow as roofWindowType } from "../components/index.js";
 import { atticFrontEaves, atticRoofPitch, coreD, coreW } from "../shared.js";
 import {

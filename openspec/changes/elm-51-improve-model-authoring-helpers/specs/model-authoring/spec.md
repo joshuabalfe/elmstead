@@ -131,7 +131,7 @@ the mm.
 
 A model file SHALL import from `src/` only the model API, and a constraints file also the
 constraints API. The model API SHALL export what models need for this, including a wall's length in
-mm. A test SHALL fail when a file under `models/` imports anything else from `src/`.
+whole mm, rounded down. A test SHALL fail when a file under `models/` imports anything else from `src/`.
 
 #### Scenario: Import past the API
 

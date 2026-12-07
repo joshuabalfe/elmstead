@@ -30,8 +30,8 @@ Every migration task is verified by building every model and revision into a scr
 
 ## 6. The model API boundary
 
-- [ ] 6.1 Add `tests/model-imports.test.ts`, which fails when a file under `models/` imports from `src/` anything but the model API or the constraints API; verify it fails on main's three imports
-- [ ] 6.2 Export `wallLength` as `Mm` from the model API and move the three imports to it; verify the test passes and the hashes match
+- [x] 6.1 Add `tests/model-imports.test.ts`, which fails when a file under `models/` imports from `src/` anything but the model API or the constraints API; verify it fails on main's three imports
+- [x] 6.2 Export `wallLength` as `Mm` from the model API and move the three imports to it; verify the test passes and the hashes match
 
 ## 7. Docs and skills
 

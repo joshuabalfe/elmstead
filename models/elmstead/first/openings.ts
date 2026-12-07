@@ -6,8 +6,18 @@
  * The half landing's window in the extension's rear wall is on the main half landing's storey
  * (../ground/stair.ts), which holds the extension's walls at that level.
  */
-import { wallLength } from "../../../src/shared/geometry/wall.js";
-import { add, divRound, door, doorway, m, mm, sub, window, type Opening } from "../../../src/backend/model/index.js";
+import {
+  add,
+  divRound,
+  door,
+  doorway,
+  m,
+  mm,
+  sub,
+  wallLength,
+  window,
+  type Opening,
+} from "../../../src/backend/model/index.js";
 import { bayWindow, crossBarWindow, crossWindow, internalDoor } from "../components/index.js";
 import { frontDoorOffset, frontDoorWidth } from "../ground/openings.js";
 import {
@@ -27,8 +37,8 @@ const internal = { width: mm(768), height: doorH };
 
 const bayWindowSize = { height: mm(2100), sillHeight: mm(450) };
 // Each light fills its wall segment, so only the window frames meet at the corners.
-const bayFrontWidth = mm(Math.floor(wallLength(bayFront)));
-const baySideWidth = mm(Math.floor(wallLength(bayLeft)));
+const bayFrontWidth = wallLength(bayFront);
+const baySideWidth = wallLength(bayLeft);
 
 // Centred over the 1 m front door, which keeps this wider window close to the front-left corner.
 const kitchenWindowWidth = mm(1210);
@@ -42,14 +52,14 @@ export const bedroomWindowCentreY = sub(ensuiteRight.start.y, divRound(bedroomWi
 
 // The ensuite's longer front wall leaves an 885 mm entrance strip, so the bedroom door is centred.
 const bedroomDoorWidth = internal.width;
-const bedroomDoorOffset = divRound(sub(mm(wallLength(bedroomLeft)), bedroomDoorWidth), 2);
+const bedroomDoorOffset = divRound(sub(wallLength(bedroomLeft), bedroomDoorWidth), 2);
 
 // The kitchen door sits close to the party wall, with a 50 mm jamb.
 const kitchenDoorWidth = internal.width;
-const kitchenDoorOffset = sub(sub(mm(wallLength(kitchenRear)), kitchenDoorWidth), mm(50));
+const kitchenDoorOffset = sub(sub(wallLength(kitchenRear), kitchenDoorWidth), mm(50));
 // The dining doorway keeps a 50 mm jamb to the partition too (chosen for the join; the traced
 // offset was 3400).
-const diningDoorwayOffset = sub(sub(mm(wallLength(diningLeft)), internal.width), mm(50));
+const diningDoorwayOffset = sub(sub(wallLength(diningLeft), internal.width), mm(50));
 
 export const openings: Opening[] = [
   // The kitchen window is 1.21 × 2.1 m, centred

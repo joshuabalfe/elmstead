@@ -36,10 +36,22 @@ import {
   type Window,
   type WindowComponent,
 } from "../../shared/schema/schema.js";
-import { compassSide, faceOffsets, wallDirection, wallLength, type Compass } from "../../shared/geometry/wall.js";
+import {
+  compassSide,
+  faceOffsets,
+  wallDirection,
+  wallLength as exactLength,
+  type Compass,
+} from "../../shared/geometry/wall.js";
 import { add, divRound, mm, sub, type Mm } from "../../shared/schema/units.js";
 
 export const pt = (x: Mm, y: Mm): Point => ({ x, y });
+
+/**
+ * A wall's length from its start to its end, in whole mm rounded down, so an opening sized from it
+ * fits. Exact for an axis-aligned wall.
+ */
+export const wallLength = (w: Wall): Mm => mm(Math.floor(exactLength(w)));
 
 /** Midpoint of two plan coordinates, rounded to the nearest mm. */
 export const mid = (a: Mm, b: Mm): Mm => divRound(add(a, b), 2);
@@ -160,7 +172,7 @@ function distanceAlong(w: Wall, at: Mm, caller: string): Mm {
   const startCoord = d.y === 0 ? w.start.x : d.x === 0 ? w.start.y : undefined;
   if (startCoord === undefined) throw new Error(`${caller}(${w.id}): wall is not axis-aligned`);
   const along = (at - startCoord) * (d.y === 0 ? Math.sign(d.x) : Math.sign(d.y));
-  if (along < 0 || along > wallLength(w)) throw new Error(`${caller}(${w.id}, ${at}): point is beyond the wall`);
+  if (along < 0 || along > exactLength(w)) throw new Error(`${caller}(${w.id}, ${at}): point is beyond the wall`);
   return mm(along);
 }
 
