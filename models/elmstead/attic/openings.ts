@@ -75,27 +75,27 @@ export const stairRoofWindow = roofWindow(
 );
 
 export const openings: Opening[] = [
-  // The landing's front wall runs towards the party wall; its left side is the small room and the
-  // shower room. Each door hinges at its room's south corner.
+  // The small room's and the shower room's doors, in the landing's front wall, open into their rooms
+  // and hinge at each room's south corner.
   door("door-small-room-attic", landingFront, before(sub(showerRightY, landingFront.start.y)), internalDoor, internal, {
-    hinge: "end",
-    side: "left",
+    opensInto: "west",
+    hingeAt: "north",
   }),
   // The landing's left wall meets this wall's landing face short of its end, so the shower door's
   // nib is measured from that wall's face, clear of it on both sides.
   door("door-shower-attic", landingFront, before(sub(landingLeftY, landingFront.start.y)), internalDoor, internal, {
-    hinge: "end",
-    side: "left",
+    opensInto: "west",
+    hingeAt: "north",
   }),
-  // The short wall at the landing's right end runs towards the rear; its right side is the room.
+  // The short wall at the landing's right end: the door opens into the front room.
   door("door-front-room-attic", landingRight, landingRightJamb, internalDoor, internal, {
-    hinge: "start",
-    side: "right",
+    opensInto: "south",
+    hingeAt: "west",
   }),
   // The rear attic room's door, off the landing by the room's south corner at the stair well.
   door("door-rear-room-attic", roomsWall, before(wallLength(roomsWall)), internalDoor, internal, {
-    hinge: "end",
-    side: "right",
+    opensInto: "east",
+    hingeAt: "north",
   }),
   showerRoofWindow,
   stairRoofWindow,

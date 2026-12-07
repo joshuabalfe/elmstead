@@ -121,7 +121,7 @@ const insides = {
   store2: [add(storeDividerX, half(cupboardT)), sub(airingWestX, half(cupboardT))],
   airing: [add(airingWestX, half(cupboardT)), sub(airingEastX, half(cupboardT))],
 } as const;
-/** A door centred on a cupboard's inside, opening onto the landing (plan north of a wall running east). */
+/** A door centred on a cupboard's inside, opening onto the landing. */
 const cupboardDoor = (id: string, [west, east]: readonly [number, number], width: number) =>
   door(
     id,
@@ -129,7 +129,7 @@ const cupboardDoor = (id: string, [west, east]: readonly [number, number], width
     mm((west + east) / 2 - width / 2 - rearIn),
     internalDoor,
     { width: mm(width), height: mm(1980) },
-    { hinge: "start", side: "left" },
+    { opensInto: "north", hingeAt: "west" },
   );
 
 const cupboardRoom = (id: string, name: string, [west, east]: readonly [number, number]) =>

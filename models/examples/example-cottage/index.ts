@@ -135,32 +135,32 @@ const yMid = (r: typeof hall) => mid(r.outline[1]!.y, r.outline[2]!.y);
 const win = { width: windowW, height: windowH, sillHeight: windowSill };
 
 const openings: Opening[] = [
-  // External doors open inwards (the inside is to the left of every external wall).
+  // External doors open inwards.
   door("door-front", ext.south, centredOn(ext.south, xMid(hall), extDoor.width), externalDoor, extDoor, {
-    hinge: "start",
-    side: "left",
+    opensInto: "north",
+    hingeAt: "west",
   }),
   door("door-back", ext.north, centredOn(ext.north, xMid(hall), extDoor.width), externalDoor, extDoor, {
-    hinge: "end",
-    side: "left",
+    opensInto: "south",
+    hingeAt: "west",
   }),
 
-  // Hall walls run south→north, so "left" is west and "right" is east.
+  // Each room's door opens into it from the hall.
   door("door-living", hallWest, centredOn(hallWest, yMid(living), intDoor.width), internalDoor, intDoor, {
-    hinge: "start",
-    side: "left",
+    opensInto: "west",
+    hingeAt: "south",
   }),
   door("door-kitchen", hallWest, centredOn(hallWest, yMid(kitchen), intDoor.width), internalDoor, intDoor, {
-    hinge: "end",
-    side: "left",
+    opensInto: "west",
+    hingeAt: "north",
   }),
   door("door-bedroom", hallEast, centredOn(hallEast, yMid(bedroom), intDoor.width), internalDoor, intDoor, {
-    hinge: "start",
-    side: "right",
+    opensInto: "east",
+    hingeAt: "south",
   }),
   door("door-bathroom", hallEast, centredOn(hallEast, yMid(bathroom), intDoor.width), internalDoor, intDoor, {
-    hinge: "end",
-    side: "right",
+    opensInto: "east",
+    hingeAt: "north",
   }),
 
   window("window-living", ext.south, centredOn(ext.south, xMid(living), windowW), sash, win),

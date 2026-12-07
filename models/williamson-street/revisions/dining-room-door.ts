@@ -30,17 +30,14 @@ export default revise(base, [
   remove("door-living"),
   addTo("storey-ground", {
     openings: [
-      // The wall runs plan east, so "right" is the dining room (plan south) and "end" the cross-wall jamb.
+      // Opens into the dining room (plan south), hinged on the cross-wall jamb.
       door(
         "door-dining",
         dining,
         sub(sub(wallLen, fromCrossWall), width),
         internalDoor,
         { width, height },
-        {
-          hinge: "end",
-          side: "right",
-        },
+        { opensInto: "south", hingeAt: "east" },
       ),
     ],
   }),

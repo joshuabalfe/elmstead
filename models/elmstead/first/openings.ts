@@ -52,7 +52,7 @@ const kitchenDoorOffset = sub(sub(mm(wallLength(kitchenRear)), kitchenDoorWidth)
 const diningDoorwayOffset = sub(sub(mm(wallLength(diningLeft)), internal.width), mm(50));
 
 export const openings: Opening[] = [
-  // Front wall runs plan north→south; "left" is inside. The kitchen window is 1.21 × 2.1 m, centred
+  // The kitchen window is 1.21 × 2.1 m, centred
   // over the front door and close to the front-left corner. Its 450 mm sill is the owner's. A
   // square reveal keeps the frame and its cut inside the wall this close to the corner.
   window("window-kitchen-front-first", frontLeft, kitchenWindowOffset, crossWindow, {
@@ -72,19 +72,22 @@ export const openings: Opening[] = [
   // internal doors; the bedroom door opens into its room and the ensuite door opens from the
   // bedroom.
   doorway("door-dining-first", diningLeft, diningDoorwayOffset, internal),
-  door("door-bedroom-first", bedroomLeft, bedroomDoorOffset, internalDoor, internal, { hinge: "start", side: "right" }),
-  door("door-ensuite-first", ensuiteRight, mm(350), internalDoor, internal, { hinge: "start", side: "left" }),
-  // Kitchen door sits 50 mm off the party wall; "left" is the kitchen.
+  door("door-bedroom-first", bedroomLeft, bedroomDoorOffset, internalDoor, internal, {
+    opensInto: "south",
+    hingeAt: "west",
+  }),
+  door("door-ensuite-first", ensuiteRight, mm(350), internalDoor, internal, { opensInto: "north", hingeAt: "west" }),
+  // Kitchen door sits 50 mm off the party wall, opening into the kitchen.
   door(
     "door-kitchen-first",
     kitchenRear,
     kitchenDoorOffset,
     internalDoor,
     { width: kitchenDoorWidth, height: doorH },
-    { hinge: "end", side: "left" },
+    { opensInto: "west", hingeAt: "north" },
   ),
 
-  // Rear wall runs plan south→north. The rear bedroom window is 1.1 × 1.95 m with a 500 mm sill
+  // The rear bedroom window is 1.1 × 1.95 m with a 500 mm sill
   // (owner), a cross-bar frame like the other windows, and its left jamb tight against the
   // ensuite's right wall. A square reveal lets the opening run into the corner.
   window("window-bedroom-first", rear, bedroomWindowOffset, crossBarWindow, {
