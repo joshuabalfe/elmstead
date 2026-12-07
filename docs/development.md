@@ -107,19 +107,13 @@ reaches it.
 ## Tests
 
 Each test file in `tests/` is named for what it covers, and most open with a comment that says
-what that is. Read those rather than a list here, which would drift, and give a new test file such
-a comment. `GROUPS` in `vitest.config.ts` says
-which group runs each file: a file no group names is a `unit` test, and the `browser-*`,
-`subprocess-cli` and `ifc-validation` groups are the heavy ones (see
+what that is. Read those rather than a list here, which would drift. Some files have no such
+comment yet: give one to each new test file, and to an old one when you change it. `GROUPS` in
+`vitest.config.ts` says which group runs each file: a file no group names is a `unit` test, and
+the groups it names are the heavy ones (see
 [Running the tests that a change can affect](#running-the-tests-that-a-change-can-affect)).
 Fixtures, small models that each carry the cases one set of tests needs, are in `tests/fixtures/`,
 and the helpers the test files share are in `tests/support/`.
-
-Three `ifc-validation` files have no header yet: `tests/ifc.test.ts` (byte-identical IFC, GlobalId
-stability, door and window types, window partitioning, round-trip volumes, validator pass and fail
-cases), `tests/snapshot.test.ts` (a viewer failure is an ERROR and the server closes; switching
-snapshot cameras in one page matches fresh loads pixel for pixel) and `tests/toolchain.test.ts`
-(web-ifc and uv/IfcOpenShell are available).
 
 The `browser-*` groups' files share Chromium, the viewer's server and the pixel helpers through
 `tests/support/viewer-page.ts` (call `useViewer()` at the top of the file). Their tests run one
