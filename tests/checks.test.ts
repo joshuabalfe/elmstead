@@ -1,3 +1,7 @@
+/**
+ * Schema-issue attribution, component checks plus id, zero-length wall, opening host/fit/overlap
+ * and outline rules.
+ */
 import { describe, expect, it } from "vitest";
 import cottage from "../models/examples/example-cottage/index.js";
 import { z } from "zod";

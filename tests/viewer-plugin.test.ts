@@ -1,3 +1,6 @@
+/**
+ * The dev and preview routes: model list, IFCs, WASM, 404s and request confinement.
+ */
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { tmpdir } from "node:os";

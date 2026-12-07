@@ -1,3 +1,7 @@
+/**
+ * Frames and glazing bars: pane ratios, no overlaps, frame inside the window's size, fit checks,
+ * IFC volumes, plan symbol.
+ */
 import { describe, expect, it } from "vitest";
 import cottage from "../models/examples/example-cottage/index.js";
 import { checkComponents } from "../src/backend/checks/components.js";

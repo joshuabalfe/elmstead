@@ -1,3 +1,6 @@
+/**
+ * Atomic writes leave the previous file and no temp file after a failure.
+ */
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

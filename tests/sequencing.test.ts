@@ -1,3 +1,6 @@
+/**
+ * The serial task queue and the frame hold the session and the view changes share.
+ */
 import { describe, expect, it } from "vitest";
 import { createFrameHold, createTaskQueue } from "../src/frontend/lib/sequencing.js";
 

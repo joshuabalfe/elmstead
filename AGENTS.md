@@ -15,15 +15,15 @@ and follow it. When the user names a skill (for example `/openspec-propose`), us
 Skills for working on a model and its output (the OpenSpec skills are under
 [Changes](#changes-openspec)):
 
-| Skill                               | Use it to                                                                                     |
-| ----------------------------------- | --------------------------------------------------------------------------------------------- |
-| `start-a-new-building-model`        | start a model of a building that has none: what to ask, from material or from memory          |
-| `edit-an-existing-building-model`   | change the base model, the building as it is: the check, build, render loop and its traps     |
-| `record-model-constraints`          | record a measurement the user gave, or handle a failing constraint                            |
-| `propose-a-model-revision`          | write, build and review a proposed alternative (a revision), leaving the base model untouched |
-| `add-support-for-new-element-types` | add an element type or geometry variant, correct in the IFC, plan and viewer                  |
-| `diagnose-a-failing-check`          | decide whether a failure is the model, a constraint, the pipeline or the environment          |
-| `inspect-the-rendered-output`       | look at the plan, 3D and Diff pictures and any viewer URL state                               |
+| Skill                                                                                            | Use it to                                                                                     |
+| ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
+| [`start-a-new-building-model`](.agents/skills/start-a-new-building-model/SKILL.md)               | start a model of a building that has none: what to ask, from material or from memory          |
+| [`edit-an-existing-building-model`](.agents/skills/edit-an-existing-building-model/SKILL.md)     | change the base model, the building as it is: the check, build, render loop and its traps     |
+| [`record-model-constraints`](.agents/skills/record-model-constraints/SKILL.md)                   | record a measurement the user gave, or handle a failing constraint                            |
+| [`propose-a-model-revision`](.agents/skills/propose-a-model-revision/SKILL.md)                   | write, build and review a proposed alternative (a revision), leaving the base model untouched |
+| [`add-support-for-new-element-types`](.agents/skills/add-support-for-new-element-types/SKILL.md) | add an element type or geometry variant, correct in the IFC, plan and viewer                  |
+| [`diagnose-a-failing-check`](.agents/skills/diagnose-a-failing-check/SKILL.md)                   | decide whether a failure is the model, a constraint, the pipeline or the environment          |
+| [`inspect-the-rendered-output`](.agents/skills/inspect-the-rendered-output/SKILL.md)             | look at the plan, 3D and Diff pictures and any viewer URL state                               |
 
 ## Commands
 

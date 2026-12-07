@@ -1,3 +1,6 @@
+/**
+ * Door frames; doorways: no component/swing, plan gap without leaf/swing, opening-only IFC.
+ */
 import { describe, expect, it } from "vitest";
 import cottage from "../models/examples/example-cottage/index.js";
 import { checkComponents } from "../src/backend/checks/components.js";
