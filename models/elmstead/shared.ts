@@ -148,23 +148,27 @@ export const firstFloor = { elevation: add(groundFloor.ceilingHeight, firstFloor
 export const atticFloorStructure = mm(200);
 /**
  * Attic roof. Elmstead is an end terrace under a dual-pitch gable roof: the party wall and the
- * exposed end wall are gable ends, rising from the floor to a ridge over the core's mid-span that
- * runs parallel to the street; the rear and extension are open at floor level. The ridge (~3.2 m)
- * is the owner's estimate; the ridge position is still provisional — revisit it when the roof is
- * measured.
+ * exposed end wall are gable ends, rising from the eaves to a ridge over the core's mid-span that
+ * runs parallel to the street; the rear and extension are open down to the eaves. The roof bears on
+ * wall plates about 200 mm above the attic floor (owner), so the underside is at that height on each
+ * eaves line. The ridge's underside is 3.7 m above the attic floor (owner, measured); heights cannot
+ * be constraints yet, so it is recorded here. The ridge's plan position is still provisional —
+ * revisit it when the roof is measured.
  */
-export const atticRidgeHeight = m(3.2); // owner's estimate
+export const atticEavesHeight = mm(200); // the wall plates (owner: about 200 mm above the attic floor)
+export const atticRidgeHeight = m(3.7); // the ridge's underside above the attic floor (owner, measured)
+export const atticRoofRise = sub(atticRidgeHeight, atticEavesHeight); // eaves to ridge, on the underside
 export const atticRidgeX = mm(4512); // ridge over the core's front-to-back mid-span (provisional)
 /**
  * The roof's two slopes, derived so each plane's underside runs exactly along the gable top edges:
- * from the floor at the front (x = 0) and the rear (x = coreW) up to the ridge. The ridge is a
+ * from the eaves at the front (x = 0) and the rear (x = coreW) up to the ridge. The ridge is a
  * millimetre off mid-span (4512 of 9025), so the rear run is 4513 and each slope keeps its own pitch;
  * sharing one would miss the ridge by about 0.7 mm, inside the roof check's tolerance.
  */
 const pitchOf = (rise: Mm, run: Mm): Deg => deg((Math.atan(rise / run) * 180) / Math.PI);
 export const atticRoofPitch = {
-  front: pitchOf(atticRidgeHeight, atticRidgeX),
-  rear: pitchOf(atticRidgeHeight, sub(coreW, atticRidgeX)),
+  front: pitchOf(atticRoofRise, atticRidgeX),
+  rear: pitchOf(atticRoofRise, sub(coreW, atticRidgeX)),
 };
 /** Provisional roof build-up, square to the slope: rafters, sarking and slate. Awaits the owner's measurement. */
 export const atticRoofThickness = mm(200);

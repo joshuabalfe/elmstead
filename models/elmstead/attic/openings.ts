@@ -41,7 +41,7 @@ const onSlope = (plan: number, pitch: number) => plan / Math.cos((pitch * Math.P
 
 // The shower room runs from the front knee wall to the landing's front wall, wholly under the front
 // slope. Its window is centred across the room and front to back (owner: fairly central, about eye
-// line), where the roof's underside is about 1.8 m above the floor.
+// line), where the roof's underside is about 2 m above the floor.
 const showerCentreY = (showerRightFaceY + partyIn) / 2;
 const showerCentreX = (kneeFrontX + kneeT + landingFrontX) / 2;
 export const showerRoofWindow = roofWindow(

@@ -38,7 +38,7 @@ export const rooms: Room[] = [
   {
     id: "room-eaves-rear-attic",
     name: "Rear eaves",
-    // The roof meets the floor at the core's rear edge; there is no rear wall in the attic.
+    // The roof comes down to the wall plate at the core's rear edge; there is no rear wall in the attic.
     outline: [pt(kneeRearX, endIn), pt(coreW, endIn), pt(coreW, wellRightFaceY), pt(kneeRearX, wellRightFaceY)],
   },
   {

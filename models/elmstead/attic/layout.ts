@@ -14,7 +14,7 @@
  * along the slope stand at the lower of the ceiling and the roof underside at their face.
  */
 import { add, divRound, mm, pt, scale, sub, wall, type Mm, type Wall } from "../../../src/backend/model/index.js";
-import { atticFloor, atticRidgeHeight, atticRidgeX, coreW, partT, studT } from "../shared.js";
+import { atticEavesHeight, atticFloor, atticRidgeX, atticRoofRise, coreW, partT, studT } from "../shared.js";
 import { bayFrontLeftY, bayFrontRightY, partyIn, endIn, stairArrivalX, stairRightY } from "../first/walls.js";
 import { spineY } from "../ground/walls.js";
 
@@ -22,13 +22,17 @@ const ceiling = atticFloor.ceilingHeight;
 
 /** The roof's underside at a plan x, above the attic floor: up from each eaves to the ridge. */
 export const undersideAt = (x: number): number =>
-  x <= atticRidgeX ? (x * atticRidgeHeight) / atticRidgeX : ((coreW - x) * atticRidgeHeight) / (coreW - atticRidgeX);
+  atticEavesHeight +
+  (x <= atticRidgeX ? (x * atticRoofRise) / atticRidgeX : ((coreW - x) * atticRoofRise) / (coreW - atticRidgeX));
+/** The plan distance from either eaves at which the underside is at `height` above the attic floor. */
+export const fromEavesAt = (height: number, rear = false): number =>
+  ((height - atticEavesHeight) * (rear ? coreW - atticRidgeX : atticRidgeX)) / atticRoofRise;
 /** The room height at a plan x: the ceiling, or the roof underside where that is lower. */
 const headAt = (x: number): Mm => mm(Math.floor(Math.min(ceiling, undersideAt(x))));
 
 // Where the underside meets the ceiling on each slope.
-const ceilingFrontX = (ceiling * atticRidgeX) / atticRidgeHeight;
-const ceilingRearX = coreW - (ceiling * (coreW - atticRidgeX)) / atticRidgeHeight;
+const ceilingFrontX = fromEavesAt(ceiling);
+const ceilingRearX = coreW - fromEavesAt(ceiling, true);
 
 /**
  * A profile for a wall running towards the rear (+x) from x0 to x1: the room height at each end
@@ -52,8 +56,8 @@ function acrossSlope(x0: number, x1: number, flat?: { to: number; dropTo: number
 // (owner: about 900 mm in both large rooms). The dormers' front walls stand on the same lines, so
 // each knee wall runs straight along its slope, the rear one as far as the stair well.
 export const kneeHeight = mm(900);
-export const kneeFrontX = mm(Math.round((kneeHeight * atticRidgeX) / atticRidgeHeight));
-export const kneeRearX = sub(coreW, mm(Math.round((kneeHeight * (coreW - atticRidgeX)) / atticRidgeHeight)));
+export const kneeFrontX = mm(Math.round(fromEavesAt(kneeHeight)));
+export const kneeRearX = sub(coreW, mm(Math.round(fromEavesAt(kneeHeight, true))));
 export const kneeT = studT;
 const kneeFrontIn = add(kneeFrontX, kneeT);
 
