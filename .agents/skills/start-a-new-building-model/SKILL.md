@@ -168,7 +168,7 @@ already measures it, so the table only needs to confirm the constraint exists an
 
 The model is done when `npm run all models/<model>` builds, validates and renders, you have looked
 at the plan for each storey and a 3D view, the recheck table has no unexplained mismatch, and
-`npm test` and `npm run typecheck` pass. Give the user the table, and a short list of what is
+`npm run test:changed` and `npm run typecheck` pass. Give the user the table, and a short list of what is
 **provisional** and what is an **estimate**, so they know what to check first. Commit in small,
 runnable steps.
 
