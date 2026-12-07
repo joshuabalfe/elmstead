@@ -24,6 +24,9 @@ export const C = {
   railing: "#4a515a",
   // Beams and truss members. Clear of wall, room and paper so the comparison skips them.
   structure: "#61402a",
+  // Gutters and downpipes, the same colour as STYLES.drainage. Clear of wall, room and paper so the
+  // comparison skips them.
+  drainage: "#26808c",
   // Furnishing outlines, the same colours as STYLES.furniture and STYLES.sanitary. Clear of wall, room
   // and paper so the comparison skips them.
   furniture: "#c29e6b",

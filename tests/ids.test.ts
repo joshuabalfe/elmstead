@@ -65,6 +65,8 @@ describe("idNodes places", () => {
       "door",
       "door component",
       "dormer",
+      "downpipe",
+      "gutter",
       "railing",
       "roof",
       "room",

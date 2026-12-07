@@ -14,6 +14,7 @@ IfcProject  project.id
       └─ IfcBuildingStorey  storey.id        (Elevation = storey.elevation)
          ├─ IfcWall … IfcSlab … IfcDoor … IfcWindow   contained in the storey
          ├─ IfcBeam … IfcRailing … IfcFurniture … IfcSanitaryTerminal   contained in the storey
+         ├─ IfcPipeSegment (GUTTER, RIGIDSEGMENT)   gutters and downpipes, contained in the storey
          ├─ IfcElementAssembly (TRUSS)  truss.id  contained in the storey
          │  └─ IfcMember (RAFTER, RAFTER, COLLAR)   aggregated under the truss
          ├─ IfcStair  stair.id               contained in the storey it climbs from
@@ -35,6 +36,8 @@ Units: millimetres for length, m² for area, m³ for volume and radians for plan
 | Slab                         | `IfcSlab` (`FLOOR`)                                                                                                                                 | outline extruded up to `elevationOffset`, `thickness` deep                                                                                                                                                                                                                                                                                                                                                |
 | Beam                         | `IfcBeam` (`BEAM`)                                                                                                                                  | the top-face prism from `src/shared/geometry/beam.ts`: a parallelogram profile in the vertical plane of the run, extruded horizontally across the `width` and centred on the plan line. Local X runs along the plan run, local Y is up and local Z is across, so the depth is square to the top face                                                                                                      |
 | Truss                        | `IfcElementAssembly` (`TRUSS`, `AssemblyPlace` `SITE`), contained in the storey                                                                     | none. A container only, aggregating its two `IfcMember` (`RAFTER`) top chords and one `IfcMember` (`COLLAR`) by `IfcRelAggregates`. Every member carries the truss's `Tag` and a derived GlobalId and `Name` (`<id> start chord`, `<id> end chord`, `<id> collar`), so the viewer and the diff see one element                                                                                            |
+| Gutter                       | `IfcPipeSegment` (`GUTTER`), contained in the storey                                                                                                | the U section from `src/shared/geometry/gutter.ts`, extruded along the run: local Z is the run's 3D direction (falling towards `end`), X is horizontal across it, Y is up within the run's vertical plane. The ends are square to the run, not plumb; the volume is unaffected. `drainage` colour. `outletId` writes nothing                                                                              |
+| Downpipe                     | `IfcPipeSegment` (`RIGIDSEGMENT`), contained in the storey it is authored on, even where it reaches other storeys                                   | an `IfcCircleHollowProfileDef` (outside radius, wall thickness) extruded up from `bottom`; `drainage` colour. `outletId` writes nothing                                                                                                                                                                                                                                                                   |
 | Truss member                 | `IfcMember` (`RAFTER` or `COLLAR`), aggregated under its truss                                                                                      | a beam-like prism from `src/shared/geometry/beam.ts`. The chords run from a foot's `baseTop` to the apex's `apexTop`; the collar is horizontal with its top face at `collarTop` and spans between the chord top lines. The members may overlap at their joints; the round-trip sums their volumes                                                                                                         |
 | Stair                        | `IfcStair`, `PredefinedType` from its flights' turn, or its winder's                                                                                | none. A container only, so its geometry is counted once, through its flights, winders and landings, which are aggregated under it by one `IfcRelAggregates`                                                                                                                                                                                                                                               |
 | Stair flight                 | `IfcStairFlight` (`STRAIGHT`), aggregated under its stair                                                                                           | the stepped side profile with a flat tapered soffit (a hollow waist, not a solid block) extruded across the flight's `width`. Local X runs along the flight and local Y is up, so the extrusion goes across. `NumberOfRisers`, `NumberOfTreads` (risers − 1), `RiserHeight` and `TreadLength` are the derived values                                                                                      |
@@ -54,7 +57,7 @@ Units: millimetres for length, m² for area, m³ for volume and radians for plan
   `TRIPLE_PANEL_HORIZONTAL`. Any other grid, such as 3 × 2, is `USERDEFINED` with
   `UserDefinedPartitioningType` `"3x2 grid"`. IFC4 has no `MULTIPLE_PANEL` value.
 - Walls, slabs, doors, glazing, frames and glazing bars, stair flights, winders and landings, railings,
-  beams, truss members, furnishings and roof planes carry `IfcStyledItem` surface colours (see [Colours](#colours)). They are only so the elements can
+  beams, truss members, gutters, downpipes, furnishings and roof planes carry `IfcStyledItem` surface colours (see [Colours](#colours)). They are only so the elements can
   be told apart in any viewer; they have no building meaning.
 - A stair's `PredefinedType` comes from the turning angle between its flights: one flight is
   `STRAIGHT_RUN_STAIR`, two flights at 0°, 90° or 180° are `TWO_STRAIGHT_RUN_STAIR`,
@@ -127,7 +130,7 @@ Roof windows carry no property set.
 ## Colours
 
 The surface colours are the `STYLES` table in `src/shared/ifc/styles.ts`: `wall`, `slab`, `ground`, `door`, `doorPanel`,
-`glazing`, `frame`, `sill`, `stair`, `railing`, `furniture`, `sanitary`, `roof` and `structure`. They are presentation only, but the viewer depends on them:
+`glazing`, `frame`, `sill`, `stair`, `railing`, `furniture`, `sanitary`, `roof`, `structure` and `drainage`. They are presentation only, but the viewer depends on them:
 
 - `styleOfColour` in `src/frontend/scene/style-of.ts` matches each material's colour to the nearest `STYLES`
   entry, within a distance of 0.02 in three.js's linear working space, and `patchMaterial` in
@@ -136,9 +139,8 @@ The surface colours are the `STYLES` table in `src/shared/ifc/styles.ts`: `wall`
 - So **a new entry must be well clear of every existing one**, above all `wall`, `slab` and
   `ground`. A colour too close to `wall` has its upward faces painted charcoal; too close to `slab`
   and they vanish. An element the viewer should leave alone needs a colour no entry is near.
-- `tests/ifc.test.ts` checks the `ground`, `furniture`, `sanitary` and `roof` distances in linear RGB, and
-  `tests/sill-ifc.test.ts` the `sill`;
-  `tests/structural.test.ts` checks `structure`. The others are not tested. When adding an entry,
+- `tests/ifc.test.ts` checks the `ground`, `furniture`, `sanitary` and `roof` distances in linear RGB,
+  `tests/sill-ifc.test.ts` the `sill`, `tests/structural.test.ts` `structure` and `tests/rainwater.test.ts` `drainage`. The others are not tested. When adding an entry,
   compute it against each existing one and check the element in the viewer in plan style and with
   `?style=ifc`.
 - The plan has its own colour table ([Rendering](rendering.md#colours)). The two tables are
@@ -198,6 +200,12 @@ the model:
 - **Beam:** 3D top-face length × `width` × `depth`, not the plan length.
 - **Truss:** the sum of its two chords' 3D length × `width` × `depth` and its collar's length between
   the chord top lines × `width` × `depth`; all three meshes share the truss's `Tag`.
+- **Gutter:** the U section's area (`width × depth − (width − 2 × thickness) × (depth − thickness)`) ×
+  its 3D run length, not the plan length.
+- **Downpipe:** web-ifc meshes the hollow circle as a regular polygon (11 sides for a 68 mm pipe), so the
+  analytic `π(R² − r²) × length` is too large. The check reads the side count from the mesh (8
+  triangles a side: two walls and two caps), expects the analytic volume times that polygon's area
+  ratio, and fails a mesh that is not a whole number of sides.
 
 The tolerance is 0.1% relative. A mismatch is an ERROR against the element id.
 

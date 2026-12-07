@@ -10,8 +10,10 @@ import {
   type DoorComponent,
   type Dormer,
   type DormerRoof,
+  type Downpipe,
   type Furnishing,
   type FurnishingKind,
+  type Gutter,
   type Point,
   type Polygon,
   type Railing,
@@ -211,8 +213,11 @@ export function door(
   };
 }
 
-/** A doorway: a wall opening with no door leaf, frame or swing. */
-export function doorway(id: string, w: Wall, offsetAlongWall: Mm, size: OpeningSize): Door {
+/**
+ * A doorway: a wall opening with no door leaf, frame or swing. It starts at the floor unless the size
+ * gives a `sillHeight`, so a hole through a parapet is a doorway with a raised sill.
+ */
+export function doorway(id: string, w: Wall, offsetAlongWall: Mm, size: OpeningSize & { sillHeight?: Mm }): Door {
   return {
     kind: "door",
     id,
@@ -220,7 +225,7 @@ export function doorway(id: string, w: Wall, offsetAlongWall: Mm, size: OpeningS
     offsetAlongWall,
     width: size.width,
     height: size.height,
-    sillHeight: mm(0),
+    sillHeight: size.sillHeight ?? mm(0),
     doorway: true,
   };
 }
@@ -367,6 +372,46 @@ export const truss = (id: string, start: Point, end: Point, apex: Point, opts: T
   collarTop: opts.collarTop,
   width: opts.width,
   depth: opts.depth,
+});
+
+export type GutterOpts = Pick<Gutter, "startBase" | "endBase" | "width" | "depth" | "thickness"> &
+  Pick<Gutter, "name" | "outletId">;
+
+/**
+ * An open gutter from `start` to `end` in plan, draining to `end`. `startBase` and `endBase` are its
+ * outside underside's heights above the floor, so the difference is the fall. `outletId` names the
+ * doorway it drains through. Computes no geometry (see src/shared/geometry/gutter.ts).
+ */
+export const gutter = (id: string, start: Point, end: Point, opts: GutterOpts): Gutter => ({
+  id,
+  ...(opts.name === undefined ? {} : { name: opts.name }),
+  start,
+  end,
+  startBase: opts.startBase,
+  endBase: opts.endBase,
+  width: opts.width,
+  depth: opts.depth,
+  thickness: opts.thickness,
+  ...(opts.outletId === undefined ? {} : { outletId: opts.outletId }),
+});
+
+export type DownpipeOpts = Pick<Downpipe, "top" | "bottom" | "diameter" | "thickness"> &
+  Pick<Downpipe, "name" | "outletId">;
+
+/**
+ * A vertical round downpipe at `at`, from `bottom` up to `top` above this storey's floor (either may
+ * lie beyond the storey). `outletId` names the doorway it collects from. Computes no geometry (see
+ * src/shared/geometry/downpipe.ts).
+ */
+export const downpipe = (id: string, at: Point, opts: DownpipeOpts): Downpipe => ({
+  id,
+  ...(opts.name === undefined ? {} : { name: opts.name }),
+  at,
+  top: opts.top,
+  bottom: opts.bottom,
+  diameter: opts.diameter,
+  thickness: opts.thickness,
+  ...(opts.outletId === undefined ? {} : { outletId: opts.outletId }),
 });
 
 export type FurnishingOpts = Partial<
