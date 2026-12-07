@@ -2,7 +2,7 @@
  * Attic external walls. Elmstead is an end terrace under a dual-pitch gable roof, so the party wall
  * and the exposed end wall are gable ends, rising from the eaves to a ridge over the core's
  * mid-span that runs parallel to the street. The front wall is a 700 mm parapet at the front edge;
- * the rear and the extension are open below the eaves (the roof runs down to the wall plate there). The
+ * the rear and the extension are open above a short wall that carries the rear wall plate. The
  * extension's roof is a later pass.
  *
  * Heights and the ridge position are provisional (see ../shared.ts). The internal layout, traced
@@ -18,6 +18,7 @@ import {
   coreD,
   coreW,
   externalRuns,
+  externalWall,
   frontT,
 } from "../shared.js";
 import { frontDormerBack } from "./dormers.js";
@@ -80,7 +81,7 @@ export const end = wall("wall-end-attic", externalRuns.end.start, externalRuns.e
 });
 
 // The front wall stands 700 mm high (owner) at the front edge, running the full width of the
-// building. The rear and extension have no wall: the roof runs down to the wall plate there.
+// building. The rear and extension have no full wall: the roof runs down to the wall plate there.
 export const front = wall("wall-front-attic", pt(mm(0), coreD), pt(mm(0), mm(0)), {
   thickness: frontT,
   height: parapetHeight,
@@ -100,12 +101,18 @@ export const returnParty = wall("wall-return-party-attic", pt(returnLength, core
   justification: "left",
 });
 
+// The short wall the rear wall plate sits on (owner): the rear wall carried up through the attic
+// floor to the plate's height, as thick as the rear wall below. The rear slope's underside meets its
+// outer top edge, and the truss's rear foot bears on it. The plate itself is not modelled.
+export const rearPlateWall = externalWall("wall-rear-attic", externalRuns.rear, atticRearEaves.height);
+
 export const walls = [
   party,
   end,
   front,
   returnEnd,
   returnParty,
+  rearPlateWall,
   kneeFrontRight,
   kneeFrontLeft,
   kneeRearRight,

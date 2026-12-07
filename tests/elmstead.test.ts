@@ -150,7 +150,11 @@ describe("Elmstead's floor structure", () => {
     }
     expect(wall("wall-front-attic").height).toBe(mm(700)); // owner's front parapet
     expect(wallLength(wall("wall-front-attic"))).toBe(mm(8425)); // full width
-    expect(attic.walls.some((w) => w.id === "wall-rear-attic")).toBe(false); // rear open below the eaves
+    // The rear is open above a short wall that carries the wall plate (owner), as thick as the rear
+    // wall below and at the plate's height.
+    const rearPlate = wall("wall-rear-attic");
+    expect(rearPlate.height).toBe(mm(200));
+    expect(rearPlate.thickness).toBe(mm(350));
     expect(attic.slabs).toHaveLength(1);
     const slab = attic.slabs[0]!.outline;
     const xs = slab.map((p) => p.x);

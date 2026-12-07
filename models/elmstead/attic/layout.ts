@@ -22,6 +22,7 @@ import {
   atticSlopes,
   coreW,
   partT,
+  rearT,
   studT,
 } from "../shared.js";
 import { bayFrontLeftY, bayFrontRightY, partyIn, endIn, stairArrivalX, stairRightY } from "../first/walls.js";
@@ -72,6 +73,8 @@ export const kneeHeight = mm(900);
 export const kneeFrontX = mm(Math.round(slopeXAt(kneeHeight, "front")));
 export const kneeRearX = mm(Math.round(slopeXAt(kneeHeight, "rear")));
 export const kneeT = studT;
+// The inner face of the short wall along the rear that carries the wall plate (./walls.ts).
+export const rearPlateIn = sub(coreW, rearT);
 const kneeFrontIn = add(kneeFrontX, kneeT);
 
 // The front dormer is centred over the first-floor bay and the rear dormer is in line with it
@@ -232,9 +235,9 @@ export const showerRear = wall(
     justification: "left",
   },
 );
-// Runs on past the rear knee wall to the eaves, closing the well off from the eaves space.
-export const wellRight = wall("wall-well-right-attic", pt(roomsWallX, wellRightY), pt(coreW, wellRightY), {
+// Runs on past the rear knee wall to the rear plate wall, closing the well off from the eaves space.
+export const wellRight = wall("wall-well-right-attic", pt(roomsWallX, wellRightY), pt(rearPlateIn, wellRightY), {
   thickness: partT,
-  profile: acrossSlope(roomsWallX, coreW),
+  profile: acrossSlope(roomsWallX, rearPlateIn),
   justification: "right",
 });
