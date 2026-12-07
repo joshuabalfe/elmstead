@@ -13,9 +13,9 @@
  * The section is provisional (not measured); it is narrower than the wall the front chord is
  * buried in.
  */
-import { add, mm, pt, sub, truss } from "../../../src/backend/model/index.js";
-import { atticEavesHeight, atticFloor, atticRidgeHeight, atticRidgeX, atticRoofPitch, coreW } from "../shared.js";
-import { frontDormerCentreY, fromEavesAt } from "./layout.js";
+import { add, mm, pt, truss } from "../../../src/backend/model/index.js";
+import { atticFloor, atticRearEaves, atticRidgeHeight, atticRidgeX, atticRoofPitch } from "../shared.js";
+import { frontDormerCentreY, slopeXAt } from "./layout.js";
 
 const width = mm(150); // provisional
 const depth = mm(200); // provisional
@@ -23,9 +23,9 @@ const depth = mm(200); // provisional
 // The foot's bottom corner on the wall plate: the top face is the depth, measured plumb on the
 // slope, above it. Each foot is where its slope's underside is at that height.
 const rad = (degrees: number): number => (degrees * Math.PI) / 180;
-const baseTop = mm(atticEavesHeight + Math.round(depth / Math.cos(rad(atticRoofPitch.rear))));
-const frontFootX = mm(Math.round(fromEavesAt(baseTop)));
-const rearFootX = sub(coreW, mm(Math.round(fromEavesAt(baseTop, true))));
+const baseTop = mm(atticRearEaves.height + Math.round(depth / Math.cos(rad(atticRoofPitch.rear))));
+const frontFootX = mm(Math.round(slopeXAt(baseTop, "front")));
+const rearFootX = mm(Math.round(slopeXAt(baseTop, "rear")));
 
 export const trusses = [
   truss(

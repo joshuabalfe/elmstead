@@ -10,7 +10,8 @@
  */
 import { mm, pt, sub, wall } from "../../../src/backend/model/index.js";
 import {
-  atticEavesHeight,
+  atticFrontEaves,
+  atticRearEaves,
   atticRidgeHeight,
   atticRidgeX,
   atticRoofPitch,
@@ -36,16 +37,17 @@ import {
 } from "./layout.js";
 
 const ridge = atticRidgeHeight;
-const eaves = atticEavesHeight;
+const eaves = atticRearEaves.height;
 const parapetHeight = mm(700); // owner
 
 // At the front, each gable returns the parapet back towards the roof (owner's photo): it holds the
 // parapet's height, flat, until the roof's underside rises to meet it, then follows the underside up
 // to the ridge. Above the roof the return shows as a flat-topped end to the parapet.
 const frontTan = Math.tan((atticRoofPitch.front * Math.PI) / 180);
-// Where the underside, eaves + x·tan p, reaches the parapet's height, rounded down to the millimetre:
-// the gable's top edge then stays on or just above the underside (under 1 mm), never below it.
-const returnX = Math.floor((parapetHeight - eaves) / frontTan);
+// Where the underside, rising from the front eaves at the parapet's inner face, reaches the parapet's
+// height, rounded down to the millimetre: the gable's top edge then stays on or just above the
+// underside (under 1 mm), never below it.
+const returnX = Math.floor(atticFrontEaves.x + (parapetHeight - atticFrontEaves.height) / frontTan);
 const frontReturn = [
   { x: mm(0), up: parapetHeight },
   { x: mm(returnX), up: parapetHeight },
@@ -53,8 +55,8 @@ const frontReturn = [
 
 const returnLength = frontReturn[1]!.x;
 
-// Top edges in (along, up), running right down to the rear eaves, at the wall plate's height. The gables span the
-// core. The return stands up through the roof slab.
+// Top edges in (along, up), running right down to the rear eaves, at the wall plate's height. The
+// gables span the core. The return stands up through the roof slab.
 const partyProfile = [
   { along: mm(0), up: eaves },
   { along: sub(coreW, atticRidgeX), up: ridge },

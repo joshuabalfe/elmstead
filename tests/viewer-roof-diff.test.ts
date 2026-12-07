@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { mm, roofWindow } from "../src/backend/model/index.js";
 import type { BuildingModel } from "../src/shared/schema/schema.js";
 import { elmsteadPair, elmsteadWithoutDormers, Q, ROOF_NOTCH, ROOFED, selected } from "./support/roof-page.js";
-import { canvasPixels, near, page, publish, samePixels, useViewer, viewOf } from "./support/viewer-page.js";
+import { canvasPixels, page, publish, samePixels, useViewer, viewOf } from "./support/viewer-page.js";
 
 useViewer();
 
@@ -56,8 +56,15 @@ describe("roofs in Diff mode", () => {
     await page.waitForFunction((n: number) => (window.__elmsteadViewChanges ?? 0) > n, before, { timeout: 60_000 });
     expect(await selected()).toBe(ROOF_NOTCH);
     // Framed on the planes, the changed colour fills much of the view (not an empty box at the origin).
+    // The changed colour is (250, 225, 125) at full light; a lit face is a darker shade of it, by how
+    // far its pitch turns it from the light, so match the colour's proportions, not its brightness.
     const shown = await canvasPixels();
-    expect(near(shown, [250, 225, 125], 40)).toBeGreaterThan(shown.width * shown.height * 0.01);
+    let changed = 0;
+    for (let i = 0; i < shown.data.length; i += 4) {
+      const [r, g, b] = [shown.data[i]!, shown.data[i + 1]!, shown.data[i + 2]!];
+      if (g > 80 && Math.abs(r / g - 250 / 225) < 0.06 && Math.abs(b / g - 125 / 225) < 0.06) changed++;
+    }
+    expect(changed).toBeGreaterThan(shown.width * shown.height * 0.01);
   }, 180_000);
 
   it("draws a plane a changed roof lost as a ghost", async () => {

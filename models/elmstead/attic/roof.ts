@@ -14,7 +14,8 @@
  */
 import { add, mm, pt, roof, roofPlane, sub } from "../../../src/backend/model/index.js";
 import {
-  atticEavesHeight,
+  atticFrontEaves,
+  atticRearEaves,
   atticRidgeX,
   atticRoofPitch,
   atticRoofThickness,
@@ -34,10 +35,9 @@ export const front = roofPlane(
   // parapet returns, which rise inside the slab (coplanar faces would z-fight).
   [pt(frontT, verge), pt(atticRidgeX, verge), pt(atticRidgeX, sub(coreD, verge)), pt(frontT, sub(coreD, verge))],
   {
-    // Along the front edge, so the slope rises to its left: inwards, towards the ridge. The outline
-    // starts behind the parapet, a parapet's thickness uphill of this line.
-    eaves: { start: pt(mm(0), coreD), end: pt(mm(0), mm(0)) },
-    eavesHeight: atticEavesHeight,
+    // Along the parapet's inner face, so the slope rises to its left: inwards, towards the ridge.
+    eaves: { start: pt(atticFrontEaves.x, coreD), end: pt(atticFrontEaves.x, mm(0)) },
+    eavesHeight: atticFrontEaves.height,
     pitch: atticRoofPitch.front,
     thickness: atticRoofThickness,
   },
@@ -58,8 +58,8 @@ export const rear = roofPlane(
     pt(atticRidgeX, sub(coreD, verge)),
   ],
   {
-    eaves: { start: pt(coreW, mm(0)), end: pt(coreW, coreD) },
-    eavesHeight: atticEavesHeight,
+    eaves: { start: pt(atticRearEaves.x, mm(0)), end: pt(atticRearEaves.x, coreD) },
+    eavesHeight: atticRearEaves.height,
     pitch: atticRoofPitch.rear,
     thickness: atticRoofThickness,
   },

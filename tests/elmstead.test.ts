@@ -99,8 +99,9 @@ describe("Elmstead's floor structure", () => {
     expect(extRight.profile!.at(-1)!.up).toBe(extRear.height); // the right wall's slope meets the rear wall flush too
     // The taper continues the attic gable's pitch, derived from the attic ridge rather than hardcoded.
     const attic = elmstead.storeys.find((s) => s.id === "storey-attic")!;
-    const ridge = attic.walls.find((w) => w.id === "wall-end-attic")!.profile!.find((p) => p.up === 3700)!;
-    const pitch = (ridge.up - 200) / ridge.along; // from the 200 mm eaves to the ridge
+    const end = attic.walls.find((w) => w.id === "wall-end-attic")!.profile!;
+    const ridge = end.find((p) => p.up === 3700)!;
+    const pitch = (ridge.up - end.at(-1)!.up) / (end.at(-1)!.along - ridge.along); // the rear slope
     expect(level(extRear.height!)).toBe(Math.round(ceiling - pitch * (extRearX - coreW)));
   });
 
@@ -754,7 +755,8 @@ describe("Elmstead's attic roof", () => {
       const plane = roof.planes.find((p) => p.id === d.roofPlaneId)!;
       const p = (plane.pitch * Math.PI) / 180;
       const fromEaves = d.offsetUpSlope * Math.cos(p) - plane.thickness * Math.sin(p);
-      expect(Math.abs(fromEaves - (side === "front" ? x : 9025 - x)), side).toBeLessThanOrEqual(1);
+      // The front eaves line is the parapet's 450 mm inner face; the rear's the core's rear edge.
+      expect(Math.abs(fromEaves - (side === "front" ? x - 450 : 9025 - x)), side).toBeLessThanOrEqual(1);
     }
   });
 
@@ -805,7 +807,7 @@ describe("Elmstead's attic roof windows", () => {
     expect(plane.id).toBe("roof-attic-front");
     expect([w.width, w.height]).toEqual([780, 980]);
     const b = bounds(points);
-    expect((b.x[0]! + b.x[1]!) / 2).toBeCloseTo(2350, -2); // centred front to back (knee wall to landing)
+    expect((b.x[0]! + b.x[1]!) / 2).toBeCloseTo(2474, -1); // centred front to back (knee wall to landing)
     expect((b.y[0]! + b.y[1]!) / 2).toBeCloseTo(6875, 0); // centred across the room (5675 to 8075)
   });
 

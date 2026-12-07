@@ -11,8 +11,7 @@
 import { add, mm, pt, roof, roofPlane, sub, wall, type Mm, type Wall } from "../../src/backend/model/index.js";
 import {
   atticHalfLanding,
-  atticRidgeX,
-  atticRoofRise,
+  atticSlopes,
   atticRoofPitch,
   atticRoofThickness,
   coreD,
@@ -49,7 +48,7 @@ export const mainHalfLandingWalls: Wall[] = [
 
 // The roof's underside at a plan x, as a height above the attic half landing: the first-floor ceiling at coreW,
 // falling at the attic gable's pitch towards the extension's rear eaves.
-const roofPitch = atticRoofRise / atticRidgeX; // the attic gable's rise per mm
+const roofPitch = atticSlopes.rear.rise / atticSlopes.rear.run; // the attic's rear slope, rise per mm
 const ceilingTop = firstFloor.elevation + firstFloor.ceilingHeight;
 export const roofAt = (x: number): Mm =>
   mm(Math.round(ceilingTop - roofPitch * (x - coreW) - atticHalfLanding.elevation));
@@ -98,7 +97,7 @@ export const extensionRoof = roof(
         // Along the rear eaves, so the slope rises to its left: back towards the house.
         eaves: { start: pt(extRearX, extRightY), end: pt(extRearX, coreD) },
         eavesHeight: eaves,
-        pitch: atticRoofPitch.front, // the gable's rise per run, which `roofAt` falls at
+        pitch: atticRoofPitch.rear, // the attic's rear slope, which `roofAt` falls at
         thickness: atticRoofThickness,
       },
     ),

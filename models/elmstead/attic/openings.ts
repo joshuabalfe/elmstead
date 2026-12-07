@@ -6,7 +6,7 @@
 import { door, m, mm, roofWindow, sub, type Opening } from "../../../src/backend/model/index.js";
 import { wallLength } from "../../../src/shared/geometry/wall.js";
 import { internalDoor, roofWindow as roofWindowType } from "../components/index.js";
-import { atticRoofPitch, coreD, coreW } from "../shared.js";
+import { atticFrontEaves, atticRoofPitch, coreD, coreW } from "../shared.js";
 import {
   kneeFrontX,
   kneeT,
@@ -50,7 +50,7 @@ export const showerRoofWindow = roofWindow(
   {
     // The front plane's eaves run from the party wall (y = coreD) towards the end wall.
     alongEaves: mm(Math.round(coreD - showerCentreY - velux.width / 2)),
-    upSlope: mm(Math.round(onSlope(showerCentreX, atticRoofPitch.front) - velux.height / 2)),
+    upSlope: mm(Math.round(onSlope(showerCentreX - atticFrontEaves.x, atticRoofPitch.front) - velux.height / 2)),
   },
   roofWindowType,
   velux,

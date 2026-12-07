@@ -14,25 +14,38 @@
  * along the slope stand at the lower of the ceiling and the roof underside at their face.
  */
 import { add, divRound, mm, pt, scale, sub, wall, type Mm, type Wall } from "../../../src/backend/model/index.js";
-import { atticEavesHeight, atticFloor, atticRidgeX, atticRoofRise, coreW, partT, studT } from "../shared.js";
+import {
+  atticFloor,
+  atticFrontEaves,
+  atticRearEaves,
+  atticRidgeX,
+  atticSlopes,
+  coreW,
+  partT,
+  studT,
+} from "../shared.js";
 import { bayFrontLeftY, bayFrontRightY, partyIn, endIn, stairArrivalX, stairRightY } from "../first/walls.js";
 import { spineY } from "../ground/walls.js";
 
 const ceiling = atticFloor.ceilingHeight;
 
+const { front: frontSlope, rear: rearSlope } = atticSlopes;
 /** The roof's underside at a plan x, above the attic floor: up from each eaves to the ridge. */
 export const undersideAt = (x: number): number =>
-  atticEavesHeight +
-  (x <= atticRidgeX ? (x * atticRoofRise) / atticRidgeX : ((coreW - x) * atticRoofRise) / (coreW - atticRidgeX));
-/** The plan distance from either eaves at which the underside is at `height` above the attic floor. */
-export const fromEavesAt = (height: number, rear = false): number =>
-  ((height - atticEavesHeight) * (rear ? coreW - atticRidgeX : atticRidgeX)) / atticRoofRise;
+  x <= atticRidgeX
+    ? atticFrontEaves.height + ((x - atticFrontEaves.x) * frontSlope.rise) / frontSlope.run
+    : atticRearEaves.height + ((atticRearEaves.x - x) * rearSlope.rise) / rearSlope.run;
+/** The plan x on a slope at which the underside is at `height` above the attic floor. */
+export const slopeXAt = (height: number, slope: "front" | "rear"): number =>
+  slope === "front"
+    ? atticFrontEaves.x + ((height - atticFrontEaves.height) * frontSlope.run) / frontSlope.rise
+    : atticRearEaves.x - ((height - atticRearEaves.height) * rearSlope.run) / rearSlope.rise;
 /** The room height at a plan x: the ceiling, or the roof underside where that is lower. */
 const headAt = (x: number): Mm => mm(Math.floor(Math.min(ceiling, undersideAt(x))));
 
 // Where the underside meets the ceiling on each slope.
-const ceilingFrontX = fromEavesAt(ceiling);
-const ceilingRearX = coreW - fromEavesAt(ceiling, true);
+const ceilingFrontX = slopeXAt(ceiling, "front");
+const ceilingRearX = slopeXAt(ceiling, "rear");
 
 /**
  * A profile for a wall running towards the rear (+x) from x0 to x1: the room height at each end
@@ -56,8 +69,8 @@ function acrossSlope(x0: number, x1: number, flat?: { to: number; dropTo: number
 // (owner: about 900 mm in both large rooms). The dormers' front walls stand on the same lines, so
 // each knee wall runs straight along its slope, the rear one as far as the stair well.
 export const kneeHeight = mm(900);
-export const kneeFrontX = mm(Math.round(fromEavesAt(kneeHeight)));
-export const kneeRearX = sub(coreW, mm(Math.round(fromEavesAt(kneeHeight, true))));
+export const kneeFrontX = mm(Math.round(slopeXAt(kneeHeight, "front")));
+export const kneeRearX = mm(Math.round(slopeXAt(kneeHeight, "rear")));
 export const kneeT = studT;
 const kneeFrontIn = add(kneeFrontX, kneeT);
 
@@ -73,9 +86,10 @@ export const frontDormerRightY = sub(frontDormerCentreY, divRound(dormerWidth, 2
 export const frontDormerLeftY = add(frontDormerRightY, dormerWidth);
 export const rearDormerRightY = sub(rearDormerCentreY, divRound(dormerWidth, 2));
 export const rearDormerLeftY = add(rearDormerRightY, dormerWidth);
-// Each dormer's front wall fills the gap in its knee wall; its outer face, in plan from the eaves:
-export const frontDormerFromEaves = kneeFrontX;
-export const rearDormerFromEaves = sub(coreW, kneeRearX);
+// Each dormer's front wall fills the gap in its knee wall; its outer face, in plan from its slope's
+// eaves line (the front one at the parapet's inner face):
+export const frontDormerFromEaves = sub(kneeFrontX, atticFrontEaves.x);
+export const rearDormerFromEaves = sub(atticRearEaves.x, kneeRearX);
 const frontDormerIn = add(kneeFrontX, dormerCheekT);
 
 // The wall between the small attic room and the front attic room runs into the front dormer, its
