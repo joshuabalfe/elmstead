@@ -54,6 +54,30 @@ It is derived by `groundSurface` in `src/shared/geometry/ground.ts`, never autho
 shows this element. A model with nothing to size it by (no walls, slabs, rooms, railings,
 furnishings or roofs) has none. It is flat, at one level: it says nothing about slope.
 
+#### Known limit
+
+The hole is cut for walls, rooms and non-ground slabs only, not stairs, railings or `material: "ground"`
+slabs. A part that sits below the ground level outside the walls, such as elmstead's basement patio
+slab and its external stair, is therefore under the ground slab, not in a hole.
+
+### The ground in other tools
+
+How other tools treat the ground, for judging what a file from here will look like elsewhere. This
+is general background, not a test of each product, so check a tool's behaviour before relying on it.
+
+| Tool                                                 | The ground                                                                                                                                                                                                                                                                   |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| IFC itself                                           | A separate element: an `IfcGeographicElement` (`TERRAIN`) in IFC4, or geometry on the `IfcSite` in IFC2x3, usually a triangulated survey surface. `ElevationOfTerrain`, `RefElevation` and `AboveGround` are plain attributes, so many files have no ground geometry at all. |
+| Authoring tools (Revit, ArchiCAD)                    | A topographic surface or mesh with contours, slopes and subregions. A building pad or excavation cuts it where the building stands, with side faces. Exporting it to IFC is often an option that is off or partial.                                                          |
+| IFC viewers (Navisworks, Solibri, BIMvision and kin) | Terrain is one more opaque element. It can hide a basement from outside, so the usual fixes are to hide the site class or use a section box. There is generally no fade and no ground switch, only per-class visibility.                                                     |
+| GIS and city viewers (Cesium, ArcGIS)                | Terrain is the base layer and the building is placed on it with a map conversion. The ground can be made translucent or clipped around the building, which is the closest match to our hole.                                                                                 |
+| This repo                                            | A derived flat slab at `groundLevel` with a hole for the footprint, a light grey 10% transparent `terrain` colour, a 5 m margin, a viewer-only fade at its edge and a Ground switch (`?ground=0\|1`). See [Rendering](rendering.md#the-viewer).                              |
+
+What follows from the difference: ours is flat, so cutting the hole is just removing the footprint
+and there are no cut-side faces to build; and because it is derived, every model gets a ground
+without anyone surveying a site. What it gives up is slope, contours and any ground that is not
+level.
+
 ## Element mapping
 
 | Model                        | IFC                                                                                                                                                 | Geometry                                                                                                                                                                                                                                                                                                                                                                                                  |
