@@ -1,0 +1,59 @@
+# Proposal
+
+## Why
+
+`npm test` runs every test file, and the heavy groups (thirteen `browser-*` projects, `subprocess-cli`
+and `ifc-validation`) take minutes and need Chromium and uv. Most changes touch a small part of the repo,
+yet the only faster local loop is `npm run test:unit`, which skips the heavy groups entirely and so
+can miss a viewer or CLI regression. CI already skips the heavy groups for docs-only pull requests
+(the `scope` job); nothing does the same for a local branch, or for the changes in between.
+
+Vitest's own `--changed` / `related` follows the static import graph, and in this repo that graph misses
+most of what the heavy groups depend on: the browser tests serve the viewer through a Vite dev server,
+`subprocess-cli` runs the CLI under `tsx`, and several tests read models, schemas and workflow files by
+path. Measured on this checkout, `vitest related src/frontend/scene/billboard.ts` selects no tests at all.
+A bare `--changed` run would skip the tests that matter and report green.
+
+## What Changes
+
+- Add `npm run test:changed`: it works out the files changed on the branch since it left `main`
+  (committed, uncommitted and untracked), decides which heavy groups they can affect, and runs the
+  `unit` project in full plus only those groups.
+- The decision combines three sources, so that no single blind spot decides alone:
+  - the import graph, through vitest's related-file resolution, for tests that import a changed file;
+  - a textual scan for tests that name a changed file or its directory by path (models, schema, workflow
+    files);
+  - a small table of path rules for dependencies neither can see, such as `src/frontend/**` → the
+    `browser-*` groups and `validator/**` → `ifc-validation`.
+- A changed file that none of these classifies, or a base that cannot be resolved, runs everything.
+  The command never narrows on a guess.
+- `npm run test:changed -- --dry-run` prints the changed files, the groups chosen and the reason for
+  each, and runs nothing, so the selection can be checked before it is trusted.
+- The unit project always runs in full: it takes about five seconds, so narrowing it saves nothing and
+  would add the import graph's blind spots to the cheap tests.
+- Add a consistency test that every group the rules name exists in the config, and that every rule
+  matches at least one file, so the table cannot rot quietly.
+
+CI is **not** changed: the matrix still runs every group on `main` and on every pull request that
+touches code. Once the local selection has been battle-tested, the same table can scope the CI matrix.
+
+## Capabilities
+
+### New Capabilities
+
+None.
+
+### Modified Capabilities
+
+- `test-grouping`: adds a requirement that a changed-files run selects groups from the diff, always
+  runs the unit project, and falls back to every group when it cannot classify a change.
+
+## Impact
+
+- New: `scripts/test-changed.ts` (the command) and `scripts/test-scope.ts` (the rules and the pure
+  selection function), `tests/test-scope.test.ts`.
+- Changed: `package.json` (`test:changed` script), `docs/development.md` (commands and a short section
+  on how the selection works and when to run the full suite).
+- `vitest.config.ts` and `.github/workflows/ci.yml` are unchanged. No schema, model, IFC or viewer
+  output changes, so no pictures are needed in the pull request.
+- No new dependencies: the import graph comes from the pinned vitest.
