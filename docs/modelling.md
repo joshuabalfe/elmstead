@@ -1097,13 +1097,13 @@ export default revise(base, [
 ]);
 ```
 
-| Edit                                                                                                                         | Does                                                               |
-| ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `remove(...ids)`                                                                                                             | removes elements or components, by id or by the element itself     |
-| `replace(...elements)`                                                                                                       | puts each element or component in the place of the one with its id |
-| `update(id, (current) => next)`                                                                                              | changes an element or component from its current value, in place   |
-| `addTo(storey, { walls, openings, slabs, rooms, stairs, railings, beams, trusses, gutters, downpipes, furnishings, roofs })` | adds elements to a storey, by collection                           |
-| `addComponents({ doors, windows })`                                                                                          | adds door and window designs                                       |
+| Edit                                                                                                                         | Does                                                                                  |
+| ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `remove(...ids)`                                                                                                             | removes elements or components, by id or by the element itself                        |
+| `replace(...elements)`                                                                                                       | puts each element or component in the place of the one with its id                    |
+| `update(id, (current) => next)`                                                                                              | changes an element or component from its current value, keeping its place in its list |
+| `addTo(storey, { walls, openings, slabs, rooms, stairs, railings, beams, trusses, gutters, downpipes, furnishings, roofs })` | adds elements to a storey, by collection                                              |
+| `addComponents({ doors, windows })`                                                                                          | adds door and window designs                                                          |
 
 `update` is the edit for changing part of an element: its function gets a copy of the element as it
 is at that point in the edit list, with every earlier edit applied, and returns the new value, which
