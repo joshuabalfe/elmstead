@@ -39,6 +39,12 @@ export const UNIT_PROJECT = "unit";
 /** The groups that drive headless Chromium are named with this prefix. */
 export const BROWSER_PREFIX = "browser-";
 
+/**
+ * Where the unit project tells Playwright its browsers are: nowhere. npm ci installs Chromium, so
+ * without this a unit file that launches it, by whatever route, would pass; with it, it fails.
+ */
+export const UNIT_NO_BROWSER = "/nonexistent/elmstead-unit-project-has-no-browser";
+
 const named: string[] = Object.values(GROUPS).flat();
 
 export default defineConfig({
@@ -46,7 +52,14 @@ export default defineConfig({
     projects: [
       ...Object.entries(GROUPS).map(([name, include]) => ({ test: { name, include: [...include] } })),
       // Setting exclude overrides vitest's defaults, so they are re-added explicitly.
-      { test: { name: UNIT_PROJECT, include: ["tests/**/*.test.ts"], exclude: [...named, ...defaultExclude] } },
+      {
+        test: {
+          name: UNIT_PROJECT,
+          include: ["tests/**/*.test.ts"],
+          exclude: [...named, ...defaultExclude],
+          env: { PLAYWRIGHT_BROWSERS_PATH: UNIT_NO_BROWSER },
+        },
+      },
     ],
   },
 });

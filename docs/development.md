@@ -148,7 +148,7 @@ reaches it.
 | `tests/viewer-diff-ghosts.test.ts`      | Diff mode's removed elements (ghosts), Transparency and hover status                                                                                                                                                                        |
 | `tests/viewer-hot-reload.test.ts`       | a rebuilt IFC in place: camera, page, sidecar JSON, measurements, walk mode, the revision tree, Diff base and recovery                                                                                                                      |
 | `tests/ci-config.test.ts`               | the CI matrix names exactly the `vitest.config.ts` projects and runs each by its group name, the groups partition the test files, browser jobs skip uv, and `checks` validates OpenSpec                                                     |
-| `tests/unit-isolation.test.ts`          | no unit file, or support file it imports, launches Chromium, imports playwright, runs the CLI in a subprocess or calls the real uv; no browser-group file calls uv                                                                          |
+| `tests/unit-isolation.test.ts`          | the unit project has no browser (`UNIT_NO_BROWSER`), so a unit file that launches Chromium fails with the fix, and no unit file runs the CLI in a subprocess                                                                                |
 | `tests/test-scope.test.ts`              | which heavy groups a changed file selects: each rule, the no-effect list, the fallback, and the rule table checked against the config, the tracked files and CI's `scope` job                                                               |
 | `tests/test-routes.test.ts`             | the string-reference scan on fixtures and on this repo, and the import-graph resolver against the pinned vitest                                                                                                                             |
 | `tests/test-changed.test.ts`            | `npm run test:changed` in a temporary git repository: the changed files, the vitest arguments, a hostile or missing base, a git failure, and the exit status                                                                                |
@@ -233,13 +233,14 @@ cancels its stale run. Four kinds of job, all started together:
   `npx openspec validate --all`. No tests.
 - **unit**: `npm ci` and `npm run test:unit`, which is `vitest run --project unit`. It runs every
   test file no group names, with no uv, Chromium or subprocess, so a new test file is a unit test
-  until you give it a group. `tests/unit-isolation.test.ts` fails, naming the file, when a unit
-  file reaches the viewer page helpers, playwright, the CLI subprocess helper (`run` in
-  `tests/support/cli.ts`), `render3d`, `runCli` or `verifyIfc` imported directly (use `runHere`
-  from `tests/support/cli.ts`, which stubs both), `validateIfc` against the real uv, or a
-  `node:child_process` call that runs `uv` or spawns the CLI or `scripts/watch.ts`. It also checks
-  that every file in `subprocess-cli` and `ifc-validation` is one it would keep out of unit. It
-  matches the usual ways in rather than parsing, so it is a lint, not a proof. It always runs,
+  until you give it a group. A heavy file left there fails on what the job lacks. The unit project
+  points Playwright at no browsers (`UNIT_NO_BROWSER` in `vitest.config.ts`), so a file that
+  launches Chromium, by whatever route, fails; through `tests/support/chromium.ts` it says to give
+  the file a browser group. The job has no uv, so a file that runs IfcOpenShell fails there (on
+  your machine, where uv is installed, it passes, so CI is what catches it). A CLI subprocess works,
+  only slowly, so `tests/unit-isolation.test.ts` fails, naming the file, when a unit file imports
+  `run` or `CLI` from `tests/support/cli.ts`; use `runHere`, which runs the CLI in this process
+  with the IfcOpenShell check and the browser stubbed. It always runs,
   including on a docs-only pull request, which is how `openspec.test.ts` still checks the specs
   there.
 - **one job per heavy group**, named for what its files need: `browser-*` (the viewer and
@@ -247,7 +248,7 @@ cancels its stale run. Four kinds of job, all started together:
   `ifc-validation` (web-ifc and uv/IfcOpenShell). Each runs `npm test -- --project <group>` for
   its own group, one runner each, because the browser and CLI tests fight over the cores of a
   single runner. Only the non-browser jobs install uv: the browser tests write IFC with web-ifc and
-  never validate it or run the CLI, which `tests/unit-isolation.test.ts` checks. The groups are
+  never validate it or run the CLI; a browser file that did would fail in its job. The groups are
   defined once, in `vitest.config.ts`'s `GROUPS` table, each a vitest project. When you add a heavy
   file, give it a group in the table and a `- group:` line in the matrix; `tests/ci-config.test.ts`
   fails until the names agree and the groups partition the files. Keep a group to about two

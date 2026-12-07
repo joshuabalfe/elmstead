@@ -8,7 +8,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
-import { chromium, type Browser, type Page } from "playwright";
+import type { Browser, Page } from "playwright";
 import { createServer, type ViteDevServer } from "vite";
 import { afterAll, beforeAll } from "vitest";
 import { formatJson } from "../../src/backend/cli/json-format.js";
@@ -17,6 +17,7 @@ import { writeIfc } from "../../src/backend/ifc/writer.js";
 import type { BuildingModel } from "../../src/shared/schema/schema.js";
 import type { Raster } from "./plan-vs-3d.js";
 import { newViewerPage, VIEWPORT, type Viewport } from "./cheap-rendering.js";
+import { launchChromium } from "./chromium.js";
 
 declare global {
   interface Window {
@@ -147,15 +148,7 @@ export const near = (r: Raster, rgb: [number, number, number], tol: number): num
 /** Starts Chromium, the viewer's server and one page for this test file; closes them after. */
 export function useViewer(viewport: Viewport = VIEWPORT) {
   beforeAll(async () => {
-    try {
-      browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
-    } catch (e) {
-      if (/Executable doesn't exist|playwright install/i.test(String(e)))
-        throw new Error(
-          "Chromium missing — it comes with npm install (@playwright/browser-chromium); if install scripts were skipped, run: npm rebuild @playwright/browser-chromium",
-        );
-      throw e;
-    }
+    browser = await launchChromium();
     outDir = mkdtempSync(join(tmpdir(), "elmstead-plan-vs-3d-"));
     process.env.ELMSTEAD_OUT_DIR = outDir;
     server = await createServer({
