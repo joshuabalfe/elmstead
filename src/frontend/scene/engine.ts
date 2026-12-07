@@ -118,16 +118,20 @@ function announceDrawn(counter: DrawnCounter, disposed: () => boolean): void {
 export async function createViewer(container: HTMLElement, sharedStore: ViewerStore): Promise<ViewerApi> {
   const params = new URLSearchParams(location.search);
   const snapshot = params.has("snapshot");
-  /** Set `?key=value` in the address bar, or drop it for null, without a navigation. */
+  /** Set once dispose starts: a stale task must not write the store, URL or hooks the next viewer shares. */
+  let disposed = false;
+  /**
+   * Set `?key=value` in the address bar, or drop it for null, without a navigation. A disposed
+   * viewer writes nothing: its copy of the query would overwrite the next viewer's.
+   */
   const writeParam = (key: string, value: string | null) => {
+    if (disposed) return;
     if (value === null) params.delete(key);
     else params.set(key, value);
     history.replaceState(null, "", `?${params}`);
   };
   /** A switch written as `=1` while on and left out while off. */
   const flag = (on: boolean) => (on ? "1" : null);
-  /** Set once dispose starts: a stale task must not write to the store the next viewer shares. */
-  let disposed = false;
   /** The store the viewer and its scene modules write to: writes stop once dispose starts. */
   const store = guardedStore(sharedStore, () => disposed);
   const setStatus = (status: string) => store.set({ status });
@@ -746,7 +750,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     if (!context) return null;
     context.drawImage(canvas, 0, 0);
     container.appendChild(fade);
-    window.__elmsteadViewFades = (window.__elmsteadViewFades ?? 0) + 1;
+    if (!disposed) window.__elmsteadViewFades = (window.__elmsteadViewFades ?? 0) + 1;
     return {
       async play() {
         const animation = fade.animate([{ opacity: 1 }, { opacity: 0 }], {
@@ -772,6 +776,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
    */
   function applyViewChange(change: () => void, animate = false, restageStoreys = false): Promise<void> {
     return queue.enqueue(async () => {
+      if (disposed) return; // queued before dispose: the scene is going, so leave it and the URL alone
       await storeyMotion.finish();
       const fade = animate && !snapshot && !prefersReducedMotion() ? beginViewFade() : null;
       const model = currentModel;
@@ -798,7 +803,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
       } finally {
         fade?.remove();
       }
-      window.__elmsteadViewChanges = (window.__elmsteadViewChanges ?? 0) + 1;
+      if (!disposed) window.__elmsteadViewChanges = (window.__elmsteadViewChanges ?? 0) + 1;
     });
   }
 
