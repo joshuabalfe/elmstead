@@ -35,7 +35,7 @@ Every migration task is verified by building every model and revision into a scr
 
 ## 7. Docs and skills
 
-- [ ] 7.1 Teach the new helpers in `docs/modelling.md` (helpers and revisions sections) and the `edit-an-existing-building-model`, `start-a-new-building-model` and `propose-a-model-revision` skills; verify `npm run format:check`
+- [x] 7.1 Teach the new helpers in `docs/modelling.md` (helpers and revisions sections) and the `edit-an-existing-building-model`, `start-a-new-building-model` and `propose-a-model-revision` skills; verify `npm run format:check`
 
 ## 8. Integration
 
