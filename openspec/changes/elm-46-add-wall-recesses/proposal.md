@@ -1,0 +1,98 @@
+# Proposal
+
+## Why
+
+Elmstead's ground-floor gable (end) wall is modelled 250 mm thick, where the front wall is 450 mm,
+because the owner's alcoves either side of the living room's chimney breast have to be somewhere:
+the wall was made thin and a 350 mm breast wall stands in front of it, so the thin stretches read as
+alcoves. The wall is therefore wrong in the IFC (its thickness, its volume, its type), and every
+other thing built from its inner face (`endIn`) inherits the stand-in.
+
+No existing type can say "a full-thickness wall with a pocket cut into one face":
+
+- A `wall` is a straight prism of one thickness over its whole length. Its only cuts are openings.
+- A `door` or `window` is an opening that goes through the wall and is filled by a component.
+  `Opening` is a union that every consumer narrows to door or window (`isWallOpening` is "not a roof
+  window"), so a third, unfilled, one-sided kind would be mistaken for a door or window in about
+  seventeen places that test its `kind`.
+- Splitting the wall into pieces with gaps is today's approximation, and what this change removes: it
+  is several walls in IFC where the building has one, and it is the reason the wall is thin.
+- A furnishing or a room outline draws the alcove but does not take material out of the wall.
+
+## What Changes
+
+- Add a `recesses` collection to each storey, beside `openings`, and a `Recess` value: a blind pocket
+  cut into one face of a wall, with no filling.
+  - `wallId`: the host wall, on the same storey.
+  - `face`: `"left"` or `"right"`, looking from the wall's start towards its end (as a door's swing
+    `side` is), the face the pocket is cut into.
+  - `offsetAlongWall`, `width`: where it starts and how wide it is along the wall, from the wall's
+    start (as an opening is).
+  - `depth`: how far it goes into the wall from that face. Less than the wall's thickness.
+  - `sillHeight`, `height`: from the storey floor to the pocket's base and its size up, as an
+    opening's.
+  - `id`, `name?`.
+- Model checks:
+  - `wallId` names a wall on the same storey;
+  - the recess lies within the wall's length and below its top edge, as an opening does;
+  - `depth` is less than the wall's thickness, so the recess never goes through (a hole through a
+    wall is an opening);
+  - two recesses on the same face of a wall do not overlap;
+  - a recess does not overlap an opening on its wall.
+- IFC export: an `IfcOpeningElement` with `PredefinedType` `RECESS`, voiding the host wall through
+  `IfcRelVoidsElement`, with no `IfcRelFillsElement`. It carries the recess's id as its `Tag`, so the
+  recess is one element in the viewer and the diff, and its GlobalId comes from the id.
+- Round-trip: a wall's expected volume loses `width × depth × height` for each of its recesses.
+- Plans: a recess is cut out of the wall's cut-through fill on the plan, so the alcove shows as the
+  wall's profile stepping back and not as a gap in the wall.
+- Viewer: nothing new to draw; the wall's IFC geometry already has the pocket, and the recess is
+  selectable and flies to its geometry like an opening.
+- Diff: a recess is changed when its JSON changes or its host wall is changed, as an opening is. A
+  wall is not marked changed by its recesses; the recess is.
+- Constraints: recess edges are not constraint points yet; naming a recess is an error.
+- Add a `recess()` model helper that centres on a face position the way `centredOn` does for openings.
+- First use, in Elmstead's ground floor (a model change, applied after the schema change):
+  `wall-end` takes the front wall's thickness, 450 mm, and the living room's two 700 mm alcoves are
+  recesses 200 mm deep in its inner face, back to where the thin wall's face is now. The 350 mm
+  breast walls become 150 mm walls, the part of the breast that projects past the new inner face, so
+  every room outline, constraint and floor area stays exactly where it is.
+- Regenerate the schema export and update docs and tests. Models without recesses stay
+  byte-identical.
+
+Out of scope:
+
+- recesses through a wall's thickness (an opening), curved or splayed recesses, or recesses on a
+  wall's top edge or floor;
+- a recess hosting a window or a door (a window set in an alcove);
+- the first-floor, basement and attic end walls and their breasts. Only the ground floor's end wall
+  is wrong today, so those stay as they are until the owner says otherwise;
+- recess edges as constraint points;
+- a wall's `type` (external or internal).
+
+## Capabilities
+
+### New Capabilities
+
+None: a recess is part of the existing wall, check, IFC, plan and diff behaviour.
+
+### Modified Capabilities
+
+- `building-schema`: a storey holds `recesses`, with the `Recess` value.
+- `model-checks`: a recess's host, fit, depth and overlaps.
+- `model-authoring`: the `recess()` helper.
+- `ifc-export`: a recess is an `IfcOpeningElement` `RECESS` voiding its wall.
+- `ifc-verification`: a wall's round-trip volume loses its recesses.
+- `plan-rendering`: a recess is cut out of the wall's fill.
+- `model-diff`: a recess is changed when its host wall is.
+
+## Impact
+
+- `src/shared/schema/` (`schema.ts`, `kinds.ts`, `ids.ts`) and the regenerated
+  `schema/building.schema.json`.
+- `src/shared/geometry/` (a recess's plan footprint and the wall's cut-through outline).
+- `src/backend/checks/`, `src/backend/model/helpers.ts`, `src/backend/ifc/writer.ts` and
+  `roundtrip.ts`, `src/shared/render/plan.ts`, `src/shared/diff/index.ts`.
+- `models/elmstead/ground/` (`walls.ts`, `recesses.ts`, `index.ts`) and `models/elmstead/shared.ts`
+  if a ground-only end thickness is named there.
+- `docs/modelling.md`, `docs/ifc.md`, `docs/rendering.md`.
+- Tests: new recess tests, and Elmstead's pinned snapshot and wall-thickness expectations.
