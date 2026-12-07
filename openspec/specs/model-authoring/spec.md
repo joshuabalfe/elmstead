@@ -98,10 +98,10 @@ angle crosses a given x or y, and `rectRoom` a rectangular room.
 ### Requirement: Opening and component helpers
 
 `door` and `window` SHALL make openings on a wall, linked to a component if given one. `door` SHALL
-set `sillHeight: 0`. `window` SHALL take an optional reveal last, as `door` takes a swing.
-`doorway` SHALL make a plain door opening with `doorway: true`, no component and no swing.
-`doorComponent` and `windowComponent` SHALL make designs. `centredOn` SHALL give the offset that
-centres an opening on a plan coordinate.
+set `sillHeight: 0`. `window` SHALL take an optional reveal last, as `door` takes a swing, and
+SHALL record `externalSill` when its size gives it. `doorway` SHALL make a plain door opening with
+`doorway: true`, no component and no swing. `doorComponent` and `windowComponent` SHALL make
+designs. `centredOn` SHALL give the offset that centres an opening on a plan coordinate.
 
 #### Scenario: Door with a component
 
@@ -127,6 +127,16 @@ centres an opening on a plan coordinate.
 
 - **WHEN** `window` is called without a reveal
 - **THEN** the window has no `reveal` field
+
+#### Scenario: Window with its external sill switched off
+
+- **WHEN** `window("window-living", wall, offset, frontWindow, { width, height, sillHeight, externalSill: false })` is called
+- **THEN** the window has `externalSill: false`
+
+#### Scenario: Window without a sill option
+
+- **WHEN** `window` is called without `externalSill` in its size
+- **THEN** the window has no `externalSill` field, so the default sill applies
 
 ### Requirement: Plan coordinates
 
@@ -280,8 +290,8 @@ when one is given. It SHALL compute no heights or plan positions.
 `dormer(id, plane, { alongEaves, upSlope }, { width, depth, frontHeight, wallThickness,
 roofThickness }, roof, window, { name? })` SHALL make a dormer on `plane`, its `roofPlaneId` the
 plane's id. It SHALL record the roof's `kind` and `pitch`, and the window's `width`, `height`,
-`sillHeight` and the component's id when one is given. It SHALL compute no heights, parts or plan
-positions, and SHALL omit every option that is not given.
+`sillHeight`, `externalSill` when given, and the component's id when one is given. It SHALL compute
+no heights, parts or plan positions, and SHALL omit every option that is not given.
 
 #### Scenario: Shed dormer
 
@@ -303,6 +313,11 @@ positions, and SHALL omit every option that is not given.
 
 - **WHEN** `dormer` is called with no name option
 - **THEN** the returned dormer has no `name` field
+
+#### Scenario: Dormer window with its external sill switched off
+
+- **WHEN** `dormer` is called with `externalSill: false` in its window option
+- **THEN** the dormer's window has `externalSill: false`
 
 ### Requirement: Beam helper
 
