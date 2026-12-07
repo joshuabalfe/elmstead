@@ -12,6 +12,7 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "test:unit": "vitest run --project unit",
+    "test:changed": "tsx scripts/test-changed.ts",
     "schema": "tsx scripts/export-json-schema.ts",
     "build": "tsx src/backend/cli/index.ts build",
     "render": "tsx src/backend/cli/index.ts render",

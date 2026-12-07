@@ -30,6 +30,7 @@ Skills for working on a model and its output (the OpenSpec skills are under
 ```sh
 npm test                           # vitest; needs uv (IfcOpenShell) and the bundled Chromium
 npm run test:unit                  # the unit tests: no uv, Chromium or CLI subprocess
+npm run test:changed               # unit, plus only the heavy groups the branch's diff can affect
 npm run typecheck
 npm run format                     # prettier --write
 npm run format:check               # prettier --check (CI)
@@ -43,7 +44,9 @@ npm run schema                     # regenerate schema/building.schema.json afte
 ```
 
 Run `npm test`, `npm run typecheck` and `npm run format` before every commit. `npm run test:unit`
-is the quick feedback loop while iterating.
+is the quick feedback loop while iterating, and `npm run test:changed` adds the heavy groups your
+diff can affect; it does not replace `npm test` before a commit
+([docs/development.md](docs/development.md#running-the-tests-that-a-change-can-affect)).
 
 ## Rules
 

@@ -12,7 +12,7 @@ const workflow = readFileSync(".github/workflows/ci.yml", "utf8");
 const packageScripts = JSON.parse(readFileSync("package.json", "utf8")).scripts as Record<string, string>;
 const matrixGroups = [...workflow.matchAll(/- group: (\S+)/g)].map((m) => m[1]!).sort();
 
-const named = Object.values(GROUPS).flat();
+const named: string[] = Object.values(GROUPS).flat();
 const onDisk = readdirSync("tests")
   .filter((f) => f.endsWith(".test.ts"))
   .map((f) => `tests/${f}`)
