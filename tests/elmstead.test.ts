@@ -99,8 +99,9 @@ describe("Elmstead's floor structure", () => {
     expect(extRight.profile!.at(-1)!.up).toBe(extRear.height); // the right wall's slope meets the rear wall flush too
     // The taper continues the attic gable's pitch, derived from the attic ridge rather than hardcoded.
     const attic = elmstead.storeys.find((s) => s.id === "storey-attic")!;
-    const ridge = attic.walls.find((w) => w.id === "wall-end-attic")!.profile!.find((p) => p.up === 3200)!;
-    const pitch = ridge.up / ridge.along;
+    const end = attic.walls.find((w) => w.id === "wall-end-attic")!.profile!;
+    const ridge = end.find((p) => p.up === 3700)!;
+    const pitch = (ridge.up - end.at(-1)!.up) / (end.at(-1)!.along - ridge.along); // the rear slope
     expect(level(extRear.height!)).toBe(Math.round(ceiling - pitch * (extRearX - coreW)));
   });
 
@@ -119,7 +120,7 @@ describe("Elmstead's floor structure", () => {
     expect(storey("storey-first-floor").walls.some((w) => w.id.includes("extension"))).toBe(false);
   });
 
-  it("pins the attic's gable geometry: floor-to-ridge gables, front parapet, core slab with the stair well open", () => {
+  it("pins the attic's gable geometry: eaves-to-ridge gables, front parapet, core slab with the stair well open", () => {
     const attic = elmstead.storeys.find((s) => s.id === "storey-attic");
     if (!attic) throw new Error("Elmstead has no attic");
     const wall = (id: string) => {
@@ -130,17 +131,18 @@ describe("Elmstead's floor structure", () => {
     for (const id of ["wall-party-attic", "wall-end-attic"]) {
       const gable = wall(id);
       const L = wallLength(gable);
-      // The gable runs to the floor at the rear eaves; at the front the end wall returns the parapet
-      // and the party wall (owner) has no return, so it runs down to the floor.
+      // The gable runs down to the wall plate at the rear eaves; at the front the end wall returns the
+      // parapet, and the party wall (owner) has no return, so it follows the roof's underside down to
+      // the parapet's inner face, 319 mm up, and holds that height over the front wall.
       const [rearEnd, frontEnd] =
         id === "wall-end-attic"
           ? [gable.profile!.at(-1)!, gable.profile![0]!]
           : [gable.profile![0]!, gable.profile!.at(-1)!];
-      expect(rearEnd.up, id).toBe(mm(0));
-      expect(frontEnd.up, id).toBe(id === "wall-end-attic" ? mm(700) : mm(0));
+      expect(rearEnd.up, id).toBe(mm(200)); // the wall plate, owner
+      expect(frontEnd.up, id).toBe(id === "wall-end-attic" ? mm(700) : mm(319));
       if (id === "wall-party-attic") {
         expect(attic.walls.some((w) => w.id === "wall-return-party-attic")).toBe(false);
-        expect(Math.max(...gable.profile!.map((p) => p.up))).toBe(mm(3200));
+        expect(Math.max(...gable.profile!.map((p) => p.up))).toBe(mm(3700)); // owner's measured ridge
         continue;
       }
       // The return is flat: it holds the parapet's height until the roof's underside rises to meet it.
@@ -150,12 +152,16 @@ describe("Elmstead's floor structure", () => {
       const ret = wall(id === "wall-end-attic" ? "wall-return-end-attic" : "wall-return-party-attic");
       expect(ret.thickness, id).toBe(wall("wall-front-attic").thickness);
       expect(wallLength(ret), id).toBe(mm(id === "wall-end-attic" ? front.along : Math.round(L) - front.along));
-      expect(Math.max(...gable.profile!.map((p) => p.up)), id).toBe(mm(3200)); // owner's ridge estimate
+      expect(Math.max(...gable.profile!.map((p) => p.up)), id).toBe(mm(3700)); // owner's measured ridge
       expect(gable.profile!.at(-1)!.along, id).toBe(mm(Math.round(L)));
     }
     expect(wall("wall-front-attic").height).toBe(mm(700)); // owner's front parapet
     expect(wallLength(wall("wall-front-attic"))).toBe(mm(8425)); // full width
-    expect(attic.walls.some((w) => w.id === "wall-rear-attic")).toBe(false); // rear open at floor
+    // The rear is open above a short wall that carries the wall plate (owner), as thick as the rear
+    // wall below and at the plate's height.
+    const rearPlate = wall("wall-rear-attic");
+    expect(rearPlate.height).toBe(mm(200));
+    expect(rearPlate.thickness).toBe(mm(350));
     expect(attic.slabs).toHaveLength(1);
     const slab = attic.slabs[0]!.outline;
     const xs = slab.map((p) => p.x);
@@ -794,7 +800,7 @@ describe("Elmstead's attic roof", () => {
     expect(roof.planes.map((p) => p.id)).toEqual(["roof-attic-front", "roof-attic-rear"]);
     expect(sharedEdges(roof)).toHaveLength(1);
     const { a, b } = sharedEdges(roof)[0]!;
-    for (const p of roof.planes) for (const q of [a, b]) expect(undersideAt(p, q)).toBeCloseTo(3200, 6);
+    for (const p of roof.planes) for (const q of [a, b]) expect(undersideAt(p, q)).toBeCloseTo(3700, 6);
     expect(checkModel(elmstead).filter((i) => i.id?.startsWith("roof-"))).toEqual([]);
   });
 
@@ -808,7 +814,8 @@ describe("Elmstead's attic roof", () => {
           expect(wallTopAt(w, along), `${w.id} at ${along}`).toBeGreaterThanOrEqual(undersideAt(plane, at) - 1e-6);
           continue;
         }
-        expect(undersideAt(plane, at), `${w.id} at ${along}`).toBeCloseTo(wallTopAt(w, along), 6);
+        // Within the roof check's 1 mm: the gable's whole-millimetre points cannot all lie on the slope.
+        expect(Math.abs(undersideAt(plane, at) - wallTopAt(w, along)), `${w.id} at ${along}`).toBeLessThanOrEqual(1);
       }
     }
   });
@@ -817,9 +824,10 @@ describe("Elmstead's attic roof", () => {
     const outer = new Set(["wall-party-attic", "wall-end-attic", "wall-front-attic", "wall-return-end-attic"]);
     const dormers = attic.dormers ?? [];
     expect(dormers.map((d) => d.id)).toEqual(["dormer-front-attic", "dormer-rear-attic"]);
-    // The wall into the front dormer stands at the ceiling under the dormer roof, as far as its back.
+    // The wall into the front dormer stands at the ceiling under the dormer roof, as far as its back,
+    // then drops through the host roof's cut edge, which runs back to `undersideX`.
     const inDormer = (w: { id: string }, x: number) =>
-      w.id === "wall-small-room-right-attic" && x <= frontDormerBack.topX;
+      w.id === "wall-small-room-right-attic" && x <= frontDormerBack.undersideX;
     const partitions = attic.walls.filter((w) => !outer.has(w.id));
     expect(partitions.length).toBeGreaterThan(0);
     for (const w of partitions) {
@@ -847,7 +855,8 @@ describe("Elmstead's attic roof", () => {
       const plane = roof.planes.find((p) => p.id === d.roofPlaneId)!;
       const p = (plane.pitch * Math.PI) / 180;
       const fromEaves = d.offsetUpSlope * Math.cos(p) - plane.thickness * Math.sin(p);
-      expect(Math.abs(fromEaves - (side === "front" ? x : 9025 - x)), side).toBeLessThanOrEqual(1);
+      // The front eaves line is the parapet's 450 mm inner face; the rear's the core's rear edge.
+      expect(Math.abs(fromEaves - (side === "front" ? x - 450 : 9025 - x)), side).toBeLessThanOrEqual(1);
     }
   });
 
@@ -915,8 +924,8 @@ describe("Elmstead's attic roof windows", () => {
     expect(plane.id).toBe("roof-attic-front");
     expect([w.width, w.height]).toEqual([780, 980]);
     const b = bounds(points);
-    expect((b.x[0]! + b.x[1]!) / 2).toBeCloseTo(2540, -2); // centred front to back
-    expect((b.y[0]! + b.y[1]!) / 2).toBeCloseTo(6875, 0); // centred across the room (5675 to 8075)
+    expect((b.x[0]! + b.x[1]!) / 2).toBeCloseTo(2474, -1); // centred front to back (knee wall to landing)
+    expect((b.y[0]! + b.y[1]!) / 2).toBeCloseTo(7000, 0); // centred across the room (5925 to 8075)
   });
 
   it("puts a Velux in the rear slope over the attic stair well", () => {

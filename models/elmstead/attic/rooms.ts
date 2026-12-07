@@ -1,8 +1,9 @@
 /** Attic rooms, outlined along the faces of the walls around them (./layout.ts). */
 import { add, pt, sub, type Room } from "../../../src/backend/model/index.js";
-import { coreW, frontT } from "../shared.js";
+import { frontT } from "../shared.js";
 import { endIn, partyIn, stairArrivalX } from "../first/walls.js";
 import {
+  rearPlateIn,
   kneeFrontX,
   kneeRearX,
   kneeT,
@@ -38,8 +39,13 @@ export const rooms: Room[] = [
   {
     id: "room-eaves-rear-attic",
     name: "Rear eaves",
-    // The roof meets the floor at the core's rear edge; there is no rear wall in the attic.
-    outline: [pt(kneeRearX, endIn), pt(coreW, endIn), pt(coreW, wellRightFaceY), pt(kneeRearX, wellRightFaceY)],
+    // Out to the short wall along the rear that carries the wall plate.
+    outline: [
+      pt(kneeRearX, endIn),
+      pt(rearPlateIn, endIn),
+      pt(rearPlateIn, wellRightFaceY),
+      pt(kneeRearX, wellRightFaceY),
+    ],
   },
   {
     id: "room-attic-front",

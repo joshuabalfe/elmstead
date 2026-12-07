@@ -158,23 +158,37 @@ export const firstFloor = { elevation: add(groundFloor.ceilingHeight, firstFloor
 export const atticFloorStructure = mm(200);
 /**
  * Attic roof. Elmstead is an end terrace under a dual-pitch gable roof: the party wall and the
- * exposed end wall are gable ends, rising from the floor to a ridge over the core's mid-span that
- * runs parallel to the street; the rear and extension are open at floor level. The ridge (~3.2 m)
- * is the owner's estimate; the ridge position is still provisional — revisit it when the roof is
+ * exposed end wall are gable ends, rising from the eaves to a ridge over the core's mid-span that
+ * runs parallel to the street; the rear and extension are open down to the eaves. The ridge's
+ * underside is 3.7 m above the attic floor (owner, measured); heights cannot be constraints yet, so
+ * it is recorded here. The ridge's plan position is still provisional — revisit it when the roof is
  * measured.
+ *
+ * The two slopes start from different places (owner). The front slope ends behind the 700 mm
+ * parapet, its underside meeting the parapet's inner face 319 mm above the floor, where it met it
+ * before the ridge was measured. The rear slope bears on a wall plate about 200 mm above the attic
+ * floor (owner), its underside at that height on the core's rear edge. So the front is a little
+ * steeper than the rear.
  */
-export const atticRidgeHeight = m(3.2); // owner's estimate
+export const atticRidgeHeight = m(3.7); // the ridge's underside above the attic floor (owner, measured)
 export const atticRidgeX = mm(4512); // ridge over the core's front-to-back mid-span (provisional)
+/** The front slope's eaves line: the parapet's inner face, and the underside's height there (owner). */
+export const atticFrontEaves = { x: frontT, height: mm(319) };
+/** The rear slope's eaves line: the core's rear edge, on the wall plate (owner: about 200 mm up). */
+export const atticRearEaves = { x: coreW, height: mm(200) };
+/** Each slope's underside rise, eaves to ridge, and its run in plan. */
+export const atticSlopes = {
+  front: { rise: sub(atticRidgeHeight, atticFrontEaves.height), run: sub(atticRidgeX, atticFrontEaves.x) },
+  rear: { rise: sub(atticRidgeHeight, atticRearEaves.height), run: sub(atticRearEaves.x, atticRidgeX) },
+};
 /**
- * The roof's two slopes, derived so each plane's underside runs exactly along the gable top edges:
- * from the floor at the front (x = 0) and the rear (x = coreW) up to the ridge. The ridge is a
- * millimetre off mid-span (4512 of 9025), so the rear run is 4513 and each slope keeps its own pitch;
- * sharing one would miss the ridge by about 0.7 mm, inside the roof check's tolerance.
+ * The roof's two pitches, derived so each plane's underside runs exactly along the gable top edges:
+ * from its eaves up to the ridge.
  */
 const pitchOf = (rise: Mm, run: Mm): Deg => deg((Math.atan(rise / run) * 180) / Math.PI);
 export const atticRoofPitch = {
-  front: pitchOf(atticRidgeHeight, atticRidgeX),
-  rear: pitchOf(atticRidgeHeight, sub(coreW, atticRidgeX)),
+  front: pitchOf(atticSlopes.front.rise, atticSlopes.front.run),
+  rear: pitchOf(atticSlopes.rear.rise, atticSlopes.rear.run),
 };
 /** Provisional roof build-up, square to the slope: rafters, sarking and slate. Awaits the owner's measurement. */
 export const atticRoofThickness = mm(200);

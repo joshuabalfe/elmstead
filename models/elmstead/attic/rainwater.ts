@@ -19,6 +19,8 @@ import { roofAt } from "../extension.js";
 import {
   atticFloor,
   atticHalfLanding,
+  atticRearEaves,
+  atticSlopes,
   basementFloor,
   coreD,
   coreW,
@@ -95,12 +97,17 @@ export const frontDownpipe = downpipe(
  * extension's own roof eaves (../extension.ts) has its own gutter, below.
  *
  * Provisional, like the front: a 115 mm channel and a 68 mm pipe (the usual domestic sizes), the
- * gutter's top 14 mm below the slope's underside at its edge (about 106 mm below the attic floor).
+ * gutter's top 14 mm below the slope's underside at its edge (about 84 mm above the attic floor,
+ * the slope bearing on the 200 mm wall plate).
  */
 const rearWidth = mm(115);
 const rearDepth = mm(70);
-const rearEndBase = mm(-210); // the low end's underside, below the attic floor
-const rearStartBase = mm(-190); // 20 mm of fall over the run
+/** The rear slope's underside at its outer edge, the gutter overhang past the rear eaves. */
+const rearEdgeUnderside = Math.round(
+  atticRearEaves.height - (gutterOverhang * atticSlopes.rear.rise) / atticSlopes.rear.run,
+);
+const rearStartBase = mm(rearEdgeUnderside - 14 - rearDepth); // the high end's underside
+const rearEndBase = sub(rearStartBase, mm(20)); // 20 mm of fall over the run
 const rearPipeDiameter = mm(68);
 /** The channel's centre line: the slope's edge plus a little, so the edge overhangs its inner half. */
 const rearX = add(add(coreW, gutterOverhang), mm(20));

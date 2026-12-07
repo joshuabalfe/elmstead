@@ -15,7 +15,7 @@
  */
 import { add, deg, dormer, mm, sub, type Mm } from "../../../src/backend/model/index.js";
 import { dormerWindow as dormerWindowType, frontDormerWindow as frontDormerWindowType } from "../components/index.js";
-import { atticRoofThickness, coreD } from "../shared.js";
+import { atticFrontEaves, atticRoofThickness, coreD } from "../shared.js";
 import { front, rear } from "./roof.js";
 import {
   dormerCheekT,
@@ -47,7 +47,7 @@ const dormerWindow = {
   component: dormerWindowType,
 };
 
-/** Slope offset and depth for a dormer whose front face is `fromEaves` in plan from the eaves line. */
+/** Slope offset and depth for a dormer whose front face is `fromEaves` in plan from the eaves line; `back` is from it too. */
 function onSlope(pitch: number, fromEaves: number): { upSlope: Mm; depth: Mm; back: DormerBack } {
   const p = rad(pitch);
   const t = atticRoofThickness;
@@ -61,7 +61,10 @@ const frontSlope = onSlope(front.pitch, frontDormerFromEaves);
 const rearSlope = onSlope(rear.pitch, rearDormerFromEaves);
 
 /** Where the front dormer's back meets the roof, in plan x, for the wall that runs into it. */
-export const frontDormerBack = frontSlope.back;
+export const frontDormerBack: DormerBack = {
+  topX: atticFrontEaves.x + frontSlope.back.topX,
+  undersideX: atticFrontEaves.x + frontSlope.back.undersideX,
+};
 
 export const dormers = [
   // The front plane's eaves run from the party wall towards the end wall, so along the eaves is

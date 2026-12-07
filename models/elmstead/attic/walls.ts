@@ -1,15 +1,25 @@
 /**
  * Attic external walls. Elmstead is an end terrace under a dual-pitch gable roof, so the party wall
- * and the exposed end wall are gable ends, rising from the floor to a ridge over the core's
+ * and the exposed end wall are gable ends, rising from the eaves to a ridge over the core's
  * mid-span that runs parallel to the street. The front wall is a 700 mm parapet at the front edge;
- * the rear and the extension are open at floor level (the roof runs down to the floor there). The
+ * the rear and the extension are open above a short wall that carries the rear wall plate. The
  * extension's roof is a later pass.
  *
  * Heights and the ridge position are provisional (see ../shared.ts). The internal layout, traced
  * from the owner's attic plan, is in ./layout.ts.
  */
 import { mm, pt, sub, wall } from "../../../src/backend/model/index.js";
-import { atticRidgeHeight, atticRidgeX, atticRoofPitch, coreD, coreW, externalRuns, frontT } from "../shared.js";
+import {
+  atticFrontEaves,
+  atticRearEaves,
+  atticRidgeHeight,
+  atticRidgeX,
+  atticRoofPitch,
+  coreD,
+  coreW,
+  externalRuns,
+  frontT,
+} from "../shared.js";
 import { frontDormerBack } from "./dormers.js";
 import {
   kneeFrontLeft,
@@ -25,39 +35,41 @@ import {
   smallRoomRight,
   wellRight,
 } from "./layout.js";
+import { stairRightY } from "../first/walls.js";
 
 const ridge = atticRidgeHeight;
-const floor = mm(0);
+const eaves = atticRearEaves.height;
 const parapetHeight = mm(700); // owner
 
 // At the front, the end gable returns the parapet back towards the roof (owner's photo): it holds the
 // parapet's height, flat, until the roof's underside rises to meet it, then follows the underside up
 // to the ridge. Above the roof the return shows as a flat-topped end to the parapet.
 const frontTan = Math.tan((atticRoofPitch.front * Math.PI) / 180);
-// Where the underside, x·tan p, reaches the parapet's height, snapped to a whole-millimetre point on
-// it (3200 / 4512 = 100 / 141, so every 141 mm along).
-const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
-const step = gcd(atticRidgeHeight, atticRidgeX);
-const k = Math.round(parapetHeight / frontTan / (atticRidgeX / step));
+// Where the underside, rising from the front eaves at the parapet's inner face, reaches the parapet's
+// height, rounded down to the millimetre: the gable's top edge then stays on or just above the
+// underside (under 1 mm), never below it.
+const returnX = Math.floor(atticFrontEaves.x + (parapetHeight - atticFrontEaves.height) / frontTan);
 const frontReturn = [
   { x: mm(0), up: parapetHeight },
-  { x: mm((k * atticRidgeX) / step), up: mm((k * atticRidgeHeight) / step) },
+  { x: mm(returnX), up: parapetHeight },
 ];
 
 const returnLength = frontReturn[1]!.x;
 
-// Top edges in (along, up), running right down to the floor at the rear eaves. The gables span the
-// core. The return stands up through the roof slab.
+// Top edges in (along, up), running right down to the rear eaves, at the wall plate's height. The
+// gables span the core. The return stands up through the roof slab.
 const partyProfile = [
-  { along: mm(0), up: floor },
+  { along: mm(0), up: eaves },
   { along: sub(coreW, atticRidgeX), up: ridge },
-  // No return on the party side: the gable follows the roof's underside down to the front edge.
-  { along: coreW, up: floor },
+  // No return on the party side (owner): the gable follows the roof's underside down to the front
+  // slope's eaves at the parapet's inner face, then holds that height over the front wall.
+  { along: sub(coreW, atticFrontEaves.x), up: atticFrontEaves.height },
+  { along: coreW, up: atticFrontEaves.height },
 ];
 const endProfile = [
   ...frontReturn.map((p) => ({ along: p.x, up: p.up })),
   { along: atticRidgeX, up: ridge },
-  { along: coreW, up: floor },
+  { along: coreW, up: eaves },
 ];
 
 export const party = wall("wall-party-attic", pt(coreW, coreD), pt(mm(0), coreD), {
@@ -72,7 +84,7 @@ export const end = wall("wall-end-attic", externalRuns.end.start, externalRuns.e
 });
 
 // The front wall stands 700 mm high (owner) at the front edge, running the full width of the
-// building. The rear and extension have no wall: the roof runs down to the floor there.
+// building. The rear and extension have no full wall: the roof runs down to the wall plate there.
 export const front = wall("wall-front-attic", pt(mm(0), coreD), pt(mm(0), mm(0)), {
   thickness: frontT,
   height: parapetHeight,
@@ -88,11 +100,23 @@ export const returnEnd = wall("wall-return-end-attic", pt(mm(0), mm(0)), pt(retu
   justification: "left",
 });
 
+// The short wall the rear wall plate sits on (owner): the rear wall carried up through the attic
+// floor to the plate's height, as thick as the rear wall below. The rear slope's underside meets its
+// outer top edge, and both trusses' rear feet bear on it. It runs on past the rear wall below, which
+// stops at the extension, to the stair well's edge, so the stair truss's foot sits on it too. The
+// plate itself is not modelled.
+export const rearPlateWall = wall("wall-rear-attic", externalRuns.rear.start, pt(coreW, stairRightY), {
+  thickness: externalRuns.rear.thickness,
+  height: atticRearEaves.height,
+  justification: externalRuns.rear.justification,
+});
+
 export const walls = [
   party,
   end,
   front,
   returnEnd,
+  rearPlateWall,
   kneeFrontRight,
   kneeFrontLeft,
   kneeRearRight,

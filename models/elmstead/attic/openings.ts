@@ -6,7 +6,7 @@
 import { door, m, mm, roofWindow, sub, type Opening } from "../../../src/backend/model/index.js";
 import { wallLength } from "../../../src/shared/geometry/wall.js";
 import { internalDoor, roofWindow as roofWindowType } from "../components/index.js";
-import { atticRoofPitch, coreD, coreW } from "../shared.js";
+import { atticFrontEaves, atticRoofPitch, coreD, coreW } from "../shared.js";
 import {
   kneeFrontX,
   kneeT,
@@ -41,7 +41,7 @@ const onSlope = (plan: number, pitch: number) => plan / Math.cos((pitch * Math.P
 
 // The shower room runs from the front knee wall to the landing's front wall, wholly under the front
 // slope. Its window is centred across the room and front to back (owner: fairly central, about eye
-// line), where the roof's underside is about 1.8 m above the floor.
+// line), where the roof's underside is about 2 m above the floor.
 const showerCentreY = (showerRightFaceY + partyIn) / 2;
 const showerCentreX = (kneeFrontX + kneeT + landingFrontX) / 2;
 export const showerRoofWindow = roofWindow(
@@ -50,7 +50,7 @@ export const showerRoofWindow = roofWindow(
   {
     // The front plane's eaves run from the party wall (y = coreD) towards the end wall.
     alongEaves: mm(Math.round(coreD - showerCentreY - velux.width / 2)),
-    upSlope: mm(Math.round(onSlope(showerCentreX, atticRoofPitch.front) - velux.height / 2)),
+    upSlope: mm(Math.round(onSlope(showerCentreX - atticFrontEaves.x, atticRoofPitch.front) - velux.height / 2)),
   },
   roofWindowType,
   velux,
