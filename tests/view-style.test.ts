@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import {
   defaultStyle,
+  drawsGround,
   isPostProcessed,
   isStyleId,
   parseStyle,
@@ -56,5 +57,11 @@ describe("parseStyle", () => {
 describe("isPostProcessed", () => {
   it("is true for the three effect styles and false for plan and ifc", () => {
     expect(STYLE_IDS.filter(isPostProcessed)).toEqual(["blueprint", "sketch", "tiltshift"]);
+  });
+});
+
+describe("drawsGround", () => {
+  it("is false only for blueprint, whose drafting grid stands in for the ground", () => {
+    expect(STYLE_IDS.filter((id) => !drawsGround(id))).toEqual(["blueprint"]);
   });
 });

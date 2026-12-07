@@ -2,8 +2,8 @@
  * The sketch style: an architect's pen-and-wash drawing on warm paper. The viewer draws the scene as
  * usual; one pass (`SketchPass`) then rebuilds the picture as flat, mottled washes slightly off the
  * ink, wobbly pen outlines found from the scene's normals and depths, hatching in the shade, and
- * paper grain over all of it. See sketch-pass.ts and sketch-shaders.ts for how, and `docs/rendering.md`
- * for the constants to tune.
+ * paper grain over all of it. See sketch-pass.ts and sketch-shaders.ts for how, and for the constants
+ * to tune (the paper and ink colours, the hatch spacing, the wobble).
  */
 import { chainShaderPatch } from "./patch.js";
 import { NO_INK, SketchPass } from "./sketch-pass.js";

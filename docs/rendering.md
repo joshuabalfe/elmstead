@@ -304,8 +304,13 @@ routes.
   | `plan`      | the plan's colours, wall tops, room fills and labels (the interactive default) | material patches          |
   | `ifc`       | the IFC's own colours, as other viewers show them (the snapshot default)       | the materials as loaded   |
   | `blueprint` | blue paper, white line-work                                                    | material patches + effect |
-  | `sketch`    | hand-drawn ink outlines on grained paper, with hatched shading                 | effect                    |
-  | `tiltshift` | a blurred miniature: sharp middle, blurred top and bottom, boosted colour      | effect                    |
+  | `sketch`    | hand-drawn ink outlines on grained paper, with hatched shading                 | ground patch + effect     |
+  | `tiltshift` | a blurred miniature: sharp middle, blurred top and bottom, boosted colour      | ground patch + effect     |
+
+  The ground (the IFC's terrain) follows the style: `plan`, `ifc` and `sketch` draw it (in the sketch
+  as a ragged wash), `tiltshift` draws it as a green lawn with a clean edge, and `blueprint` does not
+  draw it, because the drafting grid stands in for it, so the **Ground** switch is disabled there, shown off
+  and followed by a note that says why.
 
   An unknown value is the mode's default, as if `style` were omitted. `?style=` works in a snapshot
   as well, so `?snapshot=1&style=sketch` is a sketch picture; `npm run render` takes its 3D PNGs
@@ -327,8 +332,154 @@ routes.
     `markOverlay` (`scene/overlay-mark.ts`). The composer is made on the first frame an effect
     draws, follows the window's size and the display's pixel ratio, and is disposed with its passes
     when the style is left.
+    Only the target the render pass draws the scene into is multisampled (when the canvas is) and has
+    depth; the other half-float target only receives full-screen passes. The Style selector shows a
+    choice at once, and choices made while an earlier one is being applied are not drawn in turn, only
+    the last is.
   - Effects are deterministic: a pure function of the picture, the camera, the size and the screen or
     world position, never of the clock or a random number, so a snapshot of a style is reproducible.
+  - Where an effect cannot run, the viewer draws the building straight, in the style's material look,
+    instead of a blank frame: a GPU with neither `EXT_color_buffer_float` nor
+    `EXT_color_buffer_half_float` (the effects render to half-float targets) logs one console warning,
+    and a composer built before a lost WebGL context is rebuilt on the new renderer.
+  - `blueprint` (`scene/effects/blueprint.ts`, `blueprint-pass.ts`, `blueprint-palette.ts`) is a
+    cyanotype print: flat unlit fills, white line-work, a drafting grid on blue paper. It has no
+    lighting or shadow.
+    - Fills: `patchMaterial` makes each IFC material class one flat colour (`FILLS` in
+      `blueprint-palette.ts`). Walls are mid blue with a lighter top, slabs and the ground slab dark
+      with a diagonal hatch, roofs have tile courses and a lighter top, glazing is nearly opaque with an
+      8 CSS px screen-space hatch, stairs alternate bands, railings are dark, and doors, frames, sills,
+      furniture, sanitary ware, structure and drainage each have their own lightness. Diff's green,
+      yellow and red are told by hue and become `DIFF` (a richer, lighter version of each). The terrain
+      is hidden (its material is not visible, and shown again when the style is left), so the grid
+      stands in for the ground.
+    - Paper and grid: `BlueprintPass` draws the paper wherever no building was drawn, `PAPER` from
+      0x1d5eb0 at the centre to 0x0a3370 at the edge, with soft mottling, and the grid in `GRID`, in
+      metres at 0.2, 1, 5 and 25 m, each level fading out when its cells get small. Seen from above the
+      grid lies on the ground plane (1 cm below the lowest point of the meshes that are shown, found
+      afresh every frame, so hiding a basement raises it). As the camera lowers it
+      cross-fades into a grid on an upright plane through the middle of the building, facing the
+      camera's heading, so an elevation has graph paper behind it too.
+    - Line-work: the pass draws the scene a second time, with an override material, into a half-float
+      G-buffer of face normal (from screen derivatives, so faceted whatever the mesh's normals say),
+      view depth and element class. The buffer has two texels per CSS pixel, and never fewer than one per
+      device pixel, is held to 12 million texels (`MAX_TEXELS`, so a 4K canvas at a pixel ratio of 1
+      is sampled at about 1.2 texels per pixel), is clamped to the GPU's texture and renderbuffer limits, and is cut by
+      the storey sweep's clipping plane like the colour pass. Each output pixel tests four sub-pixel
+      positions, so lines are anti-aliased (one position where the buffer already has a texel per device
+      pixel, from a pixel ratio of 2). A silhouette is a relative second difference of depth
+      above `SIL_RATIO` (0.03), drawn `SILHOUETTE_WIDTH` (2.5 CSS px) wide in `LINE.silhouette`
+      (0xf4faff). A crease is normals more than about 44 degrees apart (`CREASE_COS` 0.72) or a change
+      of element class, such as a door in a wall, drawn `CREASE_WIDTH` (1.5 CSS px) wide in
+      `LINE.crease` (0xc2e4ff). Railings and downpipes always use the thin line, so posts do not merge
+      into a white sheet. `SIL_RATIO` and `CREASE_COS` are in the composite shader in
+      `blueprint-pass.ts`; the widths are its constants.
+    - Transparency: the effect reads the viewer's Transparency switch (`ctx.xray`), not material
+      opacities, because Fragments keeps faded copies of materials after Transparency is off. While it
+      is on, a second G-buffer holds only the classes in `BEHIND` (doors and door panels, glazing, frames,
+      stairs, furniture, sanitary ware, structure), drawn without the walls in front of them, and their
+      edges are drawn as dashes (a 7 CSS px period, at 60% strength, measured along the edge whatever
+      its direction on the screen) under the visible lines. It exists only while Transparency is on and
+      is given back when it goes off. A material with
+      opacity below `GONE_OPACITY` (0.1 in `types.ts`, shared with sketch) is a hidden storey and is left
+      out of both buffers.
+    - Overlays are not recoloured: room labels and dimension lines keep the plan's dark ink and white
+      halo, so on the blue paper they read as pale chips and dark lines. They are crisp, as in every
+      style. Recolouring them would need a change to the overlay contract, which every style shares.
+    - Limits and cost: hidden lines are drawn for the nearest hidden object only, so objects behind
+      other hidden objects, and walls and slabs inside a wall, have none. A thin crease and a silhouette
+      can sit side by side as a slightly heavy double line at an eave. The wall grid is a backdrop and
+      slides a little against the building as the camera orbits. The G-buffer is drawn double-sided with
+      one override material, so a back face the colour pass culls can add a line, and a line is a fixed
+      width in CSS px, so very thin, dense detail (a railing far away) can merge into a white mass.
+      The **Ground** switch is disabled and shown off, with a note.
+      Cost: the scene is drawn twice per frame (three times under Transparency, where the edge detector
+      also runs twice), and the line pass makes about 17 texel fetches per sample, so 68 per pixel at a
+      pixel ratio of 1 and 17 at 2. That is cheap on a GPU and slow in software GL, where a large canvas
+      can take many seconds to draw.
+  - `sketch` (`scene/effects/sketch.ts`, `sketch-pass.ts`, `sketch-shaders.ts`) is an architect's
+    pen-and-wash drawing on warm, grained paper: flat mottled washes slightly off the ink, wobbly
+    pen outlines, hatching in the shade and paper grain. The scene background is white and the grid
+    is off; the paper (`PAPER` 0xf6efdc and the pen `INK` 0x2a2623 in `sketch-pass.ts`) and the washes
+    are put on in the pass, so an empty pixel is exactly the paper.
+    - Buffers: `SketchPass` draws the scene a second time with a material that writes each surface's
+      view-space normal (x and y) and its distance into a half-float buffer, one buffer for solid
+      surfaces and one for faded ones (a `transparent` material with opacity below `GHOST_OPACITY`, 0.97,
+      which is Transparency and glazing), the second only while something is faded. Both are cut by the storey sweep's clipping
+      plane. Lines, points, sprites and the ground, which has no ink, are left out, and so is a material
+      with opacity below `GONE_OPACITY` (0.1), a hidden storey, as in the blueprint.
+    - Specks: before ink is found, each buffer is opened and closed (eight morphological passes) at a
+      radius of `round(2 * pixelRatio)` device px, 2 to 8, and a despeck pass keeps the result only where
+      the original differs by more than a slope-aware tolerance (`despeckFragment`). A hairline crack or
+      a speck of geometry therefore does not become ink.
+    - The picture, in the composite shader: washes are the scene's colours, desaturated and quantised
+      into six loose tones (`WASH_LOW` 0.56 is the darkest), offset about 1.5 px from the ink, with
+      pooling at the edge of darker washes. Ink is a silhouette from a distance second-difference test
+      (pen radius 1.0 CSS px, tolerance 0.004 of the distance) and a crease from a normal-dot test with a
+      wide-tap consistency check (0.85 CSS px), both sampled through wobble noise, with a second, lighter
+      stroke about 1 px off and, for faded surfaces, their own lighter ink (40%) wherever nothing solid
+      is in front. Hatching follows the tone and the surface (steep on walls, along the fall on
+      roofs, 45 degrees on floors), starting at tone 0.7 on walls (0.58 on roofs) and reaching full
+      strength at 0.46 (0.34), at most 68% opaque on walls (56% on roofs), with a crossing layer in deep
+      shade; a floor is held pale and takes only a light hatch. Paper grain is multiplied in last. Line widths, wobble and hatch spacing are in CSS px times
+      the pixel ratio.
+    - Ground: `patchMaterial` makes the terrain a flat mid grey and marks its material `NO_INK`
+      (`elmsteadSketchNoInk`), so the pass leaves it out of the buffers and it has no outline; the
+      shader turns its soft-edge opacity into a ragged-edged sage wash (`GROUND_WASH`) that fades into
+      the paper. It is hatched only where a solid stands up and to the right of it on the screen
+      (`shadeOnGround`), a fixed screen direction, not the scene's light. The style relies on
+      `patchMaterial` being called for every terrain material, which the viewer does for the ones
+      Fragments makes and for Transparency's copies.
+    - Limits and cost: features under about 4 CSS px wide with little depth relief, such as thin
+      glazing bars, railing gaps and some downpipe edges, can lose their silhouette ink (their colour
+      and crease lines stay). Windowsill and bay-window edges can be slightly sawtoothed, which is the
+      speck filter's tolerance trading against zigzags at slanted creases. A near-coplanar roof seam
+      can leave a faint row of dashes at pixel ratio 2. Under Transparency the ground wash turns
+      blotchy, because the ground's opacity then sits near the ragged-edge threshold. Near a Diff wash
+      the ink is tinted only where the wash is pale and chromatic; the plan style's heavier outline for
+      an added element is not reproduced. It is the most expensive style: a second scene draw, then
+      eight morphological passes and a despeck pass at full resolution for each buffer, then the
+      composite. That is fine on a GPU and slow in software GL, where a snapshot takes several seconds.
+      The tone thresholds for the hatching were tuned to the viewer's lights, so a change to them moves
+      where the hatching starts.
+  - `tiltshift` (`scene/effects/tiltshift.ts`, `tiltshift-grade.ts`, `tiltshift-lawn.ts`) is a
+    photograph of a miniature. It draws no second copy of the scene: the picture goes through four
+    blur passes, a bloom and a grade, all in screen space.
+    - Blur: a sharp horizontal band, centred `BAND_CENTRE` (0.55) of the way down the picture and
+      `BAND_HALF` (0.19) either side, so 38% of the height. Beyond it the blur width rises along a
+      smoothstep over `BAND_FALLOFF` (0.36 of the height) to a Gaussian of `MAX_BLUR` (7 CSS px). It is
+      two horizontal and two vertical passes of `BLUR_TAPS` (8) taps each side, `BLUR_STEP` (0.4)
+      deviations apart, the second round half a tap off the first so the two fill each other's gaps.
+      The width depends only on the row, and the vertical taps are weighted by how blurred they are, so
+      the sharp band does not bleed into the blur beside it. The band is a fraction of the canvas, in
+      every view, so it stays horizontal in a top view or an elevation.
+    - Bloom: an `UnrealBloomPass` with `BLOOM_STRENGTH` 0.16, `BLOOM_RADIUS` 0.55 and
+      `BLOOM_THRESHOLD` 0.95.
+    - Grade (`tiltshift-grade.ts`, in gamma space): `SHARPEN` 0.7 (radius 1.5 px, inside the band only)
+      and `AO` 0.55 (radius 6 px, darkening only, a screen-space soft contact shadow); `WARMTH` 0.5
+      toward `WARM`; `SATURATION` 1.18 plus `VIBRANCE` 0.3 times the pixel's own lack of saturation;
+      `CURVE` 0.42 and `CONTRAST` 1.05; `LIFT` (1.05, 1.03, 0.985); a `VIGNETTE` of 0.13 that only
+      touches the corners; and a one-step dither so gradients do not band.
+    - Ground: `patchLawn` (`tiltshift-lawn.ts`) repaints the IFC terrain as a lawn (`LAWN` 0x9fba78
+      with a darker rim, mown stripes and a slow mottle). The viewer's soft 5 m fade is moved in to
+      `LAWN_EDGE` (3.4 m) outside the building's plan extent and made `EDGE_SOFT` (5 cm) wide, so the
+      lawn is a rounded rectangle like a diorama base, on a soft off-white page (`BACKGROUND` 0xdde4e6)
+      with no grid. The terrain is made solid. Under Transparency its opacity is not allowed below
+      `XRAY_ALPHA_FLOOR` (0.55). The patch reads the `uGroundBox` uniform of the viewer's terrain patch
+      and replaces `uGroundFade`, so it breaks if `scene/style.ts` renames them.
+    - Limits and cost: the least miniature-like views are the top view and the orthographic
+      elevations, where the band cuts across the building (an elevation is a flat cutout on the page
+      with no ground). The blur depends on the row alone, so a sharp object just outside the band is a
+      little blurred, with no per-object depth. The vignette is centred on the whole canvas, which the
+      sidebar partly covers, so the building can look off-centre. The contact darkening is not true
+      ambient occlusion and can leave a faint halo around small bright items such as sills seen from
+      above. Labels and dimensions are drawn sharp over the blur, so in the blurred bands they can look
+      like a screen overlay. Removed elements' red ghosts in Diff have been seen hidden behind the
+      building in some views. The four
+      blur passes, the bloom and the grade are several full-screen passes per frame, slow only in
+      software GL.
+  - Every effect re-renders and re-runs its passes on every frame, even while the camera is still,
+    like the plan style's own redraw. A frame is not skipped when nothing changed.
   - To add a style: add its id and description to `lib/view-style.ts` (and to `POST_PROCESSED` there
     if it draws through passes), write `scene/effects/<id>.ts` exporting a factory that returns a
     `StyleEffect`, and add one line to the registry in `scene/effects/index.ts`. The selector, the
@@ -433,7 +584,7 @@ routes.
   its own state and takes effect again when furniture is shown. **Furniture Labels** is drawn
   as its child, indented beneath it and disabled while furniture is hidden. Under Diff, a hidden furnishing gets
   no outline or ghost either. The separate `?furniture=0|1` controls furnishing labels only.
-- **Ground** (`?ground=0|1`, on by default, snapshots and both styles included) shows or hides the
+- **Ground** (`?ground=0|1`, on by default, snapshots and every style but `blueprint` included) shows or hides the
   IFC's ground ([Ground level](ifc.md#ground-level)): a slab at the building's ground level
   (`building.groundLevel`, 0 when omitted), in the `terrain` colour, reaching 5 m past the plan extent
   of the whole building, with a hole where the building stands (every storey's walls, rooms and
@@ -442,7 +593,7 @@ routes.
   it. It fades out towards its outer edge in the viewer (solid beside the building, transparent at the
   edge of its 5 m margin; the IFC keeps a hard edge). It belongs to no storey, so a storey choice does not move or
   hide it, and it does not change the framing. The viewer's picture-comparing tests (the plan-versus-3D comparison and the pixel counts on the 3D
-  views) take `?ground=0`. The URL says `ground=0` while the switch is off and nothing while it is on.
+  views) take `?ground=0`. The URL says `ground=0` while the switch is off and nothing while it is on. In `blueprint` the ground is never drawn (the drafting grid stands in for it) and the switch is disabled and shown off, with a visible note and a tooltip that say so (`drawsGround` in `lib/view-style.ts`); choosing another style enables it again, as it was.
 - `?storeys=a,b` shows only those storeys: everything the IFC contains or aggregates in the others is
   hidden, with their labels and floor planes. An id that names no storey is noted in the status line
   and ignored; omitting the parameter shows every storey. With one storey shown, the Top view is

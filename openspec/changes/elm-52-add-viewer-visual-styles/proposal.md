@@ -31,8 +31,8 @@ white line-work), **sketch** (hand-drawn ink outlines, paper grain, hatched shad
 - Labels, constraint billboards, measure markers and the other sprite overlays are drawn crisply
   after the effect, never through it.
 - Each new style is one self-contained effect file in a registry, so a style can be improved without
-  touching the pipeline, the selector or any other style. The foundation ships the three as minimal
-  working stubs, and each is then developed into a proper look in its own task group.
+  touching the pipeline, the selector or any other style. The three ship as finished looks, each
+  with its own shaders, palette and tests.
 - Styles are deterministic: every effect is a pure function of position and screen coordinates,
   never of time, so a snapshot is reproducible.
 - Not changed: the schema, the models, the IFC, the plan drawings, the checks, and the stair, ground
@@ -54,12 +54,20 @@ None.
 ## Impact
 
 - New: `src/frontend/lib/view-style.ts`, `src/frontend/scene/post.ts`,
-  `src/frontend/scene/effects/{types,index,blueprint,sketch,tiltshift}.ts`.
+  `src/frontend/scene/overlay-mark.ts` (which objects are overlays, drawn after the effect) and
+  `src/frontend/scene/effects/`: `types`, `index`, `patch` and, per style, `blueprint`,
+  `blueprint-pass`, `blueprint-palette`, `sketch`, `sketch-pass`, `sketch-shaders`, `tiltshift`,
+  `tiltshift-grade` and `tiltshift-lawn`.
 - Changed: `src/frontend/scene/style.ts` (runtime switching, per-style patching),
   `src/frontend/scene/engine.ts` (`chooseStyle`, store and URL sync, the post-processing renderer),
   `src/frontend/scene/context.ts` (the renderer type), `src/frontend/state/store.ts` and
-  `src/frontend/components/Toolbar.tsx` (the selector).
-- Tests: a unit test for `view-style.ts`, one per effect, and viewer tests for the selector, a
-  runtime switch that keeps the camera, crisp overlays, and unchanged `plan`/`ifc` pixels.
-- `docs/rendering.md` (the viewer's styles, selector and `?style=` values).
+  `src/frontend/components/Toolbar.tsx` (the selector, and the Ground switch in blueprint).
+- Tests: unit tests for `view-style.ts` and the effect registry and shaders
+  (`tests/view-style.test.ts`, `tests/style-effects.test.ts`), and browser tests for the selector,
+  a runtime switch that keeps the camera, crisp overlays and unchanged `plan`/`ifc` pixels
+  (`tests/viewer-styles.test.ts`), and one per look
+  (`tests/viewer-style-{blueprint,sketch,tiltshift}.test.ts`).
+- `docs/rendering.md`, `docs/architecture.md`, `docs/development.md` and the
+  `inspect-the-rendered-output` skill (the viewer's styles, selector and `?style=` values), and the
+  CI matrix (the `browser-styles` test group).
 - `three/examples/jsm/postprocessing` ships with the pinned `three` already installed.

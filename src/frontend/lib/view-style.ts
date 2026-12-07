@@ -43,5 +43,11 @@ export function parseStyle(params: Pick<URLSearchParams, "get">, snapshot: boole
   return isStyleId(value) ? value : defaultStyle(snapshot);
 }
 
+/**
+ * Whether a style draws the IFC's ground element. Blueprint does not: its drafting grid stands in for
+ * the ground, so the Ground switch has nothing to show or hide there.
+ */
+export const drawsGround = (id: StyleId): boolean => id !== "blueprint";
+
 /** Whether a style draws through post-processing passes. */
 export const isPostProcessed = (id: StyleId): boolean => POST_PROCESSED.has(id);

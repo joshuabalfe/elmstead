@@ -119,7 +119,13 @@ accessors so a module never holds a stale load-time value:
 - `storey-motion.ts` — the section sweep, its plane and the retarget chain.
 - `labels.ts` — room and dimension labels, plan layers and constraint labels.
 - `diff-mode.ts` — the revision diff, its status map and the changes panel.
-- `style.ts` — plan-style shader patches, stair banding and the background and grid.
+- `style.ts` — the switchable style (plan, ifc, blueprint, sketch, tiltshift): plan-style shader
+  patches, stair banding, the background and grid, and the current style's effect.
+- `post.ts` — `StyledRenderer`, the renderer that draws an effect's frame in two stages (the
+  building through the composer, then the overlays over the result); `effects/` holds one
+  `StyleEffect` per post-processed style and their passes and shaders.
+- `overlay-mark.ts` — marks the scene children (labels, constraints, measure layer, billboards) that
+  an effect never touches and that are drawn after it.
 
 ### Dependencies between modules
 

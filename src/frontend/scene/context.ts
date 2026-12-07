@@ -73,8 +73,12 @@ declare global {
       postProcessing: boolean;
       /** The composer's size in device pixels; null while it has not been made or has been disposed. */
       composer: { width: number; height: number } | null;
+      /** The composer's two targets: the one the scene is drawn into (MSAA, with depth) and the one that only gets full-screen passes (neither). */
+      targets: { scene: { samples: number; depth: boolean }; passes: { samples: number; depth: boolean } } | null;
       composersCreated: number;
       composersDisposed: number;
+      /** The GPU textures three.js holds now. */
+      textures: number;
       /** The camera's pose, to check that a style switch leaves the view alone. */
       camera: { position: number[]; target: number[]; zoom: number; orthographic: boolean };
     };

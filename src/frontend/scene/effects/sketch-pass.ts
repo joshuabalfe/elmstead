@@ -19,7 +19,7 @@ import {
   geometryVertex,
   morphFragment,
 } from "./sketch-shaders.js";
-import type { EffectContext } from "./types.js";
+import { GONE_OPACITY, type EffectContext } from "./types.js";
 
 /** The marker `patchMaterial` leaves on the ground's materials: they have no ink of their own. */
 export const NO_INK = "elmsteadSketchNoInk";
@@ -131,6 +131,7 @@ export class SketchPass extends Pass {
       side: THREE.DoubleSide,
       blending: THREE.NoBlending,
       toneMapped: false,
+      clipping: true, // the viewer's storey sweep is a global clipping plane; the buffers are cut with the colour
     });
     this.composite = new THREE.ShaderMaterial({
       vertexShader: compositeVertex,
@@ -307,6 +308,11 @@ export class SketchPass extends Pass {
     if (any.isMesh) {
       const m = materialOf(o as THREE.Mesh);
       if (!m || m.userData[NO_INK] === true) {
+        this.hide(o);
+        return;
+      }
+      if (m.opacity < GONE_OPACITY) {
+        // A hidden storey, or one faded nearly away: no ink, as in the blueprint.
         this.hide(o);
         return;
       }

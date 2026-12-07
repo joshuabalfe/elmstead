@@ -22,6 +22,7 @@ export const geometryVertex = /* glsl */ `
   #include <batching_pars_vertex>
   #include <morphtarget_pars_vertex>
   #include <skinning_pars_vertex>
+  #include <clipping_planes_pars_vertex>
   varying vec3 vViewNormal;
   varying float vDistance;
   void main() {
@@ -36,15 +37,18 @@ export const geometryVertex = /* glsl */ `
     #include <morphtarget_vertex>
     #include <skinning_vertex>
     #include <project_vertex>
+    #include <clipping_planes_vertex>
     vViewNormal = transformedNormal;
     vDistance = -mvPosition.z;
   }
 `;
 
 export const geometryFragment = /* glsl */ `
+  #include <clipping_planes_pars_fragment>
   varying vec3 vViewNormal;
   varying float vDistance;
   void main() {
+    #include <clipping_planes_fragment>
     vec3 n = normalize(vViewNormal);
     if (!gl_FrontFacing) n = -n;
     float d = min(max(vDistance, 0.25), 600.0);
@@ -273,7 +277,7 @@ export const compositeFragment = /* glsl */ `
     float h2 = hash12(vec2(idx * 3.17 + seg, seed + 5.0));
     // each stroke sits a little off its line and leans a little: hand-drawn hatching is never parallel
     float across = (fract(s) - 0.5) * spacing - (h1 - 0.5) * spacing * 0.6 - (h2 - 0.5) * 0.1 * (sf - 0.5) * len;
-    float lift = smoothstep(0.0, 0.16, sf) * smoothstep(1.0, 0.84, sf); // the pen touches down and lifts
+    float lift = smoothstep(0.0, 0.16, sf) * (1.0 - smoothstep(0.84, 1.0, sf)); // the pen touches down and lifts
     float w = width * (0.65 + 0.7 * h1) * lift * step(0.1, h2);
     float aa = 0.7 / uPR;
     return 1.0 - smoothstep(0.5 * w - aa, 0.5 * w + aa, abs(across));
@@ -363,8 +367,8 @@ export const compositeFragment = /* glsl */ `
     tone = clamp(tone + 0.24 * floorWash, 0.0, 1.0); // and a floor takes only a light hatch
     float hi = mix(0.7, 0.58, isRoof);
     float lo = mix(0.46, 0.34, isRoof);
-    float c1 = solid ? weight * smoothstep(hi, lo, tone) : shade * smoothstep(0.2, 0.6, groundWash);
-    float c2 = solid ? weight * smoothstep(lo + 0.04, lo - 0.2, tone) : 0.0;
+    float c1 = solid ? weight * (1.0 - smoothstep(lo, hi, tone)) : shade * smoothstep(0.2, 0.6, groundWash);
+    float c2 = solid ? weight * (1.0 - smoothstep(lo - 0.2, lo + 0.04, tone)) : 0.0;
     float phi1 = mix(mix(1.05, 1.38, isRoof), 0.79, isFloor);  // a wall's strokes rise steeply, a roof's follow its fall
     float phi2 = mix(mix(0.3, 0.45, isRoof), -0.79, isFloor);
     vec2 dir1 = solid ? hatchDir(n, phi1) : normalize(vec2(1.0, 0.18));
@@ -375,7 +379,7 @@ export const compositeFragment = /* glsl */ `
     if (c2 > 0.01) hatchA = max(hatchA, hatch(pc, dir2, 5.2, 0.3 + 0.8 * c2, seed + 11.0) * smoothstep(0.0, 0.25, c2));
     wash *= 1.0 - 0.14 * shade;
     // shade is cool: pen-and-wash shadows lean blue-violet
-    wash *= mix(vec3(1.0), vec3(0.92, 0.95, 1.05), smoothstep(0.7, 0.4, tone) * (solid ? 1.0 : 0.0));
+    wash *= mix(vec3(1.0), vec3(0.92, 0.95, 1.05), (1.0 - smoothstep(0.4, 0.7, tone)) * (solid ? 1.0 : 0.0));
 
     // ---- ink lines --------------------------------------------------------------------------------------
     float line = penLine(tOpaque, pc, 1.0, 1.0, 0.85, 0.9);

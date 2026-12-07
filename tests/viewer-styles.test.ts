@@ -4,7 +4,7 @@
  * revision and Diff alone, a runtime switch draws what a fresh load of that style draws, switching
  * back restores the old pixels exactly, plan and ifc never use the post-processing path, labels and
  * measurements stay crisp over an effect, and an effect's composer follows resizes and the pixel ratio.
- * The looks themselves are tested in the effect-*.test.ts files. See src/frontend/scene/style.ts and
+ * The looks themselves are tested in viewer-style-{blueprint,sketch,tiltshift}.test.ts. See src/frontend/scene/style.ts and
  * post.ts.
  */
 import { writeFileSync } from "node:fs";
@@ -36,8 +36,10 @@ declare global {
       style: string;
       postProcessing: boolean;
       composer: { width: number; height: number } | null;
+      targets: { scene: { samples: number; depth: boolean }; passes: { samples: number; depth: boolean } } | null;
       composersCreated: number;
       composersDisposed: number;
+      textures: number;
       camera: { position: number[]; target: number[]; zoom: number; orthographic: boolean };
     };
   }
@@ -115,7 +117,13 @@ describe("the Style selector", () => {
     expect(options.map((o) => o.text)).toEqual(["Plan", "IFC", "Blueprint", "Sketch", "Tilt-shift"]);
     expect(await page.inputValue("#style")).toBe("plan");
     expect(await page.isEnabled("#style")).toBe(true);
-    expect(await page.locator("#bar .style-description").textContent()).toBeTruthy();
+    // A visible label names it, and the current style's description sits beneath it.
+    expect(await page.textContent('label[for="style"]')).toBe("Style");
+    expect(await page.locator('label[for="style"]').isVisible()).toBe(true);
+    expect(await page.getAttribute("#style", "aria-describedby")).toBe("style-description");
+    expect(await page.textContent("#style-description")).toContain("The plan's colours");
+    await choose("ifc");
+    expect(await page.textContent("#style-description")).toContain("The IFC's own colours");
   }, 120_000);
 
   it("shows the style ?style= asked for, and is not drawn in a snapshot", async () => {
@@ -168,6 +176,14 @@ describe("choosing a style", () => {
     expect(info.style).toBe("blueprint");
     expect(info.postProcessing).toBe(true);
     expect(info.composer).toEqual({ width: blueprint.width, height: blueprint.height });
+    // Only the target the scene is drawn into is multisampled and has depth; the other gets full-screen passes.
+    const antialias = await page.evaluate(
+      () =>
+        document.querySelector<HTMLCanvasElement>("#container canvas")!.getContext("webgl2")!.getContextAttributes()!
+          .antialias,
+    );
+    expect(info.targets!.scene).toEqual({ samples: antialias ? 4 : 0, depth: true });
+    expect(info.targets!.passes).toEqual({ samples: 0, depth: false });
 
     await choose("plan");
     expect(styleParam()).toBeNull(); // the default is not kept in the URL
@@ -208,6 +224,49 @@ describe("choosing a style", () => {
     expect(styleParam()).toBe("ifc");
     expect(samePixels(await canvasPixels(), ifc)).toBe(true);
   }, 180_000);
+
+  it("shows each choice at once and draws only the last of several quick ones", async () => {
+    await open("view=sw&labels=0");
+    const before = await viewChanges();
+    const created = (await renderInfo()).composersCreated;
+    // What a held arrow key does to a closed select: a change per press, before the viewer has drawn any.
+    const shown = await page.evaluate(() => {
+      const select = document.querySelector<HTMLSelectElement>("#style")!;
+      const seen: string[] = [];
+      for (const id of ["ifc", "blueprint", "sketch", "tiltshift"]) {
+        select.value = id;
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+        seen.push(select.value);
+      }
+      return seen;
+    });
+    expect(shown).toEqual(["ifc", "blueprint", "sketch", "tiltshift"]);
+    await page.waitForFunction((n: number) => (window.__elmsteadViewChanges ?? 0) > n, before, { timeout: 60_000 });
+    expect(await page.inputValue("#style")).toBe("tiltshift");
+    expect(styleParam()).toBe("tiltshift");
+    const info = await renderInfo();
+    expect(info.style).toBe("tiltshift");
+    expect(info.composersCreated - created, "the choices in between were not drawn").toBe(1);
+    expect((await viewChanges()) - before).toBe(1);
+  }, 240_000);
+
+  it("leaves the keyboard shortcuts working after a choice", async () => {
+    await open("view=sw&labels=0");
+    await page.focus("#style"); // as after a click on it
+    await choose("ifc");
+    expect(await page.evaluate(() => document.activeElement?.id)).not.toBe("style");
+    const storey = () => page.getAttribute("#storeys", "data-storey");
+    const top = await storey();
+    await page.keyboard.press("ArrowDown");
+    await page.waitForFunction(
+      (was: string | null) => document.querySelector("#storeys")?.getAttribute("data-storey") !== was,
+      top,
+      {
+        timeout: 60_000,
+      },
+    );
+    expect(await page.inputValue("#style")).toBe("ifc"); // the key stepped the storeys, not the selector
+  }, 240_000);
 
   it("draws each effect style differently from every other, the same twice", async () => {
     const seen = new Map<string, Raster>();

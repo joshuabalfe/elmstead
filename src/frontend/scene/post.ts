@@ -37,6 +37,9 @@ export class StyledRenderer extends OBC.SimpleRenderer {
   private effectPasses: Pass[] = [];
   private output: OutputPass | null = null;
   private live: LiveContext | null = null;
+  private warnedNoFloat = false;
+  /** Whether the viewer's Transparency switch is on; the engine points this at its view state. */
+  xray: () => boolean = () => false;
   /** The CSS size and pixel ratio the composer was last fitted to. */
   private fitted = { width: 0, height: 0, pixelRatio: 0 };
   /** Counts what the post path has built, for tests: composers made, and disposed. */
@@ -56,14 +59,21 @@ export class StyledRenderer extends OBC.SimpleRenderer {
   describe(): {
     postProcessing: boolean;
     composer: { width: number; height: number } | null;
+    targets: { scene: { samples: number; depth: boolean }; passes: { samples: number; depth: boolean } } | null;
     composersCreated: number;
     composersDisposed: number;
+    /** The GPU textures three.js holds now, so a test can see a render target given back. */
+    textures: number;
   } {
     const target = this.composer?.renderTarget1;
+    const scene = this.composer?.renderTarget2;
+    const of = (t: THREE.WebGLRenderTarget) => ({ samples: t.samples, depth: t.depthBuffer });
     return {
       postProcessing: this.postProcessing,
       composer: target ? { width: target.width, height: target.height } : null,
+      targets: target && scene ? { scene: of(scene), passes: of(target) } : null,
       ...this.stats,
+      textures: this.three.info.memory.textures,
     };
   }
 
@@ -79,7 +89,7 @@ export class StyledRenderer extends OBC.SimpleRenderer {
   }
 
   override update(): void {
-    if (!this.postProcessing) {
+    if (!this.postProcessing || !this.canPostProcess()) {
       super.update(); // the unchanged direct render
       return;
     }
@@ -94,6 +104,22 @@ export class StyledRenderer extends OBC.SimpleRenderer {
     this.onAfterUpdate.trigger(this);
   }
 
+  /**
+   * Whether this GL context can render to the half-float targets the effects use. Without
+   * EXT_color_buffer_float or EXT_color_buffer_half_float the framebuffers are incomplete and the
+   * picture would be empty, so the effect is skipped and the building is drawn straight (in the
+   * style's material look), with a console warning once.
+   */
+  private canPostProcess(): boolean {
+    const ext = this.three.extensions;
+    if (ext.has("EXT_color_buffer_float") || ext.has("EXT_color_buffer_half_float")) return true;
+    if (!this.warnedNoFloat) {
+      this.warnedNoFloat = true;
+      console.warn("elmstead: no float render targets on this GPU; drawing without the style's screen effect");
+    }
+    return false;
+  }
+
   override dispose(): void {
     this.releaseComposer();
     this.effect?.dispose();
@@ -103,6 +129,8 @@ export class StyledRenderer extends OBC.SimpleRenderer {
 
   private drawThroughEffect(scene: THREE.Scene, camera: THREE.Camera): void {
     const effect = this.effect!;
+    // After a lost WebGL context OBC swaps in a new WebGLRenderer; a composer built on the old one is stale.
+    if (this.composer && this.composer.renderer !== this.three) this.releaseComposer();
     const live = this.syncContext(scene, camera);
     const composer = this.composer ?? this.createComposer(effect, live);
     this.fitComposer(composer);
@@ -144,8 +172,9 @@ export class StyledRenderer extends OBC.SimpleRenderer {
   private syncContext(scene: THREE.Scene, camera: THREE.Camera): LiveContext {
     const size = this.three.getSize(new THREE.Vector2());
     const pixelRatio = this.three.getPixelRatio();
-    const live = (this.live ??= { renderer: this.three, scene, camera, width: 0, height: 0, pixelRatio });
+    const live = (this.live ??= { renderer: this.three, scene, camera, width: 0, height: 0, pixelRatio, xray: false });
     live.camera = camera;
+    live.xray = this.xray();
     live.pixelRatio = pixelRatio;
     live.width = Math.floor(size.x * pixelRatio);
     live.height = Math.floor(size.y * pixelRatio);
@@ -154,11 +183,15 @@ export class StyledRenderer extends OBC.SimpleRenderer {
 
   private createComposer(effect: StyleEffect, live: LiveContext): EffectComposer {
     const antialias = this.three.getContext().getContextAttributes()?.antialias ?? false;
+    // The composer keeps this target and a clone of it. The `RenderPass` draws the scene into the clone
+    // (its read buffer); this one only receives full-screen passes, so it needs neither MSAA nor depth.
     const target = new THREE.WebGLRenderTarget(live.width, live.height, {
       type: THREE.HalfFloatType,
-      samples: antialias ? SAMPLES : 0,
+      depthBuffer: false,
     });
     const composer = new EffectComposer(this.three, target);
+    composer.renderTarget2.depthBuffer = true;
+    composer.renderTarget2.samples = antialias ? SAMPLES : 0;
     this.renderPass = new RenderPass(live.scene, live.camera);
     this.effectPasses = effect.createPasses?.(live) ?? [];
     this.output = new OutputPass();

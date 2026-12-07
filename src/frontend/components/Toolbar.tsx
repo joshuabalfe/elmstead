@@ -1,7 +1,7 @@
 import { Button, Divider, HTMLSelect, Icon, Slider, Switch, Tree } from "@blueprintjs/core";
 import type { IconName, TreeNodeInfo } from "@blueprintjs/core";
-import { useEffect, useState } from "react";
-import type { CSSProperties, HTMLAttributes } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { ChangeEvent, CSSProperties, HTMLAttributes } from "react";
 import { CARDINAL_NAMES, CARDINALS, ELEVATION_NAMES, ELEVATIONS, type CameraView } from "../../shared/render/views.js";
 import {
   diffBase,
@@ -12,7 +12,7 @@ import {
   rowId,
   toggled,
 } from "../lib/revision-tree.js";
-import { isStyleId, STYLE_INFO } from "../lib/view-style.js";
+import { drawsGround, isStyleId, STYLE_INFO } from "../lib/view-style.js";
 import type { ViewerApi } from "../scene/engine.js";
 import type { RevisionOption, ViewerState } from "../state/store.js";
 
@@ -30,6 +30,28 @@ const FALLBACK_VIEWS: { view: CameraView; label: string; title: string }[] = [
   { view: "top", label: "Top", title: "Top view" },
 ];
 
+/**
+ * Keep the viewer's keyboard shortcuts (Up / Down steps the storeys, Left / Right the revisions, D
+ * toggles Diff) working after a choice from a select. They are ignored while a form control has focus,
+ * and a pick from the popup or a programmatic change leaves the select focused, so the select lets go
+ * of focus once it has a choice made with the pointer. A choice made with the keys (stepping through the
+ * options with the arrows) keeps focus, so the stepping can go on.
+ */
+function useReleaseFocusAfterPick() {
+  const keyboard = useRef(false);
+  return {
+    onKeyDown: () => {
+      keyboard.current = true;
+    },
+    onPointerDown: () => {
+      keyboard.current = false;
+    },
+    release: (event: ChangeEvent<HTMLSelectElement>) => {
+      if (!keyboard.current) event.target.blur();
+    },
+  };
+}
+
 function ToolSwitch(props: {
   id: string;
   icon: IconName;
@@ -39,6 +61,8 @@ function ToolSwitch(props: {
   disabled?: boolean;
   /** Draw the switch as a child of the one above it: indented, with a connector rule. */
   nested?: boolean;
+  /** The id of the element that says why the switch is as it is, for assistive technology. */
+  describedBy?: string | undefined;
   innerLabel?: string;
   innerLabelChecked?: string;
   onChange: () => void;
@@ -49,6 +73,7 @@ function ToolSwitch(props: {
       id={props.id}
       checked={props.checked}
       disabled={props.disabled ?? false}
+      aria-describedby={props.describedBy}
       alignIndicator="end"
       innerLabel={props.innerLabel ?? ""}
       innerLabelChecked={props.innerLabelChecked ?? ""}
@@ -178,6 +203,9 @@ export function Toolbar({ state, engine }: { state: ViewerState; engine: ViewerA
   };
   const storeySteps = Math.max(state.storeys.length - 1, 1);
   const styleInfo = STYLE_INFO.find((info) => info.id === state.style);
+  const modelFocus = useReleaseFocusAfterPick();
+  const styleFocus = useReleaseFocusAfterPick();
+  const groundDrawn = drawsGround(state.style);
 
   return (
     <nav id="bar" aria-label="Viewer controls">
@@ -187,7 +215,12 @@ export function Toolbar({ state, engine }: { state: ViewerState; engine: ViewerA
         aria-label="Model"
         title="Model in out/"
         value={state.model}
-        onChange={(e) => void engine?.chooseModel(e.target.value)}
+        onKeyDown={modelFocus.onKeyDown}
+        onPointerDown={modelFocus.onPointerDown}
+        onChange={(e) => {
+          void engine?.chooseModel(e.target.value);
+          modelFocus.release(e);
+        }}
       >
         {state.models.map((model) => (
           <option key={model} value={model}>
@@ -195,6 +228,33 @@ export function Toolbar({ state, engine }: { state: ViewerState; engine: ViewerA
           </option>
         ))}
       </HTMLSelect>
+      <div className="nav-field">
+        <label className="nav-field-label" htmlFor="style">
+          Style
+        </label>
+        <HTMLSelect
+          id="style"
+          fill
+          aria-describedby="style-description"
+          value={state.style}
+          disabled={!state.ready}
+          onKeyDown={styleFocus.onKeyDown}
+          onPointerDown={styleFocus.onPointerDown}
+          onChange={(e) => {
+            if (isStyleId(e.target.value)) void engine?.chooseStyle(e.target.value);
+            styleFocus.release(e);
+          }}
+        >
+          {STYLE_INFO.map((info) => (
+            <option key={info.id} value={info.id} title={info.description}>
+              {info.label}
+            </option>
+          ))}
+        </HTMLSelect>
+        <span id="style-description" className="nav-field-note style-description">
+          {styleInfo?.description}
+        </span>
+      </div>
       <div className="nav-group">
         <h2 className="nav-label">Model</h2>
         <div className="nav-field">
@@ -278,12 +338,23 @@ export function Toolbar({ state, engine }: { state: ViewerState; engine: ViewerA
           id="ground"
           icon="layers"
           label="Ground"
-          title="The ground at the building's ground level, with a hole where the building stands"
-          checked={state.ground}
+          title={
+            groundDrawn
+              ? "The ground at the building's ground level, with a hole where the building stands"
+              : "Not drawn in Blueprint style, which draws its drafting grid instead"
+          }
+          checked={state.ground && groundDrawn}
+          disabled={!groundDrawn}
+          describedBy={groundDrawn ? undefined : "ground-note"}
           innerLabel="Off"
           innerLabelChecked="On"
           onChange={() => void engine?.toggleGround()}
         />
+        {!groundDrawn && (
+          <span id="ground-note" className="nav-field-note">
+            Blueprint draws a grid instead
+          </span>
+        )}
         <ToolSwitch
           id="xray"
           icon={state.xray ? "eye-open" : "eye-off"}
@@ -332,28 +403,6 @@ export function Toolbar({ state, engine }: { state: ViewerState; engine: ViewerA
           innerLabelChecked="On"
           onChange={() => void engine?.toggleWalk()}
         />
-      </div>
-      <Divider />
-      <div className="nav-group">
-        <h2 className="nav-label">Style</h2>
-        <HTMLSelect
-          id="style"
-          fill
-          aria-label="Style"
-          title={styleInfo?.description}
-          value={state.style}
-          disabled={!state.ready}
-          onChange={(e) => {
-            if (isStyleId(e.target.value)) void engine?.chooseStyle(e.target.value);
-          }}
-        >
-          {STYLE_INFO.map((info) => (
-            <option key={info.id} value={info.id} title={info.description}>
-              {info.label}
-            </option>
-          ))}
-        </HTMLSelect>
-        <span className="nav-field-note style-description">{styleInfo?.description}</span>
       </div>
       <Divider />
       <div className="nav-group">

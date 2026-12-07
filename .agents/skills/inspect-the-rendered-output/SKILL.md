@@ -85,6 +85,12 @@ Write the picture to your scratch directory, not the repo. The first argument is
 | `orient=project`           | views on plan axes, ignoring `site.northAngle`                                   | comparing against the plan pixel for pixel                     |
 | `snapshot=1`               | hides the UI, IFC colours, ignores `ids`, `measure` and `walk`                   | what `render` uses; leave it off to see the toolbar and panels |
 
+`blueprint`, `sketch` and `tiltshift` draw through screen-space effects, which are slow in the
+headless browser's software GL (a sketch picture takes several seconds, so wait for it). The
+blueprint draws no ground, so `ground=` changes nothing there. Their labels and measurements are drawn
+over the effect, as in `ifc`. What each look draws and its limits are in
+[Rendering](../../../docs/rendering.md#the-viewer).
+
 `ids=1` labels the element under the pointer, so a still screenshot shows none. Add
 `await page.mouse.move(x, y);` before `page.screenshot` (`tests/viewer-identify.test.ts` does this).
 

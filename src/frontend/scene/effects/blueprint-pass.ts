@@ -13,30 +13,36 @@
  * edges are drawn as dashed hidden lines over the print.
  *
  * Line widths are in CSS pixels times the pixel ratio. The G-buffer has two texels per CSS pixel (one
- * texel per device pixel from a pixel ratio of 2), and each output pixel tests four sub-pixel
+ * texel per device pixel from a pixel ratio of 2, and fewer than two on a very large canvas, which has a
+ * budget of texels), and each output pixel tests four sub-pixel
  * positions, so lines are anti-aliased at a pixel ratio of 1 and crisp at 2. Nothing here reads the
  * clock or a random number.
  */
 import * as THREE from "three";
 import { FullScreenQuad, Pass } from "three/addons/postprocessing/Pass.js";
-import type { EffectContext } from "./types.js";
+import { GONE_OPACITY, type EffectContext } from "./types.js";
 import { GRID, LINE, PAPER } from "./blueprint-palette.js";
 
 /** Line widths in CSS pixels. */
-export const SILHOUETTE_WIDTH = 2.5;
-export const CREASE_WIDTH = 1.5;
+const SILHOUETTE_WIDTH = 2.5;
+const CREASE_WIDTH = 1.5;
+
+/** The most texels a G-buffer is given when supersampling: a 4K canvas at a pixel ratio of 1 gets about 1.2 per pixel, not 2. */
+const MAX_TEXELS = 12_000_000;
 
 const linear = (hex: number) => new THREE.Color(hex);
 
 const gVertex = /* glsl */ `
   #include <common>
   #include <batching_pars_vertex>
+  #include <clipping_planes_pars_vertex>
   varying vec3 vView;
   varying float vPerspective;
   void main() {
     #include <batching_vertex>
     #include <begin_vertex>
     #include <project_vertex>
+    #include <clipping_planes_vertex>
     vView = mvPosition.xyz;
     vPerspective = projectionMatrix[2][3] < -0.5 ? 1.0 : 0.0;
   }
@@ -44,11 +50,13 @@ const gVertex = /* glsl */ `
 
 /** x, y of the face normal toward the viewer, view depth, and class * 2 + (normal points away in z). */
 const gFragment = /* glsl */ `
+  #include <clipping_planes_pars_fragment>
   uniform float uClass;
   uniform float uSkip;
   varying vec3 vView;
   varying float vPerspective;
   void main() {
+    #include <clipping_planes_fragment>
     if (uSkip > 0.5) discard;
     vec3 n = normalize(cross(dFdx(vView), dFdy(vView)));
     vec3 toEye = vPerspective > 0.5 ? normalize(-vView) : vec3(0.0, 0.0, 1.0);
@@ -65,7 +73,7 @@ const compositeVertex = /* glsl */ `
   }
 `;
 
-const compositeFragment = /* glsl */ `
+export const compositeFragment = /* glsl */ `
   uniform sampler2D tDiffuse;
   uniform sampler2D tG;
   uniform sampler2D tH;
@@ -111,12 +119,21 @@ const compositeFragment = /* glsl */ `
     return fract((q.x + q.y) * q.z);
   }
 
-  // x: silhouette, y: crease, for the G-buffer position c (in texels).
-  vec2 edgesAt(sampler2D smp, vec2 c) {
+  // A dashed line's coverage at distance s along it, in dashes (7 CSS px each).
+  float dashOf(float s) {
+    return smoothstep(0.0, 0.12, fract(s)) * (1.0 - smoothstep(0.5, 0.62, fract(s)));
+  }
+
+  // x: silhouette, y: crease, z: the dash coverage along the edge, for the G-buffer position c (in texels) of
+  // the output pixel px. The edge is found along one of four directions across it, so it runs along the
+  // perpendicular of the first that sees it, and the dashes are measured along that.
+  vec3 edgesAt(sampler2D smp, vec2 c, vec2 px) {
     vec4 g0 = fetchG(smp, c);
     float z0 = zOf(g0);
     float sil = 0.0;
     float cre = 0.0;
+    float dash = 0.0;
+    bool seen = false;
     vec2 dirs[4] = vec2[4](vec2(1.0, 0.0), vec2(0.0, 1.0), vec2(0.70710678, 0.70710678), vec2(0.70710678, -0.70710678));
     for (int i = 0; i < 4; i++) {
       vec2 o = dirs[i];
@@ -125,7 +142,9 @@ const compositeFragment = /* glsl */ `
       float za = zOf(a);
       float zb = zOf(b);
       float s = abs(za + zb - 2.0 * z0) / min(min(za, zb), z0);
+      bool fired = false;
       if (s > SIL_RATIO) {
+        fired = true;
         // The nearest of the three decides how heavy the line is: a railing's posts would merge into a white sheet.
         vec4 n0 = z0 <= min(za, zb) ? g0 : (za <= zb ? a : b);
         float k = clsOf(n0);
@@ -135,11 +154,17 @@ const compositeFragment = /* glsl */ `
       vec4 a2 = fetchG(smp, c + o * uDCre);
       vec4 b2 = fetchG(smp, c - o * uDCre);
       if (a2.b > 0.0 && b2.b > 0.0) {
-        if (dot(nOf(a2), nOf(b2)) < CREASE_COS) cre = 1.0;
-        if (clsOf(a2) != clsOf(b2)) cre = 1.0;
+        if (dot(nOf(a2), nOf(b2)) < CREASE_COS || clsOf(a2) != clsOf(b2)) {
+          cre = 1.0;
+          fired = true;
+        }
+      }
+      if (fired && !seen) {
+        seen = true;
+        dash = dashOf(dot(px, vec2(-o.y, o.x)) / (7.0 * uPr));
       }
     }
-    return vec2(sil, cre);
+    return vec3(sil, cre, dash);
   }
 
   // Coverage of one grid level at ground position p (metres), fading out when the cells get small.
@@ -201,10 +226,10 @@ const compositeFragment = /* glsl */ `
   }
 
   // The edges at output pixel c: one test where the G-buffer has a texel per device pixel, four sub-pixel tests otherwise.
-  vec2 edgesAA(sampler2D smp, vec2 c, vec2 gs) {
-    if (gs.x < 1.01 && gs.y < 1.01) return edgesAt(smp, c);
+  vec3 edgesAA(sampler2D smp, vec2 c, vec2 gs, vec2 px) {
+    if (gs.x < 1.01 && gs.y < 1.01) return edgesAt(smp, c, px);
     vec2 j = 0.25 * gs;
-    return 0.25 * (edgesAt(smp, c + vec2(-j.x, -j.y)) + edgesAt(smp, c + vec2(j.x, -j.y)) + edgesAt(smp, c + vec2(-j.x, j.y)) + edgesAt(smp, c + vec2(j.x, j.y)));
+    return 0.25 * (edgesAt(smp, c + vec2(-j.x, -j.y), px) + edgesAt(smp, c + vec2(j.x, -j.y), px) + edgesAt(smp, c + vec2(-j.x, j.y), px) + edgesAt(smp, c + vec2(j.x, j.y), px));
   }
 
   void main() {
@@ -215,13 +240,11 @@ const compositeFragment = /* glsl */ `
     vec3 col = g.b > 0.0 ? texture2D(tDiffuse, vUv).rgb : paper(px);
     if (uXray > 0.5) {
       // Transparency: the edges of what is behind the shell, as dashed hidden lines under the visible ones.
-      vec2 h = edgesAA(tH, c, gs);
-      float s = (px.x + px.y) / (7.0 * uPr);
-      float dash = smoothstep(0.0, 0.12, fract(s)) * (1.0 - smoothstep(0.5, 0.62, fract(s)));
-      col = mix(col, uLineCre, max(h.x, h.y) * 0.6 * dash);
+      vec3 h = edgesAA(tH, c, gs, px);
+      col = mix(col, uLineCre, h.z * 0.6);
     }
     // The silhouette is drawn over the crease, so the two share one stroke where they meet.
-    vec2 e = edgesAA(tG, c, gs);
+    vec3 e = edgesAA(tG, c, gs, px);
     col = mix(col, uLineCre, e.y * 0.9);
     col = mix(col, uLineSil, e.x);
     gl_FragColor = vec4(col, 1.0);
@@ -239,9 +262,6 @@ export interface FrameState {
   xray: boolean;
 }
 
-/** Materials fainter than this are hidden storeys (Fragments hides by fading to nothing), not drawn into the G-buffers. */
-const GONE = 0.04;
-
 export class BlueprintPass extends Pass {
   private static targetOf = () =>
     new THREE.WebGLRenderTarget(1, 1, {
@@ -253,7 +273,7 @@ export class BlueprintPass extends Pass {
       generateMipmaps: false,
     });
   private readonly target = BlueprintPass.targetOf();
-  /** The hidden-line G-buffer, made when Transparency is first on. */
+  /** The hidden-line G-buffer, made when Transparency is on and released when it goes off. */
   private hidden: THREE.WebGLRenderTarget | null = null;
   private readonly override: THREE.ShaderMaterial;
   private readonly material: THREE.ShaderMaterial;
@@ -281,6 +301,7 @@ export class BlueprintPass extends Pass {
       fragmentShader: gFragment,
       uniforms: { uClass: { value: 0 }, uSkip: { value: 0 } },
       side: THREE.DoubleSide,
+      clipping: true, // the viewer's storey sweep is a global clipping plane; the G-buffer is cut with the colour
     });
     this.override.onBeforeRender = (_r, _s, _c, _g, object, group) => {
       const m = (object as THREE.Mesh).material as THREE.Material | THREE.Material[];
@@ -288,7 +309,7 @@ export class BlueprintPass extends Pass {
       const u = this.override.uniforms;
       const cls = own ? classOf(own) : 0;
       const unwanted =
-        (object as THREE.Line).isLine || (object as THREE.Points).isPoints || (own && own.opacity < GONE);
+        (object as THREE.Line).isLine || (object as THREE.Points).isPoints || (own && own.opacity < GONE_OPACITY);
       u.uSkip!.value = unwanted || (this.only && !this.only.has(cls)) ? 1 : 0;
       u.uClass!.value = cls;
       this.override.uniformsNeedUpdate = true;
@@ -329,11 +350,15 @@ export class BlueprintPass extends Pass {
   }
 
   override setSize(width: number, height: number): void {
-    // Two texels per CSS pixel, but never fewer than one per device pixel.
-    const scale = Math.min(2, Math.max(1, 2 / this.ctx.pixelRatio));
+    // Two texels per CSS pixel, but never fewer than one per device pixel, never more than the GPU can hold
+    // and, as the picture grows, never more than a budget of texels (the sub-pixel taps keep lines smooth).
+    const limit = this.textureLimit();
+    const wanted = Math.min(2, Math.max(1, 2 / this.ctx.pixelRatio));
+    const budget = Math.max(1, Math.sqrt(MAX_TEXELS / Math.max(1, width * height)));
+    const scale = Math.min(wanted, budget, limit / width, limit / height);
     this.texelsPerCss = scale * this.ctx.pixelRatio;
-    const w = Math.max(1, Math.ceil(width * scale));
-    const h = Math.max(1, Math.ceil(height * scale));
+    const w = Math.min(limit, Math.max(1, Math.ceil(width * scale)));
+    const h = Math.min(limit, Math.max(1, Math.ceil(height * scale)));
     this.target.setSize(w, h);
     this.hidden?.setSize(w, h);
     const u = this.material.uniforms;
@@ -342,6 +367,16 @@ export class BlueprintPass extends Pass {
     u.uPr!.value = this.ctx.pixelRatio;
     u.uDSil!.value = (SILHOUETTE_WIDTH * this.texelsPerCss) / 2;
     u.uDCre!.value = (CREASE_WIDTH * this.texelsPerCss) / 2;
+  }
+
+  /** The largest side a render target may have: the smaller of the texture and renderbuffer limits. */
+  private textureLimit(): number {
+    const { renderer } = this.ctx;
+    const gl = renderer.getContext();
+    return Math.min(
+      renderer.capabilities.maxTextureSize,
+      Number(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE)) || Infinity,
+    );
   }
 
   /** Per-frame: the camera's inverse view-projection and where the grid lies. */
@@ -376,6 +411,10 @@ export class BlueprintPass extends Pass {
         this.hidden.setSize(this.target.width, this.target.height);
       }
       this.drawGBuffer(renderer, this.hidden, this.behind);
+    } else if (this.hidden) {
+      // Transparency went off: give the second G-buffer back; it is made again if the switch is turned on.
+      this.hidden.dispose();
+      this.hidden = null;
     }
     const u = this.material.uniforms;
     u.tH!.value = (this.xray ? this.hidden! : this.target).texture;

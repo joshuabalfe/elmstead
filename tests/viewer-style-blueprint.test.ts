@@ -18,6 +18,7 @@ import {
   page,
   publish,
   samePixels,
+  selectStorey,
   server,
   useViewer,
   viewOf,
@@ -133,6 +134,99 @@ describe("Transparency", () => {
     expect(differingPixels(xray, solid)).toBeGreaterThan(3000);
     expect(samePixels(xray, await open(`${SW}&xray=1`))).toBe(true);
   }, 180_000);
+});
+
+describe("Transparency, switched on and off", () => {
+  const INTERACTIVE = "view=sw&labels=0&furniture=0&style=blueprint";
+  const viewChange = async (act: () => Promise<unknown>) => {
+    const before = await page.evaluate(() => window.__elmsteadViewChanges ?? 0);
+    await act();
+    await page.waitForFunction((n: number) => (window.__elmsteadViewChanges ?? 0) > n, before, { timeout: 60_000 });
+    await page.evaluate(
+      () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+    );
+  };
+
+  /** Fragments settles its materials a little after a change is announced: wait until the picture is `want`, or give up. */
+  const becomes = async (want: Raster, within = 15_000) => {
+    const end = Date.now() + within;
+    let got = await canvasPixels();
+    while (!samePixels(got, want) && Date.now() < end) {
+      await page.evaluate(
+        () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+      );
+      got = await canvasPixels();
+    }
+    return got;
+  };
+  const textures = () => page.evaluate(() => window.__elmsteadRenderInfo!().textures);
+
+  it("draws no hidden lines once Transparency is off again", async () => {
+    const fresh = await open(INTERACTIVE);
+    const xray = await (async () => {
+      await viewChange(() => page.click("label:has(#xray)"));
+      return canvasPixels();
+    })();
+    expect(differingPixels(xray, fresh), "Transparency changes the picture").toBeGreaterThan(3000);
+    await viewChange(() => page.click("label:has(#xray)"));
+    expect(samePixels(await becomes(fresh), fresh)).toBe(true);
+  }, 240_000);
+
+  it("gives the hidden-line G-buffer back when Transparency goes off, and makes it again when it is on", async () => {
+    await open(INTERACTIVE);
+    const solid = await textures();
+    await viewChange(() => page.click("label:has(#xray)"));
+    const xray = await textures();
+    expect(xray, "Transparency has a G-buffer of its own").toBeGreaterThan(solid);
+    await viewChange(() => page.click("label:has(#xray)"));
+    expect(await textures()).toBe(solid);
+    await viewChange(() => page.click("label:has(#xray)"));
+    expect(await textures()).toBe(xray);
+  }, 240_000);
+
+  it("draws no hidden lines after a storey is hidden and shown again, with Transparency never on", async () => {
+    const fresh = await open(INTERACTIVE);
+    await selectStorey("storey-ground");
+    await selectStorey("storey-attic");
+    expect(samePixels(await becomes(fresh), fresh)).toBe(true);
+  }, 240_000);
+});
+
+describe("the Ground switch", () => {
+  it("is disabled in blueprint, which draws a grid instead, and works again in another style", async () => {
+    await open("view=sw&labels=0&furniture=0&style=blueprint");
+    expect(await page.isDisabled("#ground")).toBe(true);
+    expect(await page.isChecked("#ground"), "it reads off while no ground is drawn").toBe(false);
+    expect(await page.textContent("#ground-note")).toContain("grid");
+    expect(await page.getAttribute("#ground", "aria-describedby")).toBe("ground-note");
+    expect(await page.evaluate(() => window.__elmsteadGround?.())).toBeNull();
+    await page.selectOption("#style", "ifc");
+    await page.waitForFunction(() => !(document.querySelector("#ground") as HTMLInputElement).disabled, null, {
+      timeout: 60_000,
+    });
+    expect(await page.isDisabled("#ground")).toBe(false);
+    expect(await page.isChecked("#ground"), "the switch is as it was before blueprint").toBe(true);
+    expect(await page.locator("#ground-note").count()).toBe(0);
+  }, 240_000);
+});
+
+describe("a wide canvas", () => {
+  it("still draws the building, with the G-buffer kept inside the GPU's texture limit", async () => {
+    const limit = await page.evaluate(() => {
+      const gl = document.createElement("canvas").getContext("webgl2")!;
+      return Number(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE));
+    });
+    const { width, height } = page.viewportSize()!;
+    const wide = Math.floor(limit / 2) + 200; // twice this is over the limit at a pixel ratio of 1
+    try {
+      await page.setViewportSize({ width: wide, height: 200 });
+      const r = await open("view=sw&labels=0&furniture=0&snapshot=1&style=blueprint");
+      // The paper alone has no near-white pixels; the building's silhouette lines are near white.
+      expect(count(r, (R, G, B) => R > 200 && G > 220 && B > 230)).toBeGreaterThan(100);
+    } finally {
+      await page.setViewportSize({ width, height });
+    }
+  }, 240_000);
 });
 
 describe("fills and line-work", () => {

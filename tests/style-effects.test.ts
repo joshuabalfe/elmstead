@@ -4,13 +4,21 @@
  * plan to ifc to plan gives every material back exactly the patches it started with. How the pictures
  * look is in tests/viewer-styles.test.ts.
  */
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { STYLES } from "../src/shared/ifc/styles.js";
 import { isPostProcessed, STYLE_IDS, type StyleId } from "../src/frontend/lib/view-style.js";
 import { chainShaderPatch, createEffect, EFFECTS } from "../src/frontend/scene/effects/index.js";
-import type { StyleEffect } from "../src/frontend/scene/effects/types.js";
+import { GONE_OPACITY, type StyleEffect } from "../src/frontend/scene/effects/types.js";
 import { createStyle, type StyleHost } from "../src/frontend/scene/style.js";
+import {
+  BlueprintPass,
+  compositeFragment as blueprintComposite,
+} from "../src/frontend/scene/effects/blueprint-pass.js";
+import { SketchPass } from "../src/frontend/scene/effects/sketch-pass.js";
+import { geometryFragment, geometryVertex } from "../src/frontend/scene/effects/sketch-shaders.js";
 
 describe("the effect registry", () => {
   it("has an effect for exactly the post-processed styles", () => {
@@ -31,6 +39,7 @@ describe("the effect registry", () => {
       width: 64,
       height: 48,
       pixelRatio: 1,
+      xray: false,
     });
     expect(passes.length).toBeGreaterThan(0);
     for (const pass of passes) pass.dispose?.();
@@ -219,5 +228,99 @@ describe("runtime style switching", () => {
     } finally {
       EFFECTS.blueprint = real!;
     }
+  });
+});
+
+describe("the effects' own geometry passes", () => {
+  const ctx = {
+    renderer: {} as THREE.WebGLRenderer,
+    scene: new THREE.Scene(),
+    camera: new THREE.PerspectiveCamera(),
+    width: 64,
+    height: 48,
+    pixelRatio: 1,
+    xray: false,
+  };
+
+  it("are cut by the viewer's storey-sweep clipping plane, as the colour pass is", () => {
+    const blueprint = new BlueprintPass(ctx, () => 0, [0, 0], new Set());
+    const override = (blueprint as unknown as { override: THREE.ShaderMaterial }).override;
+    expect(override.clipping).toBe(true);
+    expect(override.vertexShader).toContain("clipping_planes_vertex");
+    expect(override.fragmentShader).toContain("clipping_planes_fragment");
+    blueprint.dispose();
+    const sketch = new SketchPass(ctx);
+    expect((sketch as unknown as { geometryMaterial: THREE.ShaderMaterial }).geometryMaterial.clipping).toBe(true);
+    sketch.dispose();
+    expect(geometryVertex).toContain("clipping_planes_vertex");
+    expect(geometryFragment).toContain("clipping_planes_fragment");
+  });
+
+  it("never call smoothstep with its edges reversed, in any effect's shaders", () => {
+    // A numeric edge, or a name with a numeric offset (`lo`, `lo + 0.04`); other expressions are not judged.
+    const edge = /^\s*(?:(-?\d+(?:\.\d+)?)|(\w+)\s*(?:([+-])\s*(\d+(?:\.\d+)?))?)\s*$/;
+    const parse = (text: string) => {
+      const m = edge.exec(text);
+      if (!m) return null;
+      if (m[1] !== undefined) return { name: "", at: Number(m[1]) };
+      return { name: m[2]!, at: m[3] === "-" ? -Number(m[4]) : Number(m[4] ?? 0) };
+    };
+    const dir = join(import.meta.dirname, "../src/frontend/scene/effects");
+    const files = readdirSync(dir).filter((f) => f.endsWith(".ts"));
+    expect(files.length).toBeGreaterThan(8);
+    let judged = 0;
+    for (const file of files) {
+      const source = readFileSync(join(dir, file), "utf8");
+      for (const [call, a, b] of source.matchAll(/(?<![.\w])smoothstep\(\s*([^,()]+),\s*([^,()]+),/g)) {
+        const [lo, hi] = [parse(a!), parse(b!)];
+        if (!lo || !hi || lo.name !== hi.name) continue;
+        judged++;
+        expect(lo.at, `${file}: ${call}...`).toBeLessThan(hi.at);
+      }
+    }
+    expect(judged, "the scan found the shaders' smoothsteps").toBeGreaterThan(10);
+  });
+
+  it("measures the blueprint's hidden-line dashes along the edge, not on a screen diagonal", () => {
+    expect(blueprintComposite).not.toMatch(/px\.x\s*\+\s*px\.y/);
+    expect(blueprintComposite).toContain("dashOf(dot(px, vec2(-o.y, o.x))");
+  });
+});
+
+describe("the sketch's ink for faded surfaces", () => {
+  const ctx = {
+    renderer: {} as THREE.WebGLRenderer,
+    scene: new THREE.Scene(),
+    camera: new THREE.PerspectiveCamera(),
+    width: 64,
+    height: 48,
+    pixelRatio: 1,
+    xray: false,
+  };
+  const meshOf = (opacity: number, transparent = true) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshLambertMaterial({ opacity, transparent }));
+    return m;
+  };
+  const select = (pass: SketchPass, mode: "solid" | "ghost", mesh: THREE.Mesh) => {
+    const inner = pass as unknown as { mode: string; select(o: THREE.Object3D): void; hidden: THREE.Object3D[] };
+    inner.mode = mode;
+    inner.hidden.length = 0;
+    mesh.visible = true;
+    inner.select(mesh);
+    return mesh.visible;
+  };
+
+  it("draws a faded surface as a ghost, and leaves out one that has faded nearly away", () => {
+    const pass = new SketchPass(ctx);
+    expect(select(pass, "solid", meshOf(1, false))).toBe(true);
+    expect(select(pass, "ghost", meshOf(1, false))).toBe(false);
+    expect(select(pass, "ghost", meshOf(0.5))).toBe(true);
+    expect(select(pass, "solid", meshOf(0.5))).toBe(false);
+    // A hidden storey rests at 4 percent (Fragments) and a storey fading is out of the drawing for its faintest tenth.
+    expect(select(pass, "ghost", meshOf(0.0408))).toBe(false);
+    expect(select(pass, "solid", meshOf(0.0408))).toBe(false);
+    expect(select(pass, "ghost", meshOf(GONE_OPACITY - 0.01))).toBe(false);
+    expect(select(pass, "ghost", meshOf(GONE_OPACITY + 0.01))).toBe(true);
+    pass.dispose();
   });
 });

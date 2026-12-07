@@ -12,8 +12,7 @@
 import * as THREE from "three";
 import type { Pass } from "three/addons/postprocessing/Pass.js";
 import { chainShaderPatch } from "./patch.js";
-import { BACKGROUND, DIFF, FILLS, TINT_OVERLAYS, type Fill } from "./blueprint-palette.js";
-import { BlueprintOverlay } from "./blueprint-overlay.js";
+import { BACKGROUND, DIFF, FILLS, type Fill } from "./blueprint-palette.js";
 import { BlueprintPass, type FrameState } from "./blueprint-pass.js";
 import type { EffectContext, MaterialKind, StyleEffect } from "./types.js";
 import { STYLES } from "../../../shared/ifc/styles.js";
@@ -115,8 +114,6 @@ class FrameTracker {
     xray: false,
   };
   private readonly extent = new THREE.Box3();
-  private faded = false;
-  constructor(private readonly isShell: (m: THREE.Material) => boolean) {}
   private minY = Infinity;
   private readonly box = new THREE.Box3();
   private readonly origin = new THREE.Vector3();
@@ -127,10 +124,7 @@ class FrameTracker {
     const m = mesh.material;
     let shown = false;
     for (const one of Array.isArray(m) ? m : [m]) {
-      if (!(one instanceof THREE.MeshLambertMaterial) || !one.visible) continue;
-      shown = true;
-      // Transparency fades the walls; a wall that is merely not shown has no opacity left to count.
-      if (one.opacity > 0.04 && one.opacity < 0.9 && this.isShell(one)) this.faded = true;
+      if (one instanceof THREE.MeshLambertMaterial && one.visible) shown = true;
     }
     if (!shown) return;
     const g = mesh.geometry;
@@ -144,11 +138,10 @@ class FrameTracker {
     const cam = ctx.camera;
     cam.updateMatrixWorld();
     this.minY = Infinity;
-    this.faded = false;
     this.extent.makeEmpty();
     ctx.scene.traverseVisible(this.visit);
     const s = this.state;
-    s.xray = this.faded;
+    s.xray = ctx.xray;
     if (this.extent.isEmpty()) s.centre.set(0, 0, 0);
     else this.extent.getCenter(s.centre);
     s.gridY = Number.isFinite(this.minY) ? this.minY - 0.01 : 0;
@@ -175,8 +168,7 @@ export function createBlueprintEffect(): StyleEffect {
   const classes = new WeakMap<THREE.Material, number>();
   /** The materials hidden so the grid shows through where the terrain was; shown again with the style gone. */
   const hidden = new Set<THREE.Material>();
-  const frame = new FrameTracker((m) => classes.get(m) === classNumber("wall"));
-  const overlay = TINT_OVERLAYS ? new BlueprintOverlay() : null;
+  const frame = new FrameTracker();
   let pass: BlueprintPass | null = null;
 
   return {
@@ -205,12 +197,10 @@ export function createBlueprintEffect(): StyleEffect {
     update(ctx) {
       pixelRatio.value = ctx.pixelRatio;
       pass?.update(frame.update(ctx));
-      overlay?.update(ctx.scene);
     },
     dispose() {
       for (const m of hidden) m.visible = true;
       hidden.clear();
-      overlay?.dispose();
       pass = null;
     },
   };

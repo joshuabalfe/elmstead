@@ -13,20 +13,6 @@ export const GRID = 0x8fc6ff;
 /** Line-work: silhouettes in near-white, creases and class changes in pale cyan. */
 export const LINE = { silhouette: 0xf4faff, crease: 0xc2e4ff } as const;
 
-/**
- * Whether the viewer's labels and dimension lines are lettered in the blueprint's palette (pale text in a
- * paper-blue halo, pale dimension lines; blueprint-overlay.ts) instead of the plan's dark ink. Off, because
- * the shared viewer contract draws labels identically in every style (tests/viewer-styles.test.ts compares
- * them with ifc style pixel for pixel); on, the print reads far better. A decision for the viewer's
- * owners: see the report's needsSharedChange.
- */
-export const TINT_OVERLAYS = false;
-
-/** Lettering and dimension lines over the print (blueprint-overlay.ts): pale text in a halo of paper blue. */
-export const LABEL_INK = 0xe4f4ff;
-export const LABEL_HALO = 0x0c3c86;
-export const DIMENSION_LINE = 0xbfe4ff;
-
 /** What Diff's added, changed and removed colours become on the print: the same hues, richer and lighter. */
 export const DIFF = { added: 0x6fe39a, changed: 0xffd84a, removed: 0xff7a7a } as const;
 

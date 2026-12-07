@@ -111,9 +111,11 @@ button, or `?measure=1`, starts a click-to-measure tool: click or tap two points
 snapping to corners and edges. The second point is projected onto the nearest axis through the
 first, so measurements run along X, Y or Z rather than diagonally. Each pair adds a numbered
 measurement showing the straight-line, horizontal and vertical distances in millimetres.
-Measurements stay in the viewer only; **Clear** removes them. Every view uses the plan's colours
-(room fills for floors, charcoal wall tops), with door gaps and window symbols on the wall tops and
-door swings on the floor, so the **Top** view reads like the plan. When a model's IFC in `out/`
+Measurements stay in the viewer only; **Clear** removes them. The default view uses the plan's
+colours (room fills for floors, charcoal wall tops), with door gaps and window symbols on the wall
+tops and door swings on the floor, so the **Top** view reads like the plan. The **Style** selector
+(or `?style=`) changes the look at any time: the IFC's own colours, a blueprint, a sketch or a
+tilt-shift miniature; see [Rendering](rendering.md#the-viewer). When a model's IFC in `out/`
 changes it updates in place, keeping your view; `npm run watch` rebuilds on save.
 
 Everything is served locally, so the viewer works offline. Stop it with Ctrl-C.

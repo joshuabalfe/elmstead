@@ -6,8 +6,8 @@
  * out/<model>.constraints.json). A storey slider in the bar shows every storey up to the chosen
  * floor, and `?storeys=` shows an exact subset. A model picker chooses the building, and a revision
  * tree nests its states (Existing and its revisions) beside it; choosing one switches
- * (`?model=<model>@<revision>`) without moving the camera. Every view uses the plan's colours, with
- * the plan's walls, doors and windows laid on the wall tops, so the Top view reads like the plan.
+ * (`?model=<model>@<revision>`) without moving the camera. The default style uses the plan's colours,
+ * with the plan's walls, doors and windows laid on the wall tops, so the Top view reads like the plan.
  * Query params:
  * ?model=<name>&view=<sw|se|ne|nw|top (default)>&snapshot=1&labels=0|1&furniture=0|1&furnishings=0|1&ground=0|1&constraints=0|1&storeys=a,b
  * &measure=1&style=plan|ifc|blueprint|sketch|tiltshift&camera=px,py,pz,tx,ty,tz&walk=1&ids=0|1 (snapshot
@@ -57,7 +57,7 @@ import {
   storeySelector,
 } from "../lib/storeys.js";
 import { onUnlessOff, roofNotchRequested } from "../lib/switches.js";
-import { defaultStyle, parseStyle, type StyleId } from "../lib/view-style.js";
+import { defaultStyle, drawsGround, parseStyle, type StyleId } from "../lib/view-style.js";
 import {
   cameraForView,
   fitFactor,
@@ -196,6 +196,7 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     roof: roofNotchRequested(params, snapshot),
     style: parseStyle(params, snapshot),
   };
+  world.renderer.xray = () => viewState.xray;
   const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   window.__elmsteadNote = "";
   let loadEpoch = 0;
@@ -768,11 +769,18 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
    * see scene/style.ts). `?style=` follows the choice, and is dropped when it is the mode's default.
    * Like a Diff or Transparency toggle it holds the frame so the switch lands complete, then dissolves
    * from the old picture to the new one. Choosing the style already in use does nothing.
+   *
+   * The selector shows the choice at once, before the queue reaches it (a controlled select would
+   * otherwise snap back to the old style and the next key press would start from that). Choices made
+   * while an earlier one is still being applied are not drawn one after another: only the last is.
    */
+  let latestStyle: StyleId = viewState.style;
   function chooseStyle(id: StyleId): Promise<void> {
+    latestStyle = id;
+    store.set({ style: id });
     return queue.enqueue(async () => {
       await storeyMotion.finish();
-      if (id === viewState.style) return;
+      if (id !== latestStyle || id === viewState.style) return;
       const fade = !snapshot && !prefersReducedMotion() ? beginViewFade() : null;
       try {
         const release = frames.hold();
@@ -854,7 +862,7 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
   window.__elmsteadGround = async () => {
     const shown = currentModel;
     const json = modelJson;
-    if (!shown || !json || !(await storeyMotion.groundDrawn(shown))) return null;
+    if (!shown || !json || !drawsGround(viewState.style) || !(await storeyMotion.groundDrawn(shown))) return null;
     const g = groundSurface(json);
     return g
       ? { level: g.level, minX: g.minX, maxX: g.maxX, minY: g.minY, maxY: g.maxY, polygons: g.polygons.length }

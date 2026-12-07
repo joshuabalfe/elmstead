@@ -23,7 +23,7 @@ export type MaterialKind = keyof typeof STYLES;
  */
 export interface EffectContext {
   readonly renderer: THREE.WebGLRenderer;
-  /** The scene as it is drawn through the effect: the building, without the labels and other overlays. */
+  /** The scene as it is drawn through the effect. `update()` runs before the overlays are hidden for the frame, so it sees them; the passes do not. */
   readonly scene: THREE.Scene;
   /** The camera drawing this frame. */
   readonly camera: THREE.Camera;
@@ -32,6 +32,8 @@ export interface EffectContext {
   readonly height: number;
   /** Device pixels per CSS pixel; a line a few CSS pixels wide is `pixelRatio` times that in `width`. */
   readonly pixelRatio: number;
+  /** Whether the viewer's Transparency switch is on. Read this, not material opacities: Fragments keeps faded copies of materials after Transparency is off. */
+  readonly xray: boolean;
 }
 
 export interface StyleEffect {
@@ -62,3 +64,11 @@ export interface StyleEffect {
 
 /** Makes a fresh effect: one per time its style is switched on. */
 export type StyleEffectFactory = () => StyleEffect;
+
+/**
+ * Materials fainter than this are hidden storeys (Fragments hides by fading to nothing), not part of the
+ * drawing: an effect that draws line-work from the geometry leaves them out. Fragments leaves a hidden
+ * storey's material copies resting a little above 4 percent, so the limit sits well clear of that; a
+ * storey fading in or out is out of the drawing for its faintest tenth.
+ */
+export const GONE_OPACITY = 0.1;
