@@ -29,8 +29,9 @@ export const kitchenUndersideAt = (y: number) =>
   mm(Math.floor(kitchenEavesHeight + riseOver(y - kitchenSouthOut, kitchenPitch)));
 
 /**
- * The slope's top surface above the ground floor at plan y, rounded down: the roof's thickness,
- * square to the slope, stands its slope length above the underside.
+ * The slope's top surface above the ground floor at plan y, rounded down. The roof's thickness is
+ * measured square to the slope, so measured vertically it is t / cos(pitch) deep: the same
+ * expression as slopeLength, though the thickness is not a plan run.
  */
 export const kitchenTopAt = (y: number) =>
   mm(Math.floor(kitchenUndersideAt(y) + slopeLength(kitchenRoofT, kitchenPitch)));
