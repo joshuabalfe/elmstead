@@ -42,7 +42,7 @@
 
 - [x] 7.1 Document recesses in `docs/modelling.md` (the elements table, a Recesses section, the `recess()` helper, and "Things the schema does not have yet" if it mentions them), `docs/ifc.md` and `docs/rendering.md`. Verify with `npm run format:check`.
 - [x] 7.2 Run `npx openspec validate --all`, `npm run typecheck`, `npm run format` and `npm test`, all passing, with generated files regenerated.
-- [ ] 7.3 Open the pull request titled `ELM-46: Add wall recesses`, with the plan PNG, a 3D close-up and a before and after of the end wall in the description, taken with the `inspect-the-rendered-output` recipe and published on the `pr-evidence` branch as `AGENTS.md` describes. Verify the pictures render in the description.
+- [x] 7.3 Open the pull request titled `ELM-46: Add wall recesses`, with the plan PNG, a 3D close-up and a before and after of the end wall in the description, taken with the `inspect-the-rendered-output` recipe and published on the `pr-evidence` branch as `AGENTS.md` describes. Verify the pictures render in the description.
 
 ## Workflow follow-up
 
