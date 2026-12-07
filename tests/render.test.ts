@@ -405,6 +405,7 @@ describe("railings on the plan", () => {
 describe("furnishings on the plan", () => {
   const withFurnishings = (...list: ReturnType<typeof furnishing>[]) => {
     const m = structuredClone(model);
+    delete m.storeys[0]!.downpipes; // the demo downpipes widen the sheet; these tests measure from its corner
     m.storeys[0]!.furnishings = list;
     return m;
   };

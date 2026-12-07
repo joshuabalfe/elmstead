@@ -16,7 +16,6 @@
 import { add, divRound, mm, pt, scale, sub, wall, type Mm, type Wall } from "../../../src/backend/model/index.js";
 import { atticFloor, atticRidgeHeight, atticRidgeX, coreW, partT, studT } from "../shared.js";
 import { bayFrontLeftY, bayFrontRightY, partyIn, endIn, stairArrivalX, stairRightY } from "../first/walls.js";
-import { bedroomWindowCentreY } from "../first/openings.js";
 import { spineY } from "../ground/walls.js";
 
 const ceiling = atticFloor.ceilingHeight;
@@ -58,14 +57,14 @@ export const kneeRearX = sub(coreW, mm(Math.round((kneeHeight * (coreW - atticRi
 export const kneeT = studT;
 const kneeFrontIn = add(kneeFrontX, kneeT);
 
-// Each dormer is centred over the first-floor windows below it (owner): the front one over the
-// bay, the rear one over the bedroom window. Each is as wide as its 2 m window (owner): the window
-// fills the front wall between the cheeks.
+// The front dormer is centred over the first-floor bay and the rear dormer is in line with it
+// (owner). Each is as wide as its 2 m window (owner): the window fills the front wall between the
+// cheeks.
 export const dormerWindowWidth = mm(2000);
 export const dormerCheekT = studT;
 export const dormerWidth = add(dormerWindowWidth, scale(dormerCheekT, 2));
 const frontDormerCentreY = divRound(add(bayFrontLeftY, bayFrontRightY), 2);
-const rearDormerCentreY = bedroomWindowCentreY;
+const rearDormerCentreY = frontDormerCentreY; // the rear dormer is in line with the front one (owner)
 export const frontDormerRightY = sub(frontDormerCentreY, divRound(dormerWidth, 2));
 export const frontDormerLeftY = add(frontDormerRightY, dormerWidth);
 export const rearDormerRightY = sub(rearDormerCentreY, divRound(dormerWidth, 2));

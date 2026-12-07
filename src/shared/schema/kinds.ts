@@ -9,7 +9,9 @@ import {
   BeamSchema,
   DoorComponentSchema,
   DormerSchema,
+  DownpipeSchema,
   FurnishingSchema,
+  GutterSchema,
   OpeningSchema,
   RailingSchema,
   RecessSchema,
@@ -75,6 +77,8 @@ export const STOREY_KINDS = {
   railings: { schema: RailingSchema, kind: () => "railing" },
   beams: { schema: BeamSchema, kind: () => "beam" },
   trusses: { schema: TrussSchema, kind: () => "truss" },
+  gutters: { schema: GutterSchema, kind: () => "gutter" },
+  downpipes: { schema: DownpipeSchema, kind: () => "downpipe" },
   furnishings: { schema: FurnishingSchema, kind: () => "furnishing" },
   roofs: {
     schema: RoofSchema,

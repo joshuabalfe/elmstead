@@ -13,6 +13,7 @@ import cottage from "../models/examples/example-cottage/index.js";
 import furnished from "../models/examples/example-cottage/revisions/furnished/index.js";
 import twoStorey from "./fixtures/two-storey/index.js";
 import winderStair from "./fixtures/winder-stair/index.js";
+import { STYLES } from "../src/shared/ifc/styles.js";
 import { C } from "../src/shared/render/style.js";
 import { isIgnoredColour } from "./support/plan-vs-3d.js";
 import { compareEveryStorey } from "./support/plan-compare.js";
@@ -31,6 +32,17 @@ describe("plan colours", () => {
   it("ignores furnishing pixels in the plan-versus-3D comparison", () => {
     expect(isIgnoredColour(C.furniture)).toBe(true);
     expect(isIgnoredColour(C.sanitary)).toBe(true);
+  });
+
+  it("ignores window sill pixels in the plan-versus-3D comparison", () => {
+    const hex = `#${STYLES.sill.rgb
+      .map((c) =>
+        Math.round(c * 255)
+          .toString(16)
+          .padStart(2, "0"),
+      )
+      .join("")}`;
+    expect(isIgnoredColour(hex)).toBe(true);
   });
 
   it("ignores furnishing label pixels in the plan-versus-3D comparison", () => {

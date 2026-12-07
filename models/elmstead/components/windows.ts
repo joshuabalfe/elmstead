@@ -64,3 +64,9 @@ export const frontDormerWindow = windowComponent("window-type-front-dormer", "Fr
   frame: { width: mm(100) },
   glazing: { columns: [1, 1, 1, 1], rows: [1, 1], barWidth: mm(60) },
 });
+
+/**
+ * The attic's Velux roof windows: a 60 mm frame (provisional, as the Williamson Street one) around a
+ * single pane. Its size is each window's own (../attic/openings.ts).
+ */
+export const roofWindow = windowComponent("window-type-roof", "Roof window", { frame: { width: mm(60) } });

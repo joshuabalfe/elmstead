@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import cottage from "../models/examples/example-cottage/index.js";
 import { checkComponents } from "../src/backend/checks/components.js";
-import { windowDivision } from "../src/shared/geometry/window.js";
+import { DEFAULT_FRAME_WIDTH, windowDivision } from "../src/shared/geometry/window.js";
 import { roundTripChecks } from "../src/backend/ifc/roundtrip.js";
 import { writeIfc } from "../src/backend/ifc/writer.js";
 import { renderPlan } from "../src/shared/render/plan.js";
@@ -19,27 +19,39 @@ function barred(glazing: Glazing): BuildingModel {
 
 describe("glazing bars", () => {
   it("divide a window into panes in the given ratios, with bars between and nothing overlapping", () => {
-    const { panes, bars } = windowDivision({ width: mm(2500), height: mm(2100) }, { glazing: sixPanes });
+    const { panes, bars, frame } = windowDivision({ width: mm(2500), height: mm(2100) }, { glazing: sixPanes });
     expect(panes).toHaveLength(6);
-    expect([...new Set(panes.map((p) => p.w))].sort((a, b) => a - b)).toEqual([595, 1190]); // 1 : 2 : 1 of 2500 − 2 × 60
-    expect([...new Set(panes.map((p) => p.h))]).toEqual([1020]); // two equal rows
+    expect([...new Set(panes.map((p) => p.w))].sort((a, b) => a - b)).toEqual([570, 1140]); // 1 : 2 : 1 of 2500 − 2 × 50 − 2 × 60
+    expect([...new Set(panes.map((p) => p.h))]).toEqual([970]); // two equal rows inside the 50 mm default frame
     // The horizontal bar is centred half way up.
     const horizontal = bars.filter((b) => b.h === 60);
     expect(horizontal.every((b) => b.z + b.h / 2 === 1050)).toBe(true);
     // Two full-height vertical bars, and horizontal bars only between them.
-    expect(bars.filter((b) => b.h === 2100)).toHaveLength(2);
+    expect(bars.filter((b) => b.h === 2000)).toHaveLength(2);
     expect(horizontal).toHaveLength(3);
-    // No overlaps: the pieces tile the opening exactly.
-    const area = [...panes, ...bars].reduce((a, r) => a + r.w * r.h, 0);
+    // No overlaps: the frame, panes and bars tile the opening exactly.
+    const area = [...frame, ...panes, ...bars].reduce((a, r) => a + r.w * r.h, 0);
     expect(area).toBe(2500 * 2100);
   });
 
-  it("leave a window without them as one pane", () => {
+  it("leave a window without them as one pane inside the default frame", () => {
+    const f = DEFAULT_FRAME_WIDTH;
+    expect(f).toBe(50);
     expect(windowDivision({ width: mm(1200), height: mm(1200) })).toEqual({
-      panes: [{ x: 0, z: 0, w: 1200, h: 1200 }],
+      panes: [{ x: f, z: f, w: 1100, h: 1100 }],
       bars: [],
-      frame: [],
+      frame: [
+        { x: 0, z: 0, w: 1200, h: f },
+        { x: 0, z: 1150, w: 1200, h: f },
+        { x: 0, z: f, w: f, h: 1100 },
+        { x: 1150, z: f, w: f, h: 1100 },
+      ],
     });
+  });
+
+  it("use a design's own frame instead of the default", () => {
+    const { frame } = windowDivision({ width: mm(1200), height: mm(1200) }, { frame: { width: mm(80) } });
+    expect(frame[2]!.w).toBe(80);
   });
 
   it("must leave room for glass", () => {
@@ -53,7 +65,8 @@ describe("glazing bars", () => {
     expect(issues[0]).toMatchObject({
       level: "ERROR",
       id: "window-living",
-      message: "1200 mm of bars between 21 panes leave no glass across: the window is only 1200 mm wide",
+      message:
+        "100 mm of frame and 1200 mm of bars between 21 panes leave no glass across: the window is only 1200 mm wide",
     });
   });
 
@@ -86,9 +99,10 @@ describe("glazing bars", () => {
     const m = barred(sixPanes);
     const ifc = await writeIfc(m, { fileName: "t.ifc" });
     expect(await roundTripChecks(m, ifc)).toEqual([]);
-    // Six windows with six panes and five bars, each a swept solid: four wall windows and two
-    // dormer windows. A four-panel internal door also has 11 (seven members, four panels), so count
-    // what the barred windows add to the plain cottage.
+    // Six windows with six panes, five bars and an external sill, each a swept solid: four wall
+    // windows and two dormer windows, 12 solids each. A four-panel internal door has 11 (seven
+    // members, four panels), so counting 12 leaves the doors out; count what the barred windows add
+    // to the plain cottage.
     const bodies = async (model: BuildingModel) =>
       [
         ...new TextDecoder()
@@ -96,7 +110,7 @@ describe("glazing bars", () => {
           .matchAll(/IFCSHAPEREPRESENTATION\([^,]+,'Body','SweptSolid',\(([^)]*)\)\)/g),
       ]
         .map((x) => x[1]!.split(",").length)
-        .filter((n) => n === 11).length;
+        .filter((n) => n === 16).length; // 6 panes + 4 frame boxes + 5 bars + the sill
     const plain = BuildingModelSchema.parse(JSON.parse(JSON.stringify(cottage)));
     expect((await bodies(m)) - (await bodies(plain))).toBe(6);
   });
@@ -104,7 +118,7 @@ describe("glazing bars", () => {
   it("show on the plan where the cut passes through them: the vertical bars, and the frame's jambs", () => {
     const m = barred(sixPanes);
     const count = () => (renderPlan(m, m.storeys[0]!, { ids: false }).match(/class="glazing-bar"/g) ?? []).length;
-    expect(count()).toBe(4 * 2);
+    expect(count()).toBe(4 * (2 + 2)); // the default frame's jambs too
     m.components!.windows[0]!.frame = { width: mm(100) };
     expect(count()).toBe(4 * (2 + 2));
   });
@@ -113,5 +127,19 @@ describe("glazing bars", () => {
     const m = barred(sixPanes);
     m.components!.windows[0]!.frame = { width: mm(100) };
     expect(await roundTripChecks(m, await writeIfc(m, { fileName: "t.ifc" }))).toEqual([]);
+  });
+});
+
+describe("windows with no design", () => {
+  it("must leave room for the default frame's glass", () => {
+    const m = BuildingModelSchema.parse(JSON.parse(JSON.stringify(cottage)));
+    const win = m.storeys[0]!.openings.find((o) => o.kind === "window")!;
+    delete (win as { componentId?: string }).componentId;
+    expect(checkComponents(m)).toEqual([]);
+    win.width = mm(90);
+    expect(checkComponents(m)[0]).toMatchObject({
+      id: win.id,
+      message: expect.stringContaining("leave no glass across"),
+    });
   });
 });

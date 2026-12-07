@@ -3,6 +3,8 @@ import { furnishingGeometry } from "../../shared/geometry/furnishing.js";
 import { beamTop } from "../../shared/geometry/beam.js";
 import { planeTop } from "../../shared/geometry/roof.js";
 import { dormerTop, dormerWallTop } from "../../shared/geometry/dormer.js";
+import { downpipeTop } from "../../shared/geometry/downpipe.js";
+import { gutterTop } from "../../shared/geometry/gutter.js";
 import { trussTop } from "../../shared/geometry/truss.js";
 import { wallHeight } from "../../shared/geometry/wall.js";
 import { isRoofWindow, isWallOpening } from "../../shared/schema/openings.js";
@@ -35,6 +37,8 @@ export function storeyTop(storey: Storey, byId: Map<string, Storey>): number {
     top = Math.max(top, storey.elevation + Math.max(r.startBase ?? 0, r.endBase ?? 0) + r.height);
   for (const b of storey.beams ?? []) top = Math.max(top, storey.elevation + beamTop(b));
   for (const t of storey.trusses ?? []) top = Math.max(top, storey.elevation + trussTop(t));
+  for (const g of storey.gutters ?? []) top = Math.max(top, storey.elevation + gutterTop(g));
+  for (const d of storey.downpipes ?? []) top = Math.max(top, storey.elevation + downpipeTop(d));
   for (const f of storey.furnishings ?? []) {
     const g = furnishingGeometry(f);
     top = Math.max(top, storey.elevation + g.base + g.size.height);

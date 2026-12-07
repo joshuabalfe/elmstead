@@ -131,6 +131,15 @@ describe("model helpers", () => {
     expect(window("window-d", w.south, mm(100), size)).not.toHaveProperty("reveal");
   });
 
+  it("window() records externalSill only when its size gives it", () => {
+    const size = { width: mm(1050), height: m(1.2), sillHeight: mm(900) };
+    expect(window("window-a", w.south, mm(100), { ...size, externalSill: false })).toMatchObject({
+      externalSill: false,
+    });
+    expect(window("window-b", w.south, mm(100), { ...size, externalSill: true })).toMatchObject({ externalSill: true });
+    expect(window("window-c", w.south, mm(100), size)).not.toHaveProperty("externalSill");
+  });
+
   it("roofPlane() and roof() return exactly the values given, in order", () => {
     const outline = [pt(mm(0), mm(0)), pt(mm(4512), mm(0)), pt(mm(4512), mm(6000)), pt(mm(0), mm(6000))];
     const eaves = { start: pt(mm(0), mm(6000)), end: pt(mm(0), mm(0)) };
@@ -233,6 +242,16 @@ describe("model helpers", () => {
     expect(plain).not.toHaveProperty("componentId");
     expect(plain).not.toHaveProperty("name");
     expect(plain.window).not.toHaveProperty("componentId");
+    expect(plain.window).not.toHaveProperty("externalSill");
+    const bare = dormer(
+      "dormer-bare",
+      rear,
+      { alongEaves: mm(0), upSlope: mm(0) },
+      size,
+      { kind: "shed", pitch: deg(15) },
+      { width: mm(900), height: mm(1000), sillHeight: mm(300), externalSill: false },
+    );
+    expect(bare.window).toMatchObject({ externalSill: false });
   });
 
   it("railing() records the bases it is given and omits both otherwise", () => {

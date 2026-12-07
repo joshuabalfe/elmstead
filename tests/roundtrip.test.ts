@@ -43,7 +43,10 @@ describe("expectedVolumes", () => {
     expect(plain.get("wall-south")!.volume - recessed.get("wall-south")!.volume).toBe(700 * 100 * 2000);
     expect(recessed.get("wall-south")!.what).toBe("wall (after opening and recess cuts)");
     expect(plain.get("wall-south")!.what).toBe("wall (after opening cuts)");
-    for (const [id, e] of plain) if (id !== "wall-south") expect(recessed.get(id), id).toEqual(e);
+    // Entries can carry a `meshed` callback, which toEqual would compare by reference.
+    const essence = (e: { id: string; volume: number; what: string } | undefined) =>
+      e && { id: e.id, volume: e.volume, what: e.what };
+    for (const [id, e] of plain) if (id !== "wall-south") expect(essence(recessed.get(id)), id).toEqual(essence(e));
   });
 
   it("gives a recess no expected volume of its own", () => {

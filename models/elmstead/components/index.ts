@@ -10,6 +10,7 @@ import {
   fanlight,
   framedWindow,
   frontWindow,
+  roofWindow,
   smallPaneWindow,
   standardWindow,
 } from "./windows.js";
@@ -28,6 +29,7 @@ export const components: Components = {
     frontDormerWindow,
     fanlight,
     framedWindow,
+    roofWindow,
     smallPaneWindow,
     standardWindow,
   ],

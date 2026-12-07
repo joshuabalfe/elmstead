@@ -10,8 +10,10 @@ import {
   type DoorComponent,
   type Dormer,
   type DormerRoof,
+  type Downpipe,
   type Furnishing,
   type FurnishingKind,
+  type Gutter,
   type Point,
   type Polygon,
   type Railing,
@@ -176,6 +178,7 @@ export function alongWall(w: Wall, at: Mm): Mm {
 }
 
 type OpeningSize = Pick<Door, "width" | "height">;
+type WindowSize = OpeningSize & Pick<Window, "sillHeight" | "externalSill">;
 
 /**
  * A blind recess, such as an alcove, in one face of an axis-aligned wall: `side` is the compass face
@@ -257,8 +260,11 @@ export function door(
   };
 }
 
-/** A doorway: a wall opening with no door leaf, frame or swing. */
-export function doorway(id: string, w: Wall, offsetAlongWall: Mm, size: OpeningSize): Door {
+/**
+ * A doorway: a wall opening with no door leaf, frame or swing. It starts at the floor unless the size
+ * gives a `sillHeight`, so a hole through a parapet is a doorway with a raised sill.
+ */
+export function doorway(id: string, w: Wall, offsetAlongWall: Mm, size: OpeningSize & { sillHeight?: Mm }): Door {
   return {
     kind: "door",
     id,
@@ -266,7 +272,7 @@ export function doorway(id: string, w: Wall, offsetAlongWall: Mm, size: OpeningS
     offsetAlongWall,
     width: size.width,
     height: size.height,
-    sillHeight: mm(0),
+    sillHeight: size.sillHeight ?? mm(0),
     doorway: true,
   };
 }
@@ -274,33 +280,26 @@ export function doorway(id: string, w: Wall, offsetAlongWall: Mm, size: OpeningS
 /**
  * A window: `window(id, wall, offset, component, { width, height, sillHeight })`, linked to the
  * component, or `window(id, wall, offset, { width, height, sillHeight })` without one. A last
- * `reveal` splays its jambs.
+ * `reveal` splays its jambs. `externalSill: false` in the size drops the default external sill.
  */
 export function window(
   id: string,
   w: Wall,
   offsetAlongWall: Mm,
   component: WindowComponent,
-  size: OpeningSize & Pick<Window, "sillHeight">,
+  size: WindowSize,
   reveal?: Reveal,
 ): Window;
+export function window(id: string, w: Wall, offsetAlongWall: Mm, size: WindowSize, reveal?: Reveal): Window;
 export function window(
   id: string,
   w: Wall,
   offsetAlongWall: Mm,
-  size: OpeningSize & Pick<Window, "sillHeight">,
-  reveal?: Reveal,
-): Window;
-export function window(
-  id: string,
-  w: Wall,
-  offsetAlongWall: Mm,
-  a: WindowComponent | (OpeningSize & Pick<Window, "sillHeight">),
-  b?: (OpeningSize & Pick<Window, "sillHeight">) | Reveal,
+  a: WindowComponent | WindowSize,
+  b?: WindowSize | Reveal,
   c?: Reveal,
 ): Window {
-  const [component, size, reveal] =
-    "id" in a ? [a, b as OpeningSize & Pick<Window, "sillHeight">, c] : [undefined, a, b as Reveal | undefined];
+  const [component, size, reveal] = "id" in a ? [a, b as WindowSize, c] : [undefined, a, b as Reveal | undefined];
   return {
     kind: "window",
     id,
@@ -310,6 +309,7 @@ export function window(
     width: size.width,
     height: size.height,
     sillHeight: size.sillHeight,
+    ...(size.externalSill === undefined ? {} : { externalSill: size.externalSill }),
     ...(reveal ? { reveal } : {}),
   };
 }
@@ -421,6 +421,46 @@ export const truss = (id: string, start: Point, end: Point, apex: Point, opts: T
   depth: opts.depth,
 });
 
+export type GutterOpts = Pick<Gutter, "startBase" | "endBase" | "width" | "depth" | "thickness"> &
+  Pick<Gutter, "name" | "outletId">;
+
+/**
+ * An open gutter from `start` to `end` in plan, draining to `end`. `startBase` and `endBase` are its
+ * outside underside's heights above the floor, so the difference is the fall. `outletId` names the
+ * doorway it drains through. Computes no geometry (see src/shared/geometry/gutter.ts).
+ */
+export const gutter = (id: string, start: Point, end: Point, opts: GutterOpts): Gutter => ({
+  id,
+  ...(opts.name === undefined ? {} : { name: opts.name }),
+  start,
+  end,
+  startBase: opts.startBase,
+  endBase: opts.endBase,
+  width: opts.width,
+  depth: opts.depth,
+  thickness: opts.thickness,
+  ...(opts.outletId === undefined ? {} : { outletId: opts.outletId }),
+});
+
+export type DownpipeOpts = Pick<Downpipe, "top" | "bottom" | "diameter" | "thickness"> &
+  Pick<Downpipe, "name" | "outletId">;
+
+/**
+ * A vertical round downpipe at `at`, from `bottom` up to `top` above this storey's floor (either may
+ * lie beyond the storey). `outletId` names the doorway it collects from. Computes no geometry (see
+ * src/shared/geometry/downpipe.ts).
+ */
+export const downpipe = (id: string, at: Point, opts: DownpipeOpts): Downpipe => ({
+  id,
+  ...(opts.name === undefined ? {} : { name: opts.name }),
+  at,
+  top: opts.top,
+  bottom: opts.bottom,
+  diameter: opts.diameter,
+  thickness: opts.thickness,
+  ...(opts.outletId === undefined ? {} : { outletId: opts.outletId }),
+});
+
 export type FurnishingOpts = Partial<
   Pick<Furnishing, "name" | "rotation" | "elevationOffset" | "width" | "depth" | "height">
 >;
@@ -502,6 +542,8 @@ export interface DormerWindowOpts {
   width: Mm;
   height: Mm;
   sillHeight: Mm;
+  /** `false` drops the default external sill. */
+  externalSill?: boolean;
   /** The window design, or undefined. */
   component?: WindowComponent;
 }
@@ -538,5 +580,6 @@ export const dormer = (
     width: window.width,
     height: window.height,
     sillHeight: window.sillHeight,
+    ...(window.externalSill === undefined ? {} : { externalSill: window.externalSill }),
   },
 });

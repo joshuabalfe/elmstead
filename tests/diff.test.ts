@@ -313,6 +313,7 @@ describe("diffModels coverage", () => {
       "railing",
       "recess",
       "roof",
+      "roof window",
       "room",
       "slab",
       "stair",

@@ -7,12 +7,15 @@
  */
 import * as WebIFC from "web-ifc";
 import { beamGeometry, beamSpec, type BeamSpec } from "../../shared/geometry/beam.js";
+import { downpipeGeometry, downpipeSpec } from "../../shared/geometry/downpipe.js";
+import { gutterGeometry, gutterSpec } from "../../shared/geometry/gutter.js";
 import { doorDivision, INSET_PANEL_THICKNESS, isInternalDoor } from "../../shared/geometry/door.js";
 import { dormerCheeks, dormerFrontWall, dormerOpeningRect, dormerRoof } from "../../shared/geometry/dormer.js";
 import type { PrismSolid } from "../../shared/geometry/prism.js";
 import { trussMembers } from "../../shared/geometry/truss.js";
 import { FURNISHING_IFC, furnishingAngle, furnishingGeometry } from "../../shared/geometry/furnishing.js";
 import { isSplayed, openingProfile } from "../../shared/geometry/opening.js";
+import { dormerSill, wallSill, type DormerSill, type WallSill } from "../../shared/geometry/sill.js";
 import { POST_SIZE, RAIL_DEPTH, RAIL_WIDTH, railingGeometry } from "../../shared/geometry/railing.js";
 import {
   extrusionDirection,
@@ -44,8 +47,10 @@ import type {
   Door,
   DoorComponent,
   Dormer,
+  Downpipe,
   Furnishing,
   FurnishingKind,
+  Gutter,
   WallOpening,
   Railing,
   Recess,
@@ -189,6 +194,11 @@ class Writer {
   /** Window components used by a wall window, and by a roof window: a type is SKYLIGHT when only roof windows use it. */
   private readonly usedInWalls = new Set<string>();
   private readonly usedInRoofs = new Set<string>();
+  /** Wall and dormer windows by whether they carry an external sill, for Pset_WindowCommon. */
+  private readonly sillWindows = {
+    true: [] as InstanceType<typeof IFC4.IfcWindow>[],
+    false: [] as InstanceType<typeof IFC4.IfcWindow>[],
+  };
   private axisCtx!: InstanceType<typeof IFC4.IfcGeometricRepresentationSubContext>;
   private footprintCtx!: InstanceType<typeof IFC4.IfcGeometricRepresentationSubContext>;
 
@@ -278,6 +288,58 @@ class Writer {
     const solid = new IFC4.IfcExtrudedAreaSolid(profile, at, this.zAxis, posLen(r.h));
     this.write(new IFC4.IfcStyledItem(solid, [this.surfaceStyle(style)], null));
     return solid;
+  }
+
+  /** A wall window's sill board: its plan rectangle swept up from its underside, just below the opening's bottom. */
+  private sillBoard(s: WallSill) {
+    const profile = this.rectangle(s.centreX, s.centreY, s.width, s.depth);
+    const at = new IFC4.IfcAxis2Placement3D(this.pt3(0, 0, s.bottom), null, null);
+    const solid = new IFC4.IfcExtrudedAreaSolid(profile, at, this.zAxis, posLen(s.thickness));
+    this.write(new IFC4.IfcStyledItem(solid, [this.surfaceStyle("sill")], null));
+    return solid;
+  }
+
+  /** A dormer window's sill board, in the front wall's frame: its elevation swept through the wall from its outer end. */
+  private dormerSillBoard(s: DormerSill) {
+    const profile = this.rectangle(s.centreX, s.bottom + s.thickness / 2, s.width, s.thickness);
+    const at = new IFC4.IfcAxis2Placement3D(this.pt3(0, 0, s.z), null, null);
+    const solid = new IFC4.IfcExtrudedAreaSolid(profile, at, this.zAxis, posLen(s.depth));
+    this.write(new IFC4.IfcStyledItem(solid, [this.surfaceStyle("sill")], null));
+    return solid;
+  }
+
+  /**
+   * Pset_WindowCommon.HasSillExternal on every wall and dormer window: TRUE when a sill board is
+   * written, FALSE otherwise. One set per value, shared by its windows and written only if used, so
+   * the GlobalIds depend on the value alone. Roof windows never reach here.
+   */
+  private sillProperties() {
+    for (const value of [true, false]) {
+      const windows = this.sillWindows[String(value) as "true" | "false"];
+      if (!windows.length) continue;
+      const property = this.write(
+        new IFC4.IfcPropertySingleValue(ident("HasSillExternal"), null, new IFC4.IfcBoolean(value), null),
+      );
+      const set = this.write(
+        new IFC4.IfcPropertySet(
+          guid(`Pset_WindowCommon#HasSillExternal#${value}`),
+          null,
+          label("Pset_WindowCommon"),
+          null,
+          [property],
+        ),
+      );
+      this.write(
+        new IFC4.IfcRelDefinesByProperties(
+          guid(`Pset_WindowCommon#HasSillExternal#${value}#properties`),
+          null,
+          null,
+          null,
+          windows,
+          set,
+        ),
+      );
+    }
   }
 
   // ── Spatial structure ─────────────────────────────────────────────────────
@@ -370,6 +432,7 @@ class Writer {
     const storeys = model.storeys.map((s) => this.storey(s, buildingPlacement, elevations));
     this.write(new IFC4.IfcRelAggregates(guid(`${model.building.id}#aggregates`), null, null, null, building, storeys));
     this.components(model, project);
+    this.sillProperties();
   }
 
   private storey(s: Storey, parent: InstanceType<typeof IFC4.IfcLocalPlacement>, elevations: Map<string, number>) {
@@ -420,6 +483,8 @@ class Writer {
     for (const railing of s.railings ?? []) contained.push(this.railing(railing, placement));
     for (const beam of s.beams ?? []) contained.push(this.beam(beam, placement));
     for (const truss of s.trusses ?? []) contained.push(this.truss(truss, placement));
+    for (const gutter of s.gutters ?? []) contained.push(this.gutter(gutter, placement));
+    for (const pipe of s.downpipes ?? []) contained.push(this.downpipe(pipe, placement));
     for (const furnishing of s.furnishings ?? []) contained.push(this.furnishing(furnishing, placement));
     const planes = new Map<string, WrittenPlane>();
     for (const roof of s.roofs ?? []) contained.push(this.roof(roof, placement, planes));
@@ -543,8 +608,15 @@ class Writer {
     );
     this.write(new IFC4.IfcRelVoidsElement(guid(`${o.id}#voids`), null, null, null, wallEntity, opening));
     if (doorway) return undefined;
+    const sill = o.kind === "window" ? wallSill(w, o, rooms) : undefined;
     const filling =
-      o.kind === "door" ? this.door(o, mid, placement, isInternalDoor(w, o, rooms)) : this.window(o, mid, placement);
+      o.kind === "door"
+        ? this.door(o, mid, placement, isInternalDoor(w, o, rooms))
+        : this.window(o, mid, placement, sill);
+    if (o.kind === "window")
+      this.sillWindows[String(sill !== undefined) as "true" | "false"].push(
+        filling as InstanceType<typeof IFC4.IfcWindow>,
+      );
     if (o.componentId) {
       this.instances.set(o.componentId, [...(this.instances.get(o.componentId) ?? []), filling]);
       if (o.kind === "window") this.usedInWalls.add(o.componentId);
@@ -634,9 +706,15 @@ class Writer {
 
   /**
    * Glass panes and, if its component has them, a frame and glazing bars (src/geometry/window.ts),
-   * each a box swept up from its own height. A plain window is one pane filling the opening.
+   * each a box swept up from its own height. A plain window is one pane filling the opening. An
+   * external sill (src/shared/geometry/sill.ts) is one more box, below the opening and outside its wall.
    */
-  private window(win: Window, mid: number, openingPlacement: InstanceType<typeof IFC4.IfcLocalPlacement>) {
+  private window(
+    win: Window,
+    mid: number,
+    openingPlacement: InstanceType<typeof IFC4.IfcLocalPlacement>,
+    sill?: WallSill,
+  ) {
     const placement = this.placement(openingPlacement, win.width / 2, mid, 0);
     const design = win.componentId ? this.windowDesigns.get(win.componentId) : undefined;
     const { panes, bars, frame } = windowDivision(win, design);
@@ -644,6 +722,7 @@ class Writer {
     const items = [
       ...panes.map((p) => this.piece(p, PANEL_THICKNESS, "glazing", win.width)),
       ...[...frame, ...bars].map((b) => this.piece(b, GLAZING_BAR_DEPTH, "frame", win.width)),
+      ...(sill ? [this.sillBoard(sill)] : []),
     ];
     const body = new IFC4.IfcShapeRepresentation(this.bodyCtx, label("Body"), label("SweptSolid"), items);
     return this.write(
@@ -940,6 +1019,56 @@ class Writer {
         new IFC4.IfcProductDefinitionShape(null, null, [this.prismBody(part, "structure")]),
         ident(b.id),
         IFC4.IfcBeamTypeEnum.BEAM,
+      ),
+    );
+  }
+
+  /**
+   * An open gutter: an IfcPipeSegment (GUTTER) in the storey, the U section from the shared gutter
+   * geometry extruded along its run, in the `drainage` colour.
+   */
+  private gutter(g: Gutter, parent: InstanceType<typeof IFC4.IfcLocalPlacement>) {
+    const part = gutterGeometry(gutterSpec(g)).solid;
+    return this.write(
+      new IFC4.IfcPipeSegment(
+        guid(g.id),
+        null,
+        label(g.name ?? g.id),
+        null,
+        null,
+        this.prismFrame(part, parent),
+        new IFC4.IfcProductDefinitionShape(null, null, [this.prismBody(part, "drainage")]),
+        ident(g.id),
+        IFC4.IfcPipeSegmentTypeEnum.GUTTER,
+      ),
+    );
+  }
+
+  /**
+   * A vertical downpipe: an IfcPipeSegment (RIGIDSEGMENT) in the storey, a hollow circle extruded up
+   * from its bottom, in the `drainage` colour.
+   */
+  private downpipe(d: Downpipe, parent: InstanceType<typeof IFC4.IfcLocalPlacement>) {
+    const g = downpipeGeometry(downpipeSpec(d));
+    const profile = new IFC4.IfcCircleHollowProfileDef(
+      IFC4.IfcProfileTypeEnum.AREA,
+      null,
+      null,
+      posLen(round9(g.outerRadius)),
+      posLen(round9(d.thickness)),
+    );
+    const body = this.body(profile, round9(g.length), "drainage");
+    return this.write(
+      new IFC4.IfcPipeSegment(
+        guid(d.id),
+        null,
+        label(d.name ?? d.id),
+        null,
+        null,
+        this.placement(parent, round9(d.at.x), round9(d.at.y), round9(d.bottom)),
+        new IFC4.IfcProductDefinitionShape(null, null, [body]),
+        ident(d.id),
+        IFC4.IfcPipeSegmentTypeEnum.RIGIDSEGMENT,
       ),
     );
   }
@@ -1424,9 +1553,11 @@ class Writer {
     const design = win.componentId ? this.windowDesigns.get(win.componentId) : undefined;
     const { panes, bars, frame } = windowDivision(win, design);
     const partitioning = windowPartitioning(design);
+    const sill = dormerSill(d);
     const items = [
       ...panes.map((p) => this.dormerPiece(p, PANEL_THICKNESS, "glazing", win.width, d.wallThickness)),
       ...[...frame, ...bars].map((b) => this.dormerPiece(b, GLAZING_BAR_DEPTH, "frame", win.width, d.wallThickness)),
+      ...(sill ? [this.dormerSillBoard(sill)] : []),
     ];
     const body = new IFC4.IfcShapeRepresentation(this.bodyCtx, label("Body"), label("SweptSolid"), items);
     const window = this.write(
@@ -1451,6 +1582,7 @@ class Writer {
       this.usedInWalls.add(win.componentId);
     }
     this.write(new IFC4.IfcRelFillsElement(guid(`${d.id}#window#fills`), null, null, null, opening, window));
+    this.sillWindows[String(sill !== undefined) as "true" | "false"].push(window);
     return window;
   }
 

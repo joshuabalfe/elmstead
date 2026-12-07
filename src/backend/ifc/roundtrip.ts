@@ -6,11 +6,14 @@
 import type { Issue } from "../checks/issue.js";
 import { ifcApi } from "./api.js";
 import { doorDivision, INSET_PANEL_THICKNESS, isInternalDoor } from "../../shared/geometry/door.js";
+import { wallSill } from "../../shared/geometry/sill.js";
 import { revealSplay } from "../../shared/geometry/opening.js";
 import { area as polygonArea } from "../../shared/geometry/polygon.js";
 import { furnishingGeometry } from "../../shared/geometry/furnishing.js";
 import { planeVolume, roofWindowCut } from "../../shared/geometry/roof.js";
 import { beamSpec, beamGeometry } from "../../shared/geometry/beam.js";
+import { downpipeGeometry, downpipeSpec } from "../../shared/geometry/downpipe.js";
+import { gutterGeometry, gutterSpec } from "../../shared/geometry/gutter.js";
 import { dormerVolume } from "../../shared/geometry/dormer.js";
 import { railingGeometry } from "../../shared/geometry/railing.js";
 import { trussVolume } from "../../shared/geometry/truss.js";
@@ -117,7 +120,37 @@ export interface ExpectedVolume {
   id: string;
   volume: number;
   what: string;
+  /**
+   * For a curved shape: the volume to expect given how web-ifc meshed it, since it makes a circle
+   * a regular polygon of a number of sides it chooses.
+   */
+  meshed?: (g: ElementGeometry) => number;
 }
+
+/**
+ * The fraction of a circle's area that a regular `sides`-gon inscribed in it covers. A hollow
+ * circle meshed as two such polygons (8 triangles per side: the outer and inner walls, and two
+ * caps) has this fraction of the analytic volume.
+ */
+export const polygonAreaRatio = (sides: number): number => (sides / (2 * Math.PI)) * Math.sin((2 * Math.PI) / sides);
+
+/** web-ifc meshes a hollow circle with 8 triangles per polygon side: outer and inner walls, two caps. */
+export const TRIANGLES_PER_SIDE = 8;
+/** The fewest sides that make a polygon. */
+const MIN_POLYGON_SIDES = 3;
+
+/**
+ * The number of sides web-ifc meshed a hollow circle with, or undefined when the triangle count is
+ * not a whole polygon (a changed tessellation, or not a hollow circle at all).
+ */
+export function meshedSides(g: Pick<ElementGeometry, "triangles">): number | undefined {
+  const sides = g.triangles / TRIANGLES_PER_SIDE;
+  return Number.isInteger(sides) && sides >= MIN_POLYGON_SIDES ? sides : undefined;
+}
+
+/** A hollow circle's expected volume given its mesh: the analytic volume at the mesh's polygon. */
+const hollowCircleMeshed = (analytic: number) => (g: ElementGeometry) =>
+  analytic * polygonAreaRatio(meshedSides(g) ?? Number.NaN);
 
 function wallVolumes(s: Storey): ExpectedVolume[] {
   return s.walls.map((w) => {
@@ -165,10 +198,12 @@ function openingVolumes(model: BuildingModel, s: Storey): ExpectedVolume[] {
     // Frame, panes and bars never overlap, so their volumes add up.
     const { panes, bars, frame } = windowDivision(o, o.componentId ? windowDesigns.get(o.componentId) : undefined);
     const solid = [...frame, ...bars];
+    const wall = o.kind === "window" ? s.walls.find((w) => w.id === o.wallId) : undefined;
+    const sill = o.kind === "window" && wall ? wallSill(wall, o, s.rooms) : undefined;
     out.push({
       id: o.id,
-      volume: rectArea(panes) * PANEL_THICKNESS + rectArea(solid) * GLAZING_BAR_DEPTH,
-      what: solid.length ? "window (frame, panes and bars)" : "window panel",
+      volume: rectArea(panes) * PANEL_THICKNESS + rectArea(solid) * GLAZING_BAR_DEPTH + (sill?.volume ?? 0),
+      what: `${solid.length ? "window (frame, panes and bars)" : "window panel"}${sill ? " and sill" : ""}`,
     });
   }
   return out;
@@ -224,6 +259,11 @@ export function expectedVolumes(model: BuildingModel): ExpectedVolume[] {
       volume: trussVolume(t),
       what: "truss (two top chords and collar)",
     })),
+    ...(s.gutters ?? []).map((g) => ({ id: g.id, volume: gutterGeometry(gutterSpec(g)).volume, what: "gutter" })),
+    ...(s.downpipes ?? []).map((d) => {
+      const volume = downpipeGeometry(downpipeSpec(d)).volume;
+      return { id: d.id, volume, what: "downpipe", meshed: hollowCircleMeshed(volume) };
+    }),
     ...(s.furnishings ?? []).map((f) => ({ id: f.id, volume: furnishingGeometry(f).volume, what: "furnishing" })),
     // The IfcRoof container has no body: its geometry is counted once, through its planes.
     ...roofPlaneVolumes(s),
@@ -268,12 +308,21 @@ function roofPlaneVolumes(s: Storey): ExpectedVolume[] {
 export async function roundTripChecks(model: BuildingModel, ifc: Uint8Array): Promise<Issue[]> {
   const geom = await ifcGeometry(ifc);
   const issues: Issue[] = [];
-  for (const { id, volume: expected, what } of expectedVolumes(model)) {
+  for (const { id, volume: analytic, what, meshed } of expectedVolumes(model)) {
     const g = geom.get(id);
     if (!g) {
       issues.push({ level: "ERROR", id, message: `round-trip: web-ifc produced no geometry for this ${what}` });
       continue;
     }
+    if (meshed && meshedSides(g) === undefined) {
+      issues.push({
+        level: "ERROR",
+        id,
+        message: `round-trip: ${what} has ${g.triangles} triangles, which is not a hollow circle meshed as a polygon`,
+      });
+      continue;
+    }
+    const expected = meshed ? meshed(g) : analytic;
     if (!Number.isFinite(g.volume) || expected <= 0) {
       issues.push({
         level: "ERROR",

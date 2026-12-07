@@ -25,13 +25,16 @@ north angle draws with plan +y up. The plan is drawn in this order:
    the wall's outline back at its face, as one polygon; one the cut misses is a dashed outline over
    the whole wall
 4. door leaves with swing arcs (inset by the door's frame), and window symbols (outline, two
-   glazing lines, and a small block for each frame piece or glazing bar the cut passes through:
+   glazing lines, and a small block for each frame piece (the 50 mm default frame when the design has none) or glazing bar the cut passes through:
    jambs and vertical bars). A splayed window's outline, and the dashed outline of one the cut
    misses, follow its reveal. A doorway has no leaf or swing: its wall pieces leave the opening.
 5. beams and trusses: each member's plan footprint, filled in the structural colour when any part
    is at or below the 1200 mm cut and a dashed outline when it is wholly overhead. A truss draws
    its two top chords and collar as three members inside one group
-6. furnishings: the outline of the footprint of each of the furnishing's parts, in the furniture
+6. gutters and downpipes: a gutter's footprint (a band as wide as the channel) and a downpipe's circle
+   (its outside diameter), in the drainage colour, solid when any part is at or below the cut and dashed
+   when wholly above it. A downpipe draws on its own storey's plan only
+7. furnishings: the outline of the footprint of each of the furnishing's parts, in the furniture
    or sanitary colour, leaving out any part wholly under a higher one, so what shows is what is seen
    from above: a table is its top alone, a chair its seat and back, a bath its base outline and
    the four strips of its rim. The parts are the ones that make the IFC body
@@ -40,22 +43,22 @@ north angle draws with plan +y up. The plan is drawn in this order:
    then its overall width × depth × height in mm. The label stays upright whatever the rotation and
    has no halo, so the plan-versus-3D comparison skips it; a label wider than a small or narrow
    furnishing runs past its outline, and past a wall the furnishing stands against
-7. railings: a line from start to end with a tick at each derived post, in the railing colour
-8. stairs, drawn in full rather than cut: each flight's footprint, a tread line per tread and a
+8. railings: a line from start to end with a tick at each derived post, in the railing colour
+9. stairs, drawn in full rather than cut: each flight's footprint, a tread line per tread and a
    walking-direction arrow, each landing's outline, and each winder's outline with a line on every
    interior fan line and a walking arrow that curves round the pivot to where the next flight starts.
    The cut height only decides which openings are cut, so a half landing above it is drawn like any
    other geometry
-9. room labels (name and area in m²) and room dimensions: the longest clear wall-to-wall span
-   along plan x and along plan y of the room's `dimensionOutline` when it has one (otherwise its
-   `outline`), in mm, drawn as dimension lines inside the room and kept clear of the label where
-   the room is wide enough
-10. element ids in red, only with `--ids`
-11. overall dimensions, along plan x and plan y
-12. title, north arrow and a 5 m scale bar
+10. room labels (name and area in m²) and room dimensions: the longest clear wall-to-wall span
+    along plan x and along plan y of the room's `dimensionOutline` when it has one (otherwise its
+    `outline`), in mm, drawn as dimension lines inside the room and kept clear of the label where
+    the room is wide enough
+11. element ids in red, only with `--ids`
+12. overall dimensions, along plan x and plan y
+13. title, north arrow and a 5 m scale bar
 
 Every element is an SVG group with `class` (`wall`, `door`, `window`, `room`, `room-dimensions`,
-`slab`, `dormer`, `dormer-opening`, `dormer-wall`, `furnishing`, `railing`, `beam`, `truss`, `stair`, `stair-flight`, `stair-landing`, `stair-winder`) and `data-id` set to its
+`slab`, `dormer`, `dormer-opening`, `dormer-wall`, `furnishing`, `railing`, `beam`, `truss`, `gutter`, `downpipe`, `stair`, `stair-flight`, `stair-landing`, `stair-winder`) and `data-id` set to its
 model id, so the SVG can be inspected or queried. A stair's flights, landings and winders are groups
 nested inside the stair's, and a truss's three member footprints are drawn inside the truss's group.
 
@@ -197,6 +200,14 @@ routes.
   wall and roof colours and carry their own Diff status. A dormer's walls and roof get the plan
   style's usual wall and roof treatment; the walls count towards the storey's framing and the roof
   towards the roof's.
+- Gutters and downpipes show and hide with their storey (a downpipe that reaches other storeys goes
+  with the one it is authored on), not with its roof. They keep the IFC `drainage` colour in 3D and in
+  plan style, and the plan overlay does not draw them. Their tops and lowest points count towards the
+  storey's framing, and their footprints widen the shown bounds.
+- Window sills are part of their `IfcWindow`, so they show and hide with its storey and take its Diff
+  status (pale and see-through, like its glazing). Their IFC `sill` colour is white, like the
+  window frames, and in plan style every face of a sill is the plan's charcoal, unlit, like the wall's tops, so the
+  board and the wall's own sill face are one block; the plan overlay does not draw them.
 - Beams and trusses show and hide with their storey, not with its roof. They keep the IFC
   `structure` colour in 3D and in plan style, and the plan overlay does not draw them. A truss's
   assembly has no body; its two chords and collar carry the truss's `Tag`, so the viewer and Diff

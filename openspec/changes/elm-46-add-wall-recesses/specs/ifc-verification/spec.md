@@ -11,7 +11,8 @@ The round-trip SHALL expect:
 - slab: outline area × thickness;
 - door: leaf area × 50 mm plus frame area × 70 mm, except a doorway, which has no filling. A
   panelled leaf is its framework area × 50 mm plus its panel area × 20 mm;
-- window: pane area × 50 mm plus frame and bar area × 70 mm.
+- window: pane area × 50 mm plus frame and bar area × 70 mm, plus the external sill's width at its
+  face × 60 mm × 30 mm when one is written.
 
 An opening's plan area SHALL be width × thickness, plus splay × thickness / 2 for a window with a
 reveal, where splay is half the thickness × tan(angle).
@@ -50,6 +51,16 @@ reveal, where splay is half the thickness × tan(angle).
 
 - **WHEN** an internal 800 mm by 2100 mm door has a 30 mm frame
 - **THEN** its expected volume is the framework at 50 mm plus the four panels at 20 mm plus the frame at 70 mm, and build reports no volume error when the IFC matches
+
+#### Scenario: Window sill volume
+
+- **WHEN** a 1200 mm wide wall window has an external sill
+- **THEN** the round-trip expects its panes, frame and bars plus 1200 × 60 × 30 mm³ of sill board
+
+#### Scenario: Window sill suppressed
+
+- **WHEN** a wall window has `externalSill: false`
+- **THEN** the round-trip expects no sill volume for it
 
 #### Scenario: Recess cuts the wall
 
