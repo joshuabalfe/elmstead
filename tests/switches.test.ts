@@ -1,3 +1,7 @@
+/**
+ * What `?labels=`, `?furniture=`, `?ids=`, `?measure=`, `?walk=` and `?roof=` ask for, and what a
+ * snapshot ignores.
+ */
 import { describe, expect, it } from "vitest";
 import { askedFor, onUnlessOff, onUnlessSnapshot, roofNotchRequested } from "../src/frontend/lib/switches.js";
 

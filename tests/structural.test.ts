@@ -1,3 +1,6 @@
+/**
+ * Beam and truss geometry, checks, plan drawing, framing, revisions and IFC entities and volumes.
+ */
 import { describe, expect, it } from "vitest";
 import cottage from "../models/examples/example-cottage/index.js";
 import structural from "./fixtures/structural.js";

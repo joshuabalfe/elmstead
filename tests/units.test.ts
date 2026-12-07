@@ -1,3 +1,6 @@
+/**
+ * `mm()`, `m()`, arithmetic helpers, and the branded type (with `@ts-expect-error`).
+ */
 import { describe, expect, it } from "vitest";
 import { add, deg, div, divRound, m, mm, neg, scale, sub, toMetres, type Mm } from "../src/shared/schema/units.js";
 

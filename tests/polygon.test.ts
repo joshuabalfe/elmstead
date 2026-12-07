@@ -1,3 +1,7 @@
+/**
+ * `spans()`, and `polygonProblems()` for repeated points, zero area, crossings, touching and
+ * collinear overlaps.
+ */
 import { describe, expect, it } from "vitest";
 import { convexOverlap, polygonProblems, spans } from "../src/shared/geometry/polygon.js";
 
