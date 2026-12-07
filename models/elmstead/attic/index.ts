@@ -12,6 +12,7 @@ import { atticFloor, atticFloorStructure, coreD, coreW } from "../shared.js";
 import { stairArrivalX, stairLeftY, stairRightY } from "../first/walls.js";
 import { dormers } from "./dormers.js";
 import { openings } from "./openings.js";
+import { parapetGutter, parapetHole } from "./rainwater.js";
 import { roofs } from "./roof.js";
 import { rooms } from "./rooms.js";
 import { walls } from "./walls.js";
@@ -21,7 +22,8 @@ export const attic: Storey = {
   name: "Attic",
   elevation: atticFloor.elevation,
   walls,
-  openings,
+  openings: [...openings, parapetHole],
+  gutters: [parapetGutter],
   slabs: [
     {
       id: "slab-attic",

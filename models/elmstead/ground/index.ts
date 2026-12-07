@@ -17,11 +17,12 @@
  *   rooms.ts      room outlines along the wall faces
  *   stair.ts      the provisional half-turn stair to the first floor, and its half-landing storey
  *
- * Left out for now: hearths, radiators and rainwater pipes. The alcoves beside the
- * living-room chimney breast are built-ins, so they are not part of the room: they are recesses in
- * the end wall, which is its full thickness.
+ * Left out for now: hearths and radiators. The front downpipe (../attic/rainwater.ts) ends here. The
+ * alcoves beside the living-room chimney breast are built-ins, so they are not part of the room: they
+ * are recesses in the end wall, which is its full thickness.
  */
 import { mm, type Storey } from "../../../src/backend/model/index.js";
+import { frontDownpipe } from "../attic/rainwater.js";
 import { footprint, groundFloor, groundSlabT } from "../shared.js";
 import { openings } from "./openings.js";
 import { recesses } from "./recesses.js";
@@ -47,4 +48,5 @@ export const ground: Storey = {
   ],
   rooms,
   stairs,
+  downpipes: [frontDownpipe],
 };

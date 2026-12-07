@@ -30,7 +30,7 @@ const ridge = atticRidgeHeight;
 const floor = mm(0);
 const parapetHeight = mm(700); // owner
 
-// At the front, each gable returns the parapet back towards the roof (owner's photo): it holds the
+// At the front, the end gable returns the parapet back towards the roof (owner's photo): it holds the
 // parapet's height, flat, until the roof's underside rises to meet it, then follows the underside up
 // to the ridge. Above the roof the return shows as a flat-topped end to the parapet.
 const frontTan = Math.tan((atticRoofPitch.front * Math.PI) / 180);
@@ -51,7 +51,8 @@ const returnLength = frontReturn[1]!.x;
 const partyProfile = [
   { along: mm(0), up: floor },
   { along: sub(coreW, atticRidgeX), up: ridge },
-  ...[...frontReturn].reverse().map((p) => ({ along: sub(coreW, p.x), up: p.up })),
+  // No return on the party side: the gable follows the roof's underside down to the front edge.
+  { along: coreW, up: floor },
 ];
 const endProfile = [
   ...frontReturn.map((p) => ({ along: p.x, up: p.up })),
@@ -78,14 +79,10 @@ export const front = wall("wall-front-attic", pt(mm(0), coreD), pt(mm(0), mm(0))
   justification: "left",
 });
 
-// The parapet's returns, as thick as the front wall (owner): at each end they run back along the
-// gable, flush with its outer face, as far as the flat top.
+// The parapet's return on the end wall, as thick as the front wall (owner): it runs back along the
+// gable, flush with its outer face, as far as the flat top. The party wall has none (owner): the
+// front gutter's outlet is at that corner.
 export const returnEnd = wall("wall-return-end-attic", pt(mm(0), mm(0)), pt(returnLength, mm(0)), {
-  thickness: frontT,
-  height: parapetHeight,
-  justification: "left",
-});
-export const returnParty = wall("wall-return-party-attic", pt(returnLength, coreD), pt(mm(0), coreD), {
   thickness: frontT,
   height: parapetHeight,
   justification: "left",
@@ -96,7 +93,6 @@ export const walls = [
   end,
   front,
   returnEnd,
-  returnParty,
   kneeFrontRight,
   kneeFrontLeft,
   kneeRearRight,
