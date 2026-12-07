@@ -62,8 +62,13 @@ table of per-collection functions iterated in its current order, and `checkModel
 order but its checks are listed per collection in a table a test compares with the run list. Where
 order is load-bearing and cross-kind (the writer: walls before openings, roofs before roof windows)
 or the code is a list of spread expressions (plan, ground, framing, storeys), the table records the
-decision and a comment points at where it is carried out. The cross-stage test catches a table entry
-that the code does not honour.
+decision only (not how it is carried out, which would drift) and a comment points at where it is
+carried out. For the writer and the plan, the cross-stage test and the round trip's body coverage
+catch an entry the code does not honour. Nothing at run time checks `GROUND_EXTENTS` or `ROOF_PARTS`:
+their tables are a reminder, not a check. A follow-up makes them the code itself, as
+`EXPECTED_VOLUMES` is: `roofPartIds` iterating per-collection functions, and `storeyTopMm` and
+`buildingPlanExtent` iterating per-kind `top` and footprint functions, after the viewer change that
+routes framing through `storeyTopMm` (#169) lands.
 
 **Alternatives considered.** A generic stage-handler registry (rejected: openings and recesses need
 the written walls, roof windows and dormers the written planes). One shared extent table (deferred:

@@ -192,27 +192,27 @@ const real = (n: number) => new IFC4.IfcReal(n);
 const LOGICAL: Record<GroundStatus, string> = { above: "T", below: "F", partly: "U" };
 
 /**
- * What `Writer.storey` writes for each storey collection. It writes them in its own order, hosts
- * before what they host (walls before their openings and recesses, roofs before roof windows and
- * dormers), so this table records the decision and storey() carries it out. Typed over every
- * collection, so a new one fails typecheck here until the writer decides; tests/every-kind.test.ts
- * checks that every element with a body reaches the IFC.
+ * Whether and when `Writer.storey` writes each storey collection: hosts before what they host. The
+ * table records the decision and storey() carries it out, so an entry says only that, not how the
+ * entity is built (the code says that, and the two would drift). Typed over every collection, so a
+ * new one fails typecheck here until the writer decides; tests/every-kind.test.ts and the round
+ * trip's body coverage check that every element with a body reaches the IFC.
  */
 export const STOREY_WRITES = {
-  walls: "IfcWall, first, as the host of openings and recesses",
-  openings: "a wall opening voids its wall and holds an IfcDoor or IfcWindow; a roof window is written after the roofs",
-  recesses: "an unfilled IfcOpeningElement RECESS voiding its wall",
-  slabs: "IfcSlab",
-  rooms: "IfcSpace, aggregated by the storey after its contained elements",
-  stairs: "IfcStair holding its flights, landings and winders",
-  railings: "IfcRailing",
-  beams: "IfcBeam",
-  trusses: "IfcElementAssembly TRUSS of IfcMember chords and collar",
-  gutters: "IfcPipeSegment GUTTER",
-  downpipes: "IfcPipeSegment RIGIDSEGMENT",
-  furnishings: "IfcFurniture or IfcSanitaryTerminal, with its type",
-  roofs: "IfcRoof holding its planes as IfcSlab ROOF",
-  dormers: "its walls, roof and window, each tagged with its id, after the roofs",
+  walls: "written first: they host openings and recesses",
+  openings: "written after their wall; a roof window after the roofs",
+  recesses: "written after their wall",
+  slabs: "written",
+  rooms: "written after the storey's contained elements, as the spaces it aggregates",
+  stairs: "written",
+  railings: "written",
+  beams: "written",
+  trusses: "written",
+  gutters: "written",
+  downpipes: "written",
+  furnishings: "written",
+  roofs: "written before what they host: roof windows and dormers",
+  dormers: "written after the roofs",
 } as const satisfies Record<StoreyCollection, string>;
 
 class Writer {

@@ -68,30 +68,28 @@ interface View {
 }
 
 /**
- * What the plan does with each storey collection: what renderPlan draws of it, and what of it widens
- * the sheet in makeView. Typed over every collection, so a new one fails typecheck here until the
- * plan decides; tests/every-kind.test.ts checks every drawn kind has a `data-id` on its plan.
- * Railings, beams, trusses, gutters, downpipes and furnishings widen only the plan sheet, when their
- * makeView flag is set; the viewer's overlay keeps the extent of the rest.
+ * What the plan decides for each storey collection: whether renderPlan draws it, and whether it
+ * widens the sheet in makeView. An entry records the decision only, not how it is drawn (the code
+ * says that, and the two would drift). Typed over every collection, so a new one fails typecheck
+ * here until the plan decides; tests/every-kind.test.ts checks every drawn kind has a `data-id` on
+ * its plan. "widens, with its flag" means only the plan sheet, when its makeView flag is set; the
+ * viewer's overlay keeps the extent of the rest.
  */
 export const PLAN_COLLECTIONS = {
-  walls: { draws: "cut wall pieces", sheet: "each wall's footprint" },
-  openings: {
-    draws: "wall openings: doors, windows and doorways; roof windows are above the cut",
-    sheet: "none: within their walls",
-  },
-  recesses: { draws: "each recess, cut or not", sheet: "none: within their walls" },
-  slabs: { draws: "each slab's outline", sheet: "each slab's outline" },
-  rooms: { draws: "each room's fill, label and dimensions", sheet: "each room's outline" },
-  stairs: { draws: "each stair's flights, landings and winders", sheet: "each stair's segments" },
-  railings: { draws: "each railing's rail and posts", sheet: "each railing's ends" },
-  beams: { draws: "each beam, dashed above the cut", sheet: "each beam's footprint" },
-  trusses: { draws: "each truss's members, dashed above the cut", sheet: "each truss's footprint" },
-  gutters: { draws: "each gutter", sheet: "each gutter's footprint" },
-  downpipes: { draws: "each downpipe", sheet: "each downpipe's footprint" },
-  furnishings: { draws: "each furnishing and its label", sheet: "each furnishing's footprint" },
+  walls: { draws: "drawn", sheet: "widens" },
+  openings: { draws: "wall openings drawn; roof windows are above the cut", sheet: "none: within their walls" },
+  recesses: { draws: "drawn", sheet: "none: within their walls" },
+  slabs: { draws: "drawn", sheet: "widens" },
+  rooms: { draws: "drawn", sheet: "widens" },
+  stairs: { draws: "drawn", sheet: "widens" },
+  railings: { draws: "drawn", sheet: "widens, with its flag" },
+  beams: { draws: "drawn", sheet: "widens, with its flag" },
+  trusses: { draws: "drawn", sheet: "widens, with its flag" },
+  gutters: { draws: "drawn", sheet: "widens, with its flag" },
+  downpipes: { draws: "drawn", sheet: "widens, with its flag" },
+  furnishings: { draws: "drawn", sheet: "widens, with its flag" },
   roofs: { draws: "none: the plan is cut below the roof", sheet: "none: the plan is cut below the roof" },
-  dormers: { draws: "where each dormer cuts its roof, with its front wall and window", sheet: "none: within the roof" },
+  dormers: { draws: "drawn where it cuts its roof", sheet: "none: within the roof" },
 } as const satisfies Record<StoreyCollection, { draws: string; sheet: string }>;
 
 function makeView(
