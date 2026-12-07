@@ -68,11 +68,10 @@ Write the sheet into the change's `design.md`.
 
 Follow the checklist in
 [Adding a new element type](../../../docs/development.md#adding-a-new-element-type). It lists every
-file, in order; it replaced an earlier list that stopped at the plan. Find the
-nearest existing kind and `git grep` for its name (`gutter` or `downpipe` for a thing on a storey,
-`recess` for a thing cut into a wall, `sill` for a variant of an opening) to see every place it is
-handled. A place that handles stairs, slabs or
-rooms and not your kind is a gap, or needs a stated reason.
+file, in order; it replaced an earlier list that stopped at the plan. Find the nearest existing
+kind and `git grep` for its name (`gutter` or `downpipe` for a thing on a storey, `recess` for a
+thing cut into a wall, `sill` for a variant of an opening) to see every place it is handled. A
+place that handles stairs, slabs or rooms and not your kind is a gap, or needs a stated reason.
 
 Traps that have each cost a change:
 
@@ -102,8 +101,9 @@ Traps that have each cost a change:
    an explicit exception.
 3. **Look.** Use [inspect-the-rendered-output](../inspect-the-rendered-output/SKILL.md): the plan
    PNG, the 3D PNGs, the element's storey alone (`storeys=`), plan style and `style=ifc`, and, for
-   a revision that adds it, Diff mode. The first two passing does not replace this one: colour,
-   draw order and recolouring are only visible by looking.
+   a scratch revision of a folder model that adds it (not committed: a single-file fixture cannot
+   have revisions), Diff mode. The first two passing does not replace this one: colour, draw order
+   and recolouring are only visible by looking.
 
 Then update [modelling.md](../../../docs/modelling.md), [ifc.md](../../../docs/ifc.md) and
 [rendering.md](../../../docs/rendering.md), and finish the OpenSpec change
