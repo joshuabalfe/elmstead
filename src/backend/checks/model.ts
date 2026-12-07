@@ -904,7 +904,8 @@ export const MODEL_CHECKS: readonly ModelCheck[] = [
 /**
  * The rules that check each storey collection, besides checkIds, which checks every element's id.
  * Typed over every collection, so a new one fails typecheck here until the checks decide what to
- * check of it; tests/checks.test.ts makes sure each rule named here is in MODEL_CHECKS.
+ * check of it; tests/checks.test.ts makes sure each rule named here is in MODEL_CHECKS, and each
+ * rule in MODEL_CHECKS but checkIds is named here.
  */
 export const CHECKS_BY_COLLECTION = {
   walls: [checkWalls],

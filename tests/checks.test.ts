@@ -968,6 +968,12 @@ describe("checkModel", () => {
     }
   });
 
+  it("names every rule it runs, but checkIds, under some storey collection", () => {
+    const named = new Set(Object.values(CHECKS_BY_COLLECTION).flatMap((checks) => checks));
+    const unnamed = MODEL_CHECKS.filter((check) => check !== checkIds && !named.has(check)).map((c) => c.name);
+    expect(unnamed).toEqual([]);
+  });
+
   it("aggregates the component, id, wall, opening and outline rules", () => {
     const m = model();
     m.storeys[0]!.rooms[1]!.id = m.storeys[0]!.rooms[0]!.id;
