@@ -16,6 +16,7 @@ import {
   wallOf,
   windowOf,
   type Door,
+  type DoorComponent,
   type Room,
   type Wall,
 } from "../src/backend/model/index.js";
@@ -103,6 +104,14 @@ describe("update", () => {
     const outline = [pt(mm(0), mm(0)), pt(mm(1000), mm(0)), pt(mm(1000), mm(1000))];
     const nested = revise(parent, [update("room-bathroom", (r: Room) => ({ ...r, outline }))]);
     expect(roomOf(nested, "room-bathroom")).toMatchObject({ name: "Study", outline });
+  });
+
+  it("changes a component from its current value, in its place", () => {
+    const b = base();
+    const index = b.components!.doors.findIndex((c) => c.id === "door-type-internal");
+    const r = revise(b, [update("door-type-internal", (c: DoorComponent) => ({ ...c, name: "Panel door" }))]);
+    expect(r.components!.doors[index]).toEqual({ ...b.components!.doors[index]!, name: "Panel door" });
+    expect(b.components!.doors[index]!.name).toBe("Internal door");
   });
 
   it("names an unknown id", () => {
