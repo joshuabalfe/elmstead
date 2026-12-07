@@ -116,12 +116,12 @@ property sets, so this is the first one; it has no effect on the other elements.
 
 ### D5: A new `sill` colour, not a reused one
 
-`STYLES.sill = { rgb: [0.9, 0.88, 0.84], transparency: 0 }`: a hair darker than `wall`
-(`[0.91, 0.89, 0.85]`), so a board reads as one block with the wall it stands on, yet 0.033 from it
-in linear RGB, over the 0.02 `styleOf` needs to recognise it as itself. Reusing `wall` outright would
-make the two indistinguishable to the viewer. `patchMaterial` treats a `sill` like a `wall` in plan
-style: its upward faces are the plan's charcoal, so the board's top and the wall's own sill face
-below the opening are one charcoal block, not charcoal beside stone.
+`STYLES.sill = { rgb: [0.96, 0.96, 0.95], transparency: 0 }`: white, to match the window frames
+(`frame` is `[0.98, 0.98, 0.97]`), and more than 0.06 from it in linear RGB, over the 0.02 `styleOf`
+needs to recognise it as itself. Reusing `frame` outright would make the two indistinguishable to
+the viewer. `patchMaterial` treats a `sill` like a `wall` in plan style: its upward faces are the
+plan's charcoal, so the board's top and the wall's own sill face below the opening are one charcoal
+block, not charcoal beside white.
 
 The plan does not draw sills, so a board's charcoal top outside the wall would widen the 3D wall box
 in the plan-versus-3D comparison. That comparison therefore publishes the model with

@@ -135,8 +135,8 @@ upward faces.
 #### Scenario: Sill colour
 
 - **WHEN** the IFC is opened in any viewer
-- **THEN** window sills appear in a colour all but the wall's, so a sill reads as one block with its
-  wall, yet distinct from slabs, doors and glazing, and the viewer can still tell it from a wall
+- **THEN** window sills appear white, like the window frames, distinct from walls, slabs, doors
+  and glazing, and the viewer can still tell a sill from a frame
 
 #### Scenario: Stair colours
 

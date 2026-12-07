@@ -107,7 +107,7 @@ leaf's outline and swing. The round-trip expects the framework at 50 mm plus the
 ## Window sills
 
 IFC has no sill entity. A wall window's external sill is one more solid in its `IfcWindow` `Body`, in
-the `sill` colour (a hair darker than the wall's, so the two read as one block), so the viewer and the snapshots show it with no further code
+the `sill` colour (white, to match the window frames), so the viewer and the snapshots show it with no further code
 (`src/shared/geometry/sill.ts` is the one place its size and side are decided):
 
 - 40 mm proud of the outer face, 30 mm thick, 20 mm into the wall, its top level with the opening's

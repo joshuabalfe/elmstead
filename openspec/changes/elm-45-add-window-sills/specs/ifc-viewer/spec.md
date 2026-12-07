@@ -4,8 +4,8 @@
 
 ### Requirement: External sill presentation
 
-The viewer SHALL recognise a sill's IFC colour as a sill, which is all but the wall's colour, so a
-sill reads as one block with its wall. In plan style it SHALL paint a sill's upward faces in the
+The viewer SHALL recognise a sill's IFC colour as a sill, which is white like the window frames. In
+plan style it SHALL paint a sill's upward faces in the
 plan's charcoal, as it paints a wall's. The plan overlay SHALL NOT draw sills and SHALL NOT change
 because of them. A sill SHALL be hidden with its window's storey, and in Diff mode it SHALL follow
 its window's status.
@@ -13,7 +13,7 @@ its window's status.
 #### Scenario: Sill in 3D
 
 - **WHEN** the viewer shows a model with window sills in 3D or `?style=ifc`
-- **THEN** each board appears in the sill colour, which is all but the wall's
+- **THEN** each board appears in the sill colour, white like the window frames
 
 #### Scenario: Sill in plan style
 

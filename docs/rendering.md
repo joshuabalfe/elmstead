@@ -196,9 +196,9 @@ routes.
   style's usual wall and roof treatment; the walls count towards the storey's framing and the roof
   towards the roof's.
 - Window sills are part of their `IfcWindow`, so they show and hide with its storey and take its Diff
-  status (pale and see-through, like its glazing). Their IFC `sill` colour is all but the wall's,
-  and in plan style their upward faces are charcoal like a wall's, so a sill reads as one block with
-  its wall; the plan overlay does not draw them.
+  status (pale and see-through, like its glazing). Their IFC `sill` colour is white, like the
+  window frames, and in plan style their upward faces are charcoal like a wall's, so the top joins the
+  wall's own sill face; the plan overlay does not draw them.
 - Beams and trusses show and hide with their storey, not with its roof. They keep the IFC
   `structure` colour in 3D and in plan style, and the plan overlay does not draw them. A truss's
   assembly has no body; its two chords and collar carry the truss's `Tag`, so the viewer and Diff
