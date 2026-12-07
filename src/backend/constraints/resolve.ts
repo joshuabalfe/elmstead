@@ -138,6 +138,8 @@ export function resolvePoint(ix: ModelIndex, p: Point, scope: Scope): Resolved {
   if (ix.get(p.opening)?.kind === "roof window")
     fail(`${p.opening} is a roof window, and roof windows are not constraint points yet`);
   if (ix.get(p.opening)?.kind === "dormer") fail(`${p.opening} is a dormer, and dormers are not constraint points yet`);
+  if (ix.get(p.opening)?.kind === "recess")
+    fail(`${p.opening} is a recess, and recesses are not constraint points yet`);
   const { element: o, storey } = lookup(ix, p.opening, ["door", "window"], "opening");
   const host = wallOf(ix, o.wallId).element;
   const side = p.face ? faceSide(host, p.face) : undefined;

@@ -25,9 +25,9 @@
 
 ## 5. Plan, viewer and diff
 
-- [ ] 5.1 Notch each recess the plan's cut height crosses out of its wall's drawn pieces, beside the existing `wallPieces`, and draw one the cut misses as a dashed outline (`src/shared/geometry/wall.ts`, `src/shared/render/plan.ts`). Verify with unit tests that a floor-to-ceiling recess's pieces have the footprint's area less the recess area, that a recess above the cut leaves the fill whole and is dashed, and that a wall without recesses draws as before.
-- [ ] 5.2 Give each recess an element group in the plan that carries its id. Verify with a plan test that the group exists and has no door or window symbols.
-- [ ] 5.3 Mark a recess changed when its host wall is, and a wall changed when a recess on it is added, removed or changed (`src/shared/diff/index.ts`). Verify with the three diff scenarios.
+- [x] 5.1 Notch each recess the plan's cut height crosses out of its wall's drawn pieces, beside the existing `wallPieces`, and draw one the cut misses as a dashed outline (`src/shared/geometry/wall.ts`, `src/shared/render/plan.ts`). Verify with unit tests that a floor-to-ceiling recess's pieces have the footprint's area less the recess area, that a recess above the cut leaves the fill whole and is dashed, and that a wall without recesses draws as before.
+- [x] 5.2 Give each recess an element group in the plan that carries its id. Verify with a plan test that the group exists and has no door or window symbols.
+- [x] 5.3 Mark a recess changed when its host wall is, and a wall changed when a recess on it is added, removed or changed (`src/shared/diff/index.ts`). Verify with the three diff scenarios.
 - [ ] 5.4 Check the viewer shows the pocket in the wall and, in Diff mode, paints the host wall when a recess changes (a recess has no mesh of its own). Verify by driving the real viewer with the `inspect-the-rendered-output` recipe on a revision that adds a recess. Change the viewer only if this fails.
 
 ## 6. Elmstead's ground floor

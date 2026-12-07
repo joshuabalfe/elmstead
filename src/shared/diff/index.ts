@@ -53,7 +53,8 @@ function compared(model: BuildingModel): Map<string, IdNode> {
  * The diff of `revision` against `base`. An element is changed when its JSON differs or it moved to
  * another storey. An opening is also changed when its component is changed or added, or its host
  * wall is changed: either moves or reshapes it without touching its own JSON (an opening is placed by
- * `offsetAlongWall` from its wall's start).
+ * `offsetAlongWall` from its wall's start). A recess follows its wall the same way, and its wall is
+ * also changed when a recess on it is added, removed or changed.
  */
 export function diffModels(base: BuildingModel, revision: BuildingModel): ModelDiff {
   const before = compared(base);
@@ -86,6 +87,22 @@ export function diffModels(base: BuildingModel, revision: BuildingModel): ModelD
     )
       changedIds.add(id);
   }
+  // A recess is placed along its host wall, as an opening is: it changes when the wall does.
+  for (const [id, n] of after)
+    if (n.kind === "recess" && !addedIds.has(id) && changedIds.has(n.element.wallId)) changedIds.add(id);
+  // And a recess is part of its wall's body, which is all the viewer can paint (an unfilled opening has no
+  // mesh), so adding, removing, moving or reshaping one changes the wall. This runs after the openings
+  // above, which a recess does not move.
+  const wallChangedBy = (wallId: string) => {
+    if (after.has(wallId) && !addedIds.has(wallId)) changedIds.add(wallId);
+  };
+  for (const [id, n] of after) {
+    if (n.kind !== "recess" || !(addedIds.has(id) || changedIds.has(id))) continue;
+    wallChangedBy(n.element.wallId);
+    const was = before.get(id);
+    if (was?.kind === "recess") wallChangedBy(was.element.wallId);
+  }
+  for (const [id, n] of before) if (n.kind === "recess" && !after.has(id)) wallChangedBy(n.element.wallId);
   return {
     added: [...after.values()].filter((n) => addedIds.has(n.element.id)).map(entry),
     removed: [...before.values()].filter((n) => !after.has(n.element.id)).map(entry),

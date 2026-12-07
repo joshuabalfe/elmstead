@@ -18,6 +18,7 @@ import { C, MARGIN, PX_PER_MM } from "../src/shared/render/style.js";
 import { el, group, line, polygon, polyline, serialise, text, type Node } from "../src/shared/render/svg.js";
 import { BuildingModelSchema } from "../src/shared/schema/schema.js";
 import { isWallOpening } from "../src/shared/schema/openings.js";
+import { recessedCottage } from "./support/recess.js";
 import { splayedCottage } from "./support/reveal.js";
 
 const model = BuildingModelSchema.parse(JSON.parse(JSON.stringify(cottage)));
@@ -215,6 +216,76 @@ describe("plan renderer", () => {
     const pieces = [...out.matchAll(/class="wall" data-id="wall-south"/g)].length;
     expect(pieces).toBe(4); // unchanged: the fanlight does not split the wall again
     expect(out).toContain('class="window" data-id="window-fanlight" data-cut="false"');
+  });
+
+  describe("a recess", () => {
+    /** Each polygon's points for one wall, as [x, y] pairs in px. */
+    const wallPieces = (out: string, id: string) =>
+      [...out.matchAll(new RegExp(`<polygon points="([^"]+)" class="wall" data-id="${id}"`, "g"))].map((x) =>
+        x[1]!.split(" ").map((p) => p.split(",").map(Number) as [number, number]),
+      );
+    const shoelace = (pts: [number, number][]) =>
+      Math.abs(
+        pts.reduce((a, [x, y], i) => a + x * pts[(i + 1) % pts.length]![1] - pts[(i + 1) % pts.length]![0] * y, 0),
+      ) / 2;
+    const wallArea = (out: string) => wallPieces(out, "wall-south").reduce((a, p) => a + shoelace(p), 0);
+    const planOf = (m: ReturnType<typeof recessedCottage>) => renderPlan(m, m.storeys[0]!, { ids: false });
+    const plain = planOf(BuildingModelSchema.parse(JSON.parse(JSON.stringify(cottage))));
+
+    it("steps the wall's fill back at the recess, as one piece with no seam", () => {
+      const out = planOf(recessedCottage());
+      // 1 px = 10 mm, so the 700 × 100 mm pocket is 70 × 10 px.
+      expect(wallArea(plain) - wallArea(out)).toBeCloseTo(700, 6);
+      // The stretch between the two windows had four corners and now has the notch's four more.
+      const counts = (o: string) => wallPieces(o, "wall-south").map((p) => p.length);
+      expect(counts(out).filter((n) => n === 8)).toHaveLength(1);
+      expect(counts(out).length).toBe(counts(plain).length);
+    });
+
+    it("steps the other edge for a recess in the wall's right face", () => {
+      const m = recessedCottage();
+      m.storeys[0]!.recesses![0]!.face = "right";
+      const out = planOf(m);
+      expect(wallArea(plain) - wallArea(out)).toBeCloseTo(700, 6);
+      const notch = wallPieces(out, "wall-south").find((p) => p.length === 8)!;
+      // The cottage's south wall runs east with its body to the north, so the right (outside) face is the lower edge.
+      const lowest = Math.max(...notch.map(([, y]) => y));
+      expect(notch.filter(([, y]) => y === lowest).length).toBeGreaterThanOrEqual(2);
+      expect(notch.some(([, y]) => y === lowest - 10)).toBe(true);
+    });
+
+    it("steps the wall tops overlay the same way", () => {
+      const m = recessedCottage();
+      const area = (o: { svg: string }) => wallArea(o.svg);
+      expect(
+        area(renderWallTops(BuildingModelSchema.parse(JSON.parse(JSON.stringify(cottage))).storeys[0]!)) -
+          area(renderWallTops(m.storeys[0]!)),
+      ).toBeCloseTo(700, 6);
+    });
+
+    it("has an element group carrying its id, with no door or window symbol", () => {
+      const out = planOf(recessedCottage());
+      expect(out).toContain('<g class="recess" data-id="recess-alcove" data-cut="true">');
+      const group = out.match(/<g class="recess" data-id="recess-alcove"[^>]*>([\s\S]*?)<\/g>/)![1]!;
+      expect(group).not.toMatch(/dasharray|<line|<polyline/);
+    });
+
+    it("is drawn dashed over a whole wall when the cut plane misses it", () => {
+      const m = recessedCottage();
+      Object.assign(m.storeys[0]!.recesses![0]!, { sillHeight: mm(1300), height: mm(900) });
+      const out = planOf(m);
+      expect(wallArea(out)).toBeCloseTo(wallArea(plain), 6);
+      const group = out.match(/<g class="recess" data-id="recess-alcove" data-cut="false">([\s\S]*?)<\/g>/)![1]!;
+      expect(group).toContain('stroke-dasharray="4 2"');
+    });
+
+    it("does not change the plan's extent, and a storey with none is drawn as before", () => {
+      const size = (o: string) => o.match(/<svg[^>]*width="(\d+)"[^>]*height="(\d+)"/)!.slice(1);
+      expect(size(planOf(recessedCottage()))).toEqual(size(plain));
+      const empty = BuildingModelSchema.parse(JSON.parse(JSON.stringify(cottage)));
+      empty.storeys[0]!.recesses = [];
+      expect(planOf(empty)).toBe(plain);
+    });
   });
 
   describe("a splayed reveal", () => {
