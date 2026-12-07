@@ -131,11 +131,14 @@ The elements stay independent: removing or moving one in a revision does not cha
 the checks report what no longer lines up.
 
 - **Gutter.** `outletId` must name a doorway on the same storey. The gutter's `end` must lie on
-  that wall within the opening's span along it (a plan check, within the wall's thickness), and the
+  that wall within the opening's span along it and between the wall's two faces (`faceOffsets`, so a
+  left- or right-justified wall is handled), and the
   opening's sill must lie between the gutter's inside floor (`endBase + thickness`) and its top
   (`endBase + depth`), so the water can leave.
 - **Downpipe.** `outletId` must name a doorway on any storey. The pipe's `at` must be within one
-  pipe diameter outside that wall face and within the opening's span, and the opening's sill must be
+  pipe diameter of either face of that wall, clear of the wall body, and within the opening's span. The
+  model has no outside face (walls have a left and a right, and "internal" is inferred from rooms), so
+  the check does not pick a side. The opening's sill must be
   at or below the pipe's `top` and above its `bottom`, both in absolute elevation (storey elevation
   plus the stored height), so the pipe really carries the water from that hole.
 

@@ -24,7 +24,7 @@
 
 - [ ] 4.1 Add the `drainage` colour to `STYLES` and verify a colour-distance test shows it at least 0.02 in RGB from every other entry.
 - [ ] 4.2 Write a gutter as `IfcPipeSegment` `GUTTER` and a downpipe as `IfcPipeSegment` `RIGIDSEGMENT` (an `IfcCircleHollowProfileDef` body), contained in the storey, with `Tag`, derived GlobalIds and the drainage style; verify the IFC tests and IfcOpenShell validation pass and that a raised doorway still voids its wall without a filling.
-- [ ] 4.3 Add gutter and downpipe expected volumes to `src/backend/ifc/roundtrip.ts`, with a stated tolerance or a matching polygon for the circle; verify the round-trip tests cover a level gutter, a gutter with a fall, a downpipe, a wrong wall thickness and a wrong length.
+- [ ] 4.3 First measure how web-ifc meshes an `IfcCircleHollowProfileDef` against `VOLUME_TOLERANCE` (1e-3, built for exact box triangulation) and decide: a per-element tolerance for the circle, or a polygon profile with an exact expected volume; record the decision in `design.md`. Then add gutter and downpipe expected volumes to `src/backend/ifc/roundtrip.ts`; verify the round-trip tests cover a level gutter, a gutter with a fall, a downpipe, a wrong wall thickness and a wrong length.
 - [ ] 4.4 Update `docs/ifc.md` and `docs/ifc-coverage.md` with the new entities, tags, colours, volume rules and the first distribution elements the writer produces; verify "pipes" is no longer listed as missing, and that ports and systems still are.
 
 ## 5. Plan
