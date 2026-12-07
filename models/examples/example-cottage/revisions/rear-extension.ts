@@ -31,6 +31,7 @@ import {
   remove,
   replace,
   revise,
+  slab,
   sub,
   update,
   wall,
@@ -130,13 +131,10 @@ export default revise(base, [
       doorway("doorway-lean-to", north, centredOn(north, leanToMid, mm(900)), { width: mm(900), height: mm(2100) }),
     ],
     slabs: [
-      {
-        id: "slab-lean-to",
-        name: "Lean-to slab",
-        outline: [pt(mm(0), back), pt(x1, back), pt(x1, y1), pt(mm(0), y1)],
+      slab("slab-lean-to", [pt(mm(0), back), pt(x1, back), pt(x1, y1), pt(mm(0), y1)], {
         thickness: mm(150),
-        elevationOffset: mm(0),
-      },
+        name: "Lean-to slab",
+      }),
     ],
     rooms: [leanToRoom],
   }),

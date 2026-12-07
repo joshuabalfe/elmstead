@@ -32,6 +32,7 @@ import {
   rectWalls,
   roof,
   roofPlane,
+  slab,
   sub,
   truss,
   wall,
@@ -314,13 +315,11 @@ export default defineBuilding({
       walls: [ext.south, ext.east, ext.north, ext.west, hallWest, hallEast, livingKitchen, bedroomBathroom],
       openings,
       slabs: [
-        {
-          id: "slab-ground",
-          name: "Ground floor slab",
-          outline: [pt(mm(0), mm(0)), pt(houseWidth, mm(0)), pt(houseWidth, houseDepth), pt(mm(0), houseDepth)],
-          thickness: mm(150),
-          elevationOffset: mm(0),
-        },
+        slab(
+          "slab-ground",
+          [pt(mm(0), mm(0)), pt(houseWidth, mm(0)), pt(houseWidth, houseDepth), pt(mm(0), houseDepth)],
+          { thickness: mm(150), name: "Ground floor slab" },
+        ),
       ],
       rooms: [living, hall, kitchen, bedroom, bathroom],
       downpipes: eavePipes,
@@ -332,13 +331,11 @@ export default defineBuilding({
       walls: atticWalls,
       openings: [],
       slabs: [
-        {
-          id: "slab-attic",
-          name: "Attic floor",
-          outline: [pt(mm(0), mm(0)), pt(houseWidth, mm(0)), pt(houseWidth, houseDepth), pt(mm(0), houseDepth)],
-          thickness: atticFloorStructure,
-          elevationOffset: mm(0),
-        },
+        slab(
+          "slab-attic",
+          [pt(mm(0), mm(0)), pt(houseWidth, mm(0)), pt(houseWidth, houseDepth), pt(mm(0), houseDepth)],
+          { thickness: atticFloorStructure, name: "Attic floor" },
+        ),
       ],
       rooms: [atticRoom],
       roofs: [roof("roof-attic", [frontRoof, rearRoof], { name: "Attic roof" })],

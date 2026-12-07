@@ -25,8 +25,8 @@ Every migration task is verified by building every model and revision into a scr
 
 ## 5. Stair and slab helpers
 
-- [ ] 5.1 Make `stair()` take a storey or its id and an optional `{ name }`, and add `slab()`, with tests in `tests/helpers.test.ts` and `tests/stair.test.ts`; verify `npm run test:unit`
-- [ ] 5.2 Migrate Elmstead's hand-written `Stair` literals to `stair()` and the hand-written slab literals to `slab()`; verify the hashes match
+- [x] 5.1 Make `stair()` take a storey or its id and an optional `{ name }`, and add `slab()`, with tests in `tests/helpers.test.ts` and `tests/stair.test.ts`; verify `npm run test:unit`
+- [x] 5.2 Migrate Elmstead's hand-written `Stair` literals to `stair()` and the hand-written slab literals to `slab()`; verify the hashes match
 
 ## 6. The model API boundary
 

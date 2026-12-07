@@ -8,7 +8,7 @@
  * the main floor, and two bands over the rear and north party walls where the well meets them, so
  * the ground walls' tops still join this floor's walls.
  */
-import { mm, pt, type Polygon, type Storey } from "../../../src/backend/model/index.js";
+import { mm, pt, slab, type Polygon, type Storey } from "../../../src/backend/model/index.js";
 import {
   firstElevation,
   firstFloorStructure,
@@ -24,13 +24,8 @@ import { openings } from "./openings.js";
 import { rooms } from "./rooms.js";
 import { walls } from "./walls.js";
 
-const piece = (id: string, name: string, outline: Polygon) => ({
-  id,
-  name,
-  outline,
-  thickness: firstFloorStructure,
-  elevationOffset: mm(0),
-});
+const piece = (id: string, name: string, outline: Polygon) =>
+  slab(id, outline, { thickness: firstFloorStructure, name });
 
 export const first: Storey = {
   id: "storey-first",
