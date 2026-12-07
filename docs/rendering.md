@@ -292,7 +292,50 @@ routes.
   of text, not a storey's footprint. A browser test holds every uploaded texture to 1024 × 1024
   texels at most.
 
-- Plan colouring, the same in every view (`applyStyle` in `scene/engine.ts`):
+- **Styles** (`?style=`, and the **Style** selector in the toolbar): the viewer draws the model in one
+  of five styles, and the selector changes it at any time without reloading the model. Choosing a
+  style keeps the camera, the shown storeys, the revision, Diff, Transparency and every switch, and
+  `?style=<id>` follows the choice (it is dropped from the URL when the mode's default is chosen).
+  The ids, labels and one-line descriptions are in `src/frontend/lib/view-style.ts`, which the
+  toolbar and the engine both read.
+
+  | `?style=`   | Look                                                                           | How it is drawn           |
+  | ----------- | ------------------------------------------------------------------------------ | ------------------------- |
+  | `plan`      | the plan's colours, wall tops, room fills and labels (the interactive default) | material patches          |
+  | `ifc`       | the IFC's own colours, as other viewers show them (the snapshot default)       | the materials as loaded   |
+  | `blueprint` | blue paper, white line-work                                                    | material patches + effect |
+  | `sketch`    | hand-drawn ink outlines on grained paper, with hatched shading                 | effect                    |
+  | `tiltshift` | a blurred miniature: sharp middle, blurred top and bottom, boosted colour      | effect                    |
+
+  An unknown value is the mode's default, as if `style` were omitted. `?style=` works in a snapshot
+  as well, so `?snapshot=1&style=sketch` is a sketch picture; `npm run render` takes its 3D PNGs
+  with no `?style=`, in `ifc`, so they are what they were before the other styles existed. The
+  selector is not drawn in snapshots, where the UI is hidden.
+  - `plan` and `ifc` draw straight to the canvas, exactly as before: a style's shader patches are
+    applied to every material Fragments has made and to each it makes later (Transparency's faded
+    copies, the stair materials), and switching back restores the old shaders exactly
+    (`createStyle` in `scene/style.ts`).
+  - `blueprint`, `sketch` and `tiltshift` are a `StyleEffect` each, in `scene/effects/<id>.ts`
+    (the contract is `scene/effects/types.ts`, the registry `scene/effects/index.ts`): optionally a
+    background colour and grid, a per-material shader patch, and screen-space passes. The renderer
+    (`StyledRenderer` in `scene/post.ts`, a `SimpleRenderer` subclass) draws such a frame in two stages. The building, with
+    every overlay hidden, goes through an `EffectComposer` (a render pass, the effect's passes, then
+    an output pass for the screen's colour space); then the overlays are drawn straight onto the
+    canvas over the result, with the depth buffer cleared, so room, furnishing and constraint
+    labels, dimension lines, measurements and the hover label are never blurred, tinted or hatched,
+    and are in front of the building. An overlay is a direct child of the scene marked with
+    `markOverlay` (`scene/overlay-mark.ts`). The composer is made on the first frame an effect
+    draws, follows the window's size and the display's pixel ratio, and is disposed with its passes
+    when the style is left.
+  - Effects are deterministic: a pure function of the picture, the camera, the size and the screen or
+    world position, never of the clock or a random number, so a snapshot of a style is reproducible.
+  - To add a style: add its id and description to `lib/view-style.ts` (and to `POST_PROCESSED` there
+    if it draws through passes), write `scene/effects/<id>.ts` exporting a factory that returns a
+    `StyleEffect`, and add one line to the registry in `scene/effects/index.ts`. The selector, the
+    URL, the render loop and the overlays need no change. `tests/style-effects.test.ts` checks the
+    registry against `view-style.ts`; give the style a test that draws it.
+
+- Plan colouring, the `plan` style (`createStyle` in `scene/style.ts`), the same in every view:
   - Floors are the plan's own floor fills and door swings (`renderFloor` in `src/shared/render/plan.ts`),
     slab fills (cream, or the ground colour for a ground slab) and room fills, one layer per shown
     storey at that storey's level. The slab
@@ -431,7 +474,8 @@ routes.
     as usual, with no prompt and no walk input, so the 3D PNGs stay deterministic.
 - Snapshots (`?snapshot=1`) show the IFC's own colours apart from the stair readability presentation,
   so the 3D PNGs still check what other viewers will show for everything but the stair recolour.
-  `?style=ifc` or `?style=plan` in the URL forces a style.
+  `?style=` with any of the five ids (`plan`, `ifc`, `blueprint`, `sketch`, `tiltshift`) forces a
+  style in either mode.
 - `npm run view` runs the same app for interactive use. It updates the changed model in place,
   keeping the camera and the page; a rebuild of a model that is not on screen only refreshes the
   model picker and revision tree, while a shown revision's rebuilt base redraws its Diff and ghosts.

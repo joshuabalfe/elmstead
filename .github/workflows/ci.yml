@@ -94,6 +94,8 @@ jobs:
             args: --project browser-storey-keys
           - group: browser-presentation
             args: --project browser-presentation
+          - group: browser-styles
+            args: --project browser-styles
           - group: browser-labels
             args: --project browser-labels
           - group: browser-revisions

@@ -1,0 +1,60 @@
+/** The viewer's style list and `?style=` parsing, without a browser. See src/frontend/lib/view-style.ts. */
+import { describe, expect, it } from "vitest";
+import {
+  defaultStyle,
+  isPostProcessed,
+  isStyleId,
+  parseStyle,
+  STYLE_IDS,
+  STYLE_INFO,
+} from "../src/frontend/lib/view-style.js";
+
+const query = (q: string) => new URLSearchParams(q);
+
+describe("the style list", () => {
+  it("has the five styles, plan and ifc first, in the selector's order", () => {
+    expect([...STYLE_IDS]).toEqual(["plan", "ifc", "blueprint", "sketch", "tiltshift"]);
+    expect(STYLE_INFO.map((s) => s.id)).toEqual([...STYLE_IDS]);
+  });
+
+  it("gives each style a distinct label and a one-line description", () => {
+    expect(new Set(STYLE_INFO.map((s) => s.label)).size).toBe(STYLE_INFO.length);
+    for (const { label, description } of STYLE_INFO) {
+      expect(label.trim()).not.toBe("");
+      expect(description.trim()).not.toBe("");
+      expect(description).not.toContain("\n");
+    }
+  });
+
+  it("recognises exactly the five ids", () => {
+    for (const id of STYLE_IDS) expect(isStyleId(id)).toBe(true);
+    for (const bad of ["", "Plan", "watercolour", "plan ", null, undefined, 3]) expect(isStyleId(bad)).toBe(false);
+  });
+});
+
+describe("parseStyle", () => {
+  it.each(STYLE_IDS)("takes ?style=%s in the interactive viewer and in a snapshot", (id) => {
+    expect(parseStyle(query(`style=${id}`), false)).toBe(id);
+    expect(parseStyle(query(`style=${id}`), true)).toBe(id);
+  });
+
+  it("defaults to plan interactively and ifc in a snapshot", () => {
+    expect(defaultStyle(false)).toBe("plan");
+    expect(defaultStyle(true)).toBe("ifc");
+    expect(parseStyle(query(""), false)).toBe("plan");
+    expect(parseStyle(query("snapshot=1"), true)).toBe("ifc");
+  });
+
+  it("ignores an unknown or empty value, giving the mode's default", () => {
+    for (const q of ["style=watercolour", "style=", "style=PLAN", "style=plan,ifc"]) {
+      expect(parseStyle(query(q), false), q).toBe("plan");
+      expect(parseStyle(query(q), true), q).toBe("ifc");
+    }
+  });
+});
+
+describe("isPostProcessed", () => {
+  it("is true for the three effect styles and false for plan and ifc", () => {
+    expect(STYLE_IDS.filter(isPostProcessed)).toEqual(["blueprint", "sketch", "tiltshift"]);
+  });
+});

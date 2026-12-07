@@ -1,0 +1,47 @@
+/**
+ * The viewer's styles, apart from the scene so the list, the `?style=` parsing and which styles are
+ * post-processed can be tested without a browser or three.js. The toolbar's selector and the engine
+ * both read this one list.
+ */
+
+/** Every style the viewer can draw, in the order the selector lists them. */
+export const STYLE_IDS = ["plan", "ifc", "blueprint", "sketch", "tiltshift"] as const;
+
+export type StyleId = (typeof STYLE_IDS)[number];
+
+export interface StyleInfo {
+  id: StyleId;
+  /** The name in the selector. */
+  label: string;
+  /** One line for the selector's tooltip. */
+  description: string;
+}
+
+export const STYLE_INFO: readonly StyleInfo[] = [
+  { id: "plan", label: "Plan", description: "The plan's colours and labels" },
+  { id: "ifc", label: "IFC", description: "The IFC's own colours" },
+  { id: "blueprint", label: "Blueprint", description: "Blue paper with white line-work" },
+  { id: "sketch", label: "Sketch", description: "Hand-drawn ink and hatching" },
+  { id: "tiltshift", label: "Tilt-shift", description: "Blurred miniature, boosted colour" },
+];
+
+/**
+ * The styles whose picture goes through a screen-space effect. Every other style draws straight to
+ * the canvas, exactly as the viewer did before effects existed.
+ */
+const POST_PROCESSED: ReadonlySet<StyleId> = new Set<StyleId>(["blueprint", "sketch", "tiltshift"]);
+
+export const isStyleId = (value: unknown): value is StyleId =>
+  typeof value === "string" && (STYLE_IDS as readonly string[]).includes(value);
+
+/** The style a viewer opens in with no `?style=`: the plan interactively, the IFC's colours in a snapshot. */
+export const defaultStyle = (snapshot: boolean): StyleId => (snapshot ? "ifc" : "plan");
+
+/** The style `?style=` asks for; none, or a value that is no style, gives the mode's default. */
+export function parseStyle(params: Pick<URLSearchParams, "get">, snapshot: boolean): StyleId {
+  const value = params.get("style");
+  return isStyleId(value) ? value : defaultStyle(snapshot);
+}
+
+/** Whether a style draws through post-processing passes. */
+export const isPostProcessed = (id: StyleId): boolean => POST_PROCESSED.has(id);

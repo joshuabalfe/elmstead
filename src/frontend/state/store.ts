@@ -1,5 +1,6 @@
 import type { DiffStatus } from "../../shared/diff/index.js";
 import type { CameraView } from "../../shared/render/views.js";
+import type { StyleId } from "../lib/view-style.js";
 
 export interface ModelOption {
   value: string;
@@ -88,6 +89,8 @@ export interface ViewerState {
   furniture: boolean;
   /** Whether the ground mesh, the translucent slab at the building's ground level, is drawn. */
   ground: boolean;
+  /** The viewer's style: plan, ifc, blueprint, sketch or tiltshift. */
+  style: StyleId;
   constraints: boolean;
   ids: boolean;
   measuring: boolean;
@@ -125,6 +128,7 @@ export const initialState: ViewerState = {
   furnishingLabels: true,
   furniture: true,
   ground: true,
+  style: "plan",
   constraints: false,
   ids: false,
   measuring: false,

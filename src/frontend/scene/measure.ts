@@ -21,6 +21,7 @@ import {
   type SnapCandidate,
 } from "../lib/measure.js";
 import { billboard } from "./billboard.js";
+import { markOverlay } from "./overlay-mark.js";
 import type { SceneContext } from "./context.js";
 import { disposeTree } from "./dispose.js";
 import { askedFor } from "../lib/switches.js";
@@ -43,7 +44,7 @@ export function createMeasureTool(ctx: SceneContext): MeasureTool {
   }
 
   /** Measurements, drawn above the model so a wall, floor or storey can never hide them. */
-  const layer = new THREE.Group();
+  const layer = markOverlay(new THREE.Group());
   ctx.scene.add(layer);
   const lineMaterial = new LineMaterial({
     color: C.measure,

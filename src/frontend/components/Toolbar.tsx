@@ -12,6 +12,7 @@ import {
   rowId,
   toggled,
 } from "../lib/revision-tree.js";
+import { isStyleId, STYLE_INFO } from "../lib/view-style.js";
 import type { ViewerApi } from "../scene/engine.js";
 import type { RevisionOption, ViewerState } from "../state/store.js";
 
@@ -176,6 +177,7 @@ export function Toolbar({ state, engine }: { state: ViewerState; engine: ViewerA
     title: "Show every storey up to and including this one (Up / Down arrows to step)",
   };
   const storeySteps = Math.max(state.storeys.length - 1, 1);
+  const styleInfo = STYLE_INFO.find((info) => info.id === state.style);
 
   return (
     <nav id="bar" aria-label="Viewer controls">
@@ -330,6 +332,28 @@ export function Toolbar({ state, engine }: { state: ViewerState; engine: ViewerA
           innerLabelChecked="On"
           onChange={() => void engine?.toggleWalk()}
         />
+      </div>
+      <Divider />
+      <div className="nav-group">
+        <h2 className="nav-label">Style</h2>
+        <HTMLSelect
+          id="style"
+          fill
+          aria-label="Style"
+          title={styleInfo?.description}
+          value={state.style}
+          disabled={!state.ready}
+          onChange={(e) => {
+            if (isStyleId(e.target.value)) void engine?.chooseStyle(e.target.value);
+          }}
+        >
+          {STYLE_INFO.map((info) => (
+            <option key={info.id} value={info.id} title={info.description}>
+              {info.label}
+            </option>
+          ))}
+        </HTMLSelect>
+        <span className="nav-field-note style-description">{styleInfo?.description}</span>
       </div>
       <Divider />
       <div className="nav-group">

@@ -4,16 +4,18 @@
  * importing the engine, so there are no cycles. Mutable state is read through accessors, because a
  * value captured at construction would go stale, the bug class the load epochs guard against.
  */
-import type { FragmentsManager, OrthoPerspectiveCamera, SimpleRenderer } from "@thatopen/components";
+import type { FragmentsManager, OrthoPerspectiveCamera } from "@thatopen/components";
 import type { FragmentsModel } from "@thatopen/fragments";
 import type * as THREE from "three";
 import type { DiffStatus } from "../../shared/diff/index.js";
 import type { CameraView } from "../../shared/render/views.js";
 import type { BuildingModel } from "../../shared/schema/schema.js";
 import type { StatusById } from "../lib/diff.js";
+import type { StyleId } from "../lib/view-style.js";
 import type { MeasurementValues, Point3 } from "../lib/measure.js";
 import type { ViewerStore } from "../state/store.js";
 import type { ElementLabel } from "./element-label.js";
+import type { StyledRenderer } from "./post.js";
 
 /** Opacity of what Transparency fades. */
 export const FADE = 0.35;
@@ -65,6 +67,17 @@ declare global {
       maxY: number;
       polygons: number;
     } | null>;
+    /** The style and how its picture is drawn (through an effect's composer or straight), for tests. */
+    __elmsteadRenderInfo?: () => {
+      style: StyleId;
+      postProcessing: boolean;
+      /** The composer's size in device pixels; null while it has not been made or has been disposed. */
+      composer: { width: number; height: number } | null;
+      composersCreated: number;
+      composersDisposed: number;
+      /** The camera's pose, to check that a style switch leaves the view alone. */
+      camera: { position: number[]; target: number[]; zoom: number; orthographic: boolean };
+    };
     /** Whether each storey's flat dimension lines are drawn now, for tests. */
     __elmsteadDimensionOverlays?: () => { storey: string; drawn: boolean }[];
   }
@@ -90,7 +103,7 @@ export interface SceneContext {
   readonly store: ViewerStore;
   readonly scene: THREE.Scene;
   readonly camera: OrthoPerspectiveCamera;
-  readonly renderer: SimpleRenderer;
+  readonly renderer: StyledRenderer;
   readonly fragments: FragmentsManager;
   readonly canvas: HTMLCanvasElement;
   prefersReducedMotion(): boolean;

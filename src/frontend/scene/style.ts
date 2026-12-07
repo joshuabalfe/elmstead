@@ -1,7 +1,12 @@
 /**
- * The viewer's presentation: plan colouring's shader patches on the IFC's materials, the stair
- * tread banding and edge outlines, and the plan-style background and grid. Snapshot mode keeps the
- * IFC's own colours unless `?style=` says otherwise.
+ * The viewer's presentation, switchable at runtime among the styles in lib/view-style.ts: plan
+ * colouring's shader patches on the IFC's materials, the stair tread banding and edge outlines, the
+ * background and grid of the current style, and the screen-space effect of the styles that have one
+ * (scene/effects/). Snapshot mode keeps the IFC's own colours unless `?style=` says otherwise.
+ *
+ * A material's patch is a function of the style and of the IFC colour it carries, so a style switch
+ * walks every material Fragments has made and changes only those whose patch differs. Materials
+ * Fragments makes later reach `patchMaterial` through the viewer's material hook.
  */
 import type { FragmentsModel } from "@thatopen/fragments";
 import * as THREE from "three";
@@ -9,9 +14,31 @@ import { STYLES } from "../../shared/ifc/styles.js";
 import { C } from "../../shared/render/style.js";
 import { GROUND_MARGIN, buildingPlanExtent } from "../../shared/geometry/ground.js";
 import type { BuildingModel } from "../../shared/schema/schema.js";
-import type { SceneContext } from "./context.js";
+import { isPostProcessed, type StyleId } from "../lib/view-style.js";
+import { createEffect } from "./effects/index.js";
+import type { MaterialKind, StyleEffect } from "./effects/types.js";
 import { stairBandRiser } from "./stair-bands.js";
 import { styleOfColour } from "./style-of.js";
+
+/**
+ * What the style reads of the viewer's scene context (scene/context.ts), spelled out so the style can
+ * be tested with a small fake and does not depend on the whole context.
+ */
+export interface StyleHost {
+  readonly scene: THREE.Scene;
+  /** Fragments' materials, by the viewer's material hook and by `apply()`. */
+  readonly fragments: {
+    readonly core: {
+      readonly models: { readonly materials: { readonly list: { values(): Iterable<THREE.Material> } } };
+    };
+  };
+  readonly renderer: {
+    /** Hands the effect over: the renderer draws through it and disposes the previous one. */
+    setEffect(effect: StyleEffect | null): void;
+    readonly three: { readonly properties: { remove(material: THREE.Material): void } };
+  };
+  setPlanVisible(on: boolean): void;
+}
 
 export interface StairMesh {
   mesh: THREE.Mesh;
@@ -19,11 +46,18 @@ export interface StairMesh {
 }
 
 export interface Style {
+  /** The style in use. */
+  current(): StyleId;
+  /**
+   * Switch to another style: its materials, background, grid, plan layers and effect. Nothing is
+   * reloaded and no state outside the presentation changes. A no-op for the style already in use.
+   */
+  setStyle(id: StyleId): void;
   /** Set the one riser all stairs band on, from the model JSON. */
   setModel(model: BuildingModel | null): void;
   /** Re-apply the presentation to every material, the background, the grid and the plan layers. */
   apply(): void;
-  /** The presentation of one material, by the IFC colour it carries. */
+  /** The presentation of one material in the current style, by the IFC colour it carries. */
   patchMaterial(m: THREE.MeshLambertMaterial): void;
   /** Add an edge outline to each stair mesh, into `meshes` so it is disposed with the model. */
   addStairEdges(model: FragmentsModel, meshes: StairMesh[]): void;
@@ -31,12 +65,18 @@ export interface Style {
   applyStairPresentation(meshes: readonly StairMesh[]): void;
 }
 
-type Presentation = "ifc" | "plan";
+/** One shader patch: the program key three.js caches by, and the `onBeforeCompile` that builds that program. */
+interface ShaderPatch {
+  key: string;
+  compile: THREE.Material["onBeforeCompile"];
+  /** Material settings the patch needs, applied with it. */
+  prepare?(m: THREE.MeshLambertMaterial): void;
+}
 
-export function createStyle(ctx: SceneContext, grid: THREE.Object3D): Style {
-  const styleParam = ctx.params.get("style"); // ?style=ifc|plan overrides the default
-  const style: Presentation =
-    styleParam === "ifc" || styleParam === "plan" ? styleParam : ctx.snapshot ? "ifc" : "plan";
+export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: StyleId): Style {
+  let current: StyleId = initial;
+  /** The effect of the current style, which the renderer owns and disposes; null for `plan` and `ifc`. */
+  let effect: StyleEffect | null = null;
 
   /** Which of the IFC's presentation colours (src/shared/ifc/styles.ts) a material carries, if any. */
   const styleOf = (material: THREE.MeshLambertMaterial): keyof typeof STYLES | undefined =>
@@ -50,8 +90,9 @@ export function createStyle(ctx: SceneContext, grid: THREE.Object3D): Style {
    * and nothing else: no grey top over the room fills, and no grey edges floating on the facade.
    * `mode` 3 paints every face in the wall colour, unlit: a sill, all charcoal like the wall's tops.
    */
-  function patchTops(m: THREE.MeshLambertMaterial, mode: 1 | 2 | 3) {
-    m.onBeforeCompile = (shader) => {
+  const topsPatch = (mode: 1 | 2 | 3): ShaderPatch => ({
+    key: `elmstead-plan-top-${mode}`,
+    compile: (shader) => {
       shader.uniforms.planTopColour = { value: wallTop };
       shader.fragmentShader = shader.fragmentShader
         .replace("void main() {", "uniform vec3 planTopColour;\nvoid main() {")
@@ -63,10 +104,9 @@ export function createStyle(ctx: SceneContext, grid: THREE.Object3D): Style {
         ${mode === 3 ? "outgoingLight = planTopColour;" : mode === 1 ? "if (planTopNy > 0.7) { outgoingLight = planTopColour; }" : "if (planTopNy > 0.7) discard;"}
         #include <opaque_fragment>`,
         );
-    };
-    m.customProgramCacheKey = () => `elmstead-plan-top-${mode}`;
-    m.needsUpdate = true;
-  }
+    },
+  });
+  const PLAN_TOPS = { wall: topsPatch(1), sill: topsPatch(3), slab: topsPatch(2), ground: topsPatch(2) } as const;
 
   /**
    * Stair readability presentation, applied in every viewer mode including snapshots (the ifc-viewer
@@ -90,8 +130,9 @@ export function createStyle(ctx: SceneContext, grid: THREE.Object3D): Style {
     THREE.SRGBColorSpace,
   );
   let stairRiser = 0; // metres, set from the model on load
-  function patchStairBands(m: THREE.MeshLambertMaterial) {
-    m.onBeforeCompile = (shader) => {
+  const stairBandsPatch: ShaderPatch = {
+    key: "elmstead-stair-bands",
+    compile: (shader) => {
       shader.uniforms.uRiser = { value: stairRiser };
       shader.uniforms.uCream = { value: stairCream };
       shader.uniforms.uCreamDark = { value: stairCreamDark };
@@ -119,10 +160,8 @@ export function createStyle(ctx: SceneContext, grid: THREE.Object3D): Style {
           }
         }`,
         );
-    };
-    m.customProgramCacheKey = () => "elmstead-stair-bands";
-    m.needsUpdate = true;
-  }
+    },
+  };
 
   /**
    * The ground's soft edge, in the viewer only (the IFC's ground is one flat slab). The ground is
@@ -133,9 +172,11 @@ export function createStyle(ctx: SceneContext, grid: THREE.Object3D): Style {
   const GROUND_FADE_START = 0.35; // the fraction of the margin that stays solid
   const groundBox = { value: new THREE.Vector4(-1e6, 1e6, -1e6, 1e6) }; // minX, maxX, minZ, maxZ
   const groundFade = { value: new THREE.Vector2((GROUND_MARGIN * GROUND_FADE_START) / 1000, GROUND_MARGIN / 1000) };
-  function patchTerrain(m: THREE.MeshLambertMaterial) {
-    m.transparent = true; // a fading material is drawn as transparent; it is the lowest thing, so nothing sorts behind it
-    m.onBeforeCompile = (shader) => {
+  const terrainPatch: ShaderPatch = {
+    key: "elmstead-terrain-fade",
+    // a fading material is drawn as transparent; it is the lowest thing, so nothing sorts behind it
+    prepare: (m) => (m.transparent = true),
+    compile: (shader) => {
       shader.uniforms.uGroundBox = groundBox;
       shader.uniforms.uGroundFade = groundFade;
       shader.vertexShader = shader.vertexShader
@@ -158,35 +199,87 @@ export function createStyle(ctx: SceneContext, grid: THREE.Object3D): Style {
         diffuseColor.a *= 1.0 - smoothstep(uGroundFade.x, uGroundFade.y, length(vec2(groundOutX, groundOutZ)));
         if (diffuseColor.a < 0.004) discard;`,
         );
-    };
-    m.customProgramCacheKey = () => "elmstead-terrain-fade";
+    },
+  };
+
+  /** The viewer's own patch for a material of this IFC colour in the current style, if any: plan-style tops, stair bands, the ground's soft edge. */
+  function patchFor(name: MaterialKind | undefined): ShaderPatch | null {
+    if (name === "stair") return stairBandsPatch;
+    if (name === "terrain") return terrainPatch;
+    if (current === "plan" && (name === "wall" || name === "sill" || name === "slab" || name === "ground"))
+      return PLAN_TOPS[name];
+    return null;
+  }
+
+  /**
+   * What each material was last patched as, and whether that was any patch. A material whose patch
+   * would not change is left alone: three.js compiles a program only when the key it asks for is new.
+   */
+  const patched = new WeakMap<THREE.Material, { signature: string; patched: boolean }>();
+
+  /**
+   * The presentation of one material in the current style, by the IFC colour it carries. The material
+   * is first reset to three.js's own (no `onBeforeCompile`, the default program key) and then given
+   * the viewer's patch and the effect's, so going back to a style restores exactly the old shaders.
+   *
+   * three.js keeps the uniforms of the last program a material compiled, and reuses a program it has
+   * already built for a key without running `onBeforeCompile` again, so a material switched back to an
+   * old key would draw with another program's uniforms. Dropping the renderer's record of the material
+   * makes the next draw build it afresh; the program itself is still shared by key, so nothing is
+   * recompiled that was compiled before.
+   */
+  function patchMaterial(m: THREE.MeshLambertMaterial) {
+    const name = styleOf(m);
+    const base = patchFor(name);
+    const signature = `${base?.key ?? "-"}|${effect?.patchMaterial ? effect.id : "-"}`;
+    const last = patched.get(m);
+    if (last?.signature === signature) return;
+    Reflect.deleteProperty(m, "onBeforeCompile");
+    Reflect.deleteProperty(m, "customProgramCacheKey");
+    if (base) {
+      base.prepare?.(m);
+      m.onBeforeCompile = base.compile;
+      m.customProgramCacheKey = () => base.key;
+    }
+    effect?.patchMaterial?.(m, name);
+    const has = Object.hasOwn(m, "onBeforeCompile") || Object.hasOwn(m, "customProgramCacheKey");
+    patched.set(m, { signature, patched: has });
+    if (!has && !last?.patched) return; // never patched, and still not: leave it as three.js has it
+    ctx.renderer.three.properties.remove(m);
     m.needsUpdate = true;
   }
 
-  /** The viewer's presentation on one material, by the IFC colour it carries: plan-style tops, stair bands, the ground's soft edge. */
-  function patchMaterial(m: THREE.MeshLambertMaterial) {
-    const name = styleOf(m);
-    if (style === "plan" && name === "wall") patchTops(m, 1);
-    if (style === "plan" && name === "sill") patchTops(m, 3);
-    if (style === "plan" && (name === "slab" || name === "ground")) patchTops(m, 2);
-    if (name === "stair") patchStairBands(m);
-    if (name === "terrain") patchTerrain(m);
-  }
+  const lambertMaterials = () =>
+    [...ctx.fragments.core.models.materials.list.values()].filter(
+      (m): m is THREE.MeshLambertMaterial => m instanceof THREE.MeshLambertMaterial,
+    );
 
   function patchStairMaterials() {
-    for (const m of ctx.fragments.core.models.materials.list.values()) {
-      if (m instanceof THREE.MeshLambertMaterial && styleOf(m) === "stair") patchStairBands(m);
-    }
+    for (const m of lambertMaterials()) if (styleOf(m) === "stair") patchMaterial(m);
   }
 
   function apply() {
-    const plan = style === "plan";
-    for (const m of ctx.fragments.core.models.materials.list.values())
-      if (m instanceof THREE.MeshLambertMaterial) patchMaterial(m);
-    patchStairMaterials();
-    ctx.scene.background = new THREE.Color(plan ? C.paper : 0xf4f4f2);
-    grid.visible = !plan;
-    ctx.setPlanVisible(plan);
+    for (const m of lambertMaterials()) patchMaterial(m);
+    ctx.scene.background = new THREE.Color(
+      current === "plan" ? C.paper : effect?.background !== undefined ? effect.background : 0xf4f4f2,
+    );
+    grid.visible = current !== "plan" && (effect?.grid ?? true);
+    ctx.setPlanVisible(current === "plan");
+  }
+
+  /** Make the effect of a style, or none, and hand it to the renderer, which disposes the previous one. */
+  function useEffectOf(id: StyleId) {
+    effect = createEffect(id);
+    if (isPostProcessed(id) !== (effect !== null))
+      throw new Error(`style ${id}: effect registry and view-style disagree`);
+    ctx.renderer.setEffect(effect);
+  }
+
+  function setStyle(id: StyleId) {
+    if (id === current) return;
+    current = id;
+    useEffectOf(id);
+    apply();
   }
 
   function addStairEdges(model: FragmentsModel, meshes: StairMesh[]) {
@@ -212,5 +305,7 @@ export function createStyle(ctx: SceneContext, grid: THREE.Object3D): Style {
     else groundBox.value.set(-1e6, 1e6, -1e6, 1e6);
   }
 
-  return { setModel, apply, patchMaterial, addStairEdges, applyStairPresentation };
+  useEffectOf(current);
+
+  return { current: () => current, setStyle, setModel, apply, patchMaterial, addStairEdges, applyStairPresentation };
 }

@@ -75,7 +75,7 @@ Write the picture to your scratch directory, not the repo. The first argument is
 | `view=sw\|se\|ne\|nw\|top` | camera; any other value is `top`                                                 | a corner or the plan view                                      |
 | `camera=px,py,pz,tx,ty,tz` | a perspective camera at p looking at t, in scene metres (Y up, plan north is −Z) | a close-up of one window, door or joint                        |
 | `storeys=a,b`              | show only those storey ids                                                       | one storey alone; floors hiding each other                     |
-| `style=plan\|ifc`          | plan colours or the IFC's own                                                    | what other IFC viewers will show (`ifc`)                       |
+| `style=<id>`               | `plan`, `ifc`, `blueprint`, `sketch` or `tiltshift`                              | `ifc` is what other IFC viewers show; the rest are looks       |
 | `diff=1`                   | Diff mode (revisions only)                                                       | what a revision changes, with the changes panel                |
 | `xray=1`                   | Transparency                                                                     | what is behind or inside something                             |
 | `constraints=1`            | the model's constraints as red labels and spans                                  | whether a measurement holds                                    |

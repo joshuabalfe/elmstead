@@ -34,6 +34,7 @@ import {
 import { onUnlessSnapshot } from "../lib/switches.js";
 import { annotationVisibility } from "../lib/storeys.js";
 import { billboard } from "./billboard.js";
+import { markOverlay } from "./overlay-mark.js";
 import { constraintLabels } from "./constraints.js";
 import type { SceneContext } from "./context.js";
 import { disposeTree } from "./dispose.js";
@@ -70,18 +71,18 @@ export interface Labels {
 type StoreyGroups = [labels: THREE.Group, layers: THREE.Group, constraints: THREE.Group, furniture: THREE.Group];
 
 export function createLabels(ctx: SceneContext): Labels {
-  const labels = new THREE.Group();
+  const labels = markOverlay(new THREE.Group());
   labels.visible = onUnlessSnapshot(ctx.params, "labels", ctx.snapshot);
   ctx.scene.add(labels);
   /**
    * Furnishing labels, under their own switch: on by default and off in snapshots, like the room
    * labels, but turned on and off by **Furniture Labels** and `?furniture=0|1`, not by `labels`.
    */
-  const furnishingLabelRoot = new THREE.Group();
+  const furnishingLabelRoot = markOverlay(new THREE.Group());
   furnishingLabelRoot.visible = onUnlessSnapshot(ctx.params, "furniture", ctx.snapshot);
   ctx.scene.add(furnishingLabelRoot);
   /** Constraint labels and dotted spans, off until the Constraints button or `?constraints=1`. */
-  const constraints = new THREE.Group();
+  const constraints = markOverlay(new THREE.Group());
   constraints.visible = ctx.params.get("constraints") === "1";
   ctx.scene.add(constraints);
   /** The plan's floor fills and wall tops; hidden outside plan style. */

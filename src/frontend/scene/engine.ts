@@ -10,10 +10,13 @@
  * the plan's walls, doors and windows laid on the wall tops, so the Top view reads like the plan.
  * Query params:
  * ?model=<name>&view=<sw|se|ne|nw|top (default)>&snapshot=1&labels=0|1&furniture=0|1&furnishings=0|1&ground=0|1&constraints=0|1&storeys=a,b
- * &measure=1&style=plan|ifc&camera=px,py,pz,tx,ty,tz&walk=1&ids=0|1 (snapshot hides the UI and sets
- * window.__elmsteadReady once the first frame is drawn; labels, furnishing labels (furniture), the
- * furniture itself (furnishings) and the plan style are on by default and constraints start off, except in snapshots, which show the IFC alone; walk=1 enters
- * first-person free-fly mode and measure=1 starts the measurement tool, both ignored in snapshots).
+ * &measure=1&style=plan|ifc|blueprint|sketch|tiltshift&camera=px,py,pz,tx,ty,tz&walk=1&ids=0|1 (snapshot
+ * hides the UI and sets window.__elmsteadReady once the first frame is drawn; labels, furnishing labels
+ * (furniture), the furniture itself (furnishings) and the plan style are on by default and constraints
+ * start off, except in snapshots, which show the IFC alone (`ifc` style); walk=1 enters first-person
+ * free-fly mode and measure=1 starts the measurement tool, both ignored in snapshots). `style=` forces
+ * any of the five styles in either mode, and the toolbar's Style selector changes it at any time without
+ * reloading (see scene/style.ts and scene/post.ts); an unknown value is the mode's default.
  * The Ids button or ?ids=1 shows each element's model id and name at the hovered point on hover, in the constraint
  * label's style and above everything. Room labels show name and area. Room and furnishing labels are camera-facing
  * billboards that hide on the Roof notch and in first-person mode.
@@ -33,6 +36,7 @@ import { createMeasureTool, type MeasureTool } from "./measure.js";
 import { createStoreyMotion, type StoreyMotion } from "./storey-motion.js";
 import { createStyle, type StairMesh, type Style } from "./style.js";
 import { createWalkMode, type WalkMode } from "./walk.js";
+import { StyledRenderer } from "./post.js";
 import { createIdentify, type Identify } from "./identify.js";
 import { createDiffMode, type DiffMode } from "./diff-mode.js";
 import { createLabels } from "./labels.js";
@@ -53,6 +57,7 @@ import {
   storeySelector,
 } from "../lib/storeys.js";
 import { onUnlessOff, roofNotchRequested } from "../lib/switches.js";
+import { defaultStyle, parseStyle, type StyleId } from "../lib/view-style.js";
 import {
   cameraForView,
   fitFactor,
@@ -74,6 +79,8 @@ export interface ViewerApi {
   stepStorey(direction: 1 | -1): Promise<void>;
   stepRevision(direction: 1 | -1): Promise<void>;
   chooseView(view: CameraView): Promise<void>;
+  /** Switch the viewer's style at once, keeping the model, camera, storeys, revision and every switch. */
+  chooseStyle(id: StyleId): Promise<void>;
   setLabels(on: boolean): void;
   toggleLabels(): void;
   setFurnishingLabels(on: boolean): void;
@@ -117,11 +124,11 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
   const setStatus = (status: string) => store.set({ status });
 
   const components = new OBC.Components();
-  const world = components.get(OBC.Worlds).create<OBC.SimpleScene, OBC.OrthoPerspectiveCamera, OBC.SimpleRenderer>();
+  const world = components.get(OBC.Worlds).create<OBC.SimpleScene, OBC.OrthoPerspectiveCamera, StyledRenderer>();
   world.scene = new OBC.SimpleScene(components);
   world.scene.setup();
   world.scene.three.background = new THREE.Color(0xf4f4f2);
-  world.renderer = new OBC.SimpleRenderer(components, container, {
+  world.renderer = new StyledRenderer(components, container, {
     preserveDrawingBuffer: true,
     ...(window.__elmsteadAntialias === false ? { antialias: false } : {}),
   });
@@ -187,6 +194,7 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     furniture: onUnlessOff(params, "furnishings"),
     ground: onUnlessOff(params, "ground"),
     roof: roofNotchRequested(params, snapshot),
+    style: parseStyle(params, snapshot),
   };
   const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   window.__elmsteadNote = "";
@@ -270,6 +278,7 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     constraints: labels.constraintsVisible(),
     diff: viewState.diff,
     xray: viewState.xray,
+    style: viewState.style,
   });
 
   type CompassState = { visible: boolean; turn: number };
@@ -438,7 +447,7 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
   /** ?orient=project keeps the views on plan axes, for the plan-versus-3D comparison; otherwise they follow true north. */
   const orient = parseOrient(params.get("orient"));
 
-  style = createStyle(ctx, grid.three);
+  style = createStyle(ctx, grid.three, viewState.style);
 
   /**
    * Map-style input: left drag or one finger pans; the wheel or a pinch zooms; the middle or right
@@ -754,6 +763,51 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
   const toggleDiff = () => applyViewChange(() => setFlag("diff", (viewState.diff = !viewState.diff)), true);
 
   /**
+   * Switch the style. Nothing is reloaded and the model, camera, storeys, revision, Diff and every
+   * switch stay as they were: only how the scene is drawn changes (materials, background, grid, effect;
+   * see scene/style.ts). `?style=` follows the choice, and is dropped when it is the mode's default.
+   * Like a Diff or Transparency toggle it holds the frame so the switch lands complete, then dissolves
+   * from the old picture to the new one. Choosing the style already in use does nothing.
+   */
+  function chooseStyle(id: StyleId): Promise<void> {
+    return queue.enqueue(async () => {
+      await storeyMotion.finish();
+      if (id === viewState.style) return;
+      const fade = !snapshot && !prefersReducedMotion() ? beginViewFade() : null;
+      try {
+        const release = frames.hold();
+        try {
+          viewState.style = id;
+          store.set({ style: id });
+          if (id === defaultStyle(snapshot)) params.delete("style");
+          else params.set("style", id);
+          history.replaceState(null, "", `?${params}`);
+          style.setStyle(id);
+        } finally {
+          release();
+        }
+        if (fade) await fade.play();
+        else await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      } finally {
+        fade?.remove();
+      }
+      window.__elmsteadViewChanges = (window.__elmsteadViewChanges ?? 0) + 1;
+    });
+  }
+
+  /** How the picture is being drawn, for tests: the style, the effect's composer if any, and the camera pose. */
+  window.__elmsteadRenderInfo = () => ({
+    style: viewState.style,
+    ...world.renderer!.describe(),
+    camera: {
+      position: world.camera.controls.getPosition(new THREE.Vector3()).toArray(),
+      target: world.camera.controls.getTarget(new THREE.Vector3()).toArray(),
+      zoom: world.camera.three.zoom,
+      orthographic: world.camera.projection.current === "Orthographic",
+    },
+  });
+
+  /**
    * Frame the camera on a change, in the direction it is looking, showing its storey first if hidden.
    * A roof is framed on its planes, since its IfcRoof has no geometry, and is shown first: on the Roof
    * notch when the selection does not already draw it. A roof window is shown with its roof the same way.
@@ -965,6 +1019,7 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     stepStorey,
     stepRevision: session.stepRevision,
     chooseView,
+    chooseStyle,
     setLabels,
     toggleLabels,
     setFurnishingLabels,
