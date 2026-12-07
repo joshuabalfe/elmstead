@@ -7,8 +7,8 @@
 The schema SHALL describe a building as one project, one site, one building, optional door and
 window components, and at least one storey. Each storey SHALL hold only walls, openings (doors,
 windows and roof windows), slabs, rooms, optional stairs, optional railings, optional furnishings,
-optional roofs, optional dormers, optional beams, optional trusses and optional recesses. The schema SHALL carry
-`schemaVersion: 1`.
+optional roofs, optional dormers, optional beams, optional trusses, optional gutters, optional
+downpipes and optional recesses. The schema SHALL carry `schemaVersion: 1`.
 
 #### Scenario: Model with no storeys
 
@@ -88,6 +88,26 @@ optional roofs, optional dormers, optional beams, optional trusses and optional 
 #### Scenario: Storey without trusses
 
 - **WHEN** a storey omits `trusses`
+- **THEN** schema validation passes
+
+#### Scenario: Storey with gutters
+
+- **WHEN** a storey has a valid `gutters` array
+- **THEN** schema validation passes
+
+#### Scenario: Storey without gutters
+
+- **WHEN** a storey omits `gutters`
+- **THEN** schema validation passes
+
+#### Scenario: Storey with downpipes
+
+- **WHEN** a storey has a valid `downpipes` array
+- **THEN** schema validation passes
+
+#### Scenario: Storey without downpipes
+
+- **WHEN** a storey omits `downpipes`
 - **THEN** schema validation passes
 
 #### Scenario: Storey with recesses

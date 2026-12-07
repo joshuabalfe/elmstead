@@ -12,8 +12,8 @@ before anything downstream runs, exported as JSON Schema for other tools.
 The schema SHALL describe a building as one project, one site, one building, optional door and
 window components, and at least one storey. Each storey SHALL hold only walls, openings (doors,
 windows and roof windows), slabs, rooms, optional stairs, optional railings, optional furnishings,
-optional roofs, optional dormers, optional beams, optional trusses, optional gutters and optional
-downpipes. The schema SHALL carry `schemaVersion: 1`.
+optional roofs, optional dormers, optional beams, optional trusses, optional gutters, optional
+downpipes and optional recesses. The schema SHALL carry `schemaVersion: 1`.
 
 #### Scenario: Model with no storeys
 
@@ -113,6 +113,16 @@ downpipes. The schema SHALL carry `schemaVersion: 1`.
 #### Scenario: Storey without downpipes
 
 - **WHEN** a storey omits `downpipes`
+- **THEN** schema validation passes
+
+#### Scenario: Storey with recesses
+
+- **WHEN** a storey has a valid `recesses` array
+- **THEN** schema validation passes
+
+#### Scenario: Storey without recesses
+
+- **WHEN** a storey omits `recesses`
 - **THEN** schema validation passes
 
 ### Requirement: Strict objects
@@ -968,3 +978,37 @@ doorway's.
 
 - **WHEN** a doorway has `sillHeight: 450` and `height: 100`
 - **THEN** schema validation passes
+
+### Requirement: Recesses
+
+A recess SHALL be a blind pocket cut into one face of a wall, with no filling. It SHALL have an
+`id` and an optional `name`, a `wallId` naming its host wall, a `face` of `"left"` or `"right"`
+(looking from the wall's start towards its end), an `offsetAlongWall` from the wall's start, a
+`width` along the wall, a `depth` into the wall from that face, a `sillHeight` above the storey
+floor and a `height`. `offsetAlongWall` and `sillHeight` SHALL be non-negative, and `width`, `depth`
+and `height` SHALL be positive integer millimetres.
+
+#### Scenario: Valid recess
+
+- **WHEN** a storey has a recess with an `id`, `wallId`, `face`, `offsetAlongWall`, `width`, `depth`, `sillHeight` and `height`
+- **THEN** schema validation passes
+
+#### Scenario: Face that is not left or right
+
+- **WHEN** a recess has a `face` of `"north"`
+- **THEN** schema validation fails on that recess
+
+#### Scenario: Zero depth
+
+- **WHEN** a recess has a `depth` of `0`
+- **THEN** schema validation fails
+
+#### Scenario: A recess is not a door or a window
+
+- **WHEN** a storey lists a recess in `openings`
+- **THEN** schema validation fails, because an opening is a door, a window or a roof window
+
+#### Scenario: Exported JSON Schema
+
+- **WHEN** the JSON Schema is regenerated
+- **THEN** it describes `recesses` on a storey and the `Recess` value
