@@ -43,9 +43,11 @@ npm run view                       # local viewer
 npm run schema                     # regenerate schema/building.schema.json after a schema change
 ```
 
-Run `npm test`, `npm run typecheck` and `npm run format` before every commit. `npm run test:unit`
-is the quick feedback loop while iterating, and `npm run test:changed` adds the heavy groups your
-diff can affect; it does not replace `npm test` before a commit
+Run `npm run test:changed`, `npm run typecheck` and `npm run format` before every commit.
+`test:changed` runs the unit tests plus only the heavy groups your diff can affect, and every group
+when it cannot tell, so read its summary. CI runs every group on every code PR, so a miss is caught
+there. `npm run test:unit` is the quick feedback loop while iterating, and `npm test` is the full
+suite, for when you want it
 ([docs/development.md](docs/development.md#running-the-tests-that-a-change-can-affect)).
 
 ## Rules

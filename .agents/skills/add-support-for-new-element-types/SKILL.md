@@ -88,7 +88,7 @@ Traps that have each cost a change:
 
 ## 4. Verify the three views agree
 
-1. **Tests and checks.** `npm test` and `npm run typecheck`. Add a model that uses the element (the
+1. **Tests and checks.** `npm run test:changed` and `npm run typecheck`. Add a model that uses the element (the
    example cottage or a fixture), and tests for each place you touched.
 2. **The comparison.** `tests/plan-vs-3d*.test.ts` either compares the element or you have made it
    an explicit exception.

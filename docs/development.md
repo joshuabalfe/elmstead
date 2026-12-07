@@ -98,10 +98,11 @@ Everything is selected when a change cannot be classified: a file no route knows
 nothing names, a base that is not a commit, or any git failure. The summary says why. Documentation
 (`docs/`, `openspec/`, `.agents/`, root `*.md`) selects nothing unless a test names it.
 
-This is for iterating. CI still runs every group, and `npm test` stays the check before a commit.
-Run `npm test` instead when the summary says every group, or when you change something a test
-reaches in a way none of the routes can see. When you add a directory a test reads at run time, or a
-group, `tests/test-scope.test.ts` fails until a rule reaches it.
+This is the check before a commit. CI still runs every group, so a group the selection missed fails
+there, not here. Run `npm test` instead when you change something a test reaches in a way none of
+the routes can see; the summary already says every group when it cannot tell. When you add a
+directory a test reads at run time, or a group, `tests/test-scope.test.ts` fails until a rule
+reaches it.
 
 ## Tests
 
@@ -265,8 +266,8 @@ The actions are pinned by commit SHA, matching the repo's exact-version rule.
 - **Messages:** report problems as an `Issue` (`src/backend/checks/issue.ts`) against an element id.
 - **Versions:** pin dependencies exactly. Check the current release before adding or upgrading a
   dependency.
-- **Commits:** keep each change small and runnable. Run `npm test`, `npm run typecheck` and
-  `npm run format` before committing.
+- **Commits:** keep each change small and runnable. Run `npm run test:changed`, `npm run typecheck`
+  and `npm run format` before committing.
 
 ## Adding a new element type
 

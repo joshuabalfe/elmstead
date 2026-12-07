@@ -28,7 +28,7 @@ npm run all models/<model>       # build, then render if the build passed
 3. When `check` is clean, `all`, then **look**: the plan PNG for each storey you touched, and a
    3D view. See [inspect-the-rendered-output](../inspect-the-rendered-output/SKILL.md). Use
    `npm run all -- --ids models/<model>` to see element ids on the plan.
-4. Before you commit, `npm test` and `npm run typecheck`. Commit small, runnable steps.
+4. Before you commit, `npm run test:changed` and `npm run typecheck`. Commit small, runnable steps.
 
 ## Rules that catch people
 
