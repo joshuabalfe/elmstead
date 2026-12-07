@@ -344,6 +344,25 @@ describe("diffModels coverage", () => {
     const nodes = idNodes(b).filter((n) => "place" in n && "storey" in n.place);
     const seen = new Set<string>();
     const firsts = nodes.filter((n) => !seen.has(n.kind) && seen.add(n.kind));
+    // Pinned, so a filter that stops matching fails here instead of checking nothing.
+    expect(firsts.map((n) => n.kind).sort()).toEqual([
+      "beam",
+      "door",
+      "dormer",
+      "downpipe",
+      "furnishing",
+      "gutter",
+      "railing",
+      "recess",
+      "roof",
+      "roof window",
+      "room",
+      "slab",
+      "stair",
+      "truss",
+      "wall",
+      "window",
+    ]);
     const elements = firsts.map((node) => ({ ...node.element, name: `changed ${node.kind}` }));
     const d = diffModels(b, model(revise(b, [replace(...elements)])));
     const changed = new Set(d.changed.map((e) => e.id));
