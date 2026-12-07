@@ -43,6 +43,7 @@ const dormerWindow = {
   width: dormerWindowWidth,
   height: windowHeight,
   sillHeight: windowSill,
+  externalSill: false, // dormer windows sit in the gable front, without a sill board
   component: dormerWindowType,
 };
 
