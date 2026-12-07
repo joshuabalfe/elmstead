@@ -72,8 +72,8 @@ output is written and the command exits 1. The rules are:
   edge, no wider than the edge, running away from it
 
 Add new rules to the matching `check*` function, keep them pure (no writes or exits), and report
-them as an `Issue` against the element id. Add a fixture test to the matching test file (see the
-tests table below).
+them as an `Issue` against the element id. Add a fixture test to the matching test file (each test file's header comment says what it covers;
+see [Tests](#tests)).
 
 ## Running the tests that a change can affect
 
@@ -124,12 +124,12 @@ to about two minutes on CI, and split it when it grows past that.
 Software WebGL draws every pixel on the CPU, so the viewer pages in these tests turn antialiasing off
 (`withoutAntialiasing` in `tests/support/cheap-rendering.ts`) and the shared page is 800 × 600.
 The CLI's 3D PNGs keep antialiasing. A file that needs a bigger picture passes its own size, as
-`useViewer(DETAILED_VIEWPORT)` does in the two `plan-vs-3d` files, whose door-gap control cannot see
+`useViewer(DETAILED_VIEWPORT)` does in `plan-vs-3d.test.ts` and `plan-vs-3d-elmstead.test.ts`, whose door-gap control cannot see
 its defect at 800 × 600; `useDiffMode(size)` and `newViewerPage(browser, size)` take one too.
 Tests that count pixels of a colour should use a tolerance, not an exact edge, and one that
 needs a count should scale it with the canvas, not fix a number of pixels.
 
-The `plan-vs-3d` files build each model into a temporary folder, serves it with the viewer
+The `browser-plan-vs-3d` files build each model into a temporary folder, serves it with the viewer
 (`ELMSTEAD_OUT_DIR`), reads the WebGL canvas back and compares it with the plan's pixels
 (`tests/support/plan-vs-3d.ts`):
 
