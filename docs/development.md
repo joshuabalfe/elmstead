@@ -279,8 +279,8 @@ skill walks through that. Then work through this list in order. Gutters and down
 12. **Bounds:** add its points to `shownBox`, and its height to `setView`'s vertical extent, if
     either can reach beyond the walls, slabs and rooms.
 13. **Presentation:** if it needs a recolour in plan style or a shader patch, add it to
-    `patchMaterial`. The viewer recognises it by its IFC colour (`src/frontend/scene/style-of.ts`), so step 8
-    decides whether this is possible.
+    `patchMaterial`. The viewer recognises it by its IFC colour
+    (`src/frontend/scene/style-of.ts`), so step 8 decides whether this is possible.
 14. **Plan-versus-3D:** the comparison either compares the element or ignores it. A plan colour
     that matches none of wall, room or paper is ignored (`isIgnoredColour` in
     `tests/support/plan-vs-3d.ts`); a storey with pitched walls or walls under 2 m across is

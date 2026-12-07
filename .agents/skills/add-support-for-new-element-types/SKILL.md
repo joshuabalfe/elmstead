@@ -13,9 +13,9 @@ Past examples to read first. The most recent new types are gutters and downpipes
 linked types with their own fixture, `tests/fixtures/rainwater.ts`) and wall recesses (ELM-46);
 before them beams and trusses (ELM-43, with `tests/fixtures/structural.ts`) and railings (ELM-12).
 Window sills (ELM-45) are a recent new field on an existing type, as pitched walls (ELM-11) and
-splayed window reveals (ELM-5) were, and the default window frame (ELM-47) a new default for one. The external and
-half-landing storeys (ELM-10, ELM-17) are patterns that needed no new type. Their archived changes
-are in `openspec/changes/archive/`.
+splayed window reveals (ELM-5) were, and the default window frame (ELM-47) a new default for one.
+The external and half-landing storeys (ELM-10, ELM-17) are patterns that needed no new type. Their
+archived changes are in `openspec/changes/archive/`.
 
 ## 1. Do you need a new type?
 

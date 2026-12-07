@@ -63,12 +63,10 @@ npm run all models/<model>       # build, then render if the build passed
 ## When the model needs something the schema cannot say
 
 Stop. Do not approximate it with an existing type. What the schema lacks is listed in
-[Things the schema does not have yet](../../../docs/modelling.md#things-the-schema-does-not-have-yet):
-today that includes room heights, wall types (external or internal), curved walls, spiral stairs,
-winders anywhere but at the start of a stair, and furnishings beyond the listed kinds. Neither is
-anything else that would make a wall, slab or room misdescribe the building in IFC or on the plan.
-Roofs, roof windows, dormers, recesses, beams, trusses, gutters and downpipes are in the schema: see
-their sections in [Modelling](../../../docs/modelling.md).
+[Things the schema does not have yet](../../../docs/modelling.md#things-the-schema-does-not-have-yet).
+Neither is anything else that would make a wall, slab or room misdescribe the building in IFC or
+on the plan. Roofs and their parts are in the schema: see their sections in
+[Modelling](../../../docs/modelling.md).
 
 Use [add-support-for-new-element-types](../add-support-for-new-element-types/SKILL.md): agree the
 shape with the user, then build it through the pipeline. Changes that needed this: ELM-5 (splayed

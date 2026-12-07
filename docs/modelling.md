@@ -43,7 +43,9 @@ models/elmstead/
   ground/           as basement/, plus
     recesses.ts     the living room's alcoves, cut into the end wall
     stair.ts        the stair to the first floor, and its half-landing storey
-  first/            as ground/, plus
+  first/            as basement/, plus
+    recesses.ts     the dining room's alcoves, above the living room's
+    stair.ts        the attic stair, and its half-landing storey
     roof.ts         the front bay's hipped roof
   attic/            as basement/, plus
     layout.ts       the traced positions the attic's walls and rooms share
