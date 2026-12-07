@@ -170,3 +170,16 @@ export class ViewerStore {
     for (const listener of this.listeners) listener();
   }
 }
+
+/**
+ * A view of `store` whose writes are dropped once `stopped()` is true; reads and subscriptions are
+ * the store's own. A disposed viewer's late tasks write through this, so they cannot change the
+ * state the next viewer shares.
+ */
+export function guardedStore(store: ViewerStore, stopped: () => boolean): ViewerStore {
+  const guarded = Object.create(store) as ViewerStore; // getSnapshot and subscribe are bound to `store`
+  guarded.set = (patch) => {
+    if (!stopped()) store.set(patch);
+  };
+  return guarded;
+}

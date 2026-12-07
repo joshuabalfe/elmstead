@@ -62,7 +62,7 @@ import {
   turnedTopFit,
   viewLabels,
 } from "../lib/view.js";
-import type { ViewerStore } from "../state/store.js";
+import { guardedStore, type ViewerStore } from "../state/store.js";
 
 export interface ViewerApi {
   start(): Promise<void>;
@@ -103,12 +103,19 @@ type DrawnCounter =
   | "__elmsteadRevisionChanges"
   | "__elmsteadReloads";
 
-/** Add one to `counter` two frames from now, so the renderer has drawn what the change did. */
-function announceDrawn(counter: DrawnCounter): void {
-  requestAnimationFrame(() => requestAnimationFrame(() => (window[counter] = (window[counter] ?? 0) + 1)));
+/**
+ * Add one to `counter` two frames from now, so the renderer has drawn what the change did, unless
+ * the viewer is torn down by then.
+ */
+function announceDrawn(counter: DrawnCounter, disposed: () => boolean): void {
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      if (!disposed()) window[counter] = (window[counter] ?? 0) + 1;
+    }),
+  );
 }
 
-export async function createViewer(container: HTMLElement, store: ViewerStore): Promise<ViewerApi> {
+export async function createViewer(container: HTMLElement, sharedStore: ViewerStore): Promise<ViewerApi> {
   const params = new URLSearchParams(location.search);
   const snapshot = params.has("snapshot");
   /** Set `?key=value` in the address bar, or drop it for null, without a navigation. */
@@ -121,9 +128,10 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
   const flag = (on: boolean) => (on ? "1" : null);
   /** Set once dispose starts: a stale task must not write to the store the next viewer shares. */
   let disposed = false;
-  const setStatus = (status: string) => {
-    if (!disposed) store.set({ status });
-  };
+  /** The store the viewer and its scene modules write to: writes stop once dispose starts. */
+  const store = guardedStore(sharedStore, () => disposed);
+  const setStatus = (status: string) => store.set({ status });
+  const announce = (counter: DrawnCounter) => announceDrawn(counter, () => disposed);
   /** Aborts every DOM listener the viewer and its scene modules add (see dispose). */
   const lifetime = new AbortController();
   const { signal } = lifetime;
@@ -386,7 +394,7 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
    */
   function publishStatus(name: string) {
     setStatus(`${name}.ifc${storeysNote}${diffMode.note()}`);
-    window.__elmsteadNote = diffMode.note();
+    if (!disposed) window.__elmsteadNote = diffMode.note();
   }
 
   /** Read `?storeys=` against the model's storeys; unknown ids fall back to showing everything. */
@@ -690,6 +698,16 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     identify.repick();
   }
 
+  /** Loads in flight, on the task queue or not (the first open, a model choice), for dispose. */
+  const loads = new Set<Promise<void>>();
+  function trackedLoad(name: string, opts: { keepView?: boolean }): Promise<void> {
+    const run = load(name, opts);
+    loads.add(run);
+    const forget = () => loads.delete(run);
+    run.then(forget, forget);
+    return run;
+  }
+
   /** Each element id's storey in a model, from its JSON. */
   const storeyIndex = (m: BuildingModel): Map<string, string> =>
     new Map(idNodes(m).flatMap((n) => ("storey" in n ? [[n.element.id, n.storey] as const] : [])));
@@ -807,7 +825,7 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     sphere.radius = Math.max(sphere.radius * 1.8, 1.5); // some context round it
     await world.camera.controls.fitToSphere(sphere, false);
     await fragments.core.update(true);
-    announceDrawn("__elmsteadViewChanges");
+    announce("__elmsteadViewChanges");
   }
 
   function toggleLabels() {
@@ -870,7 +888,7 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
   /** Choose a floor, then tell tests it has been applied and drawn. */
   async function applyStoreyChoice(topId: string): Promise<void> {
     await chooseStorey(topId);
-    announceDrawn("__elmsteadStoreyChanges");
+    announce("__elmsteadStoreyChanges");
   }
 
   /** The notch above (+1) or below (-1) the current one, the Roof notch above the topmost storey. */
@@ -894,7 +912,7 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     frames,
     ports: {
       listModels,
-      load,
+      load: trackedLoad,
       disposeResident,
       exitWalk: () => walk.exit(),
       isWalking: () => walk.isWalking(),
@@ -902,14 +920,12 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
       forgetDiff: (name) => diffMode.forget(name),
       clearGhost: () => dresser.clearGhost(currentModel),
       diffOn: () => viewState.diff,
-      publish: (state) => {
-        if (!disposed) store.set(state);
-      },
+      publish: (state) => store.set(state),
       setModelParam: (name) => writeParam("model", name),
       setStatus,
       announce: (kind) => {
         const counter = kind === "revision" ? "__elmsteadRevisionChanges" : "__elmsteadReloads";
-        announceDrawn(counter);
+        announce(counter);
       },
       logError: (message) => console.error(message),
     },
@@ -918,7 +934,7 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
   async function chooseView(view: CameraView): Promise<void> {
     await walk.exit(); // choosing a view leaves walk mode before the view changes
     await setView(view);
-    announceDrawn("__elmsteadViews");
+    announce("__elmsteadViews");
   }
 
   async function toggleXray(): Promise<void> {
@@ -976,8 +992,10 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     clearTimeout(hoverRepickTimer);
     walk.dispose();
     compassListeners.clear();
-    // Let queued view changes and reloads, and a running floor sweep, finish before the scene goes.
+    // Let queued view changes and reloads, loads off the queue (each stops at its next epoch check)
+    // and a running floor sweep finish before the scene goes.
     await queue.idle().catch(() => {});
+    await Promise.allSettled([...loads]);
     await storeyMotion.finish().catch(() => {});
     for (const name of [...resident.keys()]) await disposeResident(name);
     components.dispose(); // the world, its renderer and canvas, and the Fragments worker
