@@ -71,6 +71,8 @@ interface View {
  * What the plan does with each storey collection: what renderPlan draws of it, and what of it widens
  * the sheet in makeView. Typed over every collection, so a new one fails typecheck here until the
  * plan decides; tests/every-kind.test.ts checks every drawn kind has a `data-id` on its plan.
+ * Railings, beams, trusses, gutters, downpipes and furnishings widen only the plan sheet, when their
+ * makeView flag is set; the viewer's overlay keeps the extent of the rest.
  */
 export const PLAN_COLLECTIONS = {
   walls: { draws: "cut wall pieces", sheet: "each wall's footprint" },

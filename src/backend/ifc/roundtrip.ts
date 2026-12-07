@@ -416,8 +416,8 @@ export function bodyCoverage(
 export async function roundTripChecks(model: BuildingModel, ifc: Uint8Array): Promise<Issue[]> {
   const geom = await ifcGeometry(ifc);
   const issues: Issue[] = [];
-  const expected = expectedVolumes(model);
-  for (const { id, volume: analytic, what, meshed } of expected) {
+  const volumes = expectedVolumes(model);
+  for (const { id, volume: analytic, what, meshed } of volumes) {
     const g = geom.get(id);
     if (!g) {
       issues.push({ level: "ERROR", id, message: `round-trip: web-ifc produced no geometry for this ${what}` });
@@ -449,6 +449,6 @@ export async function roundTripChecks(model: BuildingModel, ifc: Uint8Array): Pr
       });
     }
   }
-  issues.push(...bodyCoverage(model, new Set(geom.keys()), new Set(expected.map((e) => e.id))));
+  issues.push(...bodyCoverage(model, new Set(geom.keys()), new Set(volumes.map((e) => e.id))));
   return issues;
 }

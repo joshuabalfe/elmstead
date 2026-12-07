@@ -339,11 +339,11 @@ and every file that mentions `railing`) is the most recent example.
 
 15. **Tests:** add one to `tests/fixtures/every-kind.ts`. `tests/every-kind.test.ts` fails until the
     fixture has one, then checks that it reaches the IFC with geometry, the round-trip's expected
-    volumes and, as its `PLAN_DRAWS` row says, the plan. Cover the schema, the ids (`tests/ids.test.ts`), the revision and the diff
-    (`tests/revise.test.ts`, `tests/diff.test.ts`), the checks, the writer (GlobalIds and
-    validation), the round-trip, the renderer with its SVG snapshot, and the viewer's
-    presentation (`tests/viewer-presentation.test.ts`). `tests/railing.test.ts` is a model for a
-    geometry module's own test.
+    volumes and, as its `PLAN_DRAWS` row says, the plan. Cover the schema, the ids
+    (`tests/ids.test.ts`), the revision and the diff (`tests/revise.test.ts`, `tests/diff.test.ts`),
+    the checks, the writer (GlobalIds and validation), the round-trip, the renderer with its SVG
+    snapshot, and the viewer's presentation (`tests/viewer-presentation.test.ts`).
+    `tests/railing.test.ts` is a model for a geometry module's own test.
 16. **Example:** use it in a model, then run the pipeline and look at the plan PNG, the 3D PNGs
     and the viewer, with the element's storey shown alone and in a Diff view of a revision that
     adds it.
