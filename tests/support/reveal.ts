@@ -11,5 +11,8 @@ export function splayedCottage(): BuildingModel {
   const w = m.storeys[0]!.openings.find((o) => o.id === "window-living")!;
   if (w.kind !== "window") throw new Error("window-living is not a window");
   w.reveal = { face: "left", angle: deg(45) };
+  // The sheet's extent is not what these tests are about, so leave out the demo downpipes that
+  // stand outside the walls.
+  delete m.storeys[0]!.downpipes;
   return m;
 }

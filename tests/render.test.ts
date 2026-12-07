@@ -239,14 +239,13 @@ describe("plan renderer", () => {
       expect(south.map((p) => p.length)).toEqual([5, 5, 4, 4]);
       // At 1 px = 10 mm the 100 mm splay is 10 px at the inside (left, upper) face and none at the outside.
       const [, , bend, inside] = south[0]!;
-      // The sheet runs 94 mm (9.4 px) past the south wall, to hold the front downpipe.
       expect(south[0]!.slice(0, 2)).toEqual([
-        [60, 679.4],
-        [197.5, 679.4],
+        [60, 670],
+        [197.5, 670],
       ]);
       expect([bend, inside]).toEqual([
-        [197.5, 669.4],
-        [187.5, 659.4],
+        [197.5, 660],
+        [187.5, 650],
       ]);
       expect(windowOutline(out, "window-living")).toHaveLength(6);
     });
@@ -335,18 +334,19 @@ describe("railings on the plan", () => {
 describe("furnishings on the plan", () => {
   const withFurnishings = (...list: ReturnType<typeof furnishing>[]) => {
     const m = structuredClone(model);
+    delete m.storeys[0]!.downpipes; // the demo downpipes widen the sheet; these tests measure from its corner
     m.storeys[0]!.furnishings = list;
     return m;
   };
   const project = { ids: false, orientation: "project" as const };
-  /** The polygons of one furnishing's group, as plan millimetres: the cottage's extent is x 0 and y 6094 at its top left (its rear downpipe stands 94 mm out from the north wall). */
+  /** The polygons of one furnishing's group, as plan millimetres: the cottage's extent is x 0 and y 6000 at its top left. */
   const outlines = (plan: string, id: string) => {
     const body = plan.match(new RegExp(`<g class="furnishing" data-id="${id}">([\\s\\S]*?)</g>`))![1]!;
     return [...body.matchAll(/<polygon points="([^"]+)"[^>]*stroke="([^"]+)"/g)].map((poly) => ({
       stroke: poly[2],
       points: poly[1]!.split(" ").map((p) => {
         const [x, y] = p.split(",").map(Number) as [number, number];
-        return { x: (x - MARGIN.left) / PX_PER_MM, y: 6094 - (y - MARGIN.top) / PX_PER_MM };
+        return { x: (x - MARGIN.left) / PX_PER_MM, y: 6000 - (y - MARGIN.top) / PX_PER_MM };
       }),
     }));
   };

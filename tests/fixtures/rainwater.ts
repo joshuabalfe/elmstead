@@ -8,6 +8,7 @@
 import {
   defineBuilding,
   deg,
+  div,
   doorway,
   downpipe,
   gutter,
@@ -16,6 +17,7 @@ import {
   pt,
   rectRoom,
   rectWalls,
+  sub,
   wall,
 } from "../../src/backend/model/index.js";
 
@@ -37,8 +39,9 @@ const parapet = wall("wall-parapet", pt(mm(0), mm(0)), pt(width, mm(0)), {
 
 // A 100 mm × 80 mm hole through the parapet, centred 1 m from its east end, its sill 340 mm up.
 const holeAt = mm(11000);
-const hole = doorway("hole-parapet", parapet, mm(10950), {
-  width: mm(100),
+const holeWidth = mm(100);
+const hole = doorway("hole-parapet", parapet, sub(holeAt, div(holeWidth, 2)), {
+  width: holeWidth,
   height: mm(80),
   sillHeight: mm(340),
 });

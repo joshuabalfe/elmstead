@@ -12,11 +12,18 @@ import {
   remove,
   replace,
   revise,
+  window as wallWindow,
   type BuildingModel,
 } from "../src/backend/model/index.js";
 import { diffModels } from "../src/shared/diff/index.js";
 import { checkDownpipes, checkGutters, checkModel, checkOutlets } from "../src/backend/checks/model.js";
-import { expectedVolumes, polygonAreaRatio, roundTripChecks } from "../src/backend/ifc/roundtrip.js";
+import {
+  expectedVolumes,
+  ifcGeometry,
+  meshedSides,
+  polygonAreaRatio,
+  roundTripChecks,
+} from "../src/backend/ifc/roundtrip.js";
 import { writeIfc } from "../src/backend/ifc/writer.js";
 import { C } from "../src/shared/render/style.js";
 import { isIgnoredColour } from "./support/plan-vs-3d.js";
@@ -39,6 +46,7 @@ import {
   gutterTop,
 } from "../src/shared/geometry/gutter.js";
 import { STYLES } from "../src/shared/ifc/styles.js";
+import { isWallOpening } from "../src/shared/schema/openings.js";
 import { BuildingModelSchema, type Storey } from "../src/shared/schema/schema.js";
 
 const parse = (source: unknown): BuildingModel => BuildingModelSchema.parse(JSON.parse(JSON.stringify(source)));
@@ -47,8 +55,17 @@ const ground = (m: BuildingModel): Storey => m.storeys.find((s) => s.id === "sto
 const upper = (m: BuildingModel): Storey => m.storeys.find((s) => s.id === "storey-upper")!;
 const gutterOf = (m: BuildingModel) => upper(m).gutters![0]!;
 const pipeOf = (m: BuildingModel) => ground(m).downpipes![0]!;
-const holeOf = (m: BuildingModel) => upper(m).openings.find((o) => o.id === "hole-parapet") as any;
+const holeOf = (m: BuildingModel) =>
+  upper(m)
+    .openings.filter(isWallOpening)
+    .find((o) => o.id === "hole-parapet")!;
 const messages = (issues: { message: string }[]) => issues.map((i) => i.message);
+
+/** The fixture as raw JSON, for tests that break the schema on purpose. */
+interface RawModel {
+  storeys: { gutters?: Record<string, unknown>[]; downpipes?: Record<string, unknown>[] }[];
+}
+const rawModel = (): RawModel => structuredClone(rainwater) as unknown as RawModel;
 
 describe("rainwater authoring", () => {
   const g = gutter("gutter-a", pt(mm(0), mm(0)), pt(mm(6000), mm(0)), {
@@ -126,29 +143,42 @@ describe("rainwater authoring", () => {
     expect(hole).not.toHaveProperty("swing");
   });
 
-  it("accepts gutters, downpipes and a raised doorway, and rejects unknown fields and bad numbers", () => {
+  it("accepts gutters, downpipes and a raised doorway", () => {
     expect(BuildingModelSchema.safeParse(rainwater).success).toBe(true);
-    const extra = structuredClone(rainwater) as any;
-    extra.storeys[1].gutters[0].slope = 2;
-    expect(BuildingModelSchema.safeParse(extra).success).toBe(false);
-    const noThickness = structuredClone(rainwater) as any;
-    delete noThickness.storeys[1].gutters[0].thickness;
-    expect(BuildingModelSchema.safeParse(noThickness).success).toBe(false);
-    const zeroDepth = structuredClone(rainwater) as any;
-    zeroDepth.storeys[1].gutters[0].depth = 0;
-    expect(BuildingModelSchema.safeParse(zeroDepth).success).toBe(false);
-    const fractional = structuredClone(rainwater) as any;
-    fractional.storeys[1].gutters[0].startBase = 600.5;
-    expect(BuildingModelSchema.safeParse(fractional).success).toBe(false);
-    const noDiameter = structuredClone(rainwater) as any;
-    delete noDiameter.storeys[0].downpipes[0].diameter;
-    expect(BuildingModelSchema.safeParse(noDiameter).success).toBe(false);
-    const fractionalPipe = structuredClone(rainwater) as any;
-    fractionalPipe.storeys[0].downpipes[0].diameter = 68.5;
-    expect(BuildingModelSchema.safeParse(fractionalPipe).success).toBe(false);
-    const below = structuredClone(rainwater) as any;
-    below.storeys[0].downpipes[0].bottom = -200;
+    const below = rawModel();
+    below.storeys[0]!.downpipes![0]!.bottom = -200;
     expect(BuildingModelSchema.safeParse(below).success).toBe(true);
+  });
+
+  it.each([
+    ["an unknown gutter field", (m: RawModel) => (m.storeys[1]!.gutters![0]!.slope = 2), "storeys.1.gutters.0"],
+    [
+      "a missing gutter thickness",
+      (m: RawModel) => delete m.storeys[1]!.gutters![0]!.thickness,
+      "storeys.1.gutters.0.thickness",
+    ],
+    ["a zero gutter depth", (m: RawModel) => (m.storeys[1]!.gutters![0]!.depth = 0), "storeys.1.gutters.0.depth"],
+    [
+      "a fractional gutter height",
+      (m: RawModel) => (m.storeys[1]!.gutters![0]!.startBase = 600.5),
+      "storeys.1.gutters.0.startBase",
+    ],
+    [
+      "a missing downpipe diameter",
+      (m: RawModel) => delete m.storeys[0]!.downpipes![0]!.diameter,
+      "storeys.0.downpipes.0.diameter",
+    ],
+    [
+      "a fractional downpipe diameter",
+      (m: RawModel) => (m.storeys[0]!.downpipes![0]!.diameter = 68.5),
+      "storeys.0.downpipes.0.diameter",
+    ],
+  ])("rejects %s, at the field", (_name, mutate, path) => {
+    const m = rawModel();
+    mutate(m);
+    const result = BuildingModelSchema.safeParse(m);
+    expect(result.success).toBe(false);
+    expect(result.error!.issues.map((i) => i.path.join("."))).toContain(path);
   });
 });
 
@@ -344,11 +374,48 @@ describe("rainwater checks", () => {
     expect(messages(checkOutlets(awayFromWall))).toEqual(["it does not reach its outlet hole-parapet"]);
     const below = parse(rainwater);
     holeOf(below).sillHeight = mm(300);
-    expect(messages(checkOutlets(below))).toEqual(["its outlet hole-parapet is not between its floor and its top"]);
+    expect(messages(checkOutlets(below))).toEqual(["its outlet hole-parapet is below its floor"]);
     const above = parse(rainwater);
     holeOf(above).sillHeight = mm(500);
     holeOf(above).height = mm(100);
-    expect(messages(checkOutlets(above))).toContain("its outlet hole-parapet is not between its floor and its top");
+    pipeOf(above).top = mm(3300); // keep the pipe reaching the raised sill, so only the gutter is wrong
+    expect(messages(checkOutlets(above))).toEqual(["its outlet hole-parapet is above its top"]);
+  });
+
+  it("accepts a hole whose sill is exactly at the gutter's floor or exactly at its top", () => {
+    const { endBase, thickness, depth } = gutterOf(fixture);
+    const atFloor = parse(rainwater);
+    holeOf(atFloor).sillHeight = mm(endBase + thickness);
+    expect(checkOutlets(atFloor)).toEqual([]);
+    const atTop = parse(rainwater);
+    holeOf(atTop).sillHeight = mm(endBase + depth);
+    pipeOf(atTop).top = mm(3140); // reaches the raised sill too
+    expect(checkOutlets(atTop)).toEqual([]);
+  });
+
+  it("reports a wall window named as an outlet as not a hole", () => {
+    const m = parse(rainwater);
+    upper(m).openings.push(
+      wallWindow("window-x", upper(m).walls[0]!, mm(500), { width: mm(500), height: mm(500), sillHeight: mm(300) }),
+    );
+    gutterOf(m).outletId = "window-x";
+    pipeOf(m).outletId = "window-x";
+    expect(messages(checkOutlets(m))).toEqual([
+      "its outlet window-x is not a hole (a doorway)",
+      "its outlet window-x is not a hole (a doorway)",
+    ]);
+  });
+
+  it("leaves a hole on a missing or zero-length wall to the opening and wall checks", () => {
+    const missing = parse(rainwater);
+    holeOf(missing).wallId = "wall-ghost";
+    expect(checkOutlets(missing)).toEqual([]);
+    expect(checkModel(missing).some((i) => i.id === "hole-parapet")).toBe(true);
+    const zero = parse(rainwater);
+    const wall = upper(zero).walls[0]!;
+    wall.end = { ...wall.start };
+    expect(checkOutlets(zero)).toEqual([]);
+    expect(checkModel(zero).some((i) => i.id === wall.id)).toBe(true);
   });
 
   it("lets a gutter run along its wall and end beside it, in either direction of the wall", () => {
@@ -410,16 +477,34 @@ describe("rainwater plan", () => {
     expect(groundPlan).not.toContain('class="gutter"');
   });
 
+  /** The SVG group a plan draws for one element. */
+  const groupOf = (svg: string, kind: "gutter" | "downpipe", id: string): string =>
+    svg.match(new RegExp(`<g class="${kind}" data-id="${id}">[\\s\\S]*?</g>`))![0];
+
   it("dashes a gutter or downpipe wholly above the cut", () => {
     const overhead = parse(rainwater);
     gutterOf(overhead).startBase = mm(1500);
     gutterOf(overhead).endBase = mm(1450);
     pipeOf(overhead).bottom = mm(1500);
     const plan = (s: Storey) => renderPlan(overhead, s, { ids: false });
-    expect(plan(upper(overhead))).toContain('stroke-dasharray="6 3"');
-    expect(plan(upper(overhead))).not.toContain(`fill="${C.drainage}"`);
-    expect(plan(ground(overhead))).toContain(`stroke="${C.drainage}"`);
-    expect(plan(ground(overhead))).not.toContain(`fill="${C.drainage}"`);
+    const gutterGroup = groupOf(plan(upper(overhead)), "gutter", "gutter-front");
+    expect(gutterGroup).toContain('stroke-dasharray="6 3"');
+    expect(gutterGroup).not.toContain(`fill="${C.drainage}"`);
+    const pipeGroup = groupOf(plan(ground(overhead)), "downpipe", "downpipe-front");
+    expect(pipeGroup).toContain(`stroke="${C.drainage}"`);
+    expect(pipeGroup).not.toContain(`fill="${C.drainage}"`);
+  });
+
+  it("fills a gutter or downpipe that straddles the cut, and takes a downpipe's lowest end", () => {
+    const straddling = parse(rainwater);
+    gutterOf(straddling).startBase = mm(1000);
+    gutterOf(straddling).endBase = mm(1000);
+    gutterOf(straddling).depth = mm(400); // its underside is below the cut and its top above it
+    pipeOf(straddling).top = mm(0); // an inverted pipe: its lowest end is `top`
+    pipeOf(straddling).bottom = mm(3000);
+    const plan = (s: Storey) => renderPlan(straddling, s, { ids: false });
+    expect(groupOf(plan(upper(straddling)), "gutter", "gutter-front")).toContain(`fill="${C.drainage}"`);
+    expect(groupOf(plan(ground(straddling)), "downpipe", "downpipe-front")).toContain(`fill="${C.drainage}"`);
   });
 
   it("draws the raised hole as an uncut opening over the parapet", () => {
@@ -472,6 +557,17 @@ describe("rainwater framing", () => {
     const tall = parse(rainwater);
     gutterOf(tall).startBase = mm(900);
     expect(storeyTop(upper(tall), new Map())).toBe(3.7);
+  });
+
+  it("frames and draws a gutter with no run instead of throwing on it", () => {
+    const zero = parse(rainwater);
+    gutterOf(zero).end = { ...gutterOf(zero).start };
+    expect(gutterFootprint(gutterOf(zero))).toEqual([]);
+    expect(() => storeyTop(upper(zero), new Map())).not.toThrow();
+    expect(() => shownPlanExtent(zero, () => true, false)).not.toThrow();
+    expect(() => shownHeightRange(zero, () => true, false)).not.toThrow();
+    expect(() => renderPlan(zero, upper(zero), { ids: false })).not.toThrow();
+    expect(checkGutters(zero).map((i) => i.message)).toContain("gutter has no plan run, so its width has no direction");
   });
 
   it("includes footprints and heights in the shown bounds", () => {
@@ -573,9 +669,28 @@ describe("rainwater IFC", () => {
     });
     const pipe = byId.get("downpipe-front")!;
     expect(pipe.what).toBe("downpipe");
-    expect(
-      pipe.meshed!({ tag: "downpipe-front", ifcType: "IFCPIPESEGMENT", volume: 0, triangles: 88, parts: 1 }),
-    ).toBeCloseTo(pipe.volume * polygonAreaRatio(11), 6);
+    // An 11-sided mesh (88 triangles) covers 0.9465 of the circle: web-ifc's tessellation, measured.
+    const meshed = pipe.meshed!({
+      tag: "downpipe-front",
+      ifcType: "IFCPIPESEGMENT",
+      volume: 0,
+      triangles: 88,
+      parts: 1,
+    });
+    expect(Math.abs(meshed / pipe.volume - 0.9465)).toBeLessThan(1e-4);
+  });
+
+  it("reads a polygon's sides from a triangle count, and refuses a count that is not one", () => {
+    expect(meshedSides({ triangles: 88 })).toBe(11);
+    expect(meshedSides({ triangles: 24 })).toBe(3);
+    expect(meshedSides({ triangles: 90 })).toBeUndefined(); // not a whole number of sides
+    expect(meshedSides({ triangles: 16 })).toBeUndefined(); // two sides is not a polygon
+    expect(meshedSides({ triangles: 0 })).toBeUndefined();
+  });
+
+  it("measures the downpipe's real mesh as a whole polygon", async () => {
+    const geometry = await ifcGeometry(await writeIfc(fixture, { fileName: "rainwater.ifc" }));
+    expect(meshedSides(geometry.get("downpipe-front")!)).toBe(11);
   });
 
   it("measures a polygon's share of its circle", () => {

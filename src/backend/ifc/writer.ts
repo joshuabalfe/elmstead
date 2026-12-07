@@ -944,9 +944,7 @@ class Writer {
       posLen(round9(g.outerRadius)),
       posLen(round9(d.thickness)),
     );
-    const solid = new IFC4.IfcExtrudedAreaSolid(profile, null, this.zAxis, posLen(round9(g.length)));
-    this.write(new IFC4.IfcStyledItem(solid, [this.surfaceStyle("drainage")], null));
-    const body = new IFC4.IfcShapeRepresentation(this.bodyCtx, label("Body"), label("SweptSolid"), [solid]);
+    const body = this.body(profile, round9(g.length), "drainage");
     return this.write(
       new IFC4.IfcPipeSegment(
         guid(d.id),

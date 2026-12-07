@@ -133,8 +133,23 @@ export interface ExpectedVolume {
  */
 export const polygonAreaRatio = (sides: number): number => (sides / (2 * Math.PI)) * Math.sin((2 * Math.PI) / sides);
 
+/** web-ifc meshes a hollow circle with 8 triangles per polygon side: outer and inner walls, two caps. */
+export const TRIANGLES_PER_SIDE = 8;
+/** The fewest sides that make a polygon. */
+const MIN_POLYGON_SIDES = 3;
+
+/**
+ * The number of sides web-ifc meshed a hollow circle with, or undefined when the triangle count is
+ * not a whole polygon (a changed tessellation, or not a hollow circle at all).
+ */
+export function meshedSides(g: Pick<ElementGeometry, "triangles">): number | undefined {
+  const sides = g.triangles / TRIANGLES_PER_SIDE;
+  return Number.isInteger(sides) && sides >= MIN_POLYGON_SIDES ? sides : undefined;
+}
+
 /** A hollow circle's expected volume given its mesh: the analytic volume at the mesh's polygon. */
-const hollowCircleMeshed = (analytic: number) => (g: ElementGeometry) => analytic * polygonAreaRatio(g.triangles / 8);
+const hollowCircleMeshed = (analytic: number) => (g: ElementGeometry) =>
+  analytic * polygonAreaRatio(meshedSides(g) ?? Number.NaN);
 
 function wallVolumes(s: Storey): ExpectedVolume[] {
   return s.walls.map((w) => {
@@ -289,7 +304,7 @@ export async function roundTripChecks(model: BuildingModel, ifc: Uint8Array): Pr
       issues.push({ level: "ERROR", id, message: `round-trip: web-ifc produced no geometry for this ${what}` });
       continue;
     }
-    if (meshed && (!Number.isInteger(g.triangles / 8) || g.triangles / 8 < 3)) {
+    if (meshed && meshedSides(g) === undefined) {
       issues.push({
         level: "ERROR",
         id,

@@ -1,6 +1,6 @@
 import { openingExtent } from "../../shared/geometry/opening.js";
 import { beamRun } from "../../shared/geometry/beam.js";
-import { gutterRun, gutterSpec } from "../../shared/geometry/gutter.js";
+import { gutterRun } from "../../shared/geometry/gutter.js";
 import { dormerFootprintRect, dormerHeights, dormerOpeningRect, gableMeeting } from "../../shared/geometry/dormer.js";
 import {
   centroid,
@@ -33,6 +33,8 @@ import { idNodes } from "../../shared/schema/ids.js";
 import { isRoofWindow, isWallOpening } from "../../shared/schema/openings.js";
 import type {
   BuildingModel,
+  Downpipe,
+  Gutter,
   WallOpening,
   Polygon,
   Stair,
@@ -612,7 +614,7 @@ export function checkGutters(model: BuildingModel): Issue[] {
   const issues: Issue[] = [];
   for (const storey of model.storeys)
     for (const g of storey.gutters ?? []) {
-      if (gutterRun(gutterSpec(g)) === 0)
+      if (gutterRun(g) === 0)
         issues.push({ level: "ERROR", id: g.id, message: "gutter has no plan run, so its width has no direction" });
       if (g.endBase > g.startBase)
         issues.push({ level: "ERROR", id: g.id, message: "gutter rises towards its outlet at its end" });
@@ -635,6 +637,103 @@ export function checkDownpipes(model: BuildingModel): Issue[] {
   return issues;
 }
 
+const OUTLET_TOLERANCE = 1e-6;
+
+/** A doorway (a hole) that a gutter or downpipe may name, with the wall it cuts. */
+interface Hole {
+  storey: Storey;
+  opening: WallOpening;
+  wall: Wall | undefined;
+}
+
+/** Every wall opening by id, and the ids of the roof windows (which are never holes). */
+function outletIndex(model: BuildingModel) {
+  const holes = new Map<string, Hole>();
+  const roofWindows = new Set<string>();
+  for (const storey of model.storeys) {
+    const walls = new Map(storey.walls.map((w) => [w.id, w]));
+    for (const opening of storey.openings) {
+      if (isWallOpening(opening)) holes.set(opening.id, { storey, opening, wall: walls.get(opening.wallId) });
+      else roofWindows.add(opening.id);
+    }
+  }
+  return { holes, roofWindows };
+}
+
+/** The doorway an outlet id names, or the error that says why it names none. */
+function resolveOutlet(index: ReturnType<typeof outletIndex>, outletId: string): { hole: Hole } | { message: string } {
+  const hole = index.holes.get(outletId);
+  if (!hole) {
+    return {
+      message: index.roofWindows.has(outletId)
+        ? `its outlet ${outletId} is not a hole (a doorway)`
+        : `its outlet ${outletId} does not exist`,
+    };
+  }
+  if (hole.opening.kind !== "door" || !hole.opening.doorway)
+    return { message: `its outlet ${outletId} is not a hole (a doorway)` };
+  return { hole };
+}
+
+/**
+ * Where plan point `p` is relative to a hole's wall: along from its start, across to its left, and
+ * the wall's face offsets. Undefined when the wall is missing (reported by `checkOpenings`) or has
+ * no length (reported by `checkWalls`), where there is no direction to measure along.
+ */
+function placeOnWall(wall: Wall | undefined, p: Vec) {
+  if (!wall || wallLength(wall) === 0) return undefined;
+  const dir = wallDirection(wall);
+  const rel = vsub(p, toVec(wall.start));
+  return { along: dot(rel, dir), across: dot(rel, perpLeft(dir)), faces: faceOffsets(wall) };
+}
+
+/** Whether `along` lies within the hole's span along its wall. */
+const withinSpan = (along: number, o: WallOpening): boolean =>
+  along >= o.offsetAlongWall - OUTLET_TOLERANCE && along <= o.offsetAlongWall + o.width + OUTLET_TOLERANCE;
+
+function checkGutterOutlet(g: Gutter, storey: Storey, index: ReturnType<typeof outletIndex>): Issue | undefined {
+  if (g.outletId === undefined) return undefined;
+  const found = resolveOutlet(index, g.outletId);
+  if ("message" in found) return { level: "ERROR", id: g.id, message: found.message };
+  const { hole } = found;
+  if (hole.storey.id !== storey.id)
+    return { level: "ERROR", id: g.id, message: `its outlet ${g.outletId} is not on its storey` };
+  const o = hole.opening;
+  const at = placeOnWall(hole.wall, toVec(g.end));
+  if (!at) return undefined;
+  const nearBody =
+    at.across <= at.faces.left + g.width + OUTLET_TOLERANCE && at.across >= at.faces.right - g.width - OUTLET_TOLERANCE;
+  if (!withinSpan(at.along, o) || !nearBody)
+    return { level: "ERROR", id: g.id, message: `it does not reach its outlet ${g.outletId}` };
+  if (o.sillHeight < g.endBase + g.thickness - OUTLET_TOLERANCE)
+    return { level: "ERROR", id: g.id, message: `its outlet ${g.outletId} is below its floor` };
+  if (o.sillHeight > g.endBase + g.depth + OUTLET_TOLERANCE)
+    return { level: "ERROR", id: g.id, message: `its outlet ${g.outletId} is above its top` };
+  return undefined;
+}
+
+function checkDownpipeOutlet(d: Downpipe, storey: Storey, index: ReturnType<typeof outletIndex>): Issue | undefined {
+  if (d.outletId === undefined) return undefined;
+  const found = resolveOutlet(index, d.outletId);
+  if ("message" in found) return { level: "ERROR", id: d.id, message: found.message };
+  const { hole } = found;
+  const o = hole.opening;
+  const at = placeOnWall(hole.wall, toVec(d.at));
+  if (!at) return undefined;
+  const r = d.diameter / 2;
+  const beyondLeft = at.across - at.faces.left - r; // the gap between the wall's left face and the pipe
+  const beyondRight = at.faces.right - at.across - r;
+  const gap = Math.max(beyondLeft, beyondRight);
+  const notUnder: Issue = { level: "ERROR", id: d.id, message: `it is not under its outlet ${d.outletId}` };
+  if (!withinSpan(at.along, o)) return notUnder;
+  if (gap < -OUTLET_TOLERANCE) return { level: "ERROR", id: d.id, message: "it is not clear of its wall" };
+  if (gap > d.diameter + OUTLET_TOLERANCE) return notUnder;
+  const sill = hole.storey.elevation + o.sillHeight;
+  if (sill < storey.elevation + d.bottom - OUTLET_TOLERANCE || sill > storey.elevation + d.top + OUTLET_TOLERANCE)
+    return { level: "ERROR", id: d.id, message: `it does not reach its outlet ${d.outletId}` };
+  return undefined;
+}
+
 /**
  * A gutter or downpipe that names an `outletId` must name a doorway (a hole), and must line up with
  * it. A gutter's outlet is on its own storey; its end lies within the hole's span along the wall and
@@ -645,86 +744,13 @@ export function checkDownpipes(model: BuildingModel): Issue[] {
  * face, so either face of the wall will do.
  */
 export function checkOutlets(model: BuildingModel): Issue[] {
-  const issues: Issue[] = [];
-  const tolerance = 1e-6;
-  const holes = new Map<string, { storey: Storey; opening: WallOpening }>();
-  const roofWindows = new Set<string>();
-  for (const storey of model.storeys)
-    for (const opening of storey.openings) {
-      if (isWallOpening(opening)) holes.set(opening.id, { storey, opening });
-      else roofWindows.add(opening.id);
-    }
-  /** Where plan point `p` is relative to the opening's wall: along from its start, across to its left. */
-  const place = (storey: Storey, opening: WallOpening, p: Vec) => {
-    const wall = storey.walls.find((w) => w.id === opening.wallId);
-    if (!wall) return undefined;
-    const dir = wallDirection(wall);
-    const rel = vsub(p, toVec(wall.start));
-    return { along: dot(rel, dir), across: dot(rel, perpLeft(dir)), faces: faceOffsets(wall) };
-  };
-  const find = (id: string, outletId: string) => {
-    const hole = holes.get(outletId);
-    if (!hole && roofWindows.has(outletId)) {
-      issues.push({ level: "ERROR", id, message: `its outlet ${outletId} is not a hole (a doorway)` });
-      return undefined;
-    }
-    if (!hole) {
-      issues.push({ level: "ERROR", id, message: `its outlet ${outletId} does not exist` });
-      return undefined;
-    }
-    if (hole.opening.kind !== "door" || !hole.opening.doorway) {
-      issues.push({ level: "ERROR", id, message: `its outlet ${outletId} is not a hole (a doorway)` });
-      return undefined;
-    }
-    return hole;
-  };
-  for (const storey of model.storeys) {
-    for (const g of storey.gutters ?? []) {
-      if (g.outletId === undefined) continue;
-      const hole = find(g.id, g.outletId);
-      if (!hole) continue;
-      if (hole.storey.id !== storey.id) {
-        issues.push({ level: "ERROR", id: g.id, message: `its outlet ${g.outletId} is not on its storey` });
-        continue;
-      }
-      const o = hole.opening;
-      const at = place(storey, o, toVec(g.end));
-      if (!at) continue; // the opening's missing wall is reported by checkOpenings
-      const nearBody =
-        at.across <= at.faces.left + g.width + tolerance && at.across >= at.faces.right - g.width - tolerance;
-      if (at.along < o.offsetAlongWall - tolerance || at.along > o.offsetAlongWall + o.width + tolerance || !nearBody)
-        issues.push({ level: "ERROR", id: g.id, message: `it does not reach its outlet ${g.outletId}` });
-      else if (o.sillHeight < g.endBase + g.thickness - tolerance || o.sillHeight > g.endBase + g.depth + tolerance)
-        issues.push({
-          level: "ERROR",
-          id: g.id,
-          message: `its outlet ${g.outletId} is not between its floor and its top`,
-        });
-    }
-    for (const d of storey.downpipes ?? []) {
-      if (d.outletId === undefined) continue;
-      const hole = find(d.id, d.outletId);
-      if (!hole) continue;
-      const o = hole.opening;
-      const at = place(hole.storey, o, toVec(d.at));
-      if (!at) continue;
-      const r = d.diameter / 2;
-      const beyondLeft = at.across - at.faces.left - r; // the gap between the wall's left face and the pipe
-      const beyondRight = at.faces.right - at.across - r;
-      const gap = Math.max(beyondLeft, beyondRight);
-      if (at.along < o.offsetAlongWall - tolerance || at.along > o.offsetAlongWall + o.width + tolerance)
-        issues.push({ level: "ERROR", id: d.id, message: `it is not under its outlet ${d.outletId}` });
-      else if (gap < -tolerance) issues.push({ level: "ERROR", id: d.id, message: "it is not clear of its wall" });
-      else if (gap > d.diameter + tolerance)
-        issues.push({ level: "ERROR", id: d.id, message: `it is not under its outlet ${d.outletId}` });
-      else {
-        const sill = hole.storey.elevation + o.sillHeight;
-        if (sill < storey.elevation + d.bottom - tolerance || sill > storey.elevation + d.top + tolerance)
-          issues.push({ level: "ERROR", id: d.id, message: `it does not reach its outlet ${d.outletId}` });
-      }
-    }
-  }
-  return issues;
+  const index = outletIndex(model);
+  return model.storeys
+    .flatMap((storey) => [
+      ...(storey.gutters ?? []).map((g) => checkGutterOutlet(g, storey, index)),
+      ...(storey.downpipes ?? []).map((d) => checkDownpipeOutlet(d, storey, index)),
+    ])
+    .filter((issue): issue is Issue => issue !== undefined);
 }
 
 /** Every cross-element rule, run before any output is written. */

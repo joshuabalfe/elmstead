@@ -29,7 +29,7 @@ import {
   viewChange,
   useDiffMode,
 } from "./support/diff-mode-page.js";
-import { addTo, furnishing, gutter, mm, pt, remove, revise } from "../src/backend/model/index.js";
+import { addTo, furnishing, gutter, mm, pt, remove, replace, revise } from "../src/backend/model/index.js";
 
 useDiffMode();
 
@@ -241,9 +241,11 @@ describe("Furniture and Diff", () => {
 });
 
 describe("Rainwater goods and Diff", () => {
-  it("shows an added gutter and a removed downpipe as changes, with the removed pipe as a ghost", async () => {
+  it("shows an added, a changed and a removed element as changes, with the removed pipe as a ghost", async () => {
     const cottage = await model("models/examples/example-cottage");
-    const attic = cottage.storeys.find((s) => s.id === "storey-attic")!.id;
+    const atticStorey = cottage.storeys.find((s) => s.id === "storey-attic")!;
+    const attic = atticStorey.id;
+    const rear = atticStorey.gutters!.find((g) => g.id === "gutter-rear")!;
     await publish("test-dm-rain", cottage);
     await publish(
       "test-dm-rain@rev",
@@ -259,18 +261,22 @@ describe("Rainwater goods and Diff", () => {
             }),
           ],
         }),
+        replace({ ...rear, depth: mm(120) }),
         remove("downpipe-front"),
       ]),
     );
     await open(`model=${encodeURIComponent("test-dm-rain@rev")}&view=se&diff=1`);
     expect(await page.evaluate(() => window.__elmsteadDiff)).toEqual({
       added: ["gutter-gable"],
-      changed: [],
+      changed: ["gutter-rear"],
       removed: ["downpipe-front"],
     });
     expect(await page.evaluate(() => window.__elmsteadGhosts)).toEqual(["downpipe-front"]);
     const outlines = await page.evaluate(() => window.__elmsteadOutlines!);
+    // The viewer exposes outline counts, not ids, and a count depends on how each shape meshes:
+    // assert that each status has an outline, and leave the ids to the panel's list above.
     expect(outlines.added).toBeGreaterThan(0);
+    expect(outlines.changed).toBeGreaterThan(0);
     expect(outlines.removed).toBeGreaterThan(0);
   }, 180_000);
 });

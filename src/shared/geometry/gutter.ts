@@ -15,17 +15,13 @@ import type { Gutter } from "../schema/schema.js";
 import type { PrismSolid } from "./prism.js";
 import { perpLeft, toVec, unit, v, vsub, type Vec } from "./vec.js";
 
-/** A gutter's stored numbers, with plain points. */
-export interface GutterSpec {
-  id: string;
-  start: Vec;
-  end: Vec;
-  startBase: number;
-  endBase: number;
-  width: number;
-  depth: number;
-  thickness: number;
-}
+type GutterLengths = Pick<Gutter, "startBase" | "endBase" | "width" | "depth" | "thickness">;
+
+/**
+ * A gutter's stored numbers, with plain points and plain numbers for the lengths. The lengths are
+ * keyed from the model's `Gutter`, so a renamed or removed field is a compile error here.
+ */
+export type GutterSpec = { id: string; start: Vec; end: Vec } & { [K in keyof GutterLengths]: number };
 
 export interface GutterGeometry {
   /** The derived prism: the U section, extruded along the 3D run. */
@@ -67,10 +63,54 @@ const nz = (n: number): number => (n === 0 ? 0 : n);
 export const gutterSectionArea = (g: Pick<GutterSpec, "width" | "depth" | "thickness">): number =>
   g.width * g.depth - (g.width - 2 * g.thickness) * (g.depth - g.thickness);
 
+/** The gutter's plan run length: zero is a check error. */
+export const gutterRun = (g: Pick<GutterSpec, "start" | "end">): number =>
+  Math.hypot(g.end.x - g.start.x, g.end.y - g.start.y);
+
+/** The gutter's highest point (an upper bound: the open top at the higher end). */
+export const gutterTop = (g: Pick<GutterSpec, "startBase" | "endBase" | "depth">): number =>
+  Math.max(g.startBase, g.endBase) + g.depth;
+
+/** The gutter's lowest underside point. */
+export const gutterBottom = (g: Pick<GutterSpec, "startBase" | "endBase">): number => Math.min(g.startBase, g.endBase);
+
+/** The footprint from the run's left normal: start-left, end-left, end-right, start-right. */
+const planFootprint = (g: Pick<GutterSpec, "start" | "end" | "width">, left: Vec): Vec[] => {
+  const w = g.width / 2;
+  return [
+    v(g.start.x + left.x * w, g.start.y + left.y * w),
+    v(g.end.x + left.x * w, g.end.y + left.y * w),
+    v(g.end.x - left.x * w, g.end.y - left.y * w),
+    v(g.start.x - left.x * w, g.start.y - left.y * w),
+  ];
+};
+
+/**
+ * The gutter's plan footprint including its width. Empty for a zero run (a check error), so the
+ * viewer and the drawing frame an invalid model instead of throwing on it.
+ */
+export const gutterFootprint = (g: Pick<GutterSpec, "start" | "end" | "width">): Vec[] =>
+  gutterRun(g) === 0 ? [] : planFootprint(g, perpLeft(unit(vsub(g.end, g.start))));
+
+/** The U section, in the profile frame: x across the run, y up from the underside. */
+const gutterOutline = (width: number, depth: number, thickness: number): Vec[] => {
+  const w = width / 2;
+  return [
+    v(-w, 0),
+    v(w, 0),
+    v(w, depth),
+    v(w - thickness, depth),
+    v(w - thickness, thickness),
+    v(-w + thickness, thickness),
+    v(-w + thickness, depth),
+    v(-w, depth),
+  ];
+};
+
 export function gutterGeometry(g: GutterSpec): GutterGeometry {
-  const delta = vsub(g.end, g.start);
-  const run = Math.hypot(delta.x, delta.y);
+  const run = gutterRun(g);
   if (run === 0) throw new Error(`${g.id}: zero-run gutter cannot be written to IFC`);
+  const delta = vsub(g.end, g.start);
   const fall = g.startBase - g.endBase;
   const length = Math.hypot(run, fall);
   const along = unit(delta);
@@ -80,8 +120,7 @@ export function gutterGeometry(g: GutterSpec): GutterGeometry {
   const d = { x: (along.x * run) / length, y: (along.y * run) / length, z: -fall / length };
   const x = { x: nz(left.x), y: nz(left.y), z: 0 };
   const y = { x: nz(-d.z * along.x), y: nz(-d.z * along.y), z: nz(d.x * along.x + d.y * along.y) };
-  const w = g.width / 2;
-  const t = g.thickness;
+  const area = gutterSectionArea(g);
   return {
     solid: {
       id: g.id,
@@ -89,42 +128,16 @@ export function gutterGeometry(g: GutterSpec): GutterGeometry {
       x,
       y,
       z: { x: nz(d.x), y: nz(d.y), z: nz(d.z) },
-      outline: [
-        v(-w, 0),
-        v(w, 0),
-        v(w, g.depth),
-        v(w - t, g.depth),
-        v(w - t, t),
-        v(-w + t, t),
-        v(-w + t, g.depth),
-        v(-w, g.depth),
-      ],
+      outline: gutterOutline(g.width, g.depth, g.thickness),
       depth: length,
     },
     run,
     fall,
     length,
-    area: gutterSectionArea(g),
-    volume: gutterSectionArea(g) * length,
-    top: Math.max(g.startBase, g.endBase) + g.depth,
-    bottom: Math.min(g.startBase, g.endBase),
-    footprint: [
-      v(g.start.x + left.x * w, g.start.y + left.y * w),
-      v(g.end.x + left.x * w, g.end.y + left.y * w),
-      v(g.end.x - left.x * w, g.end.y - left.y * w),
-      v(g.start.x - left.x * w, g.start.y - left.y * w),
-    ],
+    area,
+    volume: area * length,
+    top: gutterTop(g),
+    bottom: gutterBottom(g),
+    footprint: planFootprint(g, left),
   };
 }
-
-/** The gutter's plan run length: zero is a check error. */
-export const gutterRun = (g: GutterSpec): number => Math.hypot(g.end.x - g.start.x, g.end.y - g.start.y);
-
-/** The gutter's highest point (an upper bound: the open top at the higher end). */
-export const gutterTop = (g: Gutter): number => gutterGeometry(gutterSpec(g)).top;
-
-/** The gutter's lowest underside point. */
-export const gutterBottom = (g: Gutter): number => gutterGeometry(gutterSpec(g)).bottom;
-
-/** The gutter's plan footprint including its width. */
-export const gutterFootprint = (g: Gutter): Vec[] => gutterGeometry(gutterSpec(g)).footprint;

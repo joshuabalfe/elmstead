@@ -263,10 +263,11 @@ const atticTruss = truss(
 // Demo rainwater goods: a gutter hung along each eave, falling 50 mm to the east on the front and to
 // the west on the rear, with a downpipe from its low end to the ground. Each gutter is 120 mm wide
 // and sits just outside the wall, its underside 100 to 150 mm below the attic floor. They show the
-// drainage types in a real model; Elmstead's own parapet gutter comes later.
+// drainage types in a real model.
 const gutterSize = { width: mm(120), depth: mm(100), thickness: mm(3) };
 const pipeSize = { diameter: mm(68), thickness: mm(2) };
 const gutterOutside = mm(60); // from the wall's outside face to the gutter's centre line
+const pipeInset = mm(60); // from the corner to the downpipe's centre
 const gutterLow = mm(-150); // the underside at the low end, below the attic floor
 const gutterHigh = mm(-100);
 const pipeTop = add(atticElevation, gutterLow); // the low end's underside, from the ground floor
@@ -285,13 +286,13 @@ const eaveGutters = [
   }),
 ];
 const eavePipes = [
-  downpipe("downpipe-front", pt(sub(houseWidth, mm(60)), mm(-gutterOutside)), {
+  downpipe("downpipe-front", pt(sub(houseWidth, pipeInset), mm(-gutterOutside)), {
     ...pipeSize,
     top: pipeTop,
     bottom: mm(0),
     name: "Front downpipe",
   }),
-  downpipe("downpipe-rear", pt(mm(60), add(houseDepth, gutterOutside)), {
+  downpipe("downpipe-rear", pt(pipeInset, add(houseDepth, gutterOutside)), {
     ...pipeSize,
     top: pipeTop,
     bottom: mm(0),

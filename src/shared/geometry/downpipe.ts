@@ -9,15 +9,13 @@
 import type { Downpipe } from "../schema/schema.js";
 import { toVec, v, type Vec } from "./vec.js";
 
-/** A downpipe's stored numbers, with a plain point. */
-export interface DownpipeSpec {
-  id: string;
-  at: Vec;
-  top: number;
-  bottom: number;
-  diameter: number;
-  thickness: number;
-}
+type DownpipeLengths = Pick<Downpipe, "top" | "bottom" | "diameter" | "thickness">;
+
+/**
+ * A downpipe's stored numbers, with a plain point and plain numbers for the lengths. The lengths
+ * are keyed from the model's `Downpipe`, so a renamed or removed field is a compile error here.
+ */
+export type DownpipeSpec = { id: string; at: Vec } & { [K in keyof DownpipeLengths]: number };
 
 export interface DownpipeGeometry {
   /** The pipe's length, `top − bottom`, mm. Not above zero is a model-check error. */
@@ -44,31 +42,22 @@ export const downpipeSpec = (d: Downpipe): DownpipeSpec => ({
   thickness: d.thickness,
 });
 
+/** The downpipe's plan bounding square. */
+export const downpipeFootprint = (d: Pick<DownpipeSpec, "at" | "diameter">): Vec[] => {
+  const r = d.diameter / 2;
+  return [v(d.at.x - r, d.at.y - r), v(d.at.x + r, d.at.y - r), v(d.at.x + r, d.at.y + r), v(d.at.x - r, d.at.y + r)];
+};
+
+/** The downpipe's highest point. */
+export const downpipeTop = (d: Pick<DownpipeSpec, "top" | "bottom">): number => Math.max(d.top, d.bottom);
+
+/** The downpipe's lowest point. */
+export const downpipeBottom = (d: Pick<DownpipeSpec, "top" | "bottom">): number => Math.min(d.top, d.bottom);
+
 export function downpipeGeometry(d: DownpipeSpec): DownpipeGeometry {
   const outerRadius = d.diameter / 2;
   const innerRadius = outerRadius - d.thickness;
   const length = d.top - d.bottom;
   const area = Math.PI * (outerRadius * outerRadius - innerRadius * innerRadius);
-  return {
-    length,
-    outerRadius,
-    innerRadius,
-    area,
-    volume: area * length,
-    footprint: [
-      v(d.at.x - outerRadius, d.at.y - outerRadius),
-      v(d.at.x + outerRadius, d.at.y - outerRadius),
-      v(d.at.x + outerRadius, d.at.y + outerRadius),
-      v(d.at.x - outerRadius, d.at.y + outerRadius),
-    ],
-  };
+  return { length, outerRadius, innerRadius, area, volume: area * length, footprint: downpipeFootprint(d) };
 }
-
-/** The downpipe's highest point. */
-export const downpipeTop = (d: Downpipe): number => Math.max(d.top, d.bottom);
-
-/** The downpipe's lowest point. */
-export const downpipeBottom = (d: Downpipe): number => Math.min(d.top, d.bottom);
-
-/** The downpipe's plan bounding square. */
-export const downpipeFootprint = (d: Downpipe): Vec[] => downpipeGeometry(downpipeSpec(d)).footprint;

@@ -42,6 +42,14 @@
 
 - [x] 7.1 Add `tests/fixtures/rainwater.ts` with a 700 mm parapet wall on an upper storey, a gutter with a fall along its inner face, a raised doorway hole at its low end, and a downpipe on the ground floor from the hole to the ground, each naming the hole where it can; use it for the IFC round-trip, plan rendering and viewer tests, including a check that the plan-versus-3D comparison skips the drainage colour; verify no output for any existing model changes yet (the example cottage's demo comes in 7.3).
 - [x] 7.2 Build the fixture with `npm run all tests/fixtures/rainwater.ts`, inspect its plan PNG and 3D viewer views (storey alone, `style=ifc`, plan style, and a close-up of the hole with `camera=`), and record what was checked; verify the gutter, hole and downpipe are visible, correctly coloured and meet.
+
+  Checked on 2026-12-07 with `npm run all tests/fixtures/rainwater.ts` (build: 0 IfcOpenShell errors; round-trip volumes pass) and the viewer recipe in the `inspect-the-rendered-output` skill:
+  - upper-floor plan: the gutter is a teal band along the parapet's north face, ending at the dashed uncut outline of the hole at the east end; the parapet is drawn under it;
+  - ground-floor plan: the downpipe is a teal circle just south of the wall, under the hole's x;
+  - 3D (`view=se`, IFC colours): the pipe runs from the ground to the parapet's top edge at the hole, in the drainage teal, distinct from the wall colours;
+  - close-up from outside (`camera=11.6,3.3,0.9,11.0,3.05,-0.1`): the pipe's top meets the hole's lower edge, and the hole shows as a cut through the parapet with no door in it;
+  - close-up from inside (`storeys=storey-upper`): the gutter shows as a teal U channel along the parapet's inner face. I did not get a clear 3D view of the gutter's end meeting the hole from inside, so that meeting rests on the outlet check, the round-trip volume check and the plan.
+
 - [x] 7.3 Add demo eaves gutters and downpipes to the example cottage (a gutter along each of the front and rear eaves falling to one end, each with a downpipe from its low end to the ground floor); verify the checks pass, its plan and IFC show them, and only the example cottage's output changes.
 - [x] 7.4 Run `npm test`, `npm run typecheck`, `npm run format:check` and `npx openspec validate --all`; verify they pass and no generated file is stale.
 

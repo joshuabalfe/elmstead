@@ -450,6 +450,19 @@ hung gutter has no hole), but when it is given the checks require:
   clear of the wall and within one diameter of either face (the model has no outside face), and the
   hole's sill, in absolute elevation, is between the pipe's `bottom` and `top`.
 
+The checks report each of these as an ERROR against the gutter or downpipe:
+
+| Message                                  | Cause                                                                                                        |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `its outlet X does not exist`            | no opening has that id                                                                                       |
+| `its outlet X is not a hole (a doorway)` | the opening is a window, a door with a leaf or a roof window                                                 |
+| `its outlet X is not on its storey`      | a gutter names a hole on another storey                                                                      |
+| `it does not reach its outlet X`         | the gutter's end is off the hole's span or too far from the wall, or the pipe's bottom and top miss the sill |
+| `its outlet X is below its floor`        | the sill is below the gutter's inside floor at `end`                                                         |
+| `its outlet X is above its top`          | the sill is above the gutter's top at `end`                                                                  |
+| `it is not under its outlet X`           | the pipe's centre is off the hole's span, or more than one diameter from both wall faces                     |
+| `it is not clear of its wall`            | the pipe stands inside the wall's body                                                                       |
+
 A gutter also needs a plan run, a fall towards `end`, and walls that leave a channel; a downpipe needs a
 `top` above its `bottom` and walls that leave a bore. They export as `IfcPipeSegment` (`GUTTER`,
 `RIGIDSEGMENT`). The plan draws a gutter's footprint and a downpipe's circle, solid when any part is at

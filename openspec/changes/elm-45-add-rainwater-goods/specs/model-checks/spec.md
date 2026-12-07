@@ -159,6 +159,11 @@ opening.
 - **WHEN** the doorway's `sillHeight` is below the gutter's inside floor at `end`
 - **THEN** an ERROR against the gutter says its outlet is below its floor
 
+#### Scenario: Hole above the gutter's top
+
+- **WHEN** the doorway's `sillHeight` is above the gutter's top at `end`
+- **THEN** an ERROR against the gutter says its outlet is above its top
+
 #### Scenario: No outlet given
 
 - **WHEN** a gutter has no `outletId`
