@@ -297,6 +297,13 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     constraints: labels.constraintsVisible(),
     diff: viewState.diff,
     xray: viewState.xray,
+    // A viewer made after a disposed one (Fast Refresh, a remount) shares its store: start with the
+    // modes off, as this viewer is, until start() turns on what the URL asks for.
+    walking: false,
+    walkHint: false,
+    measuring: false,
+    measureHint: false,
+    ids: false,
   });
 
   type CompassState = { visible: boolean; turn: number };
