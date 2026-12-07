@@ -19,6 +19,7 @@ import {
   roof,
   roofPlane,
   roofWindow,
+  slab,
   swing,
   wall,
   window,
@@ -437,6 +438,23 @@ describe("model helpers", () => {
       expect(() => window("window-a", w.west, mm(100), ws, { face: "north", angle: deg(45) })).toThrow(
         /window-a.*wall-west.*no north face/,
       );
+    });
+  });
+
+  describe("slab()", () => {
+    const outline = [pt(mm(0), mm(0)), pt(m(4), mm(0)), pt(m(4), m(3)), pt(mm(0), m(3))];
+
+    it("builds a slab on the storey floor by default, in the schema's key order", () => {
+      const s = slab("slab-ground", outline, { thickness: mm(150), name: "Ground floor slab" });
+      expect(s).toEqual({ id: "slab-ground", name: "Ground floor slab", outline, thickness: 150, elevationOffset: 0 });
+      expect(Object.keys(s)).toEqual(["id", "name", "outline", "thickness", "elevationOffset"]);
+      expect(slab("slab-a", outline, { thickness: mm(150) })).not.toHaveProperty("name");
+    });
+
+    it("records an offset and a material when given", () => {
+      expect(
+        slab("slab-yard", outline, { thickness: mm(150), elevationOffset: mm(-150), material: "ground" }),
+      ).toMatchObject({ elevationOffset: -150, material: "ground" });
     });
   });
 });

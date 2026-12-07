@@ -23,6 +23,7 @@ import {
   type RoofWindow,
   type Reveal,
   type Room,
+  type Slab,
   type Stair,
   type StairFlight,
   type StairLanding,
@@ -410,14 +411,35 @@ export const stairWinder = (
 });
 
 /**
- * A stair climbing from its containing storey to `toStorey`, with `segments` in bottom-to-top
- * order. Holds no elevations, riser height or going: the rise comes from the two storeys and the
- * levels from the flights' riser counts (see src/geometry/stair.ts).
+ * A stair climbing from its containing storey to `toStorey` (the storey or its id), with `segments`
+ * in bottom-to-top order. Holds no elevations, riser height or going: the rise comes from the two
+ * storeys and the levels from the flights' riser counts (see src/shared/geometry/stair.ts).
  */
-export const stair = (id: string, toStorey: Storey, segments: StairSegment[]): Stair => ({
+export const stair = (
+  id: string,
+  toStorey: Storey | string,
+  segments: StairSegment[],
+  opts: Pick<Stair, "name"> = {},
+): Stair => ({
   id,
-  toStoreyId: toStorey.id,
+  ...(opts.name === undefined ? {} : { name: opts.name }),
+  toStoreyId: typeof toStorey === "string" ? toStorey : toStorey.id,
   segments,
+});
+
+export type SlabOpts = Pick<Slab, "thickness"> & Partial<Pick<Slab, "elevationOffset" | "name" | "material">>;
+
+/**
+ * A floor slab over `outline`, its top `elevationOffset` above the storey floor (0 unless given) and
+ * `thickness` deep below that. `material: "ground"` draws it as an external ground surface.
+ */
+export const slab = (id: string, outline: Polygon, opts: SlabOpts): Slab => ({
+  id,
+  ...(opts.name === undefined ? {} : { name: opts.name }),
+  outline,
+  thickness: opts.thickness,
+  elevationOffset: opts.elevationOffset ?? mm(0),
+  ...(opts.material === undefined ? {} : { material: opts.material }),
 });
 
 export type RailingOpts = Pick<Railing, "height"> & Partial<Pick<Railing, "startBase" | "endBase">>;
