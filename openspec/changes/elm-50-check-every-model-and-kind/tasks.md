@@ -7,8 +7,8 @@
 
 ## 2. One-of-every-kind fixture
 
-- [ ] 2.1 Add `tests/fixtures/every-kind.ts` with an element of every storey and component collection and every node kind, passing `checkModel`; add `tests/every-kind.test.ts` asserting its `idNodes` kinds equal the keys of a `Record<IdNode["kind"], …>` and every collection is non-empty; verify the test passes
-- [ ] 2.2 Re-point the tests that claim every kind (`tests/diff.test.ts` coverage, `tests/ids.test.ts` placed/unplaced kinds, `tests/roundtrip.test.ts` covers-every-element) at the fixture; verify `npm run test:unit` passes
+- [x] 2.1 Add `tests/fixtures/every-kind.ts` with an element of every storey and component collection and every node kind, passing `checkModel`; add `tests/every-kind.test.ts` asserting its `idNodes` kinds equal the keys of a `Record<IdNode["kind"], …>` and every collection is non-empty; verify the test passes
+- [x] 2.2 Re-point the tests that claim every kind (`tests/diff.test.ts` coverage, `tests/ids.test.ts` placed/unplaced kinds, `tests/roundtrip.test.ts` covers-every-element) at the fixture; verify `npm run test:unit` passes
 
 ## 3. Round-trip coverage
 

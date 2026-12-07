@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import cottage from "../models/examples/example-cottage/index.js";
-import elmstead from "../models/elmstead/index.js";
 import { area } from "../src/shared/geometry/polygon.js";
 import { dormerVolume } from "../src/shared/geometry/dormer.js";
 import { planeVolume } from "../src/shared/geometry/roof.js";
 import { expectedVolumes } from "../src/backend/ifc/roundtrip.js";
 import { BuildingModelSchema, type BuildingModel } from "../src/shared/schema/schema.js";
+import everyKind from "./fixtures/every-kind.js";
 import { recessedCottage } from "./support/recess.js";
 import { dormerCottage } from "./support/roof.js";
 
@@ -20,8 +20,8 @@ describe("expectedVolumes", () => {
     }
   });
 
-  it("covers every wall, slab, door, window, stair segment, railing, roof plane, dormer and truss once, and skips doorways", () => {
-    const model = parse(elmstead);
+  it("covers every element with a body once, and skips doorways", () => {
+    const model = parse(everyKind);
     const ids = expectedVolumes(model).map((e) => e.id);
     const wanted = model.storeys.flatMap((s) => [
       ...s.walls.map((w) => w.id),
@@ -29,6 +29,8 @@ describe("expectedVolumes", () => {
       ...s.openings.filter((o) => !(o.kind === "door" && o.doorway)).map((o) => o.id),
       ...(s.stairs ?? []).flatMap((st) => st.segments.map((seg) => seg.id)),
       ...(s.railings ?? []).map((r) => r.id),
+      ...(s.beams ?? []).map((b) => b.id),
+      ...(s.furnishings ?? []).map((f) => f.id),
       ...(s.roofs ?? []).flatMap((r) => r.planes.map((p) => p.id)),
       ...(s.dormers ?? []).map((d) => d.id),
       ...(s.trusses ?? []).map((t) => t.id),

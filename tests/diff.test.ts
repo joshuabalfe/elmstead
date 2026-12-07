@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import cottage from "../models/examples/example-cottage/index.js";
 import rearExtension from "../models/examples/example-cottage/revisions/rear-extension.js";
-import elmstead from "../models/elmstead/index.js";
+import everyKind from "./fixtures/every-kind.js";
 import twoStorey from "./fixtures/two-storey/index.js";
 import { diffModels, type ModelDiff } from "../src/shared/diff/index.js";
 import {
@@ -302,15 +302,17 @@ describe("diffModels furnishings", () => {
 
 describe("diffModels coverage", () => {
   it("reports a change to every kind of element idNodes walks", () => {
-    // Elmstead has every kind. A kind idNodes gains later fails here until the diff compares it.
-    const NOT_COMPARED = ["project", "site", "building", "stair flight", "stair landing", "roof plane"];
-    const b = model(elmstead);
+    // The fixture has every kind. A kind idNodes gains later fails here until the diff compares it.
+    const NOT_COMPARED = ["project", "site", "building", "stair flight", "stair landing", "stair winder", "roof plane"];
+    const b = model(everyKind);
     const kinds = [...new Set(idNodes(b).map((n) => n.kind))].filter((k) => !NOT_COMPARED.includes(k));
     expect(kinds.sort()).toEqual([
+      "beam",
       "door",
       "door component",
       "dormer",
       "downpipe",
+      "furnishing",
       "gutter",
       "railing",
       "recess",
@@ -337,13 +339,12 @@ describe("diffModels coverage", () => {
   });
 
   it("reports a revision changing one element of every storey kind", () => {
-    const b = model(elmstead);
-    const nodes = idNodes(b);
-    const kinds = ["wall", "door", "window", "recess", "slab", "room", "stair", "railing", "roof"] as const;
-    const elements = kinds.map((kind) => {
-      const node = nodes.find((n) => n.kind === kind)!;
-      return { ...node.element, name: `changed ${kind}` };
-    });
+    const b = model(everyKind);
+    // One element of each kind that lives in a storey collection, the first of each in model order.
+    const nodes = idNodes(b).filter((n) => "place" in n && "storey" in n.place);
+    const seen = new Set<string>();
+    const firsts = nodes.filter((n) => !seen.has(n.kind) && seen.add(n.kind));
+    const elements = firsts.map((node) => ({ ...node.element, name: `changed ${node.kind}` }));
     const d = diffModels(b, model(revise(b, [replace(...elements)])));
     const changed = new Set(d.changed.map((e) => e.id));
     for (const element of elements) expect(changed.has(element.id), element.id).toBe(true);

@@ -1,10 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import cottage from "../models/examples/example-cottage/index.js";
-import elmstead from "../models/elmstead/index.js";
+import everyKind from "./fixtures/every-kind.js";
 import twoStorey from "./fixtures/two-storey/index.js";
-import structural from "./fixtures/structural.js";
-import winderStair from "./fixtures/winder-stair/index.js";
 import {
   COMPONENT_COLLECTIONS,
   COMPONENT_KINDS,
@@ -51,13 +49,7 @@ describe("idNodes places", () => {
   });
 
   it("gives every editable kind a place, and storeys, stair segments, roof planes and the project none", () => {
-    const nodes = [
-      ...idNodes(model(twoStorey)),
-      ...idNodes(model(winderStair)),
-      ...idNodes(model(elmstead)),
-      ...idNodes(model(cottage)),
-      ...idNodes(model(structural)),
-    ];
+    const nodes = idNodes(model(everyKind));
     const placed = new Set(nodes.filter((n) => "place" in n).map((n) => n.kind));
     const unplaced = new Set(nodes.filter((n) => !("place" in n)).map((n) => n.kind));
     expect([...placed].sort()).toEqual([
@@ -66,6 +58,7 @@ describe("idNodes places", () => {
       "door component",
       "dormer",
       "downpipe",
+      "furnishing",
       "gutter",
       "railing",
       "recess",
