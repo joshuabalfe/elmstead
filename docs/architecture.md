@@ -121,6 +121,12 @@ accessors so a module never holds a stale load-time value:
 - `diff-mode.ts` — the revision diff, its status map and the changes panel.
 - `style.ts` — plan-style shader patches, stair banding and the background and grid.
 
+A module adds its DOM listeners with `{ signal: ctx.signal }`, so `ViewerApi.dispose()` removes them
+all when React cleans up the effect that made the viewer (a Fast Refresh or a remount); the engine
+undoes its camera-controls and OBC subscriptions there too, then disposes the models and the
+components. The `window.__elmstead*` hooks that the snapshot driver and the browser tests read are
+declared once, in `src/shared/viewer-hooks.ts`.
+
 ### Dependencies between modules
 
 ```mermaid
