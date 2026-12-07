@@ -140,6 +140,10 @@ describe("Elmstead's floor structure", () => {
       // The return is flat: it holds the parapet's height until the roof's underside rises to meet it.
       const front = id === "wall-end-attic" ? gable.profile![1]! : gable.profile!.at(-2)!;
       expect(front.up, id).toBe(mm(700));
+      // Each return is as thick as the front wall (owner), flush with the gable's outer face.
+      const ret = wall(id === "wall-end-attic" ? "wall-return-end-attic" : "wall-return-party-attic");
+      expect(ret.thickness, id).toBe(wall("wall-front-attic").thickness);
+      expect(wallLength(ret), id).toBe(mm(id === "wall-end-attic" ? front.along : Math.round(L) - front.along));
       expect(Math.max(...gable.profile!.map((p) => p.up)), id).toBe(mm(3200)); // owner's ridge estimate
       expect(gable.profile!.at(-1)!.along, id).toBe(mm(Math.round(L)));
     }
@@ -709,7 +713,13 @@ describe("Elmstead's attic roof", () => {
   });
 
   it("stops every attic partition at the 2.4 m ceiling or the roof underside, whichever is lower", () => {
-    const outer = new Set(["wall-party-attic", "wall-end-attic", "wall-front-attic"]);
+    const outer = new Set([
+      "wall-party-attic",
+      "wall-end-attic",
+      "wall-front-attic",
+      "wall-return-party-attic",
+      "wall-return-end-attic",
+    ]);
     const dormers = attic.dormers ?? [];
     expect(dormers.map((d) => d.id)).toEqual(["dormer-front-attic", "dormer-rear-attic"]);
     // The wall into the front dormer stands at the ceiling under the dormer roof, as far as its back.

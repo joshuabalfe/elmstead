@@ -44,6 +44,8 @@ const frontReturn = [
   { x: mm((k * atticRidgeX) / step), up: mm((k * atticRidgeHeight) / step) },
 ];
 
+const returnLength = frontReturn[1]!.x;
+
 // Top edges in (along, up), running right down to the floor at the rear eaves. The gables span the
 // core. The return stands up through the roof slab.
 const partyProfile = [
@@ -76,10 +78,25 @@ export const front = wall("wall-front-attic", pt(mm(0), coreD), pt(mm(0), mm(0))
   justification: "left",
 });
 
+// The parapet's returns, as thick as the front wall (owner): at each end they run back along the
+// gable, flush with its outer face, as far as the flat top.
+export const returnEnd = wall("wall-return-end-attic", pt(mm(0), mm(0)), pt(returnLength, mm(0)), {
+  thickness: frontT,
+  height: parapetHeight,
+  justification: "left",
+});
+export const returnParty = wall("wall-return-party-attic", pt(returnLength, coreD), pt(mm(0), coreD), {
+  thickness: frontT,
+  height: parapetHeight,
+  justification: "left",
+});
+
 export const walls = [
   party,
   end,
   front,
+  returnEnd,
+  returnParty,
   kneeFrontRight,
   kneeFrontLeft,
   kneeRearRight,
