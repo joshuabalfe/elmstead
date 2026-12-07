@@ -99,7 +99,7 @@ describe("Elmstead's floor structure", () => {
     expect(extRight.profile!.at(-1)!.up).toBe(extRear.height); // the right wall's slope meets the rear wall flush too
     // The taper continues the attic gable's pitch, derived from the attic ridge rather than hardcoded.
     const attic = elmstead.storeys.find((s) => s.id === "storey-attic")!;
-    const ridge = attic.walls.find((w) => w.id === "wall-end-attic")!.profile![1]!;
+    const ridge = attic.walls.find((w) => w.id === "wall-end-attic")!.profile!.find((p) => p.up === 3200)!;
     const pitch = ridge.up / ridge.along;
     expect(level(extRear.height!)).toBe(Math.round(ceiling - pitch * (extRearX - coreW)));
   });
@@ -130,8 +130,13 @@ describe("Elmstead's floor structure", () => {
     for (const id of ["wall-party-attic", "wall-end-attic"]) {
       const gable = wall(id);
       const L = wallLength(gable);
-      expect(gable.profile![0]!.up, id).toBe(mm(0)); // gable runs to the floor at both eaves
-      expect(gable.profile!.at(-1)!.up, id).toBe(mm(0));
+      // The gable runs to the floor at the rear eaves; at the front it returns the parapet.
+      const [rearEnd, frontEnd] =
+        id === "wall-end-attic"
+          ? [gable.profile!.at(-1)!, gable.profile![0]!]
+          : [gable.profile![0]!, gable.profile!.at(-1)!];
+      expect(rearEnd.up, id).toBe(mm(0));
+      expect(frontEnd.up, id).toBe(mm(700));
       expect(Math.max(...gable.profile!.map((p) => p.up)), id).toBe(mm(3200)); // owner's ridge estimate
       expect(gable.profile!.at(-1)!.along, id).toBe(mm(Math.round(L)));
     }
@@ -690,6 +695,11 @@ describe("Elmstead's attic roof", () => {
       for (let along = 0; along <= wallLength(w); along += 500) {
         const at = wallPoint(w, along, 0);
         const plane = roof.planes.find((p) => (at.x <= 4512 ? p.id.endsWith("front") : p.id.endsWith("rear")))!;
+        // At the front, the parapet's return stands above the underside, up through the roof.
+        if (at.x < 1000) {
+          expect(wallTopAt(w, along), `${w.id} at ${along}`).toBeGreaterThanOrEqual(undersideAt(plane, at) - 1e-6);
+          continue;
+        }
         expect(undersideAt(plane, at), `${w.id} at ${along}`).toBeCloseTo(wallTopAt(w, along), 6);
       }
     }

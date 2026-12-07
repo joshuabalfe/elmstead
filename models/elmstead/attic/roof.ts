@@ -10,7 +10,7 @@
  * itself is out of scope. The thickness and the ridge position are provisional. The extension's roof
  * is a later pass.
  */
-import { add, mm, pt, roof, roofPlane } from "../../../src/backend/model/index.js";
+import { add, mm, pt, roof, roofPlane, sub } from "../../../src/backend/model/index.js";
 import {
   atticRidgeX,
   atticRoofPitch,
@@ -23,11 +23,14 @@ import {
 } from "../shared.js";
 
 const floor = mm(0);
+const verge = mm(25); // how far each plane stops short of a gable's outer face
 
 export const front = roofPlane(
   "roof-attic-front",
   // From the parapet's inner face to the ridge.
-  [pt(frontT, mm(0)), pt(atticRidgeX, mm(0)), pt(atticRidgeX, coreD), pt(frontT, coreD)],
+  // It stops a little short of each gable's outer face, so its end faces stand clear of the gables'
+  // parapet returns, which rise inside the slab (coplanar faces would z-fight).
+  [pt(frontT, verge), pt(atticRidgeX, verge), pt(atticRidgeX, sub(coreD, verge)), pt(frontT, sub(coreD, verge))],
   {
     // Along the front edge, so the slope rises to its left: inwards, towards the ridge. The outline
     // starts behind the parapet, a parapet's thickness uphill of this line.
@@ -45,12 +48,12 @@ const rearOut = add(coreW, gutterOverhang);
 export const rear = roofPlane(
   "roof-attic-rear",
   [
-    pt(atticRidgeX, mm(0)),
-    pt(rearOut, mm(0)),
+    pt(atticRidgeX, verge),
+    pt(rearOut, verge),
     pt(rearOut, extRightY),
     pt(coreW, extRightY),
-    pt(coreW, coreD),
-    pt(atticRidgeX, coreD),
+    pt(coreW, sub(coreD, verge)),
+    pt(atticRidgeX, sub(coreD, verge)),
   ],
   {
     eaves: { start: pt(coreW, mm(0)), end: pt(coreW, coreD) },
