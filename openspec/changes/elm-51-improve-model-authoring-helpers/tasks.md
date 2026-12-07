@@ -14,8 +14,8 @@ Every migration task is verified by building every model and revision into a scr
 
 ## 3. Revisions: lookups and update
 
-- [ ] 3.1 Add `storeyOf`, `wallOf`, `roomOf`, `slabOf`, `openingOf`, `doorOf`, `windowOf`, `furnishingOf` and the `update(id, fn)` edit, with tests in `tests/revise.test.ts` for each scenario of "Typed lookups in revisions", "Update edits fail loudly" and the Update scenario; verify `npm run test:unit`
-- [ ] 3.2 Add a test that a nested revision's update sees its parent's version of the element; verify it passes
+- [x] 3.1 Add `storeyOf`, `wallOf`, `roomOf`, `slabOf`, `openingOf`, `doorOf`, `windowOf`, `furnishingOf` and the `update(id, fn)` edit, with tests in `tests/revise-update.test.ts` for each scenario of "Typed lookups in revisions", "Update edits fail loudly" and the Update scenario; verify `npm run test:unit`
+- [x] 3.2 Add a test that a nested revision's update sees its parent's version of the element; verify it passes
 - [ ] 3.3 Migrate the revisions' `find(...)!` and `as Door`/`as Window` lookups to the typed lookups and `update`, and make `attic-stair.ts` read its parent through `update` instead of the base model's modules; verify the hashes match
 
 ## 4. Roof maths
