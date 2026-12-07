@@ -132,10 +132,11 @@ describe("the Roof notch", () => {
     ];
     await publish("test-roof-wide", wide);
     // On the Roof notch the top view frames the roof's 50 m overhang, so the house is drawn smaller.
-    const drawn = "view=top&style=plan&labels=0&roof=1";
+    // The ground mesh is left out: it reaches past the building's roof, so it would differ between the two models.
+    const drawn = "view=top&style=plan&labels=0&roof=1&ground=0";
     expect(samePixels(await viewOf("test-roof-wide", drawn), await viewOf(ROOFED, drawn))).toBe(false);
     // On the attic's notch the roof is hidden, and so is its overhang: the framing ignores it.
-    const hidden = "view=top&style=plan&labels=0&storeys=storey-attic";
+    const hidden = "view=top&style=plan&labels=0&storeys=storey-attic&ground=0";
     expect(samePixels(await viewOf("test-roof-wide", hidden), await viewOf(BARE, hidden))).toBe(true);
   }, 120_000);
 });

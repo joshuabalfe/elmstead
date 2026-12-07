@@ -448,6 +448,36 @@ describe("building schema", () => {
     expect(issues(flatZero).join()).toMatch(/rise above the floor/);
   });
 
+  it("allows a ground level, which may be negative, and an omitted one", () => {
+    const withLevel = (groundLevel: unknown) => {
+      const d = minimal() as any;
+      d.building.groundLevel = groundLevel;
+      return issues(d);
+    };
+    expect(issues(minimal())).toEqual([]);
+    expect(withLevel(-450)).toEqual([]);
+    expect(withLevel(0)).toEqual([]);
+    expect(withLevel(300)).toEqual([]);
+  });
+
+  it("rejects a fractional ground level", () => {
+    const d = minimal() as any;
+    d.building.groundLevel = -450.5;
+    expect(issues(d).join()).toMatch(/building\.groundLevel/);
+  });
+
+  it("rejects a building field the schema does not define", () => {
+    const d = minimal() as any;
+    d.building.terrain = "sloping";
+    expect(issues(d).join()).toMatch(/terrain/);
+  });
+
+  it("keeps the project's own shape: no ground level there", () => {
+    const d = minimal() as any;
+    d.project.groundLevel = 0;
+    expect(issues(d).join()).toMatch(/groundLevel/);
+  });
+
   it("committed JSON Schema is up to date (run npm run schema)", () => {
     expect(readFileSync("schema/building.schema.json", "utf8")).toBe(jsonSchemaText());
   });

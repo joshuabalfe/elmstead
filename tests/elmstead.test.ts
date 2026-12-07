@@ -672,22 +672,20 @@ describe("Elmstead's external works", () => {
     expect(checkModel(elmstead)).toEqual([]);
   });
 
-  it("renders the street plan with the ground fill and the front steps", () => {
+  it("renders the street plan with the front steps and no ground fill", () => {
     const street = elmstead.storeys.find((s) => s.id === "storey-street");
     if (!street) throw new Error("Elmstead needs the street storey");
     const plan = renderPlan(elmstead, street, { ids: false });
-    expect(plan).toContain(`fill="${C.ground}"`);
     expect(plan).toContain('class="stair-flight" data-id="stair-flight-front"');
-    expect(renderFloor(street).svg).toContain(`fill="${C.ground}"`);
+    expect(plan).not.toContain(`fill="${C.ground}"`);
+    expect(renderFloor(street).svg).not.toContain(`fill="${C.ground}"`);
   });
 
-  it("wraps the pavement round the front-right corner and along the end wall, clear of the footprint", () => {
+  it("is a storey of its own with no ground slab: the ground is the building's ground level", () => {
     const street = elmstead.storeys.find((s) => s.id === "storey-street")!;
-    const pavement = street.slabs!.find((s) => s.id === "slab-external-ground")!;
-    expect(contains(pavement.outline, { x: mm(-1200), y: mm(1200) })).toBe(true); // front apron
-    expect(contains(pavement.outline, { x: mm(-1200), y: mm(-1200) })).toBe(true); // round the corner
-    expect(contains(pavement.outline, { x: coreW - 1200, y: mm(-1200) })).toBe(true); // along the end wall
-    expect(contains(pavement.outline, { x: coreW - 1200, y: mm(1200) })).toBe(false); // not under the house
+    expect(street.slabs).toEqual([]);
+    expect(street.railings!.length).toBeGreaterThan(0);
+    expect(elmstead.building.groundLevel).toBe(street.elevation);
   });
 });
 

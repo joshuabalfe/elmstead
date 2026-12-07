@@ -568,11 +568,25 @@ export const SiteSchema = z
   })
   .meta({ id: "Site" });
 
+/**
+ * The building. `groundLevel` is where the ground is against it, on the datum of storey `elevation`
+ * and so usually at or below the ground floor's 0. Omitted, it means 0: the ground floor is at
+ * ground. One level for the whole plot; it changes no geometry, only what is said about it
+ * (the IFC's ElevationOfTerrain and each storey's AboveGround, the plans and the viewer's ground mesh).
+ */
+export const BuildingSchema = z
+  .strictObject({
+    id: IdSchema,
+    name: z.string().min(1),
+    groundLevel: MmSchema.optional(),
+  })
+  .meta({ id: "Building" });
+
 export const BuildingModelSchema = z.strictObject({
   schemaVersion: z.literal(SCHEMA_VERSION),
   project: NamedSchema,
   site: SiteSchema,
-  building: NamedSchema,
+  building: BuildingSchema,
   /** Door and window designs that openings refer to by componentId. */
   components: ComponentsSchema.optional(),
   storeys: z.array(StoreySchema).min(1),
@@ -614,4 +628,5 @@ export type DormerWindow = z.infer<typeof DormerWindowSchema>;
 export type Dormer = z.infer<typeof DormerSchema>;
 export type Storey = z.infer<typeof StoreySchema>;
 export type Site = z.infer<typeof SiteSchema>;
+export type Building = z.infer<typeof BuildingSchema>;
 export type BuildingModel = z.infer<typeof BuildingModelSchema>;

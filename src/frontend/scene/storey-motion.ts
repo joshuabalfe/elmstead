@@ -17,6 +17,7 @@ import {
   sweepUnits,
   targetUnits,
 } from "../lib/sweep.js";
+import { GROUND_ELEMENT_ID } from "../../shared/geometry/ground.js";
 import { furnishingIds, roofPartIds } from "../lib/storeys.js";
 import { FADE, type SceneContext } from "./context.js";
 import { LABEL_LIFT } from "./lifts.js";
@@ -28,6 +29,8 @@ export interface StoreyMotion {
   finish(): Promise<void>;
   /** Forget the storeys last fully shown, at the start of a load. */
   reset(): void;
+  /** Whether the IFC's ground element is in the model and shown now. */
+  groundDrawn(model: FragmentsModel): Promise<boolean>;
 }
 
 /** How long a floor change takes to ease to its new floor level, in milliseconds. */
@@ -108,6 +111,8 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
     byStorey: Map<string, number[]>;
     roofsByStorey: Map<string, number[]>;
     furnishings: Set<number>;
+    /** The IFC's ground element, which no storey owns and the **Ground** switch hides. */
+    ground: Set<number>;
   } | null = null;
 
   /** The storeys last fully shown; null until the first model's storeys have been applied. */
@@ -188,6 +193,7 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
         byStorey: new Map<string, number[]>(),
         roofsByStorey: new Map<string, number[]>(),
         furnishings: new Set<number>(),
+        ground: new Set<number>(),
       };
     // Fragments' spatial tree does not surface every storey, so map items by their Tag (elements) or
     // Name (spaces, whose Tag the writer leaves empty) instead of walking it.
@@ -205,6 +211,7 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
     itemCache = {
       modelId: model.modelId,
       ...assignItems(keyed, ctx.storeyIndex(json), roofParts, furnishingIds(json), roofItemIds),
+      ground: new Set(keyed.filter(([, key]) => key === GROUND_ELEMENT_ID).map(([localId]) => localId)),
     };
     return itemCache;
   }
@@ -418,6 +425,9 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
         const { furnishings } = await itemsOf(model);
         if (furnishings.size) await model.setVisible([...furnishings], false);
       }
+      // The ground belongs to no storey, so a floor change leaves it be; the switch decides.
+      const { ground } = await itemsOf(model);
+      if (ground.size) await model.setVisible([...ground], ctx.viewState().ground);
       for (const [id, groups] of ctx.storeyLayers()) for (const g of groups) g.visible = ctx.isShown(id);
       // Only the topmost shown storey keeps its annotations: a lower floor's plan lies under the
       // floor above it, and a wall raised to carry a roof can lift that plan clear of it.
@@ -441,6 +451,10 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
     finish,
     reset: () => {
       settledStoreys = null;
+    },
+    groundDrawn: async (model) => {
+      const { ground } = await itemsOf(model);
+      return ground.size > 0 && (await model.getVisible([...ground])).some(Boolean);
     },
   };
 }

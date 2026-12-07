@@ -1,3 +1,4 @@
+import { GROUND_STATUS_TEXT, groundLevel, groundStatus } from "../geometry/ground.js";
 import { faceOffsets, wallDirection, wallLength, wallPoint, wallSegmentFootprint } from "../geometry/wall.js";
 import { beamGeometry, beamSpec, type BeamGeometry } from "../geometry/beam.js";
 import { downpipeBottom, downpipeFootprint } from "../geometry/downpipe.js";
@@ -1044,6 +1045,15 @@ export function renderPlan(model: BuildingModel, storey: Storey, opts: PlanOptio
   const sub = `Elevation ${storey.elevation} mm · dimensions in mm · 1 px = ${num(1 / PX_PER_MM)} mm`;
   out.push(text(v(MARGIN.left, 28), title, { "font-size": 18, "font-weight": "bold", fill: C.ink }));
   out.push(text(v(MARGIN.left, 46), sub, { "font-size": 11, fill: C.dim }));
+  // Where the ground is, and whether this storey is above it: the same rule as the IFC's AboveGround.
+  const ground = groundLevel(model);
+  const status = groundStatus(storey, ground, new Map(model.storeys.map((s) => [s.id, s])));
+  out.push(
+    text(v(MARGIN.left, 60), `Ground level ${ground} mm · ${GROUND_STATUS_TEXT[status]}`, {
+      "font-size": 11,
+      fill: C.dim,
+    }),
+  );
   // Top right, clear of the overall dimension line below it whichever way the "N" falls.
   out.push(northArrow(v(view.width - 35, 40), northAngle - view.turn));
   out.push(scaleBar(v(MARGIN.left, view.height - 40)));
