@@ -124,9 +124,10 @@ accessors so a module never holds a stale load-time value:
 A module adds its DOM listeners with `{ signal: ctx.signal }`, so `ViewerApi.dispose()` removes them
 all when React cleans up the effect that made the viewer (a Fast Refresh or a remount); the engine
 undoes its camera-controls and OBC subscriptions there too, waits for queued work, loads and a floor
-sweep to stop, then disposes the models and the components. `ctx.store` drops writes once dispose
-starts, so a late task cannot change the store the next viewer shares. The `window.__elmstead*` hooks that the snapshot driver and the browser tests read are
-declared once, in `src/shared/viewer-hooks.ts`.
+sweep to stop, then disposes the models and the components. Once dispose starts, `ctx.store` drops
+writes and the engine stops writing the URL and the test counters, so a late task cannot change what
+the next viewer shares. The `window.__elmstead*` hooks that the snapshot driver and the browser
+tests read are declared once, in `src/shared/viewer-hooks.ts`.
 
 ### Dependencies between modules
 
