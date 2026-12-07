@@ -15,7 +15,18 @@
  * model has no fittings, so the pipe stands directly under the hole, about 200 mm off the boundary.
  */
 import { doorway, downpipe, gutter, mm, pt, sub, add, div } from "../../../src/backend/model/index.js";
-import { atticFloor, basementFloor, coreD, coreW, extRightY, frontT, gutterOverhang } from "../shared.js";
+import { roofAt } from "../extension.js";
+import {
+  atticFloor,
+  atticHalfLanding,
+  basementFloor,
+  coreD,
+  coreW,
+  extRearX,
+  extRightY,
+  frontT,
+  gutterOverhang,
+} from "../shared.js";
 import { front as parapet } from "./walls.js";
 
 const gutterWidth = mm(120);
@@ -81,7 +92,7 @@ export const frontDownpipe = downpipe(
  * `outletId`). The slope runs 150 mm past the rear wall, from the end wall to the extension (./roof.ts);
  * the gutter sits under that edge with its inner half beneath the slope, and falls the whole 5.8 m to
  * the internal corner against the extension's right wall, where a downpipe drops to the ground. The
- * extension's own roof eaves (../extension.ts) has no gutter yet.
+ * extension's own roof eaves (../extension.ts) has its own gutter, below.
  *
  * Provisional, like the front: a 115 mm channel and a 68 mm pipe (the usual domestic sizes), the
  * gutter's top 14 mm below the slope's underside at its edge (about 106 mm below the attic floor).
@@ -117,4 +128,44 @@ export const rearDownpipe = downpipe("downpipe-rear", pt(rearX, rearPipeY), {
   diameter: rearPipeDiameter,
   thickness: mm(2),
   name: "Rear downpipe",
+});
+
+/**
+ * The extension gutter: a small hung gutter along the extension roof's rear eaves (../extension.ts),
+ * under the slope's edge, 150 mm past the rear wall. It falls south along the 2.5 m eaves to the
+ * extension's south end, where a downpipe stands just round the corner, in line with the gutter and
+ * clear of the extension's right wall face, and drops to the basement floor. Its heights are relative to the attic half landing, the storey that carries the roof.
+ *
+ * Provisional: a 100 mm channel and a 50 mm pipe, its top 14 mm below the slope's underside at the edge.
+ */
+const extWidth = mm(100);
+const extDepth = mm(55);
+const extPipeDiameter = mm(50);
+const extX = add(add(extRearX, gutterOverhang), mm(20));
+const extEndBase = sub(roofAt(add(extRearX, gutterOverhang)), add(mm(14), extDepth));
+const extStartBase = add(extEndBase, mm(10)); // 10 mm of fall over the run, towards the south
+/** The pipe stands a bracket's depth (30 mm) off the right wall's face (y = extRightY), as the main rear pipe does. */
+const extPipeY = sub(extRightY, add(div(extPipeDiameter, 2), mm(30)));
+
+export const extensionGutter = gutter(
+  "gutter-extension-rear",
+  pt(extX, sub(coreD, mm(50))),
+  pt(extX, add(extPipeY, div(extPipeDiameter, 2))),
+  {
+    startBase: extStartBase,
+    endBase: extEndBase,
+    width: extWidth,
+    depth: extDepth,
+    thickness: mm(3),
+    name: "Extension gutter",
+  },
+);
+
+/** On the ground floor, in its heights; it runs down past the ground to the basement floor. */
+export const extensionDownpipe = downpipe("downpipe-extension-rear", pt(extX, extPipeY), {
+  top: add(atticHalfLanding.elevation, add(extEndBase, mm(3))),
+  bottom: basementFloor.elevation,
+  diameter: extPipeDiameter,
+  thickness: mm(2),
+  name: "Extension downpipe",
 });
