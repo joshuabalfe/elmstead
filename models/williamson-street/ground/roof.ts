@@ -14,11 +14,9 @@
  * ESTIMATES: the pitch (a shallow lean-to, as is usual for an outrigger) and the thickness. No gutter
  * overhang is modelled.
  */
-import { deg, mm, pt, roof, roofPlane } from "../../../src/backend/model/index.js";
+import { deg, mm, pt, riseOver, roof, roofPlane, slopeLength } from "../../../src/backend/model/index.js";
 import { landingWindow } from "../first/openings.js";
 import { ceilingH, firstElevation, groundElevation, kitchenOut, kitchenSouthOut, northIn } from "../shared.js";
-
-const rad = (d: number) => (d * Math.PI) / 180;
 
 /** ESTIMATE: a shallow lean-to. */
 export const kitchenPitch = deg(15);
@@ -28,11 +26,14 @@ export const kitchenEavesHeight = ceilingH;
 
 /** The slope's underside above the ground floor at plan y, rounded down so a wall under it stays clear. */
 export const kitchenUndersideAt = (y: number) =>
-  mm(Math.floor(kitchenEavesHeight + (y - kitchenSouthOut) * Math.tan(rad(kitchenPitch))));
+  mm(Math.floor(kitchenEavesHeight + riseOver(y - kitchenSouthOut, kitchenPitch)));
 
-/** The slope's top surface above the ground floor at plan y, rounded down. */
+/**
+ * The slope's top surface above the ground floor at plan y, rounded down: the roof's thickness,
+ * square to the slope, stands its slope length above the underside.
+ */
 export const kitchenTopAt = (y: number) =>
-  mm(Math.floor(kitchenUndersideAt(y) + kitchenRoofT / Math.cos(rad(kitchenPitch))));
+  mm(Math.floor(kitchenUndersideAt(y) + slopeLength(kitchenRoofT, kitchenPitch)));
 
 /**
  * Its eaves run plan east along the south wall's outer face, so it rises to plan north. It stops at

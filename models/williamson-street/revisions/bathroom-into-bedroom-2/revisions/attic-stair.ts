@@ -55,6 +55,8 @@ import {
   replace,
   revise,
   roofWindow,
+  runFor,
+  slopeLength,
   stair,
   stairFlight,
   stairWinder,
@@ -164,8 +166,7 @@ const wellRailing = railing("railing-first-stairwell", pt(winderEastX, stairSout
   height: guard,
 });
 /** In the attic, along the opening's side, from where the rear slope is high enough to stand a railing under. */
-const tanRear = Math.tan((rearPitch * Math.PI) / 180);
-const atticRailingFrom = mm(Math.ceil(atticFloorRearX + (guard + 100) / tanRear));
+const atticRailingFrom = mm(Math.ceil(atticFloorRearX + runFor(guard + 100, rearPitch)));
 const atticRailing = railing("railing-attic-stair", pt(atticRailingFrom, stairSouthY), pt(stairTopX, stairSouthY), {
   height: guard,
 });
@@ -198,7 +199,7 @@ const landing = update("room-landing", (r: Room) => ({
 
 // ── The roof window, moved north off the cupboards to light the landing ──────────────────────
 const windowSize = { width: mm(550), height: mm(780) };
-const onSlope = (x: number) => x / Math.cos((rearPitch * Math.PI) / 180);
+const onSlope = (x: number) => slopeLength(x, rearPitch);
 const landingWindowY = mid(cupboardsN, stairSouthY);
 const landingRoofWindow = roofWindow(
   "roof-window-bathroom",

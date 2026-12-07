@@ -26,6 +26,7 @@ import {
   m,
   mid,
   mm,
+  pitchFrom,
   pt,
   rectRoom,
   rectWalls,
@@ -52,7 +53,7 @@ const atticFloorStructure = mm(300);
 const atticElevation = add(wallH, atticFloorStructure);
 const atticRidgeHeight = mm(2500);
 const atticRidgeY = mid(mm(0), houseDepth);
-const atticPitch = deg((Math.atan(atticRidgeHeight / atticRidgeY) * 180) / Math.PI);
+const atticPitch = pitchFrom(atticRidgeHeight, atticRidgeY);
 const roofT = mm(200);
 
 const hallWestX = m(3.8); // centreline of the hall's west wall

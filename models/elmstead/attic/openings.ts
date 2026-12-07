@@ -3,7 +3,7 @@
  * room, then two roof windows. Door sizes are the first floor's internal doors. The plan's radiators
  * are not modelled.
  */
-import { door, m, mm, roofWindow, sub, type Opening } from "../../../src/backend/model/index.js";
+import { door, m, mm, roofWindow, slopeLength, sub, type Opening } from "../../../src/backend/model/index.js";
 import { wallLength } from "../../../src/shared/geometry/wall.js";
 import { internalDoor, roofWindow as roofWindowType } from "../components/index.js";
 import { atticFrontEaves, atticRoofPitch, coreD, coreW } from "../shared.js";
@@ -37,7 +37,6 @@ const landingRightJamb = mm(Math.floor((wallLength(landingRight) - internal.widt
 // is placed on its plane's slope: `alongEaves` from the eaves line's start and `upSlope` from the
 // eaves line, both measured on the slope. Plan x relates to the slope by the plane's pitch.
 const velux = { width: mm(780), height: mm(980) };
-const onSlope = (plan: number, pitch: number) => plan / Math.cos((pitch * Math.PI) / 180);
 
 // The shower room runs from the front knee wall to the landing's front wall, wholly under the front
 // slope. Its window is centred across the room and front to back (owner: fairly central, about eye
@@ -50,7 +49,7 @@ export const showerRoofWindow = roofWindow(
   {
     // The front plane's eaves run from the party wall (y = coreD) towards the end wall.
     alongEaves: mm(Math.round(coreD - showerCentreY - velux.width / 2)),
-    upSlope: mm(Math.round(onSlope(showerCentreX - atticFrontEaves.x, atticRoofPitch.front) - velux.height / 2)),
+    upSlope: mm(Math.round(slopeLength(showerCentreX - atticFrontEaves.x, atticRoofPitch.front) - velux.height / 2)),
   },
   roofWindowType,
   velux,
@@ -67,7 +66,7 @@ export const stairRoofWindow = roofWindow(
   {
     // The rear plane's eaves run along x = coreW from the end wall (y = 0).
     alongEaves: mm(Math.round(wellCentreY - velux.width / 2)),
-    upSlope: mm(Math.round(onSlope(coreW - wellCentreX, atticRoofPitch.rear) - velux.height / 2)),
+    upSlope: mm(Math.round(slopeLength(coreW - wellCentreX, atticRoofPitch.rear) - velux.height / 2)),
   },
   roofWindowType,
   velux,

@@ -19,14 +19,13 @@
  */
 import {
   add,
-  deg,
   m,
   mm,
+  pitchFrom,
   pt,
   scale,
   sub,
   wall,
-  type Deg,
   type Mm,
   type Point,
   type Wall,
@@ -185,10 +184,9 @@ export const atticSlopes = {
  * The roof's two pitches, derived so each plane's underside runs exactly along the gable top edges:
  * from its eaves up to the ridge.
  */
-const pitchOf = (rise: Mm, run: Mm): Deg => deg((Math.atan(rise / run) * 180) / Math.PI);
 export const atticRoofPitch = {
-  front: pitchOf(atticSlopes.front.rise, atticSlopes.front.run),
-  rear: pitchOf(atticSlopes.rear.rise, atticSlopes.rear.run),
+  front: pitchFrom(atticSlopes.front.rise, atticSlopes.front.run),
+  rear: pitchFrom(atticSlopes.rear.rise, atticSlopes.rear.run),
 };
 /** Provisional roof build-up, square to the slope: rafters, sarking and slate. Awaits the owner's measurement. */
 export const atticRoofThickness = mm(200);

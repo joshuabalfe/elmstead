@@ -20,8 +20,8 @@ Every migration task is verified by building every model and revision into a scr
 
 ## 4. Roof maths
 
-- [ ] 4.1 Add `src/backend/model/roof.ts` (`pitchFrom`, `slopeLength`, `riseOver`, `runFor`, floored `undersideAt`/`topAt`), exported from the model API, with tests in `tests/roof.test.ts`; verify `npm run test:unit`
-- [ ] 4.2 Migrate the hand-written pitch, slope-length and tangent sites in `models/`; verify the hashes match, and keep any site that would change as it was, noting it in the PR
+- [x] 4.1 Add `src/backend/model/roof.ts` (`pitchFrom`, `slopeLength`, `riseOver`, `runFor`, floored `undersideAt`/`topAt`), exported from the model API, with tests in `tests/roof-maths.test.ts`; verify `npm run test:unit`
+- [x] 4.2 Migrate the hand-written pitch, slope-length and tangent sites in `models/`; verify the hashes match, and keep any site that would change as it was, noting it in the PR
 
 ## 5. Stair and slab helpers
 
