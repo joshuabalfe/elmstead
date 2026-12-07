@@ -3,19 +3,13 @@
 ### Requirement: A changed-files run selects groups from the diff
 
 `npm run test:changed` SHALL take the files changed since the branch left `main`, whether committed,
-uncommitted or untracked, and run the `unit` project plus only the heavy groups those files can affect.
-It SHALL use the groups of the config, so a group added there is selectable with no second list of
-group names beyond the path rules.
+uncommitted or untracked, and run the `unit` project plus only the heavy groups those files can affect,
+in one vitest run. Git-ignored files are not counted. The groups SHALL be those of the config.
 
 #### Scenario: Viewer-only change
 
 - **WHEN** the only changed file is under `src/frontend/`
-- **THEN** the run covers `unit` and every `browser-*` group, and not `subprocess-cli` or `ifc-validation`
-
-#### Scenario: Documentation-only change
-
-- **WHEN** every changed file is under `docs/`, `openspec/` or `.agents/`, or is a Markdown file
-- **THEN** the run covers `unit` alone
+- **THEN** the run covers `unit`, every `browser-*` group and `ifc-validation`, and not `subprocess-cli`
 
 #### Scenario: Changed test file
 
@@ -24,16 +18,42 @@ group names beyond the path rules.
 
 #### Scenario: No change
 
-- **WHEN** the branch has no changed files
+- **WHEN** git succeeds and lists no changed file
 - **THEN** the run covers `unit` alone
+
+#### Scenario: Empty diff on an old base
+
+- **WHEN** the base is an ancestor of or equal to `HEAD` and no file changed
+- **THEN** the summary says the diff is empty and names the base commit
+
+### Requirement: Documentation changes select no group by themselves
+
+Files under `docs/`, `openspec/` and `.agents/`, and Markdown files in the repository root, SHALL be the
+no-effect list. A no-effect file SHALL select no group by itself, but a heavy test that names it by path
+SHALL still select that test's group. A Markdown file elsewhere SHALL not be on the list.
+
+#### Scenario: Documentation-only change
+
+- **WHEN** every changed file is on the no-effect list and no heavy test names any of them
+- **THEN** the run covers `unit` alone
+
+#### Scenario: Documentation read by a heavy test
+
+- **WHEN** a changed no-effect file is named by path in a heavy group's test
+- **THEN** that group is selected
+
+#### Scenario: Markdown elsewhere
+
+- **WHEN** a changed Markdown file is under `src/`
+- **THEN** it is not on the no-effect list
 
 ### Requirement: Dependencies the import graph cannot see are selected
 
-A heavy group SHALL be selected when a changed file reaches it by any of three routes: a test of the
-group imports it, directly or through a support file; a test of the group names its path, or the path of
-its directory, as a string; or a path rule maps it to the group. The rules SHALL cover what the first
-two cannot, namely the viewer served to the browser tests, the CLI run in a subprocess, and the
-validator run by the IFC tests.
+A heavy group SHALL be selected when a changed file reaches it by an import of one of its tests, directly
+or through a support file; by a test or support file that names the file's path, or the path of its
+immediate parent directory, as a string literal other than an import specifier; or by a path rule. The
+rules SHALL cover the viewer served to the browser tests, the CLI run in a subprocess, the validator
+run by the IFC tests, and every directory a test reads without naming it.
 
 #### Scenario: Imported file
 
@@ -42,8 +62,13 @@ validator run by the IFC tests.
 
 #### Scenario: File read by path
 
-- **WHEN** a changed file is under a model directory that a test names by path
-- **THEN** the groups holding those tests are selected
+- **WHEN** a changed file is in a directory that a test names as a string literal
+- **THEN** the group holding that test is selected
+
+#### Scenario: Import specifier is not a path read
+
+- **WHEN** a changed file is only named in a test's `import` specifier and no import chain reaches the test's group
+- **THEN** the string-reference route does not select that group
 
 #### Scenario: Subprocess dependency
 
@@ -52,19 +77,40 @@ validator run by the IFC tests.
 
 ### Requirement: An unclassified change runs everything
 
-A changed file that no route classifies and that is not on the no-effect list SHALL select every group,
-as SHALL a base that cannot be resolved. The command SHALL never select fewer groups because it could
-not decide.
+A changed file that no rule, import or string reference classifies and that is not on the no-effect list
+SHALL select every group, as SHALL a deleted or renamed-away path with no rule or reference hit, a path
+outside the repository, a base that is not a commit, and any git failure or unparseable git output. The
+command SHALL never select fewer groups because it could not decide, and SHALL say why it selected all.
 
 #### Scenario: Unknown path
 
 - **WHEN** a changed file matches no rule, no import and no string reference
 - **THEN** the run covers `unit` and every heavy group
 
+#### Scenario: Deleted file
+
+- **WHEN** a file that a test imported is deleted and no rule matches its path
+- **THEN** the run covers `unit` and every heavy group
+
+#### Scenario: Rename
+
+- **WHEN** a model directory is renamed
+- **THEN** both the old and the new path are classified
+
 #### Scenario: Base unavailable
 
 - **WHEN** the base ref cannot be resolved, for example in a shallow clone
 - **THEN** the run covers `unit` and every heavy group, and says why
+
+#### Scenario: Hostile base
+
+- **WHEN** `--base` is `--output=/tmp/x` or `a;b`
+- **THEN** the run covers `unit` and every heavy group, and no file is written and no command run
+
+#### Scenario: Git failure
+
+- **WHEN** git exits non-zero or prints output that cannot be parsed
+- **THEN** the run covers `unit` and every heavy group, and says why, and does not treat it as no change
 
 #### Scenario: Configuration change
 
@@ -73,18 +119,35 @@ not decide.
 
 ### Requirement: The selection can be inspected without running
 
-`npm run test:changed -- --dry-run` SHALL print the changed files, the groups selected and the route
-that selected each, and SHALL run no test. A real run SHALL print the same summary before it starts.
+`npm run test:changed -- --dry-run` SHALL print the base commit, the changed files, the groups selected
+and the route that selected each, and SHALL run no test. A real run SHALL print the same summary before
+it starts.
 
 #### Scenario: Dry run
 
 - **WHEN** `npm run test:changed -- --dry-run` runs with a changed file under `src/frontend/`
-- **THEN** it names the `browser-*` groups with the rule that chose them and runs no test
+- **THEN** it names the groups with the rule that chose each and starts no test process
+
+### Requirement: The command reports the test result
+
+`npm run test:changed` SHALL exit with vitest's exit status. It SHALL exit non-zero with a message when
+vitest cannot be started or a selected project does not exist.
+
+#### Scenario: A test fails
+
+- **WHEN** a selected test fails
+- **THEN** the command exits non-zero
+
+#### Scenario: Unknown project
+
+- **WHEN** a selected group is not a project of the config
+- **THEN** the command exits non-zero with a message naming it
 
 ### Requirement: The path rules are checked against the config
 
-A consistency test SHALL fail when a path rule names a group the config does not define, or matches no
-file in the repository.
+A consistency test SHALL fail when a path rule names a group the config does not define, matches no
+tracked file, or when a heavy group is selected by no rule. A `browser-*` wildcard counts for the groups
+whose names begin `browser-`.
 
 #### Scenario: Rule names a missing group
 
@@ -93,5 +156,15 @@ file in the repository.
 
 #### Scenario: Rule matches nothing
 
-- **WHEN** a path rule's pattern matches no file in the repository
+- **WHEN** a path rule's pattern matches no tracked file
+- **THEN** the consistency test fails
+
+#### Scenario: Group no rule reaches
+
+- **WHEN** a heavy group is added to the config and no rule names it or its prefix
+- **THEN** the consistency test fails
+
+#### Scenario: No-effect list drift
+
+- **WHEN** the no-effect list matches a path that the CI `scope` job's pattern does not treat as documentation
 - **THEN** the consistency test fails

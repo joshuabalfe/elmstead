@@ -31,8 +31,10 @@ A bare `--changed` run would skip the tests that matter and report green.
   each, and runs nothing, so the selection can be checked before it is trusted.
 - The unit project always runs in full: it takes about five seconds, so narrowing it saves nothing and
   would add the import graph's blind spots to the cheap tests.
-- Add a consistency test that every group the rules name exists in the config, and that every rule
-  matches at least one file, so the table cannot rot quietly.
+- Add a consistency test that every group the rules name exists in the config, that every rule matches
+  a tracked file, and that every heavy group is reached by some rule, so the table cannot rot quietly.
+- Deleted and renamed files, git failures and an unsafe `--base` all select everything; they never read
+  as "no change".
 
 CI is **not** changed: the matrix still runs every group on `main` and on every pull request that
 touches code. Once the local selection has been battle-tested, the same table can scope the CI matrix.
@@ -45,15 +47,24 @@ None.
 
 ### Modified Capabilities
 
-- `test-grouping`: adds a requirement that a changed-files run selects groups from the diff, always
-  runs the unit project, and falls back to every group when it cannot classify a change.
+- `test-grouping`: adds requirements that a changed-files run selects groups from the diff and always
+  runs the unit project; selects dependencies the import graph cannot see; falls back to every group
+  when it cannot classify a change; can be inspected with `--dry-run`; reports vitest's result; and has
+  its path rules checked against the config. No existing requirement changes. The CI `scope` job that
+  this mirrors has no spec and is not described by this change.
 
 ## Impact
 
 - New: `scripts/test-changed.ts` (the command) and `scripts/test-scope.ts` (the rules and the pure
   selection function), `tests/test-scope.test.ts`.
-- Changed: `package.json` (`test:changed` script), `docs/development.md` (commands and a short section
-  on how the selection works and when to run the full suite).
-- `vitest.config.ts` and `.github/workflows/ci.yml` are unchanged. No schema, model, IFC or viewer
+- New: `scripts/test-routes.ts` (the import-graph resolver and the string-reference scanner) and
+  `tests/test-changed.test.ts`.
+- Changed: `package.json` (`test:changed` script), `docs/development.md` (commands, the tests table and a
+  short section on how the selection works and when to run the full suite), the `AGENTS.md` Commands
+  block (one line; `npm test` stays the pre-commit gate), and `vitest.config.ts` (a type-only change so
+  group names are typed).
+- `.github/workflows/ci.yml` is unchanged. No schema, model, IFC or viewer
   output changes, so no pictures are needed in the pull request.
-- No new dependencies: the import graph comes from the pinned vitest.
+- No new dependencies: the import graph comes from the pinned vitest's Node API.
+- Rollback: delete the three scripts, the two tests, the `package.json` entry and the doc lines, and
+  revert the type-only change; nothing else depends on them.
