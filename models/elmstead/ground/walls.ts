@@ -9,6 +9,8 @@ import { add, face, faceCrossing, mm, pt, sub, wall } from "../../../src/backend
 import {
   coreD,
   coreW,
+  endT,
+  frontT,
   rearT,
   externalRuns,
   externalWall,
@@ -21,7 +23,13 @@ import {
 // Walls stop at the clear ceiling. The first-floor slab sits on them, and its exposed edges are
 // the floor structure between storeys, including the band at the facade.
 export const wallH = groundFloor.ceilingHeight;
-const breastT = mm(350); // chimney breasts and thickened masonry walls, per the owner
+const breastT = mm(350); // chimney breasts and thickened masonry walls, per the owner, on the end wall's 250 mm
+// The gable (end) wall is as thick as the front wall at this floor (owner). Its upper floors stay 250 mm.
+export const groundEndT = frontT;
+// The alcoves beside the chimney breast are pockets cut back into the wall to where its face was when
+// it was modelled 250 mm thick: the breast's front face stays at the same 600 mm from the outside.
+export const alcoveDepth = sub(groundEndT, endT);
+const breastProjection = sub(add(endT, breastT), groundEndT); // what the breast stands proud of the end wall now
 const bathLeftT = mm(225); // bathroom left wall, 9-inch brick per the owner
 
 // ── Internal layout (plan faces) ─────────────────────────────────────────────
@@ -49,10 +57,11 @@ export const partyExt = wall("wall-party-extension", externalRuns.party.start, p
   height: extH,
   justification: externalRuns.party.justification,
 });
-export const end = externalWall("wall-end", externalRuns.end, wallH);
+export const end = externalWall("wall-end", { ...externalRuns.end, thickness: groundEndT }, wallH);
 export const endIn = face(end, "north");
 export const partyIn = face(party, "south");
-export const front = externalWall("wall-front", externalRuns.front, wallH);
+// The front wall stops at the end wall's inner face, whatever its thickness.
+export const front = externalWall("wall-front", { ...externalRuns.front, end: pt(mm(0), endIn) }, wallH);
 export const frontIn = face(front, "east");
 
 const alcove = mm(700); // each side of the living room's chimney breast (owner)
@@ -65,7 +74,7 @@ export const bathLeft = wall("wall-bathroom-left", pt(sub(coreW, rearT), bathLef
   justification: "right",
 });
 // The rear wall stops at the bathroom left wall's face, short of the canonical run's end.
-export const rear = wall("wall-rear", externalRuns.rear.start, pt(coreW, face(bathLeft, "north")), {
+export const rear = wall("wall-rear", pt(coreW, endIn), pt(coreW, face(bathLeft, "north")), {
   thickness: rearT,
   height: wallH,
   justification: "left",
@@ -77,7 +86,7 @@ export const extRight = externalWall("wall-extension-right", externalRuns.extRig
 
 // Chimney breast in the living room and the thickened wall along the bedroom, both against the end wall.
 export const breastLiving = wall("wall-breast-living", pt(livingBreast.front, endIn), pt(livingBreast.rear, endIn), {
-  thickness: breastT,
+  thickness: breastProjection,
   height: wallH,
   justification: "left",
 });
@@ -96,7 +105,7 @@ export const hallLiving = wall("wall-hall-living", pt(frontIn, hallWallY), pt(pa
   justification: "left",
 });
 export const breastBedroom = wall("wall-breast-bedroom", pt(partitionRear, endIn), pt(rearIn, endIn), {
-  thickness: breastT,
+  thickness: breastProjection,
   height: wallH,
   justification: "left",
 });

@@ -311,6 +311,7 @@ describe("diffModels coverage", () => {
       "door component",
       "dormer",
       "railing",
+      "recess",
       "roof",
       "room",
       "slab",
@@ -334,7 +335,7 @@ describe("diffModels coverage", () => {
   it("reports a revision changing one element of every storey kind", () => {
     const b = model(elmstead);
     const nodes = idNodes(b);
-    const kinds = ["wall", "door", "window", "slab", "room", "stair", "railing", "roof"] as const;
+    const kinds = ["wall", "door", "window", "recess", "slab", "room", "stair", "railing", "roof"] as const;
     const elements = kinds.map((kind) => {
       const node = nodes.find((n) => n.kind === kind)!;
       return { ...node.element, name: `changed ${kind}` };
