@@ -112,7 +112,7 @@ describe("furnishing presentation", () => {
       furnishing("chair-first", "chair", pt(mm(2000), mm(2000))),
     ];
     await publish("test-furniture-switch", furnishedTwo);
-    await viewOf("test-furniture-switch", "view=top&labels=0&style=ifc&storeys=storey-ground");
+    await viewOf("test-furniture-switch", "view=top&labels=0&style=ifc&storeys=storey-ground&ground=0");
     expect(await page.isChecked("#furniture")).toBe(true);
     expect(near(await canvasPixels(), furniture, 40)).toBeGreaterThan(500);
     const before = await page.evaluate(() => window.__elmsteadViewChanges ?? 0);
@@ -136,7 +136,7 @@ describe("furnishing presentation", () => {
     outlying.storeys[0]!.furnishings = [furnishing("sofa-out", "sofa", pt(m(20), m(20)))];
     await publish("test-furnished-out", outlying);
     await publish("test-furnished-out-none", strip(outlying));
-    const q = "view=top&labels=0&snapshot=1&style=ifc";
+    const q = "view=top&labels=0&snapshot=1&style=ifc&ground=0";
     const withSofa = await viewOf("test-furnished-out", q);
     const without = await viewOf("test-furnished-out-none", q);
     expect(near(without, furniture, 40)).toBeLessThan(50);
@@ -181,12 +181,12 @@ describe("ground presentation", () => {
     await publish("test-ground-concrete", plain);
 
     // The plan-style floor fill is unlit, so the ground colour is exact.
-    const plan = await viewOf("test-ground-presentation", "view=top&labels=0&style=plan");
+    const plan = await viewOf("test-ground-presentation", "view=top&labels=0&style=plan&ground=0");
     expect(near(plan, [102, 102, 102], 6)).toBeGreaterThan(1000);
 
     // In IFC style the slab top is lit, so compare the ground model against a concrete copy.
-    const withGround = await viewOf("test-ground-presentation", "view=top&labels=0&style=ifc");
-    const concrete = await viewOf("test-ground-concrete", "view=top&labels=0&style=ifc");
+    const withGround = await viewOf("test-ground-presentation", "view=top&labels=0&style=ifc&ground=0");
+    const concrete = await viewOf("test-ground-concrete", "view=top&labels=0&style=ifc&ground=0");
     expect(near(withGround, ground, 30)).toBeGreaterThan(near(concrete, ground, 30) + 1000);
   }, 120_000);
 });

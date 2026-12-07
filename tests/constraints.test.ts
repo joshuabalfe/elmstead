@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { recessedCottage } from "./support/recess.js";
 import { dormerCottage, roofWindowCottage } from "./support/roof.js";
 import cottage from "../models/examples/example-cottage/index.js";
 import elmstead from "../models/elmstead/index.js";
@@ -421,6 +422,10 @@ describe("corner, wall end and opening points", () => {
     const withDormer = indexModel(dormerCottage());
     expect(error(() => resolvePoint(withDormer, jamb("dormer-gable", "start"), ground))).toBe(
       "dormer-gable is a dormer, and dormers are not constraint points yet",
+    );
+    const withRecess = indexModel(recessedCottage());
+    expect(error(() => resolvePoint(withRecess, jamb("recess-alcove", "start"), ground))).toBe(
+      "recess-alcove is a recess, and recesses are not constraint points yet",
     );
     const withStairs = indexModel(BuildingModelSchema.parse(JSON.parse(JSON.stringify(elmstead))));
     expect(error(() => resolvePoint(withStairs, wallEnd("stair-flight-front", "start"), ground))).toBe(

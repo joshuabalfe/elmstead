@@ -52,7 +52,17 @@ export const footprint = [
 export const frontT = mm(450); //  front wall, stone
 export const partyT = mm(350); // stone, continues across the extension
 export const rearT = mm(350); //  stone
-export const endT = mm(250); // stone
+export const endT = frontT; // the gable (end) wall is as thick as the front wall, stone (owner)
+
+// The chimney breasts stand on the end wall's inside, and the alcoves either side of a breast are cut back
+// into it. Two faces on that inside are fixed by the owner's room sizes, which are measured from them, so they
+// stay where they are however thick the wall is: a breast's front face is 600 mm in from the outside (the living
+// room is 5.8 m deep from it, the dining room 4.55 m), and an alcove's back is 250 mm in.
+export const breastFaceY = mm(600);
+export const alcoveBackY = mm(250);
+/** How far a breast stands out from the end wall's inside face, and how deep an alcove is cut into it. */
+export const breastProjection = sub(breastFaceY, endT);
+export const alcoveDepth = sub(endT, alcoveBackY);
 export const brickT = mm(175); // extension walls
 export const partT = mm(175); //  internal partitions
 export const studT = mm(100); //  light partitions

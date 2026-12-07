@@ -49,24 +49,14 @@ function compared(model: BuildingModel): Map<string, IdNode> {
   return nodes;
 }
 
+type Compared = ReturnType<typeof compared>;
+
 /**
- * The diff of `revision` against `base`. An element is changed when its JSON differs or it moved to
- * another storey. An opening is also changed when its component is changed or added, or its host
- * wall is changed: either moves or reshapes it without touching its own JSON (an opening is placed by
- * `offsetAlongWall` from its wall's start).
+ * An opening, roof window or dormer is changed when its host or its component is, though its own JSON is
+ * identical: either moves or reshapes it. Planes are compared within their roof, so a roof window's host
+ * change is its roof's.
  */
-export function diffModels(base: BuildingModel, revision: BuildingModel): ModelDiff {
-  const before = compared(base);
-  const after = compared(revision);
-  const changedIds = new Set<string>();
-  for (const [id, n] of after) {
-    const was = before.get(id);
-    if (!was) continue;
-    const moved = "storey" in n && "storey" in was && n.kind !== "storey" && n.storey !== was.storey;
-    if (moved || signature(n) !== signature(was)) changedIds.add(id);
-  }
-  const addedIds = new Set([...after.keys()].filter((id) => !before.has(id)));
-  // Planes are compared within their roof, so a roof window's host change is its roof's.
+function propagateToOpenings(after: Compared, addedIds: ReadonlySet<string>, changedIds: Set<string>): void {
   const roofOfPlane = new Map<string, string>();
   for (const n of after.values())
     if (n.kind === "roof") for (const p of n.element.planes) roofOfPlane.set(p.id, n.element.id);
@@ -86,6 +76,54 @@ export function diffModels(base: BuildingModel, revision: BuildingModel): ModelD
     )
       changedIds.add(id);
   }
+}
+
+/**
+ * A recess is placed along its host wall as an opening is, so it is changed when the wall is. And it is
+ * part of the wall's body, which is all the viewer can paint (an unfilled opening has no mesh), so adding,
+ * removing, moving or reshaping one changes the wall too. The two directions are one-way and in this order:
+ * run it after `propagateToOpenings`, whose windows and doors a recess does not move.
+ */
+function propagateRecesses(
+  before: Compared,
+  after: Compared,
+  addedIds: ReadonlySet<string>,
+  changedIds: Set<string>,
+): void {
+  for (const [id, n] of after)
+    if (n.kind === "recess" && !addedIds.has(id) && changedIds.has(n.element.wallId)) changedIds.add(id);
+  const markWallChanged = (wallId: string) => {
+    if (after.has(wallId) && !addedIds.has(wallId)) changedIds.add(wallId);
+  };
+  for (const [id, n] of after) {
+    if (n.kind !== "recess" || !(addedIds.has(id) || changedIds.has(id))) continue;
+    markWallChanged(n.element.wallId);
+    const was = before.get(id);
+    if (was?.kind === "recess") markWallChanged(was.element.wallId);
+  }
+  for (const [id, n] of before) if (n.kind === "recess" && !after.has(id)) markWallChanged(n.element.wallId);
+}
+
+/**
+ * The diff of `revision` against `base`. An element is changed when its JSON differs or it moved to
+ * another storey. An opening is also changed when its component is changed or added, or its host
+ * wall is changed: either moves or reshapes it without touching its own JSON (an opening is placed by
+ * `offsetAlongWall` from its wall's start). A recess follows its wall the same way, and its wall is
+ * also changed when a recess on it is added, removed or changed.
+ */
+export function diffModels(base: BuildingModel, revision: BuildingModel): ModelDiff {
+  const before = compared(base);
+  const after = compared(revision);
+  const changedIds = new Set<string>();
+  for (const [id, n] of after) {
+    const was = before.get(id);
+    if (!was) continue;
+    const moved = "storey" in n && "storey" in was && n.kind !== "storey" && n.storey !== was.storey;
+    if (moved || signature(n) !== signature(was)) changedIds.add(id);
+  }
+  const addedIds = new Set([...after.keys()].filter((id) => !before.has(id)));
+  propagateToOpenings(after, addedIds, changedIds);
+  propagateRecesses(before, after, addedIds, changedIds);
   return {
     added: [...after.values()].filter((n) => addedIds.has(n.element.id)).map(entry),
     removed: [...before.values()].filter((n) => !after.has(n.element.id)).map(entry),

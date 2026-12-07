@@ -14,6 +14,14 @@ import { dormerCheeks, dormerFrontWall, dormerOpeningRect, dormerRoof } from "..
 import type { PrismSolid } from "../../shared/geometry/prism.js";
 import { trussMembers } from "../../shared/geometry/truss.js";
 import { FURNISHING_IFC, furnishingAngle, furnishingGeometry } from "../../shared/geometry/furnishing.js";
+import {
+  GROUND_ELEMENT_ID,
+  GROUND_THICKNESS,
+  groundLevel,
+  groundStatuses,
+  groundSurface,
+  type GroundStatus,
+} from "../../shared/geometry/ground.js";
 import { isSplayed, openingProfile } from "../../shared/geometry/opening.js";
 import { dormerSill, wallSill, type DormerSill, type WallSill } from "../../shared/geometry/sill.js";
 import { POST_SIZE, RAIL_DEPTH, RAIL_WIDTH, railingGeometry } from "../../shared/geometry/railing.js";
@@ -53,6 +61,7 @@ import type {
   Gutter,
   WallOpening,
   Railing,
+  Recess,
   Roof,
   RoofPlane,
   RoofWindow,
@@ -178,6 +187,8 @@ const guid = (key: string) => new IFC4.IfcGloballyUniqueId(ifcGuid(key));
 const len = (n: number) => new IFC4.IfcLengthMeasure(n);
 const posLen = (n: number) => new IFC4.IfcPositiveLengthMeasure(n);
 const real = (n: number) => new IFC4.IfcReal(n);
+/** The IfcLogical a storey's status is written as: above ground .T., below .F., partly above .U. */
+const LOGICAL: Record<GroundStatus, string> = { above: "T", below: "F", partly: "U" };
 
 class Writer {
   // Shared geometry, written once and referenced by every placement.
@@ -417,7 +428,9 @@ class Writer {
         null,
         IFC4.IfcElementCompositionEnum.ELEMENT,
         null,
-        null,
+        // ElevationOfTerrain: where the ground is against the building. ElevationOfRefHeight and
+        // the address stay unset.
+        len(groundLevel(model)),
         null,
       ),
     );
@@ -428,13 +441,86 @@ class Writer {
     this.doorDesigns = new Map((model.components?.doors ?? []).map((c) => [c.id, c]));
     this.windowDesigns = new Map((model.components?.windows ?? []).map((c) => [c.id, c]));
     const elevations = new Map(model.storeys.map((s) => [s.id, s.elevation]));
-    const storeys = model.storeys.map((s) => this.storey(s, buildingPlacement, elevations));
+    const statuses = groundStatuses(model);
+    const storeys = model.storeys.map((s) => this.storey(s, buildingPlacement, elevations, statuses.get(s.id)!));
     this.write(new IFC4.IfcRelAggregates(guid(`${model.building.id}#aggregates`), null, null, null, building, storeys));
+    this.ground(model, site, sitePlacement);
     this.components(model, project);
     this.sillProperties();
   }
 
-  private storey(s: Storey, parent: InstanceType<typeof IFC4.IfcLocalPlacement>, elevations: Map<string, number>) {
+  /**
+   * The ground: one IfcGeographicElement TERRAIN in the site, a thin slab whose top is at the
+   * building's ground level, wider than the building, with a hole where the building stands, so a
+   * storey below the ground is not covered by it. It is derived from the model (see
+   * `groundSurface`), so it has no id of its own: its Tag is GROUND_ELEMENT_ID. Nothing is written
+   * for a model with nothing to size it by.
+   */
+  private ground(
+    model: BuildingModel,
+    site: InstanceType<typeof IFC4.IfcSite>,
+    sitePlacement: InstanceType<typeof IFC4.IfcLocalPlacement>,
+  ) {
+    const surface = groundSurface(model);
+    if (!surface) return;
+    // polygon-clipping closes its rings; closedPolyline closes them itself.
+    const ring = (r: readonly [number, number][]) => this.closedPolyline(r.slice(0, -1).map(([x, y]) => v(x, y)));
+    const parts = surface.polygons.map(([outline, ...holes]) => ({
+      profile: holes.length
+        ? new IFC4.IfcArbitraryProfileDefWithVoids(IFC4.IfcProfileTypeEnum.AREA, null, ring(outline!), holes.map(ring))
+        : new IFC4.IfcArbitraryClosedProfileDef(IFC4.IfcProfileTypeEnum.AREA, null, ring(outline!)),
+      depth: GROUND_THICKNESS,
+    }));
+    const element = this.write(
+      new IFC4.IfcGeographicElement(
+        guid(`${model.building.id}#ground`),
+        null,
+        label("Ground"),
+        null,
+        null,
+        this.placement(sitePlacement, 0, 0, surface.level - GROUND_THICKNESS),
+        new IFC4.IfcProductDefinitionShape(null, null, [this.bodyOf(parts, "terrain")]),
+        ident(GROUND_ELEMENT_ID),
+        IFC4.IfcGeographicElementTypeEnum.TERRAIN,
+      ),
+    );
+    this.write(
+      new IFC4.IfcRelContainedInSpatialStructure(
+        guid(`${model.building.id}#ground-contains`),
+        null,
+        null,
+        null,
+        [element],
+        site,
+      ),
+    );
+  }
+
+  /**
+   * A property set of single values on one object: the set, its properties and the
+   * IfcRelDefinesByProperties that attaches it. `key` is the object's id and gives the set's
+   * GlobalIds their derived keys (`<id>#<suffix>` and `<id>#<suffix>-rel`).
+   */
+  private propertySet(
+    owner: Line,
+    key: string,
+    suffix: string,
+    name: string,
+    properties: { name: string; value: any }[],
+  ) {
+    const written = properties.map((p) =>
+      this.write(new IFC4.IfcPropertySingleValue(ident(p.name), null, p.value, null)),
+    );
+    const set = this.write(new IFC4.IfcPropertySet(guid(`${key}#${suffix}`), null, label(name), null, written));
+    this.write(new IFC4.IfcRelDefinesByProperties(guid(`${key}#${suffix}-rel`), null, null, null, [owner as any], set));
+  }
+
+  private storey(
+    s: Storey,
+    parent: InstanceType<typeof IFC4.IfcLocalPlacement>,
+    elevations: Map<string, number>,
+    status: GroundStatus,
+  ) {
     const placement = this.placement(parent, 0, 0, s.elevation);
     const storey = this.write(
       new IFC4.IfcBuildingStorey(
@@ -450,6 +536,10 @@ class Writer {
         len(s.elevation),
       ),
     );
+    // AboveGround is an IfcLogical: .U. says the storey is partly above ground.
+    this.propertySet(storey, s.id, "common", "Pset_BuildingStoreyCommon", [
+      { name: "AboveGround", value: new IFC4.IfcLogical(LOGICAL[status]) },
+    ]);
 
     const contained: InstanceType<typeof IFC4.IfcProduct>[] = [];
     const written = new Map<
@@ -466,6 +556,11 @@ class Writer {
       if (!host) throw new Error(`${o.id}: wallId "${o.wallId}" is not a wall on ${s.id}`);
       const filling = this.opening(o, host.wall, host.placement, host.entity, s.rooms);
       if (filling) contained.push(filling);
+    }
+    for (const r of s.recesses ?? []) {
+      const host = written.get(r.wallId);
+      if (!host) throw new Error(`${r.id}: wallId "${r.wallId}" is not a wall on ${s.id}`);
+      this.recess(r, host.wall, host.placement, host.entity);
     }
     for (const slab of s.slabs) contained.push(this.slab(slab, placement));
     for (const stair of s.stairs ?? []) {
@@ -617,6 +712,40 @@ class Writer {
     }
     this.write(new IFC4.IfcRelFillsElement(guid(`${o.id}#fills`), null, null, null, opening, filling));
     return filling;
+  }
+
+  /**
+   * A recess is a blind void: an IfcOpeningElement RECESS that voids the wall and has no filling. Its
+   * box runs along the wall from `offsetAlongWall` for `width`, from the host face inward by `depth`,
+   * and a little past the face so the cut is clean, up from `sillHeight` for `height`. It carries
+   * the recess's id as its Tag, as a doorway's opening does, but a viewer builds no mesh for an
+   * unfilled opening, so the id is only in the file.
+   */
+  private recess(
+    r: Recess,
+    w: Wall,
+    wallPlacement: InstanceType<typeof IFC4.IfcLocalPlacement>,
+    wallEntity: InstanceType<typeof IFC4.IfcElement>,
+  ): void {
+    const { left, right } = faceOffsets(w);
+    const [from, to] =
+      r.face === "left" ? [left - r.depth, left + OPENING_CLEARANCE] : [right - OPENING_CLEARANCE, right + r.depth];
+    const placement = this.placement(wallPlacement, r.offsetAlongWall, 0, r.sillHeight);
+    const body = this.body(this.rectangle(r.width / 2, (from + to) / 2, r.width, to - from), r.height);
+    const opening = this.write(
+      new IFC4.IfcOpeningElement(
+        guid(r.id),
+        null,
+        label(r.name ?? r.id),
+        null,
+        null,
+        placement,
+        new IFC4.IfcProductDefinitionShape(null, null, [body]),
+        ident(r.id),
+        IFC4.IfcOpeningElementTypeEnum.RECESS,
+      ),
+    );
+    this.write(new IFC4.IfcRelVoidsElement(guid(`${r.id}#voids`), null, null, null, wallEntity, opening));
   }
 
   /**

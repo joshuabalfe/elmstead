@@ -273,6 +273,16 @@ export function Toolbar({ state, engine }: { state: ViewerState; engine: ViewerA
           onChange={() => engine?.toggleFurnishingLabels()}
         />
         <ToolSwitch
+          id="ground"
+          icon="layers"
+          label="Ground"
+          title="The ground at the building's ground level, with a hole where the building stands"
+          checked={state.ground}
+          innerLabel="Off"
+          innerLabelChecked="On"
+          onChange={() => void engine?.toggleGround()}
+        />
+        <ToolSwitch
           id="xray"
           icon={state.xray ? "eye-open" : "eye-off"}
           label="Transparency"

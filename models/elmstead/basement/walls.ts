@@ -8,7 +8,7 @@
  * a later pass; the well is left open here.
  */
 import { add, face, mm, pt, wall } from "../../../src/backend/model/index.js";
-import { basementFloor, externalRuns, externalWall, partT } from "../shared.js";
+import { basementFloor, breastProjection, externalRuns, externalWall, partT } from "../shared.js";
 import { partitionX } from "../ground/walls.js";
 
 export const wallH = basementFloor.ceilingHeight;
@@ -73,10 +73,10 @@ export const bedroomDivide = wall(
   { ...inner, justification: "left" },
 );
 // The end wall is thickened masonry along its whole length, like the ground floor bedroom's
-// breastBedroom: a 350 mm breast on the end wall's inner face, uniform from front wall to rear
-// wall.
+// breastBedroom: a breast on the end wall's inner face, uniform from front wall to rear wall, that
+// stands out to the same face as the ground floor's (../shared.ts).
 export const breastRight = wall("wall-breast-right-basement", pt(frontIn, endIn), pt(rearIn, endIn), {
-  thickness: mm(350),
+  thickness: breastProjection,
   height: wallH,
   justification: "left",
 });

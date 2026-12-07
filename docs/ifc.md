@@ -10,8 +10,10 @@ is listed in [IFC coverage](ifc-coverage.md).
 ```
 IfcProject  project.id
 └─ IfcSite  site.id
-   └─ IfcBuilding  building.id
+   ├─ IfcGeographicElement (TERRAIN)  Tag ground-level    the derived ground (see below)
+   └─ IfcBuilding  building.id            (ElevationOfTerrain = building.groundLevel, 0 when omitted)
       └─ IfcBuildingStorey  storey.id        (Elevation = storey.elevation)
+         ├─ Pset_BuildingStoreyCommon.AboveGround   whether the storey is above ground (see below)
          ├─ IfcWall … IfcSlab … IfcDoor … IfcWindow   contained in the storey
          ├─ IfcBeam … IfcRailing … IfcFurniture … IfcSanitaryTerminal   contained in the storey
          ├─ IfcPipeSegment (GUTTER, RIGIDSEGMENT)   gutters and downpipes, contained in the storey
@@ -24,6 +26,59 @@ IfcProject  project.id
 
 Units: millimetres for length, m² for area, m³ for volume and radians for plane angle.
 
+### Ground level
+
+The building's `groundLevel` (mm, on the datum of storey `elevation`; 0 when the model omits it)
+is written as `IfcBuilding.ElevationOfTerrain`. Every storey also gets a
+`Pset_BuildingStoreyCommon` with one property, `AboveGround`, an `IfcLogical` worked out from the
+levels, never authored:
+
+| `AboveGround` | When                                                                      |
+| ------------- | ------------------------------------------------------------------------- |
+| `TRUE`        | the storey's floor is at or above the ground level                        |
+| `FALSE`       | otherwise, and nothing on the storey reaches higher than the ground level |
+| `UNKNOWN`     | anything else: the storey is partly above ground                          |
+
+"Reaches" is the highest top of the storey's walls, openings, slabs, railings, beams, trusses, gutters, downpipes, furnishings, a
+dormer's walls and window, and the storey a stair climbs to; roofs are left out. The rule is `groundStatus` in
+`src/shared/geometry/ground.ts`, shared with the plan drawings, so the two agree. A basement whose
+walls rise above the ground, such as elmstead's against its street, is `UNKNOWN`, not `FALSE`.
+The rest of `Pset_BuildingStoreyCommon` is not written ([IFC coverage](ifc-coverage.md)).
+
+The ground itself is written too: one `IfcGeographicElement` of type `TERRAIN`, named Ground and
+tagged `ground-level`, contained in the `IfcSite`. It is a 100 mm slab whose top is at the ground
+level, covering the building's plan extent plus 5 m on every side, in the `terrain` colour, **with a
+hole where the building stands** (an `IfcArbitraryProfileDefWithVoids`), so that it does not run
+through a basement. The footprint is the union of every storey's walls, rooms and slabs, less any
+slab with `material: "ground"`, which is ground, not building; a courtyard open to the sky is ground.
+It is derived by `groundSurface` in `src/shared/geometry/ground.ts`, never authored, and the viewer
+shows this element. A model with nothing to size it by (no walls, slabs, rooms, railings,
+furnishings or roofs) has none. It is flat, at one level: it says nothing about slope.
+
+#### Known limit
+
+The hole is cut for walls, rooms and non-ground slabs only, not stairs, railings or `material: "ground"`
+slabs. A part that sits below the ground level outside the walls, such as elmstead's basement patio
+slab and its external stair, is therefore under the ground slab, not in a hole.
+
+### The ground in other tools
+
+How other tools treat the ground, for judging what a file from here will look like elsewhere. This
+is general background, not a test of each product, so check a tool's behaviour before relying on it.
+
+| Tool                                                 | The ground                                                                                                                                                                                                                                                                   |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| IFC itself                                           | A separate element: an `IfcGeographicElement` (`TERRAIN`) in IFC4, or geometry on the `IfcSite` in IFC2x3, usually a triangulated survey surface. `ElevationOfTerrain`, `RefElevation` and `AboveGround` are plain attributes, so many files have no ground geometry at all. |
+| Authoring tools (Revit, ArchiCAD)                    | A topographic surface or mesh with contours, slopes and subregions. A building pad or excavation cuts it where the building stands, with side faces. Exporting it to IFC is often an option that is off or partial.                                                          |
+| IFC viewers (Navisworks, Solibri, BIMvision and kin) | Terrain is one more opaque element. It can hide a basement from outside, so the usual fixes are to hide the site class or use a section box. There is generally no fade and no ground switch, only per-class visibility.                                                     |
+| GIS and city viewers (Cesium, ArcGIS)                | Terrain is the base layer and the building is placed on it with a map conversion. The ground can be made translucent or clipped around the building, which is the closest match to our hole.                                                                                 |
+| This repo                                            | A derived flat slab at `groundLevel` with a hole for the footprint, a light grey 10% transparent `terrain` colour, a 5 m margin, a viewer-only fade at its edge and a Ground switch (`?ground=0\|1`). See [Rendering](rendering.md#the-viewer).                              |
+
+What follows from the difference: ours is flat, so cutting the hole is just removing the footprint
+and there are no cut-side faces to build; and because it is derived, every model gets a ground
+without anyone surveying a site. What it gives up is slope, contours and any ground that is not
+level.
+
 ## Element mapping
 
 | Model                        | IFC                                                                                                                                                 | Geometry                                                                                                                                                                                                                                                                                                                                                                                                  |
@@ -32,6 +87,7 @@ Units: millimetres for length, m² for area, m³ for volume and radians for plan
 | Opening                      | `IfcOpeningElement` + `IfcRelVoidsElement`                                                                                                          | box the size of the opening, extended 10 mm past each face of the wall so the cut is clean. A window with a `reveal` is an `IfcArbitraryClosedProfileDef` of its plan outline instead, square from one face to the middle of the wall and splayed to the other, its splayed jambs carried on 10 mm past the face                                                                                          |
 | Door                         | `IfcDoor` + `IfcRelFillsElement`                                                                                                                    | 50 mm leaf in the opening. An internal door's leaf is a four-panel door instead (see [Internal doors](#internal-doors)); with its component's frame, three 70 mm deep `frame`-coloured pieces (jambs and head) and the leaf shrunk to fit inside them. `OperationType` is `SINGLE_SWING_LEFT` or `SINGLE_SWING_RIGHT` from `swing`                                                                        |
 | Doorway                      | `IfcOpeningElement` + `IfcRelVoidsElement` only                                                                                                     | no `IfcDoor` or `IfcRelFillsElement`; the opening's `Tag` is the doorway id and its `Name` the doorway's name                                                                                                                                                                                                                                                                                             |
+| Recess                       | `IfcOpeningElement` `RECESS` + `IfcRelVoidsElement` only                                                                                            | a box from the wall's face inward by `depth`, 10 mm past the face so the cut is clean; no filling. The `Tag` is the recess id, but a viewer builds no mesh for an unfilled opening, so it is only in the file                                                                                                                                                                                             |
 | Window                       | `IfcWindow` + `IfcRelFillsElement`                                                                                                                  | 50 mm glazing panel per pane and a 70 mm deep `frame`-coloured box per frame piece and glazing bar, none overlapping; the frame is its component's, or a 50 mm default when it has none (`src/shared/geometry/window.ts`), and an [external sill](#window-sills) board unless the window has `externalSill: false`                                                                                        |
 | Slab                         | `IfcSlab` (`FLOOR`)                                                                                                                                 | outline extruded up to `elevationOffset`, `thickness` deep                                                                                                                                                                                                                                                                                                                                                |
 | Beam                         | `IfcBeam` (`BEAM`)                                                                                                                                  | the top-face prism from `src/shared/geometry/beam.ts`: a parallelogram profile in the vertical plane of the run, extruded horizontally across the `width` and centred on the plan line. Local X runs along the plan run, local Y is up and local Z is across, so the depth is square to the top face                                                                                                      |
@@ -129,7 +185,7 @@ Roof windows carry no property set.
 
 ## Colours
 
-The surface colours are the `STYLES` table in `src/shared/ifc/styles.ts`: `wall`, `slab`, `ground`, `door`, `doorPanel`,
+The surface colours are the `STYLES` table in `src/shared/ifc/styles.ts`: `wall`, `slab`, `ground`, `terrain`, `door`, `doorPanel`,
 `glazing`, `frame`, `sill`, `stair`, `railing`, `furniture`, `sanitary`, `roof`, `structure` and `drainage`. They are presentation only, but the viewer depends on them:
 
 - `styleOfColour` in `src/frontend/scene/style-of.ts` matches each material's colour to the nearest `STYLES`
@@ -159,8 +215,11 @@ The key is the element id for elements. Things that have no id of their own get 
 | ------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
 | opening element for `door-front`                                                      | `door-front#opening`                                          |
 | doorway opening element                                                               | the doorway id, e.g. `doorway-west` (there is no door entity) |
+| recess opening element                                                                | the recess id, e.g. `recess-alcove-front`                     |
 | voids / fills relationships                                                           | `<id>#voids`, `<id>#fills`                                    |
 | storey containment / space aggregation                                                | `<storey>#contains`, `<storey>#spaces`                        |
+| a storey's property set, and the relationship that attaches it                        | `<storey>#common`, `<storey>#common-rel`                      |
+| the derived ground, and its containment in the site                                   | `<building>#ground`, `<building>#ground-contains`             |
 | other aggregations, including a stair's flights, winder and landing under their stair | `<parent>#aggregates`, e.g. `stair-main#aggregates`           |
 | a truss's chords and collar                                                           | `<truss>#chord-start`, `<truss>#chord-end`, `<truss>#collar`  |
 | door or window type                                                                   | the component id, e.g. `door-type-internal`                   |
@@ -186,8 +245,8 @@ UUIDv5 vector and IfcOpenShell's own GUID compression.
 `src/backend/ifc/roundtrip.ts` re-opens the IFC, meshes every element and compares the mesh volumes with
 the model:
 
-- **Wall:** length × thickness × height, minus every opening in it. This only matches if the
-  openings actually cut the wall. An opening cuts width × thickness × height, plus splay ×
+- **Wall:** length × thickness × height, minus every opening in it and every recess (width × depth ×
+  height). This only matches if the openings and recesses actually cut the wall. An opening cuts width × thickness × height, plus splay ×
   thickness / 2 × height for a splayed reveal (the two triangles at its jambs, splay being
   thickness / 2 × tan(angle)). So a void that is square when the model says splayed fails here.
 - **Slab:** outline area × thickness.

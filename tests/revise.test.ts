@@ -10,6 +10,7 @@ import {
   mm,
   pt,
   railing,
+  recess,
   remove,
   replace,
   revise,
@@ -34,6 +35,45 @@ describe("revise", () => {
     expect(openingOf(r, "window-kitchen")).toBeUndefined();
     expect(wallOf(r, "wall-living-kitchen")).toBeUndefined();
     expect(JSON.stringify(b)).toBe(before);
+  });
+
+  describe("recesses", () => {
+    const southWall = (m: BuildingModel) => wallOf(m, "wall-south")!;
+    const alcove = (b: BuildingModel, over: { width?: number; depth?: number } = {}) =>
+      recess("recess-alcove", southWall(b), "north", mm(500), {
+        width: mm(over.width ?? 700),
+        depth: mm(over.depth ?? 100),
+        height: mm(2000),
+      });
+
+    it("adds, replaces and removes a recess like any other element", () => {
+      const b = base();
+      const added = revise(b, [addTo("storey-ground", { recesses: [alcove(b)] })]);
+      expect(ground(added).recesses).toEqual([alcove(b)]);
+      expect(ground(b).recesses).toBeUndefined();
+      const wider = revise(added, [replace(alcove(b, { width: 900 }))]);
+      expect(ground(wider).recesses![0]!.width).toBe(900);
+      const gone = revise(wider, [remove("recess-alcove")]);
+      expect(ground(gone).recesses).toEqual([]);
+    });
+
+    it("rejects a recess with an invalid shape, against its id", () => {
+      const b = base();
+      const bad = { ...alcove(b), depth: mm(0) };
+      try {
+        revise(b, [addTo("storey-ground", { recesses: [bad] })]);
+        expect.unreachable("the revision should have been rejected");
+      } catch (e) {
+        expect(e).toBeInstanceOf(RevisionError);
+        expect((e as RevisionError).id).toBe("recess-alcove");
+      }
+    });
+
+    it("reports a recess that goes right through its wall, from the checks", () => {
+      const b = base();
+      const r = revise(b, [addTo("storey-ground", { recesses: [alcove(b, { depth: southWall(b).thickness })] })]);
+      expect(checkModel(r).map((i) => i.id)).toEqual(["recess-alcove"]);
+    });
   });
 
   it("replaces an element in its place, on its storey", () => {

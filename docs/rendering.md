@@ -21,7 +21,9 @@ north angle draws with plan +y up. The plan is drawn in this order:
 2. room fills (the same cream, on top of the slab)
 3. walls at their true thickness, split around the openings. Beside a window with a splayed
    reveal the wall ends square from one face to the middle, then at the reveal's angle to the
-   splayed face (`src/shared/geometry/opening.ts`)
+   splayed face (`src/shared/geometry/opening.ts`). A recess the 1200 mm cut passes through steps
+   the wall's outline back at its face, as one polygon; one the cut misses is a dashed outline over
+   the whole wall
 4. door leaves with swing arcs (inset by the door's frame), and window symbols (outline, two
    glazing lines, and a small block for each frame piece (the 50 mm default frame when the design has none) or glazing bar the cut passes through:
    jambs and vertical bars). A splayed window's outline, and the dashed outline of one the cut
@@ -53,7 +55,12 @@ north angle draws with plan +y up. The plan is drawn in this order:
     the room is wide enough
 11. element ids in red, only with `--ids`
 12. overall dimensions, along plan x and plan y
-13. title, north arrow and a 5 m scale bar
+13. title, north arrow and a 5 m scale bar. Under the title are two grey lines: the storey's
+    elevation and the scale, and the building's ground level with whether the storey is above it,
+    `Ground level -600 mm · Partly above ground`. The status is one of `Above ground`,
+    `Partly above ground` and `Below ground`, by the rule that sets the IFC's `AboveGround`
+    ([Ground level](ifc.md#ground-level)); a model with no `groundLevel` says `Ground level 0 mm`.
+    It is text only, so it never changes the drawing.
 
 Every element is an SVG group with `class` (`wall`, `door`, `window`, `room`, `room-dimensions`,
 `slab`, `dormer`, `dormer-opening`, `dormer-wall`, `furnishing`, `railing`, `beam`, `truss`, `gutter`, `downpipe`, `stair`, `stair-flight`, `stair-landing`, `stair-winder`) and `data-id` set to its
@@ -383,6 +390,16 @@ routes.
   its own state and takes effect again when furniture is shown. **Furniture Labels** is drawn
   as its child, indented beneath it and disabled while furniture is hidden. Under Diff, a hidden furnishing gets
   no outline or ghost either. The separate `?furniture=0|1` controls furnishing labels only.
+- **Ground** (`?ground=0|1`, on by default, snapshots and both styles included) shows or hides the
+  IFC's ground ([Ground level](ifc.md#ground-level)): a slab at the building's ground level
+  (`building.groundLevel`, 0 when omitted), in the `terrain` colour, reaching 5 m past the plan extent
+  of the whole building, with a hole where the building stands (every storey's walls, rooms and
+  non-ground slabs), so a storey below the ground, such as elmstead's basement under its street,
+  is not covered. It is a real element: hovering it names it "Ground" and measuring can snap to
+  it. It fades out towards its outer edge in the viewer (solid beside the building, transparent at the
+  edge of its 5 m margin; the IFC keeps a hard edge). It belongs to no storey, so a storey choice does not move or
+  hide it, and it does not change the framing. The viewer's picture-comparing tests (the plan-versus-3D comparison and the pixel counts on the 3D
+  views) take `?ground=0`. The URL says `ground=0` while the switch is off and nothing while it is on.
 - `?storeys=a,b` shows only those storeys: everything the IFC contains or aggregates in the others is
   hidden, with their labels and floor planes. An id that names no storey is noted in the status line
   and ignored; omitting the parameter shows every storey. With one storey shown, the Top view is

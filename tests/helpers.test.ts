@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  alongWall,
   centredOn,
   deg,
   door,
@@ -13,6 +14,7 @@ import {
   mm,
   pt,
   railing,
+  recess,
   rectWalls,
   roof,
   roofPlane,
@@ -304,5 +306,75 @@ describe("model helpers", () => {
     expect(centredOn(w.south, m(2), m(1.2))).toBe(1400);
     expect(centredOn(w.north, m(2), m(1.2))).toBe(5400); // starts at x=8000
     expect(() => centredOn(w.south, m(9), m(1))).toThrow(/beyond/);
+  });
+
+  it("alongWall() is the distance from the wall's start to a coordinate, in either direction", () => {
+    expect(alongWall(w.south, m(2))).toBe(2000);
+    expect(alongWall(w.north, m(2))).toBe(6000); // starts at x=8000
+    expect(alongWall(w.west, m(1))).toBe(4800); // starts at y=5800 and runs south
+    expect(() => alongWall(w.south, m(9))).toThrow(/beyond/);
+    expect(() => alongWall(wall("wall-d", pt(mm(0), mm(0)), pt(m(3), m(3)), opts), m(1))).toThrow(/axis-aligned/);
+  });
+
+  describe("recess()", () => {
+    const size = { width: mm(700), depth: mm(200), height: m(2.4) };
+
+    it("turns a compass face into the wall's left or right, whichever way the wall runs", () => {
+      expect(recess("r", w.south, "north", mm(100), size).face).toBe("left"); // runs east: left is north
+      expect(recess("r", w.south, "south", mm(100), size).face).toBe("right");
+      expect(recess("r", w.north, "south", mm(100), size).face).toBe("left"); // runs west: left is south
+      expect(recess("r", w.north, "north", mm(100), size).face).toBe("right");
+      expect(recess("r", w.east, "west", mm(100), size).face).toBe("left"); // runs north: left is west
+      expect(recess("r", w.west, "east", mm(100), size).face).toBe("left"); // runs south: left is east
+    });
+
+    it("builds a recess on the sill by default, hosted by the wall", () => {
+      expect(recess("recess-a", w.south, "north", mm(900), size)).toEqual({
+        id: "recess-a",
+        wallId: w.south.id,
+        face: "left",
+        offsetAlongWall: 900,
+        width: 700,
+        depth: 200,
+        sillHeight: 0,
+        height: 2400,
+      });
+      expect(recess("r", w.south, "north", mm(0), { ...size, sillHeight: mm(900), name: "Niche" })).toMatchObject({
+        sillHeight: 900,
+        name: "Niche",
+      });
+      expect(recess("r", w.south, "north", mm(0), size)).not.toHaveProperty("name");
+    });
+
+    it("rejects a face the wall does not have, and a diagonal wall", () => {
+      expect(() => recess("r", w.south, "east", mm(0), size)).toThrow(/no east face/);
+      expect(() => recess("r", wall("wall-d", pt(mm(0), mm(0)), pt(m(3), m(3)), opts), "north", mm(0), size)).toThrow(
+        /not axis-aligned/,
+      );
+    });
+
+    it("takes its position from the model's names, so it follows them", () => {
+      // An alcove from the west wall's inner face to x = 1000, in the south wall's inside face.
+      const alcoveFrom = (westThickness: number) => {
+        const walls = rectWalls("wall", pt(mm(0), mm(0)), m(8), m(6), { thickness: mm(westThickness), height: m(2.4) });
+        const inner = face(walls.west, "east");
+        return recess("r", walls.south, "north", alongWall(walls.south, inner), {
+          width: mm(1000 - inner),
+          depth: mm(50),
+          height: m(2),
+        });
+      };
+      expect(alcoveFrom(200)).toMatchObject({ offsetAlongWall: 200, width: 800 });
+      expect(alcoveFrom(300)).toMatchObject({ offsetAlongWall: 300, width: 700 });
+    });
+
+    it("takes a position centred on a coordinate, as an opening does", () => {
+      expect(
+        recess("r", w.south, "north", centredOn(w.south, m(4), mm(600)), { ...size, width: mm(600) }),
+      ).toMatchObject({
+        offsetAlongWall: 3700,
+        width: 600,
+      });
+    });
   });
 });

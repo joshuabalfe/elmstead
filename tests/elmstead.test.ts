@@ -131,13 +131,20 @@ describe("Elmstead's floor structure", () => {
     for (const id of ["wall-party-attic", "wall-end-attic"]) {
       const gable = wall(id);
       const L = wallLength(gable);
-      // The gable runs down to the wall plate at the rear eaves; at the front it returns the parapet.
+      // The gable runs down to the wall plate at the rear eaves; at the front the end wall returns the
+      // parapet, and the party wall (owner) has no return, so it follows the roof's underside down to
+      // the parapet's inner face, 319 mm up, and holds that height over the front wall.
       const [rearEnd, frontEnd] =
         id === "wall-end-attic"
           ? [gable.profile!.at(-1)!, gable.profile![0]!]
           : [gable.profile![0]!, gable.profile!.at(-1)!];
       expect(rearEnd.up, id).toBe(mm(200)); // the wall plate, owner
-      expect(frontEnd.up, id).toBe(mm(700));
+      expect(frontEnd.up, id).toBe(id === "wall-end-attic" ? mm(700) : mm(319));
+      if (id === "wall-party-attic") {
+        expect(attic.walls.some((w) => w.id === "wall-return-party-attic")).toBe(false);
+        expect(Math.max(...gable.profile!.map((p) => p.up))).toBe(mm(3700)); // owner's measured ridge
+        continue;
+      }
       // The return is flat: it holds the parapet's height until the roof's underside rises to meet it.
       const front = id === "wall-end-attic" ? gable.profile![1]! : gable.profile!.at(-2)!;
       expect(front.up, id).toBe(mm(700));
@@ -241,7 +248,10 @@ describe("Elmstead's floor structure", () => {
     const xs = bedroom.dimensionOutline.map((p) => p.x);
     const ys = bedroom.dimensionOutline.map((p) => p.y);
     expect(Math.max(...xs) - Math.min(...xs)).toBe(mm(3850));
-    expect(Math.max(...ys) - Math.min(...ys)).toBe(mm(3565));
+    // From the end wall's inside face to the ensuite's right wall. It was 3565 while the end wall was 250 mm; now
+    // the wall is as thick as the front wall (450 mm) and there is no alcove or breast on this stretch of it,
+    // so the room is 200 mm shallower.
+    expect(Math.max(...ys) - Math.min(...ys)).toBe(mm(3365));
   });
 
   it("gives the ground-floor bedroom window the owner's size and twelve panes", () => {
@@ -427,6 +437,100 @@ describe("Elmstead's floor structure", () => {
       ).toBe(true);
       expect(contains(stairwellOutline, at), `${room.id}'s centroid is inside the stairwell`).toBe(false);
     }
+  });
+});
+
+describe("Elmstead's end walls", () => {
+  const storey = (id: string) => elmstead.storeys.find((s) => s.id === id)!;
+  const ground = storey("storey-ground");
+  const end = ground.walls.find((w) => w.id === "wall-end")!;
+  const front = ground.walls.find((w) => w.id === "wall-front")!;
+  const outlineOf = (s: Storey, id: string) => s.rooms.find((r) => r.id === id)!.outline;
+
+  it("are as thick as the front wall on every storey that has one", () => {
+    for (const [storeyId, wallId] of [
+      ["storey-basement", "wall-end-basement"],
+      ["storey-ground", "wall-end"],
+      ["storey-first-floor", "wall-end-first"],
+      ["storey-attic", "wall-end-attic"],
+    ] as const)
+      expect(storey(storeyId).walls.find((w) => w.id === wallId)!.thickness, wallId).toBe(front.thickness);
+  });
+
+  it("have recesses only for the living room's alcoves and the dining room's above them", () => {
+    for (const s of elmstead.storeys) {
+      const expected = {
+        "storey-ground": ["recess-alcove-front", "recess-alcove-rear"],
+        "storey-first-floor": ["recess-alcove-front-first", "recess-alcove-rear-first"],
+      }[s.id as string];
+      expect(
+        (s.recesses ?? []).map((r) => r.id),
+        s.id,
+      ).toEqual(expected ?? []);
+    }
+  });
+
+  it("cut each alcove 700 mm wide, floor to ceiling, back to 250 mm from the outside", () => {
+    for (const [s, wallId] of [
+      [ground, "wall-end"],
+      [storey("storey-first-floor"), "wall-end-first"],
+    ] as const) {
+      const wall = s.walls.find((w) => w.id === wallId)!;
+      for (const alcove of s.recesses!) {
+        expect(alcove, alcove.id).toMatchObject({
+          wallId,
+          face: "left",
+          width: 700,
+          sillHeight: 0,
+          height: wallHeight(wall),
+        });
+        expect(wall.thickness - alcove.depth, alcove.id).toBe(250);
+      }
+    }
+  });
+
+  it("put each pair of alcoves either side of the breast above and below, beside the front wall and the partition", () => {
+    for (const [s, breastId] of [
+      [ground, "wall-breast-living"],
+      [storey("storey-first-floor"), "wall-breast-dining-first"],
+    ] as const) {
+      const [frontAlcove, rearAlcove] = s.recesses!;
+      const breast = s.walls.find((w) => w.id === breastId)!;
+      // The end wall runs east from x = 0, so offsets along it are plan x.
+      expect(frontAlcove!.offsetAlongWall, breastId).toBe(face(front, "east"));
+      expect(frontAlcove!.offsetAlongWall + frontAlcove!.width, breastId).toBe(breast.start.x);
+      expect(rearAlcove!.offsetAlongWall, breastId).toBe(breast.end.x);
+    }
+  });
+
+  it("stand each chimney breast out to 600 mm from the outside, wherever it is", () => {
+    for (const [storeyId, wallId] of [
+      ["storey-basement", "wall-breast-right-basement"],
+      ["storey-ground", "wall-breast-living"],
+      ["storey-ground", "wall-breast-bedroom"],
+      ["storey-first-floor", "wall-breast-dining-first"],
+      ["storey-first-floor", "wall-breast-bedroom-first"],
+    ] as const) {
+      const breast = storey(storeyId).walls.find((w) => w.id === wallId)!;
+      expect(breast.thickness + end.thickness, wallId).toBe(600);
+    }
+  });
+
+  it("leave every room the owner measured where it was", () => {
+    // The living room is 4.2 × 5.8 m from the breast's front face (600 mm from the outside) to the hall wall.
+    const living = outlineOf(ground, "room-living");
+    const [xs, ys] = [living.map((p) => p.x), living.map((p) => p.y)];
+    expect(Math.max(...xs) - Math.min(...xs)).toBe(4200);
+    expect(Math.min(...ys)).toBe(600);
+    expect(Math.max(...ys) - Math.min(...ys)).toBe(5800);
+    // The dining room is 4.55 m from the kitchen wall to the same breast face.
+    const dining = outlineOf(storey("storey-first-floor"), "room-dining-first").map((p) => p.y);
+    expect(Math.min(...dining)).toBe(600);
+    expect(Math.max(...dining) - Math.min(...dining)).toBe(4550);
+  });
+
+  it("pass the model checks", () => {
+    expect(checkModel(elmstead)).toEqual([]);
   });
 });
 
@@ -671,22 +775,20 @@ describe("Elmstead's external works", () => {
     expect(checkModel(elmstead)).toEqual([]);
   });
 
-  it("renders the street plan with the ground fill and the front steps", () => {
+  it("renders the street plan with the front steps and no ground fill", () => {
     const street = elmstead.storeys.find((s) => s.id === "storey-street");
     if (!street) throw new Error("Elmstead needs the street storey");
     const plan = renderPlan(elmstead, street, { ids: false });
-    expect(plan).toContain(`fill="${C.ground}"`);
     expect(plan).toContain('class="stair-flight" data-id="stair-flight-front"');
-    expect(renderFloor(street).svg).toContain(`fill="${C.ground}"`);
+    expect(plan).not.toContain(`fill="${C.ground}"`);
+    expect(renderFloor(street).svg).not.toContain(`fill="${C.ground}"`);
   });
 
-  it("wraps the pavement round the front-right corner and along the end wall, clear of the footprint", () => {
+  it("is a storey of its own with no ground slab: the ground is the building's ground level", () => {
     const street = elmstead.storeys.find((s) => s.id === "storey-street")!;
-    const pavement = street.slabs!.find((s) => s.id === "slab-external-ground")!;
-    expect(contains(pavement.outline, { x: mm(-1200), y: mm(1200) })).toBe(true); // front apron
-    expect(contains(pavement.outline, { x: mm(-1200), y: mm(-1200) })).toBe(true); // round the corner
-    expect(contains(pavement.outline, { x: coreW - 1200, y: mm(-1200) })).toBe(true); // along the end wall
-    expect(contains(pavement.outline, { x: coreW - 1200, y: mm(1200) })).toBe(false); // not under the house
+    expect(street.slabs).toEqual([]);
+    expect(street.railings!.length).toBeGreaterThan(0);
+    expect(elmstead.building.groundLevel).toBe(street.elevation);
   });
 });
 
@@ -719,13 +821,7 @@ describe("Elmstead's attic roof", () => {
   });
 
   it("stops every attic partition at the 2.4 m ceiling or the roof underside, whichever is lower", () => {
-    const outer = new Set([
-      "wall-party-attic",
-      "wall-end-attic",
-      "wall-front-attic",
-      "wall-return-party-attic",
-      "wall-return-end-attic",
-    ]);
+    const outer = new Set(["wall-party-attic", "wall-end-attic", "wall-front-attic", "wall-return-end-attic"]);
     const dormers = attic.dormers ?? [];
     expect(dormers.map((d) => d.id)).toEqual(["dormer-front-attic", "dormer-rear-attic"]);
     // The wall into the front dormer stands at the ceiling under the dormer roof, as far as its back,
@@ -772,7 +868,9 @@ describe("Elmstead's attic roof", () => {
       return { x0: Math.min(a.x, b.x), x1: Math.max(a.x, b.x), y0: Math.min(a.y, b.y), y1: Math.max(a.y, b.y) };
     };
     const doors = attic.openings.filter(isWallOpening).filter((o) => o.kind === "door");
-    expect(doors).toHaveLength(4);
+    // Four internal doors, and the doorway the front parapet gutter drains through, which has to
+    // stay clear of the parapet's party-side return.
+    expect(doors).toHaveLength(5);
     for (const d of doors) {
       const host = attic.walls.find((w) => w.id === d.wallId)!;
       const door = box(host, d.offsetAlongWall, d.offsetAlongWall + d.width);
@@ -781,7 +879,22 @@ describe("Elmstead's attic roof", () => {
         const across = Math.min(door.x1, body.x1) - Math.max(door.x0, body.x0);
         const along = Math.min(door.y1, body.y1) - Math.max(door.y0, body.y0);
         // A wall that only touches the door's face still stands in the doorway, so touching counts.
-        expect(across > -1 && along > 1, `${d.id} runs into ${w.id}`).toBe(false);
+        const touches = across > -1 && along > 1;
+        // A hole above the floor only runs into a wall that stands up to its sill there.
+        const sill = d.sillHeight ?? 0;
+        const tall =
+          sill === 0 ||
+          Array.from({ length: Math.ceil(wallLength(w) / 25) + 1 }, (_, i) => i * 25).some((at) => {
+            const p = wallPoint(w, Math.min(at, wallLength(w)), 0);
+            return (
+              p.x >= door.x0 - 1 &&
+              p.x <= door.x1 + 1 &&
+              p.y >= door.y0 - 1 &&
+              p.y <= door.y1 + 1 &&
+              wallTopAt(w, Math.min(at, wallLength(w))) > sill
+            );
+          });
+        expect(touches && tall, `${d.id} runs into ${w.id}`).toBe(false);
       }
     }
   });

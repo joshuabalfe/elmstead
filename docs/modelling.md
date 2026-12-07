@@ -17,7 +17,7 @@ models/elmstead/
   index.ts          defineBuilding(...): components, storeys: [basement, street, ground, first]
   constraints.ts    real measurements the model must keep (see Constraints)
   shared.ts         dimensions every floor uses: outline, external wall thicknesses, floor levels
-  street.ts         external works: street level, ground slab, front steps and railings
+  street.ts         external works: street level, front steps and railings
   components/       door and window designs, shared by every floor
     doors.ts        front door, internal door
     windows.ts      front window, fanlight, standard window
@@ -94,6 +94,14 @@ After every change, run `npm run build` and `npm run render`, and look at the pl
   from plan +y. Leave it out if the front faces plan south. It doesn't change coordinates; the
   viewer's Front/Back/Left/Right elevations align to it. Elmstead sets 90 because its front wall
   is plan west.
+- `building.groundLevel` (optional) is the level of the ground against the building, in mm on the
+  same datum as storey `elevation`, and it may be negative. Leave it out when the ground floor is
+  at ground: it means 0. **Set it whenever the model has external storeys below the ground floor**,
+  such as a street level: set it to that level, since the default would call the street below
+  ground. It is one level for the whole plot, so a sloping site is an approximation you choose.
+  It doesn't change the geometry. It is written to the IFC (`ElevationOfTerrain`, and each
+  storey's `AboveGround`, see [Ground level](ifc.md#ground-level)), stated in each plan's title
+  block and drawn as the viewer's ground mesh. Elmstead sets it to its street level.
 
 ## Ids
 
@@ -113,6 +121,7 @@ After every change, run `npm run build` and `npm run render`, and look at the pl
 | **Wall**                    | `start`, `end`, `thickness`, `height`, `justification`                                                                                  | straight; `justification` is `centre`, `left` or `right`                                                                                                                                       |
 | **Door**                    | `wallId`, `offsetAlongWall`, `width`, `height`, `sillHeight`, `swing?`, `doorway?`                                                      | `kind: "door"`; a doorway has no leaf, component or swing                                                                                                                                      |
 | **Window**                  | `wallId`, `offsetAlongWall`, `width`, `height`, `sillHeight`, `reveal?`, `externalSill?`                                                | `kind: "window"`; has an [external sill](#external-sills) unless `externalSill: false`                                                                                                         |
+| **Recess**                  | `wallId`, `face`, `offsetAlongWall`, `width`, `depth`, `sillHeight`, `height`                                                           | a blind pocket cut into one face of a wall, such as an alcove, with no filling; see [Recesses](#recesses)                                                                                      |
 | **Roof window**             | `roofPlaneId`, `offsetAlongEaves`, `offsetUpSlope`, `width`, `height`                                                                   | `kind: "roofWindow"`; a window in a roof plane, such as a Velux, placed and sized on the slope; see [Roof windows](#roof-windows)                                                              |
 | **Slab**                    | `outline`, `thickness`, `elevationOffset`, `material?`                                                                                  | top of slab is at storey elevation + `elevationOffset`; the slab extends downwards from there; `material: "ground"` renders an external ground slab (default `concrete`)                       |
 | **Room**                    | `name`, `outline`, `dimensionOutline?`                                                                                                  | 2D outline only, for now; `dimensionOutline` optionally gives the part the plan measures, while the label, area and IFC space keep `outline`                                                   |
@@ -211,6 +220,47 @@ window("window-bathroom", north, offset, {
   draws; a window with a room on each side is internal and has no sill.
 - Plans do not draw sills. They are in the IFC (see [IFC output](ifc.md#window-sills)) and so in the
   viewer and the 3D pictures.
+
+### Recesses
+
+A recess is a blind pocket in one face of a wall, such as an alcove or a niche. It is how a wall
+keeps its real thickness and still has somewhere thinner, in place of modelling the thin part as a
+thinner wall. It is placed like an opening, in the storey's `recesses`:
+
+```ts
+// The living room's alcove in the end wall's inner (north) face, from the front wall to the breast.
+recess("recess-alcove-front", end, "north", alongWall(end, frontIn), {
+  width: sub(livingBreast.front, frontIn),
+  depth: mm(200),
+  height: wallH,
+});
+```
+
+- `face` is `left` or `right`, looking from wall start to end, as for door swings. `recess()` takes a
+  compass face, as `face()` does, and works out which: it throws for a face the wall does not have
+  and for a wall that is not axis-aligned.
+- `offsetAlongWall` and `width` run along the wall from its start, and `sillHeight` and `height` up
+  from the storey floor, as for an opening. `alongWall(wall, at)` is the distance from a wall's start
+  to plan coordinate `at`, in either direction, for where a recess begins; `centredOn()` is the same
+  for the middle of something.
+- `depth` is how far in from the face, and must be less than the wall's thickness. A hole right
+  through a wall is an opening.
+- A recess must fit the wall like an opening: within its length and below its top edge. Two recesses
+  in one face may touch but not overlap, and a recess may not overlap a door or window on its wall,
+  along the wall and in height. Recesses in opposite faces may overlap.
+- In IFC it is an `IfcOpeningElement` `RECESS` voiding the wall, with nothing filling it. On the plan
+  a recess the 1200 mm cut passes through steps the wall's fill back; one it misses is a dashed
+  outline over the wall.
+- A viewer builds no mesh for an unfilled opening, so a recess cannot be picked or coloured on its
+  own: it is seen as a pocket in its wall, and a revision that changes one shows its wall as changed.
+- Recess edges are not constraint points yet. Constrain the wall or the elements that bound it
+  instead, such as the breast beside an alcove.
+
+Elmstead's end walls are an example: on every storey the end wall is as thick as the front wall, 450 mm,
+and the living room's two alcoves, with the dining room's above them, are 200 mm recesses in its inner
+face, either side of the chimney breast. The chimney breasts are 150 mm walls standing out from that
+face. The alcove depth is derived, not measured: with the breast's front face, it is what keeps the
+rooms where the owner's measurements put them (`models/elmstead/shared.ts`).
 
 ### Components
 
@@ -703,8 +753,15 @@ window with the attic storey and its roof with the roof. Not constraint points y
 ## External works
 
 External ground is a storey below the building's ground floor: give it a negative `elevation`, no
-rooms, and a stair climbing to the ground storey. Front steps are then an ordinary stair, and the
-ground itself is a wide, thin slab with `material: "ground"`.
+rooms, and a stair climbing to the ground storey. Front steps are then an ordinary stair. Set the
+building's [`groundLevel`](#coordinates) to that storey's elevation, so the IFC and the plans know
+where the ground is. The IFC then holds a derived ground, a flat slab at that level with a hole where
+the building stands, which every IFC viewer shows and this viewer draws as its **Ground**. Elmstead's
+street level is exactly this: a storey of its own, with its steps and railings and no slab.
+
+The ground needs no slab for that. Add one, with `material: "ground"`, only when the ground is
+something more to model, such as paving: it is drawn as well as the derived ground and does not
+cut a hole in it.
 
 ```ts
 const streetLevel: Storey = {
@@ -713,16 +770,7 @@ const streetLevel: Storey = {
   elevation: mm(-450),
   walls: [],
   openings: [],
-  slabs: [
-    {
-      id: "slab-ground-external",
-      name: "External ground",
-      outline,
-      thickness: mm(50),
-      elevationOffset: mm(0),
-      material: "ground",
-    },
-  ],
+  slabs: [],
   rooms: [],
   stairs: [
     stair("stair-front", ground, [stairFlight("stair-flight-front", bottom, top, { width: m(1.2), risers: 3 })]),
@@ -731,10 +779,11 @@ const streetLevel: Storey = {
 ```
 
 The stair derives its rise and risers from the two storeys, so the steps follow if the street level
-changes. Keep the ground slab a few metres beyond the building — and outside the footprint when a
-basement is planned, because it cannot extend underneath. Walls start at their storey's floor, so
-the wall base needs a basement storey (as elmstead has) or a plinth to close the face below it.
-Snapshots frame on everything shown, and a site-wide slab shrinks the house in the picture.
+changes. If you do add a ground slab, keep it a few metres beyond the building — and outside the
+footprint when a basement is planned, because it cannot extend underneath. Walls start at their
+storey's floor, so the wall base needs a basement storey (as elmstead has) or a plinth to close the
+face below it. Snapshots frame on everything shown, and a site-wide slab shrinks the house in the
+picture.
 
 ## Half-landing storeys
 
@@ -808,6 +857,8 @@ build plain values, so a model can always write the JSON shape out directly inst
 | `centredOn(wall, at, width)`                                                                                                       | the `offsetAlongWall` that centres an opening of `width` on plan coordinate `at`                               |
 | `doorComponent(id, name, { frame? })`, `windowComponent(id, name, { frame?, glazing? })`                                           | a door or window design for `components`                                                                       |
 | `door(id, wall, offset, component?, { width, height }, swing?)`                                                                    | a door, with `sillHeight` 0, linked to the component if given one                                              |
+| `recess(id, wall, "north" \| "south" \| "east" \| "west", offset, { width, depth, height, sillHeight?, name? })`                   | a blind recess in one face of an axis-aligned wall, with the sill on the floor by default                      |
+| `alongWall(wall, at)`                                                                                                              | the distance along an axis-aligned wall from its start to plan coordinate `at`, in either direction            |
 | `doorway(id, wall, offset, { width, height, sillHeight? })`                                                                        | a plain doorway: no leaf, frame or swing; a `sillHeight` raises it into a hole above the floor                 |
 | `window(id, wall, offset, component?, { width, height, sillHeight, externalSill? }, reveal?)`                                      | a window, linked to the component if given one, with splayed jambs if given a reveal                           |
 | `faceCrossing(wall, "left" \| "right", "x" \| "y", at)`                                                                            | where a face of a wall at any angle crosses the line x = `at` or y = `at`: room corners against diagonal walls |
@@ -1086,8 +1137,8 @@ constr  models/elmstead/revisions/rear-extension/constraints.ts: 33 of 33 met (2
 
 ### Openings move with their wall
 
-An opening is placed by `offsetAlongWall` from its wall's start. Replacing a wall with one whose
-start has moved shifts every opening in it, although the openings themselves aren't edited.
+An opening is placed by `offsetAlongWall` from its wall's start, and so is a recess. Replacing a wall
+with one whose start has moved shifts every opening and recess in it, although they themselves aren't edited.
 Lengthen a wall at its end, or re-place its openings in the same revision.
 
 ### What a revision changes: the diff
@@ -1108,6 +1159,8 @@ which the viewer's Diff mode draws:
   count.
 - **An opening is also changed** when its host wall or its component changes, since either moves or
   reshapes it without touching its own JSON.
+- **A recess** follows its host wall as an opening does, and its wall is also changed when a recess
+  on it is added, removed or changed: the viewer paints meshes, and an unfilled void has none.
 - **A stair** is compared as a whole, its flights, landings and winders included.
 - **A furnishing** is compared like any other element, so a moved or resized one is changed.
 

@@ -17,37 +17,39 @@ planes), `IfcStair` with its flights and landings, `IfcRailing`, `IfcBeam`, `Ifc
 (`TRUSS`) with its `IfcMember` chords and collar, `IfcRoof` with `IfcSlab` `ROOF` planes,
 `IfcPipeSegment` (`GUTTER` and `RIGIDSEGMENT`), `IfcSpace`, `IfcFurniture` and `IfcSanitaryTerminal`. Doors, windows and furnishings have
 `IfcXxxType`s. GlobalIds are deterministic, and `TrueNorth` is written from the site's
-`northAngle`. See [Element mapping](ifc.md#element-mapping).
+`northAngle`. The building's `ElevationOfTerrain` and each storey's `AboveGround` are written
+from its `groundLevel`, with a derived flat ground (`IfcGeographicElement` `TERRAIN`) in the site
+([Ground level](ifc.md#ground-level)). See [Element mapping](ifc.md#element-mapping).
 
 ## The data layer
 
 An element is geometry and a name. None of the data IFC tools use to understand a building is
 written. Most of this needs little or no schema change.
 
-| Missing                                                                            | Why it matters                                                                                                                                                          |
-| ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Property sets (`Pset_WallCommon`, `Pset_DoorCommon`, `Pset_SpaceCommon` and so on) | No `IsExternal`, `LoadBearing`, `FireRating` or `FireExit`. Wall types (external or internal) are already listed as missing from the schema                             |
-| Materials and layers (`IfcMaterial`, `IfcMaterialLayerSetUsage`)                   | Colour is the only material, and it has no building meaning ([Colours](ifc.md#colours)). A wall is one solid                                                            |
-| Quantities (`IfcElementQuantity`, `Qto_*BaseQuantities`)                           | No schema change needed: the round-trip check already computes wall, slab and furnishing volumes ([Verification](ifc.md#1-geometry-round-trip-web-ifc))                 |
-| Wall, slab, stair, railing, beam and truss types                                   | Only doors, windows and furnishings have an `IfcXxxType`; `IfcBeam` and its members are written per instance                                                            |
-| `IfcRelSpaceBoundary`                                                              | A room is not linked to the walls around it                                                                                                                             |
-| `IfcRelConnectsPathElements`                                                       | Wall joints are not recorded, so an IFC tool can't tell how walls meet                                                                                                  |
-| Classification (`IfcClassification`: Uniclass, OmniClass)                          | Nothing is classified                                                                                                                                                   |
-| Site location (`IfcSite` latitude and longitude, `IfcMapConversion`)               | The site has an orientation but no place on Earth                                                                                                                       |
-| Phase or status (existing, new, demolished)                                        | [Revisions](modelling.md#revisions) are this idea, but the IFC doesn't say which elements a revision adds or removes. IfcOpenShell and Bonsai use a status property set |
-| Model constraints as `IfcConstraint` or `IfcObjective`                             | Constraints stay in the TypeScript model                                                                                                                                |
+| Missing                                                                            | Why it matters                                                                                                                                                                                              |
+| ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Property sets (`Pset_WallCommon`, `Pset_DoorCommon`, `Pset_SpaceCommon` and so on) | Only `AboveGround`, in `Pset_BuildingStoreyCommon`, is written. No `IsExternal`, `LoadBearing`, `FireRating` or `FireExit`. Wall types (external or internal) are already listed as missing from the schema |
+| Materials and layers (`IfcMaterial`, `IfcMaterialLayerSetUsage`)                   | Colour is the only material, and it has no building meaning ([Colours](ifc.md#colours)). A wall is one solid                                                                                                |
+| Quantities (`IfcElementQuantity`, `Qto_*BaseQuantities`)                           | No schema change needed: the round-trip check already computes wall, slab and furnishing volumes ([Verification](ifc.md#1-geometry-round-trip-web-ifc))                                                     |
+| Wall, slab, stair, railing, beam and truss types                                   | Only doors, windows and furnishings have an `IfcXxxType`; `IfcBeam` and its members are written per instance                                                                                                |
+| `IfcRelSpaceBoundary`                                                              | A room is not linked to the walls around it                                                                                                                                                                 |
+| `IfcRelConnectsPathElements`                                                       | Wall joints are not recorded, so an IFC tool can't tell how walls meet                                                                                                                                      |
+| Classification (`IfcClassification`: Uniclass, OmniClass)                          | Nothing is classified                                                                                                                                                                                       |
+| Site location (`IfcSite` latitude and longitude, `IfcMapConversion`)               | The site has an orientation but no place on Earth                                                                                                                                                           |
+| Phase or status (existing, new, demolished)                                        | [Revisions](modelling.md#revisions) are this idea, but the IFC doesn't say which elements a revision adds or removes. IfcOpenShell and Bonsai use a status property set                                     |
+| Model constraints as `IfcConstraint` or `IfcObjective`                             | Constraints stay in the TypeScript model                                                                                                                                                                    |
 
 ## Building elements a model can't express
 
-| Missing                                                                     | Notes                                                                                                               |
-| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `IfcCovering` (ceilings, floor finishes, cladding)                          |                                                                                                                     |
-| `IfcColumn`                                                                 | Beams and trusses are covered; columns, connections and structural analysis are not                                 |
-| `IfcRamp`, `IfcCurtainWall`, `IfcFooting`, `IfcChimney`, `IfcShadingDevice` |                                                                                                                     |
-| Curved walls, spiral stairs                                                 | Listed as unsupported in [Modelling](modelling.md#things-the-schema-does-not-have-yet)                              |
-| Holes in slabs and rooms                                                    | Inferred, not tested: `PolygonSchema` is a single ring, so a stairwell or an atrium has to be drawn around, not cut |
-| Room height                                                                 | Rooms are 2D outlines, so an `IfcSpace` has no volume. Only `INTERNAL` spaces are written                           |
-| Non-rectangular openings (arched, round)                                    | An opening is a box, or a splayed profile                                                                           |
+| Missing                                                                     | Notes                                                                                                                                                                                       |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `IfcCovering` (ceilings, floor finishes, cladding)                          |                                                                                                                                                                                             |
+| `IfcColumn`                                                                 | Beams and trusses are covered; columns, connections and structural analysis are not                                                                                                         |
+| `IfcRamp`, `IfcCurtainWall`, `IfcFooting`, `IfcChimney`, `IfcShadingDevice` |                                                                                                                                                                                             |
+| Curved walls, spiral stairs                                                 | Listed as unsupported in [Modelling](modelling.md#things-the-schema-does-not-have-yet)                                                                                                      |
+| Holes in slabs and rooms                                                    | Inferred, not tested: `PolygonSchema` is a single ring, so a stairwell or an atrium has to be drawn around, not cut. The writer can write a profile with voids: the derived ground uses one |
+| Room height                                                                 | Rooms are 2D outlines, so an `IfcSpace` has no volume. Only `INTERNAL` spaces are written                                                                                                   |
+| Non-rectangular openings (arched, round)                                    | An opening is a box, or a splayed profile                                                                                                                                                   |
 
 ## Interiors and services
 

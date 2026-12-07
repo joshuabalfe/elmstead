@@ -86,10 +86,12 @@ const bedroomWindowSize = {
 export const openings: Opening[] = [
   // Front wall runs plan north→south, so "start" is its party-wall end and "left" is inside.
   door("door-front", front, frontDoorOffset, frontDoor, frontDoorSize, { hinge: "start", side: "left" }),
+  // A fanlight sits in the door head, not on a wall: it takes no external sill board.
   window("window-front-fanlight", front, fanlightOffset, fanlight, {
     width: fanlightWidth,
     height: sub(frontHead, fanlightSill),
     sillHeight: fanlightSill,
+    externalSill: false,
   }),
   window(
     "window-living",

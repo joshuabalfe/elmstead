@@ -28,22 +28,7 @@
       "$ref": "#/$defs/Site"
     },
     "building": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string",
-          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
-        },
-        "name": {
-          "type": "string",
-          "minLength": 1
-        }
-      },
-      "required": [
-        "id",
-        "name"
-      ],
-      "additionalProperties": false
+      "$ref": "#/$defs/Building"
     },
     "components": {
       "$ref": "#/$defs/Components"
@@ -81,6 +66,29 @@
         },
         "frontAngle": {
           "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "Building": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "groundLevel": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
         }
       },
       "required": [
@@ -238,6 +246,12 @@
                 "$ref": "#/$defs/RoofWindow"
               }
             ]
+          }
+        },
+        "recesses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Recess"
           }
         },
         "slabs": {
@@ -622,6 +636,65 @@
         "offsetAlongEaves",
         "offsetUpSlope",
         "width",
+        "height"
+      ],
+      "additionalProperties": false
+    },
+    "Recess": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "name": {
+          "type": "string"
+        },
+        "wallId": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "face": {
+          "type": "string",
+          "enum": [
+            "left",
+            "right"
+          ]
+        },
+        "offsetAlongWall": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "width": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "depth": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "sillHeight": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "height": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "id",
+        "wallId",
+        "face",
+        "offsetAlongWall",
+        "width",
+        "depth",
+        "sillHeight",
         "height"
       ],
       "additionalProperties": false
