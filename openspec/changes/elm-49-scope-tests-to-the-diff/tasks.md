@@ -25,10 +25,10 @@
 
 ## 4. Battle test (run by the implementer, reported in the pull request)
 
-- [ ] 4.1 Replay the selection over the most recent 30 merged pull requests with `--base` set to each merge base; verify the pull request description has per-PR selected-against-total groups, the median and worst case, and whether CI's result agrees with each selection.
-- [ ] 4.2 Inject a breakage in each of a viewer file, a CLI flag, a shared geometry function, a model dimension and the validator; verify `test:changed` fails wherever `npm test` does, and that every miss became a rule or a test and the step was re-run until no miss remained.
-- [ ] 4.3 Measure whether route 1 selects any group that routes 2 and 3 do not, and the wall-clock time of a viewer-only change against `npm test`; verify the numbers are in the pull request description, and drop route 1 if it never adds a group.
-- [ ] 4.4 Run `npm test`, `npm run typecheck`, `npm run format:check` and `npx openspec validate --all`; verify all pass and the working tree is clean.
+- [x] 4.1 Replay the selection over the most recent 30 merged pull requests with `--base` set to each merge base; verify the pull request description has per-PR selected-against-total groups, the median and worst case, and whether CI's result agrees with each selection.
+- [x] 4.2 Inject a breakage in each of a viewer file, a CLI flag, a shared geometry function, a model dimension and the validator; verify `test:changed` fails wherever `npm test` does, and that every miss became a rule or a test and the step was re-run until no miss remained.
+- [x] 4.3 Measure whether route 1 selects any group that routes 2 and 3 do not, and the wall-clock time of a viewer-only change against `npm test`; verify the numbers are in the pull request description, and drop route 1 if it never adds a group.
+- [x] 4.4 Run `npm test`, `npm run typecheck`, `npm run format:check` and `npx openspec validate --all`; verify all pass and the working tree is clean.
 
 ## Workflow follow-up
 
