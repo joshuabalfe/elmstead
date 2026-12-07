@@ -60,14 +60,26 @@ A real one to copy is
 
 ```ts
 import base from "../index.js";
-import { addTo, mm, remove, revise, update, wallOf, type Window } from "../../../../src/backend/model/index.js";
+import {
+  addTo,
+  doorway,
+  mm,
+  remove,
+  revise,
+  update,
+  wallOf,
+  type Window,
+} from "../../../../src/backend/model/index.js";
 
 const north = wallOf(base, "wall-north"); // to place the new doorway in
 
 export default revise(base, [
   remove("window-kitchen", "wall-living-kitchen"),
   update("window-living", (w: Window) => ({ ...w, width: mm(1800) })),
-  addTo("storey-ground", { walls: [/* ... */], openings: [/* ... */] }),
+  addTo("storey-ground", {
+    walls: [/* ... */],
+    openings: [doorway("doorway-lean-to", north, mm(1500), { width: mm(900), height: mm(2100) })],
+  }),
 ]);
 ```
 
