@@ -21,7 +21,7 @@ there.
   outside; with no room on either side, use the wall's right face; with rooms on both sides, write
   no sill.
 - Write `Pset_WindowCommon` with `HasSillExternal` TRUE when the board is written and FALSE
-  otherwise, linked to the window by `IfcRelDefinesByProperties`.
+  otherwise, as one property set per value shared by its windows through `IfcRelDefinesByProperties`.
 - Extend the round-trip expected volumes by the sill's board volume for wall windows, and include
   the board in a dormer's summed volume.
 - The viewer recognises the new `sill` colour and shows the board in 3D and plan style. Sill pixels

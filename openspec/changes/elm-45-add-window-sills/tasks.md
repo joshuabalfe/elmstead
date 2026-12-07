@@ -15,8 +15,8 @@
 ## 3. IFC export and verification
 
 - [ ] 3.1 Write the wall window's board into its `IfcWindow` `Body` with the `sill` style; verify `npm run build models/examples/example-cottage/index.ts` passes the round-trip and the IFC validation.
-- [ ] 3.2 Write the dormer window's board into its `IfcWindow` `Body`; verify the dormer round-trip volume includes it.
-- [ ] 3.3 Write `Pset_WindowCommon` with `HasSillExternal` and link it with `IfcRelDefinesByProperties`; verify IfcOpenShell validation passes and a test reads TRUE for a board, FALSE for `externalSill: false`, and no property set on a roof window.
+- [ ] 3.2 Write the dormer window's board into its `IfcWindow` `Body` in the front wall's frame, outward at Z = 0 and negative; verify the dormer round-trip volume includes it and a test reads the board's extent outside the front wall's outer face, 40 mm proud and 20 mm in.
+- [ ] 3.3 Write the writer's first property sets: one shared `Pset_WindowCommon` with `HasSillExternal` per value (TRUE, FALSE), each linked to its windows by one `IfcRelDefinesByProperties` and written only when used; verify IfcOpenShell validation passes and a test reads TRUE for a board, FALSE for `externalSill: false`, no property set on a roof window, two sets for a mixed model and one for a uniform one, and the same GlobalIds across two exports.
 - [ ] 3.4 Add the `sill` entry to `STYLES` and verify it is at least 0.02 from every other entry in linear RGB.
 - [ ] 3.5 Extend the expected volumes in `src/backend/ifc/roundtrip.ts` and `dormerVolume`; verify a test reports a deliberately wrong board volume and that `externalSill: false` expects none.
 - [ ] 3.6 Document the board, its side inference, the property set and the `sill` colour in `docs/ifc.md`; verify the mapping table and colour rule match the writer.
@@ -25,7 +25,7 @@
 
 - [ ] 4.1 Verify `styleOf` recognises the `sill` colour and plan style leaves the board in that colour rather than charcoal; add a viewer test for both.
 - [ ] 4.2 Verify the board hides with its window's storey and follows a changed window in Diff mode; add a viewer test.
-- [ ] 4.3 Verify the plan-versus-3D comparison skips the sill colour, so the extra board outside the wall does not fail a storey; add the colour to the comparison test's ignored set.
+- [ ] 4.3 Verify the plan-versus-3D comparison skips the sill: add a test that `isIgnoredColour` is true for the sill colour, and run the plan-versus-3D tests on the example cottage and Elmstead, whose lit top view shades the board, so the extra board outside the wall does not fail a storey.
 - [ ] 4.4 Document the sill presentation and the unchanged plan overlay in `docs/rendering.md`; verify the text matches the viewer's behaviour.
 
 ## 5. Integration and visual check

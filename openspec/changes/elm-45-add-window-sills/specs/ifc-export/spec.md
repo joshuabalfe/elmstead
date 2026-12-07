@@ -7,7 +7,8 @@
 A window's external sill SHALL be one board in its `IfcWindow` body: 40 mm proud of the outer wall
 face, 30 mm thick, embedded 20 mm, its top level with the opening's bottom, spanning the opening's
 width at that face, in the `sill` colour. It SHALL NOT overlap the panes, frame or bars. A dormer
-window's board SHALL sit on its front wall's outer face.
+window's board SHALL sit on its front wall's outer face, the face at the front wall's local Z = 0,
+and end 20 mm inside the wall.
 
 #### Scenario: Sill dimensions
 
@@ -18,7 +19,13 @@ window's board SHALL sit on its front wall's outer face.
 #### Scenario: Dormer window sill
 
 - **WHEN** a dormer window has an external sill
-- **THEN** its board sits on the front wall's outer face, with the same dimensions
+- **THEN** its board sits on the front wall's outer face, with the same dimensions, 40 mm proud of
+  that face and 20 mm into the wall, and its top at the window's `sillHeight`
+
+#### Scenario: Dormer window low on its wall
+
+- **WHEN** a dormer window's `sillHeight` is under 30 mm
+- **THEN** its board is still written with the same dimensions, its underside below the front wall's base
 
 ### Requirement: Sill side inference
 
@@ -49,8 +56,9 @@ outside, no room on either side means the wall's right face, and rooms on both s
 
 Every wall window and dormer window SHALL carry `Pset_WindowCommon` with the boolean property
 `HasSillExternal`, TRUE when the sill board is written and FALSE otherwise, linked to the window by
-`IfcRelDefinesByProperties`. Its GlobalId SHALL be derived from the window's id. A roof window SHALL
-NOT carry the property set.
+`IfcRelDefinesByProperties`. Windows with the same value SHALL share one property set and one
+relationship, each with a GlobalId derived from that value, and a set no window uses SHALL NOT be
+written. A roof window SHALL NOT carry the property set.
 
 #### Scenario: Sill property true
 
@@ -72,10 +80,20 @@ NOT carry the property set.
 - **WHEN** a roof window is exported
 - **THEN** it has no `Pset_WindowCommon` and no sill board
 
+#### Scenario: Shared property set
+
+- **WHEN** a model has three windows with a sill board and one with `externalSill: false`
+- **THEN** it has two `Pset_WindowCommon` sets, one TRUE linked to the three and one FALSE linked to the one
+
+#### Scenario: Unused property set
+
+- **WHEN** every window has a sill board
+- **THEN** no FALSE property set is written
+
 #### Scenario: Deterministic property set
 
-- **WHEN** the same window is exported twice
-- **THEN** its property set and its `IfcRelDefinesByProperties` have the same GlobalIds both times
+- **WHEN** the same model is exported twice
+- **THEN** its property sets and their `IfcRelDefinesByProperties` have the same GlobalIds both times
 
 ## MODIFIED Requirements
 

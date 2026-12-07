@@ -84,9 +84,14 @@ Geometry in each frame:
 - **Wall window:** the board's plan rectangle is `width` × `SILL_EMBED + SILL_PROUD`, centred on the
   opening and at `centreY = side === "left" ? t/2 + 10 : -t/2 - 10` in the window frame, extruded
   up `SILL_THICKNESS` from Z = `-SILL_THICKNESS`. Its top is the opening's bottom.
-- **Dormer window:** the front-wall frame has X across, Y up and Z through the wall, outward
-  negative. The board's elevation rectangle is `width` × `SILL_THICKNESS` with its top at Y = 0,
-  extruded along Z by `SILL_EMBED + SILL_PROUD` from Z = `-SILL_PROUD`.
+- **Dormer window:** the front-wall frame (`dormerFrontWall` in `src/shared/geometry/dormer.ts`, the
+  frame `dormerPiece` writes in) has X across, Y up and Z through the wall. Its Z = 0 is the front
+  wall's outer face, because the profile's +Z is inward, up the slope, so the wall spans
+  Z = 0 to `wallThickness` and outward is negative. The board's elevation rectangle is `width` ×
+  `SILL_THICKNESS` with its top at Y = 0 (the window's `sillHeight`), extruded along Z by
+  `SILL_EMBED + SILL_PROUD` from Z = `-SILL_PROUD`, so it ends 20 mm inside the wall. A dormer
+  window with a `sillHeight` under 30 mm puts the board's underside below the front wall's base,
+  where the attic floor and the roof hide it; this is accepted like the wall case.
 - The board is below the opening and outside the wall face, so it does not overlap the panes, frame
   or bars.
 - A window with `sillHeight: 0` gets a board whose underside is 30 mm below the floor; the floor
@@ -94,12 +99,16 @@ Geometry in each frame:
 
 ### D4: `HasSillExternal` is explicit for every wall and dormer window
 
-Each wall and dormer window gets an `IfcPropertySet` named `Pset_WindowCommon` with one
-`IfcPropertySingleValue`, `HasSillExternal`, whose nominal value is an `IfcBoolean`. An
-`IfcRelDefinesByProperties` links it to the window. The GlobalIds derive from the window id
-(`<id>#pset`, `<id>#properties`). The value is TRUE exactly when a board is written, so an internal
-window (rooms on both sides) and a suppressed window both carry FALSE. Roof windows carry no
-property set.
+The writer builds at most two `IfcPropertySet`s named `Pset_WindowCommon`, one per value, each with
+one `IfcPropertySingleValue`, `HasSillExternal`, whose nominal value is an `IfcBoolean`. One
+`IfcRelDefinesByProperties` per set links it to every wall and dormer window with that value, as
+IFC allows (many objects to one set). A set is written only when a window uses it. The GlobalIds
+derive from the value (`Pset_WindowCommon#HasSillExternal#true` and `#false`, and the matching
+`#properties` relationships), so they are the same on every export. The value is TRUE exactly when
+a board is written, so an internal window (rooms on both sides) and a suppressed window both carry
+FALSE. Roof windows carry no property set.
+
+Sharing keeps the entity count small: a per-window set would add three entities for every window.
 
 Writing FALSE rather than omitting the property set is deliberate: other tools can tell that the
 window was considered and has no external sill. Neither the old nor the new writer otherwise emits
