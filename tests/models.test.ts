@@ -52,6 +52,14 @@ describe("every model and revision", () => {
     expect(names).toContain("williamson-street@bathroom-into-bedroom-2@attic-stair");
   });
 
+  it("still finds the constraints recorded for the measured models", async () => {
+    // A deleted or renamed constraints file loads as none, which the loop below would skip.
+    for (const path of [join(MODELS, "elmstead"), join(MODELS, "examples", "example-cottage")]) {
+      const constraints = await loadConstraints(path);
+      expect(constraints.ok && constraints.value?.groups.length, path).toBeTruthy();
+    }
+  });
+
   describe.each(targets.map((path) => ({ path, name: modelName(path) })))("$name", ({ path }) => {
     // Each loads its base chain and writes a whole IFC, so allow more than the default.
     it("loads, passes the model checks, meets every constraint and round-trips its IFC", async () => {
@@ -66,6 +74,8 @@ describe("every model and revision", () => {
       if (constraints.value) {
         const report = checkConstraints(model, constraints.value.groups);
         expect(report.issues.map(formatIssue)).toEqual([]);
+        // A constraints file whose groups have all gone would otherwise pass with 0 of 0 met.
+        expect(report.total).toBeGreaterThan(0);
         expect(report.met).toBe(report.total);
       }
 
