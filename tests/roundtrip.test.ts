@@ -30,6 +30,8 @@ describe("expectedVolumes", () => {
       ...(s.railings ?? []).map((r) => r.id),
       ...(s.roofs ?? []).flatMap((r) => r.planes.map((p) => p.id)),
       ...(s.dormers ?? []).map((d) => d.id),
+      ...(s.gutters ?? []).map((g) => g.id),
+      ...(s.downpipes ?? []).map((d) => d.id),
     ]);
     expect(new Set(ids).size).toBe(ids.length);
     expect([...ids].sort()).toEqual([...wanted].sort());
