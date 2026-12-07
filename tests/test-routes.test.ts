@@ -4,7 +4,13 @@
  * a vitest upgrade that changes what `related` resolves fails here.
  */
 import { beforeAll, describe, expect, it } from "vitest";
-import { buildReferenceIndex, resolveRelated, scanReferences, stringPaths } from "../scripts/test-routes.js";
+import {
+  buildReferenceIndex,
+  resolveRelated,
+  scanReferences,
+  scanSource,
+  stringPaths,
+} from "../scripts/test-routes.js";
 
 describe("stringPaths", () => {
   it("finds paths of two or more segments in any quote style", () => {
@@ -80,11 +86,76 @@ describe("stringPaths", () => {
     ).toEqual(["models/a/b", "models/c/d", "models/e/f"]);
   });
 
+  it("names the directory before the first ${} of a template, when that is a path", () => {
+    const tick = "`";
+    const source = [
+      `const a = ${tick}tests/fixtures/foo/\${name}.ts${tick};`,
+      `const b = ${tick}models/\${name}/index.ts${tick};`,
+      `const c = ${tick}\${root}/models/elmstead${tick};`,
+    ].join("\n");
+    expect(stringPaths(source)).toEqual(["tests/fixtures/foo"]);
+  });
+
+  it("reads past a nested template inside a ${}", () => {
+    const tick = "`";
+    const source = `const a = ${tick}x \${f(${tick}y \${z}${tick})} z${tick}; const b = "models/after/nested";`;
+    expect(stringPaths(source)).toEqual(["models/after/nested"]);
+  });
+
+  it("recovers from an unterminated string at the end of the line", () => {
+    expect(stringPaths(`const broken = "models/never/closed;\nconst ok = "models/next/line";`)).toEqual([
+      "models/next/line",
+    ]);
+  });
+
+  it("does not hang or throw on an unterminated template, expression, comment or regex", () => {
+    const tick = "`";
+    for (const source of [
+      `const a = ${tick}open`,
+      `const a = ${tick}x \${open`,
+      "/* never closed",
+      "const r = /open",
+      "'",
+    ]) {
+      expect(() => stringPaths(source), source).not.toThrow();
+    }
+  });
+
+  it("reads a regex after return, and a division after a closing bracket", () => {
+    expect(stringPaths(`function f(a) { return /["']/.test(a) ? "models/after/return" : a[0] / 2; }`)).toEqual([
+      "models/after/return",
+    ]);
+  });
+
   it("removes a leading ./ and a trailing /", () => {
     expect(stringPaths(`const a = "./models/elmstead/"; const b = "tests/fixtures/revised/";`).sort()).toEqual([
       "models/elmstead",
       "tests/fixtures/revised",
     ]);
+  });
+});
+
+describe("scanSource", () => {
+  it("returns the relative modules a file imports apart from the paths it names", () => {
+    const source = `
+      import { a } from "./support/viewer-page.js";
+      import type { B } from "../src/shared/schema/schema.js";
+      import "./side-effect.js";
+      export { c } from "./other.js";
+      import { d } from "vitest";
+      const lazy = await import("./lazy.js");
+      const path = "models/elmstead";
+    `;
+    expect(scanSource(source)).toEqual({
+      paths: ["models/elmstead"],
+      imports: [
+        "./support/viewer-page.js",
+        "../src/shared/schema/schema.js",
+        "./side-effect.js",
+        "./other.js",
+        "./lazy.js",
+      ],
+    });
   });
 });
 
@@ -106,6 +177,15 @@ describe("buildReferenceIndex", () => {
       "tests/a.test.ts",
       "tests/b.test.ts",
     ]);
+  });
+
+  it("follows imports through a cycle without looping", () => {
+    const files = new Map([
+      ["tests/support/a.ts", `import "./b.js"; const p = "models/elmstead";`],
+      ["tests/support/b.ts", `import "./a.js";`],
+      ["tests/x.test.ts", `import "./support/b.js";`],
+    ]);
+    expect(buildReferenceIndex(files).get("models/elmstead")).toEqual(["tests/x.test.ts"]);
   });
 
   it("does not index the path an import specifier names", () => {

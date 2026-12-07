@@ -11,13 +11,29 @@ import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 import { dirname, join } from "node:path";
-import { GROUPS } from "../vitest.config.js";
+import { GROUPS, UNIT_PROJECT } from "../vitest.config.js";
 import { resolveRelated, scanReferences } from "./test-routes.js";
-import { routeOneCandidates, selectGroups, type Changed, type Selection } from "./test-scope.js";
+import {
+  routeOneCandidates,
+  rulesSelectEverything,
+  selectGroups,
+  type Changed,
+  type Groups,
+  type Selection,
+} from "./test-scope.js";
 
 export interface GitResult {
   readonly status: number | null;
   readonly stdout: string;
+}
+
+export interface VitestResult {
+  /** Vitest's exit code, or null when it did not exit normally. */
+  readonly status: number | null;
+  /** The signal that stopped it, when it was killed. */
+  readonly signal?: string | null;
+  /** Set when it could not be started at all. */
+  readonly error?: Error;
 }
 
 export interface Deps {
@@ -26,19 +42,22 @@ export interface Deps {
   readonly git: (args: readonly string[]) => GitResult;
   readonly related: (paths: readonly string[]) => Promise<Map<string, string[]>>;
   readonly references: () => Map<string, string[]>;
-  /** Run vitest with these arguments. `status` is its exit code, or null when it could not start. */
-  readonly vitest: (args: readonly string[]) => { readonly status: number | null; readonly error?: Error };
-  readonly groups: Readonly<Record<string, readonly string[]>>;
+  readonly vitest: (args: readonly string[]) => VitestResult;
+  /** The test groups the selection is made from. */
+  readonly groups: Groups;
+  /** The projects vitest has, by name. A selected group that is not one is a mistake, not a skip. */
+  readonly projects: readonly string[];
   readonly out: (line: string) => void;
 }
 
-export interface Options {
+interface Options {
   readonly base: string | undefined;
   readonly dryRun: boolean;
 }
 
-export const USAGE = "usage: npm run test:changed -- [--base <ref>] [--dry-run]";
+const USAGE = "usage: npm run test:changed -- [--base <ref>] [--dry-run]";
 
+/** The options, or undefined when the arguments are not valid. A `--base` value cannot be a flag. */
 export function parseArgs(argv: readonly string[]): Options | undefined {
   let base: string | undefined;
   let dryRun = false;
@@ -47,7 +66,7 @@ export function parseArgs(argv: readonly string[]): Options | undefined {
     if (arg === "--dry-run") dryRun = true;
     else if (arg === "--base") {
       base = argv[++i];
-      if (base === undefined) return undefined;
+      if (base === undefined || base.startsWith("-")) return undefined;
     } else if (arg.startsWith("--base=")) base = arg.slice("--base=".length);
     else return undefined;
   }
@@ -57,14 +76,16 @@ export function parseArgs(argv: readonly string[]): Options | undefined {
 export interface Plan {
   /** The commit the diff is against, when there is one. */
   readonly base: string | undefined;
-  readonly changed: readonly Changed[];
+  /** The changed files, or undefined when git could not list them. */
+  readonly changed: readonly Changed[] | undefined;
   readonly selection: Selection;
 }
 
-const everything = (deps: Deps, reason: string, base?: string, changed: readonly Changed[] = []): Plan => ({
+/** A plan that selects every group, for a change that cannot be classified. */
+const everyGroup = (deps: Deps, reason: string, base?: string, changed?: readonly Changed[]): Plan => ({
   base,
   changed,
-  selection: { groups: Object.keys(deps.groups), reasons: {}, everything: [reason] },
+  selection: { groups: Object.keys(deps.groups), reasons: {}, unclassified: [reason] },
 });
 
 /** The base commit: the `--base` ref once it is verified to name a commit, else the merge base. */
@@ -79,7 +100,7 @@ function resolveBase(deps: Deps, ref: string | undefined): { sha: string } | { p
       problem:
         ref === undefined
           ? "cannot find the merge base of HEAD and origin/main"
-          : `--base ${JSON.stringify(ref)} is not a commit`,
+          : `--base ${JSON.stringify(ref)} is not a commit (or git is older than 2.24, which lacks --end-of-options)`,
     };
   }
   return { sha };
@@ -100,38 +121,50 @@ export function parseNameStatus(text: string): Changed[] | undefined {
   return changed;
 }
 
-export async function plan(deps: Deps, options: Options): Promise<Plan> {
-  const base = resolveBase(deps, options.base);
-  if ("problem" in base) return everything(deps, base.problem);
-
-  const tracked = deps.git(["diff", "--name-status", "-z", "--no-renames", base.sha]);
+/** Tracked changes since `sha` (committed or not) and untracked files, or undefined if git fails. */
+function listChanged(deps: Deps, sha: string): Changed[] | undefined {
+  const tracked = deps.git(["diff", "--name-status", "-z", "--no-renames", sha]);
   const listed = tracked.status === 0 ? parseNameStatus(tracked.stdout) : undefined;
   const untracked = deps.git(["ls-files", "--others", "--exclude-standard", "-z"]);
-  if (listed === undefined || untracked.status !== 0) {
-    return everything(deps, "git could not list the changed files", base.sha);
-  }
+  if (listed === undefined || untracked.status !== 0) return undefined;
   const added = untracked.stdout
     .split("\0")
     .filter(Boolean)
     .map((path) => ({ path, deleted: false }));
-  const seen = new Set<string>();
-  const changed = [...listed, ...added].filter(({ path }) => !seen.has(path) && seen.add(path));
-
-  const candidates = routeOneCandidates(changed, deps.groups);
-  const related = candidates.length > 0 ? await deps.related(candidates) : new Map<string, string[]>();
-  const selection = selectGroups(changed, { groups: deps.groups, references: deps.references(), related });
-  return { base: base.sha, changed, selection };
+  // A path listed twice (deleted, then added back untracked) is the later, existing one.
+  return [...new Map([...listed, ...added].map((change) => [change.path, change] as const)).values()];
 }
 
-export function summary(result: Plan): string[] {
-  const { base, changed, selection } = result;
-  const lines = [`test:changed  base ${base ? base.slice(0, 10) : "unknown"}, ${changed.length} changed file(s)`];
-  if (changed.length > 0)
-    lines.push(`  changed: ${changed.map(({ path, deleted }) => (deleted ? `${path} (deleted)` : path)).join(", ")}`);
-  else if (base) lines.push("  the diff is empty: nothing changed since the base");
-  lines.push("  unit: always");
-  if (selection.everything.length > 0) {
-    lines.push("  every group, because:", ...selection.everything.map((line) => `    ${line}`));
+export async function plan(deps: Deps, options: Options): Promise<Plan> {
+  const base = resolveBase(deps, options.base);
+  if ("problem" in base) return everyGroup(deps, base.problem);
+  const changed = listChanged(deps, base.sha);
+  if (changed === undefined) return everyGroup(deps, "git could not list the changed files", base.sha);
+
+  try {
+    const candidates = routeOneCandidates(changed, deps.groups);
+    const related = candidates.length > 0 ? await deps.related(candidates) : new Map<string, string[]>();
+    // The rules alone may select every group, or there may be nothing to select: skip reading the tests.
+    const needsReferences = changed.length > 0 && !rulesSelectEverything(changed, deps.groups);
+    const references = needsReferences ? deps.references() : new Map<string, string[]>();
+    return { base: base.sha, changed, selection: selectGroups(changed, { groups: deps.groups, references, related }) };
+  } catch (error) {
+    const reason = `could not classify the changed files: ${error instanceof Error ? error.message : String(error)}`;
+    return everyGroup(deps, reason, base.sha, changed);
+  }
+}
+
+export function summary({ base, changed, selection }: Plan): string[] {
+  const shown = changed?.map(({ path, deleted }) => (deleted ? `${path} (deleted)` : path)) ?? [];
+  const lines = [
+    `test:changed  base ${base ? base.slice(0, 10) : "unknown"}, ${changed ? `${changed.length} changed file(s)` : "changed files unknown"}`,
+  ];
+  if (changed === undefined) lines.push("  git could not list the changed files");
+  else if (changed.length === 0 && base) lines.push("  the diff is empty: nothing changed since the base");
+  else if (changed.length > 0) lines.push(`  changed: ${shown.join(", ")}`);
+  lines.push(`  ${UNIT_PROJECT}: always`);
+  if (selection.unclassified.length > 0) {
+    lines.push("  every group, because:", ...selection.unclassified.map((line) => `    ${line}`));
     return lines;
   }
   if (selection.groups.length === 0) lines.push("  no heavy group");
@@ -139,6 +172,12 @@ export function summary(result: Plan): string[] {
     lines.push(`  ${group}:`, ...(selection.reasons[group] ?? []).map((line) => `    ${line}`));
   }
   return lines;
+}
+
+/** Why vitest did not report an exit code. */
+function whyNotRun({ error, signal }: VitestResult): string {
+  if (error) return `could not start vitest: ${error.message}`;
+  return signal ? `vitest was stopped by ${signal}` : "vitest did not exit normally";
 }
 
 /** Plan, print, and (unless a dry run) run vitest once with every selected project. */
@@ -152,19 +191,18 @@ export async function run(argv: readonly string[], deps: Deps): Promise<number> 
   for (const line of summary(result)) deps.out(line);
   if (options.dryRun) return 0;
 
-  const projects = ["unit", ...result.selection.groups];
-  const known = new Set(["unit", ...Object.keys(GROUPS)]);
-  const unknown = projects.filter((name) => !known.has(name));
+  const projects = [UNIT_PROJECT, ...result.selection.groups];
+  const unknown = projects.filter((name) => !deps.projects.includes(name));
   if (unknown.length > 0) {
     deps.out(`test:changed  no such project: ${unknown.join(", ")}`);
     return 1;
   }
-  const started = deps.vitest(["run", ...projects.flatMap((name) => ["--project", name])]);
-  if (started.status === null) {
-    deps.out(`test:changed  could not start vitest: ${started.error?.message ?? "no exit status"}`);
+  const finished = deps.vitest(["run", ...projects.flatMap((name) => ["--project", name])]);
+  if (finished.status === null) {
+    deps.out(`test:changed  ${whyNotRun(finished)}`);
     return 1;
   }
-  return started.status;
+  return finished.status;
 }
 
 export function realDeps(cwd: string = process.cwd()): Deps {
@@ -181,9 +219,10 @@ export function realDeps(cwd: string = process.cwd()): Deps {
     references: () => scanReferences(root),
     vitest: (args) => {
       const done = spawnSync(process.execPath, [vitestBin, ...args], { cwd: root, stdio: "inherit" });
-      return done.error ? { status: null, error: done.error } : { status: done.status };
+      return done.error ? { status: null, error: done.error } : { status: done.status, signal: done.signal };
     },
     groups: GROUPS,
+    projects: [UNIT_PROJECT, ...Object.keys(GROUPS)],
     out: (line) => console.log(line),
   };
 }

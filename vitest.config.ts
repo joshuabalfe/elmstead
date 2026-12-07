@@ -33,6 +33,12 @@ export const GROUPS = {
 /** The name of a test group, and so of its vitest project. */
 export type GroupName = keyof typeof GROUPS;
 
+/** The project that runs every test file no group names. */
+export const UNIT_PROJECT = "unit";
+
+/** The groups that drive headless Chromium are named with this prefix. */
+export const BROWSER_PREFIX = "browser-";
+
 const named: string[] = Object.values(GROUPS).flat();
 
 export default defineConfig({
@@ -40,7 +46,7 @@ export default defineConfig({
     projects: [
       ...Object.entries(GROUPS).map(([name, include]) => ({ test: { name, include: [...include] } })),
       // Setting exclude overrides vitest's defaults, so they are re-added explicitly.
-      { test: { name: "unit", include: ["tests/**/*.test.ts"], exclude: [...named, ...defaultExclude] } },
+      { test: { name: UNIT_PROJECT, include: ["tests/**/*.test.ts"], exclude: [...named, ...defaultExclude] } },
     ],
   },
 });

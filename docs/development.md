@@ -74,8 +74,8 @@ tests table below).
 
 ## Running the tests that a change can affect
 
-`npm test` runs every group and takes a few minutes: about 80 seconds on an idle laptop with Chromium and uv,
-several times that when the machine is busy.
+`npm test` runs every group: about 80 seconds on an idle laptop with Chromium and uv, and several times
+that when the machine is busy.
 `npm run test:changed` runs the `unit` project in full, which takes seconds, plus only the heavy
 groups the files changed since the branch left `main` can affect, in one vitest process. It counts
 committed, uncommitted and untracked files, and not git-ignored ones. Add `-- --dry-run` to see the

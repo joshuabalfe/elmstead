@@ -12,7 +12,7 @@
  * A file that none of those classifies, and that is not on the no-effect list, selects every group.
  */
 import { posix } from "node:path";
-import { GROUPS, type GroupName } from "../vitest.config.js";
+import { BROWSER_PREFIX, type GroupName } from "../vitest.config.js";
 
 /** What a rule selects: one group, every `browser-*` group, or every heavy group. */
 export type RuleTarget = GroupName | "browser-*" | "all";
@@ -33,6 +33,11 @@ export const RULES: readonly Rule[] = [
   { pattern: "validator/", groups: ["ifc-validation", "subprocess-cli"] },
   // The CLI runs under tsx in a subprocess, so none of its imports are visible to vitest.
   { pattern: "src/backend/", groups: ["subprocess-cli"] },
+  // tests/watch-command.test.ts runs scripts/watch.ts in a subprocess. A test naming the entry file
+  // does not name what it imports, and unit tests import the other two, so each needs its own row.
+  { pattern: "scripts/watch.ts", groups: ["ifc-validation"] },
+  { pattern: "scripts/watch-queue.ts", groups: ["ifc-validation"] },
+  { pattern: "scripts/watch-targets.ts", groups: ["ifc-validation"] },
   // Read by vitest's snapshot matcher, with no import or path in the test. Only unit tests use
   // snapshots (tests/test-scope.test.ts checks that no heavy test does), and unit always runs.
   { pattern: "tests/__snapshots__/", groups: [] },
@@ -51,6 +56,9 @@ export const RULES: readonly Rule[] = [
  */
 export const NO_EFFECT: readonly string[] = ["docs/", "openspec/", ".agents/", "*.md"];
 
+/** The test groups: name to the test files it holds. */
+export type Groups = Readonly<Record<string, readonly string[]>>;
+
 /** A changed path, repo-relative with `/` separators. A deleted path no longer exists on disk. */
 export interface Changed {
   readonly path: string;
@@ -58,8 +66,7 @@ export interface Changed {
 }
 
 export interface Routes {
-  /** Test groups: name to the test files it holds. Defaults to the config's. */
-  readonly groups?: Readonly<Record<string, readonly string[]>>;
+  readonly groups: Groups;
   /** Route 3: path or directory, as a test names it, to the test files that name it. */
   readonly references: ReadonlyMap<string, readonly string[]>;
   /** Route 4: changed path to the test files that import it. Only existing files are looked up. */
@@ -72,10 +79,10 @@ export interface Selection {
   /** Why each selected group was chosen: one line per route and file. */
   readonly reasons: Readonly<Record<string, string[]>>;
   /** One line per file that could not be classified. When not empty, every group is selected. */
-  readonly everything: string[];
+  readonly unclassified: string[];
 }
 
-export function matches(pattern: string, path: string): boolean {
+function matches(pattern: string, path: string): boolean {
   if (pattern.endsWith("/")) return path.startsWith(pattern);
   if (pattern.startsWith("*.")) return !path.includes("/") && path.endsWith(pattern.slice(1));
   return path === pattern;
@@ -101,91 +108,100 @@ export function referenceKeys(path: string): string[] {
 function expand(targets: readonly RuleTarget[], names: readonly string[]): string[] {
   return targets.flatMap((target) => {
     if (target === "all") return [...names];
-    if (target === "browser-*") return names.filter((name) => name.startsWith("browser-"));
+    if (target === "browser-*") return names.filter((name) => name.startsWith(BROWSER_PREFIX));
     return names.includes(target) ? [target] : [];
   });
 }
 
-/**
- * The changed paths worth an import-graph lookup: existing files that are not documentation. Empty
- * when the rules already select every heavy group, since the lookup could add nothing.
- */
-export function routeOneCandidates(
-  changed: readonly Changed[],
-  groups: Readonly<Record<string, readonly string[]>> = GROUPS,
-): string[] {
+/** Whether the rules alone select every heavy group, so no other route could add anything. */
+export function rulesSelectEverything(changed: readonly Changed[], groups: Groups): boolean {
   const names = Object.keys(groups);
   const ruled = new Set(
     changed.flatMap(({ path }) =>
       RULES.filter((rule) => matches(rule.pattern, path)).flatMap((rule) => expand(rule.groups, names)),
     ),
   );
-  if (names.every((name) => ruled.has(name))) return [];
+  return names.every((name) => ruled.has(name));
+}
+
+/**
+ * The changed paths worth an import-graph lookup: existing files that are not documentation. Empty
+ * when the rules already select every heavy group, since the lookup could add nothing.
+ */
+export function routeOneCandidates(changed: readonly Changed[], groups: Groups): string[] {
+  if (rulesSelectEverything(changed, groups)) return [];
   return changed
     .filter(({ path, deleted }) => !deleted && !isOutside(path) && !isNoEffect(path))
     .map(({ path }) => path);
 }
 
+/** A group and the line that says why it was chosen. */
+type Hit = readonly [group: string, reason: string];
+
+/**
+ * What one changed file selects, and whether any route knew it. A test that only unit runs still
+ * classifies a file, though it adds no hit.
+ */
+function classify(
+  { path, deleted }: Changed,
+  names: readonly string[],
+  groupOf: ReadonlyMap<string, string>,
+  routes: Routes,
+) {
+  const rules = RULES.filter((rule) => matches(rule.pattern, path));
+  const testFile = !deleted && isTestFile(path);
+  const ownGroup = testFile ? groupOf.get(path) : undefined;
+  const named = referenceKeys(path).flatMap((key) => routes.references.get(key) ?? []);
+  const imported = deleted ? [] : (routes.related.get(path) ?? []);
+  const viaTests = (tests: readonly string[], how: string): Hit[] =>
+    tests.flatMap((test) => {
+      const group = groupOf.get(test);
+      return group ? [[group, `${path}: ${how} ${test}`] as const] : [];
+    });
+
+  const hits: Hit[] = [
+    ...rules.flatMap((rule) =>
+      expand(rule.groups, names).map((group) => [group, `${path}: rule ${rule.pattern}`] as const),
+    ),
+    ...(ownGroup ? [[ownGroup, `${path}: a test file of ${ownGroup}`] as const] : []),
+    ...viaTests(named, "named by"),
+    ...viaTests(imported, "imported by"),
+  ];
+  const classified = isNoEffect(path) || rules.length > 0 || testFile || named.length > 0 || imported.length > 0;
+  return { hits, classified };
+}
+
 export function selectGroups(changed: readonly Changed[], routes: Routes): Selection {
-  const groups = routes.groups ?? GROUPS;
-  const names = Object.keys(groups);
+  const names = Object.keys(routes.groups);
   const groupOf = new Map(
-    Object.entries(groups).flatMap(([name, files]) => files.map((file) => [file, name] as const)),
+    Object.entries(routes.groups).flatMap(([name, files]) => files.map((file) => [file, name] as const)),
   );
   const reasons: Record<string, string[]> = {};
-  const everything: string[] = [];
-  const add = (group: string, reason: string): void => {
-    const list = (reasons[group] ??= []);
-    if (!list.includes(reason)) list.push(reason);
-  };
-  const addTests = (tests: readonly string[], how: string, path: string): boolean => {
-    for (const test of tests) {
-      const group = groupOf.get(test);
-      if (group) add(group, `${path}: ${how} ${test}`);
-    }
-    return tests.length > 0;
-  };
+  const unclassified: string[] = [];
 
-  for (const { path, deleted } of changed) {
-    if (isOutside(path)) {
-      everything.push(`${path}: outside the repository`);
+  for (const change of changed) {
+    if (isOutside(change.path)) {
+      unclassified.push(`${change.path}: outside the repository`);
       continue;
     }
-    let classified = isNoEffect(path);
-
-    for (const rule of RULES) {
-      if (!matches(rule.pattern, path)) continue;
-      classified = true;
-      for (const group of expand(rule.groups, names)) add(group, `${path}: rule ${rule.pattern}`);
+    const { hits, classified } = classify(change, names, groupOf, routes);
+    for (const [group, reason] of hits) {
+      const list = (reasons[group] ??= []);
+      if (!list.includes(reason)) list.push(reason);
     }
-
-    if (!deleted && isTestFile(path)) {
-      classified = true;
-      const group = groupOf.get(path);
-      if (group) add(group, `${path}: a test file of ${group}`);
-    }
-
-    for (const key of referenceKeys(path)) {
-      classified = addTests(routes.references.get(key) ?? [], "named by", path) || classified;
-    }
-
-    if (!deleted) {
-      const imported = routes.related.get(path) ?? [];
-      classified = addTests(imported, "imported by", path) || classified;
-    }
-
     if (!classified) {
-      everything.push(
-        deleted ? `${path}: deleted, and no rule or reference names it` : `${path}: no rule, import or reference`,
+      unclassified.push(
+        change.deleted
+          ? `${change.path}: deleted, and no rule or reference names it`
+          : `${change.path}: no rule, import or reference`,
       );
     }
   }
 
-  // When the rules already selected every group, route 1 was skipped (see routeOneCandidates), so a
+  // When the rules already selected every group, route 4 was skipped (see routeOneCandidates), so a
   // file it would have classified looks unclassified. Nothing is left to widen: report the rules.
-  if (names.every((name) => reasons[name])) everything.length = 0;
-  const selected = everything.length > 0 ? names : names.filter((name) => reasons[name]);
-  return { groups: selected, reasons, everything };
+  const widened = names.every((name) => reasons[name]) ? [] : unclassified;
+  return { groups: widened.length > 0 ? names : names.filter((name) => reasons[name]), reasons, unclassified: widened };
 }
 
 /**
@@ -193,11 +209,7 @@ export function selectGroups(changed: readonly Changed[], routes: Routes): Selec
  * such group), a pattern matching no tracked file, and a heavy group no rule names. The `all`
  * target does not count as naming a group, or the last check would always pass.
  */
-export function checkRules(
-  rules: readonly Rule[],
-  groups: Readonly<Record<string, readonly string[]>>,
-  files: readonly string[],
-): string[] {
+export function checkRules(rules: readonly Rule[], groups: Groups, files: readonly string[]): string[] {
   const names = Object.keys(groups);
   const problems: string[] = [];
   const named = new Set<string>();

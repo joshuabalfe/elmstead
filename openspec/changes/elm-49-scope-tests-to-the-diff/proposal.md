@@ -57,14 +57,14 @@ None.
 
 - New: `scripts/test-changed.ts` (the command) and `scripts/test-scope.ts` (the rules and the pure
   selection function), `tests/test-scope.test.ts`.
-- New: `scripts/test-routes.ts` (the import-graph resolver and the string-reference scanner) and
-  `tests/test-changed.test.ts`.
+- New: `scripts/test-routes.ts` (the import-graph resolver and the string-reference scanner),
+  `tests/test-routes.test.ts` and `tests/test-changed.test.ts`.
 - Changed: `package.json` (`test:changed` script), `docs/development.md` (commands, the tests table and a
   short section on how the selection works and when to run the full suite), the `AGENTS.md` Commands
-  block (one line; `npm test` stays the pre-commit gate), and `vitest.config.ts` (a type-only change so
-  group names are typed).
+  block (one line; `npm test` stays the pre-commit gate), `tests/ci-config.test.ts` (one type annotation)
+  and `vitest.config.ts` (group names typed, and the `unit` and `browser-` names exported).
 - `.github/workflows/ci.yml` is unchanged. No schema, model, IFC or viewer
   output changes, so no pictures are needed in the pull request.
 - No new dependencies: the import graph comes from the pinned vitest's Node API.
-- Rollback: delete the three scripts, the two tests, the `package.json` entry and the doc lines, and
-  revert the type-only change; nothing else depends on them.
+- Rollback: delete the three scripts, the three tests, the `package.json` entry and the doc lines, and
+  revert the changes to `vitest.config.ts` and `tests/ci-config.test.ts`; nothing else depends on them.

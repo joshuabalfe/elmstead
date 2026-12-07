@@ -112,6 +112,16 @@ command SHALL never select fewer groups because it could not decide, and SHALL s
 - **WHEN** git exits non-zero or prints output that cannot be parsed
 - **THEN** the run covers `unit` and every heavy group, and says why, and does not treat it as no change
 
+#### Scenario: A route fails
+
+- **WHEN** the import-graph lookup or the reading of the tests fails
+- **THEN** the run covers `unit` and every heavy group, and says why, and does not crash
+
+#### Scenario: Dependency of a subprocess
+
+- **WHEN** a changed file is a module that a script run in a subprocess by a heavy test imports
+- **THEN** that test's group is selected, even if only unit tests import the module
+
 #### Scenario: Configuration change
 
 - **WHEN** `package.json`, `package-lock.json`, `vitest.config.ts`, `tsconfig.json` or a file under `.github/` changes
@@ -137,6 +147,11 @@ vitest cannot be started or a selected project does not exist.
 
 - **WHEN** a selected test fails
 - **THEN** the command exits non-zero
+
+#### Scenario: Stopped by a signal
+
+- **WHEN** vitest is killed by a signal
+- **THEN** the command exits non-zero and names the signal, and does not say vitest could not start
 
 #### Scenario: Unknown project
 

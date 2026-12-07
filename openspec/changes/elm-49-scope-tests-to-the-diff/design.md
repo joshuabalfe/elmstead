@@ -44,7 +44,7 @@ and the unit tests include the by-path readers (`openspec.test.ts`, `ci-config.t
 dependencies the import graph cannot see. _Alternative:_ `--changed` on unit. Rejected: it saves
 seconds and adds exactly the blind spot being worked around.
 
-**Three routes, unioned.**
+**Four routes, unioned:** a rule, a test file a group names, a string reference and an import. The last three look at the tests:
 
 1. _Import graph._ The resolver calls vitest's Node API, the only way to list related specs without
    running them: `createVitest("test", { related: files, watch: false, run: false })`, then
@@ -54,10 +54,12 @@ seconds and adds exactly the blind spot being worked around.
    changes it fails loudly. Route 1 also handles a changed test or `tests/support/*` file. It is skipped
    when the rules already select every heavy group, and its input is only files that still exist.
 2. _String references._ The scanner reads each test and support file once and builds an index from the
-   string literals that are repo paths of two or more segments. A literal is a `"…"`, `'…'` or
-   template literal without `${}`; import and export specifiers, `import("…")` and `require("…")` are
-   removed first, using the same specifier patterns as `tests/frontend-boundaries.test.ts` (the TypeScript
-   compiler API is not used: 7.x is the native port and its JS API is not relied on). A changed path
+   string literals that are repo paths of two or more segments. It is a small tokenizer, not regular
+   expressions, so a quote inside a regex literal or a `//` inside a string cannot hide the literal after
+   it. Module specifiers (`from`, `import`, `import()` and `require()`) are not paths, and the same pass
+   collects the relative ones for the import graph between support files. A template literal with `${}`
+   names the directory before its first `${`, when that is a path. (The TypeScript compiler API is not
+   used: 7.x is the native port and its JS API is not relied on.) A changed path
    hits when a literal equals it, or equals a directory above it that has two or more segments
    (`models/elmstead` for `models/elmstead/ground/walls.ts`), matched on whole path segments after
    normalising a leading `./`. Tests name a model by its directory, so the immediate parent alone would
@@ -78,14 +80,15 @@ rather than hoped away.
 prefix (ends with `/`), an exact file, or a root-level extension glob (`*.md` matches Markdown files in
 the repo root only). Every row that matches a file contributes; there is no precedence. Initial rows:
 
-| Pattern                                                                              | Groups                                                |
-| ------------------------------------------------------------------------------------ | ----------------------------------------------------- |
-| `src/frontend/`                                                                      | every `browser-*`, and `ifc-validation` (`snapshot`)  |
-| `src/shared/`                                                                        | every `browser-*`, `subprocess-cli`, `ifc-validation` |
-| `src/backend/ifc/`, `validator/`                                                     | `ifc-validation`, `subprocess-cli`                    |
-| `src/backend/`                                                                       | `subprocess-cli`                                      |
-| `tests/__snapshots__/`                                                               | none: classified, and only unit tests use snapshots   |
-| `package.json`, `package-lock.json`, `vitest.config.ts`, `tsconfig.json`, `.github/` | everything                                            |
+| Pattern                                                                              | Groups                                                                     |
+| ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| `src/frontend/`                                                                      | every `browser-*`, and `ifc-validation` (`snapshot`)                       |
+| `src/shared/`                                                                        | every `browser-*`, `subprocess-cli`, `ifc-validation`                      |
+| `src/backend/ifc/`, `validator/`                                                     | `ifc-validation`, `subprocess-cli`                                         |
+| `src/backend/`                                                                       | `subprocess-cli`                                                           |
+| `scripts/watch.ts`, `scripts/watch-queue.ts`, `scripts/watch-targets.ts`             | `ifc-validation`: `watch-command.test.ts` runs the watcher in a subprocess |
+| `tests/__snapshots__/`                                                               | none: classified, and only unit tests use snapshots                        |
+| `package.json`, `package-lock.json`, `vitest.config.ts`, `tsconfig.json`, `.github/` | everything                                                                 |
 
 `src/shared/` is the schema, geometry and renderers every output uses, so it selects everything heavy.
 The saving there comes from `docs/`, tests and viewer changes, not from `src/shared/`.
