@@ -54,7 +54,7 @@ test:unit` passes.
       for as long as the rig is active; add it to new materials through the material hook; clear it
       only on deactivate/dispose. Verify a storey shown alone with a downpipe cut at the floor: the
       part above the cut casts no shadow.
-- [ ] 2.5 Add a note to the design and the PR that a lost WebGL context is a known pre-existing
+- [x] 2.5 Add a note to the design and the PR that a lost WebGL context is a known pre-existing
       limit (`docs/rendering.md:371-377`: the viewer is blank in every style because Fragments
       releases the model's CPU geometry). The rig still re-applies its own settings on
       `webglcontextrestored`, so it is ready if Fragments/OBC ever recovers the model; this change
@@ -107,14 +107,14 @@ test:unit` passes.
 
 ## 4. Integration
 
-- [ ] 4.1 Run `npm run test:changed`, `npm run typecheck` and `npm run format`; fix everything they
+- [x] 4.1 Run `npm run test:changed`, `npm run typecheck` and `npm run format`; fix everything they
       report.
 - [ ] 4.2 Run the full `npm test`. Verify every group passes, including `browser-sun`.
-- [ ] 4.3 Run `npx openspec validate --all`. Verify the change and every spec validate.
-- [ ] 4.4 Take before/after pictures with the `inspect-the-rendered-output` skill (ifc style with the
+- [x] 4.3 Run `npx openspec validate --all`. Verify the change and every spec validate.
+- [x] 4.4 Take before/after pictures with the `inspect-the-rendered-output` skill (ifc style with the
       sun off, on at 0, 0.5 and 1, a window close-up and a single-storey view) and include them in
       the pull request with their URLs, per `AGENTS.md`.
-- [ ] 4.5 Check the no-sun picture against a build of `main` once, by hash or the inspect recipe
+- [x] 4.5 Check the no-sun picture against a build of `main` once, by hash or the inspect recipe
       (the precedent in `tests/viewer-styles.test.ts`), and record the query and result in the pull
       request. No committed baseline is added.
 
