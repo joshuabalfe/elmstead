@@ -78,13 +78,14 @@ const slabs = [
   ]),
   // Where the stair well runs up to the core's party wall, the cut removes the slab band that
   // normally joins the ground wall top to this floor's wall base, leaving a 200 mm slot between the
-  // storeys. Carry the slab over the wall's thickness to close it; the well stays open inside its
-  // face. The extension's walls run past this floor unbroken (../extension.ts), so they need none.
+  // storeys. Carry the slab over the wall's thickness to close it, from the front slab's cut edge
+  // (stairFrontX) to the core's rear wall; the well stays open inside its face. The extension's
+  // walls run past this floor unbroken (../extension.ts), so they need none.
   slabPiece("slab-first-left-band", "First floor left band", [
-    pt(stairArrivalX, stairLeftY),
+    pt(stairFrontX, stairLeftY),
     pt(coreW, stairLeftY),
     pt(coreW, coreD),
-    pt(stairArrivalX, coreD),
+    pt(stairFrontX, coreD),
   ]),
 ];
 
