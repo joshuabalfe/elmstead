@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import cottage from "../models/examples/example-cottage/index.js";
 import {
+  addTo,
   doorOf,
   furnishingOf,
   mm,
   openingOf,
   pt,
+  remove,
   replace,
   revise,
   RevisionError,
@@ -85,7 +87,7 @@ describe("update", () => {
     // The slab shares the room's outline array, and revise's copy of the model keeps that sharing,
     // so a change in place to the room the function is given would show in the slab.
     const b = base();
-    const ground = storeyOf(b, "storey-ground");
+    const ground = b.storeys.find((s) => s.id === "storey-ground")!; // this test's own copy, changed on purpose
     const outline = roomOf(b, "room-bedroom").outline;
     ground.slabs = ground.slabs.map((s) => (s.id === "slab-ground" ? { ...s, outline } : s));
     const fresh = [pt(mm(0), mm(0)), pt(mm(1000), mm(0)), pt(mm(1000), mm(1000))];
@@ -130,5 +132,65 @@ describe("update", () => {
     const e = thrown(() => revise(base(), [update("wall-north", (w: Wall) => ({ ...w, thickness: mm(-1) }))]));
     expect(e.id).toBe("wall-north");
     expect(e.message).toMatch(/cannot update wall-north: not a valid walls entry \(thickness/);
+  });
+
+  it("ties an error thrown by the function to the id", () => {
+    const e = thrown(() =>
+      revise(base(), [
+        update("wall-north", () => {
+          throw new TypeError("no such field");
+        }),
+      ]),
+    );
+    expect(e.id).toBe("wall-north");
+    expect(e.message).toMatch(/cannot update wall-north: its function threw: no such field/);
+  });
+
+  it("keeps a RevisionError thrown by the function, such as a failed lookup's", () => {
+    const b = base();
+    const e = thrown(() => revise(b, [update("wall-north", (w: Wall) => ({ ...w, ...wallOf(b, "wall-gone") }))]));
+    expect(e.id).toBe("wall-gone");
+  });
+
+  it("says an async function returns a promise, not the element", () => {
+    const e = thrown(() =>
+      revise(base(), [update("wall-north", (async (w: Wall) => w) as unknown as (w: Wall) => Wall)]),
+    );
+    expect(e.id).toBe("wall-north");
+    expect(e.message).toMatch(/cannot update wall-north: the function returned a promise/);
+  });
+
+  it("rejects a result with no id", () => {
+    const e = thrown(() => revise(base(), [update("wall-north", (() => undefined) as unknown as (w: Wall) => Wall)]));
+    expect(e.message).toMatch(/cannot update wall-north: the update returned no id/);
+  });
+
+  it("follows the edits before it: an element removed earlier is gone, one added earlier can be updated", () => {
+    const b = base();
+    const removed = thrown(() => revise(b, [remove("wall-north"), update("wall-north", (w) => w)]));
+    expect(removed.id).toBe("wall-north");
+    expect(removed.message).toMatch(/cannot update wall-north: it is not in the model/);
+
+    const added = { ...wallOf(b, "wall-north"), id: "wall-added" };
+    const r = revise(b, [
+      addTo("storey-ground", { walls: [added] }),
+      update("wall-added", (w: Wall) => ({ ...w, thickness: mm(400) })),
+    ]);
+    expect(wallOf(r, "wall-added").thickness).toBe(400);
+  });
+
+  it("cannot update a storey", () => {
+    const e = thrown(() => revise(base(), [update("storey-ground", (s) => s)]));
+    expect(e.message).toMatch(/cannot update storey-ground: revisions cannot change storeys/);
+  });
+});
+
+describe("revision lookups are read-only", () => {
+  it("are typed so a change in place does not compile", () => {
+    const b = base();
+    // @ts-expect-error a lookup returns the model's own value: spread it into a new one
+    expect(() => (wallOf(b, "wall-north").thickness = mm(999))).not.toThrow();
+    // @ts-expect-error likewise for a storey
+    expect(() => (storeyOf(b, "storey-ground").name = "Renamed")).not.toThrow();
   });
 });
