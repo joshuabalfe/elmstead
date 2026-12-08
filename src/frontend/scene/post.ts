@@ -51,7 +51,7 @@ type LiveContext = { -readonly [K in keyof EffectContext]: EffectContext[K] };
 const SAMPLES = 4;
 
 /** The most device pixels per CSS pixel an effect draws at while the camera moves. */
-export const MOVING_PIXEL_RATIO = 0.75;
+export const MOVING_PIXEL_RATIO = 1.25;
 
 /** How long the camera must be still, in ms, before an effect draws at the display's pixel ratio again. */
 export const SETTLE_MS = 150;
@@ -79,6 +79,8 @@ export class StyledRenderer extends OBC.SimpleRenderer {
    * snapshots, which are taken the moment the camera is set and must be at the full ratio.
    */
   adaptiveResolution = true;
+  /** The most device pixels per CSS pixel an effect draws at while the camera moves; `?moving=<ratio>` sets it. */
+  movingPixelRatio = MOVING_PIXEL_RATIO;
   /** Whether a tick is skipped when the picture cannot have changed; turn off to draw every tick, as OBC does. */
   skipIdleFrames = true;
   /** The longest an idle renderer goes without drawing, in ms; Infinity (the default) is never. */
@@ -415,7 +417,7 @@ export class StyledRenderer extends OBC.SimpleRenderer {
   /** The pixel ratio the effect draws at this frame: the display's, or lower while the camera moves. */
   private effectPixelRatio(): number {
     const display = this.three.getPixelRatio();
-    return this.isMoving() ? Math.min(display, MOVING_PIXEL_RATIO) : display;
+    return this.isMoving() ? Math.min(display, this.movingPixelRatio) : display;
   }
 
   /** The effect's view of the frame: the camera and the picture's size in device pixels at `pixelRatio`. */

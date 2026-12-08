@@ -552,8 +552,8 @@ describe("a snapshot, and the grids on the ground", () => {
       const below = await open("labels=0&snapshot=1&style=ifc&ground=0&camera=12,-1.5,3,4,0,-3");
       expect(spread(below, 0, 0.15, 0, 0.55), "from below the ground").toBe(0);
       // A snapshot is taken as its camera is set, so an effect in one is always at the full pixel ratio,
-      // whatever the camera does: at a ratio of 1 a moving effect would be at 0.75.
-      await open("labels=0&snapshot=1&style=blueprint&view=top&storeys=storey-ground");
+      // whatever the camera does: `moving=0.5` would put a moving effect at half of this page's ratio of 1.
+      await open("labels=0&snapshot=1&style=blueprint&view=top&storeys=storey-ground&moving=0.5");
       await zoomCanvas(page);
       // Watch every frame of the zoom, not the picture after it: a moving effect rests again within 150 ms.
       const watched = await page.evaluate(

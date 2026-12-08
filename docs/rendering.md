@@ -357,7 +357,7 @@ routes.
     `markOverlay` (`scene/overlay-mark.ts`). The composer is made on the first frame an effect
     draws, follows the window's size and the display's pixel ratio, and is disposed with its passes
     when the style is left. While the camera moves the effect draws at a lower pixel ratio,
-    `min(display ratio, MOVING_PIXEL_RATIO)` (0.75, `scene/post.ts`), and returns to the display's
+    `min(display ratio, MOVING_PIXEL_RATIO)` (1.25, `scene/post.ts`; `?moving=<ratio>` sets it, so on a display at a ratio of 1 or 1.25 there is no reduction), and returns to the display's
     after `SETTLE_MS` (150 ms) without a change in the camera's position, rotation, zoom or projection.
     An effect's cost follows its pixels, and a pan or an orbit redraws every frame, so this is where
     the saving is; the picture sharpens by itself at rest: the renderer owes a sharp frame after a
