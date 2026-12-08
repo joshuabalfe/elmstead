@@ -396,7 +396,7 @@ describe("one page, through the styles", () => {
     // The drafting grid, over a paper-only corner. The paper there is smooth: its vignette and mottling
     // change by a fraction of a level from one pixel to the next (so the block's luma range, 13 with no
     // grid at all, cannot tell a grid from the vignette, and only steps can), and a grid line's edges are
-    // steps of 3 levels or more: 252 of them in this block, and 20 with the grid switched off.
+    // steps of 3 levels or more: 612 of them in this block, and 20 with the grid switched off.
     const [bx, by] = [Math.floor(r.width * 0.75), Math.floor(r.height * 0.8)];
     expect(lumaSteps(r, bx, by, 60, 40, 3), "grid lines in the paper's corner").toBeGreaterThan(100);
   }, 120_000);
@@ -605,6 +605,12 @@ describe("a snapshot, and the grids on the ground", () => {
       // none above it, where the old upright grid used to fill the picture.
       const eye = await open("labels=0&snapshot=1&style=blueprint&camera=4,1.6,7,4,0.6,-3");
       expect(brightLines(eye, 0.0, 0.1, 0.75, 0.95), "grid lines on the ground").toBeGreaterThan(100);
+      // Just below the horizon the rays are almost level: the old angle gate switched the grid off here,
+      // so this band is what would catch it coming back.
+      expect(
+        brightLines(eye, 0.0, 0.1, 0.4, 0.48),
+        "lines running to the horizon, where the old angle gate faded them",
+      ).toBeGreaterThan(50);
       expect(brightLines(eye, 0.0, 0.1, 0.1, 0.25), "no grid above the horizon").toBe(0);
       // From below the ground the plane is not seen, so the paper behind and around the building is plain.
       const below = await open("labels=0&snapshot=1&style=blueprint&camera=4,-2,8,4,1,-3");
