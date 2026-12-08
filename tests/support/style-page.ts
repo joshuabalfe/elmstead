@@ -37,4 +37,11 @@ export async function choose(id: StyleId, target: Page = page) {
   const before = await viewChanges(target);
   await target.selectOption("#style", id);
   await target.waitForFunction((n: number) => (window.__elmsteadViewChanges ?? 0) > n, before, { timeout: 60_000 });
+  // An effect draws at a lower pixel ratio while the camera moves, and the sharp frame follows once it has
+  // rested: wait for it, so the caller reads the picture the style draws at rest.
+  await target.waitForFunction(
+    () => window.__elmsteadRenderInfo!().pixelRatio === Math.min(window.devicePixelRatio, 2),
+    null,
+    { timeout: 60_000 },
+  );
 }

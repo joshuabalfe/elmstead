@@ -28,13 +28,19 @@ export const SMALL_VIEWPORT: Viewport = { width: 400, height: 300 };
 export const DETAILED_VIEWPORT: Viewport = { width: 1200, height: 900 };
 
 /**
- * Turn antialiasing off in a page's viewer. Software WebGL (SwiftShader) pays for every multisampled
+ * Turn antialiasing off in a page's viewer, and the renderer's idle heartbeat (see below). Software WebGL (SwiftShader) pays for every multisampled
  * pixel on the CPU, and these tests read state or compare two renders from the same renderer, so
  * edge smoothing buys nothing. The CLI's 3D PNGs are real output and never go through this.
  */
 export async function withoutAntialiasing(target: Page | BrowserContext): Promise<void> {
   await target.addInitScript(() => {
     window.__elmsteadAntialias = false;
+    // The renderer's optional heartbeat redraw (off by default) would hide a change it failed to notice
+    // until the test happened to look after one. Stated here so it stays off: a change it misses stays missing.
+    window.__elmsteadHeartbeatMs = Infinity;
+    // Nor do the windows the engine opens after input and calls: they only add frames, so they can only
+    // hide a change the renderer's fingerprint of the frame failed to see.
+    window.__elmsteadDrawWindows = false;
   });
 }
 
