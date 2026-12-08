@@ -2,87 +2,22 @@
  * The engine state and services the scene modules share: types plus the one shared constant (FADE).
  * A module imports this without
  * importing the engine, so there are no cycles. Mutable state is read through accessors, because a
- * value captured at construction would go stale, the bug class the load epochs guard against.
+ * value captured at construction would go stale, the bug class the load epochs guard against. The
+ * window.__elmstead* hooks the modules publish are declared in shared/viewer-hooks.ts.
  */
 import type { FragmentsManager, OrthoPerspectiveCamera, SimpleRenderer } from "@thatopen/components";
 import type { FragmentsModel } from "@thatopen/fragments";
 import type * as THREE from "three";
 import type { DiffStatus } from "../../shared/diff/index.js";
-import type { CameraView } from "../../shared/render/views.js";
 import type { BuildingModel } from "../../shared/schema/schema.js";
 import type { StatusById } from "../lib/diff.js";
-import type { MeasurementValues, Point3 } from "../lib/measure.js";
 import type { ViewerStore } from "../state/store.js";
 import type { ElementLabel } from "./element-label.js";
 
 /** Opacity of what Transparency fades. */
 export const FADE = 0.35;
 
-declare global {
-  interface Window {
-    /** Tests set this to false before load to draw without antialiasing; absent means the default (on). */
-    __elmsteadAntialias?: boolean;
-    __elmsteadReady?: boolean;
-    __elmsteadError?: string;
-    /** Increments after a storey choice has been applied and drawn; tests wait on it. */
-    __elmsteadStoreyChanges?: number;
-    /** Increments when a floor change starts its section sweep, so tests can tell it from an instant change. */
-    __elmsteadStoreySweeps?: number;
-    /** Increments after a revision choice has been loaded and drawn; tests wait on it. */
-    __elmsteadRevisionChanges?: number;
-    /** Increments after a rebuilt IFC has replaced the shown scene; tests wait on it. */
-    __elmsteadReloads?: number;
-    /** Increments when a Diff or Transparency toggle starts its crossfade; tests read it. */
-    __elmsteadViewFades?: number;
-    /** Increments after a Diff, Transparency or changes-panel choice has been applied and drawn. */
-    __elmsteadViewChanges?: number;
-    /** Increments after a view choice has been applied and drawn; the snapshot driver waits on it. */
-    __elmsteadViews?: number;
-    /** Snapshot-only handle the driver uses to switch views without a page load. */
-    __elmsteadChooseView?: (view: CameraView) => Promise<void>;
-    /** The shown diff's ids by status while Diff mode is on, for tests; null otherwise. */
-    __elmsteadDiff?: Record<DiffStatus, string[]> | null;
-    /** Why part of the view could not be drawn (a base model not built), for snapshots; "" when none. */
-    __elmsteadNote?: string;
-    /** Outline pieces drawn per diff status, for tests. */
-    __elmsteadOutlines?: Record<DiffStatus, number>;
-    /** The base elements drawn as ghosts, by id, for tests. */
-    __elmsteadGhosts?: string[];
-    __elmsteadMeasurements?: { id: number; from: Point3; to: Point3; values: MeasurementValues }[];
-    __elmsteadHover?: { id: string; name: string | null; status?: DiffStatus } | null;
-    /** The text lines of each room label, in storey order; tests read it. */
-    __elmsteadRoomLabels?: string[][];
-    /** Each furnishing label: its id, text lines, height in metres, whether it is drawn now and what it is, for tests. */
-    __elmsteadFurnishingLabels?: () => LabelObjectRow[];
-    /** The same for each room label. */
-    __elmsteadRoomLabelObjects?: () => LabelObjectRow[];
-    /** The IFC's ground as drawn now (level and extent in mm, its polygon count), or null when it is hidden or absent; tests read it. */
-    __elmsteadGround?: () => Promise<{
-      level: number;
-      minX: number;
-      maxX: number;
-      minY: number;
-      maxY: number;
-      polygons: number;
-    } | null>;
-    /** Whether each storey's flat dimension lines are drawn now, for tests. */
-    __elmsteadDimensionOverlays?: () => { storey: string; drawn: boolean }[];
-  }
-}
-
-/** What a test hook reports for one room or furnishing label. */
-export interface LabelObjectRow {
-  id: string;
-  lines: string[];
-  /** Height in scene metres. */
-  y: number;
-  /** Whether it and every group above it is visible. */
-  drawn: boolean;
-  /** A camera-facing sprite, not a plane lying in the ceiling. */
-  sprite: boolean;
-  /** Whether a wall or furniture in front can hide it. */
-  depthTest: boolean;
-}
+export type { LabelObjectRow } from "../../shared/viewer-hooks.js";
 
 export interface SceneContext {
   readonly params: URLSearchParams;
@@ -93,6 +28,8 @@ export interface SceneContext {
   readonly renderer: SimpleRenderer;
   readonly fragments: FragmentsManager;
   readonly canvas: HTMLCanvasElement;
+  /** Aborted when the viewer is disposed: pass it to every DOM addEventListener as `{ signal }`. */
+  readonly signal: AbortSignal;
   prefersReducedMotion(): boolean;
   /** The label, plan and constraint groups drawn for each storey. */
   storeyLayers(): Map<string, THREE.Group[]>;

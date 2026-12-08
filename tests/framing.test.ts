@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import everyKind from "./fixtures/every-kind.js";
 import { FRAMING, shownHeightRange, shownPlanExtent } from "../src/frontend/lib/framing.js";
 import { STOREY_COLLECTIONS } from "../src/shared/schema/kinds.js";
-import { BuildingModelSchema, type BuildingModel } from "../src/shared/schema/schema.js";
+import { BuildingModelSchema, StoreySchema, type BuildingModel } from "../src/shared/schema/schema.js";
 import { roofedCottage } from "./support/roof.js";
 
 // A cottage 8 m by 6 m whose ground storey also carries a gable over it and a mono-pitch roof that
@@ -43,6 +43,24 @@ describe("shownHeightRange", () => {
 
   it("is null when no storey is shown", () => {
     expect(shownHeightRange(model, () => false, true)).toBeNull();
+  });
+
+  it("rises to the railings and furnishings of a storey with no walls", () => {
+    // A street level: a guard rail on a 300 mm upstand and a 1800 mm shelf, and nothing else.
+    const street = StoreySchema.parse({
+      id: "storey-street",
+      name: "Street",
+      elevation: -1000,
+      walls: [],
+      openings: [],
+      slabs: [],
+      rooms: [],
+      railings: [{ id: "railing-a", start: { x: 0, y: 0 }, end: { x: 2000, y: 0 }, height: 900, startBase: 300 }],
+      furnishings: [{ id: "shelf-a", kind: "shelf", at: { x: 1000, y: 1000 } }],
+    });
+    expect(shownHeightRange({ storeys: [street] }, all, false)).toEqual({ bottom: -1000, top: 800 });
+    const low = { ...street, furnishings: [] };
+    expect(shownHeightRange({ storeys: [low] }, all, false)).toEqual({ bottom: -1000, top: 200 });
   });
 });
 

@@ -17,14 +17,6 @@ import type { BuildingModel } from "../src/shared/schema/schema.js";
 import { newViewerPage, VIEWPORT } from "./support/cheap-rendering.js";
 import { launchChromium } from "./support/chromium.js";
 
-declare global {
-  interface Window {
-    __elmsteadHover?: { id: string; name: string | null } | null;
-    __elmsteadRoomLabels?: string[][];
-    __elmsteadStoreyChanges?: number;
-  }
-}
-
 const MODEL_A = "test-identify-a";
 const MODEL_B = "test-identify-b";
 const MODEL_TWO = "test-identify-two";
@@ -314,9 +306,7 @@ describe("viewer hover identification", () => {
     expect(row![0]).toBe(living.name);
     expect(labels.length).toBe(rooms.length);
     // What is drawn is two lines, not three: the id is not one of them.
-    const drawn = await page.evaluate(() =>
-      (window as unknown as Record<string, () => { id: string; lines: string[] }[]>).__elmsteadRoomLabelObjects!(),
-    );
+    const drawn = await page.evaluate(() => window.__elmsteadRoomLabelObjects!());
     expect(drawn).toHaveLength(rooms.length);
     for (const d of drawn) {
       expect(d.lines, d.id).toHaveLength(2);

@@ -34,15 +34,8 @@ import {
 
 declare global {
   interface Window {
-    __elmsteadReloads?: number;
+    /** Set by a test and lost on a page reload, so a test can tell a reload from an in-place one. */
     __reloadSentinel?: number;
-    __elmsteadRoomLabels?: string[][];
-    __elmsteadMeasurements?: {
-      id: number;
-      from: { x: number; y: number; z: number };
-      to: { x: number; y: number; z: number };
-      values: { straightMm: number; horizontalMm: number; verticalMm: number };
-    }[];
   }
 }
 

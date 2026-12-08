@@ -26,7 +26,7 @@ export const DETAILED_VIEWPORT: Viewport = { width: 1200, height: 900 };
  */
 export async function withoutAntialiasing(target: Page | BrowserContext): Promise<void> {
   await target.addInitScript(() => {
-    (window as unknown as { __elmsteadAntialias: boolean }).__elmsteadAntialias = false;
+    window.__elmsteadAntialias = false;
   });
 }
 

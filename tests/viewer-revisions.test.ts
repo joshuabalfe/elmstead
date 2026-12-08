@@ -17,12 +17,6 @@ import type { BuildingModel, Wall } from "../src/shared/schema/schema.js";
 import { newViewerPage, VIEWPORT } from "./support/cheap-rendering.js";
 import { launchChromium } from "./support/chromium.js";
 
-declare global {
-  interface Window {
-    __elmsteadRevisionChanges?: number;
-  }
-}
-
 const COTTAGE = "test-rev-cottage";
 const TWO = "test-rev-two";
 const ORPHAN = "test-rev-orphan";

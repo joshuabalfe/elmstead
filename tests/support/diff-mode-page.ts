@@ -19,17 +19,6 @@ import { isWallOpening } from "../../src/shared/schema/openings.js";
 import { newViewerPage, VIEWPORT, type Viewport } from "./cheap-rendering.js";
 import { launchChromium } from "./chromium.js";
 
-declare global {
-  interface Window {
-    __elmsteadViewChanges?: number;
-    __elmsteadViewFades?: number;
-    __elmsteadRevisionChanges?: number;
-    __elmsteadDiff?: Record<"added" | "changed" | "removed", string[]> | null;
-    __elmsteadOutlines?: Record<"added" | "changed" | "removed", number>;
-    __elmsteadGhosts?: string[];
-  }
-}
-
 export { VIEWPORT };
 export const COTTAGE = "test-dm-cottage";
 export const TWO = "test-dm-two";
@@ -178,9 +167,7 @@ export async function findHover(status: string): Promise<{ x: number; y: number 
     for (let x = 120; x < VIEWPORT.width - 300; x += 25) {
       await page.mouse.move(x, y);
       await page.waitForTimeout(30);
-      const h = await page.evaluate(
-        () => (window as unknown as { __elmsteadHover?: { status?: string } | null }).__elmsteadHover ?? null,
-      );
+      const h = await page.evaluate(() => window.__elmsteadHover ?? null);
       if (h?.status === status) return { x, y };
     }
   }

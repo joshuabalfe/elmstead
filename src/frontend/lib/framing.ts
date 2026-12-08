@@ -4,39 +4,34 @@
  * plan x east and plan y north.
  */
 import { furnishingFootprint } from "../../shared/geometry/furnishing.js";
-import { beamBottom, beamFootprint, beamTop } from "../../shared/geometry/beam.js";
-import { dormerWallTop } from "../../shared/geometry/dormer.js";
-import { downpipeBottom, downpipeFootprint, downpipeTop } from "../../shared/geometry/downpipe.js";
-import { gutterBottom, gutterFootprint, gutterTop } from "../../shared/geometry/gutter.js";
-import { trussBottom, trussFootprint, trussTop } from "../../shared/geometry/truss.js";
-import { wallHeight } from "../../shared/geometry/wall.js";
+import { beamBottom, beamFootprint } from "../../shared/geometry/beam.js";
+import { downpipeBottom, downpipeFootprint } from "../../shared/geometry/downpipe.js";
+import { storeyTopMm } from "../../shared/geometry/ground.js";
+import { gutterBottom, gutterFootprint } from "../../shared/geometry/gutter.js";
+import { trussBottom, trussFootprint } from "../../shared/geometry/truss.js";
 import type { StoreyCollection } from "../../shared/schema/kinds.js";
 import type { Storey } from "../../shared/schema/schema.js";
 import { drawnRoofs, roofTop } from "./storeys.js";
 
 /**
  * What each storey collection adds to the camera's frame: to the plan extent (shownPlanExtent) and
- * to the height range (shownHeightRange). Typed over every collection, so a new one fails typecheck
+ * to the height range (shownHeightRange, which takes each storey's top from storeyTopMm, so its
+ * column follows GROUND_EXTENTS' `top`). Typed over every collection, so a new one fails typecheck
  * here until both decide.
  */
 export const FRAMING = {
   walls: { extent: "each wall's start and end", height: "each wall's top" },
-  openings: { extent: "none: within their walls", height: "none: within their walls" },
+  openings: { extent: "none: within their walls", height: "each wall opening's head" },
   recesses: { extent: "none: within their walls", height: "none: within their walls" },
   slabs: { extent: "each slab's outline", height: "each slab's top and underside" },
   rooms: { extent: "each room's outline", height: "none: rooms have no height" },
-  stairs: { extent: "none: within the rooms and slabs", height: "none: within the storey" },
-  // The height column is shownHeightRange's hand-listed tops, which leave out railings, furnishings,
-  // wall-opening heads and stairs, though storeyTopMm counts them: a wall-less storey framed alone
-  // is framed short. When the range moves to storeyTopMm (PR #169), the openings, stairs, railings
-  // and furnishings rows take GROUND_EXTENTS' `top` wording and this comment goes; the FRAMING test
-  // in tests/framing.test.ts fails until they do.
-  railings: { extent: "each railing's start and end", height: "none: not counted" },
+  stairs: { extent: "none: within the rooms and slabs", height: "the storey each climbs to" },
+  railings: { extent: "each railing's start and end", height: "each railing's top" },
   beams: { extent: "each beam's footprint", height: "each beam's top and underside" },
   trusses: { extent: "each truss's footprint", height: "each truss's top and underside" },
   gutters: { extent: "each gutter's footprint", height: "each gutter's top and underside" },
   downpipes: { extent: "each downpipe's footprint", height: "each downpipe's top and bottom" },
-  furnishings: { extent: "each furnishing's footprint", height: "none: not counted" },
+  furnishings: { extent: "each furnishing's footprint", height: "each furnishing's top" },
   roofs: { extent: "each roof plane's outline, when drawn", height: "the roof's top, when drawn" },
   dormers: { extent: "none: within the roof", height: "each dormer's wall top" },
 } as const satisfies Record<StoreyCollection, { extent: string; height: string }>;
@@ -80,8 +75,9 @@ export function shownPlanExtent(
 }
 
 /**
- * The height range of the shown storeys: from the lowest slab underside to the tallest wall, slab
- * or drawn roof. Null when no storey is shown.
+ * The height range of the shown storeys: from the lowest slab underside to the highest point any
+ * of their elements reaches (storeyTopMm: walls and their openings' heads, slabs, railings,
+ * furnishings, structure, drainage, dormers, a stair up to the next floor) or a drawn roof. Null when no storey is shown.
  */
 export function shownHeightRange(
   model: { storeys: readonly Storey[] },
@@ -91,21 +87,9 @@ export function shownHeightRange(
   const shown = model.storeys.filter((s) => isShown(s.id));
   if (!shown.length) return null;
   const roofed = drawnRoofs(model, isShown, roofNotch);
-  const tops = shown.flatMap((s) => [
-    s.elevation,
-    ...s.walls.map((w) => s.elevation + wallHeight(w)),
-    ...s.slabs.map((sl) => s.elevation + sl.elevationOffset),
-    ...(s.beams ?? []).map((b) => s.elevation + beamTop(b)),
-    ...(s.trusses ?? []).map((t) => s.elevation + trussTop(t)),
-    ...(s.gutters ?? []).map((g) => s.elevation + gutterTop(g)),
-    ...(s.downpipes ?? []).map((d) => s.elevation + downpipeTop(d)),
-    ...(roofed.has(s.id) ? [roofTop(s) * 1000] : []),
-    // A dormer's walls and window are storey elements; its roof slab comes with the roof.
-    ...(s.dormers ?? []).flatMap((d) => {
-      const plane = (s.roofs ?? []).flatMap((r) => r.planes).find((p) => p.id === d.roofPlaneId);
-      return plane ? [s.elevation + dormerWallTop(d, plane)] : [];
-    }),
-  ]);
+  const byId = new Map(model.storeys.map((s) => [s.id, s]));
+  // Roofs are drawn apart from their storey, so they count only while drawn.
+  const tops = shown.flatMap((s) => [storeyTopMm(s, byId), ...(roofed.has(s.id) ? [roofTop(s) * 1000] : [])]);
   const bottoms = shown.flatMap((s) => [
     s.elevation,
     ...s.slabs.map((sl) => s.elevation + sl.elevationOffset - sl.thickness),

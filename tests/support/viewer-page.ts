@@ -19,16 +19,6 @@ import type { Raster } from "./plan-vs-3d.js";
 import { newViewerPage, VIEWPORT, type Viewport } from "./cheap-rendering.js";
 import { launchChromium } from "./chromium.js";
 
-declare global {
-  interface Window {
-    __elmsteadStoreyChanges?: number;
-    __elmsteadStoreySweeps?: number;
-    __elmsteadViews?: number;
-    __elmsteadViewChanges?: number;
-    __elmsteadChooseView?: (view: string) => Promise<void>;
-  }
-}
-
 export { VIEWPORT };
 
 export let outDir: string;
