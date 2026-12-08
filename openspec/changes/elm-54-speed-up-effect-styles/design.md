@@ -27,12 +27,22 @@ It is a constant (`MOVING_PIXEL_RATIO`).
 ## Half-resolution ink cleanup
 
 The sketch's opening and closing (farthest, nearest, nearest, farthest, on both axes) exist to remove
-specks and hairline cracks before ink is found. They worked on the full buffer. Now a downsample picks
-one texel of each 2 x 2 block, the eight passes run at half size with half the radius, and the
-despeckle, at full size, compares the full-size buffer with the upsampled result. The despeckle's slope
-term is measured per device pixel, so it divides by the buffer's scale. Picking one texel (not the
-nearest or the farthest) keeps the downsample from biasing silhouettes either way; what it loses (a
-feature one pixel wide) is what the cleanup removes anyway.
+specks and hairline cracks before ink is found. They worked on the full buffer. Now a downsample takes
+one texel of each 2 x 2 block, the eight passes run at half size with half the radius (the same reach in
+device pixels), and the despeckle, at full size, compares the full-size buffer with the upsampled result.
+Taking one texel (not the nearest or the farthest) keeps the downsample from biasing silhouettes either
+way; what it loses (a feature one pixel wide) is what the cleanup removes anyway.
+
+The first version of this, with the despeckle unchanged, drew ragged ink: a half-size opening can be a
+pixel out at a silhouette, so the despeckle called true edge pixels specks and swapped in blocky
+upsampled values (4% of pixels differed from before, 2% after the fix below). A pixel is now a speck only
+if it also disagrees with the opening at eight points a pixel or so away: an edge pixel agrees with the
+opening on its own side, a speck or a crack disagrees all round. The test runs only for the few pixels
+already flagged, so it costs nothing measurable.
+
+What still differs: a thin, dense row of ink (the ridge of the example cottage's roof, drawn as a band of
+dashes) comes out as sparser blobs. That is the style's known weak spot (thin dense geometry) moving,
+not a new defect; both versions are in the pull request.
 
 ## Not done
 

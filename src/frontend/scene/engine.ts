@@ -237,6 +237,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     style: parseStyle(params, snapshot),
   };
   world.renderer.xray = () => viewState.xray;
+  world.renderer.adaptiveResolution = !snapshot; // a snapshot is taken as the camera is set, and must be sharp
   const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   window.__elmsteadNote = "";
   let loadEpoch = 0;

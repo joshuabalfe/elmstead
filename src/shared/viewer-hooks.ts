@@ -101,6 +101,10 @@ declare global {
       composersDisposed: number;
       /** The GPU textures three.js holds now. */
       textures: number;
+      /** The pixel ratio the effect draws at now: the display's, or a lower one while the camera moves (src/frontend/scene/post.ts). */
+      pixelRatio: number;
+      /** Whether the camera moved in the last 150 ms, so the effect is at its lower pixel ratio. */
+      moving: boolean;
       /** The camera's pose, to check that a style switch leaves the view alone. */
       camera: { position: number[]; target: number[]; zoom: number; orthographic: boolean };
     };

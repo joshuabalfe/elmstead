@@ -14,6 +14,12 @@
  * The composer is made on the first frame an effect draws, follows the renderer's size and pixel
  * ratio, and is disposed with its render targets and passes when the effect changes or the renderer
  * is disposed.
+ *
+ * While the camera moves the effect draws at a lower pixel ratio (MOVING_PIXEL_RATIO), and at the
+ * display's once the camera has been still for SETTLE_MS. A pan or an orbit changes the picture every
+ * frame anyway, so softer pixels cost little there, and an effect's cost follows its pixel count. The
+ * frames are redrawn each tick, so the sharp picture arrives by itself; a renderer that stops drawing
+ * when nothing changes would have to ask for a frame at the settle time.
  */
 import * as OBC from "@thatopen/components";
 import * as THREE from "three";
@@ -30,6 +36,12 @@ type LiveContext = { -readonly [K in keyof EffectContext]: EffectContext[K] };
 /** MSAA samples for the composer's targets when the canvas itself is antialiased. */
 const SAMPLES = 4;
 
+/** The most device pixels per CSS pixel an effect draws at while the camera moves. */
+export const MOVING_PIXEL_RATIO = 0.75;
+
+/** How long the camera must be still, in ms, before an effect draws at the display's pixel ratio again. */
+export const SETTLE_MS = 150;
+
 export class StyledRenderer extends OBC.SimpleRenderer {
   private effect: StyleEffect | null = null;
   private composer: EffectComposer | null = null;
@@ -42,8 +54,18 @@ export class StyledRenderer extends OBC.SimpleRenderer {
   xray: () => boolean = () => false;
   /** The height of the ground's top face in scene metres, for effects that draw on it; the engine points this at the style's. */
   groundY: () => number = () => 0;
+  /**
+   * Whether the effect drops to MOVING_PIXEL_RATIO while the camera moves. The engine turns it off for
+   * snapshots, which are taken the moment the camera is set and must be at the full ratio.
+   */
+  adaptiveResolution = true;
   /** The CSS size and pixel ratio the composer was last fitted to. */
   private fitted = { width: 0, height: 0, pixelRatio: 0 };
+  /** The camera's pose last frame (position, rotation, zoom, projection), to see it move. */
+  private pose = new Float64Array(10);
+  private posed = false;
+  /** When the camera was last seen to move, in `performance.now()` ms. */
+  private lastMoved = Number.NEGATIVE_INFINITY;
   /** Counts what the post path has built, for tests: composers made, and disposed. */
   readonly stats = { composersCreated: 0, composersDisposed: 0 };
 
@@ -80,6 +102,10 @@ export class StyledRenderer extends OBC.SimpleRenderer {
     composersDisposed: number;
     /** The GPU textures three.js holds now, so a test can see a render target given back. */
     textures: number;
+    /** The pixel ratio the effect is drawing at now: the display's, or the moving one. */
+    pixelRatio: number;
+    /** Whether the camera moved within SETTLE_MS, so the effect is at its moving pixel ratio. */
+    moving: boolean;
   } {
     const target = this.composer?.renderTarget1;
     const scene = this.composer?.renderTarget2;
@@ -90,6 +116,8 @@ export class StyledRenderer extends OBC.SimpleRenderer {
       targets: target && scene ? { scene: of(scene), passes: of(target) } : null,
       ...this.stats,
       textures: this.three.info.memory.textures,
+      pixelRatio: this.fitted.pixelRatio || this.three.getPixelRatio(),
+      moving: this.isMoving(),
     };
   }
 
@@ -101,6 +129,8 @@ export class StyledRenderer extends OBC.SimpleRenderer {
     if (effect === this.effect) return;
     this.releaseComposer();
     this.live = null; // the context may exist without a composer (direct draws), and is the old effect's
+    this.posed = false; // the camera may have moved while the old style drew; that is not motion now
+    this.lastMoved = Number.NEGATIVE_INFINITY;
     this.effect?.dispose();
     this.effect = effect;
   }
@@ -146,7 +176,8 @@ export class StyledRenderer extends OBC.SimpleRenderer {
     const world = this.currentWorld;
     const effect = this.effect;
     if (effect?.update && world && this.shouldDraw()) {
-      effect.update(this.syncContext(world.scene.three as THREE.Scene, world.camera.three));
+      // Drawn straight, so at the display's own pixel ratio.
+      effect.update(this.syncContext(world.scene.three as THREE.Scene, world.camera.three, this.three.getPixelRatio()));
     }
     super.update();
   }
@@ -173,9 +204,10 @@ export class StyledRenderer extends OBC.SimpleRenderer {
     const effect = this.effect!;
     // After a lost WebGL context OBC swaps in a new WebGLRenderer; a composer built on the old one is stale.
     if (this.composer && this.composer.renderer !== this.three) this.releaseComposer();
-    const live = this.syncContext(scene, camera);
+    this.trackMotion(camera);
+    const live = this.syncContext(scene, camera, this.effectPixelRatio());
     const composer = this.composer ?? this.createComposer(effect, live);
-    this.fitComposer(composer);
+    this.fitComposer(composer, live.pixelRatio);
     this.renderPass!.scene = scene;
     this.renderPass!.camera = camera;
     effect.update?.(live);
@@ -210,10 +242,36 @@ export class StyledRenderer extends OBC.SimpleRenderer {
     }
   }
 
-  /** The effect's view of the frame: the camera and the picture's size in device pixels. */
-  private syncContext(scene: THREE.Scene, camera: THREE.Camera): LiveContext {
+  /** Note the time the camera last moved: its pose against the last frame's. The first frame is not motion. */
+  private trackMotion(camera: THREE.Camera): void {
+    const c = camera as THREE.PerspectiveCamera;
+    const { position: p, quaternion: q } = camera;
+    const e = c.projectionMatrix.elements;
+    const pose = this.pose;
+    const next = [p.x, p.y, p.z, q.x, q.y, q.z, q.w, c.zoom, e[0]!, e[5]!];
+    let moved = false;
+    for (let i = 0; i < next.length; i++) {
+      if (pose[i] !== next[i]) moved = true;
+      pose[i] = next[i]!;
+    }
+    if (moved && this.posed) this.lastMoved = performance.now();
+    this.posed = true;
+  }
+
+  /** Whether the camera moved within SETTLE_MS. */
+  private isMoving(): boolean {
+    return this.adaptiveResolution && performance.now() - this.lastMoved < SETTLE_MS;
+  }
+
+  /** The pixel ratio the effect draws at this frame: the display's, or lower while the camera moves. */
+  private effectPixelRatio(): number {
+    const display = this.three.getPixelRatio();
+    return this.isMoving() ? Math.min(display, MOVING_PIXEL_RATIO) : display;
+  }
+
+  /** The effect's view of the frame: the camera and the picture's size in device pixels at `pixelRatio`. */
+  private syncContext(scene: THREE.Scene, camera: THREE.Camera, pixelRatio: number): LiveContext {
     const size = this.three.getSize(new THREE.Vector2());
-    const pixelRatio = this.three.getPixelRatio();
     const live = (this.live ??= {
       renderer: this.three,
       scene,
@@ -251,15 +309,14 @@ export class StyledRenderer extends OBC.SimpleRenderer {
     this.composer = composer;
     this.stats.composersCreated++;
     this.fitted = { width: 0, height: 0, pixelRatio: 0 };
-    this.fitComposer(composer);
+    this.fitComposer(composer, live.pixelRatio);
     for (const pass of [this.renderPass, ...this.effectPasses, this.output]) composer.addPass(pass);
     return composer;
   }
 
-  /** Follow the renderer's size and pixel ratio, which the window and the display change. */
-  private fitComposer(composer: EffectComposer): void {
+  /** Follow the renderer's size and the effect's pixel ratio (see `effectPixelRatio`); the window and the display change both. */
+  private fitComposer(composer: EffectComposer, pixelRatio: number): void {
     const size = this.three.getSize(new THREE.Vector2());
-    const pixelRatio = this.three.getPixelRatio();
     const f = this.fitted;
     if (f.width === size.x && f.height === size.y && f.pixelRatio === pixelRatio) return;
     this.fitted = { width: size.x, height: size.y, pixelRatio };

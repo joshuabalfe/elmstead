@@ -356,7 +356,15 @@ routes.
     and are in front of the building. An overlay is a direct child of the scene marked with
     `markOverlay` (`scene/overlay-mark.ts`). The composer is made on the first frame an effect
     draws, follows the window's size and the display's pixel ratio, and is disposed with its passes
-    when the style is left.
+    when the style is left. While the camera moves the effect draws at a lower pixel ratio,
+    `min(display ratio, MOVING_PIXEL_RATIO)` (0.75, `scene/post.ts`), and returns to the display's
+    after `SETTLE_MS` (150 ms) without a change in the camera's position, rotation, zoom or projection.
+    An effect's cost follows its pixels, and a pan or an orbit redraws every frame, so this is where
+    the saving is; the picture sharpens by itself at rest, because frames are redrawn every tick (a
+    renderer that skipped idle frames would have to ask for one at the settle time). The canvas, and
+    so the overlays drawn on it, stay at the display's ratio; the effects read `EffectContext.pixelRatio`,
+    `width` and `height`, which are the effect's, so line widths stay the same in CSS pixels. Snapshots
+    never lower it. `__elmsteadRenderInfo()` reports `pixelRatio` and `moving`.
     Only the target the render pass draws the scene into is multisampled (when the canvas is) and has
     depth; the other half-float target only receives full-screen passes. The Style selector shows a
     choice at once, and choices made while an earlier one is being applied are not drawn in turn, only
@@ -444,10 +452,13 @@ routes.
       which is Transparency and glazing), the second only while something is faded. Both are cut by the storey sweep's clipping
       plane. Lines, points, sprites and the ground, which has no ink, are left out, and so is a material
       with opacity below `GONE_OPACITY` (0.1), a hidden storey, as in the blueprint.
-    - Specks: before ink is found, each buffer is opened and closed (eight morphological passes) at a
-      radius of `round(2 * pixelRatio)` device px, 2 to 8, and a despeck pass keeps the result only where
-      the original differs by more than a slope-aware tolerance (`despeckFragment`). A hairline crack or
-      a speck of geometry therefore does not become ink.
+    - Specks: before ink is found, each buffer is halved (`downFragment`, one texel of each 2 x 2 block)
+      and opened and closed there (eight morphological passes, a quarter of the pixels each) at a
+      radius of `round(2 * pixelRatio)` device px, 2 to 8, halved. A despeck pass at full size keeps the
+      result only where the original differs by more than a slope-aware tolerance and also differs from
+      the opening a pixel away (`despeckFragment`; the half-size opening can be a pixel out at a
+      silhouette, which the second test forgives). A hairline crack or a speck of geometry therefore
+      does not become ink.
     - The picture, in the composite shader: washes are the scene's colours, desaturated and quantised
       into six loose tones (`WASH_LOW` 0.56 is the darkest), offset about 1.5 px from the ink, with
       pooling at the edge of darker washes. Ink is a silhouette from a distance second-difference test
@@ -474,8 +485,13 @@ routes.
       blotchy, because the ground's opacity then sits near the ragged-edge threshold. Near a Diff wash
       the ink is tinted only where the wash is pale and chromatic; the plan style's heavier outline for
       an added element is not reproduced. It is the most expensive style: a second scene draw, then
-      eight morphological passes and a despeck pass at full resolution for each buffer, then the
-      composite. That is fine on a GPU and slow in software GL, where a snapshot takes several seconds.
+      a halving, eight morphological passes at half size and a despeck pass at full size for each
+      buffer, then the composite. That is fine on a GPU and slow in software GL, where a snapshot takes
+      several seconds. Measured there (elmstead, 600 x 400, the GPU process's CPU time per frame, which
+      does not move with machine load): about 925 ms per frame before the ELM-54 changes, 550 at rest
+      after, and 400 while the camera moves (blueprint: 265 at rest, 200 moving); at a pixel ratio of 2
+      the moving frame is about a third of the resting one. The ridge row of dashes on a thin roof edge
+      is sparser than it was.
       The tone thresholds for the hatching were tuned to the viewer's lights, so a change to them moves
       where the hatching starts.
   - Every effect re-renders and re-runs its passes on every frame, even while the camera is still,
