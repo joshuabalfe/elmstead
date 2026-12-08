@@ -4,7 +4,7 @@
  * without a browser. A unit is a storey, or one storey's roofs apart from it (`roofUnit`).
  */
 import type { Storey } from "../../shared/schema/schema.js";
-import { drawnRoofs, roofTop, roofUnit, storeysLowestFirst, storeyTop } from "./storeys.js";
+import { drawnRoofs, roofTop, roofUnit, storeysLowestFirst, storeySectionTop } from "./storeys.js";
 
 /** A thing a floor change shows or hides, and the height (scene m) the section plane must clear to show it. */
 export interface SweepUnit {
@@ -13,6 +13,7 @@ export interface SweepUnit {
   storey: string;
   /** True for a storey's roofs, false for the storey. */
   roof: boolean;
+  /** The height the section plane must clear: the storey's drawn envelope, downpipes left out. */
   top: number;
 }
 
@@ -21,7 +22,7 @@ export function sweepUnits(model: { storeys: readonly Storey[] }): SweepUnit[] {
   const ordered = storeysLowestFirst(model);
   const byId = new Map(ordered.map((s) => [s.id, s]));
   return [
-    ...ordered.map((s) => ({ id: s.id, storey: s.id, roof: false, top: storeyTop(s, byId) })),
+    ...ordered.map((s) => ({ id: s.id, storey: s.id, roof: false, top: storeySectionTop(s, byId) })),
     ...ordered
       .filter((s) => (s.roofs ?? []).length)
       .map((s) => ({ id: roofUnit(s.id), storey: s.id, roof: true, top: roofTop(s) })),
