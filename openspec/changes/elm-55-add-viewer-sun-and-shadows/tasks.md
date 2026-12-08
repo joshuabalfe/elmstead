@@ -109,7 +109,7 @@ test:unit` passes.
 
 - [x] 4.1 Run `npm run test:changed`, `npm run typecheck` and `npm run format`; fix everything they
       report.
-- [ ] 4.2 Run the full `npm test`. Verify every group passes, including `browser-sun`.
+- [x] 4.2 Run the full `npm test`. Verify every group passes, including `browser-sun`.
 - [x] 4.3 Run `npx openspec validate --all`. Verify the change and every spec validate.
 - [x] 4.4 Take before/after pictures with the `inspect-the-rendered-output` skill (ifc style with the
       sun off, on at 0, 0.5 and 1, a window close-up and a single-storey view) and include them in
