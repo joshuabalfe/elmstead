@@ -77,11 +77,11 @@ describe("Elmstead's floor structure", () => {
     }
   });
 
-  it("tapers the extension roof from the first-floor ceiling where the extension starts", () => {
+  it("continues the main rear slope from its eaves line where the extension starts", () => {
     // The extension is split level, so its top walls stand on the attic half landing.
     const half = elmstead.storeys.find((s) => s.id === "storey-attic-half-landing");
-    const first = elmstead.storeys.find((s) => s.id === "storey-first-floor");
-    if (!half || !first) throw new Error("Elmstead needs the first floor and the attic half landing");
+    const attic = elmstead.storeys.find((s) => s.id === "storey-attic");
+    if (!half || !attic) throw new Error("Elmstead needs the attic and the attic half landing");
     const wall = (id: string) => {
       const w = half.walls.find((wall) => wall.id === id);
       if (!w) throw new Error(`Elmstead's attic half landing has no ${id}`);
@@ -90,19 +90,20 @@ describe("Elmstead's floor structure", () => {
     const partyExt = wall("wall-party-extension-attic-half-landing");
     const extRight = wall("wall-extension-right-attic-half-landing");
     const extRear = wall("wall-extension-rear-attic-half-landing");
-    const ceiling = first.elevation + 2700; // the first floor's 2.7 m ceiling, owner
+    // The main rear plane's underside at its eaves line (the core's rear wall).
+    const rearPlane = attic.roofs!.flatMap((r) => r.planes).find((p) => p.id === "roof-attic-rear")!;
+    const eaves = attic.elevation + rearPlane.eavesHeight;
     const level = (up: number) => half.elevation + up;
-    // Full ceiling at the extension start (coreW), falling towards the extension's rear.
-    expect(level(partyExt.profile!.at(-1)!.up)).toBe(ceiling);
-    expect(level(extRight.profile![0]!.up)).toBe(ceiling);
+    // The extension roof starts level with the main rear eaves, falling towards the extension's rear.
+    expect(level(partyExt.profile!.at(-1)!.up)).toBe(eaves);
+    expect(level(extRight.profile![0]!.up)).toBe(eaves);
     expect(partyExt.profile![0]!.up).toBe(extRear.height);
     expect(extRight.profile!.at(-1)!.up).toBe(extRear.height); // the right wall's slope meets the rear wall flush too
     // The taper continues the attic gable's pitch, derived from the attic ridge rather than hardcoded.
-    const attic = elmstead.storeys.find((s) => s.id === "storey-attic")!;
     const end = attic.walls.find((w) => w.id === "wall-end-attic")!.profile!;
     const ridge = end.find((p) => p.up === 3700)!;
     const pitch = (ridge.up - end.at(-1)!.up) / (end.at(-1)!.along - ridge.along); // the rear slope
-    expect(level(extRear.height!)).toBe(Math.round(ceiling - pitch * (extRearX - coreW)));
+    expect(level(extRear.height!)).toBe(Math.round(eaves - pitch * (extRearX - coreW)));
   });
 
   it("stands the extension's walls on the half landings, one above the other", () => {
@@ -629,7 +630,9 @@ describe("Elmstead's attic stair", () => {
     const plane = half.roofs![0]!.planes[0]!;
     const outer = { x: back!.start.x + back!.thickness, y: back!.start.y };
     expect(back!.height!).toBe(Math.round(undersideAt(plane, outer)));
-    expect(half.elevation + back!.height!).toBeLessThan(attic.elevation);
+    // The raised extension roof meets the main rear eaves, so the wall reaches just below them.
+    const rearPlane = attic.roofs!.flatMap((r) => r.planes).find((p) => p.id === "roof-attic-rear")!;
+    expect(half.elevation + back!.height!).toBeLessThan(attic.elevation + rearPlane.eavesHeight);
   });
 
   it("floors the reduced-height space behind the back wall, out to the extension walls", () => {
