@@ -115,7 +115,8 @@ describe("an idle viewer", () => {
   }, 300_000);
 
   it("draws a frame as the camera moves and the sharp one after it stops, with nothing else to prompt it", async () => {
-    await loadViewer(COTTAGE, "view=sw&labels=1&roof=1&style=blueprint");
+    // `moving=0.5`: this page's ratio is 1, below the viewer's own limit while moving, so nothing would drop.
+    await loadViewer(COTTAGE, "view=sw&labels=1&roof=1&style=blueprint&moving=0.5");
     await staleness();
     const before = await drawn();
     await zoom();

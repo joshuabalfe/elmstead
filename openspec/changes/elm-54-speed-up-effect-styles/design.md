@@ -14,14 +14,14 @@ hardware (task 4.2).
 
 `StyledRenderer` already owns the composer's size. It now compares the camera's position, rotation, zoom
 and projection with the last frame's; a change marks the time. While the last change is under 150 ms
-old, the composer is fitted at `min(display ratio, 1.25)`; after that, at the display ratio. Resizing the
+old, the composer is fitted at `min(display ratio, 1.5)`; after that, at the display ratio. Resizing the
 composer reallocates its targets, which happens at the start and the end of a gesture, not per frame.
 
 The effects read `EffectContext.pixelRatio`, `width` and `height` each frame, so they follow without
 change: line widths stay the same in CSS pixels. The context carries the effect's ratio, not the
 canvas's. The overlay stage draws to the canvas itself, so it stays at the display's ratio.
 
-1.25 is a choice. It first shipped as 0.75, which was softer than it needed to be once the idle redraws were fixed: at a ratio of 2 it upscales 2.7 times. Sketch orbiting at a ratio of 2, in software GL, costs 298 (0.75), 410 (1.0), 554 (1.25), 704 (1.5) and about 1,100 (2.0) ms of GPU CPU per frame. At 1.25 a display at a ratio of 2 draws 39% of the pixels, and one at 1 or 1.25 is not reduced at all. It is a constant (`MOVING_PIXEL_RATIO`), and `?moving=<ratio>` sets it live to try another.
+1.5 is a choice. It first shipped as 0.75, then 1.25, both softer than needed once the idle redraws were fixed: at a ratio of 2, 0.75 upscales 2.7 times. Sketch orbiting at a ratio of 2, in software GL, costs 298 (0.75), 410 (1.0), 554 (1.25), 704 (1.5) and about 1,100 (2.0) ms of GPU CPU per frame. At 1.5 a display at a ratio of 2 draws 56% of the pixels, and one at 1 to 1.5 is not reduced at all. It is a constant (`MOVING_PIXEL_RATIO`), and `?moving=<ratio>` sets it live to try another.
 
 ## Half-resolution ink cleanup
 

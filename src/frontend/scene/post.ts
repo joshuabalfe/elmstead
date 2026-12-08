@@ -51,7 +51,7 @@ type LiveContext = { -readonly [K in keyof EffectContext]: EffectContext[K] };
 const SAMPLES = 4;
 
 /** The most device pixels per CSS pixel an effect draws at while the camera moves. */
-export const MOVING_PIXEL_RATIO = 1.25;
+export const MOVING_PIXEL_RATIO = 1.5;
 
 /** How long the camera must be still, in ms, before an effect draws at the display's pixel ratio again. */
 export const SETTLE_MS = 150;

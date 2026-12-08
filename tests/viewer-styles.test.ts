@@ -41,7 +41,6 @@ import type { Raster } from "./support/plan-vs-3d.js";
 import { furnishing, mm, pt } from "../src/backend/model/index.js";
 import { BACKGROUND, PAPER } from "../src/frontend/scene/effects/blueprint-palette.js";
 import { STYLE_IDS } from "../src/frontend/lib/view-style.js";
-import { MOVING_PIXEL_RATIO } from "../src/frontend/scene/post.js";
 
 useViewer();
 
@@ -186,6 +185,11 @@ const zoomCanvas = (target: Page) =>
       );
   });
 
+/**
+ * The most device pixels to a CSS pixel the effect page's effect draws at while the camera moves. Passed in
+ * the URL (`?moving=`) because the viewer's own limit, 1.5, is this page's display ratio and would not drop.
+ */
+const MOVING = 1;
 /** The effect page's size in CSS pixels, drawn at 1.5 device pixels to each. */
 const DENSE: Viewport = { width: 320, height: 240 };
 const DENSITY = 1.5;
@@ -212,7 +216,7 @@ describe("one page, through the styles", () => {
     await warm;
     await park();
     dense = await newViewerPage(browser!, DENSE, DENSITY);
-    await loadViewer(REV, "view=se&labels=0&storeys=storey-ground&diff=1", dense);
+    await loadViewer(REV, `view=se&labels=0&storeys=storey-ground&diff=1&moving=${MOVING}`, dense);
     await dense.evaluate(() => ((window as unknown as { __kept: number }).__kept = 1)); // dies with a reload
     plan = await canvasPixels(dense);
   }, 120_000);
@@ -519,9 +523,9 @@ describe("one page, through the styles", () => {
     await zoomCanvas(dense);
     await dense.waitForFunction((r) => window.__elmsteadRenderInfo!().pixelRatio < r, DENSITY, { timeout: 30_000 });
     const moving = await renderInfo(dense);
-    expect(moving.pixelRatio, "no more than the moving ratio").toBeLessThanOrEqual(MOVING_PIXEL_RATIO);
+    expect(moving.pixelRatio, "no more than the moving ratio").toBeLessThanOrEqual(MOVING);
     expect(moving.composer!.width, "the effect's targets are smaller").toBeLessThanOrEqual(
-      Math.ceil(DENSE.width * MOVING_PIXEL_RATIO),
+      Math.ceil(DENSE.width * MOVING),
     );
     expect(await canvasSize(dense), "the canvas, and so the labels on it, stay at the display's").toEqual(full);
     await dense.waitForFunction((r) => window.__elmsteadRenderInfo!().pixelRatio === r, DENSITY, { timeout: 30_000 });

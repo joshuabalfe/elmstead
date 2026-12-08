@@ -5,7 +5,7 @@
 ### Requirement: Effect styles stay responsive
 
 While the camera is moving, a style that draws through an effect (`blueprint`, `sketch`) SHALL draw its
-effect at a reduced pixel ratio, no higher than 1.25 device pixels per CSS pixel, and SHALL return to the
+effect at a reduced pixel ratio, no higher than 1.5 device pixels per CSS pixel, and SHALL return to the
 display's pixel ratio once the camera has been still for 150 ms. Labels, dimensions and measure markers
 SHALL be drawn at the display's pixel ratio throughout. `plan` and `ifc`, and snapshots, SHALL be
 unaffected. A snapshot SHALL always be drawn at the full pixel ratio.
@@ -13,7 +13,7 @@ unaffected. A snapshot SHALL always be drawn at the full pixel ratio.
 #### Scenario: Moving the camera
 
 - **WHEN** the camera moves in `sketch` or `blueprint` style on a display at a pixel ratio of 2
-- **THEN** the effect's render targets are at most 1.25 device pixels per CSS pixel while it moves
+- **THEN** the effect's render targets are at most 1.5 device pixels per CSS pixel while it moves
 
 #### Scenario: Camera at rest
 
