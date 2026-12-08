@@ -36,8 +36,12 @@ import type { Pass } from "three/addons/postprocessing/Pass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import type { EffectContext, StyleEffect } from "./effects/types.js";
-import { FrameSignature } from "./frame-signature.js";
+import { firstDifference, FrameSignature } from "./frame-signature.js";
 import { isOverlay } from "./overlay-mark.js";
+
+/** Why a tick drew a frame instead of being skipped. */
+export type DrawReason = "always" | "request" | "window" | "heartbeat" | "sharp" | "changed";
+const REASONS: readonly DrawReason[] = ["always", "request", "window", "heartbeat", "sharp", "changed"];
 
 /** The context the renderer keeps up to date for the effect. */
 type LiveContext = { -readonly [K in keyof EffectContext]: EffectContext[K] };
@@ -86,7 +90,8 @@ export class StyledRenderer extends OBC.SimpleRenderer {
   private readonly signature = new FrameSignature();
   /** The fingerprint of the scene as it was after the last frame drawn. */
   private drawnSignature = "";
-  private lastDrawAt = Number.NEGATIVE_INFINITY;
+  /** When the last frame was drawn; the renderer's own birth until then, so the heartbeat counts from it. */
+  private lastDrawAt = performance.now();
   private invalidUntil = 0;
   /** Changes with the effect and its composer, which are drawn from outside the scene graph. */
   private epoch = 0;
@@ -101,6 +106,19 @@ export class StyledRenderer extends OBC.SimpleRenderer {
   private lastMoved = Number.NEGATIVE_INFINITY;
   /** Counts what the post path has built, for tests: composers made, and disposed. */
   readonly stats = { composersCreated: 0, composersDisposed: 0, framesDrawn: 0, framesSkipped: 0 };
+  /** How many frames each reason has been true for (a frame can have several), for the `?perf=1` overlay and tests. */
+  readonly reasons: Record<DrawReason, number> = {
+    always: 0,
+    request: 0,
+    window: 0,
+    heartbeat: 0,
+    sharp: 0,
+    changed: 0,
+  };
+  /** What changed in the scene the last time the fingerprint was the reason: the scene child or part of the frame's state. */
+  lastChangedBy = "";
+  private drawnParts: number[] = [];
+  private drawnPartCount = 0;
 
   /** The effect drawing now; null when the style draws straight to the canvas. */
   get activeEffect(): StyleEffect | null {
@@ -136,6 +154,9 @@ export class StyledRenderer extends OBC.SimpleRenderer {
     /** Frames drawn and ticks skipped because the picture could not have changed. */
     framesDrawn: number;
     framesSkipped: number;
+    /** How many frames each reason held true, and what changed the last time the fingerprint did. */
+    reasons: Record<DrawReason, number>;
+    lastChangedBy: string;
     /** The GPU textures three.js holds now, so a test can see a render target given back. */
     textures: number;
     /** The pixel ratio the effect is drawing at now: the display's, or the moving one. */
@@ -154,6 +175,8 @@ export class StyledRenderer extends OBC.SimpleRenderer {
       textures: this.three.info.memory.textures,
       pixelRatio: this.fitted.pixelRatio || this.three.getPixelRatio(),
       moving: this.isMoving(),
+      reasons: { ...this.reasons },
+      lastChangedBy: this.lastChangedBy,
     };
   }
 
@@ -201,14 +224,35 @@ export class StyledRenderer extends OBC.SimpleRenderer {
     ]);
   }
 
-  /** Whether this tick can leave the canvas as it is: nothing that could change the picture has happened. */
-  private canSkipTick(): boolean {
+  /**
+   * Why this tick must draw, as the reasons that hold (an index into REASONS for each set bit); 0 when the
+   * canvas can be left as it is: nothing that could change the picture has happened.
+   */
+  private drawReasons(): number {
     const world = this.currentWorld;
-    if (!this.skipIdleFrames || !this.enabled || !world || this.needsUpdate) return false;
+    if (!this.skipIdleFrames || !this.enabled || !world) return 1 << 0;
+    let bits = 0;
+    if (this.needsUpdate) bits |= 1 << 1;
     const now = performance.now();
-    if (now < this.invalidUntil || now - this.lastDrawAt >= this.heartbeatMs) return false;
-    if (this.owesSharpFrame && !this.isMoving()) return false;
-    return this.fingerprint(world.scene.three as THREE.Scene, world.camera.three) === this.drawnSignature;
+    if (now < this.invalidUntil) bits |= 1 << 2;
+    if (now - this.lastDrawAt >= this.heartbeatMs) bits |= 1 << 3;
+    if (this.owesSharpFrame && !this.isMoving()) bits |= 1 << 4;
+    if (this.fingerprint(world.scene.three as THREE.Scene, world.camera.three) !== this.drawnSignature) bits |= 1 << 5;
+    return bits;
+  }
+
+  /** Name what differs between the scene as last drawn and now, for the diagnostics. */
+  private nameChange(scene: THREE.Scene): void {
+    const at = firstDifference(this.drawnParts, this.drawnPartCount, this.signature.parts, this.signature.partCount);
+    const child = at > 0 ? scene.children[at - 1] : undefined;
+    this.lastChangedBy =
+      at < 0
+        ? ""
+        : at === 0
+          ? "the camera, canvas or style"
+          : child
+            ? `${child.name || child.type}#${child.id}`
+            : "a scene child added or removed";
   }
 
   /** Note what was drawn, so the next tick can tell whether anything has changed since. */
@@ -219,13 +263,18 @@ export class StyledRenderer extends OBC.SimpleRenderer {
     this.lastDrawAt = performance.now();
     this.owesSharpFrame = this.composer !== null && this.fitted.pixelRatio < this.three.getPixelRatio();
     this.drawnSignature = this.fingerprint(world.scene.three as THREE.Scene, world.camera.three);
+    this.drawnParts = this.signature.parts.slice(0, this.signature.partCount);
+    this.drawnPartCount = this.signature.partCount;
   }
 
   override update(): void {
-    if (this.canSkipTick()) {
+    const reasons = this.drawReasons();
+    if (reasons === 0) {
       this.stats.framesSkipped++;
       return;
     }
+    for (let i = 0; i < REASONS.length; i++) if (reasons & (1 << i)) this.reasons[REASONS[i]!]++;
+    if (reasons & (1 << 5)) this.nameChange(this.currentWorld!.scene.three as THREE.Scene);
     // Only a frame three.js drew is a frame drawn: the renderer can be held (the viewer pauses it while a
     // view change dissolves) or have no world, and a tick that draws nothing must not record the scene it
     // did not draw as the one on the canvas.

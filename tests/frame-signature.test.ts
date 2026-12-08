@@ -6,7 +6,7 @@
  */
 import * as THREE from "three";
 import { beforeEach, describe, expect, it } from "vitest";
-import { FrameSignature } from "../src/frontend/scene/frame-signature.js";
+import { firstDifference, FrameSignature } from "../src/frontend/scene/frame-signature.js";
 
 /** The parts of a WebGLRenderer the fingerprint reads. */
 function fakeRenderer() {
@@ -165,5 +165,43 @@ describe("the frame fingerprint", () => {
       seen.add(now());
     }
     expect(seen.size).toBe(200);
+  });
+
+  describe("says where two frames first differ", () => {
+    const parts = () => {
+      now();
+      return [signature.parts.slice(0, signature.partCount), signature.partCount] as const;
+    };
+
+    it("is -1 for the same frame", () => {
+      const [a, n] = parts();
+      const [b, m] = parts();
+      expect(firstDifference(a, n, b, m)).toBe(-1);
+    });
+
+    it("is 0 for a change to the frame's own state", () => {
+      const [a, n] = parts();
+      camera.position.x += 1;
+      const [b, m] = parts();
+      expect(firstDifference(a, n, b, m)).toBe(0);
+    });
+
+    it("is 1 + the index of the scene child that changed", () => {
+      const [a, n] = parts();
+      mesh.position.y += 1; // inside the group, the scene's first child
+      const [b, m] = parts();
+      expect(firstDifference(a, n, b, m)).toBe(1);
+      const [c, k] = parts();
+      (scene.children[1] as THREE.DirectionalLight).intensity = 0.2; // the light, the second child
+      const [d, l] = parts();
+      expect(firstDifference(c, k, d, l)).toBe(2);
+    });
+
+    it("is the count when a child is added at the end", () => {
+      const [a, n] = parts();
+      scene.add(new THREE.Group());
+      const [b, m] = parts();
+      expect(firstDifference(a, n, b, m)).toBe(n);
+    });
   });
 });

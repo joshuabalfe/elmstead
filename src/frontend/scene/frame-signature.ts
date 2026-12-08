@@ -61,6 +61,13 @@ type DrawableLike = THREE.Object3D & {
 export class FrameSignature {
   private lo = 0;
   private hi = 0;
+  /**
+   * The running hash after the frame's own state (camera, scene, renderer, the caller's numbers) and after
+   * each of the scene's children, so two frames that differ can say where they first differ: see
+   * `firstDifference`. `partCount` of them are current.
+   */
+  readonly parts: number[] = [];
+  partCount = 0;
   private readonly float = new Float64Array(1);
   private readonly words = new Uint32Array(this.float.buffer);
 
@@ -77,7 +84,14 @@ export class FrameSignature {
     this.sceneState(scene);
     this.rendererState(renderer);
     for (const x of extras) this.num(x);
-    this.children(scene);
+    const { children } = scene;
+    this.parts[0] = this.lo;
+    for (let i = 0; i < children.length; i++) {
+      this.object(children[i] as DrawableLike);
+      this.parts[i + 1] = this.lo;
+    }
+    this.partCount = children.length + 1;
+    this.num(children.length); // after the parts: a child added or removed is named by the count, not by a child
     return `${(this.hi >>> 0).toString(36)}.${(this.lo >>> 0).toString(36)}`;
   }
 
@@ -230,3 +244,13 @@ const SCRATCH = new THREE.Vector2();
 /** The upload count of an attribute: an interleaved one keeps it on its shared buffer. */
 const versionOf = (a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute | undefined): number =>
   a === undefined ? -1 : "version" in a ? a.version : a.data.version;
+
+/**
+ * Where two frames' parts first differ: 0 for the frame's own state (camera, renderer, the caller's
+ * numbers), or 1 + the index of the scene child that changed. -1 when they are the same.
+ */
+export function firstDifference(a: readonly number[], aCount: number, b: readonly number[], bCount: number): number {
+  const n = Math.min(aCount, bCount);
+  for (let i = 0; i < n; i++) if (a[i] !== b[i]) return i;
+  return aCount === bCount ? -1 : n;
+}

@@ -10,7 +10,7 @@
  * with the plan's walls, doors and windows laid on the wall tops, so the Top view reads like the plan.
  * Query params:
  * ?model=<name>&view=<sw|se|ne|nw|top (default)>&snapshot=1&labels=0|1&furniture=0|1&furnishings=0|1&ground=0|1&constraints=0|1&storeys=a,b
- * &measure=1&style=plan|ifc|blueprint|sketch&camera=px,py,pz,tx,ty,tz&walk=1&ids=0|1 (snapshot
+ * &measure=1&style=plan|ifc|blueprint|sketch&perf=1&camera=px,py,pz,tx,ty,tz&walk=1&ids=0|1 (snapshot
  * hides the UI and sets window.__elmsteadReady once the first frame is drawn; labels, furnishing labels
  * (furniture), the furniture itself (furnishings) and the plan style are on by default and constraints
  * start off, except in snapshots, which show the IFC alone (`ifc` style); walk=1 enters first-person
@@ -19,6 +19,7 @@
  * reloading (see scene/style.ts and scene/post.ts); an unknown value is the mode's default. The `ifc` and
  * `blueprint` styles draw a grid, and both lie at the model's ground level (`building.groundLevel`, see
  * lib/ground-plane.ts), whichever storeys are shown, not at the lowest point of the model.
+ * ?perf=1 shows a panel in the corner of how the renderer spent the last second and why (scene/perf-overlay.ts).
  * The Ids button or ?ids=1 shows each element's model id and name at the hovered point on hover, in the constraint
  * label's style and above everything. Room labels show name and area. Room and furnishing labels are camera-facing
  * billboards that hide on the Roof notch and in first-person mode.
@@ -40,6 +41,7 @@ import { FRAGMENTS_BIAS, prepareGrid, setDepthBias } from "./grid-depth.js";
 import { createStyle, type StairMesh, type Style } from "./style.js";
 import { createWalkMode, type WalkMode } from "./walk.js";
 import { HEARTBEAT_MS, StyledRenderer } from "./post.js";
+import { startPerfOverlay } from "./perf-overlay.js";
 import { createIdentify, type Identify } from "./identify.js";
 import { createDiffMode, type DiffMode } from "./diff-mode.js";
 import { createLabels } from "./labels.js";
@@ -252,6 +254,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
   world.renderer.adaptiveResolution = !snapshot; // a snapshot is taken as the camera is set, and must be sharp
   world.renderer.heartbeatMs = window.__elmsteadHeartbeatMs ?? HEARTBEAT_MS;
   world.renderer.windowsEnabled = window.__elmsteadDrawWindows !== false;
+  if (params.has("perf")) startPerfOverlay(world.renderer, document.body, signal);
   window.__elmsteadRedraw = () => (world.renderer!.needsUpdate = true);
   const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   window.__elmsteadNote = "";

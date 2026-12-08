@@ -19,7 +19,7 @@
 ## 4. Measure
 
 - [x] 4.1 Measure GPU CPU time per frame before and after, in software GL, for `blueprint` and `sketch`, at pixel ratios 1 and 2, moving and at rest, and put the table in the pull request.
-- [ ] 4.2 Open: a frame time on real hardware (the viewer has no on-screen frame counter; a later change can add `?perf=1`).
+- [ ] 4.2 Open: a frame time on real hardware. `?perf=1` (task 5.8) shows frames drawn and why; it does not time a frame. On an Apple M5 Pro through Metal at a pixel ratio of 2 the viewer idled at one heartbeat frame a second (about 12 ms of GPU-process time per second) in every style and URL tried, over 45 s.
 
 ## 5. Skip idle ticks
 
@@ -30,3 +30,4 @@
 - [x] 5.5 Run the whole browser suite with `ELMSTEAD_STALE_CHECK=1` (each pixel read checks staleness) and fix every miss. It found three, recorded in `design.md`: a tick that drew nothing recorded as drawn (a failed hot reload left the old building on the canvas), Fragments' item visibility, and a read that landed on the moving frame. Final run: 19 files, 171 tests, none stale, windows and heartbeat off.
 - [x] 5.6 Measure frames and GPU work at rest per style, and put them in the pull request; update `docs/rendering.md`.
 - [x] 5.7 ELM-52's task 6.9 (skip idle redraws) is done by this change.
+- [x] 5.8 Add `?perf=1`: a panel with the last second's frames drawn and skipped, which reasons held for the drawn ones, and what changed the last time the fingerprint did (`scene/perf-overlay.ts`, `describe().reasons`, `lastChangedBy`), so a viewer that does not idle says why. Tested in `tests/viewer-idle.test.ts` and `tests/frame-signature.test.ts` (`firstDifference`).

@@ -65,14 +65,19 @@ describe("an idle viewer", () => {
     const other = structuredClone(await model("models/examples/example-cottage"));
     other.storeys = [other.storeys[0]!]; // a different building from the cottage: one storey
     await publish(OTHER, other);
-    await loadViewer(COTTAGE, "view=sw&labels=1&roof=1");
+    await loadViewer(COTTAGE, "view=sw&labels=1&roof=1&perf=1");
     expect(await staleness(), "the first picture is what the scene draws").toBe(0);
     const [before, info] = [await drawn(), await renderInfo()];
-    await new Promise((resolve) => setTimeout(resolve, 1500));
-    expect(await drawn(), "no frame drawn in 1.5 s").toBe(before);
+    await new Promise((resolve) => setTimeout(resolve, 2300)); // and one whole second of the ?perf=1 panel after the redraw above
+    expect(await drawn(), "no frame drawn in 2.3 s").toBe(before);
     expect((await renderInfo()).framesSkipped, "ticks went by, and were skipped").toBeGreaterThan(
       info.framesSkipped + 20,
     );
+    // ?perf=1 says the same: nothing drew in the last second, so the panel names no reason.
+    const panel = (await page.textContent("#perf"))!;
+    expect(panel).toMatch(/drawn\s+0\.0 \/s/);
+    expect(panel).toContain("(nothing drew)");
+    expect((await renderInfo()).reasons.heartbeat, "the heartbeat is off in the tests").toBe(0);
   }, 120_000);
 
   // Each is a change the user can make. After it, with the safety redraw off, the canvas must already show

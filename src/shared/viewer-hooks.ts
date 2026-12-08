@@ -108,6 +108,9 @@ declare global {
       /** Frames drawn, and ticks skipped because the picture could not have changed. */
       framesDrawn: number;
       framesSkipped: number;
+      /** How many frames each reason held true for (a frame can have several), and what changed the last time the fingerprint did. */
+      reasons: Record<"always" | "request" | "window" | "heartbeat" | "sharp" | "changed", number>;
+      lastChangedBy: string;
       /** The GPU textures three.js holds now. */
       textures: number;
       /** The pixel ratio the effect draws at now: the display's, or a lower one while the camera moves (src/frontend/scene/post.ts). */
