@@ -63,9 +63,9 @@ export interface Style {
   /** The height of the ground's top face in scene metres: where every style's grid lies. */
   groundY(): number;
   /**
-   * The height (scene metres) of the grid the current style draws, or null when it draws none (`plan`
-   * and `sketch`). The IFC style's grid mesh and the blueprint's drafting grid are both at `groundY()`;
-   * this reads each one's own height, which tests compare with the ground level.
+   * The height (scene metres) of the grid the current style draws, or null when it draws none
+   * (`sketch`). The `ifc` and `plan` styles' grid mesh and the blueprint's drafting grid are all at
+   * `groundY()`; this reads each one's own height, which tests compare with the ground level.
    */
   gridY(): number | null;
   /** Re-apply the presentation to every material, the background, the grid and the plan layers. */
@@ -221,9 +221,10 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
   };
 
   /**
-   * The same soft edge in the IFC style, where the ground is also the furthest surface in the depth buffer,
-   * so the grid that lies on the same level is drawn over it (see scene/grid-depth.ts). No other style has a
-   * grid in the scene, so the ground keeps Fragments' own bias there and their pictures are as they were.
+   * The same soft edge in the styles that show the viewer's own grid (`ifc` and `plan`), where the
+   * ground is also the furthest surface in the depth buffer, so the grid that lies on the same level is
+   * drawn over it (see scene/grid-depth.ts). No other style has a grid in the scene, so the ground keeps
+   * Fragments' own bias there and its picture is as it was.
    */
   const terrainBehindGridPatch: ShaderPatch = {
     ...terrainPatch,
@@ -234,10 +235,17 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
     },
   };
 
+  /**
+   * Whether the current style shows the viewer's own grid mesh: `ifc` and `plan` do, and an effect that
+   * draws a grid of its own hides it (`blueprint`). The ground ranks behind the grid exactly when it
+   * shows, and reads its height from it.
+   */
+  const sceneGrid = () => effect?.grid ?? true;
+
   /** The viewer's own patch for a material of this IFC colour in the current style, if any: plan-style tops, stair bands, the ground's soft edge. */
   function patchFor(name: MaterialKind | undefined): ShaderPatch | null {
     if (name === "stair") return stairBandsPatch;
-    if (name === "terrain") return current === "ifc" ? terrainBehindGridPatch : terrainPatch;
+    if (name === "terrain") return sceneGrid() ? terrainBehindGridPatch : terrainPatch;
     if (current === "plan" && (name === "wall" || name === "sill" || name === "slab" || name === "ground"))
       return PLAN_TOPS[name];
     return null;
@@ -295,7 +303,7 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
     ctx.scene.background = new THREE.Color(
       current === "plan" ? C.paper : effect?.background !== undefined ? effect.background : 0xf4f4f2,
     );
-    grid.visible = current !== "plan" && (effect?.grid ?? true);
+    grid.visible = sceneGrid();
     ctx.setPlanVisible(current === "plan");
   }
 

@@ -2817,9 +2817,10 @@ picture has happened, and the canvas SHALL show the scene as it is once the view
 The viewer SHALL have four styles, identified by `plan`, `ifc`, `blueprint` and `sketch`. `plan` SHALL be the default in the interactive viewer and `ifc` the default in
 snapshots (`?snapshot=1`). `?style=<id>` SHALL choose the style at startup in either mode, and a
 `style` value that is none of the four SHALL be ignored, giving the default. The `plan` style SHALL
-look as it does without this requirement, and so SHALL the `ifc` style except for where its grid lies
-(see _Grids lie at the ground level_): every pixel of an `ifc` picture that its grid does not touch
-SHALL be as it was.
+keep the look it had without this requirement, with the ground grid added (see _Grids lie at the
+ground level_): every pixel of a `plan` picture that the grid does not touch SHALL be as it was. So
+SHALL the `ifc` style except for where its grid lies: every pixel of an `ifc` picture that its grid
+does not touch SHALL be as it was.
 
 #### Scenario: Interactive default
 
@@ -2851,9 +2852,9 @@ SHALL be as it was.
 - **WHEN** `render` takes the 3D snapshots of a model
 - **THEN** they are taken in `ifc` style, and differ from those taken before the other styles existed only where the grid is drawn, because the grid plane now lies at the ground level; the building, the ground and every other pixel are as they were
 
-#### Scenario: Styles with no grid do not depend on the grid
+#### Scenario: Sketch has no grid, and does not depend on one
 
-- **WHEN** a model is shown in `plan` or `sketch` style, which draw no grid
+- **WHEN** a model is shown in `sketch` style, which draws no grid
 - **THEN** the picture does not depend on where the grid plane lies, so moving it to the ground level changes no pixel of it
 
 ### Requirement: Style selector
@@ -3012,13 +3013,14 @@ SHALL be enabled again, with the value it had, when another style is chosen.
 
 ### Requirement: Grids lie at the ground level
 
-The grid of the `ifc` style (the viewer's grey grid) and the blueprint's drafting grid SHALL lie at the
-model's ground level: `building.groundLevel` (mm on the datum of storey `elevation`), or the datum, 0,
+The grid of the `ifc` and `plan` styles (the viewer's grey grid) and the blueprint's drafting grid
+SHALL lie at the model's ground level: `building.groundLevel` (mm on the datum of storey `elevation`), or the datum, 0,
 when the model omits it, which is the level of the top face of the IFC's ground. They SHALL NOT lie at
 the lowest point of the model or of what is shown, and SHALL NOT move when storeys are shown or hidden,
 when the Ground switch changes, when Transparency or Diff changes, or when the style is switched; both
 SHALL use the same height. Choosing another model or revision SHALL move them to its ground level. The
-`plan` and `sketch` styles draw no grid. The `ifc` grid SHALL read as lines on the ground: with the
+`plan` style SHALL draw the same grid as `ifc`, at the same height and with the same behaviour. The
+`sketch` style draws no grid. The viewer's grid SHALL read as lines on the ground: with the
 ground drawn it SHALL be seen over the ground, and with the ground off it SHALL be seen where the ground
 would be. It SHALL NOT flicker or fight with the ground or with a floor slab at the same level, SHALL NOT
 be drawn over a floor inside the building, and SHALL be seen from above only, so that from below the
@@ -3026,12 +3028,12 @@ ground it is not drawn over the walls and floors above it.
 
 #### Scenario: A model with no ground level
 
-- **WHEN** the example cottage, which omits `groundLevel`, is shown in `ifc` or `blueprint` style
+- **WHEN** the example cottage, which omits `groundLevel`, is shown in `ifc`, `plan` or `blueprint` style
 - **THEN** the grid lies at height 0, the top face of the ground and of the ground floor's slab, and no grid line is drawn over the floor inside
 
 #### Scenario: A model with a ground level and a basement
 
-- **WHEN** a model with `groundLevel` -600 and a basement storey at -2550 is shown in `ifc` style
+- **WHEN** a model with `groundLevel` -600 and a basement storey at -2550 is shown in `ifc` or `plan` style
 - **THEN** the grid lies at -0.6 m, on the ground at street level, not under the basement
 
 #### Scenario: Hidden storeys
@@ -3042,16 +3044,21 @@ ground it is not drawn over the walls and floors above it.
 #### Scenario: Blueprint
 
 - **WHEN** a model is shown in `blueprint` style, with every storey shown or with the lowest storey hidden
-- **THEN** the drafting grid lies at the same height as the `ifc` grid, the model's ground level, and is drawn on the ground plane only
+- **THEN** the drafting grid lies at the same height as the viewer's grid (`ifc` and `plan`), the model's ground level, and is drawn on the ground plane only
+
+#### Scenario: Plan
+
+- **WHEN** a model is shown in `plan` style, from above and from a corner, with the ground on and off
+- **THEN** the viewer's grid is drawn at the ground level, as lines on the ground, as in `ifc`
 
 #### Scenario: Ground on and off
 
-- **WHEN** the `ifc` style is shown with the ground on and then with `?ground=0`
+- **WHEN** the `ifc` or `plan` style is shown with the ground on and then with `?ground=0`
 - **THEN** the grid is seen as lines over the ground in the first and over the same place in the second, and is at the same height in both
 
 #### Scenario: Floors and below the ground
 
-- **WHEN** the `ifc` style is shown from above with the ground floor's slab at the ground level, and then from below the ground
+- **WHEN** the `ifc` or `plan` style is shown from above with the ground floor's slab at the ground level, and then from below the ground
 - **THEN** a floor shows no grid line over it, and from below no grid is drawn over the building
 
 ### Requirement: Blueprint drafting grid follows the ground

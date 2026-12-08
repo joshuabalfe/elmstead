@@ -121,23 +121,21 @@ describe("the ground", () => {
     const q = `view=top&labels=0&snapshot=1&style=plan&camera=${cx},30,${-cy + 0.01},${cx},0,${-cy}`;
     const on = await viewOf("test-ground-low", q);
     const off = await viewOf("test-ground-low", `${q}&ground=0`);
-    // Along the middle row, from the right edge in: the page's white, then the ground's grey coming
-    // up through every value in between (a hard edge has none), to its full grey next to the house.
+    // Along the middle row, from the right edge in: the page, then the ground's grey coming up through
+    // every value in between (a hard edge has none), to its full grey next to the house. The plan
+    // style's grid lies on the ground whether the ground is drawn or not and is the same in both
+    // pictures, so the ground's own contribution is how much darker the picture with it on is.
     const row = Math.floor(on.height / 2);
     const lum = (r: { width: number; data: Uint8Array }, x: number) => r.data[(row * r.width + x) * 4]!;
-    const between: number[] = [];
+    let between = 0;
     let solid = 0;
-    let started = false;
     for (let x = on.width - 1; x >= 0; x--) {
-      if (lum(off, x) < 250) break; // reached the house
-      const l = lum(on, x);
-      if (l < 255) started = true;
-      if (!started) continue;
-      if (l > 244) between.push(x);
-      else solid++;
+      const ground = lum(off, x) - lum(on, x);
+      if (ground >= 8) solid++;
+      else if (ground > 0) between++;
     }
-    expect(between.length).toBeGreaterThan(12);
-    expect(solid).toBeGreaterThan(3);
+    expect(between, "pixels part-way through the fade").toBeGreaterThan(12);
+    expect(solid, "and the ground's full grey").toBeGreaterThan(3);
   }, 120_000);
 
   it("changes no wall pixel of a top view: the framing is the same with it on and off", async () => {

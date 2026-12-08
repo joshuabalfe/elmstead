@@ -1,5 +1,5 @@
 /**
- * How the IFC style's grid shares the ground's level with the surfaces already there, without
+ * How the viewer's grid (in `ifc` and `plan`) shares the ground's level with the surfaces already there, without
  * z-fighting and without showing through floors.
  *
  * The grid lies exactly on the ground level (`groundPlaneY`), which is also where the ground slab's top
@@ -11,8 +11,8 @@
  *
  * - floors, walls and every other element: `FRAGMENTS_BIAS`, the nearest, so a floor slab covers the grid;
  * - the grid: `GRID_BIAS`, behind the floors but in front of the ground, so it reads as lines on the ground;
- * - the ground (its slab): `TERRAIN_BIAS`, the furthest, so the grid is drawn over it. Only in the `ifc`
- *   style (scene/style.ts), the only one whose scene has this grid; the others keep `FRAGMENTS_BIAS`.
+ * - the ground (its slab): `TERRAIN_BIAS`, the furthest, so the grid is drawn over it. Only in the styles
+ *   that show this grid, `ifc` and `plan` (scene/style.ts); the others keep `FRAGMENTS_BIAS`.
  *
  * The grid is drawn after the ground (`renderOrder`), because the ground is solid beside the building and
  * would otherwise cover the lines, and it does not write depth, so it hides nothing behind it. It is
@@ -35,7 +35,7 @@ export function setDepthBias(material: THREE.Material, bias: number): void {
   material.polygonOffsetUnits = bias;
 }
 
-/** Make the IFC style's grid mesh lie on the ground without fighting it: see the file's comment. */
+/** Make the viewer's grid mesh lie on the ground without fighting it: see the file's comment. */
 export function prepareGrid(grid: THREE.Mesh): void {
   const material = grid.material as THREE.Material;
   setDepthBias(material, GRID_BIAS);
