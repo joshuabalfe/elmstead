@@ -24,9 +24,9 @@ a rule on one collection or one column, not a different measure:
 The rest are drift: the ground takes a beam's and a truss's end points (and a truss's apex), the
 camera their footprints; the ground passes a gutter and a downpipe through `gutterSpec` and
 `downpipeSpec`, the camera passes them as they are (the specs copy fields, so these agree). Every
-model in the repository gives the same ground extent and camera extent today (checked for
-Elmstead, the example cottage, the furnished cottage and Williamson Street), because walls and roof
-overhangs set the bounds.
+model and revision in the repository gives the same ground extent and camera extent today, with and
+without the beam and truss change, because no beam or truss reaches a bound (walls, slabs, railings,
+gutters, downpipes and roof overhangs do).
 
 ## Goals / Non-Goals
 
@@ -68,7 +68,7 @@ export const STOREY_EXTENTS = { … } satisfies Record<StoreyCollection, Collect
 It lives in `shared/geometry` because the ground (shared) and the camera (frontend) both read it;
 the frontend may import shared, never the reverse. Heights are absolute (the storey's elevation
 added), written with the same expressions `storeyTopMm` and `shownHeightRange` use today, so every
-float is the same: `storey.elevation + wallHeight(w)`, `storey.elevation + beamTop(beamSpec(b))`, a
+float is the same: `storey.elevation + wallHeight(w)`, `storey.elevation + beamTop(b)`, a
 stair's destination storey's elevation, and so on. Each row reads its own collection with `?? []`
 where the schema makes it optional.
 
@@ -76,8 +76,8 @@ The rows, as today: walls (end points; each wall's height), openings (no footpri
 walls; each wall opening's head; roof windows go with the roof), recesses (none; none), slabs
 (outline; top; underside), rooms (outline; none, rooms have no height), stairs (none, within the
 rooms and slabs; the storey each climbs to), railings (end points; top), beams, trusses, gutters,
-downpipes (footprint; top; underside), furnishings (footprint; top; no underside, they stand on the
-floor), roofs (each plane's outline; none for the storey's top, drawn apart; the camera adds a
+downpipes (footprint; top; underside), furnishings (footprint; top; no underside: a furnishing has a
+base, but the camera has never counted it), roofs (each plane's outline; none for the storey's top, drawn apart; the camera adds a
 drawn roof's top itself), dormers (none, within the roof; each dormer's wall top). The `none`
 undersides are those the camera does not count today, so the height range is unchanged.
 
@@ -106,7 +106,13 @@ units.
   `models/` and its revisions (found as `tests/models.test.ts` finds them) and for the fixture.
 - A beam at a building's edge widens the ground by its footprint (the spec scenario).
 
-The existing extent, top, height-range and roof-part tests stay as they are and must pass unchanged.
+The existing extent, top, height-range and roof-part tests stay as they are and must pass
+unchanged, except `tests/ground-surface.test.ts`'s "counts a beam and a truss": it expects the
+truss's feet and apex, and takes the footprint's values instead. Calling a row to get the expected
+value only proves the stage iterates the table, so each test also checks that a row with a function
+gives something for the fixture; the values themselves are pinned by the existing extent tests and
+the byte-identical gate. A storey holding only dormers keeps its roofs, without which a dormer finds
+no plane.
 
 **Byte-identical output.** Gate: `tests/snapshot.test.ts` (IFC and SVG snapshots) passes with no
 snapshot update, and every model's and revision's `npm run build` outputs (`building.json`,
@@ -126,5 +132,9 @@ scratch `ELMSTEAD_OUT_DIR`.
   repository has one (the extents were compared); the spec scenario records it.
 - [Float differences from re-associated sums] → rows use today's expressions, adding the elevation
   per element, and the build-output hash gate catches any difference.
+- [`beamFootprint`, `beamBottom`, `trussFootprint` and `trussBottom` throw for a zero-run beam or a
+  truss whose apex is not above its feet, so the ground now throws for such a model, as the camera
+  already does] → both are model-check errors, and a build writes nothing when the checks fail, so
+  neither the IFC writer nor the viewer ever measures such a model.
 - [The viewer's roof rule is a named row skip in `shownPlanExtent`] → it is one line, beside
   `drawnRoofs`, and the table-driven test covers it with roofs drawn and hidden.

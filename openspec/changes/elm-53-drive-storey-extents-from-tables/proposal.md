@@ -24,8 +24,8 @@ ground measures beams and trusses by their end points, and the camera by their f
 - `ROOF_PARTS` becomes a table of functions giving each collection's roof part ids, or `none:` and
   why, and `roofPartIds` iterates it.
 - The ground measures beams and trusses by their footprints, as the camera does, so the two agree.
-  For every model in the repository the ground is unchanged (its plan extent is set by walls and
-  roof overhangs); a beam or truss at a building's edge would now widen the ground by half its
+  For every model and revision in the repository the ground is unchanged, because no beam or
+  truss reaches a bound; a beam or truss at a building's edge would now widen the ground by half its
   width.
 - Tests over the every-kind fixture check each row against what the stage does, and that the ground
   and the camera agree on the extent of every model and of the fixture.
