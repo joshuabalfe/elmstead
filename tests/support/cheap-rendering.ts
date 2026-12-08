@@ -35,8 +35,8 @@ export const DETAILED_VIEWPORT: Viewport = { width: 1200, height: 900 };
 export async function withoutAntialiasing(target: Page | BrowserContext): Promise<void> {
   await target.addInitScript(() => {
     window.__elmsteadAntialias = false;
-    // The renderer redraws once a second as a safety net, which would hide a change it failed to notice
-    // until the test happened to look after a heartbeat. Off, a change it misses stays missing.
+    // The renderer's optional heartbeat redraw (off by default) would hide a change it failed to notice
+    // until the test happened to look after one. Stated here so it stays off: a change it misses stays missing.
     window.__elmsteadHeartbeatMs = Infinity;
     // Nor do the windows the engine opens after input and calls: they only add frames, so they can only
     // hide a change the renderer's fingerprint of the frame failed to see.

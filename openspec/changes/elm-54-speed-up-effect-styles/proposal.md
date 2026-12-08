@@ -30,8 +30,8 @@ number of pixels, so on a display at a pixel ratio of 2 it is about four times a
 - **The viewer draws only when the picture can have changed**, in every style. Each animation-frame tick
   is skipped when a fingerprint of the frame (camera, scene graph, renderer size and clipping) equals the
   one last drawn, and nothing has opened a draw window (input, a call into the viewer, Fragments
-  streaming) or is owed (the sharp frame after motion). A viewer at rest draws nothing. A heartbeat
-  redraws once a second, so a change nothing noticed shows within a second instead of staying stale.
+  streaming) or is owed (the sharp frame after motion). A viewer at rest draws nothing. An optional heartbeat (`?heartbeat=<ms>`, off
+  by default) redraws that often, as a net under a change nothing noticed.
 - Overlays (labels, dimensions, markers) are still drawn at full resolution on the canvas, so they stay
   crisp while the camera moves.
 - The viewer's hook `__elmsteadRenderInfo` reports the effect's current pixel ratio, whether it is

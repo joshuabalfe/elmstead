@@ -26,8 +26,9 @@
  * one last drawn; `invalidate()` opened a window (the engine does for input, calls into the viewer's API
  * and Fragments' streaming, which the fingerprint cannot see); `needsUpdate` is set (`requestDraw()`: the
  * engine does when Fragments applies an update to a model and when a change is applied); the sharp frame
- * after motion is owed; or the heartbeat has come round. The heartbeat redraws once a second whatever
- * else, so a change nothing above saw shows within a second instead of staying stale.
+ * after motion is owed; or the optional heartbeat has come round. The heartbeat is off: a viewer at rest
+ * draws nothing. Set `?heartbeat=<ms>` to redraw that often whatever else, as a net under a change nothing
+ * above saw (it would show within that time instead of staying stale).
  */
 import * as OBC from "@thatopen/components";
 import * as THREE from "three";
@@ -58,8 +59,8 @@ export const SETTLE_MS = 150;
 /** How long, in ms, `invalidate()` keeps the renderer drawing every tick by default. */
 export const INVALIDATE_MS = 500;
 
-/** How often, in ms, an idle renderer draws anyway, so that a change nothing announced shows soon. */
-export const HEARTBEAT_MS = 1000;
+/** How often, in ms, an idle renderer draws anyway. Infinity: never, so a viewer at rest draws nothing. */
+export const HEARTBEAT_MS = Number.POSITIVE_INFINITY;
 
 export class StyledRenderer extends OBC.SimpleRenderer {
   private effect: StyleEffect | null = null;
@@ -80,7 +81,7 @@ export class StyledRenderer extends OBC.SimpleRenderer {
   adaptiveResolution = true;
   /** Whether a tick is skipped when the picture cannot have changed; turn off to draw every tick, as OBC does. */
   skipIdleFrames = true;
-  /** The longest an idle renderer goes without drawing, in ms; Infinity turns the heartbeat off (the tests do). */
+  /** The longest an idle renderer goes without drawing, in ms; Infinity (the default) is never. */
   heartbeatMs = HEARTBEAT_MS;
   /**
    * Whether `invalidate()` does anything. The tests turn it off, so that what they check is the frame's

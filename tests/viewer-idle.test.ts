@@ -131,4 +131,37 @@ describe("an idle viewer", () => {
     expect(info.pixelRatio).toBe(1);
     expect(info.composer!.width).toBe(canvas);
   }, 120_000);
+
+  // Last: it undoes the test pages' own settings, for this page, from here on. Every other test here runs
+  // with the renderer's safety nets off, to catch a change it fails to see; this one runs with its
+  // defaults, to catch a net that draws for nothing.
+  it("draws nothing at rest with the renderer's defaults: not once a second, and not while the pointer moves", async () => {
+    // Init scripts run in the order they were added: this one runs after the test page's own.
+    await page.addInitScript(() => {
+      delete window.__elmsteadHeartbeatMs;
+      delete window.__elmsteadDrawWindows;
+    });
+    await loadViewer(COTTAGE, "view=sw&labels=1&roof=1&perf=1");
+    expect(await page.evaluate(() => [window.__elmsteadHeartbeatMs, window.__elmsteadDrawWindows])).toEqual([
+      undefined,
+      undefined,
+    ]);
+    await staleness(); // quiet for a while
+    const [box] = [(await page.locator("#container canvas").boundingBox())!];
+    const [x, y] = [box.x + box.width * 0.75, box.y + box.height * 0.5];
+    await page.mouse.move(x, y);
+    await new Promise((resolve) => setTimeout(resolve, 800)); // past the window a press or wheel would open
+    const [before, reasonsBefore] = [await drawn(), (await renderInfo()).reasons];
+    await new Promise((resolve) => setTimeout(resolve, 3500)); // three would-be heartbeats
+    expect(await drawn(), "no frame in 3.5 s").toBe(before);
+    // A pointer drifting over the canvas changes nothing on it.
+    for (let i = 0; i < 60; i++) {
+      await page.mouse.move(x + 40 * Math.sin(i / 5), y + 20 * Math.cos(i / 5));
+      await new Promise((resolve) => setTimeout(resolve, 16));
+    }
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(await drawn(), "no frame while the pointer moved").toBe(before);
+    const reasons = (await renderInfo()).reasons;
+    expect([reasons.heartbeat - reasonsBefore.heartbeat, reasons.window - reasonsBefore.window]).toEqual([0, 0]);
+  }, 120_000);
 });

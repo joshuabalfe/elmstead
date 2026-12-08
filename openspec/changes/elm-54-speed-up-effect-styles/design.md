@@ -60,7 +60,7 @@ at rest cost as much as one being orbited (about 55% of a core's worth of GPU in
    subtree is skipped. The fingerprint is taken after the draw, so what `onAfterUpdate` handlers did
    is part of the state that was drawn.
 2. **A window is open.** `invalidate()` keeps drawing every tick for 500 ms. The engine opens one for
-   pointer, wheel and key input and for each call into the viewer's API (wrapped generically, and again
+   a button press or release, the wheel and keys, and for each call into the viewer's API (not the pointer merely moving: it changes nothing, and a jittering pointer would keep the renderer drawing every frame) (wrapped generically, and again
    when an async call finishes). These are guesses about what might follow, and they cost frames, so
    they are a backstop: the tests turn them off (`__elmsteadDrawWindows`), because a window can only
    add frames, so it can only hide a change the fingerprint missed.
@@ -71,13 +71,17 @@ at rest cost as much as one being orbited (about 55% of a core's worth of GPU in
    changed, not guesses, so they are always honoured.
 4. **A sharp frame is owed**: the last frame was drawn at the moving pixel ratio and the camera has since
    rested for 150 ms.
-5. **The heartbeat**: a frame is drawn at least once a second whatever else, so a change none of the
-   above saw is stale for a second at most, not for good. Tests turn the heartbeat off, so such a miss
-   fails them.
+5. **The heartbeat**, off by default. It first shipped at once a second, as a net under a change none of
+   the above saw, so that such a miss would stay stale for a second at most. The checking below showed
+   the net was not needed (the fingerprint, the requests and the windows left nothing stale in the whole
+   browser suite), and it was the one thing drawing at rest, so it was turned off. `?heartbeat=<ms>`
+   turns it back on, and the tests set it off explicitly, so a miss fails them.
 
 The design is a net of independent layers, not one mechanism that must be complete. The fingerprint is
 generic, so a scene module that changes something does not have to remember to say so; the windows cover
-the changes it cannot see; the heartbeat bounds the cost of a hole in both.
+the changes it cannot see. Without the heartbeat a hole in both leaves the picture stale until the next
+input or call, not for a second at most: the cost of a miss is higher, so a module that changes the
+picture where the fingerprint cannot see must call `requestDraw()`.
 
 **Checking for staleness.** The tests have an oracle: once the viewer is quiet, draw a frame afresh
 (`__elmsteadRedraw`) and compare it with what the canvas showed (`staleness` in

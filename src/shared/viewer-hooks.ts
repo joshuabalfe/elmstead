@@ -40,7 +40,7 @@ declare global {
   interface Window {
     /** Tests set this to false before load to draw without antialiasing; absent means the default (on). */
     __elmsteadAntialias?: boolean;
-    /** Tests set this before the viewer loads: the longest an idle renderer goes without drawing, in ms. Infinity turns the safety-net redraw off, so a change the renderer failed to notice stays stale. */
+    /** Tests set this before the viewer loads: the longest an idle renderer goes without drawing, in ms (the default is Infinity: never; `?heartbeat=<ms>` sets it too). Tests set Infinity explicitly, so a change the renderer failed to notice stays stale. */
     __elmsteadHeartbeatMs?: number;
     /** Tests set this to false before the viewer loads: no input, call or Fragments update then keeps the renderer drawing, so only the frame's fingerprint decides. */
     __elmsteadDrawWindows?: boolean;

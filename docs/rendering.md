@@ -498,11 +498,11 @@ routes.
     every animation frame and skips the tick unless: the frame's fingerprint (`scene/frame-signature.ts`:
     camera, scene graph, canvas size, clipping and GPU resource counts, and a few numbers from the caller)
     differs from the one taken after the last draw; `invalidate()` opened a 500 ms window (the engine does
-    for pointer, wheel and key input and for every call into the viewer's API, and again when it
-    finishes); a draw was requested (`requestDraw()`: a Fragments model reported a view update, or the
-    viewer announced a change applied); the sharp frame after camera motion is owed; or the heartbeat is
-    due (at least one frame a second, so a change nothing noticed is stale for a second, not for good). A
-    viewer at rest draws nothing. A frame counts as drawn only if three.js rendered one: the viewer pauses
+    for a button press or release, the wheel and keys, and for every call into the viewer's API, and again
+    when it finishes; not for the pointer merely moving); a draw was requested (`requestDraw()`: a Fragments model reported a view update, or the
+    viewer announced a change applied); the sharp frame after camera motion is owed; or the optional heartbeat is
+    due (`?heartbeat=<ms>`, off by default: a net that bounds how long a change nothing noticed can stay
+    stale). A viewer at rest draws nothing. A frame counts as drawn only if three.js rendered one: the viewer pauses
     the renderer while a view change dissolves, and a paused tick must not record the scene it did not draw.
     The fingerprint cannot see a shader uniform or a texture's pixels changing in place, or how Fragments
     applies an item's visibility, so a module that does that and finishes later than a call or an input
@@ -515,7 +515,7 @@ routes.
     `?perf=1` shows a panel in the corner (`scene/perf-overlay.ts`) with the last second's frames drawn and
     ticks skipped, which reasons held for the drawn ones (`changed`, `window`, `request`, `sharp`,
     `heartbeat`) and what changed the last time the fingerprint did (`lastChangedBy`, also in
-    `__elmsteadRenderInfo()`). A viewer at rest reads about one frame a second, all `heartbeat`; anything
+    `__elmsteadRenderInfo()`). A viewer at rest reads no frames drawn; anything
     else says where to look.
   - To add a style: add its id and description to `lib/view-style.ts` (and to `POST_PROCESSED` there
     if it draws through passes), write `scene/effects/<id>.ts` exporting a factory that returns a

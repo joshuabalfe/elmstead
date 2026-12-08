@@ -3,8 +3,8 @@
  * It counts frames drawn and ticks skipped, and for the drawn ones which of the renderer's reasons held
  * (see post.ts: the frame's fingerprint changed, a window after input or a call was open, a draw was
  * requested, the sharp frame after motion was owed, the heartbeat was due), and names what changed the
- * last time the fingerprint did. A viewer at rest should read about one frame a second, all heartbeat.
- * Anything else at rest says what to look at. The panel updates once a second and is plain DOM, outside
+ * last time the fingerprint did. A viewer at rest should read no frames at all (or one a second, all
+ * heartbeat, with `?heartbeat=1000`). Anything else at rest says what to look at. The panel updates once a second and is plain DOM, outside
  * the canvas.
  */
 import type { DrawReason, StyledRenderer } from "./post.js";

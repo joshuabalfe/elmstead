@@ -33,13 +33,12 @@ unaffected. A snapshot SHALL always be drawn at the full pixel ratio.
 ### Requirement: The viewer draws only when the picture can have changed
 
 In every style the viewer SHALL NOT redraw the canvas on a tick where nothing that could change the
-picture has happened, and the canvas SHALL show the scene as it is once the viewer is quiet. It MAY redraw
-once a second as a safety net.
+picture has happened, and the canvas SHALL show the scene as it is once the viewer is quiet.
 
 #### Scenario: At rest
 
 - **WHEN** the viewer has shown a picture and nothing has changed for a second
-- **THEN** no frame is drawn, apart from the safety net's
+- **THEN** no frame is drawn
 
 #### Scenario: A change
 

@@ -19,7 +19,8 @@
  * reloading (see scene/style.ts and scene/post.ts); an unknown value is the mode's default. The `ifc` and
  * `blueprint` styles draw a grid, and both lie at the model's ground level (`building.groundLevel`, see
  * lib/ground-plane.ts), whichever storeys are shown, not at the lowest point of the model.
- * ?perf=1 shows a panel in the corner of how the renderer spent the last second and why (scene/perf-overlay.ts).
+ * ?heartbeat=<ms> redraws that often even at rest, as a net under a change the renderer did not notice (off by
+ * default). ?perf=1 shows a panel in the corner of how the renderer spent the last second and why (scene/perf-overlay.ts).
  * The Ids button or ?ids=1 shows each element's model id and name at the hovered point on hover, in the constraint
  * label's style and above everything. Room labels show name and area. Room and furnishing labels are camera-facing
  * billboards that hide on the Roof notch and in first-person mode.
@@ -195,10 +196,12 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     signal,
   });
   // Input changes the picture in ways the renderer's fingerprint of the frame may not show at once (a
-  // hover highlight, a drag the controls have not applied yet): keep it drawing through the input and a
-  // moment after.
+  // drag the controls have not applied yet): keep it drawing through the input and a moment after. Not
+  // for the pointer merely moving: that changes nothing until a hover result puts something in the scene,
+  // which the fingerprint sees, and a pointer resting on the canvas that jitters would keep it drawing
+  // every frame for nothing.
   const stirred = () => world.renderer?.invalidate();
-  for (const type of ["pointerdown", "pointermove", "pointerup", "pointercancel", "wheel"] as const)
+  for (const type of ["pointerdown", "pointerup", "pointercancel", "wheel"] as const)
     container.addEventListener(type, stirred, { capture: true, passive: true, signal });
   for (const type of ["keydown", "keyup"] as const) window.addEventListener(type, stirred, { passive: true, signal });
   const grid = components.get(OBC.Grids).create(world);
@@ -252,7 +255,8 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
   };
   world.renderer.xray = () => viewState.xray;
   world.renderer.adaptiveResolution = !snapshot; // a snapshot is taken as the camera is set, and must be sharp
-  world.renderer.heartbeatMs = window.__elmsteadHeartbeatMs ?? HEARTBEAT_MS;
+  const heartbeat = Number(params.get("heartbeat"));
+  world.renderer.heartbeatMs = heartbeat > 0 ? heartbeat : (window.__elmsteadHeartbeatMs ?? HEARTBEAT_MS);
   world.renderer.windowsEnabled = window.__elmsteadDrawWindows !== false;
   if (params.has("perf")) startPerfOverlay(world.renderer, document.body, signal);
   window.__elmsteadRedraw = () => (world.renderer!.needsUpdate = true);

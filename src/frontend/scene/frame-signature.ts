@@ -16,7 +16,7 @@
  *
  * What it cannot see is state kept in a shader's uniforms or a texture's pixels (those change a
  * `version` only if someone sets `needsUpdate`), and work that finishes later with no scene change; the
- * renderer covers those with the windows `invalidate` opens and a heartbeat (see post.ts).
+ * renderer covers those with the windows `invalidate` opens and requests for a draw (see post.ts).
  *
  * Two 32-bit lanes make a 64-bit hash, so two different frames agree by chance about once in 10^19.
  */
