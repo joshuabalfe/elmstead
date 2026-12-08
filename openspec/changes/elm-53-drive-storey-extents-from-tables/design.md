@@ -108,11 +108,12 @@ units.
 
 The existing extent, top, height-range and roof-part tests stay as they are and must pass
 unchanged, except `tests/ground-surface.test.ts`'s "counts a beam and a truss": it expects the
-truss's feet and apex, and takes the footprint's values instead. Calling a row to get the expected
-value only proves the stage iterates the table, so each test also checks that a row with a function
-gives something for the fixture; the values themselves are pinned by the existing extent tests and
-the byte-identical gate. A storey holding only dormers keeps its roofs, without which a dormer finds
-no plane.
+truss's feet and apex, and takes the footprint's values instead. Calling a row to get the expected value only proves the stage iterates the table, so two more tests
+pin the rows apart from it: a hand-written list of the collections each column measures, and an
+inline snapshot of every row's values on the fixture (its furnishings raised, so a furnishing's base
+counts). Changing a row to `none:`, or its expression, fails one of them until the list or the
+snapshot is updated on purpose. A storey holding only dormers keeps its roofs, without which a dormer
+finds no plane.
 
 **Byte-identical output.** Gate: `tests/snapshot.test.ts` (IFC and SVG snapshots) passes with no
 snapshot update, and every model's and revision's `npm run build` outputs (`building.json`,

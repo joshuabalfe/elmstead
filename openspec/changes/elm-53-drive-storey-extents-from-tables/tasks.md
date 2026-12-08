@@ -22,5 +22,5 @@
 ## 5. Integration
 
 - [x] 5.1 Verify `npm run typecheck` fails when a row is removed from `STOREY_EXTENTS` or `ROOF_PARTS`, then restore it
-- [ ] 5.2 Verify byte-identical output: `tests/snapshot.test.ts` passes with no snapshot update, and every model's and revision's build outputs hash as in 1.1
-- [ ] 5.3 `npm test`, `npm run typecheck`, `npm run format:check` and `npx openspec validate --all` pass
+- [x] 5.2 Verify byte-identical output: `tests/snapshot.test.ts` passes with no snapshot update, and every model's and revision's build outputs hash as in 1.1
+- [x] 5.3 `npm test`, `npm run typecheck`, `npm run format:check` and `npx openspec validate --all` pass

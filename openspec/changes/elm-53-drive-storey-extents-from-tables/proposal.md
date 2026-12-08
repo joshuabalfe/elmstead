@@ -48,8 +48,10 @@ None.
 - Changed: `src/shared/geometry/ground.ts` (`storeyTopMm`, `buildingPlanExtent`; `GROUND_EXTENTS`
   goes), `src/frontend/lib/framing.ts` (`shownPlanExtent`, `shownHeightRange`; `FRAMING` goes),
   `src/frontend/lib/storeys.ts` (`ROOF_PARTS`, `roofPartIds`).
-- Tests: `tests/framing.test.ts` (its FRAMING string test becomes a check of the shared table),
-  `tests/ground.test.ts`, `tests/ground-surface.test.ts`, `tests/storeys.test.ts`.
-- Docs: `docs/development.md`'s new-element-type checklist.
+- Tests: new `tests/extent.test.ts` and `tests/support/models.ts` (model discovery, shared with
+  `tests/models.test.ts`); `tests/framing.test.ts` (its FRAMING string test goes),
+  `tests/ground-surface.test.ts` (the truss's footprint), `tests/storeys.test.ts` (ROOF_PARTS).
+- Docs: `docs/development.md`'s new-element-type checklist, and `docs/rendering.md`'s sentence on
+  how the framing counts a roof.
 - No schema change, no model change, no generated-file change: IFC and SVG snapshots and every
   model's build output are byte-identical.

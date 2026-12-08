@@ -293,8 +293,9 @@ skill walks through that. Then work through this list in order. Gutters and down
 
 **The viewer**
 
-12. **Bounds:** add its points to `shownBox`, and its height to `setView`'s vertical extent, if
-    either can reach beyond the walls, slabs and rooms.
+12. **Bounds:** nothing to add: the camera frames the collection by its `STOREY_EXTENTS` row (step
+    2), as the ground does. Only a rule of the viewer's own, like counting a storey's roofs only
+    while they are drawn, goes in `src/frontend/lib/framing.ts`.
 13. **Presentation:** if it needs a recolour in plan style or a shader patch, add it to
     `patchMaterial`. The viewer recognises it by its IFC colour
     (`src/frontend/scene/style-of.ts`), so step 8 decides whether this is possible.

@@ -43,6 +43,236 @@ describe("STOREY_EXTENTS, collection by collection", () => {
     expect(fixture().storeys.some((s) => (s[collection] ?? []).length)).toBe(true);
   });
 
+  // The tests below take their expected value from the row, so they prove the stages iterate the
+  // table. These two pin the rows themselves, apart from the table: which collections measure
+  // something in each column, and what each measures on the fixture. Changing a row to `none:`, or
+  // its expression, fails here until the list or the snapshot is updated on purpose.
+  it("measures in each column the collections it always has", () => {
+    const measured = (column: "footprint" | "top" | "bottom") =>
+      STOREY_COLLECTIONS.filter((c) => typeof STOREY_EXTENTS[c][column] === "function");
+    expect(measured("footprint")).toEqual([
+      "walls",
+      "slabs",
+      "rooms",
+      "railings",
+      "beams",
+      "trusses",
+      "gutters",
+      "downpipes",
+      "furnishings",
+      "roofs",
+    ]);
+    expect(measured("top")).toEqual([
+      "walls",
+      "openings",
+      "slabs",
+      "stairs",
+      "railings",
+      "beams",
+      "trusses",
+      "gutters",
+      "downpipes",
+      "furnishings",
+      "dormers",
+    ]);
+    expect(measured("bottom")).toEqual(["slabs", "beams", "trusses", "gutters", "downpipes"]);
+  });
+
+  it("measures the fixture's elements as it always has", () => {
+    const m = fixture();
+    // Raised off the floor, so a furnishing's top must count its base.
+    for (const s of m.storeys) for (const f of s.furnishings ?? []) f.elevationOffset = mm(300);
+    const byId = new Map(m.storeys.map((s) => [s.id, s]));
+    const r = (n: number) => Math.round(n * 1000) / 1000;
+    const measures = Object.fromEntries(
+      STOREY_COLLECTIONS.map((c) => {
+        const { footprint, top, bottom } = STOREY_EXTENTS[c] as {
+          footprint: unknown;
+          top: unknown;
+          bottom: unknown;
+        };
+        const on = m.storeys.filter((s) => (s[c] ?? []).length);
+        const box =
+          typeof footprint === "function"
+            ? bounds(on.flatMap((s) => (footprint as (s: Storey) => { x: number; y: number }[])(s)))
+            : null;
+        const tops =
+          typeof top === "function"
+            ? on.flatMap((s) => (top as (s: Storey, b: typeof byId) => number[])(s, byId)).map(r)
+            : null;
+        const bottoms =
+          typeof bottom === "function" ? on.flatMap((s) => (bottom as (s: Storey) => number[])(s)).map(r) : null;
+        return [c, { box: box && Object.fromEntries(Object.entries(box).map(([k, v]) => [k, r(v)])), tops, bottoms }];
+      }),
+    );
+    expect(measures).toMatchInlineSnapshot(`
+      {
+        "beams": {
+          "bottoms": [
+            2200,
+          ],
+          "box": {
+            "maxX": 2400,
+            "maxY": 3075,
+            "minX": 200,
+            "minY": 2925,
+          },
+          "tops": [
+            2400,
+          ],
+        },
+        "dormers": {
+          "bottoms": null,
+          "box": null,
+          "tops": [
+            4791.919,
+          ],
+        },
+        "downpipes": {
+          "bottoms": [
+            0,
+          ],
+          "box": {
+            "maxX": 7974,
+            "maxY": -26,
+            "minX": 7906,
+            "minY": -94,
+          },
+          "tops": [
+            2550,
+          ],
+        },
+        "furnishings": {
+          "bottoms": null,
+          "box": {
+            "maxX": 2500,
+            "maxY": 4950,
+            "minX": 500,
+            "minY": 4050,
+          },
+          "tops": [
+            1150,
+          ],
+        },
+        "gutters": {
+          "bottoms": [
+            2550,
+          ],
+          "box": {
+            "maxX": 8000,
+            "maxY": 0,
+            "minX": 0,
+            "minY": -120,
+          },
+          "tops": [
+            2700,
+          ],
+        },
+        "openings": {
+          "bottoms": null,
+          "box": null,
+          "tops": [
+            2100,
+            2100,
+            2100,
+          ],
+        },
+        "railings": {
+          "bottoms": null,
+          "box": {
+            "maxX": 4400,
+            "maxY": 2600,
+            "minX": 2600,
+            "minY": 2600,
+          },
+          "tops": [
+            900,
+          ],
+        },
+        "recesses": {
+          "bottoms": null,
+          "box": null,
+          "tops": null,
+        },
+        "roofs": {
+          "bottoms": null,
+          "box": {
+            "maxX": 8000,
+            "maxY": 6000,
+            "minX": 0,
+            "minY": 0,
+          },
+          "tops": null,
+        },
+        "rooms": {
+          "bottoms": null,
+          "box": {
+            "maxX": 7800,
+            "maxY": 6000,
+            "minX": 200,
+            "minY": 0,
+          },
+          "tops": null,
+        },
+        "slabs": {
+          "bottoms": [
+            -150,
+            2400,
+          ],
+          "box": {
+            "maxX": 8000,
+            "maxY": 6000,
+            "minX": 0,
+            "minY": 0,
+          },
+          "tops": [
+            0,
+            2700,
+          ],
+        },
+        "stairs": {
+          "bottoms": null,
+          "box": null,
+          "tops": [
+            2700,
+            2700,
+          ],
+        },
+        "trusses": {
+          "bottoms": [
+            2451.986,
+          ],
+          "box": {
+            "maxX": 4075,
+            "maxY": 6000,
+            "minX": 3925,
+            "minY": 0,
+          },
+          "tops": [
+            4900,
+          ],
+        },
+        "walls": {
+          "bottoms": null,
+          "box": {
+            "maxX": 8000,
+            "maxY": 6000,
+            "minX": 0,
+            "minY": 0,
+          },
+          "tops": [
+            2400,
+            2400,
+            2400,
+            2400,
+            5200,
+            5200,
+          ],
+        },
+      }
+    `);
+  });
+
   it.each(STOREY_COLLECTIONS.filter((c) => c !== "dormers"))(
     "%s alone: the ground and the camera extent are its footprint's bounds",
     (collection) => {
