@@ -95,7 +95,14 @@ describe("buildingPlanExtent", () => {
         depth: 150,
       },
     ];
-    expect(buildingPlanExtent(withStoreys(0, a))).toEqual({ minX: -4000, maxX: 9000, minY: 0, maxY: 4500 });
+    // Each counts by its footprint, as the camera does: the beam's square ends stop at its own end
+    // points, and the truss's 50 mm chords reach 25 mm past its feet and apex, square to each chord.
+    const k = 25 / Math.hypot(1500, 4500);
+    const e = buildingPlanExtent(withStoreys(0, a))!;
+    expect(e.minX).toBe(-4000);
+    expect(e.maxX).toBeCloseTo(9000 + 4500 * k, 9);
+    expect(e.minY).toBeCloseTo(-1500 * k, 9);
+    expect(e.maxY).toBeCloseTo(4500 + 1500 * k, 9);
   });
 
   it("counts a gutter and a downpipe, wherever they are placed", () => {

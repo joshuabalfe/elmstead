@@ -196,8 +196,8 @@ routes.
   written as `?roof=1` (Arrow Up from the topmost storey reaches it). A roof is drawn when its storey
   is shown and either the Roof notch is chosen or a storey above it is shown, so the main roof
   appears only on the notch and an outrigger's roof once the floor above it is chosen. Each storey's
-  roofs fade and sweep as a unit of their own (`storey-motion.ts`), and the framing includes a roof
-  whether or not it is drawn, so choosing the notch never moves the camera. The viewer opens on the
+  roofs fade and sweep as a unit of their own (`storey-motion.ts`), and the framing counts a roof
+  only while it is drawn, so a hidden roof's overhang never widens the frame. The viewer opens on the
   topmost storey interactively and on the Roof notch in a snapshot without `?storeys=`; `?roof=0|1`
   overrides either. In Diff mode a roof's status colours its planes, and a removed roof's planes are
   drawn as ghosts. Roof windows belong to their roof's unit (`roofPartIds`) and dormers split: their

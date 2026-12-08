@@ -6,7 +6,6 @@
  *
  * A failure here is a problem with that model, not with this test: fix the model, never a constraint.
  */
-import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { formatIssue } from "../src/backend/checks/issue.js";
@@ -16,33 +15,11 @@ import { checkConstraints } from "../src/backend/constraints/check.js";
 import { loadConstraints } from "../src/backend/constraints/load.js";
 import { roundTripChecks } from "../src/backend/ifc/roundtrip.js";
 import { writeIfc } from "../src/backend/ifc/writer.js";
-import { modelName, revisionOf } from "../src/backend/paths.js";
+import { modelName } from "../src/backend/paths.js";
+import { MODELS_DIR, modelTargets } from "./support/models.js";
 
-const MODELS = "models";
-
-const subdirs = (dir: string): string[] =>
-  readdirSync(dir, { withFileTypes: true })
-    .filter((e) => e.isDirectory())
-    .map((e) => join(dir, e.name))
-    .sort();
-
-/** Every folder model: the highest folders under models/ with an index.ts, as `watch` finds them. */
-function modelRoots(dir: string): string[] {
-  return subdirs(dir).flatMap((d) => (existsSync(join(d, "index.ts")) ? [d] : modelRoots(d)));
-}
-
-/** Every revision under a model or folder revision, nested ones after their parent. */
-function revisionsOf(owner: string): string[] {
-  const dir = join(owner, "revisions");
-  if (!existsSync(dir)) return [];
-  return readdirSync(dir)
-    .sort()
-    .map((name) => join(dir, name))
-    .filter((path) => !path.endsWith(".constraints.ts") && revisionOf(path) !== undefined)
-    .flatMap((path) => (path.endsWith(".ts") ? [path] : [path, ...revisionsOf(path)]));
-}
-
-const targets = modelRoots(MODELS).flatMap((root) => [root, ...revisionsOf(root)]);
+const MODELS = MODELS_DIR;
+const targets = modelTargets();
 
 describe("every model and revision", () => {
   it("finds the models and their revisions, nested ones included", () => {

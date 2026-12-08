@@ -277,8 +277,10 @@ skill walks through that. Then work through this list in order. Gutters and down
    an entry fails typecheck. So does every stage that lists storey collections, until it decides
    what to do with the new one: `STOREY_WRITES` (writer), `EXPECTED_VOLUMES` and, for the new node
    kind, `IFC_TREATMENT` (round-trip), `CHECKS_BY_COLLECTION` (checks), `PLAN_COLLECTIONS` (plan),
-   `GROUND_EXTENTS` (ground), and `FRAMING` and `ROOF_PARTS` (viewer). Fix those type errors as you
-   reach each step below.
+   `STOREY_EXTENTS` (in `src/shared/geometry/extent.ts`: the footprint, top and underside that the
+   ground, a storey's top and the viewer's camera all measure) and `ROOF_PARTS` (viewer). In
+   `EXPECTED_VOLUMES`, `STOREY_EXTENTS` and `ROOF_PARTS` the entry is the function the stage runs,
+   or `none:` and why. Fix those type errors as you reach each step below.
 3. **JSON Schema:** run `npm run schema` and commit `schema/building.schema.json`.
 4. **Helpers** (optional): add authoring helpers to `src/backend/model/helpers.ts`.
 5. **Checks:** add model-level rules for it to `src/backend/checks/`. Constraints can point at a kind
@@ -306,8 +308,9 @@ skill walks through that. Then work through this list in order. Gutters and down
 
 **The viewer**
 
-12. **Bounds:** add its points to `shownBox`, and its height to `setView`'s vertical extent, if
-    either can reach beyond the walls, slabs and rooms.
+12. **Bounds:** nothing to add: the camera frames the collection by its `STOREY_EXTENTS` row (step
+    2), as the ground does. Only a rule of the viewer's own, like counting a storey's roofs only
+    while they are drawn, goes in `src/frontend/lib/framing.ts`.
 13. **Presentation:** if it needs a recolour in plan style or a shader patch, add it to
     `patchMaterial`. The viewer recognises it by its IFC colour
     (`src/frontend/scene/style-of.ts`), so step 8 decides whether this is possible.
