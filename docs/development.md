@@ -119,7 +119,22 @@ and the helpers the test files share are in `tests/support/`.
 The `browser-*` groups' files share Chromium, the viewer's server and the pixel helpers through
 `tests/support/viewer-page.ts` (call `useViewer()` at the top of the file). Their tests run one
 after another on one page, so a file is the unit CI can run in parallel: keep a new viewer file
-to about two minutes on CI, and split it when it grows past that.
+to about two minutes on CI, and split it when it grows past that. A group of several files runs
+them one after another too, and software WebGL makes them fight over the cores, so give each heavy
+file its own group (the viewer style tests are one file and one group, `browser-styles`). To keep a viewer file cheap:
+
+- Park the shared page (`park()`) before opening another page or analysing pixels. An effect style
+  redraws every frame, and a page left on one slowed a second page's load from 1.3 s to 19 s.
+- Draw small. A test that only compares two pictures from one renderer takes `SMALL_VIEWPORT`
+  (400 × 300) with `withViewport` on the shared page; a page of its own that needs a pixel ratio
+  takes a small size of its own (`viewer-styles.test.ts` draws at 320 × 240). An effect style's cost
+  follows the pixels.
+- Reuse one page. A page load, and an effect style's first frames on a new page, cost more than the
+  assertions after them: `viewer-styles.test.ts` runs its tests as steps on one page (the Diff of a
+  revision, at a pixel ratio of its own), each choosing the style and view it needs at its start and
+  restoring what it changed, so one failure does not fail the steps after it, and reads
+  `__elmsteadRenderInfo`, `__elmsteadGridY` and `__elmsteadGround` where a hook proves what a picture would.
+- Wait on the viewer's own counters, never a sleep or a fixed timeout.
 
 Software WebGL draws every pixel on the CPU, so the viewer pages in these tests turn antialiasing off
 (`withoutAntialiasing` in `tests/support/cheap-rendering.ts`) and the shared page is 800 × 600.
@@ -262,8 +277,10 @@ skill walks through that. Then work through this list in order. Gutters and down
    an entry fails typecheck. So does every stage that lists storey collections, until it decides
    what to do with the new one: `STOREY_WRITES` (writer), `EXPECTED_VOLUMES` and, for the new node
    kind, `IFC_TREATMENT` (round-trip), `CHECKS_BY_COLLECTION` (checks), `PLAN_COLLECTIONS` (plan),
-   `GROUND_EXTENTS` (ground), and `FRAMING` and `ROOF_PARTS` (viewer). Fix those type errors as you
-   reach each step below.
+   `STOREY_EXTENTS` (in `src/shared/geometry/extent.ts`: the footprint, top and underside that the
+   ground, a storey's top and the viewer's camera all measure) and `ROOF_PARTS` (viewer). In
+   `EXPECTED_VOLUMES`, `STOREY_EXTENTS` and `ROOF_PARTS` the entry is the function the stage runs,
+   or `none:` and why. Fix those type errors as you reach each step below.
 3. **JSON Schema:** run `npm run schema` and commit `schema/building.schema.json`.
 4. **Helpers** (optional): add authoring helpers to `src/backend/model/helpers.ts`.
 5. **Checks:** add model-level rules for it to `src/backend/checks/`. Constraints can point at a kind
@@ -291,8 +308,9 @@ skill walks through that. Then work through this list in order. Gutters and down
 
 **The viewer**
 
-12. **Bounds:** add its points to `shownBox`, and its height to `setView`'s vertical extent, if
-    either can reach beyond the walls, slabs and rooms.
+12. **Bounds:** nothing to add: the camera frames the collection by its `STOREY_EXTENTS` row (step
+    2), as the ground does. Only a rule of the viewer's own, like counting a storey's roofs only
+    while they are drawn, goes in `src/frontend/lib/framing.ts`.
 13. **Presentation:** if it needs a recolour in plan style or a shader patch, add it to
     `patchMaterial`. The viewer recognises it by its IFC colour
     (`src/frontend/scene/style-of.ts`), so step 8 decides whether this is possible.

@@ -87,13 +87,14 @@ export function roofsShown(
 export const roofUnit = (storey: string): string => `roof:${storey}`;
 
 /**
- * Which storey collections hold roof parts (roofPartIds), shown and hidden with the storey's roofs
- * rather than the storey. Typed over every collection, so a new one fails typecheck here until it
- * is decided.
+ * Each storey collection's roof parts (roofPartIds): the ids shown and hidden with the storey's
+ * roofs rather than the storey, or `none:` and why it has none. Typed over every collection, so a
+ * new one fails typecheck here until it is decided.
  */
 export const ROOF_PARTS = {
   walls: "none: goes with its storey",
-  openings: "roof windows; wall openings go with their storey",
+  // Wall openings go with their storey.
+  openings: (s) => s.openings.filter(isRoofWindow).map((w) => w.id),
   recesses: "none: goes with its storey",
   slabs: "none: goes with its storey",
   rooms: "none: goes with its storey",
@@ -104,22 +105,24 @@ export const ROOF_PARTS = {
   gutters: "none: goes with its storey",
   downpipes: "none: goes with its storey",
   furnishings: "none: goes with its storey",
-  roofs: "each roof plane",
-  dormers: "each dormer; base visibility splits its roof slab from its walls and window",
-} as const satisfies Record<StoreyCollection, string>;
+  roofs: (s) => (s.roofs ?? []).flatMap((r) => r.planes.map((p) => p.id)),
+  // Base visibility splits a dormer by part: its walls and window go with the storey and its roof
+  // slab with the roof (see `storey-motion.ts`).
+  dormers: (s) => (s.dormers ?? []).map((d) => d.id),
+} satisfies Record<StoreyCollection, ((s: Storey) => string[]) | `none: ${string}`>;
 
-/**
- * The ids the viewer treats as roof parts for Diff and fly-to: every roof plane, roof window and
- * dormer. Base visibility splits a dormer by part: its walls and window go with the storey and its
- * roof slab with the roof (see `storey-motion.ts`).
- */
+// `Object.keys` is typed `string[]`; the `satisfies` clause makes the keys exactly the collections.
+const ROOF_PART_COLLECTIONS = Object.keys(ROOF_PARTS) as StoreyCollection[];
+
+/** The ids the viewer treats as roof parts for Diff and fly-to: every roof plane, roof window and dormer. */
 export function roofPartIds(model: { storeys: readonly Storey[] }): Set<string> {
   return new Set(
-    model.storeys.flatMap((s) => [
-      ...(s.roofs ?? []).flatMap((r) => r.planes.map((p) => p.id)),
-      ...s.openings.filter(isRoofWindow).map((w) => w.id),
-      ...(s.dormers ?? []).map((d) => d.id),
-    ]),
+    model.storeys.flatMap((s) =>
+      ROOF_PART_COLLECTIONS.flatMap((c) => {
+        const parts: ((s: Storey) => string[]) | string = ROOF_PARTS[c];
+        return typeof parts === "function" ? parts(s) : [];
+      }),
+    ),
   );
 }
 

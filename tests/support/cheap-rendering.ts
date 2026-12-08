@@ -13,6 +13,14 @@ export interface Viewport {
 export const VIEWPORT: Viewport = { width: 800, height: 600 };
 
 /**
+ * For a test that compares two pictures from the same renderer and only needs them equal or
+ * different: a quarter of the pixels of the default, and an effect style's cost follows the pixels.
+ * The style tests draw their snapshot at it (through `withViewport`); their page that follows the
+ * pixel ratio uses its own, smaller size (DENSE in tests/viewer-styles.test.ts).
+ */
+export const SMALL_VIEWPORT: Viewport = { width: 400, height: 300 };
+
+/**
  * For the files that compare the plan with the 3D picture. They look for defects as thin as a door
  * gap, so how small a thing the picture can show is what they test; at 800 × 600 one of their
  * negative controls stops seeing the defect.
@@ -30,9 +38,16 @@ export async function withoutAntialiasing(target: Page | BrowserContext): Promis
   });
 }
 
-/** A page for the viewer at `viewport` (800 × 600 unless a test asks for another size), 1:1 pixels, no antialiasing. */
-export async function newViewerPage(browser: Browser, viewport: Viewport = VIEWPORT): Promise<Page> {
-  const page = await browser.newPage({ viewport, deviceScaleFactor: 1 });
+/**
+ * A page for the viewer at `viewport` (800 × 600 unless a test asks for another size), 1:1 pixels
+ * unless it asks for a denser display, no antialiasing.
+ */
+export async function newViewerPage(
+  browser: Browser,
+  viewport: Viewport = VIEWPORT,
+  deviceScaleFactor = 1,
+): Promise<Page> {
+  const page = await browser.newPage({ viewport, deviceScaleFactor });
   await withoutAntialiasing(page);
   return page;
 }

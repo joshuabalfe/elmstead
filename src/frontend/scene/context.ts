@@ -5,7 +5,7 @@
  * value captured at construction would go stale, the bug class the load epochs guard against. The
  * window.__elmstead* hooks the modules publish are declared in shared/viewer-hooks.ts.
  */
-import type { FragmentsManager, OrthoPerspectiveCamera, SimpleRenderer } from "@thatopen/components";
+import type { FragmentsManager, OrthoPerspectiveCamera } from "@thatopen/components";
 import type { FragmentsModel } from "@thatopen/fragments";
 import type * as THREE from "three";
 import type { DiffStatus } from "../../shared/diff/index.js";
@@ -13,6 +13,7 @@ import type { BuildingModel } from "../../shared/schema/schema.js";
 import type { StatusById } from "../lib/diff.js";
 import type { ViewerStore } from "../state/store.js";
 import type { ElementLabel } from "./element-label.js";
+import type { StyledRenderer } from "./post.js";
 
 /** Opacity of what Transparency fades. */
 export const FADE = 0.35;
@@ -25,7 +26,7 @@ export interface SceneContext {
   readonly store: ViewerStore;
   readonly scene: THREE.Scene;
   readonly camera: OrthoPerspectiveCamera;
-  readonly renderer: SimpleRenderer;
+  readonly renderer: StyledRenderer;
   readonly fragments: FragmentsManager;
   readonly canvas: HTMLCanvasElement;
   /** Aborted when the viewer is disposed: pass it to every DOM addEventListener as `{ signal }`. */

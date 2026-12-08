@@ -103,7 +103,10 @@ what the camera frames in `lib/framing.ts`, and the camera spec, fit factor and 
 revision tree's rules (which rows reopen, what Diff compares against, the tooltips) are in
 `lib/revision-tree.ts`, both unit tested. The section sweep's rules (which units a floor change shows,
 how high its plane reaches, which fade in or out, how an ease advances) are `lib/sweep.ts`, unit
-tested; `scene/storey-motion.ts` keeps the plane, the opacities and the frame loop. Revision choices,
+tested; `scene/storey-motion.ts` keeps the plane, the opacities and the frame loop. The viewer styles'
+rules with no three.js are `lib/view-style.ts` (the four style ids, their labels and descriptions,
+`parseStyle` and which styles are post-processed) and `lib/ground-plane.ts` (the height of the grids, the
+model's ground level), unit tested too. Revision choices,
 rebuilds and view changes share the frame hold there, so the renderer draws only when none is in
 flight. Each tool or mode is a module beside the engine,
 created with the `SceneContext` (`context.ts`, types plus the shared `FADE` constant), which reads engine-owned state through
@@ -116,7 +119,14 @@ accessors so a module never holds a stale load-time value:
 - `storey-motion.ts` — the section sweep, its plane and the retarget chain.
 - `labels.ts` — room and dimension labels, plan layers and constraint labels.
 - `diff-mode.ts` — the revision diff, its status map and the changes panel.
-- `style.ts` — plan-style shader patches, stair banding and the background and grid.
+- `style.ts` — the switchable style (plan, ifc, blueprint, sketch): plan-style shader
+  patches, stair banding, the background and grid (which lies at the model's ground level,
+  `lib/ground-plane.ts`, ranked among coplanar surfaces by `grid-depth.ts`), and the current style's effect.
+- `post.ts` — `StyledRenderer`, the renderer that draws an effect's frame in two stages (the
+  building through the composer, then the overlays over the result); `effects/` holds one
+  `StyleEffect` per post-processed style and their passes and shaders.
+- `overlay-mark.ts` — marks the scene children (labels, constraints, measure layer, billboards) that
+  an effect never touches and that are drawn after it.
 
 A module adds its DOM listeners with `{ signal: ctx.signal }`, so `ViewerApi.dispose()` removes them
 all when React cleans up the effect that made the viewer (a Fast Refresh or a remount); the engine

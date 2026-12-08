@@ -60,9 +60,9 @@ export async function publish(name: string, m: BuildingModel) {
   await seen;
 }
 
-/** The viewer's canvas as raw pixels. */
-export async function canvasPixels(): Promise<Raster> {
-  const { width, height, b64 } = await page.evaluate(async () => {
+/** The viewer's canvas as raw pixels, on `target` (the shared page unless another is given). */
+export async function canvasPixels(target: Page = page): Promise<Raster> {
+  const { width, height, b64 } = await target.evaluate(async () => {
     const gl = document.querySelector<HTMLCanvasElement>("#container canvas")!;
     const c = document.createElement("canvas");
     [c.width, c.height] = [gl.width, gl.height];
@@ -82,14 +82,38 @@ export async function canvasPixels(): Promise<Raster> {
   return { width, height, data: new Uint8Array(Buffer.from(b64, "base64")) };
 }
 
+/** Load the viewer on `target` (the shared page unless another is given) and wait until it has drawn. */
+export async function loadViewer(name: string, query: string, target: Page = page): Promise<void> {
+  const url = server!.resolvedUrls!.local[0]!;
+  await target.goto(`${url}?model=${encodeURIComponent(name)}&${query}`);
+  await target.waitForFunction(() => window.__elmsteadReady || window.__elmsteadError, null, { timeout: 60_000 });
+  const failed = await target.evaluate(() => window.__elmsteadError);
+  if (failed) throw new Error(`viewer failed: ${failed}`);
+}
+
 /** The viewer's canvas as raw pixels, for any query string. */
 export async function viewOf(name: string, query: string): Promise<Raster> {
-  const url = server!.resolvedUrls!.local[0]!;
-  await page.goto(`${url}?model=${encodeURIComponent(name)}&${query}`);
-  await page.waitForFunction(() => window.__elmsteadReady || window.__elmsteadError, null, { timeout: 60_000 });
-  const failed = await page.evaluate(() => window.__elmsteadError);
-  if (failed) throw new Error(`viewer failed: ${failed}`);
+  await loadViewer(name, query);
   return canvasPixels();
+}
+
+/**
+ * Put the shared page on a blank document. An effect style redraws every frame, and a page left on
+ * one keeps software WebGL busy on the CPU: it slowed a second page's load from 1.3 s to 19 s. Park
+ * the page before opening another or before analysing pixels in Node, and the next load costs what
+ * it would alone.
+ */
+export const park = (): Promise<unknown> => page.goto("about:blank");
+
+/** Run `fn` with the shared page at `viewport`, and put it back after. For a test that only compares pictures. */
+export async function withViewport<T>(viewport: Viewport, fn: () => Promise<T>): Promise<T> {
+  const was = page.viewportSize()!;
+  await page.setViewportSize(viewport);
+  try {
+    return await fn();
+  } finally {
+    await page.setViewportSize(was);
+  }
 }
 
 /** How many pixels differ in any channel; Infinity when the sizes differ. */
@@ -105,10 +129,10 @@ export const samePixels = (a: Raster, b: Raster) =>
   a.width === b.width && a.height === b.height && Buffer.from(a.data).equals(Buffer.from(b.data));
 
 /** Choose a floor by its notch label and wait until the viewer has applied and drawn it. */
-export async function selectStorey(id: string) {
-  const before = await page.evaluate(() => window.__elmsteadStoreyChanges ?? 0);
-  await page.click(`#bar .storey-option[data-storey="${id}"]`);
-  await page.waitForFunction((n: number) => (window.__elmsteadStoreyChanges ?? 0) > n, before, { timeout: 60_000 });
+export async function selectStorey(id: string, target: Page = page) {
+  const before = await target.evaluate(() => window.__elmsteadStoreyChanges ?? 0);
+  await target.click(`#bar .storey-option[data-storey="${id}"]`);
+  await target.waitForFunction((n: number) => (window.__elmsteadStoreyChanges ?? 0) > n, before, { timeout: 60_000 });
 }
 
 /**
