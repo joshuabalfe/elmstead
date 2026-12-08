@@ -35,7 +35,7 @@ export function createPerfOverlay(renderer: StyledRenderer, parent: HTMLElement,
   Object.assign(panel.style, {
     position: "fixed",
     right: "8px",
-    bottom: "8px",
+    top: "8px",
     margin: "0",
     padding: "6px 8px",
     font: "11px/1.35 ui-monospace, Menlo, monospace",
