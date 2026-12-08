@@ -360,8 +360,8 @@ routes.
     `min(display ratio, MOVING_PIXEL_RATIO)` (0.75, `scene/post.ts`), and returns to the display's
     after `SETTLE_MS` (150 ms) without a change in the camera's position, rotation, zoom or projection.
     An effect's cost follows its pixels, and a pan or an orbit redraws every frame, so this is where
-    the saving is; the picture sharpens by itself at rest, because frames are redrawn every tick (a
-    renderer that skipped idle frames would have to ask for one at the settle time). The canvas, and
+    the saving is; the picture sharpens by itself at rest: the renderer owes a sharp frame after a
+    moving one and draws it once the camera has been still for the settle time. The canvas, and
     so the overlays drawn on it, stay at the display's ratio; the effects read `EffectContext.pixelRatio`,
     `width` and `height`, which are the effect's, so line widths stay the same in CSS pixels. Snapshots
     never lower it. `__elmsteadRenderInfo()` reports `pixelRatio` and `moving`.
@@ -494,8 +494,24 @@ routes.
       is sparser than it was.
       The tone thresholds for the hatching were tuned to the viewer's lights, so a change to them moves
       where the hatching starts.
-  - Every effect re-renders and re-runs its passes on every frame, even while the camera is still,
-    like the plan style's own redraw. A frame is not skipped when nothing changed.
+  - The viewer draws only when the picture can have changed, in every style. `StyledRenderer.update()` runs
+    every animation frame and skips the tick unless: the frame's fingerprint (`scene/frame-signature.ts`:
+    camera, scene graph, canvas size, clipping and GPU resource counts, and a few numbers from the caller)
+    differs from the one taken after the last draw; `invalidate()` opened a 500 ms window (the engine does
+    for pointer, wheel and key input and for every call into the viewer's API, and again when it
+    finishes); a draw was requested (`requestDraw()`: a Fragments model reported a view update, or the
+    viewer announced a change applied); the sharp frame after camera motion is owed; or the heartbeat is
+    due (at least one frame a second, so a change nothing noticed is stale for a second, not for good). A
+    viewer at rest draws nothing. A frame counts as drawn only if three.js rendered one: the viewer pauses
+    the renderer while a view change dissolves, and a paused tick must not record the scene it did not draw.
+    The fingerprint cannot see a shader uniform or a texture's pixels changing in place, or how Fragments
+    applies an item's visibility, so a module that does that and finishes later than a call or an input
+    must call `renderer.requestDraw()` when it is done. Tests turn the heartbeat and the windows off
+    (`__elmsteadHeartbeatMs`, `__elmsteadDrawWindows`), so only the fingerprint and the requests decide
+    and a miss fails a test; they count frames in `__elmsteadRenderInfo().framesDrawn` and
+    `framesSkipped`, and check for staleness by drawing a frame afresh (`__elmsteadRedraw`) and comparing
+    (`staleness` in `tests/support/viewer-page.ts`; `ELMSTEAD_STALE_CHECK=1` applies it to every pixel
+    read in the suite).
   - To add a style: add its id and description to `lib/view-style.ts` (and to `POST_PROCESSED` there
     if it draws through passes), write `scene/effects/<id>.ts` exporting a factory that returns a
     `StyleEffect`, and add one line to the registry in `scene/effects/index.ts`. The selector, the

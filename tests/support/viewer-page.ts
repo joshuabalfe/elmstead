@@ -60,8 +60,74 @@ export async function publish(name: string, m: BuildingModel) {
   await seen;
 }
 
+/**
+ * Draw a frame now and wait for it: the renderer skips ticks where the picture cannot have changed, so
+ * what the canvas shows should already be what this draws (see `staleness`).
+ */
+export async function redrawNow(target: Page = page): Promise<void> {
+  await target.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const drawn = window.__elmsteadRenderInfo!().framesDrawn;
+        window.__elmsteadRedraw!();
+        const wait = () =>
+          window.__elmsteadRenderInfo!().framesDrawn > drawn
+            ? requestAnimationFrame(() => resolve())
+            : requestAnimationFrame(wait);
+        wait();
+      }),
+  );
+}
+
+/**
+ * How many pixels of the canvas differ between what it shows and a frame drawn afresh from the scene:
+ * 0 when the renderer has kept the picture up to date, however many ticks it skipped. Waits first until
+ * the renderer has gone quiet (no frame for 800 ms, longer than the window input and calls open).
+ */
+export async function staleness(target: Page = page, busyIsFine = false): Promise<number> {
+  const quiet = await target.evaluate(
+    () =>
+      new Promise<boolean>((resolve) => {
+        const started = performance.now();
+        let [drawn, since] = [window.__elmsteadRenderInfo!().framesDrawn, started];
+        const watch = () => {
+          const now = window.__elmsteadRenderInfo!().framesDrawn;
+          if (now !== drawn) [drawn, since] = [now, performance.now()];
+          if (performance.now() - since > 800) resolve(true);
+          else if (performance.now() - started > 15_000) resolve(false);
+          else requestAnimationFrame(watch);
+        };
+        watch();
+      }),
+  );
+  if (!quiet) {
+    if (busyIsFine) return 0; // a key held down, a model loading: the picture is meant to be changing
+    throw new Error("the renderer never went quiet: it draws every tick");
+  }
+  const shown = await readCanvas(target);
+  await redrawNow(target);
+  const fresh = await readCanvas(target);
+  let differing = 0;
+  for (let i = 0; i < shown.data.length; i += 4)
+    if (
+      shown.data[i] !== fresh.data[i] ||
+      shown.data[i + 1] !== fresh.data[i + 1] ||
+      shown.data[i + 2] !== fresh.data[i + 2]
+    )
+      differing++;
+  return differing;
+}
+
 /** The viewer's canvas as raw pixels, on `target` (the shared page unless another is given). */
 export async function canvasPixels(target: Page = page): Promise<Raster> {
+  if (process.env.ELMSTEAD_STALE_CHECK) {
+    const stale = await staleness(target, true);
+    if (stale > 0) throw new Error(`the canvas was stale: ${stale} pixels differ from a frame drawn afresh`);
+  }
+  return readCanvas(target);
+}
+
+async function readCanvas(target: Page): Promise<Raster> {
   const { width, height, b64 } = await target.evaluate(async () => {
     const gl = document.querySelector<HTMLCanvasElement>("#container canvas")!;
     const c = document.createElement("canvas");

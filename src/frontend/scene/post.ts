@@ -18,8 +18,16 @@
  * While the camera moves the effect draws at a lower pixel ratio (MOVING_PIXEL_RATIO), and at the
  * display's once the camera has been still for SETTLE_MS. A pan or an orbit changes the picture every
  * frame anyway, so softer pixels cost little there, and an effect's cost follows its pixel count. The
- * frames are redrawn each tick, so the sharp picture arrives by itself; a renderer that stops drawing
- * when nothing changes would have to ask for a frame at the settle time.
+ * frames are redrawn when due, so the sharp picture arrives by itself.
+ *
+ * A tick draws only when the picture can have changed. OBC calls `update()` every animation frame, and
+ * its default draws each time; here a tick is skipped when none of these is so: the frame's fingerprint
+ * (frame-signature.ts: the camera, the scene graph, the renderer's size and clipping) differs from the
+ * one last drawn; `invalidate()` opened a window (the engine does for input, calls into the viewer's API
+ * and Fragments' streaming, which the fingerprint cannot see); `needsUpdate` is set (`requestDraw()`: the
+ * engine does when Fragments applies an update to a model and when a change is applied); the sharp frame
+ * after motion is owed; or the heartbeat has come round. The heartbeat redraws once a second whatever
+ * else, so a change nothing above saw shows within a second instead of staying stale.
  */
 import * as OBC from "@thatopen/components";
 import * as THREE from "three";
@@ -28,6 +36,7 @@ import type { Pass } from "three/addons/postprocessing/Pass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import type { EffectContext, StyleEffect } from "./effects/types.js";
+import { FrameSignature } from "./frame-signature.js";
 import { isOverlay } from "./overlay-mark.js";
 
 /** The context the renderer keeps up to date for the effect. */
@@ -41,6 +50,12 @@ export const MOVING_PIXEL_RATIO = 0.75;
 
 /** How long the camera must be still, in ms, before an effect draws at the display's pixel ratio again. */
 export const SETTLE_MS = 150;
+
+/** How long, in ms, `invalidate()` keeps the renderer drawing every tick by default. */
+export const INVALIDATE_MS = 500;
+
+/** How often, in ms, an idle renderer draws anyway, so that a change nothing announced shows soon. */
+export const HEARTBEAT_MS = 1000;
 
 export class StyledRenderer extends OBC.SimpleRenderer {
   private effect: StyleEffect | null = null;
@@ -59,6 +74,24 @@ export class StyledRenderer extends OBC.SimpleRenderer {
    * snapshots, which are taken the moment the camera is set and must be at the full ratio.
    */
   adaptiveResolution = true;
+  /** Whether a tick is skipped when the picture cannot have changed; turn off to draw every tick, as OBC does. */
+  skipIdleFrames = true;
+  /** The longest an idle renderer goes without drawing, in ms; Infinity turns the heartbeat off (the tests do). */
+  heartbeatMs = HEARTBEAT_MS;
+  /**
+   * Whether `invalidate()` does anything. The tests turn it off, so that what they check is the frame's
+   * fingerprint alone: a window can only add frames, so it can only hide a change the fingerprint missed.
+   */
+  windowsEnabled = true;
+  private readonly signature = new FrameSignature();
+  /** The fingerprint of the scene as it was after the last frame drawn. */
+  private drawnSignature = "";
+  private lastDrawAt = Number.NEGATIVE_INFINITY;
+  private invalidUntil = 0;
+  /** Changes with the effect and its composer, which are drawn from outside the scene graph. */
+  private epoch = 0;
+  /** Whether the last frame was drawn at a lower pixel ratio than the display's: the sharp one is owed. */
+  private owesSharpFrame = false;
   /** The CSS size and pixel ratio the composer was last fitted to. */
   private fitted = { width: 0, height: 0, pixelRatio: 0 };
   /** The camera's pose last frame (position, rotation, zoom, projection), to see it move. */
@@ -67,7 +100,7 @@ export class StyledRenderer extends OBC.SimpleRenderer {
   /** When the camera was last seen to move, in `performance.now()` ms. */
   private lastMoved = Number.NEGATIVE_INFINITY;
   /** Counts what the post path has built, for tests: composers made, and disposed. */
-  readonly stats = { composersCreated: 0, composersDisposed: 0 };
+  readonly stats = { composersCreated: 0, composersDisposed: 0, framesDrawn: 0, framesSkipped: 0 };
 
   /** The effect drawing now; null when the style draws straight to the canvas. */
   get activeEffect(): StyleEffect | null {
@@ -100,6 +133,9 @@ export class StyledRenderer extends OBC.SimpleRenderer {
     targets: { scene: { samples: number; depth: boolean }; passes: { samples: number; depth: boolean } } | null;
     composersCreated: number;
     composersDisposed: number;
+    /** Frames drawn and ticks skipped because the picture could not have changed. */
+    framesDrawn: number;
+    framesSkipped: number;
     /** The GPU textures three.js holds now, so a test can see a render target given back. */
     textures: number;
     /** The pixel ratio the effect is drawing at now: the display's, or the moving one. */
@@ -127,6 +163,8 @@ export class StyledRenderer extends OBC.SimpleRenderer {
    */
   setEffect(effect: StyleEffect | null): void {
     if (effect === this.effect) return;
+    this.epoch++;
+    this.invalidate();
     this.releaseComposer();
     this.live = null; // the context may exist without a composer (direct draws), and is the old effect's
     this.posed = false; // the camera may have moved while the old style drew; that is not motion now
@@ -135,7 +173,68 @@ export class StyledRenderer extends OBC.SimpleRenderer {
     this.effect = effect;
   }
 
+  /**
+   * Keep drawing every tick for `ms` from now. For a change the frame's fingerprint cannot see (a
+   * shader's uniform, a texture's pixels, work finishing later), and for a quiet spell after input.
+   */
+  invalidate(ms = INVALIDATE_MS): void {
+    if (!this.windowsEnabled) return;
+    this.invalidUntil = Math.max(this.invalidUntil, performance.now() + ms);
+  }
+
+  /**
+   * Draw on the next tick. For an event that says the scene has changed (Fragments applied an update,
+   * the viewer applied a change), which the fingerprint may not show: unlike `invalidate`, it is not
+   * a guess about what might follow, so it is always honoured.
+   */
+  requestDraw(): void {
+    this.needsUpdate = true;
+  }
+
+  /** The fingerprint of what would be drawn now. */
+  private fingerprint(scene: THREE.Scene, camera: THREE.Camera): string {
+    return this.signature.compute(scene, camera, this.three, [
+      this.xray() ? 1 : 0,
+      this.groundY(),
+      this.epoch,
+      this.composer ? 1 : 0,
+    ]);
+  }
+
+  /** Whether this tick can leave the canvas as it is: nothing that could change the picture has happened. */
+  private canSkipTick(): boolean {
+    const world = this.currentWorld;
+    if (!this.skipIdleFrames || !this.enabled || !world || this.needsUpdate) return false;
+    const now = performance.now();
+    if (now < this.invalidUntil || now - this.lastDrawAt >= this.heartbeatMs) return false;
+    if (this.owesSharpFrame && !this.isMoving()) return false;
+    return this.fingerprint(world.scene.three as THREE.Scene, world.camera.three) === this.drawnSignature;
+  }
+
+  /** Note what was drawn, so the next tick can tell whether anything has changed since. */
+  private noteDrawn(): void {
+    const world = this.currentWorld;
+    if (!world) return;
+    this.stats.framesDrawn++;
+    this.lastDrawAt = performance.now();
+    this.owesSharpFrame = this.composer !== null && this.fitted.pixelRatio < this.three.getPixelRatio();
+    this.drawnSignature = this.fingerprint(world.scene.three as THREE.Scene, world.camera.three);
+  }
+
   override update(): void {
+    if (this.canSkipTick()) {
+      this.stats.framesSkipped++;
+      return;
+    }
+    // Only a frame three.js drew is a frame drawn: the renderer can be held (the viewer pauses it while a
+    // view change dissolves) or have no world, and a tick that draws nothing must not record the scene it
+    // did not draw as the one on the canvas.
+    const frame = this.three.info.render.frame;
+    this.drawFrame();
+    if (this.three.info.render.frame !== frame) this.noteDrawn();
+  }
+
+  private drawFrame(): void {
     if (this.wantsPasses && !this.hasFloatTargets) this.warnNoFloat();
     // The effect cannot run through a composer: no style effect (plan, ifc), a GPU without float
     // targets, or a renderer with no size (its container is hidden: every framebuffer operation
@@ -326,6 +425,7 @@ export class StyledRenderer extends OBC.SimpleRenderer {
 
   private releaseComposer(): void {
     if (!this.composer) return;
+    this.epoch++;
     for (const pass of [this.renderPass, ...this.effectPasses, this.output]) pass?.dispose();
     this.composer.dispose();
     this.composer = null;

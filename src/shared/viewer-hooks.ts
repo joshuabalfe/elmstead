@@ -40,6 +40,12 @@ declare global {
   interface Window {
     /** Tests set this to false before load to draw without antialiasing; absent means the default (on). */
     __elmsteadAntialias?: boolean;
+    /** Tests set this before the viewer loads: the longest an idle renderer goes without drawing, in ms. Infinity turns the safety-net redraw off, so a change the renderer failed to notice stays stale. */
+    __elmsteadHeartbeatMs?: number;
+    /** Tests set this to false before the viewer loads: no input, call or Fragments update then keeps the renderer drawing, so only the frame's fingerprint decides. */
+    __elmsteadDrawWindows?: boolean;
+    /** Ask for a frame to be drawn on the next tick, for tests: what the canvas shows should already be what this draws. */
+    __elmsteadRedraw?: () => void;
     __elmsteadReady?: boolean;
     __elmsteadError?: string;
     /** Increments after a storey choice has been applied and drawn; tests wait on it. */
@@ -99,6 +105,9 @@ declare global {
       targets: { scene: { samples: number; depth: boolean }; passes: { samples: number; depth: boolean } } | null;
       composersCreated: number;
       composersDisposed: number;
+      /** Frames drawn, and ticks skipped because the picture could not have changed. */
+      framesDrawn: number;
+      framesSkipped: number;
       /** The GPU textures three.js holds now. */
       textures: number;
       /** The pixel ratio the effect draws at now: the display's, or a lower one while the camera moves (src/frontend/scene/post.ts). */

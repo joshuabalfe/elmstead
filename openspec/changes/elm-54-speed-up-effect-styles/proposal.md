@@ -27,18 +27,22 @@ number of pixels, so on a display at a pixel ratio of 2 it is about four times a
 - **The sketch's ink-buffer cleanup runs at half resolution**: its eight opening and closing passes work
   on half-size buffers, and only the final despeckle (which decides where a speck was) runs at full
   size. About three full-size passes of work instead of nine.
+- **The viewer draws only when the picture can have changed**, in every style. Each animation-frame tick
+  is skipped when a fingerprint of the frame (camera, scene graph, renderer size and clipping) equals the
+  one last drawn, and nothing has opened a draw window (input, a call into the viewer, Fragments
+  streaming) or is owed (the sharp frame after motion). A viewer at rest draws nothing. A heartbeat
+  redraws once a second, so a change nothing noticed shows within a second instead of staying stale.
 - Overlays (labels, dimensions, markers) are still drawn at full resolution on the canvas, so they stay
   crisp while the camera moves.
-- The viewer's hook `__elmsteadRenderInfo` reports the effect's current pixel ratio and whether it is
-  in its moving state, for tests.
+- The viewer's hook `__elmsteadRenderInfo` reports the effect's current pixel ratio, whether it is
+  in its moving state, and the frames drawn and ticks skipped, for tests.
 
-Not in this change: skipping redraws when nothing changed (task 6.9 of ELM-52), and cheaper composite
-shaders.
+Not in this change: cheaper composite shaders.
 
 ## Impact
 
-- Spec: `ifc-viewer`, one added requirement (_Effect styles stay responsive_).
-- Code: `src/frontend/scene/post.ts`, `src/frontend/scene/effects/sketch-pass.ts` and its shaders,
+- Spec: `ifc-viewer`, two added requirements (_Effect styles stay responsive_, _The viewer draws only when the picture can have changed_).
+- Code: `src/frontend/scene/post.ts`, `src/frontend/scene/frame-signature.ts` (new), `src/frontend/scene/engine.ts`, `src/frontend/scene/effects/sketch-pass.ts` and its shaders,
   `src/shared/viewer-hooks.ts`, `docs/rendering.md`.
 - The resting picture of `sketch` changes slightly, because its cleanup buffers are half size. `plan`,
   `ifc` and every snapshot are unchanged.

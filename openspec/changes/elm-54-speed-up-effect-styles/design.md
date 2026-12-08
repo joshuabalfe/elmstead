@@ -44,10 +44,63 @@ What still differs: a thin, dense row of ink (the ridge of the example cottage's
 dashes) comes out as sparser blobs. That is the style's known weak spot (thin dense geometry) moving,
 not a new defect; both versions are in the pull request.
 
+## Skipping idle ticks
+
+OBC calls the renderer's `update()` on every animation frame and its default draws every time, so a viewer
+at rest cost as much as one being orbited (about 55% of a core's worth of GPU in software GL for sketch).
+`StyledRenderer.update()` now skips a tick when none of these holds:
+
+1. **The frame's fingerprint differs** from the one taken after the last draw (`frame-signature.ts`). It
+   hashes the camera, every visible object's visibility, layers, render order and local transform (not the
+   world matrix, which is stale until three.js draws), each mesh, line, point set and sprite's geometry
+   versions, draw range and instancing and its materials' versions, opacity, colours, textures and sizes,
+   lights, the scene's background, fog and override material, the renderer's size, pixel ratio, tone
+   mapping and clipping planes, and a few numbers from the caller (Transparency, the ground height, an
+   epoch for the effect and composer). It costs about half a millisecond a tick. A hidden object's
+   subtree is skipped. The fingerprint is taken after the draw, so what `onAfterUpdate` handlers did
+   is part of the state that was drawn.
+2. **A window is open.** `invalidate()` keeps drawing every tick for 500 ms. The engine opens one for
+   pointer, wheel and key input and for each call into the viewer's API (wrapped generically, and again
+   when an async call finishes). These are guesses about what might follow, and they cost frames, so
+   they are a backstop: the tests turn them off (`__elmsteadDrawWindows`), because a window can only
+   add frames, so it can only hide a change the fingerprint missed.
+3. **A draw is requested** (`requestDraw()`, which sets OBC's own `needsUpdate`): when a Fragments model
+   reports a view update (`model.onViewUpdated`: an item shown or hidden, tiles streamed in, which
+   reaches the scene through buffers the fingerprint does not see), and when the viewer announces a
+   change applied (`announce`, the frames its counters wait for). These are events that say the scene
+   changed, not guesses, so they are always honoured.
+4. **A sharp frame is owed**: the last frame was drawn at the moving pixel ratio and the camera has since
+   rested for 150 ms.
+5. **The heartbeat**: a frame is drawn at least once a second whatever else, so a change none of the
+   above saw is stale for a second at most, not for good. Tests turn the heartbeat off, so such a miss
+   fails them.
+
+The design is a net of independent layers, not one mechanism that must be complete. The fingerprint is
+generic, so a scene module that changes something does not have to remember to say so; the windows cover
+the changes it cannot see; the heartbeat bounds the cost of a hole in both.
+
+**Checking for staleness.** The tests have an oracle: once the viewer is quiet, draw a frame afresh
+(`__elmsteadRedraw`) and compare it with what the canvas showed (`staleness` in
+`tests/support/viewer-page.ts`); software GL is deterministic, so the difference must be zero. With
+`ELMSTEAD_STALE_CHECK=1` every pixel read in the suite applies it. `tests/viewer-idle.test.ts` applies it
+to each kind of user change. Every test page runs with the heartbeat and the windows off, so the whole
+browser suite, not just that file, fails on a change the renderer does not notice.
+
+**What the checking found** (each is fixed, and the suite catches its return):
+
+- A tick that drew nothing recorded its scene as drawn. The viewer pauses the renderer while a view
+  change dissolves the old picture; a reload that failed during the pause removed the model, the
+  fingerprint changed, nothing was drawn, and the next tick saw the new fingerprint as already drawn.
+  The canvas kept the old building until something else drew. A frame now counts as drawn only if
+  three.js rendered (`renderer.info.render.frame` moved). The windows had hidden this: two tests in
+  `tests/viewer-hot-reload.test.ts` catch it now.
+- Fragments applies an item's visibility (Ground off, a storey's furnishings) through buffers three.js
+  does not version, so the fingerprint cannot see it. `model.onViewUpdated` is the signal.
+- A pixel read in a test could land on the effect's lower-resolution frame, before the sharp one:
+  `choose` waits for the display's pixel ratio.
+
 ## Not done
 
-- **Skipping idle redraws** (ELM-52 task 6.9): it needs reliable change tracking; it saves heat and
-  battery at rest, not frame time while moving.
 - **A single draw for colour and normals**: needs every Fragments material patched for multiple render
   targets, for about 9% of the frame.
 - **A cheaper composite shader**: about 23% of the frame, and the look was tuned by eye, so it is the

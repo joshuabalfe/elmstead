@@ -29,3 +29,24 @@ unaffected. A snapshot SHALL always be drawn at the full pixel ratio.
 
 - **WHEN** the style is `plan` or `ifc`
 - **THEN** the camera's motion changes nothing about how the frame is drawn
+
+### Requirement: The viewer draws only when the picture can have changed
+
+In every style the viewer SHALL NOT redraw the canvas on a tick where nothing that could change the
+picture has happened, and the canvas SHALL show the scene as it is once the viewer is quiet. It MAY redraw
+once a second as a safety net.
+
+#### Scenario: At rest
+
+- **WHEN** the viewer has shown a picture and nothing has changed for a second
+- **THEN** no frame is drawn, apart from the safety net's
+
+#### Scenario: A change
+
+- **WHEN** the camera moves, a switch is toggled, a storey, revision or style is chosen, or the window is resized
+- **THEN** once the viewer is quiet, a frame drawn afresh from the scene equals what the canvas shows, in every style
+
+#### Scenario: The sharp frame after motion
+
+- **WHEN** the camera stops after moving in `sketch` or `blueprint` style
+- **THEN** a frame is drawn at the display's pixel ratio without any other change or input

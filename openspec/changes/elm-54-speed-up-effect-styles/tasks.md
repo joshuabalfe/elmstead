@@ -20,3 +20,13 @@
 
 - [x] 4.1 Measure GPU CPU time per frame before and after, in software GL, for `blueprint` and `sketch`, at pixel ratios 1 and 2, moving and at rest, and put the table in the pull request.
 - [ ] 4.2 Open: a frame time on real hardware (the viewer has no on-screen frame counter; a later change can add `?perf=1`).
+
+## 5. Skip idle ticks
+
+- [x] 5.1 Add `src/frontend/scene/frame-signature.ts` and test it (`tests/frame-signature.test.ts`, 40 cases): every kind of change alters it; setting a value to what it was, and recomputing world matrices, do not.
+- [x] 5.2 In `StyledRenderer`, skip a tick unless the fingerprint differs, a window is open, a draw is requested, a sharp frame is owed or the heartbeat is due; count frames drawn and skipped in `__elmsteadRenderInfo`; record a frame as drawn only if three.js rendered.
+- [x] 5.3 In the engine, open a window for pointer, wheel and key input and for every call into the viewer's API and when it finishes; request a draw when a Fragments model reports a view update and in `announce`. Add `__elmsteadRedraw`, `__elmsteadHeartbeatMs` and `__elmsteadDrawWindows` for tests.
+- [x] 5.4 Test pages turn the heartbeat and the windows off. Add `tests/viewer-idle.test.ts` (to `browser-labels`): no frame is drawn at rest; after each of 15 kinds of user change (orbit, zoom, switches, Transparency, three styles, resize, another model) the canvas equals a frame drawn afresh; the sharp frame after motion arrives unprompted.
+- [x] 5.5 Run the whole browser suite with `ELMSTEAD_STALE_CHECK=1` (each pixel read checks staleness) and fix every miss. It found three, recorded in `design.md`: a tick that drew nothing recorded as drawn (a failed hot reload left the old building on the canvas), Fragments' item visibility, and a read that landed on the moving frame. Final run: 19 files, 171 tests, none stale, windows and heartbeat off.
+- [x] 5.6 Measure frames and GPU work at rest per style, and put them in the pull request; update `docs/rendering.md`.
+- [x] 5.7 ELM-52's task 6.9 (skip idle redraws) is done by this change.

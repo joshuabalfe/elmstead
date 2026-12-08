@@ -39,7 +39,7 @@ import { createStoreyMotion, type StoreyMotion } from "./storey-motion.js";
 import { FRAGMENTS_BIAS, prepareGrid, setDepthBias } from "./grid-depth.js";
 import { createStyle, type StairMesh, type Style } from "./style.js";
 import { createWalkMode, type WalkMode } from "./walk.js";
-import { StyledRenderer } from "./post.js";
+import { HEARTBEAT_MS, StyledRenderer } from "./post.js";
 import { createIdentify, type Identify } from "./identify.js";
 import { createDiffMode, type DiffMode } from "./diff-mode.js";
 import { createLabels } from "./labels.js";
@@ -145,7 +145,10 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
   /** The store the viewer and its scene modules write to: writes stop once dispose starts. */
   const store = guardedStore(sharedStore, () => disposed);
   const setStatus = (status: string) => store.set({ status });
-  const announce = (counter: DrawnCounter) => announceDrawn(counter, () => disposed);
+  const announce = (counter: DrawnCounter) => {
+    world.renderer?.requestDraw(); // the frames announceDrawn waits for are drawn, not skipped as idle
+    announceDrawn(counter, () => disposed);
+  };
   /** Aborts every DOM listener the viewer and its scene modules add (see dispose). */
   const lifetime = new AbortController();
   const { signal } = lifetime;
@@ -189,6 +192,13 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     passive: true,
     signal,
   });
+  // Input changes the picture in ways the renderer's fingerprint of the frame may not show at once (a
+  // hover highlight, a drag the controls have not applied yet): keep it drawing through the input and a
+  // moment after.
+  const stirred = () => world.renderer?.invalidate();
+  for (const type of ["pointerdown", "pointermove", "pointerup", "pointercancel", "wheel"] as const)
+    container.addEventListener(type, stirred, { capture: true, passive: true, signal });
+  for (const type of ["keydown", "keyup"] as const) window.addEventListener(type, stirred, { passive: true, signal });
   const grid = components.get(OBC.Grids).create(world);
   grid.config.color = new THREE.Color(0xd8d8d4);
   prepareGrid(grid.three); // lies on the ground level, ranked in the depth buffer between it and the floors
@@ -198,7 +208,9 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
   let style: Style;
   const fragments = components.get(OBC.FragmentsManager);
   fragments.init(workerUrl);
-  onControlsUpdate(() => fragments.core.update());
+  // Fragments streams geometry in from its worker after each camera update, with no event of its own:
+  // draw when the update has landed.
+  onControlsUpdate(() => void fragments.core.update().then(() => world.renderer?.invalidate()));
   const patchMaterial = ({ value: material }: { value: THREE.Material }) => {
     // Avoid z-fighting where faces coincide (e.g. door panels inside wall openings).
     if (!("isLodMaterial" in material && material.isLodMaterial)) {
@@ -238,6 +250,9 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
   };
   world.renderer.xray = () => viewState.xray;
   world.renderer.adaptiveResolution = !snapshot; // a snapshot is taken as the camera is set, and must be sharp
+  world.renderer.heartbeatMs = window.__elmsteadHeartbeatMs ?? HEARTBEAT_MS;
+  world.renderer.windowsEnabled = window.__elmsteadDrawWindows !== false;
+  window.__elmsteadRedraw = () => (world.renderer!.needsUpdate = true);
   const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   window.__elmsteadNote = "";
   let loadEpoch = 0;
@@ -623,6 +638,9 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     if (!res.ok) return null;
     const model = await ifcLoader.load(new Uint8Array(await res.arrayBuffer()), true, name);
     model.useCamera(world.camera.three);
+    // The model's own changes (an item shown or hidden, tiles streamed in) reach the scene through
+    // buffers the renderer's fingerprint of the frame does not see: draw when a view update has landed.
+    model.onViewUpdated.add(() => world.renderer?.requestDraw());
     // Always full geometry. By default Fragments draws items it judges small on screen as lines (its
     // LOD), and glazing bars and window frames qualify even close up: they showed as thin lines you
     // could see through. Our models are small enough not to need it.
@@ -1076,7 +1094,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
 
   if (snapshot) window.__elmsteadChooseView = chooseView;
   publishViewLabels();
-  return {
+  const api: ViewerApi = {
     start,
     reloadModel: session.reloadModel,
     chooseModel: session.chooseModel,
@@ -1102,4 +1120,23 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     onCompass,
     dispose,
   };
+  // A call into the viewer changes the picture, at once or once its work finishes: keep the renderer
+  // drawing through it and a moment after, whatever the call did to the scene.
+  const wrapped = {} as Record<string, unknown>;
+  for (const [name, fn] of Object.entries(api)) {
+    if (typeof fn !== "function" || name === "dispose" || name === "onCompass") {
+      wrapped[name] = fn;
+      continue;
+    }
+    wrapped[name] = (...args: unknown[]) => {
+      world.renderer?.invalidate();
+      const result = fn(...args) as unknown;
+      if (result instanceof Promise) {
+        const done = () => world.renderer?.invalidate();
+        result.then(done, done);
+      }
+      return result;
+    };
+  }
+  return wrapped as unknown as ViewerApi;
 }
