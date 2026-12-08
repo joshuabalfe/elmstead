@@ -210,13 +210,3 @@ own. The same model opened twice with the same `?sun=` SHALL draw identical pict
 - **WHEN** a snapshot is taken with `?snapshot=1&sun=0.75`
 - **THEN** the sun and shadows are drawn, two runs are identical, and no Sun switch or slider is
   shown
-
-### Requirement: The sun survives a renderer swap
-
-After a lost WebGL context, the viewer SHALL restore the sun's light, shadows and section clipping,
-and the next picture SHALL match the picture before the loss.
-
-#### Scenario: Context loss
-
-- **WHEN** the WebGL context is lost and restored with the sun on
-- **THEN** the light, shadows and section clipping are all restored

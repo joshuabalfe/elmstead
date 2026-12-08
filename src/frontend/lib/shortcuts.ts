@@ -12,6 +12,8 @@ export interface KeyFacts {
   inFormControl: boolean;
   /** Focus is on the storey slider. */
   inStoreySlider: boolean;
+  /** Focus is on the sun slider, which handles its own arrow keys. */
+  inSunSlider: boolean;
 }
 
 /** What the shortcuts depend on in the viewer's state. */
@@ -43,6 +45,8 @@ const ARROWS = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
  */
 export function decideShortcut(key: KeyFacts, state: ShortcutState): ShortcutDecision {
   const none: ShortcutDecision = { preventDefault: false, stopPropagation: false, action: null };
+  // The sun slider moves itself with the arrows; the viewer must not step a storey or revision from it.
+  if (key.inSunSlider && ARROWS.has(key.code)) return none;
   const sliderArrow = key.inStoreySlider && !state.walking && ARROWS.has(key.code);
   const swallowed: ShortcutDecision = { ...none, preventDefault: sliderArrow, stopPropagation: sliderArrow };
 

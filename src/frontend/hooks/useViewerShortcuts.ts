@@ -22,6 +22,7 @@ export function useViewerShortcuts(engine: ViewerApi | null, state: ViewerState)
             target instanceof HTMLElement &&
             target.matches("input:not([type=checkbox]):not([type=radio]), select, textarea"),
           inStoreySlider: target instanceof HTMLElement && target.closest("#storeys") !== null,
+          inSunSlider: target instanceof HTMLElement && target.closest("#sun-slider") !== null,
         },
         state,
       );

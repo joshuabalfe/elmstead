@@ -267,10 +267,12 @@ state the viewer already has, like `__elmsteadRenderInfo`.
 - **The shadow map can bake stale geometry.** Visibility changes settle asynchronously and the tile
   map fires no update event. → Dirty the map at the engine's settle points (decision 7); test a
   storey hide and a furniture toggle.
-- **A lost WebGL context swaps the renderer.** OBC's replacement does not call `setupRenderer()`, so
-  local clipping and shadow settings vanish. → Re-apply `localClippingEnabled`, `shadowMap.enabled`,
-  the map type, `autoUpdate = false`, the camera fit and a `needsUpdate`, and release the old
-  shadow map; test it (decision 6, task 2.5).
+- **A lost WebGL context is a pre-existing limit.** `docs/rendering.md:371-377` records that the
+  viewer is blank in every style after a restored context, with `byteLength` errors, because
+  Fragments releases the model's CPU-side geometry once uploaded; recovering it needs a Fragments or
+  OBC change. The rig still re-applies `localClippingEnabled`, the shadow settings, the camera fit
+  and a redraw on `webglcontextrestored`, so it is ready if that is fixed; this change does not claim
+  the picture returns, and the spec has no such scenario.
 - **The ambient restore must be exact.** OBC's ambient is 1.5, not the nominal 1. → Read the live
   values at activation and restore those same values on deactivate and dispose.
 - **Transparency fades geometry but the depth pass ignores opacity.** With Transparency on, a faded

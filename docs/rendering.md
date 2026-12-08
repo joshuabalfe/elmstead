@@ -486,6 +486,21 @@ routes.
     URL, the render loop and the overlays need no change. `tests/style-effects.test.ts` checks the
     registry against `view-style.ts`; give the style a test that draws it.
 
+- **Sun and shadows** (`?sun=0..1`, and the **Sun** switch and slider in the toolbar): an opt-in
+  sun for the `ifc` style. The slider runs from south-east (0) through south (0.5) to south-west
+  (1); the viewer places a directional light on a fixed arc and draws one 2048² PCF shadow map,
+  updated after each change rather than every frame. There is no clock, date or site location: the
+  user reads morning, midday and afternoon from the slider. The arc turns with `site.northAngle`,
+  so south-east to south-west is true south-east to south-west on a turned model. The light warms
+  and dims toward the ends, and the ambient drops while the sun is on. Glazing receives but does not
+  cast, so sunlight passes through; the section plane cuts shadows as well as the picture; hidden
+  storeys, the Diff ghost, labels, constraints and measurements do not cast. `?sun=` does not change
+  the style by itself: a link that shows the sun carries `?style=ifc`, and the Sun control writes it
+  when it switches styles. `0` is south-east, not off; with no `?sun=` the light and picture are as
+  they were before the sun existed. In `plan`, `blueprint` and `sketch` the sun is off and the light
+  is restored. A lost WebGL context is a known pre-existing limit (above); the sun re-applies its
+  own settings if the renderer ever recovers. See `scene/sun.ts` and `lib/sun.ts`.
+
 - Plan colouring, the `plan` style (`createStyle` in `scene/style.ts`), the same in every view:
   - Floors are the plan's own floor fills and door swings (`renderFloor` in `src/shared/render/plan.ts`),
     slab fills (cream, or the ground colour for a ground slab) and room fills, one layer per shown

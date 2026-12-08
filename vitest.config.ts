@@ -22,6 +22,7 @@ export const GROUPS = {
   "browser-diff-mode": ["tests/viewer-diff-mode.test.ts"],
   "browser-diff-ghosts": ["tests/viewer-diff-ghosts.test.ts"],
   "browser-identify": ["tests/viewer-identify.test.ts", "tests/viewer-measure.test.ts"],
+  "browser-sun": ["tests/viewer-sun.test.ts"],
   "subprocess-cli": ["tests/cli.test.ts"],
   "ifc-validation": [
     "tests/ifc-validator.test.ts",

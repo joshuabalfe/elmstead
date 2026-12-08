@@ -13,6 +13,7 @@ import {
   toggled,
 } from "../lib/revision-tree.js";
 import { drawsGround, isStyleId, STYLE_INFO } from "../lib/view-style.js";
+import { SUN_DEFAULT, sunLabel } from "../lib/sun.js";
 import type { ViewerApi } from "../scene/engine.js";
 import type { RevisionOption, ViewerState } from "../state/store.js";
 
@@ -202,6 +203,12 @@ export function Toolbar({ state, engine }: { state: ViewerState; engine: ViewerA
     title: "Show every storey up to and including this one (Up / Down arrows to step)",
   };
   const storeySteps = Math.max(state.storeys.length - 1, 1);
+  const sunHandleProps: HTMLAttributes<HTMLSpanElement> = {
+    id: "sun-slider",
+    "aria-label": "Sun position, south-east to south-west",
+    "aria-valuetext": sunLabel(state.sun ?? SUN_DEFAULT),
+  };
+  const sunDrawn = state.sun !== null && state.style === "ifc";
   const styleInfo = STYLE_INFO.find((info) => info.id === state.style);
   const modelFocus = useReleaseFocusAfterPick();
   const styleFocus = useReleaseFocusAfterPick();
@@ -301,6 +308,36 @@ export function Toolbar({ state, engine }: { state: ViewerState; engine: ViewerA
           <span id="style-description" className="nav-field-note style-description">
             {styleInfo?.description}
           </span>
+        </div>
+        <ToolSwitch
+          id="sun"
+          icon="flash"
+          label="Sun"
+          title="Light the IFC style from a sun on a south-east to south-west arc, with shadows"
+          checked={state.sun !== null}
+          disabled={!state.ready}
+          innerLabel="Off"
+          innerLabelChecked="On"
+          onChange={() => void engine?.toggleSun()}
+        />
+        <div className="nav-field">
+          <label className="nav-field-label" htmlFor="sun-slider">
+            Sun position
+          </label>
+          <div className="sun-slider">
+            <Slider
+              min={0}
+              max={1}
+              stepSize={0.01}
+              value={state.sun ?? SUN_DEFAULT}
+              disabled={!sunDrawn}
+              labelValues={[0, 0.5, 1]}
+              labelRenderer={(value) => (value === 0 ? "SE" : value === 0.5 ? "S" : value === 1 ? "SW" : "")}
+              onChange={(value) => engine?.setSun(value)}
+              handleHtmlProps={sunHandleProps}
+            />
+          </div>
+          {state.sun !== null && !sunDrawn && <span className="nav-field-note">Drawn in the IFC style</span>}
         </div>
         <ToolSwitch
           id="labels"

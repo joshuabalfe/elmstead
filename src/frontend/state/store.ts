@@ -89,6 +89,8 @@ export interface ViewerState {
   furniture: boolean;
   /** Whether the ground mesh, the translucent slab at the building's ground level, is drawn. */
   ground: boolean;
+  /** The sun's position on its south-east to south-west arc, 0..1; null when the sun is off. */
+  sun: number | null;
   /** The viewer's style: plan, ifc, blueprint or sketch. */
   style: StyleId;
   constraints: boolean;
@@ -128,6 +130,7 @@ export const initialState: ViewerState = {
   furnishingLabels: true,
   furniture: true,
   ground: true,
+  sun: null,
   style: "plan",
   constraints: false,
   ids: false,

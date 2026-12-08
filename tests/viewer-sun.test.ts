@@ -1,0 +1,300 @@
+/**
+ * The viewer's sun: the `?sun=` value now; its light, shadows and control as they land. See
+ * src/frontend/lib/sun.ts and src/frontend/scene/sun.ts.
+ */
+import { beforeAll, describe, expect, it } from "vitest";
+import {
+  canvasPixels,
+  differingPixels,
+  loadViewer,
+  model,
+  page,
+  publish,
+  samePixels,
+  selectStorey,
+  useViewer,
+  viewOf,
+} from "./support/viewer-page.js";
+
+useViewer();
+
+const NAME = "test-viewer-sun";
+const TIMEOUT = 120_000;
+const param = (key: string) => new URL(page.url()).searchParams.get(key);
+const style = () => page.$eval("#style", (el) => (el as HTMLSelectElement).value);
+const nextFrame = () =>
+  page.evaluate(
+    () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+  );
+
+beforeAll(async () => {
+  await publish(NAME, await model("models/examples/example-cottage"));
+  await publish(`${NAME}@rear-extension`, await model("models/examples/example-cottage/revisions/rear-extension"));
+}, TIMEOUT);
+
+describe("the sun's URL value", () => {
+  it(
+    "opens the ifc style with the sun on when both are asked for",
+    async () => {
+      await loadViewer(NAME, "style=ifc&sun=0.75");
+      expect(param("style")).toBe("ifc");
+      expect(param("sun")).toBe("0.75");
+      expect(await style()).toBe("ifc");
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "leaves the default style alone when only the sun is asked for",
+    async () => {
+      await loadViewer(NAME, "sun=0.75");
+      expect(param("sun")).toBe("0.75");
+      expect(param("style")).toBeNull();
+      expect(await style()).toBe("plan");
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "treats 0 as the south-east end, not off",
+    async () => {
+      await loadViewer(NAME, "style=ifc&sun=0");
+      expect(param("sun")).toBe("0");
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "clamps an out-of-range value in the URL",
+    async () => {
+      await loadViewer(NAME, "style=ifc&sun=2");
+      expect(param("sun")).toBe("1");
+      await loadViewer(NAME, "style=ifc&sun=-1");
+      expect(param("sun")).toBe("0");
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "drops an invalid value",
+    async () => {
+      await loadViewer(NAME, "style=ifc&sun=afternoon");
+      expect(param("sun")).toBeNull();
+      await loadViewer(NAME, "style=ifc&sun=");
+      expect(param("sun")).toBeNull();
+    },
+    TIMEOUT,
+  );
+});
+
+describe("the sun in the ifc style", () => {
+  it(
+    "lights the model and marks shell tiles as casters and receivers, leaving overlays alone",
+    async () => {
+      await loadViewer(NAME, "style=ifc&sun=0.5&labels=1&constraints=1");
+      const info = await page.evaluate(() => window.__elmsteadSun!());
+      expect(info.active).toBe(true);
+      expect(info.value).toBe(0.5);
+      expect(info.casters).toBeGreaterThan(0);
+      expect(info.receivers).toBeGreaterThan(0);
+      expect(info.overlays).toBe(0);
+      expect(info.bounds!.radius).toBeGreaterThan(5); // the model plus the ground margin is wider than 10 m
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "draws a different picture with the sun on than off",
+    async () => {
+      const off = await viewOf(NAME, "style=ifc&labels=0");
+      const on = await viewOf(NAME, "style=ifc&sun=0.5&labels=0");
+      expect(differingPixels(off, on)).toBeGreaterThan(0);
+    },
+    TIMEOUT,
+  );
+});
+
+describe("the sun's shadow rules", () => {
+  it(
+    "lets sunlight through glazing, which receives but does not cast",
+    async () => {
+      await loadViewer(NAME, "style=ifc&sun=0.5&labels=0");
+      const info = await page.evaluate(() => window.__elmsteadSun!());
+      expect(info.glazing).toBeGreaterThan(0);
+      expect(info.glazingCasters).toBe(0);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "leaves the Diff ghost out of the shadow map",
+    async () => {
+      await loadViewer(`${NAME}@rear-extension`, "diff=1&style=ifc&sun=0.5&labels=0");
+      const info = await page.evaluate(() => window.__elmsteadSun!());
+      expect(info.active).toBe(true);
+      expect(info.overlays).toBe(0);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "keeps the other styles exactly as they are without the sun",
+    async () => {
+      const planOff = await viewOf(NAME, "style=plan&labels=0");
+      const planOn = await viewOf(NAME, "style=plan&labels=0&sun=0.5");
+      expect(samePixels(planOff, planOn)).toBe(true);
+      const info = await page.evaluate(() => window.__elmsteadSun!());
+      expect(info.active).toBe(false);
+      expect(param("sun")).toBe("0.5");
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "keeps the full silhouette with Transparency on",
+    async () => {
+      const xrayOff = await viewOf(NAME, "style=ifc&labels=0&xray=1");
+      const xrayOn = await viewOf(NAME, "style=ifc&labels=0&xray=1&sun=0.5");
+      expect(differingPixels(xrayOff, xrayOn)).toBeGreaterThan(0);
+      expect((await page.evaluate(() => window.__elmsteadSun!())).active).toBe(true);
+    },
+    TIMEOUT,
+  );
+});
+
+describe("the sun's shadow map follows the model", () => {
+  it(
+    "refits for a revision with a larger footprint",
+    async () => {
+      await loadViewer(NAME, "style=ifc&sun=0.5&labels=0");
+      const base = (await page.evaluate(() => window.__elmsteadSun!())).bounds!.radius;
+      await loadViewer(`${NAME}@rear-extension`, "style=ifc&sun=0.5&labels=0");
+      const revised = (await page.evaluate(() => window.__elmsteadSun!())).bounds!.radius;
+      expect(revised).toBeGreaterThan(base);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "lights a model turned by its north angle",
+    async () => {
+      const turned = "test-viewer-sun-turned";
+      await publish(turned, await model("models/elmstead"));
+      await loadViewer(turned, "style=ifc&sun=0.5&labels=0");
+      const info = await page.evaluate(() => window.__elmsteadSun!());
+      expect(info.active).toBe(true);
+      expect(info.casters).toBeGreaterThan(0);
+      const on = await canvasPixels();
+      const off = await viewOf(turned, "style=ifc&labels=0");
+      expect(differingPixels(off, on)).toBeGreaterThan(0);
+    },
+    TIMEOUT,
+  );
+  it(
+    "refreshes after a storey is hidden, so the hidden floor disappears from the shadows",
+    async () => {
+      const camera = "camera=4,20,-3,4,1.5,-3";
+      await loadViewer(NAME, `style=ifc&sun=0.5&labels=0&${camera}`);
+      await selectStorey("storey-ground");
+      const inPage = await canvasPixels();
+      const fresh = await viewOf(NAME, `style=ifc&sun=0.5&labels=0&${camera}&storeys=storey-ground`);
+      expect(samePixels(inPage, fresh)).toBe(true);
+    },
+    TIMEOUT,
+  );
+});
+
+describe("the Sun control", () => {
+  it(
+    "turns on from plan, switches to ifc and writes the style",
+    async () => {
+      await loadViewer(NAME, "style=plan&labels=0");
+      await page.locator("#sun").click({ force: true });
+      await page.waitForFunction(() => window.__elmsteadSun!().active, null, { timeout: 60_000 });
+      expect(param("style")).toBe("ifc");
+      expect(param("sun")).toBe("0.5");
+      expect(await page.isChecked("#sun")).toBe(true);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "moves the sun from the slider and removes the value when turned off",
+    async () => {
+      const off = await viewOf(NAME, "style=ifc&labels=0");
+      await loadViewer(NAME, "style=ifc&labels=0");
+      await page.locator("#sun").click({ force: true });
+      await page.focus("#sun-slider");
+      await page.keyboard.press("ArrowRight");
+      expect(Number(param("sun"))).toBeGreaterThan(0.5);
+      expect((await page.evaluate(() => window.__elmsteadSun!())).value).toBe(Number(param("sun")));
+      await page.locator("#sun").click({ force: true });
+      expect(param("sun")).toBeNull();
+      await nextFrame();
+      const after = await canvasPixels();
+      expect(samePixels(off, after)).toBe(true);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "hydrates the switch and the slider from a link",
+    async () => {
+      await loadViewer(NAME, "style=ifc&sun=0.75&labels=0");
+      expect(await page.isChecked("#sun")).toBe(true);
+      expect(await page.getAttribute("#sun-slider", "aria-valuetext")).toBe("S");
+      expect(await page.getAttribute("#sun-slider", "aria-valuenow")).toBe("0.75");
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "keeps the sun off in blueprint and sketch",
+    async () => {
+      for (const look of ["blueprint", "sketch"]) {
+        const off = await viewOf(NAME, `style=${look}&labels=0`);
+        const on = await viewOf(NAME, `style=${look}&labels=0&sun=0.5`);
+        expect(samePixels(off, on), look).toBe(true);
+        expect((await page.evaluate(() => window.__elmsteadSun!())).active, look).toBe(false);
+      }
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "restores the sun when switching back to ifc",
+    async () => {
+      const sunlit = await viewOf(NAME, "style=ifc&sun=0.75&labels=0");
+      await page.selectOption("#style", "plan");
+      await page.selectOption("#style", "ifc");
+      await page.waitForFunction(() => window.__elmsteadSun!().active, null, { timeout: 60_000 });
+      await nextFrame();
+      expect(samePixels(sunlit, await canvasPixels())).toBe(true);
+    },
+    TIMEOUT,
+  );
+});
+
+describe("the sun is deterministic", () => {
+  it(
+    "draws the same picture twice for the same value",
+    async () => {
+      const first = await viewOf(NAME, "style=ifc&sun=0.75&labels=0");
+      const second = await viewOf(NAME, "style=ifc&sun=0.75&labels=0");
+      expect(samePixels(first, second)).toBe(true);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "draws a reproducible snapshot and hides the toolbar",
+    async () => {
+      const first = await viewOf(NAME, "snapshot=1&style=ifc&sun=0.75&labels=0");
+      const second = await viewOf(NAME, "snapshot=1&style=ifc&sun=0.75&labels=0");
+      expect(samePixels(first, second)).toBe(true);
+      const bar = await page.$eval("#bar", (el) => getComputedStyle(el).display);
+      expect(bar).toBe("none");
+    },
+    TIMEOUT,
+  );
+});
