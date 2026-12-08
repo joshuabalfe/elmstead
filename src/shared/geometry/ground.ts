@@ -3,16 +3,9 @@
  * renderer and the viewer, so they cannot disagree.
  */
 import polygonClipping, { type MultiPolygon, type Polygon } from "polygon-clipping";
-import type { StoreyCollection } from "../schema/kinds.js";
-import { isWallOpening } from "../schema/openings.js";
 import type { BuildingModel, Storey } from "../schema/schema.js";
-import { beamTop } from "./beam.js";
-import { dormerWallTop } from "./dormer.js";
-import { downpipeFootprint, downpipeSpec, downpipeTop } from "./downpipe.js";
-import { furnishingFootprint, furnishingGeometry } from "./furnishing.js";
-import { gutterFootprint, gutterSpec, gutterTop } from "./gutter.js";
-import { trussTop } from "./truss.js";
-import { wallHeight, wallLength, wallSegmentFootprint } from "./wall.js";
+import { planBounds, storeyFootprint, storeyTops } from "./extent.js";
+import { wallLength, wallSegmentFootprint } from "./wall.js";
 
 /** The ground level (mm, on the datum of storey elevation) of a building: 0 when it omits one. */
 export function groundLevel(model: Pick<BuildingModel, "building">): number {
@@ -20,56 +13,13 @@ export function groundLevel(model: Pick<BuildingModel, "building">): number {
 }
 
 /**
- * What each storey collection adds to a storey's top (storeyTopMm) and to the building's plan
- * extent (buildingPlanExtent), which sizes the ground. Typed over every collection, so a new one
- * fails typecheck here until both decide.
- */
-export const GROUND_EXTENTS = {
-  walls: { top: "each wall's height", extent: "each wall's start and end" },
-  openings: { top: "each wall opening's head", extent: "none: within their walls" },
-  recesses: { top: "none: within their walls", extent: "none: within their walls" },
-  slabs: { top: "each slab's top", extent: "each slab's outline" },
-  rooms: { top: "none: rooms have no height", extent: "each room's outline" },
-  stairs: { top: "the storey each climbs to", extent: "none: within the rooms and slabs" },
-  railings: { top: "each railing's top", extent: "each railing's start and end" },
-  beams: { top: "each beam's top", extent: "each beam's start and end" },
-  trusses: { top: "each truss's top", extent: "each truss's feet and apex" },
-  gutters: { top: "each gutter's top", extent: "each gutter's footprint" },
-  downpipes: { top: "each downpipe's top", extent: "each downpipe's footprint" },
-  furnishings: { top: "each furnishing's top", extent: "each furnishing's footprint" },
-  roofs: { top: "none: drawn apart from their storey", extent: "each roof plane's outline" },
-  dormers: { top: "each dormer's wall top; its roof goes with the roof", extent: "none: within the roof" },
-} as const satisfies Record<StoreyCollection, { top: string; extent: string }>;
-
-/**
- * The height (mm) any of a storey's elements reaches. A storey with no walls, such as the street
- * level, is topped by its railings and furnishings; a stair climbs to the storey above. Beams,
- * trusses, gutters and downpipes count, and so do a dormer's walls and window (its roof slab goes with the roof). Roofs
- * are left out: they are drawn apart from their storey, so the viewer treats their height on its
- * own.
+ * The height (mm) any of a storey's elements reaches, from each collection's `top` in
+ * STOREY_EXTENTS (extent.ts), and at least its floor. A storey with no walls, such as the street
+ * level, is topped by its railings and furnishings; a stair climbs to the storey above. Roofs are
+ * left out: they are drawn apart from their storey, so the viewer treats their height on its own.
  */
 export function storeyTopMm(storey: Storey, byId: ReadonlyMap<string, Storey>): number {
-  let top = storey.elevation + Math.max(0, ...storey.walls.map((w) => wallHeight(w)));
-  for (const o of storey.openings.filter(isWallOpening))
-    top = Math.max(top, storey.elevation + o.sillHeight + o.height);
-  for (const slab of storey.slabs) top = Math.max(top, storey.elevation + slab.elevationOffset);
-  for (const r of storey.railings ?? [])
-    top = Math.max(top, storey.elevation + Math.max(r.startBase ?? 0, r.endBase ?? 0) + r.height);
-  for (const b of storey.beams ?? []) top = Math.max(top, storey.elevation + beamTop(b));
-  for (const t of storey.trusses ?? []) top = Math.max(top, storey.elevation + trussTop(t));
-  for (const g of storey.gutters ?? []) top = Math.max(top, storey.elevation + gutterTop(g));
-  for (const d of storey.downpipes ?? []) top = Math.max(top, storey.elevation + downpipeTop(d));
-  for (const f of storey.furnishings ?? []) {
-    const g = furnishingGeometry(f);
-    top = Math.max(top, storey.elevation + g.base + g.size.height);
-  }
-  const planes = (storey.roofs ?? []).flatMap((r) => r.planes);
-  for (const d of storey.dormers ?? []) {
-    const plane = planes.find((p) => p.id === d.roofPlaneId);
-    if (plane) top = Math.max(top, storey.elevation + dormerWallTop(d, plane));
-  }
-  for (const st of storey.stairs ?? []) top = Math.max(top, byId.get(st.toStoreyId)?.elevation ?? storey.elevation);
-  return top;
+  return Math.max(storey.elevation, ...storeyTops(storey, byId));
 }
 
 /** Whether a storey is wholly, partly or not at all above the ground. */
@@ -123,26 +73,11 @@ export interface GroundSurface {
 }
 
 /**
- * The plan extent of the whole building: every storey's walls, slabs, rooms, railings, beams,
- * trusses, gutters, downpipes, furnishings and roof planes, so a storey choice never changes it. Null when nothing has geometry.
+ * The plan extent of the whole building: every storey's footprint from STOREY_EXTENTS (extent.ts),
+ * roof planes included, so a storey choice never changes it. Null when nothing has geometry.
  */
 export function buildingPlanExtent(model: Pick<BuildingModel, "storeys">) {
-  const pts = model.storeys.flatMap((s) => [
-    ...s.walls.flatMap((w) => [w.start, w.end]),
-    ...s.slabs.flatMap((sl) => sl.outline),
-    ...s.rooms.flatMap((r) => r.outline),
-    ...(s.railings ?? []).flatMap((r) => [r.start, r.end]),
-    ...(s.beams ?? []).flatMap((b) => [b.start, b.end]),
-    ...(s.trusses ?? []).flatMap((t) => [t.start, t.end, t.apex]),
-    ...(s.gutters ?? []).flatMap((g) => gutterFootprint(gutterSpec(g))),
-    ...(s.downpipes ?? []).flatMap((d) => downpipeFootprint(downpipeSpec(d))),
-    ...(s.furnishings ?? []).flatMap(furnishingFootprint),
-    ...(s.roofs ?? []).flatMap((r) => r.planes.flatMap((p) => p.outline)),
-  ]);
-  if (!pts.length) return null;
-  const xs = pts.map((p) => p.x);
-  const ys = pts.map((p) => p.y);
-  return { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) };
+  return planBounds(model.storeys.flatMap((s) => storeyFootprint(s)));
 }
 
 /**

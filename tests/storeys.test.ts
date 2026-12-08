@@ -16,13 +16,16 @@ import {
   storeysLowestFirst,
   storeyTop,
   roofPartIds,
+  ROOF_PARTS,
   roofTop,
   unitIndex,
   unitShown,
 } from "../src/frontend/lib/storeys.js";
 import { mm, pt, wall, deg, dormer as makeDormer, roofPlane } from "../src/backend/model/index.js";
 import { dormerTop, dormerWallTop } from "../src/shared/geometry/dormer.js";
-import type { Storey } from "../src/shared/schema/schema.js";
+import everyKind from "./fixtures/every-kind.js";
+import { STOREY_COLLECTIONS, type StoreyCollection } from "../src/shared/schema/kinds.js";
+import { BuildingModelSchema, type BuildingModel, type Storey } from "../src/shared/schema/schema.js";
 
 describe("storeysLowestFirst", () => {
   it("orders by elevation without mutating the model's order", () => {
@@ -510,5 +513,30 @@ describe("roofChangeOf and notchToReveal", () => {
     };
     expect(notchToReveal(bare, "first", true, upTo(["ground"]), false)).toBe("first");
     expect(notchToReveal(bare, "ground", true, upTo(["ground"]), false)).toBe(undefined);
+  });
+});
+
+describe("ROOF_PARTS", () => {
+  const fixture = (): BuildingModel => BuildingModelSchema.parse(JSON.parse(JSON.stringify(everyKind)));
+
+  it("are every roof plane, roof window and dormer of the one-of-every-kind fixture", () => {
+    const m = fixture();
+    const expected = m.storeys.flatMap((s) => [
+      ...(s.roofs ?? []).flatMap((r) => r.planes.map((p) => p.id)),
+      ...s.openings.filter((o) => o.kind === "roofWindow").map((o) => o.id),
+      ...(s.dormers ?? []).map((d) => d.id),
+    ]);
+    expect(expected.length).toBeGreaterThanOrEqual(3);
+    expect([...roofPartIds(m)].sort()).toEqual(expected.sort());
+  });
+
+  it.each(STOREY_COLLECTIONS)("%s alone gives its row's roof parts", (collection) => {
+    const m = fixture();
+    for (const s of m.storeys)
+      for (const other of STOREY_COLLECTIONS) if (other !== collection) (s as Record<string, unknown>)[other] = [];
+    const row: (typeof ROOF_PARTS)[StoreyCollection] = ROOF_PARTS[collection];
+    const ids = typeof row === "function" ? m.storeys.flatMap(row) : [];
+    expect([...roofPartIds(m)].sort()).toEqual([...ids].sort());
+    if (typeof row === "function") expect(ids.length, `${collection} has roof parts`).toBeGreaterThan(0);
   });
 });
