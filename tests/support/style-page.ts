@@ -2,14 +2,14 @@
  * What the viewer style tests share beyond tests/support/viewer-page.ts: the Style selector's
  * helpers, and a way to open the viewer on a file's own models. Used by viewer-styles.test.ts.
  */
+import type { Page } from "playwright";
 import type { Raster } from "./plan-vs-3d.js";
 import type { StyleId } from "../../src/frontend/lib/view-style.js";
-import { page, pictureOf, viewOf } from "./viewer-page.js";
+import { page, viewOf } from "./viewer-page.js";
 
 /**
- * `open` loads the viewer on the shared page and reads it, for a test that goes on to use the page;
- * `picture` loads the same query once for the whole file, remembers it and parks the page, for a
- * picture that is only read. Both first call `publishModels` and default to the model `name`.
+ * `open` loads the viewer on the shared page and reads it, for a test that goes on to use the page.
+ * It first calls `publishModels` and defaults to the model `name`.
  */
 export function openers(publishModels: () => Promise<void>, name: string) {
   return {
@@ -17,19 +17,16 @@ export function openers(publishModels: () => Promise<void>, name: string) {
       await publishModels();
       return viewOf(model, query);
     },
-    picture: async (query: string, model = name): Promise<Raster> => {
-      await publishModels();
-      return pictureOf(model, query);
-    },
   };
 }
 
-export const renderInfo = () => page.evaluate(() => window.__elmsteadRenderInfo!());
-export const viewChanges = () => page.evaluate(() => window.__elmsteadViewChanges ?? 0);
+/** These read the shared page unless another is given. */
+export const renderInfo = (target: Page = page) => target.evaluate(() => window.__elmsteadRenderInfo!());
+export const viewChanges = (target: Page = page) => target.evaluate(() => window.__elmsteadViewChanges ?? 0);
 
 /** Choose a style in the toolbar's selector and wait until the viewer has applied and drawn it. */
-export async function choose(id: StyleId) {
-  const before = await viewChanges();
-  await page.selectOption("#style", id);
-  await page.waitForFunction((n: number) => (window.__elmsteadViewChanges ?? 0) > n, before, { timeout: 60_000 });
+export async function choose(id: StyleId, target: Page = page) {
+  const before = await viewChanges(target);
+  await target.selectOption("#style", id);
+  await target.waitForFunction((n: number) => (window.__elmsteadViewChanges ?? 0) > n, before, { timeout: 60_000 });
 }

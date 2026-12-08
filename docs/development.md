@@ -121,7 +121,7 @@ The `browser-*` groups' files share Chromium, the viewer's server and the pixel 
 after another on one page, so a file is the unit CI can run in parallel: keep a new viewer file
 to about two minutes on CI, and split it when it grows past that. A group of several files runs
 them one after another too, and software WebGL makes them fight over the cores, so give each heavy
-file its own group (the five viewer style files are five groups). To keep a viewer file cheap:
+file its own group (the viewer style tests are one file and one group, `browser-styles`). To keep a viewer file cheap:
 
 - Load a picture once. `pictureOf` (`tests/support/viewer-page.ts`) loads a query once per file,
   remembers it and parks the page; a test that goes on to use the live page loads it with `viewOf`
@@ -131,6 +131,10 @@ file its own group (the five viewer style files are five groups). To keep a view
 - Draw small. A test that only compares two pictures from one renderer, or a pixel ratio, takes
   `SMALL_VIEWPORT` (400 × 300): `withViewport` for the shared page and `viewOnNewPage` for a page
   of its own at a pixel ratio. An effect style's cost follows the pixels.
+- Reuse one page. A page load, and an effect style's first frames on a new page, cost more than the
+  assertions after them: `viewer-styles.test.ts` runs its tests as steps on one page (the Diff of a
+  revision, at a pixel ratio of its own), each starting where the one before left it, and reads
+  `__elmsteadRenderInfo`, `__elmsteadGridY` and `__elmsteadGround` where a hook proves what a picture would.
 - Wait on the viewer's own counters, never a sleep or a fixed timeout.
 
 Software WebGL draws every pixel on the CPU, so the viewer pages in these tests turn antialiasing off
