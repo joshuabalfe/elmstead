@@ -19,29 +19,6 @@ import type { Raster } from "./plan-vs-3d.js";
 import { newViewerPage, VIEWPORT, type Viewport } from "./cheap-rendering.js";
 import { launchChromium } from "./chromium.js";
 
-declare global {
-  interface Window {
-    __elmsteadStoreyChanges?: number;
-    __elmsteadStoreySweeps?: number;
-    __elmsteadViews?: number;
-    __elmsteadViewChanges?: number;
-    __elmsteadChooseView?: (view: string) => Promise<void>;
-    /** The height in scene metres of the grid the current style draws, or null when it draws none (src/frontend/scene/engine.ts). */
-    __elmsteadGridY?: () => number | null;
-    /** How the picture is drawn: the style, the effect's composer and the camera (src/frontend/scene/engine.ts). */
-    __elmsteadRenderInfo?: () => {
-      style: string;
-      postProcessing: boolean;
-      composer: { width: number; height: number } | null;
-      targets: { scene: { samples: number; depth: boolean }; passes: { samples: number; depth: boolean } } | null;
-      composersCreated: number;
-      composersDisposed: number;
-      textures: number;
-      camera: { position: number[]; target: number[]; zoom: number; orthographic: boolean };
-    };
-  }
-}
-
 export { VIEWPORT };
 
 export let outDir: string;

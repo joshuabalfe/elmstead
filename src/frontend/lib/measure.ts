@@ -1,22 +1,11 @@
+// The measurement hook (window.__elmsteadMeasurements) reports these, so they live with the hooks.
+import type { MeasurementValues, Point3 } from "../../shared/viewer-hooks.js";
+export type { MeasurementValues, Point3 };
+
 /** The pointer slop below which a press/release counts as a click or tap, in CSS pixels. */
 export const CLICK_SLOP_PX = 4;
 /** How far a snap candidate may be from the pointer, in CSS pixels. */
 export const SNAP_MAX_PX = 12;
-
-export interface Point3 {
-  x: number;
-  y: number;
-  z: number;
-}
-
-export interface MeasurementValues {
-  /** Straight-line distance in millimetres. */
-  straightMm: number;
-  /** Horizontal plan distance in millimetres. */
-  horizontalMm: number;
-  /** Absolute height difference in millimetres. */
-  verticalMm: number;
-}
 
 /** A snap candidate's screen position, kind and scene point. */
 export interface SnapCandidate<T> {

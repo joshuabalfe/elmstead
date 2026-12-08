@@ -99,9 +99,6 @@ choice does not wait on the queue, so a rebuild checks the shown name again befo
 in. The rules the engine applies to the storey selection and the framing are pure functions with no
 three.js, unit tested without a browser: `?storeys=` and the selector's notches in `lib/storeys.ts`,
 what the camera frames in `lib/framing.ts`, and the camera spec, fit factor and view labels in
-in. The rules the engine applies to the storey selection and the framing are pure functions with no
-three.js, unit tested without a browser: `?storeys=` and the selector's notches in `lib/storeys.ts`,
-what the camera frames in `lib/framing.ts`, and the camera spec, fit factor and view labels in
 `lib/view.ts`. The Changes panel's counts and lists are `changesState` in `lib/changes.ts`, and the
 revision tree's rules (which rows reopen, what Diff compares against, the tooltips) are in
 `lib/revision-tree.ts`, both unit tested. The section sweep's rules (which units a floor change shows,
@@ -127,6 +124,14 @@ accessors so a module never holds a stale load-time value:
   `StyleEffect` per post-processed style and their passes and shaders.
 - `overlay-mark.ts` — marks the scene children (labels, constraints, measure layer, billboards) that
   an effect never touches and that are drawn after it.
+
+A module adds its DOM listeners with `{ signal: ctx.signal }`, so `ViewerApi.dispose()` removes them
+all when React cleans up the effect that made the viewer (a Fast Refresh or a remount); the engine
+undoes its camera-controls and OBC subscriptions there too, waits for queued work, loads and a floor
+sweep to stop, then disposes the models and the components. Once dispose starts, `ctx.store` drops
+writes and the engine stops writing the URL and the test counters, so a late task cannot change what
+the next viewer shares. The `window.__elmstead*` hooks that the snapshot driver and the browser
+tests read are declared once, in `src/shared/viewer-hooks.ts`.
 
 ### Dependencies between modules
 

@@ -352,7 +352,7 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
           running: false,
           waiters: [],
         };
-        window.__elmsteadStoreySweeps = (window.__elmsteadStoreySweeps ?? 0) + 1;
+        if (!ctx.signal.aborted) window.__elmsteadStoreySweeps = (window.__elmsteadStoreySweeps ?? 0) + 1;
       } else {
         motion.target = target;
         motion.targetPlane = highest(target);

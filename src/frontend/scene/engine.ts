@@ -70,11 +70,10 @@ import {
   turnedTopFit,
   viewLabels,
 } from "../lib/view.js";
-import type { ViewerStore } from "../state/store.js";
+import { guardedStore, type ViewerStore } from "../state/store.js";
 
 export interface ViewerApi {
   start(): Promise<void>;
-  show(name: string, opts?: { keepView?: boolean }): Promise<void>;
   reloadModel(name: string): Promise<void>;
   chooseModel(model: string): Promise<void>;
   applyRevisionChoice(rev: string | null): Promise<void>;
@@ -84,28 +83,26 @@ export interface ViewerApi {
   chooseView(view: CameraView): Promise<void>;
   /** Switch the viewer's style at once, keeping the model, camera, storeys, revision and every switch. */
   chooseStyle(id: StyleId): Promise<void>;
-  setLabels(on: boolean): void;
   toggleLabels(): void;
-  setFurnishingLabels(on: boolean): void;
   toggleFurnishingLabels(): void;
   toggleFurniture(): Promise<void>;
   toggleGround(): Promise<void>;
-  setConstraints(on: boolean): void;
   toggleConstraints(): void;
-  setIds(on: boolean): void;
   toggleIds(): void;
-  setMeasuring(on: boolean): void;
   toggleMeasure(): Promise<void>;
   clearMeasurements(): void;
   toggleWalk(): Promise<void>;
-  enterWalk(lock: boolean, keepPose?: boolean): Promise<void>;
-  exitWalk(): Promise<void>;
   toggleDiff(): Promise<void>;
-  setXray(on: boolean): Promise<void>;
   toggleXray(): Promise<void>;
   setChangeCategory(status: DiffStatus, on: boolean): Promise<void>;
   flyToChange(id: string, status: DiffStatus, storey: string): Promise<void>;
   onCompass(listener: (state: { visible: boolean; turn: number } | null) => void): () => void;
+  /**
+   * Tear the viewer down: remove its listeners, stop its timers and frame loops, let queued work
+   * finish, and dispose its models, renderer and Fragments worker. React calls it when the effect
+   * that created the viewer is cleaned up (Fast Refresh, a remount).
+   */
+  dispose(): Promise<void>;
 }
 
 /** The counters the tests wait on: each goes up once a change has been applied and drawn. */
@@ -116,15 +113,48 @@ type DrawnCounter =
   | "__elmsteadRevisionChanges"
   | "__elmsteadReloads";
 
-/** Add one to `counter` two frames from now, so the renderer has drawn what the change did. */
-function announceDrawn(counter: DrawnCounter): void {
-  requestAnimationFrame(() => requestAnimationFrame(() => (window[counter] = (window[counter] ?? 0) + 1)));
+/**
+ * Add one to `counter` two frames from now, so the renderer has drawn what the change did, unless
+ * the viewer is torn down by then.
+ */
+function announceDrawn(counter: DrawnCounter, disposed: () => boolean): void {
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      if (!disposed()) window[counter] = (window[counter] ?? 0) + 1;
+    }),
+  );
 }
 
-export async function createViewer(container: HTMLElement, store: ViewerStore): Promise<ViewerApi> {
+export async function createViewer(container: HTMLElement, sharedStore: ViewerStore): Promise<ViewerApi> {
   const params = new URLSearchParams(location.search);
   const snapshot = params.has("snapshot");
+  /** Set once dispose starts: a stale task must not write the store, URL or hooks the next viewer shares. */
+  let disposed = false;
+  /**
+   * Set `?key=value` in the address bar, or drop it for null, without a navigation. A disposed
+   * viewer writes nothing: its copy of the query would overwrite the next viewer's.
+   */
+  const writeParam = (key: string, value: string | null) => {
+    if (disposed) return;
+    if (value === null) params.delete(key);
+    else params.set(key, value);
+    history.replaceState(null, "", `?${params}`);
+  };
+  /** A switch written as `=1` while on and left out while off. */
+  const flag = (on: boolean) => (on ? "1" : null);
+  /** The store the viewer and its scene modules write to: writes stop once dispose starts. */
+  const store = guardedStore(sharedStore, () => disposed);
   const setStatus = (status: string) => store.set({ status });
+  const announce = (counter: DrawnCounter) => announceDrawn(counter, () => disposed);
+  /** Aborts every DOM listener the viewer and its scene modules add (see dispose). */
+  const lifetime = new AbortController();
+  const { signal } = lifetime;
+  /** Undo the subscriptions an AbortSignal cannot reach: camera-controls and OBC events. */
+  const disposers: (() => void)[] = [];
+  const onControlsUpdate = (listener: () => void) => {
+    world.camera.controls.addEventListener("update", listener);
+    disposers.push(() => world.camera.controls.removeEventListener("update", listener));
+  };
 
   const components = new OBC.Components();
   const world = components.get(OBC.Worlds).create<OBC.SimpleScene, OBC.OrthoPerspectiveCamera, StyledRenderer>();
@@ -146,14 +176,19 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
   const defaultPerspTarget = world.camera.controls.getTarget(new THREE.Vector3());
   setNavigationInput();
   world.camera.projection.onChanged.add(setNavigationInput);
+  disposers.push(() => world.camera.projection.onChanged.remove(setNavigationInput));
   // A pinch spreading the fingers 4× should zoom about 4×; camera-controls' one dollySpeed also sets
   // the wheel's, so pick it per gesture. The container's capture listeners run before the canvas's.
   container.addEventListener(
     "pointerdown",
     (e) => (world.camera.controls.dollySpeed = e.pointerType === "touch" ? 1.5 : 1),
-    { capture: true },
+    { capture: true, signal },
   );
-  container.addEventListener("wheel", () => (world.camera.controls.dollySpeed = 1), { capture: true, passive: true });
+  container.addEventListener("wheel", () => (world.camera.controls.dollySpeed = 1), {
+    capture: true,
+    passive: true,
+    signal,
+  });
   const grid = components.get(OBC.Grids).create(world);
   grid.config.color = new THREE.Color(0xd8d8d4);
   prepareGrid(grid.three); // lies on the ground level, ranked in the depth buffer between it and the floors
@@ -163,8 +198,8 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
   let style: Style;
   const fragments = components.get(OBC.FragmentsManager);
   fragments.init(workerUrl);
-  world.camera.controls.addEventListener("update", () => fragments.core.update());
-  fragments.core.models.materials.list.onItemSet.add(({ value: material }) => {
+  onControlsUpdate(() => fragments.core.update());
+  const patchMaterial = ({ value: material }: { value: THREE.Material }) => {
     // Avoid z-fighting where faces coincide (e.g. door panels inside wall openings).
     if (!("isLodMaterial" in material && material.isLodMaterial)) {
       setDepthBias(material, FRAGMENTS_BIAS);
@@ -173,7 +208,10 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     // Transparency's setOpacity, for example. Patch each as it arrives, or a faded stair shows the IFC's
     // safe green instead of its tread bands.
     if (style && material instanceof THREE.MeshLambertMaterial) style.patchMaterial(material);
-  });
+  };
+  const materials = fragments.core.models.materials.list;
+  materials.onItemSet.add(patchMaterial);
+  disposers.push(() => materials.onItemSet.remove(patchMaterial));
 
   const ifcLoader = components.get(OBC.IfcLoader);
   // Keep IFC coordinates as they are (no shift to the origin) so the room labels line up with the model.
@@ -235,6 +273,7 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     renderer: world.renderer!,
     fragments,
     canvas,
+    signal,
     prefersReducedMotion,
     storeyLayers: () => labels.storeyLayers(),
     setPlanVisible: (on) => labels.setPlanVisible(on),
@@ -282,6 +321,13 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     diff: viewState.diff,
     xray: viewState.xray,
     style: viewState.style,
+    // A viewer made after a disposed one (Fast Refresh, a remount) shares its store: start with the
+    // modes off, as this viewer is, until start() turns on what the URL asks for.
+    walking: false,
+    walkHint: false,
+    measuring: false,
+    measureHint: false,
+    ids: false,
   });
 
   type CompassState = { visible: boolean; turn: number };
@@ -314,16 +360,16 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     }
     emitCompass({ visible: true, turn: Math.atan2(dx, -dy) }); // clockwise from screen up
   }
-  world.camera.controls.addEventListener("update", updateCompass);
+  onControlsUpdate(updateCompass);
   // A moving camera leaves any hover label naming the wrong element. Hide while it moves, then
   // re-pick once the updates settle: a trailing update would otherwise hide a pick made at load end.
   let hoverRepickTimer = 0;
-  world.camera.controls.addEventListener("update", () => {
+  onControlsUpdate(() => {
     identify.hide();
     clearTimeout(hoverRepickTimer);
     hoverRepickTimer = window.setTimeout(identify.repick, 120);
   });
-  window.addEventListener("resize", updateCompass);
+  window.addEventListener("resize", updateCompass, { signal });
 
   /** Walk mode stands on the lowest storey the selection still shows. */
   function updateLowestElevation() {
@@ -358,6 +404,15 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
   /** Note for the status line, set when `?storeys=` names ids the model does not have. */
   let storeysNote = "";
 
+  /**
+   * Show the model's name in the status line, with what could not be drawn: unknown `?storeys=` ids
+   * and the Diff note. The snapshot note (__elmsteadNote) gets the Diff note too, so the two agree.
+   */
+  function publishStatus(name: string) {
+    setStatus(`${name}.ifc${storeysNote}${diffMode.note()}`);
+    if (!disposed) window.__elmsteadNote = diffMode.note();
+  }
+
   /** Read `?storeys=` against the model's storeys; unknown ids fall back to showing everything. */
   function readStoreysParam(model: BuildingModel | null) {
     ({ shown: shownStoreys, note: storeysNote } = parseStoreysParam(params.get("storeys"), model));
@@ -384,19 +439,17 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     shownStoreys = ids.length === ordered.length ? null : ids;
     storeysNote = "";
     viewState.roof = roof;
-    if (shownStoreys === null) params.delete("storeys");
-    else params.set("storeys", shownStoreys.join(","));
-    if (roof) params.set("roof", "1");
-    else params.delete("roof");
-    history.replaceState(null, "", `?${params}`);
+    writeParam("storeys", shownStoreys?.join(",") ?? null);
+    writeParam("roof", flag(roof));
     populateStoreySelector(modelJson);
     await storeyMotion.apply(currentModel, true);
+    if (disposed) return; // dispose is taking the models down: leave them alone
     // A later choice may have taken over while this one animated; that choice owns the finishing work.
     const shown = new Set(shownStoreys ?? ordered.map((s) => s.id));
     const latestTop = viewState.roof ? ROOF_NOTCH : [...ordered].reverse().find((s) => shown.has(s.id))?.id;
     if (topId !== latestTop) return;
     updateLowestElevation();
-    setStatus(`${session.currentName()}.ifc`);
+    publishStatus(session.currentName());
     // The camera stays put: only the drawings change, so floors compare from one viewpoint.
     await fragments.core.update(true);
     updateCompass();
@@ -657,9 +710,18 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     if (epoch !== loadEpoch) return;
     await dresser.dress(model, name);
     if (epoch !== loadEpoch) return;
-    setStatus(`${name}.ifc${storeysNote}${diffMode.note()}`);
-    window.__elmsteadNote = diffMode.note();
+    publishStatus(name);
     identify.repick();
+  }
+
+  /** Loads in flight, on the task queue or not (the first open, a model choice), for dispose. */
+  const loads = new Set<Promise<void>>();
+  function trackedLoad(name: string, opts: { keepView?: boolean }): Promise<void> {
+    const run = load(name, opts);
+    loads.add(run);
+    const forget = () => loads.delete(run);
+    run.then(forget, forget);
+    return run;
   }
 
   /** Each element id's storey in a model, from its JSON. */
@@ -667,12 +729,6 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     new Map(idNodes(m).flatMap((n) => ("storey" in n ? [[n.element.id, n.storey] as const] : [])));
 
   dresser = createDresser(ctx);
-
-  const setFlag = (key: string, on: boolean) => {
-    if (on) params.set(key, "1");
-    else params.delete(key);
-    history.replaceState(null, "", `?${params}`);
-  };
 
   /** View changes and rebuilds run one after another, so two quick clicks can't interleave their dressing. */
   const queue = createTaskQueue();
@@ -706,7 +762,7 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     if (!context) return null;
     context.drawImage(canvas, 0, 0);
     container.appendChild(fade);
-    window.__elmsteadViewFades = (window.__elmsteadViewFades ?? 0) + 1;
+    if (!disposed) window.__elmsteadViewFades = (window.__elmsteadViewFades ?? 0) + 1;
     return {
       async play() {
         const animation = fade.animate([{ opacity: 1 }, { opacity: 0 }], {
@@ -732,6 +788,7 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
    */
   function applyViewChange(change: () => void, animate = false, restageStoreys = false): Promise<void> {
     return queue.enqueue(async () => {
+      if (disposed) return; // queued before dispose: the scene is going, so leave it and the URL alone
       await storeyMotion.finish();
       const fade = animate && !snapshot && !prefersReducedMotion() ? beginViewFade() : null;
       const model = currentModel;
@@ -747,8 +804,7 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
             if (epoch !== loadEpoch) return;
             style.apply();
             await dresser.dress(model, model.modelId);
-            setStatus(`${model.modelId}.ifc${storeysNote}${diffMode.note()}`);
-            window.__elmsteadNote = diffMode.note();
+            publishStatus(model.modelId);
           }
         } finally {
           release();
@@ -759,11 +815,11 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
       } finally {
         fade?.remove();
       }
-      window.__elmsteadViewChanges = (window.__elmsteadViewChanges ?? 0) + 1;
+      if (!disposed) window.__elmsteadViewChanges = (window.__elmsteadViewChanges ?? 0) + 1;
     });
   }
 
-  const toggleDiff = () => applyViewChange(() => setFlag("diff", (viewState.diff = !viewState.diff)), true);
+  const toggleDiff = () => applyViewChange(() => writeParam("diff", flag((viewState.diff = !viewState.diff))), true);
 
   /**
    * Switch the style. Nothing is reloaded and the model, camera, storeys, revision, Diff and every
@@ -838,26 +894,20 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     sphere.radius = Math.max(sphere.radius * 1.8, 1.5); // some context round it
     await world.camera.controls.fitToSphere(sphere, false);
     await fragments.core.update(true);
-    announceDrawn("__elmsteadViewChanges");
+    announce("__elmsteadViewChanges");
   }
 
-  function setLabels(on: boolean) {
+  function toggleLabels() {
+    const on = !labels.labelsVisible();
     labels.setLabelsVisible(on);
     store.set({ labels: on });
     updateCompass();
   }
 
-  function toggleLabels() {
-    setLabels(!labels.labelsVisible());
-  }
-
-  function setFurnishingLabels(on: boolean) {
+  function toggleFurnishingLabels() {
+    const on = !labels.furnishingLabelsVisible();
     labels.setFurnishingLabelsVisible(on);
     store.set({ furnishingLabels: on });
-  }
-
-  function toggleFurnishingLabels() {
-    setFurnishingLabels(!labels.furnishingLabelsVisible());
   }
 
   /** Where the current style's grid lies, in scene metres: tests compare it with the ground level. */
@@ -874,44 +924,32 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
       : null;
   };
 
-  /** Show or hide every furnishing; the storey selection is reapplied so the items leave and rejoin it. */
-  function toggleFurniture() {
-    return applyViewChange(
-      () => {
-        viewState.furniture = !viewState.furniture;
-        store.set({ furniture: viewState.furniture });
-        setFlag("furnishings", viewState.furniture);
-      },
-      false,
-      true,
-    );
-  }
-
   /**
-   * Show or hide the IFC's ground, and keep the URL as it was asked for: `?ground=0` while it is
-   * off. The storey selection is reapplied so the ground item is shown or hidden with it.
+   * Flip a switch that decides which items are drawn, and write it to the URL as `param`. The storey
+   * selection is reapplied so the items leave and rejoin it.
    */
-  function toggleGround() {
+  function toggleRestaged(key: "furniture" | "ground", param: string, value: (on: boolean) => string | null) {
     return applyViewChange(
       () => {
-        viewState.ground = !viewState.ground;
-        store.set({ ground: viewState.ground });
-        if (viewState.ground) params.delete("ground");
-        else params.set("ground", "0");
-        history.replaceState(null, "", `?${params}`);
+        const on = (viewState[key] = !viewState[key]);
+        store.set(key === "furniture" ? { furniture: on } : { ground: on });
+        writeParam(param, value(on));
       },
       false,
       true,
     );
   }
 
-  function setConstraints(on: boolean) {
-    labels.setConstraintsVisible(on);
-    store.set({ constraints: on });
-  }
+  /** Show or hide every furnishing: `?furnishings=1` while on. */
+  const toggleFurniture = () => toggleRestaged("furniture", "furnishings", flag);
+
+  /** Show or hide the IFC's ground, keeping the URL as it was asked for: `?ground=0` while it is off. */
+  const toggleGround = () => toggleRestaged("ground", "ground", (on) => (on ? null : "0"));
 
   function toggleConstraints() {
-    setConstraints(!labels.constraintsVisible());
+    const on = !labels.constraintsVisible();
+    labels.setConstraintsVisible(on);
+    store.set({ constraints: on });
   }
 
   /** Name the compass snaps, the flat elevations and Top. */
@@ -922,7 +960,7 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
   /** Choose a floor, then tell tests it has been applied and drawn. */
   async function applyStoreyChoice(topId: string): Promise<void> {
     await chooseStorey(topId);
-    announceDrawn("__elmsteadStoreyChanges");
+    announce("__elmsteadStoreyChanges");
   }
 
   /** The notch above (+1) or below (-1) the current one, the Roof notch above the topmost storey. */
@@ -946,7 +984,7 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     frames,
     ports: {
       listModels,
-      load,
+      load: trackedLoad,
       disposeResident,
       exitWalk: () => walk.exit(),
       isWalking: () => walk.isWalking(),
@@ -955,14 +993,11 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
       clearGhost: () => dresser.clearGhost(currentModel),
       diffOn: () => viewState.diff,
       publish: (state) => store.set(state),
-      setModelParam: (name) => {
-        params.set("model", name);
-        history.replaceState(null, "", `?${params}`);
-      },
+      setModelParam: (name) => writeParam("model", name),
       setStatus,
       announce: (kind) => {
         const counter = kind === "revision" ? "__elmsteadRevisionChanges" : "__elmsteadReloads";
-        announceDrawn(counter);
+        announce(counter);
       },
       logError: (message) => console.error(message),
     },
@@ -971,15 +1006,11 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
   async function chooseView(view: CameraView): Promise<void> {
     await walk.exit(); // choosing a view leaves walk mode before the view changes
     await setView(view);
-    announceDrawn("__elmsteadViews");
-  }
-
-  async function setXray(on: boolean): Promise<void> {
-    await applyViewChange(() => setFlag("xray", (viewState.xray = on)), true);
+    announce("__elmsteadViews");
   }
 
   async function toggleXray(): Promise<void> {
-    await setXray(!viewState.xray);
+    await applyViewChange(() => writeParam("xray", flag((viewState.xray = !viewState.xray))), true);
   }
 
   async function setChangeCategory(status: DiffStatus, on: boolean): Promise<void> {
@@ -996,8 +1027,10 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
   async function start(): Promise<void> {
     try {
       await session.open(await listModels(), params.get("model"));
+      if (disposed) return; // torn down mid-start: the next viewer reports ready
       if (identify.requested()) identify.setIdentifying(true);
       await session.settleStartup();
+      if (disposed) return;
       // `?walk=1` and `?measure=1` apply once, at startup, after those reloads (a reload ends walk
       // mode); a model change leaves both modes alone. Walk wins when both are present.
       // Ready waits for walk mode: entering it hides the labels and hands over the camera, and a
@@ -1007,11 +1040,13 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
       // Two frames so the renderer has drawn the final camera position before a snapshot.
       requestAnimationFrame(() =>
         requestAnimationFrame(() => {
+          if (disposed) return;
           window.__elmsteadReady = true;
           store.set({ ready: true });
         }),
       );
     } catch (e) {
+      if (disposed) return; // a load torn down by dispose is not an error to show
       setStatus(String(e));
       window.__elmsteadError = String(e);
       store.set({ error: String(e) });
@@ -1020,11 +1055,28 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     }
   }
 
+  async function dispose(): Promise<void> {
+    if (disposed) return;
+    disposed = true;
+    loadEpoch++; // an in-flight load stops at its next epoch check
+    lifetime.abort();
+    for (const undo of disposers.splice(0)) undo();
+    clearTimeout(hoverRepickTimer);
+    walk.dispose();
+    compassListeners.clear();
+    // Let queued view changes and reloads, loads off the queue (each stops at its next epoch check)
+    // and a running floor sweep finish before the scene goes.
+    await queue.idle().catch(() => {});
+    await Promise.allSettled([...loads]);
+    await storeyMotion.finish().catch(() => {});
+    for (const name of [...resident.keys()]) await disposeResident(name);
+    components.dispose(); // the world, its renderer and canvas, and the Fragments worker
+  }
+
   if (snapshot) window.__elmsteadChooseView = chooseView;
   publishViewLabels();
   return {
     start,
-    show: session.show,
     reloadModel: session.reloadModel,
     chooseModel: session.chooseModel,
     applyRevisionChoice: session.applyRevisionChoice,
@@ -1033,27 +1085,20 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     stepRevision: session.stepRevision,
     chooseView,
     chooseStyle,
-    setLabels,
     toggleLabels,
-    setFurnishingLabels,
     toggleFurnishingLabels,
     toggleFurniture,
     toggleGround,
-    setConstraints,
     toggleConstraints,
-    setIds: identify.setIdentifying,
     toggleIds: () => identify.setIdentifying(!identify.isIdentifying()),
-    setMeasuring: measure.setMeasuring,
     toggleMeasure: () => measure.toggle(),
     clearMeasurements: measure.clear,
     toggleWalk: () => walk.toggle(),
-    enterWalk: walk.enter,
-    exitWalk: walk.exit,
     toggleDiff,
-    setXray,
     toggleXray,
     setChangeCategory,
     flyToChange,
     onCompass,
+    dispose,
   };
 }

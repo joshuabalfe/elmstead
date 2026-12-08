@@ -276,42 +276,58 @@ export function createMeasureTool(ctx: SceneContext): MeasureTool {
     void runPicks();
   }
 
-  ctx.canvas.addEventListener("pointerdown", (e) => {
-    if (!measuring || ctx.snapshot) return;
-    if (e.pointerType === "mouse" && e.button !== 0) return;
-    pointers.add(e.pointerId);
-    if (pointers.size > 1) {
-      pointerCandidate = null;
-      return;
-    }
-    pointerCandidate = { id: e.pointerId, x: e.clientX, y: e.clientY };
-  });
+  ctx.canvas.addEventListener(
+    "pointerdown",
+    (e) => {
+      if (!measuring || ctx.snapshot) return;
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      pointers.add(e.pointerId);
+      if (pointers.size > 1) {
+        pointerCandidate = null;
+        return;
+      }
+      pointerCandidate = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    },
+    { signal: ctx.signal },
+  );
 
-  ctx.canvas.addEventListener("pointerup", (e) => {
-    const candidate = pointerCandidate;
-    pointers.delete(e.pointerId);
-    if (!measuring || ctx.snapshot) return;
-    if (!candidate || candidate.id !== e.pointerId) return;
-    pointerCandidate = null;
-    if (!isMeasureGesture(candidate, { x: e.clientX, y: e.clientY })) return;
-    queuePick(e.clientX, e.clientY);
-  });
+  ctx.canvas.addEventListener(
+    "pointerup",
+    (e) => {
+      const candidate = pointerCandidate;
+      pointers.delete(e.pointerId);
+      if (!measuring || ctx.snapshot) return;
+      if (!candidate || candidate.id !== e.pointerId) return;
+      pointerCandidate = null;
+      if (!isMeasureGesture(candidate, { x: e.clientX, y: e.clientY })) return;
+      queuePick(e.clientX, e.clientY);
+    },
+    { signal: ctx.signal },
+  );
 
   const endPointer = (e: PointerEvent) => {
     pointers.delete(e.pointerId);
     if (pointerCandidate?.id === e.pointerId) pointerCandidate = null;
   };
-  ctx.canvas.addEventListener("pointercancel", endPointer);
-  window.addEventListener("blur", () => {
-    pointers.clear();
-    pointerCandidate = null;
-  });
+  ctx.canvas.addEventListener("pointercancel", endPointer, { signal: ctx.signal });
+  window.addEventListener(
+    "blur",
+    () => {
+      pointers.clear();
+      pointerCandidate = null;
+    },
+    { signal: ctx.signal },
+  );
 
-  window.addEventListener("keydown", (e) => {
-    if (e.code !== "Escape" || !measuring || ctx.snapshot) return;
-    if (pendingPoint) cancelPending();
-    else setMeasuring(false);
-  });
+  window.addEventListener(
+    "keydown",
+    (e) => {
+      if (e.code !== "Escape" || !measuring || ctx.snapshot) return;
+      if (pendingPoint) cancelPending();
+      else setMeasuring(false);
+    },
+    { signal: ctx.signal },
+  );
   updateUi();
 
   return {

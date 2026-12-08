@@ -49,7 +49,7 @@ async function labelRows(hook: string): Promise<LabelRow[]> {
 describe("label hooks", () => {
   it("name the viewer's state when they report no labels", async () => {
     await page.evaluate(() => {
-      (window as unknown as Record<string, () => unknown[]>).__elmsteadFurnishingLabels = () => [];
+      window.__elmsteadFurnishingLabels = () => [];
     });
     await expect(labelRows("__elmsteadFurnishingLabels")).rejects.toThrow(
       /__elmsteadFurnishingLabels returned no labels \(ready: .*, status: .*\)/,
@@ -135,10 +135,7 @@ describe("label billboards", () => {
   const room = () => labelRows("__elmsteadRoomLabelObjects");
   const furniture = () => labelRows("__elmsteadFurnishingLabels");
   /** Whether each storey's flat dimension lines are drawn. */
-  const dimensions = () =>
-    page.evaluate(() =>
-      (window as unknown as Record<string, () => { storey: string; drawn: boolean }[]>).__elmsteadDimensionOverlays!(),
-    );
+  const dimensions = () => page.evaluate(() => window.__elmsteadDimensionOverlays!());
   const open = (name: string, query: string) => viewOf(name, query);
 
   const furnishedCottage = async (name: string) => {
@@ -193,16 +190,9 @@ describe("label billboards", () => {
     await page.click("label:has(#walk)");
     await page.waitForFunction(() => document.querySelector<HTMLInputElement>("#walk")?.checked === false);
     // The switch clears first; the labels come back once the camera has been handed back, a moment later.
-    await page.waitForFunction(
-      () =>
-        (window as unknown as Record<string, () => { drawn: boolean }[]>).__elmsteadRoomLabelObjects!().every(
-          (r) => r.drawn,
-        ),
-      null,
-      {
-        timeout: 10_000,
-      },
-    );
+    await page.waitForFunction(() => window.__elmsteadRoomLabelObjects!().every((r) => r.drawn), null, {
+      timeout: 10_000,
+    });
     expect((await room()).every((r) => r.drawn)).toBe(true);
     expect((await furniture()).every((r) => r.drawn)).toBe(true);
   }, 120_000);
