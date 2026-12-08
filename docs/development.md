@@ -119,7 +119,22 @@ and the helpers the test files share are in `tests/support/`.
 The `browser-*` groups' files share Chromium, the viewer's server and the pixel helpers through
 `tests/support/viewer-page.ts` (call `useViewer()` at the top of the file). Their tests run one
 after another on one page, so a file is the unit CI can run in parallel: keep a new viewer file
-to about two minutes on CI, and split it when it grows past that.
+to about two minutes on CI, and split it when it grows past that. A group of several files runs
+them one after another too, and software WebGL makes them fight over the cores, so give each heavy
+file its own group (the viewer style tests are one file and one group, `browser-styles`). To keep a viewer file cheap:
+
+- Park the shared page (`park()`) before opening another page or analysing pixels. An effect style
+  redraws every frame, and a page left on one slowed a second page's load from 1.3 s to 19 s.
+- Draw small. A test that only compares two pictures from one renderer takes `SMALL_VIEWPORT`
+  (400 × 300) with `withViewport` on the shared page; a page of its own that needs a pixel ratio
+  takes a small size of its own (`viewer-styles.test.ts` draws at 320 × 240). An effect style's cost
+  follows the pixels.
+- Reuse one page. A page load, and an effect style's first frames on a new page, cost more than the
+  assertions after them: `viewer-styles.test.ts` runs its tests as steps on one page (the Diff of a
+  revision, at a pixel ratio of its own), each choosing the style and view it needs at its start and
+  restoring what it changed, so one failure does not fail the steps after it, and reads
+  `__elmsteadRenderInfo`, `__elmsteadGridY` and `__elmsteadGround` where a hook proves what a picture would.
+- Wait on the viewer's own counters, never a sleep or a fixed timeout.
 
 Software WebGL draws every pixel on the CPU, so the viewer pages in these tests turn antialiasing off
 (`withoutAntialiasing` in `tests/support/cheap-rendering.ts`) and the shared page is 800 × 600.

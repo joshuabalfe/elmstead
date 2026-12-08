@@ -83,6 +83,25 @@ declare global {
       maxY: number;
       polygons: number;
     } | null>;
+    /** The height in scene metres of the grid the current style draws (the IFC style's, the blueprint's), or null when it draws none; tests read it. */
+    __elmsteadGridY?: () => number | null;
+    /** The style and how its picture is drawn (through an effect's composer or straight), for tests. */
+    __elmsteadRenderInfo?: () => {
+      /** A `StyleId` (src/frontend/lib/view-style.ts). */
+      style: string;
+      /** Whether frames go through the effect's composer now: false for plan and ifc, and for an effect style on a GPU with no float render targets, where the frame is drawn straight. */
+      postProcessing: boolean;
+      /** The composer's size in device pixels; null while it has not been made or has been disposed. */
+      composer: { width: number; height: number } | null;
+      /** The composer's two targets: the one the scene is drawn into (MSAA, with depth) and the one that only gets full-screen passes (neither). */
+      targets: { scene: { samples: number; depth: boolean }; passes: { samples: number; depth: boolean } } | null;
+      composersCreated: number;
+      composersDisposed: number;
+      /** The GPU textures three.js holds now. */
+      textures: number;
+      /** The camera's pose, to check that a style switch leaves the view alone. */
+      camera: { position: number[]; target: number[]; zoom: number; orthographic: boolean };
+    };
     /** Whether each storey's flat dimension lines are drawn now, for tests. */
     __elmsteadDimensionOverlays?: () => { storey: string; drawn: boolean }[];
   }

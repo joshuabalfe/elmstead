@@ -92,6 +92,7 @@ jobs:
           - group: browser-roof-diff
           - group: browser-storey-keys
           - group: browser-presentation
+          - group: browser-styles
           - group: browser-labels
           - group: browser-revisions
           - group: browser-hot-reload
