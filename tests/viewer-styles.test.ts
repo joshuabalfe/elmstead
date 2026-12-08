@@ -161,6 +161,21 @@ const spread = (r: Raster, x0: number, x1: number, y0: number, y1: number) => {
   return hi - lo;
 };
 
+/**
+ * How many pixels of a box, given as fractions of the picture, are at least `over` levels brighter than
+ * the box's median: a drafting line's pixels on the paper, and none on plain paper, whose vignette and
+ * mottling change by less than that from their middle.
+ */
+const brightLines = (r: Raster, x0: number, x1: number, y0: number, y1: number, over = 12) => {
+  const [xa, xb] = [Math.floor(x0 * r.width), Math.floor(x1 * r.width)];
+  const [ya, yb] = [Math.floor(y0 * r.height), Math.floor(y1 * r.height)];
+  const lums = block(r, xa, ya, xb - xa, yb - ya)
+    .map(luma)
+    .sort((a, b) => a - b);
+  const median = lums[Math.floor(lums.length / 2)]!;
+  return lums.filter((v) => v > median + over).length;
+};
+
 /** The canvas's size in device pixels. */
 const canvasSize = (target: Page) =>
   target.evaluate(() => {
@@ -381,7 +396,7 @@ describe("one page, through the styles", () => {
     // The drafting grid, over a paper-only corner. The paper there is smooth: its vignette and mottling
     // change by a fraction of a level from one pixel to the next (so the block's luma range, 13 with no
     // grid at all, cannot tell a grid from the vignette, and only steps can), and a grid line's edges are
-    // steps of 3 levels or more: 252 of them in this block, and 20 with the grid switched off.
+    // steps of 3 levels or more: 612 of them in this block, and 20 with the grid switched off.
     const [bx, by] = [Math.floor(r.width * 0.75), Math.floor(r.height * 0.8)];
     expect(lumaSteps(r, bx, by, 60, 40, 3), "grid lines in the paper's corner").toBeGreaterThan(100);
   }, 120_000);
@@ -581,6 +596,27 @@ describe("a snapshot, and the grids on the ground", () => {
       expect(watched.lowest, "and the effect stayed at the display's ratio").toBe(1);
     }),
     300_000,
+  );
+
+  it(
+    "draws the blueprint's grid on the ground only: to the horizon at eye level, and never from below",
+    small(async () => {
+      // Just above the ground, looking along it: lines on the ground, converging to the horizon, and
+      // none above it, where the old upright grid used to fill the picture.
+      const eye = await open("labels=0&snapshot=1&style=blueprint&camera=4,1.6,7,4,0.6,-3");
+      expect(brightLines(eye, 0.0, 0.1, 0.75, 0.95), "grid lines on the ground").toBeGreaterThan(100);
+      // Just below the horizon the rays are almost level: the old angle gate switched the grid off here,
+      // so this band is what would catch it coming back.
+      expect(
+        brightLines(eye, 0.0, 0.1, 0.4, 0.48),
+        "lines running to the horizon, where the old angle gate faded them",
+      ).toBeGreaterThan(50);
+      expect(brightLines(eye, 0.0, 0.1, 0.1, 0.25), "no grid above the horizon").toBe(0);
+      // From below the ground the plane is not seen, so the paper behind and around the building is plain.
+      const below = await open("labels=0&snapshot=1&style=blueprint&camera=4,-2,8,4,1,-3");
+      expect(brightLines(below, 0.0, 0.1, 0.75, 0.95), "no grid from below the ground").toBe(0);
+    }),
+    120_000,
   );
 });
 
