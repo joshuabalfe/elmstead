@@ -142,9 +142,8 @@ mm, 0 when omitted), the level the IFC writer and the viewer already put the gro
 - **One source.** `groundPlaneY(model)` in `lib/ground-plane.ts` is `groundLevel / 1000` (the scene is the
   IFC's coordinates in metres, Y up, no offset) and 0 for a viewer with no model JSON. `Style.setModel`
   (called by `load()` with the model JSON on every model or revision load) moves the `ifc` grid there and
-  keeps it as `groundY()`; the renderer gives it to an effect as `EffectContext.groundY`, which the
-  blueprint's `FrameTracker` uses as its grid height. It no longer traverses the scene for the lowest
-  mesh; only the middle of the shown meshes (for the wall grid) is still found each frame.
+  keeps it as `groundY()`; the renderer gives it to an effect as `EffectContext.groundY`, which is the
+  blueprint's grid height too. Neither style traverses the scene to find a height.
 - **Coplanar surfaces.** The grid is at exactly the ground's top face, which in most models is also the
   ground floor's slab top. A lift of a few millimetres would put the grid over the floors inside the
   building, so the grid is not lifted and a polygon offset ranks the three coplanar surfaces
@@ -156,7 +155,42 @@ mm, 0 when omitted), the level the IFC writer and the viewer already put the gro
   Checked with a negative control for each: a grid with the floors' rank draws over the floor; a ground
   with the grid's rank hides the grid; a double-sided grid shows from below.
 - **Blueprint** draws its grid on the paper, only where no building was drawn, so it needs none of that
-  and lies exactly on the ground level. The wall grid's horizontal lines count up from it.
+  and lies exactly on the ground level, on that plane only (see _The blueprint grid is the ground
+  plane's_).
+
+### The blueprint grid is the ground plane's
+
+The `ifc` grid is OBC's `SimpleGrid`: a plane mesh following the camera, drawn by a shader that
+computes its lines with `fwidth` and fades them by distance, so it always reads as lines on the ground.
+The blueprint instead ray-casts the ground plane per pixel in its composite shader and draws the
+drafting grid there. That is the right place for it — the paper exists only where no geometry was
+drawn, so a mesh would need a G-buffer class, a copy of the paper shading inside it and exclusions in
+the edge detector to draw the same picture — but three parts of the first version misbehaved at low
+angles and close zooms, and a fourth was invented to compensate for them:
+
+- **No angle gate.** The grid is drawn whenever the ray points down (`dir.y < 0`) and meets the plane
+  ahead (`t > 0`). The first version faded it out below a minimum grazing angle, which switched the
+  floor grid off exactly when the camera was standing on the floor. This condition is exactly "seen
+  from above", so a camera below the plane draws no grid either.
+- **Each line family fades by its own screen spacing.** For each axis, the shader finds the pixels to
+  the nearest line and the pixels per cell, and fades that axis's coverage as the cells approach the
+  pixel size (`smoothstep(4·pixelRatio, 12·pixelRatio, pixels per cell)`); the larger of the two axes
+  wins. The first version culled a whole level by the worst axis, so an oblique view lost the level
+  even where one family was still well spaced and the grid stopped short of the horizon. _Alternative:_
+  OBC's `1 - min(line, 1)` with no cull — rejected because it leaves a bright band where the cells
+  become sub-pixel, visible at the horizon in the `ifc` style's grazing pictures.
+- **No focus fade.** The grid is drawn wherever the ground is visible. The first version faded it over
+  a radius set by where the camera looked, which cut it off partway across the picture when zoomed in.
+- **No upright grid.** The first version cross-faded a second grid onto a vertical plane through the
+  building, facing the camera's heading, so a flat elevation had graph paper behind it. The plane was
+  screen-parallel and unrelated to the floor: at grazing angles and from below it filled the frame and
+  made the building float in front of a backdrop. The user chose to drop it; a flat elevation now
+  shows plain paper. With it went `uWallP`, `uWallN`, `uWallR`, the camera heading that set them, and
+  the scene traversal in `FrameTracker` that found the building's centre. The effect keeps a two-field
+  state (`gridY`, `xray`) fed straight from `EffectContext`.
+
+The four metre levels (0.2, 1, 5, 25 m) and their widths (1, 1, 1.5, 1.5 CSS px) stay: the per-level
+fade is now what selects them at a given zoom.
 - **What changes in a picture.** The `ifc` snapshots: the grid's lines are elsewhere (and now visible on
   the ground, which used to cover a grid that lay below it). `plan` has no grid and `sketch` draws none, so
   moving the grid does not change either. The plan pictures were hashed against a `git archive` of
@@ -322,6 +356,11 @@ a picture drawn twice is the same picture. No test renders a style twice and com
 - **Sprites distorted or hidden by an effect.** → the two-stage render; a viewer test compares the
   strongly drawn label pixels in `ifc` and under blueprint, for room and furnishing labels on a
   furnished copy of the cottage that the test publishes; constraint labels, spans, measurements and the hover label are judged by looking.
+- **The drafting grid reaching the horizon.** Drawn to the horizon at eye level, the grid could leave
+  a bright band or moiré where its cells become sub-pixel. → each axis's lines fade as their cells
+  approach the pixel size (_The blueprint grid is the ground plane's_); validate at pixel ratios 1
+  and 2, at eye level and at a grazing angle, on the cottage and on elmstead. If a band remains, add a
+  distance fade keyed to the camera's distance from the ground point.
 - **Resize and pixel ratio.** A composer's targets are sized once. → the renderer subclass resizes
   the composer with the canvas and takes the pixel ratio from the renderer; a viewer test resizes the
   window with an effect on and checks the composer and the frame follow it.
@@ -363,14 +402,14 @@ These shipped on purpose or were judged not worth the risk, and are documented f
 - **Constraint labels and spans are never hidden by a wall under an effect** (see Sprites are drawn
   after the effect): the second stage clears depth so overlays stay in front.
 - **Blueprint's overlays are not recoloured**, its hidden lines cover the nearest hidden object only
-  (nothing behind another hidden object, and no walls or slabs inside a wall), its wall grid slides a
-  little against the building as the camera orbits, its G-buffer is double-sided so a back face the
+  (nothing behind another hidden object, and no walls or slabs inside a wall), its G-buffer is
+  double-sided so a back face the
   colour pass culls can add a line, and very thin, dense detail can merge into a white mass because
   line width is fixed in CSS pixels. The line pass is about 68 texel fetches per pixel at a pixel ratio
   of 1, doubled under Transparency, and slow in software GL. Its grid's height was once found each frame
   from the visible meshes, so hiding a basement raised it; it is now the ground level, which hiding a
-  storey does not change (_The grids lie at the ground level_). Only the middle of the shown meshes,
-  where the wall grid stands, is still found each frame.
+  storey does not change (_The grids lie at the ground level_), and no part of the scene is traversed
+  each frame.
 - **Sketch** can lose silhouette ink on features under about 4 CSS px wide with little depth relief,
   has a regular sawtooth on near-vertical creases, can leave faint dashes along a near-coplanar roof
   seam at pixel ratio 2, and its ground wash turns blotchy under Transparency. Its ink near a Diff

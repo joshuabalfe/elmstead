@@ -32,6 +32,10 @@ A third look, **tilt-shift** (a blurred miniature), was built and then parked on
   shown (`blueprint`, per frame). For a model with a basement that is the street, not far below it.
   The `ifc` grid is one-sided (seen from above), and ranked in the depth buffer between the floors and
   the ground so it reads as lines on the ground and is not drawn over floors.
+- The blueprint's drafting grid is the ground plane's, at every camera height and zoom: it is seen
+  from above only, its lines converge to the horizon, and each level fades as its cells approach the
+  size of a pixel. It is not cross-faded onto an upright plane behind an elevation, so a flat
+  elevation shows plain paper.
 - Because snapshots are `ifc` and draw that grid, the 3D snapshot PNGs taken by `npm run render` are
   **not** byte-for-byte what they were before this change: the grid plane moved, so the grid's lines
   are drawn in other places in every `ifc` 3D PNG (five views, and Diff views). What does not change:
