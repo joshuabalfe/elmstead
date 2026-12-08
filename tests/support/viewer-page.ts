@@ -26,6 +26,8 @@ declare global {
     __elmsteadViews?: number;
     __elmsteadViewChanges?: number;
     __elmsteadChooseView?: (view: string) => Promise<void>;
+    /** The height in scene metres of the grid the current style draws, or null when it draws none (src/frontend/scene/engine.ts). */
+    __elmsteadGridY?: () => number | null;
     /** How the picture is drawn: the style, the effect's composer and the camera (src/frontend/scene/engine.ts). */
     __elmsteadRenderInfo?: () => {
       style: string;

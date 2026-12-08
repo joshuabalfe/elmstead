@@ -14,8 +14,10 @@ import { STYLES } from "../../shared/ifc/styles.js";
 import { C } from "../../shared/render/style.js";
 import { GROUND_MARGIN, buildingPlanExtent } from "../../shared/geometry/ground.js";
 import type { BuildingModel } from "../../shared/schema/schema.js";
+import { groundPlaneY } from "../lib/ground-plane.js";
 import { isPostProcessed, type StyleId } from "../lib/view-style.js";
 import { createEffect } from "./effects/index.js";
+import { FRAGMENTS_BIAS, setDepthBias, TERRAIN_BIAS } from "./grid-depth.js";
 import type { MaterialKind, StyleEffect } from "./effects/types.js";
 import { stairBandRiser } from "./stair-bands.js";
 import { styleOfColour } from "./style-of.js";
@@ -53,8 +55,19 @@ export interface Style {
    * reloaded and no state outside the presentation changes. A no-op for the style already in use.
    */
   setStyle(id: StyleId): void;
-  /** Set the one riser all stairs band on, from the model JSON. */
+  /**
+   * Set what the style takes from the model JSON: the one riser all stairs band on, the ground's soft
+   * edge, and the ground level the grid lies at.
+   */
   setModel(model: BuildingModel | null): void;
+  /** The height of the ground's top face in scene metres: where every style's grid lies. */
+  groundY(): number;
+  /**
+   * The height (scene metres) of the grid the current style draws, or null when it draws none (`plan`
+   * and `sketch`). The IFC style's grid mesh and the blueprint's drafting grid are both at `groundY()`;
+   * this reads each one's own height, which tests compare with the ground level.
+   */
+  gridY(): number | null;
   /** Re-apply the presentation to every material, the background, the grid and the plan layers. */
   apply(): void;
   /** The presentation of one material in the current style, by the IFC colour it carries. */
@@ -75,6 +88,8 @@ interface ShaderPatch {
 
 export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: StyleId): Style {
   let current: StyleId = initial;
+  /** The ground's top face in scene metres, from the model JSON; the grid lies here in every style that has one. */
+  let groundY = 0;
   /** The effect of the current style, which the renderer owns and disposes; null for `plan` and `ifc`. */
   let effect: StyleEffect | null = null;
 
@@ -175,7 +190,10 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
   const terrainPatch: ShaderPatch = {
     key: "elmstead-terrain-fade",
     // a fading material is drawn as transparent; it is the lowest thing, so nothing sorts behind it
-    prepare: (m) => (m.transparent = true),
+    prepare: (m) => {
+      m.transparent = true;
+      setDepthBias(m, FRAGMENTS_BIAS); // Fragments' own, as it comes
+    },
     compile: (shader) => {
       shader.uniforms.uGroundBox = groundBox;
       shader.uniforms.uGroundFade = groundFade;
@@ -202,10 +220,24 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
     },
   };
 
+  /**
+   * The same soft edge in the IFC style, where the ground is also the furthest surface in the depth buffer,
+   * so the grid that lies on the same level is drawn over it (see scene/grid-depth.ts). No other style has a
+   * grid in the scene, so the ground keeps Fragments' own bias there and their pictures are as they were.
+   */
+  const terrainBehindGridPatch: ShaderPatch = {
+    ...terrainPatch,
+    key: "elmstead-terrain-fade-behind-grid",
+    prepare: (m) => {
+      m.transparent = true;
+      setDepthBias(m, TERRAIN_BIAS);
+    },
+  };
+
   /** The viewer's own patch for a material of this IFC colour in the current style, if any: plan-style tops, stair bands, the ground's soft edge. */
   function patchFor(name: MaterialKind | undefined): ShaderPatch | null {
     if (name === "stair") return stairBandsPatch;
-    if (name === "terrain") return terrainPatch;
+    if (name === "terrain") return current === "ifc" ? terrainBehindGridPatch : terrainPatch;
     if (current === "plan" && (name === "wall" || name === "sill" || name === "slab" || name === "ground"))
       return PLAN_TOPS[name];
     return null;
@@ -300,12 +332,26 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
 
   function setModel(model: BuildingModel | null) {
     stairRiser = stairBandRiser(model);
+    groundY = groundPlaneY(model);
+    grid.position.y = groundY;
     const e = model ? buildingPlanExtent(model) : null;
     if (e) groundBox.value.set(e.minX / 1000, e.maxX / 1000, -e.maxY / 1000, -e.minY / 1000);
     else groundBox.value.set(-1e6, 1e6, -1e6, 1e6);
   }
 
+  const gridY = () => (grid.visible ? grid.position.y : (effect?.gridY?.() ?? null));
+
   useEffectOf(current);
 
-  return { current: () => current, setStyle, setModel, apply, patchMaterial, addStairEdges, applyStairPresentation };
+  return {
+    current: () => current,
+    setStyle,
+    setModel,
+    groundY: () => groundY,
+    gridY,
+    apply,
+    patchMaterial,
+    addStairEdges,
+    applyStairPresentation,
+  };
 }

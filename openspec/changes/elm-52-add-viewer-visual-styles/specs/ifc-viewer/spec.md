@@ -6,8 +6,10 @@
 
 The viewer SHALL have four styles, identified by `plan`, `ifc`, `blueprint` and `sketch`. `plan` SHALL be the default in the interactive viewer and `ifc` the default in
 snapshots (`?snapshot=1`). `?style=<id>` SHALL choose the style at startup in either mode, and a
-`style` value that is none of the four SHALL be ignored, giving the default. The `plan` and `ifc`
-styles SHALL look as they do without this requirement.
+`style` value that is none of the four SHALL be ignored, giving the default. The `plan` style SHALL
+look as it does without this requirement, and so SHALL the `ifc` style except for where its grid lies
+(see _Grids lie at the ground level_): every pixel of an `ifc` picture that its grid does not touch
+SHALL be as it was.
 
 #### Scenario: Interactive default
 
@@ -34,10 +36,15 @@ styles SHALL look as they do without this requirement.
 - **WHEN** the viewer is opened with `?style=tiltshift`
 - **THEN** the viewer is in the default style for its mode, as for any other unknown value
 
-#### Scenario: Rendered snapshots are unchanged
+#### Scenario: Rendered snapshots differ only at the grid
 
 - **WHEN** `render` takes the 3D snapshots of a model
-- **THEN** they are taken in `ifc` style, and are identical to those taken before the other styles existed
+- **THEN** they are taken in `ifc` style, and differ from those taken before the other styles existed only where the grid is drawn, because the grid plane now lies at the ground level; the building, the ground and every other pixel are as they were
+
+#### Scenario: Plan and sketch pictures are unchanged
+
+- **WHEN** a model is shown in `plan` or `sketch` style
+- **THEN** the picture is identical to the one the viewer drew before the grid moved
 
 ### Requirement: Style selector
 
@@ -112,7 +119,8 @@ apply to every such material.
 
 The `blueprint` style SHALL draw the model as a blueprint print. The paper SHALL be blue, lighter
 at the centre of the picture than at its edges, with a drafting grid in metres drawn on the ground
-plane, and on an upright plane behind the building in an elevation, and with no pale halo around
+plane at the model's ground level (see _Grids lie at the ground level_), and on an upright plane
+behind the building in an elevation, and with no pale halo around
 the building. The building's surfaces SHALL be flat and unlit, each element class (walls, slabs,
 roofs, openings and so on) in its own tone of blue lighter than the paper, with silhouettes and
 creases in near-white line-work. Silhouettes SHALL be about 2.5 CSS pixels wide and creases about
@@ -129,7 +137,7 @@ run along the edge they draw, whatever its direction on the screen.
 #### Scenario: Elevation
 
 - **WHEN** the model is shown in `blueprint` style from the front, as an elevation
-- **THEN** a drafting grid is drawn behind the building
+- **THEN** a drafting grid is drawn behind the building, its horizontal lines counted up from the ground level
 
 #### Scenario: Line width follows the pixel ratio
 
@@ -184,6 +192,50 @@ SHALL be enabled again, with the value it had, when another style is chosen.
 
 - **WHEN** the user then chooses `ifc`
 - **THEN** the **Ground** switch is enabled, and on again unless it was turned off
+
+### Requirement: Grids lie at the ground level
+
+The grid of the `ifc` style (the viewer's grey grid) and the blueprint's drafting grid SHALL lie at the
+model's ground level: `building.groundLevel` (mm on the datum of storey `elevation`), or the datum, 0,
+when the model omits it, which is the level of the top face of the IFC's ground. They SHALL NOT lie at
+the lowest point of the model or of what is shown, and SHALL NOT move when storeys are shown or hidden,
+when the Ground switch changes, when Transparency or Diff changes, or when the style is switched; both
+SHALL use the same height. Choosing another model or revision SHALL move them to its ground level. The
+`plan` and `sketch` styles draw no grid. The `ifc` grid SHALL read as lines on the ground: with the
+ground drawn it SHALL be seen over the ground, and with the ground off it SHALL be seen where the ground
+would be. It SHALL NOT flicker or fight with the ground or with a floor slab at the same level, SHALL NOT
+be drawn over a floor inside the building, and SHALL be seen from above only, so that from below the
+ground it is not drawn over the walls and floors above it.
+
+#### Scenario: A model with no ground level
+
+- **WHEN** the example cottage, which omits `groundLevel`, is shown in `ifc` or `blueprint` style
+- **THEN** the grid lies at height 0, the top face of the ground and of the ground floor's slab, and no grid line is drawn over the floor inside
+
+#### Scenario: A model with a ground level and a basement
+
+- **WHEN** a model with `groundLevel` -600 and a basement storey at -2550 is shown in `ifc` style
+- **THEN** the grid lies at -0.6 m, on the ground at street level, not under the basement
+
+#### Scenario: Hidden storeys
+
+- **WHEN** only the basement is shown, or only the attic, or the storey selection changes
+- **THEN** the grid stays at the ground level, and does not move
+
+#### Scenario: Blueprint
+
+- **WHEN** a model is shown in `blueprint` style, with every storey shown or with the lowest storey hidden
+- **THEN** the drafting grid lies at the same height as the `ifc` grid, the model's ground level, and an elevation's wall grid counts its horizontal lines up from it
+
+#### Scenario: Ground on and off
+
+- **WHEN** the `ifc` style is shown with the ground on and then with `?ground=0`
+- **THEN** the grid is seen as lines over the ground in the first and over the same place in the second, and is at the same height in both
+
+#### Scenario: Floors and below the ground
+
+- **WHEN** the `ifc` style is shown from above with the ground floor's slab at the ground level, and then from below the ground
+- **THEN** a floor shows no grid line over it, and from below no grid is drawn over the building
 
 ### Requirement: Sketch style
 
@@ -301,6 +353,50 @@ with blueprint_). The tests that compare pictures SHALL open the viewer with `?g
 
 - **WHEN** the plan-versus-3D comparison renders the viewer's top view
 - **THEN** it does so with `?ground=0`, and the comparison is unchanged
+
+### Requirement: Switching revisions keeps the view
+
+Choosing another revision of the same model SHALL load it without moving the camera or changing the
+projection. This SHALL hold even when the URL has `?camera=` or `?view=`, which apply only when a
+model is first opened. The shown storeys and the Ids toggle SHALL carry over. The grid
+SHALL lie at the new revision's ground level (see _Grids lie at the ground level_), and the
+view buttons' framing SHALL follow its extent. Choosing a revision SHALL leave walk
+mode, as choosing a model does. Choosing another model SHALL frame the camera as before.
+
+#### Scenario: Camera stays put after orbiting
+
+- **WHEN** the viewer was opened with `?view=sw`, the user then chose the top view, and then switches from "Existing" to a revision
+- **THEN** the camera position, target and projection are exactly the top view's, not the south-west view's
+
+#### Scenario: Camera parameter not re-applied
+
+- **WHEN** the viewer was opened with `?camera=`, the user then orbited, and then switches revision
+- **THEN** the camera stays where the user orbited to
+
+#### Scenario: Storeys carry over
+
+- **WHEN** only the ground storey is shown and the user switches revision
+- **THEN** only the revision's ground storey is drawn and `?storeys=` is unchanged
+
+#### Scenario: Larger revision
+
+- **WHEN** a revision extends the footprint and the user then chooses a view button
+- **THEN** the view frames the revision's whole extent
+
+#### Scenario: Walk mode
+
+- **WHEN** walk mode is active and the user chooses another revision in the revision tree
+- **THEN** walk mode ends and the revision is drawn
+
+#### Scenario: Another model
+
+- **WHEN** the user chooses a different model in the model picker
+- **THEN** the camera is framed on the new model as before
+
+#### Scenario: Another ground level
+
+- **WHEN** the user switches to a revision whose `groundLevel` differs from the model's
+- **THEN** the grid lies at the revision's ground level, and the camera is as it was
 
 ### Requirement: Plan style
 

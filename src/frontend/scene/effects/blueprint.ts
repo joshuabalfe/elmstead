@@ -104,7 +104,10 @@ function fillPatch(fill: Fill | null, pixelRatio: { value: number }) {
   };
 }
 
-/** The ground plane's height and where the grid fades, worked out from the scene and camera each frame. */
+/**
+ * What the pass reads each frame: the grid's height (the ground level the viewer gives, never a measure of
+ * the meshes shown), where the grid fades, the middle of the building for the wall grid, and Transparency.
+ */
 class FrameTracker {
   readonly state: FrameState = {
     gridY: 0,
@@ -114,7 +117,6 @@ class FrameTracker {
     xray: false,
   };
   private readonly extent = new THREE.Box3();
-  private minY = Infinity;
   private readonly box = new THREE.Box3();
   private readonly origin = new THREE.Vector3();
   private readonly dir = new THREE.Vector3();
@@ -130,21 +132,19 @@ class FrameTracker {
     const g = mesh.geometry;
     if (!g.boundingBox) g.computeBoundingBox();
     this.box.copy(g.boundingBox!).applyMatrix4(mesh.matrixWorld);
-    if (this.box.min.y < this.minY) this.minY = this.box.min.y;
     this.extent.union(this.box);
   };
 
   update(ctx: EffectContext): FrameState {
     const cam = ctx.camera;
     cam.updateMatrixWorld();
-    this.minY = Infinity;
     this.extent.makeEmpty();
     ctx.scene.traverseVisible(this.visit);
     const s = this.state;
     s.xray = ctx.xray;
     if (this.extent.isEmpty()) s.centre.set(0, 0, 0);
     else this.extent.getCenter(s.centre);
-    s.gridY = Number.isFinite(this.minY) ? this.minY - 0.01 : 0;
+    s.gridY = ctx.groundY; // exactly on the ground: the grid is paper, drawn only where no building is, so nothing can hide it
     cam.getWorldPosition(this.origin);
     cam.getWorldDirection(this.dir);
     const t = this.dir.y < -1e-3 ? (s.gridY - this.origin.y) / this.dir.y : -1;
@@ -196,8 +196,10 @@ export function createBlueprintEffect(): StyleEffect {
     },
     update(ctx) {
       pixelRatio.value = ctx.pixelRatio;
-      pass?.update(frame.update(ctx));
+      const state = frame.update(ctx);
+      pass?.update(state);
     },
+    gridY: () => frame.state.gridY,
     dispose() {
       for (const m of hidden) m.visible = true;
       hidden.clear();

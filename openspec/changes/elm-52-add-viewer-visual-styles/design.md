@@ -130,6 +130,38 @@ in `effects/types.ts`, one value for both). Sketch treats a `transparent` materi
 a lighter ghost. Blueprint reads Transparency from the viewer's switch (see `xray` above) and draws
 the edges of what stands behind the shell as dashes.
 
+### The grids lie at the ground level
+
+The `ifc` style's grid sat 1 cm under the lowest point of the model's bounding box, and the blueprint's
+1 cm under the lowest visible mesh (found each frame, so it moved when a storey was hidden). For a
+model with a basement that is far under the street, and with the Ground slab on it was hidden under the
+ground. The user asked for it at floor level, which is the model's **ground level** (`building.groundLevel`
+mm, 0 when omitted), the level the IFC writer and the viewer already put the ground slab's top face at.
+
+- **One source.** `groundPlaneY(model)` in `lib/ground-plane.ts` is `groundLevel / 1000` (the scene is the
+  IFC's coordinates in metres, Y up, no offset) and 0 for a viewer with no model JSON. `Style.setModel`
+  (called by `load()` with the model JSON on every model or revision load) moves the `ifc` grid there and
+  keeps it as `groundY()`; the renderer gives it to an effect as `EffectContext.groundY`, which the
+  blueprint's `FrameTracker` uses as its grid height. It no longer traverses the scene for the lowest
+  mesh; only the middle of the shown meshes (for the wall grid) is still found each frame.
+- **Coplanar surfaces.** The grid is at exactly the ground's top face, which in most models is also the
+  ground floor's slab top. A lift of a few millimetres would put the grid over the floors inside the
+  building, so the grid is not lifted and a polygon offset ranks the three coplanar surfaces
+  (`scene/grid-depth.ts`): elements 1 (Fragments' own), the grid 2, the ground 3 (furthest). The grid is
+  drawn after the ground (`renderOrder` 1, because the ground is solid beside the building), writes no
+  depth and is one-sided (`BackSide`: the plane is OBC's XY plane flipped to XZ), so from below the
+  ground it is not drawn through the walls and floors above. The ground's deeper bias is applied only in
+  the `ifc` style, the only one whose scene has the grid, so the other styles' pictures are as they were.
+  Checked with a negative control for each: a grid with the floors' rank draws over the floor; a ground
+  with the grid's rank hides the grid; a double-sided grid shows from below.
+- **Blueprint** draws its grid on the paper, only where no building was drawn, so it needs none of that
+  and lies exactly on the ground level. The wall grid's horizontal lines count up from it.
+- **What changes in a picture.** The `ifc` snapshots: the grid's lines are elsewhere (and now visible on
+  the ground, which used to cover a grid that lay below it). `plan` and `sketch` (no grid) are byte-identical to `main`.
+  The IFC and every file `build` writes are unchanged.
+- **Not done.** A grid at the ground level of a revision's _base_ model for Diff ghosts (a ghost is drawn
+  where it was; the grid follows the model shown). A bottom view (the grid is one-sided).
+
 ### Blueprint hides the terrain, and the Ground switch follows
 
 The viewer's ground fades to transparent at its edge, which on blue paper is a pale halo, and it
@@ -275,8 +307,10 @@ a test can render twice and compare bytes.
 - **Snapshot determinism.** `preserveDrawingBuffer` and antialiasing interact with a composer
   (multisampling is off in the composer unless asked for). → effects are pure of time; a post style
   keeps the snapshots' own `antialias` option and multisamples only the scene's target; `plan` and
-  `ifc` never enter the composer, so their PNGs are unchanged (checked with `cmp` on the example
-  cottage's five 3D PNGs against `main`).
+  `ifc` never enter the composer, so the composer does not change their pictures (checked with `cmp`
+  on the example cottage's five 3D PNGs against `main` when the styles landed). The grid plane's move to
+  the ground level (_The grids lie at the ground level_) later changed the `ifc` pictures, and only
+  where the grid is drawn; `plan` and `sketch` stay identical to `main`.
 - **Software WebGL cost.** Headless Chromium renders with SwiftShader, and a composer adds full-screen
   passes (the sketch and blueprint ones sample the depth/normal buffers). → effects use few passes,
   prefer one multi-tap pass to several, and the effect tests render small viewports; the
@@ -310,8 +344,10 @@ These shipped on purpose or were judged not worth the risk, and are documented f
   little against the building as the camera orbits, its G-buffer is double-sided so a back face the
   colour pass culls can add a line, and very thin, dense detail can merge into a white mass because
   line width is fixed in CSS pixels. The line pass is about 68 texel fetches per pixel at a pixel ratio
-  of 1, doubled under Transparency, and slow in software GL. The grid's height is found each frame
-  from the visible meshes, so hiding a basement raises it.
+  of 1, doubled under Transparency, and slow in software GL. Its grid's height was once found each frame
+  from the visible meshes, so hiding a basement raised it; it is now the ground level, which hiding a
+  storey does not change (_The grids lie at the ground level_). Only the middle of the shown meshes,
+  where the wall grid stands, is still found each frame.
 - **Sketch** can lose silhouette ink on features under about 4 CSS px wide with little depth relief,
   has a regular sawtooth on near-vertical creases, can leave faint dashes along a near-coplanar roof
   seam at pixel ratio 2, and its ground wash turns blotchy under Transparency. Its ink near a Diff

@@ -120,7 +120,8 @@ accessors so a module never holds a stale load-time value:
 - `labels.ts` — room and dimension labels, plan layers and constraint labels.
 - `diff-mode.ts` — the revision diff, its status map and the changes panel.
 - `style.ts` — the switchable style (plan, ifc, blueprint, sketch): plan-style shader
-  patches, stair banding, the background and grid, and the current style's effect.
+  patches, stair banding, the background and grid (which lies at the model's ground level,
+  `lib/ground-plane.ts`, ranked among coplanar surfaces by `grid-depth.ts`), and the current style's effect.
 - `post.ts` — `StyledRenderer`, the renderer that draws an effect's frame in two stages (the
   building through the composer, then the overlays over the result); `effects/` holds one
   `StyleEffect` per post-processed style and their passes and shaders.

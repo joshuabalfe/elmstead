@@ -31,12 +31,18 @@ import type { StyleId } from "../src/frontend/lib/view-style.js";
 useViewer();
 
 const COTTAGE = "test-style-features-cottage";
+/** The cottage with a street level 600 mm below its floor, so the ground and the lowest point of anything differ. */
+const LOW = "test-style-features-low";
 
 let published: Promise<void> | undefined;
 /** The cottage, published once for this file, with two measured constraints that the overlay test draws as red labels. */
 const publishModels = () =>
   (published ??= (async () => {
-    await publish(COTTAGE, await model("models/examples/example-cottage"));
+    const cottage = await model("models/examples/example-cottage");
+    await publish(COTTAGE, cottage);
+    const low = structuredClone(cottage);
+    low.building.groundLevel = -600 as never;
+    await publish(LOW, low);
     const span = (from: { x: number; y: number }, to: { x: number; y: number }) => ({ from, to });
     writeFileSync(
       join(outDir, `${COTTAGE}.constraints.json`),
@@ -116,6 +122,77 @@ describe("materials that Fragments makes later", () => {
         const switched = await canvasPixels();
         expect(samePixels(switched, await freshPicture("style=ifc", "xray=1"))).toBe(true);
         expect(differingPixels(switched, await freshPicture("style=ifc", "xray=0"))).toBeGreaterThan(1000);
+      }),
+    300_000,
+  );
+});
+
+/** Where the viewer reports the current style's grid, in scene metres, or null when the style has none. */
+const gridY = () => page.evaluate(() => window.__elmsteadGridY!());
+/** The ground slab's level in metres, or null while it is hidden. */
+const groundM = async () => {
+  const g = await page.evaluate(() => window.__elmsteadGround!());
+  return g ? g.level / 1000 : null;
+};
+const lumaOf = (r: Raster, x: number, y: number) => r.data[(y * r.width + x) * 4]!;
+/** How much the red channel varies over a box given as fractions of the picture. */
+const spread = (r: Raster, x0: number, x1: number, y0: number, y1: number) => {
+  let lo = 255;
+  let hi = 0;
+  for (let y = Math.floor(y0 * r.height); y < y1 * r.height; y++)
+    for (let x = Math.floor(x0 * r.width); x < x1 * r.width; x++) {
+      lo = Math.min(lo, lumaOf(r, x, y));
+      hi = Math.max(hi, lumaOf(r, x, y));
+    }
+  return hi - lo;
+};
+
+describe("the grids lie at the ground level", () => {
+  // The IFC style's grid and the blueprint's both lie at the model's ground level, the level of the
+  // IFC's ground slab, and not at the lowest point of what is shown (which moves with the storeys).
+  it(
+    "is the ground slab's level in the ifc and blueprint styles, with the ground on or off and whatever storeys are shown",
+    () =>
+      withViewport(SMALL_VIEWPORT, async () => {
+        await open("view=top&labels=0&style=ifc", LOW);
+        expect(await gridY()).toBeCloseTo(-0.6, 9);
+        expect(await groundM()).toBeCloseTo(-0.6, 9);
+        await choose("blueprint");
+        await page.waitForFunction(() => window.__elmsteadGridY?.() === -0.6, null, { timeout: 60_000 });
+        await choose("sketch");
+        expect(await gridY(), "the sketch has no grid").toBeNull();
+        await choose("plan");
+        expect(await gridY(), "the plan has no grid").toBeNull();
+        // Only the attic shown: its floor is far above the ground, and the ground stays where it was.
+        await open("view=top&labels=0&style=ifc&ground=0&storeys=storey-attic", LOW);
+        expect(await gridY()).toBeCloseTo(-0.6, 9);
+        await choose("blueprint");
+        await page.waitForFunction(() => window.__elmsteadGridY?.() === -0.6, null, { timeout: 60_000 });
+        // A model with no ground level: the datum.
+        await open("view=top&labels=0&style=ifc");
+        expect(await gridY()).toBe(0);
+        expect(await groundM()).toBe(0);
+      }),
+    300_000,
+  );
+
+  it(
+    "reads as lines on the ground, and is not drawn over the floors inside or fighting the floor's top face",
+    () =>
+      withViewport(SMALL_VIEWPORT, async () => {
+        // The ground storey alone, from above: the ground is at the floor's level, so grid, ground and floor
+        // slab are coplanar. The floor shows no grid line, the ground beside the house shows them.
+        const q = "view=top&labels=0&snapshot=1&style=ifc&storeys=storey-ground";
+        for (const ground of ["", "&ground=0"]) {
+          const r = await open(q + ground);
+          expect(spread(r, 0.16, 0.45, 0.17, 0.42), `floor${ground}: flat, no line over it`).toBe(0);
+          expect(spread(r, 0.0, 0.1, 0.0, 1.0), `beside the house${ground}: grid lines on the ground`).toBeGreaterThan(
+            3,
+          );
+        }
+        // From below the ground, with no ground drawn, the grid is not seen: it is a surface seen from above.
+        const below = await open("labels=0&snapshot=1&style=ifc&ground=0&camera=12,-1.5,3,4,0,-3");
+        expect(spread(below, 0, 0.15, 0, 0.55), "from below the ground").toBe(0);
       }),
     300_000,
   );

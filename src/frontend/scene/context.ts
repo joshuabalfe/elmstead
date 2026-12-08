@@ -67,6 +67,8 @@ declare global {
       maxY: number;
       polygons: number;
     } | null>;
+    /** The height in scene metres of the grid the current style draws (the IFC style's, the blueprint's), or null when it draws none; tests read it. */
+    __elmsteadGridY?: () => number | null;
     /** The style and how its picture is drawn (through an effect's composer or straight), for tests. */
     __elmsteadRenderInfo?: () => {
       style: StyleId;

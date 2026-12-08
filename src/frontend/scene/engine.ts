@@ -16,7 +16,9 @@
  * start off, except in snapshots, which show the IFC alone (`ifc` style); walk=1 enters first-person
  * free-fly mode and measure=1 starts the measurement tool, both ignored in snapshots). `style=` forces
  * any of the four styles in either mode, and the toolbar's Style selector changes it at any time without
- * reloading (see scene/style.ts and scene/post.ts); an unknown value is the mode's default.
+ * reloading (see scene/style.ts and scene/post.ts); an unknown value is the mode's default. The `ifc` and
+ * `blueprint` styles draw a grid, and both lie at the model's ground level (`building.groundLevel`, see
+ * lib/ground-plane.ts), whichever storeys are shown, not at the lowest point of the model.
  * The Ids button or ?ids=1 shows each element's model id and name at the hovered point on hover, in the constraint
  * label's style and above everything. Room labels show name and area. Room and furnishing labels are camera-facing
  * billboards that hide on the Roof notch and in first-person mode.
@@ -34,6 +36,7 @@ import type { SceneContext } from "./context.js";
 import { createDresser, type Dresser } from "./dress.js";
 import { createMeasureTool, type MeasureTool } from "./measure.js";
 import { createStoreyMotion, type StoreyMotion } from "./storey-motion.js";
+import { FRAGMENTS_BIAS, prepareGrid, setDepthBias } from "./grid-depth.js";
 import { createStyle, type StairMesh, type Style } from "./style.js";
 import { createWalkMode, type WalkMode } from "./walk.js";
 import { StyledRenderer } from "./post.js";
@@ -153,6 +156,7 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
   container.addEventListener("wheel", () => (world.camera.controls.dollySpeed = 1), { capture: true, passive: true });
   const grid = components.get(OBC.Grids).create(world);
   grid.config.color = new THREE.Color(0xd8d8d4);
+  prepareGrid(grid.three); // lies on the ground level, ranked in the depth buffer between it and the floors
 
   // Declared before the material listener below so the callback never reads it in its temporal dead
   // zone; it is assigned before any model loads, and the guard covers the loader-setup window.
@@ -163,9 +167,7 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
   fragments.core.models.materials.list.onItemSet.add(({ value: material }) => {
     // Avoid z-fighting where faces coincide (e.g. door panels inside wall openings).
     if (!("isLodMaterial" in material && material.isLodMaterial)) {
-      material.polygonOffset = true;
-      material.polygonOffsetUnits = 1;
-      material.polygonOffsetFactor = 1;
+      setDepthBias(material, FRAGMENTS_BIAS);
     }
     // Fragments also creates materials after a model has loaded: a faded copy of each one for
     // Transparency's setOpacity, for example. Patch each as it arrives, or a faded stair shows the IFC's
@@ -449,6 +451,7 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
   const orient = parseOrient(params.get("orient"));
 
   style = createStyle(ctx, grid.three, viewState.style);
+  world.renderer.groundY = style.groundY; // the blueprint's grid lies where the viewer's does
 
   /**
    * Map-style input: left drag or one finger pans; the wheel or a pinch zooms; the middle or right
@@ -595,7 +598,7 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
   /**
    * Load `out/<name>.ifc` and its JSON. A revision switch keeps the view: the camera, projection and
    * framing stay as they are (`?view=` and `?camera=` only apply when a model is first opened), while
-   * the extent the grid and the view buttons use follows the new model.
+   * the ground level the grids lie at and the extent the view buttons use follow the new model.
    */
   async function load(name: string, { keepView = false }: { keepView?: boolean } = {}) {
     const epoch = ++loadEpoch;
@@ -644,7 +647,6 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
     if (fresh) style.addStairEdges(model, stairMeshes);
     style.applyStairPresentation(stairMeshes);
     box = model.box.clone();
-    grid.three.position.y = box.min.y - 0.01; // under the lowest slab, so it doesn't show through floors
     if (keepView) {
       updateCompass();
     } else {
@@ -857,6 +859,9 @@ export async function createViewer(container: HTMLElement, store: ViewerStore): 
   function toggleFurnishingLabels() {
     setFurnishingLabels(!labels.furnishingLabelsVisible());
   }
+
+  /** Where the current style's grid lies, in scene metres: tests compare it with the ground level. */
+  window.__elmsteadGridY = () => style.gridY();
 
   /** Where the IFC's ground is, while it is shown: tests read it, as they read the label hooks. */
   window.__elmsteadGround = async () => {

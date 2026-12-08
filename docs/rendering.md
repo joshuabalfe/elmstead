@@ -313,8 +313,32 @@ routes.
 
   An unknown value is the mode's default, as if `style` were omitted. `?style=` works in a snapshot
   as well, so `?snapshot=1&style=sketch` is a sketch picture; `npm run render` takes its 3D PNGs
-  with no `?style=`, in `ifc`, so they are what they were before the other styles existed. The
-  selector is not drawn in snapshots, where the UI is hidden.
+  with no `?style=`, in `ifc`, and they are what they were before the other styles existed except
+  for where the grid plane lies (below): the plan style's pictures and everything the grid does not
+  touch are unchanged, and so are the 3D PNGs of a model whose ground level is the height the grid
+  used to lie at. The selector is not drawn in snapshots, where the UI is hidden.
+  - The grids: `ifc` draws the viewer's grey grid and `blueprint` draws its own drafting grid (below);
+    `plan` and `sketch` draw none. Both lie at the model's **ground level**, `building.groundLevel`
+    (mm on the storey-elevation datum, 0 when omitted; [Ground level](ifc.md#ground-level)), which is
+    the level of the IFC's ground slab, whichever storeys are shown. It used to lie at the lowest
+    point of the model (`ifc`, from the model's bounding box) or of the meshes shown (`blueprint`,
+    found afresh every frame), which for a model with a basement is far below the street and moved
+    when a storey was hidden. `groundPlaneY` (`lib/ground-plane.ts`) is the one place the height is
+    worked out, in scene metres (the scene is the IFC's own coordinates, Y up, so it is the level over
+    1000): `Style.setModel` (`scene/style.ts`) moves the `ifc` grid there on every model or revision
+    load, and `StyledRenderer.groundY` hands it to an effect as `EffectContext.groundY`. A viewer
+    with no model JSON beside the IFC uses the datum, 0. Tests read the height of the style's grid
+    with `window.__elmsteadGridY()` (null when the style has none).
+  - Where the `ifc` grid sits among the surfaces at the same level (`scene/grid-depth.ts`). The
+    ground slab's top face is at the ground level, and the ground floor's slab top usually is too, so
+    the grid is exactly on the level, not lifted by a few millimetres (a lifted grid would be drawn
+    over the floors inside the building), and the depth buffer ranks the coplanar surfaces with
+    polygon offsets: the elements `FRAGMENTS_BIAS` (1, the nearest, so a floor covers the grid), the
+    grid `GRID_BIAS` (2) and the ground `TERRAIN_BIAS` (3, the furthest, so the grid is drawn over
+    it). The grid is drawn after the ground (`renderOrder`), does not write depth, and is one-sided:
+    seen from above only, as the blueprint's is, so from below the ground (or inside a basement
+    looking up) it is not drawn through the floors and walls above it. The blueprint's grid is drawn
+    on the paper, only where no building was drawn, so it needs none of this.
   - `plan` and `ifc` draw straight to the canvas, exactly as before: a style's shader patches are
     applied to every material Fragments has made and to each it makes later (Transparency's faded
     copies, the stair materials), and switching back restores the old shaders exactly
@@ -355,10 +379,13 @@ routes.
     - Paper and grid: `BlueprintPass` draws the paper wherever no building was drawn, `PAPER` from
       0x1d5eb0 at the centre to 0x0a3370 at the edge, with soft mottling, and the grid in `GRID`, in
       metres at 0.2, 1, 5 and 25 m, each level fading out when its cells get small. Seen from above the
-      grid lies on the ground plane (1 cm below the lowest point of the meshes that are shown, found
-      afresh every frame, so hiding a basement raises it). As the camera lowers it
+      grid lies on the ground plane, at the model's ground level (`EffectContext.groundY`, the height
+      the `ifc` grid has; see The grids above): it does not depend on which storeys are shown, so
+      hiding a basement leaves it where it was. As the camera lowers it
       cross-fades into a grid on an upright plane through the middle of the building, facing the
-      camera's heading, so an elevation has graph paper behind it too.
+      camera's heading, so an elevation has graph paper behind it too, with its horizontal lines
+      counted up from the ground level. Only the middle of the building (the extent of the meshes shown)
+      is still found each frame.
     - Line-work: the pass draws the scene a second time, with an override material, into a half-float
       G-buffer of face normal (from screen derivatives, so faceted whatever the mesh's normals say),
       view depth and element class. The buffer has two texels per CSS pixel, and never fewer than one per
@@ -555,7 +582,8 @@ routes.
   is not covered. It is a real element: hovering it names it "Ground" and measuring can snap to
   it. It fades out towards its outer edge in the viewer (solid beside the building, transparent at the
   edge of its 5 m margin; the IFC keeps a hard edge). It belongs to no storey, so a storey choice does not move or
-  hide it, and it does not change the framing. The viewer's picture-comparing tests (the plan-versus-3D comparison and the pixel counts on the 3D
+  hide it, and it does not change the framing. The `ifc` and `blueprint` grids lie at the same level
+  ([The grids](#the-viewer)), so the grid reads as lines on the ground. The viewer's picture-comparing tests (the plan-versus-3D comparison and the pixel counts on the 3D
   views) take `?ground=0`. The URL says `ground=0` while the switch is off and nothing while it is on. In `blueprint` the ground is never drawn (the drafting grid stands in for it) and the switch is disabled and shown off, with a visible note and a tooltip that say so (`drawsGround` in `lib/view-style.ts`); choosing another style enables it again, as it was.
 - `?storeys=a,b` shows only those storeys: everything the IFC contains or aggregates in the others is
   hidden, with their labels and floor planes. An id that names no storey is noted in the status line

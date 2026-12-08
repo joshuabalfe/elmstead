@@ -40,6 +40,8 @@ export class StyledRenderer extends OBC.SimpleRenderer {
   private warnedNoFloat = false;
   /** Whether the viewer's Transparency switch is on; the engine points this at its view state. */
   xray: () => boolean = () => false;
+  /** The height of the ground's top face in scene metres, for effects that draw on it; the engine points this at the style's. */
+  groundY: () => number = () => 0;
   /** The CSS size and pixel ratio the composer was last fitted to. */
   private fitted = { width: 0, height: 0, pixelRatio: 0 };
   /** Counts what the post path has built, for tests: composers made, and disposed. */
@@ -172,9 +174,19 @@ export class StyledRenderer extends OBC.SimpleRenderer {
   private syncContext(scene: THREE.Scene, camera: THREE.Camera): LiveContext {
     const size = this.three.getSize(new THREE.Vector2());
     const pixelRatio = this.three.getPixelRatio();
-    const live = (this.live ??= { renderer: this.three, scene, camera, width: 0, height: 0, pixelRatio, xray: false });
+    const live = (this.live ??= {
+      renderer: this.three,
+      scene,
+      camera,
+      width: 0,
+      height: 0,
+      pixelRatio,
+      xray: false,
+      groundY: 0,
+    });
     live.camera = camera;
     live.xray = this.xray();
+    live.groundY = this.groundY();
     live.pixelRatio = pixelRatio;
     live.width = Math.floor(size.x * pixelRatio);
     live.height = Math.floor(size.y * pixelRatio);

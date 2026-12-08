@@ -25,8 +25,19 @@ A third look, **tilt-shift** (a blurred miniature), was built and then parked on
   switch. `?style=<id>` sets the style at startup in the interactive viewer and in snapshots, an
   unknown value falls back to the default, and the URL follows the selector the way it follows the
   other view state.
-- Defaults do not change: `plan` interactively and `ifc` in snapshots (`?snapshot=1`). 3D snapshot
-  PNGs taken by `npm run render` are byte-for-byte what they are today.
+- Defaults do not change: `plan` interactively and `ifc` in snapshots (`?snapshot=1`).
+- The grids lie at the model's **ground level**. The `ifc` style's grey grid, and the blueprint's
+  drafting grid, lie at `building.groundLevel` (0 when omitted), the level of the IFC's ground slab,
+  whichever storeys are shown, instead of at the lowest point of the model (`ifc`) or of the meshes
+  shown (`blueprint`, per frame). For a model with a basement that is the street, not far below it.
+  The `ifc` grid is one-sided (seen from above), and ranked in the depth buffer between the floors and
+  the ground so it reads as lines on the ground and is not drawn over floors.
+- Because snapshots are `ifc` and draw that grid, the 3D snapshot PNGs taken by `npm run render` are
+  **not** byte-for-byte what they were before this change: the grid plane moved, so the grid's lines
+  are drawn in other places in every `ifc` 3D PNG (five views, and Diff views). What does not change:
+  the `plan` and `sketch` pictures (the style tests compare them with `main`), the plan drawings,
+  and, in an `ifc` picture, every pixel the grid does not touch (the building, the ground, the labels).
+  Nothing here changes the IFC or any file `build` writes.
 - The existing two presentations become runtime-switchable: switching `plan` to `ifc` and back
   restores exactly the old look, including materials Fragments creates after the model loads.
 - A small post-processing pipeline draws a style's screen-space effect. It is used only by styles
@@ -39,7 +50,11 @@ A third look, **tilt-shift** (a blurred miniature), was built and then parked on
 - Styles are deterministic: every effect is a pure function of position and screen coordinates,
   never of time, so a snapshot is reproducible.
 - Not changed: the schema, the models, the IFC, the plan drawings, the checks, and the stair, ground
-  and storey behaviour in `plan` and `ifc`. No new dependency is added.
+  and storey behaviour in `plan` and `ifc`. No new dependency is added. The one look that does
+  change in `ifc` is where its grid plane lies (above).
+- The Ground in the viewer is still a slab at the ground level; the `ifc` style gives it a deeper
+  depth bias than the other elements (and only in that style) so the grid on the same level is drawn
+  over it.
 
 ## Capabilities
 
@@ -52,11 +67,15 @@ None.
 - `ifc-viewer`: a **Style selector** and `?style=` choose among four styles at runtime without
   reloading; the **Blueprint** and **Sketch** looks are specified; overlays stay
   crisp; snapshots keep their default style. The **Plan style** and **Ground in the viewer**
-  requirements stop saying "both styles".
+  requirements stop saying "both styles". A **Grids lie at the ground level** requirement
+  says where the `ifc` and `blueprint` grids lie, and **Switching revisions keeps the view** says
+  the grid follows the new revision's ground level.
 
 ## Impact
 
-- New: `src/frontend/lib/view-style.ts`, `src/frontend/scene/post.ts`,
+- New: `src/frontend/lib/view-style.ts`, `src/frontend/lib/ground-plane.ts` (the ground level in scene
+  metres: the one height both grids use), `src/frontend/scene/grid-depth.ts` (the depth ranking of the
+  `ifc` grid among the surfaces at the ground level), `src/frontend/scene/post.ts`,
   `src/frontend/scene/overlay-mark.ts` (which objects are overlays, drawn after the effect) and
   `src/frontend/scene/effects/`: `types`, `index`, `patch` and, per style, `blueprint`,
   `blueprint-pass`, `blueprint-palette`, `sketch`, `sketch-pass` and `sketch-shaders`.
@@ -66,7 +85,7 @@ None.
   `src/frontend/components/Toolbar.tsx` (the selector, and the Ground switch in blueprint).
 - Tests: unit tests for `view-style.ts` and the effect registry and shaders
   (`tests/view-style.test.ts`, `tests/style-effects.test.ts`), and browser tests for the selector,
-  a runtime switch that keeps the camera, crisp overlays and unchanged `plan`/`ifc` pixels
+  a runtime switch that keeps the camera, crisp overlays and unchanged `plan` pixels and the same `ifc` pixels as a fresh load
   (`tests/viewer-styles.test.ts`), for Transparency and overlays over an effect
   (`tests/viewer-style-features.test.ts`), and per look
   (`tests/viewer-style-{blueprint,sketch}.test.ts`, `tests/viewer-sketch-behaviour.test.ts`).

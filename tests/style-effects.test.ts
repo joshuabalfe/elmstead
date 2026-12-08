@@ -8,11 +8,20 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
+import type { BuildingModel } from "../src/shared/schema/schema.js";
 import { STYLES } from "../src/shared/ifc/styles.js";
 import { isPostProcessed, STYLE_IDS, type StyleId } from "../src/frontend/lib/view-style.js";
 import { chainShaderPatch, createEffect, EFFECTS } from "../src/frontend/scene/effects/index.js";
 import { GONE_OPACITY, type StyleEffect } from "../src/frontend/scene/effects/types.js";
 import { createStyle, type StyleHost } from "../src/frontend/scene/style.js";
+import { groundPlaneY } from "../src/frontend/lib/ground-plane.js";
+import {
+  FRAGMENTS_BIAS,
+  GRID_BIAS,
+  prepareGrid,
+  setDepthBias,
+  TERRAIN_BIAS,
+} from "../src/frontend/scene/grid-depth.js";
 import {
   BlueprintPass,
   compositeFragment as blueprintComposite,
@@ -40,6 +49,7 @@ describe("the effect registry", () => {
       height: 48,
       pixelRatio: 1,
       xray: false,
+      groundY: 0,
     });
     expect(passes.length).toBeGreaterThan(0);
     for (const pass of passes) pass.dispose?.();
@@ -121,9 +131,10 @@ describe("runtime style switching", () => {
     expect(patchedOwn(plan.door)).toBe(false);
     const ifc = setup("ifc");
     for (const m of [ifc.wall, ifc.slab, ifc.sill, ifc.door]) expect(patchedOwn(m)).toBe(false);
-    // Stairs and the ground's fade belong to every style.
+    // Stairs and the ground's fade belong to every style; the ifc style's ground also sits behind its grid.
     expect(keyOf(ifc.stair)).toBe("elmstead-stair-bands");
-    expect(keyOf(ifc.terrain)).toBe("elmstead-terrain-fade");
+    expect(keyOf(ifc.terrain)).toBe("elmstead-terrain-fade-behind-grid");
+    expect(keyOf(plan.terrain)).toBe("elmstead-terrain-fade");
     expect(ifc.terrain.transparent).toBe(true);
   });
 
@@ -137,7 +148,8 @@ describe("runtime style switching", () => {
     expect(s.style.current()).toBe("ifc");
     for (const m of [s.wall, s.slab, s.sill]) expect(patchedOwn(m)).toBe(false);
     // Only the materials whose patch changed are reset, so nothing else is recompiled.
-    expect(new Set(s.removed)).toEqual(new Set([s.wall, s.slab, s.sill]));
+    // (The ground changes too: in the ifc style it sits behind the grid. The stairs, doors and the rest do not.)
+    expect(new Set(s.removed)).toEqual(new Set([s.wall, s.slab, s.sill, s.terrain]));
     s.style.setStyle("plan");
     for (const [k, m] of Object.entries(s.all)) {
       expect(m.onBeforeCompile, k).toBe(before[k]![0]);
@@ -240,6 +252,7 @@ describe("the effects' own geometry passes", () => {
     height: 48,
     pixelRatio: 1,
     xray: false,
+    groundY: 0,
   };
 
   it("are cut by the viewer's storey-sweep clipping plane, as the colour pass is", () => {
@@ -296,6 +309,7 @@ describe("the sketch's ink for faded surfaces", () => {
     height: 48,
     pixelRatio: 1,
     xray: false,
+    groundY: 0,
   };
   const meshOf = (opacity: number, transparent = true) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshLambertMaterial({ opacity, transparent }));
@@ -322,5 +336,127 @@ describe("the sketch's ink for faded surfaces", () => {
     expect(select(pass, "ghost", meshOf(GONE_OPACITY - 0.01))).toBe(false);
     expect(select(pass, "ghost", meshOf(GONE_OPACITY + 0.01))).toBe(true);
     pass.dispose();
+  });
+});
+
+/** A building that sets (or leaves out) a ground level, in mm: all groundPlaneY and createStyle read of a model. */
+const building = (groundLevel?: number) => ({ building: { groundLevel }, storeys: [] }) as unknown as BuildingModel;
+
+describe("where the grids lie", () => {
+  it("is the model's ground level in metres: 0 when it has none, and for a viewer with no model JSON", () => {
+    expect(groundPlaneY(null)).toBe(0);
+    expect(groundPlaneY(building())).toBe(0);
+    expect(groundPlaneY(building(0))).toBe(0);
+    expect(groundPlaneY(building(-600))).toBeCloseTo(-0.6, 12);
+    expect(groundPlaneY(building(1250))).toBeCloseTo(1.25, 12);
+  });
+
+  it("puts the IFC style's grid at the ground level, not at the lowest point of anything drawn", () => {
+    const f = fakeContext();
+    const grid = new THREE.Object3D();
+    const style = createStyle(f.ctx, grid, "ifc");
+    // A mesh far below the ground is in the scene and shown: the grid ignores it.
+    const basement = new THREE.Mesh(new THREE.BoxGeometry(4, 1, 4), new THREE.MeshLambertMaterial());
+    basement.position.y = -5;
+    f.scene.add(basement);
+    style.setModel(building(-600));
+    expect(style.groundY()).toBeCloseTo(-0.6, 12);
+    expect(grid.position.y).toBeCloseTo(-0.6, 12);
+    expect(style.gridY()).toBeCloseTo(-0.6, 12);
+    basement.visible = false;
+    expect(style.gridY()).toBeCloseTo(-0.6, 12);
+    // A revision with no ground level of its own, then no model at all.
+    style.setModel(building());
+    expect(grid.position.y).toBe(0);
+    style.setModel(null);
+    expect(style.gridY()).toBe(0);
+  });
+
+  it("has a grid only in the ifc and blueprint styles, and reads the blueprint's from its effect", () => {
+    const f = fakeContext();
+    const style = createStyle(f.ctx, new THREE.Object3D(), "plan");
+    style.setModel(building(-600));
+    style.apply();
+    expect(style.gridY(), "plan has no grid").toBeNull();
+    style.setStyle("ifc");
+    expect(style.gridY()).toBeCloseTo(-0.6, 12);
+    style.setStyle("sketch");
+    expect(style.gridY(), "sketch has no grid").toBeNull();
+    style.setStyle("blueprint");
+    const effect = f.effects.at(-1)!;
+    expect(effect.id).toBe("blueprint");
+    expect(style.gridY(), "the blueprint's own, which it has not been told of yet").toBe(effect.gridY!());
+    effect.update!({ ...contextAt(-0.6), scene: f.scene });
+    expect(style.gridY()).toBeCloseTo(-0.6, 12);
+    effect.dispose();
+  });
+
+  /** An effect context at a ground level, with the camera looking at the origin from above. */
+  function contextAt(groundY: number) {
+    const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 500);
+    camera.position.set(8, 6, 8);
+    camera.lookAt(0, 0, 0);
+    return {
+      renderer: {} as THREE.WebGLRenderer,
+      scene: new THREE.Scene(),
+      camera,
+      width: 64,
+      height: 64,
+      pixelRatio: 1,
+      xray: false,
+      groundY,
+    };
+  }
+
+  it("draws the blueprint's grid at the ground level every frame, whatever meshes are shown", () => {
+    const effect = createEffect("blueprint")!;
+    const ctx = contextAt(-0.6);
+    const lambert = () => new THREE.MeshLambertMaterial();
+    const basement = new THREE.Mesh(new THREE.BoxGeometry(4, 1, 4), lambert());
+    basement.position.y = -4.5; // a basement far under the ground
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(4, 1, 4), lambert());
+    roof.position.y = 5;
+    ctx.scene.add(basement, roof);
+    effect.update!(ctx);
+    expect(effect.gridY!()).toBeCloseTo(-0.6, 12);
+    // Hide the basement (a storey hidden) and the roof, and show nothing: the grid does not move.
+    basement.visible = false;
+    effect.update!(ctx);
+    expect(effect.gridY!()).toBeCloseTo(-0.6, 12);
+    roof.visible = false;
+    effect.update!(ctx);
+    expect(effect.gridY!()).toBeCloseTo(-0.6, 12);
+    // The viewer moves it with the model, and only then.
+    effect.update!({ ...ctx, groundY: 0 });
+    expect(effect.gridY!()).toBe(0);
+    effect.dispose();
+  });
+
+  it("ranks the grid in the depth buffer between the floors and the ground, and draws it after the ground", () => {
+    expect(FRAGMENTS_BIAS).toBeLessThan(GRID_BIAS);
+    expect(GRID_BIAS).toBeLessThan(TERRAIN_BIAS);
+    const grid = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ transparent: true }));
+    prepareGrid(grid);
+    const m = grid.material as THREE.ShaderMaterial;
+    expect([m.polygonOffset, m.polygonOffsetFactor, m.polygonOffsetUnits]).toEqual([true, GRID_BIAS, GRID_BIAS]);
+    expect(m.depthWrite).toBe(false);
+    expect(grid.renderOrder).toBeGreaterThan(0);
+    // Fragments' materials get the floors' rank; the style gives the ground's material the furthest.
+    const f = fakeContext();
+    const style = createStyle(f.ctx, new THREE.Object3D(), "ifc");
+    const slab = lambert("slab");
+    const terrain = lambert("terrain");
+    f.materials.set("terrain", terrain); // Fragments lists it, so a style switch reaches it
+    for (const material of [slab, terrain]) setDepthBias(material, FRAGMENTS_BIAS);
+    style.patchMaterial(slab);
+    style.patchMaterial(terrain);
+    expect(slab.polygonOffsetFactor).toBe(FRAGMENTS_BIAS);
+    expect([terrain.polygonOffsetFactor, terrain.polygonOffsetUnits]).toEqual([TERRAIN_BIAS, TERRAIN_BIAS]);
+    // Only the ifc style has the grid, so only there is the ground pushed back: the others keep Fragments' own.
+    for (const id of ["plan", "sketch", "blueprint", "ifc", "plan"] as const) {
+      style.setStyle(id);
+      const want = id === "ifc" ? TERRAIN_BIAS : FRAGMENTS_BIAS;
+      expect([id, terrain.polygonOffsetFactor, terrain.polygonOffsetUnits]).toEqual([id, want, want]);
+    }
   });
 });

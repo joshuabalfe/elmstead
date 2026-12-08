@@ -34,14 +34,21 @@ export interface EffectContext {
   readonly pixelRatio: number;
   /** Whether the viewer's Transparency switch is on. Read this, not material opacities: Fragments keeps faded copies of materials after Transparency is off. */
   readonly xray: boolean;
+  /**
+   * The height of the ground's top face in scene metres: the model's ground level, whatever storeys are
+   * shown (`groundPlaneY` in lib/ground-plane.ts). An effect that draws a grid on the ground draws it here.
+   */
+  readonly groundY: number;
 }
 
 export interface StyleEffect {
   readonly id: StyleId;
   /** The scene background while this style is on; the IFC's grey when omitted. */
   readonly background?: THREE.ColorRepresentation;
-  /** Whether the viewer's grid shows while this style is on; true when omitted. */
+  /** Whether the viewer's own grid shows while this style is on; true when omitted. */
   readonly grid?: boolean;
+  /** The height (scene metres) of the grid this effect draws itself, as of the last `update()`; absent when it draws none. */
+  gridY?(): number;
   /**
    * Change how one of the IFC's materials is shaded in this style, by its `kind` (the presentation
    * colour it carries; undefined for a colour that is none). Use `chainShaderPatch` from `./patch.js`,
