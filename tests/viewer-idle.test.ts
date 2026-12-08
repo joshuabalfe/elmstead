@@ -74,7 +74,7 @@ describe("an idle viewer", () => {
       info.framesSkipped + 20,
     );
     // ?perf=1 says the same: nothing drew in the last second, so the panel names no reason.
-    const panel = (await page.textContent("#perf"))!;
+    const panel = (await page.textContent("#perf-panel"))!;
     expect(panel).toMatch(/drawn\s+0\.0 \/s/);
     expect(panel).toContain("(nothing drew)");
     expect((await renderInfo()).reasons.heartbeat, "the heartbeat is off in the tests").toBe(0);
@@ -131,6 +131,52 @@ describe("an idle viewer", () => {
     expect(info.moving).toBe(false);
     expect(info.pixelRatio).toBe(1);
     expect(info.composer!.width).toBe(canvas);
+  }, 120_000);
+
+  it("shows the panel from the Show FPS switch, holds the rate it saw, and hides it again", async () => {
+    const flag = () => new URL(page.url()).searchParams.get("perf");
+    const panel = () => page.evaluate(() => document.querySelector("#perf-panel")?.textContent ?? "");
+    await loadViewer(COTTAGE, "view=sw&labels=1");
+    expect(await page.isVisible("#perf-panel"), "no panel unless asked").toBe(false);
+    expect(await page.isChecked("#perf")).toBe(false);
+    await flip("perf");
+    expect(await page.isVisible("#perf-panel"), "the switch shows it").toBe(true);
+    expect(await page.isChecked("#perf")).toBe(true);
+    expect(flag(), "the switch keeps ?perf=1").toBe("1");
+    // A viewer at rest draws nothing, so the first reading is idle.
+    await page.waitForFunction(
+      () => /fps\s+idle/.test(document.querySelector("#perf-panel")?.textContent ?? ""),
+      null,
+      {
+        timeout: 5_000,
+      },
+    );
+    await drag();
+    await page.waitForFunction(
+      () => !/fps\s+idle/.test(document.querySelector("#perf-panel")?.textContent ?? ""),
+      null,
+      {
+        timeout: 4_000,
+      },
+    );
+    expect(await panel(), "the rate just drawn").toMatch(/fps\s+\d+/);
+    // The rate stays for two seconds after the last frame drawn, then reads idle again.
+    await page.waitForFunction(
+      () => /fps\s+idle/.test(document.querySelector("#perf-panel")?.textContent ?? ""),
+      null,
+      {
+        timeout: 8_000,
+      },
+    );
+    await flip("perf");
+    expect(await page.isVisible("#perf-panel"), "the switch hides it").toBe(false);
+    expect(flag(), "and drops the flag").toBeNull();
+    // ?perf=1 opens with the panel, and the switch on.
+    await loadViewer(COTTAGE, "view=sw&labels=1&perf=1");
+    expect(await page.isVisible("#perf-panel")).toBe(true);
+    expect(await page.isChecked("#perf")).toBe(true);
+    await flip("perf");
+    expect(await page.isVisible("#perf-panel"), "and off again").toBe(false);
   }, 120_000);
 
   // Last: it undoes the test pages' own settings, for this page, from here on. Every other test here runs
