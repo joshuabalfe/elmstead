@@ -14,7 +14,7 @@ import type { Pass } from "three/addons/postprocessing/Pass.js";
 import { chainShaderPatch } from "./patch.js";
 import { BACKGROUND, DIFF, FILLS, type Fill } from "./blueprint-palette.js";
 import { BlueprintPass, type FrameState } from "./blueprint-pass.js";
-import type { EffectContext, MaterialKind, StyleEffect } from "./types.js";
+import type { MaterialKind, StyleEffect } from "./types.js";
 import { STYLES } from "../../../shared/ifc/styles.js";
 
 /** Class numbers in the G-buffer: 0 for anything unrecognised, then one per presentation colour. */
@@ -104,71 +104,16 @@ function fillPatch(fill: Fill | null, pixelRatio: { value: number }) {
   };
 }
 
-/**
- * What the pass reads each frame: the grid's height (the ground level the viewer gives, never a measure of
- * the meshes shown), where the grid fades, the middle of the building for the wall grid, and Transparency.
- */
-class FrameTracker {
-  readonly state: FrameState = {
-    gridY: 0,
-    focus: new THREE.Vector3(),
-    fadeRadius: 20,
-    centre: new THREE.Vector3(),
-    xray: false,
-  };
-  private readonly extent = new THREE.Box3();
-  private readonly box = new THREE.Box3();
-  private readonly origin = new THREE.Vector3();
-  private readonly dir = new THREE.Vector3();
-  private readonly visit = (o: THREE.Object3D) => {
-    const mesh = o as THREE.Mesh;
-    if (!mesh.isMesh) return;
-    const m = mesh.material;
-    let shown = false;
-    for (const one of Array.isArray(m) ? m : [m]) {
-      if (one instanceof THREE.MeshLambertMaterial && one.visible) shown = true;
-    }
-    if (!shown) return;
-    const g = mesh.geometry;
-    if (!g.boundingBox) g.computeBoundingBox();
-    this.box.copy(g.boundingBox!).applyMatrix4(mesh.matrixWorld);
-    this.extent.union(this.box);
-  };
-
-  update(ctx: EffectContext): FrameState {
-    const cam = ctx.camera;
-    cam.updateMatrixWorld();
-    this.extent.makeEmpty();
-    ctx.scene.traverseVisible(this.visit);
-    const s = this.state;
-    s.xray = ctx.xray;
-    if (this.extent.isEmpty()) s.centre.set(0, 0, 0);
-    else this.extent.getCenter(s.centre);
-    s.gridY = ctx.groundY; // exactly on the ground: the grid is paper, drawn only where no building is, so nothing can hide it
-    cam.getWorldPosition(this.origin);
-    cam.getWorldDirection(this.dir);
-    const t = this.dir.y < -1e-3 ? (s.gridY - this.origin.y) / this.dir.y : -1;
-    const ortho = cam as THREE.OrthographicCamera;
-    const persp = cam as THREE.PerspectiveCamera;
-    if (t > 0) {
-      s.focus.copy(this.origin).addScaledVector(this.dir, t);
-      s.fadeRadius = ortho.isOrthographicCamera
-        ? (0.55 * (ortho.right - ortho.left)) / ortho.zoom
-        : t * Math.tan(THREE.MathUtils.degToRad(persp.fov / 2)) * 1.25;
-    } else {
-      s.focus.copy(this.origin).addScaledVector(this.dir, 10);
-      s.fadeRadius = 30;
-    }
-    return s;
-  }
-}
-
 export function createBlueprintEffect(): StyleEffect {
   const pixelRatio = { value: 1 };
   const classes = new WeakMap<THREE.Material, number>();
   /** The materials hidden so the grid shows through where the terrain was; shown again with the style gone. */
   const hidden = new Set<THREE.Material>();
-  const frame = new FrameTracker();
+  /**
+   * What the pass reads each frame: the grid's height (the ground level the viewer gives, never a measure
+   * of the meshes shown) and Transparency.
+   */
+  const state: FrameState = { gridY: 0, xray: false };
   let pass: BlueprintPass | null = null;
 
   return {
@@ -196,10 +141,11 @@ export function createBlueprintEffect(): StyleEffect {
     },
     update(ctx) {
       pixelRatio.value = ctx.pixelRatio;
-      const state = frame.update(ctx);
+      state.gridY = ctx.groundY;
+      state.xray = ctx.xray;
       pass?.update(state);
     },
-    gridY: () => frame.state.gridY,
+    gridY: () => state.gridY,
     dispose() {
       for (const m of hidden) m.visible = true;
       hidden.clear();

@@ -399,14 +399,16 @@ routes.
       stands in for the ground.
     - Paper and grid: `BlueprintPass` draws the paper wherever no building was drawn, `PAPER` from
       0x1d5eb0 at the centre to 0x0a3370 at the edge, with soft mottling, and the grid in `GRID`, in
-      metres at 0.2, 1, 5 and 25 m, each level fading out when its cells get small. Seen from above the
-      grid lies on the ground plane, at the model's ground level (`EffectContext.groundY`, the height
-      the `ifc` grid has; see The grids above): it does not depend on which storeys are shown, so
-      hiding a basement leaves it where it was. As the camera lowers it
-      cross-fades into a grid on an upright plane through the middle of the building, facing the
-      camera's heading, so an elevation has graph paper behind it too, with its horizontal lines
-      counted up from the ground level. Only the middle of the building (the extent of the meshes shown)
-      is still found each frame.
+      metres at 0.2, 1, 5 and 25 m. The grid is the ground plane's, at the model's ground level
+      (`EffectContext.groundY`, the height the `ifc` grid has; see The grids above): it does not
+      depend on which storeys are shown, so hiding a basement leaves it where it was, and it is drawn
+      only where the ground is seen from above, so a camera below the ground level draws none. Each
+      family of lines fades by its own screen spacing — the cells between them across the screen — so
+      the lines across the view, which crowd together fastest as the ground recedes, dissolve near
+      the horizon while the ones running away from the viewer stay distinct longer, and a level is
+      not drawn once its cells are within about 4 CSS pixels. There is no fade by where the camera looks, so a low or zoomed-in view keeps its grid. A
+      flat elevation shows plain paper: the grid has no upright-plane variant, and nothing of the
+      scene is traversed each frame.
     - Line-work: the pass draws the scene a second time, with an override material, into a half-float
       G-buffer of face normal (from screen derivatives, so faceted whatever the mesh's normals say),
       view depth and element class. The buffer has two texels per CSS pixel, and never fewer than one per
@@ -435,8 +437,7 @@ routes.
       style. Recolouring them would need a change to the overlay contract, which every style shares.
     - Limits and cost: hidden lines are drawn for the nearest hidden object only, so objects behind
       other hidden objects, and walls and slabs inside a wall, have none. A thin crease and a silhouette
-      can sit side by side as a slightly heavy double line at an eave. The wall grid is a backdrop and
-      slides a little against the building as the camera orbits. The G-buffer is drawn double-sided with
+      can sit side by side as a slightly heavy double line at an eave. The G-buffer is drawn double-sided with
       one override material, so a back face the colour pass culls can add a line, and a line is a fixed
       width in CSS px, so very thin, dense detail (a railing far away) can merge into a white mass.
       The **Ground** switch is disabled and shown off, with a note.

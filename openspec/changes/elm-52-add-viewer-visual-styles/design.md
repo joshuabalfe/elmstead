@@ -191,6 +191,7 @@ angles and close zooms, and a fourth was invented to compensate for them:
 
 The four metre levels (0.2, 1, 5, 25 m) and their widths (1, 1, 1.5, 1.5 CSS px) stay: the per-level
 fade is now what selects them at a given zoom.
+
 - **What changes in a picture.** The `ifc` snapshots: the grid's lines are elsewhere (and now visible on
   the ground, which used to cover a grid that lay below it). `plan` has no grid and `sketch` draws none, so
   moving the grid does not change either. The plan pictures were hashed against a `git archive` of

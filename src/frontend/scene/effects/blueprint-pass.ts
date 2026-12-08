@@ -78,9 +78,6 @@ export const compositeFragment = /* glsl */ `
   uniform sampler2D tG;
   uniform sampler2D tH;
   uniform float uXray;
-  uniform vec3 uWallP;
-  uniform vec3 uWallN;
-  uniform vec3 uWallR;
   uniform vec2 uOut;
   uniform vec2 uGSize;
   uniform float uDSil;
@@ -92,8 +89,6 @@ export const compositeFragment = /* glsl */ `
   uniform vec3 uLineSil;
   uniform vec3 uLineCre;
   uniform mat4 uInvVP;
-  uniform vec3 uFocus;
-  uniform float uFadeR;
   uniform float uGridY;
   uniform vec2 uThin;
   varying vec2 vUv;
@@ -167,13 +162,17 @@ export const compositeFragment = /* glsl */ `
     return vec3(sil, cre, dash);
   }
 
-  // Coverage of one grid level at ground position p (metres), fading out when the cells get small.
-  float gridLevel(vec2 p, vec2 fw, float cell, float widthPx) {
+  // Coverage of one grid level at ground position p (metres). Each family of lines fades as the
+  // cells between it and its neighbour, across the screen, approach the size of a pixel: the lines
+  // across the view crowd together fastest as the ground recedes and dissolve near the horizon,
+  // while the ones running away from the viewer stay distinct longer.
+  float gridLevel(vec2 p, float cell, float widthPx) {
     vec2 q = p / cell;
-    vec2 d = abs(fract(q - 0.5) - 0.5) * cell / fw;   // device pixels to the nearest line
-    float cov = clamp(widthPx * 0.5 + 0.5 - min(d.x, d.y), 0.0, 1.0);
-    float spacing = cell / max(fw.x, fw.y);
-    return cov * smoothstep(uPr * 6.0, uPr * 18.0, spacing);
+    vec2 fw = max(fwidth(q), vec2(1e-6));                            // cells per device pixel, per axis
+    vec2 d = abs(fract(q - 0.5) - 0.5) / fw;                         // device pixels to the nearest line
+    vec2 fade = smoothstep(vec2(uPr * 4.0), vec2(uPr * 12.0), 1.0 / fw); // pixels per cell
+    vec2 cov = clamp(widthPx * 0.5 + 0.5 - d, 0.0, 1.0) * fade;
+    return max(cov.x, cov.y);
   }
 
   // Smooth value noise in [0, 1], for the paper's faint mottling.
@@ -184,14 +183,13 @@ export const compositeFragment = /* glsl */ `
     return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
   }
 
-  // One drafting grid on a plane, in metres: x and z for the ground, along and up for a wall behind the building.
+  // The drafting grid in metres, on the ground plane.
   float gridOn(vec2 p) {
-    vec2 fw = max(fwidth(p), vec2(1e-5));
     float a = 0.0;
-    a = max(a, gridLevel(p, fw, 0.2, uPr * 1.0) * 0.06);
-    a = max(a, gridLevel(p, fw, 1.0, uPr * 1.0) * 0.14);
-    a = max(a, gridLevel(p, fw, 5.0, uPr * 1.5) * 0.24);
-    a = max(a, gridLevel(p, fw, 25.0, uPr * 1.5) * 0.30);
+    a = max(a, gridLevel(p, 0.2, uPr * 1.0) * 0.06);
+    a = max(a, gridLevel(p, 1.0, uPr * 1.0) * 0.14);
+    a = max(a, gridLevel(p, 5.0, uPr * 1.5) * 0.24);
+    a = max(a, gridLevel(p, 25.0, uPr * 1.5) * 0.30);
     return a;
   }
 
@@ -202,25 +200,18 @@ export const compositeFragment = /* glsl */ `
     // Cyanotype paper is never quite even: two octaves of soft mottling, fixed to the screen like the paper.
     vec2 m = px / (uPr * 70.0);
     col *= 1.0 + 0.07 * (vnoise(m) - 0.5) + 0.04 * (vnoise(m * 3.1 + 7.3) - 0.5);
-    // The drafting grid. A ray through this pixel meets the ground plane y = uGridY (seen from above) and
-    // a vertical plane through the building facing the camera (seen from the side, as in an elevation);
-    // the two fade into one another as the view lowers, so a drawing always has its grid.
+    // The drafting grid. A ray through this pixel meets the ground plane y = uGridY, seen from above;
+    // the grid is that plane's, as the ifc style's is, so it converges to the horizon and is drawn
+    // only where the ground is seen: a camera below the plane draws none.
     vec2 ndc = uv * 2.0 - 1.0;
     vec4 n4 = uInvVP * vec4(ndc, -1.0, 1.0);
     vec4 f4 = uInvVP * vec4(ndc, 1.0, 1.0);
     vec3 o = n4.xyz / n4.w;
     vec3 dir = f4.xyz / f4.w - o;
-    vec3 nd = normalize(dir);
     float t = (uGridY - o.y) / (abs(dir.y) < 1e-6 ? -1e-6 : dir.y);
     vec3 hit = o + dir * t;
-    float onGround = (dir.y < 0.0 && t > 0.0) ? smoothstep(0.02, 0.14, -nd.y) : 0.0;
-    float aGround = gridOn(hit.xz) * onGround * (1.0 - smoothstep(0.6 * uFadeR, 1.5 * uFadeR, length(hit.xz - uFocus.xz)));
-    float dn = dot(dir, uWallN);
-    float t2 = dot(uWallP - o, uWallN) / (abs(dn) < 1e-6 ? 1e-6 : dn);
-    vec3 hit2 = o + dir * t2;
-    float onWall = (t2 > 0.0 ? 1.0 : 0.0) * (1.0 - onGround) * smoothstep(0.05, 0.25, abs(dot(nd, uWallN)));
-    float aWall = gridOn(vec2(dot(hit2, uWallR), hit2.y - uGridY)) * onWall * (1.0 - smoothstep(0.6 * uFadeR, 1.5 * uFadeR, length(hit2 - uWallP)));
-    col = mix(col, uGridCol, max(aGround, aWall));
+    float onGround = (dir.y < 0.0 && t > 0.0) ? 1.0 : 0.0;
+    col = mix(col, uGridCol, gridOn(hit.xz) * onGround);
     col += (hash(px) - 0.5) * 0.004;
     return col;
   }
@@ -251,13 +242,9 @@ export const compositeFragment = /* glsl */ `
   }
 `;
 
-/** What the pass reads to place the grid and the paper, set from the camera each frame. */
+/** What the pass reads to place the grid and the paper, set from the camera and the effect context each frame. */
 export interface FrameState {
   gridY: number;
-  focus: THREE.Vector3;
-  fadeRadius: number;
-  /** The middle of the building: where the wall grid stands. */
-  centre: THREE.Vector3;
   /** Transparency is on: draw the hidden lines. */
   xray: boolean;
 }
@@ -279,7 +266,6 @@ export class BlueprintPass extends Pass {
   private readonly material: THREE.ShaderMaterial;
   private readonly quad: FullScreenQuad;
   private readonly clearColour = new THREE.Color();
-  private readonly heading = new THREE.Vector3();
   private texelsPerCss = 2;
   private xray = false;
   /** Which classes the next G-buffer draws: all of them, or only the ones behind the shell. */
@@ -323,9 +309,6 @@ export class BlueprintPass extends Pass {
         tG: { value: this.target.texture },
         tH: { value: this.target.texture },
         uXray: { value: 0 },
-        uWallP: { value: new THREE.Vector3() },
-        uWallN: { value: new THREE.Vector3(0, 0, 1) },
-        uWallR: { value: new THREE.Vector3(1, 0, 0) },
         uOut: { value: new THREE.Vector2(1, 1) },
         uGSize: { value: new THREE.Vector2(1, 1) },
         uDSil: { value: 2.5 },
@@ -337,8 +320,6 @@ export class BlueprintPass extends Pass {
         uLineSil: { value: linear(LINE.silhouette) },
         uLineCre: { value: linear(LINE.crease) },
         uInvVP: { value: new THREE.Matrix4() },
-        uFocus: { value: new THREE.Vector3() },
-        uFadeR: { value: 20 },
         uGridY: { value: 0 },
         uThin: { value: new THREE.Vector2(-1, -1) },
       },
@@ -379,21 +360,13 @@ export class BlueprintPass extends Pass {
     );
   }
 
-  /** Per-frame: the camera's inverse view-projection and where the grid lies. */
+  /** Per-frame: the camera's inverse view-projection, where the grid lies, and Transparency. */
   update(frame: FrameState): void {
     const cam = this.ctx.camera;
     const u = this.material.uniforms;
+    // The effect updates before the frame is drawn, so the camera's world matrix is still last frame's.
+    cam.updateMatrixWorld();
     (u.uInvVP!.value as THREE.Matrix4).multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse);
-    (u.uFocus!.value as THREE.Vector3).copy(frame.focus);
-    (u.uWallP!.value as THREE.Vector3).copy(frame.centre);
-    // The wall grid's plane stands upright and faces the camera's heading; looking straight down, it is not used.
-    cam.getWorldDirection(this.heading);
-    this.heading.y = 0;
-    if (this.heading.lengthSq() < 1e-6) this.heading.set(0, 0, -1);
-    this.heading.normalize();
-    (u.uWallN!.value as THREE.Vector3).copy(this.heading);
-    (u.uWallR!.value as THREE.Vector3).set(this.heading.z, 0, -this.heading.x);
-    u.uFadeR!.value = frame.fadeRadius;
     u.uGridY!.value = frame.gridY;
     this.xray = frame.xray;
     u.uXray!.value = frame.xray ? 1 : 0;
