@@ -110,8 +110,7 @@ The existing extent, top, height-range and roof-part tests stay as they are and 
 unchanged, except `tests/ground-surface.test.ts`'s "counts a beam and a truss": it expects the
 truss's feet and apex, and takes the footprint's values instead. Calling a row to get the expected value only proves the stage iterates the table, so two more tests
 pin the rows apart from it: a hand-written list of the collections each column measures, and an
-inline snapshot of every row's values on the fixture (its furnishings raised, so a furnishing's base
-counts). Changing a row to `none:`, or its expression, fails one of them until the list or the
+inline snapshot of every row's values on the fixture (every storey raised 1 m and its furnishings off the floor, so a dropped storey elevation or furnishing base shows). Changing a row to `none:`, or its expression, fails one of them until the list or the
 snapshot is updated on purpose. A storey holding only dormers keeps its roofs, without which a dormer
 finds no plane.
 

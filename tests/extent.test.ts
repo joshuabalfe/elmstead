@@ -80,8 +80,12 @@ describe("STOREY_EXTENTS, collection by collection", () => {
 
   it("measures the fixture's elements as it always has", () => {
     const m = fixture();
-    // Raised off the floor, so a furnishing's top must count its base.
-    for (const s of m.storeys) for (const f of s.furnishings ?? []) f.elevationOffset = mm(300);
+    // Every storey raised 1 m, so a height that leaves out its storey's elevation shows even on the
+    // ground storey; furnishings raised off the floor, so a furnishing's top must count its base.
+    for (const s of m.storeys) {
+      s.elevation = mm(s.elevation + 1000);
+      for (const f of s.furnishings ?? []) f.elevationOffset = mm(300);
+    }
     const byId = new Map(m.storeys.map((s) => [s.id, s]));
     const r = (n: number) => Math.round(n * 1000) / 1000;
     const measures = Object.fromEntries(
@@ -109,7 +113,7 @@ describe("STOREY_EXTENTS, collection by collection", () => {
       {
         "beams": {
           "bottoms": [
-            2200,
+            3200,
           ],
           "box": {
             "maxX": 2400,
@@ -118,19 +122,19 @@ describe("STOREY_EXTENTS, collection by collection", () => {
             "minY": 2925,
           },
           "tops": [
-            2400,
+            3400,
           ],
         },
         "dormers": {
           "bottoms": null,
           "box": null,
           "tops": [
-            4791.919,
+            5791.919,
           ],
         },
         "downpipes": {
           "bottoms": [
-            0,
+            1000,
           ],
           "box": {
             "maxX": 7974,
@@ -139,7 +143,7 @@ describe("STOREY_EXTENTS, collection by collection", () => {
             "minY": -94,
           },
           "tops": [
-            2550,
+            3550,
           ],
         },
         "furnishings": {
@@ -151,12 +155,12 @@ describe("STOREY_EXTENTS, collection by collection", () => {
             "minY": 4050,
           },
           "tops": [
-            1150,
+            2150,
           ],
         },
         "gutters": {
           "bottoms": [
-            2550,
+            3550,
           ],
           "box": {
             "maxX": 8000,
@@ -165,16 +169,16 @@ describe("STOREY_EXTENTS, collection by collection", () => {
             "minY": -120,
           },
           "tops": [
-            2700,
+            3700,
           ],
         },
         "openings": {
           "bottoms": null,
           "box": null,
           "tops": [
-            2100,
-            2100,
-            2100,
+            3100,
+            3100,
+            3100,
           ],
         },
         "railings": {
@@ -186,7 +190,7 @@ describe("STOREY_EXTENTS, collection by collection", () => {
             "minY": 2600,
           },
           "tops": [
-            900,
+            1900,
           ],
         },
         "recesses": {
@@ -216,8 +220,8 @@ describe("STOREY_EXTENTS, collection by collection", () => {
         },
         "slabs": {
           "bottoms": [
-            -150,
-            2400,
+            850,
+            3400,
           ],
           "box": {
             "maxX": 8000,
@@ -226,21 +230,21 @@ describe("STOREY_EXTENTS, collection by collection", () => {
             "minY": 0,
           },
           "tops": [
-            0,
-            2700,
+            1000,
+            3700,
           ],
         },
         "stairs": {
           "bottoms": null,
           "box": null,
           "tops": [
-            2700,
-            2700,
+            3700,
+            3700,
           ],
         },
         "trusses": {
           "bottoms": [
-            2451.986,
+            3451.986,
           ],
           "box": {
             "maxX": 4075,
@@ -249,7 +253,7 @@ describe("STOREY_EXTENTS, collection by collection", () => {
             "minY": 0,
           },
           "tops": [
-            4900,
+            5900,
           ],
         },
         "walls": {
@@ -261,12 +265,12 @@ describe("STOREY_EXTENTS, collection by collection", () => {
             "minY": 0,
           },
           "tops": [
-            2400,
-            2400,
-            2400,
-            2400,
-            5200,
-            5200,
+            3400,
+            3400,
+            3400,
+            3400,
+            6200,
+            6200,
           ],
         },
       }
