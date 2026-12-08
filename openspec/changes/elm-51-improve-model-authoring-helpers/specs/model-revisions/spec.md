@@ -44,8 +44,10 @@ Edits SHALL be applied in the order given.
 
 An update SHALL fail with an ERROR naming the id, as a replacement does, when the id is not in the
 model, when its function returns a value the element's collection does not accept, or when the value
-it returns has a different id. The function SHALL get a copy, so changing it in place SHALL NOT
-change the model being revised.
+it returns has a different id. An error thrown by its function SHALL fail it with an ERROR naming
+the id, unless it is a failed lookup's, which names the id it looked for; and so SHALL a function
+that returns a promise. The function SHALL get a copy, so changing it in place SHALL NOT change the
+model being revised.
 
 #### Scenario: Unknown id
 
@@ -61,6 +63,16 @@ change the model being revised.
 
 - **WHEN** an update's function returns a wall with a negative thickness
 - **THEN** loading the revision fails with an ERROR naming that id
+
+#### Scenario: The function throws
+
+- **WHEN** an update's function for `wall-north` throws a TypeError
+- **THEN** loading the revision fails with an ERROR naming `wall-north`, with where in the file it was thrown
+
+#### Scenario: An async function
+
+- **WHEN** an update's function is `async`
+- **THEN** loading the revision fails with an ERROR naming the id, saying the function returned a promise
 
 ### Requirement: A nested update sees its parent
 

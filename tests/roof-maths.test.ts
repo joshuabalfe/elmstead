@@ -45,4 +45,30 @@ describe("roof slope maths", () => {
     expect(undersideAt(plane, pt(mm(500), mm(1000)))).toBe(2577); // 2577.35: rounded down
     expect(topAt(plane, pt(mm(500), mm(1000)))).toBe(2692); // and 115.47 more, to the top
   });
+
+  it("gives a whole-mm height exactly, not 1 mm low from float noise", () => {
+    // The gable in docs/modelling.md: a pitch derived from a 3200 rise over a 4500 run meets the
+    // ridge at 3200, though the float sum falls a hair short of it.
+    const gable = (rise: number, run: number) =>
+      roofPlane("roof-g", [pt(mm(0), mm(0)), pt(mm(run), mm(0)), pt(mm(run), mm(6000)), pt(mm(0), mm(6000))], {
+        eaves: { start: pt(mm(0), mm(6000)), end: pt(mm(0), mm(0)) },
+        eavesHeight: mm(0),
+        pitch: pitchFrom(mm(rise), mm(run)),
+        thickness: mm(200),
+      });
+    for (const [rise, run] of [
+      [3200, 4500],
+      [100, 500],
+      [100, 2000],
+    ] as const)
+      expect(undersideAt(gable(rise, run), pt(mm(run), mm(3000))), `${rise} over ${run}`).toBe(rise);
+    // And the top: at 60° a 100 mm plane is 200 mm deep, though 100 / cos(60°) is 199.99999999999994.
+    const steep = roofPlane("roof-s", [pt(mm(0), mm(0)), pt(mm(4000), mm(0)), pt(mm(4000), mm(3000))], {
+      eaves: { start: pt(mm(0), mm(0)), end: pt(mm(4000), mm(0)) },
+      eavesHeight: mm(0),
+      pitch: deg(60),
+      thickness: mm(100),
+    });
+    expect(topAt(steep, pt(mm(1000), mm(0)))).toBe(200);
+  });
 });

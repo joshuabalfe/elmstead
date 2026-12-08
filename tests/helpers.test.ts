@@ -422,6 +422,12 @@ describe("model helpers", () => {
       expect(() => door("door-a", diagonal, mm(100), size, { opensInto: "north", hingeAt: "west" })).toThrow(
         /door-a.*wall-d/,
       );
+      expect(() => door("door-a", w.south, mm(100), size, { opensInto: "east", hingeAt: "west" })).toThrow(
+        /door-a.*wall-south.*runs along/,
+      );
+      expect(() => door("door-a", w.south, mm(100), size, { opensInto: "north", hingeAt: "north" })).toThrow(
+        /door-a.*wall-south.*runs across/,
+      );
       const c = doorComponent("door-type", "Door");
       expect(door("door-b", w.north, mm(100), c, size, { opensInto: "south", hingeAt: "west" })).toMatchObject({
         componentId: "door-type",
@@ -441,6 +447,9 @@ describe("model helpers", () => {
       });
       expect(() => window("window-a", w.west, mm(100), ws, { face: "north", angle: deg(45) })).toThrow(
         /window-a.*wall-west.*no north face/,
+      );
+      expect(() => window("window-a", diagonal, mm(100), ws, { face: "east", angle: deg(45) })).toThrow(
+        /window-a.*wall-d.*not axis-aligned/,
       );
     });
   });

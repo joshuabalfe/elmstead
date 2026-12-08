@@ -250,4 +250,15 @@ describe("loading a revision that cannot be applied", () => {
       }
     });
   }
+
+  it("reports a bug in an update's function against the id, with where in the file it threw", async () => {
+    const r = await loadModel("tests/fixtures/revise-errors/update-throws.ts");
+    expect(r.ok).toBe(false);
+    if (!r.ok) {
+      expect(r.issues).toHaveLength(1);
+      expect(r.issues[0]).toMatchObject({ level: "ERROR", id: "wall-north" });
+      expect(r.issues[0]!.message).toMatch(/^revision: cannot update wall-north: its function threw: /);
+      expect(r.issues[0]!.message).toMatch(/at thicker .*update-throws\.ts:\d+/);
+    }
+  });
 });
