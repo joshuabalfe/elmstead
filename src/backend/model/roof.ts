@@ -8,7 +8,7 @@
  * less half a window) and rounds once, with `mm(Math.round(...))`, `Math.floor` or `Math.ceil` as
  * the use needs. `undersideAt` and `topAt` are for a plane that is already built, and round down:
  * a wall stopped at the underside stays under the roof, and a height at the top stays within the
- * roof's body, so something that sits on the roof starts 1 mm above it. A height a hair under a
+ * roof's body, so start something that sits on the roof at `topAt(...) + 1`. A height a hair under a
  * whole millimetre, from float noise, counts as that millimetre, so a pitch from `pitchFrom` meets
  * its rise exactly.
  */

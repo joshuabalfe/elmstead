@@ -129,13 +129,17 @@ function applied(
     throw new RevisionError(
       id,
       `cannot update ${id}: its function threw: ${e instanceof Error ? e.message : String(e)}`,
+      { cause: e },
     );
   }
-  if (typeof (next as { then?: unknown } | undefined)?.then === "function")
+  if (typeof (next as { then?: unknown } | undefined)?.then === "function") {
+    // Its rejection, if it has one, would otherwise go unhandled once this error is reported.
+    Promise.resolve(next).catch(() => {});
     throw new RevisionError(
       id,
       `cannot update ${id}: the function returned a promise; an update's function cannot be async`,
     );
+  }
   return next as { id?: unknown } | undefined;
 }
 
@@ -199,7 +203,7 @@ export function revise(base: BuildingModel, edits: readonly Edit[]): BuildingMod
 // ── Lookups, for reading what a revision changes from the model it revises ──────────────────────
 // Each returns the model's own value, not a copy. The model is a module export shared with every
 // other importer, so spread a result into a new value; never change it in place. The results are
-// typed read-only, so assigning to a field does not compile; a nested array (an outline) is not.
+// typed read-only, so assigning to a field does not compile; a nested value (an outline, a point) is not.
 
 /** The storey with an id. Throws a RevisionError naming the id if the model has none. */
 export function storeyOf(model: BuildingModel, id: string): Readonly<Storey> {

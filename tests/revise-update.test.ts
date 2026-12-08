@@ -144,6 +144,7 @@ describe("update", () => {
     );
     expect(e.id).toBe("wall-north");
     expect(e.message).toMatch(/cannot update wall-north: its function threw: no such field/);
+    expect(e.cause).toBeInstanceOf(TypeError);
   });
 
   it("keeps a RevisionError thrown by the function, such as a failed lookup's", () => {
@@ -158,6 +159,21 @@ describe("update", () => {
     );
     expect(e.id).toBe("wall-north");
     expect(e.message).toMatch(/cannot update wall-north: the function returned a promise/);
+  });
+
+  it("leaves nothing unhandled when an async function rejects", async () => {
+    const unhandled: unknown[] = [];
+    const note = (e: unknown) => unhandled.push(e);
+    process.on("unhandledRejection", note);
+    try {
+      const b = base();
+      const rejects = (async (w: Wall) => ({ ...w, ...wallOf(b, "wall-gone") })) as unknown as (w: Wall) => Wall;
+      expect(() => revise(b, [update("wall-north", rejects)])).toThrow(/returned a promise/);
+      await new Promise((r) => setTimeout(r, 10));
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", note);
+    }
   });
 
   it("rejects a result with no id", () => {

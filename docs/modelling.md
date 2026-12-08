@@ -1145,10 +1145,12 @@ revision with an ERROR naming the id when the model has no element of that kind 
 no `find(...)!` or `as Door`. A lookup returns the model's own value, not a copy, and the model is
 shared with everything else that imports it, so read it or spread it (`{ ...wall, name }`), never
 change it in place. Its result is typed read-only, so `wallOf(base, id).thickness = ...` doesn't
-compile, though a change inside one of its arrays, such as `outline.push(...)`, still would.
+compile, though a change inside one of its nested values, an array such as `outline` or an object
+such as `start` or `swing`, still would.
 
 An error thrown inside an `update`'s function fails the revision with an ERROR against the id being
-updated. The function can't be `async`: it returns the new value itself.
+updated, with where in the file it was thrown. A failed lookup inside it names the id it looked
+for instead. The function can't be `async`: it returns the new value itself.
 
 An edit that names an id the model doesn't have, adds an id it already has, adds to a storey it
 doesn't have, touches a storey, or puts a value its collection doesn't accept (a railing in place

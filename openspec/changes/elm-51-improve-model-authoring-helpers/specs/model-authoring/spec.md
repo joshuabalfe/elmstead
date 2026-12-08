@@ -110,7 +110,7 @@ The model API SHALL provide the slope maths a model needs to place things under 
 pitches in degrees: the pitch of a rise over a plan run, the length on the slope of a plan run, the
 rise over a plan run, and the plan run for a rise. These SHALL return exact numbers, for the model
 to round once. It SHALL also give a roof plane's underside and top at a plan point, rounded down to
-the mm.
+the mm, where a height within float noise of a whole mm counts as that mm.
 
 #### Scenario: Pitch from rise and run
 
@@ -126,6 +126,11 @@ the mm.
 
 - **WHEN** the underside of a plane whose eaves are at 2000 mm, rising at 30 degrees, is asked for 1000 mm uphill of the eaves
 - **THEN** it is 2577 mm, the exact 2577.35 mm rounded down
+
+#### Scenario: A whole-mm height
+
+- **WHEN** a plane's pitch is taken from a 3200 mm rise over a 4500 mm run, and its underside is asked for 4500 mm uphill of the eaves
+- **THEN** it is 3200 mm, not 3199 mm
 
 ### Requirement: Models import the authoring API only
 

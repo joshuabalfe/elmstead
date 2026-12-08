@@ -62,5 +62,13 @@ describe("roof slope maths", () => {
       [100, 2000],
     ] as const)
       expect(undersideAt(gable(rise, run), pt(mm(run), mm(3000))), `${rise} over ${run}`).toBe(rise);
+    // And the top: at 60° a 100 mm plane is 200 mm deep, though 100 / cos(60°) is 199.99999999999994.
+    const steep = roofPlane("roof-s", [pt(mm(0), mm(0)), pt(mm(4000), mm(0)), pt(mm(4000), mm(3000))], {
+      eaves: { start: pt(mm(0), mm(0)), end: pt(mm(4000), mm(0)) },
+      eavesHeight: mm(0),
+      pitch: deg(60),
+      thickness: mm(100),
+    });
+    expect(topAt(steep, pt(mm(1000), mm(0)))).toBe(200);
   });
 });
