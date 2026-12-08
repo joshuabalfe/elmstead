@@ -3,6 +3,7 @@
  * renderer and the viewer, so they cannot disagree.
  */
 import polygonClipping, { type MultiPolygon, type Polygon } from "polygon-clipping";
+import type { StoreyCollection } from "../schema/kinds.js";
 import type { BuildingModel, Storey } from "../schema/schema.js";
 import { planBounds, storeyFootprint, storeyTops } from "./extent.js";
 import { wallLength, wallSegmentFootprint } from "./wall.js";
@@ -17,9 +18,16 @@ export function groundLevel(model: Pick<BuildingModel, "building">): number {
  * STOREY_EXTENTS (extent.ts), and at least its floor. A storey with no walls, such as the street
  * level, is topped by its railings and furnishings; a stair climbs to the storey above. Roofs are
  * left out: they are drawn apart from their storey, so the viewer treats their height on its own.
+ * `options.downpipes: false` leaves the downpipes out too, for the viewer's section plane, which
+ * must not be lifted clear of the floors above by a pipe that runs through them.
  */
-export function storeyTopMm(storey: Storey, byId: ReadonlyMap<string, Storey>): number {
-  return Math.max(storey.elevation, ...storeyTops(storey, byId));
+export function storeyTopMm(
+  storey: Storey,
+  byId: ReadonlyMap<string, Storey>,
+  options: { downpipes?: boolean } = {},
+): number {
+  const skip = options.downpipes === false ? new Set<StoreyCollection>(["downpipes"]) : undefined;
+  return Math.max(storey.elevation, ...storeyTops(storey, byId, skip));
 }
 
 /** Whether a storey is wholly, partly or not at all above the ground. */

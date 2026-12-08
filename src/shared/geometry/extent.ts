@@ -133,11 +133,15 @@ export function storeyFootprint(s: Storey, skip: ReadonlySet<StoreyCollection> =
   });
 }
 
-/** Every height a storey's elements reach. */
-export function storeyTops(s: Storey, byId: ReadonlyMap<string, Storey>): number[] {
+/** Every height a storey's elements reach, leaving out the collections `skip` names. */
+export function storeyTops(
+  s: Storey,
+  byId: ReadonlyMap<string, Storey>,
+  skip: ReadonlySet<StoreyCollection> = new Set(),
+): number[] {
   return COLLECTIONS.flatMap((c) => {
     const top: CollectionExtent["top"] = STOREY_EXTENTS[c].top;
-    return typeof top === "function" ? top(s, byId) : [];
+    return skip.has(c) || typeof top !== "function" ? [] : top(s, byId);
   });
 }
 

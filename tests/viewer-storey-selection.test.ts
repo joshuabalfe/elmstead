@@ -64,6 +64,24 @@ describe("storey selection", () => {
     expect(differingPixels(hidden, absent)).toBeLessThanOrEqual(20);
   }, 120_000);
 
+  it("rests the section plane at the shown floor, so a downpipe above it is cut", async () => {
+    const m = await model("models/elmstead");
+    await publish("test-section-downpipes", m);
+    const ground = m.storeys.find((s) => s.id === "storey-ground")!;
+    const pipeTop = ground.elevation + Math.max(...(ground.downpipes ?? []).map((d) => Math.max(d.top, d.bottom)));
+    expect(pipeTop).toBeGreaterThan(ground.elevation); // Elmstead has a downpipe that runs to the attic
+    const storeys = "storey-basement,storey-street,storey-ground";
+    await viewOf("test-section-downpipes", `view=se&snapshot=1&labels=0&storeys=${storeys}`);
+    const plane = await page.evaluate(() => window.__elmsteadSectionPlane?.());
+    expect(plane).toBeDefined();
+    // The plane clears the ground floor's drawings but not the downpipe, which runs up to the attic.
+    expect(plane! * 1000).toBeLessThan(pipeTop);
+    // On the Roof notch the plane clears the roof, so nothing is cut.
+    await viewOf("test-section-downpipes", "view=se&snapshot=1&labels=0&roof=1");
+    const roofPlane = await page.evaluate(() => window.__elmsteadSectionPlane?.());
+    expect(roofPlane! * 1000).toBeGreaterThan(pipeTop);
+  }, 120_000);
+
   it("is a vertical slider with a notch per storey, highest at the top, and the Roof notch above them", async () => {
     const m = await model("models/elmstead");
     await publish("test-storey-slider", m);

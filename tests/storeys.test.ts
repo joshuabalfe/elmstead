@@ -14,6 +14,7 @@ import {
   ROOF_NOTCH,
   roofsShown,
   storeysLowestFirst,
+  storeySectionTop,
   storeyTop,
   roofPartIds,
   ROOF_PARTS,
@@ -90,6 +91,20 @@ describe("storeyTop", () => {
       stairs: [{ toStoreyId: "attic" } as never],
     });
     expect(storeyTop(s, byId)).toBe(4);
+  });
+});
+
+describe("storeySectionTop", () => {
+  const storey = (over: Partial<Storey>): Storey =>
+    ({ elevation: 0, walls: [], openings: [], slabs: [], ...over }) as Storey;
+
+  it("leaves a downpipe out, so a pipe that runs past the storey cannot lift the section plane", () => {
+    const s = storey({
+      walls: [wall("w", pt(mm(0), mm(0)), pt(mm(1000), mm(0)), { thickness: mm(200), height: mm(2400) })],
+      downpipes: [{ top: 6000, bottom: -1000 } as never],
+    });
+    expect(storeyTop(s, new Map())).toBe(6); // the pipe still counts in the storey's top
+    expect(storeySectionTop(s, new Map())).toBe(2.4); // but not in the section plane's
   });
 });
 

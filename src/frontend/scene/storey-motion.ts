@@ -39,11 +39,12 @@ const STOREY_EASE_MS = 60;
 const STOREY_TAU_MS = STOREY_EASE_MS / 3;
 
 /**
- * A height clear of every model, where the sweep plane rests between floor changes. The plane stays
- * in the renderer at all times, so materials compile with clipping once rather than on a first
- * sweep; between sweeps it clips nothing.
+ * A height clear of every model, where the section plane rests before any selection is applied. The
+ * plane stays in the renderer at all times, so materials compile with clipping once rather than on a
+ * first sweep. Once a selection is applied it rests at the top of the shown units, so an element
+ * that runs past them, such as a downpipe, is cut at that floor rather than drawn all the way up.
  */
-const SWEEP_PARKED = 1_000_000;
+const SWEEP_CLEAR = 1_000_000;
 
 /**
  * A sweep height that keeps a floor's drawings: clear of its wall tops and labels. The next
@@ -97,9 +98,10 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
    * The section plane a floor change sweeps: it clips everything above its height. The renderer
    * holds this one array by reference, so moving the plane is picked up in place.
    */
-  const sweepPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0), SWEEP_PARKED);
+  const sweepPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0), SWEEP_CLEAR);
   const sweepPlanes: THREE.Plane[] = [sweepPlane];
   ctx.renderer.three.clippingPlanes = sweepPlanes;
+  window.__elmsteadSectionPlane = () => sweepPlane.constant;
 
   /**
    * Each storey's items, read once per loaded model so a sweep need not walk the model again, its
@@ -216,7 +218,7 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
     return itemCache;
   }
 
-  /** Finish a floor change at once: every transitioning storey at its target, the plane parked. */
+  /** Finish a floor change at once: every transitioning storey at its target, the plane at the target's top. */
   async function finishNow(): Promise<void> {
     const current = motion;
     if (!current) return;
@@ -238,7 +240,7 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
       }
     }
     await ctx.fragments.core.update(true);
-    sweepPlane.constant = SWEEP_PARKED;
+    sweepPlane.constant = current.targetPlane;
     settledStoreys = new Set(current.target);
     ctx.updateAnnotationVisibility();
     await ctx.fragments.core.update(true);
@@ -293,9 +295,10 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
       start(current);
       return;
     }
-    // Flush at the clipped state before parking, so the last frame cannot show stale geometry.
+    // Flush at the clipped state before resting the plane at the target's top, so the last frame
+    // cannot show stale geometry.
     await ctx.fragments.core.update(true);
-    sweepPlane.constant = SWEEP_PARKED;
+    sweepPlane.constant = current.targetPlane;
     settledStoreys = new Set(current.target);
     ctx.updateAnnotationVisibility();
     motion = null;
@@ -417,8 +420,8 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
     });
     if (!sweepNow) {
       await finish();
-      for (const unit of await unitsOf(model))
-        if (unit.items.length) await model.setVisible(unit.items, target.has(unit.id));
+      const units = await unitsOf(model);
+      for (const unit of units) if (unit.items.length) await model.setVisible(unit.items, target.has(unit.id));
       // Hidden furniture is left out of the units above, so it would keep its last visibility; hide
       // it outright, whatever storey it is on.
       if (!ctx.viewState().furniture) {
@@ -433,6 +436,11 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
       // floor above it, and a wall raised to carry a roof can lift that plan clear of it.
       ctx.updateAnnotationVisibility();
       await ctx.setDressingStoreyVisibility();
+      // Rest the section plane at the top of the shown units, so an element that runs past them (a
+      // downpipe) is cut at that floor; with nothing shown, leave the plane clear of everything.
+      sweepPlane.constant = units.some((u) => target.has(u.id))
+        ? sweepHeight(units, target, SWEEP_MARGIN)
+        : SWEEP_CLEAR;
       settledStoreys = target;
       ctx.publishChanges();
       return;

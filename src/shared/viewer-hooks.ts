@@ -46,6 +46,8 @@ declare global {
     __elmsteadStoreyChanges?: number;
     /** Increments when a floor change starts its section sweep, so tests can tell it from an instant change. */
     __elmsteadStoreySweeps?: number;
+    /** The section plane's height in scene metres: everything above it is clipped. Tests read it. */
+    __elmsteadSectionPlane?: () => number;
     /** Increments after a revision choice has been loaded and drawn; tests wait on it. */
     __elmsteadRevisionChanges?: number;
     /** Increments after a rebuilt IFC has replaced the shown scene; tests wait on it. */
