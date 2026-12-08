@@ -21,7 +21,7 @@
  * (../attic/rainwater.ts) end here. The alcoves beside the living-room chimney breast are built-ins,
  * so they are not part of the room: they are recesses in the end wall, which is its full thickness.
  */
-import { mm, type Storey } from "../../../src/backend/model/index.js";
+import { slab, type Storey } from "../../../src/backend/model/index.js";
 import { extensionDownpipe, frontDownpipe, rearDownpipe } from "../attic/rainwater.js";
 import { footprint, groundFloor, groundSlabT } from "../shared.js";
 import { openings } from "./openings.js";
@@ -37,15 +37,7 @@ export const ground: Storey = {
   walls,
   openings,
   recesses,
-  slabs: [
-    {
-      id: "slab-ground",
-      name: "Ground floor slab",
-      outline: footprint,
-      thickness: groundSlabT,
-      elevationOffset: mm(0),
-    },
-  ],
+  slabs: [slab("slab-ground", footprint, { thickness: groundSlabT, name: "Ground floor slab" })],
   rooms,
   stairs,
   downpipes: [frontDownpipe, rearDownpipe, extensionDownpipe],

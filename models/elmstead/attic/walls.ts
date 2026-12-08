@@ -8,7 +8,7 @@
  * Heights and the ridge position are provisional (see ../shared.ts). The internal layout, traced
  * from the owner's attic plan, is in ./layout.ts.
  */
-import { mm, pt, sub, wall } from "../../../src/backend/model/index.js";
+import { mm, pt, runFor, sub, wall } from "../../../src/backend/model/index.js";
 import {
   atticFrontEaves,
   atticRearEaves,
@@ -44,11 +44,10 @@ const parapetHeight = mm(700); // owner
 // At the front, the end gable returns the parapet back towards the roof (owner's photo): it holds the
 // parapet's height, flat, until the roof's underside rises to meet it, then follows the underside up
 // to the ridge. Above the roof the return shows as a flat-topped end to the parapet.
-const frontTan = Math.tan((atticRoofPitch.front * Math.PI) / 180);
 // Where the underside, rising from the front eaves at the parapet's inner face, reaches the parapet's
 // height, rounded down to the millimetre: the gable's top edge then stays on or just above the
 // underside (under 1 mm), never below it.
-const returnX = Math.floor(atticFrontEaves.x + (parapetHeight - atticFrontEaves.height) / frontTan);
+const returnX = Math.floor(atticFrontEaves.x + runFor(parapetHeight - atticFrontEaves.height, atticRoofPitch.front));
 const frontReturn = [
   { x: mm(0), up: parapetHeight },
   { x: mm(returnX), up: parapetHeight },

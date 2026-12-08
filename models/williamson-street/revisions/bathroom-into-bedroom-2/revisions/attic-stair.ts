@@ -43,6 +43,7 @@
 import {
   add,
   addTo,
+  divRound,
   door,
   face,
   mid,
@@ -51,21 +52,25 @@ import {
   railing,
   rectRoom,
   remove,
-  replace,
   revise,
-  roofWindow,
+  runFor,
+  slopeLength,
   stair,
   stairFlight,
   stairWinder,
+  storeyOf,
   sub,
+  update,
   wall,
+  wallOf,
+  type RoofWindow,
   type Room,
+  type Slab,
+  type Wall,
 } from "../../../../../src/backend/model/index.js";
-import { attic } from "../../../attic/index.js";
-import { atticFloorRearX, rearCeilingX, rearPitch, rearPlane } from "../../../attic/roof.js";
-import { internalDoor, roofWindowDesign } from "../../../components.js";
-import { rooms } from "../../../first/rooms.js";
-import { bathFront, bed2Bath, bed2Lower, cross, rear, underRearSlope } from "../../../first/walls.js";
+import { atticFloorRearX, rearCeilingX, rearPitch } from "../../../attic/roof.js";
+import { internalDoor } from "../../../components.js";
+import { underRearSlope } from "../../../first/walls.js";
 import {
   ceilingH,
   cupboardT,
@@ -80,33 +85,37 @@ import {
 } from "../../../shared.js";
 import parent from "../index.js";
 
+// Every element this changes is read from the parent or changed with update, never rebuilt from the
+// base model's modules, so a change the parent makes to it is kept. The base's modules give only
+// named dimensions and helpers.
+const rear = wallOf(parent, "wall-first-rear");
+const cross = wallOf(parent, "wall-first-cross");
+const bed2Bath = wallOf(parent, "wall-first-bed2-bath");
+const bed2Lower = wallOf(parent, "wall-first-bed2-landing");
+const bathFront = wallOf(parent, "wall-first-bath-front");
+const attic = storeyOf(parent, "storey-attic");
+
 const rearIn = face(rear, "east");
 const crossW = face(cross, "west");
 /** The new bathroom's wall: the cupboards stand against its north face. */
 const bathWallN = face(bed2Bath, "north");
 /** The landing side of the old bathroom's front wall, and of the door's return that stays. */
 const returnE = face(bathFront, "east");
-const half = (t: number) => mm(t / 2);
-
-const room = (id: string): Room => {
-  const r = rooms.find((r) => r.id === id);
-  if (!r) throw new Error(`no room ${id}`);
-  return r;
-};
+const halfT = divRound(cupboardT, 2);
 
 // ── The old bathroom's walls ─────────────────────────────────────────────────────────────────
 /** The door's return, now stopping at the new bathroom's wall. */
-const bathReturn = { ...bathFront, end: pt(bathFront.end.x, bathWallN) };
+const bathReturn = update("wall-first-bath-front", (w: Wall) => ({ ...w, end: pt(w.end.x, bathWallN) }));
 
 // ── Cupboards along the new bathroom's wall (stud walls, as the airing cupboard was) ──────────
 const cupboardDepth = mm(600);
 const airingW = mm(700);
 const cupboardsS = add(bathWallN, cupboardDepth); // the inside face of their front wall
-const frontY = add(cupboardsS, half(cupboardT));
+const frontY = add(cupboardsS, halfT);
 const cupboardsN = add(cupboardsS, cupboardT); // the landing side of their front wall
-const airingEastX = sub(returnE, half(cupboardT)); // flush with the return on the landing side
+const airingEastX = sub(returnE, halfT); // flush with the return on the landing side
 const airingWestX = sub(sub(airingEastX, cupboardT), airingW); // centreline: 700 clear inside
-const storeDividerX = mid(rearIn, sub(airingWestX, half(cupboardT)));
+const storeDividerX = mid(rearIn, sub(airingWestX, halfT));
 
 const side = (id: string, x: number) =>
   wall(id, pt(mm(x), bathWallN), pt(mm(x), cupboardsS), { thickness: cupboardT, height: ceilingH });
@@ -117,11 +126,11 @@ const airingWest = side("wall-first-airing-west", airingWestX);
 const storeDivider = side("wall-first-store-divider", storeDividerX);
 
 const insides = {
-  store1: [rearIn, sub(storeDividerX, half(cupboardT))],
-  store2: [add(storeDividerX, half(cupboardT)), sub(airingWestX, half(cupboardT))],
-  airing: [add(airingWestX, half(cupboardT)), sub(airingEastX, half(cupboardT))],
+  store1: [rearIn, sub(storeDividerX, halfT)],
+  store2: [add(storeDividerX, halfT), sub(airingWestX, halfT)],
+  airing: [add(airingWestX, halfT), sub(airingEastX, halfT)],
 } as const;
-/** A door centred on a cupboard's inside, opening onto the landing (plan north of a wall running east). */
+/** A door centred on a cupboard's inside, opening onto the landing. */
 const cupboardDoor = (id: string, [west, east]: readonly [number, number], width: number) =>
   door(
     id,
@@ -129,7 +138,7 @@ const cupboardDoor = (id: string, [west, east]: readonly [number, number], width
     mm((west + east) / 2 - width / 2 - rearIn),
     internalDoor,
     { width: mm(width), height: mm(1980) },
-    { hinge: "start", side: "left" },
+    { opensInto: "north", hingeAt: "west" },
   );
 
 const cupboardRoom = (id: string, name: string, [west, east]: readonly [number, number]) =>
@@ -157,27 +166,25 @@ const wellRailing = railing("railing-first-stairwell", pt(winderEastX, stairSout
   height: guard,
 });
 /** In the attic, along the opening's side, from where the rear slope is high enough to stand a railing under. */
-const tanRear = Math.tan((rearPitch * Math.PI) / 180);
-const atticRailingFrom = mm(Math.ceil(atticFloorRearX + (guard + 100) / tanRear));
+const atticRailingFrom = mm(Math.ceil(atticFloorRearX + runFor(guard + 100, rearPitch)));
 const atticRailing = railing("railing-attic-stair", pt(atticRailingFrom, stairSouthY), pt(stairTopX, stairSouthY), {
   height: guard,
 });
 
 /** The attic floor, with its rear-north corner open over the stair. */
-const atticSlab = attic.slabs.find((s) => s.id === "slab-attic")!;
-const openSlab = {
-  ...atticSlab,
+const openSlab = update("slab-attic", (slab: Slab) => ({
+  ...slab,
   outline: [
-    ...atticSlab.outline.slice(0, 3),
+    ...slab.outline.slice(0, 3),
     pt(stairTopX, northIn),
     pt(stairTopX, stairSouthY),
     pt(atticFloorRearX, stairSouthY),
   ],
-};
+}));
 
 // ── The landing, now taking in the old study ────────────────────────────────────────────────
-const landing = {
-  ...room("room-landing"),
+const landing = update("room-landing", (r: Room) => ({
+  ...r,
   outline: [
     pt(returnE, face(bed2Lower, "north")),
     pt(crossW, face(bed2Lower, "north")),
@@ -188,23 +195,18 @@ const landing = {
     pt(rearIn, cupboardsN),
     pt(returnE, cupboardsN),
   ],
-};
+}));
 
 // ── The roof window, moved north off the cupboards to light the landing ──────────────────────
-const windowSize = { width: mm(550), height: mm(780) };
-const onSlope = (x: number) => x / Math.cos((rearPitch * Math.PI) / 180);
+const onSlope = (x: number) => slopeLength(x, rearPitch);
 const landingWindowY = mid(cupboardsN, stairSouthY);
-const landingRoofWindow = roofWindow(
-  "roof-window-bathroom",
-  rearPlane,
-  {
-    alongEaves: mm(Math.round(northOut - landingWindowY - windowSize.width / 2)),
-    upSlope: mm(Math.round((onSlope(rearIn) + onSlope(rearCeilingX)) / 2 - windowSize.height / 2)),
-  },
-  roofWindowDesign,
-  windowSize,
-  { name: "Landing roof window" },
-);
+/** The parent's window, its plane, design and size kept, moved and renamed. */
+const landingRoofWindow = update("roof-window-bathroom", (w: RoofWindow) => ({
+  ...w,
+  name: "Landing roof window",
+  offsetAlongEaves: mm(Math.round(northOut - landingWindowY - w.width / 2)),
+  offsetUpSlope: mm(Math.round((onSlope(rearIn) + onSlope(rearCeilingX)) / 2 - w.height / 2)),
+}));
 
 export default revise(parent, [
   // The old bathroom's walls to the stairwell and the landing, its door, and the airing cupboard.
@@ -216,7 +218,13 @@ export default revise(parent, [
     "door-cupboard",
     "room-bathroom",
   ),
-  replace(bathReturn, landing, cupboardRoom("room-airing-cupboard", "Airing", insides.airing)),
+  bathReturn,
+  landing,
+  update("room-airing-cupboard", (r: Room) => ({
+    ...r,
+    name: "Airing",
+    outline: cupboardRoom(r.id, "Airing", insides.airing).outline,
+  })),
   addTo("storey-first", {
     walls: [cupboardsFront, airingEast, airingWest, storeDivider],
     openings: [
@@ -231,6 +239,7 @@ export default revise(parent, [
     stairs: [atticStair],
     railings: [wellRailing],
   }),
-  replace(openSlab, landingRoofWindow),
+  openSlab,
+  landingRoofWindow,
   addTo("storey-attic", { railings: [atticRailing] }),
 ]);

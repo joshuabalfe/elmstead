@@ -21,6 +21,7 @@ import {
   mm,
   pt,
   scale,
+  slab,
   stair,
   stairFlight,
   stairLanding,
@@ -66,10 +67,9 @@ export const basement: Storey = {
   walls,
   openings,
   slabs: [
-    {
-      id: "slab-basement",
-      name: "Basement slab",
-      outline: [
+    slab(
+      "slab-basement",
+      [
         pt(mm(-900), mm(0)),
         pt(coreW, mm(0)),
         pt(coreW, extRightY),
@@ -77,9 +77,8 @@ export const basement: Storey = {
         pt(extRearX, coreD),
         pt(mm(-900), coreD),
       ],
-      thickness: mm(150),
-      elevationOffset: mm(0),
-    },
+      { thickness: mm(150), name: "Basement slab" },
+    ),
   ],
   rooms,
   stairs: [externalStair],

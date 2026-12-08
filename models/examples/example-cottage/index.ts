@@ -26,11 +26,13 @@ import {
   m,
   mid,
   mm,
+  pitchFrom,
   pt,
   rectRoom,
   rectWalls,
   roof,
   roofPlane,
+  slab,
   sub,
   truss,
   wall,
@@ -52,7 +54,7 @@ const atticFloorStructure = mm(300);
 const atticElevation = add(wallH, atticFloorStructure);
 const atticRidgeHeight = mm(2500);
 const atticRidgeY = mid(mm(0), houseDepth);
-const atticPitch = deg((Math.atan(atticRidgeHeight / atticRidgeY) * 180) / Math.PI);
+const atticPitch = pitchFrom(atticRidgeHeight, atticRidgeY);
 const roofT = mm(200);
 
 const hallWestX = m(3.8); // centreline of the hall's west wall
@@ -135,32 +137,32 @@ const yMid = (r: typeof hall) => mid(r.outline[1]!.y, r.outline[2]!.y);
 const win = { width: windowW, height: windowH, sillHeight: windowSill };
 
 const openings: Opening[] = [
-  // External doors open inwards (the inside is to the left of every external wall).
+  // External doors open inwards.
   door("door-front", ext.south, centredOn(ext.south, xMid(hall), extDoor.width), externalDoor, extDoor, {
-    hinge: "start",
-    side: "left",
+    opensInto: "north",
+    hingeAt: "west",
   }),
   door("door-back", ext.north, centredOn(ext.north, xMid(hall), extDoor.width), externalDoor, extDoor, {
-    hinge: "end",
-    side: "left",
+    opensInto: "south",
+    hingeAt: "west",
   }),
 
-  // Hall walls run south→north, so "left" is west and "right" is east.
+  // Each room's door opens into it from the hall.
   door("door-living", hallWest, centredOn(hallWest, yMid(living), intDoor.width), internalDoor, intDoor, {
-    hinge: "start",
-    side: "left",
+    opensInto: "west",
+    hingeAt: "south",
   }),
   door("door-kitchen", hallWest, centredOn(hallWest, yMid(kitchen), intDoor.width), internalDoor, intDoor, {
-    hinge: "end",
-    side: "left",
+    opensInto: "west",
+    hingeAt: "north",
   }),
   door("door-bedroom", hallEast, centredOn(hallEast, yMid(bedroom), intDoor.width), internalDoor, intDoor, {
-    hinge: "start",
-    side: "right",
+    opensInto: "east",
+    hingeAt: "south",
   }),
   door("door-bathroom", hallEast, centredOn(hallEast, yMid(bathroom), intDoor.width), internalDoor, intDoor, {
-    hinge: "end",
-    side: "right",
+    opensInto: "east",
+    hingeAt: "north",
   }),
 
   window("window-living", ext.south, centredOn(ext.south, xMid(living), windowW), sash, win),
@@ -313,13 +315,11 @@ export default defineBuilding({
       walls: [ext.south, ext.east, ext.north, ext.west, hallWest, hallEast, livingKitchen, bedroomBathroom],
       openings,
       slabs: [
-        {
-          id: "slab-ground",
-          name: "Ground floor slab",
-          outline: [pt(mm(0), mm(0)), pt(houseWidth, mm(0)), pt(houseWidth, houseDepth), pt(mm(0), houseDepth)],
-          thickness: mm(150),
-          elevationOffset: mm(0),
-        },
+        slab(
+          "slab-ground",
+          [pt(mm(0), mm(0)), pt(houseWidth, mm(0)), pt(houseWidth, houseDepth), pt(mm(0), houseDepth)],
+          { thickness: mm(150), name: "Ground floor slab" },
+        ),
       ],
       rooms: [living, hall, kitchen, bedroom, bathroom],
       downpipes: eavePipes,
@@ -331,13 +331,11 @@ export default defineBuilding({
       walls: atticWalls,
       openings: [],
       slabs: [
-        {
-          id: "slab-attic",
-          name: "Attic floor",
-          outline: [pt(mm(0), mm(0)), pt(houseWidth, mm(0)), pt(houseWidth, houseDepth), pt(mm(0), houseDepth)],
-          thickness: atticFloorStructure,
-          elevationOffset: mm(0),
-        },
+        slab(
+          "slab-attic",
+          [pt(mm(0), mm(0)), pt(houseWidth, mm(0)), pt(houseWidth, houseDepth), pt(mm(0), houseDepth)],
+          { thickness: atticFloorStructure, name: "Attic floor" },
+        ),
       ],
       rooms: [atticRoom],
       roofs: [roof("roof-attic", [frontRoof, rearRoof], { name: "Attic roof" })],

@@ -15,32 +15,30 @@
  * The new door's position and size are ESTIMATES: a 762 mm door, its east jamb 100 mm from the
  * cross wall, hinged on that jamb and opening into the dining room.
  */
-import { addTo, door, mm, remove, revise, sub } from "../../../src/backend/model/index.js";
+import { addTo, door, mm, remove, revise, sub, wallLength, wallOf } from "../../../src/backend/model/index.js";
 import { internalDoor } from "../components.js";
 import base from "../index.js";
-import { dining } from "../ground/walls.js";
+
+const dining = wallOf(base, "wall-dining-hall");
 
 const width = mm(762);
 const height = mm(1980);
-/** The wall runs plan east, from the rear wall to the cross wall. */
-const wallLen = sub(dining.end.x, dining.start.x);
+/** From the rear wall to the cross wall. */
+const wallLen = wallLength(dining);
 const fromCrossWall = mm(100); // clear of the cross wall's face, room for the architrave
 
 export default revise(base, [
   remove("door-living"),
   addTo("storey-ground", {
     openings: [
-      // The wall runs plan east, so "right" is the dining room (plan south) and "end" the cross-wall jamb.
+      // Opens into the dining room (plan south), hinged on the cross-wall jamb.
       door(
         "door-dining",
         dining,
         sub(sub(wallLen, fromCrossWall), width),
         internalDoor,
         { width, height },
-        {
-          hinge: "end",
-          side: "right",
-        },
+        { opensInto: "south", hingeAt: "east" },
       ),
     ],
   }),

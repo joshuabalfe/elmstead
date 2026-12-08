@@ -21,10 +21,8 @@
  * ESTIMATES: the front pitch, the rear eaves height (from the photos), the ridge's offset (the
  * user's upper bound), and the thickness. No gutter overhang is modelled.
  */
-import { deg, mm, pt, roof, roofPlane } from "../../../src/backend/model/index.js";
+import { deg, mm, pitchFrom, pt, riseOver, roof, roofPlane, runFor } from "../../../src/backend/model/index.js";
 import { atticFloorH, ceilingH, frontOut, northOut } from "../shared.js";
-
-const rad = (d: number) => (d * Math.PI) / 180;
 
 /** ESTIMATE: the front slope, a slate roof of a Pembroke terrace, typically 35–45°. */
 export const frontPitch = deg(40);
@@ -40,23 +38,21 @@ const rearEavesHeight = mm(rearEavesAboveFirst - atticFloorH);
 
 // The ridge's height follows from the front slope, and the rear pitch from the ridge, so the two
 // planes meet exactly.
-const tanFront = Math.tan(rad(frontPitch));
 export const ridgeX = mm(Math.round(frontOut / 2) + ridgeOffset);
-const ridgeUnderside = (frontOut - ridgeX) * tanFront;
-export const rearPitch = deg((Math.atan((ridgeUnderside - rearEavesHeight) / ridgeX) * 180) / Math.PI);
-const tanRear = Math.tan(rad(rearPitch));
+const ridgeUnderside = riseOver(frontOut - ridgeX, frontPitch);
+export const rearPitch = pitchFrom(ridgeUnderside - rearEavesHeight, ridgeX);
 /** The ridge's underside above the attic floor, rounded down so the gables' peak stays under it (./walls.ts). */
 export const ridgeHeight = mm(Math.floor(ridgeUnderside));
 
 /** The rear slope's underside above the first floor at plan x, rounded down so a wall under it stays clear. */
-export const rearUndersideAboveFirst = (x: number) => mm(Math.floor(rearEavesAboveFirst + x * tanRear));
+export const rearUndersideAboveFirst = (x: number) => mm(Math.floor(rearEavesAboveFirst + riseOver(x, rearPitch)));
 /** Where the rear slope's underside reaches the first floor's ceiling, in plan x from the rear wall's outer face. */
-export const rearCeilingX = (ceilingH - rearEavesAboveFirst) / tanRear;
+export const rearCeilingX = runFor(ceilingH - rearEavesAboveFirst, rearPitch);
 /**
  * Where the rear slope's underside rises through the attic floor, rounded up: the attic floor and
  * its gables start here, and behind it the first floor's party walls follow the slope (../first/walls.ts).
  */
-export const atticFloorRearX = mm(Math.ceil((atticFloorH - rearEavesAboveFirst) / tanRear));
+export const atticFloorRearX = mm(Math.ceil(runFor(atticFloorH - rearEavesAboveFirst, rearPitch)));
 
 /** Rising from the rear wall's outer face (x = 0): its eaves run plan south, so it rises to plan east. */
 export const rearPlane = roofPlane(

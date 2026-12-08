@@ -22,7 +22,7 @@
  * a simple polygon and the stair well is a hole in the middle of the floor. The half landing's
  * window is on the main half landing's storey (../ground/stair.ts), not this one.
  */
-import { mm, pt, type Polygon, type Storey } from "../../../src/backend/model/index.js";
+import { mm, pt, slab, type Polygon, type Storey } from "../../../src/backend/model/index.js";
 import { coreD, coreW, firstFloor, firstFloorStructure } from "../shared.js";
 import { openings } from "./openings.js";
 import { bayRoof } from "./roof.js";
@@ -52,7 +52,7 @@ export const stairwellOutline: Polygon = [
 ];
 
 function slabPiece(id: string, name: string, outline: Polygon) {
-  return { id, name, outline, thickness: firstFloorStructure, elevationOffset: mm(0) };
+  return slab(id, outline, { thickness: firstFloorStructure, name });
 }
 
 const slabs = [

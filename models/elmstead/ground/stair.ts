@@ -18,6 +18,8 @@ import {
   mid,
   mm,
   pt,
+  slab,
+  stair,
   stairFlight,
   window,
   type Stair,
@@ -58,12 +60,7 @@ const upper = stairFlight("stair-flight-upper", pt(landingFront, rightY), pt(sta
 });
 
 export const stairs: Stair[] = [
-  {
-    id: "stair-main-lower",
-    name: "Main stair, lower flight",
-    toStoreyId: "storey-main-half-landing",
-    segments: [lower],
-  },
+  stair("stair-main-lower", "storey-main-half-landing", [lower], { name: "Main stair, lower flight" }),
 ];
 
 // The half landing's window in the extension's rear wall, centred on the landing and so above the
@@ -87,10 +84,9 @@ export const mainHalfLandingStorey: Storey = {
   // The half landing wraps around the spine's traced rear end: the spine strip is notched out of
   // its front part so the wall keeps its full length without passing through the landing.
   slabs: [
-    {
-      id: "slab-main-half-landing",
-      name: "Main half landing",
-      outline: [
+    slab(
+      "slab-main-half-landing",
+      [
         pt(landingFront, right),
         pt(rear, right),
         pt(rear, left),
@@ -100,12 +96,9 @@ export const mainHalfLandingStorey: Storey = {
         pt(spineRearX, spineY),
         pt(landingFront, spineY),
       ],
-      thickness: mm(150),
-      elevationOffset: mm(0),
-    },
+      { thickness: mm(150), name: "Main half landing" },
+    ),
   ],
   rooms: [],
-  stairs: [
-    { id: "stair-main-upper", name: "Main stair, upper flight", toStoreyId: "storey-first-floor", segments: [upper] },
-  ],
+  stairs: [stair("stair-main-upper", "storey-first-floor", [upper], { name: "Main stair, upper flight" })],
 };

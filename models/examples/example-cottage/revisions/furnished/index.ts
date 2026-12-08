@@ -15,14 +15,12 @@
  * stands against a wall keeps standing against it if the wall is thickened. Sizes are the kinds'
  * defaults, except where an item stands flush against a wall and its size sets where it goes.
  */
-import { addTo, deg, furnishing, mm, pt, revise } from "../../../../../src/backend/model/index.js";
+import { addTo, deg, furnishing, mm, pt, revise, roomOf } from "../../../../../src/backend/model/index.js";
 import base from "../../index.js";
-
-const ground = base.storeys[0]!;
 
 /** A room's four faces, from its outline (west and south corner first, then east, then north). */
 function room(id: string) {
-  const outline = ground.rooms.find((r) => r.id === id)!.outline;
+  const { outline } = roomOf(base, id);
   return { west: outline[0]!.x, east: outline[1]!.x, south: outline[0]!.y, north: outline[2]!.y };
 }
 const living = room("room-living");
