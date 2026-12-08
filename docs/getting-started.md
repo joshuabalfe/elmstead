@@ -106,7 +106,7 @@ switch, or `?ids=1`, shows the model id of the element under the cursor (and its
 has one) as a haloed label at the hovered point, in the constraint label's style and drawn above
 everything like the measurements — the id to name when asking for an edit, such as
 `wall-hall-living`. Rooms have no solid geometry to hover, so a room's id is not shown in the
-viewer: read it from the plan rendered with `--ids`. Hover identification is off in first-person mode and in snapshots. The **Measure**
+viewer: read it from the plan rendered with `--ids`. Hover identification is off in first-person mode and in snapshots. The **Show FPS** switch, or `?perf=1`, shows a small panel in the corner with how many frames a second the viewer is drawing, why it is drawing them, and what changed the last time it did; at rest it reads `idle`, because the viewer draws nothing until the picture can change. The **Measure**
 button, or `?measure=1`, starts a click-to-measure tool: click or tap two points on the model,
 snapping to corners and edges. The second point is projected onto the nearest axis through the
 first, so measurements run along X, Y or Z rather than diagonally. Each pair adds a numbered

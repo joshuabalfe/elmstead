@@ -427,6 +427,16 @@ export function Toolbar({ state, engine }: { state: ViewerState; engine: ViewerA
           innerLabelChecked="On"
           onChange={() => engine?.toggleIds()}
         />
+        <ToolSwitch
+          id="perf"
+          icon="dashboard"
+          label="Show FPS"
+          title="Frames per second drawn, and why the viewer is drawing"
+          checked={state.perf}
+          innerLabel="Off"
+          innerLabelChecked="On"
+          onChange={() => engine?.togglePerf()}
+        />
         <Button
           id="measure"
           icon="map-marker"

@@ -516,11 +516,14 @@ routes.
     `framesSkipped`, and check for staleness by drawing a frame afresh (`__elmsteadRedraw`) and comparing
     (`staleness` in `tests/support/viewer-page.ts`; `ELMSTEAD_STALE_CHECK=1` applies it to every pixel
     read in the suite).
-    `?perf=1` shows a panel in the corner (`scene/perf-overlay.ts`) with the last second's frames drawn and
-    ticks skipped, which reasons held for the drawn ones (`changed`, `window`, `request`, `sharp`,
-    `heartbeat`) and what changed the last time the fingerprint did (`lastChangedBy`, also in
-    `__elmsteadRenderInfo()`). A viewer at rest reads no frames drawn; anything
-    else says where to look.
+    `?perf=1`, or the **Show FPS** switch in the Tools section, shows a panel in the corner
+    (`scene/perf-overlay.ts`). Its first line is the recent drawing rate, in frames a second: the rate
+    over the last second, kept for two seconds after the last frame drawn and then read as `idle`, since
+    a viewer at rest draws nothing. After that it shows the last second's frames drawn and ticks skipped,
+    which reasons held for the drawn ones (`changed`, `window`, `request`, `sharp`, `heartbeat`) and what
+    changed the last time the fingerprint did (`lastChangedBy`, also in `__elmsteadRenderInfo()`). A
+    viewer at rest reads no frames drawn; anything else says where to look. The switch starts on with
+    `?perf=1`, and turning it on or off writes or drops the flag in the URL.
   - To add a style: add its id and description to `lib/view-style.ts` (and to `POST_PROCESSED` there
     if it draws through passes), write `scene/effects/<id>.ts` exporting a factory that returns a
     `StyleEffect`, and add one line to the registry in `scene/effects/index.ts`. The selector, the
