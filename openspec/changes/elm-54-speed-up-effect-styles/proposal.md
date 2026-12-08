@@ -20,10 +20,12 @@ number of pixels, so on a display at a pixel ratio of 2 it is about four times a
 
 ## What Changes
 
-- **The effect draws at a lower resolution while the camera moves**, and at full resolution once it has
+- **The effect can draw at a lower resolution while the camera moves**, and at full resolution once it has
   been still for a moment. A pan or an orbit is the moment the picture is already changing every frame, so
-  softer pixels cost little there; the picture sharpens by itself when the camera rests. Applies to
-  `blueprint` and `sketch`; `plan` and `ifc` draw straight, as before.
+  softer pixels cost little there; the picture sharpens by itself when the camera rests. The limit
+  (`?moving=<ratio>`, default 2) is the display's own maximum ratio, so by default **nothing drops**: it
+  shipped on at 0.75, then 1.25 and 1.5, and each looked softer than wanted once the idle redraws were
+  fixed. Applies to `blueprint` and `sketch`; `plan` and `ifc` draw straight, as before.
 - **The sketch's ink-buffer cleanup runs at half resolution**: its eight opening and closing passes work
   on half-size buffers, and only the final despeckle (which decides where a speck was) runs at full
   size. About three full-size passes of work instead of nine.

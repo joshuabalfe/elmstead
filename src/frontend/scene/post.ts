@@ -50,8 +50,12 @@ type LiveContext = { -readonly [K in keyof EffectContext]: EffectContext[K] };
 /** MSAA samples for the composer's targets when the canvas itself is antialiased. */
 const SAMPLES = 4;
 
-/** The most device pixels per CSS pixel an effect draws at while the camera moves. */
-export const MOVING_PIXEL_RATIO = 1.5;
+/**
+ * The most device pixels per CSS pixel an effect draws at while the camera moves. The display's own ratio
+ * is capped at 2 (OBC's `SimpleRenderer`), so 2 is no reduction: the drop is there to opt into with
+ * `?moving=<ratio>`. It first shipped on as 0.75, then 1.25 and 1.5, each softer than wanted.
+ */
+export const MOVING_PIXEL_RATIO = 2;
 
 /** How long the camera must be still, in ms, before an effect draws at the display's pixel ratio again. */
 export const SETTLE_MS = 150;

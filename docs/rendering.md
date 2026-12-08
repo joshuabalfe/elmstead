@@ -356,11 +356,14 @@ routes.
     and are in front of the building. An overlay is a direct child of the scene marked with
     `markOverlay` (`scene/overlay-mark.ts`). The composer is made on the first frame an effect
     draws, follows the window's size and the display's pixel ratio, and is disposed with its passes
-    when the style is left. While the camera moves the effect draws at a lower pixel ratio,
-    `min(display ratio, MOVING_PIXEL_RATIO)` (1.5, `scene/post.ts`; `?moving=<ratio>` sets it, so on a display at a ratio of 1 to 1.5 there is no reduction), and returns to the display's
+    when the style is left. The effect can draw at a lower pixel ratio while the camera moves,
+    `min(display ratio, MOVING_PIXEL_RATIO)` (`scene/post.ts`), and return to the display's
     after `SETTLE_MS` (150 ms) without a change in the camera's position, rotation, zoom or projection.
-    An effect's cost follows its pixels, and a pan or an orbit redraws every frame, so this is where
-    the saving is; the picture sharpens by itself at rest: the renderer owes a sharp frame after a
+    The limit is 2 by default, which is the most the display's ratio can be, so by default **nothing
+    drops**; `?moving=<ratio>` sets a lower one (`?moving=1.5` draws 56% of the pixels on a display at a
+    ratio of 2). An effect's cost follows its pixels, and a pan or an orbit redraws every frame, so this
+    is where the saving would be, at the price of a softer picture while moving; with a limit below the
+    display's ratio the picture sharpens by itself at rest: the renderer owes a sharp frame after a
     moving one and draws it once the camera has been still for the settle time. The canvas, and
     so the overlays drawn on it, stay at the display's ratio; the effects read `EffectContext.pixelRatio`,
     `width` and `height`, which are the effect's, so line widths stay the same in CSS pixels. Snapshots

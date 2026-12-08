@@ -3,6 +3,7 @@
 ## 1. Lower resolution while moving
 
 - [x] 1.1 In `StyledRenderer`, detect camera motion (position, rotation, zoom, projection) and fit the composer at `min(display ratio, MOVING_PIXEL_RATIO)` until 150 ms after the last change, then at the display ratio. Give effects the effect's ratio, width and height. Draw the overlay stage at the display's ratio.
+- [x] 1.4 Make the limit a URL parameter (`?moving=<ratio>`) and default it to 2, the display's maximum ratio, so that nothing drops by default: 0.75, 1.25 and 1.5 were each softer than wanted.
 - [x] 1.2 Report the effect's pixel ratio and whether it is moving in `describe()` and `__elmsteadRenderInfo` (`src/shared/viewer-hooks.ts`).
 - [x] 1.3 Make a snapshot always draw at the full ratio.
 
