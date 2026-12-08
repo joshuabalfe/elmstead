@@ -20,7 +20,7 @@
 ## 4. Measure
 
 - [x] 4.1 Measure GPU CPU time per frame before and after, in software GL, for `blueprint` and `sketch`, at pixel ratios 1 and 2, moving and at rest, and put the table in the pull request.
-- [ ] 4.2 Open: a frame time on real hardware. `?perf=1` (task 5.8) shows frames drawn and why; it does not time a frame. On an Apple M5 Pro through Metal at a pixel ratio of 2 the viewer idled at one heartbeat frame a second (about 12 ms of GPU-process time per second) in every style and URL tried, over 45 s.
+- [ ] 4.2 Not done: a frame time on real hardware. `?perf=1` (task 5.8) shows frames drawn and why; it does not time a frame. On an Apple M5 Pro through Metal at a pixel ratio of 2 the idle viewer drew no frames and cost about 7–12 ms of GPU-process time per second (the compositor's own), in every style and URL tried. Left for a later change; the archive carries it.
 
 ## 5. Skip idle ticks
 
