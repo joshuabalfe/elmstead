@@ -84,12 +84,12 @@ None.
   `src/frontend/scene/context.ts` (the renderer type), `src/frontend/state/store.ts` and
   `src/frontend/components/Toolbar.tsx` (the selector, and the Ground switch in blueprint).
 - Tests: unit tests for `view-style.ts` and the effect registry and shaders
-  (`tests/view-style.test.ts`, `tests/style-effects.test.ts`), and browser tests for the selector,
-  a runtime switch that keeps the camera, crisp overlays and unchanged `plan` pixels and the same `ifc` pixels as a fresh load
-  (`tests/viewer-styles.test.ts`), for Transparency and overlays over an effect
-  (`tests/viewer-style-features.test.ts`), and per look
-  (`tests/viewer-style-{blueprint,sketch}.test.ts`, `tests/viewer-sketch-behaviour.test.ts`).
+  (`tests/view-style.test.ts`, `tests/style-effects.test.ts`), and one browser file,
+  `tests/viewer-styles.test.ts`, for the core only: the selector, a runtime switch that keeps the
+  camera, storeys, revision and Diff, no composer for `plan` and `ifc`, an effect following the window and
+  the pixel ratio, the grids at the ground level, crisp labels over an effect and each effect's paper.
+  The looks in detail (fills, line width, hatching, speckle, Diff hues) are judged by looking, not tested.
 - `docs/rendering.md`, `docs/architecture.md`, `docs/development.md` and the
   `inspect-the-rendered-output` skill (the viewer's styles, selector and `?style=` values), and the
-  CI matrix (the `browser-styles`, `browser-style-features`, `browser-style-blueprint`, `browser-style-sketch` and `browser-sketch-behaviour` test groups, one per heavy file).
+  CI matrix (the `browser-styles` test group).
 - `three/examples/jsm/postprocessing` ships with the pinned `three` already installed.
