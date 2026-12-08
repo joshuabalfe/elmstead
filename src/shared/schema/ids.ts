@@ -129,7 +129,8 @@ export class RevisionError extends Error {
   constructor(
     readonly id: string,
     message: string,
+    options?: ErrorOptions,
   ) {
-    super(message);
+    super(message, options);
   }
 }

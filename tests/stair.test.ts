@@ -102,6 +102,19 @@ describe("stair helpers", () => {
     expect(s.segments).toEqual([lower, landing, upper]);
   });
 
+  it("stair takes the destination storey's id and an optional name, in the schema's key order", () => {
+    const flight = stairFlight("f", pt(mm(0), mm(0)), pt(m(2), mm(0)), { width: mm(800), risers: 8 });
+    const named = stair("stair-main-upper", "storey-first-floor", [flight], { name: "Main stair, upper flight" });
+    expect(named).toEqual({
+      id: "stair-main-upper",
+      name: "Main stair, upper flight",
+      toStoreyId: "storey-first-floor",
+      segments: [flight],
+    });
+    expect(Object.keys(named)).toEqual(["id", "name", "toStoreyId", "segments"]);
+    expect(stair("stair-a", "storey-first", [flight])).not.toHaveProperty("name");
+  });
+
   it("stairFlight and stairLanding build plain values", () => {
     expect(stairFlight("f", pt(mm(1), mm(2)), pt(mm(3), mm(4)), { width: mm(825), risers: 8 })).toEqual({
       kind: "flight",

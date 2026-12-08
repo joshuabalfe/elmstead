@@ -7,7 +7,7 @@
  * the owner's attic plan, is in ./layout.ts, with its doors in ./openings.ts, rooms in ./rooms.ts and
  * the two dormers in ./dormers.ts. The roof over it is in ./roof.ts, and the collar truss under it in ./truss.ts. The stair up to this floor is in ../first/stair.ts.
  */
-import { mm, pt, type Storey } from "../../../src/backend/model/index.js";
+import { mm, pt, slab, type Storey } from "../../../src/backend/model/index.js";
 import { atticFloor, atticFloorStructure, coreD, coreW } from "../shared.js";
 import { stairArrivalX, stairLeftY, stairRightY } from "../first/walls.js";
 import { dormers } from "./dormers.js";
@@ -26,10 +26,9 @@ export const attic: Storey = {
   openings: [...openings, parapetHole],
   gutters: [parapetGutter, rearGutter],
   slabs: [
-    {
-      id: "slab-attic",
-      name: "Attic slab",
-      outline: [
+    slab(
+      "slab-attic",
+      [
         pt(mm(0), mm(0)),
         pt(coreW, mm(0)),
         pt(coreW, stairRightY),
@@ -39,9 +38,8 @@ export const attic: Storey = {
         pt(coreW, coreD),
         pt(mm(0), coreD),
       ],
-      thickness: atticFloorStructure,
-      elevationOffset: mm(0),
-    },
+      { thickness: atticFloorStructure, name: "Attic slab" },
+    ),
   ],
   rooms,
   roofs,

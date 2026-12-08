@@ -67,9 +67,9 @@ const bathroomDoorY = add(face(bedroomBathroom, "north"), bathroomDoorOffset); /
 const lobbyCentreX = mid(partitionRear, bathFrontX);
 // The lobby doorway is centred on the screen's lobby-side face, with a jamb each side.
 const lobbyDoorwayOffset = add(lobbyScreenLobbyStart, divRound(sub(lobbyScreenLobbyVisibleLength, internal.width), 2));
-// Window returns splay out at about 45° on the inside. The frame is taken as sitting in the middle
-// of the wall, where the splay starts.
-const insideReveal = { face: "left", angle: deg(45) } as const;
+// Window returns splay out at about 45° on the inside: plan east of the front wall, plan west of the
+// rear wall. The frame is taken as sitting in the middle of the wall, where the splay starts.
+const revealAngle = deg(45);
 // Bedroom window hugs the bathroom end of the rear wall: 200 mm of wall left to the partition (chosen, not measured).
 const bedroomWindowGap = mm(200);
 const bedroomWindowWidth = mm(1200);
@@ -84,8 +84,8 @@ const bedroomWindowSize = {
 };
 
 export const openings: Opening[] = [
-  // Front wall runs plan north→south, so "start" is its party-wall end and "left" is inside.
-  door("door-front", front, frontDoorOffset, frontDoor, frontDoorSize, { hinge: "start", side: "left" }),
+  // The front door opens in, hinged at its party-wall end.
+  door("door-front", front, frontDoorOffset, frontDoor, frontDoorSize, { opensInto: "east", hingeAt: "north" }),
   // A fanlight sits in the door head, not on a wall: it takes no external sill board.
   window("window-front-fanlight", front, fanlightOffset, fanlight, {
     width: fanlightWidth,
@@ -99,29 +99,35 @@ export const openings: Opening[] = [
     centredOn(front, frontWindowCentreY, frontWindowSize.width),
     frontWindow,
     frontWindowSize,
-    insideReveal,
+    { face: "east", angle: revealAngle },
   ),
 
-  // Partition runs plan south→north; "left" is the living room.
+  // Opens into the living room.
   door("door-living", livingBedroom, sub(bathroomDoorY, endIn), internalDoor, internal, {
-    hinge: "start",
-    side: "left",
+    opensInto: "west",
+    hingeAt: "south",
   }),
-  // Bedroom/bathroom wall runs plan west→east; "right" is the bedroom. Centred on the lobby.
+  // Opens into the bedroom. Centred on the lobby.
   door(
     "door-bedroom",
     bedroomBathroom,
     centredOn(bedroomBathroom, lobbyCentreX, internal.width),
     internalDoor,
     internal,
-    { hinge: "start", side: "right" },
+    { opensInto: "south", hingeAt: "west" },
   ),
-  // Lobby/bathroom wall runs plan south→north; "right" is the bathroom.
-  door("door-bathroom", lobbyBathroom, bathroomDoorOffset, internalDoor, internal, { hinge: "start", side: "right" }),
-  // Screen runs from the hall corner (plan south-west) to the spine (plan north-east); "right" is the lobby.
+  // Opens into the bathroom.
+  door("door-bathroom", lobbyBathroom, bathroomDoorOffset, internalDoor, internal, {
+    opensInto: "east",
+    hingeAt: "south",
+  }),
+  // The screen runs diagonally, from the hall corner (plan south-west) to the spine (plan north-east).
   doorway("door-lobby", lobbyScreen, lobbyDoorwayOffset, internal),
 
-  window("window-bedroom", rear, bedroomWindowOffset, smallPaneWindow, bedroomWindowSize, insideReveal),
+  window("window-bedroom", rear, bedroomWindowOffset, smallPaneWindow, bedroomWindowSize, {
+    face: "west",
+    angle: revealAngle,
+  }),
   // Lowered to sit under the main half landing, where the extension wall stops; its position awaits
   // the rear-hall plan, which drops the rear hall to the basement half landing.
   window("window-rear-hall", extRear, mm(700), framedWindow, { ...standard, sillHeight: mm(200), width: mm(950) }),

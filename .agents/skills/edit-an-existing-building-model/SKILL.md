@@ -50,6 +50,16 @@ npm run all models/<model>       # build, then render if the build passed
   plan and a 3D view that disagree (the plan-versus-3D test catches it, in a door gap). Use `face()`.
 - **Openings fit.** An opening must lie within its wall's length and height and not overlap another
   on the same wall. `check` says which.
+- **Say which way a door swings in compass words.** `door(..., { opensInto: "south", hingeAt: "west" })`
+  and a window reveal's `face: "east"` are worked out from the wall's direction, so you don't need to
+  know which way the wall was drawn, and no comment has to explain it. Use `left`/`right` and
+  `start`/`end` only on a diagonal wall.
+- **Roof maths.** Use `pitchFrom`, `slopeLength`, `riseOver` and `runFor` (and `undersideAt`/`topAt`
+  of a built plane), not `Math.tan` and `Math.PI / 180`. They return exact mm; round once at the end.
+- **Import from the model API only.** A model file imports from `src/` only
+  `src/backend/model/index.ts` (and a constraints file `src/backend/constraints/index.ts`); a unit test
+  fails on anything else. Slabs and stairs have helpers too: `slab(id, outline, { thickness, name })`
+  and `stair(id, "storey-…", segments, { name })`.
 - **Pitched or diagonal walls.** `faceCrossing` finds where a face of a wall at an angle meets a
   line. A storey with pitched walls is skipped by the plan-versus-3D comparison.
 - **Measurements.** A number the user measured is a constraint ([record-model-constraints](../record-model-constraints/SKILL.md)). A number you traced from a drawing, or guessed, is not:

@@ -12,11 +12,13 @@
  * (../ground/stair.ts), and the wall at the back of the landing stands on it.
  */
 import {
+  add,
   face,
   mid,
-  add,
   mm,
   pt,
+  slab,
+  stair,
   stairFlight,
   wall,
   type Stair,
@@ -47,12 +49,7 @@ const upper = stairFlight("stair-flight-attic-upper", pt(landingFront, rightY), 
 });
 
 export const stairs: Stair[] = [
-  {
-    id: "stair-attic-lower",
-    name: "Attic stair, lower flight",
-    toStoreyId: "storey-attic-half-landing",
-    segments: [lower],
-  },
+  stair("stair-attic-lower", "storey-attic-half-landing", [lower], { name: "Attic stair, lower flight" }),
 ];
 
 // The back wall runs across the landing's rear edge, just outside it, up to the extension roof,
@@ -76,30 +73,19 @@ export const atticHalfLandingStorey: Storey = {
   gutters: [extensionGutter],
   // The attic well stops at the core's rear edge, so this half landing stays out of the extension.
   slabs: [
-    {
-      id: "slab-attic-half-landing",
-      name: "Attic half landing",
-      outline: [
-        pt(landingFront, stairRightY),
-        pt(coreW, stairRightY),
-        pt(coreW, stairLeftY),
-        pt(landingFront, stairLeftY),
-      ],
-      thickness: mm(150),
-      elevationOffset: mm(0),
-    },
-    {
-      // The reduced-height space behind the back wall, under the extension roof, floored at the
-      // landing's level out to the extension walls' inner faces; the back wall stands on it.
-      id: "slab-attic-half-landing-behind",
-      name: "Attic half landing, behind the wall",
-      outline: [pt(coreW, stairRightY), pt(stairRearX, stairRightY), pt(stairRearX, stairLeftY), pt(coreW, stairLeftY)],
-      thickness: mm(150),
-      elevationOffset: mm(0),
-    },
+    slab(
+      "slab-attic-half-landing",
+      [pt(landingFront, stairRightY), pt(coreW, stairRightY), pt(coreW, stairLeftY), pt(landingFront, stairLeftY)],
+      { thickness: mm(150), name: "Attic half landing" },
+    ),
+    // The reduced-height space behind the back wall, under the extension roof, floored at the
+    // landing's level out to the extension walls' inner faces; the back wall stands on it.
+    slab(
+      "slab-attic-half-landing-behind",
+      [pt(coreW, stairRightY), pt(stairRearX, stairRightY), pt(stairRearX, stairLeftY), pt(coreW, stairLeftY)],
+      { thickness: mm(150), name: "Attic half landing, behind the wall" },
+    ),
   ],
   rooms: [],
-  stairs: [
-    { id: "stair-attic-upper", name: "Attic stair, upper flight", toStoreyId: "storey-attic", segments: [upper] },
-  ],
+  stairs: [stair("stair-attic-upper", "storey-attic", [upper], { name: "Attic stair, upper flight" })],
 };

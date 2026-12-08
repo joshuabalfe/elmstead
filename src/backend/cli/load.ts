@@ -58,8 +58,12 @@ export async function loadModel(path: string): Promise<LoadResult> {
     exported = mod.default;
   } catch (e) {
     // A revision edit names the id it could not apply; report it there, like every other model error.
-    if (e instanceof RevisionError)
-      return { ok: false, issues: [{ level: "ERROR", id: e.id, message: `revision: ${e.message}` }] };
+    // An error the revision's own code threw, in an update's function, is its cause: keep its stack,
+    // which says where in the file the bug is.
+    if (e instanceof RevisionError) {
+      const where = e.cause instanceof Error && e.cause.stack ? `\n${e.cause.stack}` : "";
+      return { ok: false, issues: [{ level: "ERROR", id: e.id, message: `revision: ${e.message}${where}` }] };
+    }
     return {
       ok: false,
       issues: [

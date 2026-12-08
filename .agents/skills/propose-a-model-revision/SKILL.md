@@ -50,33 +50,56 @@ revision. Move a file revision to `<name>/index.ts` first, adding a `../` to eac
 and check that its outputs and diff haven't changed. Then the nested revision imports its parent
 (`../index.js` from a file, `../../index.js` from a folder's `index.ts`) and revises it. Its output
 name is `<model>@<parent>@<name>`, and its base is the parent: its storeys, diff and inherited
-constraints all come from there. A real one to copy is
+constraints all come from there. It reads what it changes from the parent, with the lookups
+(`wallOf(parent, id)`) and `update`, never by rebuilding an element from the base model's modules:
+a `replace` built from those puts the base's version back and silently undoes the parent's change.
+A real one to copy is
 `models/examples/example-cottage/revisions/furnished/revisions/home-office.ts`. See [docs/modelling.md](../../../docs/modelling.md#nested-revisions-a-revision-of-a-revision).
 
 ## Write it
 
 ```ts
 import base from "../index.js";
-import { addTo, remove, replace, revise } from "../../../../src/backend/model/index.js";
+import {
+  addTo,
+  doorway,
+  mm,
+  remove,
+  revise,
+  update,
+  wallOf,
+  type Window,
+} from "../../../../src/backend/model/index.js";
+
+const north = wallOf(base, "wall-north"); // to place the new doorway in
 
 export default revise(base, [
   remove("window-kitchen", "wall-living-kitchen"),
-  replace({ ...north, name: "North wall, now inside the lean-to" }),
-  addTo("storey-ground", { walls: [/* ... */], openings: [/* ... */] }),
+  update("window-living", (w: Window) => ({ ...w, width: mm(1800) })),
+  addTo("storey-ground", {
+    walls: [/* ... */],
+    openings: [doorway("doorway-lean-to", north, mm(1500), { width: mm(900), height: mm(2100) })],
+  }),
 ]);
 ```
 
-- Edits are `remove(...ids)`, `replace(...elements)`, `addTo(storey, { walls, openings, slabs,
-rooms, stairs, railings })` and `addComponents({ doors, windows })`. Always go through `revise`:
-  pushing to `ground.walls` in a revision changes the _base itself_ for every model in the process.
+- Edits are `remove(...ids)`, `replace(...elements)`, `update(id, (current) => next)`,
+  `addTo(storey, { walls, openings, slabs, rooms, stairs, railings })` and
+  `addComponents({ doors, windows })`. Use `update` to change part of an element: its function gets
+  the element as it is in the model being revised, and annotating its parameter (`(r: Room) => …`)
+  types it.
+- Always go through `revise`: pushing to `ground.walls` in a revision changes the _base itself_ for
+  every model in the process.
 - An edit that names an id the base does not have, adds one it already has, or puts a value in the
   wrong collection is an ERROR against that id. So a revision breaks loudly if its base changes.
 - **Removing does not cascade.** Remove a wall and its openings stay, and `check` reports them. List
   each demolished opening in the revision.
 - **Openings move with their wall.** Replacing a wall whose start moved shifts every opening on it.
   Lengthen at the end, or re-place the openings in the same revision.
-- Take ids from the base (`ground.walls.find(...)`) and derive from faces (`face`, `centredOn`),
-  as for any model.
+- Read elements from the base with the lookups, `storeyOf`, `wallOf`, `roomOf`, `slabOf`,
+  `openingOf`, `doorOf`, `windowOf` and `furnishingOf`, which fail with an ERROR naming a missing id
+  (no `find(...)!` or `as Door`), and derive from faces (`face`, `centredOn`), as for any model.
+  Give new doors' swings in compass words, `{ opensInto, hingeAt }`.
 - If the revision needs to _reshape_ the building (move a rear wall that rooms, slabs and openings
   all derive from), editing values is poor: make the base export a function of that dimension and
   call it from the revision ([Modelling](../../../docs/modelling.md#when-to-make-the-base-parametric-instead)).

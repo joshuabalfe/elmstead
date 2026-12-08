@@ -40,26 +40,23 @@ export const openings: Opening[] = [
     landingWindow,
   ),
 
-  // Doors off the landing. The cross wall runs plan north, so "right" is the front (bedroom) side.
-  door("door-bed1", cross, along(southIn, 2350), internalDoor, bedDoor, { hinge: "start", side: "right" }),
-  door("door-bed3", cross, along(southIn, 4370), internalDoor, bedDoor, { hinge: "end", side: "right" }),
-  // Bedroom 2's door, in its recess; the wall runs plan east, so "right" is bedroom 2 (plan south).
-  door("door-bed2", bed2Lower, mm(100), internalDoor, bedDoor, { hinge: "end", side: "right" }),
-  // Bathroom door: the wall runs plan north, so "left" is the bathroom (plan west).
+  // Doors off the landing, opening into the front bedrooms.
+  door("door-bed1", cross, along(southIn, 2350), internalDoor, bedDoor, { opensInto: "east", hingeAt: "south" }),
+  door("door-bed3", cross, along(southIn, 4370), internalDoor, bedDoor, { opensInto: "east", hingeAt: "north" }),
+  // Bedroom 2's door, in its recess, opening into bedroom 2.
+  door("door-bed2", bed2Lower, mm(100), internalDoor, bedDoor, { opensInto: "south", hingeAt: "east" }),
+  // Bathroom door, opening into the bathroom.
   door("door-bath", bathFront, mm(sub(mm(2610), bathFront.start.y)), internalDoor, bedDoor, {
-    hinge: "start",
-    side: "left",
+    opensInto: "west",
+    hingeAt: "south",
   }),
-  // Airing cupboard door, opening into the bathroom (plan south of a wall running east).
+  // Airing cupboard door, opening into the bathroom.
   door(
     "door-cupboard",
     cupboardSouth,
     mm(140),
     internalDoor,
     { width: mm(500), height: mm(1980) },
-    {
-      hinge: "start",
-      side: "right",
-    },
+    { opensInto: "south", hingeAt: "west" },
   ),
 ];

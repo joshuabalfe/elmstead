@@ -3,8 +3,16 @@
  * room, then two roof windows. Door sizes are the first floor's internal doors. The plan's radiators
  * are not modelled.
  */
-import { door, m, mm, roofWindow, sub, type Opening } from "../../../src/backend/model/index.js";
-import { wallLength } from "../../../src/shared/geometry/wall.js";
+import {
+  door,
+  m,
+  mm,
+  roofWindow,
+  slopeLength,
+  sub,
+  wallLength,
+  type Opening,
+} from "../../../src/backend/model/index.js";
 import { internalDoor, roofWindow as roofWindowType } from "../components/index.js";
 import { atticFrontEaves, atticRoofPitch, coreD, coreW } from "../shared.js";
 import {
@@ -37,7 +45,6 @@ const landingRightJamb = mm(Math.floor((wallLength(landingRight) - internal.widt
 // is placed on its plane's slope: `alongEaves` from the eaves line's start and `upSlope` from the
 // eaves line, both measured on the slope. Plan x relates to the slope by the plane's pitch.
 const velux = { width: mm(780), height: mm(980) };
-const onSlope = (plan: number, pitch: number) => plan / Math.cos((pitch * Math.PI) / 180);
 
 // The shower room runs from the front knee wall to the landing's front wall, wholly under the front
 // slope. Its window is centred across the room and front to back (owner: fairly central, about eye
@@ -50,7 +57,7 @@ export const showerRoofWindow = roofWindow(
   {
     // The front plane's eaves run from the party wall (y = coreD) towards the end wall.
     alongEaves: mm(Math.round(coreD - showerCentreY - velux.width / 2)),
-    upSlope: mm(Math.round(onSlope(showerCentreX - atticFrontEaves.x, atticRoofPitch.front) - velux.height / 2)),
+    upSlope: mm(Math.round(slopeLength(showerCentreX - atticFrontEaves.x, atticRoofPitch.front) - velux.height / 2)),
   },
   roofWindowType,
   velux,
@@ -67,7 +74,7 @@ export const stairRoofWindow = roofWindow(
   {
     // The rear plane's eaves run along x = coreW from the end wall (y = 0).
     alongEaves: mm(Math.round(wellCentreY - velux.width / 2)),
-    upSlope: mm(Math.round(onSlope(coreW - wellCentreX, atticRoofPitch.rear) - velux.height / 2)),
+    upSlope: mm(Math.round(slopeLength(coreW - wellCentreX, atticRoofPitch.rear) - velux.height / 2)),
   },
   roofWindowType,
   velux,
@@ -75,27 +82,29 @@ export const stairRoofWindow = roofWindow(
 );
 
 export const openings: Opening[] = [
-  // The landing's front wall runs towards the party wall; its left side is the small room and the
-  // shower room. Each door hinges at its room's south corner.
+  // The small room's and the shower room's doors, in the landing's front wall, open into their rooms
+  // and hinge at each room's south corner, which is plan north (the swing's compass words name plan
+  // axes; see the nib note above).
   door("door-small-room-attic", landingFront, before(sub(showerRightY, landingFront.start.y)), internalDoor, internal, {
-    hinge: "end",
-    side: "left",
+    opensInto: "west",
+    hingeAt: "north",
   }),
   // The landing's left wall meets this wall's landing face short of its end, so the shower door's
   // nib is measured from that wall's face, clear of it on both sides.
   door("door-shower-attic", landingFront, before(sub(landingLeftY, landingFront.start.y)), internalDoor, internal, {
-    hinge: "end",
-    side: "left",
+    opensInto: "west",
+    hingeAt: "north",
   }),
-  // The short wall at the landing's right end runs towards the rear; its right side is the room.
+  // The short wall at the landing's right end: the door opens into the front room.
   door("door-front-room-attic", landingRight, landingRightJamb, internalDoor, internal, {
-    hinge: "start",
-    side: "right",
+    opensInto: "south",
+    hingeAt: "west",
   }),
-  // The rear attic room's door, off the landing by the room's south corner at the stair well.
+  // The rear attic room's door, off the landing by the room's south corner (plan north) at the stair
+  // well.
   door("door-rear-room-attic", roomsWall, before(wallLength(roomsWall)), internalDoor, internal, {
-    hinge: "end",
-    side: "right",
+    opensInto: "east",
+    hingeAt: "north",
   }),
   showerRoofWindow,
   stairRoofWindow,

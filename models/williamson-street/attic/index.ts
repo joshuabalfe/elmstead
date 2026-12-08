@@ -7,7 +7,7 @@
  * and carry the roof. The slab starts where the rear slope rises through the attic floor, so the roof
  * never cuts it; behind that line the rear rooms' ceilings are the slope itself.
  */
-import { mm, pt, type Storey } from "../../../src/backend/model/index.js";
+import { pt, slab, type Storey } from "../../../src/backend/model/index.js";
 import { atticElevation, atticFloorStructure, frontIn, northIn, southIn } from "../shared.js";
 import { openings } from "./openings.js";
 import { atticFloorRearX, roofs } from "./roof.js";
@@ -20,13 +20,11 @@ export const attic: Storey = {
   walls,
   openings,
   slabs: [
-    {
-      id: "slab-attic",
-      name: "Attic floor",
-      outline: [pt(atticFloorRearX, southIn), pt(frontIn, southIn), pt(frontIn, northIn), pt(atticFloorRearX, northIn)],
-      thickness: atticFloorStructure,
-      elevationOffset: mm(0),
-    },
+    slab(
+      "slab-attic",
+      [pt(atticFloorRearX, southIn), pt(frontIn, southIn), pt(frontIn, northIn), pt(atticFloorRearX, northIn)],
+      { thickness: atticFloorStructure, name: "Attic floor" },
+    ),
   ],
   rooms: [],
   stairs: [],

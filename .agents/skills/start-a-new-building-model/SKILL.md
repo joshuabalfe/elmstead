@@ -116,12 +116,17 @@ Work in this order, and after each step run `npm run check models/<model>`, and 
    in `shared.ts` (or at the top of the file). Everything below derives from them.
 2. **Walls**: external first, with `rectWalls` where the outline is a rectangle, then internal.
 3. **Openings**: doors and windows, positioned from the walls with `centredOn`, and their
-   components.
+   components. Give each door's swing in compass words, `{ opensInto: "north", hingeAt: "west" }`,
+   and a reveal's `face` as a compass side, so they don't depend on which way a wall was drawn.
 4. **Rooms**: outlines along **wall faces** with `face()`, not centrelines. See the rules in
    [edit-an-existing-building-model](../edit-an-existing-building-model/SKILL.md#rules-that-catch-people).
-5. **Slabs, stairs and railings** where the building has them, and the storeys above.
+5. **Slabs, stairs and railings** where the building has them, and the storeys above: `slab()`,
+   `stair()` with `stairFlight`/`stairLanding`/`stairWinder`, and `railing()`. Under a pitched roof,
+   derive the pitch and the heights with `pitchFrom`, `riseOver`, `runFor` and `slopeLength`.
 
-Derive, don't hard-code: a changed wall thickness should move the rooms. Do not edit `out/`,
+Derive, don't hard-code: a changed wall thickness should move the rooms. Import only from
+`src/backend/model/index.ts` (and, in `constraints.ts`, `src/backend/constraints/index.ts`); the
+[helpers](../../../docs/modelling.md#helpers) list what it has. Do not edit `out/`,
 `schema/building.schema.json` or IFC by hand, and do not change `src/`.
 
 ## 5. Constraints

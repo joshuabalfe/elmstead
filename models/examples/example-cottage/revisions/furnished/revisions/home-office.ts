@@ -16,12 +16,21 @@
  * The bed goes, the room is renamed, and a day bed and a desk chair come in; the desk and shelf the
  * parent put against the east wall stay where they are.
  */
-import { addTo, deg, furnishing, mm, pt, remove, replace, revise } from "../../../../../../src/backend/model/index.js";
+import {
+  addTo,
+  deg,
+  furnishing,
+  mm,
+  pt,
+  remove,
+  revise,
+  roomOf,
+  update,
+  type Room,
+} from "../../../../../../src/backend/model/index.js";
 import parent from "../index.js";
 
-const ground = parent.storeys[0]!;
-const bedroom = ground.rooms.find((r) => r.id === "room-bedroom")!;
-const [southWest, southEast, northEast] = bedroom.outline;
+const [southWest, southEast, northEast] = roomOf(parent, "room-bedroom").outline;
 const west = southWest!.x;
 const east = southEast!.x;
 const south = southWest!.y;
@@ -38,6 +47,6 @@ const chair = furnishing("chair-bedroom", "chair", pt(mm(east - 700 - 300), mm(s
 
 export default revise(parent, [
   remove("bed-bedroom"),
-  replace({ ...bedroom, name: "Home office" }),
+  update("room-bedroom", (r: Room) => ({ ...r, name: "Home office" })),
   addTo("storey-ground", { furnishings: [dayBed, chair] }),
 ]);

@@ -17,8 +17,14 @@ const windowW = mm(1200);
 const gardenDoor = { width: mm(750), height: doorH };
 
 export const openings: Opening[] = [
-  // Front wall runs plan north→south; "start" is its party-wall end and "left" is inside.
-  door("door-hallway-basement", front, mm(150), { width: mm(900), height: doorH }, { hinge: "start", side: "left" }),
+  // Opens in, hinged at the party-wall end.
+  door(
+    "door-hallway-basement",
+    front,
+    mm(150),
+    { width: mm(900), height: doorH },
+    { opensInto: "east", hingeAt: "north" },
+  ),
   window("window-guest-left-basement", front, centredOn(front, mm(5650), windowW), standardWindow, {
     ...standard,
     width: windowW,
@@ -29,22 +35,20 @@ export const openings: Opening[] = [
     width: mm(1650),
   }),
 
-  // Central partition runs plan north→south; "left" is the garden room. Centred at the same height
-  // as Bedroom 2's door so the two face each other directly across the corridor.
+  // Opens into the garden room. Centred at the same height as Bedroom 2's door so the two face each other directly across the corridor.
   door("door-garden-basement", central, centredOn(central, mm(3700), internal.width), internalDoor, internal, {
-    hinge: "start",
-    side: "left",
+    opensInto: "east",
+    hingeAt: "north",
   }),
-  // Both bedrooms open off the hallway through the corridor's front edge wall (leftBedRear), which
-  // runs plan north→south; "right" is towards the front, into the bedroom. Bedroom 2's door is in
-  // its rear-left leg.
+  // Both bedrooms open off the hallway through the corridor's front edge wall (leftBedRear), into
+  // the bedroom. Bedroom 2's door is in its rear-left leg.
   door(
     "door-guest-left-basement",
     leftBedRear,
     centredOn(leftBedRear, mm(5500), internal.width),
     internalDoor,
     internal,
-    { hinge: "end", side: "right" },
+    { opensInto: "west", hingeAt: "south" },
   ),
   door(
     "door-guest-right-basement",
@@ -52,24 +56,30 @@ export const openings: Opening[] = [
     centredOn(leftBedRear, mm(3700), internal.width),
     internalDoor,
     internal,
-    { hinge: "end", side: "right" },
+    { opensInto: "west", hingeAt: "south" },
   ),
-  // Shower left wall runs plan west→east; "right" is the shower room.
+  // Opens into the shower room.
   door("door-shower-basement", showerLeft, centredOn(showerLeft, mm(4100), internal.width), internalDoor, internal, {
-    hinge: "start",
-    side: "right",
+    opensInto: "south",
+    hingeAt: "west",
   }),
 
-  // Garden room rear wall runs plan south→north; "left" is inside. A pair of doors to the outside.
+  // A pair of doors to the outside, opening in.
   door("door-garden-right-basement", rear, centredOn(rear, mm(2725), gardenDoor.width), gardenDoor, {
-    hinge: "start",
-    side: "left",
+    opensInto: "west",
+    hingeAt: "south",
   }),
   door("door-garden-left-basement", rear, centredOn(rear, mm(3475), gardenDoor.width), gardenDoor, {
-    hinge: "end",
-    side: "left",
+    opensInto: "west",
+    hingeAt: "north",
   }),
 
-  // Extension rear wall runs plan south→north; "left" is inside. The reduced-height back door.
-  door("door-back-basement", extRear, mm(300), { width: mm(800), height: mm(1800) }, { hinge: "start", side: "left" }),
+  // The reduced-height back door, opening in.
+  door(
+    "door-back-basement",
+    extRear,
+    mm(300),
+    { width: mm(800), height: mm(1800) },
+    { opensInto: "west", hingeAt: "south" },
+  ),
 ];

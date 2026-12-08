@@ -31,25 +31,25 @@ import {
   remove,
   replace,
   revise,
+  slab,
   sub,
+  update,
   wall,
+  wallOf,
   type Door,
   type Room,
   type Window,
 } from "../../../../src/backend/model/index.js";
 import base from "../index.js";
 
-const ground = base.storeys[0]!;
-const wallOf = (id: string) => ground.walls.find((w) => w.id === id)!;
-const north = wallOf("wall-north");
-const west = wallOf("wall-west");
-const hallWest = wallOf("wall-hall-west");
+const north = wallOf(base, "wall-north");
+const west = wallOf(base, "wall-west");
+const hallWest = wallOf(base, "wall-hall-west");
 
 // ── Knock-through: one room from the front wall to the back, keeping the living room's id ─────
-const living = ground.rooms.find((r) => r.id === "room-living")!;
 const westIn = face(west, "east");
 const eastIn = face(hallWest, "west");
-const livingKitchen: Room = {
+const livingKitchen = update("room-living", (living: Room) => ({
   ...living,
   name: "Living kitchen",
   outline: [
@@ -58,7 +58,7 @@ const livingKitchen: Room = {
     pt(eastIn, face(north, "south")),
     pt(westIn, face(north, "south")),
   ],
-};
+}));
 
 // ── Lean-to: three walls whose outer faces are a rectangle off the back wall ────────────────
 const leanToWidth = mm(3600);
@@ -85,13 +85,16 @@ const leanToRoom: Room = {
 const leanToMid = mm(Math.round(leanToWidth / 2));
 
 // ── Wider front window, about its old centre ─────────────────────────────────────────────────
-const window = ground.openings.find((o) => o.id === "window-living") as Window;
-const widerWindow: Window = { ...window, width: mm(1800), offsetAlongWall: mm(window.offsetAlongWall - 300) };
+const widerWindow = update("window-living", (window: Window) => ({
+  ...window,
+  width: mm(1800),
+  offsetAlongWall: mm(window.offsetAlongWall - 300),
+}));
 
 // ── Bigger bathroom: the bedroom/bathroom wall 400 mm south, the doors still centred on their rooms ──
-const hallEast = wallOf("wall-hall-east");
-const east = wallOf("wall-east");
-const partitionWas = wallOf("wall-bedroom-bathroom");
+const hallEast = wallOf(base, "wall-hall-east");
+const east = wallOf(base, "wall-east");
+const partitionWas = wallOf(base, "wall-bedroom-bathroom");
 const partitionY = mm(partitionWas.start.y - 400);
 const partition = {
   ...partitionWas,
@@ -101,7 +104,7 @@ const partition = {
 const eastRooms = { west: face(hallEast, "east"), east: face(east, "west") };
 const bedroom = rectRoom("room-bedroom", "Bedroom", {
   ...eastRooms,
-  south: face(wallOf("wall-south"), "north"),
+  south: face(wallOf(base, "wall-south"), "north"),
   north: face(partition, "south"),
 });
 const bathroom = rectRoom("room-bathroom", "Bathroom", {
@@ -109,28 +112,29 @@ const bathroom = rectRoom("room-bathroom", "Bathroom", {
   south: face(partition, "north"),
   north: face(north, "south"),
 });
-const recentred = (id: string, room: Room): Door => {
-  const d = ground.openings.find((o) => o.id === id) as Door;
-  return { ...d, offsetAlongWall: centredOn(hallEast, mid(room.outline[1]!.y, room.outline[2]!.y), d.width) };
-};
+const recentred = (id: string, room: Room) =>
+  update(id, (d: Door) => ({
+    ...d,
+    offsetAlongWall: centredOn(hallEast, mid(room.outline[1]!.y, room.outline[2]!.y), d.width),
+  }));
 
 export default revise(base, [
   remove("wall-living-kitchen", "room-kitchen", "window-kitchen"),
-  replace(livingKitchen, widerWindow),
-  replace(partition, bedroom, bathroom, recentred("door-bedroom", bedroom), recentred("door-bathroom", bathroom)),
+  livingKitchen,
+  widerWindow,
+  replace(partition, bedroom, bathroom),
+  recentred("door-bedroom", bedroom),
+  recentred("door-bathroom", bathroom),
   addTo("storey-ground", {
     walls: [leanToEast, leanToNorth, leanToWest],
     openings: [
       doorway("doorway-lean-to", north, centredOn(north, leanToMid, mm(900)), { width: mm(900), height: mm(2100) }),
     ],
     slabs: [
-      {
-        id: "slab-lean-to",
-        name: "Lean-to slab",
-        outline: [pt(mm(0), back), pt(x1, back), pt(x1, y1), pt(mm(0), y1)],
+      slab("slab-lean-to", [pt(mm(0), back), pt(x1, back), pt(x1, y1), pt(mm(0), y1)], {
         thickness: mm(150),
-        elevationOffset: mm(0),
-      },
+        name: "Lean-to slab",
+      }),
     ],
     rooms: [leanToRoom],
   }),

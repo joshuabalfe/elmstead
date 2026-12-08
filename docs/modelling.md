@@ -203,16 +203,34 @@ east and west walls fit between them, so the corners neither overlap nor leave g
   If it is left out, the default is `{ hinge: "start", side: "left" }`. For the walls `rectWalls`
   makes, `left` is the inside of the building.
 
+- Give `door()` the swing in plan compass words instead, so it does not depend on which way the wall
+  was drawn: `opensInto` is the side of the wall the door opens into and `hingeAt` the end of the
+  opening its hinge is at. The helper works out `hinge` and `side` from the wall's direction:
+
+  ```ts
+  // Opens into the bedroom, plan south of the wall, hinged on its west jamb.
+  door("door-bedroom", bedroomBathroom, offset, internalDoor, internal, { opensInto: "south", hingeAt: "west" });
+  ```
+
+  It throws for compass words on a diagonal wall, a side the wall runs along (`east` of a wall
+  running east) or an end it runs across. On a diagonal wall, give `opensInto: "left" | "right"` and
+  `hingeAt: "start" | "end"`, which are taken as they are. `swing(wall, { opensInto, hingeAt })`
+  builds the same value on its own, for a door written by spread in a revision. Reversing a wall
+  keeps a compass swing the right way round, but `offsetAlongWall` is still measured from the
+  wall's start, so an opening not placed with `centredOn` moves.
+
 #### Splayed reveals
 
 A window's `reveal` angles both jambs out towards one face of the wall, as old houses often do on
 the inside to let in more light:
 
 ```ts
-window("window-living", west, offset, frontWindow, size, { face: "left", angle: deg(45) });
+window("window-living", west, offset, frontWindow, size, { face: "east", angle: deg(45) });
 ```
 
-- `face` is `left` or `right`, looking from wall start to end, as for door swings.
+- `face` is the plan compass side of the wall the jambs splay towards, worked out into the schema's
+  `left` or `right` as a door's `opensInto` is. `left` or `right` (looking from wall start to end)
+  is also taken, for a diagonal wall.
 - `angle` is how far each jamb turns off square, more than 0° and less than 90°.
 - The frame is taken to sit in the middle of the wall. From the other face to the middle the
   reveal is square, and `width` is the width there. From the middle to `face` both jambs splay, so
@@ -647,7 +665,7 @@ slope. Every other height is derived (`src/shared/geometry/roof.ts`):
 ```ts
 // A gable over a 9 m deep house: two planes rising from the eaves at x = 0 and x = 9000 to a
 // ridge at x = 4500, 3.2 m above the floor. Derive the pitch so the planes meet the gables exactly.
-const pitch = deg((Math.atan(3200 / 4500) * 180) / Math.PI);
+const pitch = pitchFrom(mm(3200), mm(4500));
 const common = { eavesHeight: mm(0), pitch, thickness: mm(200) };
 const front = roofPlane(
   "roof-front",
@@ -869,39 +887,57 @@ extension's walls in `extension.ts`.
 
 ## Helpers
 
-All of these are in `src/backend/model/helpers.ts` and exported from `src/backend/model/index.ts`. They only
-build plain values, so a model can always write the JSON shape out directly instead.
+All of these are exported from `src/backend/model/index.ts`, the model API, with the schema's types
+and the units. They only build plain values, so a model can always write the JSON shape out
+directly instead. A model file imports from `src/` only the model API, and a constraints file also
+`src/backend/constraints/index.ts`; `tests/model-imports.test.ts` fails on any other import. If a
+model needs something from `src/` that the API does not export, ask before adding it: exporting it
+is a change to the pipeline, not to the model.
 
-| Helper                                                                                                                             | What it does                                                                                                   |
-| ---------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `defineBuilding(b)`                                                                                                                | fills in `schemaVersion` and type-checks the whole model                                                       |
-| `pt(x, y)`                                                                                                                         | a plan point                                                                                                   |
-| `wall(id, start, end, { thickness, height, justification?, name? })`                                                               | a wall, `centre`-justified by default                                                                          |
-| `rectWalls(prefix, origin, width, depth, { thickness, height })`                                                                   | four external walls `<prefix>-south/east/north/west` whose outer faces form the rectangle                      |
-| `face(wall, "north" \| "south" \| "east" \| "west")`                                                                               | the coordinate of one face of an axis-aligned wall                                                             |
-| `rectRoom(id, name, { west, east, south, north })`                                                                                 | a rectangular room outline                                                                                     |
-| `centredOn(wall, at, width)`                                                                                                       | the `offsetAlongWall` that centres an opening of `width` on plan coordinate `at`                               |
-| `doorComponent(id, name, { frame? })`, `windowComponent(id, name, { frame?, glazing? })`                                           | a door or window design for `components`                                                                       |
-| `door(id, wall, offset, component?, { width, height }, swing?)`                                                                    | a door, with `sillHeight` 0, linked to the component if given one                                              |
-| `recess(id, wall, "north" \| "south" \| "east" \| "west", offset, { width, depth, height, sillHeight?, name? })`                   | a blind recess in one face of an axis-aligned wall, with the sill on the floor by default                      |
-| `alongWall(wall, at)`                                                                                                              | the distance along an axis-aligned wall from its start to plan coordinate `at`, in either direction            |
-| `doorway(id, wall, offset, { width, height, sillHeight? })`                                                                        | a plain doorway: no leaf, frame or swing; a `sillHeight` raises it into a hole above the floor                 |
-| `window(id, wall, offset, component?, { width, height, sillHeight, externalSill? }, reveal?)`                                      | a window, linked to the component if given one, with splayed jambs if given a reveal                           |
-| `faceCrossing(wall, "left" \| "right", "x" \| "y", at)`                                                                            | where a face of a wall at any angle crosses the line x = `at` or y = `at`: room corners against diagonal walls |
-| `stairFlight(id, start, end, { width, risers })`                                                                                   | a straight flight of steps, for `stair()`                                                                      |
-| `stairLanding(id, outline, { thickness })`                                                                                         | a flat platform between flights, for `stair()`                                                                 |
-| `stairWinder(id, outline, { pivot, entry, risers })`                                                                               | a fan of winder treads turning about `pivot`, for `stair()`; recorded as given, the checks test the points     |
-| `stair(id, toStorey, segments)`                                                                                                    | a stair to `toStorey`, recording its id as `toStoreyId`; segments run bottom to top                            |
-| `furnishing(id, kind, at, { name?, rotation?, elevationOffset?, width?, depth?, height? })`                                        | a furnishing centred on `at`; options are recorded as given and an omitted size is the kind's default          |
-| `railing(id, start, end, { height, startBase?, endBase? })`                                                                        | a straight guard or handrail; bases are recorded as given and an omitted base means 0                          |
-| `beam(id, start, end, { startTop, endTop, width, depth, name? })`                                                                  | a straight structural member; the top face is the datum and the ends are plumb                                 |
-| `truss(id, start, end, apex, { baseTop, apexTop, collarTop, width, depth, name? })`                                                | an A-shaped collar truss; its two chords and collar are derived                                                |
-| `gutter(id, start, end, { startBase, endBase, width, depth, thickness, outletId?, name? })`                                        | an open gutter draining to `end`; `outletId` names the doorway it drains through                               |
-| `downpipe(id, at, { top, bottom, diameter, thickness, outletId?, name? })`                                                         | a vertical downpipe; either height may lie beyond its storey; `outletId` names the doorway it collects from    |
-| `roofPlane(id, outline, { eaves, eavesHeight, pitch, thickness })`                                                                 | one sloping plane of a roof; its underside is the datum, rising to the eaves line's left; computes no heights  |
-| `roof(id, planes, { name? })`                                                                                                      | a roof of one or more planes                                                                                   |
-| `roofWindow(id, plane, { alongEaves, upSlope }, component \| undefined, { width, height }, { name? })`                             | a roof window in `plane`, placed and sized on the slope; computes no heights                                   |
-| `dormer(id, plane, { alongEaves, upSlope }, { width, depth, frontHeight, wallThickness, roofThickness }, roof, window, { name? })` | a dormer on `plane`, placed and sized on the slope; computes no heights or parts                               |
+| Helper                                                                                                                             | What it does                                                                                                                |
+| ---------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `defineBuilding(b)`                                                                                                                | fills in `schemaVersion` and type-checks the whole model                                                                    |
+| `pt(x, y)`                                                                                                                         | a plan point                                                                                                                |
+| `wall(id, start, end, { thickness, height, justification?, name? })`                                                               | a wall, `centre`-justified by default                                                                                       |
+| `rectWalls(prefix, origin, width, depth, { thickness, height })`                                                                   | four external walls `<prefix>-south/east/north/west` whose outer faces form the rectangle                                   |
+| `face(wall, "north" \| "south" \| "east" \| "west")`                                                                               | the coordinate of one face of an axis-aligned wall                                                                          |
+| `rectRoom(id, name, { west, east, south, north })`                                                                                 | a rectangular room outline                                                                                                  |
+| `centredOn(wall, at, width)`                                                                                                       | the `offsetAlongWall` that centres an opening of `width` on plan coordinate `at`                                            |
+| `doorComponent(id, name, { frame? })`, `windowComponent(id, name, { frame?, glazing? })`                                           | a door or window design for `components`                                                                                    |
+| `door(id, wall, offset, component?, { width, height }, swing?)`                                                                    | a door, with `sillHeight` 0, linked to the component if given one; `swing` is `{ opensInto, hingeAt }` or the schema's form |
+| `swing(wall, { opensInto, hingeAt })`                                                                                              | the schema's `{ hinge, side }` for a door that opens into a compass side of `wall`, hinged at a compass end                 |
+| `wallLength(wall)`                                                                                                                 | a wall's length, in whole mm rounded down                                                                                   |
+| `recess(id, wall, "north" \| "south" \| "east" \| "west", offset, { width, depth, height, sillHeight?, name? })`                   | a blind recess in one face of an axis-aligned wall, with the sill on the floor by default                                   |
+| `alongWall(wall, at)`                                                                                                              | the distance along an axis-aligned wall from its start to plan coordinate `at`, in either direction                         |
+| `doorway(id, wall, offset, { width, height, sillHeight? })`                                                                        | a plain doorway: no leaf, frame or swing; a `sillHeight` raises it into a hole above the floor                              |
+| `window(id, wall, offset, component?, { width, height, sillHeight, externalSill? }, reveal?)`                                      | a window, linked to the component if given one, with splayed jambs if given a reveal (`face` a compass side)                |
+| `slab(id, outline, { thickness, elevationOffset?, name?, material? })`                                                             | a floor slab, its top on the storey floor unless `elevationOffset` is given                                                 |
+| `faceCrossing(wall, "left" \| "right", "x" \| "y", at)`                                                                            | where a face of a wall at any angle crosses the line x = `at` or y = `at`: room corners against diagonal walls              |
+| `stairFlight(id, start, end, { width, risers })`                                                                                   | a straight flight of steps, for `stair()`                                                                                   |
+| `stairLanding(id, outline, { thickness })`                                                                                         | a flat platform between flights, for `stair()`                                                                              |
+| `stairWinder(id, outline, { pivot, entry, risers })`                                                                               | a fan of winder treads turning about `pivot`, for `stair()`; recorded as given, the checks test the points                  |
+| `stair(id, toStorey, segments, { name? })`                                                                                         | a stair to `toStorey` (the storey or its id), recorded as `toStoreyId`; segments run bottom to top                          |
+| `furnishing(id, kind, at, { name?, rotation?, elevationOffset?, width?, depth?, height? })`                                        | a furnishing centred on `at`; options are recorded as given and an omitted size is the kind's default                       |
+| `railing(id, start, end, { height, startBase?, endBase? })`                                                                        | a straight guard or handrail; bases are recorded as given and an omitted base means 0                                       |
+| `beam(id, start, end, { startTop, endTop, width, depth, name? })`                                                                  | a straight structural member; the top face is the datum and the ends are plumb                                              |
+| `truss(id, start, end, apex, { baseTop, apexTop, collarTop, width, depth, name? })`                                                | an A-shaped collar truss; its two chords and collar are derived                                                             |
+| `gutter(id, start, end, { startBase, endBase, width, depth, thickness, outletId?, name? })`                                        | an open gutter draining to `end`; `outletId` names the doorway it drains through                                            |
+| `downpipe(id, at, { top, bottom, diameter, thickness, outletId?, name? })`                                                         | a vertical downpipe; either height may lie beyond its storey; `outletId` names the doorway it collects from                 |
+| `roofPlane(id, outline, { eaves, eavesHeight, pitch, thickness })`                                                                 | one sloping plane of a roof; its underside is the datum, rising to the eaves line's left; computes no heights               |
+| `roof(id, planes, { name? })`                                                                                                      | a roof of one or more planes                                                                                                |
+| `roofWindow(id, plane, { alongEaves, upSlope }, component \| undefined, { width, height }, { name? })`                             | a roof window in `plane`, placed and sized on the slope; computes no heights                                                |
+| `dormer(id, plane, { alongEaves, upSlope }, { width, depth, frontHeight, wallThickness, roofThickness }, roof, window, { name? })` | a dormer on `plane`, placed and sized on the slope; computes no heights or parts                                            |
+| `pitchFrom(rise, run)`                                                                                                             | the pitch, in degrees, of a slope rising `rise` over a plan run                                                             |
+| `slopeLength(planRun, pitch)`, `riseOver(planRun, pitch)`, `runFor(rise, pitch)`                                                   | the length on the slope of a plan run, the rise over it, and the plan run for a rise; exact, for you to round               |
+| `undersideAt(plane, at)`, `topAt(plane, at)`                                                                                       | a built plane's underside and top above the storey floor at a plan point, rounded down to the mm                            |
+
+Write roof trigonometry with the slope helpers, not `Math.tan` and `Math.PI / 180`. They return exact
+millimetres because a model usually combines several before rounding once: a roof window centred up
+the slope between two plan positions is
+`mm(Math.round((slopeLength(a, pitch) + slopeLength(b, pitch)) / 2 - size.height / 2))`.
+
+For revisions, `revise` and its edits, and the lookups `storeyOf`, `wallOf`, `roomOf`, `slabOf`,
+`openingOf`, `doorOf`, `windowOf` and `furnishingOf`, see [Revisions](#revisions).
 
 ### Make dimensions follow each other
 
@@ -1057,13 +1093,23 @@ base's storeys: it cannot add, remove or change a storey.
 ```ts
 // models/examples/example-cottage/revisions/rear-extension.ts (a sketch; the real one does more)
 import base from "../index.js";
-import { addTo, door, mm, remove, replace, revise, wall } from "../../../../src/backend/model/index.js";
+import {
+  addTo,
+  door,
+  mm,
+  remove,
+  revise,
+  update,
+  wall,
+  wallOf,
+  type Wall,
+} from "../../../../src/backend/model/index.js";
 
-const north = base.storeys[0]!.walls.find((w) => w.id === "wall-north")!;
+const north = wallOf(base, "wall-north");
 
 export default revise(base, [
   remove("window-kitchen", "wall-living-kitchen"),
-  replace({ ...north, name: "North wall, now inside the lean-to" }),
+  update("wall-north", (w: Wall) => ({ ...w, name: "North wall, now inside the lean-to" })),
   addTo("storey-ground", {
     walls: [
       wall(
@@ -1078,12 +1124,33 @@ export default revise(base, [
 ]);
 ```
 
-| Edit                                                                                                                         | Does                                                               |
-| ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `remove(...ids)`                                                                                                             | removes elements or components, by id or by the element itself     |
-| `replace(...elements)`                                                                                                       | puts each element or component in the place of the one with its id |
-| `addTo(storey, { walls, openings, slabs, rooms, stairs, railings, beams, trusses, gutters, downpipes, furnishings, roofs })` | adds elements to a storey, by collection                           |
-| `addComponents({ doors, windows })`                                                                                          | adds door and window designs                                       |
+| Edit                                                                                                                         | Does                                                                                  |
+| ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `remove(...ids)`                                                                                                             | removes elements or components, by id or by the element itself                        |
+| `replace(...elements)`                                                                                                       | puts each element or component in the place of the one with its id                    |
+| `update(id, (current) => next)`                                                                                              | changes an element or component from its current value, keeping its place in its list |
+| `addTo(storey, { walls, openings, slabs, rooms, stairs, railings, beams, trusses, gutters, downpipes, furnishings, roofs })` | adds elements to a storey, by collection                                              |
+| `addComponents({ doors, windows })`                                                                                          | adds door and window designs                                                          |
+
+`update` is the edit for changing part of an element: its function gets a copy of the element as it
+is at that point in the edit list, with every earlier edit applied, and returns the new value, which
+must keep the id and is checked as a replacement is. Annotate the parameter to get the element's
+fields: `update("room-bed2", (r: Room) => ({ ...r, name: "Bathroom" }))`. Use `replace` for a
+whole new value.
+
+To read a value from the base, such as a wall to put a door in or a room's outline to place
+furniture in, use the lookups: `storeyOf(model, id)`, `wallOf`, `roomOf`, `slabOf`, `openingOf`,
+`doorOf`, `windowOf` and `furnishingOf`. Each finds the element on any storey, typed, and fails the
+revision with an ERROR naming the id when the model has no element of that kind with it, so there is
+no `find(...)!` or `as Door`. A lookup returns the model's own value, not a copy, and the model is
+shared with everything else that imports it, so read it or spread it (`{ ...wall, name }`), never
+change it in place. Its result is typed read-only, so `wallOf(base, id).thickness = ...` doesn't
+compile, though a change inside one of its nested values, an array such as `outline` or an object
+such as `start` or `swing`, still would.
+
+An error thrown inside an `update`'s function fails the revision with an ERROR against the id being
+updated, with where in the file it was thrown. A failed lookup inside it names the id it looked
+for instead. The function can't be `async`: it returns the new value itself.
 
 An edit that names an id the model doesn't have, adds an id it already has, adds to a storey it
 doesn't have, touches a storey, or puts a value its collection doesn't accept (a railing in place
@@ -1223,6 +1290,11 @@ kebab-case, and the output name joins them with `@`.
 
 A nested revision's base is its parent, not the model:
 
+- it reads what it changes from its parent: `wallOf(parent, id)` and the other lookups, and `update`
+  to change an element, whose function gets the parent's version. Don't rebuild an element from the
+  base model's modules (`../../../first/walls.js`): `replace` would put the base's version back and
+  silently undo anything the parent changed on it. Import the base's modules only for named
+  dimensions and helpers;
 - it keeps its parent's storeys;
 - `diff.json`, the diff summary line, the viewer's Diff mode and the Diff snapshots compare it with
   the parent, so they show only this step's changes;
