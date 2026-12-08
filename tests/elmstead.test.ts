@@ -439,6 +439,24 @@ describe("Elmstead's floor structure", () => {
       expect(contains(stairwellOutline, at), `${room.id}'s centroid is inside the stairwell`).toBe(false);
     }
   });
+
+  it("closes the party wall's floor slot across the stair well's front edge", () => {
+    // The stair well cuts the first-floor slab away up to the party wall's inner face, leaving the
+    // 200 mm band between the ground wall top and this floor's wall base open. Where the well runs
+    // up to the party wall, the slab must carry across the wall's thickness, or the slot shows as a
+    // notch on the party wall's outer face.
+    const first = elmstead.storeys.find((s) => s.id === "storey-first-floor");
+    if (!first) throw new Error("Elmstead has no first floor");
+    const party = first.walls.find((w) => w.id === "wall-party-first");
+    if (!party) throw new Error("Elmstead's first floor has no party wall");
+    const y = (face(party, "south") + face(party, "north")) / 2; // mid-thickness, inside the wall
+    for (let x = 1; x < coreW; x += 50) {
+      expect(
+        first.slabs.some((s) => contains(s.outline, { x, y })),
+        `the party wall's floor slot is open at x = ${x}`,
+      ).toBe(true);
+    }
+  });
 });
 
 describe("Elmstead's end walls", () => {
