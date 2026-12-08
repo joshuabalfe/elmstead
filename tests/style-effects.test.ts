@@ -294,9 +294,13 @@ describe("the effects' own geometry passes", () => {
     expect(judged, "the scan found the shaders' smoothsteps").toBeGreaterThan(10);
   });
 
-  it("measures the blueprint's hidden-line dashes along the edge, not on a screen diagonal", () => {
+  // A deliberate lint against one known mistake, not a test of behaviour (that needs a GPU, and the
+  // dashes' look is judged by looking: docs/rendering.md): dashes measured along the screen's
+  // diagonal (`px.x + px.y`) give every edge the same dash phase whichever way it runs. It forbids that
+  // form and says nothing about how the right one is spelled, so a rename or a rewrite that measures
+  // along the edge still passes.
+  it("does not measure the blueprint's hidden-line dashes on a screen diagonal", () => {
     expect(blueprintComposite).not.toMatch(/px\.x\s*\+\s*px\.y/);
-    expect(blueprintComposite).toContain("dashOf(dot(px, vec2(-o.y, o.x))");
   });
 });
 

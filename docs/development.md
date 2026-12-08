@@ -123,17 +123,16 @@ to about two minutes on CI, and split it when it grows past that. A group of sev
 them one after another too, and software WebGL makes them fight over the cores, so give each heavy
 file its own group (the viewer style tests are one file and one group, `browser-styles`). To keep a viewer file cheap:
 
-- Load a picture once. `pictureOf` (`tests/support/viewer-page.ts`) loads a query once per file,
-  remembers it and parks the page; a test that goes on to use the live page loads it with `viewOf`
-  instead. A test of determinism still loads the query a second time, with `viewOf`.
 - Park the shared page (`park()`) before opening another page or analysing pixels. An effect style
   redraws every frame, and a page left on one slowed a second page's load from 1.3 s to 19 s.
-- Draw small. A test that only compares two pictures from one renderer, or a pixel ratio, takes
-  `SMALL_VIEWPORT` (400 × 300): `withViewport` for the shared page and `viewOnNewPage` for a page
-  of its own at a pixel ratio. An effect style's cost follows the pixels.
+- Draw small. A test that only compares two pictures from one renderer takes `SMALL_VIEWPORT`
+  (400 × 300) with `withViewport` on the shared page; a page of its own that needs a pixel ratio
+  takes a small size of its own (`viewer-styles.test.ts` draws at 320 × 240). An effect style's cost
+  follows the pixels.
 - Reuse one page. A page load, and an effect style's first frames on a new page, cost more than the
   assertions after them: `viewer-styles.test.ts` runs its tests as steps on one page (the Diff of a
-  revision, at a pixel ratio of its own), each starting where the one before left it, and reads
+  revision, at a pixel ratio of its own), each choosing the style and view it needs at its start and
+  restoring what it changed, so one failure does not fail the steps after it, and reads
   `__elmsteadRenderInfo`, `__elmsteadGridY` and `__elmsteadGround` where a hook proves what a picture would.
 - Wait on the viewer's own counters, never a sleep or a fixed timeout.
 

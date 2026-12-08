@@ -15,7 +15,8 @@ export const VIEWPORT: Viewport = { width: 800, height: 600 };
 /**
  * For a test that compares two pictures from the same renderer and only needs them equal or
  * different: a quarter of the pixels of the default, and an effect style's cost follows the pixels.
- * It is also the size the pixel-ratio tests draw at, with one and with two device pixels to each.
+ * The style tests draw their snapshot at it (through `withViewport`); their page that follows the
+ * pixel ratio uses its own, smaller size (DENSE in tests/viewer-styles.test.ts).
  */
 export const SMALL_VIEWPORT: Viewport = { width: 400, height: 300 };
 

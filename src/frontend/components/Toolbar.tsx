@@ -228,33 +228,6 @@ export function Toolbar({ state, engine }: { state: ViewerState; engine: ViewerA
           </option>
         ))}
       </HTMLSelect>
-      <div className="nav-field">
-        <label className="nav-field-label" htmlFor="style">
-          Style
-        </label>
-        <HTMLSelect
-          id="style"
-          fill
-          aria-describedby="style-description"
-          value={state.style}
-          disabled={!state.ready}
-          onKeyDown={styleFocus.onKeyDown}
-          onPointerDown={styleFocus.onPointerDown}
-          onChange={(e) => {
-            if (isStyleId(e.target.value)) void engine?.chooseStyle(e.target.value);
-            styleFocus.release(e);
-          }}
-        >
-          {STYLE_INFO.map((info) => (
-            <option key={info.id} value={info.id} title={info.description}>
-              {info.label}
-            </option>
-          ))}
-        </HTMLSelect>
-        <span id="style-description" className="nav-field-note style-description">
-          {styleInfo?.description}
-        </span>
-      </div>
       <div className="nav-group">
         <h2 className="nav-label">Model</h2>
         <div className="nav-field">
@@ -301,6 +274,33 @@ export function Toolbar({ state, engine }: { state: ViewerState; engine: ViewerA
             />
           </div>
           {state.storeyCustom && <span className="nav-field-note storey-custom">Custom</span>}
+        </div>
+        <div className="nav-field">
+          <label className="nav-field-label" htmlFor="style">
+            Style
+          </label>
+          <HTMLSelect
+            id="style"
+            fill
+            aria-describedby="style-description"
+            value={state.style}
+            disabled={!state.ready}
+            onKeyDown={styleFocus.onKeyDown}
+            onPointerDown={styleFocus.onPointerDown}
+            onChange={(e) => {
+              if (isStyleId(e.target.value)) void engine?.chooseStyle(e.target.value);
+              styleFocus.release(e);
+            }}
+          >
+            {STYLE_INFO.map((info) => (
+              <option key={info.id} value={info.id} title={info.description}>
+                {info.label}
+              </option>
+            ))}
+          </HTMLSelect>
+          <span id="style-description" className="nav-field-note style-description">
+            {styleInfo?.description}
+          </span>
         </div>
         <ToolSwitch
           id="labels"

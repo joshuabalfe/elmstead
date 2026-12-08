@@ -27,7 +27,7 @@ describe("the style list", () => {
     }
   });
 
-  it("recognises exactly the five ids", () => {
+  it("recognises exactly the four ids", () => {
     for (const id of STYLE_IDS) expect(isStyleId(id)).toBe(true);
     for (const bad of ["", "Plan", "watercolour", "plan ", null, undefined, 3]) expect(isStyleId(bad)).toBe(false);
   });

@@ -745,7 +745,8 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
 
   /** Keep the last drawn frame over the canvas, so a view change can dissolve into the new picture. */
   function beginViewFade(): ViewFade | null {
-    if (!canvas.width || !canvas.height) return null;
+    // A disposed viewer must not add a canvas to the container the next viewer shares.
+    if (disposed || !canvas.width || !canvas.height) return null;
     const fade = document.createElement("canvas");
     fade.width = canvas.width;
     fade.height = canvas.height;
@@ -837,17 +838,16 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     latestStyle = id;
     store.set({ style: id });
     return queue.enqueue(async () => {
+      if (disposed) return; // queued before dispose: leave the scene, the URL and the hooks to the next viewer
       await storeyMotion.finish();
-      if (id !== latestStyle || id === viewState.style) return;
+      if (disposed || id !== latestStyle || id === viewState.style) return;
       const fade = !snapshot && !prefersReducedMotion() ? beginViewFade() : null;
       try {
         const release = frames.hold();
         try {
           viewState.style = id;
           store.set({ style: id });
-          if (id === defaultStyle(snapshot)) params.delete("style");
-          else params.set("style", id);
-          history.replaceState(null, "", `?${params}`);
+          writeParam("style", id === defaultStyle(snapshot) ? null : id);
           style.setStyle(id);
         } finally {
           release();
@@ -857,7 +857,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
       } finally {
         fade?.remove();
       }
-      window.__elmsteadViewChanges = (window.__elmsteadViewChanges ?? 0) + 1;
+      if (!disposed) window.__elmsteadViewChanges = (window.__elmsteadViewChanges ?? 0) + 1;
     });
   }
 

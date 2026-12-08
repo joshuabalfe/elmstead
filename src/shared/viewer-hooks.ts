@@ -89,6 +89,7 @@ declare global {
     __elmsteadRenderInfo?: () => {
       /** A `StyleId` (src/frontend/lib/view-style.ts). */
       style: string;
+      /** Whether frames go through the effect's composer now: false for plan and ifc, and for an effect style on a GPU with no float render targets, where the frame is drawn straight. */
       postProcessing: boolean;
       /** The composer's size in device pixels; null while it has not been made or has been disposed. */
       composer: { width: number; height: number } | null;

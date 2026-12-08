@@ -55,7 +55,6 @@ export async function publish(name: string, m: BuildingModel) {
     }, 10_000);
     server!.watcher.on("add", onFile).on("change", onFile);
   });
-  for (const key of pictures.keys()) if (key.startsWith(`${name}?`)) pictures.delete(key); // drawn from the old model
   writeFileSync(join(outDir, `${name}.building.json`), formatJson(m));
   writeFileSync(join(outDir, ifc), await writeIfc(m, { fileName: ifc }));
   await seen;
@@ -114,42 +113,6 @@ export async function withViewport<T>(viewport: Viewport, fn: () => Promise<T>):
     return await fn();
   } finally {
     await page.setViewportSize(was);
-  }
-}
-
-const pictures = new Map<string, Promise<Raster>>();
-
-/**
- * What the viewer draws for `query`, loaded once per test file and then remembered, and the page
- * parked afterwards. Only for a picture that is a function of its query, which the files that use it
- * test for; a test that goes on to use the live page loads it with `viewOf` instead. `publish` forgets
- * the pictures of the model it writes, since they were drawn from the old one.
- */
-export function pictureOf(name: string, query: string): Promise<Raster> {
-  const { width, height } = page.viewportSize()!;
-  const key = `${name}?${query}@${width}x${height}`;
-  let hit = pictures.get(key);
-  if (!hit) {
-    hit = viewOf(name, query).then(async (raster) => (await park(), raster));
-    hit.catch(() => pictures.delete(key));
-    pictures.set(key, hit);
-  }
-  return hit;
-}
-
-/** What the viewer draws for `query` in a page of its own, at a viewport and pixel ratio of its own. */
-export async function viewOnNewPage(
-  name: string,
-  query: string,
-  { viewport, deviceScaleFactor = 1 }: { viewport: Viewport; deviceScaleFactor?: number },
-): Promise<Raster> {
-  await park();
-  const other = await newViewerPage(browser!, viewport, deviceScaleFactor);
-  try {
-    await loadViewer(name, query, other);
-    return await canvasPixels(other);
-  } finally {
-    await other.close();
   }
 }
 

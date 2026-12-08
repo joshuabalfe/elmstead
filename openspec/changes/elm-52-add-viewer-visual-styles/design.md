@@ -114,7 +114,8 @@ slope-aware despeck pass) before ink is found, because a hairline crack in the g
 it otherwise becomes a dash of ink.
 
 Blueprint's hidden-line G-buffer is made the first frame Transparency is on and disposed when it goes
-off (a browser test compares the renderer's texture count across solid, Transparency and back), and
+off (the viewer reports its texture count in `__elmsteadRenderInfo().textures`; no test follows it
+across solid, Transparency and back, so that is judged by looking), and
 the dashes' phase is measured along the edge using the perpendicular of the first of the four
 detection directions that fires, so they follow diagonal edges too (a phase taken from x + y smeared
 into bands). Sketch draws its second buffer only while something is faded (the targets are allocated
@@ -157,7 +158,10 @@ mm, 0 when omitted), the level the IFC writer and the viewer already put the gro
 - **Blueprint** draws its grid on the paper, only where no building was drawn, so it needs none of that
   and lies exactly on the ground level. The wall grid's horizontal lines count up from it.
 - **What changes in a picture.** The `ifc` snapshots: the grid's lines are elsewhere (and now visible on
-  the ground, which used to cover a grid that lay below it). `plan` and `sketch` (no grid) are byte-identical to `main`.
+  the ground, which used to cover a grid that lay below it). `plan` has no grid and `sketch` draws none, so
+  moving the grid does not change either. The plan pictures were hashed against a `git archive` of
+  `origin/main` when the change was made and matched; no test compares anything with `main`, and `sketch` is
+  not on `main`.
   The IFC and every file `build` writes are unchanged.
 - **Not done.** A grid at the ground level of a revision's _base_ model for Diff ghosts (a ghost is drawn
   where it was; the grid follows the model shown). A bottom view (the grid is one-sided).
@@ -192,7 +196,19 @@ visible, with one console warning, when the context has neither `EXT_color_buffe
 `EXT_color_buffer_half_float`, since the effects render to half-float targets and an incomplete
 framebuffer would otherwise leave an empty frame. After a lost WebGL context the base renderer swaps
 in a new `WebGLRenderer`, so the composer is released and rebuilt (and with it the effect's passes)
-when it was made on another renderer.
+when it was made on another renderer. In that fallback the effect's per-frame `update` still runs
+(the blueprint's pixel-ratio uniform and grid height are read from it), and the renderer's
+`postProcessing` reports whether frames go through a composer _now_, so it reads false there. A
+renderer with no size (its container is hidden) also draws straight and keeps its composer at its
+last size, since a render target of 0 x 0 is an invalid framebuffer and GL logs an error each frame.
+
+A lost context is only half recoverable: the composer is rebuilt, but the viewer is then blank in
+every style, with `byteLength` errors in the console (reproduced with `?style=ifc`, so it is not a
+style's doing and the change does not make it worse). Fragments releases the model's CPU-side
+geometry once it has uploaded it, so there is nothing to upload to the new context, and the
+lost-context rebuild above cannot bring the model back from this side. That needs a change in
+Fragments or OBC and is not part of this change. With no model JSON beside the IFC the grids use the
+datum, 0 (documented under _The grids lie at the ground level_).
 
 _Alternative:_ one big switch in `style.ts` — rejected because several looks edited in parallel would
 conflict, and the post-processing code would be tangled with the material patches.
@@ -270,8 +286,8 @@ switch is cheap and keeps the view. Choosing the style in use returns before any
 
 ### The selector is a Blueprint.js `HTMLSelect`
 
-One `HTMLSelect` (id `style`) of four options, directly under the model select at the top of the
-sidebar, in a `nav-field` with a visible **Style** label (`htmlFor`) and the current style's
+One `HTMLSelect` (id `style`) of four options, in the Model group directly below the Levels slider and
+above the Room Labels switch, in a `nav-field` with a visible **Style** label (`htmlFor`) and the current style's
 description beneath it (the select is `aria-describedby` it), and each option's description as its
 tooltip. The first version had a tooltip only; it was the one control in the bar with no visible
 name. The select is disabled until a model is shown. A select, not a segmented control, because four
@@ -289,34 +305,41 @@ stay dead until they leave the select, as before.
 An effect is a pure function of the render target's contents, the camera, the size and the screen
 position: no `performance.now`, `Math.random` or frame counter. Noise (the sketch's wobble and
 grain) is a hash of the screen position or world position. Snapshots are therefore reproducible, and
-a test can render twice and compare bytes.
+a picture drawn twice is the same picture. No test renders a style twice and compares bytes now
+(they were cut, task 6.11), so this is judged by looking.
 
 ## Risks / Trade-offs
 
 - **A material keeps the old look after a switch.** `onBeforeCompile` is silent until recompile. →
-  the distinct cache keys and `needsUpdate`, and a test that plan to ifc to plan restores the
-  original patches, so a stale program is a test failure rather than a visual surprise.
+  the distinct cache keys and `needsUpdate`, a unit test that plan to ifc to plan restores the
+  original patches (`tests/style-effects.test.ts`) and a viewer test that plan to ifc to plan gives
+  the plan's pixels back (`tests/viewer-styles.test.ts`), so a stale program is a test failure rather
+  than a visual surprise.
 - **Materials created after the switch miss the patch.** Fragments creates xray copies and stair
-  materials late. → the material hook patches by the style current at creation, and Transparency and
-  stairs are in the switch tests.
-- **Sprites distorted or hidden by an effect.** → the two-stage render; a test compares a label's
-  pixels with and without an effect.
+  materials late. → the material hook patches by the style current at creation. Transparency and
+  stairs are not covered by any test now (the switch tests were cut to the core, task 6.11) and are judged
+  by looking.
+- **Sprites distorted or hidden by an effect.** → the two-stage render; a viewer test compares the
+  strongly drawn label pixels in `ifc` and under blueprint, for room and furnishing labels on a
+  furnished copy of the cottage that the test publishes; constraint labels, spans, measurements and the hover label are judged by looking.
 - **Resize and pixel ratio.** A composer's targets are sized once. → the renderer subclass resizes
-  the composer with the canvas and takes the pixel ratio from the renderer; a test resizes the
-  container with an effect on and checks the frame fills it.
+  the composer with the canvas and takes the pixel ratio from the renderer; a viewer test resizes the
+  window with an effect on and checks the composer and the frame follow it.
 - **Snapshot determinism.** `preserveDrawingBuffer` and antialiasing interact with a composer
   (multisampling is off in the composer unless asked for). → effects are pure of time; a post style
   keeps the snapshots' own `antialias` option and multisamples only the scene's target; `plan` and
   `ifc` never enter the composer, so the composer does not change their pictures (checked with `cmp`
   on the example cottage's five 3D PNGs against `main` when the styles landed). The grid plane's move to
   the ground level (_The grids lie at the ground level_) later changed the `ifc` pictures, and only
-  where the grid is drawn; `plan` and `sketch` stay identical to `main`.
+  where the grid is drawn; `plan` and `sketch` draw no grid, so they are not changed by it (the plan's pictures matched `main` when
+  hashed, no test compares with `main`).
 - **Software WebGL cost.** Headless Chromium renders with SwiftShader, and a composer adds full-screen
   passes (the sketch and blueprint ones sample the depth/normal buffers). → effects use few passes,
-  prefer one multi-tap pass to several, and the effect tests render small viewports; the
-  post-processed styles are not used by existing tests.
+  prefer one multi-tap pass to several, and the style tests render small viewports on one shared page
+  (task 6.11). The existing viewer tests pin `?style=plan` or `?style=ifc`, so they never enter an effect.
 - **Tone mapping and colour space.** A composer renders in linear and needs `OutputPass` to match the
-  direct path. → `OutputPass` closes every chain; the effects' colour tests are in each effect's test.
+  direct path. → `OutputPass` closes every chain. The effects' colours are not tested (the colour tests were cut,
+  task 6.11): each effect's paper is checked in `tests/viewer-styles.test.ts`, and the rest is judged by looking.
 - **Static `?style=` links and tests that pin a style.** Existing tests keep passing `?style=plan` or
   `?style=ifc`; the parser still accepts both. A bad value used to behave as the default and still
   does.
@@ -355,16 +378,20 @@ These shipped on purpose or were judged not worth the risk, and are documented f
   viewer's lights, and the shade on the ground leans a fixed screen direction, not the light's. It
   needs `patchMaterial` to mark every terrain material, or the ground gets an outline. It is the
   slowest style in software GL.
-- **The fallbacks have no test.** The skip for a GPU without float render targets and the rebuild
-  after a lost context are in `post.ts` and are not forced by any test, so the spec does not yet
-  require them.
+- **The lost-context rebuild has no test, and cannot restore the model.** The skip for a GPU without
+  float render targets and the draw-straight path for a hidden container are tested
+  (`tests/viewer-styles.test.ts`); the composer's rebuild after a lost context is in `post.ts` and no
+  test forces it, so the spec does not require it. The viewer is blank after a restore whatever the
+  style (see _Where an effect cannot run_).
 - The effects render at the display's pixel ratio with no cap, and are checked only in headless
   Chromium's software GL.
 
 ## Open Questions
 
 - ~~Whether the **Style** selector belongs with **Camera**, or as its own group.~~ Decided: it sits
-  directly under the model select, with no group of its own, to keep the sidebar's height.
+  in the Model group, below the Levels slider and above the labels switches, with no group of its own, to
+  keep the sidebar's height. (It first sat under the model select, above the Model group; it moved next to
+  the controls that change what is drawn.)
 - ~~Whether `blueprint` should hide the ground.~~ Decided: it does, because its drafting grid stands
   in for it. The Ground switch is disabled in that style, with a tooltip saying why (`drawsGround`
   in `lib/view-style.ts`).

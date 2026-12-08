@@ -24,8 +24,16 @@ export function openers(publishModels: () => Promise<void>, name: string) {
 export const renderInfo = (target: Page = page) => target.evaluate(() => window.__elmsteadRenderInfo!());
 export const viewChanges = (target: Page = page) => target.evaluate(() => window.__elmsteadViewChanges ?? 0);
 
-/** Choose a style in the toolbar's selector and wait until the viewer has applied and drawn it. */
+/** How many times the viewer has kept the last frame over a change to dissolve it: counted as the change starts. */
+export const viewFades = (target: Page = page) => target.evaluate(() => window.__elmsteadViewFades ?? 0);
+
+/**
+ * Choose a style in the toolbar's selector and wait until the viewer has applied and drawn it. A style
+ * already in use is left alone (the viewer does nothing for it, so there would be no change to wait
+ * for), which lets a step that needs a style say so without knowing which style the page was left in.
+ */
 export async function choose(id: StyleId, target: Page = page) {
+  if ((await renderInfo(target)).style === id) return;
   const before = await viewChanges(target);
   await target.selectOption("#style", id);
   await target.waitForFunction((n: number) => (window.__elmsteadViewChanges ?? 0) > n, before, { timeout: 60_000 });

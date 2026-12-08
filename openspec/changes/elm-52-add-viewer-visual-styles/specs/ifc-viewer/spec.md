@@ -41,17 +41,19 @@ SHALL be as it was.
 - **WHEN** `render` takes the 3D snapshots of a model
 - **THEN** they are taken in `ifc` style, and differ from those taken before the other styles existed only where the grid is drawn, because the grid plane now lies at the ground level; the building, the ground and every other pixel are as they were
 
-#### Scenario: Plan and sketch pictures are unchanged
+#### Scenario: Styles with no grid do not depend on the grid
 
-- **WHEN** a model is shown in `plan` or `sketch` style
-- **THEN** the picture is identical to the one the viewer drew before the grid moved
+- **WHEN** a model is shown in `plan` or `sketch` style, which draw no grid
+- **THEN** the picture does not depend on where the grid plane lies, so moving it to the ground level changes no pixel of it
 
 ### Requirement: Style selector
 
 The viewer SHALL provide a **Style** selector listing the four styles by name, showing the current
 style. Choosing a style SHALL change the viewer to it at once
 without reloading the model, and SHALL NOT change the camera, the shown storeys, the shown revision,
-Diff, Transparency, or the value of any switch. The URL SHALL follow the choice: `style=<id>` SHALL be
+Diff, Transparency, or the value of any switch, except that the **Ground** switch reads off, and is
+disabled, while `blueprint` is chosen (_Ground switch with blueprint_) and returns to its value when
+another style is chosen. The URL SHALL follow the choice: `style=<id>` SHALL be
 set while a style other than the mode's default is chosen and removed when the default is chosen.
 The selector SHALL have a visible **Style** label and show the current style's description beneath
 it. It SHALL show a choice at once, even while an earlier choice is still being applied, and when
@@ -63,6 +65,11 @@ shortcuts work. The selector SHALL NOT be drawn in snapshots, where the UI is hi
 
 - **WHEN** the viewer shows its controls
 - **THEN** the **Style** selector lists `plan`, `ifc`, `blueprint` and `sketch` and shows the current style
+
+#### Scenario: Selector position
+
+- **WHEN** the viewer shows its controls
+- **THEN** the **Style** selector sits in the Model section, below the Levels slider and above the Room Labels switch
 
 #### Scenario: Switching at runtime
 

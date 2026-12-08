@@ -52,9 +52,23 @@ export class StyledRenderer extends OBC.SimpleRenderer {
     return this.effect;
   }
 
-  /** Whether frames go through the composer: the effect has passes. */
-  get postProcessing(): boolean {
+  /** Whether the effect has passes to run through a composer. */
+  private get wantsPasses(): boolean {
     return Boolean(this.effect?.createPasses);
+  }
+
+  /** Whether this GL context can render to the half-float targets the effects use. */
+  private get hasFloatTargets(): boolean {
+    const ext = this.three.extensions;
+    return ext.has("EXT_color_buffer_float") || ext.has("EXT_color_buffer_half_float");
+  }
+
+  /**
+   * Whether frames go through the composer: the effect has passes and the GPU can run them. False
+   * in the half-float fallback, where the frame is drawn straight, though an effect is set.
+   */
+  get postProcessing(): boolean {
+    return this.wantsPasses && this.hasFloatTargets;
   }
 
   /** How the picture is being drawn, for tests. */
@@ -86,40 +100,66 @@ export class StyledRenderer extends OBC.SimpleRenderer {
   setEffect(effect: StyleEffect | null): void {
     if (effect === this.effect) return;
     this.releaseComposer();
+    this.live = null; // the context may exist without a composer (direct draws), and is the old effect's
     this.effect?.dispose();
     this.effect = effect;
   }
 
   override update(): void {
-    if (!this.postProcessing || !this.canPostProcess()) {
-      super.update(); // the unchanged direct render
+    if (this.wantsPasses && !this.hasFloatTargets) this.warnNoFloat();
+    // The effect cannot run through a composer: no style effect (plan, ifc), a GPU without float
+    // targets, or a renderer with no size (its container is hidden: every framebuffer operation
+    // would be invalid, and GL logs an error each frame).
+    if (!this.postProcessing || this.isEmpty()) {
+      this.updateDirect();
       return;
     }
     // What the base class checks before it draws, repeated so a frame is held and paused alike.
-    if (!this.enabled || !this.currentWorld) return;
-    if (this.mode === OBC.RendererMode.MANUAL && !this.needsUpdate) return;
+    const world = this.currentWorld;
+    if (!world || !this.shouldDraw()) return;
     this.needsUpdate = false;
     this.onBeforeUpdate.trigger(this);
-    const scene = this.currentWorld.scene.three as THREE.Scene; // a SimpleScene, whose root is a Scene
-    const camera = this.currentWorld.camera.three;
+    const scene = world.scene.three as THREE.Scene; // a SimpleScene, whose root is a Scene
+    const camera = world.camera.three;
     this.drawThroughEffect(scene, camera);
     this.onAfterUpdate.trigger(this);
   }
 
+  /** What the base class checks before it draws, repeated so a frame is held and paused alike. */
+  private shouldDraw(): boolean {
+    if (!this.enabled || !this.currentWorld) return false;
+    return !(this.mode === OBC.RendererMode.MANUAL && !this.needsUpdate);
+  }
+
+  /** Whether the renderer has no area to draw into (a hidden container). */
+  private isEmpty(): boolean {
+    const size = this.three.getSize(new THREE.Vector2());
+    return size.x * size.y === 0;
+  }
+
   /**
-   * Whether this GL context can render to the half-float targets the effects use. Without
-   * EXT_color_buffer_float or EXT_color_buffer_half_float the framebuffers are incomplete and the
-   * picture would be empty, so the effect is skipped and the building is drawn straight (in the
-   * style's material look), with a console warning once.
+   * Draw straight to the canvas, the base class's render. An effect that is set but not run through
+   * a composer (see `update`) still gets its per-frame `update`, so what it reads off the frame (the
+   * pixel ratio the blueprint's fills scale their lines by, its grid height) stays right.
    */
-  private canPostProcess(): boolean {
-    const ext = this.three.extensions;
-    if (ext.has("EXT_color_buffer_float") || ext.has("EXT_color_buffer_half_float")) return true;
-    if (!this.warnedNoFloat) {
-      this.warnedNoFloat = true;
-      console.warn("elmstead: no float render targets on this GPU; drawing without the style's screen effect");
+  private updateDirect(): void {
+    const world = this.currentWorld;
+    const effect = this.effect;
+    if (effect?.update && world && this.shouldDraw()) {
+      effect.update(this.syncContext(world.scene.three as THREE.Scene, world.camera.three));
     }
-    return false;
+    super.update();
+  }
+
+  /**
+   * Without EXT_color_buffer_float or EXT_color_buffer_half_float the framebuffers are incomplete and
+   * the picture would be empty, so the effect's passes are skipped and the building is drawn straight
+   * (in the style's material look), with a console warning once.
+   */
+  private warnNoFloat(): void {
+    if (this.warnedNoFloat) return;
+    this.warnedNoFloat = true;
+    console.warn("elmstead: no float render targets on this GPU; drawing without the style's screen effect");
   }
 
   override dispose(): void {
@@ -184,6 +224,7 @@ export class StyledRenderer extends OBC.SimpleRenderer {
       xray: false,
       groundY: 0,
     });
+    live.scene = scene;
     live.camera = camera;
     live.xray = this.xray();
     live.groundY = this.groundY();
@@ -197,7 +238,7 @@ export class StyledRenderer extends OBC.SimpleRenderer {
     const antialias = this.three.getContext().getContextAttributes()?.antialias ?? false;
     // The composer keeps this target and a clone of it. The `RenderPass` draws the scene into the clone
     // (its read buffer); this one only receives full-screen passes, so it needs neither MSAA nor depth.
-    const target = new THREE.WebGLRenderTarget(live.width, live.height, {
+    const target = new THREE.WebGLRenderTarget(Math.max(1, live.width), Math.max(1, live.height), {
       type: THREE.HalfFloatType,
       depthBuffer: false,
     });
@@ -223,7 +264,7 @@ export class StyledRenderer extends OBC.SimpleRenderer {
     if (f.width === size.x && f.height === size.y && f.pixelRatio === pixelRatio) return;
     this.fitted = { width: size.x, height: size.y, pixelRatio };
     composer.setPixelRatio(pixelRatio); // resizes too, to the size it had
-    composer.setSize(size.x, size.y);
+    composer.setSize(Math.max(1, size.x), Math.max(1, size.y)); // a render target cannot be 0 pixels wide
   }
 
   private releaseComposer(): void {

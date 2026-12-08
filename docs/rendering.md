@@ -314,9 +314,11 @@ routes.
   An unknown value is the mode's default, as if `style` were omitted. `?style=` works in a snapshot
   as well, so `?snapshot=1&style=sketch` is a sketch picture; `npm run render` takes its 3D PNGs
   with no `?style=`, in `ifc`, and they are what they were before the other styles existed except
-  for where the grid plane lies (below): the plan style's pictures and everything the grid does not
-  touch are unchanged, and so are the 3D PNGs of a model whose ground level is the height the grid
-  used to lie at. The selector is not drawn in snapshots, where the UI is hidden.
+  for where the grid plane lies (below): every `ifc` 3D PNG draws its grid lines in other places, and
+  now also on the ground, where they used to be hidden under it, even for a model whose ground level
+  is the height the grid used to lie at. The plan style's pictures, the plan drawings and every pixel
+  the grid does not touch (the building, the ground, the labels) are unchanged. The selector is not
+  drawn in snapshots, where the UI is hidden.
   - The grids: `ifc` draws the viewer's grey grid and `blueprint` draws its own drafting grid (below);
     `plan` and `sketch` draw none. Both lie at the model's **ground level**, `building.groundLevel`
     (mm on the storey-elevation datum, 0 when omitted; [Ground level](ifc.md#ground-level)), which is
@@ -363,8 +365,16 @@ routes.
     world position, never of the clock or a random number, so a snapshot of a style is reproducible.
   - Where an effect cannot run, the viewer draws the building straight, in the style's material look,
     instead of a blank frame: a GPU with neither `EXT_color_buffer_float` nor
-    `EXT_color_buffer_half_float` (the effects render to half-float targets) logs one console warning,
-    and a composer built before a lost WebGL context is rebuilt on the new renderer.
+    `EXT_color_buffer_half_float` (the effects render to half-float targets) logs one console warning
+    and draws straight (the effect's per-frame update still runs, so the blueprint's line widths and
+    grid height stay right, and `__elmsteadRenderInfo().postProcessing` reads false), a container
+    with no size (hidden) is drawn straight too, and a composer built before a lost WebGL context is
+    rebuilt on the new renderer. Known limit: after a lost context is restored the viewer is blank in
+    every style, with `byteLength` errors in the console (reproduced with `?style=ifc`, so it is not
+    the styles'): Fragments releases the model's CPU-side geometry once it is uploaded, so there is
+    nothing to upload again, and the viewer cannot recover the model from this side. That needs a
+    change in Fragments or OBC, so rebuilding the composer helps only a context that comes back to a
+    model still on screen.
   - `blueprint` (`scene/effects/blueprint.ts`, `blueprint-pass.ts`, `blueprint-palette.ts`) is a
     cyanotype print: flat unlit fills, white line-work, a drafting grid on blue paper. It has no
     lighting or shadow.

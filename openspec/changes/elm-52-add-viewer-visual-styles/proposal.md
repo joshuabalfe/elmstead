@@ -35,8 +35,10 @@ A third look, **tilt-shift** (a blurred miniature), was built and then parked on
 - Because snapshots are `ifc` and draw that grid, the 3D snapshot PNGs taken by `npm run render` are
   **not** byte-for-byte what they were before this change: the grid plane moved, so the grid's lines
   are drawn in other places in every `ifc` 3D PNG (five views, and Diff views). What does not change:
-  the `plan` and `sketch` pictures (the style tests compare them with `main`), the plan drawings,
-  and, in an `ifc` picture, every pixel the grid does not touch (the building, the ground, the labels).
+  the plan drawings and the `plan` picture (the plan has no grid; it was hashed against `main` when this
+  change was made, and no test compares anything with `main`), the `sketch` picture (it draws no grid, so
+  the grid moving cannot change it), and, in an `ifc` picture, every pixel the grid does not touch (the
+  building, the ground, the labels).
   Nothing here changes the IFC or any file `build` writes.
 - The existing two presentations become runtime-switchable: switching `plan` to `ifc` and back
   restores exactly the old look, including materials Fragments creates after the model loads.

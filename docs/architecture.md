@@ -103,7 +103,10 @@ what the camera frames in `lib/framing.ts`, and the camera spec, fit factor and 
 revision tree's rules (which rows reopen, what Diff compares against, the tooltips) are in
 `lib/revision-tree.ts`, both unit tested. The section sweep's rules (which units a floor change shows,
 how high its plane reaches, which fade in or out, how an ease advances) are `lib/sweep.ts`, unit
-tested; `scene/storey-motion.ts` keeps the plane, the opacities and the frame loop. Revision choices,
+tested; `scene/storey-motion.ts` keeps the plane, the opacities and the frame loop. The viewer styles'
+rules with no three.js are `lib/view-style.ts` (the four style ids, their labels and descriptions,
+`parseStyle` and which styles are post-processed) and `lib/ground-plane.ts` (the height of the grids, the
+model's ground level), unit tested too. Revision choices,
 rebuilds and view changes share the frame hold there, so the renderer draws only when none is in
 flight. Each tool or mode is a module beside the engine,
 created with the `SceneContext` (`context.ts`, types plus the shared `FADE` constant), which reads engine-owned state through
