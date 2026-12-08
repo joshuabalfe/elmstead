@@ -59,16 +59,8 @@ describe("Removed elements", () => {
     await page.click("#measure");
     await page.mouse.click(at!.x, at!.y);
     await page.mouse.click(at!.x + 40, at!.y);
-    await page.waitForFunction(
-      () => (window as unknown as { __elmsteadMeasurements?: unknown[] }).__elmsteadMeasurements?.length === 1,
-      null,
-      { timeout: 10_000 },
-    );
-    const [m] = await page.evaluate(
-      () =>
-        (window as unknown as { __elmsteadMeasurements: { from: { x: number; y: number; z: number } }[] })
-          .__elmsteadMeasurements,
-    );
+    await page.waitForFunction(() => window.__elmsteadMeasurements?.length === 1, null, { timeout: 10_000 });
+    const [m] = await page.evaluate(() => window.__elmsteadMeasurements!);
     // The ghost wall stood at plan y 3350–3450 mm (scene z −3.45…−3.35), x 200–3750 mm, 2.4 m tall:
     // the measured point is on something else, behind it.
     const { x, y, z } = m!.from;
@@ -81,6 +73,12 @@ describe("Removed elements", () => {
     expect(count(await pixels(), greenish).n).toBeGreaterThan(2000);
     expect(await page.evaluate(() => window.__elmsteadGhosts)).toEqual([]);
     expect(await page.textContent("#status")).toContain(`removed elements need ${NOBASE} built`);
+    // A floor change keeps the note: the status line and the snapshot note say the same.
+    const before = await page.evaluate(() => window.__elmsteadStoreyChanges ?? 0);
+    await page.keyboard.press("ArrowUp");
+    await page.waitForFunction((n: number) => (window.__elmsteadStoreyChanges ?? 0) > n, before, { timeout: 60_000 });
+    expect(await page.textContent("#status")).toContain(`removed elements need ${NOBASE} built`);
+    expect(await page.evaluate(() => window.__elmsteadNote)).toContain(`removed elements need ${NOBASE} built`);
   }, 120_000);
 });
 

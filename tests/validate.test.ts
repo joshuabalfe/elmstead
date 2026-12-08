@@ -1,3 +1,7 @@
+/**
+ * Validator bridge: non-JSON output, truncated JSON, wrong-shaped lines, summary defaults, crash
+ * status and exit 1 with findings (fake `uv`).
+ */
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

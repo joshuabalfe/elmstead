@@ -41,8 +41,12 @@ will change when it is not obvious.
 - How many storeys, and is any below ground, a half-landing, or an external level? Those patterns
   exist ([Modelling](../../../docs/modelling.md)) and need no new type.
 - What is out of scope? Say so in a comment at the top of the model.
-- Which model to copy the layout from: `models/examples/example-cottage/` for one storey,
-  `models/elmstead/` for several.
+- Which model to copy the layout from (see
+  [Which model to start from](../../../docs/modelling.md#which-model-to-start-from)):
+  `models/examples/example-cottage/` for a small model kept in one `index.ts`,
+  `models/williamson-street/` for a model of several storeys split into a folder by role, and
+  `models/elmstead/` for the patterns a larger house needs (a basement, an external street level,
+  half-landing storeys, a split-level extension).
 
 **Material:** list what the user has and what each piece gives you, then ask only for the gaps.
 
@@ -89,11 +93,11 @@ which they would most want kept right, so the model says where measuring would p
 
 Before modelling, compare the answers with "Things the schema does not have yet" in
 [Modelling](../../../docs/modelling.md#things-the-schema-does-not-have-yet). Do not copy that list
-here, because it changes. If the building needs something on it, such as a roof, a curved wall, an
-external or internal wall type, a room height, or a spiral stair, **stop**. Do not
-approximate it with an existing type. Tell the user, and use
+here, because it changes. If the building needs something on it, **stop**: do not approximate it
+with an existing type. Tell the user, and use
 [add-support-for-new-element-types](../add-support-for-new-element-types/SKILL.md) before the model
-is started, so it is not built on something that must be undone.
+is started, so it is not built on something that must be undone. Roofs and their parts are in the
+schema, so they are not a reason to stop.
 
 ## 4. Build in order
 

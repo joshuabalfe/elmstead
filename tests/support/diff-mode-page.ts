@@ -7,7 +7,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { chromium, type Browser, type Page } from "playwright";
+import type { Browser, Page } from "playwright";
 import { createServer, type ViteDevServer } from "vite";
 import { afterAll, beforeAll } from "vitest";
 import { formatJson } from "../../src/backend/cli/json-format.js";
@@ -17,17 +17,7 @@ import { addTo, mm, pt, remove, revise, wall } from "../../src/backend/model/ind
 import type { BuildingModel } from "../../src/shared/schema/schema.js";
 import { isWallOpening } from "../../src/shared/schema/openings.js";
 import { newViewerPage, VIEWPORT, type Viewport } from "./cheap-rendering.js";
-
-declare global {
-  interface Window {
-    __elmsteadViewChanges?: number;
-    __elmsteadViewFades?: number;
-    __elmsteadRevisionChanges?: number;
-    __elmsteadDiff?: Record<"added" | "changed" | "removed", string[]> | null;
-    __elmsteadOutlines?: Record<"added" | "changed" | "removed", number>;
-    __elmsteadGhosts?: string[];
-  }
-}
+import { launchChromium } from "./chromium.js";
 
 export { VIEWPORT };
 export const COTTAGE = "test-dm-cottage";
@@ -177,9 +167,7 @@ export async function findHover(status: string): Promise<{ x: number; y: number 
     for (let x = 120; x < VIEWPORT.width - 300; x += 25) {
       await page.mouse.move(x, y);
       await page.waitForTimeout(30);
-      const h = await page.evaluate(
-        () => (window as unknown as { __elmsteadHover?: { status?: string } | null }).__elmsteadHover ?? null,
-      );
+      const h = await page.evaluate(() => window.__elmsteadHover ?? null);
       if (h?.status === status) return { x, y };
     }
   }
@@ -189,15 +177,7 @@ export async function findHover(status: string): Promise<{ x: number; y: number 
 /** Starts Chromium, the viewer's server and one page, with the models these tests open published; closes them after. */
 export function useDiffMode(viewport: Viewport = VIEWPORT) {
   beforeAll(async () => {
-    try {
-      browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
-    } catch (e) {
-      if (/Executable doesn't exist|playwright install/i.test(String(e)))
-        throw new Error(
-          "Chromium missing — it comes with npm install (@playwright/browser-chromium); if install scripts were skipped, run: npm rebuild @playwright/browser-chromium",
-        );
-      throw e;
-    }
+    browser = await launchChromium();
     outDir = mkdtempSync(join(tmpdir(), "elmstead-diff-mode-"));
     process.env.ELMSTEAD_OUT_DIR = outDir;
     const cottage = await model("models/examples/example-cottage");

@@ -1,3 +1,6 @@
+/**
+ * The toolchain the heavy groups need: web-ifc and uv/IfcOpenShell are available.
+ */
 import { spawnSync } from "node:child_process";
 import * as WebIFC from "web-ifc";
 import { describe, expect, it } from "vitest";

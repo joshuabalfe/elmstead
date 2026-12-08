@@ -34,7 +34,10 @@ npm run all models/<model>       # build, then render if the build passed
 
 - **Units.** Lengths are integer millimetres: `mm(200)`, `m(2.4)`. A bare number is a type error.
   Do arithmetic with `add`, `sub`, `scale`, `div`, not `+`.
-- **Coordinates.** x is east, y is north, per storey. Heights are up from the storey's `elevation`.
+- **Coordinates.** x is plan east, y is plan north, per storey. A model whose plan axes are not
+  the building's compass, as in Elmstead, says how they map in the header of its `shared.ts`, and
+  its ids may use building sides (front, rear, party) while the helpers still take plan compass
+  words (`face(wall, "north")`). Heights are up from the storey's `elevation`.
   The floor structure belongs to the storey above it; see Coordinates in the modelling doc before
   moving a floor level.
 - **Ids.** Lower-case kebab, prefixed by kind (`wall-`, `door-`, `room-`), unique across the whole
@@ -62,20 +65,23 @@ npm run all models/<model>       # build, then render if the build passed
 - **Measurements.** A number the user measured is a constraint ([record-model-constraints](../record-model-constraints/SKILL.md)). A number you traced from a drawing, or guessed, is not:
   say it is provisional in a comment and in your reply. If a constraint fails, fix the model, and
   ask the user before changing, loosening or removing any existing constraint.
-- **Tests pin Elmstead.** `tests/elmstead.test.ts` and the plan-versus-3D tests count doors, index
-  into `storeys[0]` and list storeys. Adding a storey or a door can break them legitimately. Update
-  the expectation deliberately, and say why in the commit.
+- **Tests pin Elmstead.** `tests/elmstead.test.ts` and the plan-versus-3D tests look storeys up by
+  id, count doors (every internal door and doorway), and pin owner-given sizes, the floor
+  structure, the stair well and the recesses. Renaming a storey or adding a door can break them
+  legitimately. Update the expectation deliberately, and say why in the commit.
 
 ## When the model needs something the schema cannot say
 
-Stop. Do not approximate it with an existing type. These are not in the schema: room heights, wall
-types (external or internal), roofs, curved walls, spiral stairs, and winders anywhere but at the start
-of a stair. Neither is anything
-else that would make a wall, slab or room misdescribe the building in IFC or on the plan.
+Stop. Do not approximate it with an existing type. What the schema lacks is listed in
+[Things the schema does not have yet](../../../docs/modelling.md#things-the-schema-does-not-have-yet).
+Neither is anything else that would make a wall, slab or room misdescribe the building in IFC or
+on the plan. Roofs and their parts are in the schema: see their sections in
+[Modelling](../../../docs/modelling.md).
 
 Use [add-support-for-new-element-types](../add-support-for-new-element-types/SKILL.md): agree the
 shape with the user, then build it through the pipeline. Changes that needed this: ELM-5 (splayed
-window reveals), ELM-11 (pitched walls) and ELM-12 (railings).
+window reveals), ELM-11 (pitched walls), ELM-12 (railings), ELM-31 (roofs), ELM-46 (wall recesses)
+and ELM-48 (gutters and downpipes).
 
 ## Related
 

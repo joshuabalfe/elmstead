@@ -1,3 +1,6 @@
+/**
+ * A model's entry point, output name and constraints file.
+ */
 import { describe, expect, it } from "vitest";
 import { constraintsPath, entryPoint, modelName, revisionOf } from "../src/backend/paths.js";
 

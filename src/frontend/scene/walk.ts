@@ -15,6 +15,8 @@ export interface WalkMode {
   exit(): Promise<void>;
   toggle(): Promise<void>;
   isWalking(): boolean;
+  /** Stop the frame loop and release pointer lock and its listeners, when the viewer is disposed. */
+  dispose(): void;
 }
 
 export function createWalkMode(ctx: SceneContext): WalkMode {
@@ -32,6 +34,7 @@ export function createWalkMode(ctx: SceneContext): WalkMode {
   let everLocked = false;
   let pointerLockControls: PointerLockControls | null = null;
   const walkDirection = new THREE.Vector3();
+  const { signal } = ctx;
 
   /**
    * Enter first-person free-fly mode. A toggle keeps the camera's current position and direction;
@@ -50,6 +53,7 @@ export function createWalkMode(ctx: SceneContext): WalkMode {
     const position = keepPose ? before.position.clone() : entryPosition(ctx.shownBox(), ctx.lowestElevation());
     const quaternion = keepPose ? before.quaternion.clone() : new THREE.Quaternion(); // identity faces plan north
     await ctx.camera.projection.set("Perspective");
+    if (signal.aborted) return; // disposed meanwhile: no controls on the old canvas, no store writes
     ctx.camera.enabled = false;
     ctx.camera.controls.enabled = false;
     const camera = ctx.camera.threePersp; // the active camera after the projection switch
@@ -124,35 +128,60 @@ export function createWalkMode(ctx: SceneContext): WalkMode {
 
   // `?walk=1` (and a refused lock) leave first-person mode without pointer lock: the first canvas
   // click requests it, which is the user gesture the browser requires.
-  ctx.canvas.addEventListener("click", () => {
-    if (walkActive && pointerLockControls && !pointerLockControls.isLocked) pointerLockControls.lock();
-  });
-  window.addEventListener("keydown", (e) => {
-    if (!walkActive) return;
-    if (e.code === "Escape") {
-      // Also covers the refused-lock path, where no unlock event will fire.
-      void exitWalk();
-      return;
-    }
-    if (e.code in WALK_AXES) {
-      walkKeys.add(e.code);
-      e.preventDefault(); // the arrows would scroll the page when pointer lock is refused
-    }
-  });
-  window.addEventListener("keyup", (e) => walkKeys.delete(e.code));
+  ctx.canvas.addEventListener(
+    "click",
+    () => {
+      if (walkActive && pointerLockControls && !pointerLockControls.isLocked) pointerLockControls.lock();
+    },
+    { signal },
+  );
+  window.addEventListener(
+    "keydown",
+    (e) => {
+      if (!walkActive) return;
+      if (e.code === "Escape") {
+        // Also covers the refused-lock path, where no unlock event will fire.
+        void exitWalk();
+        return;
+      }
+      if (e.code in WALK_AXES) {
+        walkKeys.add(e.code);
+        e.preventDefault(); // the arrows would scroll the page when pointer lock is refused
+      }
+    },
+    { signal },
+  );
+  window.addEventListener("keyup", (e) => walkKeys.delete(e.code), { signal });
   // A focus loss that does not release pointer lock (the pointerlockerror path) must not leave keys
   // held down.
-  window.addEventListener("blur", () => walkKeys.clear());
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden) walkKeys.clear();
-  });
-  document.addEventListener("pointerlockerror", () => {
-    if (!walkActive) return;
-    ctx.store.set({
-      walkHint: true,
-      status: "pointer lock refused — click to retry; WASD/arrows fly, Q/E down/up, Esc leaves",
-    });
-  });
+  window.addEventListener("blur", () => walkKeys.clear(), { signal });
+  document.addEventListener(
+    "visibilitychange",
+    () => {
+      if (document.hidden) walkKeys.clear();
+    },
+    { signal },
+  );
+  document.addEventListener(
+    "pointerlockerror",
+    () => {
+      if (!walkActive) return;
+      ctx.store.set({
+        walkHint: true,
+        status: "pointer lock refused — click to retry; WASD/arrows fly, Q/E down/up, Esc leaves",
+      });
+    },
+    { signal },
+  );
+
+  function dispose() {
+    walkActive = false;
+    cancelAnimationFrame(walkRaf);
+    walkKeys.clear();
+    if (pointerLockControls?.isLocked) pointerLockControls.unlock();
+    pointerLockControls?.dispose(); // removes its own document listeners
+    pointerLockControls = null;
+  }
 
   async function toggle(): Promise<void> {
     if (walkActive) await exitWalk();
@@ -165,5 +194,6 @@ export function createWalkMode(ctx: SceneContext): WalkMode {
     exit: exitWalk,
     toggle,
     isWalking: () => walkActive,
+    dispose,
   };
 }

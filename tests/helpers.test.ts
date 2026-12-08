@@ -1,3 +1,6 @@
+/**
+ * `mid`, `rectWalls`, `face`, `faceCrossing`, `centredOn`, `door`/`window` with components.
+ */
 import { describe, expect, it } from "vitest";
 import {
   alongWall,

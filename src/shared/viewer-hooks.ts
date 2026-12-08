@@ -1,0 +1,89 @@
+/**
+ * The window.__elmstead* hooks: what the viewer (src/frontend/scene) publishes for the snapshot
+ * driver (src/backend/render/snapshot3d.ts) and the browser tests, declared once here so the three
+ * agree. Types only, so it is safe for the browser and for Node.
+ */
+import type { DiffStatus } from "./diff/index.js";
+import type { CameraView } from "./render/views.js";
+
+export interface Point3 {
+  x: number;
+  y: number;
+  z: number;
+}
+
+/** The three distances between two measured points, in millimetres. */
+export interface MeasurementValues {
+  /** Straight-line distance in millimetres. */
+  straightMm: number;
+  /** Horizontal plan distance in millimetres. */
+  horizontalMm: number;
+  /** Absolute height difference in millimetres. */
+  verticalMm: number;
+}
+
+/** What a test hook reports for one room or furnishing label. */
+export interface LabelObjectRow {
+  id: string;
+  lines: string[];
+  /** Height in scene metres. */
+  y: number;
+  /** Whether it and every group above it is visible. */
+  drawn: boolean;
+  /** A camera-facing sprite, not a plane lying in the ceiling. */
+  sprite: boolean;
+  /** Whether a wall or furniture in front can hide it. */
+  depthTest: boolean;
+}
+
+declare global {
+  interface Window {
+    /** Tests set this to false before load to draw without antialiasing; absent means the default (on). */
+    __elmsteadAntialias?: boolean;
+    __elmsteadReady?: boolean;
+    __elmsteadError?: string;
+    /** Increments after a storey choice has been applied and drawn; tests wait on it. */
+    __elmsteadStoreyChanges?: number;
+    /** Increments when a floor change starts its section sweep, so tests can tell it from an instant change. */
+    __elmsteadStoreySweeps?: number;
+    /** Increments after a revision choice has been loaded and drawn; tests wait on it. */
+    __elmsteadRevisionChanges?: number;
+    /** Increments after a rebuilt IFC has replaced the shown scene; tests wait on it. */
+    __elmsteadReloads?: number;
+    /** Increments when a Diff or Transparency toggle starts its crossfade; tests read it. */
+    __elmsteadViewFades?: number;
+    /** Increments after a Diff, Transparency or changes-panel choice has been applied and drawn. */
+    __elmsteadViewChanges?: number;
+    /** Increments after a view choice has been applied and drawn; the snapshot driver waits on it. */
+    __elmsteadViews?: number;
+    /** Snapshot-only handle the driver uses to switch views without a page load. */
+    __elmsteadChooseView?: (view: CameraView) => Promise<void>;
+    /** The shown diff's ids by status while Diff mode is on, for tests; null otherwise. */
+    __elmsteadDiff?: Record<DiffStatus, string[]> | null;
+    /** Why part of the view could not be drawn (a base model not built), for snapshots; "" when none. */
+    __elmsteadNote?: string;
+    /** Outline pieces drawn per diff status, for tests. */
+    __elmsteadOutlines?: Record<DiffStatus, number>;
+    /** The base elements drawn as ghosts, by id, for tests. */
+    __elmsteadGhosts?: string[];
+    __elmsteadMeasurements?: { id: number; from: Point3; to: Point3; values: MeasurementValues }[];
+    __elmsteadHover?: { id: string; name: string | null; status?: DiffStatus } | null;
+    /** The text lines of each room label, in storey order; tests read it. */
+    __elmsteadRoomLabels?: string[][];
+    /** Each furnishing label: its id, text lines, height in metres, whether it is drawn now and what it is, for tests. */
+    __elmsteadFurnishingLabels?: () => LabelObjectRow[];
+    /** The same for each room label. */
+    __elmsteadRoomLabelObjects?: () => LabelObjectRow[];
+    /** The IFC's ground as drawn now (level and extent in mm, its polygon count), or null when it is hidden or absent; tests read it. */
+    __elmsteadGround?: () => Promise<{
+      level: number;
+      minX: number;
+      maxX: number;
+      minY: number;
+      maxY: number;
+      polygons: number;
+    } | null>;
+    /** Whether each storey's flat dimension lines are drawn now, for tests. */
+    __elmsteadDimensionOverlays?: () => { storey: string; drawn: boolean }[];
+  }
+}

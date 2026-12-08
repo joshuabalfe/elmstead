@@ -1,5 +1,6 @@
 /**
- * The viewer's floor picker and the storeys URL parameter: choosing a floor, the slider's notches and
+ * The viewer's floor picker and the storeys URL parameter: an unknown storey id, hidden storeys'
+ * geometry, choosing a floor, the slider's notches and
  * a change retargeted or swept while it runs. Its label and camera neighbours are in
  * viewer-storey-labels.test.ts and viewer-camera-controls.test.ts. See plan-vs-3d.test.ts.
  */

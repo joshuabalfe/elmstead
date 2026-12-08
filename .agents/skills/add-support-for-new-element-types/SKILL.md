@@ -9,10 +9,13 @@ The plan SVG, the IFC and the 3D viewer are three separate renderings of one mod
 is right in two and wrong in the third passes every unit test. So this work is about deciding what
 the element is in each view _before_ writing code, and then checking that the three agree.
 
-Past examples to read first: railings (ELM-12, a new type), pitched walls (ELM-11) and splayed
-window reveals (ELM-5) (new variants of existing types), and the external and half-landing storeys
-(ELM-10, ELM-17) (patterns that needed no new type). Their archived changes are in
-`openspec/changes/archive/`.
+Past examples to read first. The most recent new types are gutters and downpipes (ELM-48, two
+linked types with their own fixture, `tests/fixtures/rainwater.ts`) and wall recesses (ELM-46);
+before them beams and trusses (ELM-43, with `tests/fixtures/structural.ts`) and railings (ELM-12).
+Window sills (ELM-45) are a recent new field on an existing type, as pitched walls (ELM-11) and
+splayed window reveals (ELM-5) were, and the default window frame (ELM-47) a new default for one.
+The external and half-landing storeys (ELM-10, ELM-17) are patterns that needed no new type. Their
+archived changes are in `openspec/changes/archive/`.
 
 ## 1. Do you need a new type?
 
@@ -65,10 +68,10 @@ Write the sheet into the change's `design.md`.
 
 Follow the checklist in
 [Adding a new element type](../../../docs/development.md#adding-a-new-element-type). It lists every
-file, in order; it replaced an earlier list that stopped at the plan. Find the
-nearest existing kind and `git grep` for its name (`railing` for a thing on a storey, `reveal` for a
-variant of an opening) to see every place it is handled. A place that handles stairs, slabs or
-rooms and not your kind is a gap, or needs a stated reason.
+file, in order; it replaced an earlier list that stopped at the plan. Find the nearest existing
+kind and `git grep` for its name (`gutter` or `downpipe` for a thing on a storey, `recess` for a
+thing cut into a wall, `sill` for a variant of an opening) to see every place it is handled. A
+place that handles stairs, slabs or rooms and not your kind is a gap, or needs a stated reason.
 
 Traps that have each cost a change:
 
@@ -88,14 +91,22 @@ Traps that have each cost a change:
 
 ## 4. Verify the three views agree
 
-1. **Tests and checks.** `npm run test:changed` and `npm run typecheck`. Add a model that uses the element (the
-   example cottage or a fixture), and tests for each place you touched.
+1. **Tests and checks.** `npm run test:changed` and `npm run typecheck`. Give the element its own
+   small fixture in `tests/fixtures/`, a model that carries every case its tests need, as
+   `tests/fixtures/rainwater.ts` and `tests/fixtures/structural.ts` do, and test each place you
+   touched against it. Add it to the example cottage only when authors should see it there as a
+   demo, and say so in the change: every cottage change rewrites its snapshots and the tests that
+   measure it. Also add one to `tests/fixtures/every-kind.ts`: `tests/every-kind.test.ts` fails
+   until every node kind is there, and the stage tables (`STOREY_WRITES` and the others in
+   [development.md](../../../docs/development.md#adding-a-new-element-type)) fail typecheck until each
+   stage decides what it does with the new kind.
 2. **The comparison.** `tests/plan-vs-3d*.test.ts` either compares the element or you have made it
    an explicit exception.
 3. **Look.** Use [inspect-the-rendered-output](../inspect-the-rendered-output/SKILL.md): the plan
    PNG, the 3D PNGs, the element's storey alone (`storeys=`), plan style and `style=ifc`, and, for
-   a revision that adds it, Diff mode. The first two passing does not replace this one: colour,
-   draw order and recolouring are only visible by looking.
+   a scratch revision of a folder model that adds it (not committed: a single-file fixture cannot
+   have revisions), Diff mode. The first two passing does not replace this one: colour, draw order
+   and recolouring are only visible by looking.
 
 Then update [modelling.md](../../../docs/modelling.md), [ifc.md](../../../docs/ifc.md) and
 [rendering.md](../../../docs/rendering.md), and finish the OpenSpec change

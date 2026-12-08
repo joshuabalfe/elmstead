@@ -1,6 +1,7 @@
 /**
  * Rebuilt IFCs in the viewer: a save replaces only the changed model, keeps the camera and the
- * page, and refreshes the revision tree, JSON, Diff and ghosts. Uses the Diff-mode harness for the
+ * page, and refreshes the revision tree, JSON, Diff and ghosts; it clears measurements, keeps walk mode
+ * and recovers from an unreadable rebuild. Uses the Diff-mode harness for the
  * cottage and its revisions.
  */
 import { renameSync, writeFileSync } from "node:fs";
@@ -33,15 +34,8 @@ import {
 
 declare global {
   interface Window {
-    __elmsteadReloads?: number;
+    /** Set by a test and lost on a page reload, so a test can tell a reload from an in-place one. */
     __reloadSentinel?: number;
-    __elmsteadRoomLabels?: string[][];
-    __elmsteadMeasurements?: {
-      id: number;
-      from: { x: number; y: number; z: number };
-      to: { x: number; y: number; z: number };
-      values: { straightMm: number; horizontalMm: number; verticalMm: number };
-    }[];
   }
 }
 

@@ -1,4 +1,8 @@
-/** The storey keyboard shortcut (ArrowUp / ArrowDown) in the viewer. See plan-vs-3d.test.ts. */
+/**
+ * The storey keyboard shortcut (ArrowUp / ArrowDown) in the viewer: stepping through floors, the
+ * ends, the slider's focus, modifiers, single-storey models, snapshots and walk mode. See
+ * plan-vs-3d.test.ts.
+ */
 import { beforeAll, describe, expect, it } from "vitest";
 import { canvasPixels, model, page, publish, samePixels, useViewer, viewOf } from "./support/viewer-page.js";
 

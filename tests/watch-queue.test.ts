@@ -1,3 +1,7 @@
+/**
+ * The watcher's debounce and single-build queue: bursts, saves during a build, failed builds and
+ * stop.
+ */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createBuildQueue } from "../scripts/watch-queue.js";
 

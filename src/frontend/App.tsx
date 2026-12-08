@@ -23,7 +23,8 @@ export function App({ store }: AppProps) {
     if (!container.current) return;
     let cancelled = false;
     let off: (() => void) | undefined;
-    createViewer(container.current, store)
+    const viewer = createViewer(container.current, store);
+    viewer
       .then(async (api) => {
         if (cancelled) return;
         setEngine(api);
@@ -36,12 +37,19 @@ export function App({ store }: AppProps) {
         await api.start();
       })
       .catch((error: unknown) => {
+        if (cancelled) return;
         const message = String(error);
         store.set({ status: message, error: message });
       });
+    // Fast Refresh or a remount runs this effect again: the next viewer gets the container to itself.
     return () => {
       cancelled = true;
       off?.();
+      setEngine(null);
+      void viewer.then(
+        (api) => api.dispose(),
+        () => {},
+      );
     };
   }, [store]);
 

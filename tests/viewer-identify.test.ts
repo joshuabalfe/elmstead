@@ -6,7 +6,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { chromium, type Browser, type Page } from "playwright";
+import type { Browser, Page } from "playwright";
 import { createServer, type ViteDevServer } from "vite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { formatJson } from "../src/backend/cli/json-format.js";
@@ -15,14 +15,7 @@ import { writeIfc } from "../src/backend/ifc/writer.js";
 import { furnishing, mm, pt } from "../src/backend/model/index.js";
 import type { BuildingModel } from "../src/shared/schema/schema.js";
 import { newViewerPage, VIEWPORT } from "./support/cheap-rendering.js";
-
-declare global {
-  interface Window {
-    __elmsteadHover?: { id: string; name: string | null } | null;
-    __elmsteadRoomLabels?: string[][];
-    __elmsteadStoreyChanges?: number;
-  }
-}
+import { launchChromium } from "./support/chromium.js";
 
 const MODEL_A = "test-identify-a";
 const MODEL_B = "test-identify-b";
@@ -88,15 +81,7 @@ async function hoverAt(p: Page, x: number, y: number) {
 const centre = { x: VIEWPORT.width / 2, y: VIEWPORT.height / 2 };
 
 beforeAll(async () => {
-  try {
-    browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
-  } catch (e) {
-    if (/Executable doesn't exist|playwright install/i.test(String(e)))
-      throw new Error(
-        "Chromium missing — it comes with npm install (@playwright/browser-chromium); if install scripts were skipped, run: npm rebuild @playwright/browser-chromium",
-      );
-    throw e;
-  }
+  browser = await launchChromium();
   outDir = mkdtempSync(join(tmpdir(), "elmstead-identify-"));
   process.env.ELMSTEAD_OUT_DIR = outDir;
   const cottage = await loadModel("models/examples/example-cottage");
@@ -321,9 +306,7 @@ describe("viewer hover identification", () => {
     expect(row![0]).toBe(living.name);
     expect(labels.length).toBe(rooms.length);
     // What is drawn is two lines, not three: the id is not one of them.
-    const drawn = await page.evaluate(() =>
-      (window as unknown as Record<string, () => { id: string; lines: string[] }[]>).__elmsteadRoomLabelObjects!(),
-    );
+    const drawn = await page.evaluate(() => window.__elmsteadRoomLabelObjects!());
     expect(drawn).toHaveLength(rooms.length);
     for (const d of drawn) {
       expect(d.lines, d.id).toHaveLength(2);

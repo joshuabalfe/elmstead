@@ -6,7 +6,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { chromium, type Browser, type Page } from "playwright";
+import type { Browser, Page } from "playwright";
 import { createServer, type ViteDevServer } from "vite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { formatJson } from "../src/backend/cli/json-format.js";
@@ -15,12 +15,7 @@ import { writeIfc } from "../src/backend/ifc/writer.js";
 import { mm, remove, replace, revise } from "../src/backend/model/index.js";
 import type { BuildingModel, Wall } from "../src/shared/schema/schema.js";
 import { newViewerPage, VIEWPORT } from "./support/cheap-rendering.js";
-
-declare global {
-  interface Window {
-    __elmsteadRevisionChanges?: number;
-  }
-}
+import { launchChromium } from "./support/chromium.js";
 
 const COTTAGE = "test-rev-cottage";
 const TWO = "test-rev-two";
@@ -142,15 +137,7 @@ const rowSelected = (selector: string) =>
     .evaluate((button) => button.closest("li.bp6-tree-node")?.classList.contains("bp6-tree-node-selected"));
 
 beforeAll(async () => {
-  try {
-    browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
-  } catch (e) {
-    if (/Executable doesn't exist|playwright install/i.test(String(e)))
-      throw new Error(
-        "Chromium missing — it comes with npm install (@playwright/browser-chromium); if install scripts were skipped, run: npm rebuild @playwright/browser-chromium",
-      );
-    throw e;
-  }
+  browser = await launchChromium();
   outDir = mkdtempSync(join(tmpdir(), "elmstead-revisions-"));
   process.env.ELMSTEAD_OUT_DIR = outDir;
   const cottage = await model("models/examples/example-cottage");
