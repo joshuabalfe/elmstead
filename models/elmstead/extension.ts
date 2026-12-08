@@ -2,15 +2,18 @@
  * Elmstead's rear extension walls above the ground floor. The extension is split level: its floors
  * are the stair's half landings, so its walls stand on the half-landing storeys rather than the
  * main floors. The main half landing's walls rise to the attic half landing; the attic half
- * landing's walls rise to the extension roof, which continues the attic's rear slope down from the
- * first-floor ceiling where the extension starts (coreW).
+ * landing's walls rise to the extension roof, which continues the main rear slope from its eaves
+ * line at the core's rear wall (coreW) down to the extension's eaves, so the roof runs in one plane
+ * from the main ridge to a clean line.
  *
  * The ground floor keeps the walls below the main half landing (../ground/walls.ts) until the
  * basement half landing and the rear hall are planned.
  */
 import { add, mm, pt, roof, roofPlane, sub, wall, type Mm, type Wall } from "../../src/backend/model/index.js";
 import {
+  atticFloor,
   atticHalfLanding,
+  atticRearEaves,
   atticSlopes,
   atticRoofPitch,
   atticRoofThickness,
@@ -20,7 +23,6 @@ import {
   extRightY,
   externalRuns,
   externalWall,
-  firstFloor,
   gutterOverhang,
   mainHalfLanding,
 } from "./shared.js";
@@ -46,12 +48,13 @@ export const mainHalfLandingWalls: Wall[] = [
   externalWall("wall-extension-right-main-half-landing", extRight, mainHeight),
 ];
 
-// The roof's underside at a plan x, as a height above the attic half landing: the first-floor ceiling at coreW,
-// falling at the attic gable's pitch towards the extension's rear eaves.
+// The roof's underside at a plan x, as a height above the attic half landing: the main rear slope's
+// eaves line (the attic rear wall plate) at coreW, falling at the attic gable's pitch towards the
+// extension's rear eaves, so the extension roof continues the main rear slope exactly.
 const roofPitch = atticSlopes.rear.rise / atticSlopes.rear.run; // the attic's rear slope, rise per mm
-const ceilingTop = firstFloor.elevation + firstFloor.ceilingHeight;
+const eavesTop = atticFloor.elevation + atticRearEaves.height;
 export const roofAt = (x: number): Mm =>
-  mm(Math.round(ceilingTop - roofPitch * (x - coreW) - atticHalfLanding.elevation));
+  mm(Math.round(eavesTop - roofPitch * (x - coreW) - atticHalfLanding.elevation));
 const eaves = roofAt(extRearX);
 
 /** The attic half landing's extension walls, tapering with the roof. */
