@@ -16,7 +16,7 @@ export const GROUPS = {
   "browser-storey-keys": ["tests/viewer-storey-keys.test.ts"],
   "browser-presentation": ["tests/viewer-presentation.test.ts", "tests/viewer-ground.test.ts"],
   "browser-styles": ["tests/viewer-styles.test.ts"],
-  "browser-labels": ["tests/viewer-labels.test.ts"],
+  "browser-labels": ["tests/viewer-labels.test.ts", "tests/viewer-idle.test.ts"],
   "browser-revisions": ["tests/viewer-revisions.test.ts"],
   "browser-hot-reload": ["tests/viewer-hot-reload.test.ts"],
   "browser-diff-mode": ["tests/viewer-diff-mode.test.ts"],

@@ -5,8 +5,9 @@
  *    y, in the red and green channels: it faces the camera, so z follows) and the distance from the
  *    camera (a coarse part in blue and the remainder in alpha, so a half-float buffer keeps
  *    millimetres at tens of metres). Ink lines are found in it.
- * 2. Eight passes open and close that buffer, and a ninth takes the result where the buffer has a
- *    speck a few pixels across, so that neither a speck of geometry nor a hairline crack is drawn as ink.
+ * 2. Eight passes open and close that buffer at half its size (after one that halves it), and a last
+ *    one, at full size, takes the result where the buffer has a speck a few pixels across, so that
+ *    neither a speck of geometry nor a hairline crack is drawn as ink.
  * 3. The composite shader turns the scene's colours (flat washes), that buffer (wobbly ink lines,
  *    hatching by tone and by the plane's direction) and the paper into the finished picture.
  *
@@ -58,6 +59,20 @@ export const geometryFragment = /* glsl */ `
 `;
 
 /**
+ * Half the size: each texel takes the bottom-right texel of its 2 x 2 block, as it is. Taking one, rather
+ * than the nearest or the farthest, leaves silhouettes where they were on average; what it can lose
+ * (a feature a pixel wide) is what the cleanup removes anyway.
+ */
+export const downFragment = /* glsl */ `
+  precision highp float;
+  uniform sampler2D tSrc;
+  void main() {
+    ivec2 last = textureSize(tSrc, 0) - 1;
+    gl_FragColor = texelFetch(tSrc, min(ivec2(gl_FragCoord.xy) * 2 + 1, last), 0);
+  }
+`;
+
+/**
  * The nearest (uSign 1) or the farthest (uSign -1) of a pixel and its neighbours along one axis, within
  * uRadius, normal and distance together. Farthest then nearest, on both axes, is an opening: what is
  * a few pixels across and nearer than its surroundings (a speck of geometry poking through a roof) is
@@ -105,6 +120,7 @@ export const despeckFragment = /* glsl */ `
   uniform float uPersp;
   uniform float uRadius;
   float nearness(vec4 s) { return s.b > 800.0 ? 1.0e4 : s.b + s.a; }
+  const vec2 DIRS4[4] = vec2[4](vec2(1.0, 0.0), vec2(-1.0, 0.0), vec2(0.0, 1.0), vec2(0.0, -1.0));
   void main() {
     vec2 c = gl_FragCoord.xy;
     vec4 s = texture2D(tSrc, c / uRes);
@@ -118,6 +134,14 @@ export const despeckFragment = /* glsl */ `
     float tol = 0.4 * uPxScale * mix(1.0, min(dc, 600.0), uPersp) + 0.002 * min(dc, 600.0) + 0.4 * uRadius * slope;
     float dev = d - dc;
     bool speck = abs(dev) > tol;
+    if (speck) {
+      // The opening is at half size, so at a silhouette it can be a pixel out: a pixel that agrees with
+      // it a pixel away is on the edge of a shape, not a speck. A speck or a crack disagrees all round.
+      for (int k = 0; k < 8; k++) {
+        vec2 off = k < 4 ? DIRS4[k] : DIRS4[k - 4] * 1.5;
+        if (abs(d - nearness(texture2D(tOpen, (c + off) / uRes))) <= tol) { speck = false; break; }
+      }
+    }
     gl_FragColor = speck ? o : s;
   }
 `;

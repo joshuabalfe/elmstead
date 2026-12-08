@@ -356,7 +356,18 @@ routes.
     and are in front of the building. An overlay is a direct child of the scene marked with
     `markOverlay` (`scene/overlay-mark.ts`). The composer is made on the first frame an effect
     draws, follows the window's size and the display's pixel ratio, and is disposed with its passes
-    when the style is left.
+    when the style is left. The effect can draw at a lower pixel ratio while the camera moves,
+    `min(display ratio, MOVING_PIXEL_RATIO)` (`scene/post.ts`), and return to the display's
+    after `SETTLE_MS` (150 ms) without a change in the camera's position, rotation, zoom or projection.
+    The limit is 2 by default, which is the most the display's ratio can be, so by default **nothing
+    drops**; `?moving=<ratio>` sets a lower one (`?moving=1.5` draws 56% of the pixels on a display at a
+    ratio of 2). An effect's cost follows its pixels, and a pan or an orbit redraws every frame, so this
+    is where the saving would be, at the price of a softer picture while moving; with a limit below the
+    display's ratio the picture sharpens by itself at rest: the renderer owes a sharp frame after a
+    moving one and draws it once the camera has been still for the settle time. The canvas, and
+    so the overlays drawn on it, stay at the display's ratio; the effects read `EffectContext.pixelRatio`,
+    `width` and `height`, which are the effect's, so line widths stay the same in CSS pixels. Snapshots
+    never lower it. `__elmsteadRenderInfo()` reports `pixelRatio` and `moving`.
     Only the target the render pass draws the scene into is multisampled (when the canvas is) and has
     depth; the other half-float target only receives full-screen passes. The Style selector shows a
     choice at once, and choices made while an earlier one is being applied are not drawn in turn, only
@@ -444,10 +455,13 @@ routes.
       which is Transparency and glazing), the second only while something is faded. Both are cut by the storey sweep's clipping
       plane. Lines, points, sprites and the ground, which has no ink, are left out, and so is a material
       with opacity below `GONE_OPACITY` (0.1), a hidden storey, as in the blueprint.
-    - Specks: before ink is found, each buffer is opened and closed (eight morphological passes) at a
-      radius of `round(2 * pixelRatio)` device px, 2 to 8, and a despeck pass keeps the result only where
-      the original differs by more than a slope-aware tolerance (`despeckFragment`). A hairline crack or
-      a speck of geometry therefore does not become ink.
+    - Specks: before ink is found, each buffer is halved (`downFragment`, one texel of each 2 x 2 block)
+      and opened and closed there (eight morphological passes, a quarter of the pixels each) at a
+      radius of `round(2 * pixelRatio)` device px, 2 to 8, halved. A despeck pass at full size keeps the
+      result only where the original differs by more than a slope-aware tolerance and also differs from
+      the opening a pixel away (`despeckFragment`; the half-size opening can be a pixel out at a
+      silhouette, which the second test forgives). A hairline crack or a speck of geometry therefore
+      does not become ink.
     - The picture, in the composite shader: washes are the scene's colours, desaturated and quantised
       into six loose tones (`WASH_LOW` 0.56 is the darkest), offset about 1.5 px from the ink, with
       pooling at the edge of darker washes. Ink is a silhouette from a distance second-difference test
@@ -474,12 +488,38 @@ routes.
       blotchy, because the ground's opacity then sits near the ragged-edge threshold. Near a Diff wash
       the ink is tinted only where the wash is pale and chromatic; the plan style's heavier outline for
       an added element is not reproduced. It is the most expensive style: a second scene draw, then
-      eight morphological passes and a despeck pass at full resolution for each buffer, then the
-      composite. That is fine on a GPU and slow in software GL, where a snapshot takes several seconds.
+      a halving, eight morphological passes at half size and a despeck pass at full size for each
+      buffer, then the composite. That is fine on a GPU and slow in software GL, where a snapshot takes
+      several seconds. Measured there (elmstead, 600 x 400, the GPU process's CPU time per frame, which
+      does not move with machine load): about 925 ms per frame before the ELM-54 changes, 550 at rest
+      after, and 400 while the camera moves (blueprint: 265 at rest, 200 moving); at a pixel ratio of 2
+      the moving frame is about a third of the resting one. The ridge row of dashes on a thin roof edge
+      is sparser than it was.
       The tone thresholds for the hatching were tuned to the viewer's lights, so a change to them moves
       where the hatching starts.
-  - Every effect re-renders and re-runs its passes on every frame, even while the camera is still,
-    like the plan style's own redraw. A frame is not skipped when nothing changed.
+  - The viewer draws only when the picture can have changed, in every style. `StyledRenderer.update()` runs
+    every animation frame and skips the tick unless: the frame's fingerprint (`scene/frame-signature.ts`:
+    camera, scene graph, canvas size, clipping and GPU resource counts, and a few numbers from the caller)
+    differs from the one taken after the last draw; `invalidate()` opened a 500 ms window (the engine does
+    for a button press or release, the wheel and keys, and for every call into the viewer's API, and again
+    when it finishes; not for the pointer merely moving); a draw was requested (`requestDraw()`: a Fragments model reported a view update, or the
+    viewer announced a change applied); the sharp frame after camera motion is owed; or the optional heartbeat is
+    due (`?heartbeat=<ms>`, off by default: a net that bounds how long a change nothing noticed can stay
+    stale). A viewer at rest draws nothing. A frame counts as drawn only if three.js rendered one: the viewer pauses
+    the renderer while a view change dissolves, and a paused tick must not record the scene it did not draw.
+    The fingerprint cannot see a shader uniform or a texture's pixels changing in place, or how Fragments
+    applies an item's visibility, so a module that does that and finishes later than a call or an input
+    must call `renderer.requestDraw()` when it is done. Tests turn the heartbeat and the windows off
+    (`__elmsteadHeartbeatMs`, `__elmsteadDrawWindows`), so only the fingerprint and the requests decide
+    and a miss fails a test; they count frames in `__elmsteadRenderInfo().framesDrawn` and
+    `framesSkipped`, and check for staleness by drawing a frame afresh (`__elmsteadRedraw`) and comparing
+    (`staleness` in `tests/support/viewer-page.ts`; `ELMSTEAD_STALE_CHECK=1` applies it to every pixel
+    read in the suite).
+    `?perf=1` shows a panel in the corner (`scene/perf-overlay.ts`) with the last second's frames drawn and
+    ticks skipped, which reasons held for the drawn ones (`changed`, `window`, `request`, `sharp`,
+    `heartbeat`) and what changed the last time the fingerprint did (`lastChangedBy`, also in
+    `__elmsteadRenderInfo()`). A viewer at rest reads no frames drawn; anything
+    else says where to look.
   - To add a style: add its id and description to `lib/view-style.ts` (and to `POST_PROCESSED` there
     if it draws through passes), write `scene/effects/<id>.ts` exporting a factory that returns a
     `StyleEffect`, and add one line to the registry in `scene/effects/index.ts`. The selector, the

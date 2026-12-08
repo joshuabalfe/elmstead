@@ -137,7 +137,14 @@ file its own group (the viewer style tests are one file and one group, `browser-
 - Wait on the viewer's own counters, never a sleep or a fixed timeout.
 
 Software WebGL draws every pixel on the CPU, so the viewer pages in these tests turn antialiasing off
-(`withoutAntialiasing` in `tests/support/cheap-rendering.ts`) and the shared page is 800 × 600.
+(`withoutAntialiasing` in `tests/support/cheap-rendering.ts`) and the shared page is 800 × 600. The same
+call turns off the renderer's safety nets (the once-a-second redraw and the draw windows after input and
+calls, see _the viewer draws only when the picture can have changed_ in `docs/rendering.md`), so a change the
+renderer fails to notice stays stale and fails a test. A viewer at rest draws no frames: wait on a counter,
+or on `__elmsteadRenderInfo().framesDrawn`, never on the next frame. To check that a picture is not stale,
+`staleness(page)` in `tests/support/viewer-page.ts` draws a frame afresh and counts the pixels that
+differ; `ELMSTEAD_STALE_CHECK=1 npm test` applies it to every pixel read in the suite (slower, for
+hunting a miss).
 The CLI's 3D PNGs keep antialiasing. A file that needs a bigger picture passes its own size, as
 `useViewer(DETAILED_VIEWPORT)` does in `plan-vs-3d.test.ts` and `plan-vs-3d-elmstead.test.ts`, whose door-gap control cannot see
 its defect at 800 × 600; `useDiffMode(size)` and `newViewerPage(browser, size)` take one too.

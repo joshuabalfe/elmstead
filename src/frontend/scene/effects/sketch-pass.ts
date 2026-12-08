@@ -15,6 +15,7 @@ import {
   compositeFragment,
   compositeVertex,
   despeckFragment,
+  downFragment,
   geometryFragment,
   geometryVertex,
   morphFragment,
@@ -45,13 +46,15 @@ export class SketchPass extends Pass {
   private readonly geometryMaterial: THREE.ShaderMaterial;
   private readonly composite: THREE.ShaderMaterial;
   private readonly quad: FullScreenQuad;
-  /** The two buffers again, cleaned of specks and cracks for finding ink: see `erodeBuffer`. */
+  /** The two buffers again, cleaned of specks and cracks for finding ink: see `erodeBuffer`. The scratch ones are half size. */
   private readonly solidEdges: THREE.WebGLRenderTarget;
   private readonly ghostEdges: THREE.WebGLRenderTarget;
   private readonly scratchA: THREE.WebGLRenderTarget;
   private readonly scratchB: THREE.WebGLRenderTarget;
   private readonly morph: THREE.ShaderMaterial;
   private readonly morphQuad: FullScreenQuad;
+  private readonly down: THREE.ShaderMaterial;
+  private readonly downQuad: FullScreenQuad;
   private readonly despeck: THREE.ShaderMaterial;
   private readonly despeckQuad: FullScreenQuad;
   private readonly clearColor = new THREE.Color(0.5, 0.5, FAR_COARSE);
@@ -111,12 +114,19 @@ export class SketchPass extends Pass {
       ...flat,
     });
     this.morphQuad = new FullScreenQuad(this.morph);
+    this.down = new THREE.ShaderMaterial({
+      vertexShader: compositeVertex,
+      fragmentShader: downFragment,
+      uniforms: { tSrc: { value: null } },
+      ...flat,
+    });
+    this.downQuad = new FullScreenQuad(this.down);
     this.despeck = new THREE.ShaderMaterial({
       vertexShader: compositeVertex,
       fragmentShader: despeckFragment,
       uniforms: {
         tSrc: { value: null },
-        tOpen: { value: this.scratchB.texture },
+        tOpen: { value: this.scratchA.texture },
         uRes: { value: new THREE.Vector2(1, 1) },
         uPxScale: { value: 0.001 },
         uPersp: { value: 1 },
@@ -162,9 +172,10 @@ export class SketchPass extends Pass {
     this.ghostTarget.setSize(width, height);
     this.solidEdges.setSize(width, height);
     this.ghostEdges.setSize(width, height);
-    this.scratchA.setSize(width, height);
-    this.scratchB.setSize(width, height);
-    (this.morph.uniforms.uRes!.value as THREE.Vector2).set(width, height);
+    const [half, tall] = [Math.max(1, Math.ceil(width / 2)), Math.max(1, Math.ceil(height / 2))];
+    this.scratchA.setSize(half, tall);
+    this.scratchB.setSize(half, tall);
+    (this.morph.uniforms.uRes!.value as THREE.Vector2).set(half, tall);
     (this.despeck.uniforms.uRes!.value as THREE.Vector2).set(width, height);
   }
 
@@ -211,18 +222,23 @@ export class SketchPass extends Pass {
    * The picture ink is found in: `from` with its specks removed and its hairline cracks filled, into
    * `to`. A one-pixel crack between two polygons, or a speck of geometry a few pixels across poking
    * through a roof, would otherwise be drawn as a dash of ink. The speck is found by opening `from`
-   * and closing it, into `scratchB`.
+   * and closing it at half size (nine passes of a quarter of the pixels each, and a full-size one to
+   * decide, where the buffer differs from the result, that it was a speck).
    */
   private erodeBuffer(renderer: THREE.WebGLRenderer, from: THREE.WebGLRenderTarget, to: THREE.WebGLRenderTarget): void {
     const [a, b] = [this.scratchA, this.scratchB];
-    this.morphPass(renderer, from, a, 1, 0, -1); // opening: farthest, then nearest
-    this.morphPass(renderer, a, b, 0, 1, -1);
-    this.morphPass(renderer, b, a, 1, 0, 1);
-    this.morphPass(renderer, a, b, 0, 1, 1);
-    this.morphPass(renderer, b, a, 1, 0, 1); // closing: nearest, then farthest
-    this.morphPass(renderer, a, b, 0, 1, 1);
-    this.morphPass(renderer, b, a, 1, 0, -1);
-    this.morphPass(renderer, a, b, 0, 1, -1);
+    this.down.uniforms.tSrc!.value = from.texture;
+    renderer.setRenderTarget(a);
+    this.downQuad.render(renderer);
+    const half = Math.max(1, Math.round(this.radius / 2)); // the same reach in device px, at half the size
+    this.morphPass(renderer, a, b, 1, 0, -1, half); // opening: farthest, then nearest
+    this.morphPass(renderer, b, a, 0, 1, -1, half);
+    this.morphPass(renderer, a, b, 1, 0, 1, half);
+    this.morphPass(renderer, b, a, 0, 1, 1, half);
+    this.morphPass(renderer, a, b, 1, 0, 1, half); // closing: nearest, then farthest
+    this.morphPass(renderer, b, a, 0, 1, 1, half);
+    this.morphPass(renderer, a, b, 1, 0, -1, half);
+    this.morphPass(renderer, b, a, 0, 1, -1, half);
     this.despeck.uniforms.tSrc!.value = from.texture;
     renderer.setRenderTarget(to);
     this.despeckQuad.render(renderer);
@@ -235,11 +251,12 @@ export class SketchPass extends Pass {
     dx: number,
     dy: number,
     sign: number,
+    radius: number,
   ): void {
     const u = this.morph.uniforms;
     u.tSrc!.value = from.texture;
     (u.uStep!.value as THREE.Vector2).set(dx, dy);
-    u.uRadius!.value = this.radius;
+    u.uRadius!.value = radius;
     u.uSign!.value = sign;
     renderer.setRenderTarget(to);
     this.morphQuad.render(renderer);
@@ -341,6 +358,8 @@ export class SketchPass extends Pass {
     this.scratchB.dispose();
     this.morph.dispose();
     this.morphQuad.dispose();
+    this.down.dispose();
+    this.downQuad.dispose();
     this.despeck.dispose();
     this.despeckQuad.dispose();
     this.geometryMaterial.dispose();
