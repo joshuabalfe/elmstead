@@ -191,6 +191,32 @@ describe("ground presentation", () => {
   }, 120_000);
 });
 
+describe("paving presentation", () => {
+  const planFill: [number, number, number] = [216, 210, 198]; // C.paving, sRGB
+  const paving: [number, number, number] = [168, 161, 145]; // STYLES.paving, sRGB
+
+  it("shows a paving slab in the paving colour and not as concrete", async () => {
+    const m = await model("models/examples/example-cottage");
+    m.storeys = [m.storeys[0]!]; // the attic would cover the slab from above
+    m.storeys[0]!.slabs[0]!.material = "paving";
+    m.storeys[0]!.rooms = []; // expose the slab's fill in the plan-style floor
+    await publish("test-paving-presentation", m);
+    const plain = await model("models/examples/example-cottage");
+    plain.storeys = [plain.storeys[0]!];
+    plain.storeys[0]!.rooms = [];
+    await publish("test-paving-concrete", plain);
+
+    // The plan-style floor fill is unlit, so the plan's paving colour is exact.
+    const plan = await viewOf("test-paving-presentation", "view=top&labels=0&style=plan&ground=0");
+    expect(near(plan, planFill, 6)).toBeGreaterThan(1000);
+
+    // In IFC style the slab top is lit, so compare the paving model against a concrete copy.
+    const withPaving = await viewOf("test-paving-presentation", "view=top&labels=0&style=ifc&ground=0");
+    const concrete = await viewOf("test-paving-concrete", "view=top&labels=0&style=ifc&ground=0");
+    expect(near(withPaving, paving, 30)).toBeGreaterThan(near(concrete, paving, 30) + 1000);
+  }, 120_000);
+});
+
 describe("window sill presentation", () => {
   async function pair() {
     const withSills = await model("models/examples/example-cottage");

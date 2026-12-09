@@ -52,6 +52,18 @@ describe("IFC writer", () => {
     expect(concreteIfc).toMatch(/IFCSURFACESTYLE\('slab'/);
   });
 
+  it("styles a paving slab with the paving colour, distinct from concrete and ground", async () => {
+    const paving = BuildingModelSchema.parse(JSON.parse(JSON.stringify(cottage)));
+    paving.storeys[0]!.slabs[0]!.material = "paving";
+    const pavingIfc = await text(paving);
+    expect(pavingIfc).toMatch(/IFCSURFACESTYLE\('paving'/);
+    const concreteIfc = await text(model);
+    expect(concreteIfc).not.toMatch(/IFCSURFACESTYLE\('paving'/);
+    const groundIfc = BuildingModelSchema.parse(JSON.parse(JSON.stringify(cottage)));
+    groundIfc.storeys[0]!.slabs[0]!.material = "ground";
+    expect(await text(groundIfc)).not.toMatch(/IFCSURFACESTYLE\('paving'/);
+  });
+
   it("keeps the terrain colour far enough from every other style for the viewer to recognise it", () => {
     const toLinear = (c: number) => (c < 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
     const terrain = STYLES.terrain.rgb.map(toLinear);
@@ -92,6 +104,23 @@ describe("IFC writer", () => {
       const d = Math.hypot(...rgb.map((c, i) => toLinear(c) - roof[i]!));
       expect(d, name).toBeGreaterThanOrEqual(0.02);
     }
+  });
+
+  it("keeps the paving colour far enough from every other style for the viewer to recognise it", async () => {
+    const toLinear = (c: number) => (c < 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+    const paving = STYLES.paving.rgb.map(toLinear);
+    for (const [name, { rgb }] of Object.entries(STYLES)) {
+      if (name === "paving") continue;
+      const d = Math.hypot(...rgb.map((c, i) => toLinear(c) - paving[i]!));
+      expect(d, name).toBeGreaterThanOrEqual(0.02);
+    }
+    // The viewer's classifier recognises the colour as paving.
+    const [THREE, { styleOfColour }] = await Promise.all([
+      import("three"),
+      import("../src/frontend/scene/style-of.js"),
+    ]);
+    const colour = new THREE.Color().setRGB(...STYLES.paving.rgb, THREE.SRGBColorSpace);
+    expect(styleOfColour(colour)).toBe("paving");
   });
 
   it("derives element GlobalIds from element ids", async () => {
