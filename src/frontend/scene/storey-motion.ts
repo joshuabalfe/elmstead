@@ -187,6 +187,20 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
     }));
   }
 
+  /**
+   * Keep the sun's shadow-only casters in step with the settled selection: a hidden unit is still
+   * in the building, so its silhouette stays in the shadow map while it is not drawn.
+   */
+  async function updateSunShadows(model: FragmentsModel): Promise<void> {
+    const target = settledStoreys;
+    if (!target || !ctx.modelJson()) return;
+    const units = await unitsOf(model);
+    await ctx.updateStoreyShadows(
+      model,
+      units.filter((u) => !target.has(u.id) && u.items.length > 0).map((u) => ({ id: u.id, items: u.items })),
+    );
+  }
+
   async function itemsOf(model: FragmentsModel) {
     if (itemCache?.modelId === model.modelId) return itemCache;
     const json = ctx.modelJson();
@@ -242,6 +256,7 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
     await ctx.fragments.core.update(true);
     sweepPlane.constant = current.targetPlane;
     settledStoreys = new Set(current.target);
+    await updateSunShadows(current.model);
     ctx.updateAnnotationVisibility();
     await ctx.fragments.core.update(true);
     for (const resolve of current.waiters.splice(0)) resolve();
@@ -300,6 +315,7 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
     await ctx.fragments.core.update(true);
     sweepPlane.constant = current.targetPlane;
     settledStoreys = new Set(current.target);
+    await updateSunShadows(current.model);
     ctx.updateAnnotationVisibility();
     motion = null;
     await ctx.fragments.core.update(true);
@@ -442,6 +458,7 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
         ? sweepHeight(units, target, SWEEP_MARGIN)
         : SWEEP_CLEAR;
       settledStoreys = target;
+      await updateSunShadows(model);
       ctx.publishChanges();
       return;
     }

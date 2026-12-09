@@ -10,8 +10,9 @@
  * one ambient light; the rig hides the directional while it is active and restores both exactly when
  * it goes off.
  */
-import type { FragmentsModel } from "@thatopen/fragments";
+import type { FragmentsModel, MeshData } from "@thatopen/fragments";
 import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { sunDirection, sunElevation, sunLighting, SUN_DEFAULT } from "../lib/sun.js";
 import { isPostProcessed, type StyleId } from "../lib/view-style.js";
 import { NO_INK } from "./effects/sketch-pass.js";
@@ -47,6 +48,17 @@ const NORMAL_BIAS = 0.03;
 const DECAL_OPACITY = 0.35;
 /** The decal reaches this many scene metres past the worst-case shadow. */
 const DECAL_MARGIN = 2;
+/** The render layer the shadow-only proxies live on, so the picture never draws them. */
+const PROXY_LAYER = 1;
+
+/**
+ * A unit hidden by the storey selection (a storey, or `roof:<storey>` for its roofs), with the
+ * local ids of its items. Its silhouette stays in the sun's shadow map while it is not drawn.
+ */
+export interface HiddenUnit {
+  id: string;
+  items: readonly number[];
+}
 
 /** What the sun rig reads of the viewer, spelled out so it can be tested with a fake. */
 export interface SunHost {
@@ -78,17 +90,28 @@ export interface SunInfo {
   glazing: number;
   /** Glazing tiles wrongly flagged as casters; 0 is right. */
   glazingCasters: number;
+  /** Shadow-only proxies for the hidden units, which stay in the shadow map while unseen. */
+  hiddenCasters: number;
+  /** The triangles those proxies add to the shadow pass. */
+  hiddenTriangles: number;
+  /** Glazing items in the hidden units, left out of the proxies so sunlight still passes. */
+  hiddenGlazing: number;
 }
 
 export interface SunRig {
   /** Whether the sun is lit with a model to fit, so an effect can drop its own fake ground shade. */
   enabled(): boolean;
   /** Re-read the setting, style and north angle: activate, move the light, or deactivate. */
-  apply(): void;
+  apply(): Promise<void>;
   /** The model's full bounds: refit the target and the shadow camera. */
   fit(box: THREE.Box3): void;
   /** Hook this model's tiles as casters and receivers, and unhook the previous model. */
   attach(model: FragmentsModel | null): void;
+  /**
+   * The units the storey selection hides. Their geometry is built into shadow-only proxies so the
+   * sun still sees them; resolves once the proxies exist (or at once while the sun is off).
+   */
+  setHiddenUnits(model: FragmentsModel | null, units: readonly HiddenUnit[]): Promise<void>;
   /** Give a material the section plane, for shadow clipping. */
   patchMaterial(material: THREE.Material): void;
   /** The shadow map needs one update on the next draw. */
@@ -188,6 +211,123 @@ export function createSunRig(host: SunHost): SunRig {
   decal.userData[NO_INK] = true; // the sketch draws the ground wash, not an ink outline
   host.scene.add(decal);
 
+  /**
+   * The hidden units' proxy casters. Each unit's item geometry is merged into one world-space mesh
+   * on `PROXY_LAYER`, which the picture never draws but the shadow camera does, so a hidden storey
+   * keeps casting the sun's shadow. The material is shared: only the shadow pass reads it.
+   */
+  const proxyMaterial = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+  const proxies = new Map<string, { mesh: THREE.Mesh; geometry: THREE.BufferGeometry }>();
+  /** Glazing items left out of each proxy, so the tests can see the filter matched. */
+  const proxyGlazing = new Map<string, number>();
+  let hiddenModel: FragmentsModel | null = null;
+  let hiddenUnits: readonly HiddenUnit[] = [];
+  /** The newest proxy build; a build whose number is stale is dropped rather than added. */
+  let proxyBuild = 0;
+  // The shadow camera tests objects against its own layers, so enabling layer 1 includes the
+  // proxies in the shadow map; the camera on layer 0 still never draws them.
+  light.shadow.camera.layers.enable(PROXY_LAYER);
+
+  function disposeProxy(id: string): void {
+    const proxy = proxies.get(id);
+    if (!proxy) return;
+    host.scene.remove(proxy.mesh);
+    proxy.geometry.dispose();
+    proxies.delete(id);
+    proxyGlazing.delete(id);
+  }
+
+  function disposeProxies(): void {
+    for (const id of [...proxies.keys()]) disposeProxy(id);
+  }
+
+  /** One item's geometry, in world space; only what a depth pass needs. */
+  function geometryOf(data: MeshData): THREE.BufferGeometry | null {
+    if (!data.positions || !data.indices) return null;
+    const positions = data.positions instanceof Float64Array ? Float32Array.from(data.positions) : data.positions;
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    geometry.setIndex(new THREE.BufferAttribute(data.indices, 1));
+    geometry.applyMatrix4(data.transform);
+    return geometry;
+  }
+
+  /** The hidden items whose material is glazing: like visible glazing, they let sunlight through. */
+  async function glazingItems(model: FragmentsModel, localIds: number[]): Promise<Set<number>> {
+    const glazing = new Set<number>();
+    const groups = await model.getItemsMaterialDefinition(localIds);
+    for (const { definition, localIds: ids } of groups) {
+      if (styleOfColour(definition.color) !== "glazing") continue;
+      for (const id of ids) glazing.add(id);
+    }
+    return glazing;
+  }
+
+  /**
+   * Build shadow-only proxies for the hidden units that do not have one yet, and drop the ones that
+   * became shown. Runs after every settled storey selection; a newer selection (or a model change,
+   * or the sun going off) supersedes a build still in flight.
+   */
+  async function buildProxies(): Promise<void> {
+    const model = hiddenModel;
+    const build = ++proxyBuild;
+    if (!active || !model) return;
+    const wanted = hiddenUnits.filter((u) => u.items.length > 0);
+    const wantedIds = new Set(wanted.map((u) => u.id));
+    let changed = false;
+    for (const id of [...proxies.keys()]) {
+      if (wantedIds.has(id)) continue;
+      disposeProxy(id);
+      changed = true;
+    }
+    if (changed) invalidate(); // a proxy that became shown must leave the shadow map
+    const missing = wanted.filter((u) => !proxies.has(u.id));
+    if (missing.length === 0) return;
+    const localIds = missing.flatMap((u) => [...u.items]);
+    let data: MeshData[][];
+    let glazing: Set<number>;
+    try {
+      [data, glazing] = await Promise.all([model.getItemsGeometry(localIds), glazingItems(model, localIds)]);
+    } catch {
+      return; // a model that cannot hand over its geometry simply casts nothing extra
+    }
+    if (build !== proxyBuild || !active || model !== hiddenModel) return;
+    const byItem = new Map<number, MeshData[]>();
+    localIds.forEach((id, i) => byItem.set(id, data[i] ?? []));
+    for (const unit of missing) {
+      const parts: THREE.BufferGeometry[] = [];
+      let skippedGlazing = 0;
+      for (const item of unit.items) {
+        if (glazing.has(item)) {
+          skippedGlazing++;
+          continue;
+        }
+        for (const mesh of byItem.get(item) ?? []) {
+          const geometry = geometryOf(mesh);
+          if (geometry) parts.push(geometry);
+        }
+      }
+      if (parts.length === 0) continue;
+      const merged = parts.length === 1 ? parts[0]! : mergeGeometries(parts, false);
+      if (parts.length > 1) for (const part of parts) part.dispose();
+      if (!merged) continue;
+      merged.computeBoundingSphere();
+      const mesh = new THREE.Mesh(merged, proxyMaterial);
+      mesh.castShadow = true;
+      mesh.receiveShadow = false;
+      mesh.frustumCulled = false; // the shadow camera covers the whole model
+      mesh.layers.set(PROXY_LAYER);
+      mesh.matrixAutoUpdate = false; // the geometry is already in world space
+      mesh.updateMatrix();
+      mesh.raycast = () => {}; // never picked, even by a scene-wide raycast
+      mesh.userData.elmsteadSunProxy = true;
+      host.scene.add(mesh);
+      proxies.set(unit.id, { mesh, geometry: merged });
+      proxyGlazing.set(unit.id, skippedGlazing);
+    }
+    if (proxies.size) invalidate();
+  }
+
   /** What the shadow camera and the ground decal must cover. */
   interface SunField {
     /** The sphere the shadow camera covers: the model and the whole decal. */
@@ -278,6 +418,8 @@ export function createSunRig(host: SunHost): SunRig {
   function deactivate(): void {
     if (!active) return;
     active = false;
+    proxyBuild++; // a build still in flight belongs to the sun that just went off
+    disposeProxies();
     light.visible = false;
     light.castShadow = false;
     decal.visible = false;
@@ -325,7 +467,7 @@ export function createSunRig(host: SunHost): SunRig {
     light.castShadow = true;
   }
 
-  function apply(): void {
+  async function apply(): Promise<void> {
     const value = host.sun();
     if (value === null) {
       deactivate();
@@ -341,6 +483,7 @@ export function createSunRig(host: SunHost): SunRig {
       light.visible = false;
     }
     decal.visible = modelBox !== null && !isPostProcessed(host.style());
+    await buildProxies(); // a load, snapshot or sun toggle is not ready until the hidden casters are
     invalidate();
   }
 
@@ -351,7 +494,7 @@ export function createSunRig(host: SunHost): SunRig {
       placeDecal(f);
       fitCamera(f.sphere);
     }
-    if (active) apply();
+    if (active) void apply();
   }
 
   function mark(mesh: THREE.Mesh): void {
@@ -379,10 +522,27 @@ export function createSunRig(host: SunHost): SunRig {
     if (attached && onTile) attached.tiles.onItemSet.remove(onTile);
     onTile = null;
     attached = model;
+    if (model !== hiddenModel) {
+      // The proxies' local ids belong to the previous model, so they cannot outlive it.
+      proxyBuild++;
+      disposeProxies();
+      hiddenModel = model;
+      hiddenUnits = [];
+    }
     if (!model) return;
     for (const [, mesh] of model.tiles) mark(mesh); // tiles made before the rig attached
     onTile = (event) => mark(event.value);
     model.tiles.onItemSet.add(onTile);
+  }
+
+  function setHiddenUnits(model: FragmentsModel | null, units: readonly HiddenUnit[]): Promise<void> {
+    if (model !== hiddenModel) {
+      proxyBuild++;
+      disposeProxies();
+      hiddenModel = model;
+    }
+    hiddenUnits = units;
+    return buildProxies();
   }
 
   function invalidate(): void {
@@ -416,7 +576,7 @@ export function createSunRig(host: SunHost): SunRig {
     light.shadow.map = null;
     configureShadows();
     if (modelBox) fitCamera(field(modelBox, host.sun() ?? SUN_DEFAULT).sphere);
-    apply();
+    void apply();
     host.renderer.needsUpdate = true; // the new renderer has not drawn this scene yet
   }
 
@@ -441,8 +601,17 @@ export function createSunRig(host: SunHost): SunRig {
     host.scene.traverse((o) => {
       if (inModel.has(o) || (o as THREE.Light).isLight) return; // our own light casts, deliberately
       if (o.userData?.elmsteadShadowReceiver === true) return; // the decal and the plan fills
+      if (o.userData?.elmsteadSunProxy === true) return; // hidden-unit casters, counted below
       if ((o as THREE.Mesh).castShadow || (o as THREE.Mesh).receiveShadow) overlays++;
     });
+    let hiddenCasters = 0;
+    let hiddenTriangles = 0;
+    let hiddenGlazing = 0;
+    for (const { geometry } of proxies.values()) {
+      hiddenCasters++;
+      hiddenTriangles += (geometry.index?.count ?? 0) / 3;
+    }
+    for (const count of proxyGlazing.values()) hiddenGlazing += count;
     const camera = light.shadow.camera;
     return {
       active,
@@ -453,6 +622,9 @@ export function createSunRig(host: SunHost): SunRig {
       overlays,
       glazing,
       glazingCasters,
+      hiddenCasters,
+      hiddenTriangles,
+      hiddenGlazing,
     };
   }
 
@@ -463,6 +635,8 @@ export function createSunRig(host: SunHost): SunRig {
   function dispose(): void {
     deactivate();
     attach(null);
+    disposeProxies();
+    proxyMaterial.dispose();
     host.canvas.removeEventListener("webglcontextrestored", onRestored);
     host.scene.remove(decal);
     decal.geometry.dispose();
@@ -477,6 +651,7 @@ export function createSunRig(host: SunHost): SunRig {
     apply,
     fit,
     attach,
+    setHiddenUnits,
     patchMaterial: (material) => active && clip(material),
     invalidate,
     shadowState,

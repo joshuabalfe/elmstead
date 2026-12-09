@@ -144,6 +144,20 @@ describe("the sun's shadow rules", () => {
   );
 
   it(
+    "lets sunlight through glazing in a hidden storey",
+    async () => {
+      const glazed = "test-viewer-sun-hidden-glazing";
+      await publish(glazed, await model("models/elmstead"));
+      await loadViewer(glazed, "style=ifc&sun=0.5&labels=0&storeys=storey-ground");
+      await page.waitForFunction(() => (window.__elmsteadSun!().hiddenCasters ?? 0) > 0, null, {
+        timeout: 60_000,
+      });
+      expect((await page.evaluate(() => window.__elmsteadSun!())).hiddenGlazing).toBeGreaterThan(0);
+    },
+    TIMEOUT,
+  );
+
+  it(
     "leaves the Diff ghost out of the shadow map",
     async () => {
       await loadViewer(`${NAME}@rear-extension`, "diff=1&style=ifc&sun=0.5&labels=0");
@@ -236,11 +250,45 @@ describe("the sun's shadow map follows the model", () => {
     TIMEOUT,
   );
   it(
-    "refreshes after a storey is hidden, so the hidden floor disappears from the shadows",
+    "keeps a hidden storey's silhouette in the shadow map",
+    async () => {
+      await loadViewer(NAME, "style=ifc&sun=0.5&labels=0&storeys=storey-ground");
+      await page.waitForFunction(() => (window.__elmsteadSun!().hiddenCasters ?? 0) > 0, null, {
+        timeout: 60_000,
+      });
+      const info = await page.evaluate(() => window.__elmsteadSun!());
+      expect(info.hiddenCasters).toBeGreaterThan(0);
+      expect(info.hiddenTriangles).toBeGreaterThan(0);
+      expect(info.overlays).toBe(0);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "casts a hidden storey's silhouette onto the ground",
+    async () => {
+      const off = await viewOf(NAME, "style=ifc&view=top&labels=0&storeys=storey-ground");
+      const on = await viewOf(NAME, "style=ifc&view=top&labels=0&storeys=storey-ground&sun=0.5");
+      const grey = (r: typeof off, x: number, y: number) => {
+        const i = (y * r.width + x) * 4;
+        return (r.data[i]! + r.data[i + 1]! + r.data[i + 2]!) / 3;
+      };
+      // (400, 30) is open ground that only the hidden storeys' height can shade at this sun; the
+      // ground floor's own shadow reaches (400, 100), which darkens with or without the proxies.
+      expect(grey(on, 400, 30)).toBeLessThan(grey(off, 400, 30) * 0.8);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "refreshes after a storey is hidden, so the hidden floor's silhouette enters the shadows",
     async () => {
       const camera = "camera=4,20,-3,4,1.5,-3";
       await loadViewer(NAME, `style=ifc&sun=0.5&labels=0&${camera}`);
       await selectStorey("storey-ground");
+      await page.waitForFunction(() => (window.__elmsteadSun!().hiddenCasters ?? 0) > 0, null, {
+        timeout: 60_000,
+      });
       const inPage = await canvasPixels();
       const fresh = await viewOf(NAME, `style=ifc&sun=0.5&labels=0&${camera}&storeys=storey-ground`);
       expect(samePixels(inPage, fresh)).toBe(true);

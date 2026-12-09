@@ -333,6 +333,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     modelJson: () => modelJson,
     viewState: () => viewState,
     isShown,
+    updateStoreyShadows: (model, hidden) => sunRig?.setHiddenUnits(model, hidden) ?? Promise.resolve(),
     shownBox,
     lowestElevation: () => lowestElevation,
     ghostModel: () => dresser.ghostModel(),
@@ -724,6 +725,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     const epoch = ++loadEpoch;
     await storeyMotion.finish();
     storeyMotion.reset();
+    await sunRig?.setHiddenUnits(null, []); // the old model's proxy casters cannot outlive it
     currentModel = null;
     identify.reset();
     // The old model's plan layers and labels are drawings of it; clear them even if this load fails.
@@ -763,8 +765,8 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     if (epoch !== loadEpoch) return;
     await storeyMotion.apply(model);
     if (epoch !== loadEpoch) return;
-    // Let Fragments compact the hidden storeys into the tiles before the first shadow map is drawn,
-    // or a storey shown alone still casts the shadows of the storeys above it.
+    // Flush the storey selection into the tiles before the first shadow map is drawn. The hidden
+    // units' shadows come from the sun rig's own proxies, not from Fragments' removed tiles.
     await fragments.core.update(true);
     if (epoch !== loadEpoch) return;
     style.apply();
@@ -775,7 +777,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     // if the setting and style ask for that.
     sunRig?.fit(box);
     sunRig?.attach(model);
-    sunRig?.apply();
+    await sunRig?.apply();
     if (keepView) {
       updateCompass();
     } else {
@@ -884,7 +886,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
             publishStatus(model.modelId);
           }
           // The change has settled: let the sun's shadow map take the new casters before this frame.
-          sunRig?.apply();
+          await sunRig?.apply();
         } finally {
           release();
         }
@@ -927,7 +929,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
           store.set({ style: id });
           writeParam("style", id === defaultStyle(snapshot) ? null : id);
           style.setStyle(id);
-          sunRig?.apply(); // the sun is drawn in every style: re-place its light and shadows for this one
+          await sunRig?.apply(); // the sun is drawn in every style: re-place its light and shadows for this one
         } finally {
           release();
         }
@@ -951,6 +953,9 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
       overlays: 0,
       glazing: 0,
       glazingCasters: 0,
+      hiddenCasters: 0,
+      hiddenTriangles: 0,
+      hiddenGlazing: 0,
     };
 
   /** How the picture is being drawn, for tests: the style, the effect's composer if any, and the camera pose. */
@@ -1122,12 +1127,12 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
       viewState.sun = SUN_DEFAULT;
       store.set({ sun: viewState.sun });
       writeParam("sun", `${viewState.sun}`);
-      sunRig?.apply();
+      await sunRig?.apply();
     } else {
       viewState.sun = null;
       store.set({ sun: null });
       writeParam("sun", null);
-      sunRig?.apply();
+      await sunRig?.apply();
     }
   }
 
@@ -1137,7 +1142,8 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     viewState.sun = next;
     store.set({ sun: next });
     writeParam("sun", `${next}`);
-    sunRig?.apply();
+    // The proxies do not depend on the sun's position, so there is nothing to await here.
+    void sunRig?.apply();
   }
 
   async function setChangeCategory(status: DiffStatus, on: boolean): Promise<void> {

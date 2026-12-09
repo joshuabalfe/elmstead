@@ -14,6 +14,7 @@ import type { StatusById } from "../lib/diff.js";
 import type { ViewerStore } from "../state/store.js";
 import type { ElementLabel } from "./element-label.js";
 import type { StyledRenderer } from "./post.js";
+import type { HiddenUnit } from "./sun.js";
 
 /** Opacity of what Transparency fades. */
 export const FADE = 0.35;
@@ -48,6 +49,11 @@ export interface SceneContext {
   viewState(): { diff: boolean; xray: boolean; furniture: boolean; ground: boolean; sun: number | null; roof: boolean };
   /** Whether a storey is in the `?storeys=` selection (every storey when absent). */
   isShown(storey: string): boolean;
+  /**
+   * Hand the settled storey selection's hidden units to the sun, so their silhouettes stay in the
+   * shadow map. Resolves once the shadow-only proxies exist (or at once with the sun off).
+   */
+  updateStoreyShadows(model: FragmentsModel, hidden: readonly HiddenUnit[]): Promise<void>;
   /** The shown storeys' plan extent, for framing walk mode and the compass. */
   shownBox(): THREE.Box3;
   /** The lowest shown floor's elevation in scene metres; null without model JSON. */
