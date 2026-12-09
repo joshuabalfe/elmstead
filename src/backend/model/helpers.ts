@@ -443,7 +443,8 @@ export type SlabOpts = Pick<Slab, "thickness"> & Partial<Pick<Slab, "elevationOf
 
 /**
  * A floor slab over `outline`, its top `elevationOffset` above the storey floor (0 unless given) and
- * `thickness` deep below that. `material: "ground"` draws it as an external ground surface.
+ * `thickness` deep below that. `material: "ground"` draws it as an external ground surface and
+ * `material: "paving"` a paved one.
  */
 export const slab = (id: string, outline: Polygon, opts: SlabOpts): Slab => ({
   id,

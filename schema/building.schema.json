@@ -730,7 +730,8 @@
           "type": "string",
           "enum": [
             "concrete",
-            "ground"
+            "ground",
+            "paving"
           ]
         }
       },

@@ -74,6 +74,16 @@ describe("plan renderer", () => {
     expect(renderFloor(storey).svg).not.toContain(`fill="${C.ground}"`);
   });
 
+  it("fills a paving slab with the paving colour in the plan and the floor overlay", () => {
+    const paving = BuildingModelSchema.parse(JSON.parse(JSON.stringify(cottage)));
+    paving.storeys[0]!.slabs[0]!.material = "paving";
+    const pavingStorey = paving.storeys[0]!;
+    expect(renderPlan(paving, pavingStorey, { ids: false })).toContain(`fill="${C.paving}"`);
+    expect(renderFloor(pavingStorey).svg).toContain(`fill="${C.paving}"`);
+    expect(svg).not.toContain(`fill="${C.paving}"`);
+    expect(renderFloor(storey).svg).not.toContain(`fill="${C.paving}"`);
+  });
+
   it("matches the committed reference drawing (update with: npx vitest run -u)", async () => {
     await expect(svg).toMatchFileSnapshot("__snapshots__/example-cottage.storey-ground.plan.svg");
   });
