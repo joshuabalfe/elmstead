@@ -46,7 +46,7 @@ leaves every existing class number unchanged.
 **`C.paving` is a light warm grey for the plan: `#d8d2c6`.** The plan keeps its own palette (as
 `C.ground` `#666666` differs from `STYLES.ground`): a drawing wants a light fill, while the IFC
 colour reads as a surface in 3D. It differs from `C.room` by at least 27 per channel and from
-`C.paper` and `C.wall` by far more, so the plan-versus-3D classifier treats it as *other* and skips
+`C.paper` and `C.wall` by far more, so the plan-versus-3D classifier treats it as _other_ and skips
 those pixels, like ground and stair pixels. Rejected: reusing `C.room` (paving would read as
 interior floor) and reusing `C.ground` (the patio would read as external ground, not pavement).
 
