@@ -316,23 +316,24 @@ routes.
   with no `?style=`, in `ifc`, and they are what they were before the other styles existed except
   for where the grid plane lies (below): every `ifc` 3D PNG draws its grid lines in other places, and
   now also on the ground, where they used to be hidden under it, even for a model whose ground level
-  is the height the grid used to lie at. The plan style's pictures, the plan drawings and every pixel
-  the grid does not touch (the building, the ground, the labels) are unchanged. The selector is not
-  drawn in snapshots, where the UI is hidden.
-  - The grids: `ifc` draws the viewer's grey grid and `blueprint` draws its own drafting grid (below);
-    `plan` and `sketch` draw none. Both lie at the model's **ground level**, `building.groundLevel`
+  is the height the grid used to lie at. The plan drawings and every pixel the grid does not touch
+  (the building, the ground, the labels) are unchanged; the plan style draws the same grid as `ifc`
+  (below). The selector is not drawn in snapshots, where the UI is hidden.
+  - The grids: `ifc` and `plan` draw the viewer's grey grid and `blueprint` draws its own drafting
+    grid (below); `sketch` draws none. Both lie at the model's **ground level**, `building.groundLevel`
     (mm on the storey-elevation datum, 0 when omitted; [Ground level](ifc.md#ground-level)), which is
     the level of the IFC's ground slab, whichever storeys are shown. It used to lie at the lowest
     point of the model (`ifc`, from the model's bounding box) or of the meshes shown (`blueprint`,
     found afresh every frame), which for a model with a basement is far below the street and moved
     when a storey was hidden. `groundPlaneY` (`lib/ground-plane.ts`) is the one place the height is
     worked out, in scene metres (the scene is the IFC's own coordinates, Y up, so it is the level over
-    1000): `Style.setModel` (`scene/style.ts`) moves the `ifc` grid there on every model or revision
+    1000): `Style.setModel` (`scene/style.ts`) moves the viewer's grid there on every model or revision
     load, and `StyledRenderer.groundY` hands it to an effect as `EffectContext.groundY`. A viewer
     with no model JSON beside the IFC uses the datum, 0. Tests read the height of the style's grid
     with `window.__elmsteadGridY()` (null when the style has none).
-  - Where the `ifc` grid sits among the surfaces at the same level (`scene/grid-depth.ts`). The
-    ground slab's top face is at the ground level, and the ground floor's slab top usually is too, so
+  - Where the viewer's grid (in `ifc` and `plan`) sits among the surfaces at the same level
+    (`scene/grid-depth.ts`). The ground slab's top face is at the ground level, and the ground floor's
+    slab top usually is too, so
     the grid is exactly on the level, not lifted by a few millimetres (a lifted grid would be drawn
     over the floors inside the building), and the depth buffer ranks the coplanar surfaces with
     polygon offsets: the elements `FRAGMENTS_BIAS` (1, the nearest, so a floor covers the grid), the
