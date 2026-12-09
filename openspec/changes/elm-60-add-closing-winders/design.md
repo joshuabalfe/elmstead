@@ -98,14 +98,13 @@ collection or revision handling changes; the upper slab's opening remains the mo
   flight: from the lower hall (`x = 7950` in plan) up to the ground floor (`x = 7200`), 910 mm wide,
   4 risers of 150 mm.
 - The basement stair is a `winder (3) → flight (4) → winder (3)` stair on the basement storey,
-  running beneath the main stair's lower flight. Its bottom winder, at the west end, turns from the
-  basement into an eastward flight under the main flight; its top winder, under the main half
-  landing, turns south onto the rear-hall floor. The plan is the owner's ten steps; the 3 + 4 + 3
-  split, the stair's ends and the 910 mm width are modelling choices until measured, and are
-  recorded as such in the model.
-- The ground slab is cut under the main lower flight and the four-step flight/rear hall, so one
-  stairwell holds both lower stairs; it stays under the main lower flight's first steps and the
-  spine, which keep their bases.
+  pushed into the rear-hall landing's north-east corner beneath the main half landing. Its bottom
+  winder, at the west end, turns from the basement into an eastward flight under the half landing;
+  its top winder, at the extension's rear wall and the party wall, turns south onto the rear-hall
+  floor. The plan is the owner's ten steps; the 3 + 4 + 3 split, the stair's ends and the 910 mm
+  width are modelling choices until measured, and are recorded as such in the model.
+- The ground slab is cut at the four-step flight's top edge and under the half landing's stairwell;
+  it stays under the main stair's lower flight and the spine, which keep their bases.
 - The ground-floor rear-hall room and the extension's ground-floor walls go; the ground slab is
   cut around the stair and the rear-hall void, in pieces because a slab outline has no hole.
 

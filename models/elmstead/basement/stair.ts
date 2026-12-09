@@ -1,8 +1,8 @@
 /**
- * The ten-step stair from the basement up to the rear hall, running beneath the main stair's lower
- * flight: a bottom winder of three risers entered from the basement at the west, a flight of four
- * under the main flight, and a top winder of three that turns south onto the rear-hall floor under
- * the main half landing. The owner gave the ten steps and the turns at both ends; the 3 + 4 + 3
+ * The ten-step stair from the basement up to the rear hall, pushed into the landing's north-east
+ * corner beneath the main half landing: a bottom winder entered from the south at the west, a
+ * four-riser flight east, and a top winder that turns south onto the rear-hall floor at the
+ * extension's rear wall. The owner gave the ten steps and the turns at both ends; the 3 + 4 + 3
  * split and the plan ends are a modelling choice until they are measured.
  */
 import { mid, pt, stair, stairFlight, stairWinder, sub, type Stair } from "../../../src/backend/model/index.js";
@@ -18,7 +18,7 @@ import {
 const south = stairBandSouthY;
 const north = stairBandNorthY;
 const centreY = mid(south, north);
-const width = sub(north, south); // 910, the main lower flight's width
+const width = sub(north, south); // 910, the stair's width between the party wall and the spine
 
 const bottomWinder = stairWinder(
   "stair-winder-basement-bottom",
