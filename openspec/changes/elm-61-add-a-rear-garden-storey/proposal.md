@@ -2,7 +2,8 @@
 
 ## Why
 
-Elmstead's rear garden is currently a slab on the basement storey, and that is wrong in two ways.
+Elmstead's rear garden is the next piece of the model to build. The obvious first pass - a slab on
+the basement storey - is wrong in two ways.
 
 It is a level of its own: the garden surface sits 1.55 m above the basement floor, and the owner's
 steps will climb to it from the patio. A stair must climb to a storey, so without a garden storey
@@ -25,15 +26,14 @@ replace it are provisional until the garden is surveyed.
 
 ## What Changes
 
-- Move the rear garden off the basement storey into a new `storey-garden` at −1000 mm, with
-  `slab-rear-garden` as the storey's floor.
+- Add the rear garden as its own `storey-garden` at −1000 mm, with `slab-rear-garden` as the
+  storey's floor, rather than a slab on the basement storey.
 - Revise the stair check: a stair may target any storey above its own provided no storey between
   the two elevations has slab or room floor beneath the stair's plan footprint. Storeys sharing
   the containing storey's or the target's elevation stay allowed, as the merged ELM-60 rule has it.
 - Add a general polygon-overlap helper and a stair-footprint helper, and use the footprint helper in
   the plan renderer's drawing extent instead of duplicating it.
-- Update Elmstead's model pins and viewer storey lists, and regenerate the plan, IFC and snapshot
-  outputs.
+- Update Elmstead's model pins and viewer storey lists, and regenerate the plan and IFC outputs.
 - Out of scope: the patio-to-garden steps themselves (their run, width and position are not measured
   yet), the garden's incline, and any other use of the garden level.
 
@@ -50,8 +50,7 @@ None.
 
 ## Impact
 
-- `models/elmstead`: a new `garden.ts` holding `storey-garden`; `basement/index.ts` loses the garden
-  slab; `index.ts` lists the storey.
+- `models/elmstead`: a new `garden.ts` holding `storey-garden`; `index.ts` lists the storey.
 - `src/backend/checks/model.ts` (the stair check), `src/shared/geometry/polygon.ts` and `stair.ts`
   (new helpers), `src/shared/render/plan.ts` (reuse the footprint helper).
 - Tests: model checks for a skipped floor and for a storey passed over; Elmstead model pins; viewer

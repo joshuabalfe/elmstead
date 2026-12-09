@@ -4,9 +4,10 @@
 
 See `proposal.md` - Why. The relevant current state:
 
-- The garden is a `material: "ground"` slab on `storey-basement`, with `elevationOffset` 950 mm.
-  Plan style draws each storey's floor fills as one plane at `storey.elevation + FLOOR_LIFT`
-  (`src/frontend/scene/labels.ts`), so the garden is flattened onto the basement floor there.
+- The garden is not modelled yet. The obvious first pass, a `material: "ground"` slab on
+  `storey-basement` with a non-zero `elevationOffset`, would be flattened onto the basement floor in
+  plan style, which draws each storey's floor fills as one plane at
+  `storey.elevation + FLOOR_LIFT` (`src/frontend/scene/labels.ts`).
 - `checkStairs` (`src/backend/checks/model.ts`) requires a target at the next elevation above,
   allowing several storeys at that elevation (the merged ELM-60 rule). The front external basement
   stair targets the street, so a garden level at −1000 mm would make it "skip" a floor it never

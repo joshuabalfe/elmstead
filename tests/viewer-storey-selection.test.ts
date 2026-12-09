@@ -53,7 +53,7 @@ describe("storey selection", () => {
     const camera = "16,11,6,5.2,1.5,-4.2";
     const hidden = await viewOf(
       "test-hidden-storey",
-      `view=se&snapshot=1&labels=0&style=ifc&camera=${camera}&storeys=storey-basement,storey-rear-hall,storey-street,storey-ground,storey-main-half-landing,storey-first-floor,storey-attic-half-landing`,
+      `view=se&snapshot=1&labels=0&style=ifc&camera=${camera}&storeys=storey-basement,storey-garden,storey-rear-hall,storey-street,storey-ground,storey-main-half-landing,storey-first-floor,storey-attic-half-landing`,
     );
     // roof=0: without the attic, the attic half landing is the top notch and a snapshot would open on
     // the Roof notch above it, drawing the extension roof that the attic's notch leaves undrawn.
@@ -111,13 +111,13 @@ describe("storey selection", () => {
     // The ground choice is the basement, street and ground together, from the camera it had before.
     await selectStorey("storey-ground");
     expect(new URL(page.url()).searchParams.get("storeys")).toBe(
-      "storey-basement,storey-rear-hall,storey-street,storey-ground",
+      "storey-basement,storey-garden,storey-rear-hall,storey-street,storey-ground",
     );
     const ground = await canvasPixels();
     expect(samePixels(ground, all)).toBe(false);
     const groundOnly = await viewOf(
       "test-storey-selector",
-      `view=top&labels=0&style=plan&camera=${camera}&storeys=storey-basement,storey-rear-hall,storey-street,storey-ground`,
+      `view=top&labels=0&style=plan&camera=${camera}&storeys=storey-basement,storey-garden,storey-rear-hall,storey-street,storey-ground`,
     );
     expect(samePixels(ground, groundOnly)).toBe(true);
 
@@ -166,7 +166,7 @@ describe("storey selection", () => {
     const swept = await canvasPixels();
     const fresh = await viewOf(
       "test-storey-xray",
-      `${query}&storeys=storey-basement,storey-rear-hall,storey-street,storey-ground`,
+      `${query}&storeys=storey-basement,storey-garden,storey-rear-hall,storey-street,storey-ground`,
     );
     expect(samePixels(swept, fresh)).toBe(true);
   }, 120_000);

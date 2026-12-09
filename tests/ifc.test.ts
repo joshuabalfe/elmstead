@@ -1212,8 +1212,9 @@ describe("elmstead external storey", () => {
     expect(text).not.toMatch(/slab-external-ground/);
     expect(text.match(/IFCGEOGRAPHICELEMENT\(/g) ?? []).toHaveLength(1);
     expect(text.match(/IFCSURFACESTYLE\('terrain'/g) ?? []).toHaveLength(1);
-    // The rear patio is a concrete slab, not a ground-material one.
-    expect(text).not.toMatch(/IFCSURFACESTYLE\('ground'/);
+    // The rear garden is external ground; the rear patio is paving.
+    expect(text.match(/IFCSURFACESTYLE\('ground'/g) ?? []).toHaveLength(1);
+    expect(text).toMatch(/'Rear garden'[^\n]*'slab-rear-garden'/);
     expect(text).toMatch(/'Rear patio'[^\n]*'slab-basement-patio'/);
     expect(text.match(/IFCRAILING\(/g) ?? []).toHaveLength(4);
     expect(text).toMatch(/railing-front-left/);

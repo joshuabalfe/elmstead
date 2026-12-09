@@ -11,11 +11,11 @@ work for changing a model, and says when to stop and add a type to the schema in
 
 Copy the layout of the model nearest in size to the one you are starting:
 
-| Model                                                                     | Layout                                                                                                     | Start from it for                                                                                                          |
-| ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| [`models/examples/example-cottage/`](../models/examples/example-cottage/) | one `index.ts` with its `constraints.ts`: a ground floor and an attic                                      | a small model kept in one file. It is also the demo of the roof elements (a roof, dormers, a truss, gutters and downpipes) |
-| [`models/williamson-street/`](../models/williamson-street/)               | a folder split by role: `shared.ts`, `components.ts`, and per storey `walls.ts`, `openings.ts`, `rooms.ts` | a model of several storeys, which is most houses                                                                           |
-| [`models/elmstead/`](../models/elmstead/)                                 | the same split, over seven storeys, with a basement, a street level and two half-landing storeys           | the patterns a larger house needs: see [External works](#external-works) and [Half-landing storeys](#half-landing-storeys) |
+| Model                                                                     | Layout                                                                                                                      | Start from it for                                                                                                          |
+| ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| [`models/examples/example-cottage/`](../models/examples/example-cottage/) | one `index.ts` with its `constraints.ts`: a ground floor and an attic                                                       | a small model kept in one file. It is also the demo of the roof elements (a roof, dormers, a truss, gutters and downpipes) |
+| [`models/williamson-street/`](../models/williamson-street/)               | a folder split by role: `shared.ts`, `components.ts`, and per storey `walls.ts`, `openings.ts`, `rooms.ts`                  | a model of several storeys, which is most houses                                                                           |
+| [`models/elmstead/`](../models/elmstead/)                                 | the same split, over nine storeys, with a basement, a rear garden, a rear hall, a street level and two half-landing storeys | the patterns a larger house needs: see [External works](#external-works) and [Half-landing storeys](#half-landing-storeys) |
 
 A model that might later have [revisions](#revisions) must be a folder (an `index.ts`), as all three
 are.
@@ -25,11 +25,13 @@ A larger model splits across more files in its folder, as in
 
 ```
 models/elmstead/
-  index.ts          defineBuilding(...): site, components, and the seven storeys
-                    [basement, street, ground, mainHalfLandingStorey, first, atticHalfLandingStorey, attic]
+  index.ts          defineBuilding(...): site, components, and the nine storeys
+                    [basement, garden, rearHall, street, ground, mainHalfLandingStorey, first,
+                    atticHalfLandingStorey, attic]
   constraints.ts    real measurements the model must keep (see Constraints)
   shared.ts         dimensions every floor uses: plan axes, outline, wall thicknesses, floor levels
   street.ts         external works: the street-level storey, front steps and railings
+  garden.ts         the rear garden, a sunken outdoor storey behind the patio
   extension.ts      the split-level rear extension's walls on the half-landing storeys, and its roof
   components/       door and window designs, shared by every floor
     doors.ts        front door, internal door
@@ -40,6 +42,7 @@ models/elmstead/
     openings.ts     doors and windows: which component, which wall, where, what size, which way it swings
     rooms.ts        room outlines along the wall faces
     index.ts        exports the basement Storey
+  rear-hall/        the rear hall between the basement and the ground floor, with its four steps up
   ground/           as basement/, plus
     recesses.ts     the living room's alcoves, cut into the end wall
     stair.ts        the stair to the first floor, and its half-landing storey
@@ -815,7 +818,9 @@ building's [`groundLevel`](#coordinates) to that storey's elevation, so the IFC 
 where the ground is. The IFC then holds a derived ground, a flat slab at that level with a hole where
 the building stands and over a sunken area, which every IFC viewer shows and this viewer draws as its
 **Ground**. Elmstead's street level is exactly this: a storey of its own, with its steps and railings
-and no slab.
+and no slab. A sunken outdoor level is another: Elmstead's rear garden is a storey 1 m below the
+ground floor, with a `material: "ground"` slab and no walls, so its plan is drawn at its own
+elevation and the steps from the patio have a storey to climb to.
 
 The ground needs no slab for that. Add one, with `material: "ground"`, only when the ground is
 something more to model, such as paving: at or above the ground level it is drawn as well as the
@@ -853,8 +858,9 @@ own. The usual case is a split-level rear extension whose floors are the stair's
 
 A half-landing storey sits between the two floors. It has the landing as its slab, no rooms, and
 the walls and openings at its level. The stair splits at it: one stair climbs from the floor below
-to the landing, and another climbs on from the landing to the floor above. The model checks require
-a stair to climb to the next storey up, so a stair can't run past the landing storey anyway.
+to the landing, and another climbs on from the landing to the floor above. The model checks do not
+let a stair pass over a storey whose floor lies beneath it, so a stair can't run past the landing
+storey anyway.
 
 Put the landing at the lower flight's share of the rise, so both flights keep the same riser.
 Elevations are whole millimetres, so round it; the two risers then differ by a fraction of a

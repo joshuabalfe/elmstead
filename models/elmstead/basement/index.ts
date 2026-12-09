@@ -16,7 +16,8 @@
  * climbs from that path to the street: six steps, a 900 mm square top landing, and a final rise onto
  * the pavement. The front-wall piers and the shower-room end-wall thickening await the eye check.
  *
- * The rear patio (./patio.ts) is the first piece of the rear outside space.
+ * The rear patio (./patio.ts) is the outside space on this storey; the garden beyond it is its own
+ * storey (../garden.ts).
  */
 import {
   add,
