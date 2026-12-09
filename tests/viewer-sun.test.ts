@@ -184,6 +184,43 @@ describe("the sun's shadow rules", () => {
   );
 
   it(
+    "does not cast displaced structural members of a hidden storey",
+    async () => {
+      const strays = "test-viewer-sun-hidden-structure";
+      await publish(strays, await model("models/elmstead"));
+      await withViewport({ width: 1400, height: 900 }, async () => {
+        // The selection and camera from the report: the hidden attic's trusses used to throw three
+        // detached bars across this open ground.
+        const query =
+          "style=plan&labels=0&sun=0.16&camera=26,22,26,4,0,-4&storeys=storey-basement,storey-street," +
+          "storey-ground,storey-main-half-landing,storey-first-floor,storey-attic-half-landing";
+        await loadViewer(strays, query);
+        await page.waitForFunction(() => (window.__elmsteadSun!().hiddenStructure ?? 0) > 0, null, {
+          timeout: 60_000,
+        });
+        const lower = await canvasPixels();
+        // The same selection drawn with every storey shown: open ground here is identical, since a
+        // hidden storey still casts; only the displaced member copies could differ.
+        await loadViewer(strays, query.replace(/&storeys=.*/, ""));
+        const full = await canvasPixels();
+        let differing = 0;
+        for (let y = 700; y < 860; y++)
+          for (let x = 850; x < 1150; x++) {
+            const i = (y * lower.width + x) * 4;
+            if (
+              lower.data[i] !== full.data[i] ||
+              lower.data[i + 1] !== full.data[i + 1] ||
+              lower.data[i + 2] !== full.data[i + 2]
+            )
+              differing++;
+          }
+        expect(differing).toBe(0);
+      });
+    },
+    TIMEOUT,
+  );
+
+  it(
     "leaves the Diff ghost out of the shadow map",
     async () => {
       await loadViewer(`${NAME}@rear-extension`, "diff=1&style=ifc&sun=0.5&labels=0");

@@ -43,6 +43,13 @@ Transparency SHALL NOT change which elements cast: a faded element casts its ful
 - **WHEN** a hidden unit's items carry duplicate instance copies placed outside the elements
 - **THEN** only the elements themselves cast, with no detached bars on the ground from the copies
 
+#### Scenario: Structural members in a hidden storey
+
+- **WHEN** a hidden unit contains roof truss members, whose geometry the fragments hand over as a
+  displaced instance copy
+- **THEN** the shadow is the silhouette of the walls, slab and roof that enclose them, with no
+  detached bars on the ground from the members
+
 #### Scenario: Overlays
 
 - **WHEN** labels, constraint marks or measurements are shown with the sun on

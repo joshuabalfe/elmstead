@@ -19,6 +19,10 @@
       own box: some items pack duplicate instance copies the renderer never draws, and casting them
       puts detached bars on the ground in lower-level views. Verify `hiddenOutside` grows while no
       such bar appears.
+- [x] 1.6 Leave structural members out of a hidden unit's proxy: `getItemsGeometry` returns a
+      displaced instance copy for them (roof trusses), whose shadow is the detached bars, while the
+      walls, slab and roof enclosing them already carry the silhouette. Verify `hiddenStructure`
+      grows and the bars are gone in a lower-level perspective view.
 
 ## 2. Wiring and lifecycle
 

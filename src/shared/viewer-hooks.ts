@@ -144,6 +144,8 @@ declare global {
       hiddenTriangles: number;
       /** Glazing items in the hidden units, left out of the proxies so sunlight still passes. */
       hiddenGlazing: number;
+      /** Structural members in the hidden units, left out of the proxies to avoid displaced copies. */
+      hiddenStructure: number;
       /** Meshes in the hidden units left out of the proxies because they lie outside the model. */
       hiddenOutside: number;
     };

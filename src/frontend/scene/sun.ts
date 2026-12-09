@@ -96,6 +96,12 @@ export interface SunInfo {
   hiddenTriangles: number;
   /** Glazing items in the hidden units, left out of the proxies so sunlight still passes. */
   hiddenGlazing: number;
+  /**
+   * Structural members in the hidden units, left out of the proxies. The fragments return their
+   * geometry as a displaced instance copy, so casting it would put detached bars on the ground; the
+   * storey's walls, slab and roof already carry its silhouette.
+   */
+  hiddenStructure: number;
   /** Triangles left out of the proxies because they lie outside their item's own bounds. */
   hiddenOutside: number;
 }
@@ -222,6 +228,8 @@ export function createSunRig(host: SunHost): SunRig {
   const proxies = new Map<string, { mesh: THREE.Mesh; geometry: THREE.BufferGeometry }>();
   /** Glazing items left out of each proxy, so the tests can see the filter matched. */
   const proxyGlazing = new Map<string, number>();
+  /** Structural members left out of each proxy; see `hiddenStructure`. */
+  const proxyStructure = new Map<string, number>();
   /** Triangles left out of each proxy because they lie outside their item's bounds. */
   const proxyOutside = new Map<string, number>();
   let hiddenModel: FragmentsModel | null = null;
@@ -239,6 +247,7 @@ export function createSunRig(host: SunHost): SunRig {
     proxy.geometry.dispose();
     proxies.delete(id);
     proxyGlazing.delete(id);
+    proxyStructure.delete(id);
     proxyOutside.delete(id);
   }
 
@@ -294,15 +303,25 @@ export function createSunRig(host: SunHost): SunRig {
     return { geometry, pruned };
   }
 
-  /** The hidden items whose material is glazing: like visible glazing, they let sunlight through. */
-  async function glazingItems(model: FragmentsModel, localIds: number[]): Promise<Set<number>> {
+  /**
+   * The hidden items the proxies leave out, by style kind. Glazing lets sunlight through, like
+   * visible glazing. Structural members come back as a displaced instance copy (the same fault as the
+   * stray copies `geometryOf` clips), so casting one puts a detached bar on the ground; they sit
+   * inside the roof and walls that already give the hidden storey its silhouette.
+   */
+  async function skippedItems(
+    model: FragmentsModel,
+    localIds: number[],
+  ): Promise<{ glazing: Set<number>; structure: Set<number> }> {
     const glazing = new Set<number>();
+    const structure = new Set<number>();
     const groups = await model.getItemsMaterialDefinition(localIds);
     for (const { definition, localIds: ids } of groups) {
-      if (styleOfColour(definition.color) !== "glazing") continue;
-      for (const id of ids) glazing.add(id);
+      const kind = styleOfColour(definition.color);
+      if (kind === "glazing") for (const id of ids) glazing.add(id);
+      else if (kind === "structure") for (const id of ids) structure.add(id);
     }
-    return glazing;
+    return { glazing, structure };
   }
 
   /**
@@ -327,12 +346,12 @@ export function createSunRig(host: SunHost): SunRig {
     if (missing.length === 0) return;
     const localIds = missing.flatMap((u) => [...u.items]);
     let data: MeshData[][];
-    let glazing: Set<number>;
+    let skipped: { glazing: Set<number>; structure: Set<number> };
     let boxes: THREE.Box3[];
     try {
-      [data, glazing, boxes] = await Promise.all([
+      [data, skipped, boxes] = await Promise.all([
         model.getItemsGeometry(localIds),
-        glazingItems(model, localIds),
+        skippedItems(model, localIds),
         model.getBoxes(localIds),
       ]);
     } catch {
@@ -349,10 +368,15 @@ export function createSunRig(host: SunHost): SunRig {
     for (const unit of missing) {
       const parts: THREE.BufferGeometry[] = [];
       let skippedGlazing = 0;
+      let skippedStructure = 0;
       let skippedOutside = 0;
       for (const item of unit.items) {
-        if (glazing.has(item)) {
+        if (skipped.glazing.has(item)) {
           skippedGlazing++;
+          continue;
+        }
+        if (skipped.structure.has(item)) {
+          skippedStructure++;
           continue;
         }
         const itemBox = boxOf.get(item);
@@ -390,6 +414,7 @@ export function createSunRig(host: SunHost): SunRig {
       host.scene.add(mesh);
       proxies.set(unit.id, { mesh, geometry: merged });
       proxyGlazing.set(unit.id, skippedGlazing);
+      proxyStructure.set(unit.id, skippedStructure);
       proxyOutside.set(unit.id, skippedOutside);
     }
     if (proxies.size) invalidate();
@@ -674,12 +699,14 @@ export function createSunRig(host: SunHost): SunRig {
     let hiddenCasters = 0;
     let hiddenTriangles = 0;
     let hiddenGlazing = 0;
+    let hiddenStructure = 0;
     let hiddenOutside = 0;
     for (const { geometry } of proxies.values()) {
       hiddenCasters++;
       hiddenTriangles += (geometry.index?.count ?? 0) / 3;
     }
     for (const count of proxyGlazing.values()) hiddenGlazing += count;
+    for (const count of proxyStructure.values()) hiddenStructure += count;
     for (const count of proxyOutside.values()) hiddenOutside += count;
     const camera = light.shadow.camera;
     return {
@@ -694,6 +721,7 @@ export function createSunRig(host: SunHost): SunRig {
       hiddenCasters,
       hiddenTriangles,
       hiddenGlazing,
+      hiddenStructure,
       hiddenOutside,
     };
   }
