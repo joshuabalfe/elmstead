@@ -9,6 +9,7 @@ import cottage from "../models/examples/example-cottage/index.js";
 import elmstead from "../models/elmstead/index.js";
 import twoStorey from "./fixtures/two-storey/index.js";
 import winderStair from "./fixtures/winder-stair/index.js";
+import closingWinder from "./fixtures/closing-winder/index.js";
 import { m, mm, pt, railing, recess, wall as makeWall } from "../src/backend/model/index.js";
 import { checkModel } from "../src/backend/checks/model.js";
 import { ifcGuid } from "../src/backend/ifc/guid.js";
@@ -594,6 +595,42 @@ describe("a winding stair in IFC", () => {
     const issues = await roundTripChecks(wrong, ifc);
     expect(issues.map((i) => i.id)).toContain("stair-winder-turn");
     expect(issues.find((i) => i.id === "stair-winder-turn")!.message).toMatch(/stair winder volume/);
+  });
+
+  const closing = BuildingModelSchema.parse(JSON.parse(JSON.stringify(closingWinder)));
+
+  /** The Z of a stair flight's placement, read from the written file. */
+  const placementZ = (ifc: string, tag: string): number => {
+    const flight = new RegExp(`^#\\d+=IFCSTAIRFLIGHT\\([^\\n]*,#(\\d+),#\\d+,'${tag}',`, "m");
+    const local = new RegExp(`^#${flight.exec(ifc)![1]}=IFCLOCALPLACEMENT\\([^\\n]*,#(\\d+)\\)`, "m");
+    const axis = new RegExp(`^#${local.exec(ifc)![1]}=IFCAXIS2PLACEMENT3D\\(#(\\d+)`, "m");
+    const point = new RegExp(`^#${axis.exec(ifc)![1]}=IFCCARTESIANPOINT\\(\\(([^)]*)\\)\\)`, "m");
+    return Number(point.exec(ifc)![1]!.split(",")[2]);
+  };
+
+  it("types a stair with winders at both ends as a two quarter winding stair", async () => {
+    const [container] = await lines(await write(closing), WebIFC.IFCSTAIR);
+    expect(enumValue(container!.PredefinedType)).toBe("TWO_QUARTER_WINDING_STAIR");
+  });
+
+  it("types a flight followed by a closing winder as a quarter winding stair", async () => {
+    const only = structuredClone(closing);
+    const [bottom, flight, top] = only.storeys[0]!.stairs![0]!.segments;
+    if (bottom?.kind === "winder" && flight?.kind === "flight" && top?.kind === "winder")
+      only.storeys[0]!.stairs![0]!.segments = [flight, top];
+    const [container] = await lines(await write(only), WebIFC.IFCSTAIR);
+    expect(enumValue(container!.PredefinedType)).toBe("QUARTER_WINDING_STAIR");
+  });
+
+  it("places a closing winder's treads one riser below its base", async () => {
+    const ifc = new TextDecoder().decode(await write(closing));
+    expect(solidDepths(ifc, "stair-winder-top")).toEqual([200, 400, 600]);
+    expect(placementZ(ifc, "stair-winder-top")).toBe(1200);
+    expect(placementZ(ifc, "stair-winder-bottom")).toBe(0);
+  });
+
+  it("matches both winders' volumes in the round-trip", async () => {
+    expect(await roundTripChecks(closing, await write(closing))).toEqual([]);
   });
 });
 

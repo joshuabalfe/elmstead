@@ -105,6 +105,8 @@ export function externalWall(id: string, run: WallRun, height: Mm): Wall {
 export const groundFloor = { elevation: mm(0), ceilingHeight: m(2.9) };
 /** The ground floor slab's thickness. Its top is at the ground elevation, so it hangs down into the basement. */
 export const groundSlabT = mm(150);
+/** The half-landing slabs' thickness, where a landing is a storey of its own. */
+export const halfLandingSlabT = mm(150);
 /**
  * Provisional basement, not measured yet: 2.4 m clear to the underside of the ground slab. The
  * floor sits one slab thickness plus that clear height below ground, and its walls stop at the slab
@@ -219,4 +221,14 @@ export const mainHalfLanding = {
 };
 export const atticHalfLanding = {
   elevation: halfLandingLevel(firstFloor.elevation, atticFloor.elevation, atticStairRisers),
+};
+/**
+ * The rear hall sits at the building's ground level, four steps below the lobby (owner). Its floor
+ * is at the street's level; its clear ceiling is the underside of the main half landing's slab,
+ * which is one half-landing slab thickness below that landing's top. The new storey is ordered
+ * before the street level, so the basement stair sees it as the next storey up.
+ */
+export const rearHallFloor = {
+  elevation: streetFloor.elevation,
+  ceilingHeight: sub(sub(mainHalfLanding.elevation, halfLandingSlabT), streetFloor.elevation),
 };

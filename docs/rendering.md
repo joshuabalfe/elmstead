@@ -47,7 +47,8 @@ north angle draws with plan +y up. The plan is drawn in this order:
 8. railings: a line from start to end with a tick at each derived post, in the railing colour
 9. stairs, drawn in full rather than cut: each flight's footprint, a tread line per tread and a
    walking-direction arrow, each landing's outline, and each winder's outline with a line on every
-   interior fan line and a walking arrow that curves round the pivot to where the next flight starts.
+   interior fan line and a walking arrow that curves round the pivot to where the next flight starts,
+   or to the middle of the winder's exit edge when it ends the stair.
    The cut height only decides which openings are cut, so a half landing above it is drawn like any
    other geometry
 10. room labels (name and area in m²) and room dimensions: the longest clear wall-to-wall span

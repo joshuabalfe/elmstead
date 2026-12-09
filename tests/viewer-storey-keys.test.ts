@@ -11,6 +11,7 @@ useViewer();
 describe("storey keyboard shortcut", () => {
   const ALL = [
     "storey-basement",
+    "storey-rear-hall",
     "storey-street",
     "storey-ground",
     "storey-main-half-landing",

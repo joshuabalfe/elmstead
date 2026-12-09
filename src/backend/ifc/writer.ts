@@ -148,18 +148,33 @@ function stairType(flights: readonly StairFlight[]) {
 const QUARTER_TURN_TOLERANCE = 1;
 
 /**
- * The IfcStairTypeEnum of a stair that starts with a winder: a quarter winding stair when it is that
- * winder and one flight and the winder turns through a right angle. Anything longer may go on to turn
- * again, which the name would not say, so it is NOTDEFINED, as is any other angle.
+ * The IfcStairTypeEnum of a stair with a winder. One winder at either end and one flight, with the
+ * winder turning through a right angle, is a quarter winding stair. A winder, a flight and a second
+ * winder, with both turning through right angles, is a two quarter winding stair. Anything else with
+ * a winder may go on to turn again, which the name would not say, so it is NOTDEFINED, as is any
+ * other angle.
  */
-function winderStairType(segments: readonly StairSegment[]) {
-  const winder = segments[0];
-  if (winder?.kind !== "winder" || segments.length !== 2 || segments[1]!.kind !== "flight")
-    return IFC4.IfcStairTypeEnum.NOTDEFINED;
+const isQuarterTurn = (winder: StairWinder): boolean => {
   const frame = winderFrame(winder);
-  return typeof frame !== "string" && Math.abs(frame.turn - 90) <= QUARTER_TURN_TOLERANCE
-    ? IFC4.IfcStairTypeEnum.QUARTER_WINDING_STAIR
-    : IFC4.IfcStairTypeEnum.NOTDEFINED;
+  return typeof frame !== "string" && Math.abs(frame.turn - 90) <= QUARTER_TURN_TOLERANCE;
+};
+
+function winderStairType(segments: readonly StairSegment[]) {
+  const [a, b, c] = segments;
+  if (segments.length === 2 && a?.kind === "winder" && b?.kind === "flight" && isQuarterTurn(a))
+    return IFC4.IfcStairTypeEnum.QUARTER_WINDING_STAIR;
+  if (segments.length === 2 && a?.kind === "flight" && b?.kind === "winder" && isQuarterTurn(b))
+    return IFC4.IfcStairTypeEnum.QUARTER_WINDING_STAIR;
+  if (
+    segments.length === 3 &&
+    a?.kind === "winder" &&
+    b?.kind === "flight" &&
+    c?.kind === "winder" &&
+    isQuarterTurn(a) &&
+    isQuarterTurn(c)
+  )
+    return IFC4.IfcStairTypeEnum.TWO_QUARTER_WINDING_STAIR;
+  return IFC4.IfcStairTypeEnum.NOTDEFINED;
 }
 
 export async function writeIfc(model: BuildingModel, opts: WriteOptions): Promise<Uint8Array> {
@@ -1009,7 +1024,7 @@ class Writer {
         placement,
         null,
         ident(s.id),
-        s.segments[0]?.kind === "winder" ? winderStairType(s.segments) : stairType(flights),
+        s.segments.some((seg) => seg.kind === "winder") ? winderStairType(s.segments) : stairType(flights),
       ),
     );
     const levels = stairLevels(s, rise);
@@ -1306,10 +1321,11 @@ class Writer {
   }
 
   /**
-   * A winder: an IfcStairFlight of type WINDER with one solid per tread. Tread k's plan polygon is
-   * extruded from the winder's base up to k risers, so each tread is a solid block and the treads
-   * together fill the winder's outline. The attributes count its treads, which are its risers; a fan
-   * of wedges has no single tread length, so that one is left out.
+   * A winder: an IfcStairFlight of type WINDER with one solid per tread. An opening winder's tread
+   * k is a solid block from its base to k risers above it. A closing winder's treads start one riser
+   * below its base, so its first tread is the level the flight before it arrives at; its tread k's
+   * block still rises k risers. The attributes count its treads, which are its risers; a fan of
+   * wedges has no single tread length, so that one is left out.
    */
   private stairWinder(
     w: StairWinder,
@@ -1317,7 +1333,7 @@ class Writer {
     riser: number,
     parent: InstanceType<typeof IFC4.IfcLocalPlacement>,
   ) {
-    const placement = this.placement(parent, 0, 0, round9(level.base));
+    const placement = this.placement(parent, 0, 0, round9(level.base - (level.closing ? riser : 0)));
     const parts = winderFan(w).treads.map((tread, k) => ({
       profile: new IFC4.IfcArbitraryClosedProfileDef(
         IFC4.IfcProfileTypeEnum.AREA,

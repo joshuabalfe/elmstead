@@ -218,7 +218,8 @@ function stairVolumes(model: BuildingModel, s: Storey): ExpectedVolume[] {
     const levels = stairLevels(stair, to.elevation - s.elevation);
     for (const l of levels.segments) {
       if (l.kind === "winder") {
-        // One solid per tread, from the winder's base up to that tread's level.
+        // One solid per tread, k risers high, whether the winder opens the stair (from its base) or
+        // closes it (from one riser below its base), so the walking index gives the volume.
         const treads = winderFan(l.segment).treads;
         out.push({
           id: l.segment.id,

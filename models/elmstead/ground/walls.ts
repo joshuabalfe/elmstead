@@ -14,7 +14,6 @@ import {
   externalRuns,
   externalWall,
   groundFloor,
-  mainHalfLanding,
   partT,
   studT,
 } from "../shared.js";
@@ -35,18 +34,11 @@ export const spineRearX = mm(8945); // keeps its traced overlap into the rear wa
 export const spineEndX = mm(8010); // where the flights turn; the half landing's front edge
 
 // ── External walls (counter-clockwise, body on the left = inside) ────────────
-// The party wall stops at the core's rear edge: the extension is split level, so its walls stop at
-// the main half landing, which carries them on up (../extension.ts). They stop there on this floor
-// until the basement half landing and the rear hall are planned.
-const extH = sub(mainHalfLanding.elevation, groundFloor.elevation);
+// The extension's walls are on the rear-hall storey (../rear-hall/walls.ts), which is split level
+// with this floor and carries them up to the main half landing.
 export const party = wall("wall-party", pt(coreW, coreD), externalRuns.party.end, {
   thickness: externalRuns.party.thickness,
   height: wallH,
-  justification: externalRuns.party.justification,
-});
-export const partyExt = wall("wall-party-extension", externalRuns.party.start, pt(coreW, coreD), {
-  thickness: externalRuns.party.thickness,
-  height: extH,
   justification: externalRuns.party.justification,
 });
 export const end = externalWall("wall-end", externalRuns.end, wallH);
@@ -71,9 +63,6 @@ export const rear = wall("wall-rear", externalRuns.rear.start, pt(coreW, face(ba
   justification: "left",
 });
 export const rearIn = face(rear, "west");
-
-export const extRear = externalWall("wall-extension-rear", externalRuns.extRear, extH);
-export const extRight = externalWall("wall-extension-right", externalRuns.extRight, extH);
 
 // Chimney breast in the living room and the thickened wall along the bedroom, both against the end wall.
 export const breastLiving = wall("wall-breast-living", pt(livingBreast.front, endIn), pt(livingBreast.rear, endIn), {
@@ -153,12 +142,9 @@ export const lobbyScreenLobbyVisibleLength = mm(Math.round(lobbyVisibleEnd - lob
 
 export const walls = [
   party,
-  partyExt,
   end,
   front,
   rear,
-  extRear,
-  extRight,
   breastLiving,
   breastBedroom,
   hallLiving,

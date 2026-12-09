@@ -10,11 +10,11 @@
  *   | Guest (right)|Sh|          |
  *   +--------------+--+----------+   end wall
  *
- * The internal stair flight in the extension and the well it climbs through are a later pass, so
- * the basement slab is solid here. It projects 900 mm beyond the front wall, out to the pavement
- * edge. An external stair at the front-right corner climbs from that path to the street: six steps,
- * a 900 mm square top landing, and a final rise onto the pavement. The front-wall piers and the
- * shower-room end-wall thickening await the eye check.
+ * The internal stair flight in the extension climbs to the rear hall; the well it climbs through is
+ * left open in the rear-hall floor above. The basement slab is solid here. It projects 900 mm
+ * beyond the front wall, out to the pavement edge. An external stair at the front-right corner
+ * climbs from that path to the street: six steps, a 900 mm square top landing, and a final rise onto
+ * the pavement. The front-wall piers and the shower-room end-wall thickening await the eye check.
  *
  * The rear patio (./patio.ts) is the first piece of the rear outside space.
  */
@@ -35,6 +35,7 @@ import { street } from "../street.js";
 import { openings } from "./openings.js";
 import { patio } from "./patio.js";
 import { rooms } from "./rooms.js";
+import { internalStair } from "./stair.js";
 import { walls } from "./walls.js";
 
 // Six steps climb towards the end wall along the external path to a 900 mm square top landing at
@@ -85,5 +86,5 @@ export const basement: Storey = {
     patio,
   ],
   rooms,
-  stairs: [externalStair],
+  stairs: [externalStair, internalStair],
 };

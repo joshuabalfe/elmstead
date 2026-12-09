@@ -12,6 +12,7 @@ import furnished from "../models/examples/example-cottage/revisions/furnished/in
 import elmstead from "../models/elmstead/index.js";
 import twoStorey from "./fixtures/two-storey/index.js";
 import winderStair from "./fixtures/winder-stair/index.js";
+import closingWinder from "./fixtures/closing-winder/index.js";
 import { validateIfc } from "../src/backend/ifc/validate.js";
 import { writeIfc } from "../src/backend/ifc/writer.js";
 import { BuildingModelSchema } from "../src/shared/schema/schema.js";
@@ -97,6 +98,19 @@ describe("IfcOpenShell validator", () => {
     writeFileSync(
       path,
       await writeIfc(BuildingModelSchema.parse(JSON.parse(JSON.stringify(winderStair))), { fileName: "winder.ifc" }),
+    );
+    const v = await validateIfc(path);
+    expect(v.issues).toEqual([]);
+    expect([v.errors, v.warnings]).toEqual([0, 0]);
+  }, 60_000);
+
+  it("passes a stair that opens and closes with winders with no errors or warnings", async () => {
+    const path = join(dir, "closing-winder.ifc");
+    writeFileSync(
+      path,
+      await writeIfc(BuildingModelSchema.parse(JSON.parse(JSON.stringify(closingWinder))), {
+        fileName: "closing-winder.ifc",
+      }),
     );
     const v = await validateIfc(path);
     expect(v.issues).toEqual([]);

@@ -284,6 +284,13 @@ describe("stair checks", () => {
     );
   });
 
+  it("accepts either of two storeys at the next elevation", () => {
+    const m = model();
+    m.storeys.push({ ...m.storeys[1]!, id: "storey-tie", name: "Tie level" });
+    stairOf(m).toStoreyId = "storey-tie";
+    expect(checkStairs(m)).toEqual([]);
+  });
+
   it("rejects a stair that starts with a landing", () => {
     const m = mutateStair((s) => s.segments.unshift({ ...s.segments[1] }));
     expect(ids(checkStairs(m)).join()).toMatch(/the first segment is a landing/);

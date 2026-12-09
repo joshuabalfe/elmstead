@@ -6,8 +6,8 @@
  * line at the core's rear wall (coreW) down to the extension's eaves, so the roof runs in one plane
  * from the main ridge to a clean line.
  *
- * The ground floor keeps the walls below the main half landing (../ground/walls.ts) until the
- * basement half landing and the rear hall are planned.
+ * The rear hall below the main half landing carries the walls down to the building's ground level
+ * (../rear-hall/walls.ts), and the basement below that (../basement/walls.ts).
  */
 import { add, mm, pt, roof, roofPlane, sub, wall, type Mm, type Wall } from "../../src/backend/model/index.js";
 import {

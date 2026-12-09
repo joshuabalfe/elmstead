@@ -32,14 +32,18 @@ export interface LandingLevel {
 }
 
 /**
- * A winder's derived levels. Tread k, from 1, is at `base + k × riser`, so `top` is its last tread's
- * level, which is also where the flight after it starts from.
+ * A winder's derived levels. `closing` is false when the winder opens the stair and true when it
+ * closes it. An opening winder's tread k, from 1, is at `base + k × riser`, so `top` is its last
+ * tread's level, which is also where the flight after it starts from. A closing winder's tread k is
+ * at `base + (k − 1) × riser`: its first tread is where the flight before it arrives, its last tread
+ * is one riser below `top`, and the final riser at its exit edge steps onto the storey above.
  */
 export interface WinderLevel {
   kind: "winder";
   segment: StairWinder;
   base: number;
   top: number;
+  closing: boolean;
 }
 
 export type SegmentLevel = FlightLevel | LandingLevel | WinderLevel;
@@ -56,9 +60,11 @@ export interface StairLevels {
 /**
  * Walk a stair's segments from its containing storey's floor, in mm relative to it, to the
  * elevation of the storey it climbs to. A stair ending in a top landing has one further riser from
- * that landing onto the storey. A winder's risers count with the flights': it owns its entry and
- * interior riser lines, and the flight after it owns the riser at the winder's exit edge. Callers run
- * the model checks first: a stair with no flights has no risers to divide the rise by.
+ * that landing onto the storey. A winder's risers count with the flights': an opening winder owns
+ * its entry and interior riser lines and the flight after it owns the riser at its exit edge; a
+ * closing winder is reached by the flight before it over its entry edge and owns its exit edge's
+ * riser onto the storey. Callers run the model checks first: a stair with no flights has no risers
+ * to divide the rise by.
  */
 export function stairLevels(stair: Stair, rise: number): StairLevels {
   const topLanding = stair.segments.at(-1)?.kind === "landing";
@@ -67,13 +73,14 @@ export function stairLevels(stair: Stair, rise: number): StairLevels {
   const riser = rise / totalRisers;
   const segments: SegmentLevel[] = [];
   let level = 0;
-  for (const segment of stair.segments) {
+  for (const [i, segment] of stair.segments.entries()) {
     if (segment.kind === "landing") {
       segments.push({ kind: "landing", segment, level });
       continue;
     }
     if (segment.kind === "winder") {
-      segments.push({ kind: "winder", segment, base: level, top: level + segment.risers * riser });
+      const closing = i === stair.segments.length - 1;
+      segments.push({ kind: "winder", segment, base: level, top: level + segment.risers * riser, closing });
       level += segment.risers * riser;
       continue;
     }

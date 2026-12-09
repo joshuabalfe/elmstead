@@ -7,14 +7,36 @@
  * room (both read as chimney breasts on the drawing). The stair flight in the extension belongs to
  * a later pass; the well is left open here.
  */
-import { add, face, mm, pt, wall } from "../../../src/backend/model/index.js";
-import { basementFloor, breastProjection, externalRuns, externalWall, partT } from "../shared.js";
+import { add, face, mm, pt, sub, wall } from "../../../src/backend/model/index.js";
+import {
+  basementFloor,
+  breastProjection,
+  coreD,
+  coreW,
+  externalRuns,
+  externalWall,
+  partT,
+  rearHallFloor,
+} from "../shared.js";
 import { partitionX } from "../ground/walls.js";
 
 export const wallH = basementFloor.ceilingHeight;
+/** The extension's walls stop at the rear-hall floor above them. */
+const extensionH = sub(rearHallFloor.elevation, basementFloor.elevation);
 
 // ── External walls, on the shared runs ───────────────────────────────────────
-export const party = externalWall("wall-party-basement", externalRuns.party, wallH);
+// The party wall is split where the rear hall's floor meets it: the core part carries the ground
+// floor's slab, while the extension part stops at the rear-hall floor, which the storey above carries.
+export const party = wall("wall-party-basement", pt(coreW, coreD), externalRuns.party.end, {
+  thickness: externalRuns.party.thickness,
+  height: wallH,
+  justification: externalRuns.party.justification,
+});
+export const partyExt = wall("wall-party-extension-basement", externalRuns.party.start, pt(coreW, coreD), {
+  thickness: externalRuns.party.thickness,
+  height: extensionH,
+  justification: externalRuns.party.justification,
+});
 export const end = externalWall("wall-end-basement", externalRuns.end, wallH);
 export const endIn = face(end, "north");
 export const partyIn = face(party, "south");
@@ -22,8 +44,8 @@ export const front = externalWall("wall-front-basement", externalRuns.front, wal
 export const frontIn = face(front, "east");
 export const rear = externalWall("wall-rear-basement", externalRuns.rear, wallH);
 export const rearIn = face(rear, "west");
-export const extRear = externalWall("wall-extension-rear-basement", externalRuns.extRear, wallH);
-export const extRight = externalWall("wall-extension-right-basement", externalRuns.extRight, wallH);
+export const extRear = externalWall("wall-extension-rear-basement", externalRuns.extRear, extensionH);
+export const extRight = externalWall("wall-extension-right-basement", externalRuns.extRight, extensionH);
 
 // ── Traced plan positions ────────────────────────────────────────────────────
 export const hallRightY = mm(7000); //     hallway right wall, left guest bedroom's left wall
@@ -95,6 +117,7 @@ export const showerLeft = wall(
 
 export const walls = [
   party,
+  partyExt,
   end,
   front,
   rear,

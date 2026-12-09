@@ -108,17 +108,43 @@ describe("Elmstead's floor structure", () => {
 
   it("stands the extension's walls on the half landings, one above the other", () => {
     const storey = (id: string) => elmstead.storeys.find((s) => s.id === id)!;
-    const ground = storey("storey-ground");
+    const basement = storey("storey-basement");
+    const rear = storey("storey-rear-hall");
     const main = storey("storey-main-half-landing");
     const attic = storey("storey-attic-half-landing");
     const top = (s: Storey, id: string) => s.elevation + wallHeight(s.walls.find((w) => w.id === id)!);
     for (const side of ["rear", "right"]) {
-      expect(top(ground, `wall-extension-${side}`), side).toBe(main.elevation);
+      expect(top(basement, `wall-extension-${side}-basement`), side).toBe(rear.elevation);
+      expect(top(rear, `wall-extension-${side}`), side).toBe(main.elevation);
       expect(top(main, `wall-extension-${side}-main-half-landing`), side).toBe(attic.elevation);
     }
-    expect(top(ground, "wall-party-extension")).toBe(main.elevation);
+    expect(top(basement, "wall-party-extension-basement")).toBe(rear.elevation);
+    expect(top(rear, "wall-party-extension")).toBe(main.elevation);
     expect(top(main, "wall-party-extension-main-half-landing")).toBe(attic.elevation);
+    expect(storey("storey-ground").walls.some((w) => w.id.includes("extension"))).toBe(false);
     expect(storey("storey-first-floor").walls.some((w) => w.id.includes("extension"))).toBe(false);
+  });
+
+  it("puts the rear hall at the building's ground level, four steps below the lobby", () => {
+    const rear = elmstead.storeys.find((s) => s.id === "storey-rear-hall")!;
+    const basement = elmstead.storeys.find((s) => s.id === "storey-basement")!;
+    const ground = elmstead.storeys.find((s) => s.id === "storey-ground")!;
+    expect(rear.elevation).toBe(mm(-600));
+    const steps = rear.stairs!.find((s) => s.id === "stair-rear-hall")!;
+    expect(steps.toStoreyId).toBe("storey-ground");
+    expect(steps.segments.map((s) => s.kind)).toEqual(["flight"]);
+    expect(steps.segments.map((s) => (s.kind === "landing" ? 0 : s.risers))).toEqual([4]);
+    const basementStair = basement.stairs!.find((s) => s.id === "stair-basement-rear-hall")!;
+    expect(basementStair.toStoreyId).toBe("storey-rear-hall");
+    expect(basementStair.segments.map((s) => s.kind)).toEqual(["winder", "flight", "winder"]);
+    expect(basementStair.segments.map((s) => (s.kind === "landing" ? 0 : s.risers))).toEqual([2, 6, 2]);
+    const points = basementStair.segments.flatMap((s) =>
+      s.kind === "winder" ? s.outline : s.kind === "flight" ? [s.start, s.end] : [],
+    );
+    const xs = points.map((p) => p.x);
+    expect(Math.max(...xs) - Math.min(...xs)).toBe(mm(2650)); // the owner's plan run
+    expect(rear.openings.some((o) => o.id === "window-rear-hall")).toBe(true);
+    expect(ground.openings.some((o) => o.id === "window-rear-hall")).toBe(false);
   });
 
   it("pins the attic's gable geometry: eaves-to-ridge gables, front parapet, core slab with the stair well open", () => {
@@ -329,8 +355,11 @@ describe("Elmstead's floor structure", () => {
   });
 
   // Only built floors carry the next floor on their walls; the street level is external, and the
-  // half landings are platforms in the stair wells rather than floors.
-  const built = storeys.filter((s) => s.walls.length > 0 && !s.id.endsWith("-half-landing"));
+  // half landings (including the rear hall at the building's ground level) are platforms in the
+  // stair wells rather than floors.
+  const built = storeys.filter(
+    (s) => s.walls.length > 0 && !s.id.endsWith("-half-landing") && s.id !== "storey-rear-hall",
+  );
   for (let i = 1; i < built.length; i++) {
     const lower = built[i - 1]!;
     const upper = built[i]!;
