@@ -141,6 +141,8 @@ declare global {
       hiddenTriangles: number;
       /** Glazing items in the hidden units, left out of the proxies so sunlight still passes. */
       hiddenGlazing: number;
+      /** The bounce fill's intensity while the sun is on; 0 when it is off. */
+      bounce: number;
     };
   }
 }

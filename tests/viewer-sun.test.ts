@@ -158,6 +158,40 @@ describe("the sun's shadow rules", () => {
   );
 
   it(
+    "lifts a hidden storey's shaded interior with the bounce fill",
+    async () => {
+      await loadViewer(NAME, "style=ifc&view=top&labels=0&storeys=storey-ground&sun=0.5");
+      expect((await page.evaluate(() => window.__elmsteadSun!())).bounce).toBeGreaterThan(0);
+      const picture = await canvasPixels();
+      let sum = 0;
+      let n = 0;
+      // The central rooms of the ground floor: shaded by the hidden floor above.
+      const x0 = Math.round(picture.width * 0.2);
+      const x1 = Math.round(picture.width * 0.75);
+      const y0 = Math.round(picture.height * 0.3);
+      const y1 = Math.round(picture.height * 0.7);
+      for (let y = y0; y < y1; y++)
+        for (let x = x0; x < x1; x++) {
+          const i = (y * picture.width + x) * 4;
+          sum += (picture.data[i]! + picture.data[i + 1]! + picture.data[i + 2]!) / 3;
+          n++;
+        }
+      console.log("MEAN", sum / n);
+      expect(sum / n).toBeGreaterThan(65); // 53 without the fill, 78 with it
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "turns the bounce fill off with the sun",
+    async () => {
+      await loadViewer(NAME, "style=ifc&labels=0");
+      expect((await page.evaluate(() => window.__elmsteadSun!())).bounce).toBe(0);
+    },
+    TIMEOUT,
+  );
+
+  it(
     "leaves the Diff ghost out of the shadow map",
     async () => {
       await loadViewer(`${NAME}@rear-extension`, "diff=1&style=ifc&sun=0.5&labels=0");
@@ -348,7 +382,9 @@ describe("the Sun control", () => {
       for (const look of ["plan", "blueprint", "sketch", "ifc"]) {
         await page.selectOption("#style", look);
         await page.waitForFunction((s) => window.__elmsteadRenderInfo!().style === s, look, { timeout: 60_000 });
-        expect((await page.evaluate(() => window.__elmsteadSun!())).active, look).toBe(true);
+        const info = await page.evaluate(() => window.__elmsteadSun!());
+        expect(info.active, look).toBe(true);
+        expect(info.bounce, look).toBeGreaterThan(0);
       }
     },
     TIMEOUT,

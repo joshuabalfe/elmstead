@@ -956,6 +956,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
       hiddenCasters: 0,
       hiddenTriangles: 0,
       hiddenGlazing: 0,
+      bounce: 0,
     };
 
   /** How the picture is being drawn, for tests: the style, the effect's composer if any, and the camera pose. */
