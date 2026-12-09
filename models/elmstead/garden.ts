@@ -19,8 +19,8 @@
  * plan draws its own sheet at the storey's elevation.
  */
 import { add, m, mm, pt, slab, type Slab, type Storey } from "../../src/backend/model/index.js";
-import { coreD } from "./shared.js";
 import { patioOuterX } from "./basement/patio.js";
+import { coreD } from "./shared.js";
 
 /** How far the garden runs out from the patio's far edge (owner: roughly 14 m, not measured). */
 export const gardenDepth = m(14);

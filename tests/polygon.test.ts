@@ -181,4 +181,14 @@ describe("polygonsOverlap", () => {
     expect(polygonsOverlap(ell, square(2000, 1500, 1000))).toBe(true);
     expect(polygonsOverlap(square(2000, 2500, 500), ell)).toBe(false);
   });
+
+  it("finds identical outlines and one flush with the other's edges", () => {
+    expect(polygonsOverlap(square(0, 0), square(0, 0))).toBe(true);
+    // The same outline with an extra collinear vertex.
+    expect(polygonsOverlap(square(0, 0), [P(0, 0), P(500, 0), P(1000, 0), P(1000, 1000), P(0, 1000)])).toBe(true);
+    // Half the square: every vertex lies on the square's boundary, and it covers half its area.
+    const half = [P(0, 0), P(500, 0), P(500, 1000), P(0, 1000)];
+    expect(polygonsOverlap(half, square(0, 0))).toBe(true);
+    expect(polygonsOverlap(square(0, 0), half)).toBe(true);
+  });
 });

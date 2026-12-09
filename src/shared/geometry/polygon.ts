@@ -79,12 +79,21 @@ export function segmentsCross(a: Vec, b: Vec, c: Vec, d: Vec): boolean {
 /**
  * Whether two simple polygons share area, more than `tolerance` mm. Polygons that only touch along
  * an edge or at a corner, or overlap by no more than the tolerance, do not overlap. Shared area
- * shows either as a vertex of one strictly inside the other or as two edges that properly cross.
+ * shows as an interior point of one inside the other, or as two edges that properly cross; a
+ * polygon whose vertices all lie on the other's boundary is caught by its centroid.
  */
 export function polygonsOverlap(a: readonly Vec[], b: readonly Vec[], tolerance = 1e-6): boolean {
   const strictlyInside = (p: Vec, poly: readonly Vec[]) =>
     distanceToOutline(p, poly) > tolerance && pointInPolygon(p, poly);
   if (a.some((p) => strictlyInside(p, b)) || b.some((p) => strictlyInside(p, a))) return true;
+  // Polygons whose vertices all lie on the other's boundary, such as identical outlines or one
+  // flush with the other's edges, have no vertex strictly inside. A centroid that lies inside its
+  // own polygon is an interior point of it, so finding it inside the other proves shared area.
+  const centroidInside = (poly: readonly Vec[], other: readonly Vec[]) => {
+    const c = centroid(poly);
+    return pointInPolygon(c, poly, tolerance) && pointInPolygon(c, other, tolerance);
+  };
+  if (centroidInside(a, b) || centroidInside(b, a)) return true;
   for (let i = 0; i < a.length; i++)
     for (let j = 0; j < b.length; j++)
       if (segmentsCross(a[i]!, a[(i + 1) % a.length]!, b[j]!, b[(j + 1) % b.length]!)) return true;

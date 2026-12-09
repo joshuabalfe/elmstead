@@ -10,8 +10,8 @@
  *   stair.ts     the four steps up to the ground floor
  *   layout.ts    the plan positions the stairs, room and ground slab share
  *
- * It is ordered before the street storey, which shares its elevation, so the basement stair sees the
- * rear hall as the next storey up.
+ * It shares its elevation with the street storey; a stair from the basement may name either as its
+ * target.
  */
 import { slab, type Storey } from "../../../src/backend/model/index.js";
 import { groundSlabT, rearHallFloor } from "../shared.js";

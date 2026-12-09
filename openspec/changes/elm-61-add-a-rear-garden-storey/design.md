@@ -66,11 +66,12 @@ The spatial rule keeps the check's real intent: a stair must name every storey i
 
 **Overlap is a general simple-polygon test.** Floor outlines may be concave (the basement slab is
 L-shaped), so `convexOverlap` is not enough. The new `polygonsOverlap` returns true when an edge of
-one polygon properly crosses an edge of the other or a vertex of one lies strictly inside the other
-beyond the tolerance. Polygons that merely touch along an edge or corner do not overlap, matching
-`convexOverlap` and `rectsOverlap`. The stair footprint helper moves to
-`src/shared/geometry/stair.ts` (`stairFootprints`) and `stairPoints` calls it, so the check and the
-plan renderer cannot drift.
+one polygon properly crosses an edge of the other, when a vertex of one lies strictly inside the
+other beyond the tolerance, or when a centroid that lies inside its own polygon also lies inside the
+other (which catches identical outlines and one flush with the other's edges). Polygons that merely
+touch along an edge or corner do not overlap, matching `convexOverlap` and `rectsOverlap`. The stair
+footprint helper moves to `src/shared/geometry/stair.ts` (`stairFootprints`) and `stairPoints` calls
+it, so the check and the plan renderer cannot drift.
 
 ## Risks / Trade-offs
 

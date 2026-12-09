@@ -6,8 +6,8 @@
 
 Each stair's `toStoreyId` SHALL name a storey above its own. A stair SHALL NOT pass over a storey
 whose slab or room floor lies beneath its plan footprint: that storey is a landing the stair could
-reach, so the stair must name it. Storeys sharing the containing storey's elevation or the target's
-elevation are not passed over, and any storey at the next elevation above may be the target. A
+reach, so the stair must name it. A storey sharing the containing storey's elevation is not passed
+over; several storeys may share the target's elevation, and the stair may name any of them. A
 missing, self-referencing or lower target SHALL be an ERROR against the stair.
 
 #### Scenario: Unknown target storey
