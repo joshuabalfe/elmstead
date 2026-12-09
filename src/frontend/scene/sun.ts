@@ -60,6 +60,15 @@ export interface HiddenUnit {
   items: readonly number[];
 }
 
+/**
+ * Whether a shell kind casts a shadow. Glazing lets light through; the ground and terrain have
+ * nothing to cast onto; a railing is too thin to read as a shadow — at a low sun its bars land as
+ * stray slashes on the ground, far from the building they belong to.
+ */
+function castsShadow(kind: string): boolean {
+  return kind !== "glazing" && kind !== "ground" && kind !== "terrain" && kind !== "railing";
+}
+
 /** What the sun rig reads of the viewer, spelled out so it can be tested with a fake. */
 export interface SunHost {
   readonly scene: THREE.Scene;
@@ -90,12 +99,18 @@ export interface SunInfo {
   glazing: number;
   /** Glazing tiles wrongly flagged as casters; 0 is right. */
   glazingCasters: number;
+  /** Shell tiles of railings, which do not cast: their thin bars read as stray slashes. */
+  railings: number;
+  /** Railing tiles wrongly flagged as casters; 0 is right. */
+  railingCasters: number;
   /** Shadow-only proxies for the hidden units, which stay in the shadow map while unseen. */
   hiddenCasters: number;
   /** The triangles those proxies add to the shadow pass. */
   hiddenTriangles: number;
   /** Glazing items in the hidden units, left out of the proxies so sunlight still passes. */
   hiddenGlazing: number;
+  /** Railing items in the hidden units, left out of the proxies like the visible railings. */
+  hiddenRailings: number;
 }
 
 export interface SunRig {
@@ -220,6 +235,8 @@ export function createSunRig(host: SunHost): SunRig {
   const proxies = new Map<string, { mesh: THREE.Mesh; geometry: THREE.BufferGeometry }>();
   /** Glazing items left out of each proxy, so the tests can see the filter matched. */
   const proxyGlazing = new Map<string, number>();
+  /** Railing items left out of each proxy, for the same reason. */
+  const proxyRailings = new Map<string, number>();
   let hiddenModel: FragmentsModel | null = null;
   let hiddenUnits: readonly HiddenUnit[] = [];
   /** The newest proxy build; a build whose number is stale is dropped rather than added. */
@@ -235,6 +252,7 @@ export function createSunRig(host: SunHost): SunRig {
     proxy.geometry.dispose();
     proxies.delete(id);
     proxyGlazing.delete(id);
+    proxyRailings.delete(id);
   }
 
   function disposeProxies(): void {
@@ -252,15 +270,21 @@ export function createSunRig(host: SunHost): SunRig {
     return geometry;
   }
 
-  /** The hidden items whose material is glazing: like visible glazing, they let sunlight through. */
-  async function glazingItems(model: FragmentsModel, localIds: number[]): Promise<Set<number>> {
+  /** The hidden items whose material is glazing or railing: like their visible tiles, they do not cast. */
+  async function nonCastingItems(
+    model: FragmentsModel,
+    localIds: number[],
+  ): Promise<{ glazing: Set<number>; railing: Set<number> }> {
     const glazing = new Set<number>();
+    const railing = new Set<number>();
     const groups = await model.getItemsMaterialDefinition(localIds);
     for (const { definition, localIds: ids } of groups) {
-      if (styleOfColour(definition.color) !== "glazing") continue;
-      for (const id of ids) glazing.add(id);
+      const kind = styleOfColour(definition.color);
+      const into = kind === "glazing" ? glazing : kind === "railing" ? railing : null;
+      if (!into) continue;
+      for (const id of ids) into.add(id);
     }
-    return glazing;
+    return { glazing, railing };
   }
 
   /**
@@ -285,9 +309,9 @@ export function createSunRig(host: SunHost): SunRig {
     if (missing.length === 0) return;
     const localIds = missing.flatMap((u) => [...u.items]);
     let data: MeshData[][];
-    let glazing: Set<number>;
+    let nonCasting: { glazing: Set<number>; railing: Set<number> };
     try {
-      [data, glazing] = await Promise.all([model.getItemsGeometry(localIds), glazingItems(model, localIds)]);
+      [data, nonCasting] = await Promise.all([model.getItemsGeometry(localIds), nonCastingItems(model, localIds)]);
     } catch {
       return; // a model that cannot hand over its geometry simply casts nothing extra
     }
@@ -297,9 +321,11 @@ export function createSunRig(host: SunHost): SunRig {
     for (const unit of missing) {
       const parts: THREE.BufferGeometry[] = [];
       let skippedGlazing = 0;
+      let skippedRailings = 0;
       for (const item of unit.items) {
-        if (glazing.has(item)) {
-          skippedGlazing++;
+        if (nonCasting.glazing.has(item) || nonCasting.railing.has(item)) {
+          if (nonCasting.railing.has(item)) skippedRailings++;
+          else skippedGlazing++;
           continue;
         }
         for (const mesh of byItem.get(item) ?? []) {
@@ -324,6 +350,7 @@ export function createSunRig(host: SunHost): SunRig {
       host.scene.add(mesh);
       proxies.set(unit.id, { mesh, geometry: merged });
       proxyGlazing.set(unit.id, skippedGlazing);
+      proxyRailings.set(unit.id, skippedRailings);
     }
     if (proxies.size) invalidate();
   }
@@ -501,7 +528,7 @@ export function createSunRig(host: SunHost): SunRig {
     const kind = shellKind(mesh);
     if (kind === undefined) return; // lines, outlines and effects are not shell geometry
     // Glazing lets sunlight through; the ground receives but has nothing to cast onto.
-    const casts = kind !== "glazing" && kind !== "ground" && kind !== "terrain";
+    const casts = castsShadow(kind);
     mesh.castShadow = casts;
     mesh.receiveShadow = true;
     if (active) {
@@ -585,13 +612,19 @@ export function createSunRig(host: SunHost): SunRig {
     let receivers = 0;
     let glazing = 0;
     let glazingCasters = 0;
+    let railings = 0;
+    let railingCasters = 0;
     if (attached) {
       for (const [, mesh] of attached.tiles) {
         if (mesh.castShadow) casters++;
         if (mesh.receiveShadow) receivers++;
-        if (shellKind(mesh) === "glazing") {
+        const kind = shellKind(mesh);
+        if (kind === "glazing") {
           glazing++;
           if (mesh.castShadow) glazingCasters++;
+        } else if (kind === "railing") {
+          railings++;
+          if (mesh.castShadow) railingCasters++;
         }
       }
     }
@@ -607,11 +640,13 @@ export function createSunRig(host: SunHost): SunRig {
     let hiddenCasters = 0;
     let hiddenTriangles = 0;
     let hiddenGlazing = 0;
+    let hiddenRailings = 0;
     for (const { geometry } of proxies.values()) {
       hiddenCasters++;
       hiddenTriangles += (geometry.index?.count ?? 0) / 3;
     }
     for (const count of proxyGlazing.values()) hiddenGlazing += count;
+    for (const count of proxyRailings.values()) hiddenRailings += count;
     const camera = light.shadow.camera;
     return {
       active,
@@ -622,9 +657,12 @@ export function createSunRig(host: SunHost): SunRig {
       overlays,
       glazing,
       glazingCasters,
+      railings,
+      railingCasters,
       hiddenCasters,
       hiddenTriangles,
       hiddenGlazing,
+      hiddenRailings,
     };
   }
 

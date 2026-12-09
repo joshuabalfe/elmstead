@@ -152,7 +152,22 @@ describe("the sun's shadow rules", () => {
       await page.waitForFunction(() => (window.__elmsteadSun!().hiddenCasters ?? 0) > 0, null, {
         timeout: 60_000,
       });
-      expect((await page.evaluate(() => window.__elmsteadSun!())).hiddenGlazing).toBeGreaterThan(0);
+      const info = await page.evaluate(() => window.__elmsteadSun!());
+      expect(info.hiddenGlazing).toBeGreaterThan(0);
+      expect(info.hiddenRailings).toBeGreaterThan(0);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "never lets railings cast stray slashes on the ground",
+    async () => {
+      const railed = "test-viewer-sun-railings";
+      await publish(railed, await model("models/elmstead"));
+      await loadViewer(railed, "style=ifc&sun=0.5&labels=0");
+      const info = await page.evaluate(() => window.__elmsteadSun!());
+      expect(info.railings).toBeGreaterThan(0);
+      expect(info.railingCasters).toBe(0);
     },
     TIMEOUT,
   );

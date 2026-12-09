@@ -14,6 +14,9 @@
 - [x] 1.4 Put each proxy on layer 1 with `castShadow`, enable layer 1 on
       `light.shadow.camera`, and exclude the proxies from `info()`'s overlay count. Verify the
       existing overlays test reports 0.
+- [x] 1.5 Exclude railings from casting, visible tiles and hidden-unit proxies alike, so their thin
+      bars no longer land as stray slashes once the roof above them is hidden. Verify
+      `railingCasters` is 0 while `railings` and `hiddenRailings` are greater than 0.
 
 ## 2. Wiring and lifecycle
 

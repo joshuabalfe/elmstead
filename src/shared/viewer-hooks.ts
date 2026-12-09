@@ -135,12 +135,18 @@ declare global {
       glazing: number;
       /** Glazing tiles wrongly flagged as casters; 0 is right. */
       glazingCasters: number;
+      /** Shell tiles of railings, which do not cast: their thin bars read as stray slashes. */
+      railings: number;
+      /** Railing tiles wrongly flagged as casters; 0 is right. */
+      railingCasters: number;
       /** Shadow-only proxies for hidden units, which keep casting while they are not drawn. */
       hiddenCasters: number;
       /** The triangles those proxies add to the shadow pass. */
       hiddenTriangles: number;
       /** Glazing items in the hidden units, left out of the proxies so sunlight still passes. */
       hiddenGlazing: number;
+      /** Railing items in the hidden units, left out of the proxies like the visible railings. */
+      hiddenRailings: number;
     };
   }
 }
