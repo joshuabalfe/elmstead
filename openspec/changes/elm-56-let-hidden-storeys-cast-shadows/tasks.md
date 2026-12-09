@@ -38,7 +38,7 @@
 
 ## 4. Review evidence
 
-- [ ] 4.1 Take before/after viewer screenshots with the sun on and one storey shown (the same
+- [x] 4.1 Take before/after viewer screenshots with the sun on and one storey shown (the same
       camera as the ELM-55 one-storey picture) and confirm the hidden floor's shade replaces the
       sunlight-through-ceiling look.
 
