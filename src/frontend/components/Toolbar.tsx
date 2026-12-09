@@ -375,7 +375,7 @@ export function Toolbar({ state, engine }: { state: ViewerState; engine: ViewerA
           label="Ground"
           title={
             groundDrawn
-              ? "The ground at the building's ground level, with a hole where the building stands"
+              ? "The ground at the building's ground level, with holes where the building stands and over sunken areas"
               : "Not drawn in Blueprint style, which draws its drafting grid instead"
           }
           checked={state.ground && groundDrawn}

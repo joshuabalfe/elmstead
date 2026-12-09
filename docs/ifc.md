@@ -47,19 +47,23 @@ The rest of `Pset_BuildingStoreyCommon` is not written ([IFC coverage](ifc-cover
 
 The ground itself is written too: one `IfcGeographicElement` of type `TERRAIN`, named Ground and
 tagged `ground-level`, contained in the `IfcSite`. It is a 100 mm slab whose top is at the ground
-level, covering the building's plan extent plus 5 m on every side, in the `terrain` colour, **with a
-hole where the building stands** (an `IfcArbitraryProfileDefWithVoids`), so that it does not run
-through a basement. The footprint is the union of every storey's walls, rooms and slabs, less any
-slab with `material: "ground"`, which is ground, not building; a courtyard open to the sky is ground.
+level, covering the building's plan extent plus 5 m on every side, in the `terrain` colour, **with
+holes where the building stands and over a sunken slab** (an `IfcArbitraryProfileDefWithVoids`), so
+that it does not run through a basement or cover a sunken area. The footprint is the union of every
+storey's walls, rooms and non-ground slabs, plus any slab whose top is below the ground level,
+whatever its material. A slab with `material: "ground"` at or above the ground level is ground, not
+building, and makes no hole; a courtyard open to the sky at the ground level is ground.
 It is derived by `groundSurface` in `src/shared/geometry/ground.ts`, never authored, and the viewer
 shows this element. A model with nothing to size it by (no walls, slabs, rooms, railings,
 furnishings or roofs) has none. It is flat, at one level: it says nothing about slope.
 
 #### Known limit
 
-The hole is cut for walls, rooms and non-ground slabs only, not stairs, railings or `material: "ground"`
-slabs. A part that sits below the ground level outside the walls, such as elmstead's basement patio
-slab and its external stair, is therefore under the ground slab, not in a hole.
+The hole is cut for walls, rooms and non-ground slabs, and for any slab whose top is below the
+ground level, not for stairs or railings of their own. A stair or railing below the ground level
+shows only if it lies within a wall, room or slab that makes a hole: elmstead's front external stair
+sits inside the basement slab's outline, so it is in the hole. A ground-material slab at or above
+the ground level makes no hole.
 
 ### The ground in other tools
 

@@ -15,6 +15,8 @@
  * edge. An external stair at the front-right corner climbs from that path to the street: six steps,
  * a 900 mm square top landing, and a final rise onto the pavement. The front-wall piers and the
  * shower-room end-wall thickening await the eye check.
+ *
+ * The rear patio (./patio.ts) is the first piece of the rear outside space.
  */
 import {
   add,
@@ -31,6 +33,7 @@ import {
 import { basementFloor, coreD, coreW, extRearX, extRightY, frontStepGoing } from "../shared.js";
 import { street } from "../street.js";
 import { openings } from "./openings.js";
+import { patio } from "./patio.js";
 import { rooms } from "./rooms.js";
 import { walls } from "./walls.js";
 
@@ -79,6 +82,7 @@ export const basement: Storey = {
       ],
       { thickness: mm(150), name: "Basement slab" },
     ),
+    patio,
   ],
   rooms,
   stairs: [externalStair],

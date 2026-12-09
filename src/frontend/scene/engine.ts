@@ -1012,7 +1012,15 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     if (!shown || !json || !drawsGround(viewState.style) || !(await storeyMotion.groundDrawn(shown))) return null;
     const g = groundSurface(json);
     return g
-      ? { level: g.level, minX: g.minX, maxX: g.maxX, minY: g.minY, maxY: g.maxY, polygons: g.polygons.length }
+      ? {
+          level: g.level,
+          minX: g.minX,
+          maxX: g.maxX,
+          minY: g.minY,
+          maxY: g.maxY,
+          polygons: g.polygons.length,
+          outlines: g.polygons,
+        }
       : null;
   };
 

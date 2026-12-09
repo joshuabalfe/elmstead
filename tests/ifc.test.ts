@@ -1138,7 +1138,7 @@ describe("recesses in IFC", () => {
 describe("elmstead external storey", () => {
   const elmsteadModel = BuildingModelSchema.parse(JSON.parse(JSON.stringify(elmstead)));
 
-  it("writes the street storey, front-step stair and railings, with no ground slab, and round-trips", async () => {
+  it("writes the street storey, front-step stair and railings, with no slab on the street level, and round-trips", async () => {
     const ifc = await writeIfc(elmsteadModel, { fileName: "t.ifc" });
     const text = new TextDecoder().decode(ifc);
     expect(text).toMatch(/Street level/);
@@ -1146,7 +1146,9 @@ describe("elmstead external storey", () => {
     expect(text).not.toMatch(/slab-external-ground/);
     expect(text.match(/IFCGEOGRAPHICELEMENT\(/g) ?? []).toHaveLength(1);
     expect(text.match(/IFCSURFACESTYLE\('terrain'/g) ?? []).toHaveLength(1);
+    // The rear patio is a concrete slab, not a ground-material one.
     expect(text).not.toMatch(/IFCSURFACESTYLE\('ground'/);
+    expect(text).toMatch(/'Rear patio'[^\n]*'slab-basement-patio'/);
     expect(text.match(/IFCRAILING\(/g) ?? []).toHaveLength(4);
     expect(text).toMatch(/railing-front-left/);
     expect(text).toMatch(/railing-front-right/);

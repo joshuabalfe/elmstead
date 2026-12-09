@@ -59,8 +59,8 @@ export const GROUND_STATUS_TEXT: Record<GroundStatus, string> = {
 
 /**
  * The ground the IFC and the viewer draw: a thin slab at the ground level, wider than the building,
- * with a hole where the building stands. It is derived from the model, never authored, and written
- * to the IFC as one `IfcGeographicElement` (`TERRAIN`) with this id as its Tag.
+ * with a hole where the building stands and over a sunken slab. It is derived from the model, never
+ * authored, and written to the IFC as one `IfcGeographicElement` (`TERRAIN`) with this id as its Tag.
  */
 export const GROUND_ELEMENT_ID = "ground-level";
 /** How far the ground reaches past the building's plan extent on every side (mm). */
@@ -76,7 +76,7 @@ export interface GroundSurface {
   maxX: number;
   minY: number;
   maxY: number;
-  /** The polygons the ground covers: the extent less the building's footprint. A polygon's first ring is its outline and any others are holes. Rings are closed. */
+  /** The polygons the ground covers: the extent less the footprint of the building and sunken slabs. A polygon's first ring is its outline and any others are holes. Rings are closed. */
   polygons: MultiPolygon;
 }
 
@@ -89,12 +89,14 @@ export function buildingPlanExtent(model: Pick<BuildingModel, "storeys">) {
 }
 
 /**
- * Where the building stands: the union of every storey's walls, rooms and slabs as polygons (mm,
- * plan x east, y north) with closed rings. Ground slabs are left out, for they are the ground, not
- * the building. Empty for a model with nothing to stand. A polygon's first ring is its outline and
- * any others are holes in it, a courtyard open to the sky.
+ * Where the ground is cut: the union of every storey's walls, rooms and non-ground slabs, plus any
+ * slab whose top is below the ground level, whatever its material, so a sunken area is not covered.
+ * A ground-material slab at or above the ground level is the ground, not the building, and is left
+ * out. Empty for a model with nothing to stand. A polygon's first ring is its outline and any others
+ * are holes in it, a courtyard open to the sky.
  */
-export function groundFootprint(model: Pick<BuildingModel, "storeys">): MultiPolygon {
+export function groundFootprint(model: Pick<BuildingModel, "storeys" | "building">): MultiPolygon {
+  const ground = groundLevel(model);
   const polygons: Polygon[] = [];
   const add = (ring: readonly { x: number; y: number }[]) => {
     if (ring.length >= 3) polygons.push([ring.map((p): [number, number] => [p.x, p.y])]);
@@ -105,7 +107,9 @@ export function groundFootprint(model: Pick<BuildingModel, "storeys">): MultiPol
       if (length > 0) add(wallSegmentFootprint(w, 0, length));
     }
     for (const room of storey.rooms) add(room.outline);
-    for (const slab of storey.slabs) if (slab.material !== "ground") add(slab.outline);
+    for (const slab of storey.slabs) {
+      if (slab.material !== "ground" || storey.elevation + slab.elevationOffset < ground) add(slab.outline);
+    }
   }
   if (!polygons.length) return [];
   const [first, ...rest] = polygons;
@@ -113,8 +117,8 @@ export function groundFootprint(model: Pick<BuildingModel, "storeys">): MultiPol
 }
 
 /**
- * The ground of a model: its plan extent plus a margin, less the building's footprint, at the
- * ground level. Null for a model with nothing to size it by.
+ * The ground of a model: its plan extent plus a margin, less the building's footprint and any
+ * sunken slab, at the ground level. Null for a model with nothing to size it by.
  */
 export function groundSurface(model: BuildingModel): GroundSurface | null {
   const extent = buildingPlanExtent(model);
