@@ -29,9 +29,11 @@ export interface SunShadow {
   radius: number;
   /** The ground plane's height in scene metres. */
   groundY: number;
-  /** The shadow's centre on the ground, and the radius of its soft edge. */
+  /** The shadow's centre on the ground, the radius of its soft edge, and where that edge starts. */
   centre: THREE.Vector2;
   radiusWorld: number;
+  /** Where the soft edge starts, as a fraction of `radiusWorld`: past the farthest shadow. */
+  fade: number;
   opacity: number;
 }
 
@@ -43,8 +45,6 @@ const SHADOW_MAP = 4096;
 const NORMAL_BIAS = 0.03;
 /** The ground decal's opacity where the building's shadow falls. */
 const DECAL_OPACITY = 0.35;
-/** The decal's soft edge starts at this fraction of its radius. */
-const DECAL_FADE_FROM = 0.72;
 /** The decal reaches this many scene metres past the worst-case shadow. */
 const DECAL_MARGIN = 2;
 
@@ -81,6 +81,8 @@ export interface SunInfo {
 }
 
 export interface SunRig {
+  /** Whether the sun is lit with a model to fit, so an effect can drop its own fake ground shade. */
+  enabled(): boolean;
   /** Re-read the setting, style and north angle: activate, move the light, or deactivate. */
   apply(): void;
   /** The model's full bounds: refit the target and the shadow camera. */
@@ -145,7 +147,7 @@ export function createSunRig(host: SunHost): SunRig {
   const decalUniforms = {
     center: { value: new THREE.Vector2() },
     radius: { value: 1 },
-    fade: { value: DECAL_FADE_FROM },
+    fade: { value: 1 },
   };
   const decalMaterial = new THREE.ShadowMaterial({
     color: 0x000000,
@@ -194,6 +196,8 @@ export function createSunRig(host: SunHost): SunRig {
     decalRadius: number;
     /** The decal's centre on the ground, x and z. */
     decalCenter: THREE.Vector2;
+    /** Where the decal's soft edge starts, as a fraction of `decalRadius`. */
+    fade: number;
     /** The ground's top face, in scene metres. */
     groundY: number;
   }
@@ -208,13 +212,17 @@ export function createSunRig(host: SunHost): SunRig {
     const reach = height / Math.tan((sunElevation(value) * Math.PI) / 180);
     const halfX = (box.max.x - box.min.x) / 2;
     const halfZ = (box.max.z - box.min.z) / 2;
-    const decalRadius = Math.max(halfX, halfZ) + reach + DECAL_MARGIN;
+    // A corner's shadow reaches the footprint's diagonal plus the sun's reach. Size the disc from
+    // that, not the wider side, so the shadow along a diagonal is neither cut nor faded.
+    const spread = Math.hypot(halfX, halfZ) + reach;
+    const decalRadius = spread + DECAL_MARGIN;
     const center = box.getCenter(new THREE.Vector3());
     const vertical = Math.max(center.y - Math.min(box.min.y, groundY), box.max.y - center.y) + DECAL_MARGIN;
     return {
       sphere: new THREE.Sphere(center, Math.hypot(decalRadius, vertical)),
       decalRadius,
       decalCenter: new THREE.Vector2(center.x, center.z),
+      fade: spread / decalRadius, // the soft edge starts where the shadow ends
       groundY,
     };
   }
@@ -225,7 +233,7 @@ export function createSunRig(host: SunHost): SunRig {
     decal.position.set(f.decalCenter.x, f.groundY + 0.005, f.decalCenter.y);
     decalUniforms.center.value.copy(f.decalCenter);
     decalUniforms.radius.value = f.decalRadius;
-    decalUniforms.fade.value = DECAL_FADE_FROM;
+    decalUniforms.fade.value = f.fade;
   }
 
   function configureShadows(): void {
@@ -353,7 +361,10 @@ export function createSunRig(host: SunHost): SunRig {
     const casts = kind !== "glazing" && kind !== "ground" && kind !== "terrain";
     mesh.castShadow = casts;
     mesh.receiveShadow = true;
-    if (active) clip(mesh.material);
+    if (active) {
+      clip(mesh.material);
+      invalidate(); // a tile that arrives after load must enter the shadow map before the next frame
+    }
   }
 
   /** The style kind of a tile's shell material, or undefined when the tile has none. */
@@ -394,6 +405,7 @@ export function createSunRig(host: SunHost): SunRig {
       groundY: f.groundY,
       centre: f.decalCenter,
       radiusWorld: f.decalRadius,
+      fade: f.fade,
       opacity: DECAL_OPACITY,
     };
   }
@@ -461,6 +473,7 @@ export function createSunRig(host: SunHost): SunRig {
   }
 
   return {
+    enabled: () => active && modelBox !== null,
     apply,
     fit,
     attach,

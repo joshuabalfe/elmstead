@@ -87,6 +87,7 @@ const GROUND_SHADOW_SHADER = {
     uGroundY: { value: 0 },
     uCentre: { value: new THREE.Vector2() },
     uRadius: { value: 1 },
+    uFade: { value: 1 },
     uOpacity: { value: 0 },
   },
   vertexShader: /* glsl */ `
@@ -108,6 +109,7 @@ const GROUND_SHADOW_SHADER = {
     uniform float uGroundY;
     uniform vec2 uCentre;
     uniform float uRadius;
+    uniform float uFade;
     uniform float uOpacity;
     varying vec2 vUv;
 
@@ -152,7 +154,7 @@ const GROUND_SHADOW_SHADER = {
         return;
       }
 
-      float edge = 1.0 - smoothstep(0.72 * uRadius, uRadius, length(ground.xz - uCentre));
+      float edge = 1.0 - smoothstep(uFade * uRadius, uRadius, length(ground.xz - uCentre));
       float dark = uOpacity * (1.0 - shadowAt(ground)) * edge;
       gl_FragColor = vec4(0.0, 0.0, 0.0, dark);
     }
@@ -178,6 +180,8 @@ export class StyledRenderer extends OBC.SimpleRenderer {
   groundY: () => number = () => 0;
   /** The sun's shadow for the screen-space ground pass; null when the sun is off. */
   sunShadow: () => SunShadow | null = () => null;
+  /** Whether the sun is lit in this frame, so an effect can drop its own fake ground shade. */
+  sunActive: () => boolean = () => false;
   /**
    * Whether the effect drops to MOVING_PIXEL_RATIO while the camera moves. The engine turns it off for
    * snapshots, which are taken the moment the camera is set and must be at the full ratio.
@@ -549,7 +553,7 @@ export class StyledRenderer extends OBC.SimpleRenderer {
     live.scene = scene;
     live.camera = camera;
     live.xray = this.xray();
-    live.sunActive = this.sunShadow() !== null;
+    live.sunActive = this.sunActive();
     live.groundY = this.groundY();
     live.pixelRatio = pixelRatio;
     live.width = Math.floor(size.x * pixelRatio);
@@ -617,6 +621,7 @@ export class StyledRenderer extends OBC.SimpleRenderer {
     u.uGroundY!.value = shadow.groundY;
     (u.uCentre!.value as THREE.Vector2).copy(shadow.centre);
     u.uRadius!.value = shadow.radiusWorld;
+    u.uFade!.value = shadow.fade;
     u.uOpacity!.value = shadow.opacity;
     const { autoClear } = this.three;
     this.three.autoClear = false;

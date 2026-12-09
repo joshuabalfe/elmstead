@@ -10,6 +10,7 @@ import {
   model,
   page,
   publish,
+  redrawNow,
   samePixels,
   selectStorey,
   useViewer,
@@ -112,6 +113,22 @@ describe("the sun in the ifc style", () => {
     },
     TIMEOUT,
   );
+
+  it(
+    "darkens the ground where the building shadows it",
+    async () => {
+      const off = await viewOf(NAME, "style=ifc&view=top&labels=0");
+      const on = await viewOf(NAME, "style=ifc&view=top&labels=0&sun=0.5");
+      const grey = (r: typeof off, x: number, y: number) => {
+        const i = (y * r.width + x) * 4;
+        return (r.data[i]! + r.data[i + 1]! + r.data[i + 2]!) / 3;
+      };
+      // (400, 100) is ground under the building's midday shadow; (400, 30) is open ground beyond it.
+      expect(grey(on, 400, 100)).toBeLessThan(grey(off, 400, 100) * 0.8);
+      expect(Math.abs(grey(on, 400, 30) - grey(off, 400, 30))).toBeLessThan(3);
+    },
+    TIMEOUT,
+  );
 });
 
 describe("the sun's shadow rules", () => {
@@ -162,6 +179,18 @@ describe("the sun's shadow rules", () => {
         };
         expect(ground(on), look).toEqual(ground(off));
       }
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "draws the sketch's first sunlit frame with the real shadow only",
+    async () => {
+      await loadViewer(NAME, "style=sketch&sun=0.5&labels=0");
+      await nextFrame();
+      const first = await canvasPixels();
+      await redrawNow(); // a redraw sees the shadow map, so a wrong first frame would differ here
+      expect(samePixels(first, await canvasPixels())).toBe(true);
     },
     TIMEOUT,
   );

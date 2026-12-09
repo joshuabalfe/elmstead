@@ -561,6 +561,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     groundY: () => style.groundY(),
   });
   world.renderer.sunShadow = () => sunRig?.shadowState() ?? null;
+  world.renderer.sunActive = () => sunRig?.enabled() ?? false;
   world.renderer.groundY = style.groundY; // the blueprint's grid lies where the viewer's does
 
   /**
@@ -920,7 +921,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
           store.set({ style: id });
           writeParam("style", id === defaultStyle(snapshot) ? null : id);
           style.setStyle(id);
-          sunRig?.apply(); // the sun is drawn only in ifc: switching activates or restores the light
+          sunRig?.apply(); // the sun is drawn in every style: re-place its light and shadows for this one
         } finally {
           release();
         }
