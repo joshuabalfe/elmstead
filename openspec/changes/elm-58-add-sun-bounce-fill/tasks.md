@@ -25,7 +25,7 @@
 
 ## 4. Review evidence
 
-- [ ] 4.1 Take before/after screenshots of the one-storey cutaway with the sun on (before: ELM-56
+- [x] 4.1 Take before/after screenshots of the one-storey cutaway with the sun on (before: ELM-56
       without the fill; after: this change) and check the interior lifts without washing out the
       exterior.
 
