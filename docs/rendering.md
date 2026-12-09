@@ -541,8 +541,9 @@ routes.
   reads morning, midday and afternoon from the slider. The arc turns with `site.northAngle`, so east
   to west is true east to west on a turned model. The light warms and dims toward the ends, and the
   ambient drops while the sun is on. Glazing receives but does not cast, so sunlight passes through;
-  the section plane cuts shadows as well as the picture; hidden storeys, the Diff ghost, labels,
-  constraints and measurements do not cast. `plan` and `ifc` lay the shadow on the ground with an
+  the section plane cuts shadows as well as the picture; a hidden storey stays invisible but keeps
+  casting its full silhouette, so a cutaway floor is shaded as if the floor above were there; gutters
+  and downpipes, the Diff ghost, labels, constraints and measurements do not cast. `plan` and `ifc` lay the shadow on the ground with an
   in-scene decal; `blueprint` and `sketch` draw it as a screen-space overlay after their effect, so
   their colour washes are untouched. `plan` floors keep their flat no-sun fills and darken only
   where the building shadows them; the terrain's fade keeps the colour it has without the sun; the
