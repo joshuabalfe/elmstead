@@ -14,10 +14,11 @@
 - [x] 1.4 Put each proxy on layer 1 with `castShadow`, enable layer 1 on
       `light.shadow.camera`, and exclude the proxies from `info()`'s overlay count. Verify the
       existing overlays test reports 0.
-- [x] 1.5 Exclude gutters and downpipes from casting, visible tiles and hidden-unit proxies alike, so
-      their long thin bars no longer land on the ground apart from the building, most visibly once
-      the roof above them is hidden. Verify `drainageCasters` is 0 while `drainage` and
-      `hiddenDrainage` are greater than 0.
+
+- [x] 1.5 Leave an item out of a hidden unit's proxy when its geometry strays outside the item's
+      own box: some items pack duplicate instance copies the renderer never draws, and casting them
+      puts detached bars on the ground in lower-level views. Verify `hiddenOutside` grows while no
+      such bar appears.
 
 ## 2. Wiring and lifecycle
 

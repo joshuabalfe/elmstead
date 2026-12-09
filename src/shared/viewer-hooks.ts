@@ -138,18 +138,14 @@ declare global {
       glazing: number;
       /** Glazing tiles wrongly flagged as casters; 0 is right. */
       glazingCasters: number;
-      /** Shell tiles of gutters and downpipes, which do not cast: their thin runs read as stray bars. */
-      drainage: number;
-      /** Gutter and downpipe tiles wrongly flagged as casters; 0 is right. */
-      drainageCasters: number;
       /** Shadow-only proxies for hidden units, which keep casting while they are not drawn. */
       hiddenCasters: number;
       /** The triangles those proxies add to the shadow pass. */
       hiddenTriangles: number;
       /** Glazing items in the hidden units, left out of the proxies so sunlight still passes. */
       hiddenGlazing: number;
-      /** Drainage items in the hidden units, left out of the proxies like the visible gutters. */
-      hiddenDrainage: number;
+      /** Meshes in the hidden units left out of the proxies because they lie outside the model. */
+      hiddenOutside: number;
     };
   }
 }
