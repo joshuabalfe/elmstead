@@ -392,8 +392,9 @@ routes.
     cyanotype print: flat unlit fills, white line-work, a drafting grid on blue paper. It has no
     lighting or shadow.
     - Fills: `patchMaterial` makes each IFC material class one flat colour (`FILLS` in
-      `blueprint-palette.ts`). Walls are mid blue with a lighter top, slabs and the ground slab dark
-      with a diagonal hatch, roofs have tile courses and a lighter top, glazing is nearly opaque with an
+      `blueprint-palette.ts`). Walls are mid blue with a lighter top, slabs (concrete, paving and
+      the ground slab) dark with a diagonal hatch, roofs have tile courses and a lighter top, glazing
+      is nearly opaque with an
       8 CSS px screen-space hatch, stairs alternate bands, railings are dark, and doors, frames, sills,
       furniture, sanitary ware, structure and drainage each have their own lightness. Diff's green,
       yellow and red are told by hue and become `DIFF` (a richer, lighter version of each). The terrain

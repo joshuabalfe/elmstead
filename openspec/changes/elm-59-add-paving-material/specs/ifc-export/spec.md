@@ -9,7 +9,8 @@ ground slabs, paving slabs, railings, roof planes, beams, truss members, gutters
 carry `IfcStyledItem` surface colours. The colours only help tell elements apart and have no building
 meaning. The sill, stair, ground, paving, railing, roof, structure and drainage colours SHALL each
 be at least 0.02 away in RGB distance from every other entry in `STYLES`, so the viewer's `styleOf`
-recognises them as themselves rather than as a wall or a slab and patching their upward faces.
+recognises them as themselves rather than as a wall or a slab and applies the right presentation
+for their entry.
 
 #### Scenario: Viewer colours
 
