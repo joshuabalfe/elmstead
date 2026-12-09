@@ -2,6 +2,39 @@
 
 ## MODIFIED Requirements
 
+### Requirement: Stairs join two storeys
+
+Each stair's `toStoreyId` SHALL name a storey at the next elevation above its own: the lowest
+elevation that is still higher than the containing storey's. Where several storeys share that
+elevation, any of them SHALL be accepted. A missing, self-referencing, lower or skipped target SHALL
+be an ERROR against the stair. Requiring the next level up keeps the derived riser height tied to
+one storey's rise, which no other check bounds.
+
+#### Scenario: Unknown target storey
+
+- **WHEN** a stair names a `toStoreyId` that is not in the model
+- **THEN** the checks report an ERROR against the stair
+
+#### Scenario: Target is the same storey
+
+- **WHEN** a stair's `toStoreyId` is its containing storey
+- **THEN** the checks report an ERROR against the stair
+
+#### Scenario: Target is below
+
+- **WHEN** a stair's target storey has a lower elevation than its containing storey
+- **THEN** the checks report an ERROR against the stair
+
+#### Scenario: Target skips a storey
+
+- **WHEN** a stair on the ground storey names the second storey and a first storey lies between them
+- **THEN** the checks report an ERROR against the stair
+
+#### Scenario: Two storeys share the next level
+
+- **WHEN** a stair's containing storey has two storeys at the same next elevation above it, and the stair names either one
+- **THEN** the checks report no error for the target
+
 ### Requirement: Stair segments alternate
 
 A stair SHALL start with a flight or a winder and SHALL have no two adjacent landings. A winder

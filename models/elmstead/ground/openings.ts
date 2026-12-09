@@ -23,14 +23,13 @@ import {
   window,
   type Opening,
 } from "../../../src/backend/model/index.js";
-import { fanlight, framedWindow, frontDoor, frontWindow, internalDoor, smallPaneWindow } from "../components/index.js";
+import { fanlight, frontDoor, frontWindow, internalDoor, smallPaneWindow } from "../components/index.js";
 import { living } from "./rooms.js";
 import {
   bathFrontX,
   bedroomBathroom,
   bedroomWallY,
   rear,
-  extRear,
   livingBedroom,
   lobbyBathroom,
   lobbyScreen,
@@ -44,7 +43,6 @@ import {
 
 const doorH = m(2.1);
 const internal = { width: mm(768), height: doorH };
-const standard = { height: m(1.2), sillHeight: mm(900) };
 
 // Front door, with the fanlight over it and the large front window beside it: the two share a head.
 // The owner's 1 m opening takes a 50 mm frame, leaving a 900 mm leaf; the fanlight sits between
@@ -128,7 +126,4 @@ export const openings: Opening[] = [
     face: "west",
     angle: revealAngle,
   }),
-  // Lowered to sit under the main half landing, where the extension wall stops; its position awaits
-  // the rear-hall plan, which drops the rear hall to the basement half landing.
-  window("window-rear-hall", extRear, mm(700), framedWindow, { ...standard, sillHeight: mm(200), width: mm(950) }),
 ];

@@ -154,7 +154,7 @@ After every change, run `npm run build` and `npm run render`, and look at the pl
 | **Stair**                   | `toStoreyId`, `segments`                                                                                                                | a storey element climbing to the next storey up; `segments` run bottom to top                                                                                                                  |
 | **Stair flight**            | `start`, `end`, `width`, `risers`                                                                                                       | `kind: "flight"`; a straight run, centred on its start→end line, of at least 2 risers                                                                                                          |
 | **Stair landing**           | `outline`, `thickness`                                                                                                                  | `kind: "landing"`; a flat platform between flights or at the top of the stair, its level derived from the flights below it                                                                     |
-| **Stair winder**            | `outline`, `pivot`, `entry`, `risers`                                                                                                   | `kind: "winder"`; a fan of equal-angle treads in a convex outline, turning about its `pivot`; the first segment of a stair, followed by a flight                                               |
+| **Stair winder**            | `outline`, `pivot`, `entry`, `risers`                                                                                                   | `kind: "winder"`; a fan of equal-angle treads in a convex outline, turning about its `pivot`; the first or last segment of a stair, with a flight at the stair's side of it                    |
 | **Railing**                 | `start`, `end`, `height`, `startBase?`, `endBase?`                                                                                      | a straight guard or handrail; `height` is to the top of the rail above the walking surface; an omitted base is 0, equal effective bases are level and different bases slope                    |
 | **Beam**                    | `start`, `end`, `startTop`, `endTop`, `width`, `depth`                                                                                  | a straight structural member at any angle; `startTop`/`endTop` are the top face, `width` is horizontal across the run and `depth` is square to the top face; see [Beams](#beams)               |
 | **Truss**                   | `start`, `end`, `apex`, `baseTop`, `apexTop`, `collarTop`, `width`, `depth`                                                             | an A-shaped collar truss: two top chords from the feet to the apex and a horizontal collar; see [Trusses](#trusses)                                                                            |
@@ -445,14 +445,20 @@ stairWinder("stair-winder-turn", [southWest, southEast, northEast, northWest], {
 - Its `outline` is the plan block, a convex polygon, usually a square corner of the stairwell. The
   fan turns through the outline's angle at the pivot, which is 90° for a square corner.
 - The fan lines divide that angle into `risers` equal parts, and each runs from the pivot to where it
-  leaves the outline. Tread k is one sector, k risers above the winder's base. Nothing else is
+  leaves the outline. Tread k is one sector. An opening winder's tread k is k risers above the
+  winder's base; a closing winder's tread k is k − 1 risers above it, so its first tread is the level
+  the flight before it arrives at and its last is one riser below the storey above. Nothing else is
   stored: the fan lines, tread polygons and levels are derived, like a flight's going.
-- A winder's risers count with the flights' in the riser height (see the formulas above). The winder
-  owns the riser at its entry edge and between its treads; the flight after it owns the riser at the
-  winder's exit edge, so no riser is counted twice or left out.
-- A winder is the **first segment** of a stair and is **followed by a flight**, which starts on the
-  winder's exit edge, is no wider than it, and runs away from it. Winders after a landing or a flight,
-  or at the top of a stair, are not modelled.
+- A winder's risers count with the flights' in the riser height (see the formulas above). An opening
+  winder owns the riser at its entry edge and between its treads, and the flight after it owns the
+  riser at the winder's exit edge. A closing winder is reached by the flight before it over its entry
+  edge, owns the risers between its treads and the final one at its exit edge onto the storey, so no
+  riser is counted twice or left out.
+- A winder is the **first or last segment** of a stair, or both. A first winder is followed by a
+  flight, which starts on its exit edge, is no wider than it, and runs away from it. A last winder is
+  preceded by a flight, which ends on its entry edge, is no wider than it, and runs into it; the
+  winder's exit edge is the upper floor's edge. Winders in the middle of a stair, or after a landing,
+  are not modelled.
 
 [`tests/fixtures/winder-stair/index.ts`](../tests/fixtures/winder-stair/index.ts) is a worked example:
 a 900 mm square winder of three risers against the east wall, then a flight of eight climbing south,
@@ -460,8 +466,15 @@ a 900 mm square winder of three risers against the east wall, then a flight of e
 The IFC writes the winder as an `IfcStairFlight` of type `WINDER` with one solid per tread, and the
 stair is a `QUARTER_WINDING_STAIR`.
 
-Not modelled yet: curved and spiral stairs, winders anywhere but at the start of a stair, headroom,
-and openings cut in an upper floor's slab (shape the slab's outline around the stairwell instead).
+[`tests/fixtures/closing-winder/index.ts`](../tests/fixtures/closing-winder/index.ts) is the other
+side: a 900 mm strip against the east wall, a bottom winder of three risers entered from the west, a
+flight of four, and a top winder of three that turns west onto the first floor — 10 risers of 200 mm
+over 2000 mm. Its closing winder's treads start at the flight's arrival level and its last is one
+riser below the first floor, and the IFC calls the stair a `TWO_QUARTER_WINDING_STAIR`.
+
+Not modelled yet: curved and spiral stairs, winders in the middle of a stair or after a landing,
+headroom, and openings cut in an upper floor's slab (shape the slab's outline around the stairwell
+instead).
 
 ## Railings
 
@@ -1321,7 +1334,7 @@ proposed one before applying `revise` for the rest.
 ## Things the schema does not have yet
 
 Room heights (rooms are 2D outlines in IFC), wall types (external or internal),
-curved walls, spiral stairs, winders anywhere but at the start of a stair, and furnishings
+curved walls, spiral stairs, winders in the middle of a stair or after a landing, and furnishings
 beyond the twelve kinds (kitchen units, wardrobes, appliances, round tables). Don't approximate these with the existing types. Propose a
 schema change instead (see [Development](development.md#adding-a-new-element-type), and the
 [add-support-for-new-element-types](../.agents/skills/add-support-for-new-element-types/SKILL.md) skill).

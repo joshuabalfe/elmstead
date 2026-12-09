@@ -534,10 +534,11 @@ function nextStoreyUp(model: BuildingModel, storey: Storey): Storey | null {
 const LANDING_TOLERANCE = 1; // mm; authored points are integer, derived levels are exact
 
 /**
- * A stair must climb to the next storey up, alternate flight and landing starting with a flight,
- * run somewhere on every flight, and land each flight on the boundary of the landing after it. A
- * final landing is a top landing one riser below the storey above. Nothing here bounds the riser
- * height, which is why the target may not skip a storey.
+ * A stair must climb to the next storey up, start with a flight or a winder, alternate flights,
+ * landings and winders without two landings in a row, run somewhere on every flight, and land each
+ * flight on the boundary of a landing after it, or on a winder's entry edge when it closes the
+ * stair. A final landing is a top landing one riser below the storey above. Nothing here bounds the
+ * riser height, which is why the target may not skip a storey.
  */
 export function checkStairs(model: BuildingModel): Issue[] {
   const issues: Issue[] = [];
@@ -565,7 +566,9 @@ export function checkStairs(model: BuildingModel): Issue[] {
         });
       else {
         const next = nextStoreyUp(model, storey);
-        if (next && next.id !== target.id)
+        // Two storeys may share the next elevation: a split-level rear hall and an external street
+        // level, say. A stair may land on either; only a target further up skips a floor.
+        if (next && target.elevation !== next.elevation)
           issues.push({
             level: "ERROR",
             id: stair.id,
@@ -634,30 +637,40 @@ function strictlyConvex(pts: readonly Vec[]): boolean {
 }
 
 /**
- * A winder must be the first segment and followed by a flight (a flight before it, or nothing after
- * it, leaves a riser line owned twice or by nobody). Its outline must be strictly convex and its pivot
- * and entry points of it, beside each other. The flight after it must start on its exit edge, as wide as
- * the edge at most, and run away from the winder. All errors are against the winder, or the stair for
- * its place in it. The outline's distinct points and crossings are checked with the other outlines.
+ * A winder must be the first or last segment (or both), with a flight on the stair's side of it: a
+ * first winder is followed by a flight, a last winder is preceded by one, and a winder in the middle
+ * is an error. The rules are the mirror pair ELM-29 set out: the flight after an opening winder owns
+ * the riser at the winder's exit edge and starts on it, running away; the flight before a closing
+ * winder owns the riser at its own end edge and ends on the winder's entry edge, running in. Its
+ * outline must be strictly convex and its pivot and entry points of it, beside each other. All errors
+ * are against the winder, or the stair for its place in it. The outline's distinct points and
+ * crossings are checked with the other outlines.
  */
 function checkWinders(stair: Stair): Issue[] {
   const issues: Issue[] = [];
   stair.segments.forEach((seg, i) => {
     if (seg.kind !== "winder") return;
     const err = (id: string, message: string): number => issues.push({ level: "ERROR", id, message });
-    if (i > 0)
-      err(stair.id, `${seg.id} is a winder after ${stair.segments[i - 1]!.id}: a winder must be the first segment`);
+    const before = i > 0 ? stair.segments[i - 1] : undefined;
     const after = stair.segments[i + 1];
-    if (after?.kind !== "flight")
-      err(stair.id, `${seg.id} is not followed by a flight: a winder must be followed by one`);
+    const first = i === 0;
+    const last = i === stair.segments.length - 1;
+    if (!first && !last)
+      err(stair.id, `${seg.id} is a winder in the middle of the stair: a winder must be the first or the last segment`);
+    if (first && after?.kind !== "flight")
+      err(stair.id, `${seg.id} is not followed by a flight: a first winder must be followed by one`);
+    if (last && before?.kind !== "flight")
+      err(stair.id, `${seg.id} is not preceded by a flight: a last winder must be preceded by one`);
 
     const outline = seg.outline.map(toVec);
     if (outline.length >= 3 && polygonProblems(outline).length === 0 && !strictlyConvex(outline))
       err(seg.id, "outline is not strictly convex: it has a reflex corner or three points in a line");
     const frame = winderFrame(seg);
     if (typeof frame === "string") return void err(seg.id, frame);
-    if (after?.kind !== "flight" || flightRun(after) === 0) return;
-    checkFlightMeetsWinder(seg, after, frame.pivot, frame.exit, outline, err);
+    if (first && after?.kind === "flight" && flightRun(after) !== 0)
+      checkFlightMeetsWinder(seg, after, frame.pivot, frame.exit, outline, err);
+    if (last && before?.kind === "flight" && flightRun(before) !== 0)
+      checkFlightMeetsClosingWinder(seg, before, frame.pivot, frame.entry, outline, err);
   });
   return issues;
 }
@@ -682,6 +695,28 @@ function checkFlightMeetsWinder(
   )
     err(winder.id, `${flight.id} is wider than this winder's exit edge, so its start edge runs past it`);
   else if (dot(d, vsub(centroid(outline), start)) >= 0) err(winder.id, `${flight.id} runs back into this winder`);
+}
+
+function checkFlightMeetsClosingWinder(
+  winder: StairWinder,
+  flight: StairFlight,
+  pivot: Vec,
+  entry: Vec,
+  outline: Vec[],
+  err: (id: string, message: string) => number,
+): void {
+  const entryEdge = [pivot, entry];
+  const end = toVec(flight.end);
+  const d = flightDirection(flight);
+  const half = vscale(perpLeft(d), flight.width / 2);
+  const off = distanceToOutline(end, entryEdge);
+  if (off > LANDING_TOLERANCE) err(winder.id, `${flight.id} ends ${Math.round(off)} mm from this winder's entry edge`);
+  else if (
+    Math.max(distanceToOutline(vadd(end, half), entryEdge), distanceToOutline(vsub(end, half), entryEdge)) >
+    LANDING_TOLERANCE
+  )
+    err(winder.id, `${flight.id} is wider than this winder's entry edge, so its end edge runs past it`);
+  else if (dot(d, vsub(centroid(outline), end)) <= 0) err(winder.id, `${flight.id} runs away from this winder`);
 }
 
 /** A beam's `start` and `end` must define a plan direction for its width. */

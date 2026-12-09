@@ -4,7 +4,8 @@
  *   shared.ts     outline, external wall runs, thicknesses and floor levels used by every floor
  *   street.ts     external works: street level, ground slab and front steps
  *   components/   door and window designs (doors.ts, windows.ts), shared by every floor
- *   basement/     basement: traced from the owner's basement plan, stair well left open
+ *   basement/     basement: traced from the owner's basement plan, with the stair up to the rear hall
+ *   rear-hall/    the rear hall at the building's ground level, four steps below the lobby
  *   ground/       ground floor: walls, openings, rooms, traced from the owner's plan image
  *   first/        first floor: traced from the owner's first-floor plan, with the stair well open
  *   extension.ts  the split-level rear extension's walls, on the half-landing storeys
@@ -12,7 +13,9 @@
  *
  * The main stair (ground/stair.ts) climbs to the first floor, and the attic stair (first/stair.ts)
  * climbs over it to the attic, each through a well left open in the slab above. Each stair's half
- * landing is a storey of its own, defined with its stair, so walls can stand on it.
+ * landing is a storey of its own, defined with its stair, so walls can stand on it. The rear-hall
+ * storey is the same pattern for the basement stair, at the building's ground level; it is ordered
+ * before the street level, which shares its elevation, so the basement stair does not skip it.
  *
  * Plan axes follow the traced drawing, and ids use building sides (front, rear, party, end, left,
  * right); shared.ts maps one to the other. True north is 153° counter-clockwise from plan +y, so
@@ -26,6 +29,7 @@ import { first } from "./first/index.js";
 import { atticHalfLandingStorey } from "./first/stair.js";
 import { ground } from "./ground/index.js";
 import { mainHalfLandingStorey } from "./ground/stair.js";
+import { rearHall } from "./rear-hall/index.js";
 import { streetFloor } from "./shared.js";
 import { street } from "./street.js";
 
@@ -43,5 +47,5 @@ export default defineBuilding({
     groundLevel: streetFloor.elevation,
   },
   components,
-  storeys: [basement, street, ground, mainHalfLandingStorey, first, atticHalfLandingStorey, attic],
+  storeys: [basement, rearHall, street, ground, mainHalfLandingStorey, first, atticHalfLandingStorey, attic],
 });

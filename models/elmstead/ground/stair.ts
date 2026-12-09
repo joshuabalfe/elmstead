@@ -29,7 +29,7 @@ import { crossBarWindow } from "../components/index.js";
 import { stairwellOutline } from "../first/index.js";
 import { stairArrivalX } from "../first/walls.js";
 import { mainHalfLandingRear, mainHalfLandingWalls } from "../extension.js";
-import { mainHalfLanding, mainStairRisers } from "../shared.js";
+import { mainHalfLanding, mainStairRisers, halfLandingSlabT } from "../shared.js";
 import { bathLeft, partyIn, spine, spineRearX, spineEndX, spineY } from "./walls.js";
 
 // The traced first-floor well bounds the flights and landing; the half landing fills its rear end
@@ -96,7 +96,7 @@ export const mainHalfLandingStorey: Storey = {
         pt(spineRearX, spineY),
         pt(landingFront, spineY),
       ],
-      { thickness: mm(150), name: "Main half landing" },
+      { thickness: halfLandingSlabT, name: "Main half landing" },
     ),
   ],
   rooms: [],

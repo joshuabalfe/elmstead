@@ -26,7 +26,7 @@ import {
 } from "../../../src/backend/model/index.js";
 import { atticHalfLandingWalls, extensionRoof, roofAt } from "../extension.js";
 import { extensionGutter } from "../attic/rainwater.js";
-import { atticHalfLanding, atticStairRisers, coreW, studT } from "../shared.js";
+import { atticHalfLanding, atticStairRisers, coreW, halfLandingSlabT, studT } from "../shared.js";
 import { bathLeft, partyIn, spine, spineEndX, spineY } from "../ground/walls.js";
 import { stairArrivalX, stairRearX, stairLeftY, stairRightY } from "./walls.js";
 
@@ -76,14 +76,14 @@ export const atticHalfLandingStorey: Storey = {
     slab(
       "slab-attic-half-landing",
       [pt(landingFront, stairRightY), pt(coreW, stairRightY), pt(coreW, stairLeftY), pt(landingFront, stairLeftY)],
-      { thickness: mm(150), name: "Attic half landing" },
+      { thickness: halfLandingSlabT, name: "Attic half landing" },
     ),
     // The reduced-height space behind the back wall, under the extension roof, floored at the
     // landing's level out to the extension walls' inner faces; the back wall stands on it.
     slab(
       "slab-attic-half-landing-behind",
       [pt(coreW, stairRightY), pt(stairRearX, stairRightY), pt(stairRearX, stairLeftY), pt(coreW, stairLeftY)],
-      { thickness: mm(150), name: "Attic half landing, behind the wall" },
+      { thickness: halfLandingSlabT, name: "Attic half landing, behind the wall" },
     ),
   ],
   rooms: [],

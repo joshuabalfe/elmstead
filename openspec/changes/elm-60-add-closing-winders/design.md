@@ -82,7 +82,9 @@ collection or revision handling changes; the upper slab's opening remains the mo
 ### 5. Elmstead: rear hall at −600, stair in the extension's east strip
 
 - New storey `storey-rear-hall` at `streetFloor.elevation` (−600), ordered before the street
-  storey so the stair check sees it as the next level above the basement.
+  storey. The stair check accepts any storey at the next elevation, so the basement's external stair
+  to the street and its internal stair to the rear hall both pass; the order keeps the levels read
+  bottom-to-top.
 - Its floor slab covers the lower straight hall (where the four steps land) and the rear hall's
   west strip; the extension's east strip is the stairwell opening. The rear-hall room is the L of
   the lower hall and the west strip; the owner's 2 m depth is still measured between the extension's
@@ -107,8 +109,7 @@ collection or revision handling changes; the upper slab's opening remains the mo
   volume rule exact; a soffit remains out of scope.
 - **Two storeys share −600** → The storey order (rear hall before street) decides the next level
   up; a test pins the order and the stair targets.
-- **The Elmstead stair's split and width are provisional** → They are owner-given counts (4 and
-  10) with a chosen split; the model says so, and a measured tread depth can replace them without a
+- **The Elmstead stair's split and width are provisional** → They are owner-given counts (4 and 10) with a chosen split; the model says so, and a measured tread depth can replace them without a
   schema change.
 - **The ground slab opening is hand-shaped** → It cannot be checked automatically; the plan and 3D
   views are the check, as for every stairwell.

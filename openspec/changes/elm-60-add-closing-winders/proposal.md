@@ -21,6 +21,8 @@ number of risers and the wrong footprint into the stairwell.
 - The checks accept a winder last (and both ends), and the mirror of ELM-29's flight-after-winder
   check: the flight before a closing winder SHALL end on the winder's entry edge, fit its width and
   run into it.
+- The stair check accepts any storey at the next elevation, so two storeys may share a level — the
+  rear hall and the street level, say — and a stair may land on either without "skipping" the other.
 - The IFC keeps a winder as an `IfcStairFlight` of type `WINDER` with one solid per tread; the
   treads of a closing winder rise from one riser below its base, so each tread's solid is its index
   in walking order × the riser height. A stair of winder, flight and winder is

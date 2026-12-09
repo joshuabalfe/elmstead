@@ -1,16 +1,12 @@
 /** Ground-floor rooms, outlined along the faces of the walls around them (./walls.ts). */
 import { face, faceCrossing, mm, pt, rectRoom, type Room } from "../../../src/backend/model/index.js";
-import { coreW } from "../shared.js";
 import {
   bathLeftY,
   bedroomBathroom,
   bedroomWallY,
   breastBedroom,
   breastLiving,
-  rear,
   rearIn,
-  extRear,
-  extRight,
   hallLiving,
   hallWallY,
   lobbyBathroom,
@@ -19,7 +15,6 @@ import {
   partitionRear,
   partitionX,
   spine,
-  spineRearX,
   frontIn,
 } from "./walls.js";
 
@@ -28,7 +23,6 @@ const spineLeft = face(spine, "north");
 const stairFrontX = mm(5675); // where the stair footprint starts left of the spine
 const bathFrontFace = face(lobbyBathroom, "east");
 const bedBathLeft = face(bedroomBathroom, "north");
-const rearHallRearX = mm(10000); // rear face of the rear hall, where it meets the extension
 
 // Starts at the front of the chimney breast: the alcoves either side of it are built-ins, not floor space.
 export const living = rectRoom("room-living", "Living room", {
@@ -83,21 +77,6 @@ export const rooms: Room[] = [
       pt(rearIn, bedBathLeft),
       pt(rearIn, bathLeftY),
       pt(bathFrontFace, bathLeftY),
-    ],
-  },
-  {
-    id: "room-rear-hall",
-    name: "Rear hall",
-    // Steps around the rear wall's head, which sits just left of the extension's right wall face.
-    outline: [
-      pt(coreW, face(extRight, "north")),
-      pt(face(extRear, "west"), face(extRight, "north")),
-      pt(face(extRear, "west"), partyIn),
-      pt(rearHallRearX, partyIn),
-      pt(rearHallRearX, spineLeft),
-      pt(spineRearX, spineLeft),
-      pt(spineRearX, rear.end.y),
-      pt(coreW, rear.end.y),
     ],
   },
 ];

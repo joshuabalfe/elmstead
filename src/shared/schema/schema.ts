@@ -210,7 +210,9 @@ export const StairLandingSchema = z
  * A fan of winder treads turning about a newel. `outline` is its plan block, a convex polygon, and
  * `pivot` one of its points: the treads fan out from it in equal angles. `entry` is the outline point
  * beside the pivot where the walker steps on, and the other point beside the pivot is the exit. Fan
- * lines, treads and levels are derived, never stored.
+ * lines, treads and levels are derived, never stored. A winder may open a stair (its first segment)
+ * or close it (its last segment); a closing winder's treads start at the level the flight before it
+ * arrives at.
  */
 export const StairWinderSchema = z
   .strictObject({
@@ -232,8 +234,8 @@ export const StairSegmentSchema = z.discriminatedUnion("kind", [
 
 /**
  * A storey element climbing to another storey: segments in bottom-to-top order, starting with a
- * flight. The bottom is the containing storey's elevation and the top is `toStoreyId`'s. A stair
- * ends with a flight, or with a top landing one riser below the storey above.
+ * flight or a winder. The bottom is the containing storey's elevation and the top is `toStoreyId`'s.
+ * A stair ends with a flight, a winder, or with a top landing one riser below the storey above.
  */
 export const StairSchema = z
   .strictObject({

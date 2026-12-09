@@ -17,18 +17,39 @@
  *   rooms.ts      room outlines along the wall faces
  *   stair.ts      the provisional half-turn stair to the first floor, and its half-landing storey
  *
+ * The extension is no longer on this floor: it is the rear hall's storey (../rear-hall/index.ts), at
+ * the building's ground level. The ground slab ends at the four-step flight's top edge and is open
+ * over the rear hall and its two stairwells; the slab stops over the spine so the wall keeps its base.
+ *
  * Left out for now: hearths and radiators. The front, rear and extension downpipes
  * (../attic/rainwater.ts) end here. The alcoves beside the living-room chimney breast are built-ins,
  * so they are not part of the room: they are recesses in the end wall, which is its full thickness.
  */
-import { slab, type Storey } from "../../../src/backend/model/index.js";
+import { face, mm, pt, slab, type Storey } from "../../../src/backend/model/index.js";
 import { extensionDownpipe, frontDownpipe, rearDownpipe } from "../attic/rainwater.js";
-import { footprint, groundFloor, groundSlabT } from "../shared.js";
+import { stepsTopX } from "../rear-hall/layout.js";
+import { coreD, coreW, groundFloor, groundSlabT } from "../shared.js";
 import { openings } from "./openings.js";
 import { recesses } from "./recesses.js";
 import { rooms } from "./rooms.js";
 import { stairs } from "./stair.js";
-import { walls } from "./walls.js";
+import { bathLeft, partyIn, spine, spineEndX, spineRearX, walls } from "./walls.js";
+
+/** The slab's outline, with the rear-hall and stairwell opening cut in from its rear-east corner. */
+const groundSlabOutline = [
+  pt(mm(0), mm(0)),
+  pt(coreW, mm(0)),
+  pt(coreW, face(bathLeft, "north")),
+  pt(stepsTopX, face(bathLeft, "north")),
+  pt(stepsTopX, face(spine, "south")),
+  pt(spineEndX, face(spine, "south")),
+  pt(spineEndX, face(spine, "north")),
+  pt(spineRearX, face(spine, "north")),
+  pt(spineRearX, partyIn),
+  pt(coreW, partyIn),
+  pt(coreW, coreD),
+  pt(mm(0), coreD),
+];
 
 export const ground: Storey = {
   id: "storey-ground",
@@ -37,7 +58,7 @@ export const ground: Storey = {
   walls,
   openings,
   recesses,
-  slabs: [slab("slab-ground", footprint, { thickness: groundSlabT, name: "Ground floor slab" })],
+  slabs: [slab("slab-ground", groundSlabOutline, { thickness: groundSlabT, name: "Ground floor slab" })],
   rooms,
   stairs,
   downpipes: [frontDownpipe, rearDownpipe, extensionDownpipe],

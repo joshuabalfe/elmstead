@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import winderStair from "./fixtures/winder-stair/index.js";
+import closingWinder from "./fixtures/closing-winder/index.js";
 import twoStorey from "./fixtures/two-storey/index.js";
 import elmstead from "../models/elmstead/index.js";
 import cottage from "../models/examples/example-cottage/index.js";
@@ -27,6 +28,10 @@ const winderOf = (m: BuildingModel = model()): StairWinder => {
   if (w.kind !== "winder") throw new Error("the fixture's first segment should be a winder");
   return w;
 };
+
+const closingModel = (source: unknown = closingWinder): BuildingModel =>
+  BuildingModelSchema.parse(JSON.parse(JSON.stringify(source)));
+const closingStairOf = (m: BuildingModel) => m.storeys[0]!.stairs![0]!;
 
 /** A square or rectangular winder at the origin: pivot south-west, entry north-west, exit south-east. */
 const block = (w: number, d: number, risers: number): StairWinder =>
@@ -231,10 +236,10 @@ describe("winder checks", () => {
       about(m, "stair-main")
         .map((i) => i.message)
         .join("\n"),
-    ).toMatch(/winder must be the first segment/);
+    ).toMatch(/last winder must be preceded by one/);
   });
 
-  it("rejects a winder that is the last segment", () => {
+  it("rejects a winder with no flight", () => {
     const m = mutate((s) => s.segments.pop());
     expect(
       about(m, "stair-main")
@@ -414,15 +419,88 @@ describe("the viewer's stair band riser", () => {
   });
 
   it("is what it was for stairs of flights and landings, including a top landing", () => {
-    for (const source of [twoStorey, elmstead]) {
+    for (const source of [twoStorey]) {
       const m = model(source);
       expect(stairBandRiser(m)).toBeGreaterThan(0);
       expect(stairBandRiser(m)).toBe(before(m));
     }
   });
 
+  it("counts Elmstead's basement winder stair, so its flight-only riser no longer sets the band", () => {
+    const m = model(elmstead);
+    expect(stairBandRiser(m)).toBe(0.325); // the external basement stair: 1950 mm over 6 risers
+    expect(before(m)).toBe(0.4875); // the ten-step stair's rise over its four flight risers alone
+  });
+
   it("is zero with no stairs or no model", () => {
     expect(stairBandRiser(null)).toBe(0);
     expect(stairBandRiser(model(cottage))).toBe(0);
+  });
+});
+
+describe("closing winders", () => {
+  const errors = (m: BuildingModel) => checkModel(m).filter((i) => i.level === "ERROR");
+  const about = (m: BuildingModel, id: string) => errors(m).filter((i) => i.id === id);
+
+  it("marks the last winder closing and starts its treads at the flight's arrival", () => {
+    const levels = stairLevels(closingStairOf(closingModel()), 2000);
+    expect(levels.totalRisers).toBe(10);
+    expect(levels.riser).toBe(200);
+    expect(levels.segments[0]).toMatchObject({ kind: "winder", base: 0, top: 600, closing: false });
+    expect(levels.segments[1]).toMatchObject({ kind: "flight", base: 600, top: 1400 });
+    expect(levels.segments[2]).toMatchObject({ kind: "winder", base: 1400, top: 2000, closing: true });
+  });
+
+  it("passes a stair that opens and closes with winders", () => {
+    expect(errors(closingModel())).toEqual([]);
+  });
+
+  it("allows a stair of one flight and a closing winder", () => {
+    const m = closingModel();
+    const [bottom, flight, top] = closingStairOf(m).segments;
+    if (bottom?.kind === "winder" && flight?.kind === "flight" && top?.kind === "winder")
+      closingStairOf(m).segments = [flight, top];
+    expect(errors(m)).toEqual([]);
+  });
+
+  it("rejects a winder in the middle of a stair", () => {
+    const m = closingModel();
+    const [bottom, flight] = closingStairOf(m).segments;
+    if (bottom?.kind === "winder" && flight?.kind === "flight")
+      closingStairOf(m).segments = [flight, bottom, { ...flight, id: "stair-flight-upper" }];
+    expect(
+      about(m, "stair-main")
+        .map((i) => i.message)
+        .join("\n"),
+    ).toMatch(/winder in the middle/);
+  });
+
+  it("rejects a flight before a closing winder that misses, overhangs or runs away from its entry edge", () => {
+    const flightOf = (m: BuildingModel) => {
+      const s = closingStairOf(m).segments[1]!;
+      if (s.kind !== "flight") throw new Error("the fixture's second segment should be a flight");
+      return s;
+    };
+    const missed = closingModel();
+    flightOf(missed).end = pt(mm(3550), mm(5600));
+    expect(about(missed, "stair-winder-top")[0]!.message).toMatch(/ends 100 mm from this winder's entry edge/);
+
+    const wide = closingModel();
+    flightOf(wide).width = mm(1000);
+    expect(about(wide, "stair-winder-top")[0]!.message).toMatch(/wider than this winder's entry edge/);
+
+    const away = closingModel();
+    flightOf(away).start = pt(mm(3550), mm(6600));
+    flightOf(away).end = pt(mm(3550), mm(5700));
+    expect(about(away, "stair-winder-top")[0]!.message).toMatch(/runs away from this winder/);
+  });
+
+  it("draws both winders, and the closing winder's arrow ends on its exit edge", () => {
+    const m = closingModel();
+    const out = renderPlan(m, m.storeys[0]!, { ids: false });
+    expect(out).toContain('class="stair-winder" data-id="stair-winder-bottom"');
+    expect(out).toContain('class="stair-winder" data-id="stair-winder-top"');
+    // One arrowhead each for the two winders and the flight; the closing winder's ends at its exit.
+    expect(out.match(/fill="#5c8a55"/g)).toHaveLength(3);
   });
 });
