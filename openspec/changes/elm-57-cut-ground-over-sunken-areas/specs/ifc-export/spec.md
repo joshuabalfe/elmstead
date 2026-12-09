@@ -7,8 +7,8 @@
 The ground SHALL have a hole wherever a storey's walls, rooms or non-ground slabs stand, so it does
 not cover a storey below the ground level. It SHALL also have a hole over a slab whose top is below
 the ground level, whatever its material, so a sunken area is not covered. A courtyard open to the
-sky SHALL be ground, and a slab with `material: "ground"` whose top is at or above the ground level
-SHALL NOT make a hole.
+sky at the ground level SHALL be ground, and a slab with `material: "ground"` whose top is at or
+above the ground level SHALL NOT make a hole.
 
 #### Scenario: Hole for the building
 
@@ -17,8 +17,13 @@ SHALL NOT make a hole.
 
 #### Scenario: Courtyard
 
-- **WHEN** the building's footprint surrounds a courtyard open to the sky
+- **WHEN** the building's footprint surrounds a courtyard open to the sky at the ground level
 - **THEN** the courtyard is covered by the `TERRAIN` element
+
+#### Scenario: Sunken courtyard
+
+- **WHEN** a courtyard open to the sky has a floor slab whose top is below the ground level
+- **THEN** the `TERRAIN` element has a hole over the courtyard, so the sunken courtyard is visible
 
 #### Scenario: Ground slab left out of the footprint
 

@@ -23,6 +23,8 @@ is at −600 mm and the patio slab's top is at the basement floor, −2550 mm.
 - Stairs, railings and other non-area elements. The front external stair already lies within the
   basement slab's outline, which is a non-ground slab and already makes the hole.
 - A new `paving` material, or any schema change.
+- The patio's plan fill and its paving presentation. It keeps the existing non-ground slab fill and
+  renders as concrete for now; a paving material and its fill are a later change.
 - Sloped ground or garden terrain, and any change to the ground's margin or thickness.
 
 ## Decisions
@@ -45,8 +47,14 @@ wall or step will define the real edge; inflating now would cut ground that is s
 **4. The patio's material becomes `concrete` now.**
 The user wants a material change now and paving slabs eventually. `concrete` is the only non-ground
 material the schema has, so it is the interim surface; a `paving` material, and its IFC surface
-style, is a later change. The ground rule does not depend on this choice: the patio would cut the
-ground either way.
+style and plan fill, is a later change. The ground rule does not depend on this choice: the patio
+would cut the ground either way.
+
+**5. The viewer's requirement and the docs move with the rule.**
+The viewer draws the IFC ground element, so no viewer code changes; but its _Ground in the viewer_
+requirement, the ground paragraphs in `docs/ifc.md` and `docs/modelling.md`, `docs/rendering.md` and
+the Ground tooltip all state the old hole rule. They are updated in the same change so archiving
+does not leave a stale contract.
 
 ## Risks / Trade-offs
 
@@ -54,11 +62,16 @@ ground either way.
   even if something stands over it. This matches the existing rule for non-ground slabs, and the
   model has no way to distinguish a covered excavation from an open one. If one ever appears, it
   needs a modelled distinction.
-- **Elmstead's output changes visibly.** The patio's plan fill becomes the slab fill rather than the
-  ground fill, and its IFC surface becomes concrete. Inspect the plan and 3D after building.
+- **Elmstead's output changes visibly.** The patio's plan fill becomes the non-ground slab fill (the
+  room fill) rather than the ground fill, and its IFC surface becomes concrete. The paving
+  presentation and its fill are out of scope for now; inspect the plan and 3D after building.
 - **Test expectations move.** Elmstead's IFC test counts one ground surface style today; that style
   disappears with the material change, and the patio slab's presence is asserted instead. The
-  ground-surface tests gain the sunken/at-ground cases.
+  ground-surface tests gain the sunken/at-ground cases, and a ground-IFC case checks the written
+  void.
+- **The old rule is stated in more places than the obvious note.** `docs/ifc.md`'s ground paragraph
+  and its external-stair example, `docs/modelling.md`, `docs/rendering.md` and the viewer requirement
+  all need the qualifier; grep for the old wording before finishing.
 - **No existing model has a below-ground ground slab**, so no other output changes.
 
 ## Migration Plan
