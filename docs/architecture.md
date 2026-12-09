@@ -122,6 +122,9 @@ accessors so a module never holds a stale load-time value:
 - `style.ts` — the switchable style (plan, ifc, blueprint, sketch): plan-style shader
   patches, stair banding, the background and grid (which lies at the model's ground level,
   `lib/ground-plane.ts`, ranked among coplanar surfaces by `grid-depth.ts`), and the current style's effect.
+- `sun.ts` — the opt-in sun for the `ifc` style: its directional light, the shadow camera fitted to
+  the model and ground, the per-tile caster and receiver flags, and the section plane mirrored into
+  the shadow pass.
 - `post.ts` — `StyledRenderer`, the renderer that draws an effect's frame in two stages (the
   building through the composer, then the overlays over the result); `effects/` holds one
   `StyleEffect` per post-processed style and their passes and shaders.

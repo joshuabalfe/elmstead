@@ -99,6 +99,7 @@ jobs:
           - group: browser-diff-mode
           - group: browser-diff-ghosts
           - group: browser-identify
+          - group: browser-sun
           - group: subprocess-cli
           - group: ifc-validation
     steps:

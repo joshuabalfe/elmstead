@@ -10,6 +10,7 @@ const key = (code: string, more: Partial<KeyFacts> = {}): KeyFacts => ({
   shiftKey: false,
   inFormControl: false,
   inStoreySlider: false,
+  inSunSlider: false,
   ...more,
 });
 const ready: ShortcutState = { walking: false, diffAvailable: true, storeyDisabled: false, revisionDisabled: false };
@@ -111,6 +112,19 @@ describe("decideShortcut", () => {
     it("still steps the storey, and leaves D alone to bubble", () => {
       expect(decideShortcut(key("ArrowDown", onSlider), ready).action).toEqual({ kind: "stepStorey", direction: -1 });
       expect(decideShortcut(key("KeyD", onSlider), ready)).toMatchObject({ stopPropagation: false });
+    });
+  });
+
+  describe("with the sun slider focused", () => {
+    const onSlider = { inSunSlider: true };
+
+    it("leaves every arrow to the slider", () => {
+      for (const code of ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"])
+        expect(decideShortcut(key(code, onSlider), ready), code).toEqual(NOTHING);
+    });
+
+    it("still lets D toggle Diff", () => {
+      expect(decideShortcut(key("KeyD", onSlider), ready).action).toEqual({ kind: "toggleDiff" });
     });
   });
 });

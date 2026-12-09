@@ -10,7 +10,7 @@
  * with the plan's walls, doors and windows laid on the wall tops, so the Top view reads like the plan.
  * Query params:
  * ?model=<name>&view=<sw|se|ne|nw|top (default)>&snapshot=1&labels=0|1&furniture=0|1&furnishings=0|1&ground=0|1&constraints=0|1&storeys=a,b
- * &measure=1&style=plan|ifc|blueprint|sketch&perf=1&camera=px,py,pz,tx,ty,tz&walk=1&ids=0|1 (snapshot
+ * &measure=1&style=plan|ifc|blueprint|sketch&sun=0..1&perf=1&camera=px,py,pz,tx,ty,tz&walk=1&ids=0|1 (snapshot
  * hides the UI and sets window.__elmsteadReady once the first frame is drawn; labels, furnishing labels
  * (furniture), the furniture itself (furnishings) and the plan style are on by default and constraints
  * start off, except in snapshots, which show the IFC alone (`ifc` style); walk=1 enters first-person
@@ -42,6 +42,7 @@ import { createMeasureTool, type MeasureTool } from "./measure.js";
 import { createStoreyMotion, type StoreyMotion } from "./storey-motion.js";
 import { FRAGMENTS_BIAS, prepareGrid, setDepthBias } from "./grid-depth.js";
 import { createStyle, type StairMesh, type Style } from "./style.js";
+import { createSunRig, type SunRig } from "./sun.js";
 import { createWalkMode, type WalkMode } from "./walk.js";
 import { HEARTBEAT_MS, StyledRenderer } from "./post.js";
 import { createPerfOverlay } from "./perf-overlay.js";
@@ -65,6 +66,7 @@ import {
   storeySelector,
 } from "../lib/storeys.js";
 import { onUnlessOff, roofNotchRequested } from "../lib/switches.js";
+import { clampSun, parseSun, SUN_DEFAULT } from "../lib/sun.js";
 import { defaultStyle, drawsGround, parseStyle, type StyleId } from "../lib/view-style.js";
 import {
   cameraForView,
@@ -101,6 +103,10 @@ export interface ViewerApi {
   toggleWalk(): Promise<void>;
   toggleDiff(): Promise<void>;
   toggleXray(): Promise<void>;
+  /** Turn the sun on at its middle, or off; turning it on from another style switches to ifc. */
+  toggleSun(): Promise<void>;
+  /** Move the sun along its arc, 0..1, keeping it on. */
+  setSun(value: number): void;
   setChangeCategory(status: DiffStatus, on: boolean): Promise<void>;
   flyToChange(id: string, status: DiffStatus, storey: string): Promise<void>;
   onCompass(listener: (state: { visible: boolean; turn: number } | null) => void): () => void;
@@ -215,6 +221,8 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
   // Declared before the material listener below so the callback never reads it in its temporal dead
   // zone; it is assigned before any model loads, and the guard covers the loader-setup window.
   let style: Style;
+  /** The sun's light and shadows; created once the style exists, applied when a model or the setting changes. */
+  let sunRig: SunRig | null = null;
   const fragments = components.get(OBC.FragmentsManager);
   fragments.init(workerUrl);
   // Fragments streams geometry in from its worker after each camera update, with no event of its own:
@@ -229,6 +237,8 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     // Transparency's setOpacity, for example. Patch each as it arrives, or a faded stair shows the IFC's
     // safe green instead of its tread bands.
     if (style && material instanceof THREE.MeshLambertMaterial) style.patchMaterial(material);
+    // New shell materials need the section plane too, for shadow clipping (see scene/sun.ts).
+    sunRig?.patchMaterial(material);
   };
   const materials = fragments.core.models.materials.list;
   materials.onItemSet.add(patchMaterial);
@@ -247,13 +257,21 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
 
   /**
    * The view toggles: Diff and Transparency from the URL, and furniture from `?furnishings=0`
-   * (on by default, snapshots included).
+   * (on by default, snapshots included). `?sun=` is a position on the sun's arc, not a style: it
+   * leaves the default style alone, and the Sun control writes `style=ifc` when it switches.
    */
+  const sun = parseSun(params);
+  if (sun === null) {
+    if (params.has("sun")) writeParam("sun", null); // an invalid value is not a link to keep
+  } else if (params.get("sun") !== `${sun}`) {
+    writeParam("sun", `${sun}`); // a clamped value, as the URL should read
+  }
   const viewState = {
     diff: params.get("diff") === "1",
     xray: params.get("xray") === "1",
     furniture: onUnlessOff(params, "furnishings"),
     ground: onUnlessOff(params, "ground"),
+    sun,
     roof: roofNotchRequested(params, snapshot),
     style: parseStyle(params, snapshot),
   };
@@ -349,6 +367,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     furnishingLabels: labels.furnishingLabelsVisible(),
     furniture: viewState.furniture,
     ground: viewState.ground,
+    sun: viewState.sun,
     constraints: labels.constraintsVisible(),
     diff: viewState.diff,
     xray: viewState.xray,
@@ -484,6 +503,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     publishStatus(session.currentName());
     // The camera stays put: only the drawings change, so floors compare from one viewpoint.
     await fragments.core.update(true);
+    sunRig?.invalidate(); // a storey change has settled: the shadow map must take its new casters
     updateCompass();
     identify.repick();
   }
@@ -536,6 +556,18 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
   const orient = parseOrient(params.get("orient"));
 
   style = createStyle(ctx, grid.three, viewState.style);
+  sunRig = createSunRig({
+    scene: world.scene.three,
+    renderer: world.renderer,
+    canvas,
+    sun: () => viewState.sun,
+    style: () => style.current(),
+    northAngle: () => northAngle ?? 0,
+    modelBox: () => box,
+    groundY: () => style.groundY(),
+  });
+  world.renderer.sunShadow = () => sunRig?.shadowState() ?? null;
+  world.renderer.sunActive = () => sunRig?.enabled() ?? false;
   world.renderer.groundY = style.groundY; // the blueprint's grid lies where the viewer's does
 
   /**
@@ -731,10 +763,19 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     if (epoch !== loadEpoch) return;
     await storeyMotion.apply(model);
     if (epoch !== loadEpoch) return;
+    // Let Fragments compact the hidden storeys into the tiles before the first shadow map is drawn,
+    // or a storey shown alone still casts the shadows of the storeys above it.
+    await fragments.core.update(true);
+    if (epoch !== loadEpoch) return;
     style.apply();
     if (fresh) style.addStairEdges(model, stairMeshes);
     style.applyStairPresentation(stairMeshes);
     box = model.box.clone();
+    // The sun's shadow camera covers this model and its ground: refit it, hook its tiles, and light it
+    // if the setting and style ask for that.
+    sunRig?.fit(box);
+    sunRig?.attach(model);
+    sunRig?.apply();
     if (keepView) {
       updateCompass();
     } else {
@@ -842,6 +883,8 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
             await dresser.dress(model, model.modelId);
             publishStatus(model.modelId);
           }
+          // The change has settled: let the sun's shadow map take the new casters before this frame.
+          sunRig?.apply();
         } finally {
           release();
         }
@@ -884,6 +927,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
           store.set({ style: id });
           writeParam("style", id === defaultStyle(snapshot) ? null : id);
           style.setStyle(id);
+          sunRig?.apply(); // the sun is drawn in every style: re-place its light and shadows for this one
         } finally {
           release();
         }
@@ -895,6 +939,19 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
       if (!disposed) window.__elmsteadViewChanges = (window.__elmsteadViewChanges ?? 0) + 1;
     });
   }
+
+  /** The sun's light, shadow bounds and caster counts, for tests. */
+  window.__elmsteadSun = () =>
+    sunRig?.info() ?? {
+      active: false,
+      value: viewState.sun,
+      bounds: null,
+      casters: 0,
+      receivers: 0,
+      overlays: 0,
+      glazing: 0,
+      glazingCasters: 0,
+    };
 
   /** How the picture is being drawn, for tests: the style, the effect's composer if any, and the camera pose. */
   window.__elmsteadRenderInfo = () => ({
@@ -1056,6 +1113,33 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     await applyViewChange(() => writeParam("xray", flag((viewState.xray = !viewState.xray))), true);
   }
 
+  /**
+   * Turn the sun on at its middle, or off. Turning it on from another style switches to ifc through
+   * the normal style path, which writes `style=ifc`; turning it off leaves the style alone.
+   */
+  async function toggleSun(): Promise<void> {
+    if (viewState.sun === null) {
+      viewState.sun = SUN_DEFAULT;
+      store.set({ sun: viewState.sun });
+      writeParam("sun", `${viewState.sun}`);
+      sunRig?.apply();
+    } else {
+      viewState.sun = null;
+      store.set({ sun: null });
+      writeParam("sun", null);
+      sunRig?.apply();
+    }
+  }
+
+  /** Move the sun along its arc, 0..1, keeping it on. */
+  function setSun(value: number): void {
+    const next = clampSun(value);
+    viewState.sun = next;
+    store.set({ sun: next });
+    writeParam("sun", `${next}`);
+    sunRig?.apply();
+  }
+
   async function setChangeCategory(status: DiffStatus, on: boolean): Promise<void> {
     await applyViewChange(() => {
       diffMode.setCategory(status, on);
@@ -1112,6 +1196,8 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     await queue.idle().catch(() => {});
     await Promise.allSettled([...loads]);
     await storeyMotion.finish().catch(() => {});
+    sunRig?.dispose();
+    sunRig = null;
     for (const name of [...resident.keys()]) await disposeResident(name);
     components.dispose(); // the world, its renderer and canvas, and the Fragments worker
   }
@@ -1140,6 +1226,8 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     toggleWalk: () => walk.toggle(),
     toggleDiff,
     toggleXray,
+    toggleSun,
+    setSun,
     setChangeCategory,
     flyToChange,
     onCompass,

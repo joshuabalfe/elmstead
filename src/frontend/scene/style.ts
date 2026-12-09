@@ -188,7 +188,7 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
   const groundBox = { value: new THREE.Vector4(-1e6, 1e6, -1e6, 1e6) }; // minX, maxX, minZ, maxZ
   const groundFade = { value: new THREE.Vector2((GROUND_MARGIN * GROUND_FADE_START) / 1000, GROUND_MARGIN / 1000) };
   const terrainPatch: ShaderPatch = {
-    key: "elmstead-terrain-fade",
+    key: "elmstead-terrain-steady-fade",
     // a fading material is drawn as transparent; it is the lowest thing, so nothing sorts behind it
     prepare: (m) => {
       m.transparent = true;
@@ -216,6 +216,16 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
         float groundOutZ = max(max(uGroundBox.z - vGroundPos.z, vGroundPos.z - uGroundBox.w), 0.0);
         diffuseColor.a *= 1.0 - smoothstep(uGroundFade.x, uGroundFade.y, length(vec2(groundOutX, groundOutZ)));
         if (diffuseColor.a < 0.004) discard;`,
+        )
+        .replace(
+          "#include <opaque_fragment>",
+          `// The ground keeps its sun-off colour, so its soft edge does not shift when the sun is on.
+        // OBC's lights are a white ambient and directional at 1.5 each, the directional from (5,10,3)
+        // toward the origin; the sun's ground shadow is the separate decal (scene/sun.ts), not this.
+        vec3 terrainWorldN = normalize(normal * mat3(viewMatrix));
+        float terrainNL = max(dot(terrainWorldN, normalize(vec3(5.0, 10.0, 3.0))), 0.0);
+        outgoingLight = diffuseColor.rgb * (1.5 + 1.5 * terrainNL) / PI;
+        #include <opaque_fragment>`,
         );
     },
   };
@@ -228,7 +238,7 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
    */
   const terrainBehindGridPatch: ShaderPatch = {
     ...terrainPatch,
-    key: "elmstead-terrain-fade-behind-grid",
+    key: "elmstead-terrain-steady-fade-behind-grid",
     prepare: (m) => {
       m.transparent = true;
       setDepthBias(m, TERRAIN_BIAS);

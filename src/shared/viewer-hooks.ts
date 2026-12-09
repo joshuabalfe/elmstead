@@ -122,5 +122,19 @@ declare global {
     };
     /** Whether each storey's flat dimension lines are drawn now, for tests. */
     __elmsteadDimensionOverlays?: () => { storey: string; drawn: boolean }[];
+    /** The sun's state, its fitted shadow bounds and how many mesh tiles cast and receive, for tests. */
+    __elmsteadSun?: () => {
+      active: boolean;
+      value: number | null;
+      bounds: { radius: number; near: number; far: number } | null;
+      casters: number;
+      receivers: number;
+      /** Labels, constraints or measurements wrongly flagged as casters or receivers; 0 is right. */
+      overlays: number;
+      /** Shell tiles of glazing, which receive sunlight but do not cast. */
+      glazing: number;
+      /** Glazing tiles wrongly flagged as casters; 0 is right. */
+      glazingCasters: number;
+    };
   }
 }

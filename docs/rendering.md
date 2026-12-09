@@ -531,6 +531,26 @@ routes.
     URL, the render loop and the overlays need no change. `tests/style-effects.test.ts` checks the
     registry against `view-style.ts`; give the style a test that draws it.
 
+- **Sun and shadows** (`?sun=0..1`, and the **Sun** switch and slider in the toolbar): an opt-in
+  sun in every style. The slider runs from east (0) through south (0.5) to west
+  (1); the viewer places a directional light on a fixed arc and draws one 4096² PCF shadow map
+  where the device allows it (its `maxTextureSize` otherwise), fitted to the current sun, updated
+  after each change rather than every frame. There is no clock, date or site location: the user
+  reads morning, midday and afternoon from the slider. The arc turns with `site.northAngle`, so east
+  to west is true east to west on a turned model. The light warms and dims toward the ends, and the
+  ambient drops while the sun is on. Glazing receives but does not cast, so sunlight passes through;
+  the section plane cuts shadows as well as the picture; hidden storeys, the Diff ghost, labels,
+  constraints and measurements do not cast. `plan` and `ifc` lay the shadow on the ground with an
+  in-scene decal; `blueprint` and `sketch` draw it as a screen-space overlay after their effect, so
+  their colour washes are untouched. `plan` floors keep their flat no-sun fills and darken only
+  where the building shadows them; the terrain's fade keeps the colour it has without the sun; the
+  sketch drops its old faked ground shade while the sun is on. `?sun=` does not change the style:
+  a link that shows the sun carries whatever `?style=` it wants, and without one it opens in the
+  normal default style with the sun on. `0` is east, not off; with no `?sun=` the light and picture
+  are as they were before the sun existed. A lost WebGL context is a known pre-existing limit
+  (above); the sun re-applies its own settings if the renderer ever recovers. See `scene/sun.ts`
+  and `lib/sun.ts`.
+
 - Plan colouring, the `plan` style (`createStyle` in `scene/style.ts`), the same in every view:
   - Floors are the plan's own floor fills and door swings (`renderFloor` in `src/shared/render/plan.ts`),
     slab fills (cream, or the ground colour for a ground slab) and room fills, one layer per shown

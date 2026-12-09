@@ -39,6 +39,7 @@ import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import type { EffectContext, StyleEffect } from "./effects/types.js";
 import { firstDifference, FrameSignature } from "./frame-signature.js";
 import { isOverlay } from "./overlay-mark.js";
+import type { SunShadow } from "./sun.js";
 
 /** Why a tick drew a frame instead of being skipped. */
 export type DrawReason = "always" | "request" | "window" | "heartbeat" | "sharp" | "changed";
@@ -66,18 +67,121 @@ export const INVALIDATE_MS = 500;
 /** How often, in ms, an idle renderer draws anyway. Infinity: never, so a viewer at rest draws nothing. */
 export const HEARTBEAT_MS = Number.POSITIVE_INFINITY;
 
+/**
+ * The ground shadow the effect styles get after their picture: a screen-space overlay that
+ * reconstructs the ground plane from the camera and the scene depth, rejects ground hidden behind
+ * the building, and darkens it where the sun's shadow map says it is shadowed. It is drawn after the
+ * style has finished, so it never enters the style's colour target: a style whose ground is a
+ * post-processed wash (the sketch) keeps that wash.
+ */
+const GROUND_SHADOW_SHADER = {
+  uniforms: {
+    tDepth: { value: null },
+    tShadow: { value: null },
+    uShadowMatrix: { value: new THREE.Matrix4() },
+    uProjectionInverse: { value: new THREE.Matrix4() },
+    uCameraWorld: { value: new THREE.Matrix4() },
+    uShadowMapSize: { value: new THREE.Vector2(1, 1) },
+    uShadowBias: { value: 0 },
+    uShadowRadius: { value: 1 },
+    uGroundY: { value: 0 },
+    uCentre: { value: new THREE.Vector2() },
+    uRadius: { value: 1 },
+    uFade: { value: 1 },
+    uOpacity: { value: 0 },
+  },
+  vertexShader: /* glsl */ `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = vec4(position.xy, 0.0, 1.0);
+    }
+  `,
+  fragmentShader: /* glsl */ `
+    uniform sampler2D tDepth;
+    uniform sampler2DShadow tShadow;
+    uniform mat4 uShadowMatrix;
+    uniform mat4 uProjectionInverse;
+    uniform mat4 uCameraWorld;
+    uniform vec2 uShadowMapSize;
+    uniform float uShadowBias;
+    uniform float uShadowRadius;
+    uniform float uGroundY;
+    uniform vec2 uCentre;
+    uniform float uRadius;
+    uniform float uFade;
+    uniform float uOpacity;
+    varying vec2 vUv;
+
+    float shadowAt(vec3 world) {
+      vec4 shadowCoord = uShadowMatrix * vec4(world, 1.0);
+      if (shadowCoord.x < 0.0 || shadowCoord.x > 1.0 || shadowCoord.y < 0.0 || shadowCoord.y > 1.0) return 1.0;
+      float compare = shadowCoord.z - uShadowBias;
+      vec2 texel = uShadowRadius / uShadowMapSize;
+      float sum = 0.0;
+      for (int x = -1; x <= 1; x++) {
+        for (int y = -1; y <= 1; y++) {
+          vec2 uv = shadowCoord.xy + vec2(float(x), float(y)) * texel;
+          // The native depth texture compares with hardware bilinear PCF: reference <= stored is lit.
+          sum += texture(tShadow, vec3(uv, compare));
+        }
+      }
+      return sum / 9.0;
+    }
+
+    void main() {
+      vec2 ndc = vUv * 2.0 - 1.0;
+      vec4 viewNear = uProjectionInverse * vec4(ndc, -1.0, 1.0);
+      vec4 viewFar = uProjectionInverse * vec4(ndc, 1.0, 1.0);
+      viewNear /= viewNear.w;
+      viewFar /= viewFar.w;
+      vec3 nearWorld = (uCameraWorld * viewNear).xyz;
+      vec3 farWorld = (uCameraWorld * viewFar).xyz;
+      float dy = farWorld.y - nearWorld.y;
+      if (abs(dy) < 1e-6) { gl_FragColor = vec4(0.0); return; }
+      float t = (uGroundY - nearWorld.y) / dy;
+      if (t < 0.0 || t > 1.0) { gl_FragColor = vec4(0.0); return; }
+      vec3 ground = mix(nearWorld, farWorld, t);
+
+      // Hide the ground where the building (or anything else) is in front of it.
+      float depth = texture2D(tDepth, vUv).r;
+      vec4 viewPixel = uProjectionInverse * vec4(ndc, depth * 2.0 - 1.0, 1.0);
+      viewPixel /= viewPixel.w;
+      vec3 pixelWorld = (uCameraWorld * viewPixel).xyz;
+      vec3 eye = uCameraWorld[3].xyz;
+      if (depth < 1.0 && distance(pixelWorld, eye) < distance(ground, eye) - 0.02) {
+        gl_FragColor = vec4(0.0);
+        return;
+      }
+
+      float edge = 1.0 - smoothstep(uFade * uRadius, uRadius, length(ground.xz - uCentre));
+      float dark = uOpacity * (1.0 - shadowAt(ground)) * edge;
+      gl_FragColor = vec4(0.0, 0.0, 0.0, dark);
+    }
+  `,
+};
+
 export class StyledRenderer extends OBC.SimpleRenderer {
   private effect: StyleEffect | null = null;
   private composer: EffectComposer | null = null;
   private renderPass: RenderPass | null = null;
   private effectPasses: Pass[] = [];
   private output: OutputPass | null = null;
+  /** The full-screen ground-shadow overlay drawn after the style's picture, and its little scene. */
+  private shadowMaterial: THREE.ShaderMaterial | null = null;
+  private shadowMesh: THREE.Mesh | null = null;
+  private shadowScene: THREE.Scene | null = null;
+  private shadowCamera: THREE.OrthographicCamera | null = null;
   private live: LiveContext | null = null;
   private warnedNoFloat = false;
   /** Whether the viewer's Transparency switch is on; the engine points this at its view state. */
   xray: () => boolean = () => false;
   /** The height of the ground's top face in scene metres, for effects that draw on it; the engine points this at the style's. */
   groundY: () => number = () => 0;
+  /** The sun's shadow for the screen-space ground pass; null when the sun is off. */
+  sunShadow: () => SunShadow | null = () => null;
+  /** Whether the sun is lit in this frame, so an effect can drop its own fake ground shade. */
+  sunActive: () => boolean = () => false;
   /**
    * Whether the effect drops to MOVING_PIXEL_RATIO while the camera moves. The engine turns it off for
    * snapshots, which are taken the moment the camera is set and must be at the full ratio.
@@ -350,6 +454,12 @@ export class StyledRenderer extends OBC.SimpleRenderer {
 
   override dispose(): void {
     this.releaseComposer();
+    this.shadowMesh?.geometry.dispose();
+    this.shadowMaterial?.dispose();
+    this.shadowMesh = null;
+    this.shadowMaterial = null;
+    this.shadowScene = null;
+    this.shadowCamera = null;
     this.effect?.dispose();
     this.effect = null;
     super.dispose();
@@ -376,6 +486,8 @@ export class StyledRenderer extends OBC.SimpleRenderer {
     } finally {
       overlays.forEach((o, i) => (o.visible = overlayVisible[i]!));
     }
+    // The ground shadow over the finished picture, before the labels and other overlays.
+    this.drawShadowOverlay(composer, camera);
 
     // Stage 2: the overlays, over the canvas. Everything else in the scene is hidden for it, except
     // the lights; the background is dropped so it does not paint over stage 1.
@@ -435,11 +547,13 @@ export class StyledRenderer extends OBC.SimpleRenderer {
       height: 0,
       pixelRatio,
       xray: false,
+      sunActive: false,
       groundY: 0,
     });
     live.scene = scene;
     live.camera = camera;
     live.xray = this.xray();
+    live.sunActive = this.sunActive();
     live.groundY = this.groundY();
     live.pixelRatio = pixelRatio;
     live.width = Math.floor(size.x * pixelRatio);
@@ -458,6 +572,11 @@ export class StyledRenderer extends OBC.SimpleRenderer {
     const composer = new EffectComposer(this.three, target);
     composer.renderTarget2.depthBuffer = true;
     composer.renderTarget2.samples = antialias ? SAMPLES : 0;
+    // The ground-shadow pass reads the scene's depth; the depth texture rides on the scene target.
+    const depth = new THREE.DepthTexture(Math.max(1, live.width), Math.max(1, live.height));
+    depth.format = THREE.DepthFormat;
+    depth.type = THREE.UnsignedIntType;
+    composer.renderTarget2.depthTexture = depth;
     this.renderPass = new RenderPass(live.scene, live.camera);
     this.effectPasses = effect.createPasses?.(live) ?? [];
     this.output = new OutputPass();
@@ -477,6 +596,57 @@ export class StyledRenderer extends OBC.SimpleRenderer {
     this.fitted = { width: size.x, height: size.y, pixelRatio };
     composer.setPixelRatio(pixelRatio); // resizes too, to the size it had
     composer.setSize(Math.max(1, size.x), Math.max(1, size.y)); // a render target cannot be 0 pixels wide
+    const depth = composer.renderTarget2.depthTexture;
+    if (depth) {
+      depth.image.width = composer.renderTarget2.width;
+      depth.image.height = composer.renderTarget2.height;
+      depth.needsUpdate = true;
+    }
+  }
+
+  /** Point the ground-shadow overlay at this frame's shadow, depth and camera. */
+  private drawShadowOverlay(composer: EffectComposer, camera: THREE.Camera): void {
+    const shadow = this.sunShadow();
+    if (!shadow) return;
+    const material = this.shadowMaterial ?? this.createShadowOverlay();
+    const u = material.uniforms;
+    u.tDepth!.value = composer.renderTarget2.depthTexture;
+    u.tShadow!.value = shadow.map;
+    (u.uShadowMatrix!.value as THREE.Matrix4).copy(shadow.matrix);
+    (u.uProjectionInverse!.value as THREE.Matrix4).copy(camera.projectionMatrixInverse);
+    (u.uCameraWorld!.value as THREE.Matrix4).copy(camera.matrixWorld);
+    (u.uShadowMapSize!.value as THREE.Vector2).copy(shadow.mapSize);
+    u.uShadowBias!.value = shadow.bias + 0.001;
+    u.uShadowRadius!.value = Math.max(shadow.radius, 1);
+    u.uGroundY!.value = shadow.groundY;
+    (u.uCentre!.value as THREE.Vector2).copy(shadow.centre);
+    u.uRadius!.value = shadow.radiusWorld;
+    u.uFade!.value = shadow.fade;
+    u.uOpacity!.value = shadow.opacity;
+    const { autoClear } = this.three;
+    this.three.autoClear = false;
+    this.three.setRenderTarget(null);
+    this.three.render(this.shadowScene!, this.shadowCamera!);
+    this.three.autoClear = autoClear;
+  }
+
+  /** Make the full-screen shadow overlay once; it is a plane in a little scene of its own. */
+  private createShadowOverlay(): THREE.ShaderMaterial {
+    const material = new THREE.ShaderMaterial({
+      uniforms: GROUND_SHADOW_SHADER.uniforms,
+      vertexShader: GROUND_SHADOW_SHADER.vertexShader,
+      fragmentShader: GROUND_SHADOW_SHADER.fragmentShader,
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+    });
+    this.shadowMaterial = material;
+    this.shadowMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
+    this.shadowMesh.frustumCulled = false;
+    this.shadowScene = new THREE.Scene();
+    this.shadowScene.add(this.shadowMesh);
+    this.shadowCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    return material;
   }
 
   private releaseComposer(): void {

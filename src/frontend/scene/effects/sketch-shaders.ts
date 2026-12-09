@@ -165,6 +165,7 @@ export const compositeFragment = /* glsl */ `
   uniform mat3 uView;         // the camera's rotation: world directions to view directions
   uniform vec3 uPaper;        // the paper's colour, linear
   uniform vec3 uInk;          // the pen's colour, linear
+  uniform float uSunActive;   // 1 when the renderer draws the sun's real ground shadow after this pass
 
   // ---- noise: hashes and value noise on integer lattices, no sin(), no time ----------------------
   float hash12(vec2 p) {
@@ -374,7 +375,7 @@ export const compositeFragment = /* glsl */ `
     wash *= 1.0 - 0.3 * clamp((around - lum) * 5.0, 0.0, 0.6) * (solid ? 1.0 : 0.3);
 
     // ---- the ground: one pale wash with a ragged edge, laid over the paper -------------------------
-    float shade = solid ? 0.0 : shadeOnGround(dp);
+    float shade = solid ? 0.0 : shadeOnGround(dp) * (1.0 - uSunActive);
     float groundWash = 0.0;
     if (!solid) {
       // the ground is drawn as flat mid grey with its soft edge as opacity: over white, 1 - 0.5 * opacity
