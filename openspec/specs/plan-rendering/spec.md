@@ -45,24 +45,35 @@ The plan SHALL draw, in order:
 
 ### Requirement: Ground floor fill
 
-The plan SHALL draw a slab whose material is `ground` with a ground-coloured fill in the floor
-layer, beneath room fills, in both the plan and the viewer's floor overlay. The colour SHALL be
-distinct from room fills and from the wall, room and paper colours the plan-versus-3D comparison
-classifies. A concrete slab SHALL keep its existing presentation.
+The plan SHALL draw a slab whose material is `ground` with a ground-coloured fill, and a slab whose
+material is `paving` with a paving-coloured fill, in the floor layer beneath room fills, in both the
+plan and the viewer's floor overlay. Each colour SHALL be distinct from room fills and from the
+wall, room and paper colours the plan-versus-3D comparison classifies. A concrete slab SHALL keep
+its existing presentation.
 
 #### Scenario: Ground slab fill
 
 - **WHEN** a storey has a slab with `material: "ground"`
 - **THEN** the plan fills its outline with the ground colour, distinct from room fills
 
+#### Scenario: Paving slab fill
+
+- **WHEN** a storey has a slab with `material: "paving"`
+- **THEN** the plan fills its outline with the paving colour, distinct from room fills, the ground colour and the concrete slab fill
+
 #### Scenario: Viewer floor overlay
 
-- **WHEN** the viewer composites its plan-style floor for a storey with a ground slab
-- **THEN** the ground reads in the ground colour, not the room-fill colour
+- **WHEN** the viewer composites its plan-style floor for a storey with a ground or paving slab
+- **THEN** the slab reads in its own external colour, not the room-fill colour
 
 #### Scenario: Ground pixels are not comparable
 
 - **WHEN** the plan-versus-3D comparison classifies a pixel of a ground fill
+- **THEN** it classifies as neither wall, room nor paper, and the comparison skips it
+
+#### Scenario: Paving pixels are not comparable
+
+- **WHEN** the plan-versus-3D comparison classifies a pixel of a paving fill
 - **THEN** it classifies as neither wall, room nor paper, and the comparison skips it
 
 ### Requirement: Plan annotations
