@@ -33,6 +33,7 @@ import type {
   Recess,
   WallOpening,
   RoofPlane,
+  Slab,
   Stair,
   StairFlight,
   Storey,
@@ -54,6 +55,10 @@ export interface PlanOptions {
    */
   orientation?: "north" | "project";
 }
+
+/** A slab's plan fill: ground and paving are external surfaces with their own colour; other slabs read as floor. */
+const slabFill = (material: Slab["material"]) =>
+  material === "ground" ? C.ground : material === "paving" ? C.paving : C.room;
 
 /** Plan (mm, y north) → SVG (px, y down), turned clockwise by `turn` degrees. */
 interface View {
@@ -790,7 +795,7 @@ export function renderFloor(storey: Storey, components?: Components): Overlay {
     ...storey.slabs.map((s) =>
       polygon(
         s.outline.map((p) => view.toPx(toVec(p))),
-        { "data-id": s.id, fill: s.material === "ground" ? C.ground : C.room, stroke: "none" },
+        { "data-id": s.id, fill: slabFill(s.material), stroke: "none" },
       ),
     ),
     ...storey.rooms.map((r) =>
@@ -1067,7 +1072,7 @@ export function renderPlan(model: BuildingModel, storey: Storey, opts: PlanOptio
         {
           class: "slab",
           "data-id": s.id,
-          fill: s.material === "ground" ? C.ground : C.room,
+          fill: slabFill(s.material),
           stroke: C.slab,
           "stroke-width": 0.8,
           "stroke-dasharray": "6 3",

@@ -161,10 +161,12 @@ describe("building schema", () => {
     expect(reveal.properties.angle).toMatchObject({ exclusiveMinimum: 0, exclusiveMaximum: 90 });
   });
 
-  it("allows a ground material and an omitted material", () => {
+  it("allows a ground or paving material, and an omitted material", () => {
     const d = minimal() as any;
     expect(issues(d)).toEqual([]);
     d.storeys[0].slabs[0].material = "ground";
+    expect(issues(d)).toEqual([]);
+    d.storeys[0].slabs[0].material = "paving";
     expect(issues(d)).toEqual([]);
   });
 

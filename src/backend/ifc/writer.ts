@@ -93,6 +93,13 @@ const FIXED_TIMESTAMP = "1970-01-01T00:00:00";
 /** FILE_NAME.authorization must be a STRING; web-ifc writes an empty one as $ (null). */
 const AUTHORIZATION = "none";
 
+/** A slab's IFC surface style, by its material: presentation only. */
+const SLAB_STYLES: Record<NonNullable<Slab["material"]>, StyleName> = {
+  concrete: "slab",
+  ground: "ground",
+  paving: "paving",
+};
+
 /**
  * IFC4 partitions its window types into one, two or three panels; larger grids are USERDEFINED.
  * The enum names describe the arrangement of the panels: VERTICAL is side by side, HORIZONTAL is
@@ -976,7 +983,7 @@ class Writer {
         null,
         placement,
         new IFC4.IfcProductDefinitionShape(null, null, [
-          this.body(profile, s.thickness, s.material === "ground" ? "ground" : "slab"),
+          this.body(profile, s.thickness, SLAB_STYLES[s.material ?? "concrete"]),
         ]),
         ident(s.id),
         IFC4.IfcSlabTypeEnum.FLOOR,

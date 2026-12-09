@@ -121,7 +121,13 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
         );
     },
   });
-  const PLAN_TOPS = { wall: topsPatch(1), sill: topsPatch(3), slab: topsPatch(2), ground: topsPatch(2) } as const;
+  const PLAN_TOPS = {
+    wall: topsPatch(1),
+    sill: topsPatch(3),
+    slab: topsPatch(2),
+    ground: topsPatch(2),
+    paving: topsPatch(2),
+  } as const;
 
   /**
    * Stair readability presentation, applied in every viewer mode including snapshots (the ifc-viewer
@@ -256,7 +262,10 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
   function patchFor(name: MaterialKind | undefined): ShaderPatch | null {
     if (name === "stair") return stairBandsPatch;
     if (name === "terrain") return sceneGrid() ? terrainBehindGridPatch : terrainPatch;
-    if (current === "plan" && (name === "wall" || name === "sill" || name === "slab" || name === "ground"))
+    if (
+      current === "plan" &&
+      (name === "wall" || name === "sill" || name === "slab" || name === "ground" || name === "paving")
+    )
       return PLAN_TOPS[name];
     return null;
   }

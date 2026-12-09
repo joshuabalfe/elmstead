@@ -28,8 +28,13 @@ import {
 } from "../src/frontend/scene/effects/blueprint-pass.js";
 import { SketchPass } from "../src/frontend/scene/effects/sketch-pass.js";
 import { geometryFragment, geometryVertex } from "../src/frontend/scene/effects/sketch-shaders.js";
+import { FILLS } from "../src/frontend/scene/effects/blueprint-palette.js";
 
 describe("the effect registry", () => {
+  it("gives paving the floor-slab fill in blueprint", () => {
+    expect(FILLS.paving).toEqual(FILLS.slab);
+  });
+
   it("has an effect for exactly the post-processed styles", () => {
     for (const id of STYLE_IDS) expect(createEffect(id) !== null, id).toBe(isPostProcessed(id));
     expect(Object.keys(EFFECTS).sort()).toEqual(STYLE_IDS.filter(isPostProcessed).sort());
