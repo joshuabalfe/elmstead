@@ -275,13 +275,28 @@ describe("stair checks", () => {
     expect(ids(checkStairs(m)).join()).toMatch(/stair-main: toStoreyId storey-first is at -100 mm/);
   });
 
-  it("rejects a stair that skips a storey", () => {
+  it("rejects a stair that skips a storey whose floor lies beneath it", () => {
     const m = model();
+    // Fill the first-floor stairwell void, so the stair would pass over the first floor's slab.
+    m.storeys[1]!.slabs[0]!.outline = [
+      pt(mm(200), mm(200)),
+      pt(mm(5800), mm(200)),
+      pt(mm(5800), mm(3800)),
+      pt(mm(200), mm(3800)),
+    ];
     m.storeys.push({ ...m.storeys[1]!, id: "storey-second", name: "Second floor", elevation: mm(6100) });
     stairOf(m).toStoreyId = "storey-second";
     expect(ids(checkStairs(m)).join()).toMatch(
-      /stair-main: toStoreyId storey-second skips storey-first, the next storey up/,
+      /stair-main: toStoreyId storey-second skips storey-first, whose floor lies beneath the stair/,
     );
+  });
+
+  it("accepts passing over a storey whose floor is elsewhere in plan", () => {
+    const m = model();
+    // The fixture's first-floor slab leaves the stair well open, so the stair passes over it.
+    m.storeys.push({ ...m.storeys[1]!, id: "storey-second", name: "Second floor", elevation: mm(6100) });
+    stairOf(m).toStoreyId = "storey-second";
+    expect(checkStairs(m)).toEqual([]);
   });
 
   it("accepts either of two storeys at the next elevation", () => {

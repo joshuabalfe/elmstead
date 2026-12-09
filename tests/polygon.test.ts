@@ -3,7 +3,7 @@
  * collinear overlaps.
  */
 import { describe, expect, it } from "vitest";
-import { convexOverlap, polygonProblems, spans } from "../src/shared/geometry/polygon.js";
+import { convexOverlap, polygonProblems, polygonsOverlap, spans } from "../src/shared/geometry/polygon.js";
 
 const P = (x: number, y: number) => ({ x, y });
 // L shape: 0..4000 wide at the bottom, 0..1000 wide above y = 2000.
@@ -144,5 +144,51 @@ describe("convexOverlap", () => {
     const b = square(500, 500);
     expect(convexOverlap(b, a)).toBe(true);
     expect(convexOverlap([...a].reverse(), b)).toBe(true);
+  });
+});
+
+describe("polygonsOverlap", () => {
+  const square = (x: number, y: number, size = 1000) => [
+    P(x, y),
+    P(x + size, y),
+    P(x + size, y + size),
+    P(x, y + size),
+  ];
+
+  it("finds two squares that share area, in either order and either winding", () => {
+    expect(polygonsOverlap(square(0, 0), square(500, 500))).toBe(true);
+    expect(polygonsOverlap(square(500, 500), square(0, 0))).toBe(true);
+    expect(polygonsOverlap([...square(0, 0)].reverse(), square(500, 500))).toBe(true);
+  });
+
+  it("finds a square inside a larger one", () => {
+    expect(polygonsOverlap(square(0, 0, 2000), square(500, 500, 500))).toBe(true);
+    expect(polygonsOverlap(square(500, 500, 500), square(0, 0, 2000))).toBe(true);
+  });
+
+  it("does not count squares that only touch along an edge or at a corner", () => {
+    expect(polygonsOverlap(square(0, 0), square(1000, 0))).toBe(false);
+    expect(polygonsOverlap(square(0, 0), square(1000, 1000))).toBe(false);
+    expect(polygonsOverlap(square(0, 0), square(0, 1000))).toBe(false);
+  });
+
+  it("does not count squares apart", () => {
+    expect(polygonsOverlap(square(0, 0), square(1500, 0))).toBe(false);
+  });
+
+  it("works for a concave outline: the L's notch is clear, its arms are not", () => {
+    expect(polygonsOverlap(ell, square(2000, 2500, 500))).toBe(false);
+    expect(polygonsOverlap(ell, square(2000, 1500, 1000))).toBe(true);
+    expect(polygonsOverlap(square(2000, 2500, 500), ell)).toBe(false);
+  });
+
+  it("finds identical outlines and one flush with the other's edges", () => {
+    expect(polygonsOverlap(square(0, 0), square(0, 0))).toBe(true);
+    // The same outline with an extra collinear vertex.
+    expect(polygonsOverlap(square(0, 0), [P(0, 0), P(500, 0), P(1000, 0), P(1000, 1000), P(0, 1000)])).toBe(true);
+    // Half the square: every vertex lies on the square's boundary, and it covers half its area.
+    const half = [P(0, 0), P(500, 0), P(500, 1000), P(0, 1000)];
+    expect(polygonsOverlap(half, square(0, 0))).toBe(true);
+    expect(polygonsOverlap(square(0, 0), half)).toBe(true);
   });
 });

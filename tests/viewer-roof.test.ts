@@ -85,7 +85,7 @@ describe("the Roof notch", () => {
   it("shows a list of storeys with the Roof notch's roofs as a custom selection", async () => {
     await elmsteadPair();
     const all =
-      "storey-basement,storey-rear-hall,storey-street,storey-ground,storey-main-half-landing,storey-first-floor,storey-attic-half-landing,storey-attic";
+      "storey-basement,storey-garden,storey-rear-hall,storey-street,storey-ground,storey-main-half-landing,storey-first-floor,storey-attic-half-landing,storey-attic";
     await viewOf(ROOFED, `${Q}&roof=1&storeys=${all}`);
     expect(await selected()).toBe("");
     // Arrow Up from it chooses the Roof notch, which then describes the selection.

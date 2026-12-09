@@ -6,7 +6,8 @@ import { describe, expect, it } from "vitest";
 import elmstead from "../models/elmstead/index.js";
 import { stairwellOutline } from "../models/elmstead/first/index.js";
 import { stairArrivalX, stairLeftY, stairRightY } from "../models/elmstead/first/walls.js";
-import { coreW, extRearX } from "../models/elmstead/shared.js";
+import { coreD, coreW, extRearX } from "../models/elmstead/shared.js";
+import { patioOuterX } from "../models/elmstead/basement/patio.js";
 import { checkModel } from "../src/backend/checks/model.js";
 import { railingGeometry } from "../src/shared/geometry/railing.js";
 import { roofWindowFootprint, sharedEdges, undersideAt } from "../src/shared/geometry/roof.js";
@@ -817,6 +818,32 @@ describe("Elmstead's basement external stair", () => {
     expect(flight.top).toBeCloseTo((1950 * 6) / 7, 9);
     expect(landing.level).toBeCloseTo((1950 * 6) / 7, 9);
     expect(street.elevation - basement.elevation - landing.level).toBeCloseTo(levels.riser, 9);
+  });
+});
+
+describe("Elmstead's rear garden", () => {
+  const garden = elmstead.storeys.find((s) => s.id === "storey-garden")!;
+  const slab = garden.slabs.find((s) => s.id === "slab-rear-garden")!;
+
+  it("is an outdoor level of its own at -1000 mm, 1 m below the ground floor", () => {
+    expect(garden.name).toBe("Rear garden");
+    expect(garden.elevation).toBe(mm(-1000));
+    expect(garden.walls).toEqual([]);
+    expect(garden.rooms).toEqual([]);
+    expect(slab.material).toBe("ground");
+    expect(slab.thickness).toBe(mm(100));
+    expect(slab.elevationOffset).toBe(mm(0)); // the slab is the storey's floor
+  });
+
+  it("runs 14 m out from the patio's far edge across the house's width", () => {
+    expect(Math.min(...slab.outline.map((p) => p.x))).toBe(patioOuterX);
+    expect(Math.max(...slab.outline.map((p) => p.x))).toBe(patioOuterX + mm(14000));
+    expect(Math.min(...slab.outline.map((p) => p.y))).toBe(mm(0));
+    expect(Math.max(...slab.outline.map((p) => p.y))).toBe(coreD);
+  });
+
+  it("sits below the building's ground level, so the derived ground is cut over it", () => {
+    expect(garden.elevation).toBeLessThan(elmstead.building.groundLevel!);
   });
 });
 

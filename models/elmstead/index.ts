@@ -3,6 +3,7 @@
  *
  *   shared.ts     outline, external wall runs, thicknesses and floor levels used by every floor
  *   street.ts     external works: street level, ground slab and front steps
+ *   garden.ts     the rear garden, an outdoor level behind the patio
  *   components/   door and window designs (doors.ts, windows.ts), shared by every floor
  *   basement/     basement: traced from the owner's basement plan, with the stair up to the rear hall
  *   rear-hall/    the rear hall at the building's ground level, four steps below the lobby
@@ -27,6 +28,7 @@ import { basement } from "./basement/index.js";
 import { components } from "./components/index.js";
 import { first } from "./first/index.js";
 import { atticHalfLandingStorey } from "./first/stair.js";
+import { garden } from "./garden.js";
 import { ground } from "./ground/index.js";
 import { mainHalfLandingStorey } from "./ground/stair.js";
 import { rearHall } from "./rear-hall/index.js";
@@ -47,5 +49,5 @@ export default defineBuilding({
     groundLevel: streetFloor.elevation,
   },
   components,
-  storeys: [basement, rearHall, street, ground, mainHalfLandingStorey, first, atticHalfLandingStorey, attic],
+  storeys: [basement, garden, rearHall, street, ground, mainHalfLandingStorey, first, atticHalfLandingStorey, attic],
 });

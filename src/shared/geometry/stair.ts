@@ -116,6 +116,11 @@ export function flightFootprint(f: StairFlight): Vec[] {
   return [vadd(a, vscale(n, -half)), vadd(b, vscale(n, -half)), vadd(b, vscale(n, half)), vadd(a, vscale(n, half))];
 }
 
+/** Each segment's plan footprint: a flight's rectangle, or a landing's or winder's outline. */
+export function stairFootprints(stair: Stair): Vec[][] {
+  return stair.segments.map((seg) => (seg.kind === "flight" ? flightFootprint(seg) : seg.outline.map(toVec)));
+}
+
 /** A line across a flight, from one edge of its footprint to the other, at `along` from its start. */
 export function flightCrossLine(f: StairFlight, along: number): { from: Vec; to: Vec } {
   const d = flightDirection(f);

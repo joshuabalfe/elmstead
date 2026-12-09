@@ -7,6 +7,7 @@ import {
   convexOverlap,
   distanceToOutline,
   polygonProblems,
+  polygonsOverlap,
   rectOutside,
   rectsOverlap,
 } from "../../shared/geometry/polygon.js";
@@ -20,7 +21,7 @@ import {
   topProfileOutline,
   undersideAt,
 } from "../../shared/geometry/roof.js";
-import { flightDirection, flightRun, winderFrame } from "../../shared/geometry/stair.js";
+import { flightDirection, flightRun, stairFootprints, winderFrame } from "../../shared/geometry/stair.js";
 import {
   faceOffsets,
   wallDirection,
@@ -520,25 +521,24 @@ export function checkOutlines(model: BuildingModel): Issue[] {
   return issues;
 }
 
-/** The storey with the lowest elevation above this one, or null when it is the top storey. */
-function nextStoreyUp(model: BuildingModel, storey: Storey): Storey | null {
-  let best: Storey | null = null;
-  for (const s of model.storeys) {
-    if (s.elevation <= storey.elevation) continue;
-    if (!best || s.elevation < best.elevation) best = s;
-  }
-  return best;
+/** Whether any of a storey's slab or room floor lies beneath the stair's plan footprint. */
+function stairOverFloor(stair: Stair, storey: Storey): boolean {
+  const footprints = stairFootprints(stair);
+  return [...storey.slabs, ...storey.rooms].some((floor) =>
+    footprints.some((footprint) => polygonsOverlap(footprint, floor.outline.map(toVec))),
+  );
 }
 
 /** How far a point may be from a landing's boundary and still count as meeting it. */
 const LANDING_TOLERANCE = 1; // mm; authored points are integer, derived levels are exact
 
 /**
- * A stair must climb to the next storey up, start with a flight or a winder, alternate flights,
- * landings and winders without two landings in a row, run somewhere on every flight, and land each
- * flight on the boundary of a landing after it, or on a winder's entry edge when it closes the
- * stair. A final landing is a top landing one riser below the storey above. Nothing here bounds the
- * riser height, which is why the target may not skip a storey.
+ * A stair must climb to a storey above and pass over no storey with floor beneath the stair's plan
+ * footprint, start with a flight or a winder, alternate flights, landings and winders without two
+ * landings in a row, run somewhere on every flight, and land each flight on the boundary of a
+ * landing after it, or on a winder's entry edge when it closes the stair. A final landing is a top
+ * landing one riser below the storey above. Nothing here bounds the riser height; requiring the
+ * stair to name every storey it could land on is what keeps its landings honest.
  */
 export function checkStairs(model: BuildingModel): Issue[] {
   const issues: Issue[] = [];
@@ -565,15 +565,18 @@ export function checkStairs(model: BuildingModel): Issue[] {
           message: `toStoreyId ${target.id} is at ${target.elevation} mm, not above ${storey.id} at ${storey.elevation} mm`,
         });
       else {
-        const next = nextStoreyUp(model, storey);
-        // Two storeys may share the next elevation: a split-level rear hall and an external street
-        // level, say. A stair may land on either; only a target further up skips a floor.
-        if (next && target.elevation !== next.elevation)
+        // A stair may pass over a storey whose floor lies elsewhere in plan, such as an outdoor
+        // level beside the house, but never over one whose floor lies beneath its footprint: the
+        // stair could land there, so it must name it. Storeys sharing an elevation are not between.
+        for (const between of model.storeys) {
+          if (between.elevation <= storey.elevation || between.elevation >= target.elevation) continue;
+          if (!stairOverFloor(stair, between)) continue;
           issues.push({
             level: "ERROR",
             id: stair.id,
-            message: `toStoreyId ${target.id} skips ${next.id}, the next storey up`,
+            message: `toStoreyId ${target.id} skips ${between.id}, whose floor lies beneath the stair`,
           });
+        }
       }
 
       const kinds = stair.segments.map((s) => s.kind);

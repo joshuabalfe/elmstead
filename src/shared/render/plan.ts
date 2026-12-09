@@ -19,7 +19,7 @@ import {
   visibleParts,
 } from "../geometry/furnishing.js";
 import { POST_SIZE, railingPostPoints } from "../geometry/railing.js";
-import { flightFootprint, flightTreads, stairLevels, winderFan } from "../geometry/stair.js";
+import { flightFootprint, flightTreads, stairFootprints, stairLevels, winderFan } from "../geometry/stair.js";
 import { GLAZING_BAR_DEPTH, windowDivision } from "../geometry/window.js";
 import { dot, perpLeft, toVec, unit, v, vadd, vscale, vsub, type Vec } from "../geometry/vec.js";
 import type {
@@ -810,9 +810,7 @@ export function renderFloor(storey: Storey, components?: Components): Overlay {
 
 /** Every plan point a stair occupies, so the drawing extent includes one outside the rooms. */
 function stairPoints(storey: Storey): Vec[] {
-  return (storey.stairs ?? []).flatMap((s) =>
-    s.segments.flatMap((seg) => (seg.kind === "flight" ? flightFootprint(seg) : seg.outline.map(toVec))),
-  );
+  return (storey.stairs ?? []).flatMap((s) => stairFootprints(s).flat());
 }
 
 /** The rise a stair climbs, or null when its target storey is missing, which the checks report. */
