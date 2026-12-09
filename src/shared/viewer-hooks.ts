@@ -3,6 +3,7 @@
  * driver (src/backend/render/snapshot3d.ts) and the browser tests, declared once here so the three
  * agree. Types only, so it is safe for the browser and for Node.
  */
+import type { MultiPolygon } from "polygon-clipping";
 import type { DiffStatus } from "./diff/index.js";
 import type { CameraView } from "./render/views.js";
 
@@ -82,7 +83,7 @@ declare global {
     __elmsteadFurnishingLabels?: () => LabelObjectRow[];
     /** The same for each room label. */
     __elmsteadRoomLabelObjects?: () => LabelObjectRow[];
-    /** The IFC's ground as drawn now (level and extent in mm, its polygon count), or null when it is hidden or absent; tests read it. */
+    /** The IFC's ground as drawn now (level and extent in mm, its polygon count and the polygons), or null when it is hidden or absent; tests read it. */
     __elmsteadGround?: () => Promise<{
       level: number;
       minX: number;
@@ -90,6 +91,8 @@ declare global {
       minY: number;
       maxY: number;
       polygons: number;
+      /** The ground's polygons in plan mm: an outline ring, then any holes. */
+      outlines: MultiPolygon;
     } | null>;
     /** The height in scene metres of the grid the current style draws (the IFC style's, the blueprint's), or null when it draws none; tests read it. */
     __elmsteadGridY?: () => number | null;
