@@ -43,8 +43,14 @@ const room = (x0: number, y0: number, x1: number, y1: number) =>
     outline: [pt(mm(x0), mm(y0)), pt(mm(x1), mm(y0)), pt(mm(x1), mm(y1)), pt(mm(x0), mm(y1))],
   }) as unknown as Storey["rooms"][number];
 
-/** A storey holding one 2 m × 2 m slab, its top at `top`, with no walls or rooms. */
-const slabStorey = (top: number, material: "ground" | "concrete" = "ground", elevation = -1000): Storey => ({
+/** A storey holding one 2 m × 2 m slab with its corner at `x0, y0` (mm), its top at `top`, with no walls or rooms. */
+const slabStorey = (
+  top: number,
+  material: "ground" | "concrete" = "ground",
+  elevation = -1000,
+  x0 = 0,
+  y0 = 0,
+): Storey => ({
   id: "storey-slab",
   name: "Slab",
   elevation: mm(elevation),
@@ -54,7 +60,12 @@ const slabStorey = (top: number, material: "ground" | "concrete" = "ground", ele
   slabs: [
     {
       id: "slab-a",
-      outline: [pt(mm(0), mm(0)), pt(mm(2000), mm(0)), pt(mm(2000), mm(2000)), pt(mm(0), mm(2000))],
+      outline: [
+        pt(mm(x0), mm(y0)),
+        pt(mm(x0 + 2000), mm(y0)),
+        pt(mm(x0 + 2000), mm(y0 + 2000)),
+        pt(mm(x0), mm(y0 + 2000)),
+      ],
       thickness: mm(100),
       elevationOffset: mm(top - elevation),
       material,
@@ -198,6 +209,13 @@ describe("groundFootprint", () => {
     expect(groundFootprint(withStoreys(0, slabStorey(0)))).toEqual([]);
     expect(groundFootprint(withStoreys(0, slabStorey(500)))).toEqual([]);
   });
+
+  it("measures a slab's top against the ground level, not zero", () => {
+    // The same slab, one below, at and above a ground level of -600.
+    expect(multiArea(groundFootprint(withStoreys(-600, slabStorey(-1000))) as Ring[][])).toBeCloseTo(2000 * 2000, 3);
+    expect(groundFootprint(withStoreys(-600, slabStorey(-600)))).toEqual([]);
+    expect(groundFootprint(withStoreys(-600, slabStorey(-200)))).toEqual([]);
+  });
 });
 
 describe("groundSurface", () => {
@@ -286,6 +304,37 @@ describe("groundSurface", () => {
       ],
     ];
     expect(polygonClipping.intersection(g.polygons, over)).toEqual([]);
+  });
+
+  it("joins a sunken slab's hole to the building's", () => {
+    // A solid building 4 m × 3 m, and a sunken slab 2 m × 2 m touching one side of it.
+    const s = box("a", 0, 0, 4000, 3000);
+    s.rooms = [room(0, 0, 4000, 3000)];
+    const m = withStoreys(0, s, slabStorey(-1000, "concrete", -1000, 4000, 0));
+    const g = groundSurface(m)!;
+    // One hole, its outline following both the building and the slab: no sliver of ground between.
+    expect(g.polygons).toHaveLength(1);
+    expect(g.polygons[0]!).toHaveLength(2);
+    const whole = (g.maxX - g.minX) * (g.maxY - g.minY);
+    expect(multiArea(g.polygons as Ring[][]) + multiArea(groundFootprint(m) as Ring[][])).toBeCloseTo(whole, 3);
+    // No ground between or over them: a point in the slab and one in the building are both cut out.
+    for (const at of [
+      [4500, 1000],
+      [1000, 1000],
+    ]) {
+      const point: MultiPolygon = [
+        [
+          [
+            [at[0]!, at[1]!],
+            [at[0]! + 100, at[1]!],
+            [at[0]! + 100, at[1]! + 100],
+            [at[0]!, at[1]! + 100],
+            [at[0]!, at[1]!],
+          ],
+        ],
+      ];
+      expect(polygonClipping.intersection(g.polygons, point)).toEqual([]);
+    }
   });
 
   it("is null for a model with nothing to size it by", () => {
