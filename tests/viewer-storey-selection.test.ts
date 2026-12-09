@@ -110,7 +110,9 @@ describe("storey selection", () => {
 
     // The ground choice is the basement, street and ground together, from the camera it had before.
     await selectStorey("storey-ground");
-    expect(new URL(page.url()).searchParams.get("storeys")).toBe("storey-basement,storey-rear-hall,storey-street,storey-ground");
+    expect(new URL(page.url()).searchParams.get("storeys")).toBe(
+      "storey-basement,storey-rear-hall,storey-street,storey-ground",
+    );
     const ground = await canvasPixels();
     expect(samePixels(ground, all)).toBe(false);
     const groundOnly = await viewOf(
@@ -162,7 +164,10 @@ describe("storey selection", () => {
     expect(await page.evaluate(() => window.__elmsteadStoreySweeps ?? 0)).toBe(sweeps + 1);
     // The sweep hands over to the same see-through picture as a fresh load of that floor.
     const swept = await canvasPixels();
-    const fresh = await viewOf("test-storey-xray", `${query}&storeys=storey-basement,storey-rear-hall,storey-street,storey-ground`);
+    const fresh = await viewOf(
+      "test-storey-xray",
+      `${query}&storeys=storey-basement,storey-rear-hall,storey-street,storey-ground`,
+    );
     expect(samePixels(swept, fresh)).toBe(true);
   }, 120_000);
 });

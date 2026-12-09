@@ -1,14 +1,14 @@
 /**
- * Plan positions the rear hall and its two stairs share. The rear hall's floor is the extension's
- * west strip; the ten-step basement stair runs the east strip, and the straight hall's four steps
- * come down into the lower hall west of the extension.
+ * Plan positions the rear hall and its two stairs share. Both stairs run beneath the main
+ * staircase: the four straight steps under its upper flight, and the ten-step basement stair under
+ * its lower flight. The rear hall itself is under the main half landing, where both stairs arrive.
  *
- * The four-step flight's ends are a modelling choice: the owner gave the four steps and the hall,
- * not the tread depths. `stepsTopX` is where the ground floor ends at the top step and
- * `stepsBottomX` where the rear-hall floor starts; the flight is the straight hall's clear width.
+ * The owner gave the four and ten steps and the turns at both ends, not the tread depths or the
+ * plan ends of the winders. `stepsTopX`, `stepsBottomX`, `stairBottomX` and `stairTopTurn` are
+ * modelling choices until they are measured.
  */
-import { add, mm } from "../../../src/backend/model/index.js";
-import { coreW } from "../shared.js";
+import { add, face, mm } from "../../../src/backend/model/index.js";
+import { partyIn, spine, spineEndX } from "../ground/walls.js";
 
 /** Plan x of the four-step flight's top edge, at the ground floor. Provisional. */
 export const stepsTopX = mm(7200);
@@ -16,5 +16,14 @@ export const stepsTopX = mm(7200);
 export const stepsBottomX = mm(7950);
 /** The four-step flight's width, the straight hall's clear width between its walls. */
 export const stepsWidth = mm(910);
-/** The east strip's west edge: rear-hall floor west of it, the basement stairwell east. */
-export const stairStripWestX = add(coreW, mm(600)); // 9625
+
+/** The ten-step stair's plan: under the main lower flight, from its start towards the half landing. */
+export const stairBottomX = mm(6100);
+export const stairBottomTurn = mm(600);
+export const stairFlightStartX = add(stairBottomX, stairBottomTurn); // 6700
+export const stairFlightEndX = spineEndX; // 8010: the main half landing's front edge
+export const stairTopTurn = mm(500);
+export const stairTopExitX = add(stairFlightEndX, stairTopTurn); // 8510
+/** The band it shares with the main lower flight: the spine's north face to the party wall. */
+export const stairBandSouthY = face(spine, "north"); // 7165
+export const stairBandNorthY = partyIn; // 8075

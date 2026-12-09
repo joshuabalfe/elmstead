@@ -79,27 +79,33 @@ The plan already draws any winder's fan and ends its arrow at the exit-edge midd
 follows. The viewer's banding sums winders' risers regardless of position. No colour, storey
 collection or revision handling changes; the upper slab's opening remains the model's business.
 
-### 5. Elmstead: rear hall at −600, stair in the extension's east strip
+### 5. Elmstead: rear hall under the half landing, both stairs beneath the main stair
 
 - New storey `storey-rear-hall` at `streetFloor.elevation` (−600), ordered before the street
   storey. The stair check accepts any storey at the next elevation, so the basement's external stair
   to the street and its internal stair to the rear hall both pass; the order keeps the levels read
   bottom-to-top.
-- Its floor slab covers the lower straight hall (where the four steps land) and the rear hall's
-  west strip; the extension's east strip is the stairwell opening. The rear-hall room is the L of
-  the lower hall and the west strip; the owner's 2 m depth is still measured between the extension's
-  right and party walls.
+- Its floor slab is the rear hall under the main half landing (the core's rear-east area and the
+  extension), less the notch where the basement stair's top winder arrives, plus the lower straight
+  hall where the four steps land. The owner's 2 m depth is still measured between the extension's
+  right and party walls. The room is much larger than before because the extension is no longer a
+  separate stairwell.
 - The extension's walls move to this storey, from −600 to the underside of the main half landing
   (2091 mm), with the rear-hall window at its existing absolute position (sill 200 above the ground
   floor, 800 above the rear hall). The basement's extension walls stop at −600; the basement party
   wall is split into a core part and an extension part that stops at −600.
-- The straight hall's four steps are a flight on the rear-hall storey, from the lower hall
-  (`x = 7950` in plan) up to the ground floor (`x = 7200`), 910 mm wide, 4 risers of 150 mm.
+- The straight hall's four steps are a flight on the rear-hall storey, under the main stair's upper
+  flight: from the lower hall (`x = 7950` in plan) up to the ground floor (`x = 7200`), 910 mm wide,
+  4 risers of 150 mm.
 - The basement stair is a `winder (3) → flight (4) → winder (3)` stair on the basement storey,
-  climbing to the rear hall. Its east-strip winders turn from the basement floor into a northward
-  flight at the south end, and from that flight west onto the rear-hall floor at the north end. The
-  plan is the owner's ten steps; the 3 + 4 + 3 split and the 625 mm width are modelling choices
-  until the treads are measured, and are recorded as such in the model.
+  running beneath the main stair's lower flight. Its bottom winder, at the west end, turns from the
+  basement into an eastward flight under the main flight; its top winder, under the main half
+  landing, turns south onto the rear-hall floor. The plan is the owner's ten steps; the 3 + 4 + 3
+  split, the stair's ends and the 910 mm width are modelling choices until measured, and are
+  recorded as such in the model.
+- The ground slab is cut under the main lower flight and the four-step flight/rear hall, so one
+  stairwell holds both lower stairs; it stays under the main lower flight's first steps and the
+  spine, which keep their bases.
 - The ground-floor rear-hall room and the extension's ground-floor walls go; the ground slab is
   cut around the stair and the rear-hall void, in pieces because a slab outline has no hole.
 
