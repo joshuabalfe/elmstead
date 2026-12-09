@@ -12,20 +12,20 @@ cast shadows make the time legible.
 - The viewer gains a **Sun** switch and a single slider running east → south → west in
   the navigation rail. Turning it on places the sun on a fixed southern arc; the user reads the
   time of day from the slider's position.
-- In the `ifc` style the sun moves a directional light and casts one shadow map: the building and
+- The sun moves a directional light and casts one shadow map in every style: the building and
   ground receive shadows and the building casts them. The light warms and dims toward the ends of
-  the arc, and the ambient is rebalanced so the shadows read.
+  the arc, and the ambient is rebalanced so the shadows read. Each style draws the sun in its own
+  look: `ifc` with full Lambert lighting, `plan` with flat fills that keep their no-sun colour,
+  `blueprint` with flat fills, and `sketch` with its washes over a real ground shadow.
 - The sun and shadows are opt-in. With no `?sun=`, the picture, the light and the URL are exactly
-  as today. `?sun=<0..1>` enables them at that position; the Sun control writes `?style=ifc` when
-  it switches, so a copied link carries both and reopens sunlit, and snapshots are reproducible.
+  as today. `?sun=<0..1>` enables them at that position, without changing the style, and snapshots
+  are reproducible.
 - The arc is oriented by `site.northAngle`, so east to west keeps its compass meaning
   on a turned model. The value never reads the clock: it is a pure function of the slider and the
   site's north.
-- Shadow correctness: glazing does not block sunlight, the Diff ghost does not cast, geometry cut
-  away by the section plane does not cast, and labels, outlines and measurement overlays neither
-  cast nor receive.
-- Scope is the `ifc` style only. `plan` stays deliberately flat, `blueprint` stays unlit and
-  `sketch` keeps its current look; switching away from `ifc` restores today's light.
+- Shadow correctness is the same in every style: glazing does not block sunlight, the Diff ghost
+  does not cast, geometry cut away by the section plane does not cast, and labels, outlines and
+  measurement overlays neither cast nor receive.
 - No schema, model, IFC, plan drawing or dependency change.
 
 ## Capabilities
@@ -37,7 +37,7 @@ None.
 ### Modified Capabilities
 
 - `ifc-viewer`: a new **Sun and shadows** requirement covering the control, its arc, the `?sun=`
-  URL value, the style scope and the shadow rules.
+  URL value, the per-style look and the shadow rules.
 
 ## Impact
 
@@ -52,7 +52,7 @@ None.
 - Tests: unit tests for the sun maths and URL parsing, and a browser test for the control, the URL
   and the off/on picture. No new dependency.
 - Depends on the viewer styles from `elm-52-add-viewer-visual-styles` (in progress, unarchived).
-  This change scopes the sun to `ifc` and does not add or change a style; archive ELM-52 first, or
-  coordinate the two if the style requirements move.
+  This change lights every style but adds and changes none; archive ELM-52 first, or coordinate the
+  two if the style requirements move.
 - No change to the schema, models, IFC, plan SVGs or the set of 3D snapshot files; CI gains one
   viewer test group.

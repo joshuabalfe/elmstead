@@ -16,14 +16,13 @@ default.
 
 #### Scenario: Turning the sun on
 
-- **WHEN** the `ifc` style is shown and the user turns the Sun switch on
+- **WHEN** the user turns the Sun switch on
 - **THEN** the building is lit from the south, the middle of the arc
 
 #### Scenario: Turning the sun on from another style
 
-- **WHEN** a style other than `ifc` is shown and the user turns the Sun switch on
-- **THEN** the viewer switches to the `ifc` style, writes `style=ifc` to the URL, and lights the
-  building from the south
+- **WHEN** a style other than the default is shown and the user turns the Sun switch on
+- **THEN** the style stays where it is and the sun lights its picture
 
 #### Scenario: Moving the slider
 
@@ -43,10 +42,9 @@ default.
 
 #### Scenario: Another style shown
 
-- **WHEN** the sun is on and the user switches away from `ifc`
-- **THEN** the Sun switch still reads On, `?sun=` stays in the URL, the slider is disabled with a
-  note that the sun is drawn in the `ifc` style, and the picture is identical to that style loaded
-  with no `?sun=`
+- **WHEN** the sun is on and the user switches styles
+- **THEN** the Sun switch still reads On, `?sun=` stays in the URL, and the new style draws its
+  own look lit by the sun
 
 #### Scenario: Turning the sun off
 
@@ -57,9 +55,9 @@ default.
 ### Requirement: Sun URL value
 
 The URL SHALL carry the sun as `?sun=<0..1>`, with 0 at east, 0.5 at south and 1 at west. A present, non-empty, finite value SHALL enable the sun at that position, clamped; an
-invalid value SHALL be removed and leave the sun off. `?sun=` SHALL NOT change the style by itself:
-a link that shows the sun carries `?style=ifc`, and the Sun control writes it when it switches
-styles. Changing the control SHALL update the URL without reloading.
+invalid value SHALL be removed and leave the sun off. `?sun=` SHALL NOT change the style: the
+viewer opens in the style it would without the parameter, with the sun on. Changing the control
+SHALL update the URL without reloading.
 
 #### Scenario: A shared link
 
@@ -69,14 +67,13 @@ styles. Changing the control SHALL update the URL without reloading.
 #### Scenario: Sun value alone
 
 - **WHEN** the viewer is opened with `?sun=0.75` and no `?style=`
-- **THEN** it opens in the normal default style, keeps the sun setting, and shows the sunlit
-  picture when the user chooses `ifc`
+- **THEN** it opens in the normal default style with the sun on, showing that style's sunlit
+  picture
 
 #### Scenario: Explicit style wins
 
 - **WHEN** the viewer is opened with `?style=plan&sun=0.75`
-- **THEN** it shows the `plan` style without sun or shadows, keeps `?sun=0.75`, and switches to the
-  sunlit `ifc` picture if the user chooses that style
+- **THEN** it shows the `plan` style lit by the sun at that position
 
 #### Scenario: South-east end
 
@@ -98,16 +95,18 @@ styles. Changing the control SHALL update the URL without reloading.
 - **WHEN** the user turns the Sun switch off
 - **THEN** the `sun` parameter is removed from the URL
 
-### Requirement: Sun and shadows in the ifc style
+### Requirement: Sun and shadows
 
-With the sun on in the `ifc` style, the viewer SHALL light the building from the sun's direction
-and draw cast shadows: the building and the ground SHALL receive them and the building SHALL cast
-them. Lit and unlit ground SHALL be measurably distinct. The light SHALL warm and dim toward the
-ends of the arc. Every style other than `ifc` SHALL keep the look it has without the sun.
+With the sun on, the viewer SHALL light the building from the sun's direction and draw cast
+shadows: the building and the ground SHALL receive them and the building SHALL cast them. Lit and
+unlit ground SHALL be measurably distinct. The light SHALL warm and dim toward the ends of the arc.
+Each style SHALL draw the sun in its own look: `ifc` with full lighting, `plan` and `blueprint`
+with their flat fills, and `sketch` with its washes over a real ground shadow. With the sun off,
+every style SHALL draw the picture it draws today.
 
 #### Scenario: Sunlight and shadow
 
-- **WHEN** the `ifc` style is shown with the sun on
+- **WHEN** any style is shown with the sun on
 - **THEN** one side of the building is lit and it casts a shadow onto visibly darker ground
 
 #### Scenario: Morning and afternoon light
@@ -115,19 +114,20 @@ ends of the arc. Every style other than `ifc` SHALL keep the look it has without
 - **WHEN** the slider is near either end of the arc rather than its middle
 - **THEN** the light is warmer and dimmer than at midday
 
-#### Scenario: Other styles unchanged
+#### Scenario: Every style lit
 
-- **WHEN** the sun is on and the user switches away from `ifc`
-- **THEN** the picture matches that style loaded with no `?sun=` pixel for pixel
+- **WHEN** the user switches between `ifc`, `plan`, `blueprint` and `sketch` with the sun on
+- **THEN** each style draws its own look lit by the sun and a ground shadow where the building
+  blocks it
 
-#### Scenario: Switching back
+#### Scenario: Turning the sun off
 
-- **WHEN** the user switches from another style back to `ifc`
-- **THEN** the sun and its shadows return at the position the slider shows
+- **WHEN** the user turns the Sun switch off in any style
+- **THEN** the picture returns exactly to that style's no-sun picture
 
 ### Requirement: Shadow casters and receivers
 
-With the sun on in the `ifc` style, glazing SHALL NOT cast a shadow, the Diff ghost SHALL NOT
+With the sun on, glazing SHALL NOT cast a shadow, the Diff ghost SHALL NOT
 cast, geometry cut by the section plane SHALL NOT cast, and hidden storeys SHALL NOT cast. Labels,
 constraint marks, measurements and outlines SHALL neither cast nor receive. The ground SHALL receive
 shadows. Transparency SHALL NOT change which elements cast: a faded element casts its full

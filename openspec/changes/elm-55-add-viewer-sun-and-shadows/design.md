@@ -18,8 +18,10 @@ See `proposal.md` for the motivation. The current state that shapes the approach
   camera needs an explicit `updateProjectionMatrix()`: three only calls it when it creates the map
   or the map type changes.
 - `StyledRenderer` draws `plan` and `ifc` directly through `SimpleRenderer.update()`.
-  `blueprint` and `sketch` go through a composer plus a straight overlay stage. The sun is scoped
-  to `ifc`, which draws directly, so the two-stage path is not involved.
+  `blueprint` and `sketch` go through a composer plus a straight overlay stage. The sun is applied
+  in every style: the direct styles lay a shadow decal on the ground, and the effect styles draw
+  the ground shadow as a final screen-space overlay after their composer, so the effect's colour
+  target is never touched.
 - OBC's `SimpleRenderer.setupRenderer()` sets `localClippingEnabled = true`; its
   `onContextBack()` builds a new `WebGLRenderer` without calling `setupRenderer()`, so after a
   context loss local clipping and every shadow setting must be restored explicitly.
@@ -48,7 +50,8 @@ See `proposal.md` for the motivation. The current state that shapes the approach
 
 - One opt-in control that moves a sun across a true east → south → west arc and lets the
   user read morning, midday and afternoon by eye.
-- Cast shadows in `ifc` that obey the visibility rules the viewer already has.
+- Cast shadows in every style, each keeping its own look, that obey the visibility rules the
+  viewer already has.
 - No change to any existing picture, URL, snapshot or test while the sun is off.
 - A deterministic sun: the same `?sun=` on the same model always draws the same picture.
 
@@ -56,7 +59,6 @@ See `proposal.md` for the motivation. The current state that shapes the approach
 
 - A physically correct solar position, a date, a time zone or a site location.
 - A sky, an environment map, tone mapping or other indirect light.
-- Sun or shadows in `plan`, `blueprint` or `sketch`.
 - New `npm run render` variants or new generated PNG sets.
 - Any schema, model, IFC or dependency change.
 
@@ -109,30 +111,37 @@ model, so a mirrored sun path fails a fast unit test rather than a screenshot re
 Alternatives considered: a real solar position from a location and date (out of scope by the
 proposal); two azimuth/elevation sliders (the user asked for one slider and a time estimate).
 
-### 3. The sun is scoped to the `ifc` style, and the URL records the style
+### 3. The sun is drawn in every style, each in its own look
 
-Turning the Sun switch on while another style is shown switches the viewer to `ifc` through the
-normal style path, which writes `?style=ifc`, keeping the camera, storeys, revision, Diff and every
-other switch. Turning the sun off leaves the style where it is. Switching to another style while
-the sun is on deactivates the rig, keeps the setting and the `?sun=` value, and restores the light
-exactly; the switch stays On, the slider is disabled with a note that the sun is drawn in the IFC
-style, and switching back to `ifc` reactivates the rig at the slider's position. Deactivating
-restores OBC's directional light and ambient, sets `shadowMap.enabled = false` and clears the
-materials' clipping planes, so the other style's picture is pixel-identical to a load with no
-`?sun=`.
+The rig applies the light in every style and each style draws what its materials already do with
+it. `ifc` gets full Lambert lighting. `plan` keeps its flat fills: each floor's top is drawn by a
+`MeshLambertMaterial` carrier that shades only through `getShadowMask()`, so the no-sun picture is
+unchanged and the sun only darkens the floor where the building shadows it. `blueprint` keeps its
+flat fills. `sketch` keeps its washes and hatches, and gates its old faked ground shade on the sun
+so the real shadow replaces it rather than doubling it.
 
-`?sun=` does not change the style by itself. The Sun control writes `?style=ifc` when it switches,
-so a link copied from the viewer carries both and opens sunlit. A hand-written `?sun=0.75` alone
-opens in the normal default style with the setting stored, and choosing `ifc` shows the sun. This
-keeps the existing default-style and "`?style=plan` SHALL force a style" contracts, and avoids the
-spec conflict a load-time `?sun=`-forces-`ifc` rule would create with the "Default style" scenario
-in `openspec/specs/ifc-viewer/spec.md:2599-2602`.
+The ground shadow is drawn in two ways for the same reason. The direct styles (`plan`, `ifc`) put a
+`ShadowMaterial` decal on the ground, which the ordinary render path lights and shadows. The effect
+styles (`blueprint`, `sketch`) draw a full-screen overlay after `composer.render()`: it reconstructs
+the ground from the scene depth, rejects ground hidden behind the building, and darkens it from the
+light's depth texture. Drawing it after the effect is what keeps the style's colour target, and so
+its wash, intact; putting the same shadow inside the composer changed the sketch's decode and made
+the building translucent.
 
-Alternatives considered: leave the light applied in every style and let each style ignore it. That
-would still change `plan`'s oblique wall sides and `sketch`'s washes, and would put the pixel tests
-at risk for no product gain. Also considered: a valid `?sun=` with no `?style=` selects `ifc` at
-load; rejected because it contradicts the existing default-style scenario, and because it would
-make the style depend on a parameter that is about lighting, not presentation.
+The terrain's fade is fixed to OBC's no-sun lighting formula, so the ground's colour does not change
+with the sun. OBC's directional light is hidden while the sun is on and its ambient is lowered so the
+shadows read; both are restored exactly when it goes off.
+
+`?sun=` does not change the style. A hand-written `?sun=0.75` alone opens in the normal default
+style with the sun on, and `?style=plan&sun=0.75` shows the sunlit plan. This keeps the existing
+default-style and "`?style=plan` SHALL force a style" contracts, and leaves the sun a parameter
+about lighting, not presentation.
+
+Alternatives considered: leave the light applied but let the other styles ignore it, which is the
+first implementation; it worked for `ifc` but changed `plan`'s oblique wall sides and `sketch`'s
+washes, so each style got a deliberate rendering of the shadow instead. Also considered: make a
+valid `?sun=` with no `?style=` select `ifc` at load; rejected because it contradicts the existing
+default-style scenario and makes the style depend on a lighting parameter.
 
 ### 4. The light and shadow camera are owned and fitted by the rig
 
@@ -148,8 +157,14 @@ box the engine caches for framing), converts the margin from millimetres to scen
 the light target on the result, and sets an orthographic shadow camera of `±r` around the centre
 (where `r` is the bound sphere's radius), with near/far tight around the light distance. After every
 change to the camera it calls `light.shadow.camera.updateProjectionMatrix()`; without that, three
-keeps the old projection until the map is recreated. The map is 2048² PCF with a small `normalBias`
-(0.02–0.05 m). `PCFSoftShadowMap` is not used because three r187 falls back to PCF.
+keeps the old projection until the map is recreated.
+
+The field is fitted to the **current sun**, not the lowest one: the shadow reach is
+`height / tan(elevation)`, and the low-sun reach is only needed near the ends of the arc. The map
+is 4096² PCF where the device's `maxTextureSize` allows it, with a small `normalBias` (0.02–0.05 m).
+The disc and the light's frustum cover the footprint's **diagonal** plus the reach, so a shadow
+along a diagonal is not cut off or faded; the soft edge starts where the shadow ends. `PCFSoftShadowMap`
+is not used because three r187 falls back to PCF.
 
 Alternative considered: fit to `shownBox()`. Rejected because it shrinks and grows with the storey
 selector and would cut ground shadows.
@@ -206,11 +221,13 @@ new `box`), inside `applyViewChange()` after `diffMode.refresh`, `loadLabels`, `
 and after the storey-motion sweep settles. Visibility changes reach the tiles asynchronously, and
 `model.tiles` fires no update event, so a request made at the user action can bake the pre-change
 geometry and never refresh, and a request made after the fade starts can leave the first new frame
-without its shadows.
+without its shadows. A tile that arrives later through `tiles.onItemSet` dirties the map as it is
+marked, so camera-driven streaming cannot leave a wall or roof out of the shadows until the next
+settle point.
 
-The next draw consumes the request; because `ifc` draws directly, this is one extra depth pass after
-a change, not one per render call. The image's shadow map does not depend on the camera, so camera
-moves and in-page view switches do not dirty it.
+The next draw consumes the request; every style consumes it in its own next frame, so this is one
+extra depth pass after a change, not one per render call. The image's shadow map does not depend on
+the camera, so camera moves and in-page view switches do not dirty it by themselves.
 
 Alternative considered: leave `autoUpdate = true` while the sun is on. Simpler and always correct,
 but it adds a shadow pass to every drawn frame, including idle frames and the animation loop; the
@@ -235,7 +252,7 @@ clock text. The switch and the slider handle have distinct ids (`sun` and `sun-s
 handle id is set through `handleHtmlProps`, as the storey slider does. `shortcuts.ts` gains an
 `inSunSlider` fact so arrow keys on the focused slider adjust the sun and do not step the storey or
 revision; `useViewerShortcuts.ts` maps it from `closest("#sun-slider")`. No keyboard shortcut is
-added. Outside `ifc`, the switch stays operable and the slider is disabled with a note.
+added. The slider stays enabled in every style.
 
 Alternative considered: a numeric time input or a two-handle arc. Rejected; the user asked for one
 slider and an estimate by eye.
@@ -244,10 +261,11 @@ slider and an estimate by eye.
 
 The sun is a pure function of `u` and `northAngle`: no clock, no animation, no transition. With no
 `?sun=`, the picture is today's. With `?sun=`, the rig is active before the first frame, so
-`window.__elmsteadReady` remains sufficient; if implementation finds the shadow map must wait a
-frame, it must extend the readiness contract with a drawn counter in
-`src/shared/viewer-hooks.ts` before announcing ready. In snapshot mode the toolbar is hidden, so no
-Sun control is drawn, and `?sun=` still sets the light.
+`window.__elmsteadReady` remains sufficient. The shadow map itself is created by the same frame's
+render; the effect styles therefore gate their old fake ground shade on the sun being enabled, not
+on the map existing, so the first frame already drops the fake and draws the real shadow instead of
+both. In snapshot mode the toolbar is hidden, so no Sun control is drawn, and `?sun=` still sets
+the light.
 
 A small test hook, `window.__elmsteadSun`, is added to `src/shared/viewer-hooks.ts`. It reports
 whether the sun is active, its value, the fitted shadow bounds, and counts of casters and
@@ -262,12 +280,12 @@ state the viewer already has, like `__elmsteadRenderInfo`.
   and keep near/far tight; check a close-up of a door and a window. Do not use a large `bias`.
 - **Software WebGL in CI.** Snapshot and browser tests run on SwiftShader, and shadows add a depth
   pass. → Shadows are opt-in and off in default snapshots; measure with `scripts/bench-viewer.ts`;
-  keep the map at 1024–2048 and a low-cost setting available if a test runs long.
+  the map is 4096² where the device allows it and falls back to its `maxTextureSize`.
 - **Glazing classification can drift.** → Classify from the shared style constants rather than
   material opacity, and test a known window with the sun on.
 - **The shadow map can bake stale geometry.** Visibility changes settle asynchronously and the tile
-  map fires no update event. → Dirty the map at the engine's settle points (decision 7); test a
-  storey hide and a furniture toggle.
+  map fires no update event. → Dirty the map at the engine's settle points (decision 7) and as each
+  streamed tile is marked; test a storey hide, a furniture toggle and a zoom that streams tiles.
 - **A lost WebGL context is a pre-existing limit.** `docs/rendering.md:371-377` records that the
   viewer is blank in every style after a restored context, with `byteLength` errors, because
   Fragments releases the model's CPU-side geometry once uploaded; recovering it needs a Fragments or
@@ -282,9 +300,10 @@ state the viewer already has, like `__elmsteadRenderInfo`.
   on changed elements are lit. → Test the Diff picture with the sun on; if the accents no longer
   read, exclude highlighted materials from receiving shadows in Diff mode without changing the ghost
   rule. That is a visual tuning decision, not a spec change.
-- **Turning the sun on switches the style.** This is visible and intentional, so the feature is not
-  dead in the default `plan` style. The camera and all other state are kept, the URL records
-  `style=ifc`, and turning the sun off leaves the style where it is.
+- **The effect styles' ground shadow is a screen-space overlay.** It reads the scene depth and the
+  light's depth texture, so it shares the direct styles' shadow map and needs no second render of
+  the scene. → Keep it outside the composer; the sketch's first frame must not contain both the old
+  fake shade and the overlay, so the fake is gated on the sun being enabled.
 
 ## Open Questions
 

@@ -30,16 +30,19 @@ test:unit` passes.
       (`engine.ts:393`), and pass the model bounds after `box = model.box.clone()`. Verify with
       `npm run typecheck` and `?sun=0.5&style=ifc` in `npm run view`: the south side is lit and the
       ambient is visibly lower than with the sun off.
-- [x] 2.2 Enable `world.renderer.three.shadowMap` with `autoUpdate = false`, a 2048² PCF map and a
-      small `normalBias`. Fit the shadow camera to the full model box plus `GROUND_MARGIN` (5 m,
-      converted from millimetres), call `light.shadow.camera.updateProjectionMatrix()` after every
-      fit, and refit on each load, rebuild and revision switch. Dirty the map through a rig
-      `invalidate()` called at the engine's settle points: the end of `load` (after
+- [x] 2.2 Enable `world.renderer.three.shadowMap` with `autoUpdate = false`, a 4096² PCF map where
+      the device's `maxTextureSize` allows it and a small `normalBias`. Fit the shadow camera to the
+      full model box plus `GROUND_MARGIN` (5 m, converted from millimetres), call
+      `light.shadow.camera.updateProjectionMatrix()` after every fit, and refit on each load,
+      rebuild and revision switch. Fit the field to the current sun, and cover the footprint's
+      diagonal plus the shadow reach so no shadow is cut or faded. Dirty the map through a rig
+      `invalidate()` called at the engine's settle points — the end of `load` (after
       `fragments.core.update(true)`, `storeyMotion.apply` and `style.apply`), inside
       `applyViewChange` before the frame hold is released, `chooseStyle`, and the storey-motion
-      sweep's settle. Verify with
-      `?sun=0.5&style=ifc`: the ground receives a building shadow; hiding a storey and toggling
-      furniture refresh it; a model whose footprint exceeds 10 m has no shadow cut off.
+      sweep's settle — and as each streamed tile is marked. Verify with
+      `?sun=0.5&style=ifc`: the ground receives a building shadow; hiding a storey, toggling
+      furniture and zooming to stream tiles refresh it; a model whose footprint exceeds 10 m has no
+      shadow cut off.
 - [x] 2.3 Attach shadow flags to each model that becomes current (load, rebuild, revision switch)
       and detach the previous model. On attach, iterate the existing `model.tiles` and also
       subscribe to `tiles.onItemSet`; mark shell meshes `castShadow`/`receiveShadow`, mark the
@@ -80,28 +83,40 @@ test:unit` passes.
 - [x] 2.10 Update `docs/architecture.md`'s scene-module list with `scene/sun.ts` and
       `docs/rendering.md`'s viewer section with the sun and shadow look. Verify the described module
       and behaviour match the code.
+- [x] 2.11 Light every style. Give the `plan` floors a `MeshLambertMaterial` carrier that draws
+      their flat no-sun colour through `getShadowMask()`, so the sun only darkens a shadowed floor
+      and the no-sun picture is unchanged. Gate the sketch's old faked ground shade on the sun
+      being enabled. Keep the terrain's fade on OBC's no-sun lighting formula so the ground's
+      colour does not change with the sun. Verify each style's no-sun canvas hash is unchanged and
+      each style's sun-on picture differs.
+- [x] 2.12 Draw the ground shadow in the effect styles. For `blueprint` and `sketch`, draw a
+      full-screen overlay after `composer.render()` that reconstructs the ground from the scene
+      depth, rejects ground hidden behind the building, and samples the light's depth texture
+      (`light.shadow.map.depthTexture`, hardware PCF). Keep the in-scene `ShadowMaterial` decal only
+      for the direct styles. Verify the sketch's wash survives with the sun on, the overlay sits
+      above the style's picture and below the labels, and the shadow aligns with the `ifc` style's.
+- [x] 2.13 Assert the shadow itself, not only the lighting change: with a fixed top view, sample a
+      ground pixel under the building's midday shadow and one on open ground beyond it, and require
+      the shadowed pixel to be markedly darker with the sun on while the open pixel is unchanged.
+      Verify a broken shadow lookup or an absent decal fails the test.
 
 ## 3. Control, store and URL
 
 - [x] 3.1 Add the **Sun** `ToolSwitch` and the `E`/`S`/`W` `Slider` (`min=0`, `max=1`) to
       `src/frontend/components/Toolbar.tsx`, with distinct `sun` and `sun-slider` ids (the handle id
-      through `handleHtmlProps`), `aria-label`, an `aria-valuetext` naming the nearest label, a
-      disabled slider and a note outside `ifc`. Add an `inSunSlider` fact to
-      `src/frontend/lib/shortcuts.ts` and map it from `closest("#sun-slider")` in
-      `src/frontend/hooks/useViewerShortcuts.ts`. Verify with `tests/shortcuts.test.ts` cases for
+      through `handleHtmlProps`), `aria-label`, an `aria-valuetext` naming the nearest label. Add an
+      `inSunSlider` fact to `src/frontend/lib/shortcuts.ts` and map it from `closest("#sun-slider")`
+      in `src/frontend/hooks/useViewerShortcuts.ts`. Verify with `tests/shortcuts.test.ts` cases for
       Left/Right and Up/Down while the slider is focused (`npm run test:unit`), and a DOM assertion
       for the three labels and the absence of clock text.
-- [x] 3.2 Implement the engine's `setSun`/`toggleSun` methods: turning on from `null` uses 0.5;
-      turning on from a non-`ifc` style switches to `ifc` and writes `style=ifc`; switching away
-      keeps the setting and `?sun=` but deactivates the rig; turning off removes `?sun=` and leaves
-      the style. Verify with browser assertions on the store, the query string and
-      `__elmsteadSun`.
-- [x] 3.3 Extend `tests/viewer-sun.test.ts` with the control: turning the sun on from a style other
-      than `ifc` switches to `ifc` and writes `style=ifc`; dragging the slider moves the lit facade
-      and the ground shadow in opposite directions; turning it off restores the no-sun picture
-      exactly; `?style=ifc&sun=0.75` hydrates the slider; each other style with the sun on matches
-      its no-sun picture pixel for pixel; switching back to `ifc` restores the sunlit picture.
-      Verify the group passes.
+- [x] 3.2 Implement the engine's `setSun`/`toggleSun` methods: turning on from `null` uses 0.5 and
+      leaves the style alone; turning off removes `?sun=` and leaves the style. Verify with browser
+      assertions on the store, the query string and `__elmsteadSun`.
+- [x] 3.3 Extend `tests/viewer-sun.test.ts` with the control: turning the sun on in any style keeps
+      that style and writes no `?style=`; dragging the slider moves the lit facade and the ground
+      shadow in opposite directions; turning it off restores the no-sun picture exactly;
+      `?style=ifc&sun=0.75` hydrates the slider; every style draws with the sun on. Verify the group
+      passes.
 - [x] 3.4 Add the `sun` parameter and the Sun control to the URL table and viewer notes in
       `docs/rendering.md`. Verify the documented `?sun=` value opens the documented picture.
 
