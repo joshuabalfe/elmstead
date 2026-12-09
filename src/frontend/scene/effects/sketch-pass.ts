@@ -158,6 +158,7 @@ export class SketchPass extends Pass {
         uView: { value: new THREE.Matrix3() },
         uPaper: { value: new THREE.Color().copy(PAPER) },
         uInk: { value: new THREE.Color().copy(INK) },
+        uSunActive: { value: 0 },
       },
       depthTest: false,
       depthWrite: false,
@@ -211,6 +212,7 @@ export class SketchPass extends Pass {
     u.uPersp!.value = perspective ? 1 : 0;
     u.uPxScale!.value = pxScale;
     u.uHasGhost!.value = this.anyGhost ? 1 : 0;
+    u.uSunActive!.value = this.ctx.sunActive ? 1 : 0;
     (u.uView!.value as THREE.Matrix3).setFromMatrix4(camera.matrixWorldInverse);
 
     renderer.setRenderTarget(this.renderToScreen ? null : writeBuffer);

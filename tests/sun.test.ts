@@ -20,7 +20,7 @@ describe("parseSun", () => {
       expect(parseSun(query(q)), q).toBeNull();
   });
 
-  it("takes 0 as the south-east end, not off", () => {
+  it("takes 0 as the east end, not off", () => {
     expect(parseSun(query("sun=0"))).toBe(0);
   });
 
@@ -49,10 +49,10 @@ describe("clampSun", () => {
 });
 
 describe("the arc", () => {
-  it("runs from south-east through south to south-west", () => {
-    expect(sunAzimuth(0)).toBe(135);
+  it("runs from east through south to west", () => {
+    expect(sunAzimuth(0)).toBe(90);
     expect(sunAzimuth(SUN_DEFAULT)).toBe(180);
-    expect(sunAzimuth(1)).toBe(225);
+    expect(sunAzimuth(1)).toBe(270);
   });
 
   it("is low at the ends and high at midday", () => {
@@ -63,10 +63,10 @@ describe("the arc", () => {
 });
 
 describe("sunDirection", () => {
-  it("points east and plan-south at south-east", () => {
+  it("points east at the east end", () => {
     const d = sunDirection(0, 0);
     expect(d.x).toBeGreaterThan(0);
-    expect(d.z).toBeGreaterThan(0);
+    expect(d.z).toBeCloseTo(0, 9);
     expect(d.y).toBeGreaterThan(0);
     expect(unit(d)).toBeCloseTo(1, 9);
   });
@@ -78,10 +78,10 @@ describe("sunDirection", () => {
     expect(d.y).toBeCloseTo(Math.sin((60 * Math.PI) / 180), 9);
   });
 
-  it("points west and plan-south at south-west", () => {
+  it("points west at the west end", () => {
     const d = sunDirection(1, 0);
     expect(d.x).toBeLessThan(0);
-    expect(d.z).toBeGreaterThan(0);
+    expect(d.z).toBeCloseTo(0, 9);
   });
 
   it("mirrors the arc about south", () => {
@@ -108,13 +108,13 @@ describe("sunDirection", () => {
 
 describe("sunLabel", () => {
   it("names the nearest end or the middle", () => {
-    expect(sunLabel(0)).toBe("SE");
-    expect(sunLabel(0.2)).toBe("SE");
+    expect(sunLabel(0)).toBe("E");
+    expect(sunLabel(0.2)).toBe("E");
     expect(sunLabel(0.25)).toBe("S");
     expect(sunLabel(0.5)).toBe("S");
     expect(sunLabel(0.75)).toBe("S");
-    expect(sunLabel(0.8)).toBe("SW");
-    expect(sunLabel(1)).toBe("SW");
+    expect(sunLabel(0.8)).toBe("W");
+    expect(sunLabel(1)).toBe("W");
   });
 });
 

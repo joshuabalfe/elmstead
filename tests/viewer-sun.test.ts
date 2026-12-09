@@ -56,7 +56,7 @@ describe("the sun's URL value", () => {
   );
 
   it(
-    "treats 0 as the south-east end, not off",
+    "treats 0 as the east end, not off",
     async () => {
       await loadViewer(NAME, "style=ifc&sun=0");
       expect(param("sun")).toBe("0");
@@ -138,14 +138,30 @@ describe("the sun's shadow rules", () => {
   );
 
   it(
-    "keeps the other styles exactly as they are without the sun",
+    "stays active in the other styles",
     async () => {
-      const planOff = await viewOf(NAME, "style=plan&labels=0");
-      const planOn = await viewOf(NAME, "style=plan&labels=0&sun=0.5");
-      expect(samePixels(planOff, planOn)).toBe(true);
+      await loadViewer(NAME, "style=plan&labels=0&sun=0.5");
       const info = await page.evaluate(() => window.__elmsteadSun!());
-      expect(info.active).toBe(false);
+      expect(info.active).toBe(true);
       expect(param("sun")).toBe("0.5");
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "keeps the ground's colour stable when the sun is on",
+    async () => {
+      for (const look of ["ifc", "plan", "sketch"]) {
+        const off = await viewOf(NAME, `style=${look}&view=top&labels=0`);
+        const on = await viewOf(NAME, `style=${look}&view=top&labels=0&sun=0.5`);
+        const ground = (r: typeof off) => {
+          const x = Math.floor(r.width * 0.08);
+          const y = Math.floor(r.height * 0.45);
+          const i = (y * r.width + x) * 4;
+          return [r.data[i]!, r.data[i + 1]!, r.data[i + 2]!];
+        };
+        expect(ground(on), look).toEqual(ground(off));
+      }
     },
     TIMEOUT,
   );
@@ -206,12 +222,12 @@ describe("the sun's shadow map follows the model", () => {
 
 describe("the Sun control", () => {
   it(
-    "turns on from plan, switches to ifc and writes the style",
+    "turns on in the current style, without changing it",
     async () => {
-      await loadViewer(NAME, "style=plan&labels=0");
+      await loadViewer(NAME, "labels=0"); // the default plan style
       await page.locator("#sun").click({ force: true });
       await page.waitForFunction(() => window.__elmsteadSun!().active, null, { timeout: 60_000 });
-      expect(param("style")).toBe("ifc");
+      expect(param("style")).toBeNull();
       expect(param("sun")).toBe("0.5");
       expect(await page.isChecked("#sun")).toBe(true);
     },
@@ -249,13 +265,13 @@ describe("the Sun control", () => {
   );
 
   it(
-    "keeps the sun off in blueprint and sketch",
+    "stays on across styles",
     async () => {
-      for (const look of ["blueprint", "sketch"]) {
-        const off = await viewOf(NAME, `style=${look}&labels=0`);
-        const on = await viewOf(NAME, `style=${look}&labels=0&sun=0.5`);
-        expect(samePixels(off, on), look).toBe(true);
-        expect((await page.evaluate(() => window.__elmsteadSun!())).active, look).toBe(false);
+      await loadViewer(NAME, "style=ifc&sun=0.5&labels=0");
+      for (const look of ["plan", "blueprint", "sketch", "ifc"]) {
+        await page.selectOption("#style", look);
+        await page.waitForFunction((s) => window.__elmsteadRenderInfo!().style === s, look, { timeout: 60_000 });
+        expect((await page.evaluate(() => window.__elmsteadSun!())).active, look).toBe(true);
       }
     },
     TIMEOUT,
@@ -266,8 +282,9 @@ describe("the Sun control", () => {
     async () => {
       const sunlit = await viewOf(NAME, "style=ifc&sun=0.75&labels=0");
       await page.selectOption("#style", "plan");
+      await page.waitForFunction(() => window.__elmsteadRenderInfo!().style === "plan", null, { timeout: 60_000 });
       await page.selectOption("#style", "ifc");
-      await page.waitForFunction(() => window.__elmsteadSun!().active, null, { timeout: 60_000 });
+      await page.waitForFunction(() => window.__elmsteadRenderInfo!().style === "ifc", null, { timeout: 60_000 });
       await nextFrame();
       expect(samePixels(sunlit, await canvasPixels())).toBe(true);
     },

@@ -205,10 +205,9 @@ export function Toolbar({ state, engine }: { state: ViewerState; engine: ViewerA
   const storeySteps = Math.max(state.storeys.length - 1, 1);
   const sunHandleProps: HTMLAttributes<HTMLSpanElement> = {
     id: "sun-slider",
-    "aria-label": "Sun position, south-east to south-west",
+    "aria-label": "Sun position, east to west",
     "aria-valuetext": sunLabel(state.sun ?? SUN_DEFAULT),
   };
-  const sunDrawn = state.sun !== null && state.style === "ifc";
   const styleInfo = STYLE_INFO.find((info) => info.id === state.style);
   const modelFocus = useReleaseFocusAfterPick();
   const styleFocus = useReleaseFocusAfterPick();
@@ -313,7 +312,7 @@ export function Toolbar({ state, engine }: { state: ViewerState; engine: ViewerA
           id="sun"
           icon="flash"
           label="Sun"
-          title="Light the IFC style from a sun on a south-east to south-west arc, with shadows"
+          title="Light the model from a sun on an east to west arc, with shadows"
           checked={state.sun !== null}
           disabled={!state.ready}
           innerLabel="Off"
@@ -330,14 +329,13 @@ export function Toolbar({ state, engine }: { state: ViewerState; engine: ViewerA
               max={1}
               stepSize={0.01}
               value={state.sun ?? SUN_DEFAULT}
-              disabled={!sunDrawn}
+              disabled={state.sun === null}
               labelValues={[0, 0.5, 1]}
-              labelRenderer={(value) => (value === 0 ? "SE" : value === 0.5 ? "S" : value === 1 ? "SW" : "")}
+              labelRenderer={(value) => (value === 0 ? "E" : value === 0.5 ? "S" : value === 1 ? "W" : "")}
               onChange={(value) => engine?.setSun(value)}
               handleHtmlProps={sunHandleProps}
             />
           </div>
-          {state.sun !== null && !sunDrawn && <span className="nav-field-note">Drawn in the IFC style</span>}
         </div>
         <ToolSwitch
           id="labels"

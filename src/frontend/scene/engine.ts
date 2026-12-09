@@ -558,7 +558,9 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     style: () => style.current(),
     northAngle: () => northAngle ?? 0,
     modelBox: () => box,
+    groundY: () => style.groundY(),
   });
+  world.renderer.sunShadow = () => sunRig?.shadowState() ?? null;
   world.renderer.groundY = style.groundY; // the blueprint's grid lies where the viewer's does
 
   /**
@@ -1105,8 +1107,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
       viewState.sun = SUN_DEFAULT;
       store.set({ sun: viewState.sun });
       writeParam("sun", `${viewState.sun}`);
-      if (viewState.style === "ifc") sunRig?.apply();
-      else await chooseStyle("ifc");
+      sunRig?.apply();
     } else {
       viewState.sun = null;
       store.set({ sun: null });

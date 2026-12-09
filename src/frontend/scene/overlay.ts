@@ -143,6 +143,33 @@ export type OverlayLayer =
   /** Drawn over the model without writing depth, like the wall tops and the dimensions. */
   | { kind: "overlay"; renderOrder: number };
 
+/**
+ * A plan floor fill that keeps its flat drawing colour with the sun off and darkens where the sun's
+ * shadow falls with it on. The material must be light-aware (Lambert, not Basic) for three to bind the
+ * shadow map; the shader then replaces the lit output with the colour times the shadow mask. With no
+ * shadow-casting light the mask is 1, so the picture is the same as a MeshBasicMaterial's.
+ */
+function planFloorMaterial(
+  colour: THREE.ColorRepresentation,
+  depth: THREE.MeshLambertMaterialParameters,
+): THREE.MeshLambertMaterial {
+  const material = new THREE.MeshLambertMaterial({ color: colour, side: THREE.DoubleSide, ...depth });
+  // A patched material needs its own program key, or it shares the standard Lambert program.
+  material.customProgramCacheKey = () => "elmstead-plan-shadowed-floor";
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "#include <shadowmap_pars_fragment>",
+        "#include <shadowmap_pars_fragment>\n#include <shadowmask_pars_fragment>",
+      )
+      .replace(
+        "#include <opaque_fragment>",
+        "outgoingLight = diffuseColor.rgb * mix( 0.55, 1.0, getShadowMask() );\n#include <opaque_fragment>",
+      );
+  };
+  return material;
+}
+
 /** Lays a flat plane's +Y along plan north (scene −Z). */
 const FLAT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
 const UP = new THREE.Vector3(0, 1, 0);
@@ -184,10 +211,20 @@ export function overlayGroup(
         "position",
         new THREE.Float32BufferAttribute(positions, 3),
       );
-      const mesh = new THREE.Mesh(
-        geometry,
-        new THREE.MeshBasicMaterial({ color: run.colour, side: THREE.DoubleSide, ...depth }),
-      );
+      let material: THREE.Material;
+      if (floor) {
+        const normals = new Float32Array(positions.length);
+        for (let k = 1; k < normals.length; k += 3) normals[k] = 1; // the fills are horizontal
+        geometry.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3));
+        material = planFloorMaterial(run.colour, depth);
+      } else {
+        material = new THREE.MeshBasicMaterial({ color: run.colour, side: THREE.DoubleSide, ...depth });
+      }
+      const mesh = new THREE.Mesh(geometry, material);
+      if (floor) {
+        mesh.receiveShadow = true;
+        mesh.userData.elmsteadShadowReceiver = true; // intended, not a stray overlay in info()
+      }
       mesh.renderOrder = order;
       group.add(mesh);
     } else if (run.kind === "stroke") {

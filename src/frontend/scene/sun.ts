@@ -1,26 +1,52 @@
 /**
- * The viewer's sun: an opt-in directional light on a fixed south-east → south → south-west arc, with
- * one shadow map, drawn only in the `ifc` style. The arc and its URL value are pure functions in
- * `lib/sun.ts`; this module owns the three.js light, the shadow camera and the per-tile flags.
+ * The viewer's sun: an opt-in directional light on a fixed east → south → west arc, with
+ * one shadow map. The arc and its URL value are pure functions in `lib/sun.ts`; this module owns the
+ * three.js light, the shadow camera and the per-tile flags.
+ *
+ * The light is applied in every style; each style then draws what it can with it (the ifc style has
+ * full Lambert lighting and shadows; plan, blueprint and sketch were built around their own looks).
  *
  * The scene is Y up with plan +y along −Z. OBC's `SimpleScene` already has one directional light and
  * one ambient light; the rig hides the directional while it is active and restores both exactly when
- * it goes off, so every other style keeps its picture.
+ * it goes off.
  */
 import type { FragmentsModel } from "@thatopen/fragments";
 import * as THREE from "three";
-import { GROUND_MARGIN } from "../../shared/geometry/ground.js";
-import { sunDirection, sunLighting } from "../lib/sun.js";
-import type { StyleId } from "../lib/view-style.js";
+import { sunDirection, sunElevation, sunLighting, SUN_DEFAULT } from "../lib/sun.js";
+import { isPostProcessed, type StyleId } from "../lib/view-style.js";
+import { NO_INK } from "./effects/sketch-pass.js";
 import type { StyledRenderer } from "./post.js";
 import { styleOfColour } from "./style-of.js";
 
+/** What the renderer's screen-space ground-shadow pass reads from the sun. */
+export interface SunShadow {
+  /** The light's native depth texture (three's depth attachment, not the colour attachment). */
+  map: THREE.DepthTexture;
+  /** The light's shadow projection-view matrix (world to [0,1] shadow coordinates). */
+  matrix: THREE.Matrix4;
+  mapSize: THREE.Vector2;
+  bias: number;
+  radius: number;
+  /** The ground plane's height in scene metres. */
+  groundY: number;
+  /** The shadow's centre on the ground, and the radius of its soft edge. */
+  centre: THREE.Vector2;
+  radiusWorld: number;
+  opacity: number;
+}
+
 /** The ambient's intensity while the sun is on; OBC's own (1.5) is restored when it goes off. */
 const AMBIENT = 0.65;
-/** The shadow map's edge, in texels. */
-const SHADOW_MAP = 2048;
+/** The shadow map's edge, in texels; the device's own cap may lower it. */
+const SHADOW_MAP = 4096;
 /** Toward the normal, small enough to avoid peter-panning on coplanar joints. */
 const NORMAL_BIAS = 0.03;
+/** The ground decal's opacity where the building's shadow falls. */
+const DECAL_OPACITY = 0.35;
+/** The decal's soft edge starts at this fraction of its radius. */
+const DECAL_FADE_FROM = 0.72;
+/** The decal reaches this many scene metres past the worst-case shadow. */
+const DECAL_MARGIN = 2;
 
 /** What the sun rig reads of the viewer, spelled out so it can be tested with a fake. */
 export interface SunHost {
@@ -29,12 +55,14 @@ export interface SunHost {
   readonly canvas: HTMLCanvasElement;
   /** The sun's position on the arc, or null when it is off. */
   sun(): number | null;
-  /** The style in use; the sun is drawn only in `ifc`. */
+  /** The style in use: the shadow decal is left out of the sketch, whose ground wash it would disturb. */
   style(): StyleId;
   /** True north, counter-clockwise from plan +y, degrees; 0 when the model has none. */
   northAngle(): number;
   /** The model's full bounds in scene metres. */
   modelBox(): THREE.Box3;
+  /** The ground's top face in scene metres, where the shadow decal lies. */
+  groundY(): number;
 }
 
 /** What a test reads of the rig. */
@@ -63,6 +91,11 @@ export interface SunRig {
   patchMaterial(material: THREE.Material): void;
   /** The shadow map needs one update on the next draw. */
   invalidate(): void;
+  /**
+   * The shadow the renderer's screen-space ground pass should composite, when an effect style is
+   * drawing; null when the sun is off or no map exists yet. The direct styles use the decal instead.
+   */
+  shadowState(): SunShadow | null;
   /** Re-apply after a lost WebGL context replaced the renderer. */
   reapply(): void;
   info(): SunInfo;
@@ -72,7 +105,8 @@ export interface SunRig {
 export function createSunRig(host: SunHost): SunRig {
   const light = new THREE.DirectionalLight(0xffffff, 1.8);
   light.castShadow = true;
-  light.shadow.mapSize.set(SHADOW_MAP, SHADOW_MAP);
+  const mapSize = Math.min(SHADOW_MAP, host.renderer.three.capabilities.maxTextureSize);
+  light.shadow.mapSize.set(mapSize, mapSize);
   light.shadow.normalBias = NORMAL_BIAS;
   light.shadow.camera.near = 0.1;
   light.shadow.camera.far = 1000;
@@ -107,13 +141,91 @@ export function createSunRig(host: SunHost): SunRig {
   /** The base lights' own state, read when the sun turns on. */
   const baseState = { directionalVisible: true, ambientColor: new THREE.Color(), ambientIntensity: 1 };
 
-  /** The sphere the shadow camera must cover: the model's bounds plus the ground's 5 m margin. */
-  function boundsSphere(box: THREE.Box3): THREE.Sphere {
-    const margin = GROUND_MARGIN / 1000; // the JSON and the geometry are millimetres
-    return new THREE.Box3(
-      new THREE.Vector3(box.min.x - margin, box.min.y, box.min.z - margin),
-      new THREE.Vector3(box.max.x + margin, box.max.y, box.max.z + margin),
-    ).getBoundingSphere(new THREE.Sphere());
+  /** The decal's shader uniforms, rewritten when the model or the sun changes. */
+  const decalUniforms = {
+    center: { value: new THREE.Vector2() },
+    radius: { value: 1 },
+    fade: { value: DECAL_FADE_FROM },
+  };
+  const decalMaterial = new THREE.ShadowMaterial({
+    color: 0x000000,
+    opacity: DECAL_OPACITY,
+    transparent: true,
+    depthWrite: false,
+  });
+  decalMaterial.onBeforeCompile = (shader) => {
+    shader.uniforms.uDecalCenter = decalUniforms.center;
+    shader.uniforms.uDecalRadius = decalUniforms.radius;
+    shader.uniforms.uDecalFade = decalUniforms.fade;
+    shader.vertexShader = shader.vertexShader
+      .replace("void main() {", "varying vec3 vDecalWorld;\nvoid main() {")
+      .replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\nvDecalWorld = (modelMatrix * vec4(position, 1.0)).xyz;",
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "void main() {",
+        "uniform vec2 uDecalCenter;\nuniform float uDecalRadius;\nuniform float uDecalFade;\nvarying vec3 vDecalWorld;\nvoid main() {",
+      )
+      .replace(
+        "gl_FragColor = vec4( color, opacity * ( 1.0 - getShadowMask() ) );",
+        "gl_FragColor = vec4( color, opacity * ( 1.0 - getShadowMask() ) );\n" +
+          "gl_FragColor.a *= 1.0 - smoothstep( uDecalFade * uDecalRadius, uDecalRadius, length( vDecalWorld.xz - uDecalCenter ) );",
+      );
+  };
+  // Its own program key: a patched ShadowMaterial must not reuse the standard one.
+  decalMaterial.customProgramCacheKey = () => "elmstead-sun-decal";
+  /** A ground-level shadow receiver, independent of the terrain's node/alpha; sun-gated below. */
+  const decal = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), decalMaterial);
+  decal.rotation.x = -Math.PI / 2;
+  decal.receiveShadow = true;
+  decal.castShadow = false;
+  decal.visible = false;
+  decal.userData.elmsteadShadowReceiver = true; // intended, not a stray overlay in info()
+  decal.userData[NO_INK] = true; // the sketch draws the ground wash, not an ink outline
+  host.scene.add(decal);
+
+  /** What the shadow camera and the ground decal must cover. */
+  interface SunField {
+    /** The sphere the shadow camera covers: the model and the whole decal. */
+    sphere: THREE.Sphere;
+    /** The decal's plane half-size, in scene metres. */
+    decalRadius: number;
+    /** The decal's centre on the ground, x and z. */
+    decalCenter: THREE.Vector2;
+    /** The ground's top face, in scene metres. */
+    groundY: number;
+  }
+
+  /**
+   * The field the shadow camera and the decal cover: the model, plus the longest its shadow gets at
+   * this slider value. The lower the sun, the longer the shadow: height / tan(elevation).
+   */
+  function field(box: THREE.Box3, value: number): SunField {
+    const groundY = host.groundY();
+    const height = Math.max(box.max.y - groundY, 1);
+    const reach = height / Math.tan((sunElevation(value) * Math.PI) / 180);
+    const halfX = (box.max.x - box.min.x) / 2;
+    const halfZ = (box.max.z - box.min.z) / 2;
+    const decalRadius = Math.max(halfX, halfZ) + reach + DECAL_MARGIN;
+    const center = box.getCenter(new THREE.Vector3());
+    const vertical = Math.max(center.y - Math.min(box.min.y, groundY), box.max.y - center.y) + DECAL_MARGIN;
+    return {
+      sphere: new THREE.Sphere(center, Math.hypot(decalRadius, vertical)),
+      decalRadius,
+      decalCenter: new THREE.Vector2(center.x, center.z),
+      groundY,
+    };
+  }
+
+  /** Put the decal on the ground and give the shader its centre, radius and soft edge. */
+  function placeDecal(f: SunField): void {
+    decal.scale.set(f.decalRadius * 2, f.decalRadius * 2, 1);
+    decal.position.set(f.decalCenter.x, f.groundY + 0.005, f.decalCenter.y);
+    decalUniforms.center.value.copy(f.decalCenter);
+    decalUniforms.radius.value = f.decalRadius;
+    decalUniforms.fade.value = DECAL_FADE_FROM;
   }
 
   function configureShadows(): void {
@@ -160,6 +272,7 @@ export function createSunRig(host: SunHost): SunRig {
     active = false;
     light.visible = false;
     light.castShadow = false;
+    decal.visible = false;
     if (base.directional) base.directional.visible = baseState.directionalVisible;
     if (base.ambient) {
       base.ambient.color.copy(baseState.ambientColor);
@@ -189,12 +302,7 @@ export function createSunRig(host: SunHost): SunRig {
     camera.updateProjectionMatrix(); // three would keep the old projection until the map is recreated
   }
 
-  function positionLight(value: number): void {
-    if (!modelBox) {
-      light.visible = false;
-      return;
-    }
-    const sphere = boundsSphere(modelBox);
+  function positionLight(value: number, sphere: THREE.Sphere): void {
     const direction = sunDirection(value, host.northAngle());
     const distance = Math.max(sphere.radius, 1) * 3;
     light.target.position.copy(sphere.center);
@@ -211,19 +319,30 @@ export function createSunRig(host: SunHost): SunRig {
 
   function apply(): void {
     const value = host.sun();
-    if (value === null || host.style() !== "ifc") {
+    if (value === null) {
       deactivate();
       return;
     }
     activate();
-    if (modelBox) fitCamera(boundsSphere(modelBox));
-    positionLight(value);
+    if (modelBox) {
+      const f = field(modelBox, value);
+      placeDecal(f);
+      fitCamera(f.sphere);
+      positionLight(value, f.sphere);
+    } else {
+      light.visible = false;
+    }
+    decal.visible = modelBox !== null && !isPostProcessed(host.style());
     invalidate();
   }
 
   function fit(box: THREE.Box3): void {
     modelBox = box.clone();
-    if (!modelBox.isEmpty()) fitCamera(boundsSphere(modelBox));
+    if (!modelBox.isEmpty()) {
+      const f = field(modelBox, host.sun() ?? SUN_DEFAULT);
+      placeDecal(f);
+      fitCamera(f.sphere);
+    }
     if (active) apply();
   }
 
@@ -260,12 +379,31 @@ export function createSunRig(host: SunHost): SunRig {
     host.renderer.three.shadowMap.needsUpdate = true;
   }
 
+  /** The shadow the effect styles composite after their picture; the decal serves the direct styles. */
+  function shadowState(): SunShadow | null {
+    const value = host.sun();
+    const map = light.shadow.map?.depthTexture;
+    if (!active || !modelBox || value === null || !map) return null;
+    const f = field(modelBox, value);
+    return {
+      map,
+      matrix: light.shadow.matrix,
+      mapSize: light.shadow.mapSize,
+      bias: light.shadow.bias,
+      radius: light.shadow.radius,
+      groundY: f.groundY,
+      centre: f.decalCenter,
+      radiusWorld: f.decalRadius,
+      opacity: DECAL_OPACITY,
+    };
+  }
+
   function reapply(): void {
     if (!active) return;
     light.shadow.map?.dispose();
     light.shadow.map = null;
     configureShadows();
-    if (modelBox) fitCamera(boundsSphere(modelBox));
+    if (modelBox) fitCamera(field(modelBox, host.sun() ?? SUN_DEFAULT).sphere);
     apply();
     host.renderer.needsUpdate = true; // the new renderer has not drawn this scene yet
   }
@@ -290,6 +428,7 @@ export function createSunRig(host: SunHost): SunRig {
     let overlays = 0;
     host.scene.traverse((o) => {
       if (inModel.has(o) || (o as THREE.Light).isLight) return; // our own light casts, deliberately
+      if (o.userData?.elmsteadShadowReceiver === true) return; // the decal and the plan fills
       if ((o as THREE.Mesh).castShadow || (o as THREE.Mesh).receiveShadow) overlays++;
     });
     const camera = light.shadow.camera;
@@ -313,6 +452,9 @@ export function createSunRig(host: SunHost): SunRig {
     deactivate();
     attach(null);
     host.canvas.removeEventListener("webglcontextrestored", onRestored);
+    host.scene.remove(decal);
+    decal.geometry.dispose();
+    decalMaterial.dispose();
     host.scene.remove(light.target);
     host.scene.remove(light);
     light.dispose();
@@ -324,6 +466,7 @@ export function createSunRig(host: SunHost): SunRig {
     attach,
     patchMaterial: (material) => active && clip(material),
     invalidate,
+    shadowState,
     reapply,
     info,
     dispose,

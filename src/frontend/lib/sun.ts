@@ -2,8 +2,9 @@
  * The sun the viewer's slider places, apart from three.js and the DOM, so the arc, the URL value and
  * the light can be tested without a browser.
  *
- * The slider runs 0 → 1 from south-east through south to south-west. The compass azimuth is measured
- * clockwise from true north, while `site.northAngle` is true north counter-clockwise from plan +y.
+ * The slider runs 0 → 1 from east through south to west: a stylised UK day, from sunrise through
+ * noon to sunset. The compass azimuth is measured clockwise from true north, while
+ * `site.northAngle` is true north counter-clockwise from plan +y.
  * The scene is Y up with plan +y along −Z, so a direction with a positive z points plan-south.
  */
 
@@ -15,23 +16,24 @@ export const SUN_MAX = 1;
 
 const DEG = Math.PI / 180;
 
-/** The sun's compass azimuth (degrees clockwise from true north) at a slider value. */
+/** The sun's compass azimuth (degrees clockwise from true north) at a slider value: east → south → west. */
 export function sunAzimuth(value: number): number {
-  return 135 + 90 * value;
+  return 90 + 180 * value;
 }
 
 /**
  * The sun's elevation (degrees above the horizon) at a slider value: 20° at the ends, 60° at the
- * middle. The arc keeps the light above the horizon so the picture stays legible.
+ * middle. This is a stylised UK day, not a solar model: the 20° floor keeps the light usable and
+ * avoids shadows running off the ground, while the 60° noon is a southern-England summer noon.
  */
 export function sunElevation(value: number): number {
   return 20 + 40 * Math.sin(Math.PI * value);
 }
 
-/** The nearest of the slider's three labels: south-east below a quarter, south-west above three quarters. */
-export function sunLabel(value: number): "SE" | "S" | "SW" {
-  if (value < 0.25) return "SE";
-  if (value > 0.75) return "SW";
+/** The nearest of the slider's three labels: east below a quarter, west above three quarters. */
+export function sunLabel(value: number): "E" | "S" | "W" {
+  if (value < 0.25) return "E";
+  if (value > 0.75) return "W";
   return "S";
 }
 
@@ -42,7 +44,7 @@ export function clampSun(value: number): number {
 
 /**
  * The sun setting from `?sun=`: absent, empty or not a finite number is off (`null`); a finite value
- * is clamped to the arc. `0` is a real position (south-east), not off.
+ * is clamped to the arc. `0` is a real position (east), not off.
  */
 export function parseSun(params: Pick<URLSearchParams, "get">): number | null {
   const raw = params.get("sun");
@@ -67,7 +69,7 @@ export function sunDirection(value: number, northAngle = 0): { x: number; y: num
 
 /**
  * The light's colour and intensity at a slider value: white and 1.8 at midday, warmer (`#ffdcae`)
- * and dimmer (1.0) at either end. The components are sRGB, like the shared style table.
+ * and dimmer (1.0) at sunrise and sunset. The components are sRGB, like the shared style table.
  */
 export function sunLighting(value: number): { rgb: readonly [number, number, number]; intensity: number } {
   const end = Math.abs(2 * value - 1); // 0 at the middle, 1 at either end

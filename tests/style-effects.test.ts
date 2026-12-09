@@ -49,6 +49,7 @@ describe("the effect registry", () => {
       height: 48,
       pixelRatio: 1,
       xray: false,
+      sunActive: false,
       groundY: 0,
     });
     expect(passes.length).toBeGreaterThan(0);
@@ -133,8 +134,8 @@ describe("runtime style switching", () => {
     for (const m of [ifc.wall, ifc.slab, ifc.sill, ifc.door]) expect(patchedOwn(m)).toBe(false);
     // Stairs and the ground's fade belong to every style; the ifc style's ground also sits behind its grid.
     expect(keyOf(ifc.stair)).toBe("elmstead-stair-bands");
-    expect(keyOf(ifc.terrain)).toBe("elmstead-terrain-fade-behind-grid");
-    expect(keyOf(plan.terrain)).toBe("elmstead-terrain-fade");
+    expect(keyOf(ifc.terrain)).toBe("elmstead-terrain-steady-fade-behind-grid");
+    expect(keyOf(plan.terrain)).toBe("elmstead-terrain-steady-fade");
     expect(ifc.terrain.transparent).toBe(true);
   });
 
@@ -252,6 +253,7 @@ describe("the effects' own geometry passes", () => {
     height: 48,
     pixelRatio: 1,
     xray: false,
+    sunActive: false,
     groundY: 0,
   };
 
@@ -313,6 +315,7 @@ describe("the sketch's ink for faded surfaces", () => {
     height: 48,
     pixelRatio: 1,
     xray: false,
+    sunActive: false,
     groundY: 0,
   };
   const meshOf = (opacity: number, transparent = true) => {
@@ -408,6 +411,7 @@ describe("where the grids lie", () => {
       height: 64,
       pixelRatio: 1,
       xray: false,
+      sunActive: false,
       groundY,
     };
   }
