@@ -137,7 +137,12 @@ describe("Elmstead's floor structure", () => {
     const basementStair = basement.stairs!.find((s) => s.id === "stair-basement-rear-hall")!;
     expect(basementStair.toStoreyId).toBe("storey-rear-hall");
     expect(basementStair.segments.map((s) => s.kind)).toEqual(["winder", "flight", "winder"]);
-    expect(basementStair.segments.map((s) => (s.kind === "landing" ? 0 : s.risers))).toEqual([3, 4, 3]);
+    expect(basementStair.segments.map((s) => (s.kind === "landing" ? 0 : s.risers))).toEqual([2, 6, 2]);
+    const points = basementStair.segments.flatMap((s) =>
+      s.kind === "winder" ? s.outline : s.kind === "flight" ? [s.start, s.end] : [],
+    );
+    const xs = points.map((p) => p.x);
+    expect(Math.max(...xs) - Math.min(...xs)).toBe(mm(2650)); // the owner's plan run
     expect(rear.openings.some((o) => o.id === "window-rear-hall")).toBe(true);
     expect(ground.openings.some((o) => o.id === "window-rear-hall")).toBe(false);
   });

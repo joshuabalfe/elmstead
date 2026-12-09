@@ -88,9 +88,8 @@ collection or revision handling changes; the upper slab's opening remains the mo
 - Its floor slab is the rear hall under the main half landing (the core's rear-east area and the
   extension), less the notch where the basement stair sits, plus the lower straight hall where the
   four steps land. The owner's 2 m depth is still measured between the extension's right and party
-  walls, and the landing is 2.65 m wide from the half landing's front edge to the extension rear
-  wall (owner), so the extension projects 1.81 m rather than its previously traced 1.4 m. The room
-  is much larger than before because the extension is no longer a separate stairwell.
+  walls; the extension stays at its traced 1.4 m width. The room is larger than before because the
+  extension is no longer a separate stairwell, but its north band is the stairwell.
 - The extension's walls move to this storey, from −600 to the underside of the main half landing
   (2091 mm), with the rear-hall window at its existing absolute position (sill 200 above the ground
   floor, 800 above the rear hall). The basement's extension walls stop at −600; the basement party
@@ -98,12 +97,12 @@ collection or revision handling changes; the upper slab's opening remains the mo
 - The straight hall's four steps are a flight on the rear-hall storey, under the main stair's upper
   flight: from the lower hall (`x = 7950` in plan) up to the ground floor (`x = 7200`), 910 mm wide,
   4 risers of 150 mm.
-- The basement stair is a `winder (3) → flight (4) → winder (3)` stair on the basement storey,
-  pushed into the rear-hall landing's north-east corner beneath the main half landing. Its bottom
-  winder, at the west end, turns from the basement into an eastward flight under the half landing;
-  its top winder, at the extension's rear wall and the party wall, turns south onto the rear-hall
-  floor. The plan is the owner's ten steps; the 3 + 4 + 3 split, the stair's ends and the 910 mm
-  width are modelling choices until measured, and are recorded as such in the model.
+- The basement stair is a `winder (2) → flight (6) → winder (2)` stair on the basement storey,
+  ending in the rear-hall landing's north-east corner. Its 2.65 m plan run (owner) starts 410 mm
+  west of the half landing's front edge, so the bottom winder sits under the main lower flight; the
+  six-riser flight runs beneath the half landing; the top winder, at the extension's rear wall and
+  the party wall, turns south onto the rear-hall floor. The 2 + 6 + 2 split, the stair's bottom end
+  and the 910 mm width are modelling choices until measured, and are recorded as such in the model.
 - The ground slab is cut at the four-step flight's top edge and under the half landing's stairwell;
   it stays under the main stair's lower flight and the spine, which keep their bases.
 - The ground-floor rear-hall room and the extension's ground-floor walls go; the ground slab is

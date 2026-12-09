@@ -426,10 +426,9 @@ describe("the viewer's stair band riser", () => {
     }
   });
 
-  it("counts Elmstead's basement winder stair, so its flight-only riser no longer sets the band", () => {
+  it("counts Elmstead's lower stairs without raising the band above the external stair", () => {
     const m = model(elmstead);
     expect(stairBandRiser(m)).toBe(0.325); // the external basement stair: 1950 mm over 6 risers
-    expect(before(m)).toBe(0.4875); // the ten-step stair's rise over its four flight risers alone
   });
 
   it("is zero with no stairs or no model", () => {
