@@ -122,6 +122,14 @@ export default defineConstraints([
       measure: "y",
       distance: m(2),
     },
+    {
+      id: "rear-hall-width",
+      note: "Rear hall landing width from the owner: 2.65 m, the main half landing's front edge to the extension rear wall",
+      from: roomCorner(2),
+      to: roomCorner(3),
+      measure: "x",
+      distance: m(2.65),
+    },
   ]),
   inRoom("room-guest-left-basement", [
     {

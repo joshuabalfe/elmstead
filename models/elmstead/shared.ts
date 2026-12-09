@@ -34,7 +34,13 @@ import {
 // ── Outline ──────────────────────────────────────────────────────────────────
 export const coreW = m(9.025); // living 4.2 m + bedroom 3.85 m (owner) plus the walls between and outside them
 export const coreD = m(8.425); // living 5.8 m + hallway 1.5 m (owner) plus the walls between and outside them
-export const extRearX = m(10.425); // outside face of the extension's rear wall; keeps its traced 1.4 m width
+/**
+ * The rear hall landing's width from the owner: 2.65 m, from the main half landing's front edge
+ * (plan x = 8010) to the extension rear wall's inner face. It sets the extension's depth: 8010 +
+ * 2650 + the 175 mm brick rear wall = 10835 outside.
+ */
+export const rearHallLandingWidth = m(2.65);
+export const extRearX = add(mm(8010), add(rearHallLandingWidth, mm(175))); // outside face, 10.835 m
 export const extRightY = m(5.9); // outside face of the extension's right wall; rear hall 2 m deep (owner)
 
 /** Outside of the core plus the rear extension (rear-left corner). */

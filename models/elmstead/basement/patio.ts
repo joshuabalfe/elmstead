@@ -1,7 +1,7 @@
 /**
  * The basement's rear patio: paving outside the Garden Room's doors, at basement floor level. It
  * runs the full width of the house (end wall to party wall) and out from the Garden Room's rear
- * wall, wrapping the extension, which projects 1.4 m further back.
+ * wall, wrapping the extension, which projects 1.81 m further back.
  *
  * The 3.5 m depth is assumed, not measured (owner, 9 December 2026), so it is a modelled dimension,
  * not a constraint. Replace it, and add a constraint, when the patio is measured.

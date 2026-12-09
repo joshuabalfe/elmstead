@@ -29,7 +29,7 @@
 - [x] 4.3 Add the rear-hall room and its floor slab under the main half landing, less the top-winder notch, plus the lower hall, and cut the ground slab under the four steps and the rear hall/half-landing stairwell, verified by the plan and 3D views
 - [x] 4.4 Add the four-step straight flight on the rear-hall storey from the lower hall up to the ground floor, under the main stair's upper flight, verified by the 4 risers over 600 mm and the plan
 - [x] 4.5 Add the ten-step basement stair as `winder (3) → flight (4) → winder (3)` on the basement storey, pushed into the landing's north-east corner beneath the main half landing, landing on the rear-hall floor and rising from the basement, verified by the check, the IFC and the plan
-- [x] 4.6 Keep the rear-hall depth constraint at 2 m and the existing basement constraints passing, and update `tests/elmstead.test.ts` for the new storey, stairs and slab deliberately, saying why
+- [x] 4.6 Keep the rear-hall depth constraint at 2 m, add the owner's 2.65 m landing width, and keep the existing basement constraints passing, and update `tests/elmstead.test.ts` for the new storey, stairs and slab deliberately, saying why
 - [x] 4.7 Build and render with `npm run all models/elmstead` and inspect the basement, rear-hall and ground plans and the 3D views; fix what does not match the description
 
 ## 5. Integration

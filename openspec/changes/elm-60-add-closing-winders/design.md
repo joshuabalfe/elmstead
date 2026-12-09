@@ -86,10 +86,11 @@ collection or revision handling changes; the upper slab's opening remains the mo
   to the street and its internal stair to the rear hall both pass; the order keeps the levels read
   bottom-to-top.
 - Its floor slab is the rear hall under the main half landing (the core's rear-east area and the
-  extension), less the notch where the basement stair's top winder arrives, plus the lower straight
-  hall where the four steps land. The owner's 2 m depth is still measured between the extension's
-  right and party walls. The room is much larger than before because the extension is no longer a
-  separate stairwell.
+  extension), less the notch where the basement stair sits, plus the lower straight hall where the
+  four steps land. The owner's 2 m depth is still measured between the extension's right and party
+  walls, and the landing is 2.65 m wide from the half landing's front edge to the extension rear
+  wall (owner), so the extension projects 1.81 m rather than its previously traced 1.4 m. The room
+  is much larger than before because the extension is no longer a separate stairwell.
 - The extension's walls move to this storey, from −600 to the underside of the main half landing
   (2091 mm), with the rear-hall window at its existing absolute position (sill 200 above the ground
   floor, 800 above the rear hall). The basement's extension walls stop at −600; the basement party
