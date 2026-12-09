@@ -953,12 +953,12 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
       overlays: 0,
       glazing: 0,
       glazingCasters: 0,
-      railings: 0,
-      railingCasters: 0,
+      drainage: 0,
+      drainageCasters: 0,
       hiddenCasters: 0,
       hiddenTriangles: 0,
       hiddenGlazing: 0,
-      hiddenRailings: 0,
+      hiddenDrainage: 0,
     };
 
   /** How the picture is being drawn, for tests: the style, the effect's composer if any, and the camera pose. */

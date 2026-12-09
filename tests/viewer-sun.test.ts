@@ -154,20 +154,20 @@ describe("the sun's shadow rules", () => {
       });
       const info = await page.evaluate(() => window.__elmsteadSun!());
       expect(info.hiddenGlazing).toBeGreaterThan(0);
-      expect(info.hiddenRailings).toBeGreaterThan(0);
+      expect(info.hiddenDrainage).toBeGreaterThan(0);
     },
     TIMEOUT,
   );
 
   it(
-    "never lets railings cast stray slashes on the ground",
+    "never lets gutters and downpipes cast stray bars on the ground",
     async () => {
-      const railed = "test-viewer-sun-railings";
-      await publish(railed, await model("models/elmstead"));
-      await loadViewer(railed, "style=ifc&sun=0.5&labels=0");
+      const drainage = "test-viewer-sun-drainage";
+      await publish(drainage, await model("models/elmstead"));
+      await loadViewer(drainage, "style=ifc&sun=0.5&labels=0");
       const info = await page.evaluate(() => window.__elmsteadSun!());
-      expect(info.railings).toBeGreaterThan(0);
-      expect(info.railingCasters).toBe(0);
+      expect(info.drainage).toBeGreaterThan(0);
+      expect(info.drainageCasters).toBe(0);
     },
     TIMEOUT,
   );
