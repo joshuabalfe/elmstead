@@ -126,9 +126,9 @@ apply to every such material.
 
 The `blueprint` style SHALL draw the model as a blueprint print. The paper SHALL be blue, lighter
 at the centre of the picture than at its edges, with a drafting grid in metres drawn on the ground
-plane at the model's ground level (see _Grids lie at the ground level_), and on an upright plane
-behind the building in an elevation, and with no pale halo around
-the building. The building's surfaces SHALL be flat and unlit, each element class (walls, slabs,
+plane at the model's ground level (see _Grids lie at the ground level_), and only on that plane:
+no grid is drawn on an upright plane, or anywhere the ground is not seen. The paper SHALL have no
+pale halo around the building. The building's surfaces SHALL be flat and unlit, each element class (walls, slabs,
 roofs, openings and so on) in its own tone of blue lighter than the paper, with silhouettes and
 creases in near-white line-work. Silhouettes SHALL be about 2.5 CSS pixels wide and creases about
 1.5, at every pixel ratio, and anti-aliased. The IFC's ground SHALL NOT be drawn: the drafting grid
@@ -144,7 +144,7 @@ run along the edge they draw, whatever its direction on the screen.
 #### Scenario: Elevation
 
 - **WHEN** the model is shown in `blueprint` style from the front, as an elevation
-- **THEN** a drafting grid is drawn behind the building, its horizontal lines counted up from the ground level
+- **THEN** the paper behind the building is plain blue, with no drafting grid drawn over it
 
 #### Scenario: Line width follows the pixel ratio
 
@@ -232,7 +232,7 @@ ground it is not drawn over the walls and floors above it.
 #### Scenario: Blueprint
 
 - **WHEN** a model is shown in `blueprint` style, with every storey shown or with the lowest storey hidden
-- **THEN** the drafting grid lies at the same height as the `ifc` grid, the model's ground level, and an elevation's wall grid counts its horizontal lines up from it
+- **THEN** the drafting grid lies at the same height as the `ifc` grid, the model's ground level, and is drawn on the ground plane only
 
 #### Scenario: Ground on and off
 
@@ -243,6 +243,28 @@ ground it is not drawn over the walls and floors above it.
 
 - **WHEN** the `ifc` style is shown from above with the ground floor's slab at the ground level, and then from below the ground
 - **THEN** a floor shows no grid line over it, and from below no grid is drawn over the building
+
+### Requirement: Blueprint drafting grid follows the ground
+
+The blueprint's drafting grid SHALL be drawn on the ground plane only, seen from above only, and
+SHALL keep the floor grid at every camera height and zoom: it SHALL NOT be switched off as the view
+lowers, and SHALL NOT fade by where the camera looks. Its lines SHALL converge to the horizon, and
+each level SHALL fade as its cells, in that direction of the screen, approach the size of a pixel.
+
+#### Scenario: Grid at eye level
+
+- **WHEN** a model is shown in `blueprint` style from a camera just above the ground plane, looking along the ground
+- **THEN** the drafting grid is drawn on the ground below the horizon, its lines converging to it, and no grid line is drawn above the horizon or over the building
+
+#### Scenario: Grid when zoomed in
+
+- **WHEN** the user zooms in close in `blueprint` style, keeping the camera pointed at the same place
+- **THEN** the drafting grid stays on the ground plane and covers the ground across the picture, with no band of ungridded paper in the foreground
+
+#### Scenario: From below the ground
+
+- **WHEN** a model is shown in `blueprint` style from below its ground level
+- **THEN** no drafting grid is drawn
 
 ### Requirement: Sketch style
 

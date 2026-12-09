@@ -95,6 +95,8 @@ export interface ViewerState {
   style: StyleId;
   constraints: boolean;
   ids: boolean;
+  /** Whether the renderer's debug panel (frames a second, and why) is shown. */
+  perf: boolean;
   measuring: boolean;
   /** True while a pending point or a measurement can be cleared. */
   canClear: boolean;
@@ -134,6 +136,7 @@ export const initialState: ViewerState = {
   style: "plan",
   constraints: false,
   ids: false,
+  perf: false,
   measuring: false,
   canClear: false,
   walking: false,

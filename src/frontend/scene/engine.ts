@@ -21,7 +21,8 @@
  * lib/ground-plane.ts), whichever storeys are shown, not at the lowest point of the model.
  * ?moving=<ratio> sets the most device pixels per CSS pixel an effect style draws at while the camera moves.
  * ?heartbeat=<ms> redraws that often even at rest, as a net under a change the renderer did not notice (off by
- * default). ?perf=1 shows a panel in the corner of how the renderer spent the last second and why (scene/perf-overlay.ts).
+ * default). The **Show FPS** control in the Tools section, or `?perf=1`, shows a panel in the corner of
+ * how the renderer spent the last second, its recent drawing rate and why it draws (scene/perf-overlay.ts).
  * The Ids button or ?ids=1 shows each element's model id and name at the hovered point on hover, in the constraint
  * label's style and above everything. Room labels show name and area. Room and furnishing labels are camera-facing
  * billboards that hide on the Roof notch and in first-person mode.
@@ -44,7 +45,7 @@ import { createStyle, type StairMesh, type Style } from "./style.js";
 import { createSunRig, type SunRig } from "./sun.js";
 import { createWalkMode, type WalkMode } from "./walk.js";
 import { HEARTBEAT_MS, StyledRenderer } from "./post.js";
-import { startPerfOverlay } from "./perf-overlay.js";
+import { createPerfOverlay } from "./perf-overlay.js";
 import { createIdentify, type Identify } from "./identify.js";
 import { createDiffMode, type DiffMode } from "./diff-mode.js";
 import { createLabels } from "./labels.js";
@@ -95,6 +96,8 @@ export interface ViewerApi {
   toggleGround(): Promise<void>;
   toggleConstraints(): void;
   toggleIds(): void;
+  /** Show or hide the renderer's debug panel: frames a second, and why it draws. */
+  togglePerf(): void;
   toggleMeasure(): Promise<void>;
   clearMeasurements(): void;
   toggleWalk(): Promise<void>;
@@ -279,7 +282,10 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
   const heartbeat = Number(params.get("heartbeat"));
   world.renderer.heartbeatMs = heartbeat > 0 ? heartbeat : (window.__elmsteadHeartbeatMs ?? HEARTBEAT_MS);
   world.renderer.windowsEnabled = window.__elmsteadDrawWindows !== false;
-  if (params.has("perf")) startPerfOverlay(world.renderer, document.body, signal);
+  // The debug panel is created hidden; the **Show FPS** control or `?perf=1` shows it.
+  const perfOverlay = createPerfOverlay(world.renderer, document.body, signal);
+  perfOverlay.setVisible(params.has("perf"));
+  store.set({ perf: perfOverlay.visible() });
   window.__elmsteadRedraw = () => (world.renderer!.needsUpdate = true);
   const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   window.__elmsteadNote = "";
@@ -1038,6 +1044,14 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     store.set({ constraints: on });
   }
 
+  /** Show or hide the renderer's debug panel, keeping `?perf=1` in the URL while it is shown. */
+  function togglePerf() {
+    const on = !perfOverlay.visible();
+    perfOverlay.setVisible(on);
+    store.set({ perf: on });
+    writeParam("perf", flag(on));
+  }
+
   /** Name the compass snaps, the flat elevations and Top. */
   function publishViewLabels() {
     store.set({ viewLabels: viewLabels() });
@@ -1206,6 +1220,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     toggleGround,
     toggleConstraints,
     toggleIds: () => identify.setIdentifying(!identify.isIdentifying()),
+    togglePerf,
     toggleMeasure: () => measure.toggle(),
     clearMeasurements: measure.clear,
     toggleWalk: () => walk.toggle(),

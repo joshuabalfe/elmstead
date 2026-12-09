@@ -316,23 +316,24 @@ routes.
   with no `?style=`, in `ifc`, and they are what they were before the other styles existed except
   for where the grid plane lies (below): every `ifc` 3D PNG draws its grid lines in other places, and
   now also on the ground, where they used to be hidden under it, even for a model whose ground level
-  is the height the grid used to lie at. The plan style's pictures, the plan drawings and every pixel
-  the grid does not touch (the building, the ground, the labels) are unchanged. The selector is not
-  drawn in snapshots, where the UI is hidden.
-  - The grids: `ifc` draws the viewer's grey grid and `blueprint` draws its own drafting grid (below);
-    `plan` and `sketch` draw none. Both lie at the model's **ground level**, `building.groundLevel`
+  is the height the grid used to lie at. The plan drawings and every pixel the grid does not touch
+  (the building, the ground, the labels) are unchanged; the plan style draws the same grid as `ifc`
+  (below). The selector is not drawn in snapshots, where the UI is hidden.
+  - The grids: `ifc` and `plan` draw the viewer's grey grid and `blueprint` draws its own drafting
+    grid (below); `sketch` draws none. Both lie at the model's **ground level**, `building.groundLevel`
     (mm on the storey-elevation datum, 0 when omitted; [Ground level](ifc.md#ground-level)), which is
     the level of the IFC's ground slab, whichever storeys are shown. It used to lie at the lowest
     point of the model (`ifc`, from the model's bounding box) or of the meshes shown (`blueprint`,
     found afresh every frame), which for a model with a basement is far below the street and moved
     when a storey was hidden. `groundPlaneY` (`lib/ground-plane.ts`) is the one place the height is
     worked out, in scene metres (the scene is the IFC's own coordinates, Y up, so it is the level over
-    1000): `Style.setModel` (`scene/style.ts`) moves the `ifc` grid there on every model or revision
+    1000): `Style.setModel` (`scene/style.ts`) moves the viewer's grid there on every model or revision
     load, and `StyledRenderer.groundY` hands it to an effect as `EffectContext.groundY`. A viewer
     with no model JSON beside the IFC uses the datum, 0. Tests read the height of the style's grid
     with `window.__elmsteadGridY()` (null when the style has none).
-  - Where the `ifc` grid sits among the surfaces at the same level (`scene/grid-depth.ts`). The
-    ground slab's top face is at the ground level, and the ground floor's slab top usually is too, so
+  - Where the viewer's grid (in `ifc` and `plan`) sits among the surfaces at the same level
+    (`scene/grid-depth.ts`). The ground slab's top face is at the ground level, and the ground floor's
+    slab top usually is too, so
     the grid is exactly on the level, not lifted by a few millimetres (a lifted grid would be drawn
     over the floors inside the building), and the depth buffer ranks the coplanar surfaces with
     polygon offsets: the elements `FRAGMENTS_BIAS` (1, the nearest, so a floor covers the grid), the
@@ -399,14 +400,16 @@ routes.
       stands in for the ground.
     - Paper and grid: `BlueprintPass` draws the paper wherever no building was drawn, `PAPER` from
       0x1d5eb0 at the centre to 0x0a3370 at the edge, with soft mottling, and the grid in `GRID`, in
-      metres at 0.2, 1, 5 and 25 m, each level fading out when its cells get small. Seen from above the
-      grid lies on the ground plane, at the model's ground level (`EffectContext.groundY`, the height
-      the `ifc` grid has; see The grids above): it does not depend on which storeys are shown, so
-      hiding a basement leaves it where it was. As the camera lowers it
-      cross-fades into a grid on an upright plane through the middle of the building, facing the
-      camera's heading, so an elevation has graph paper behind it too, with its horizontal lines
-      counted up from the ground level. Only the middle of the building (the extent of the meshes shown)
-      is still found each frame.
+      metres at 0.2, 1, 5 and 25 m. The grid is the ground plane's, at the model's ground level
+      (`EffectContext.groundY`, the height the `ifc` grid has; see The grids above): it does not
+      depend on which storeys are shown, so hiding a basement leaves it where it was, and it is drawn
+      only where the ground is seen from above, so a camera below the ground level draws none. Each
+      family of lines fades by its own screen spacing — the cells between them across the screen — so
+      the lines across the view, which crowd together fastest as the ground recedes, dissolve near
+      the horizon while the ones running away from the viewer stay distinct longer, and a level is
+      not drawn once its cells are within about 4 CSS pixels. There is no fade by where the camera looks, so a low or zoomed-in view keeps its grid. A
+      flat elevation shows plain paper: the grid has no upright-plane variant, and nothing of the
+      scene is traversed each frame.
     - Line-work: the pass draws the scene a second time, with an override material, into a half-float
       G-buffer of face normal (from screen derivatives, so faceted whatever the mesh's normals say),
       view depth and element class. The buffer has two texels per CSS pixel, and never fewer than one per
@@ -435,8 +438,7 @@ routes.
       style. Recolouring them would need a change to the overlay contract, which every style shares.
     - Limits and cost: hidden lines are drawn for the nearest hidden object only, so objects behind
       other hidden objects, and walls and slabs inside a wall, have none. A thin crease and a silhouette
-      can sit side by side as a slightly heavy double line at an eave. The wall grid is a backdrop and
-      slides a little against the building as the camera orbits. The G-buffer is drawn double-sided with
+      can sit side by side as a slightly heavy double line at an eave. The G-buffer is drawn double-sided with
       one override material, so a back face the colour pass culls can add a line, and a line is a fixed
       width in CSS px, so very thin, dense detail (a railing far away) can merge into a white mass.
       The **Ground** switch is disabled and shown off, with a note.
@@ -515,11 +517,14 @@ routes.
     `framesSkipped`, and check for staleness by drawing a frame afresh (`__elmsteadRedraw`) and comparing
     (`staleness` in `tests/support/viewer-page.ts`; `ELMSTEAD_STALE_CHECK=1` applies it to every pixel
     read in the suite).
-    `?perf=1` shows a panel in the corner (`scene/perf-overlay.ts`) with the last second's frames drawn and
-    ticks skipped, which reasons held for the drawn ones (`changed`, `window`, `request`, `sharp`,
-    `heartbeat`) and what changed the last time the fingerprint did (`lastChangedBy`, also in
-    `__elmsteadRenderInfo()`). A viewer at rest reads no frames drawn; anything
-    else says where to look.
+    `?perf=1`, or the **Show FPS** switch in the Tools section, shows a panel in the corner
+    (`scene/perf-overlay.ts`). Its first line is the recent drawing rate, in frames a second: the rate
+    over the last second, kept for two seconds after the last frame drawn and then read as `idle`, since
+    a viewer at rest draws nothing. After that it shows the last second's frames drawn and ticks skipped,
+    which reasons held for the drawn ones (`changed`, `window`, `request`, `sharp`, `heartbeat`) and what
+    changed the last time the fingerprint did (`lastChangedBy`, also in `__elmsteadRenderInfo()`). A
+    viewer at rest reads no frames drawn; anything else says where to look. The switch starts on with
+    `?perf=1`, and turning it on or off writes or drops the flag in the URL.
   - To add a style: add its id and description to `lib/view-style.ts` (and to `POST_PROCESSED` there
     if it draws through passes), write `scene/effects/<id>.ts` exporting a factory that returns a
     `StyleEffect`, and add one line to the registry in `scene/effects/index.ts`. The selector, the

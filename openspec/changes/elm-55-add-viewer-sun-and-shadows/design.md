@@ -39,10 +39,8 @@ See `proposal.md` for the motivation. The current state that shapes the approach
 - `site.northAngle` is available; there is no latitude, longitude, date or timezone
   (`src/shared/schema/schema.ts:584-593`). It arrives asynchronously with the model JSON, after the
   viewer starts.
-- The change assumes the viewer styles from `elm-52-add-viewer-visual-styles` (the code has them;
-  the main spec is behind the change). It scopes the sun to `ifc` and does not add or change a
-  style, so ELM-52 should archive first, or the two changes should be coordinated if the style
-  requirements move.
+- The change builds on the viewer styles from `elm-52-add-viewer-visual-styles` (archived). It
+  lights every style but adds and changes none.
 
 ## Goals / Non-Goals
 

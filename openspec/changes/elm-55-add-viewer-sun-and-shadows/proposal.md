@@ -51,8 +51,7 @@ None.
   the look).
 - Tests: unit tests for the sun maths and URL parsing, and a browser test for the control, the URL
   and the off/on picture. No new dependency.
-- Depends on the viewer styles from `elm-52-add-viewer-visual-styles` (in progress, unarchived).
-  This change lights every style but adds and changes none; archive ELM-52 first, or coordinate the
-  two if the style requirements move.
+- Depends on the viewer styles from `elm-52-add-viewer-visual-styles` (archived). This change
+  lights every style but adds and changes none.
 - No change to the schema, models, IFC, plan SVGs or the set of 3D snapshot files; CI gains one
   viewer test group.

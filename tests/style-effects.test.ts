@@ -132,10 +132,11 @@ describe("runtime style switching", () => {
     expect(patchedOwn(plan.door)).toBe(false);
     const ifc = setup("ifc");
     for (const m of [ifc.wall, ifc.slab, ifc.sill, ifc.door]) expect(patchedOwn(m)).toBe(false);
-    // Stairs and the ground's fade belong to every style; the ifc style's ground also sits behind its grid.
+    // Stairs and the ground's fade belong to every style; the ifc and plan styles' ground also sits
+    // behind their grid.
     expect(keyOf(ifc.stair)).toBe("elmstead-stair-bands");
     expect(keyOf(ifc.terrain)).toBe("elmstead-terrain-steady-fade-behind-grid");
-    expect(keyOf(plan.terrain)).toBe("elmstead-terrain-steady-fade");
+    expect(keyOf(plan.terrain)).toBe("elmstead-terrain-steady-fade-behind-grid");
     expect(ifc.terrain.transparent).toBe(true);
   });
 
@@ -149,8 +150,8 @@ describe("runtime style switching", () => {
     expect(s.style.current()).toBe("ifc");
     for (const m of [s.wall, s.slab, s.sill]) expect(patchedOwn(m)).toBe(false);
     // Only the materials whose patch changed are reset, so nothing else is recompiled.
-    // (The ground changes too: in the ifc style it sits behind the grid. The stairs, doors and the rest do not.)
-    expect(new Set(s.removed)).toEqual(new Set([s.wall, s.slab, s.sill, s.terrain]));
+    // (The ground does not: both styles keep it behind their grid. The stairs, doors and the rest do not.)
+    expect(new Set(s.removed)).toEqual(new Set([s.wall, s.slab, s.sill]));
     s.style.setStyle("plan");
     for (const [k, m] of Object.entries(s.all)) {
       expect(m.onBeforeCompile, k).toBe(before[k]![0]);
@@ -161,7 +162,7 @@ describe("runtime style switching", () => {
   it("sets the background, the grid and the plan layers per style", () => {
     const s = setup("plan");
     expect((s.scene.background as THREE.Color).getHexString()).toBe("ffffff");
-    expect(s.grid.visible).toBe(false);
+    expect(s.grid.visible).toBe(true);
     expect(s.planVisible.at(-1)).toBe(true);
     s.style.setStyle("ifc");
     expect((s.scene.background as THREE.Color).getHexString()).toBe("f4f4f2");
@@ -379,12 +380,12 @@ describe("where the grids lie", () => {
     expect(style.gridY()).toBe(0);
   });
 
-  it("has a grid only in the ifc and blueprint styles, and reads the blueprint's from its effect", () => {
+  it("has a grid in the ifc, plan and blueprint styles, and reads the blueprint's from its effect", () => {
     const f = fakeContext();
     const style = createStyle(f.ctx, new THREE.Object3D(), "plan");
     style.setModel(building(-600));
     style.apply();
-    expect(style.gridY(), "plan has no grid").toBeNull();
+    expect(style.gridY(), "plan draws the viewer's grid").toBeCloseTo(-0.6, 12);
     style.setStyle("ifc");
     expect(style.gridY()).toBeCloseTo(-0.6, 12);
     style.setStyle("sketch");
@@ -460,10 +461,11 @@ describe("where the grids lie", () => {
     style.patchMaterial(terrain);
     expect(slab.polygonOffsetFactor).toBe(FRAGMENTS_BIAS);
     expect([terrain.polygonOffsetFactor, terrain.polygonOffsetUnits]).toEqual([TERRAIN_BIAS, TERRAIN_BIAS]);
-    // Only the ifc style has the grid, so only there is the ground pushed back: the others keep Fragments' own.
+    // The plan style has the same grid as the ifc style, so its ground is pushed back too: the others keep
+    // Fragments' own.
     for (const id of ["plan", "sketch", "blueprint", "ifc", "plan"] as const) {
       style.setStyle(id);
-      const want = id === "ifc" ? TERRAIN_BIAS : FRAGMENTS_BIAS;
+      const want = id === "ifc" || id === "plan" ? TERRAIN_BIAS : FRAGMENTS_BIAS;
       expect([id, terrain.polygonOffsetFactor, terrain.polygonOffsetUnits]).toEqual([id, want, want]);
     }
   });

@@ -4,7 +4,7 @@
  * and leaves the camera, storeys, revision, Diff and model alone, and plan and ifc never use the
  * post-processing path; an effect follows the window and the pixel ratio, builds one composer per
  * switch and frees the last, and draws straight (without errors) while its container is hidden; the
- * ifc and blueprint grids lie at the ground level; room and furnishing labels stay crisp over an
+ * ifc, plan and blueprint grids lie at the ground level; room and furnishing labels stay crisp over an
  * effect; blueprint and sketch each still draw their paper; and on a GPU with no float render targets
  * the effect is skipped and said to be, and a viewer disposed mid-switch leaves the next one's URL
  * alone. Plan's picture is not compared with main's here: it was checked once, by hash, against a
@@ -159,6 +159,21 @@ const spread = (r: Raster, x0: number, x1: number, y0: number, y1: number) => {
       hi = Math.max(hi, v);
     }
   return hi - lo;
+};
+
+/**
+ * How many pixels of a box, given as fractions of the picture, are at least `over` levels brighter than
+ * the box's median: a drafting line's pixels on the paper, and none on plain paper, whose vignette and
+ * mottling change by less than that from their middle.
+ */
+const brightLines = (r: Raster, x0: number, x1: number, y0: number, y1: number, over = 12) => {
+  const [xa, xb] = [Math.floor(x0 * r.width), Math.floor(x1 * r.width)];
+  const [ya, yb] = [Math.floor(y0 * r.height), Math.floor(y1 * r.height)];
+  const lums = block(r, xa, ya, xb - xa, yb - ya)
+    .map(luma)
+    .sort((a, b) => a - b);
+  const median = lums[Math.floor(lums.length / 2)]!;
+  return lums.filter((v) => v > median + over).length;
 };
 
 /** The canvas's size in device pixels. */
@@ -319,19 +334,19 @@ describe("one page, through the styles", () => {
     expect(await kept(), "no reload").toBe(1);
   }, 120_000);
 
-  // The IFC style's grid and the blueprint's both lie at the model's ground level, the level of the
-  // IFC's ground slab, and not at the lowest point of what is shown (which moves with the storeys).
-  // The revision here has its street 600 mm below its floor.
-  it("lays the ifc and blueprint grids at the ground slab's level, whatever storeys are shown, and the plan has none", async () => {
+  // The IFC style's grid, the plan style's (the same one) and the blueprint's all lie at the model's
+  // ground level, the level of the IFC's ground slab, and not at the lowest point of what is shown
+  // (which moves with the storeys). The revision here has its street 600 mm below its floor.
+  it("lays the ifc, plan and blueprint grids at the ground slab's level, whatever storeys are shown", async () => {
     try {
       await choose("ifc", dense);
       expect(await gridY(dense)).toBeCloseTo(-0.6, 9);
       expect(await groundM(dense)).toBeCloseTo(-0.6, 9);
       await choose("plan", dense);
-      expect(await gridY(dense), "the plan has none").toBeNull();
+      expect(await gridY(dense), "the plan draws the viewer's own grid").toBeCloseTo(-0.6, 9);
       // Only the attic shown: its floor is far above the ground, and the ground stays where it was.
       await selectStorey("storey-attic", dense);
-      for (const id of ["ifc", "blueprint"] as const) {
+      for (const id of ["ifc", "plan", "blueprint"] as const) {
         await choose(id, dense);
         expect(await gridY(dense), id).toBeCloseTo(-0.6, 9);
         if (id === "ifc") {
@@ -381,7 +396,7 @@ describe("one page, through the styles", () => {
     // The drafting grid, over a paper-only corner. The paper there is smooth: its vignette and mottling
     // change by a fraction of a level from one pixel to the next (so the block's luma range, 13 with no
     // grid at all, cannot tell a grid from the vignette, and only steps can), and a grid line's edges are
-    // steps of 3 levels or more: 252 of them in this block, and 20 with the grid switched off.
+    // steps of 3 levels or more: 612 of them in this block, and 20 with the grid switched off.
     const [bx, by] = [Math.floor(r.width * 0.75), Math.floor(r.height * 0.8)];
     expect(lumaSteps(r, bx, by, 60, 40, 3), "grid lines in the paper's corner").toBeGreaterThan(100);
   }, 120_000);
@@ -555,6 +570,13 @@ describe("a snapshot, and the grids on the ground", () => {
       // From below the ground, with no ground drawn, the grid is not seen: it is a surface seen from above.
       const below = await open("labels=0&snapshot=1&style=ifc&ground=0&camera=12,-1.5,3,4,0,-3");
       expect(spread(below, 0, 0.15, 0, 0.55), "from below the ground").toBe(0);
+      // The plan style draws the same grid, in the same place, over its ground: lines beside the house
+      // and none over the floor, and none from below.
+      const plan = await open("labels=0&snapshot=1&style=plan&view=top&storeys=storey-ground");
+      expect(await gridY(), "the plan's grid is at the ground level").toBe(0);
+      expect(spread(plan, 0.0, 0.1, 0.0, 1.0), "beside the house: grid lines on the ground").toBeGreaterThan(3);
+      const planBelow = await open("labels=0&snapshot=1&style=plan&ground=0&camera=12,-1.5,3,4,0,-3");
+      expect(spread(planBelow, 0, 0.15, 0, 0.55), "the plan's grid, from below the ground").toBe(0);
       // A snapshot is taken as its camera is set, so an effect in one is always at the full pixel ratio,
       // whatever the camera does: `moving=0.5` would put a moving effect at half of this page's ratio of 1.
       await open("labels=0&snapshot=1&style=blueprint&view=top&storeys=storey-ground&moving=0.5");
@@ -581,6 +603,27 @@ describe("a snapshot, and the grids on the ground", () => {
       expect(watched.lowest, "and the effect stayed at the display's ratio").toBe(1);
     }),
     300_000,
+  );
+
+  it(
+    "draws the blueprint's grid on the ground only: to the horizon at eye level, and never from below",
+    small(async () => {
+      // Just above the ground, looking along it: lines on the ground, converging to the horizon, and
+      // none above it, where the old upright grid used to fill the picture.
+      const eye = await open("labels=0&snapshot=1&style=blueprint&camera=4,1.6,7,4,0.6,-3");
+      expect(brightLines(eye, 0.0, 0.1, 0.75, 0.95), "grid lines on the ground").toBeGreaterThan(100);
+      // Just below the horizon the rays are almost level: the old angle gate switched the grid off here,
+      // so this band is what would catch it coming back.
+      expect(
+        brightLines(eye, 0.0, 0.1, 0.4, 0.48),
+        "lines running to the horizon, where the old angle gate faded them",
+      ).toBeGreaterThan(50);
+      expect(brightLines(eye, 0.0, 0.1, 0.1, 0.25), "no grid above the horizon").toBe(0);
+      // From below the ground the plane is not seen, so the paper behind and around the building is plain.
+      const below = await open("labels=0&snapshot=1&style=blueprint&camera=4,-2,8,4,1,-3");
+      expect(brightLines(below, 0.0, 0.1, 0.75, 0.95), "no grid from below the ground").toBe(0);
+    }),
+    120_000,
   );
 });
 
