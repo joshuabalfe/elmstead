@@ -2584,9 +2584,12 @@ its window's status.
 ### Requirement: Ground in the viewer
 
 In every viewer style except `blueprint` the viewer SHALL draw the IFC's ground element: a slab at
-the building's ground level, 5 m wider than the building on every side, with a hole where the
-building stands, so a storey below the ground is not covered. The level SHALL be the model's
-`groundLevel`, 0 when omitted. The ground SHALL be in its own colour and very faintly transparent (10%), and its top face SHALL be drawn in plan style too, where the tops of floor slabs are not.
+the building's ground level, 5 m wider than the building on every side, with a hole wherever the
+ground surface is cut — where the building stands and over a slab whose top is below the ground
+level — so a storey below the ground or a sunken area is not covered. The level SHALL be the
+model's `groundLevel`, 0 when omitted. The ground SHALL be in its own colour and very faintly
+transparent (10%), and its top face SHALL be drawn in plan style too, where the tops of floor slabs
+are not.
 
 #### Scenario: Building with a street level
 
@@ -2597,6 +2600,11 @@ building stands, so a storey below the ground is not covered. The level SHALL be
 
 - **WHEN** a model's basement lies below the ground level and is shown
 - **THEN** the ground does not cover the basement's footprint, so its walls and rooms can be seen
+
+#### Scenario: A sunken slab shows
+
+- **WHEN** a model has a slab whose top is below the ground level and is shown
+- **THEN** the ground does not cover that slab, so the sunken area can be seen
 
 #### Scenario: Default ground level
 
