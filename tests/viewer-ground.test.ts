@@ -118,6 +118,30 @@ describe("the ground", () => {
     expect(covered(...beside)).toBe(true);
   }, 120_000);
 
+  it("draws the hole over a sunken ground slab: the ground changes no pixel there", async () => {
+    const { centre, beside } = await publishedSunken();
+    const view = (at: [number, number], ground: boolean) => {
+      const [x, y] = [at[0] / 1000, at[1] / 1000]; // metres; scene z is minus plan y
+      // A top-down camera over the point of interest, close enough for the slab to fill the middle.
+      const q = `view=top&labels=0&snapshot=1&style=plan&camera=${x},15,${-y + 0.01},${x},0,${-y}`;
+      return viewOf("test-ground-sunken", ground ? q : `${q}&ground=0`);
+    };
+    /** The colours of the middle patch of a picture, where the camera looks. */
+    const middle = (r: { width: number; height: number; data: Uint8Array }) => {
+      const patch: number[] = [];
+      for (let y = r.height / 2 - 5; y <= r.height / 2 + 5; y++)
+        for (let x = r.width / 2 - 5; x <= r.width / 2 + 5; x++) {
+          const i = (y * r.width + x) * 4;
+          patch.push(r.data[i]!, r.data[i + 1]!, r.data[i + 2]!);
+        }
+      return patch;
+    };
+    // Over the sunken slab the ground is cut away, so it contributes nothing...
+    expect(middle(await view(centre, true))).toEqual(middle(await view(centre, false)));
+    // ...and beside the slab it is drawn, so there the pictures differ.
+    expect(middle(await view(beside, true))).not.toEqual(middle(await view(beside, false)));
+  }, 120_000);
+
   it("is drawn in a snapshot, and left out of one that asks for ?ground=0", async () => {
     await published();
     await viewOf("test-ground-default", "view=sw&labels=0&snapshot=1");
