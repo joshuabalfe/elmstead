@@ -5,7 +5,7 @@
 - [x] 1.1 Add `src/frontend/lib/sun.ts`: `parseSun` (absent, empty or non-finite is off; finite is
       clamped to 0..1), `sunDirection(u, northAngle)` returning the unit vector toward the sun, and
       `sunLighting(u)` returning the light colour and intensity. Verify with `tests/sun.test.ts`
-      covering south-east/south/south-west at `northAngle` 0, a turned model, absent/empty/`abc`/
+      covering east/south/west at `northAngle` 0, a turned model, absent/empty/`abc`/
       `Infinity`/`2`/`-1`/`0`/`0.75`, and a warmer, dimmer light at the arc's ends; `npm run
 test:unit` passes.
 - [x] 1.2 Add `sun: number | null` to `ViewerState` and `initialState` in
@@ -16,7 +16,7 @@ test:unit` passes.
       rewrite the URL to the clamped value, remove an invalid value, and leave the style alone
       (`?sun=` does not select a style; the control writes `style=ifc` when it switches). Verify
       with the first cases in `tests/viewer-sun.test.ts` (`?style=ifc&sun=0.75` opens sunlit;
-      `?sun=0.75` alone opens the default style with the value kept; `?sun=0` is on at south-east;
+      `?sun=0.75` alone opens the default style with the value kept; `?sun=0` is on at east;
       `?sun=2` becomes `?sun=1`; `?sun=abc` is removed) and `npm run typecheck`.
 
 ## 2. Light rig and shadows
@@ -83,7 +83,7 @@ test:unit` passes.
 
 ## 3. Control, store and URL
 
-- [x] 3.1 Add the **Sun** `ToolSwitch` and the `SE`/`S`/`SW` `Slider` (`min=0`, `max=1`) to
+- [x] 3.1 Add the **Sun** `ToolSwitch` and the `E`/`S`/`W` `Slider` (`min=0`, `max=1`) to
       `src/frontend/components/Toolbar.tsx`, with distinct `sun` and `sun-slider` ids (the handle id
       through `handleHtmlProps`), `aria-label`, an `aria-valuetext` naming the nearest label, a
       disabled slider and a note outside `ifc`. Add an `inSunSlider` fact to

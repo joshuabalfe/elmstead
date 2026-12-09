@@ -46,7 +46,7 @@ See `proposal.md` for the motivation. The current state that shapes the approach
 
 **Goals:**
 
-- One opt-in control that moves a sun across a true south-east → south → south-west arc and lets the
+- One opt-in control that moves a sun across a true east → south → west arc and lets the
   user read morning, midday and afternoon by eye.
 - Cast shadows in `ifc` that obey the visibility rules the viewer already has.
 - No change to any existing picture, URL, snapshot or test while the sun is off.
@@ -86,11 +86,12 @@ camera creation before `scene.setup()`. It also offers less control over the sha
 
 ### 2. The arc and its orientation are a pure function in `lib/sun.ts`
 
-The slider value `u` runs 0 → 1. The sun's compass azimuth is `A = 135 + 90u` degrees clockwise from
-true north, so 0 is south-east, 0.5 is south and 1 is south-west. Elevation follows a fixed curve,
-starting at 20° at the ends and peaking at 60° in the middle (`20 + 40·sin(πu)`); the curve keeps the
-light above the horizon so the picture stays legible. These numbers are starting values to tune
-visually; the spec fixes only the arc's compass ends and that the middle is south.
+The slider value `u` runs 0 → 1. The sun's compass azimuth is `A = 90 + 180u` degrees clockwise from
+true north, so 0 is east, 0.5 is south and 1 is west: a stylised UK day from sunrise through noon
+to sunset. Elevation follows a fixed curve, starting at 20° at the ends and peaking at 60° in the
+middle (`20 + 40·sin(πu)`); the 20° floor keeps the light usable and stops the shadows running
+past the ground. These numbers are starting values to tune visually; the spec fixes only the arc's
+compass ends and that the middle is south.
 
 With `a = site.northAngle` (counter-clockwise from plan +y, 0 when absent), the unit vector from the
 model toward the sun in scene coordinates (Y up, plan +y along −Z) is:
@@ -102,7 +103,7 @@ z = −cos(E) · cos(A − a)
 ```
 
 The light sits at `target + direction · d`, where `d` is several times the model radius. The formula
-is unit-tested for `a = 0` (south-east at +x/+z, south at +z, south-west at −x/+z) and for a turned
+is unit-tested for `a = 0` (east at +x, south at +z, west at −x) and for a turned
 model, so a mirrored sun path fails a fast unit test rather than a screenshot review.
 
 Alternatives considered: a real solar position from a location and date (out of scope by the
@@ -221,14 +222,14 @@ switching to `autoUpdate = true` is the fallback.
 `ViewerState` gains `sun: number | null`; `null` is off. The engine reads `?sun=` at startup,
 enables the sun when a non-empty finite value is present, clamps it to `[0, 1]`, rewrites the URL
 to the clamped value, and removes an invalid value. Turning the switch on from `null` uses 0.5.
-`0` is a real position (south-east), not "off": every check tests `!== null`, never truthiness, and
+`0` is a real position (east), not "off": every check tests `!== null`, never truthiness, and
 a unit test covers `?sun=0`. `writeParam("sun", …)` updates the URL without a reload and removes
 the parameter when the sun is off. The initial store reset that a remounted viewer shares includes
 `sun`, so a new viewer starts
 from its own URL like every other mode.
 
 The toolbar puts a **Sun** `ToolSwitch` and a horizontal `Slider` in the Model section, beside Style
-and Ground. The slider has `min=0`, `max=1` and visible labels `SE`, `S`, `SW` at 0, 0.5 and 1;
+and Ground. The slider has `min=0`, `max=1` and visible labels `E`, `S`, `W` at 0, 0.5 and 1;
 its handle carries `aria-label` and an `aria-valuetext` naming the nearest of the three, and no
 clock text. The switch and the slider handle have distinct ids (`sun` and `sun-slider`), and the
 handle id is set through `handleHtmlProps`, as the storey slider does. `shortcuts.ts` gains an

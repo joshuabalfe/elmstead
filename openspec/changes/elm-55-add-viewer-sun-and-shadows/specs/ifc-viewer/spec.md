@@ -4,8 +4,7 @@
 
 ### Requirement: Sun control
 
-The viewer SHALL offer a Sun switch and a slider running from south-east through south to
-south-west, with visible labels at both ends and the middle and no clock time. Turning the switch on
+The viewer SHALL offer a Sun switch and a slider running from east through south to west, with visible labels at both ends and the middle and no clock time. Turning the switch on
 SHALL light the model from the middle of the arc; the slider SHALL set the sun's position along it.
 The arc SHALL use `site.northAngle` when present and plan north otherwise. The sun SHALL be off by
 default.
@@ -28,7 +27,7 @@ default.
 
 #### Scenario: Moving the slider
 
-- **WHEN** the user moves the sun slider from its south-east end to its south-west end
+- **WHEN** the user moves the sun slider from its east end to its west end
 - **THEN** the lit facade moves from the building's east side to its west side, and the ground
   shadow moves from the west side to the east side
 
@@ -57,8 +56,7 @@ default.
 
 ### Requirement: Sun URL value
 
-The URL SHALL carry the sun as `?sun=<0..1>`, with 0 at south-east, 0.5 at south and 1 at
-south-west. A present, non-empty, finite value SHALL enable the sun at that position, clamped; an
+The URL SHALL carry the sun as `?sun=<0..1>`, with 0 at east, 0.5 at south and 1 at west. A present, non-empty, finite value SHALL enable the sun at that position, clamped; an
 invalid value SHALL be removed and leave the sun off. `?sun=` SHALL NOT change the style by itself:
 a link that shows the sun carries `?style=ifc`, and the Sun control writes it when it switches
 styles. Changing the control SHALL update the URL without reloading.
@@ -66,8 +64,7 @@ styles. Changing the control SHALL update the URL without reloading.
 #### Scenario: A shared link
 
 - **WHEN** the viewer is opened with `?style=ifc&sun=0.75`
-- **THEN** it shows the `ifc` style with the sun three quarters of the way from south-east to
-  south-west, and the slider reads that position
+- **THEN** it shows the `ifc` style with the sun three quarters of the way from east to west, and the slider reads that position
 
 #### Scenario: Sun value alone
 
@@ -84,7 +81,7 @@ styles. Changing the control SHALL update the URL without reloading.
 #### Scenario: South-east end
 
 - **WHEN** the URL has `?style=ifc&sun=0`
-- **THEN** the sun is on at south-east, not off, and the slider reads its south-east end
+- **THEN** the sun is on at east, not off, and the slider reads its east end
 
 #### Scenario: Invalid value
 
