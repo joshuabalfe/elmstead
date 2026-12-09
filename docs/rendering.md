@@ -541,7 +541,9 @@ routes.
   ambient drops while the sun is on. Glazing receives but does not cast, so sunlight passes through;
   the section plane cuts shadows as well as the picture; a hidden storey stays invisible but keeps
   casting its full silhouette, so a cutaway floor is shaded as if the floor above were there; the
-  Diff ghost, labels, constraints and measurements do not cast. `plan` and `ifc` lay the shadow on the ground with an
+  Diff ghost, labels, constraints and measurements do not cast. A shadowless bounce fill — a
+  hemisphere light with a neutral sky and a warm ground — lifts surfaces the sun does not reach, so
+  a shaded interior stays readable; it is on only while the sun is on. `plan` and `ifc` lay the shadow on the ground with an
   in-scene decal; `blueprint` and `sketch` draw it as a screen-space overlay after their effect, so
   their colour washes are untouched. `plan` floors keep their flat no-sun fills and darken only
   where the building shadows them; the terrain's fade keeps the colour it has without the sun; the
