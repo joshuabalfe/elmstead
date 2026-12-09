@@ -5,6 +5,8 @@
  *
  * The 3.5 m depth is assumed, not measured (owner, 9 December 2026), so it is a modelled dimension,
  * not a constraint. Replace it, and add a constraint, when the patio is measured.
+ *
+ * The surface is `concrete` for now; the patio will be paving slabs, a later material change.
  */
 import { add, mm, pt, slab, type Slab } from "../../../src/backend/model/index.js";
 import { coreD, coreW, extRearX, extRightY } from "../shared.js";
@@ -31,5 +33,5 @@ export const patioOutline = [
 export const patio: Slab = slab("slab-basement-patio", patioOutline, {
   thickness: mm(100),
   name: "Rear patio",
-  material: "ground",
+  material: "concrete",
 });

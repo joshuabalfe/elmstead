@@ -800,12 +800,14 @@ External ground is a storey below the building's ground floor: give it a negativ
 rooms, and a stair climbing to the ground storey. Front steps are then an ordinary stair. Set the
 building's [`groundLevel`](#coordinates) to that storey's elevation, so the IFC and the plans know
 where the ground is. The IFC then holds a derived ground, a flat slab at that level with a hole where
-the building stands, which every IFC viewer shows and this viewer draws as its **Ground**. Elmstead's
-street level is exactly this: a storey of its own, with its steps and railings and no slab.
+the building stands and over a sunken area, which every IFC viewer shows and this viewer draws as its
+**Ground**. Elmstead's street level is exactly this: a storey of its own, with its steps and railings
+and no slab.
 
 The ground needs no slab for that. Add one, with `material: "ground"`, only when the ground is
-something more to model, such as paving: it is drawn as well as the derived ground and does not
-cut a hole in it.
+something more to model, such as paving: at or above the ground level it is drawn as well as the
+derived ground and does not cut a hole in it. A ground slab below the ground level is a sunken area
+and is cut out, so it shows through the ground.
 
 ```ts
 const streetLevel: Storey = {

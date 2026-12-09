@@ -1,5 +1,5 @@
 /** The ground the IFC and the viewer draw: where it lies, how far it reaches and where the building cuts it out. */
-import polygonClipping from "polygon-clipping";
+import polygonClipping, { type MultiPolygon } from "polygon-clipping";
 import { describe, expect, it } from "vitest";
 import { defineBuilding, mm, pt, wall } from "../src/backend/model/index.js";
 import { storeysLowestFirst } from "../src/frontend/lib/storeys.js";
@@ -42,6 +42,25 @@ const room = (x0: number, y0: number, x1: number, y1: number) =>
     name: "Room",
     outline: [pt(mm(x0), mm(y0)), pt(mm(x1), mm(y0)), pt(mm(x1), mm(y1)), pt(mm(x0), mm(y1))],
   }) as unknown as Storey["rooms"][number];
+
+/** A storey holding one 2 m × 2 m slab, its top at `top`, with no walls or rooms. */
+const slabStorey = (top: number, material: "ground" | "concrete" = "ground", elevation = -1000): Storey => ({
+  id: "storey-slab",
+  name: "Slab",
+  elevation: mm(elevation),
+  walls: [],
+  openings: [],
+  rooms: [],
+  slabs: [
+    {
+      id: "slab-a",
+      outline: [pt(mm(0), mm(0)), pt(mm(2000), mm(0)), pt(mm(2000), mm(2000)), pt(mm(0), mm(2000))],
+      thickness: mm(100),
+      elevationOffset: mm(top - elevation),
+      material,
+    },
+  ],
+});
 
 const withStoreys = (groundLevel: number | undefined, ...storeys: Storey[]): BuildingModel =>
   defineBuilding({
@@ -166,6 +185,19 @@ describe("groundFootprint", () => {
     const xs = groundFootprint(withStoreys(0, s)).flatMap((p) => p.flatMap((r) => r.map((pt2) => pt2[0])));
     expect(Math.min(...xs)).toBeGreaterThan(-1000);
   });
+
+  it("includes a slab below the ground level, whatever its material", () => {
+    expect(multiArea(groundFootprint(withStoreys(0, slabStorey(-1000))) as Ring[][])).toBeCloseTo(2000 * 2000, 3);
+    expect(multiArea(groundFootprint(withStoreys(0, slabStorey(-1000, "concrete"))) as Ring[][])).toBeCloseTo(
+      2000 * 2000,
+      3,
+    );
+  });
+
+  it("leaves out a ground slab at or above the ground level", () => {
+    expect(groundFootprint(withStoreys(0, slabStorey(0)))).toEqual([]);
+    expect(groundFootprint(withStoreys(0, slabStorey(500)))).toEqual([]);
+  });
 });
 
 describe("groundSurface", () => {
@@ -238,6 +270,22 @@ describe("groundSurface", () => {
     expect(g.polygons).toHaveLength(2);
     const courtyard = g.polygons.find((p) => p.length === 1)!;
     expect(polygonArea(courtyard as Ring[])).toBeCloseTo(2000 * 2000, 3);
+  });
+
+  it("has a hole over a sunken slab", () => {
+    const g = groundSurface(withStoreys(0, slabStorey(-1000)))!;
+    const over: MultiPolygon = [
+      [
+        [
+          [1000, 1000],
+          [1100, 1000],
+          [1100, 1100],
+          [1000, 1100],
+          [1000, 1000],
+        ],
+      ],
+    ];
+    expect(polygonClipping.intersection(g.polygons, over)).toEqual([]);
   });
 
   it("is null for a model with nothing to size it by", () => {

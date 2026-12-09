@@ -476,10 +476,10 @@ class Writer {
 
   /**
    * The ground: one IfcGeographicElement TERRAIN in the site, a thin slab whose top is at the
-   * building's ground level, wider than the building, with a hole where the building stands, so a
-   * storey below the ground is not covered by it. It is derived from the model (see
-   * `groundSurface`), so it has no id of its own: its Tag is GROUND_ELEMENT_ID. Nothing is written
-   * for a model with nothing to size it by.
+   * building's ground level, wider than the building, with a hole where the building stands and
+   * over a sunken slab, so a storey below the ground or a sunken area is not covered by it. It is
+   * derived from the model (see `groundSurface`), so it has no id of its own: its Tag is
+   * GROUND_ELEMENT_ID. Nothing is written for a model with nothing to size it by.
    */
   private ground(
     model: BuildingModel,

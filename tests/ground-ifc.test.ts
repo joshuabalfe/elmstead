@@ -41,6 +41,20 @@ const model = (groundLevel?: number): BuildingModel =>
 
 const write = (m: BuildingModel) => writeIfc(m, { fileName: "ground.ifc" });
 
+/** The model with a 2 m × 2 m ground-material slab at `top`, outside its walls. */
+const withGroundSlab = (top: number): BuildingModel => {
+  const m = model(0);
+  const basement = m.storeys.find((s) => s.id === "storey-basement")!;
+  basement.slabs.push({
+    id: "slab-sunken",
+    outline: [pt(mm(6000), mm(0)), pt(mm(8000), mm(0)), pt(mm(8000), mm(2000)), pt(mm(6000), mm(2000))],
+    thickness: mm(100),
+    elevationOffset: mm(top - basement.elevation),
+    material: "ground",
+  });
+  return m;
+};
+
 /** The number a web-ifc value wraps, or the value itself. */
 const num = (v: unknown) => (typeof v === "number" ? v : (v as { value: number }).value);
 const text = (v: { value?: string } | string | null | undefined) => (typeof v === "string" ? v : (v?.value ?? null));
@@ -193,6 +207,14 @@ describe("the ground element in the IFC", () => {
     const t = await step(model(-600));
     expect(t).toMatch(/IFCARBITRARYPROFILEDEFWITHVOIDS\(\.AREA\.,\$,#\d+,\(#\d+\)\)/);
     expect(t).toMatch(/IFCSURFACESTYLE\('terrain'/);
+  });
+
+  it("has a void over a sunken ground slab, and none when it is at the ground level", async () => {
+    const voids = (t: string) =>
+      (/IFCARBITRARYPROFILEDEFWITHVOIDS\(\.AREA\.,\$,#\d+,\(([^)]*)\)\)/.exec(t)?.[1] ?? "").split(",").filter(Boolean)
+        .length;
+    expect(voids(await step(withGroundSlab(-2550)))).toBe(2);
+    expect(voids(await step(withGroundSlab(0)))).toBe(1);
   });
 
   it("is very faintly transparent: 10% in its surface style", async () => {
