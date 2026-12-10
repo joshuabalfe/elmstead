@@ -364,7 +364,8 @@ doorComponent("door-type-basement-front", "Basement front door", {
   floor. It defaults to 100 mm, the bottom rail, so a fully glazed door omits it.
 - The stiles and head rail are 100 mm wide (`RAIL_WIDTH`), the bars `barWidth` wide, and all are
   50 mm deep; the panes are 20 mm deep (`INSET_PANEL_THICKNESS`), centred in the leaf so they are
-  recessed 15 mm on each face. Panes use the `glazing` colour and the framing the `door` colour.
+  recessed 15 mm on each face. Panes use the `glazing` colour; the framing uses the design's framing
+  colour (`door`, or `doorPvc` for a PVC door).
 - `build` checks that the stiles, head rail, solid lower leaf and bars leave room for glass in every
   door of the design.
 - The plan is still unchanged: it draws the leaf and its swing arc, not the glass.
@@ -385,6 +386,8 @@ doorComponent("door-type-back", "Glazed back door", {
 A wood door keeps the brown `door` framing and darker `doorPanel` panels; a PVC door uses the
 off-white `doorPvc` framing and `doorPvcPanel` panels. The plan is unchanged: it draws the leaf and
 its swing in ink. [IFC: Colours](ifc.md#colours) lists the entries.
+
+#### Window frames and glazing bars
 
 A window component's `frame` and `glazing` divide every window of that design into frame,
 panes and bars:

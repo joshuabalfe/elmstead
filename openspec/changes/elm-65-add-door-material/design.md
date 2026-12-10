@@ -55,6 +55,11 @@ omitted field read as wood. The `door()` writer looks the pair up once and passe
 material added later. Glazing panes (`glazing`) and the opening's frame (`frame`) do not change:
 they are the same whatever the leaf is made of.
 
+**The blueprint's hidden-line set gains both kinds.** `BEHIND` in `blueprint.ts` lists the classes
+the Transparency pass draws as dashed hidden lines. It is a hand-written list, not a compiler-checked
+record, so both new kinds join it and a test pins the list; otherwise a PVC door would silently lose
+the hidden lines a wooden one gets.
+
 **The plan and the checks are untouched.** Door symbols are drawn in ink, so the plan has no door
 colour to change; piece thicknesses and areas are unchanged, so round-trip volumes and every model
 check stay as they are. No new check is needed: the enum is validated by the schema and cannot make

@@ -406,6 +406,13 @@ describe("door materials in IFC", () => {
     )!;
     expect(internal.filter((s) => s === "doorPvc")).toHaveLength(7);
     expect(internal.filter((s) => s === "doorPvcPanel")).toHaveLength(4);
+
+    // A pvc door with neither glazing nor panels is one plain pvc leaf.
+    const cottageExternalPvc = BuildingModelSchema.parse(JSON.parse(JSON.stringify(cottage)));
+    cottageExternalPvc.components!.doors.find((c) => c.id === "door-type-external")!.material = "pvc";
+    const external = doorStyles(new TextDecoder().decode(await writeIfc(cottageExternalPvc, { fileName: "t.ifc" })));
+    expect(external.get("door-front")).toEqual(["doorPvc"]);
+    expect(external.get("door-back")).toEqual(["doorPvc"]);
   });
 
   it("writes a wood door, or one whose material is omitted, with the existing colours", async () => {
