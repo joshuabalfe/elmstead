@@ -58,5 +58,5 @@
 
 ## 7. Follow-up
 
-- [ ] 7.1 Archive the change and sync its delta into `openspec/specs/ifc-viewer/spec.md` once
+- [x] 7.1 Archive the change and sync its delta into `openspec/specs/ifc-viewer/spec.md` once
       merged.
