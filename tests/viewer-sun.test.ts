@@ -239,7 +239,6 @@ describe("the sun's shadow rules", () => {
           sum += (picture.data[i]! + picture.data[i + 1]! + picture.data[i + 2]!) / 3;
           n++;
         }
-      console.log("MEAN", sum / n);
       expect(sum / n).toBeGreaterThan(65); // 53 without the fill, 78 with it
     },
     TIMEOUT,

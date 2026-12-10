@@ -156,8 +156,8 @@ export function createSunRig(host: SunHost): SunRig {
   host.scene.add(light);
   host.scene.add(light.target);
 
-  // Experimental bounce fill: soft light from the sky and the ground, so surfaces the sun's shadow
-  // covers are not left with the low ambient alone.
+  // Soft light from the sky and the ground, so surfaces the sun's shadow covers are not left with
+  // the low ambient alone.
   const fill = new THREE.HemisphereLight(FILL_SKY, FILL_GROUND, FILL);
   fill.visible = false;
   host.scene.add(fill);
@@ -740,7 +740,7 @@ export function createSunRig(host: SunHost): SunRig {
       hiddenGlazing,
       hiddenStructure,
       hiddenOutside,
-      bounce: active ? FILL : 0,
+      bounce: fill.visible ? fill.intensity : 0,
     };
   }
 
