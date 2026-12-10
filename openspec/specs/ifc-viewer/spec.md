@@ -2595,17 +2595,25 @@ its window's status.
 ### Requirement: Ground in the viewer
 
 In every viewer style except `blueprint` the viewer SHALL draw the IFC's ground element: a slab at
-the building's ground level, 5 m wider than the building on every side, with a hole wherever the
-ground surface is cut — where the building stands and over a slab whose top is below the ground
-level — so a storey below the ground or a sunken area is not covered. The level SHALL be the
-model's `groundLevel`, 0 when omitted. The ground SHALL be in its own colour and very faintly
-transparent (10%), and its top face SHALL be drawn in plan style too, where the tops of floor slabs
-are not.
+the building's ground level, wider than the building on every side by the IFC ground's derived
+margin (at least 5 m, and enough to cover the building's longest shadow at the sun's lowest
+elevation), with a hole wherever the ground surface is cut — where the building stands and over a
+slab whose top is below the ground level — so a storey below the ground or a sunken area is not
+covered. The level SHALL be the model's `groundLevel`, 0 when omitted. The ground SHALL be in its
+own colour and very faintly transparent (10%), and its top face SHALL be drawn in plan style too,
+where the tops of floor slabs are not.
 
 #### Scenario: Building with a street level
 
 - **WHEN** a model sets `groundLevel` to its street level and is shown
-- **THEN** the ground is drawn at the street level and extends 5 m beyond the building's plan extent on every side
+- **THEN** the ground is drawn at the street level and extends the IFC ground's derived margin
+  beyond the building's plan extent on every side, which is at least 5 m
+
+#### Scenario: A tall building's ground
+
+- **WHEN** the building's tallest point stands 9 m above the ground level
+- **THEN** the ground extends at least 25 m beyond the building's plan extent, so the sun's shadow
+  at the ends of the arc lands on the ground
 
 #### Scenario: A storey below the ground shows
 
