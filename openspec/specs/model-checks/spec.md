@@ -271,11 +271,11 @@ ERROR against the outline's element.
 
 ### Requirement: Stairs join two storeys
 
-Each stair's `toStoreyId` SHALL name a storey at the next elevation above its own: the lowest
-elevation that is still higher than the containing storey's. Where several storeys share that
-elevation, any of them SHALL be accepted. A missing, self-referencing, lower or skipped target SHALL
-be an ERROR against the stair. Requiring the next level up keeps the derived riser height tied to
-one storey's rise, which no other check bounds.
+Each stair's `toStoreyId` SHALL name a storey above its own. A stair SHALL NOT pass over a storey
+whose slab or room floor lies beneath its plan footprint: that storey is a landing the stair could
+reach, so the stair must name it. A storey sharing the containing storey's elevation is not passed
+over; several storeys may share the target's elevation, and the stair may name any of them. A
+missing, self-referencing or lower target SHALL be an ERROR against the stair.
 
 #### Scenario: Unknown target storey
 
@@ -294,12 +294,20 @@ one storey's rise, which no other check bounds.
 
 #### Scenario: Target skips a storey
 
-- **WHEN** a stair on the ground storey names the second storey and a first storey lies between them
+- **WHEN** a stair on the ground storey names the second storey, and a first storey lies between
+  them with floor beneath the stair's footprint
 - **THEN** the checks report an ERROR against the stair
+
+#### Scenario: Target passes over a storey whose floor is elsewhere
+
+- **WHEN** a stair on the basement storey names the street, and a garden storey lies between them
+  with its floor clear of the stair's footprint
+- **THEN** the checks report no error for the target
 
 #### Scenario: Two storeys share the next level
 
-- **WHEN** a stair's containing storey has two storeys at the same next elevation above it, and the stair names either one
+- **WHEN** a stair's containing storey has two storeys at the same next elevation above it, and
+  the stair names either one
 - **THEN** the checks report no error for the target
 
 ### Requirement: Stair segments alternate
