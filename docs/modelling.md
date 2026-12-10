@@ -316,8 +316,8 @@ one it is with `componentId`, so a design is described once and shared, and IFC 
 doors and windows as instances of one type.
 
 - The component is the design: how it is built. That is its name, a frame for doors and windows,
-  and glazing for windows and doors. The internal four-panel leaf is still not part of a design:
-  internal doors get it from the rooms either side of the wall (below).
+  glazing for windows and doors, and a material for doors. The internal four-panel leaf is still not
+  part of a design: internal doors get it from the rooms either side of the wall (below).
 - The opening holds its size and where it is: width, height, wall, offset, sill height, swing. One
   design comes in many sizes, as windows in an old house do. IFC does the same (`IfcWindow` carries
   its own overall width and height).
@@ -364,10 +364,30 @@ doorComponent("door-type-basement-front", "Basement front door", {
   floor. It defaults to 100 mm, the bottom rail, so a fully glazed door omits it.
 - The stiles and head rail are 100 mm wide (`RAIL_WIDTH`), the bars `barWidth` wide, and all are
   50 mm deep; the panes are 20 mm deep (`INSET_PANEL_THICKNESS`), centred in the leaf so they are
-  recessed 15 mm on each face. Panes use the `glazing` colour and the framing the `door` colour.
+  recessed 15 mm on each face. Panes use the `glazing` colour; the framing uses the design's framing
+  colour (`door`, or `doorPvc` for a PVC door).
 - `build` checks that the stiles, head rail, solid lower leaf and bars leave room for glass in every
   door of the design.
 - The plan is still unchanged: it draws the leaf and its swing arc, not the glass.
+
+#### Door materials
+
+A door component's `material` sets its leaf colour: `wood` (the default) or `pvc`. It is
+presentation only: it changes no size, frame, glazing or panel.
+
+```ts
+// A PVC back door: off-white framing around the glass and the solid lower leaf.
+doorComponent("door-type-back", "Glazed back door", {
+  glazing: { columns: [1, 1], rows: [1], barWidth: mm(60), solidHeight: mm(900) },
+  material: "pvc",
+});
+```
+
+A wood door keeps the brown `door` framing and darker `doorPanel` panels; a PVC door uses the
+off-white `doorPvc` framing and `doorPvcPanel` panels. The plan is unchanged: it draws the leaf and
+its swing in ink. [IFC: Colours](ifc.md#colours) lists the entries.
+
+#### Window frames and glazing bars
 
 A window component's `frame` and `glazing` divide every window of that design into frame,
 panes and bars:

@@ -155,6 +155,28 @@ describe("IFC writer", () => {
     expect(styleOfColour(colour)).toBe("grass");
   });
 
+  it("keeps the PVC door colours far enough from every other style and from each other", async () => {
+    const toLinear = (c: number) => (c < 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+    for (const mine of ["doorPvc", "doorPvcPanel"] as const) {
+      const rgb = STYLES[mine].rgb.map(toLinear);
+      for (const [name, { rgb: other }] of Object.entries(STYLES)) {
+        if (name === mine) continue;
+        const d = Math.hypot(...other.map((c, i) => toLinear(c) - rgb[i]!));
+        expect(d, `${mine} against ${name}`).toBeGreaterThanOrEqual(0.02);
+      }
+    }
+    // The viewer's classifier recognises each colour as itself.
+    const [THREE, { styleOfColour }] = await Promise.all([
+      import("three"),
+      import("../src/frontend/scene/style-of.js"),
+    ]);
+    for (const mine of ["doorPvc", "doorPvcPanel"] as const) {
+      const [r, g, b] = STYLES[mine].rgb;
+      const colour = new THREE.Color().setRGB(r, g, b, THREE.SRGBColorSpace);
+      expect(styleOfColour(colour), mine).toBe(mine);
+    }
+  });
+
   it("derives element GlobalIds from element ids", async () => {
     const ifc = await text(model);
     for (const id of ["wall-south", "door-front", "window-bathroom", "slab-ground", "room-hall", "storey-ground"]) {
