@@ -25,16 +25,30 @@
  * The depth and the rear width are approximate, not measured. Its 100 mm thickness copies the
  * patio's.
  *
- * The end-wall-side boundary wall runs the whole tapered boundary: the patio's end wall rises from
- * the basement to the garden's level with the other retaining walls, and the garden's wall carries
- * it on from there to 2.1 m above the outside ground, from the house's rear corner to the garden's
- * far corner.
+ * The boundary wall runs the whole tapered end-wall-side boundary and then turns the garden's far
+ * corner and runs the rear boundary to the party line. The patio's end wall rises from the
+ * basement to the garden's level with the other retaining walls, and the garden's walls carry the
+ * boundary on from there to 2.1 m above the outside ground, from the house's rear corner to the
+ * garden's far corner and along the plot's rear edge.
  *
  * `material: "grass"` makes it a modelled lawn; because its top is below the building's ground
  * level, the derived ground is cut over it, so the drop shows in the IFC and the 3D viewer. The
  * plan draws its own sheet at the storey's elevation.
  */
-import { add, mm, pt, slab, sub, wall, type Slab, type Storey, type Wall } from "../../src/backend/model/index.js";
+import {
+  add,
+  mm,
+  doorway,
+  pt,
+  slab,
+  sub,
+  wall,
+  wallLength,
+  type Opening,
+  type Slab,
+  type Storey,
+  type Wall,
+} from "../../src/backend/model/index.js";
 import { endWallT, endWallTop, gardenWingEdgeY, patioOuterX, patioTaperY } from "./basement/patio.js";
 import { coreD, coreW, extRearX, gardenDepth, gardenRearWidth, gardenTop } from "./shared.js";
 
@@ -66,6 +80,9 @@ export const gardenSlab: Slab = slab("slab-rear-garden", gardenOutline, {
   material: "grass",
 });
 
+/** The boundary walls' height: from the garden's level to 2.1 m above the outside ground. */
+const boundaryWallHeight = sub(endWallTop, gardenTop);
+
 /**
  * The boundary wall along the end-wall side, from the house's rear corner to the garden's far
  * corner. It stands on the garden's level — on the patio's end wall over the patio, on the grass
@@ -75,16 +92,48 @@ export const gardenSlab: Slab = slab("slab-rear-garden", gardenOutline, {
  */
 export const gardenBoundaryWall: Wall = wall("wall-garden-boundary", pt(coreW, mm(0)), pt(gardenOuterX, gardenTaper), {
   thickness: endWallT,
-  height: sub(endWallTop, gardenTop),
+  height: boundaryWallHeight,
   justification: "left",
 });
+
+/**
+ * The rear boundary wall: the same wall turned the garden's far corner and run along the plot's
+ * rear edge from (gardenOuterX, gardenTaper) to the party line, so the wall encloses the garden's
+ * far and end-wall sides. Its line is the plot boundary and its body stands on the grass inside
+ * the garden.
+ */
+export const gardenRearBoundaryWall: Wall = wall(
+  "wall-garden-rear-boundary",
+  pt(gardenOuterX, gardenTaper),
+  pt(gardenOuterX, coreD),
+  { thickness: endWallT, height: boundaryWallHeight, justification: "left" },
+);
+
+/** The garden gate's width; provisional, not measured. */
+const gateWidth = mm(900);
+/** The wall left between the gate and the garden's far corner; provisional, not measured. */
+const gateCornerClear = mm(300);
+
+/**
+ * The garden gate: a small gap in the end-wall-side boundary near the garden's far corner, facing
+ * out to the north (owner, 10 December 2026). It is a doorway — the opening only, with no leaf,
+ * frame or swing — and runs the wall's full height, from the garden's level to the wall's top,
+ * because the gate itself is not modelled. Its width and distance from the corner are provisional;
+ * the owner has not measured them.
+ */
+export const gardenGate: Opening = doorway(
+  "gate-garden",
+  gardenBoundaryWall,
+  sub(sub(wallLength(gardenBoundaryWall), gateCornerClear), gateWidth),
+  { width: gateWidth, height: boundaryWallHeight },
+);
 
 export const garden: Storey = {
   id: "storey-garden",
   name: "Rear garden",
   elevation: gardenTop,
-  walls: [gardenBoundaryWall],
-  openings: [],
+  walls: [gardenBoundaryWall, gardenRearBoundaryWall],
+  openings: [gardenGate],
   slabs: [gardenSlab],
   rooms: [],
 };
