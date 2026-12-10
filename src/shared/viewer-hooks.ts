@@ -138,6 +138,10 @@ declare global {
       glazing: number;
       /** Glazing tiles wrongly flagged as casters; 0 is right. */
       glazingCasters: number;
+      /** Shell tiles of external ground (grass slabs), which receive sunlight but do not cast. */
+      grass: number;
+      /** Grass tiles wrongly flagged as casters; 0 is right. */
+      grassCasters: number;
       /** Shadow-only proxies for hidden units, which keep casting while they are not drawn. */
       hiddenCasters: number;
       /** The triangles those proxies add to the shadow pass. */

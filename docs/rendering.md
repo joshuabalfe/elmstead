@@ -542,6 +542,7 @@ routes.
   reads morning, midday and afternoon from the slider. The arc turns with `site.northAngle`, so east
   to west is true east to west on a turned model. The light warms and dims toward the ends, and the
   ambient drops while the sun is on. Glazing receives but does not cast, so sunlight passes through;
+  the external ground — the terrain and any ground or grass slab — receives but does not cast;
   the section plane cuts shadows as well as the picture; a hidden storey stays invisible but keeps
   casting its full silhouette, so a cutaway floor is shaded as if the floor above were there (its
   structural members are left out of the proxy: the fragments hand them back as a displaced copy,
