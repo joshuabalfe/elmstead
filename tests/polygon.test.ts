@@ -191,4 +191,28 @@ describe("polygonsOverlap", () => {
     expect(polygonsOverlap(half, square(0, 0))).toBe(true);
     expect(polygonsOverlap(square(0, 0), half)).toBe(true);
   });
+
+  it("finds a partial overlap whose boundary meetings are T-junctions", () => {
+    // The flight's right edge runs through the slab, meeting its top and bottom edges only at the
+    // edge's own ends. No vertex is strictly inside, neither centroid is inside the other, and no
+    // edges properly cross, so only the boundary portions inside the other polygon show the overlap.
+    const flight = [P(2600, 1000), P(4400, 1000), P(4400, 1800), P(2600, 1800)];
+    const slab = [P(4300, 1000), P(5200, 1000), P(5200, 1800), P(4300, 1800)];
+    expect(polygonsOverlap(flight, slab)).toBe(true);
+    expect(polygonsOverlap(slab, flight)).toBe(true);
+  });
+
+  it("finds a strip overlapping one end of the other polygon", () => {
+    const flight = [P(2600, 1000), P(4400, 1000), P(4400, 1800), P(2600, 1800)];
+    const strip = [P(3900, 1000), P(5100, 1000), P(5100, 1800), P(3900, 1800)];
+    expect(polygonsOverlap(flight, strip)).toBe(true);
+    expect(polygonsOverlap(strip, flight)).toBe(true);
+  });
+
+  it("keeps a shared edge a touch, including when one polygon ends where the other starts", () => {
+    const flight = [P(2600, 1000), P(4400, 1000), P(4400, 1800), P(2600, 1800)];
+    const next = [P(4400, 1000), P(5200, 1000), P(5200, 1800), P(4400, 1800)];
+    expect(polygonsOverlap(flight, next)).toBe(false);
+    expect(polygonsOverlap(next, flight)).toBe(false);
+  });
 });

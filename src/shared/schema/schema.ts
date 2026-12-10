@@ -507,7 +507,7 @@ export const StoreySchema = z
     recesses: z.array(RecessSchema).optional(),
     slabs: z.array(SlabSchema),
     rooms: z.array(RoomSchema),
-    /** Stairs climbing from this storey to the next one up. */
+    /** Stairs climbing from this storey to a storey above. */
     stairs: z.array(StairSchema).optional(),
     /** Straight guard rails and handrails on this storey. */
     railings: z.array(RailingSchema).optional(),

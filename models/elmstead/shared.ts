@@ -225,8 +225,8 @@ export const atticHalfLanding = {
 /**
  * The rear hall sits at the building's ground level, four steps below the lobby (owner). Its floor
  * is at the street's level; its clear ceiling is the underside of the main half landing's slab,
- * which is one half-landing slab thickness below that landing's top. The new storey is ordered
- * before the street level, so the basement stair sees it as the next storey up.
+ * which is one half-landing slab thickness below that landing's top. The street storey shares its
+ * elevation, so a stair from the basement may name either as its target.
  */
 export const rearHallFloor = {
   elevation: streetFloor.elevation,

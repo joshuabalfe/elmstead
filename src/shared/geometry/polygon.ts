@@ -77,10 +77,54 @@ export function segmentsCross(a: Vec, b: Vec, c: Vec, d: Vec): boolean {
 }
 
 /**
+ * Parameters t along p→q (0..1) where the segment meets r→s, including the ends of a collinear
+ * overlap, so callers can split an edge at every point where the other outline touches or crosses it.
+ */
+function meetingParameters(p: Vec, q: Vec, r: Vec, s: Vec, tolerance: number): number[] {
+  const d = vsub(q, p);
+  const e = vsub(s, r);
+  const denom = cross(d, e);
+  if (Math.abs(denom) > tolerance) {
+    const t = cross(vsub(r, p), e) / denom;
+    const u = cross(vsub(r, p), d) / denom;
+    return t >= -tolerance && t <= 1 + tolerance && u >= -tolerance && u <= 1 + tolerance
+      ? [Math.min(1, Math.max(0, t))]
+      : [];
+  }
+  // Parallel: only a collinear segment meets along a length, and its two ends are the cuts.
+  if (Math.abs(cross(vsub(r, p), d)) > tolerance) return [];
+  const dd = dot(d, d);
+  if (dd === 0) return [];
+  return [r, s]
+    .map((pt) => dot(vsub(pt, p), d) / dd)
+    .filter((t) => t >= -tolerance && t <= 1 + tolerance)
+    .map((t) => Math.min(1, Math.max(0, t)));
+}
+
+/** Whether some stretch of an edge of `a` runs strictly inside `b`. */
+function edgeInside(a: readonly Vec[], b: readonly Vec[], tolerance: number): boolean {
+  const inside = (p: Vec) => distanceToOutline(p, b) > tolerance && pointInPolygon(p, b);
+  for (let i = 0; i < a.length; i++) {
+    const p = a[i]!;
+    const q = a[(i + 1) % a.length]!;
+    const cuts = [0, 1];
+    for (let j = 0; j < b.length; j++) cuts.push(...meetingParameters(p, q, b[j]!, b[(j + 1) % b.length]!, tolerance));
+    cuts.sort((x, y) => x - y);
+    for (let k = 0; k + 1 < cuts.length; k++) {
+      if (cuts[k + 1]! - cuts[k]! <= 1e-9) continue;
+      const mid = vadd(p, vscale(vsub(q, p), (cuts[k]! + cuts[k + 1]!) / 2));
+      if (inside(mid)) return true;
+    }
+  }
+  return false;
+}
+
+/**
  * Whether two simple polygons share area, more than `tolerance` mm. Polygons that only touch along
  * an edge or at a corner, or overlap by no more than the tolerance, do not overlap. Shared area
- * shows as an interior point of one inside the other, or as two edges that properly cross; a
- * polygon whose vertices all lie on the other's boundary is caught by its centroid.
+ * shows as an interior point of one inside the other, as a stretch of one's edge running through
+ * the other, or as two edges that properly cross; a polygon whose vertices all lie on the other's
+ * boundary is caught by its centroid or by the stretch of its edges inside.
  */
 export function polygonsOverlap(a: readonly Vec[], b: readonly Vec[], tolerance = 1e-6): boolean {
   const strictlyInside = (p: Vec, poly: readonly Vec[]) =>
@@ -97,7 +141,9 @@ export function polygonsOverlap(a: readonly Vec[], b: readonly Vec[], tolerance 
   for (let i = 0; i < a.length; i++)
     for (let j = 0; j < b.length; j++)
       if (segmentsCross(a[i]!, a[(i + 1) % a.length]!, b[j]!, b[(j + 1) % b.length]!)) return true;
-  return false;
+  // An edge can meet the other outline only at T-junctions or along a collinear stretch, so no
+  // vertex is strictly inside and no edges properly cross, yet the edge runs through its interior.
+  return edgeInside(a, b, tolerance) || edgeInside(b, a, tolerance);
 }
 
 /** Reasons an outline is not a simple polygon; empty for a valid concave or convex outline. */
