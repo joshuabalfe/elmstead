@@ -23,7 +23,7 @@ on the existing door component is the smallest type change that can say it.
 - `build` checks that the stiles, head rail, solid lower leaf and bars leave room for glass.
 - Elmstead: add three door components — a glazed front door with three lights (`solidHeight`
   900 mm), a glazed back door with two lights (`solidHeight` 900 mm), and a fully glazed patio door
-  with two stacked panes — and name them from the four basement doors.
+  with one pane per leaf — and name them from the four basement doors.
 - No plan change: a door is still drawn as its leaf and swing arc, whatever fills the leaf.
 
 ## Capabilities

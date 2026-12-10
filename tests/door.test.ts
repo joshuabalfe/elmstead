@@ -3,6 +3,7 @@
  */
 import { describe, expect, it } from "vitest";
 import cottage from "../models/examples/example-cottage/index.js";
+import glazedDoors from "./fixtures/glazed-doors.js";
 import { checkComponents } from "../src/backend/checks/components.js";
 import { checkOpenings } from "../src/backend/checks/model.js";
 import { doorDivision, INSET_PANEL_THICKNESS, isInternalDoor, RAIL_WIDTH } from "../src/shared/geometry/door.js";
@@ -10,10 +11,15 @@ import { PANEL_THICKNESS } from "../src/shared/geometry/window.js";
 import { ifcGuid } from "../src/backend/ifc/guid.js";
 import { roundTripChecks } from "../src/backend/ifc/roundtrip.js";
 import { writeIfc } from "../src/backend/ifc/writer.js";
-import { doorway, mm } from "../src/backend/model/index.js";
+import { doorway, doorComponent, mm } from "../src/backend/model/index.js";
 import { doorGeometry, renderFloor, renderPlan, renderWallTops } from "../src/shared/render/plan.js";
 import type { Rect } from "../src/shared/geometry/window.js";
-import { BuildingModelSchema, type BuildingModel, type Door } from "../src/shared/schema/schema.js";
+import {
+  BuildingModelSchema,
+  DoorComponentSchema,
+  type BuildingModel,
+  type Door,
+} from "../src/shared/schema/schema.js";
 
 /** The cottage with its external doors given a frame. */
 function framed(width: number): BuildingModel {
@@ -104,6 +110,7 @@ describe("door frames", () => {
       frame: [],
       members: [],
       panels: [],
+      glazing: [],
     });
   });
 
@@ -183,6 +190,105 @@ describe("four-panel doors", () => {
   });
 });
 
+describe("glazed doors", () => {
+  const size = { width: mm(900), height: mm(2100) };
+  const design = { glazing: { columns: [1, 1, 1], rows: [1], barWidth: mm(60), solidHeight: mm(900) } };
+
+  it("divides a leaf into stiles, a head rail, a solid lower leaf and panes that tile it", () => {
+    const { leaf, members, panels, glazing } = doorDivision(size, design);
+    expect(panels).toEqual([]);
+    expect(glazing).toHaveLength(3);
+    expect(area([...members, ...glazing])).toBeCloseTo(leaf.w * leaf.h, 6);
+    const pieces = [...members, ...glazing];
+    pieces.forEach((a, i) => pieces.slice(i + 1).forEach((b) => expect(overlap(a, b)).toBe(false)));
+    expect(Math.min(...glazing.map((p) => p.z))).toBe(leaf.z + 900);
+    expect(Math.max(...glazing.map((p) => p.z + p.h))).toBe(leaf.z + leaf.h - RAIL_WIDTH);
+    for (const p of glazing) expect(p.x).toBeGreaterThanOrEqual(leaf.x + RAIL_WIDTH - 1e-9);
+  });
+
+  it("defaults the solid lower leaf to the bottom rail", () => {
+    const { leaf, members, glazing } = doorDivision(size, {
+      glazing: { columns: [1], rows: [1, 1], barWidth: mm(60) },
+    });
+    expect(glazing).toHaveLength(2);
+    expect(Math.min(...glazing.map((p) => p.z))).toBe(leaf.z + RAIL_WIDTH);
+    expect(members.every((m) => m.w > 0 && m.h > 0)).toBe(true);
+  });
+
+  it("sits inside the frame, so frame, members and panes tile the opening", () => {
+    const d = doorDivision(size, { frame: { width: mm(50) }, ...design });
+    expect(d.leaf).toEqual({ x: 50, z: 0, w: 800, h: 2050 });
+    expect(area([...d.frame, ...d.members, ...d.glazing])).toBeCloseTo(900 * 2100, 6);
+  });
+
+  it("stays plain when the stiles and bars leave no glass", () => {
+    const narrow = doorDivision(
+      { width: mm(250), height: mm(2100) },
+      { glazing: { columns: [1, 1], rows: [1], barWidth: mm(60), solidHeight: mm(100) } },
+    );
+    expect(narrow.glazing).toEqual([]);
+    expect(narrow.members).toEqual([]);
+    const short = doorDivision(
+      { width: mm(900), height: mm(900) },
+      { glazing: { columns: [1], rows: [1], barWidth: mm(60), solidHeight: mm(800) } },
+    );
+    expect(short.glazing).toEqual([]);
+    expect(short.members).toEqual([]);
+  });
+
+  it("parses the documented glazed door component", () => {
+    const design = doorComponent("door-type-basement-front", "Basement front door", {
+      glazing: { columns: [1, 1, 1], rows: [1], barWidth: mm(60), solidHeight: mm(900) },
+    });
+    expect(DoorComponentSchema.parse(design)).toEqual(design);
+  });
+
+  it("wins over the four-panel leaf", () => {
+    const d = doorDivision(size, design, true);
+    expect(d.panels).toEqual([]);
+    expect(d.glazing).toHaveLength(3);
+  });
+});
+
+describe("glazed door checks", () => {
+  const model = () => BuildingModelSchema.parse(JSON.parse(JSON.stringify(glazedDoors)));
+  const doorOf = (m: BuildingModel, id: string): Door =>
+    m.storeys[0]!.openings.find((o): o is Door => o.kind === "door" && o.id === id)!;
+
+  it("reports no issue when the glass fits", () => {
+    expect(checkComponents(model())).toEqual([]);
+  });
+
+  it("reports a leaf too narrow for its stiles and bars", () => {
+    const m = model();
+    doorOf(m, "door-half-glazed").width = mm(250);
+    expect(checkComponents(m)).toContainEqual({
+      level: "ERROR",
+      id: "door-half-glazed",
+      message:
+        "200 mm of stiles and 60 mm of bars between 2 panes leave no glass across: the door's leaf is only 250 mm wide",
+    });
+  });
+
+  it("reports a leaf too short for its solid lower leaf and head rail", () => {
+    const m = model();
+    doorOf(m, "door-half-glazed").height = mm(900);
+    expect(checkComponents(m)).toContainEqual({
+      level: "ERROR",
+      id: "door-half-glazed",
+      message: "900 mm of solid leaf and 100 mm head rail leave no glass up: the door's leaf is only 900 mm high",
+    });
+  });
+
+  it("reports only the frame error when the frame leaves no leaf", () => {
+    const m = model();
+    m.components!.doors.find((c) => c.id === "door-type-half-glazed")!.frame = { width: mm(500) };
+    const issues = checkComponents(m);
+    expect(issues).toHaveLength(1);
+    expect(issues[0]).toMatchObject({ level: "ERROR", id: "door-half-glazed" });
+  });
+});
+
 describe("which doors are internal", () => {
   const storey = cottage.storeys[0]!;
   const door = (id: string): Door => storey.openings.find((o): o is Door => o.kind === "door" && o.id === id)!;
@@ -249,5 +355,16 @@ describe("four-panel doors in IFC", () => {
 
   it("expects the framework at the leaf's depth and the panels thinner", () => {
     expect(INSET_PANEL_THICKNESS).toBeLessThan(PANEL_THICKNESS);
+  });
+
+  it("writes glazed leaves with framing and glazing-coloured panes", async () => {
+    const ifc = await writeIfc(glazedDoors, { fileName: "t.ifc" });
+    const text = new TextDecoder().decode(ifc);
+    const solids = pieces(text);
+    // Each leaf tiles into two stiles, a head rail, the solid lower leaf, one bar and two panes.
+    expect(solids.get("door-half-glazed")).toBe(7);
+    expect(solids.get("door-full-glazed")).toBe(7);
+    expect(text).toMatch(/IFCSURFACESTYLE\('glazing'/);
+    expect(text).toMatch(/IFCSURFACESTYLE\('door'/);
   });
 });

@@ -1,7 +1,7 @@
-import type { Door, DoorComponent, Room, Wall } from "../schema/schema.js";
+import type { Door, DoorComponent, DoorGlazing, Room, Wall } from "../schema/schema.js";
 import { pointInPolygon } from "./polygon.js";
 import { faceOffsets, wallPoint } from "./wall.js";
-import type { Rect } from "./window.js";
+import { spans, type Rect } from "./window.js";
 
 /** Width (mm) of the stiles, rails and muntins of a four-panel door. */
 export const RAIL_WIDTH = 100;
@@ -16,10 +16,12 @@ const PANEL_COLUMNS = 2;
 export interface DoorDivision {
   leaf: Rect;
   frame: Rect[];
-  /** A four-panel leaf's stiles, rails and muntins; empty for a plain leaf. They tile the leaf with `panels`. */
+  /** A glazed or four-panel leaf's stiles, rails and muntins or bars; empty for a plain leaf. They tile the leaf with `panels` and `glazing`. */
   members: Rect[];
-  /** A four-panel leaf's recessed panels; empty for a plain leaf. */
+  /** A four-panel leaf's recessed panels; empty for a plain or glazed leaf. */
   panels: Rect[];
+  /** A glazed leaf's recessed glass panes; empty for a plain or four-panel leaf. */
+  glazing: Rect[];
 }
 
 /** Whether a room of the storey lies just beyond each face of a wall, level with the middle of an opening. */
@@ -59,10 +61,14 @@ export function isInternalDoor(
  * full height, rails across between them, a muntin between each row's two panels, and the four
  * panels in what is left. Members and panels tile the leaf. A leaf too small to leave a panel
  * stays plain.
+ *
+ * A design with `glazing` takes precedence over `panelled`: the leaf has 100 mm stiles and a head
+ * rail, a solid lower leaf to `solidHeight` (default 100 mm, the bottom rail), and glass panes
+ * between bars. Members and glazing tile the leaf; a leaf too small for that stays plain.
  */
 export function doorDivision(
   d: Pick<Door, "width" | "height">,
-  design?: Pick<DoorComponent, "frame">,
+  design?: Pick<DoorComponent, "frame" | "glazing">,
   panelled = false,
 ): DoorDivision {
   const f = design?.frame?.width ?? 0;
@@ -74,7 +80,44 @@ export function doorDivision(
       ]
     : [];
   const leaf = { x: f, z: 0, w: d.width - 2 * f, h: d.height - f };
-  return { leaf, frame, ...(panelled ? fourPanels(leaf) : { members: [], panels: [] }) };
+  if (design?.glazing) return { leaf, frame, ...glazedLeaf(leaf, design.glazing), panels: [] };
+  return { leaf, frame, ...(panelled ? fourPanels(leaf) : { members: [], panels: [] }), glazing: [] };
+}
+
+/** A glazed leaf's stiles, head rail, solid lower leaf and bars, and the panes between them. */
+function glazedLeaf(leaf: Rect, g: DoorGlazing): Pick<DoorDivision, "members" | "glazing"> {
+  const r = RAIL_WIDTH;
+  const solid = g.solidHeight ?? r;
+  const glassX = leaf.x + r;
+  const glassW = leaf.w - 2 * r;
+  const glassZ = leaf.z + solid;
+  const glassH = leaf.h - solid - r;
+  if (glassW <= 0 || glassH <= 0) return { members: [], glazing: [] };
+  const cols = spans(glassW, g.columns, g.barWidth);
+  const rows = spans(glassH, g.rows, g.barWidth);
+  // Snap the last pane in each direction to the glass edge: ratio arithmetic accumulates a float
+  // error that would otherwise run it a hair under the stile or head rail.
+  const lastCol = cols[cols.length - 1];
+  if (lastCol) lastCol[1] = glassW - lastCol[0];
+  const lastRow = rows[rows.length - 1];
+  if (lastRow) lastRow[1] = glassH - lastRow[0];
+  // Bars that leave no glass make the leaf plain, as a leaf too small for its panels does.
+  if (cols.some(([, w]) => w <= 0) || rows.some(([, h]) => h <= 0)) return { members: [], glazing: [] };
+  const members: Rect[] = [
+    { x: leaf.x, z: leaf.z, w: r, h: leaf.h },
+    { x: leaf.x + leaf.w - r, z: leaf.z, w: r, h: leaf.h },
+    { x: glassX, z: leaf.z + leaf.h - r, w: glassW, h: r },
+  ];
+  if (solid > 0) members.push({ x: glassX, z: leaf.z, w: glassW, h: solid });
+  const glazing: Rect[] = [];
+  cols.forEach(([x, w], i) => {
+    if (i > 0) members.push({ x: glassX + x - g.barWidth, z: glassZ, w: g.barWidth, h: glassH });
+    rows.forEach(([z, h], j) => {
+      glazing.push({ x: glassX + x, z: glassZ + z, w, h });
+      if (j > 0) members.push({ x: glassX + x, z: glassZ + z - g.barWidth, w, h: g.barWidth });
+    });
+  });
+  return { members, glazing };
 }
 
 /** A leaf's stiles, rails, muntins and panels, or none if it is too small to leave a panel. */

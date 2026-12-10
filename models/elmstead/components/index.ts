@@ -1,6 +1,6 @@
 /** Elmstead's door and window components (the building's `components`), one file per kind. */
 import type { Components } from "../../../src/backend/model/index.js";
-import { frontDoor, internalDoor } from "./doors.js";
+import { basementFrontDoor, frontDoor, glazedBackDoor, internalDoor, patioDoor } from "./doors.js";
 import {
   bayWindow,
   crossBarWindow,
@@ -19,7 +19,7 @@ export * from "./doors.js";
 export * from "./windows.js";
 
 export const components: Components = {
-  doors: [frontDoor, internalDoor],
+  doors: [frontDoor, internalDoor, basementFrontDoor, glazedBackDoor, patioDoor],
   windows: [
     frontWindow,
     bayWindow,

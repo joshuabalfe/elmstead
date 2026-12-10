@@ -1,4 +1,5 @@
-import type { BuildingModel, WindowComponent } from "../../shared/schema/schema.js";
+import type { BuildingModel, DoorGlazing, WindowComponent } from "../../shared/schema/schema.js";
+import { RAIL_WIDTH } from "../../shared/geometry/door.js";
 import { windowFrameWidth } from "../../shared/geometry/window.js";
 import type { Issue } from "./issue.js";
 
@@ -25,9 +26,53 @@ function glassIssues(id: string, width: number, height: number, design?: WindowC
 }
 
 /**
+ * A glazed door's stiles, head rail, solid lower leaf and bars must leave glass across and up. The
+ * leaf is what the opening leaves after its design's frame; `solidHeight` defaults to the 100 mm
+ * bottom rail.
+ */
+function glazedDoorIssues(id: string, leafWidth: number, leafHeight: number, glazing: DoorGlazing): Issue[] {
+  const issues: Issue[] = [];
+  const across = 2 * RAIL_WIDTH + (glazing.columns.length - 1) * glazing.barWidth;
+  if (across >= leafWidth) {
+    const parts = [
+      `${2 * RAIL_WIDTH} mm of stiles`,
+      glazing.columns.length > 1
+        ? `${(glazing.columns.length - 1) * glazing.barWidth} mm of bars between ${glazing.columns.length} panes`
+        : "",
+    ]
+      .filter(Boolean)
+      .join(" and ");
+    issues.push({
+      level: "ERROR",
+      id,
+      message: `${parts} leave no glass across: the door's leaf is only ${leafWidth} mm wide`,
+    });
+  }
+  const solid = glazing.solidHeight ?? RAIL_WIDTH;
+  const up = solid + RAIL_WIDTH + (glazing.rows.length - 1) * glazing.barWidth;
+  if (up >= leafHeight) {
+    const parts = [
+      solid ? `${solid} mm of solid leaf` : "",
+      `${RAIL_WIDTH} mm head rail`,
+      glazing.rows.length > 1
+        ? `${(glazing.rows.length - 1) * glazing.barWidth} mm of bars between ${glazing.rows.length} panes`
+        : "",
+    ]
+      .filter(Boolean)
+      .join(" and ");
+    issues.push({
+      level: "ERROR",
+      id,
+      message: `${parts} leave no glass up: the door's leaf is only ${leafHeight} mm high`,
+    });
+  }
+  return issues;
+}
+
+/**
  * Door and window components: each opening's componentId names a component of its own kind, a
- * door's frame leaves room for its leaf, and a window's frame and glazing bars leave room for
- * glass. Id uniqueness is in checkIds.
+ * door's frame leaves room for its leaf, a glazed door's framing and bars leave room for glass,
+ * and a window's frame and glazing bars leave room for glass. Id uniqueness is in checkIds.
  */
 export function checkComponents(model: BuildingModel): Issue[] {
   const issues: Issue[] = [];
@@ -55,17 +100,22 @@ export function checkComponents(model: BuildingModel): Issue[] {
       if (o.kind === "door") {
         const design = doorDesigns.get(o.componentId);
         const frame = design?.frame?.width ?? 0;
+        let frameFits = true;
         for (const [along, length] of [
           ["across", o.width],
           ["up", o.height],
         ] as const) {
           const total = along === "across" ? 2 * frame : frame;
           if (total < length) continue;
+          frameFits = false;
           issues.push({
             level: "ERROR",
             id: o.id,
             message: `${total} mm of frame leaves no leaf ${along}: the door is only ${length} mm ${along === "across" ? "wide" : "high"}`,
           });
+        }
+        if (frameFits && design?.glazing) {
+          issues.push(...glazedDoorIssues(o.id, o.width - 2 * frame, o.height - frame, design.glazing));
         }
         continue;
       }

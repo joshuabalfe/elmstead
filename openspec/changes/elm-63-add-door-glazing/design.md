@@ -109,7 +109,7 @@ All take 60 mm bars, matching the house's windows. None takes a frame, like the 
 | ------------------- | -------------------------- | -------------------------------------------------------------------------------------- |
 | Basement front door | `door-type-basement-front` | `columns: [1, 1, 1]`, `rows: [1]`, `solidHeight: 900` — three lights over a solid base |
 | Back door           | `door-type-back`           | `columns: [1, 1]`, `rows: [1]`, `solidHeight: 900` — two lights over a solid base      |
-| Patio door          | `door-type-patio`          | `columns: [1]`, `rows: [1, 1]` — fully glazed, one bar across each leaf                |
+| Patio door          | `door-type-patio`          | `columns: [1]`, `rows: [1]` — fully glazed, one pane per leaf                          |
 
 Their exports are `basementFrontDoor`, `glazedBackDoor` and `patioDoor`: `backDoor` would collide
 with the local size constant in `basement/openings.ts`.

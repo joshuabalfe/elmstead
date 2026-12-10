@@ -1,10 +1,10 @@
 /**
  * Basement doors and windows: which component (../components), which wall, where along it, its
- * size, and which way doors swing. Internal doors follow the house's 768 mm standard; the external
- * doors (entrance, the garden room's pair to the outside, the reduced-height back door) are
- * componentless. Window sizes are typical (1.2 m on a 900 mm sill) except Bedroom 2's, which the
- * owner measured. The back door's "Reduced Height" is taken as 1.8 m. Positions are traced; widths
- * chosen, not measured.
+ * size, and which way doors swing. Internal doors follow the house's 768 mm standard; the entrance,
+ * the garden room's patio pair and the reduced-height back door are glazed (../components/doors.ts).
+ * Window sizes are typical (1.2 m on a 900 mm sill) except Bedroom 2's, which the owner measured.
+ * The back door's "Reduced Height" is taken as 1.8 m. Positions are traced; widths chosen, not
+ * measured.
  */
 import {
   add,
@@ -18,7 +18,7 @@ import {
   window,
   type Opening,
 } from "../../../src/backend/model/index.js";
-import { internalDoor, standardWindow } from "../components/index.js";
+import { basementFrontDoor, glazedBackDoor, internalDoor, patioDoor, standardWindow } from "../components/index.js";
 import { central, rear, extRight, leftBedRear, showerLeft, front, rearIn, stairwellSouth } from "./walls.js";
 
 const doorH = m(2.1);
@@ -34,6 +34,7 @@ export const openings: Opening[] = [
     "door-hallway-basement",
     front,
     mm(150),
+    basementFrontDoor,
     { width: mm(900), height: doorH },
     { opensInto: "east", hingeAt: "north" },
   ),
@@ -77,21 +78,25 @@ export const openings: Opening[] = [
   }),
 
   // A pair of doors to the outside, opening in.
-  door("door-garden-right-basement", rear, centredOn(rear, mm(2725), gardenDoor.width), gardenDoor, {
+  door("door-garden-right-basement", rear, centredOn(rear, mm(2725), gardenDoor.width), patioDoor, gardenDoor, {
     opensInto: "west",
     hingeAt: "south",
   }),
-  door("door-garden-left-basement", rear, centredOn(rear, mm(3475), gardenDoor.width), gardenDoor, {
+  door("door-garden-left-basement", rear, centredOn(rear, mm(3475), gardenDoor.width), patioDoor, gardenDoor, {
     opensInto: "west",
     hingeAt: "north",
   }),
 
   // The reduced-height back door, in the extension's exposed side wall, 300 mm from the rear wall's
   // inner face, opening in.
-  door("door-back-basement", extRight, sub(sub(wallLength(extRight), mm(300)), backDoor.width), backDoor, {
-    opensInto: "north",
-    hingeAt: "east",
-  }),
+  door(
+    "door-back-basement",
+    extRight,
+    sub(sub(wallLength(extRight), mm(300)), backDoor.width),
+    glazedBackDoor,
+    backDoor,
+    { opensInto: "north", hingeAt: "east" },
+  ),
 
   // The door between the stair's well and the garden room, set 200 mm west of the rear wall's inner
   // face to leave a jamb. It opens into the garden room, folding back towards the wall.

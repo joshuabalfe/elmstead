@@ -132,6 +132,9 @@
         },
         "frame": {
           "$ref": "#/$defs/Frame"
+        },
+        "glazing": {
+          "$ref": "#/$defs/DoorGlazing"
         }
       },
       "required": [
@@ -151,6 +154,43 @@
       },
       "required": [
         "width"
+      ],
+      "additionalProperties": false
+    },
+    "DoorGlazing": {
+      "type": "object",
+      "properties": {
+        "columns": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          }
+        },
+        "rows": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          }
+        },
+        "barWidth": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "solidHeight": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "columns",
+        "rows",
+        "barWidth"
       ],
       "additionalProperties": false
     },
