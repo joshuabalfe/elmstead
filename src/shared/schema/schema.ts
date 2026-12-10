@@ -542,14 +542,6 @@ const componentBase = {
 /** A frame around the inside of the opening, the same width all round. */
 export const FrameSchema = z.strictObject({ width: PositiveMmSchema }).meta({ id: "Frame" });
 
-export const DoorComponentSchema = z
-  .strictObject({
-    ...componentBase,
-    /** Frame around the jambs and head; without one the leaf fills the opening. */
-    frame: FrameSchema.optional(),
-  })
-  .meta({ id: "DoorComponent" });
-
 const ratios = z.array(z.number().positive()).min(1);
 
 /** How glazing bars divide a window into panes. Ratios, so one design fits windows of any size. */
@@ -563,6 +555,33 @@ export const GlazingSchema = z
     barWidth: PositiveMmSchema,
   })
   .meta({ id: "Glazing" });
+
+/**
+ * Glazing in a door's leaf: panes divided by bars, above a solid lower leaf. The leaf keeps 100 mm
+ * stiles and a head rail; `solidHeight` is the solid leaf below the glass, from its bottom edge.
+ */
+export const DoorGlazingSchema = z
+  .strictObject({
+    /** Widths of the columns of panes, left to right, as ratios. */
+    columns: ratios,
+    /** Heights of the rows of panes, bottom to top, as ratios. */
+    rows: ratios,
+    /** Width of the bars between panes. The ratios share out what is left inside the stiles. */
+    barWidth: PositiveMmSchema,
+    /** Solid leaf below the glass, from the leaf's bottom edge. Defaults to the 100 mm bottom rail. */
+    solidHeight: NonNegativeMmSchema.optional(),
+  })
+  .meta({ id: "DoorGlazing" });
+
+export const DoorComponentSchema = z
+  .strictObject({
+    ...componentBase,
+    /** Frame around the jambs and head; without one the leaf fills the opening. */
+    frame: FrameSchema.optional(),
+    /** Glazing in the leaf; without it the leaf is plain or four-panel as before. */
+    glazing: DoorGlazingSchema.optional(),
+  })
+  .meta({ id: "DoorComponent" });
 
 export const WindowComponentSchema = z
   .strictObject({
@@ -631,6 +650,7 @@ export type Opening = z.infer<typeof OpeningSchema>;
 export type WallOpening = Door | Window;
 export type Reveal = z.infer<typeof RevealSchema>;
 export type DoorComponent = z.infer<typeof DoorComponentSchema>;
+export type DoorGlazing = z.infer<typeof DoorGlazingSchema>;
 export type WindowComponent = z.infer<typeof WindowComponentSchema>;
 export type Components = z.infer<typeof ComponentsSchema>;
 export type Glazing = z.infer<typeof GlazingSchema>;

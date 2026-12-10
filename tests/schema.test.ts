@@ -156,6 +156,29 @@ describe("building schema", () => {
     expect(issues(d).join()).toMatch(/externalSill/);
   });
 
+  it("accepts a door component with a frame and glazing, and rejects bad pane ratios", () => {
+    const withGlazing = (glazing: unknown) => {
+      const d = minimal() as any;
+      d.components = {
+        doors: [{ id: "door-type-a", name: "Glazed door", frame: { width: 50 }, glazing }],
+        windows: [],
+      };
+      return issues(d);
+    };
+    expect(withGlazing({ columns: [1, 1, 1], rows: [1], barWidth: 60, solidHeight: 900 })).toEqual([]);
+    expect(withGlazing({ columns: [1], rows: [1, 1], barWidth: 60 })).toEqual([]);
+    expect(withGlazing({ columns: [], rows: [1], barWidth: 60 }).join()).toMatch(
+      /components\.doors\.0\.glazing\.columns/,
+    );
+    expect(withGlazing({ columns: [1], rows: [], barWidth: 60 }).join()).toMatch(/components\.doors\.0\.glazing\.rows/);
+    expect(withGlazing({ columns: [1], rows: [1], barWidth: 0 }).join()).toMatch(
+      /components\.doors\.0\.glazing\.barWidth/,
+    );
+    expect(withGlazing({ columns: [1], rows: [1], barWidth: 60, solidHeight: -1 }).join()).toMatch(
+      /components\.doors\.0\.glazing\.solidHeight/,
+    );
+  });
+
   it("exports the reveal angle's range to the JSON Schema", () => {
     const reveal = JSON.parse(jsonSchemaText()).$defs.Reveal;
     expect(reveal.properties.angle).toMatchObject({ exclusiveMinimum: 0, exclusiveMaximum: 90 });

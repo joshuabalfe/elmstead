@@ -35,7 +35,8 @@ The round-trip SHALL expect:
   within the wall × its height, minus each recess's width × depth × height;
 - slab: outline area × thickness;
 - door: leaf area × 50 mm plus frame area × 70 mm, except a doorway, which has no filling. A
-  panelled leaf is its framework area × 50 mm plus its panel area × 20 mm;
+  panelled leaf is its framework area × 50 mm plus its panel area × 20 mm. A glazed leaf is its
+  framing area × 50 mm plus its pane area × 20 mm;
 - window: pane area × 50 mm plus frame and bar area × 70 mm, plus the external sill's width at its
   face × 60 mm × 30 mm when one is written.
 
@@ -76,6 +77,11 @@ reveal, where splay is half the thickness × tan(angle).
 
 - **WHEN** an internal 800 mm by 2100 mm door has a 30 mm frame
 - **THEN** its expected volume is the framework at 50 mm plus the four panels at 20 mm plus the frame at 70 mm, and build reports no volume error when the IFC matches
+
+#### Scenario: Glazed door
+
+- **WHEN** a glazed 900 mm by 2100 mm door uses a design with 100 mm stiles, a 100 mm head rail, a 900 mm solid lower leaf and three panes with 60 mm bars
+- **THEN** its expected volume is the framing at 50 mm plus the panes at 20 mm, and build reports no volume error when the IFC matches
 
 #### Scenario: Window sill volume
 
