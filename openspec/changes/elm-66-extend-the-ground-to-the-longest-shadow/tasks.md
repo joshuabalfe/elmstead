@@ -13,7 +13,7 @@
       storey's `storeyTopMm` and `storey.elevation + planeTop(plane)` for its roof planes. Unit
       test it on a model with a pitched roof and on one with nothing to measure.
 - [ ] 2.2 Replace the fixed margin with `groundMargin(model) = max(GROUND_MARGIN,
-  ceil(height / tan(SHADOW_MIN_ELEVATION)) + SHADOW_FADE_MARGIN_MM)` and use it in
+ceil(height / tan(SHADOW_MIN_ELEVATION)) + SHADOW_FADE_MARGIN_MM)` and use it in
       `groundSurface`. Unit tests: a low building keeps 5 m, a 9 m building gets at least 25 m,
       and the result never shrinks with height.
 - [ ] 2.3 Keep `GROUND_MARGIN` as the documented floor and re-export nothing else; check every
