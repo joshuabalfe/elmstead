@@ -61,10 +61,12 @@ export const patio: Slab = slab("slab-basement-patio", patioOutline, {
 });
 
 // ── Retaining walls ─────────────────────────────────────────────────────────
-/** The end-wall-side boundary wall's thickness (owner, 10 December 2026). */
-const endWallT = mm(350);
-/** How far the end-wall-side wall rises above the ground on its outside (owner, 10 December 2026). */
+/** The end-wall-side boundary wall's thickness (owner, 10 December 2026); the patio and garden walls share it. */
+export const endWallT = mm(350);
+/** How far the boundary wall rises above the ground on its outside (owner, 10 December 2026). */
 const endWallRise = m(2.1);
+/** The boundary wall's top: 2.1 m above the outside ground. The garden's wall carries the top part. */
+export const endWallTop = add(streetFloor.elevation, endWallRise);
 
 /**
  * The retaining walls around the patio, rising from the paving to the ground they hold back: the
@@ -73,13 +75,14 @@ const endWallRise = m(2.1);
  * away from the patio, so its body stands on the paving inside the patio and the garden or ground
  * meets its back face. The end wall follows the tapered plot boundary, so the garden-side wall
  * starts at the same boundary corner: its body laps the end wall's at the junction rather than
- * leaving the garden edge open. The steps from the patio to the garden will open a gap in the
- * garden-side wall when they are modelled.
+ * leaving the garden edge open. The end wall stops at the garden's level like the other retaining
+ * walls, and the garden's boundary wall carries it on above (see ../garden.ts). The steps from
+ * the patio to the garden will open a gap in the garden-side wall when they are modelled.
  */
 export const patioRetainingWalls: Wall[] = [
   wall("wall-patio-retaining-end", pt(coreW, mm(0)), pt(patioOuterX, patioTaperY), {
     thickness: endWallT,
-    height: add(endWallRise, sub(streetFloor.elevation, basementFloor.elevation)),
+    height: sub(gardenTop, basementFloor.elevation),
     justification: "left",
   }),
   wall("wall-patio-retaining-garden", pt(patioOuterX, patioTaperY), pt(patioOuterX, gardenWingEdgeY), {

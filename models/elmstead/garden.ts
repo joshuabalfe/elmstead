@@ -25,13 +25,18 @@
  * The depth and the rear width are approximate, not measured. Its 100 mm thickness copies the
  * patio's.
  *
+ * The end-wall-side boundary wall runs the whole tapered boundary: the patio's end wall rises from
+ * the basement to the garden's level with the other retaining walls, and the garden's wall carries
+ * it on from there to 2.1 m above the outside ground, from the house's rear corner to the garden's
+ * far corner.
+ *
  * `material: "grass"` makes it a modelled lawn; because its top is below the building's ground
  * level, the derived ground is cut over it, so the drop shows in the IFC and the 3D viewer. The
  * plan draws its own sheet at the storey's elevation.
  */
-import { add, mm, pt, slab, sub, type Slab, type Storey } from "../../src/backend/model/index.js";
-import { gardenWingEdgeY, patioOuterX, patioTaperY } from "./basement/patio.js";
-import { coreD, extRearX, gardenDepth, gardenRearWidth, gardenTop } from "./shared.js";
+import { add, mm, pt, slab, sub, wall, type Slab, type Storey, type Wall } from "../../src/backend/model/index.js";
+import { endWallT, endWallTop, gardenWingEdgeY, patioOuterX, patioTaperY } from "./basement/patio.js";
+import { coreD, coreW, extRearX, gardenDepth, gardenRearWidth, gardenTop } from "./shared.js";
 
 /** The garden's far edge, parallel to the patio's. */
 export const gardenOuterX = add(patioOuterX, gardenDepth);
@@ -61,11 +66,24 @@ export const gardenSlab: Slab = slab("slab-rear-garden", gardenOutline, {
   material: "grass",
 });
 
+/**
+ * The boundary wall along the end-wall side, from the house's rear corner to the garden's far
+ * corner. It stands on the garden's level — on the patio's end wall over the patio, on the grass
+ * beside the garden — and carries the boundary on up to 2.1 m above the outside ground with the
+ * same thickness. Splitting the boundary at the garden's level leaves a natural edge when either
+ * level is hidden.
+ */
+export const gardenBoundaryWall: Wall = wall("wall-garden-boundary", pt(coreW, mm(0)), pt(gardenOuterX, gardenTaper), {
+  thickness: endWallT,
+  height: sub(endWallTop, gardenTop),
+  justification: "left",
+});
+
 export const garden: Storey = {
   id: "storey-garden",
   name: "Rear garden",
   elevation: gardenTop,
-  walls: [],
+  walls: [gardenBoundaryWall],
   openings: [],
   slabs: [gardenSlab],
   rooms: [],
