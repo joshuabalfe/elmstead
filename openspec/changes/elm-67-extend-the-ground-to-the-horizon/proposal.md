@@ -21,10 +21,12 @@ viewer should show ground to the horizon, so the site never appears to float on 
 - The horizon field follows the **Ground** switch and is drawn in every style that draws the
   ground. `blueprint` and `?ground=0` draw none. The storey section sweep clips it exactly as it
   clips the slab.
+- The terrain's alpha becomes one shared value, so the field and the slab fade together under
+  **Transparency**; Fragments fades the slab with a copied material the field would not share.
 - The sun's decal, coverage mask and shadow-camera fit are unchanged: the shadow never reaches the
   horizon field, and the fields are not exported.
-- `docs/rendering.md` and the ground specs state the horizon field instead of a fade at the IFC
-  slab's margin.
+- `docs/rendering.md`, `docs/ifc.md` and the ground spec state the horizon field instead of a fade
+  at the IFC slab's margin.
 
 ## Capabilities
 
@@ -34,18 +36,19 @@ None.
 
 ### Modified Capabilities
 
-- `ifc-viewer`: the **Ground in the viewer** requirement gains the viewer-only horizon field, and
-  **Ground fades at its edge** moves its fade to that field's rim; **Ground switch** and **Ground
-  belongs to no storey** say the field follows the ground.
+- `ifc-viewer`: a new **Ground reaches the horizon** requirement; **Ground fades at its edge**
+  moves its fade to that field's rim; **Ground switch** and **Ground belongs to no storey** say
+  the field follows the ground.
 
 ## Impact
 
 - `src/frontend/lib/ground-shape.ts` — a horizon-field geometry helper (the ring from the ground
   surface's outer rectangle to the horizon), unit-testable without a renderer.
-- `src/frontend/scene/style.ts` — the horizon mesh, sharing the loaded terrain material so colour,
-  opacity and every style patch match; the fade uniforms move to the horizon's rim.
-- `src/frontend/scene/engine.ts` — the camera far planes and the ground-shown check the style
-  reads.
+- `src/frontend/scene/style.ts` — the horizon mesh, sharing the loaded terrain material so colour
+  and every style patch match; one shared terrain-alpha uniform so Transparency fades both; the
+  fade uniforms move to the horizon's rim.
+- `src/frontend/scene/engine.ts` — the camera far planes and the narrow view-state accessor the
+  style reads (already on the scene context).
 - No schema, model, IFC, plan or URL change: `groundSurface` and everything the IFC exports are
   untouched, and another IFC viewer still sees the same finite slab.
 - Viewer pictures change wherever the ground is drawn; picture-comparison tests keep using

@@ -5,10 +5,10 @@
 ### Requirement: Ground reaches the horizon
 
 Beyond the IFC's ground element, in every style that draws the ground, the viewer SHALL draw a
-viewer-only horizon field: a flat area at the same ground level and in the same colour, joining the
-slab's outer edge with no seam and reaching at least 5 km past the building's plan extent, up to
-where it fades into the backdrop. It SHALL NOT be exported, part of the IFC, or part of the sun's
-shadow receivers.
+viewer-only horizon field: a flat area at the same ground level and in the same colour and
+transparency, joining the slab's outer edge with no seam and reaching at least 5 km past the
+building's plan extent, up to where it fades into the backdrop. It SHALL NOT be exported, part of
+the IFC, or part of the sun's shadow receivers.
 
 #### Scenario: Ground to the horizon
 
@@ -35,6 +35,11 @@ shadow receivers.
 
 - **WHEN** the viewer is opened with `?snapshot=1` and the ground on
 - **THEN** the horizon field is drawn, like the ground
+
+#### Scenario: Transparency
+
+- **WHEN** Transparency is on
+- **THEN** the slab and the horizon field are see-through by the same amount, with no visible join
 
 ## MODIFIED Requirements
 

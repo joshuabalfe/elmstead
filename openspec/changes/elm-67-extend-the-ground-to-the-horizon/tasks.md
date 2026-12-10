@@ -12,42 +12,53 @@
 
 ## 2. The style draws and fades the horizon
 
-- [ ] 2.1 Add `groundShown(): boolean` to `StyleHost`, implemented in the engine from
-      `viewState().ground`. Verify `npm run test:unit` still passes and the style's fake host in
-      `tests/style-effects.test.ts` (or a new unit case) supplies it.
-- [ ] 2.2 Add the horizon mesh to `createStyle`: add it to the scene once, rebuild its geometry in
-      `setModel`, find the current model's terrain material and share it, and set
-      `visible = drawsGround(current) && groundShown()` in `apply()`. Verify with a browser check
-      that `?ground=0` and `?style=blueprint` show no horizon, and that a model without a terrain
-      material shows none.
-- [ ] 2.3 Move the terrain fade to the horizon rim: `uGroundFade` becomes the ground margin plus
+- [ ] 2.1 Widen `StyleHost` with `viewState(): { ground: boolean; xray: boolean }` and
+      `currentModel(): FragmentsModel | null` (the scene context already supplies both), and give
+      `tests/style-effects.test.ts`'s fake host a view state and a null model. Verify
+      `npm run test:unit` still passes.
+- [ ] 2.2 Add the horizon mesh to `createStyle`: add it to the scene once (hidden until it has a
+      material), rebuild its geometry in `setModel`, cache the current model's terrain material on
+      the first `apply()` after `setModel`, and set
+      `visible = drawsGround(current) && viewState().ground` with a terrain material in `apply()`.
+      Verify with a browser check that `?ground=0` and `?style=blueprint` show no horizon, and that
+      a model without a terrain material shows none.
+- [ ] 2.3 Give the terrain patch a shared `uTerrainAlpha` instead of relying on the material's
+      opacity: `diffuseColor.a = uTerrainAlpha · fade`, with `uTerrainAlpha` the terrain's base
+      alpha, times `FADE` under Transparency, read in `apply()`. Verify a `?xray=1` picture fades
+      the slab and the ring by the same amount, with no join between them.
+- [ ] 2.4 Move the terrain fade to the horizon rim: `uGroundFade` becomes the ground margin plus
       the horizon reach, solid until 80% of it, and the old `GROUND_FADE_START` /
       `groundShadowReachMm` solid start goes. Verify a `viewer-ground` picture shows no fade at the
       IFC slab's edge and a fade at the ring's rim.
-- [ ] 2.4 Extend both cameras' far planes to 20 km where they are made, and verify a browser test
-      draws the horizon in a perspective view (not clipped by the far plane).
+- [ ] 2.5 Extend both cameras' far planes to 20 km where they are made, and verify a browser test
+      finds the horizon drawn in a perspective view with the reported far planes beyond its reach
+      (so it is not clipped).
 
 ## 3. The horizon is observable and tested
 
-- [ ] 3.1 Add `window.__elmsteadHorizon` (level, bounds, visibility) in `src/shared/viewer-hooks.ts`
-      and the engine. Verify the hook reports the ring on in `plan`, `ifc` and `sketch`, off with
-      `?ground=0` and `?style=blueprint`, and in a snapshot with the ground on.
+- [ ] 3.1 Add `window.__elmsteadHorizon` (level, bounds, visibility, both camera far planes) in
+      `src/shared/viewer-hooks.ts` and the engine. Verify the hook reports the ring on in `plan`,
+      `ifc` and `sketch`, off with `?ground=0` and `?style=blueprint`, in a snapshot with the ground
+      on, and its far planes beyond the ring's bounds.
 - [ ] 3.2 Extend `tests/viewer-ground.test.ts`: the ring's inner bounds equal `__elmsteadGround`'s
       outer bounds, it follows the Ground switch and the style, and picture comparisons with
       `?ground=0` are unchanged. Verify the test file passes.
 
 ## 4. Documentation
 
-- [ ] 4.1 Update `docs/rendering.md`: the ground section describes the viewer-only horizon field
-      (same colour, 5 km, faded rim, not exported, hidden with the Ground switch and `blueprint`),
-      and the Sun section no longer says the shadow stops at the ground's outer edge. Verify
-      `npm run format:check` and `npx openspec validate --all` pass.
+- [ ] 4.1 Update `docs/rendering.md` (the ground section describes the viewer-only horizon field:
+      same colour and transparency, 5 km, faded rim, not exported, hidden with the Ground switch
+      and `blueprint`; the Sun section no longer says the shadow stops at the ground's outer edge;
+      the plan page and sketch paper below the horizon become ground) and `docs/ifc.md`'s "This
+      repo" row (the fade is at the horizon rim, not the slab's edge, and the field is viewer-only).
+      Verify `npm run format:check` and `npx openspec validate --all` pass.
 
 ## 5. Integration
 
 - [ ] 5.1 Check the join and the sketch wash in a grazing-angle and a sketch picture in a scratch
-      directory; if a hairline shows at the join, apply the design's millimetre tuck. Verify the
-      pictures show no seam and note what was looked at for the PR.
+      directory, and the plan style's page and a top view with the field on, so the backdrop it
+      replaces is seen; if a hairline shows at the join, apply the design's millimetre tuck. Verify
+      the pictures show no seam and note what was looked at for the PR.
 - [ ] 5.2 Run `npm run test:changed`, `npm run typecheck`, `npm run format` and
       `npx openspec validate --all`; regenerate any committed rendered outputs the horizon changes.
       Verify all four pass and the diff contains only expected generated changes.
