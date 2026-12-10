@@ -35,7 +35,20 @@
  * level, the derived ground is cut over it, so the drop shows in the IFC and the 3D viewer. The
  * plan draws its own sheet at the storey's elevation.
  */
-import { add, mm, pt, slab, sub, wall, type Slab, type Storey, type Wall } from "../../src/backend/model/index.js";
+import {
+  add,
+  mm,
+  doorway,
+  pt,
+  slab,
+  sub,
+  wall,
+  wallLength,
+  type Opening,
+  type Slab,
+  type Storey,
+  type Wall,
+} from "../../src/backend/model/index.js";
 import { endWallT, endWallTop, gardenWingEdgeY, patioOuterX, patioTaperY } from "./basement/patio.js";
 import { coreD, coreW, extRearX, gardenDepth, gardenRearWidth, gardenTop } from "./shared.js";
 
@@ -96,12 +109,31 @@ export const gardenRearBoundaryWall: Wall = wall(
   { thickness: endWallT, height: boundaryWallHeight, justification: "left" },
 );
 
+/** The garden gate's width; provisional, not measured. */
+const gateWidth = mm(900);
+/** The wall left between the gate and the garden's far corner; provisional, not measured. */
+const gateCornerClear = mm(300);
+
+/**
+ * The garden gate: a small gap in the end-wall-side boundary near the garden's far corner, facing
+ * out to the north (owner, 10 December 2026). It is a doorway — the opening only, with no leaf,
+ * frame or swing — and runs the wall's full height, from the garden's level to the wall's top,
+ * because the gate itself is not modelled. Its width and distance from the corner are provisional;
+ * the owner has not measured them.
+ */
+export const gardenGate: Opening = doorway(
+  "gate-garden",
+  gardenBoundaryWall,
+  sub(sub(wallLength(gardenBoundaryWall), gateCornerClear), gateWidth),
+  { width: gateWidth, height: boundaryWallHeight },
+);
+
 export const garden: Storey = {
   id: "storey-garden",
   name: "Rear garden",
   elevation: gardenTop,
   walls: [gardenBoundaryWall, gardenRearBoundaryWall],
-  openings: [],
+  openings: [gardenGate],
   slabs: [gardenSlab],
   rooms: [],
 };
