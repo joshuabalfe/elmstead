@@ -43,4 +43,4 @@ ceil(height / tan(SHADOW_MIN_ELEVATION)) + SHADOW_FADE_MARGIN_MM)` and use it in
 
 ## 6. Follow-up
 
-- [ ] 6.1 Archive the change and sync its deltas into `openspec/specs/` once merged.
+- [x] 6.1 Archive the change and sync its deltas into `openspec/specs/` once merged.
