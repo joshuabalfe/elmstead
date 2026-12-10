@@ -78,6 +78,7 @@ const GROUND_SHADOW_SHADER = {
   uniforms: {
     tDepth: { value: null },
     tShadow: { value: null },
+    tGroundMask: { value: null },
     uShadowMatrix: { value: new THREE.Matrix4() },
     uProjectionInverse: { value: new THREE.Matrix4() },
     uCameraWorld: { value: new THREE.Matrix4() },
@@ -85,6 +86,7 @@ const GROUND_SHADOW_SHADER = {
     uShadowBias: { value: 0 },
     uShadowRadius: { value: 1 },
     uGroundY: { value: 0 },
+    uGroundBounds: { value: new THREE.Vector4(0, 0, 1, 1) },
     uCentre: { value: new THREE.Vector2() },
     uRadius: { value: 1 },
     uFade: { value: 1 },
@@ -100,6 +102,7 @@ const GROUND_SHADOW_SHADER = {
   fragmentShader: /* glsl */ `
     uniform sampler2D tDepth;
     uniform sampler2DShadow tShadow;
+    uniform sampler2D tGroundMask;
     uniform mat4 uShadowMatrix;
     uniform mat4 uProjectionInverse;
     uniform mat4 uCameraWorld;
@@ -107,6 +110,7 @@ const GROUND_SHADOW_SHADER = {
     uniform float uShadowBias;
     uniform float uShadowRadius;
     uniform float uGroundY;
+    uniform vec4 uGroundBounds;
     uniform vec2 uCentre;
     uniform float uRadius;
     uniform float uFade;
@@ -150,6 +154,19 @@ const GROUND_SHADOW_SHADER = {
       vec3 pixelWorld = (uCameraWorld * viewPixel).xyz;
       vec3 eye = uCameraWorld[3].xyz;
       if (depth < 1.0 && distance(pixelWorld, eye) < distance(ground, eye) - 0.02) {
+        gl_FragColor = vec4(0.0);
+        return;
+      }
+
+      // Draw only where ground exists: a hole over a sunken area has no ground to shade, and a
+      // cleared background (depth 1.0) says nothing about whether the ground is there.
+      vec2 planMm = vec2(ground.x * 1000.0, -ground.z * 1000.0);
+      vec2 maskUv = (planMm - uGroundBounds.xy) / (uGroundBounds.zw - uGroundBounds.xy);
+      if (maskUv.x < 0.0 || maskUv.x > 1.0 || maskUv.y < 0.0 || maskUv.y > 1.0) {
+        gl_FragColor = vec4(0.0);
+        return;
+      }
+      if (texture2D(tGroundMask, maskUv).r < 0.5) {
         gl_FragColor = vec4(0.0);
         return;
       }
@@ -607,7 +624,7 @@ export class StyledRenderer extends OBC.SimpleRenderer {
   /** Point the ground-shadow overlay at this frame's shadow, depth and camera. */
   private drawShadowOverlay(composer: EffectComposer, camera: THREE.Camera): void {
     const shadow = this.sunShadow();
-    if (!shadow) return;
+    if (!shadow || !shadow.mask) return;
     const material = this.shadowMaterial ?? this.createShadowOverlay();
     const u = material.uniforms;
     u.tDepth!.value = composer.renderTarget2.depthTexture;
@@ -619,6 +636,13 @@ export class StyledRenderer extends OBC.SimpleRenderer {
     u.uShadowBias!.value = shadow.bias + 0.001;
     u.uShadowRadius!.value = Math.max(shadow.radius, 1);
     u.uGroundY!.value = shadow.groundY;
+    u.tGroundMask!.value = shadow.mask.texture;
+    (u.uGroundBounds!.value as THREE.Vector4).set(
+      shadow.mask.minX,
+      shadow.mask.minY,
+      shadow.mask.maxX,
+      shadow.mask.maxY,
+    );
     (u.uCentre!.value as THREE.Vector2).copy(shadow.centre);
     u.uRadius!.value = shadow.radiusWorld;
     u.uFade!.value = shadow.fade;

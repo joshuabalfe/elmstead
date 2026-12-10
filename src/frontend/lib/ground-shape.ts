@@ -1,0 +1,107 @@
+/**
+ * The ground's shape as the sun's shadow needs it. The direct styles' decal is a mesh over the
+ * ground, holes included; the effect styles' screen-space shadow samples a coverage mask, because
+ * a hole over a sunken area has no depth to test against. Both come from `groundSurface`, the same
+ * derivation the IFC and the drawn ground use.
+ */
+import * as THREE from "three";
+import type { GroundSurface } from "../../shared/geometry/ground.js";
+
+/** A ground coverage grid over the ground's plan bounds: 255 where there is ground, 0 otherwise. */
+export interface GroundMask {
+  /** `width * height` bytes, row 0 at `minY`, column 0 at `minX`. */
+  data: Uint8Array;
+  width: number;
+  height: number;
+  /** The plan bounds the grid covers, in millimetres. */
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+}
+
+/**
+ * The ground as world-space triangles for the shadow decal: plan millimetres become scene metres
+ * (`x / 1000`), plan +y becomes −z, and every vertex faces up so the shadow map's normal bias
+ * offsets the decal like the old unit plane did. Each polygon's first ring is its outline and the
+ * rest are holes.
+ */
+export function groundDecalGeometry(surface: GroundSurface): THREE.BufferGeometry {
+  const positions: number[] = [];
+  const normals: number[] = [];
+  for (const polygon of surface.polygons) {
+    const rings = polygon.map((ring) => ring.map(([x, y]) => new THREE.Vector2(x / 1000, -y / 1000)));
+    const [outline, ...holes] = rings;
+    if (!outline) continue;
+    // Triangulation drops each ring's closing duplicate in place, so collect the vertices it
+    // indexed after the call, not before.
+    const faces = THREE.ShapeUtils.triangulateShape(outline, holes);
+    const points = [...outline, ...holes.flat()];
+    for (const face of faces) {
+      // The plan's counter-clockwise triangles turn clockwise once plan +y becomes −z; reverse
+      // them so the decal faces up, as its `(0, 1, 0)` normals say.
+      for (const index of [...face].reverse()) {
+        const point = points[index];
+        if (!point) continue;
+        positions.push(point.x, 0, point.y);
+        normals.push(0, 1, 0);
+      }
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3));
+  return geometry;
+}
+
+/** A covered byte. An `UnsignedByte` texture normalizes it back to 1.0 when sampled. */
+const COVERED = 255;
+
+/**
+ * Rasterize the ground's polygons into a square coverage grid over their plan bounds, using the
+ * even-odd rule so holes stay empty. Row 0 is `minY`; a point outside the bounds is not covered by
+ * the shader's own bounds test rather than by this grid.
+ */
+export function groundCoverageMask(surface: GroundSurface, size = 512): GroundMask {
+  const { minX, minY, maxX, maxY } = surface;
+  const width = Math.max(1, Math.floor(size));
+  const height = width;
+  const dx = (maxX - minX) / width;
+  const dy = (maxY - minY) / height;
+  const data = new Uint8Array(width * height);
+  const crossings: number[] = [];
+  for (let row = 0; row < height; row++) {
+    const y = minY + (row + 0.5) * dy;
+    crossings.length = 0;
+    for (const polygon of surface.polygons) {
+      for (const ring of polygon) {
+        for (let i = 0; i < ring.length; i++) {
+          const a = ring[i];
+          const b = ring[(i + 1) % ring.length];
+          if (!a || !b) continue;
+          if ((a[1] <= y && b[1] > y) || (b[1] <= y && a[1] > y)) {
+            crossings.push(a[0] + ((y - a[1]) / (b[1] - a[1])) * (b[0] - a[0]));
+          }
+        }
+      }
+    }
+    crossings.sort((p, q) => p - q);
+    for (let i = 0; i + 1 < crossings.length; i += 2) {
+      const from = Math.max(0, Math.ceil((crossings[i]! - minX) / dx - 0.5));
+      const to = Math.min(width - 1, Math.floor((crossings[i + 1]! - minX) / dx - 0.5));
+      for (let column = from; column <= to; column++) data[row * width + column] = COVERED;
+    }
+  }
+  return { data, width, height, minX, minY, maxX, maxY };
+}
+
+/** A texture for the mask, nearest-sampled so a hole's edge stays where it was rasterized. */
+export function groundMaskTexture(mask: GroundMask): THREE.DataTexture {
+  const texture = new THREE.DataTexture(mask.data, mask.width, mask.height, THREE.RedFormat, THREE.UnsignedByteType);
+  texture.magFilter = THREE.NearestFilter;
+  texture.minFilter = THREE.NearestFilter;
+  texture.wrapS = THREE.ClampToEdgeWrapping;
+  texture.wrapT = THREE.ClampToEdgeWrapping;
+  texture.needsUpdate = true;
+  return texture;
+}

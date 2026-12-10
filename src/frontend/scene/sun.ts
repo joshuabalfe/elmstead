@@ -13,6 +13,8 @@
 import type { FragmentsModel, MeshData } from "@thatopen/fragments";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import type { GroundSurface } from "../../shared/geometry/ground.js";
+import { groundCoverageMask, groundDecalGeometry, groundMaskTexture } from "../lib/ground-shape.js";
 import { sunDirection, sunElevation, sunLighting, SUN_DEFAULT } from "../lib/sun.js";
 import { isPostProcessed, type StyleId } from "../lib/view-style.js";
 import { NO_INK } from "./effects/sketch-pass.js";
@@ -36,6 +38,18 @@ export interface SunShadow {
   /** Where the soft edge starts, as a fraction of `radiusWorld`: past the farthest shadow. */
   fade: number;
   opacity: number;
+  /**
+   * The ground's coverage: 1 where ground, 0 in a hole or past its edge. The pass draws nothing
+   * where it is 0, because a hole has no depth of its own to test against.
+   */
+  mask: {
+    texture: THREE.DataTexture;
+    /** The mask's plan bounds, in millimetres. */
+    minX: number;
+    minY: number;
+    maxX: number;
+    maxY: number;
+  } | null;
 }
 
 /** The ambient's intensity while the sun is on; OBC's own (1.5) is restored when it goes off. */
@@ -122,6 +136,11 @@ export interface SunRig {
   apply(): Promise<void>;
   /** The model's full bounds: refit the target and the shadow camera. */
   fit(box: THREE.Box3): void;
+  /**
+   * The model's ground surface: the decal takes its shape and the screen-space pass its coverage
+   * mask. `null` hides the decal and leaves no ground to shade.
+   */
+  setGround(surface: GroundSurface | null): void;
   /** Hook this model's tiles as casters and receivers, and unhook the previous model. */
   attach(model: FragmentsModel | null): void;
   /**
@@ -224,15 +243,17 @@ export function createSunRig(host: SunHost): SunRig {
   };
   // Its own program key: a patched ShadowMaterial must not reuse the standard one.
   decalMaterial.customProgramCacheKey = () => "elmstead-sun-decal";
-  /** A ground-level shadow receiver, independent of the terrain's node/alpha; sun-gated below. */
-  const decal = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), decalMaterial);
-  decal.rotation.x = -Math.PI / 2;
+  /** A ground-level shadow receiver shaped like the ground; sun-gated below. */
+  const decal = new THREE.Mesh(new THREE.BufferGeometry(), decalMaterial);
   decal.receiveShadow = true;
   decal.castShadow = false;
   decal.visible = false;
   decal.userData.elmsteadShadowReceiver = true; // intended, not a stray overlay in info()
   decal.userData[NO_INK] = true; // the sketch draws the ground wash, not an ink outline
   host.scene.add(decal);
+  /** The model's ground: the decal's shape and the screen-space pass's coverage. */
+  let ground: GroundSurface | null = null;
+  let groundTexture: THREE.DataTexture | null = null;
 
   /**
    * The hidden units' proxy casters. Each unit's item geometry is merged into one world-space mesh
@@ -476,11 +497,25 @@ export function createSunRig(host: SunHost): SunRig {
 
   /** Put the decal on the ground and give the shader its centre, radius and soft edge. */
   function placeDecal(f: SunField): void {
-    decal.scale.set(f.decalRadius * 2, f.decalRadius * 2, 1);
-    decal.position.set(f.decalCenter.x, f.groundY + 0.005, f.decalCenter.y);
+    decal.position.set(0, f.groundY + 0.005, 0);
     decalUniforms.center.value.copy(f.decalCenter);
     decalUniforms.radius.value = f.decalRadius;
     decalUniforms.fade.value = f.fade;
+  }
+
+  /**
+   * Take the model's ground surface: shape the decal from its polygons and rasterize the mask the
+   * screen-space pass samples. `null` leaves nothing to shade, so the ground shadow disappears.
+   */
+  function setGround(surface: GroundSurface | null): void {
+    ground = surface;
+    decal.geometry.dispose();
+    decal.geometry = surface ? groundDecalGeometry(surface) : new THREE.BufferGeometry();
+    groundTexture?.dispose();
+    groundTexture = surface ? groundMaskTexture(groundCoverageMask(surface)) : null;
+    if (modelBox && !modelBox.isEmpty()) placeDecal(field(modelBox, host.sun() ?? SUN_DEFAULT));
+    decal.visible = ground !== null && modelBox !== null && !isPostProcessed(host.style());
+    invalidate();
   }
 
   function configureShadows(): void {
@@ -591,7 +626,7 @@ export function createSunRig(host: SunHost): SunRig {
     } else {
       light.visible = false;
     }
-    decal.visible = modelBox !== null && !isPostProcessed(host.style());
+    decal.visible = modelBox !== null && ground !== null && !isPostProcessed(host.style());
     await buildProxies(); // a load, snapshot or sun toggle is not ready until the hidden casters are
     invalidate();
   }
@@ -676,6 +711,16 @@ export function createSunRig(host: SunHost): SunRig {
       radiusWorld: f.decalRadius,
       fade: f.fade,
       opacity: DECAL_OPACITY,
+      mask:
+        ground && groundTexture
+          ? {
+              texture: groundTexture,
+              minX: ground.minX,
+              minY: ground.minY,
+              maxX: ground.maxX,
+              maxY: ground.maxY,
+            }
+          : null,
     };
   }
 
@@ -757,6 +802,9 @@ export function createSunRig(host: SunHost): SunRig {
     host.scene.remove(decal);
     decal.geometry.dispose();
     decalMaterial.dispose();
+    groundTexture?.dispose();
+    groundTexture = null;
+    ground = null;
     host.scene.remove(light.target);
     host.scene.remove(fill);
     fill.dispose();
@@ -768,6 +816,7 @@ export function createSunRig(host: SunHost): SunRig {
     enabled: () => active && modelBox !== null,
     apply,
     fit,
+    setGround,
     attach,
     setHiddenUnits,
     patchMaterial: (material) => active && clip(material),

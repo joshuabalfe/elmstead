@@ -774,7 +774,8 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     style.applyStairPresentation(stairMeshes);
     box = model.box.clone();
     // The sun's shadow camera covers this model and its ground: refit it, hook its tiles, and light it
-    // if the setting and style ask for that.
+    // if the setting and style ask for that. The ground surface shapes the shadow the ground draws.
+    sunRig?.setGround(json ? groundSurface(json) : null);
     sunRig?.fit(box);
     sunRig?.attach(model);
     await sunRig?.apply();
