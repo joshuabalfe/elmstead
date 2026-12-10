@@ -8,6 +8,8 @@
  * The scene is Y up with plan +y along −Z, so a direction with a positive z points plan-south.
  */
 
+import { SHADOW_MIN_ELEVATION } from "../../shared/geometry/sun.js";
+
 /** The slider value at the middle of the arc, due south. */
 export const SUN_DEFAULT = 0.5;
 
@@ -22,12 +24,12 @@ export function sunAzimuth(value: number): number {
 }
 
 /**
- * The sun's elevation (degrees above the horizon) at a slider value: 20° at the ends, 60° at the
- * middle. This is a stylised UK day, not a solar model: the 20° floor keeps the light usable and
- * avoids shadows running off the ground, while the 60° noon is a southern-England summer noon.
+ * The sun's elevation (degrees above the horizon) at a slider value: the shared floor at the ends,
+ * 60° at the middle. This is a stylised UK day, not a solar model; the floor's value also sizes the
+ * ground the shadow falls on.
  */
 export function sunElevation(value: number): number {
-  return 20 + 40 * Math.sin(Math.PI * value);
+  return SHADOW_MIN_ELEVATION + 40 * Math.sin(Math.PI * value);
 }
 
 /** The nearest of the slider's three labels: east below a quarter, west above three quarters. */

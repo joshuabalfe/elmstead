@@ -4,9 +4,11 @@
  */
 import { model, page, publish } from "./viewer-page.js";
 
-// A fixed camera keeps every picture at the same scale and pose, from above the front.
+// A fixed camera keeps every picture at the same scale and pose, from above the front. The ground
+// is off: its margin follows each model's height, so a roof revision or a removed storey would
+// otherwise change the picture at the site's edge.
 export const CAMERA = "camera=-14,22,10,4.5,8,-4";
-export const Q = `view=sw&labels=0&${CAMERA}`;
+export const Q = `view=sw&labels=0&ground=0&${CAMERA}`;
 export const ROOFED = "test-roof";
 export const BARE = "test-roof-none";
 export const ROOF_NOTCH = "@roof";

@@ -809,6 +809,15 @@ describe("Elmstead's basement", () => {
       barWidth: mm(60),
     });
   });
+
+  it("makes the basement's front, back and patio doors PVC, and the rest wood", () => {
+    const designs = new Map((elmstead.components?.doors ?? []).map((c) => [c.id, c]));
+    expect(designs.get("door-type-basement-front")?.material).toBe("pvc");
+    expect(designs.get("door-type-back")?.material).toBe("pvc");
+    expect(designs.get("door-type-patio")?.material).toBe("pvc");
+    expect(designs.get("door-type-front")?.material).toBeUndefined();
+    expect(designs.get("door-type-internal")?.material).toBeUndefined();
+  });
 });
 
 describe("Elmstead's basement external stair", () => {

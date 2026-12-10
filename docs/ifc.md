@@ -47,12 +47,16 @@ The rest of `Pset_BuildingStoreyCommon` is not written ([IFC coverage](ifc-cover
 
 The ground itself is written too: one `IfcGeographicElement` of type `TERRAIN`, named Ground and
 tagged `ground-level`, contained in the `IfcSite`. It is a 100 mm slab whose top is at the ground
-level, covering the building's plan extent plus 5 m on every side, in the `terrain` colour, **with
-holes where the building stands and over a sunken slab** (an `IfcArbitraryProfileDefWithVoids`), so
+level, covering the building's plan extent plus a margin on every side, in the `terrain` colour,
+**with holes where the building stands and over a sunken slab** (an `IfcArbitraryProfileDefWithVoids`), so
 that it does not run through a basement or cover a sunken area. The footprint is the union of every
 storey's walls, rooms and non-ground slabs, plus any slab whose top is below the ground level,
 whatever its material. A slab with `material: "ground"` at or above the ground level is ground, not
 building, and makes no hole; a courtyard open to the sky at the ground level is ground.
+The margin is derived from the building's height: at least 5 m, and otherwise the tallest point
+above the ground level (roof ridges included) divided by `tan 20°`, the lowest the viewer's sun
+sits, plus 2 m for the viewer's soft shadow edge — so a low sun's shadow lands on the ground rather
+than past it.
 It is derived by `groundSurface` in `src/shared/geometry/ground.ts`, never authored, and the viewer
 shows this element. A model with nothing to size it by (no walls, slabs, rooms, railings,
 furnishings or roofs) has none. It is flat, at one level: it says nothing about slope.
@@ -70,13 +74,13 @@ the ground level makes no hole.
 How other tools treat the ground, for judging what a file from here will look like elsewhere. This
 is general background, not a test of each product, so check a tool's behaviour before relying on it.
 
-| Tool                                                 | The ground                                                                                                                                                                                                                                                                   |
-| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| IFC itself                                           | A separate element: an `IfcGeographicElement` (`TERRAIN`) in IFC4, or geometry on the `IfcSite` in IFC2x3, usually a triangulated survey surface. `ElevationOfTerrain`, `RefElevation` and `AboveGround` are plain attributes, so many files have no ground geometry at all. |
-| Authoring tools (Revit, ArchiCAD)                    | A topographic surface or mesh with contours, slopes and subregions. A building pad or excavation cuts it where the building stands, with side faces. Exporting it to IFC is often an option that is off or partial.                                                          |
-| IFC viewers (Navisworks, Solibri, BIMvision and kin) | Terrain is one more opaque element. It can hide a basement from outside, so the usual fixes are to hide the site class or use a section box. There is generally no fade and no ground switch, only per-class visibility.                                                     |
-| GIS and city viewers (Cesium, ArcGIS)                | Terrain is the base layer and the building is placed on it with a map conversion. The ground can be made translucent or clipped around the building, which is the closest match to our hole.                                                                                 |
-| This repo                                            | A derived flat slab at `groundLevel` with holes over the building and any sunken slab, a light grey 10% transparent `terrain` colour, a 5 m margin, a viewer-only fade at its edge and a Ground switch (`?ground=0\|1`). See [Rendering](rendering.md#the-viewer).           |
+| Tool                                                 | The ground                                                                                                                                                                                                                                                                                                                                                     |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| IFC itself                                           | A separate element: an `IfcGeographicElement` (`TERRAIN`) in IFC4, or geometry on the `IfcSite` in IFC2x3, usually a triangulated survey surface. `ElevationOfTerrain`, `RefElevation` and `AboveGround` are plain attributes, so many files have no ground geometry at all.                                                                                   |
+| Authoring tools (Revit, ArchiCAD)                    | A topographic surface or mesh with contours, slopes and subregions. A building pad or excavation cuts it where the building stands, with side faces. Exporting it to IFC is often an option that is off or partial.                                                                                                                                            |
+| IFC viewers (Navisworks, Solibri, BIMvision and kin) | Terrain is one more opaque element. It can hide a basement from outside, so the usual fixes are to hide the site class or use a section box. There is generally no fade and no ground switch, only per-class visibility.                                                                                                                                       |
+| GIS and city viewers (Cesium, ArcGIS)                | Terrain is the base layer and the building is placed on it with a map conversion. The ground can be made translucent or clipped around the building, which is the closest match to our hole.                                                                                                                                                                   |
+| This repo                                            | A derived flat slab at `groundLevel` with holes over the building and any sunken slab, a light grey 10% transparent `terrain` colour, a margin of at least 5 m and enough to carry the building's longest shadow at the sun's lowest elevation, a viewer-only fade at its edge and a Ground switch (`?ground=0\|1`). See [Rendering](rendering.md#the-viewer). |
 
 What follows from the difference: ours is flat, so cutting the hole is just removing the footprint
 and there are no cut-side faces to build; and because it is derived, every model gets a ground
@@ -158,10 +162,11 @@ A door is **internal** when a room of its storey lies on each side of its wall: 
 `src/shared/geometry/door.ts`). Its leaf is then a four-panel door, with nothing in the model to
 configure:
 
-- a framework of stiles, rails and muntins, 100 mm wide and 50 mm deep (`door` colour);
+- a framework of stiles, rails and muntins, 100 mm wide and 50 mm deep (`door` colour, or
+  `doorPvc` for a PVC door);
 - two equal columns and two rows, the upper panels taller (rows 2 : 3);
-- a 20 mm panel in each cell (`doorPanel` colour), centred in the framework's depth so it is
-  recessed 15 mm on each face.
+- a 20 mm panel in each cell (`doorPanel` colour, or `doorPvcPanel` for a PVC door), centred in the
+  framework's depth so it is recessed 15 mm on each face.
 
 The pieces tile the leaf, inside the frame if there is one, and are all part of the one `IfcDoor`.
 A door whose design has glazing takes the glazed leaf below. Every other door (an external door, a
@@ -175,7 +180,8 @@ A door whose component has `glazing` has a glazed leaf instead of the plain or f
 leaf keeps 100 mm stiles and a 100 mm head rail, is solid from its bottom edge up to the glazing's
 `solidHeight` (default 100 mm), and is glass above that:
 
-- 100 mm stiles and head rail, bars `barWidth` wide, all 50 mm deep and `door`-coloured;
+- 100 mm stiles and head rail, bars `barWidth` wide, all 50 mm deep and in the design's framing
+  colour (`door`, or `doorPvc` for a PVC door);
 - `columns` and `rows` pane ratios, as a window's, sharing out the glass area left after the bars;
 - one 20 mm pane in each cell (`glazing` colour), centred in the leaf so it is recessed 15 mm on
   each face.
@@ -208,7 +214,8 @@ Roof windows carry no property set.
 ## Colours
 
 The surface colours are the `STYLES` table in `src/shared/ifc/styles.ts`: `wall`, `slab`, `ground`, `terrain`, `door`, `doorPanel`,
-`glazing`, `frame`, `sill`, `stair`, `railing`, `furniture`, `sanitary`, `roof`, `structure`, `drainage`, `paving` and `grass`. They are presentation only, but the viewer depends on them:
+`glazing`, `frame`, `sill`, `stair`, `railing`, `furniture`, `sanitary`, `roof`, `structure`, `drainage`, `paving`, `grass`,
+`doorPvc` and `doorPvcPanel`. They are presentation only, but the viewer depends on them:
 
 - `styleOfColour` in `src/frontend/scene/style-of.ts` matches each material's colour to the nearest `STYLES`
   entry, within a distance of 0.02 in three.js's linear working space, and `patchMaterial` in
@@ -217,7 +224,7 @@ The surface colours are the `STYLES` table in `src/shared/ifc/styles.ts`: `wall`
 - So **a new entry must be well clear of every existing one**, above all `wall`, `slab` and
   `ground`. A colour too close to `wall` has its upward faces painted charcoal; too close to `slab`
   and they vanish. An element the viewer should leave alone needs a colour no entry is near.
-- `tests/ifc.test.ts` checks the `ground`, `paving`, `grass`, `furniture`, `sanitary` and `roof` distances in linear RGB,
+- `tests/ifc.test.ts` checks the `ground`, `paving`, `grass`, `doorPvc`, `doorPvcPanel`, `furniture`, `sanitary` and `roof` distances in linear RGB,
   `tests/sill-ifc.test.ts` the `sill`, `tests/structural.test.ts` `structure` and `tests/rainwater.test.ts` `drainage`. The others are not tested. When adding an entry,
   compute it against each existing one and check the element in the viewer in plan style and with
   `?style=ifc`.

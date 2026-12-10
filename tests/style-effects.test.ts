@@ -29,6 +29,7 @@ import {
 import { SketchPass } from "../src/frontend/scene/effects/sketch-pass.js";
 import { geometryFragment, geometryVertex } from "../src/frontend/scene/effects/sketch-shaders.js";
 import { FILLS } from "../src/frontend/scene/effects/blueprint-palette.js";
+import { BEHIND } from "../src/frontend/scene/effects/blueprint.js";
 
 describe("the effect registry", () => {
   it("gives paving the floor-slab fill in blueprint", () => {
@@ -37,6 +38,23 @@ describe("the effect registry", () => {
 
   it("gives grass the floor-slab fill in blueprint", () => {
     expect(FILLS.grass).toEqual(FILLS.slab);
+  });
+
+  it("draws every door material as a dashed hidden line in blueprint", () => {
+    // The Transparency pass draws only these classes; a new door material must be listed here or
+    // its leaf loses the hidden lines a wooden door gets.
+    expect(BEHIND).toEqual([
+      "door",
+      "doorPanel",
+      "doorPvc",
+      "doorPvcPanel",
+      "glazing",
+      "frame",
+      "stair",
+      "furniture",
+      "sanitary",
+      "structure",
+    ]);
   });
 
   it("has an effect for exactly the post-processed styles", () => {
