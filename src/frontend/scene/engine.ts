@@ -33,6 +33,7 @@ import workerUrl from "@thatopen/fragments/worker?url";
 import CameraControls from "camera-controls";
 import * as THREE from "three";
 import { buildingPlanExtent, groundSurface } from "../../shared/geometry/ground.js";
+import { HORIZON_FAR_M, HORIZON_REACH_MM } from "../lib/ground-shape.js";
 import type { CameraView } from "../../shared/render/views.js";
 import { idNodes } from "../../shared/schema/ids.js";
 import type { BuildingModel } from "../../shared/schema/schema.js";
@@ -184,6 +185,12 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
   world.renderer.showLogo = false;
   const canvas = world.renderer.three.domElement;
   world.camera = new OBC.OrthoPerspectiveCamera(components);
+  // The horizon field reaches kilometres past the building, so both cameras must see further than
+  // OBC's 1 km default or the far part of the ground would be clipped away.
+  for (const camera of [world.camera.threePersp, world.camera.threeOrtho]) {
+    camera.far = HORIZON_FAR_M;
+    camera.updateProjectionMatrix();
+  }
   components.init();
   // OBC sizes the ortho frustum from the perspective pose at the moment of the switch, so the
   // frustum (and the zoom floats fitToSphere derives from it) would depend on the previous view.
@@ -1043,6 +1050,19 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
           outlines: g.polygons,
         }
       : null;
+  };
+
+  /** The viewer-only ground beyond the IFC's slab, while it is drawn: tests read it, as they read the ground. */
+  window.__elmsteadHorizon = () => {
+    const h = style.horizon();
+    if (!h) return null;
+    return {
+      ...h,
+      level: Math.round(style.groundY() * 1000),
+      reach: HORIZON_REACH_MM,
+      farPerspective: world.camera.threePersp.far,
+      farOrthographic: world.camera.threeOrtho.far,
+    };
   };
 
   /**

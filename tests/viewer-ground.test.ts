@@ -26,6 +26,21 @@ interface Reported {
 /** The ground as the viewer reports it: null while it is hidden or absent. */
 const ground = () => page.evaluate(() => window.__elmsteadGround!()) as Promise<Reported | null>;
 
+interface ReportedHorizon {
+  level: number;
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+  reach: number;
+  visible: boolean;
+  farPerspective: number;
+  farOrthographic: number;
+}
+
+/** The viewer-only horizon field as the viewer reports it: null with no model. */
+const horizon = () => page.evaluate(() => window.__elmsteadHorizon!()) as Promise<ReportedHorizon | null>;
+
 /** The cottage, and the cottage with a street level that puts the ground below its floor. */
 async function published() {
   const cottage = await model("models/examples/example-cottage");
@@ -42,6 +57,41 @@ async function clickGround() {
   await page.click("label:has(#ground)");
   await page.waitForFunction((n: number) => (window.__elmsteadViewChanges ?? 0) > n, before, { timeout: 60_000 });
 }
+
+describe("the horizon ground", () => {
+  it("joins the IFC ground's outer edge and reaches past it in every style that draws it", async () => {
+    await published();
+    for (const style of ["plan", "ifc", "sketch"]) {
+      await viewOf("test-ground-default", `view=top&labels=0&style=${style}`);
+      const g = (await ground())!;
+      const h = (await horizon())!;
+      expect(h, style).not.toBeNull();
+      expect(h.visible, style).toBe(true);
+      expect([h.minX, h.maxX, h.minY, h.maxY], style).toEqual([g.minX, g.maxX, g.minY, g.maxY]);
+      expect(h.reach, style).toBe(5_000_000);
+      // The far planes see past the field, so none of it is clipped away.
+      expect(h.farPerspective, style).toBeGreaterThan(h.reach / 1000);
+      expect(h.farOrthographic, style).toBeGreaterThan(h.reach / 1000);
+    }
+    // A grazing-angle perspective view, where a clipped far plane would show the ground's edge.
+    await viewOf("test-ground-default", "view=sw&labels=0&style=ifc");
+    expect((await horizon())!.visible).toBe(true);
+  }, 120_000);
+
+  it("follows the Ground switch and is left out of blueprint", async () => {
+    await published();
+    await viewOf("test-ground-default", "view=top&labels=0&ground=0");
+    expect((await horizon())!.visible).toBe(false);
+    await viewOf("test-ground-default", "view=top&labels=0&style=blueprint");
+    expect((await horizon())!.visible).toBe(false);
+  }, 120_000);
+
+  it("is drawn in a snapshot with the ground on", async () => {
+    await published();
+    await viewOf("test-ground-default", "view=sw&labels=0&snapshot=1");
+    expect((await horizon())!.visible).toBe(true);
+  }, 120_000);
+});
 
 describe("the ground", () => {
   it("is drawn by default, in plan style (the default) and in IFC style, at the model's ground level", async () => {
@@ -162,12 +212,13 @@ describe("the ground", () => {
     expect(darker).toBeGreaterThan(2000);
   }, 120_000);
 
-  it("fades out at its outer edge rather than ending hard", async () => {
+  it("fades out at the horizon field's rim rather than ending hard", async () => {
     const cottage = await published();
     const e = buildingPlanExtent(cottage)!;
     const [cx, cy] = [(e.minX + e.maxX) / 2000, (e.minY + e.maxY) / 2000]; // metres; scene z is minus plan y
-    // Framing ignores the ground, so pull the camera back until the whole ground is in the picture.
-    const q = `view=top&labels=0&snapshot=1&style=plan&camera=${cx},30,${-cy + 0.01},${cx},0,${-cy}`;
+    // The fade is at the rim of the viewer's 5 km horizon field now, so look from far enough up for
+    // the whole field to be in the picture.
+    const q = `view=top&labels=0&snapshot=1&style=plan&camera=${cx},14000,${-cy + 0.01},${cx},0,${-cy}`;
     const on = await viewOf("test-ground-low", q);
     const off = await viewOf("test-ground-low", `${q}&ground=0`);
     // Along the middle row, from the right edge in: the page, then the ground's grey coming up through

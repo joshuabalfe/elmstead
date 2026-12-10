@@ -12,10 +12,12 @@ import type { FragmentsModel } from "@thatopen/fragments";
 import * as THREE from "three";
 import { STYLES } from "../../shared/ifc/styles.js";
 import { C } from "../../shared/render/style.js";
-import { GROUND_MARGIN, buildingPlanExtent, groundMargin, groundShadowReachMm } from "../../shared/geometry/ground.js";
+import { GROUND_MARGIN, buildingPlanExtent, groundMargin, groundSurface } from "../../shared/geometry/ground.js";
+import { groundHorizonGeometry, HORIZON_REACH_MM } from "../lib/ground-shape.js";
 import type { BuildingModel } from "../../shared/schema/schema.js";
 import { groundPlaneY } from "../lib/ground-plane.js";
-import { isPostProcessed, type StyleId } from "../lib/view-style.js";
+import { drawsGround, isPostProcessed, type StyleId } from "../lib/view-style.js";
+import { FADE } from "./context.js";
 import { createEffect } from "./effects/index.js";
 import { FRAGMENTS_BIAS, setDepthBias, TERRAIN_BIAS } from "./grid-depth.js";
 import type { MaterialKind, StyleEffect } from "./effects/types.js";
@@ -40,6 +42,10 @@ export interface StyleHost {
     readonly three: { readonly properties: { remove(material: THREE.Material): void } };
   };
   setPlanVisible(on: boolean): void;
+  /** The view toggles the presentation follows: whether the ground is shown, and Transparency. */
+  viewState(): { ground: boolean; xray: boolean };
+  /** The model whose materials the style draws; null while none is shown. */
+  currentModel(): FragmentsModel | null;
 }
 
 export interface StairMesh {
@@ -72,6 +78,11 @@ export interface Style {
   apply(): void;
   /** The presentation of one material in the current style, by the IFC colour it carries. */
   patchMaterial(m: THREE.MeshLambertMaterial): void;
+  /**
+   * The viewer-only horizon ground's inner plan bounds (mm, the IFC slab's outer edge) and whether
+   * it is drawn now; null without a model. The field reaches `HORIZON_REACH_MM` past them.
+   */
+  horizon(): { minX: number; maxX: number; minY: number; maxY: number; visible: boolean } | null;
   /** Add an edge outline to each stair mesh, into `meshes` so it is disposed with the model. */
   addStairEdges(model: FragmentsModel, meshes: StairMesh[]): void;
   /** Re-patch the stair materials and show the loaded model's stair edges. */
@@ -190,14 +201,20 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
   };
 
   /**
-   * The ground's soft edge, in the viewer only (the IFC's ground is one flat slab). The ground is
-   * solid within GROUND_FADE_START of the margin outside the building's plan extent and fades to
-   * nothing at the margin's outer edge, so it has no hard border. The extent is in scene metres:
-   * x is plan x, z is minus plan y. Until a model is set the box is huge, so nothing fades.
+   * The ground's soft edge, in the viewer only (the IFC's ground is one flat slab). The viewer draws
+   * a horizon field beyond the slab (see `groundHorizonGeometry`), so the ground is solid from the
+   * building to HORIZON_FADE_START of that field and fades to nothing at its rim, with no border at
+   * the slab's own edge. The extent is in scene metres: x is plan x, z is minus plan y. Until a model
+   * is set the box is huge, so nothing fades.
    */
-  const GROUND_FADE_START = 0.35; // the fraction of the margin that stays solid
+  const HORIZON_FADE_START = 0.8; // the fraction of the horizon reach that stays solid
+  /** The IFC terrain's own alpha, which the patch writes itself so Transparency fades it uniformly. */
+  const TERRAIN_ALPHA = 1 - STYLES.terrain.transparency;
+  const terrainAlpha = { value: TERRAIN_ALPHA };
   const groundBox = { value: new THREE.Vector4(-1e6, 1e6, -1e6, 1e6) }; // minX, maxX, minZ, maxZ
-  const groundFade = { value: new THREE.Vector2((GROUND_MARGIN * GROUND_FADE_START) / 1000, GROUND_MARGIN / 1000) };
+  const groundFade = {
+    value: new THREE.Vector2((HORIZON_REACH_MM / 1000) * HORIZON_FADE_START, HORIZON_REACH_MM / 1000),
+  };
   const terrainPatch: ShaderPatch = {
     key: "elmstead-terrain-steady-fade",
     // a fading material is drawn as transparent; it is the lowest thing, so nothing sorts behind it
@@ -208,6 +225,7 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
     compile: (shader) => {
       shader.uniforms.uGroundBox = groundBox;
       shader.uniforms.uGroundFade = groundFade;
+      shader.uniforms.uTerrainAlpha = terrainAlpha;
       shader.vertexShader = shader.vertexShader
         .replace("void main() {", "varying vec3 vGroundPos;\nvoid main() {")
         .replace(
@@ -217,7 +235,7 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
       shader.fragmentShader = shader.fragmentShader
         .replace(
           "void main() {",
-          "uniform vec4 uGroundBox;\nuniform vec2 uGroundFade;\nvarying vec3 vGroundPos;\nvoid main() {",
+          "uniform vec4 uGroundBox;\nuniform vec2 uGroundFade;\nuniform float uTerrainAlpha;\nvarying vec3 vGroundPos;\nvoid main() {",
         )
         .replace(
           "#include <color_fragment>",
@@ -225,7 +243,9 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
         // How far outside the building's extent this point is, straight-line, so the corners round off.
         float groundOutX = max(max(uGroundBox.x - vGroundPos.x, vGroundPos.x - uGroundBox.y), 0.0);
         float groundOutZ = max(max(uGroundBox.z - vGroundPos.z, vGroundPos.z - uGroundBox.w), 0.0);
-        diffuseColor.a *= 1.0 - smoothstep(uGroundFade.x, uGroundFade.y, length(vec2(groundOutX, groundOutZ)));
+        // The viewer writes the terrain's alpha itself: Fragments fades the slab under Transparency
+        // by swapping in a copied material, which the horizon field does not share.
+        diffuseColor.a = uTerrainAlpha * (1.0 - smoothstep(uGroundFade.x, uGroundFade.y, length(vec2(groundOutX, groundOutZ))));
         if (diffuseColor.a < 0.004) discard;`,
         )
         .replace(
@@ -255,6 +275,49 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
       setDepthBias(m, TERRAIN_BIAS);
     },
   };
+
+  /**
+   * The viewer-only ground beyond the IFC's slab, so the ground runs to the horizon instead of ending
+   * at the slab. It shares the model's terrain material, so its colour, its style patch and
+   * Transparency's fade are the slab's; a model with no terrain material (an IFC with no ground) hides
+   * it. See `groundHorizonGeometry` in lib/ground-shape.ts.
+   */
+  const horizon = new THREE.Mesh(new THREE.BufferGeometry());
+  horizon.visible = false;
+  horizon.castShadow = false;
+  horizon.receiveShadow = false;
+  horizon.frustumCulled = false; // its bounds span the site; when the ground is in view, it is
+  ctx.scene.add(horizon);
+  let horizonHasGeometry = false;
+  /** The horizon field's inner plan bounds (the slab's outer edge), for the test hook. */
+  let horizonBounds: { minX: number; maxX: number; minY: number; maxY: number } | null = null;
+  /** The current model's own terrain material, found once per model, before Transparency copies it. */
+  let terrainMaterial: THREE.MeshLambertMaterial | null = null;
+
+  /** The first terrain-coloured material on the current model's own meshes, if it has one. */
+  function findTerrainMaterial(): THREE.MeshLambertMaterial | null {
+    const model = ctx.currentModel();
+    if (!model) return null;
+    let found: THREE.MeshLambertMaterial | null = null;
+    model.object.traverse((object) => {
+      if (found || !(object instanceof THREE.Mesh)) return;
+      const materials = Array.isArray(object.material) ? object.material : [object.material];
+      for (const material of materials) {
+        if (material instanceof THREE.MeshLambertMaterial && styleOf(material) === "terrain") {
+          found = material;
+          return;
+        }
+      }
+    });
+    return found;
+  }
+
+  /** Show the horizon field only when there is ground, the style draws it and it has a material. */
+  function updateHorizon() {
+    if (!terrainMaterial) terrainMaterial = findTerrainMaterial();
+    if (terrainMaterial) horizon.material = terrainMaterial;
+    horizon.visible = horizonHasGeometry && terrainMaterial !== null && drawsGround(current) && ctx.viewState().ground;
+  }
 
   /**
    * Whether the current style shows the viewer's own grid mesh: `ifc` and `plan` do, and an effect that
@@ -320,12 +383,14 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
   }
 
   function apply() {
+    terrainAlpha.value = TERRAIN_ALPHA * (ctx.viewState().xray ? FADE : 1);
     for (const m of lambertMaterials()) patchMaterial(m);
     ctx.scene.background = new THREE.Color(
       current === "plan" ? C.paper : effect?.background !== undefined ? effect.background : 0xf4f4f2,
     );
     grid.visible = sceneGrid();
     ctx.setPlanVisible(current === "plan");
+    updateHorizon();
   }
 
   /** Make the effect of a style, or none, and hand it to the renderer, which disposes the previous one. */
@@ -363,16 +428,22 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
     stairRiser = stairBandRiser(model);
     groundY = groundPlaneY(model);
     grid.position.y = groundY;
+    horizon.position.y = groundY;
+    const surface = model ? groundSurface(model) : null;
+    const previous = horizon.geometry;
+    horizon.geometry = surface ? groundHorizonGeometry(surface) : new THREE.BufferGeometry();
+    previous.dispose();
+    horizonHasGeometry = surface !== null;
+    horizonBounds = surface ? { minX: surface.minX, maxX: surface.maxX, minY: surface.minY, maxY: surface.maxY } : null;
+    horizon.visible = false; // apply() shows it once the model's terrain material is found
+    terrainMaterial = null;
     const e = model ? buildingPlanExtent(model) : null;
     if (e) groundBox.value.set(e.minX / 1000, e.maxX / 1000, -e.maxY / 1000, -e.minY / 1000);
     else groundBox.value.set(-1e6, 1e6, -1e6, 1e6);
-    const margin = (model ? groundMargin(model) : GROUND_MARGIN) / 1000;
-    // Solid under the whole shadow, then fading to nothing at the ground's edge: a fade that began
-    // at a fraction of the margin would leave a low sun's long shadow on nearly clear ground.
-    const solid = model
-      ? Math.max(margin * GROUND_FADE_START, groundShadowReachMm(model) / 1000)
-      : margin * GROUND_FADE_START;
-    groundFade.value.set(Math.min(solid, margin), margin);
+    const margin = ((model ? groundMargin(model) : GROUND_MARGIN) + HORIZON_REACH_MM) / 1000;
+    // Solid through the whole IFC slab and most of the horizon field, fading at its rim: the slab's
+    // edge is deep inside the solid region, so the join does not show.
+    groundFade.value.set(margin * HORIZON_FADE_START, margin);
   }
 
   const gridY = () => (grid.visible ? grid.position.y : (effect?.gridY?.() ?? null));
@@ -387,6 +458,7 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
     gridY,
     apply,
     patchMaterial,
+    horizon: () => (horizonBounds ? { ...horizonBounds, visible: horizon.visible } : null),
     addStairEdges,
     applyStairPresentation,
   };

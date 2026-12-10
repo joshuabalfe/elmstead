@@ -4,7 +4,12 @@
  */
 import { describe, expect, it } from "vitest";
 import type { GroundSurface } from "../src/shared/geometry/ground.js";
-import { groundCoverageMask, groundDecalGeometry, groundMaskSize } from "../src/frontend/lib/ground-shape.js";
+import {
+  groundCoverageMask,
+  groundDecalGeometry,
+  groundHorizonGeometry,
+  groundMaskSize,
+} from "../src/frontend/lib/ground-shape.js";
 
 /** A 4 m × 4 m site with a 1 m × 1 m hole from (1 m, 1 m) to (2 m, 2 m). */
 const surface: GroundSurface = {
@@ -72,6 +77,54 @@ describe("the ground decal geometry", () => {
       const insideHole = cx > 1 && cx < 2 && cz > -2 && cz < -1;
       expect(insideHole).toBe(false);
     }
+  });
+});
+
+describe("the horizon ground geometry", () => {
+  const reach = 500; // mm, so the numbers stay readable
+  const geometry = groundHorizonGeometry(surface, reach);
+  const position = geometry.getAttribute("position");
+  const normal = geometry.getAttribute("normal");
+  const vertices: [number, number, number][] = [];
+  for (let i = 0; i < position.count; i++) vertices.push([position.getX(i), position.getY(i), position.getZ(i)]);
+
+  it("joins the surface's outer rectangle and reaches past it", () => {
+    // Inner corners, exactly where the IFC slab's outer edge is (plan mm / 1000, z = −y).
+    expect(vertices).toContainEqual([0, 0, 0]);
+    expect(vertices).toContainEqual([4, 0, 0]);
+    expect(vertices).toContainEqual([4, 0, -4]);
+    expect(vertices).toContainEqual([0, 0, -4]);
+    // Outer corners, the surface's bounds plus the reach.
+    expect(vertices).toContainEqual([-0.5, 0, 0.5]);
+    expect(vertices).toContainEqual([4.5, 0, 0.5]);
+    expect(vertices).toContainEqual([4.5, 0, -4.5]);
+    expect(vertices).toContainEqual([-0.5, 0, -4.5]);
+  });
+
+  it("faces every vertex up and winds its triangles up", () => {
+    expect(normal.count).toBe(position.count);
+    for (let i = 0; i < normal.count; i++) {
+      expect([normal.getX(i), normal.getY(i), normal.getZ(i)]).toEqual([0, 1, 0]);
+    }
+    for (let i = 0; i < position.count; i += 3) {
+      const [a, b, c] = vertices.slice(i, i + 3) as [number, number, number][];
+      const up = (b![2] - a![2]) * (c![0] - a![0]) - (b![0] - a![0]) * (c![2] - a![2]);
+      expect(up).toBeGreaterThan(0);
+    }
+  });
+
+  it("covers the ring and nothing inside the surface's rectangle", () => {
+    let area = 0;
+    for (let i = 0; i < position.count; i += 3) {
+      const [a, b, c] = vertices.slice(i, i + 3) as [number, number, number][];
+      area += ((b![2] - a![2]) * (c![0] - a![0]) - (b![0] - a![0]) * (c![2] - a![2])) / 2;
+      // No triangle's middle lies over the slab, whose holes are all inside it.
+      const [cx, cz] = [(a![0] + b![0] + c![0]) / 3, (a![2] + b![2] + c![2]) / 3];
+      const inside = cx > 0 && cx < 4 && cz > -4 && cz < 0;
+      expect(inside).toBe(false);
+    }
+    // The outer 5 m square less the 4 m surface square.
+    expect(area).toBeCloseTo(25 - 16, 9);
   });
 });
 

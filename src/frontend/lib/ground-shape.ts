@@ -57,6 +57,71 @@ export function groundDecalGeometry(surface: GroundSurface): THREE.BufferGeometr
 /** A covered byte. An `UnsignedByte` texture normalizes it back to 1.0 when sampled. */
 const COVERED = 255;
 
+/** How far the viewer's horizon field reaches past the ground surface, in plan millimetres. */
+export const HORIZON_REACH_MM = 5_000_000;
+
+/** The viewer's camera far plane, in scene metres: beyond the horizon field, so none of it is clipped. */
+export const HORIZON_FAR_M = 20_000;
+
+/**
+ * The viewer-only ground beyond the IFC's slab: a flat ring from the surface's outer rectangle out
+ * to `reach` past it, at the same level, so the ground runs to the horizon instead of ending at the
+ * slab. Plan millimetres become scene metres and plan +y becomes −z, as in `groundDecalGeometry`,
+ * and every vertex faces up. The inner edge is the slab's exact outer edge, so the two meet with no
+ * gap and no overlap; the surface's holes are all inside that rectangle, so the ring has none.
+ */
+export function groundHorizonGeometry(surface: GroundSurface, reachMm = HORIZON_REACH_MM): THREE.BufferGeometry {
+  const { minX, minY, maxX, maxY } = surface;
+  const [outMinX, outMinY, outMaxX, outMaxY] = [minX - reachMm, minY - reachMm, maxX + reachMm, maxY + reachMm];
+  // Four rectangles tiling the ring: the north and south ones span the full outer width (their
+  // corners fill what the side strips would leave open), and the west and east ones the inner
+  // height. Each is in plan counter-clockwise order, which faces up once +y becomes −z.
+  const strips: [number, number][][] = [
+    [
+      [outMinX, maxY],
+      [outMaxX, maxY],
+      [outMaxX, outMaxY],
+      [outMinX, outMaxY],
+    ],
+    [
+      [outMinX, outMinY],
+      [outMaxX, outMinY],
+      [outMaxX, minY],
+      [outMinX, minY],
+    ],
+    [
+      [outMinX, minY],
+      [minX, minY],
+      [minX, maxY],
+      [outMinX, maxY],
+    ],
+    [
+      [maxX, minY],
+      [outMaxX, minY],
+      [outMaxX, maxY],
+      [maxX, maxY],
+    ],
+  ];
+  const positions: number[] = [];
+  const normals: number[] = [];
+  for (const [a, b, c, d] of strips) {
+    for (const [p, q, r] of [
+      [a!, b!, c!],
+      [a!, c!, d!],
+    ]) {
+      for (const [x, y] of [p!, q!, r!]) {
+        // `0 - y / 1000` rather than `-y / 1000`, so y = 0 gives +0, not −0.
+        positions.push(x / 1000, 0, 0 - y / 1000);
+        normals.push(0, 1, 0);
+      }
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3));
+  return geometry;
+}
+
 /**
  * Rasterize the ground's polygons into a square coverage grid over their plan bounds, using the
  * even-odd rule so holes stay empty. Row 0 is `minY`; a point outside the bounds is not covered by
