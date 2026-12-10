@@ -7,6 +7,7 @@
  * chosen, not measured.
  */
 import {
+  add,
   alongWall,
   centredOn,
   door,
@@ -18,8 +19,7 @@ import {
   type Opening,
 } from "../../../src/backend/model/index.js";
 import { internalDoor, standardWindow } from "../components/index.js";
-import { stairBottomX } from "../rear-hall/layout.js";
-import { central, rear, extRight, leftBedRear, showerLeft, front, stairwellSouth } from "./walls.js";
+import { central, rear, extRight, leftBedRear, showerLeft, front, rearIn, stairwellSouth } from "./walls.js";
 
 const doorH = m(2.1);
 const internal = { width: mm(768), height: doorH };
@@ -93,13 +93,14 @@ export const openings: Opening[] = [
     hingeAt: "east",
   }),
 
-  // The door from the stair's well into the garden room, opening into the room.
+  // The door between the stair's well and the garden room, set 200 mm west of the rear wall's inner
+  // face to leave a jamb. It opens into the garden room, folding back towards the wall.
   door(
     "door-stair-bottom-basement",
     stairwellSouth,
-    sub(alongWall(stairwellSouth, stairBottomX), internal.width),
+    add(alongWall(stairwellSouth, rearIn), mm(200)),
     internalDoor,
     internal,
-    { opensInto: "south", hingeAt: "west" },
+    { opensInto: "south", hingeAt: "east" },
   ),
 ];
