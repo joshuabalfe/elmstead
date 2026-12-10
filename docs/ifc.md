@@ -47,12 +47,16 @@ The rest of `Pset_BuildingStoreyCommon` is not written ([IFC coverage](ifc-cover
 
 The ground itself is written too: one `IfcGeographicElement` of type `TERRAIN`, named Ground and
 tagged `ground-level`, contained in the `IfcSite`. It is a 100 mm slab whose top is at the ground
-level, covering the building's plan extent plus 5 m on every side, in the `terrain` colour, **with
-holes where the building stands and over a sunken slab** (an `IfcArbitraryProfileDefWithVoids`), so
+level, covering the building's plan extent plus a margin on every side, in the `terrain` colour,
+**with holes where the building stands and over a sunken slab** (an `IfcArbitraryProfileDefWithVoids`), so
 that it does not run through a basement or cover a sunken area. The footprint is the union of every
 storey's walls, rooms and non-ground slabs, plus any slab whose top is below the ground level,
 whatever its material. A slab with `material: "ground"` at or above the ground level is ground, not
 building, and makes no hole; a courtyard open to the sky at the ground level is ground.
+The margin is derived from the building's height: at least 5 m, and otherwise the tallest point
+above the ground level (roof ridges included) divided by `tan 20°`, the lowest the viewer's sun
+sits, plus 2 m for the viewer's soft shadow edge — so a low sun's shadow lands on the ground rather
+than past it.
 It is derived by `groundSurface` in `src/shared/geometry/ground.ts`, never authored, and the viewer
 shows this element. A model with nothing to size it by (no walls, slabs, rooms, railings,
 furnishings or roofs) has none. It is flat, at one level: it says nothing about slope.
@@ -70,13 +74,13 @@ the ground level makes no hole.
 How other tools treat the ground, for judging what a file from here will look like elsewhere. This
 is general background, not a test of each product, so check a tool's behaviour before relying on it.
 
-| Tool                                                 | The ground                                                                                                                                                                                                                                                                   |
-| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| IFC itself                                           | A separate element: an `IfcGeographicElement` (`TERRAIN`) in IFC4, or geometry on the `IfcSite` in IFC2x3, usually a triangulated survey surface. `ElevationOfTerrain`, `RefElevation` and `AboveGround` are plain attributes, so many files have no ground geometry at all. |
-| Authoring tools (Revit, ArchiCAD)                    | A topographic surface or mesh with contours, slopes and subregions. A building pad or excavation cuts it where the building stands, with side faces. Exporting it to IFC is often an option that is off or partial.                                                          |
-| IFC viewers (Navisworks, Solibri, BIMvision and kin) | Terrain is one more opaque element. It can hide a basement from outside, so the usual fixes are to hide the site class or use a section box. There is generally no fade and no ground switch, only per-class visibility.                                                     |
-| GIS and city viewers (Cesium, ArcGIS)                | Terrain is the base layer and the building is placed on it with a map conversion. The ground can be made translucent or clipped around the building, which is the closest match to our hole.                                                                                 |
-| This repo                                            | A derived flat slab at `groundLevel` with holes over the building and any sunken slab, a light grey 10% transparent `terrain` colour, a 5 m margin, a viewer-only fade at its edge and a Ground switch (`?ground=0\|1`). See [Rendering](rendering.md#the-viewer).           |
+| Tool                                                 | The ground                                                                                                                                                                                                                                                                                                                                                     |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| IFC itself                                           | A separate element: an `IfcGeographicElement` (`TERRAIN`) in IFC4, or geometry on the `IfcSite` in IFC2x3, usually a triangulated survey surface. `ElevationOfTerrain`, `RefElevation` and `AboveGround` are plain attributes, so many files have no ground geometry at all.                                                                                   |
+| Authoring tools (Revit, ArchiCAD)                    | A topographic surface or mesh with contours, slopes and subregions. A building pad or excavation cuts it where the building stands, with side faces. Exporting it to IFC is often an option that is off or partial.                                                                                                                                            |
+| IFC viewers (Navisworks, Solibri, BIMvision and kin) | Terrain is one more opaque element. It can hide a basement from outside, so the usual fixes are to hide the site class or use a section box. There is generally no fade and no ground switch, only per-class visibility.                                                                                                                                       |
+| GIS and city viewers (Cesium, ArcGIS)                | Terrain is the base layer and the building is placed on it with a map conversion. The ground can be made translucent or clipped around the building, which is the closest match to our hole.                                                                                                                                                                   |
+| This repo                                            | A derived flat slab at `groundLevel` with holes over the building and any sunken slab, a light grey 10% transparent `terrain` colour, a margin of at least 5 m and enough to carry the building's longest shadow at the sun's lowest elevation, a viewer-only fade at its edge and a Ground switch (`?ground=0\|1`). See [Rendering](rendering.md#the-viewer). |
 
 What follows from the difference: ours is flat, so cutting the hole is just removing the footprint
 and there are no cut-side faces to build; and because it is derived, every model gets a ground

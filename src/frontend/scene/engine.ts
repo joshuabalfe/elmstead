@@ -32,7 +32,7 @@ import { LodMode, type FragmentsModel } from "@thatopen/fragments";
 import workerUrl from "@thatopen/fragments/worker?url";
 import CameraControls from "camera-controls";
 import * as THREE from "three";
-import { groundSurface } from "../../shared/geometry/ground.js";
+import { buildingPlanExtent, groundSurface } from "../../shared/geometry/ground.js";
 import type { CameraView } from "../../shared/render/views.js";
 import { idNodes } from "../../shared/schema/ids.js";
 import type { BuildingModel } from "../../shared/schema/schema.js";
@@ -773,10 +773,20 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     if (fresh) style.addStairEdges(model, stairMeshes);
     style.applyStairPresentation(stairMeshes);
     box = model.box.clone();
-    // The sun's shadow camera covers this model and its ground: refit it, hook its tiles, and light it
-    // if the setting and style ask for that. The ground surface shapes the shadow the ground draws.
+    // The sun shadows the building, not the ground it stands on: the ground slab grows with the
+    // building's height, and fitting the shadow camera to it would spend the map on empty terrain.
+    const sunExtent = json ? buildingPlanExtent(json) : null;
+    const sunBox = sunExtent
+      ? new THREE.Box3(
+          new THREE.Vector3(sunExtent.minX / 1000, box.min.y, -sunExtent.maxY / 1000),
+          new THREE.Vector3(sunExtent.maxX / 1000, box.max.y, -sunExtent.minY / 1000),
+        )
+      : box;
+    // The sun's shadow camera covers this model's building and ground: refit it, hook its tiles, and
+    // light it if the setting and style ask for that. The ground surface shapes the shadow the
+    // ground draws.
     sunRig?.setGround(json ? groundSurface(json) : null);
-    sunRig?.fit(box);
+    sunRig?.fit(sunBox);
     sunRig?.attach(model);
     await sunRig?.apply();
     if (keepView) {
