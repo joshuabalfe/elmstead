@@ -68,8 +68,8 @@ optional texture. The effect patches each material to output its tint, unlit, th
 
 - Walls cream; slabs, ground, paving and grass in stone/sage tints; roofs umber with tile courses;
   wood doors a pale plan-style brown (their panels a shade deeper), PVC doors off-white (panels a
-  shade deeper); glazing pale blue-grey; frames and
-  sills near paper; stairs pale cream; railings
+  shade deeper); glazing pale blue-grey and still transparent, so the drawing looks through the
+  windows as the IFC does; frames and sills near paper; stairs pale cream; railings
   dark slate; furniture tan; sanitary pale blue; structure oak; drainage verdigris. Each tint stays
   clearly darker than the paper and clearly lighter than the ink, as blueprint's palette does.
 - Faces pointing up are lightened by a flat step; faces pointing down are darkened by one. The step

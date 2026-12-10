@@ -515,7 +515,9 @@ routes.
       fill darkened by `TEXTURE_DARKEN` (0.78) and fading once its spacing nears a pixel; walls carry no
       texture. Stairs alternate two tints by the tread bands the viewer's stair patch already sets;
       wood doors are a pale plan-style brown, PVC doors off-white, their panels a shade deeper.
-      Diff's green, yellow and red are told by hue, as in the blueprint, and become `DIFF`.
+      Glazing keeps the model's own transparency, so the drawing looks through the windows as the
+      `ifc` style does. Diff's green, yellow and red are told by hue, as in the blueprint, and
+      become `DIFF`.
     - Paper and line-work: `MeasuredPass` draws the scene a second time into a half-float G-buffer of
       face normal, view depth and element class, as the blueprint does, with the same two-texel budget
       and four sub-pixel line tests. Silhouettes are 2.2 CSS px in `LINE.silhouette` (0x2b2722); class

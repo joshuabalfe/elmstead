@@ -40,8 +40,6 @@ export interface Fill {
   shade?: number;
   /** Texture drawn in the fill, in world space, on near-horizontal faces. */
   hatch?: "roof" | "paving" | "bands";
-  /** Flat and nearly opaque, as a drawing's glazing is: the viewer's Transparency still fades the copies. */
-  glass?: boolean;
 }
 
 /**
@@ -62,7 +60,8 @@ export const FILLS: Record<MaterialKind | "other", Fill> = {
   // PVC doors are off-white in the model: near paper, with the panels a shade deeper.
   doorPvc: { colour: 0xeeeae0 },
   doorPvcPanel: { colour: 0xe4e0d4 },
-  glazing: { colour: 0xe0ebec, glass: true },
+  // Glazing keeps the model's own transparency, so the drawing looks through the windows as the IFC does.
+  glazing: { colour: 0xe0ebec },
   frame: { colour: 0xf7f3e7 },
   sill: { colour: 0xf6f1e4 },
   stair: { colour: 0xe7e4d0, hatch: "bands" },

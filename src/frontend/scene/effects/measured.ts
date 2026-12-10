@@ -55,10 +55,6 @@ function fillGlsl(fill: Fill | null): string {
   const lines: string[] = [`vec3 mN = normal * mat3(viewMatrix);`, `vec3 mFill = ${glslColour(fill.colour)};`];
   if (fill.top) lines.push(`mFill = mix(mFill, vec3(1.0), ${fill.top.toFixed(3)} * step(0.7, mN.y));`);
   if (fill.shade) lines.push(`mFill *= 1.0 - ${fill.shade.toFixed(3)} * step(mN.y, -0.7);`);
-  if (fill.glass)
-    // Nearly opaque, as the blueprint's glass is: the original glazing becomes flat, while a copy
-    // Transparency faded (alpha below 0.4) stays faded.
-    lines.push(`diffuseColor.a = diffuseColor.a > 0.4 ? 0.92 : diffuseColor.a * 1.3;`);
   switch (fill.hatch) {
     case "roof": // tile courses: lines of constant height, on the roof's upward faces at any pitch
       lines.push(
