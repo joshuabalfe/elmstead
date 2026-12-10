@@ -545,11 +545,14 @@ routes.
   the section plane cuts shadows as well as the picture; a hidden storey stays invisible but keeps
   casting its full silhouette, so a cutaway floor is shaded as if the floor above were there (its
   structural members are left out of the proxy: the fragments hand them back as a displaced copy,
-  and the roof and walls already carry the silhouette); the
-  Diff ghost, labels, constraints and measurements do not cast. `plan` and `ifc` lay the shadow on the ground with an
-  in-scene decal; `blueprint` and `sketch` draw it as a screen-space overlay after their effect, so
-  their colour washes are untouched. `plan` floors keep their flat no-sun fills and darken only
-  where the building shadows them; the terrain's fade keeps the colour it has without the sun; the
+  and the roof and walls already carry the silhouette); the Diff ghost, labels, constraints and
+  measurements do not cast. A shadowless bounce fill — a hemisphere light with a neutral sky and a
+  warm ground — lifts every lit surface a little, most visibly where the sun's shadow covers it, so
+  a shaded interior stays readable; it is on only while the sun is on. `plan` and `ifc` lay the
+  shadow on the ground with an in-scene decal; `blueprint` and `sketch` draw it as a screen-space
+  overlay after their effect, so their colour washes are untouched. `plan` floors keep their flat
+  no-sun fills and darken only where the building shadows them; the terrain's fade keeps the colour
+  it has without the sun; the
   sketch drops its old faked ground shade while the sun is on. `?sun=` does not change the style:
   a link that shows the sun carries whatever `?style=` it wants, and without one it opens in the
   normal default style with the sun on. `0` is east, not off; with no `?sun=` the light and picture

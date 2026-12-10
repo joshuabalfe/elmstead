@@ -40,6 +40,13 @@ export interface SunShadow {
 
 /** The ambient's intensity while the sun is on; OBC's own (1.5) is restored when it goes off. */
 const AMBIENT = 0.65;
+/**
+ * The shadowless bounce fill while the sun is on: a neutral sky above and a warm ground bounce
+ * below, so a surface in the sun's shade, such as an interior under a hidden floor, stays readable.
+ */
+const FILL_SKY = 0xd8e3f0;
+const FILL_GROUND = 0x9a8b75;
+const FILL = 1.2;
 /** The shadow map's edge, in texels; the device's own cap may lower it. */
 const SHADOW_MAP = 4096;
 /** Toward the normal, small enough to avoid peter-panning on coplanar joints. */
@@ -104,6 +111,8 @@ export interface SunInfo {
   hiddenStructure: number;
   /** Triangles left out of the proxies because they lie outside their item's own bounds. */
   hiddenOutside: number;
+  /** The bounce fill's intensity while the sun is on; 0 when it is off. */
+  bounce: number;
 }
 
 export interface SunRig {
@@ -146,6 +155,12 @@ export function createSunRig(host: SunHost): SunRig {
   light.visible = false;
   host.scene.add(light);
   host.scene.add(light.target);
+
+  // Soft light from the sky and the ground, so surfaces the sun's shadow covers are not left with
+  // the low ambient alone.
+  const fill = new THREE.HemisphereLight(FILL_SKY, FILL_GROUND, FILL);
+  fill.visible = false;
+  host.scene.add(fill);
 
   const base = findBaseLights(host.scene, light);
   let active = false;
@@ -490,6 +505,7 @@ export function createSunRig(host: SunHost): SunRig {
       }
       if (attached) for (const [, mesh] of attached.tiles) clip(mesh.material);
     }
+    fill.visible = true;
     configureShadows();
   }
 
@@ -512,6 +528,7 @@ export function createSunRig(host: SunHost): SunRig {
     active = false;
     proxyBuild++; // a build still in flight belongs to the sun that just went off
     disposeProxies();
+    fill.visible = false;
     light.visible = false;
     light.castShadow = false;
     decal.visible = false;
@@ -723,6 +740,7 @@ export function createSunRig(host: SunHost): SunRig {
       hiddenGlazing,
       hiddenStructure,
       hiddenOutside,
+      bounce: fill.visible ? fill.intensity : 0,
     };
   }
 
@@ -740,6 +758,8 @@ export function createSunRig(host: SunHost): SunRig {
     decal.geometry.dispose();
     decalMaterial.dispose();
     host.scene.remove(light.target);
+    host.scene.remove(fill);
+    fill.dispose();
     host.scene.remove(light);
     light.dispose();
   }

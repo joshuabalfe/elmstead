@@ -146,8 +146,10 @@ declare global {
       hiddenGlazing: number;
       /** Structural members in the hidden units, left out of the proxies to avoid displaced copies. */
       hiddenStructure: number;
-      /** Meshes in the hidden units left out of the proxies because they lie outside the model. */
+      /** Triangles left out of the proxies because they lie outside their item's own bounds. */
       hiddenOutside: number;
+      /** The bounce fill's intensity while the sun is on; 0 when it is off. */
+      bounce: number;
     };
   }
 }
