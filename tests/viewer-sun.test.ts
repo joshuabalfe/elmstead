@@ -17,6 +17,7 @@ import {
   useViewer,
   viewOf,
 } from "./support/viewer-page.js";
+import { publishedSunken } from "./support/sunken.js";
 
 useViewer();
 
@@ -488,6 +489,74 @@ describe("the sun is deterministic", () => {
       expect(samePixels(first, second)).toBe(true);
       const bar = await page.$eval("#bar", (el) => getComputedStyle(el).display);
       expect(bar).toBe("none");
+    },
+    TIMEOUT,
+  );
+});
+
+describe("the ground shadow over a sunken area", () => {
+  /** The middle patch of a picture, where the top-down camera looks. */
+  const middle = (r: { width: number; height: number; data: Uint8Array }) => {
+    const patch: number[] = [];
+    for (let y = r.height / 2 - 5; y <= r.height / 2 + 5; y++)
+      for (let x = r.width / 2 - 5; x <= r.width / 2 + 5; x++) {
+        const i = (y * r.width + x) * 4;
+        patch.push(r.data[i]!, r.data[i + 1]!, r.data[i + 2]!);
+      }
+    return patch;
+  };
+  /** A top-down picture of a plan point, with the sun on when `sun` is given. */
+  const shot = (at: [number, number], style: string, sun: string | null, extra = "") => {
+    const [x, y] = [at[0] / 1000, at[1] / 1000]; // metres; scene z is minus plan y
+    const q = `view=top&labels=0&style=${style}&camera=${x},15,${-y + 0.01},${x},0,${-y}${extra}`;
+    return viewOf("test-ground-sunken", sun === null ? q : `${q}&sun=${sun}`);
+  };
+
+  it(
+    "stops at the cut edge in every style",
+    async () => {
+      const { centre, storeys } = await publishedSunken();
+      const only = `&storeys=${storeys}`; // the cottage's own storeys: the sunken slab stays hidden
+      for (const look of ["ifc", "plan", "sketch", "blueprint"]) {
+        // Over the sunken slab the ground is cut away, so the sun changes no pixel there.
+        expect(middle(await shot(centre, look, "0.5", only)), look).toEqual(
+          middle(await shot(centre, look, null, only)),
+        );
+      }
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "still shades the ground where there is ground",
+    async () => {
+      const { storeys } = await publishedSunken();
+      const only = `&storeys=${storeys}`;
+      // The cottage's own midday shadow, read where the plain cottage test reads it.
+      const off = await viewOf("test-ground-sunken", `style=ifc&view=top&labels=0${only}`);
+      const on = await viewOf("test-ground-sunken", `style=ifc&view=top&labels=0&sun=0.5${only}`);
+      const grey = (r: typeof off, x: number, y: number) => {
+        const i = (y * r.width + x) * 4;
+        return (r.data[i]! + r.data[i + 1]! + r.data[i + 2]!) / 3;
+      };
+      expect(grey(on, 400, 100)).toBeLessThan(grey(off, 400, 100) * 0.8);
+      // Blueprint's fills are unlit, so a picture change there is the drawn ground shadow itself.
+      const bpOff = await viewOf("test-ground-sunken", `style=blueprint&view=top&labels=0${only}`);
+      const bpOn = await viewOf("test-ground-sunken", `style=blueprint&view=top&labels=0&sun=0.5${only}`);
+      expect(differingPixels(bpOff, bpOn)).toBeGreaterThan(0);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "shadows the sunken floor itself in ifc",
+    async () => {
+      const { centre } = await publishedSunken();
+      // The slab is east of the cottage; a low western sun puts the cottage's shadow over it.
+      const shadowed = middle(await shot(centre, "ifc", "1", "&storeys=storey-sunken"));
+      const lit = middle(await shot(centre, "ifc", "0.5", "&storeys=storey-sunken"));
+      const luma = (p: number[]) => p.reduce((sum, v) => sum + v, 0) / p.length;
+      expect(luma(shadowed)).toBeLessThan(luma(lit));
     },
     TIMEOUT,
   );

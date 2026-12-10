@@ -549,8 +549,12 @@ routes.
   measurements do not cast. A shadowless bounce fill — a hemisphere light with a neutral sky and a
   warm ground — lifts every lit surface a little, most visibly where the sun's shadow covers it, so
   a shaded interior stays readable; it is on only while the sun is on. `plan` and `ifc` lay the
-  shadow on the ground with an in-scene decal; `blueprint` and `sketch` draw it as a screen-space
-  overlay after their effect, so their colour washes are untouched. `plan` floors keep their flat
+  shadow on the ground with an in-scene decal shaped by the ground surface, holes included;
+  `blueprint` and `sketch` draw it as a screen-space overlay after their effect, sampling a
+  coverage mask of the same surface, so their colour washes are untouched. Either way the drawn
+  shadow stops at a cut over a sunken area and at the ground's outer edge, and the surfaces of the
+  excavation take the shadow map's shadow directly wherever the style lights them (`ifc`, `plan`,
+  `sketch`); `blueprint` stays flat and unlit. `plan` floors keep their flat
   no-sun fills and darken only where the building shadows them; the terrain's fade keeps the colour
   it has without the sun; the
   sketch drops its old faked ground shade while the sun is on. `?sun=` does not change the style:

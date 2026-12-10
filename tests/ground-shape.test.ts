@@ -1,0 +1,101 @@
+/**
+ * The ground's shape for the sun: the decal's triangles keep the sunken slab's hole, and the
+ * coverage mask the effect styles sample is hollow there and solid on ground.
+ */
+import { describe, expect, it } from "vitest";
+import type { GroundSurface } from "../src/shared/geometry/ground.js";
+import { groundCoverageMask, groundDecalGeometry } from "../src/frontend/lib/ground-shape.js";
+
+/** A 4 m × 4 m site with a 1 m × 1 m hole from (1 m, 1 m) to (2 m, 2 m). */
+const surface: GroundSurface = {
+  level: 0,
+  minX: 0,
+  minY: 0,
+  maxX: 4000,
+  maxY: 4000,
+  polygons: [
+    [
+      [
+        [0, 0],
+        [4000, 0],
+        [4000, 4000],
+        [0, 4000],
+        [0, 0],
+      ],
+      [
+        [1000, 1000],
+        [2000, 1000],
+        [2000, 2000],
+        [1000, 2000],
+        [1000, 1000],
+      ],
+    ],
+  ],
+};
+
+describe("the ground decal geometry", () => {
+  const geometry = groundDecalGeometry(surface);
+  const position = geometry.getAttribute("position");
+  const normal = geometry.getAttribute("normal");
+  const vertices: [number, number, number][] = [];
+  for (let i = 0; i < position.count; i++) vertices.push([position.getX(i), position.getY(i), position.getZ(i)]);
+
+  it("maps plan millimetres to scene metres with plan +y along −z", () => {
+    expect(vertices).toContainEqual([1, 0, -1]);
+    expect(vertices).toContainEqual([4, 0, -4]);
+  });
+
+  it("faces every vertex up, so the shadow map's normal bias applies", () => {
+    expect(normal.count).toBe(position.count);
+    for (let i = 0; i < normal.count; i++) {
+      expect([normal.getX(i), normal.getY(i), normal.getZ(i)]).toEqual([0, 1, 0]);
+    }
+  });
+
+  it("winds its triangles up, so the decal is not culled from above", () => {
+    for (let i = 0; i < position.count; i += 3) {
+      const [a, b, c] = vertices.slice(i, i + 3) as [number, number, number][];
+      const e1 = [b![0] - a![0], b![1] - a![1], b![2] - a![2]];
+      const e2 = [c![0] - a![0], c![1] - a![1], c![2] - a![2]];
+      const up = e1[2]! * e2[0]! - e1[0]! * e2[2]!;
+      expect(up).toBeGreaterThan(0);
+    }
+  });
+
+  it("triangulates the outline but leaves the hole empty", () => {
+    expect(position.count).toBeGreaterThan(0);
+    expect(position.count % 3).toBe(0);
+    for (let i = 0; i < position.count; i += 3) {
+      const [a, b, c] = vertices.slice(i, i + 3) as [number, number, number][];
+      const cx = (a![0] + b![0] + c![0]) / 3;
+      const cz = (a![2] + b![2] + c![2]) / 3;
+      const insideHole = cx > 1 && cx < 2 && cz > -2 && cz < -1;
+      expect(insideHole).toBe(false);
+    }
+  });
+});
+
+describe("the ground coverage mask", () => {
+  const mask = groundCoverageMask(surface, 16);
+  const dx = (surface.maxX - surface.minX) / mask.width;
+  const dy = (surface.maxY - surface.minY) / mask.height;
+  const at = (xMm: number, yMm: number) =>
+    mask.data[Math.floor((yMm - mask.minY) / dy) * mask.width + Math.floor((xMm - mask.minX) / dx)];
+
+  it("covers the ground and leaves the hole empty", () => {
+    expect(at(500, 500)).toBe(255);
+    expect(at(3000, 3000)).toBe(255);
+    expect(at(1500, 1500)).toBe(0);
+  });
+
+  it("keeps the plan bounds it covers", () => {
+    expect([mask.minX, mask.minY, mask.maxX, mask.maxY]).toEqual([0, 0, 4000, 4000]);
+    expect(mask.width).toBe(16);
+    expect(mask.height).toBe(16);
+    expect(mask.data).toHaveLength(256);
+  });
+
+  it("rasterizes the same polygons the same way every time", () => {
+    expect(groundCoverageMask(surface, 16).data).toEqual(mask.data);
+  });
+});
