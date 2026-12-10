@@ -127,7 +127,8 @@ describe("runtime style switching", () => {
     const stair = lambert("stair");
     const terrain = lambert("terrain");
     const door = lambert("door");
-    const all = { wall, slab, sill, stair, terrain, door };
+    const grass = lambert("grass");
+    const all = { wall, slab, sill, stair, terrain, door, grass };
     for (const [name, m] of Object.entries(all)) f.materials.set(name, m);
     style.apply();
     return { ...f, grid, style, ...all, all };
@@ -138,9 +139,10 @@ describe("runtime style switching", () => {
     expect(keyOf(plan.wall)).toBe("elmstead-plan-top-1");
     expect(keyOf(plan.sill)).toBe("elmstead-plan-top-3");
     expect(keyOf(plan.slab)).toBe("elmstead-plan-top-2");
+    expect(keyOf(plan.grass)).toBe("elmstead-plan-top-2");
     expect(patchedOwn(plan.door)).toBe(false);
     const ifc = setup("ifc");
-    for (const m of [ifc.wall, ifc.slab, ifc.sill, ifc.door]) expect(patchedOwn(m)).toBe(false);
+    for (const m of [ifc.wall, ifc.slab, ifc.sill, ifc.door, ifc.grass]) expect(patchedOwn(m)).toBe(false);
     // Stairs and the ground's fade belong to every style; the ifc and plan styles' ground also sits
     // behind their grid.
     expect(keyOf(ifc.stair)).toBe("elmstead-stair-bands");
@@ -160,7 +162,7 @@ describe("runtime style switching", () => {
     for (const m of [s.wall, s.slab, s.sill]) expect(patchedOwn(m)).toBe(false);
     // Only the materials whose patch changed are reset, so nothing else is recompiled.
     // (The ground does not: both styles keep it behind their grid. The stairs, doors and the rest do not.)
-    expect(new Set(s.removed)).toEqual(new Set([s.wall, s.slab, s.sill]));
+    expect(new Set(s.removed)).toEqual(new Set([s.wall, s.slab, s.sill, s.grass]));
     s.style.setStyle("plan");
     for (const [k, m] of Object.entries(s.all)) {
       expect(m.onBeforeCompile, k).toBe(before[k]![0]);

@@ -103,7 +103,7 @@ style, so they have three jobs, and a new one must be chosen for all three:
 
 - **The plan-versus-3D comparison.** `tests/support/plan-vs-3d.ts` classifies each pixel as wall,
   room or paper, within 5 per channel of `C.wall`, `C.room` or `C.paper`, and compares only those
-  pixels. A colour that matches none of the three is ignored, as stair, ground, railing and structural pixels
+  pixels. A colour that matches none of the three is ignored, as stair, ground, paving, grass, railing and structural pixels
   are, and furniture and sanitary fittings (`isIgnoredColour`). So a new element's plan colour is either one of those three, because it
   should be compared, or clear of all three. Never near one by accident: a pixel that is nearly
   wall colour is wrongly compared. Storeys with pitched walls, or walls under 2 m across, are
