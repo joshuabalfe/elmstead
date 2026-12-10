@@ -232,3 +232,10 @@ export const rearHallFloor = {
   elevation: streetFloor.elevation,
   ceilingHeight: sub(sub(mainHalfLanding.elevation, halfLandingSlabT), streetFloor.elevation),
 };
+
+/**
+ * The rear garden's surface: a flat plane 1 m below the ground floor and 400 mm below the
+ * provisional street, as the owner asked (see ../garden.ts). An absolute level, not derived from
+ * the street, which is provisional.
+ */
+export const gardenTop = mm(-1000);

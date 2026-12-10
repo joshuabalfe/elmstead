@@ -205,7 +205,9 @@ describe("the sun's shadow rules", () => {
         await loadViewer(strays, query.replace(/&storeys=.*/, ""));
         const full = await canvasPixels();
         let differing = 0;
-        for (let y = 700; y < 860; y++)
+        // Open ground below the garden on screen: the two selections draw the garden's surface
+        // differently, so the patch stays clear of it.
+        for (let y = 740; y < 880; y++)
           for (let x = 850; x < 1150; x++) {
             const i = (y * lower.width + x) * 4;
             if (

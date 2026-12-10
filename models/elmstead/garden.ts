@@ -1,5 +1,6 @@
 /**
- * Elmstead's rear garden: an outdoor level behind the patio, 14 m deep and the width of the house.
+ * Elmstead's rear garden: an outdoor level behind the patio, 14 m deep and the width of the house,
+ * with a wing at its extension corner that reaches back to the extension's rear wall (a slight L).
  *
  * Provisional. The owner's garden is about 600 mm below street level at the house end and climbs
  * gradually to street level at the far end, roughly 14 m away, and steps will rise from the patio
@@ -7,6 +8,12 @@
  * garden is a flat plane at −1000 mm, 1 m below the ground floor and 400 mm below the provisional
  * street. Neither the incline nor the steps are modelled yet; replace the plane when the garden is
  * surveyed.
+ *
+ * The garden's near edge runs along the patio's far edge, except at the extension corner, where
+ * the wing reaches the extension's rear wall, set back 300 mm from the extension's right wall so
+ * the paving turns the corner behind it (owner, 10 December 2026). The basement's reduced-height
+ * back door opens in the rear wall the wing meets; it moves in a separate change, so for now it
+ * opens beneath this level.
  *
  * The garden is a storey of its own, ordered between the basement and the rear hall, so its level
  * is real everywhere: plan style draws each storey's floor at that storey's elevation, the IFC
@@ -19,22 +26,27 @@
  * plan draws its own sheet at the storey's elevation.
  */
 import { add, m, mm, pt, slab, type Slab, type Storey } from "../../src/backend/model/index.js";
-import { patioOuterX } from "./basement/patio.js";
-import { coreD } from "./shared.js";
+import { gardenWingEdgeY, patioOuterX } from "./basement/patio.js";
+import { coreD, extRearX, gardenTop } from "./shared.js";
 
 /** How far the garden runs out from the patio's far edge (owner: roughly 14 m, not measured). */
 export const gardenDepth = m(14);
-/** The garden's surface level: a flat plane 1 m below the ground floor; provisional. */
-export const gardenTop = mm(-1000);
 /** The garden's far edge, parallel to the patio's. */
 export const gardenOuterX = add(patioOuterX, gardenDepth);
 
-/** The garden's plan outline: the patio's width, from the patio's far edge out 14 m. */
+/**
+ * The garden's plan outline: from the patio's far edge out 14 m, and at the extension corner the
+ * wing reaches back to the extension's rear wall. The wing stops about 300 mm short of the
+ * extension's right wall, leaving the paving strip there (see ../basement/patio.ts), and its edges
+ * follow the extension's rear wall's outside face.
+ */
 export const gardenOutline = [
   pt(patioOuterX, mm(0)),
   pt(gardenOuterX, mm(0)),
   pt(gardenOuterX, coreD),
-  pt(patioOuterX, coreD),
+  pt(extRearX, coreD),
+  pt(extRearX, gardenWingEdgeY),
+  pt(patioOuterX, gardenWingEdgeY),
 ];
 
 export const gardenSlab: Slab = slab("slab-rear-garden", gardenOutline, {

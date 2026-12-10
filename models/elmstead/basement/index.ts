@@ -34,7 +34,7 @@ import {
 import { basementFloor, coreD, coreW, extRearX, extRightY, frontStepGoing } from "../shared.js";
 import { street } from "../street.js";
 import { openings } from "./openings.js";
-import { patio } from "./patio.js";
+import { patio, patioRetainingWalls } from "./patio.js";
 import { rooms } from "./rooms.js";
 import { internalStair } from "./stair.js";
 import { walls } from "./walls.js";
@@ -69,7 +69,7 @@ export const basement: Storey = {
   id: "storey-basement",
   name: "Basement",
   elevation: basementFloor.elevation,
-  walls,
+  walls: [...walls, ...patioRetainingWalls],
   openings,
   slabs: [
     slab(
