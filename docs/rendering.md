@@ -674,7 +674,9 @@ routes.
   elmstead's basement under its street, or a sunken area is not covered. It is a real element: hovering it names it "Ground" and measuring can snap to
   it. Beyond it the viewer draws a horizon field of its own, at the same level and in the same colour
   and transparency, out to 5 km past the building's plan extent, so the ground runs to the horizon
-  with no edge. The field is viewer-only: it is not in the IFC, another viewer does not draw it, and
+  with no edge. In the 3D views that is ground where the page or paper used to show: the plan
+  style's page and the sketch's paper below the horizon are ground. The field is viewer-only: it is
+  not in the IFC, another viewer does not draw it, and
   it is not a real element (hovering it names nothing). The ground and the field fade out together
   towards the field's rim (solid beside the building; the IFC keeps a hard edge). They belong to no
   storey, so a storey choice does not move or hide them, and they do not change the framing. The
