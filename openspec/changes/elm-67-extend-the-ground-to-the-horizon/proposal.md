@@ -12,7 +12,8 @@ viewer should show ground to the horizon, so the site never appears to float on 
 
 - The viewer draws a viewer-only horizon ground beyond the IFC's terrain slab: a flat ring at the
   same ground level, in the same colour and material, running from the slab's outer rectangle out
-  to a horizon 5 km past the building's plan extent. It is not model data and is never exported.
+  to the horizon and held around the camera as well, so however far the view travels or rises the
+  ground is still there in every direction. It is not model data and is never exported.
 - The terrain's soft edge moves outward: the ground stays solid from the building to most of the
   horizon field and fades into the backdrop at its rim, instead of fading at the IFC slab's edge.
   The IFC slab's own edge no longer fades, so no seam shows where the two meet.

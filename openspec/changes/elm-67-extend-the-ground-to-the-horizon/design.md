@@ -36,13 +36,24 @@ The perspective and orthographic cameras both start with a 1000 m far plane (OBC
 
 ## Decisions
 
-**1. The horizon is a viewer-only rectangular ring outside the derived surface.**
-The ring runs from `groundSurface`'s outer rectangle to that rectangle grown by
-`HORIZON_REACH_MM = 5_000_000` (5 km), at the ground level. The inner edge is the slab's exact
-outer edge, so the join has no gap and no overlap. The holes are all inside the surface rectangle
-(the plan extent bounds every storey's geometry), so the ring needs none. Geometry: four quads,
-eight `x/z` corners, normals up, built in `src/frontend/lib/ground-shape.ts` beside the decal and
-mask builders and unit-tested without a renderer.
+**1. The horizon is a viewer-only ring around the slab, held around the eye.**
+The ring runs from `groundSurface`'s outer rectangle to that rectangle grown by a reach, at the
+ground level. The inner edge is the slab's exact outer edge, so the join has no gap and no overlap.
+The holes are all inside the surface rectangle (the plan extent bounds every storey's geometry), so
+the ring needs none. Geometry: four quads, eight `x/z` corners, normals up, built in
+`src/frontend/lib/ground-shape.ts` beside the decal and mask builders and unit-tested without a
+renderer.
+
+The outer edge does not sit at a fixed distance from the building: it holds the camera too, and the
+reach is `max(5 km, camera height × 1,000)`. A plane's horizon is at infinity, so a finite edge is
+only invisible while its angle below the horizon is a fraction of a pixel; at a 1.7 m eye 5 km is
+already 0.02° below, but at a 3 km-high view 5 km is 30° — a disc in the middle of the page, which
+is what a zoomed-out or panned-away camera showed. Keying the reach to the height keeps the far
+edge under a hundredth of a degree below the horizon at every zoom, and expanding the rectangle to
+hold the eye keeps the camera inside the field wherever it goes. The ring is rebuilt when the eye
+has moved an eighth of the reach or the reach has changed by a tenth, so a moving camera does not
+rebuild it every frame; the fade's centre and the far plane follow every frame (see decisions 5 and
+6).
 
 Alternatives considered: growing `groundSurface` (see the proposal — a meaningless exported site,
 a collapsed coverage mask, a shadow frustum spread over kilometres); one huge plane with the
@@ -77,33 +88,54 @@ and `apply()` reads `viewState().xray` to set it.
 
 **4. The style owns the ring and its visibility.**
 `createStyle` adds the mesh to the scene once, rebuilds its geometry in `setModel`, and in `apply`
-sets `visible = drawsGround(current) && viewState().ground`. `StyleHost` gains a narrow
-`viewState(): { ground: boolean; xray: boolean }`; the scene context already provides it, so no
-engine wiring is needed. The Ground switch already runs `applyViewChange`, which calls
-`style.apply()`, so no new toggle wiring is needed, and `setStyle` re-applies too. A model change
-is the one transition nothing else covers: the engine calls `style.setModel(null)` when a load
-starts, so the old field is hidden with the model it belongs to, and `style.refreshHorizon()` once
-the new model's meshes are in the scene, so the new slab is drawn with its field rather than
-ending at its edge until the end of the load. The ring is at `groundY` like the grid; the section
-sweep needs no work because `renderer.clippingPlanes` clips every material globally.
+sets `visible = drawsGround(current) && viewState().ground` with a terrain material. `StyleHost`
+gains a narrow `viewState(): { ground: boolean; xray: boolean }`; the scene context already
+provides it, so no engine wiring is needed. The Ground switch already runs `applyViewChange`, which
+calls `style.apply()`, so no new toggle wiring is needed, and `setStyle` re-applies too. A model
+change is the one transition nothing else covers: the engine calls `style.setModel(null)` when a
+load starts, so the old field is hidden with the model it belongs to, and
+`style.refreshHorizon()` once the new model's meshes are in the scene, so the new slab is drawn
+with its field rather than ending at its edge until the end of the load. The ring is at `groundY`
+like the grid; the section sweep needs no work because `renderer.clippingPlanes` clips every
+material globally.
 
-**5. The fade moves to the horizon rim.**
+The field is a single plane, and the ground is meant to be there from every angle, so the ring is
+held twice — the same triangles, one copy wound and facing down. With the slab's front-side
+material exactly one copy is drawn from any side: from below the eye sees the field's underside, at
+the same level and with the same fade at the rim, rather than the surface vanishing or ending at
+the slab's edge. This costs nothing per frame and needs no camera tracking. Making the material
+`DoubleSide` instead would have made the IFC's solid slab two-sided too, and its two faces would
+blend twice under Transparency, darkening it; the extra mesh leaves the slab alone. The copy facing
+down carries downward normals, so its underside shades as the slab's own underside does and the
+join does not show from underneath either.
+
+**5. The fade moves to the far rim, which follows the eye.**
 The fade is still the terrain shader's `uGroundFade` in scene metres, measured as distance outside
-the building's plan extent (`uGroundBox`, unchanged). It becomes `(solid, margin)` with
-`margin = (groundMargin(model) + HORIZON_REACH_MM) / 1000` and `solid = margin · 0.8`: solid across
-the whole IFC slab and most of the ring, fading over the outermost kilometre. The slab's edge is
-deep inside the solid region, so the old fade at the slab's margin disappears and the join is
-invisible. The old `max(margin · 0.35, groundShadowReachMm)` solid start existed only to keep the
-long shadow off faded ground; the horizon's solid region covers the shadow many times over, so it
-goes.
+a plan box (`uGroundBox`). The box is now the ground that must stay solid: the building's plan
+extent together with the camera's plan position, so the ground is solid from the slab to the eye
+and around both however far the view travels. The fade is `(0.8 · reach, reach)` outside that box,
+with `reach` the ring's own reach: the rim lies at the far edge of the field, beyond the visible
+horizon at every zoom, and the visible ground never fades. The old
+`max(margin · 0.35, groundShadowReachMm)` solid start existed only to keep the long shadow off
+faded ground; the solid region covers the shadow many times over, so it goes. The box and the fade
+are uniform writes, so they follow a moving camera every frame.
 
-**6. The camera's far plane moves beyond the ring.**
-The engine sets both `world.camera.threePersp.far` and `threeOrtho.far` to 20 km (and updates their
-projections) once, where the cameras are made. The ring's far corner is at most about 5 km plus the
-ground margin from the building, comfortably inside it at the distances the views use; an extreme
-dolly-out can outrun it, but the building is sub-pixel there. Near stays 1 m, so perspective depth
-precision at the building (the smallest feature is a few millimetres) is unaffected: it depends on
-near, not far. The orthographic camera's linear precision at 20 km is about a millimetre.
+**6. The camera sees the whole field, and a low eye sees the ground.**
+The orthographic camera's far plane stays at 20 km: orthographic depth is linear, and a longer far
+plane would coarsen the plan view's depth ranking (about a millimetre at 20 km), while the top
+view never needs more. The perspective camera's far plane follows the field: the style returns it
+with the ring it built (`2 ×` the corner distance from the eye, floored at 20 km) and the engine
+applies it before drawing, so the far rim is never clipped no matter how high the view rises.
+Perspective depth precision is governed by the near plane, not the far one, so this leaves the
+building's millimetres untouched. The engine also lowers the perspective camera's near plane from
+OBC's 1 m to 0.1 m: at street level the eye can be a fraction of a metre above the ground, and with
+a 1 m near plane the foreground ground is closer than the plane and is clipped away, a band of
+backdrop across the foot of the picture — the field's edge again, just at the camera. First-person
+mode already lowers the near plane to 0.05 m for the same reason (scene/walk.ts), and the tests
+read millimetres at the building, where a 0.1 m near plane still resolves about a millimetre in a
+24-bit depth buffer.
+The polygon offsets that rank the coplanar grid, floors and ground are differences of depth-buffer
+units, so their order is unchanged.
 
 **7. Nothing else changes.**
 The ring is not in the decal geometry, the coverage mask or the shadow camera's field: the shadow's
@@ -123,9 +155,21 @@ be picked. It is not exported: another IFC viewer still sees the finite terrace.
   ragged edge the sketch draws around the old ground edge may read differently when it is at the
   horizon. Mitigation: check the sketch picture; if the rim reads badly, soften the sketch's fade
   band at the rim rather than special-casing the ring.
-- **Depth precision from the far plane.** Perspective precision depends on the near plane, so the
-  walls keep their millimetres; the orthographic camera's linear precision at 20 km is about a
-  millimetre, far coarser than the building needs. Mitigation: standard views and picture tests.
+- **Depth precision from the far plane and a lower near plane.** Perspective precision depends on
+  the near plane, so lowering it from 1 m to 0.1 m trades about ten times the depth resolution at
+  the building: still about a millimetre at the distances the views use, and first-person mode
+  already runs at 0.05 m. The grid, the floors and the ground keep their order because the polygon
+  offsets rank them in depth-buffer units, not world units. Mitigation: the standard views, the
+  picture-comparison tests and the plan-versus-3D comparison.
+- **The field rebuilds as the camera moves.** The ring's geometry holds the eye, so it is rebuilt as
+  the view travels or rises: about 24 vertices, and only once per eighth of the reach, so a moving
+  camera rebuilds it a handful of times a second at most. The fade's centre and the far plane are
+  per-frame uniform and camera writes. Mitigation: the browser tests drive the camera and check the
+  picture after it settles.
+- **Very large distances at high zooms.** Kilometres up, the reach and the far plane are thousands of
+  kilometres; the vertices stay a flat plane and perspective precision is governed by the near
+  plane, so nothing in view degrades. The plane's corners quantise in float32 at that size, but they
+  are outside the picture.
 - **The ground takes the backdrop's place.** An endless ground fills every view that sees the
   ground plane, so the plan style's white page and the sketch's paper below the horizon become
   ground. That is what "to the horizon" means, but it changes every ground picture, including the
@@ -135,5 +179,5 @@ be picked. It is not exported: another IFC viewer still sees the finite terrace.
   was; picture-comparison tests use `?ground=0`, which hides the ring with the ground, and the
   committed outputs are regenerated.
 - **A tall building's ground margin.** The ring starts where the slab ends, so a tall building's
-  larger slab leaves a slightly narrower ring; the horizon is still at least 5 km from the plan
-  extent, as the spec says.
+  larger slab leaves a slightly narrower ring; the field still reaches at least 5 km past the plan
+  extent and the eye, as the spec says.

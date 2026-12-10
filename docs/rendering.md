@@ -673,14 +673,19 @@ routes.
   non-ground slabs) and over any slab below the ground level, so a storey below the ground, such as
   elmstead's basement under its street, or a sunken area is not covered. It is a real element: hovering it names it "Ground" and measuring can snap to
   it. Beyond it the viewer draws a horizon field of its own, at the same level and in the same colour
-  and transparency, out to 5 km past the building's plan extent, so the ground runs to the horizon
-  with no edge. In the 3D views that is ground where the page or paper used to show: the plan
+  and transparency, held around the camera as well as the building: it reaches at least 5 km past
+  the building's plan extent and past the camera, and further as the camera rises, so the ground
+  runs to the horizon in every direction — towards and behind the eye too — with no edge in view at
+  any zoom. In the 3D views that is ground where the page or paper used to show: the plan
   style's page and the sketch's paper below the horizon are ground. The field is derived from the
   model JSON, like the ground's derived margin and the sun's decal; a viewer with no JSON beside the
-  IFC draws the IFC's slab alone, with a hard edge. The field is viewer-only: it is
+  IFC draws the IFC's slab alone, with a hard edge. The field is drawn from below as well, as its
+  underside, so the ground plane runs to the horizon from every angle. The field is
+  viewer-only: it is
   not in the IFC, another viewer does not draw it, and
-  it is not a real element (hovering it names nothing). The ground and the field fade out together
-  towards the field's rim (solid beside the building; the IFC keeps a hard edge). They belong to no
+  it is not a real element (hovering it names nothing). The ground is solid from the building to
+  the horizon; it fades out only at the field's far rim, which follows the eye and lies beyond the
+  visible horizon (the IFC keeps a hard edge). They belong to no
   storey, so a storey choice does not move or hide them, and they do not change the framing. The
   `ifc` and `blueprint` grids lie at the same level
   ([The grids](#the-viewer)), so the grid reads as lines on the ground. The viewer's picture-comparing tests (the plan-versus-3D comparison and the pixel counts on the 3D

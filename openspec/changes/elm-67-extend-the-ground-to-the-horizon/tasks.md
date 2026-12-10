@@ -47,10 +47,10 @@
 ## 4. Documentation
 
 - [x] 4.1 Update `docs/rendering.md` (the ground section describes the viewer-only horizon field:
-      same colour and transparency, 5 km, faded rim, not exported, hidden with the Ground switch
-      and `blueprint`; the Sun section no longer says the shadow stops at the ground's outer edge;
-      the plan page and sketch paper below the horizon become ground) and `docs/ifc.md`'s "This
-      repo" row (the fade is at the horizon rim, not the slab's edge, and the field is viewer-only).
+      same colour and transparency, held around the camera, a rim beyond view, not exported, hidden
+      with the Ground switch and `blueprint`; the Sun section no longer says the shadow stops at the
+      ground's outer edge; the plan page and sketch paper below the horizon become ground) and
+      `docs/ifc.md`'s "This repo" row (the field is viewer-only and reaches the horizon).
       Verify `npm run format:check` and `npx openspec validate --all` pass.
 
 ## 5. Integration
@@ -76,6 +76,35 @@
 - [x] 6.3 Say in the spec, the design and `docs/rendering.md` that the field is derived from the
       model JSON, like the derived margin and the sun's decal, so an IFC shown without its JSON
       draws the slab alone. Verify `npx openspec validate --all` and `npm run format:check` pass.
+
+## 7. Low and under-ground views
+
+- [x] 7.1 Lower the perspective camera's near plane from OBC's 1 m to 0.1 m where the far plane is
+      set, so an eye a fraction of a metre above the ground does not have the foreground ground
+      clipped away as a band of backdrop. Verify a street-level picture shows ground across its foot,
+      and that the depth-ranked grid, floors and ground still draw in order.
+- [x] 7.2 Draw the field from below as well, as its underside, so the ground plane is there from
+      every angle: the ring is held twice, the second copy wound and facing down, so the slab's
+      front-side material draws one of them from any side (`reversedWindings` in
+      `lib/ground-shape.ts`) and the IFC's solid slab is left single-sided, which keeps Transparency
+      from blending its faces twice. Verify a camera under the ground still reports the field drawn
+      and the picture shows ground above the horizon where the page showed with the ground off.
+- [x] 7.3 Say both in the spec delta (street-level eye; eye below the ground), the design and
+      `docs/rendering.md`.
+
+## 8. The field follows the eye
+
+- [x] 8.1 Hold the ring around the camera as well as the slab: the outer rectangle includes the
+      eye, and the reach is `max(5 km, camera height × 1,000)`, so the ground still meets the
+      horizon however far the view travels or rises. Rebuild the ring when the eye has moved an
+      eighth of its reach or the reach has changed by a tenth; follow the fade's centre (the slab
+      together with the eye) every frame; and return the far plane the field needs for the engine
+      to apply. Verify the reach and far plane grow with the camera's height.
+- [x] 8.2 Test a camera 8 km away and 3 km up: the ground fills the foot of the picture where the
+      page showed, and `__elmsteadHorizon` reports a reach beyond a thousand kilometres. Verify the
+      near and close views, the view from below and the top view are unchanged.
+- [x] 8.3 Say the camera-surrounding field in the spec delta (ground to the horizon in every
+      direction; a distant or high view), the design and `docs/rendering.md`.
 
 ## Workflow follow-up
 
