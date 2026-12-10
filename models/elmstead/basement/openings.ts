@@ -6,16 +6,27 @@
  * owner measured. The back door's "Reduced Height" is taken as 1.8 m. Positions are traced; widths
  * chosen, not measured.
  */
-import { alongWall, centredOn, door, m, mm, sub, window, type Opening } from "../../../src/backend/model/index.js";
+import {
+  alongWall,
+  centredOn,
+  door,
+  m,
+  mm,
+  sub,
+  wallLength,
+  window,
+  type Opening,
+} from "../../../src/backend/model/index.js";
 import { internalDoor, standardWindow } from "../components/index.js";
 import { stairBottomX } from "../rear-hall/layout.js";
-import { central, rear, extRear, leftBedRear, showerLeft, front, stairwellSouth } from "./walls.js";
+import { central, rear, extRight, leftBedRear, showerLeft, front, stairwellSouth } from "./walls.js";
 
 const doorH = m(2.1);
 const internal = { width: mm(768), height: doorH };
 const standard = { height: m(1.2), sillHeight: mm(900) };
 const windowW = mm(1200);
 const gardenDoor = { width: mm(750), height: doorH };
+const backDoor = { width: mm(800), height: mm(1800) };
 
 export const openings: Opening[] = [
   // Opens in, hinged at the party-wall end.
@@ -75,14 +86,12 @@ export const openings: Opening[] = [
     hingeAt: "north",
   }),
 
-  // The reduced-height back door, opening in.
-  door(
-    "door-back-basement",
-    extRear,
-    mm(300),
-    { width: mm(800), height: mm(1800) },
-    { opensInto: "west", hingeAt: "south" },
-  ),
+  // The reduced-height back door, in the extension's exposed side wall, 300 mm from the rear wall's
+  // inner face, opening in.
+  door("door-back-basement", extRight, sub(sub(wallLength(extRight), mm(300)), backDoor.width), backDoor, {
+    opensInto: "north",
+    hingeAt: "east",
+  }),
 
   // The door from the stair's well into the garden room, opening into the room.
   door(
