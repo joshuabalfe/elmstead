@@ -67,7 +67,8 @@ optional texture. The effect patches each material to output its tint, unlit, th
 `chainShaderPatch` with the key `measured-<kind>` (as blueprint does).
 
 - Walls cream; slabs, ground, paving and grass in stone/sage tints; roofs umber with tile courses;
-  doors buff and green; glazing pale blue-grey; frames and sills near paper; stairs sage; railings
+  doors a pale plan-style brown (their panels a shade deeper); glazing pale blue-grey; frames and
+  sills near paper; stairs sage; railings
   dark slate; furniture tan; sanitary pale blue; structure oak; drainage verdigris. Each tint stays
   clearly darker than the paper and clearly lighter than the ink, as blueprint's palette does.
 - Faces pointing up are lightened by a flat step; faces pointing down are darkened by one. The step
