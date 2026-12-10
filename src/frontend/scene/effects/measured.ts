@@ -10,6 +10,7 @@
  */
 import * as THREE from "three";
 import type { Pass } from "three/addons/postprocessing/Pass.js";
+import { BEHIND } from "./blueprint.js";
 import { chainShaderPatch } from "./patch.js";
 import { BACKGROUND, DIFF, FILLS, TEXTURE_DARKEN, type Fill } from "./measured-palette.js";
 import { MeasuredPass, type FrameState } from "./measured-pass.js";
@@ -19,9 +20,6 @@ import { STYLES } from "../../../shared/ifc/styles.js";
 /** Class numbers in the G-buffer: 0 for anything unrecognised, then one per presentation colour. */
 const KINDS = Object.keys(STYLES) as MaterialKind[];
 const classNumber = (kind: MaterialKind | undefined) => (kind ? KINDS.indexOf(kind) + 1 : 0);
-
-/** The classes that stand inside or behind a wall: under Transparency they are drawn as hidden lines. */
-const BEHIND: MaterialKind[] = ["door", "doorPanel", "glazing", "frame", "stair", "furniture", "sanitary", "structure"];
 
 const glslColour = (hex: number) => {
   const c = new THREE.Color(hex);

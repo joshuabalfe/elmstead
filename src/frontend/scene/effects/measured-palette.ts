@@ -53,6 +53,9 @@ export const FILLS: Record<MaterialKind | "other", Fill> = {
   grass: { colour: 0xd6dfb0 },
   door: { colour: 0xd8b98e },
   doorPanel: { colour: 0xc9a878 },
+  // PVC doors are off-white in the model: near paper, with the panels a shade deeper.
+  doorPvc: { colour: 0xeeeae0 },
+  doorPvcPanel: { colour: 0xe4e0d4 },
   glazing: { colour: 0xe0ebec, glass: true },
   frame: { colour: 0xf7f3e7 },
   sill: { colour: 0xf6f1e4 },
