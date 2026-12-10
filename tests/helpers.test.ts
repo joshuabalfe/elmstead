@@ -274,6 +274,10 @@ describe("model helpers", () => {
       endBase: 600,
     });
     expect(railing("railing-partial", a, b, { height: mm(900), endBase: mm(600) })).not.toHaveProperty("startBase");
+    expect(railing("railing-wall", a, b, { height: mm(900), mounting: "wall" })).toMatchObject({
+      mounting: "wall",
+    });
+    expect(railing("railing-freestanding", a, b, { height: mm(900) })).not.toHaveProperty("mounting");
   });
 
   it("furnishing() records the options it is given and omits the rest", () => {

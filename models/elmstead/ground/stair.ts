@@ -10,17 +10,23 @@
  * The half landing is a storey of its own (../shared.ts), so the stair is two: the lower flight
  * climbs from the ground floor to the half landing, and the upper flight from the half landing to
  * the first floor. No elevations are stored here: measuring the levels later re-derives the riser.
+ * The handrail is wall-mounted on the spine and wraps its rear end across the landing, split
+ * between the two storeys where the stair is.
  */
 import {
+  add,
   centredOn,
+  divRound,
   face,
   m,
   mid,
   mm,
   pt,
+  railing,
   slab,
   stair,
   stairFlight,
+  sub,
   window,
   type Stair,
   type Storey,
@@ -29,7 +35,7 @@ import { crossBarWindow } from "../components/index.js";
 import { stairwellOutline } from "../first/index.js";
 import { stairArrivalX } from "../first/walls.js";
 import { mainHalfLandingRear, mainHalfLandingWalls } from "../extension.js";
-import { mainHalfLanding, mainStairRisers, halfLandingSlabT } from "../shared.js";
+import { firstFloor, mainHalfLanding, mainStairRisers, halfLandingSlabT } from "../shared.js";
 import { bathLeft, partyIn, spine, spineRearX, spineEndX, spineY } from "./walls.js";
 
 // The traced first-floor well bounds the flights and landing; the half landing fills its rear end
@@ -58,6 +64,61 @@ const upper = stairFlight("stair-flight-upper", pt(landingFront, rightY), pt(sta
   width,
   risers: mainStairRisers.upper,
 });
+
+/**
+ * Main-stair handrail. Both flights run wall-to-wall, so the rail is fixed to the spine wall, 100 mm
+ * from its face: enough for the 50 mm rail's near face to stand 75 mm off the wall. The 900 mm
+ * height and the 100 mm offset are provisional; update them when the owner measures them.
+ *
+ * The rail follows each flight's nosing line and wraps the spine's rear end across the half
+ * landing: the lower flight, three level runs round the landing, a short transition and the upper
+ * flight. The transition is the straight approximation of the bend at the foot of the upper flight,
+ * where the level landing rail meets a flight whose first nosing is one riser higher.
+ */
+const handrailHeight = mm(900);
+const handrailInset = mm(100);
+const lowerRailY = add(spineLeft, handrailInset);
+const upperRailY = sub(spineY, handrailInset);
+const landingEndX = add(spineRearX, handrailInset);
+const transitionStartX = add(landingFront, handrailInset);
+const lowerRiser = divRound(mainHalfLanding.elevation, mainStairRisers.lower);
+const upperRise = sub(firstFloor.elevation, mainHalfLanding.elevation);
+const upperRiser = divRound(upperRise, mainStairRisers.upper);
+
+export const groundStairRailings = [
+  railing("railing-main-stair-lower", pt(front, lowerRailY), pt(landingFront, lowerRailY), {
+    height: handrailHeight,
+    startBase: lowerRiser,
+    endBase: mainHalfLanding.elevation,
+    mounting: "wall",
+  }),
+];
+
+const landingRailings = [
+  railing("railing-main-stair-landing-left", pt(landingFront, lowerRailY), pt(landingEndX, lowerRailY), {
+    height: handrailHeight,
+    mounting: "wall",
+  }),
+  railing("railing-main-stair-landing-end", pt(landingEndX, lowerRailY), pt(landingEndX, upperRailY), {
+    height: handrailHeight,
+    mounting: "wall",
+  }),
+  railing("railing-main-stair-landing-right", pt(landingEndX, upperRailY), pt(transitionStartX, upperRailY), {
+    height: handrailHeight,
+    mounting: "wall",
+  }),
+  railing("railing-main-stair-transition", pt(transitionStartX, upperRailY), pt(landingFront, upperRailY), {
+    height: handrailHeight,
+    endBase: upperRiser,
+    mounting: "wall",
+  }),
+  railing("railing-main-stair-upper", pt(landingFront, upperRailY), pt(stairArrivalX, upperRailY), {
+    height: handrailHeight,
+    startBase: upperRiser,
+    endBase: upperRise,
+    mounting: "wall",
+  }),
+];
 
 export const stairs: Stair[] = [
   stair("stair-main-lower", "storey-main-half-landing", [lower], { name: "Main stair, lower flight" }),
@@ -101,4 +162,5 @@ export const mainHalfLandingStorey: Storey = {
   ],
   rooms: [],
   stairs: [stair("stair-main-upper", "storey-first-floor", [upper], { name: "Main stair, upper flight" })],
+  railings: landingRailings,
 };

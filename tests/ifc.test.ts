@@ -698,6 +698,10 @@ describe("a railing in IFC", () => {
         startBase: mm(150),
         endBase: mm(600),
       }),
+      railing("railing-wall", pt(mm(0), mm(2000)), pt(mm(880), mm(2000)), {
+        height: mm(900),
+        mounting: "wall",
+      }),
     ];
     return base;
   })();
@@ -720,14 +724,35 @@ describe("a railing in IFC", () => {
     const byTag = new Map(railings.map((r) => [r.Tag.value as string, r]));
     expect(enumValue(byTag.get("railing-level")!.PredefinedType)).toBe("GUARDRAIL");
     expect(enumValue(byTag.get("railing-sloped")!.PredefinedType)).toBe("HANDRAIL");
+    expect(enumValue(byTag.get("railing-wall")!.PredefinedType)).toBe("HANDRAIL"); // a level landing run is still a handrail
     expect(byTag.get("railing-level")!.Name.value).toBe("railing-level");
+  });
+
+  it("writes a wall-mounted railing as a rail-only body", async () => {
+    const ifc = await write(railingModel);
+    const api = new WebIFC.IfcAPI();
+    await api.Init();
+    const id = api.OpenModel(ifc);
+    try {
+      const wallLine = ids(api, id, WebIFC.IFCRAILING)
+        .map((e) => api.GetLine(id, e))
+        .find((r) => r.Tag.value === "railing-wall")!;
+      const shape = api.GetLine(id, wallLine.Representation.value);
+      const body = api.GetLine(id, shape.Representations[0].value);
+      expect(body.Items).toHaveLength(1);
+      const railSolid = api.GetLine(id, body.Items[0].value);
+      const depth = railSolid.Depth.value ?? railSolid.Depth;
+      expect(depth).toBeCloseTo(880, 6); // the rail along the run, not a 900 mm post
+    } finally {
+      api.CloseModel(id);
+    }
   });
 
   it("styles every rail and post with the railing colour", async () => {
     const text = new TextDecoder().decode(await write(railingModel));
     const style = /#(\d+)=IFCSURFACESTYLE\('railing'/.exec(text)![1];
     const styled = text.match(new RegExp(`IFCSTYLEDITEM\\(#\\d+,\\(#${style}\\)`, "g")) ?? [];
-    expect(styled).toHaveLength(29); // 21 for the 3 m level run (rail + 20 posts), 8 for the sloped run (rail + 7 posts)
+    expect(styled).toHaveLength(30); // 21 for the 3 m level run, 8 for the sloped run, 1 for the wall rail
   });
 
   it("orients the rail along the 3D run, not straight up", async () => {
@@ -1270,12 +1295,15 @@ describe("elmstead external storey", () => {
     expect(text.match(/IFCSURFACESTYLE\('grass'/g) ?? []).toHaveLength(1);
     expect(text).toMatch(/'Rear garden'[^\n]*'slab-rear-garden'/);
     expect(text).toMatch(/'Rear patio'[^\n]*'slab-basement-patio'/);
-    expect(text.match(/IFCRAILING\(/g) ?? []).toHaveLength(4);
+    expect(text.match(/IFCRAILING\(/g) ?? []).toHaveLength(10);
     expect(text).toMatch(/railing-front-left/);
     expect(text).toMatch(/railing-front-right/);
     expect(text).toMatch(/railing-front-facade-right/);
     expect(text).toMatch(/railing-front-corner/);
-    expect(text.match(/\.HANDRAIL\./g) ?? []).toHaveLength(2);
+    expect(text).toMatch(/railing-main-stair-lower/);
+    expect(text).toMatch(/railing-main-stair-upper/);
+    // The six main-stair runs are wall-mounted handrails, including the level landing runs.
+    expect(text.match(/\.HANDRAIL\./g) ?? []).toHaveLength(8);
     expect(text.match(/\.GUARDRAIL\./g) ?? []).toHaveLength(2);
     expect(text).toMatch(/stair-basement-external/);
     expect(text).toMatch(/stair-flight-basement-external/);

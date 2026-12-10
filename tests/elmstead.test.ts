@@ -642,6 +642,48 @@ describe("Elmstead's stair", () => {
   });
 });
 
+describe("Elmstead's main-stair handrail", () => {
+  const storey = (id: string) => elmstead.storeys.find((s) => s.id === id)!;
+  const ground = storey("storey-ground");
+  const half = storey("storey-main-half-landing");
+  const first = storey("storey-first-floor");
+  const groundRailings = ground.railings ?? [];
+  const landingRailings = half.railings ?? [];
+  const all = [...groundRailings, ...landingRailings];
+
+  it("is wall-mounted on the spine, with the lower flight on the ground storey and the rest on the landing storey", () => {
+    expect(groundRailings.map((r) => r.id)).toEqual(["railing-main-stair-lower"]);
+    expect(landingRailings.map((r) => r.id)).toEqual([
+      "railing-main-stair-landing-left",
+      "railing-main-stair-landing-end",
+      "railing-main-stair-landing-right",
+      "railing-main-stair-transition",
+      "railing-main-stair-upper",
+    ]);
+    for (const r of all) {
+      expect(r.mounting).toBe("wall");
+      expect(railingGeometry(r).posts).toEqual([]);
+    }
+  });
+
+  it("follows the nosing line, wraps the spine's rear end and joins each run to the next", () => {
+    const [lower] = groundRailings;
+    expect(lower!.start).toEqual({ x: 5450, y: 7265 }); // 100 mm off the spine's north face
+    expect(lower!.end).toEqual({ x: 8010, y: 7265 });
+    expect([lower!.startBase, lower!.endBase]).toEqual([182, half.elevation - ground.elevation]); // one riser, then the landing
+    for (const r of all) expect(r.height).toBe(900); // provisional
+    const [left, end, right, transition, upper] = landingRailings;
+    expect([left!.start, left!.end]).toEqual([lower!.end, { x: 9045, y: 7265 }]);
+    expect([end!.start, end!.end]).toEqual([left!.end, { x: 9045, y: 6890 }]);
+    expect([right!.start, right!.end]).toEqual([end!.end, { x: 8110, y: 6890 }]);
+    expect([transition!.start, transition!.end]).toEqual([right!.end, { x: 8010, y: 6890 }]);
+    expect([upper!.start, upper!.end]).toEqual([transition!.end, { x: 6050, y: 6890 }]);
+    expect([upper!.startBase, upper!.endBase]).toEqual([182, first.elevation - half.elevation]);
+    expect(transition!.endBase).toBe(182);
+    for (const r of [left!, end!, right!]) expect([r.startBase, r.endBase]).toEqual([undefined, undefined]);
+  });
+});
+
 describe("Elmstead's main half landing window", () => {
   it("has the owner's 1.2 × 2.1 m window, 450 mm off the landing, in the extension's rear wall, framed like the bedroom window", () => {
     const half = elmstead.storeys.find((s) => s.id === "storey-main-half-landing")!;
