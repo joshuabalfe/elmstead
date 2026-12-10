@@ -52,5 +52,11 @@ export const STYLES = {
   // RGB) so styleOf recognises grass as itself and never as a wall, a stair or a slab. Appended
   // last because the blueprint style numbers material classes by index.
   grass: { rgb: [0.51, 0.65, 0.35], transparency: 0 },
+  // PVC door leaves. A neutral off-white, clear of every other entry (the nearest, `sill`, is about
+  // 0.11 in linear RGB) so styleOf recognises a PVC door as itself and never as a frame or a sill.
+  doorPvc: { rgb: [0.93, 0.93, 0.92], transparency: 0 },
+  // The recessed panels of a PVC door: a shade darker, so they read as set back, and clear of every
+  // other entry (the nearest, `terrain`, is about 0.08 in linear RGB; `doorPvc` is about 0.24 away).
+  doorPvcPanel: { rgb: [0.86, 0.86, 0.85], transparency: 0 },
 } as const;
 export type StyleName = keyof typeof STYLES;

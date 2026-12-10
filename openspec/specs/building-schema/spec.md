@@ -347,6 +347,27 @@ Sizes SHALL belong to the openings, not the components.
 - **WHEN** a door component has both a `frame` and `glazing`
 - **THEN** schema validation passes
 
+### Requirement: Door component material
+
+A door component MAY have a `material` of `wood` or `pvc`, defaulting to `wood` when omitted. The
+material SHALL select the door's presentation colour only and SHALL NOT change its geometry, frame,
+glazing or panels.
+
+#### Scenario: PVC material accepted
+
+- **WHEN** a door component has `material: "pvc"`
+- **THEN** schema validation passes
+
+#### Scenario: Material omitted
+
+- **WHEN** a door component omits `material`
+- **THEN** schema validation passes and consumers treat the door as `wood`
+
+#### Scenario: Unknown material rejected
+
+- **WHEN** a door component has `material: "metal"`
+- **THEN** schema validation fails
+
 ### Requirement: Exported JSON Schema
 
 `schema/building.schema.json` SHALL be the zod schema exported as JSON Schema (draft 2020-12) by

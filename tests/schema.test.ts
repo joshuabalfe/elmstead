@@ -179,6 +179,23 @@ describe("building schema", () => {
     );
   });
 
+  it("accepts a door component material of wood or pvc, and treats an omitted material as wood", () => {
+    const withMaterial = (material: unknown) => {
+      const d = minimal() as any;
+      d.components = {
+        doors: [{ id: "door-type-a", name: "A door", material }],
+        windows: [],
+      };
+      return issues(d);
+    };
+    expect(withMaterial("wood")).toEqual([]);
+    expect(withMaterial("pvc")).toEqual([]);
+    const omitted = minimal() as any;
+    omitted.components = { doors: [{ id: "door-type-a", name: "A door" }], windows: [] };
+    expect(issues(omitted)).toEqual([]);
+    expect(withMaterial("metal").join()).toMatch(/components\.doors\.0\.material/);
+  });
+
   it("exports the reveal angle's range to the JSON Schema", () => {
     const reveal = JSON.parse(jsonSchemaText()).$defs.Reveal;
     expect(reveal.properties.angle).toMatchObject({ exclusiveMinimum: 0, exclusiveMaximum: 90 });
