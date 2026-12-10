@@ -4,11 +4,11 @@
  * wall (a slight L).
  *
  * Provisional. The owner's garden is about 600 mm below street level at the house end and climbs
- * gradually to street level at the far end, roughly 14 m away, and steps will rise from the patio
- * to it (owner, 9 December 2026). This first pass is not that incline: at the owner's request the
- * garden is a flat plane at −1000 mm, 1 m below the ground floor and 400 mm below the provisional
- * street. Neither the incline nor the steps are modelled yet; replace the plane when the garden is
- * surveyed.
+ * gradually to street level at the far end, roughly 14 m away, with steps up from the patio (owner,
+ * 9 December 2026). This first pass is not that incline: at the owner's request the garden is a
+ * flat plane at −1200 mm, 1.2 m below the ground floor and 600 mm below the provisional street.
+ * The incline is not modelled yet; replace the plane when the garden is surveyed. The steps up from
+ * the patio are modelled (see basement/patio.ts).
  *
  * The garden's near edge runs along the patio's far edge, except at the extension corner, where
  * the wing reaches the extension's rear wall, set back 300 mm from the extension's right wall so
@@ -34,10 +34,11 @@
  * The garden's far end is paved across its full width, about 5 m deep (owner, 10 December 2026,
  * not measured), with lawn over the rest. The paving is a slab of the same level sharing the lawn's
  * far edge, so the two tile the garden with no overlap, and it stands about 200 mm above the lawn
- * (owner, 10 December 2026, not measured): a single step up at its near edge. `material: "grass"`
- * makes the rest a modelled lawn; because the level's top is below the building's ground level, the
- * derived ground is cut over both slabs, so the drop shows in the IFC and the 3D viewer. The plan
- * draws its own sheet at the storey's elevation.
+ * (owner, 10 December 2026, not measured): a single step up at its near edge. The steps up from the
+ * patio (see basement/patio.ts) rise into the lawn's near edge, which its outline is cut around.
+ * `material: "grass"` makes the rest a modelled lawn; because the level's top is below the
+ * building's ground level, the derived ground is cut over both slabs, so the drop shows in the IFC
+ * and the 3D viewer. The plan draws its own sheet at the storey's elevation.
  */
 import {
   add,
@@ -54,7 +55,16 @@ import {
   type Storey,
   type Wall,
 } from "../../src/backend/model/index.js";
-import { endWallT, endWallTop, gardenWingEdgeY, patioOuterX, patioTaperY } from "./basement/patio.js";
+import {
+  endWallT,
+  endWallTop,
+  gardenStepsNorthWallY,
+  gardenStepsSouthWallY,
+  gardenStepsTopX,
+  gardenWingEdgeY,
+  patioOuterX,
+  patioTaperY,
+} from "./basement/patio.js";
 import { coreD, coreW, extRearX, gardenDepth, gardenRearWidth, gardenTop, plotBoundaryY } from "./shared.js";
 
 /** The garden's far edge, parallel to the patio's. */
@@ -75,8 +85,9 @@ const gardenPavingY = plotBoundaryY(gardenPavingX, gardenOuterX);
  * end. The wing stops about 300 mm short of the extension's right wall, leaving the paving strip
  * there (see ../basement/patio.ts), and the end-wall-side edge follows the plot boundary the
  * patio's edge walks (shared.ts), so its near corner is already drawn in from the house's rear
- * corner by the time the garden starts. Its far edge is the paving's near edge, so the two slabs
- * tile the garden without overlap.
+ * corner by the time the garden starts. The patio steps' plan cuts a notch in the near edge, and
+ * the far edge is the paving's near edge, so the slabs and the steps tile the garden without
+ * overlap.
  */
 const lawnOutline = [
   pt(patioOuterX, patioTaperY),
@@ -85,6 +96,10 @@ const lawnOutline = [
   pt(extRearX, coreD),
   pt(extRearX, gardenWingEdgeY),
   pt(patioOuterX, gardenWingEdgeY),
+  pt(patioOuterX, gardenStepsNorthWallY),
+  pt(gardenStepsTopX, gardenStepsNorthWallY),
+  pt(gardenStepsTopX, gardenStepsSouthWallY),
+  pt(patioOuterX, gardenStepsSouthWallY),
 ];
 
 export const gardenSlab: Slab = slab("slab-rear-garden", lawnOutline, {

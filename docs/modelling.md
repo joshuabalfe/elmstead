@@ -862,9 +862,11 @@ building's [`groundLevel`](#coordinates) to that storey's elevation, so the IFC 
 where the ground is. The IFC then holds a derived ground, a flat slab at that level with a hole where
 the building stands and over a sunken area, which every IFC viewer shows and this viewer draws as its
 **Ground**. Elmstead's street level is exactly this: a storey of its own, with its steps and railings
-and no slab. A sunken outdoor level is another: Elmstead's rear garden is a storey 1 m below the
+and no slab. A sunken outdoor level is another: Elmstead's rear garden is a storey 1.2 m below the
 ground floor, with a `material: "grass"` slab and no walls, so its plan is drawn at its own
-elevation and the steps from the patio have a storey to climb to.
+elevation and the steps from the patio have a storey to climb to. A stair in a storey below the
+ground level also cuts the ground over its plan, so Elmstead's garden steps stand in an open well
+rather than under a ground lid.
 
 The ground needs no slab for that. Add one, with `material: "ground"`, only when the ground is
 something more to model, such as paving: at or above the ground level it is drawn as well as the

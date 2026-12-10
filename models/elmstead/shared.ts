@@ -234,11 +234,11 @@ export const rearHallFloor = {
 };
 
 /**
- * The rear garden's surface: a flat plane 1 m below the ground floor and 400 mm below the
- * provisional street, as the owner asked (see ../garden.ts). An absolute level, not derived from
- * the street, which is provisional.
+ * The rear garden's surface: a flat plane 1.2 m below the ground floor and 600 mm below the
+ * provisional street, as the owner asked (dropped 200 mm on 10 December 2026). An absolute level,
+ * not derived from the street, which is provisional.
  */
-export const gardenTop = mm(-1000);
+export const gardenTop = mm(-1200);
 
 // ── Plot boundary ────────────────────────────────────────────────────────────
 /**

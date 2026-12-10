@@ -178,6 +178,14 @@ export default defineConstraints([
       measure: "x",
       distance: m(5),
     },
+    {
+      id: "patio-door-pair-width",
+      note: "Patio door pair 1.6 m wide from the owner",
+      from: jamb("door-garden-right-basement", "start"),
+      to: jamb("door-garden-left-basement", "end"),
+      measure: { along: "wall-rear-basement" },
+      distance: m(1.6),
+    },
   ]),
   inRoom("room-kitchen-first", [
     {
