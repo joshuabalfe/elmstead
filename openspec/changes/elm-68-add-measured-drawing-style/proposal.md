@@ -21,7 +21,7 @@ rather than a print or a study.
   element class instead of the IFC's colours.
 - Texture only where the drawing office would show it: roof tile courses, and paving joints. No
   invented brick coursing on walls.
-- Draw the IFC ground, tinted pale sage, and no drafting grid.
+- Draw the IFC ground, tinted neutral pale stone, and no drafting grid.
 - Keep the existing style machinery's behaviour: flat tints follow materials created later, the
   line-work is cut by the storey sweep, Transparency draws dashed hidden lines, the opt-in sun
   lights the tints and still composites its shadow, overlays stay crisp, and the picture is

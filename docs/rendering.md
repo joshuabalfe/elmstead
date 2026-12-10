@@ -310,7 +310,7 @@ routes.
   | `measured`  | ruled line-work and pale tints on cream paper                                  | material patches + effect |
 
   The ground (the IFC's terrain) follows the style: `plan`, `ifc`, `sketch` and `measured` draw it
-  (in the sketch as a ragged wash, in measured as a pale sage tint), and `blueprint` does not
+  (in the sketch as a ragged wash, in measured as a pale stone tint), and `blueprint` does not
   draw it, because the drafting grid stands in for it, so the **Ground** switch is disabled there, shown off
   and followed by a note that says why.
 
@@ -511,8 +511,9 @@ routes.
     - Fills: `patchMaterial` makes each IFC material class one flat, pale tint (`FILLS`), unlit, with a
       flat step lighter on up-facing faces and darker on down-facing ones. Roof planes carry tile
       courses in world Y at any pitch, and paving carries joints in world X and Z, each drawn in the
-      fill darkened by `TEXTURE_DARKEN` (0.8) and fading once its spacing nears a pixel; walls carry no
-      texture. Stairs alternate two tints by the tread bands the viewer's stair patch already sets.
+      fill darkened by `TEXTURE_DARKEN` (0.78) and fading once its spacing nears a pixel; walls carry no
+      texture. Stairs alternate two tints by the tread bands the viewer's stair patch already sets;
+      wood doors are a pale plan-style brown, PVC doors off-white, their panels a shade deeper.
       Diff's green, yellow and red are told by hue, as in the blueprint, and become `DIFF`.
     - Paper and line-work: `MeasuredPass` draws the scene a second time into a half-float G-buffer of
       face normal, view depth and element class, as the blueprint does, with the same two-texel budget

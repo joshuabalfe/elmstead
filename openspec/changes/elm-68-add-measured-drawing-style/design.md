@@ -67,8 +67,9 @@ optional texture. The effect patches each material to output its tint, unlit, th
 `chainShaderPatch` with the key `measured-<kind>` (as blueprint does).
 
 - Walls cream; slabs, ground, paving and grass in stone/sage tints; roofs umber with tile courses;
-  doors a pale plan-style brown (their panels a shade deeper); glazing pale blue-grey; frames and
-  sills near paper; stairs sage; railings
+  wood doors a pale plan-style brown (their panels a shade deeper), PVC doors off-white (panels a
+  shade deeper); glazing pale blue-grey; frames and
+  sills near paper; stairs pale cream; railings
   dark slate; furniture tan; sanitary pale blue; structure oak; drainage verdigris. Each tint stays
   clearly darker than the paper and clearly lighter than the ink, as blueprint's palette does.
 - Faces pointing up are lightened by a flat step; faces pointing down are darkened by one. The step
@@ -104,7 +105,7 @@ and class-change creases, thin-line classes (`railing`, `drainage`), and the sam
 - The composite fills every pixel with no building with paper: a deterministic fine grain and a very
   faint mottling, no vignette. An empty pixel is exactly the paper.
 - `grid: false` and no `gridY()`: the style draws no grid, like `sketch`. The `Ground` switch stays
-  enabled and the terrain is drawn as a pale sage tint, because the style's ground is the model's
+  enabled and the terrain is drawn as a neutral pale stone tint, because the style's ground is the model's
   ground, not a drafting grid. The terrain's own faded edge remains visible.
 - `background` is the paper, so the renderer's anti-aliased edges and the ground's opacity blend
   against paper, not white.

@@ -129,6 +129,11 @@ shortcuts work. The selector SHALL NOT be drawn in snapshots, where the UI is hi
 
 #### Scenario: Switching at runtime
 
+- **WHEN** the user chooses **Blueprint** with a model, a revision, a camera pose and a storey choice in place
+- **THEN** the building is drawn in the blueprint style and the model is not reloaded, and the camera pose, shown storeys, revision and Diff are as they were
+
+#### Scenario: Switching to measured at runtime
+
 - **WHEN** the user chooses **Measured** with a model, a revision, a camera pose and a storey choice in place
 - **THEN** the building is drawn in the measured style and the model is not reloaded, and the camera pose, shown storeys, revision and Diff are as they were
 
@@ -138,6 +143,11 @@ shortcuts work. The selector SHALL NOT be drawn in snapshots, where the UI is hi
 - **THEN** the picture is identical to the plan picture before the first choice
 
 #### Scenario: The URL follows
+
+- **WHEN** the user chooses **Sketch**
+- **THEN** the URL says `style=sketch`, and reloading that URL opens in sketch style
+
+#### Scenario: The URL follows the measured choice
 
 - **WHEN** the user chooses **Measured**
 - **THEN** the URL says `style=measured`, and reloading that URL opens in measured style
