@@ -57,22 +57,44 @@ export function groundDecalGeometry(surface: GroundSurface): THREE.BufferGeometr
 /** A covered byte. An `UnsignedByte` texture normalizes it back to 1.0 when sampled. */
 const COVERED = 255;
 
-/** How far the viewer's horizon field reaches past the ground surface, in plan millimetres. */
+/** How far the viewer's horizon field reaches past the ground surface and the eye, in plan millimetres. */
 export const HORIZON_REACH_MM = 5_000_000;
 
-/** The viewer's camera far plane, in scene metres: beyond the horizon field, so none of it is clipped. */
+/**
+ * How much further the field reaches for every metre the eye stands above the ground. A flat plane
+ * meets the sky at the horizon, which is at infinity: a finite edge shows when the eye is high
+ * enough for the edge's angle below the horizon to be more than a pixel, so the reach grows with the
+ * height (1,000 × 20 m = 20 km puts the edge under a hundredth of a degree below the horizon).
+ */
+export const HORIZON_REACH_PER_HEIGHT = 1000;
+
+/** The viewer's camera far plane, in scene metres: a floor beyond the horizon field, so none of it is clipped. */
 export const HORIZON_FAR_M = 20_000;
 
 /**
  * The viewer-only ground beyond the IFC's slab: a flat ring from the surface's outer rectangle out
- * to `reach` past it, at the same level, so the ground runs to the horizon instead of ending at the
- * slab. Plan millimetres become scene metres and plan +y becomes −z, as in `groundDecalGeometry`,
- * and every vertex faces up. The inner edge is the slab's exact outer edge, so the two meet with no
- * gap and no overlap; the surface's holes are all inside that rectangle, so the ring has none.
+ * to `reach` past it *and* past the eye, at the same level, so the ground runs to the horizon in
+ * every direction instead of ending at the slab or beside the viewer. Plan millimetres become scene
+ * metres and plan +y becomes −z, as in `groundDecalGeometry`, and every vertex faces up. The inner
+ * edge is the slab's exact outer edge, so the two meet with no gap and no overlap; the surface's
+ * holes are all inside that rectangle, so the ring has none.
+ *
+ * `eyeMm` is the camera's plan position: the outer edge is expanded to hold it too, so the viewer
+ * stands inside the field wherever the view goes. Without it the field is centred on the slab.
  */
-export function groundHorizonGeometry(surface: GroundSurface, reachMm = HORIZON_REACH_MM): THREE.BufferGeometry {
+export function groundHorizonGeometry(
+  surface: GroundSurface,
+  reachMm = HORIZON_REACH_MM,
+  eyeMm?: { x: number; y: number },
+): THREE.BufferGeometry {
   const { minX, minY, maxX, maxY } = surface;
-  const [outMinX, outMinY, outMaxX, outMaxY] = [minX - reachMm, minY - reachMm, maxX + reachMm, maxY + reachMm];
+  const eye = eyeMm ?? { x: (minX + maxX) / 2, y: (minY + maxY) / 2 };
+  const [outMinX, outMinY, outMaxX, outMaxY] = [
+    Math.min(minX, eye.x) - reachMm,
+    Math.min(minY, eye.y) - reachMm,
+    Math.max(maxX, eye.x) + reachMm,
+    Math.max(maxY, eye.y) + reachMm,
+  ];
   // Four rectangles tiling the ring: the north and south ones span the full outer width (their
   // corners fill what the side strips would leave open), and the west and east ones the inner
   // height. Each is in plan counter-clockwise order, which faces up once +y becomes −z.
@@ -120,6 +142,35 @@ export function groundHorizonGeometry(surface: GroundSurface, reachMm = HORIZON_
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3));
   return geometry;
+}
+
+/**
+ * The same triangles wound the other way and facing down, so a front-side material draws them from
+ * below: the horizon field is a flat surface, and seen from underneath it is still the ground, not
+ * a hole. The downward normals shade that underside as the IFC slab's own underside is shaded, so
+ * the join does not show from below either.
+ */
+export function reversedWindings(geometry: THREE.BufferGeometry): THREE.BufferGeometry {
+  const reversed = geometry.clone();
+  const position = reversed.getAttribute("position");
+  const normal = reversed.getAttribute("normal");
+  for (let i = 0; i < position.count; i += 3) {
+    for (let component = 0; component < position.itemSize; component++) {
+      const second = position.getComponent(i + 1, component);
+      position.setComponent(i + 1, component, position.getComponent(i + 2, component));
+      position.setComponent(i + 2, component, second);
+    }
+  }
+  position.needsUpdate = true;
+  if (normal) {
+    for (let i = 0; i < normal.count; i++)
+      for (let component = 0; component < normal.itemSize; component++) {
+        const value = normal.getComponent(i, component);
+        normal.setComponent(i, component, value === 0 ? 0 : -value); // no −0, so the sign stays exact
+      }
+    normal.needsUpdate = true;
+  }
+  return reversed;
 }
 
 /**

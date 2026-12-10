@@ -124,6 +124,7 @@ function fakeContext() {
     setPlanVisible: (on: boolean) => planVisible.push(on),
     viewState: () => ({ ground: true, xray: false }),
     currentModel: () => null,
+    cameraPose: () => ({ x: 0, y: 10, z: 0 }),
   } as unknown as StyleHost;
   return { ctx, materials, removed, effects, planVisible, scene };
 }

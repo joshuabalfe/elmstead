@@ -33,7 +33,7 @@ import workerUrl from "@thatopen/fragments/worker?url";
 import CameraControls from "camera-controls";
 import * as THREE from "three";
 import { buildingPlanExtent, groundSurface } from "../../shared/geometry/ground.js";
-import { HORIZON_FAR_M, HORIZON_REACH_MM } from "../lib/ground-shape.js";
+import { HORIZON_FAR_M } from "../lib/ground-shape.js";
 import type { CameraView } from "../../shared/render/views.js";
 import { idNodes } from "../../shared/schema/ids.js";
 import type { BuildingModel } from "../../shared/schema/schema.js";
@@ -139,6 +139,13 @@ function announceDrawn(counter: DrawnCounter, disposed: () => boolean): void {
   );
 }
 
+/**
+ * The camera's near plane in scene metres. Low enough that an eye at street level does not clip the
+ * ground in front of it, close to the 0.05 m first-person mode uses; far enough to keep the depth
+ * buffer's millimetres at the building for the coplanar surfaces the polygon offsets rank.
+ */
+const CAMERA_NEAR_M = 0.1;
+
 export async function createViewer(container: HTMLElement, sharedStore: ViewerStore): Promise<ViewerApi> {
   const params = new URLSearchParams(location.search);
   const snapshot = params.has("snapshot");
@@ -191,6 +198,12 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     camera.far = HORIZON_FAR_M;
     camera.updateProjectionMatrix();
   }
+  // OBC's perspective near plane is 1 m. With the eye at street level, a fraction of a metre above
+  // the ground, that clips the ground within a metre of the camera and leaves a band of backdrop
+  // across the foot of the picture. First-person mode already lowers it to 0.05 m for the same
+  // reason (scene/walk.ts), and the building's few-millimetre detail still resolves.
+  world.camera.threePersp.near = CAMERA_NEAR_M;
+  world.camera.threePersp.updateProjectionMatrix();
   components.init();
   // OBC sizes the ortho frustum from the perspective pose at the moment of the switch, so the
   // frustum (and the zoom floats fitToSphere derives from it) would depend on the previous view.
@@ -327,6 +340,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     store,
     scene: world.scene.three,
     camera: world.camera,
+    cameraPose: () => world.camera.three.position,
     renderer: world.renderer!,
     fragments,
     canvas,
@@ -564,6 +578,17 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
   const orient = parseOrient(params.get("orient"));
 
   style = createStyle(ctx, grid.three, viewState.style);
+  // The ground field follows the eye: its far edge stays beyond the horizon in every direction as
+  // the camera moves and rises, with the far plane growing to see it. The renderer reports every
+  // frame it draws, so orbit navigation and first-person free flight both keep up.
+  const followGround = () => {
+    const far = style.followCamera();
+    if (far === world.camera.threePersp.far) return;
+    world.camera.threePersp.far = far;
+    world.camera.threePersp.updateProjectionMatrix();
+  };
+  world.renderer!.onBeforeUpdate.add(followGround);
+  disposers.push(() => world.renderer!.onBeforeUpdate.remove(followGround));
   sunRig = createSunRig({
     scene: world.scene.three,
     renderer: world.renderer,
@@ -1063,7 +1088,6 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     return {
       ...h,
       level: Math.round(style.groundY() * 1000),
-      reach: HORIZON_REACH_MM,
       farPerspective: world.camera.threePersp.far,
       farOrthographic: world.camera.threeOrtho.far,
     };

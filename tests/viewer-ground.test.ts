@@ -68,10 +68,11 @@ describe("the horizon ground", () => {
       expect(h, style).not.toBeNull();
       expect(h.visible, style).toBe(true);
       expect([h.minX, h.maxX, h.minY, h.maxY], style).toEqual([g.minX, g.maxX, g.minY, g.maxY]);
-      expect(h.reach, style).toBe(5_000_000);
-      // The far planes see past the field, so none of it is clipped away.
+      // The field reaches at least 5 km past the slab, and further as the view rises.
+      expect(h.reach, style).toBeGreaterThanOrEqual(5_000_000);
+      // The perspective far plane sees past the field, so none of it is clipped away. The
+      // orthographic top view looks straight down, so its far plane is depth, not the field's span.
       expect(h.farPerspective, style).toBeGreaterThan(h.reach / 1000);
-      expect(h.farOrthographic, style).toBeGreaterThan(h.reach / 1000);
     }
     // A grazing-angle perspective view, where a clipped far plane would show the ground's edge.
     await viewOf("test-ground-default", "view=sw&labels=0&style=ifc");
@@ -95,6 +96,44 @@ describe("the horizon ground", () => {
     await published();
     await viewOf("test-ground-default", "view=sw&labels=0&snapshot=1");
     expect((await horizon())!.visible).toBe(true);
+  }, 120_000);
+
+  it("draws the ground across the foot of a street-level view, not a band of backdrop", async () => {
+    const cottage = await published();
+    const e = buildingPlanExtent(cottage)!;
+    const [cx, cy] = [(e.minX + e.maxX) / 2000, (e.minY + e.maxY) / 2000]; // metres; scene z is minus plan y
+    // The eye a fraction of a metre above the ground, looking at the house. The ground in the
+    // foreground is only decimetres from the camera: OBC's 1 m near plane would clip it and leave
+    // the page showing across the bottom of the picture.
+    const q = `view=top&labels=0&snapshot=1&style=plan&camera=${cx},0.4,${-cy + 38},${cx},0,${-cy}`;
+    const on = await viewOf("test-ground-default", q);
+    const off = await viewOf("test-ground-default", `${q}&ground=0`);
+    // The foot of the picture is ground: the page is near-white, the ground a light grey.
+    let darker = 0;
+    for (let y = on.height - 20; y < on.height; y++)
+      for (let x = 0; x < on.width; x++) {
+        const i = (y * on.width + x) * 4;
+        if (off.data[i]! >= 250 && off.data[i + 1]! >= 250 && off.data[i + 2]! >= 250 && on.data[i]! <= 247) darker++;
+      }
+    expect(darker, "ground pixels across the foot of the picture").toBeGreaterThan(5000);
+  }, 120_000);
+
+  it("is drawn from below too: the ground runs under the eye, not just from above", async () => {
+    await published();
+    // Under the ground, looking at the house: the ring is held wound both ways, so the surface still
+    // fills the view above the horizon instead of ending at the slab's edge or vanishing.
+    const q = "view=sw&labels=0&snapshot=1&style=plan&camera=4,-5,38,4,0,0";
+    const on = await viewOf("test-ground-default", q);
+    expect((await horizon())!.visible).toBe(true);
+    const off = await viewOf("test-ground-default", `${q}&ground=0`);
+    // The top of the picture is the ground's underside where the page showed with the ground off.
+    let ground = 0;
+    for (let y = 0; y < 40; y++)
+      for (let x = 0; x < on.width; x++) {
+        const i = (y * on.width + x) * 4;
+        if (off.data[i]! >= 250 && off.data[i + 1]! >= 250 && off.data[i + 2]! >= 250 && on.data[i]! <= 247) ground++;
+      }
+    expect(ground, "ground pixels above the horizon").toBeGreaterThan(10_000);
   }, 120_000);
 
   it("fades the slab and the horizon field together under Transparency", async () => {
@@ -244,30 +283,26 @@ describe("the ground", () => {
     expect(darker).toBeGreaterThan(2000);
   }, 120_000);
 
-  it("fades out at the horizon field's rim rather than ending hard", async () => {
+  it("surrounds the camera: from far away and high up the ground still fills the view", async () => {
     const cottage = await published();
     const e = buildingPlanExtent(cottage)!;
     const [cx, cy] = [(e.minX + e.maxX) / 2000, (e.minY + e.maxY) / 2000]; // metres; scene z is minus plan y
-    // The fade is at the rim of the viewer's 5 km horizon field now, so look from far enough up for
-    // the whole field to be in the picture.
-    const q = `view=top&labels=0&snapshot=1&style=plan&camera=${cx},14000,${-cy + 0.01},${cx},0,${-cy}`;
-    const on = await viewOf("test-ground-low", q);
-    const off = await viewOf("test-ground-low", `${q}&ground=0`);
-    // Along the middle row, from the right edge in: the page, then the ground's grey coming up through
-    // every value in between (a hard edge has none), to its full grey next to the house. The plan
-    // style's grid lies on the ground whether the ground is drawn or not and is the same in both
-    // pictures, so the ground's own contribution is how much darker the picture with it on is.
-    const row = Math.floor(on.height / 2);
-    const lum = (r: { width: number; data: Uint8Array }, x: number) => r.data[(row * r.width + x) * 4]!;
-    let between = 0;
-    let solid = 0;
-    for (let x = on.width - 1; x >= 0; x--) {
-      const ground = lum(off, x) - lum(on, x);
-      if (ground >= 8) solid++;
-      else if (ground > 0) between++;
-    }
-    expect(between, "pixels part-way through the fade").toBeGreaterThan(12);
-    expect(solid, "and the ground's full grey").toBeGreaterThan(3);
+    // 8 km from the house and 3 km up: the field's far edge follows the eye and grows with its
+    // height, so the ground reaches the horizon in every direction instead of ending as a disc.
+    const q = `view=sw&labels=0&snapshot=1&style=plan&camera=${cx},3000,${-cy + 8000},${cx},0,${-cy}`;
+    const on = await viewOf("test-ground-default", q);
+    const h = (await horizon())!;
+    expect(h.visible).toBe(true);
+    expect(h.reach, "the field's reach grows with the view's height").toBeGreaterThan(1_000_000_000);
+    const off = await viewOf("test-ground-default", `${q}&ground=0`);
+    // The foot of the picture is ground under the camera, where the page showed before.
+    let ground = 0;
+    for (let y = on.height - 20; y < on.height; y++)
+      for (let x = 0; x < on.width; x++) {
+        const i = (y * on.width + x) * 4;
+        if (off.data[i]! >= 250 && off.data[i + 1]! >= 250 && off.data[i + 2]! >= 250 && on.data[i]! <= 247) ground++;
+      }
+    expect(ground, "ground pixels across the foot of the picture").toBeGreaterThan(5000);
   }, 120_000);
 
   it("changes no wall pixel of a top view: the framing is the same with it on and off", async () => {

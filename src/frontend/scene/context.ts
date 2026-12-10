@@ -27,6 +27,8 @@ export interface SceneContext {
   readonly store: ViewerStore;
   readonly scene: THREE.Scene;
   readonly camera: OrthoPerspectiveCamera;
+  /** The active camera's position in scene metres: the viewer's ground follows it. */
+  cameraPose(): { x: number; y: number; z: number };
   readonly renderer: StyledRenderer;
   readonly fragments: FragmentsManager;
   readonly canvas: HTMLCanvasElement;

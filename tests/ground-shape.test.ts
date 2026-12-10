@@ -9,6 +9,7 @@ import {
   groundDecalGeometry,
   groundHorizonGeometry,
   groundMaskSize,
+  reversedWindings,
 } from "../src/frontend/lib/ground-shape.js";
 
 /** A 4 m × 4 m site with a 1 m × 1 m hole from (1 m, 1 m) to (2 m, 2 m). */
@@ -125,6 +126,47 @@ describe("the horizon ground geometry", () => {
     }
     // The outer 5 m square less the 4 m surface square.
     expect(area).toBeCloseTo(25 - 16, 9);
+  });
+
+  it("reverses the winding and the normals, so the field is drawn and shaded from below", () => {
+    const down = reversedWindings(geometry);
+    const reversed = down.getAttribute("position");
+    const downNormal = down.getAttribute("normal");
+    // The same vertices, so the same surface.
+    const key = (x: number, y: number, z: number) => `${x},${y},${z}`;
+    const same = new Set(vertices.map(([x, y, z]) => key(x, y, z)));
+    for (let i = 0; i < reversed.count; i++) {
+      expect(same.has(key(reversed.getX(i), reversed.getY(i), reversed.getZ(i)))).toBe(true);
+      // Facing down, as the IFC slab's own underside is, so both shade alike from underneath.
+      expect([downNormal.getX(i), downNormal.getY(i), downNormal.getZ(i)]).toEqual([0, -1, 0]);
+    }
+    expect(reversed.count).toBe(position.count);
+    // Each triangle now winds the other way, so it faces down.
+    for (let i = 0; i < reversed.count; i += 3) {
+      const [a, b, c] = [i, i + 1, i + 2].map((j) => [reversed.getX(j), reversed.getZ(j)]);
+      const up = (b![1]! - a![1]!) * (c![0]! - a![0]!) - (b![0]! - a![0]!) * (c![1]! - a![1]!);
+      expect(up).toBeLessThan(0);
+    }
+  });
+
+  it("reaches past the eye as well as the slab, so the field surrounds the viewer", () => {
+    // The eye well east and north of the slab (plan 14 m, −14 m), as a distant or high camera is.
+    const away = groundHorizonGeometry(surface, reach, { x: 14_000, y: -14_000 });
+    const awayPosition = away.getAttribute("position");
+    const points: [number, number, number][] = [];
+    for (let i = 0; i < awayPosition.count; i++)
+      points.push([awayPosition.getX(i), awayPosition.getY(i), awayPosition.getZ(i)]);
+    // The inner edge is still the slab's exact outer rectangle: the join does not move.
+    for (const corner of [
+      [0, 0, 0],
+      [4, 0, 0],
+      [4, 0, -4],
+      [0, 0, -4],
+    ])
+      expect(points).toContainEqual(corner);
+    // The outer edge now holds the eye too, with the reach past it (plan −y is scene z).
+    expect(points).toContainEqual([14.5, 0, 14.5]);
+    expect(points).toContainEqual([-0.5, 0, -4.5]);
   });
 });
 
