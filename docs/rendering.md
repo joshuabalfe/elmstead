@@ -675,7 +675,9 @@ routes.
   it. Beyond it the viewer draws a horizon field of its own, at the same level and in the same colour
   and transparency, out to 5 km past the building's plan extent, so the ground runs to the horizon
   with no edge. In the 3D views that is ground where the page or paper used to show: the plan
-  style's page and the sketch's paper below the horizon are ground. The field is viewer-only: it is
+  style's page and the sketch's paper below the horizon are ground. The field is derived from the
+  model JSON, like the ground's derived margin and the sun's decal; a viewer with no JSON beside the
+  IFC draws the IFC's slab alone, with a hard edge. The field is viewer-only: it is
   not in the IFC, another viewer does not draw it, and
   it is not a real element (hovering it names nothing). The ground and the field fade out together
   towards the field's rim (solid beside the building; the IFC keeps a hard edge). They belong to no

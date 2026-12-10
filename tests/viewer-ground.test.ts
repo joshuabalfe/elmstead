@@ -76,6 +76,11 @@ describe("the horizon ground", () => {
     // A grazing-angle perspective view, where a clipped far plane would show the ground's edge.
     await viewOf("test-ground-default", "view=sw&labels=0&style=ifc");
     expect((await horizon())!.visible).toBe(true);
+    // The field sits at the model's ground level, not the datum.
+    await viewOf("test-ground-low", "view=top&labels=0");
+    const low = (await horizon())!;
+    expect(low.level).toBe((await ground())!.level);
+    expect(low.level).toBe(-600);
   }, 120_000);
 
   it("follows the Ground switch and is left out of blueprint", async () => {
@@ -90,6 +95,33 @@ describe("the horizon ground", () => {
     await published();
     await viewOf("test-ground-default", "view=sw&labels=0&snapshot=1");
     expect((await horizon())!.visible).toBe(true);
+  }, 120_000);
+
+  it("fades the slab and the horizon field together under Transparency", async () => {
+    const cottage = await published();
+    const e = buildingPlanExtent(cottage)!;
+    const [cx, cy] = [(e.minX + e.maxX) / 2000, (e.minY + e.maxY) / 2000]; // metres; scene z is minus plan y
+    // High enough that the frame holds both the slab (within its margin) and the field beyond it.
+    const q = `view=top&labels=0&snapshot=1&style=plan&xray=1&camera=${cx},80,${-cy + 0.01},${cx},0,${-cy}`;
+    const on = await viewOf("test-ground-default", q);
+    const off = await viewOf("test-ground-default", `${q}&ground=0`);
+    // The ground's own contribution to a patch's brightness: the middle of the slab, beside the
+    // house, and out on the field near the top edge. Under Transparency the two must match, or the
+    // slab's outer edge shows as a step between how far each one faded.
+    const patch = (r: { width: number; data: Uint8Array }, x: number, y: number) => {
+      let sum = 0;
+      for (let dy = -7; dy <= 7; dy++)
+        for (let dx = -7; dx <= 7; dx++) sum += r.data[((y + dy) * r.width + x + dx) * 4]!;
+      return sum / 225;
+    };
+    const slabX = Math.floor(on.width / 2 + 80);
+    const ringX = Math.floor(on.width / 2);
+    const row = Math.floor(on.height / 2);
+    const slab = patch(off, slabX, row) - patch(on, slabX, row);
+    const ring = patch(off, ringX, 30) - patch(on, ringX, 30);
+    expect(slab, "the slab's own fade").toBeGreaterThan(1);
+    expect(ring, "the field's own fade").toBeGreaterThan(1);
+    expect(Math.abs(slab - ring), "the slab and the field fade by the same amount").toBeLessThan(3);
   }, 120_000);
 });
 

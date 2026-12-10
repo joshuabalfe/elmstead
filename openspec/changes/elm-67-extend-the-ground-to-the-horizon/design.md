@@ -50,7 +50,9 @@ building cut out by the coverage mask (the decal, mask and IFC slab still need t
 and the ground material would gain a second use of the mask for no visual gain); a screen-space
 plane drawn in the post pass (every style draws its ground through its own scene pass — the sketch
 wash, the blueprint's absence, the plan fills — so a post-pass plane would duplicate each style's
-treatment and could not be clipped with the section sweep the way the scene is).
+treatment and could not be clipped with the section sweep the way the scene is). The field is
+derived from the model JSON, as the ground's margin, decal and mask are; an IFC shown without its
+JSON keeps the IFC's slab alone.
 
 **2. The horizon shares the loaded terrain material.**
 The style reads the current model through `StyleHost` (a new `currentModel():
@@ -78,9 +80,12 @@ and `apply()` reads `viewState().xray` to set it.
 sets `visible = drawsGround(current) && viewState().ground`. `StyleHost` gains a narrow
 `viewState(): { ground: boolean; xray: boolean }`; the scene context already provides it, so no
 engine wiring is needed. The Ground switch already runs `applyViewChange`, which calls
-`style.apply()`, so no new toggle wiring is needed, and `setStyle` re-applies too. The ring is at
-`groundY` like the grid; the section sweep needs no work because `renderer.clippingPlanes` clips
-every material globally.
+`style.apply()`, so no new toggle wiring is needed, and `setStyle` re-applies too. A model change
+is the one transition nothing else covers: the engine calls `style.setModel(null)` when a load
+starts, so the old field is hidden with the model it belongs to, and `style.refreshHorizon()` once
+the new model's meshes are in the scene, so the new slab is drawn with its field rather than
+ending at its edge until the end of the load. The ring is at `groundY` like the grid; the section
+sweep needs no work because `renderer.clippingPlanes` clips every material globally.
 
 **5. The fade moves to the horizon rim.**
 The fade is still the terrain shader's `uGroundFade` in scene metres, measured as distance outside

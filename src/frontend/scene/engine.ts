@@ -734,6 +734,9 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     storeyMotion.reset();
     await sunRig?.setHiddenUnits(null, []); // the old model's proxy casters cannot outlive it
     currentModel = null;
+    // The horizon field is the model's, not the scene's: hide it with the model it belongs to,
+    // before the scene loses that model, so a model change never shows the old field alone.
+    style.setModel(null);
     identify.reset();
     // The old model's plan layers and labels are drawings of it; clear them even if this load fails.
     labels.clear();
@@ -765,6 +768,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     currentModel = model;
     stairMeshes = entry.stairs;
     await fragments.core.update(true);
+    style.refreshHorizon(); // the slab's material is here now: draw the field with it, not after the load
     if (epoch !== loadEpoch) return;
     await identify.labelsFor(model);
     if (epoch !== loadEpoch) return;

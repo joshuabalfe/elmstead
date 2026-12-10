@@ -76,6 +76,8 @@ export interface Style {
   gridY(): number | null;
   /** Re-apply the presentation to every material, the background, the grid and the plan layers. */
   apply(): void;
+  /** Adopt the model now in the scene's terrain material and show the field, part-way through a load. */
+  refreshHorizon(): void;
   /** The presentation of one material in the current style, by the IFC colour it carries. */
   patchMaterial(m: THREE.MeshLambertMaterial): void;
   /**
@@ -320,6 +322,15 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
   }
 
   /**
+   * Adopt the model now in the scene and show the field, so a load draws the ground whole as soon as
+   * the model's meshes exist, rather than ending at the slab until `apply()` at the end of the load.
+   */
+  function refreshHorizon() {
+    terrainMaterial = null;
+    updateHorizon();
+  }
+
+  /**
    * Whether the current style shows the viewer's own grid mesh: `ifc` and `plan` do, and an effect that
    * draws a grid of its own hides it (`blueprint`). The ground ranks behind the grid exactly when it
    * shows, and reads its height from it.
@@ -457,6 +468,7 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
     groundY: () => groundY,
     gridY,
     apply,
+    refreshHorizon,
     patchMaterial,
     horizon: () => (horizonBounds ? { ...horizonBounds, visible: horizon.visible } : null),
     addStairEdges,

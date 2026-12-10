@@ -4,11 +4,11 @@
 
 ### Requirement: Ground reaches the horizon
 
-Beyond the IFC's ground element, in every style that draws the ground, the viewer SHALL draw a
-viewer-only horizon field: a flat area at the same ground level and in the same colour and
-transparency, joining the slab's outer edge with no seam and reaching at least 5 km past the
-building's plan extent, up to where it fades into the backdrop. It SHALL NOT be exported, part of
-the IFC, or part of the sun's shadow receivers.
+Beyond the IFC's ground element, in every style that draws the ground and when the model JSON
+beside the IFC is present, the viewer SHALL draw a viewer-only horizon field: a flat area at the
+same ground level, colour and transparency, joining the slab's outer edge with no seam and
+reaching at least 5 km past the building's plan extent, where it fades into the backdrop. It SHALL
+NOT be exported, part of the IFC, or part of the sun's shadow receivers.
 
 #### Scenario: Ground to the horizon
 
@@ -40,6 +40,12 @@ the IFC, or part of the sun's shadow receivers.
 
 - **WHEN** Transparency is on
 - **THEN** the slab and the horizon field are see-through by the same amount, with no visible join
+
+#### Scenario: No model JSON
+
+- **WHEN** the viewer shows an IFC with no building JSON beside it
+- **THEN** it draws the IFC's slab alone, with no horizon field, as it already has no derived
+  margin, sun decal or plan layers
 
 ## MODIFIED Requirements
 

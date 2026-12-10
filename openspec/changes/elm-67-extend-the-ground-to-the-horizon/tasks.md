@@ -63,6 +63,20 @@
       `npx openspec validate --all`; regenerate any committed rendered outputs the horizon changes.
       Verify all four pass and the diff contains only expected generated changes.
 
+## 6. Review follow-ups
+
+- [x] 6.1 Hide the field when a model load starts (`style.setModel(null)`) and show it with the new
+      model's own terrain material (`style.refreshHorizon()` once its meshes are in the scene), so a
+      model change never shows the old field alone or a hard-edged slab without its field. Verify the
+      load path still passes the revision and presentation browser tests.
+- [x] 6.2 Test the two unverified promises: the slab and the field fade by the same amount under
+      Transparency (a picture comparison of their brightness deltas with the ground on and off), and
+      the field sits at the model's ground level (a street-level model reports -600 mm). Verify
+      `tests/viewer-ground.test.ts` passes.
+- [x] 6.3 Say in the spec, the design and `docs/rendering.md` that the field is derived from the
+      model JSON, like the derived margin and the sun's decal, so an IFC shown without its JSON
+      draws the slab alone. Verify `npx openspec validate --all` and `npm run format:check` pass.
+
 ## Workflow follow-up
 
 - Open the pull request as a draft when the change number is taken, with before/after viewer
