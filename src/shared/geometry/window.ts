@@ -67,7 +67,7 @@ export function windowDivision(
 }
 
 /** [start, size] of each pane along a length split by bars `b` wide, panes in the given ratios. */
-function spans(length: number, ratios: readonly number[], b: number): [number, number][] {
+export function spans(length: number, ratios: readonly number[], b: number): [number, number][] {
   const glass = length - (ratios.length - 1) * b;
   const total = ratios.reduce((a, r) => a + r, 0);
   let at = 0;

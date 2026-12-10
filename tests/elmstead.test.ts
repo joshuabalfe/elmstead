@@ -781,6 +781,33 @@ describe("Elmstead's basement", () => {
     expect(Math.min(...slab.outline.map((p) => p.y))).toBe(mm(0)); // end-wall edge unchanged
     expect(Math.max(...slab.outline.map((p) => p.x))).toBe(extRearX); // still covers the extension
   });
+
+  it("glazes the front, back and patio doors", () => {
+    const basement = elmstead.storeys.find((s) => s.id === "storey-basement")!;
+    const opening = (id: string) => basement.openings.filter(isWallOpening).find((o) => o.id === id);
+    expect(opening("door-hallway-basement")?.componentId).toBe("door-type-basement-front");
+    expect(opening("door-back-basement")?.componentId).toBe("door-type-back");
+    expect(opening("door-garden-left-basement")?.componentId).toBe("door-type-patio");
+    expect(opening("door-garden-right-basement")?.componentId).toBe("door-type-patio");
+    const designs = new Map((elmstead.components?.doors ?? []).map((c) => [c.id, c]));
+    expect(designs.get("door-type-basement-front")?.glazing).toMatchObject({
+      columns: [1, 1, 1],
+      rows: [1],
+      barWidth: mm(60),
+      solidHeight: mm(900),
+    });
+    expect(designs.get("door-type-back")?.glazing).toMatchObject({
+      columns: [1, 1],
+      rows: [1],
+      barWidth: mm(60),
+      solidHeight: mm(900),
+    });
+    expect(designs.get("door-type-patio")?.glazing).toMatchObject({
+      columns: [1],
+      rows: [1],
+      barWidth: mm(60),
+    });
+  });
 });
 
 describe("Elmstead's basement external stair", () => {

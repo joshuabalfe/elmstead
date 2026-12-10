@@ -315,9 +315,9 @@ A component is a door or window design: "internal door", "sash window". Each ope
 one it is with `componentId`, so a design is described once and shared, and IFC tools see the
 doors and windows as instances of one type.
 
-- The component is the design: how it is built. So far that is its name and, for doors and
-  windows, a frame (below); windows can also have glazing bars. Door panels are not part of a
-  design: internal doors get them from the rooms either side of the wall (below).
+- The component is the design: how it is built. That is its name, a frame for doors and windows,
+  and glazing for windows and doors. The internal four-panel leaf is still not part of a design:
+  internal doors get it from the rooms either side of the wall (below).
 - The opening holds its size and where it is: width, height, wall, offset, sill height, swing. One
   design comes in many sizes, as windows in an old house do. IFC does the same (`IfcWindow` carries
   its own overall width and height).
@@ -342,10 +342,32 @@ opening. On the plan the leaf and its swing arc are inset by the frame, and in I
 three 70 mm deep white pieces around a 50 mm leaf. `build` checks that the frame leaves room for
 a leaf.
 
-Door panels are not part of a door component. A door with a room on both sides of its wall is
-internal, and the 3D output draws its leaf as a four-panel door whatever its design; external
-doors and doors with no room beside them stay plain. There is nothing to set, and the plan is
-unchanged. [IFC: Internal doors](ifc.md#internal-doors) has the rule and the layout.
+Door panels are still not part of a door component. A door with a room on both sides of its wall is
+internal, and the 3D output draws its leaf as a four-panel door whatever its design; external doors
+and doors with no room beside them stay plain. There is nothing to set for those, and the plan is
+unchanged. A design with `glazing` takes precedence over that rule — see below.
+[IFC: Internal doors](ifc.md#internal-doors) has the rule and the layout.
+
+A door component's `glazing` divides its leaf into 100 mm stiles, a 100 mm head rail, a solid lower
+leaf up to `solidHeight`, and glass panes between bars:
+
+```ts
+// Three lights over a 900 mm solid lower leaf; the bars are 60 mm wide.
+doorComponent("door-type-basement-front", "Basement front door", {
+  glazing: { columns: [1, 1, 1], rows: [1], barWidth: mm(60), solidHeight: mm(900) },
+});
+```
+
+- `columns` and `rows` are pane ratios as on a window: columns left to right, rows bottom to top.
+  The ratios share out the glass area left after the bars, so one design fits doors of any size.
+- `solidHeight` is the solid leaf below the glass, measured from the **leaf's bottom edge**, not the
+  floor. It defaults to 100 mm, the bottom rail, so a fully glazed door omits it.
+- The stiles, head rail and bars are 50 mm deep (`RAIL_WIDTH` for the stiles and head rail); the
+  panes are 20 mm deep (`INSET_PANEL_THICKNESS`), centred in the leaf so they are recessed 15 mm on
+  each face. Panes use the `glazing` colour and the framing the `door` colour.
+- `build` checks that the stiles, head rail, solid lower leaf and bars leave room for glass in every
+  door of the design.
+- The plan is still unchanged: it draws the leaf and its swing arc, not the glass.
 
 A window component's `frame` and `glazing` divide every window of that design into frame,
 panes and bars:

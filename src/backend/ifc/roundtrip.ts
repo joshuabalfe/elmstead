@@ -181,18 +181,26 @@ function openingVolumes(model: BuildingModel, s: Storey): ExpectedVolume[] {
     if (o.kind === "door") {
       if (o.doorway) continue;
       const wall = s.walls.find((w) => w.id === o.wallId);
-      const { leaf, frame, members, panels } = doorDivision(
+      const { leaf, frame, members, panels, glazing } = doorDivision(
         o,
         o.componentId ? doorDesigns.get(o.componentId) : undefined,
         wall !== undefined && isInternalDoor(wall, o, s.rooms),
       );
-      const leafVolume = panels.length
-        ? rectArea(members) * PANEL_THICKNESS + rectArea(panels) * INSET_PANEL_THICKNESS
-        : leaf.w * leaf.h * PANEL_THICKNESS;
+      const leafVolume = glazing.length
+        ? rectArea(members) * PANEL_THICKNESS + rectArea(glazing) * INSET_PANEL_THICKNESS
+        : panels.length
+          ? rectArea(members) * PANEL_THICKNESS + rectArea(panels) * INSET_PANEL_THICKNESS
+          : leaf.w * leaf.h * PANEL_THICKNESS;
       out.push({
         id: o.id,
         volume: leafVolume + rectArea(frame) * GLAZING_BAR_DEPTH,
-        what: panels.length ? "door (four panels)" : frame.length ? "door (frame and leaf)" : "door panel",
+        what: glazing.length
+          ? "door (glazed)"
+          : panels.length
+            ? "door (four panels)"
+            : frame.length
+              ? "door (frame and leaf)"
+              : "door panel",
       });
       continue;
     }
