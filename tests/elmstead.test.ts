@@ -834,7 +834,7 @@ describe("Elmstead's rear garden", () => {
     expect(garden.elevation).toBe(mm(-1000));
     expect(garden.walls).toEqual([]);
     expect(garden.rooms).toEqual([]);
-    expect(slab.material).toBe("ground");
+    expect(slab.material).toBe("grass");
     expect(slab.thickness).toBe(mm(100));
     expect(slab.elevationOffset).toBe(mm(0)); // the slab is the storey's floor
   });

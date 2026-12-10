@@ -21,7 +21,7 @@
  * Its slab is the storey's floor, so it has no elevationOffset. The garden's width is assumed to
  * match the patio's (0..coreD), not measured, and its 100 mm thickness copies the patio's.
  *
- * `material: "ground"` makes it external ground; because its top is below the building's ground
+ * `material: "grass"` makes it a modelled lawn; because its top is below the building's ground
  * level, the derived ground is cut over it, so the drop shows in the IFC and the 3D viewer. The
  * plan draws its own sheet at the storey's elevation.
  */
@@ -52,7 +52,7 @@ export const gardenOutline = [
 export const gardenSlab: Slab = slab("slab-rear-garden", gardenOutline, {
   thickness: mm(100),
   name: "Rear garden",
-  material: "ground",
+  material: "grass",
 });
 
 export const garden: Storey = {

@@ -35,6 +35,10 @@ describe("the effect registry", () => {
     expect(FILLS.paving).toEqual(FILLS.slab);
   });
 
+  it("gives grass the floor-slab fill in blueprint", () => {
+    expect(FILLS.grass).toEqual(FILLS.slab);
+  });
+
   it("has an effect for exactly the post-processed styles", () => {
     for (const id of STYLE_IDS) expect(createEffect(id) !== null, id).toBe(isPostProcessed(id));
     expect(Object.keys(EFFECTS).sort()).toEqual(STYLE_IDS.filter(isPostProcessed).sort());

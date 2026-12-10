@@ -18,7 +18,7 @@ turned drawing. Text stays horizontal and dimension figures read along their lin
 north angle draws with plan +y up. The plan is drawn in this order:
 
 1. slab fill, cream (the ground colour for `material: "ground"`, the paving colour for
-   `material: "paving"`) with a dashed outline
+   `material: "paving"`, the grass colour for `material: "grass"`) with a dashed outline
 2. room fills (the same cream, on top of the slab)
 3. walls at their true thickness, split around the openings. Beside a window with a splayed
    reveal the wall ends square from one face to the middle, then at the reveal's angle to the
@@ -393,7 +393,7 @@ routes.
     cyanotype print: flat unlit fills, white line-work, a drafting grid on blue paper. It has no
     lighting or shadow.
     - Fills: `patchMaterial` makes each IFC material class one flat colour (`FILLS` in
-      `blueprint-palette.ts`). Walls are mid blue with a lighter top, slabs (concrete, paving and
+      `blueprint-palette.ts`). Walls are mid blue with a lighter top, slabs (concrete, paving, grass and
       the ground slab) dark with a diagonal hatch, roofs have tile courses and a lighter top, glazing
       is nearly opaque with an
       8 CSS px screen-space hatch, stairs alternate bands, railings are dark, and doors, frames, sills,
@@ -562,11 +562,11 @@ routes.
 
 - Plan colouring, the `plan` style (`createStyle` in `scene/style.ts`), the same in every view:
   - Floors are the plan's own floor fills and door swings (`renderFloor` in `src/shared/render/plan.ts`),
-    slab fills (cream, the ground colour for a ground slab, or the paving colour for a paving slab) and room fills, one layer per shown
+    slab fills (cream, the ground colour for a ground slab, the paving colour for a paving slab, or the grass colour for a grass slab) and room fills, one layer per shown
     storey at that storey's level. The slab
     fill covers floor outside the room outlines too, such as bay windows and alcoves. Each floor
     writes depth, so the topmost shown floor hides the storeys below it: from above you see the top
-    floor's rooms, not the grey slab and not the floor beneath. In plan style a slab's top is not drawn (paving included); its
+    floor's rooms, not the grey slab and not the floor beneath. In plan style a slab's top is not drawn (paving and grass included); its
     underside is the ceiling below, and its exposed edges show the floor structure's thickness. The
     lower storey's walls stop at the slab's underside, so the slab sits on them and its 200 mm edge
     is the structure band between storeys; in `?style=ifc` the slab renders whole.

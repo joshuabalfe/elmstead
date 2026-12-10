@@ -47,7 +47,10 @@ export const STYLES = {
   drainage: { rgb: [0.1490196078, 0.5019607843, 0.5490196078], transparency: 0 },
   // Paving slabs. Warm stone, clear of every other entry (the nearest, `slab`, is about 0.16 in
   // linear RGB) so styleOf recognises paving as itself and never as a wall or a concrete slab.
-  // Appended last because the blueprint style numbers material classes by index.
   paving: { rgb: [0.66, 0.63, 0.57], transparency: 0 },
+  // Grass. A lawn green, clear of every other entry (the nearest is `stair`, about 0.17 in linear
+  // RGB) so styleOf recognises grass as itself and never as a wall, a stair or a slab. Appended
+  // last because the blueprint style numbers material classes by index.
+  grass: { rgb: [0.51, 0.65, 0.35], transparency: 0 },
 } as const;
 export type StyleName = keyof typeof STYLES;

@@ -98,6 +98,7 @@ const SLAB_STYLES: Record<NonNullable<Slab["material"]>, StyleName> = {
   concrete: "slab",
   ground: "ground",
   paving: "paving",
+  grass: "grass",
 };
 
 /**

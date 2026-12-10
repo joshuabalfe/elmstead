@@ -13,6 +13,7 @@ export const C = {
   slab: "#9a9a9a",
   ground: "#666666", // external pavement; clear of wall, room and paper so the comparison skips it
   paving: "#d8d2c6", // paved surface; a light warm grey, clear of wall, room and paper so the comparison skips it
+  grass: "#a8c68c", // grassed surface; a light lawn green, clear of wall, room and paper so the comparison skips it
   opening: "#1a1a1a",
   glass: "#3a7bd5",
   dim: "#5a5a5a",

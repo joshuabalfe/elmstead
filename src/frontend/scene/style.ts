@@ -127,6 +127,7 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
     slab: topsPatch(2),
     ground: topsPatch(2),
     paving: topsPatch(2),
+    grass: topsPatch(2),
   } as const;
 
   /**
