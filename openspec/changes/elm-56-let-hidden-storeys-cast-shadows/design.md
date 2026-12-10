@@ -80,6 +80,20 @@ Before building a unit's geometry, `getItemsMaterialDefinition` gives each item'
 `styleOfColour` recognises the glazing colour exactly as the visible tiles do today, and those items
 are left out of the proxy. Ground items are not in any unit.
 
+### Stray and displaced items
+
+`getItemsGeometry` does not always return an item where the renderer draws it. Some items carry
+duplicate instance copies placed away from the element; and structural members (roof trusses) come
+back as a single displaced copy, with `getBoxes` agreeing with that copy, so it cannot be told apart
+by clipping. The renderer never draws these copies, so a proxy that casts them puts detached bars on
+the ground in lower-level views.
+
+Each item's triangles are therefore clipped to the item's own box from `getBoxes`, an item is left
+out when any of its triangles were pruned, and structural members are left out altogether: they sit
+inside the roof and walls that already carry the hidden storey's silhouette. `hiddenOutside` reports
+the pruned triangles and `hiddenStructure` the skipped members, so the two filters stay visible to
+the tests.
+
 ### Data flow and timing
 
 `storey-motion` already knows the settled target and the units' item ids. After a selection settles

@@ -13,6 +13,7 @@ import {
   redrawNow,
   samePixels,
   selectStorey,
+  withViewport,
   useViewer,
   viewOf,
 } from "./support/viewer-page.js";
@@ -152,22 +153,69 @@ describe("the sun's shadow rules", () => {
       await page.waitForFunction(() => (window.__elmsteadSun!().hiddenCasters ?? 0) > 0, null, {
         timeout: 60_000,
       });
-      const info = await page.evaluate(() => window.__elmsteadSun!());
-      expect(info.hiddenGlazing).toBeGreaterThan(0);
-      expect(info.hiddenDrainage).toBeGreaterThan(0);
+      expect((await page.evaluate(() => window.__elmsteadSun!())).hiddenGlazing).toBeGreaterThan(0);
     },
     TIMEOUT,
   );
 
   it(
-    "never lets gutters and downpipes cast stray bars on the ground",
+    "does not cast stray instance copies of a hidden storey",
     async () => {
-      const drainage = "test-viewer-sun-drainage";
-      await publish(drainage, await model("models/elmstead"));
-      await loadViewer(drainage, "style=ifc&sun=0.5&labels=0");
-      const info = await page.evaluate(() => window.__elmsteadSun!());
-      expect(info.drainage).toBeGreaterThan(0);
-      expect(info.drainageCasters).toBe(0);
+      const copied = "test-viewer-sun-hidden-copies";
+      await publish(copied, await model("models/elmstead"));
+      await withViewport({ width: 1200, height: 900 }, async () => {
+        await loadViewer(copied, "style=sketch&view=top&labels=0&storeys=storey-ground&sun=0");
+        await page.waitForFunction(() => (window.__elmsteadSun!().hiddenOutside ?? 0) > 0, null, {
+          timeout: 60_000,
+        });
+        const picture = await canvasPixels();
+        // Open ground above the building's shadow: a stray instance copy used to put a bar here.
+        let dark = 0;
+        for (let y = 25; y < 106; y++)
+          for (let x = 300; x < 1050; x++) {
+            const i = (y * picture.width + x) * 4;
+            const grey = (picture.data[i]! + picture.data[i + 1]! + picture.data[i + 2]!) / 3;
+            if (grey < 200) dark++;
+          }
+        expect(dark).toBe(0);
+      });
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "does not cast displaced structural members of a hidden storey",
+    async () => {
+      const strays = "test-viewer-sun-hidden-structure";
+      await publish(strays, await model("models/elmstead"));
+      await withViewport({ width: 1400, height: 900 }, async () => {
+        // The selection and camera from the report: the hidden attic's trusses used to throw three
+        // detached bars across this open ground.
+        const query =
+          "style=plan&labels=0&sun=0.16&camera=26,22,26,4,0,-4&storeys=storey-basement,storey-street," +
+          "storey-ground,storey-main-half-landing,storey-first-floor,storey-attic-half-landing";
+        await loadViewer(strays, query);
+        await page.waitForFunction(() => (window.__elmsteadSun!().hiddenStructure ?? 0) > 0, null, {
+          timeout: 60_000,
+        });
+        const lower = await canvasPixels();
+        // The same selection drawn with every storey shown: open ground here is identical, since a
+        // hidden storey still casts; only the displaced member copies could differ.
+        await loadViewer(strays, query.replace(/&storeys=.*/, ""));
+        const full = await canvasPixels();
+        let differing = 0;
+        for (let y = 700; y < 860; y++)
+          for (let x = 850; x < 1150; x++) {
+            const i = (y * lower.width + x) * 4;
+            if (
+              lower.data[i] !== full.data[i] ||
+              lower.data[i + 1] !== full.data[i + 1] ||
+              lower.data[i + 2] !== full.data[i + 2]
+            )
+              differing++;
+          }
+        expect(differing).toBe(0);
+      });
     },
     TIMEOUT,
   );

@@ -4,23 +4,17 @@
 
 ### Requirement: Shadow casters and receivers
 
-With the sun on, glazing SHALL NOT cast a shadow, gutters and downpipes SHALL NOT cast a shadow,
-the Diff ghost SHALL NOT cast, and geometry of a shown storey cut by the section plane SHALL NOT
-cast. A storey hidden by the storey selector or the Roof notch SHALL remain invisible but SHALL
-still cast its full silhouette, as if it were shown, so sunlight does not enter a shown floor
-through the ceiling or roof above it. Labels, constraint marks, measurements and outlines SHALL
-neither cast nor receive. The ground SHALL receive shadows. Transparency SHALL NOT change which
-elements cast: a faded element casts its full silhouette.
+With the sun on, glazing SHALL NOT cast a shadow, the Diff ghost SHALL NOT cast, and geometry of a
+shown storey cut by the section plane SHALL NOT cast. A storey hidden by the storey selector or the
+Roof notch SHALL remain invisible but SHALL still cast its full silhouette, as if it were shown, so
+sunlight does not enter a shown floor through the ceiling or roof above it. Labels, constraint
+marks, measurements and outlines SHALL neither cast nor receive. The ground SHALL receive shadows.
+Transparency SHALL NOT change which elements cast: a faded element casts its full silhouette.
 
 #### Scenario: Glazing
 
 - **WHEN** the building has glazing and the sun is on
 - **THEN** sunlight passes through the glazing and the glazing casts no shadow
-
-#### Scenario: Gutters and downpipes
-
-- **WHEN** the building has gutters or downpipes and the sun is on
-- **THEN** they cast no shadow, so no long thin bars lie on the ground apart from the building
 
 #### Scenario: Glazing in a hidden storey
 
@@ -43,6 +37,18 @@ elements cast: a faded element casts its full silhouette.
 - **WHEN** a storey is hidden by the storey selector or the Roof notch
 - **THEN** it is not drawn, but its full silhouette still casts a shadow, so the floor below is shaded
   as if it were there
+
+#### Scenario: Stray instance copies
+
+- **WHEN** a hidden unit's items carry duplicate instance copies placed outside the elements
+- **THEN** only the elements themselves cast, with no detached bars on the ground from the copies
+
+#### Scenario: Structural members in a hidden storey
+
+- **WHEN** a hidden unit contains roof truss members, whose geometry the fragments hand over as a
+  displaced instance copy
+- **THEN** the shadow is the silhouette of the walls, slab and roof that enclose them, with no
+  detached bars on the ground from the members
 
 #### Scenario: Overlays
 

@@ -60,15 +60,6 @@ export interface HiddenUnit {
   items: readonly number[];
 }
 
-/**
- * Whether a shell kind casts a shadow. Glazing lets light through; the ground and terrain have
- * nothing to cast onto; gutters and downpipes are thin linear runs, and at a low sun their shadows
- * land as long bars detached from the building, most visibly once the roof above them is hidden.
- */
-function castsShadow(kind: string): boolean {
-  return kind !== "glazing" && kind !== "ground" && kind !== "terrain" && kind !== "drainage";
-}
-
 /** What the sun rig reads of the viewer, spelled out so it can be tested with a fake. */
 export interface SunHost {
   readonly scene: THREE.Scene;
@@ -99,18 +90,20 @@ export interface SunInfo {
   glazing: number;
   /** Glazing tiles wrongly flagged as casters; 0 is right. */
   glazingCasters: number;
-  /** Shell tiles of gutters and downpipes, which do not cast: their thin runs read as stray bars. */
-  drainage: number;
-  /** Gutter and downpipe tiles wrongly flagged as casters; 0 is right. */
-  drainageCasters: number;
   /** Shadow-only proxies for the hidden units, which stay in the shadow map while unseen. */
   hiddenCasters: number;
   /** The triangles those proxies add to the shadow pass. */
   hiddenTriangles: number;
   /** Glazing items in the hidden units, left out of the proxies so sunlight still passes. */
   hiddenGlazing: number;
-  /** Drainage items in the hidden units, left out of the proxies like the visible gutters. */
-  hiddenDrainage: number;
+  /**
+   * Structural members in the hidden units, left out of the proxies. The fragments return their
+   * geometry as a displaced instance copy, so casting it would put detached bars on the ground; the
+   * storey's walls, slab and roof already carry its silhouette.
+   */
+  hiddenStructure: number;
+  /** Triangles left out of the proxies because they lie outside their item's own bounds. */
+  hiddenOutside: number;
 }
 
 export interface SunRig {
@@ -235,8 +228,10 @@ export function createSunRig(host: SunHost): SunRig {
   const proxies = new Map<string, { mesh: THREE.Mesh; geometry: THREE.BufferGeometry }>();
   /** Glazing items left out of each proxy, so the tests can see the filter matched. */
   const proxyGlazing = new Map<string, number>();
-  /** Drainage items left out of each proxy, for the same reason. */
-  const proxyDrainage = new Map<string, number>();
+  /** Structural members left out of each proxy; see `hiddenStructure`. */
+  const proxyStructure = new Map<string, number>();
+  /** Triangles left out of each proxy because they lie outside their item's bounds. */
+  const proxyOutside = new Map<string, number>();
   let hiddenModel: FragmentsModel | null = null;
   let hiddenUnits: readonly HiddenUnit[] = [];
   /** The newest proxy build; a build whose number is stale is dropped rather than added. */
@@ -252,39 +247,81 @@ export function createSunRig(host: SunHost): SunRig {
     proxy.geometry.dispose();
     proxies.delete(id);
     proxyGlazing.delete(id);
-    proxyDrainage.delete(id);
+    proxyStructure.delete(id);
+    proxyOutside.delete(id);
   }
 
   function disposeProxies(): void {
     for (const id of [...proxies.keys()]) disposeProxy(id);
   }
 
-  /** One item's geometry, in world space; only what a depth pass needs. */
-  function geometryOf(data: MeshData): THREE.BufferGeometry | null {
-    if (!data.positions || !data.indices) return null;
+  /**
+   * One item's geometry, in world space; only what a depth pass needs. When `within` is given, the
+   * triangles outside that box are dropped: a few items pack several stray instance copies into one
+   * mesh, and those copies would cast bars that the model itself does not contain.
+   */
+  function geometryOf(data: MeshData, within?: THREE.Box3): { geometry: THREE.BufferGeometry | null; pruned: number } {
+    if (!data.positions || !data.indices) return { geometry: null, pruned: 0 };
     const positions = data.positions instanceof Float64Array ? Float32Array.from(data.positions) : data.positions;
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
     geometry.setIndex(new THREE.BufferAttribute(data.indices, 1));
     geometry.applyMatrix4(data.transform);
-    return geometry;
+    if (!within) return { geometry, pruned: 0 };
+    geometry.computeBoundingBox();
+    if (geometry.boundingBox && !geometry.boundingBox.intersectsBox(within)) {
+      const pruned = data.indices.length / 3;
+      geometry.dispose();
+      return { geometry: null, pruned };
+    }
+    const index = geometry.getIndex()!;
+    const position = geometry.getAttribute("position") as THREE.BufferAttribute;
+    const a = new THREE.Vector3();
+    const b = new THREE.Vector3();
+    const c = new THREE.Vector3();
+    const triangle = new THREE.Box3();
+    const keep: number[] = [];
+    for (let i = 0; i < index.count; i += 3) {
+      const ia = index.getX(i);
+      const ib = index.getX(i + 1);
+      const ic = index.getX(i + 2);
+      a.fromBufferAttribute(position, ia);
+      b.fromBufferAttribute(position, ib);
+      c.fromBufferAttribute(position, ic);
+      triangle.makeEmpty();
+      triangle.expandByPoint(a);
+      triangle.expandByPoint(b);
+      triangle.expandByPoint(c);
+      if (triangle.intersectsBox(within)) keep.push(ia, ib, ic);
+    }
+    const pruned = (data.indices.length - keep.length) / 3;
+    if (keep.length === 0) {
+      geometry.dispose();
+      return { geometry: null, pruned };
+    }
+    if (keep.length < index.count) geometry.setIndex(keep);
+    return { geometry, pruned };
   }
 
-  /** The hidden items whose material is glazing or drainage: like their visible tiles, they do not cast. */
-  async function nonCastingItems(
+  /**
+   * The hidden items the proxies leave out, by style kind. Glazing lets sunlight through, like
+   * visible glazing. Structural members come back as a displaced instance copy (the same fault as the
+   * stray copies `geometryOf` clips), so casting one puts a detached bar on the ground; they sit
+   * inside the roof and walls that already give the hidden storey its silhouette.
+   */
+  async function skippedItems(
     model: FragmentsModel,
     localIds: number[],
-  ): Promise<{ glazing: Set<number>; drainage: Set<number> }> {
+  ): Promise<{ glazing: Set<number>; structure: Set<number> }> {
     const glazing = new Set<number>();
-    const drainage = new Set<number>();
+    const structure = new Set<number>();
     const groups = await model.getItemsMaterialDefinition(localIds);
     for (const { definition, localIds: ids } of groups) {
       const kind = styleOfColour(definition.color);
-      const into = kind === "glazing" ? glazing : kind === "drainage" ? drainage : null;
-      if (!into) continue;
-      for (const id of ids) into.add(id);
+      if (kind === "glazing") for (const id of ids) glazing.add(id);
+      else if (kind === "structure") for (const id of ids) structure.add(id);
     }
-    return { glazing, drainage };
+    return { glazing, structure };
   }
 
   /**
@@ -309,28 +346,55 @@ export function createSunRig(host: SunHost): SunRig {
     if (missing.length === 0) return;
     const localIds = missing.flatMap((u) => [...u.items]);
     let data: MeshData[][];
-    let nonCasting: { glazing: Set<number>; drainage: Set<number> };
+    let skipped: { glazing: Set<number>; structure: Set<number> };
+    let boxes: THREE.Box3[];
     try {
-      [data, nonCasting] = await Promise.all([model.getItemsGeometry(localIds), nonCastingItems(model, localIds)]);
+      [data, skipped, boxes] = await Promise.all([
+        model.getItemsGeometry(localIds),
+        skippedItems(model, localIds),
+        model.getBoxes(localIds),
+      ]);
     } catch {
       return; // a model that cannot hand over its geometry simply casts nothing extra
     }
     if (build !== proxyBuild || !active || model !== hiddenModel) return;
     const byItem = new Map<number, MeshData[]>();
     localIds.forEach((id, i) => byItem.set(id, data[i] ?? []));
+    const boxOf = new Map<number, THREE.Box3>();
+    localIds.forEach((id, i) => {
+      const box = boxes[i];
+      if (box) boxOf.set(id, box.clone().expandByScalar(0.5));
+    });
     for (const unit of missing) {
       const parts: THREE.BufferGeometry[] = [];
       let skippedGlazing = 0;
-      let skippedDrainage = 0;
+      let skippedStructure = 0;
+      let skippedOutside = 0;
       for (const item of unit.items) {
-        if (nonCasting.glazing.has(item) || nonCasting.drainage.has(item)) {
-          if (nonCasting.drainage.has(item)) skippedDrainage++;
-          else skippedGlazing++;
+        if (skipped.glazing.has(item)) {
+          skippedGlazing++;
           continue;
         }
+        if (skipped.structure.has(item)) {
+          skippedStructure++;
+          continue;
+        }
+        const itemBox = boxOf.get(item);
+        const itemParts: THREE.BufferGeometry[] = [];
+        let pruned = 0;
         for (const mesh of byItem.get(item) ?? []) {
-          const geometry = geometryOf(mesh);
-          if (geometry) parts.push(geometry);
+          const result = geometryOf(mesh, itemBox);
+          pruned += result.pruned;
+          if (result.geometry) itemParts.push(result.geometry);
+        }
+        skippedOutside += pruned;
+        if (pruned > 0) {
+          // Some items pack stray, instanced copies of their geometry that the renderer never
+          // draws. A hidden unit simply leaves such trim items out of its shadow rather than
+          // casting copies that are not part of the building.
+          for (const part of itemParts) part.dispose();
+        } else {
+          parts.push(...itemParts);
         }
       }
       if (parts.length === 0) continue;
@@ -350,7 +414,8 @@ export function createSunRig(host: SunHost): SunRig {
       host.scene.add(mesh);
       proxies.set(unit.id, { mesh, geometry: merged });
       proxyGlazing.set(unit.id, skippedGlazing);
-      proxyDrainage.set(unit.id, skippedDrainage);
+      proxyStructure.set(unit.id, skippedStructure);
+      proxyOutside.set(unit.id, skippedOutside);
     }
     if (proxies.size) invalidate();
   }
@@ -528,7 +593,7 @@ export function createSunRig(host: SunHost): SunRig {
     const kind = shellKind(mesh);
     if (kind === undefined) return; // lines, outlines and effects are not shell geometry
     // Glazing lets sunlight through; the ground receives but has nothing to cast onto.
-    const casts = castsShadow(kind);
+    const casts = kind !== "glazing" && kind !== "ground" && kind !== "terrain";
     mesh.castShadow = casts;
     mesh.receiveShadow = true;
     if (active) {
@@ -612,19 +677,13 @@ export function createSunRig(host: SunHost): SunRig {
     let receivers = 0;
     let glazing = 0;
     let glazingCasters = 0;
-    let drainage = 0;
-    let drainageCasters = 0;
     if (attached) {
       for (const [, mesh] of attached.tiles) {
         if (mesh.castShadow) casters++;
         if (mesh.receiveShadow) receivers++;
-        const kind = shellKind(mesh);
-        if (kind === "glazing") {
+        if (shellKind(mesh) === "glazing") {
           glazing++;
           if (mesh.castShadow) glazingCasters++;
-        } else if (kind === "drainage") {
-          drainage++;
-          if (mesh.castShadow) drainageCasters++;
         }
       }
     }
@@ -640,13 +699,15 @@ export function createSunRig(host: SunHost): SunRig {
     let hiddenCasters = 0;
     let hiddenTriangles = 0;
     let hiddenGlazing = 0;
-    let hiddenDrainage = 0;
+    let hiddenStructure = 0;
+    let hiddenOutside = 0;
     for (const { geometry } of proxies.values()) {
       hiddenCasters++;
       hiddenTriangles += (geometry.index?.count ?? 0) / 3;
     }
     for (const count of proxyGlazing.values()) hiddenGlazing += count;
-    for (const count of proxyDrainage.values()) hiddenDrainage += count;
+    for (const count of proxyStructure.values()) hiddenStructure += count;
+    for (const count of proxyOutside.values()) hiddenOutside += count;
     const camera = light.shadow.camera;
     return {
       active,
@@ -657,12 +718,11 @@ export function createSunRig(host: SunHost): SunRig {
       overlays,
       glazing,
       glazingCasters,
-      drainage,
-      drainageCasters,
       hiddenCasters,
       hiddenTriangles,
       hiddenGlazing,
-      hiddenDrainage,
+      hiddenStructure,
+      hiddenOutside,
     };
   }
 
