@@ -25,10 +25,11 @@
  * The depth and the rear width are approximate, not measured. Its 100 mm thickness copies the
  * patio's.
  *
- * The end-wall-side boundary wall runs the whole tapered boundary: the patio's end wall rises from
- * the basement to the garden's level with the other retaining walls, and the garden's wall carries
- * it on from there to 2.1 m above the outside ground, from the house's rear corner to the garden's
- * far corner.
+ * The boundary wall runs the whole tapered end-wall-side boundary and then turns the garden's far
+ * corner and runs the rear boundary to the party line. The patio's end wall rises from the
+ * basement to the garden's level with the other retaining walls, and the garden's walls carry the
+ * boundary on from there to 2.1 m above the outside ground, from the house's rear corner to the
+ * garden's far corner and along the plot's rear edge.
  *
  * `material: "grass"` makes it a modelled lawn; because its top is below the building's ground
  * level, the derived ground is cut over it, so the drop shows in the IFC and the 3D viewer. The
@@ -66,6 +67,9 @@ export const gardenSlab: Slab = slab("slab-rear-garden", gardenOutline, {
   material: "grass",
 });
 
+/** The boundary walls' height: from the garden's level to 2.1 m above the outside ground. */
+const boundaryWallHeight = sub(endWallTop, gardenTop);
+
 /**
  * The boundary wall along the end-wall side, from the house's rear corner to the garden's far
  * corner. It stands on the garden's level — on the patio's end wall over the patio, on the grass
@@ -75,15 +79,28 @@ export const gardenSlab: Slab = slab("slab-rear-garden", gardenOutline, {
  */
 export const gardenBoundaryWall: Wall = wall("wall-garden-boundary", pt(coreW, mm(0)), pt(gardenOuterX, gardenTaper), {
   thickness: endWallT,
-  height: sub(endWallTop, gardenTop),
+  height: boundaryWallHeight,
   justification: "left",
 });
+
+/**
+ * The rear boundary wall: the same wall turned the garden's far corner and run along the plot's
+ * rear edge from (gardenOuterX, gardenTaper) to the party line, so the wall encloses the garden's
+ * far and end-wall sides. Its line is the plot boundary and its body stands on the grass inside
+ * the garden.
+ */
+export const gardenRearBoundaryWall: Wall = wall(
+  "wall-garden-rear-boundary",
+  pt(gardenOuterX, gardenTaper),
+  pt(gardenOuterX, coreD),
+  { thickness: endWallT, height: boundaryWallHeight, justification: "left" },
+);
 
 export const garden: Storey = {
   id: "storey-garden",
   name: "Rear garden",
   elevation: gardenTop,
-  walls: [gardenBoundaryWall],
+  walls: [gardenBoundaryWall, gardenRearBoundaryWall],
   openings: [],
   slabs: [gardenSlab],
   rooms: [],
