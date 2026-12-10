@@ -5,9 +5,9 @@
  */
 import { describe, expect, it } from "vitest";
 import polygonClipping, { type MultiPolygon } from "polygon-clipping";
-import { mm, pt } from "../src/backend/model/index.js";
 import { model, page, publish, selectStorey, useViewer, viewOf } from "./support/viewer-page.js";
 import { VIEWPORT } from "./support/cheap-rendering.js";
+import { publishedSunken } from "./support/sunken.js";
 import { GROUND_MARGIN, buildingPlanExtent } from "../src/shared/geometry/ground.js";
 
 useViewer();
@@ -41,39 +41,6 @@ async function clickGround() {
   const before = await page.evaluate(() => window.__elmsteadViewChanges ?? 0);
   await page.click("label:has(#ground)");
   await page.waitForFunction((n: number) => (window.__elmsteadViewChanges ?? 0) > n, before, { timeout: 60_000 });
-}
-
-/** The cottage with a ground-material slab 1 m past its extent, 1 m below the ground level. */
-async function publishedSunken() {
-  const cottage = await model("models/examples/example-cottage");
-  const extent = buildingPlanExtent(cottage)!;
-  const x0 = extent.maxX + 1000;
-  const y0 = extent.minY + 1000;
-  const m = structuredClone(cottage);
-  m.storeys.push({
-    id: "storey-sunken",
-    name: "Sunken",
-    elevation: mm(-1000),
-    walls: [],
-    openings: [],
-    rooms: [],
-    slabs: [
-      {
-        id: "slab-sunken",
-        outline: [
-          pt(mm(x0), mm(y0)),
-          pt(mm(x0 + 2000), mm(y0)),
-          pt(mm(x0 + 2000), mm(y0 + 2000)),
-          pt(mm(x0), mm(y0 + 2000)),
-        ],
-        thickness: mm(100),
-        elevationOffset: mm(0),
-        material: "ground",
-      },
-    ],
-  });
-  await publish("test-ground-sunken", m);
-  return { centre: [x0 + 1000, y0 + 1000] as [number, number], beside: [x0 - 500, y0 + 1000] as [number, number] };
 }
 
 describe("the ground", () => {
