@@ -13,9 +13,9 @@ ground stops.
 
 - The direct styles' ground shadow decal (`ifc`, `plan`) is shaped by the model's ground surface —
   its outline and its holes — instead of being a full plane at the ground level.
-- The effect styles' screen-space ground-shadow pass (`sketch`, `blueprint`) draws only on the
-  ground surface, rejecting pixels whose visible surface lies at another height, such as the floor
-  of a sunken area.
+- The effect styles' screen-space ground-shadow pass (`sketch`, `blueprint`) samples the ground's
+  own shape — a coverage mask rasterized from the ground surface — so a point over a hole, or past
+  the ground's edge, draws nothing; the existing depth test still hides ground behind the building.
 - Real shadows keep falling wherever the style lights a surface: shell tiles already receive the
   shadow map, so the sunken floor and its walls darken under the building's shadow, and the
   ground's drawn shadow simply stops at the cut edge.
@@ -40,12 +40,13 @@ None.
 ## Impact
 
 - `src/frontend/scene/sun.ts` — the ground decal's geometry comes from `groundSurface`, not a
-  unit plane.
-- `src/frontend/scene/post.ts` — the screen-space ground-shadow pass rejects fragments that are
-  not on the ground plane.
-- `src/frontend/scene/engine.ts` — the sun rig is given the model's ground polygons, or a way to
-  ask for them, when the model loads or changes.
+  unit plane, and the rig builds the coverage mask the effect styles sample.
+- `src/frontend/scene/post.ts` — the screen-space ground-shadow pass samples the coverage mask.
+- `src/frontend/scene/engine.ts` — the sun rig is given the model's `GroundSurface` when the model
+  loads or changes.
 - `tests/viewer-sun.test.ts` (`browser-sun`) — new sunken-area assertions; existing sunlit
-  pictures change only where the ground is cut.
-- No schema, model, IFC, dependency or URL change. Pictures with the sun on change where an
-  excavation is in view; the sun-off pictures are unchanged.
+  pictures change only where the ground has a hole or an edge.
+- No schema, model, IFC, dependency or URL change. Pictures with the sun on change wherever the
+  ground surface has a hole — the whole building footprint and every sunken slab — and at the
+  ground's outer edge, where the old full-plane decal spilled shadow past the faded terrain; the
+  sun-off pictures are unchanged.

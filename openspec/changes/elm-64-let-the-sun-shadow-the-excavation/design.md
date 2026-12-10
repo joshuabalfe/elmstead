@@ -12,20 +12,26 @@ The sun rig (`src/frontend/scene/sun.ts`, ELM-55) draws its shadows in two halve
   crosses `y = groundY` and darkens that point from the shadow map.
 
 Shell tiles are already flagged `receiveShadow = true` on attach (`sun.ts` `mark()`), so lit
-surfaces — walls, doors, the patio slab — take the sun's shadow map directly. The terrain alone
-is excluded from lighting: its style patch replaces the lit result with OBC's no-sun formula, so
-the drawn decal is the only way its shadow can show.
+surfaces — walls, doors, the patio slab — take the sun's shadow map directly. The ground itself
+never does: `ifc` and `plan` replace its lit result with OBC's no-sun formula, `sketch` flattens
+it to a wash (`effects/sketch.ts`), and `blueprint` hides the terrain material and draws its own
+ground. The drawn decal is the only way the ground's shadow can show, in every style.
 
 ELM-57 made `groundSurface(model)` (`src/shared/geometry/ground.ts`) return the ground as polygons
 whose first ring is the outline and whose other rings are holes, with a hole over every sunken
 slab. The IFC writer and the drawn ground mesh use it; neither shadow receiver does, so both paint
 the ground-level shadow across the excavation and over the real shadow on the patio floor.
 
+The engine's `load()` (`src/frontend/scene/engine.ts`) already has the `BuildingModel` JSON and
+calls `sunRig.fit(box)` then `sunRig.attach(model)`; the rig has no route to the model itself and
+`SunHost` exposes only the ground's height.
+
 ## Goals / Non-Goals
 
 **Goals:**
 
-- The drawn ground shadow covers exactly the ground: it ends at the edge of an excavation.
+- The drawn ground shadow covers exactly the ground: it ends at the edge of an excavation and at
+  the ground's outer edge.
 - Surfaces inside the excavation take the sun's shadow directly, through the existing
   `receiveShadow` flags, wherever the style lights them (`ifc`, `plan`, `sketch`).
 - Everywhere the ground is unbroken, and every sun-off picture, stays as it is.
@@ -37,59 +43,89 @@ the ground-level shadow across the excavation and over the real shadow on the pa
   shadow there at all; the ground shadow simply stops at the cut.
 - Changing the terrain's unlit treatment, the shadow map size, the sun's arc, or the URL.
 - Schema, model or IFC changes.
-- Letting the excavation cast its own shadow onto the ground beyond it (the patio slab is already
-  a caster through its tile; this change does not alter casting).
+- Changing what casts shadows; only where the drawn ground shadow is allowed to appear.
 
 ## Decisions
 
-**1. The decal is built from the ground surface's polygons.**
-`groundSurface(model).polygons` is the same derivation the IFC ground and the drawn mesh use, holes
-included, so the decal cannot disagree with the ground it shades. The polygons are triangulated the
-way the plan's floor fills already are (`src/frontend/scene/overlay.ts:203-209`: outline plus holes
-through `THREE.ShapeUtils.triangulateShape`), mapped from plan millimetres to scene metres with the
-same bounds transform, and the old geometry is disposed when the model changes. The decal's world
-position and its radial fade stay as they are: the shader's `uDecalCentre`, `uDecalRadius` and
-`uDecalFade` are already in world space and do not depend on the mesh being a rectangle.
+**1. The decal is built from the ground surface's polygons, in world coordinates.**
+`groundSurface(model).polygons` is the same derivation the IFC ground and the drawn mesh use, so
+the decal cannot disagree with the ground it shades. Each polygon is `[outline, ...holes]`, the
+shape the IFC writer already destructures (`src/backend/ifc/writer.ts:515-518`). For each ring,
+build fresh `THREE.Vector2` arrays whose points are `(xMm / 1000, yMm / 1000)`; `ShapeUtils
+.triangulateShape` mutates the arrays it is given (`removeDupEndPts`), and its returned indices
+address the concatenated outline-plus-holes list, so index into `[...outline, ...holes]` built
+from the same arrays that were passed. The plan's own floor fills are a reference only for the
+call itself (`src/frontend/scene/overlay.ts:207`); they pass an empty hole list and work in
+plan-SVG pixels, so neither their hole handling nor their transform applies here.
 
-Alternatives considered: a mask texture of the ground, or sampling ground depth in the decal's
-shader. Both add a second source of truth and a texture or extra pass; the polygons are already
-computed for the IFC and cost one geometry rebuild per model.
+Write the vertices straight into world space: `(x / 1000, 0, -y / 1000)`, because plan +y runs
+along −z (the engine's own plan bounds use the same mapping, `engine.ts` `computeShownBox`). Give
+every vertex the normal `(0, 1, 0)`, so the shadow map's `normalBias` still offsets the decal like
+the old plane's up-facing normal did. The mesh then needs identity rotation, unit scale and
+position `(0, groundY + 0.005, 0)` — the old `placeDecal` rotation, scale and centre placement
+belong to the unit plane and are removed. `placeDecal` keeps only the shader uniforms: the world
+centre, radius and fade are already in world space and still size the soft edge and the shadow
+camera.
 
-**2. The screen-space pass draws only on the ground plane.**
-The pass already reconstructs the ground point and rejects a fragment when the visible pixel is in
-front of it. It gains the converse: reject when the pixel is behind the ground point by more than a
-small tolerance, which is what a sunken floor is. The tolerance matches the pass's existing 0.02 m,
-so the shadow stays on surfaces at the ground level and stops at the edge, and the real shadow on
-the sunken floor — computed by the shadow map in the style's own lighting — remains the shadow seen
-there. A pixel at the ground itself passes both halves.
+The rig gains `setGround(surface: GroundSurface | null)`. The engine calls it in `load()` with
+`groundSurface(json)` after the model box is known and before `fit(box)` (which may `apply()`),
+and with `null` when the JSON or the surface is missing. Replacing it disposes the previous
+geometry and mask; `null` hides the decal and makes the mask empty.
 
-Alternative considered: giving the two effect styles a second depth buffer of the ground alone.
-Rejected; one distance comparison reuses what the pass already computes.
+Alternatives considered: a mask texture for the direct styles, or sampling ground depth in the
+decal's shader. Both add a second source of truth for the same polygons; geometry is the natural
+receiver and costs one triangulation per model.
+
+**2. The screen-space pass reads the ground's shape, not the scene depth.**
+Depth alone cannot answer "is this ground point over a hole?". The hole may show the background
+(`depth == 1`), a hidden storey's absence, `?ground=0`, or a section-clipped terrain, and
+`blueprint` hides the terrain material outright; a "reject anything behind the ground plane" test
+would also reject every cleared background pixel and delete blueprint's whole ground shadow.
+Instead the rig rasterizes the same polygons into a small coverage mask once per model and passes
+it through `SunShadow`: a one-channel `DataTexture` at a fixed resolution (512²) over the ground's
+plan bounds, filled with an even-odd scanline rasterization so holes stay empty. The rasterizer is
+a pure function in `src/frontend/lib/`, unit-tested with a square and a hole.
+
+The shader keeps the existing depth test (reject a ground point whose visible surface is in front
+of it, guarded by `depth < 1.0`), then converts the reconstructed ground point to plan
+millimetres, samples the mask with nearest filtering, and draws nothing where the mask is 0. A
+point outside the mask's bounds is also 0, so the shadow stops at the ground's outer edge as well
+as at an excavation.
+
+Alternatives considered: point-in-polygon in GLSL over every ring (many vertices, holes, and
+per-fragment cost); a depth pre-pass of the ground alone (an extra target and draw). The mask is
+one small texture, deterministic, and reuses the polygons the decal already needs.
 
 **3. Real shadows on the excavation need no lighting change.**
 `mark()` already sets `receiveShadow = true` on every shell tile, and the shadow camera covers the
 whole model. The patio slab and pit walls therefore darken under the building's shadow as soon as
-the drawn decal stops overpainting them. No new reception flags, lights or shader defines are
-needed; the change only removes the wrong shadow and lets the right one show.
+the drawn decal stops overpainting them. `ifc` and `plan` keep their lit surfaces; `sketch` feeds
+that lit picture into its washes; `blueprint` has no lighting, so its excavation shows no shadow
+and the drawn ground shadow simply stops at the cut. No new reception flags, lights or shader
+defines are needed.
 
-**4. The decal stays independent of the `?ground=0` switch.**
-The shadow is derived from the model's ground surface, not from the drawn IFC ground, exactly as
-today; hiding the ground element does not remove the shadow field. Deciding otherwise would change
-an existing behaviour the proposal does not ask for.
+**4. The decal and the mask stay independent of the `?ground=0` switch.**
+Both are derived from the model's ground surface, not from the drawn IFC ground, exactly as today;
+hiding the ground element does not remove the shadow field. The mask is what lets `blueprint`,
+which already draws its own ground with the terrain hidden, keep its ground shadow where ground
+would be.
 
 ## Risks / Trade-offs
 
+- **Mask resolution.** 512² over the ground extent quantizes the cut edge to roughly 5 cm on a
+  30 m site; the shadow edge can look slightly stepped against the hole. The tests sample
+  regions, and the resolution can rise if the pictures need it.
 - **Shadow acne or peter-panning on the pit's near-vertical walls.** They receive the map at
   grazing angles now that they are unoccluded. The existing `normalBias` is tuned against the
   ground; the sun tests must look at the pit walls and the bias adjusted only if the picture
   needs it.
-- **The 0.02 m tolerance at the cut edge.** At grazing angles an antialiased edge pixel can sit
-  just outside the tolerance, leaving a one-pixel shadow fringe. Acceptable if it is not visible;
-  the tests compare regions, not single pixels.
+- **The decal loses its plane normal.** The new geometry carries `(0, 1, 0)` normals so
+  `normalBias` behaves as before; a test picture that shows acne where walls meet the ground would
+  mean the normal attribute is missing or wrong.
 - **`sketch` feeds the shadow through its wash.** The pit's real shadow will appear as a darker
   wash, which is the intended behaviour but a visible change, and its hatch thresholds may jump at
   the shadow edge. Tune or accept against the sketch tests.
-- **Geometry rebuild on every model change.** One triangulation per load, revision or rebuild,
-  disposed with the rig; measured by the existing load-count tests.
-- **No ground, no decal.** A model with no ground surface leaves nothing for the decal to lie on;
-  the shadow is omitted rather than drawn on a guessed plane.
+- **Geometry and mask rebuild on every model change.** One triangulation and one rasterization per
+  load, revision or rebuild; both are disposed when replaced and with the rig.
+- **No ground, no shadow.** A model with no ground surface hides the decal and empties the mask,
+  rather than drawing on a guessed plane.

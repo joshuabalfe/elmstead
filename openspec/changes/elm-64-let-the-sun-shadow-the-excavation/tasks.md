@@ -2,39 +2,53 @@
 
 ## 1. Give the sun rig the ground's shape
 
-- [ ] 1.1 Pass the model's `groundSurface` polygons and plan bounds from `engine.ts` to the sun rig,
-      recomputed whenever the rig attaches to a model (load, rebuild, revision switch) and disposed
-      with the rig.
-- [ ] 1.2 Add a unit test for the polygon-to-decal-geometry mapping: outline rings become triangles,
-      holes stay holes, millimetres map to scene metres and plan +y maps to −z.
+- [ ] 1.1 Add `setGround(surface: GroundSurface | null)` to the sun rig and call it from
+      `engine.ts`'s `load()` with `groundSurface(json)` (or `null`) after the model box is known
+      and before `fit(box)`. Replacing it disposes the previous decal geometry and mask; the rig's
+      `dispose()` releases the current pair.
+- [ ] 1.2 Add a unit test for the polygon-to-decal-geometry mapping: each polygon's first ring is
+      the outline and the rest are holes, triangles index the concatenated ring list, millimetres
+      map to scene metres (`x / 1000`), plan +y maps to −z, and every vertex carries `(0, 1, 0)`.
+- [ ] 1.3 Add a unit test for the ground coverage mask: a square with a hole rasterizes hollow,
+      points outside the bounds are 0, and the result is deterministic for the same polygons.
 
 ## 2. Shape the ground decal
 
-- [ ] 2.1 Replace the decal's unit plane with geometry triangulated from the ground polygons, the
-      way the plan's floor fills are (`THREE.ShapeUtils.triangulateShape`), and hide the decal when
-      the model has no ground.
-- [ ] 2.2 Extend `browser-sun` for `ifc` and `plan` with a sunken area (reuse the
-      `test-ground-sunken` fixture from `tests/viewer-ground.test.ts`): with the sun on, the ground
-      shadow ends at the cut edge and no shadow is drawn at the ground level over the hole.
+- [ ] 2.1 Replace the decal's unit plane with world-space geometry from the ground polygons:
+      vertices `(x / 1000, 0, -y / 1000)`, normal `(0, 1, 0)`, identity rotation and scale, and
+      position `(0, groundY + 0.005, 0)`. `placeDecal` keeps only the shader uniforms. Hide the
+      decal when the model has no ground.
+- [ ] 2.2 Extend `browser-sun` for the ground receiver with a sunken area. Move the
+      `test-ground-sunken` fixture out of `tests/viewer-ground.test.ts` into a shared support
+      module (for example `tests/support/sunken.ts`) and publish it from both groups. In
+      `blueprint`, whose fills are unlit, assert the hole's pixels are identical with the sun on
+      and off (the old full-plane decal darkened them). In `ifc` and `plan`, sample the ground
+      just inside the cut edge and just over the hole to show the drawn shadow stops at the edge.
 
 ## 3. Keep the screen-space pass on the ground
 
-- [ ] 3.1 In `GROUND_SHADOW_SHADER`, reject a fragment whose visible surface lies behind the ground
-      point by more than the pass's existing tolerance, as well as one in front of it.
-- [ ] 3.2 Extend `browser-sun` for `sketch` and `blueprint`: the overlay stops at the cut edge, and
-      the sunken floor shows either the sketch's real shadow or, for `blueprint`, no shadow at all.
+- [ ] 3.1 Carry the coverage mask (texture, plan bounds and size) through `SunShadow`, and in
+      `GROUND_SHADOW_SHADER` sample it at the reconstructed ground point, drawing nothing where it
+      is 0. Keep the existing in-front depth test and its `depth < 1.0` guard — do not reject on
+      depth alone, or `blueprint`'s cleared background loses its whole ground shadow.
+- [ ] 3.2 Extend `browser-sun` for `sketch` and `blueprint`: the overlay stops at the cut edge,
+      `blueprint` still draws its ground shadow on unbroken ground, and the sketch's sunken floor
+      shows its real shadow through the wash.
 
 ## 4. Confirm the excavation takes the sun's shadow
 
-- [ ] 4.1 Add a `browser-sun` case that samples the sunken floor and a pit wall with `ifc`: they
-      darken with the sun on and match the no-sun picture when it is off.
-- [ ] 4.2 Look at the pit walls in the captured pictures for shadow acne; adjust `normalBias` only
-      if the picture needs it, and note the value in the design if it changes.
+- [ ] 4.1 Add a `browser-sun` case on `models/elmstead` sampling the rear patio floor and a
+      basement wall face at a low sun (`ifc`): both darken with the sun on, and the floor's
+      shadow edge is the shadow map's, not the ground-level one.
+- [ ] 4.2 Look at the patio in the captured pictures for shadow acne and for a dark band where
+      walls meet the ground; adjust `normalBias` only if the picture needs it, and note the value
+      in the design if it changes.
 
 ## 5. Describe the behaviour
 
-- [ ] 5.1 Update the Sun section of `docs/rendering.md`: the ground's shadow follows the ground's
-      surface and stops at a cut, and surfaces in a sunken area take the sun's shadow directly.
+- [ ] 5.1 Update the Sun section of `docs/rendering.md`: the drawn ground shadow follows the
+      ground's surface and stops at a cut and at the ground's outer edge, and surfaces in a sunken
+      area take the sun's shadow directly.
 
 ## 6. Checks
 

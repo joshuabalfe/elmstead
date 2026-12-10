@@ -11,9 +11,11 @@ The sun SHALL also bring a shadowless bounce fill, a cool sky above and a warm g
 surface the sun's shadow covers stays readable instead of falling to ambient alone. Each style
 SHALL draw the sun in its own look: `ifc` with full lighting, `plan` and `blueprint`
 with their flat fills, and `sketch` with its washes over a real ground shadow. Where the ground is
-cut away over a sunken area, the ground's shadow SHALL stop at the cut edge, and the surfaces of
-the excavation SHALL take the sun's shadow directly rather than a shadow drawn at the ground
-level. With the sun off, every style SHALL draw the picture it draws today.
+cut away over a sunken area, the ground's drawn shadow SHALL stop at the cut edge in every style
+that draws one, and in the styles that light their surfaces (`ifc`, `plan`, `sketch`) the surfaces
+of the excavation SHALL take the sun's shadow directly rather than a shadow drawn at the ground
+level; `blueprint` SHALL stay flat and draw no shadow over the excavation. With the sun off, every
+style SHALL draw the picture it draws today.
 
 #### Scenario: Sunlight and shadow
 
@@ -40,8 +42,9 @@ level. With the sun off, every style SHALL draw the picture it draws today.
 #### Scenario: Ground cut over a sunken area
 
 - **WHEN** the ground is cut away over a sunken slab and the sun's shadow falls across it
-- **THEN** the ground's drawn shadow ends at the cut edge, and the sunken floor and walls are
-  shadowed by the sun itself rather than by a shadow drawn at the ground level
+- **THEN** the ground's drawn shadow ends at the cut edge; in `ifc`, `plan` and `sketch` the
+  sunken floor and walls are shadowed by the sun itself, and `blueprint`'s flat fills stay
+  unchanged
 
 #### Scenario: Turning the sun off
 
