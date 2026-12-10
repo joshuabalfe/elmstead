@@ -6,9 +6,10 @@
  * owner measured. The back door's "Reduced Height" is taken as 1.8 m. Positions are traced; widths
  * chosen, not measured.
  */
-import { centredOn, door, m, mm, window, type Opening } from "../../../src/backend/model/index.js";
+import { alongWall, centredOn, door, m, mm, sub, window, type Opening } from "../../../src/backend/model/index.js";
 import { internalDoor, standardWindow } from "../components/index.js";
-import { central, rear, extRear, leftBedRear, showerLeft, front } from "./walls.js";
+import { stairBottomX } from "../rear-hall/layout.js";
+import { central, rear, extRear, leftBedRear, showerLeft, front, stairwellSouth } from "./walls.js";
 
 const doorH = m(2.1);
 const internal = { width: mm(768), height: doorH };
@@ -81,5 +82,15 @@ export const openings: Opening[] = [
     mm(300),
     { width: mm(800), height: mm(1800) },
     { opensInto: "west", hingeAt: "south" },
+  ),
+
+  // The door from the stair's well into the garden room, opening into the room.
+  door(
+    "door-stair-bottom-basement",
+    stairwellSouth,
+    sub(alongWall(stairwellSouth, stairBottomX), internal.width),
+    internalDoor,
+    internal,
+    { opensInto: "south", hingeAt: "west" },
   ),
 ];

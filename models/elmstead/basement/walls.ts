@@ -1,7 +1,8 @@
 /**
  * Basement walls, traced from the owner's basement plan (first pass). The external walls stack on
  * the shared runs; the central partition keeps the ground floor's living/bedroom position. Traced
- * positions are rounded to 25 mm.
+ * positions are rounded to 25 mm. The L wall around the foot of the rear-hall stair is new: it
+ * encloses the stairwell from the garden room and is not on the traced plan.
  *
  * Left for the eye check: the front wall's stone piers and the end-wall thickening by the shower
  * room (both read as chimney breasts on the drawing). The stair flight in the extension belongs to
@@ -15,10 +16,12 @@ import {
   coreW,
   externalRuns,
   externalWall,
+  extRightY,
   partT,
   rearHallFloor,
 } from "../shared.js";
 import { partitionX } from "../ground/walls.js";
+import { stairBottomX } from "../rear-hall/layout.js";
 
 export const wallH = basementFloor.ceilingHeight;
 /** The extension's walls stop at the rear-hall floor above them. */
@@ -46,6 +49,28 @@ export const rear = externalWall("wall-rear-basement", externalRuns.rear, wallH)
 export const rearIn = face(rear, "west");
 export const extRear = externalWall("wall-extension-rear-basement", externalRuns.extRear, extensionH);
 export const extRight = externalWall("wall-extension-right-basement", externalRuns.extRight, extensionH);
+
+// ── The basement stair's well ────────────────────────────────────────────────
+/**
+ * The L wall around the foot of the basement stair. It begins at the corner of the extension where
+ * the extension meets the house's rear wall, and runs north-east along the extension's south face
+ * line (real-world; up-right on the north-up plan) to the bottom of the stair, then south-east
+ * (down-right) to the party wall. The garden room is cut back behind it; a door in the first arm
+ * (./openings.ts) links the room to the stair. Both arms rise to the ground slab's underside, which
+ * spans the well here.
+ */
+export const stairwellSouth = wall(
+  "wall-stairwell-south-basement",
+  pt(coreW, extRightY),
+  pt(stairBottomX, extRightY),
+  { thickness: partT, height: wallH, justification: "right" }, // body north, into the well
+);
+export const stairwellWest = wall(
+  "wall-stairwell-west-basement",
+  pt(stairBottomX, extRightY),
+  pt(stairBottomX, partyIn),
+  { thickness: partT, height: wallH, justification: "left" }, // body west, along the stair
+);
 
 // ── Traced plan positions ────────────────────────────────────────────────────
 export const hallRightY = mm(7000); //     hallway right wall, left guest bedroom's left wall
@@ -123,6 +148,8 @@ export const walls = [
   rear,
   extRear,
   extRight,
+  stairwellSouth,
+  stairwellWest,
   central,
   hallRight,
   leftBedRear,
