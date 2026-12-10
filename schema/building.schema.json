@@ -135,6 +135,13 @@
         },
         "glazing": {
           "$ref": "#/$defs/DoorGlazing"
+        },
+        "material": {
+          "type": "string",
+          "enum": [
+            "wood",
+            "pvc"
+          ]
         }
       },
       "required": [

@@ -158,10 +158,11 @@ A door is **internal** when a room of its storey lies on each side of its wall: 
 `src/shared/geometry/door.ts`). Its leaf is then a four-panel door, with nothing in the model to
 configure:
 
-- a framework of stiles, rails and muntins, 100 mm wide and 50 mm deep (`door` colour);
+- a framework of stiles, rails and muntins, 100 mm wide and 50 mm deep (`door` colour, or
+  `doorPvc` for a PVC door);
 - two equal columns and two rows, the upper panels taller (rows 2 : 3);
-- a 20 mm panel in each cell (`doorPanel` colour), centred in the framework's depth so it is
-  recessed 15 mm on each face.
+- a 20 mm panel in each cell (`doorPanel` colour, or `doorPvcPanel` for a PVC door), centred in the
+  framework's depth so it is recessed 15 mm on each face.
 
 The pieces tile the leaf, inside the frame if there is one, and are all part of the one `IfcDoor`.
 A door whose design has glazing takes the glazed leaf below. Every other door (an external door, a
@@ -175,7 +176,8 @@ A door whose component has `glazing` has a glazed leaf instead of the plain or f
 leaf keeps 100 mm stiles and a 100 mm head rail, is solid from its bottom edge up to the glazing's
 `solidHeight` (default 100 mm), and is glass above that:
 
-- 100 mm stiles and head rail, bars `barWidth` wide, all 50 mm deep and `door`-coloured;
+- 100 mm stiles and head rail, bars `barWidth` wide, all 50 mm deep and in the design's framing
+  colour (`door`, or `doorPvc` for a PVC door);
 - `columns` and `rows` pane ratios, as a window's, sharing out the glass area left after the bars;
 - one 20 mm pane in each cell (`glazing` colour), centred in the leaf so it is recessed 15 mm on
   each face.
@@ -208,7 +210,8 @@ Roof windows carry no property set.
 ## Colours
 
 The surface colours are the `STYLES` table in `src/shared/ifc/styles.ts`: `wall`, `slab`, `ground`, `terrain`, `door`, `doorPanel`,
-`glazing`, `frame`, `sill`, `stair`, `railing`, `furniture`, `sanitary`, `roof`, `structure`, `drainage`, `paving` and `grass`. They are presentation only, but the viewer depends on them:
+`glazing`, `frame`, `sill`, `stair`, `railing`, `furniture`, `sanitary`, `roof`, `structure`, `drainage`, `paving`, `grass`,
+`doorPvc` and `doorPvcPanel`. They are presentation only, but the viewer depends on them:
 
 - `styleOfColour` in `src/frontend/scene/style-of.ts` matches each material's colour to the nearest `STYLES`
   entry, within a distance of 0.02 in three.js's linear working space, and `patchMaterial` in
@@ -217,7 +220,7 @@ The surface colours are the `STYLES` table in `src/shared/ifc/styles.ts`: `wall`
 - So **a new entry must be well clear of every existing one**, above all `wall`, `slab` and
   `ground`. A colour too close to `wall` has its upward faces painted charcoal; too close to `slab`
   and they vanish. An element the viewer should leave alone needs a colour no entry is near.
-- `tests/ifc.test.ts` checks the `ground`, `paving`, `grass`, `furniture`, `sanitary` and `roof` distances in linear RGB,
+- `tests/ifc.test.ts` checks the `ground`, `paving`, `grass`, `doorPvc`, `doorPvcPanel`, `furniture`, `sanitary` and `roof` distances in linear RGB,
   `tests/sill-ifc.test.ts` the `sill`, `tests/structural.test.ts` `structure` and `tests/rainwater.test.ts` `drainage`. The others are not tested. When adding an entry,
   compute it against each existing one and check the element in the viewer in plan style and with
   `?style=ifc`.

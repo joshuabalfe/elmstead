@@ -101,6 +101,12 @@ const SLAB_STYLES: Record<NonNullable<Slab["material"]>, StyleName> = {
   grass: "grass",
 };
 
+/** A door leaf's framing and panel IFC surface styles, by its component's material: presentation only. */
+const DOOR_MATERIAL_STYLES: Record<NonNullable<DoorComponent["material"]>, { framing: StyleName; panel: StyleName }> = {
+  wood: { framing: "door", panel: "doorPanel" },
+  pvc: { framing: "doorPvc", panel: "doorPvcPanel" },
+};
+
 /**
  * IFC4 partitions its window types into one, two or three panels; larger grids are USERDEFINED.
  * The enum names describe the arrangement of the panels: VERTICAL is side by side, HORIZONTAL is
@@ -805,7 +811,9 @@ class Writer {
    * An internal door's leaf is a four-panel door (src/shared/geometry/door.ts): a framework as deep as
    * the plain leaf, with thinner panels between. All pieces are centred in the leaf's depth, so the
    * panels are recessed on both faces. A door whose design has glazing instead has 50 mm deep
-   * door-coloured framing and 20 mm deep glazing-coloured panes, centred the same way.
+   * framing and 20 mm deep glazing-coloured panes, centred the same way. The framing and panels use
+   * the design's material colour: `door` and `doorPanel` for wood (the default), `doorPvc` and
+   * `doorPvcPanel` for pvc.
    */
   private door(d: Door, mid: number, openingPlacement: InstanceType<typeof IFC4.IfcLocalPlacement>, internal: boolean) {
     const swing = d.swing ?? { hinge: "start", side: "left" };
@@ -813,18 +821,19 @@ class Writer {
     const placement = this.placement(openingPlacement, d.width / 2, mid, 0, opensLeft ? 1 : -1, 0);
     const hingeOnDoorLeft = (swing.hinge === "start") === opensLeft;
     const design = d.componentId ? this.doorDesigns.get(d.componentId) : undefined;
+    const styles = DOOR_MATERIAL_STYLES[design?.material ?? "wood"];
     const { leaf, frame, members, panels, glazing } = doorDivision(d, design, internal);
     const leafPieces = glazing.length
       ? [
-          ...members.map((m) => this.piece(m, PANEL_THICKNESS, "door", d.width)),
+          ...members.map((m) => this.piece(m, PANEL_THICKNESS, styles.framing, d.width)),
           ...glazing.map((p) => this.piece(p, INSET_PANEL_THICKNESS, "glazing", d.width)),
         ]
       : panels.length
         ? [
-            ...members.map((m) => this.piece(m, PANEL_THICKNESS, "door", d.width)),
-            ...panels.map((p) => this.piece(p, INSET_PANEL_THICKNESS, "doorPanel", d.width)),
+            ...members.map((m) => this.piece(m, PANEL_THICKNESS, styles.framing, d.width)),
+            ...panels.map((p) => this.piece(p, INSET_PANEL_THICKNESS, styles.panel, d.width)),
           ]
-        : [this.piece(leaf, PANEL_THICKNESS, "door", d.width)];
+        : [this.piece(leaf, PANEL_THICKNESS, styles.framing, d.width)];
     const items = [...leafPieces, ...frame.map((f) => this.piece(f, GLAZING_BAR_DEPTH, "frame", d.width))];
     const body = new IFC4.IfcShapeRepresentation(this.bodyCtx, label("Body"), label("SweptSolid"), items);
     return this.write(
