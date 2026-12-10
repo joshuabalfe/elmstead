@@ -362,9 +362,9 @@ doorComponent("door-type-basement-front", "Basement front door", {
   The ratios share out the glass area left after the bars, so one design fits doors of any size.
 - `solidHeight` is the solid leaf below the glass, measured from the **leaf's bottom edge**, not the
   floor. It defaults to 100 mm, the bottom rail, so a fully glazed door omits it.
-- The stiles, head rail and bars are 50 mm deep (`RAIL_WIDTH` for the stiles and head rail); the
-  panes are 20 mm deep (`INSET_PANEL_THICKNESS`), centred in the leaf so they are recessed 15 mm on
-  each face. Panes use the `glazing` colour and the framing the `door` colour.
+- The stiles and head rail are 100 mm wide (`RAIL_WIDTH`), the bars `barWidth` wide, and all are
+  50 mm deep; the panes are 20 mm deep (`INSET_PANEL_THICKNESS`), centred in the leaf so they are
+  recessed 15 mm on each face. Panes use the `glazing` colour and the framing the `door` colour.
 - `build` checks that the stiles, head rail, solid lower leaf and bars leave room for glass in every
   door of the design.
 - The plan is still unchanged: it draws the leaf and its swing arc, not the glass.
