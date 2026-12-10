@@ -3307,8 +3307,9 @@ every style SHALL draw the picture it draws today.
 #### Scenario: Every style lit
 
 - **WHEN** the user switches between `ifc`, `plan`, `blueprint` and `sketch` with the sun on
-- **THEN** each style draws its own look lit by the sun, the bounce fill and a ground shadow where
-  the building blocks it
+- **THEN** each style draws its own look lit by the sun and a ground shadow where the building
+  blocks it; the bounce fill reaches every style, but lifts only the styles that keep their
+  lighting (`ifc`, `plan`, `sketch`), so `blueprint`'s flat fills stay unchanged
 
 #### Scenario: Turning the sun off
 
