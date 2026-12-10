@@ -1,6 +1,7 @@
 /** Basement rooms, outlined along the faces of the walls around them (./walls.ts). */
-import { face, pt, rectRoom, type Room } from "../../../src/backend/model/index.js";
-import { coreW, extRightY } from "../shared.js";
+import { face, pt, rectRoom, sub, type Room } from "../../../src/backend/model/index.js";
+import { coreW, extRightY, partT } from "../shared.js";
+import { stairBottomX } from "../rear-hall/layout.js";
 import {
   bedroomDivide,
   breastRight,
@@ -13,6 +14,8 @@ import {
   showerLeft,
   showerFront,
   frontIn,
+  stairwellSouth,
+  stairwellWest,
 } from "./walls.js";
 
 const extRearIn = face(extRear, "west");
@@ -59,12 +62,30 @@ export const rooms: Room[] = [
     south: face(breastRight, "north"),
     north: face(showerLeft, "south"),
   }),
-  rectRoom("room-garden-basement", "Garden Room", {
-    west: face(central, "east"),
-    east: rearIn,
-    south: face(breastRight, "north"),
+  // The L wall around the stair's foot (./walls.ts) cuts the room's north-east corner away along the
+  // extension's south face line and the stair's west edge, leaving the fill clear of the well and its
+  // doorway.
+  {
+    id: "room-garden-basement",
+    name: "Garden Room",
+    outline: [
+      pt(face(central, "east"), face(breastRight, "north")),
+      pt(rearIn, face(breastRight, "north")),
+      pt(rearIn, extRightY),
+      pt(sub(stairBottomX, partT), extRightY),
+      pt(sub(stairBottomX, partT), partyIn),
+      pt(face(central, "east"), partyIn),
+    ],
+  },
+  // The stair's well, enclosed by the L wall and open east into the rear hall. It is modelled as a
+  // room so the door in the L wall counts as an internal door and gets the panelled leaf.
+  rectRoom("room-stairwell-basement", "Stair well", {
+    west: face(stairwellWest, "east"),
+    east: coreW,
+    south: face(stairwellSouth, "north"),
     north: partyIn,
   }),
-  // The extension: the stair flight and the reduced-height back door. The flight is a later pass.
+  // The extension: the reduced-height back door and the stair's top. The stairwell's L wall
+  // (./walls.ts) crosses the room's north band; the room outline follows the extension it fills.
   rectRoom("room-rear-hall-basement", "Rear hall", { west: coreW, east: extRearIn, south: extRightY, north: partyIn }),
 ];
