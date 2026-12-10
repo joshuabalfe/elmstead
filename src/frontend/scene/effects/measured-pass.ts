@@ -1,9 +1,16 @@
 /**
- * The measured style's one pass. It draws the scene a second time with an override material into a
- * half-float G-buffer of face normal (from screen derivatives, so faceted whatever the mesh's own
- * normals say), view depth and element class, then composes the finished picture from the pale,
- * flat fills the viewer drew and the blank paper, with ruled line-work where the G-buffer jumps in
- * depth (a silhouette, heavier), turns a corner or changes class (a crease, lighter).
+ * The measured style's passes. The first draws the scene a second time with an override material
+ * into a half-float G-buffer of face normal (from screen derivatives, so faceted whatever the mesh's
+ * own normals say), view depth and element class. A small pass then records, per G-buffer texel,
+ * which kind of edge is there and which way it runs, so the pen can overshoot a corner. The
+ * composite draws the finished picture from the pale, flat fills the viewer drew and the blank
+ * paper, with ruled line-work where the G-buffer jumps in depth (a silhouette, heaviest), changes
+ * class (a window or material opening, medium), or turns a corner (a crease, finest).
+ *
+ * The pen is not a plotter: its width swells and thins slowly across the sheet, and a line runs a
+ * little past the corner where it ends, as a pen does along a straightedge. The variation is a
+ * function of position only, never of time or a random number, so a picture is reproducible, and
+ * there is no wobble.
  *
  * There is no grid: the paper is the ground's background, and the ground itself is drawn as a pale
  * tinted surface. While Transparency is on, a second G-buffer holds what stands behind the shell and
@@ -12,13 +19,12 @@
  * Line widths are in CSS pixels times the pixel ratio. The G-buffer has two texels per CSS pixel
  * (one per device pixel from a pixel ratio of 2, and fewer than two on a very large canvas, which has
  * a budget of texels), and each output pixel tests four sub-pixel positions, so lines are
- * anti-aliased at a pixel ratio of 1 and crisp at 2. Nothing here reads the clock or a random
- * number, so a picture is reproducible.
+ * anti-aliased at a pixel ratio of 1 and crisp at 2.
  */
 import * as THREE from "three";
 import { FullScreenQuad, Pass } from "three/addons/postprocessing/Pass.js";
 import { GONE_OPACITY, type EffectContext } from "./types.js";
-import { LINE, LINE_WIDTH } from "./measured-palette.js";
+import { LINE, LINE_WIDTH, OVERSHOOT } from "./measured-palette.js";
 
 /** The most texels a G-buffer is given when supersampling: a 4K canvas at a pixel ratio of 1 gets about 1.2 per pixel, not 2. */
 const MAX_TEXELS = 12_000_000;
@@ -66,20 +72,15 @@ const compositeVertex = /* glsl */ `
   }
 `;
 
-export const compositeFragment = /* glsl */ `
-  uniform sampler2D tDiffuse;
+/** The G-buffer's decoding and edge tests, shared by the edge pass and the composite. */
+const edgeCommon = /* glsl */ `
   uniform sampler2D tG;
-  uniform sampler2D tH;
-  uniform float uXray;
-  uniform vec2 uOut;
   uniform vec2 uGSize;
   uniform float uDSil;
+  uniform float uDCls;
   uniform float uDCre;
   uniform float uPr;
-  uniform vec3 uLineSil;
-  uniform vec3 uLineCre;
   uniform vec2 uThin;
-  varying vec2 vUv;
 
   const float FAR = 1000.0;
   const float SIL_RATIO = 0.03;   // relative second difference of depth that makes a silhouette
@@ -96,18 +97,16 @@ export const compositeFragment = /* glsl */ `
   }
   float clsOf(vec4 g) { return floor(g.a * 0.5); }
 
-  float hash(vec2 p) {
-    vec3 q = fract(vec3(p.xyx) * 0.1031);
-    q += dot(q, q.yzx + 33.33);
-    return fract((q.x + q.y) * q.z);
+  // The four directions across an edge, and the one along it.
+  vec2 dirOf(float i) {
+    if (i < 0.5) return vec2(1.0, 0.0);
+    if (i < 1.5) return vec2(0.0, 1.0);
+    if (i < 2.5) return vec2(0.70710678, 0.70710678);
+    return vec2(0.70710678, -0.70710678);
   }
-
-  // Smooth value noise in [0, 1], for the paper's faint mottling and the ink's uneven density.
-  float vnoise(vec2 p) {
-    vec2 i = floor(p);
-    vec2 f = fract(p);
-    f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+  vec2 tangentOf(float i) {
+    vec2 o = dirOf(i);
+    return vec2(-o.y, o.x);
   }
 
   // A dashed line's coverage at distance s along it, in dashes (7 CSS px each).
@@ -115,47 +114,103 @@ export const compositeFragment = /* glsl */ `
     return smoothstep(0.0, 0.12, fract(s)) * (1.0 - smoothstep(0.5, 0.62, fract(s)));
   }
 
-  // x: silhouette, y: crease, z: the dash coverage along the edge, for the G-buffer position c (in texels) of
-  // the output pixel px. The edge is found along one of four directions across it, so it runs along the
-  // perpendicular of the first that sees it, and the dashes are measured along that.
-  vec3 edgesAt(sampler2D smp, vec2 c, vec2 px) {
+  // Silhouette, class-change and crease coverage at c, and the direction (index + 1) of the first
+  // that fired; 0 when none did. The pen's width varies with press.
+  vec4 edgesAt(sampler2D smp, vec2 c, float press) {
     vec4 g0 = fetchG(smp, c);
     float z0 = zOf(g0);
     float sil = 0.0;
+    float cls = 0.0;
     float cre = 0.0;
-    float dash = 0.0;
-    bool seen = false;
+    float fired = 0.0;
     vec2 dirs[4] = vec2[4](vec2(1.0, 0.0), vec2(0.0, 1.0), vec2(0.70710678, 0.70710678), vec2(0.70710678, -0.70710678));
     for (int i = 0; i < 4; i++) {
       vec2 o = dirs[i];
-      vec4 a = fetchG(smp, c + o * uDSil);
-      vec4 b = fetchG(smp, c - o * uDSil);
+      vec4 a = fetchG(smp, c + o * uDSil * press);
+      vec4 b = fetchG(smp, c - o * uDSil * press);
       float za = zOf(a);
       float zb = zOf(b);
       float s = abs(za + zb - 2.0 * z0) / min(min(za, zb), z0);
-      bool fired = false;
       if (s > SIL_RATIO) {
-        fired = true;
         // The nearest of the three decides how heavy the line is: a railing's posts would merge into a sheet of ink.
         vec4 n0 = z0 <= min(za, zb) ? g0 : (za <= zb ? a : b);
         float k = clsOf(n0);
         if (n0.b > 0.0 && (k == uThin.x || k == uThin.y)) cre = 1.0;
         else sil = 1.0;
       }
-      vec4 a2 = fetchG(smp, c + o * uDCre);
-      vec4 b2 = fetchG(smp, c - o * uDCre);
-      if (a2.b > 0.0 && b2.b > 0.0) {
-        if (dot(nOf(a2), nOf(b2)) < CREASE_COS || clsOf(a2) != clsOf(b2)) {
-          cre = 1.0;
-          fired = true;
-        }
-      }
-      if (fired && !seen) {
-        seen = true;
-        dash = dashOf(dot(px, vec2(-o.y, o.x)) / (7.0 * uPr));
-      }
+      vec4 a2 = fetchG(smp, c + o * uDCls * press);
+      vec4 b2 = fetchG(smp, c - o * uDCls * press);
+      if (a2.b > 0.0 && b2.b > 0.0 && clsOf(a2) != clsOf(b2)) cls = 1.0;
+      vec4 a3 = fetchG(smp, c + o * uDCre * press);
+      vec4 b3 = fetchG(smp, c - o * uDCre * press);
+      if (a3.b > 0.0 && b3.b > 0.0 && dot(nOf(a3), nOf(b3)) < CREASE_COS) cre = 1.0;
+      if (fired < 0.5 && (sil > 0.5 || cls > 0.5 || cre > 0.5)) fired = float(i) + 1.0;
     }
-    return vec3(sil, cre, dash);
+    return vec4(sil, cls, cre, fired);
+  }
+
+  // The dash coverage for an edge result, measured along the line's direction.
+  float dashFrom(vec4 e, vec2 px) {
+    if (e.a < 0.5) return 0.0;
+    return dashOf(dot(px, tangentOf(e.a - 1.0)) / (7.0 * uPr));
+  }
+`;
+
+/**
+ * The edge pass: per G-buffer texel, the three coverages packed into r (silhouette 1, class change 2,
+ * crease 4) and the direction the line runs in gb. The direction comes from the G-buffer's gradient
+ * across the edge, not from which test fired first: a depth step fires whichever direction crosses
+ * it, so the first-fired direction is not the line's own.
+ */
+const edgeFragment = /* glsl */ `
+${edgeCommon}
+  vec2 tangentAt(vec2 p, vec4 e) {
+    vec2 t = vec2(0.0);
+    if (e.x > 0.5 || e.y > 0.5) {
+      vec2 off = vec2(3.0, 0.0);
+      vec4 l = fetchG(tG, p - off);
+      vec4 r = fetchG(tG, p + off);
+      vec4 u = fetchG(tG, p + vec2(0.0, 3.0));
+      vec4 d = fetchG(tG, p - vec2(0.0, 3.0));
+      vec2 g = e.x > 0.5
+        ? vec2(zOf(r) - zOf(l), zOf(u) - zOf(d))
+        : vec2(clsOf(r) - clsOf(l), clsOf(u) - clsOf(d));
+      if (dot(g, g) > 1e-8) t = normalize(vec2(-g.y, g.x));
+    }
+    return t;
+  }
+  void main() {
+    vec2 p = gl_FragCoord.xy;
+    vec4 e = edgesAt(tG, p, 1.0);
+    vec2 t = tangentAt(p, e);
+    gl_FragColor = vec4(e.x + 2.0 * e.y + 4.0 * e.z, t.x, t.y, 0.0);
+  }
+`;
+
+export const compositeFragment = /* glsl */ `
+${edgeCommon}
+  uniform sampler2D tDiffuse;
+  uniform sampler2D tH;
+  uniform sampler2D tE;
+  uniform float uXray;
+  uniform vec2 uOut;
+  uniform float uOver;
+  uniform vec3 uLineSil;
+  uniform vec3 uLineCre;
+  varying vec2 vUv;
+
+  float hash(vec2 p) {
+    vec3 q = fract(vec3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+  }
+
+  // Smooth value noise in [0, 1], for the paper's faint mottling, the pen's pressure and its ink's density.
+  float vnoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
   }
 
   /**
@@ -169,10 +224,61 @@ export const compositeFragment = /* glsl */ `
   }
 
   // The edges at output pixel c: one test where the G-buffer has a texel per device pixel, four sub-pixel tests otherwise.
-  vec3 edgesAA(sampler2D smp, vec2 c, vec2 gs, vec2 px) {
-    if (gs.x < 1.01 && gs.y < 1.01) return edgesAt(smp, c, px);
+  vec4 edgesAA(sampler2D smp, vec2 c, vec2 gs, vec2 px, float press) {
+    if (gs.x < 1.01 && gs.y < 1.01) {
+      vec4 e = edgesAt(smp, c, press);
+      return vec4(e.xyz, dashFrom(e, px));
+    }
     vec2 j = 0.25 * gs;
-    return 0.25 * (edgesAt(smp, c + vec2(-j.x, -j.y), px) + edgesAt(smp, c + vec2(j.x, -j.y), px) + edgesAt(smp, c + vec2(-j.x, j.y), px) + edgesAt(smp, c + vec2(j.x, j.y), px));
+    vec4 e0 = edgesAt(smp, c + vec2(-j.x, -j.y), press);
+    vec4 e1 = edgesAt(smp, c + vec2(j.x, -j.y), press);
+    vec4 e2 = edgesAt(smp, c + vec2(-j.x, j.y), press);
+    vec4 e3 = edgesAt(smp, c + vec2(j.x, j.y), press);
+    vec3 cov = 0.25 * (e0.xyz + e1.xyz + e2.xyz + e3.xyz);
+    float dash = 0.25 * (dashFrom(e0, px) + dashFrom(e1, px) + dashFrom(e2, px) + dashFrom(e3, px));
+    return vec4(cov, dash);
+  }
+
+  /**
+   * Where a visible line ends within the overshoot distance, the pen runs on past the corner. A
+   * nearby edge texel gives the line's direction; the pixel is inked only if that same line really
+   * runs up to it, so pixels merely beside a line (a whole stroke away) stay clear. Silhouettes and
+   * class changes overshoot; the finest creases stay clean.
+   */
+  vec3 overshootAt(vec2 c) {
+    vec3 ext = vec3(0.0);
+    vec2 dirs[8] = vec2[8](
+      vec2(1.0, 0.0), vec2(-1.0, 0.0), vec2(0.0, 1.0), vec2(0.0, -1.0),
+      vec2(0.70710678, 0.70710678), vec2(0.70710678, -0.70710678),
+      vec2(-0.70710678, 0.70710678), vec2(-0.70710678, -0.70710678)
+    );
+    for (int i = 0; i < 8; i++) {
+      vec2 d = dirs[i];
+      vec4 e = fetchG(tE, c + d * uOver);
+      float pack = floor(e.r + 0.5);
+      if (pack < 0.5 || dot(e.gb, e.gb) < 0.25 || abs(dot(d, e.gb)) < 0.7) continue;
+      // Walk the line itself, both ways. A pixel beside a line sees it both ways, and gets
+      // no ink; past an end it sees the line one way only, and the stub fades where the pen lifts.
+      vec3 stub = vec3(0.0);
+      float near = 1.0;
+      bool forward = false;
+      bool backward = false;
+      for (int side = -1; side <= 1; side += 2) {
+        for (int k = 1; k <= 5; k++) {
+          vec4 q = fetchG(tE, c + e.gb * (float(side * k) * uOver / 5.0));
+          float qp = floor(q.r + 0.5);
+          if (qp > 0.5 && abs(dot(e.gb, q.gb)) > 0.7) {
+            if (side > 0) forward = true;
+            else backward = true;
+            near = min(near, float(k) / 5.0);
+            stub.x = max(stub.x, mod(qp, 2.0));
+            stub.y = max(stub.y, mod(floor(qp * 0.5), 2.0));
+          }
+        }
+      }
+      if (forward != backward) ext = max(ext, stub * (1.0 - near));
+    }
+    return ext;
   }
 
   void main() {
@@ -185,14 +291,18 @@ export const compositeFragment = /* glsl */ `
     vec3 col = g.b > 0.0 ? texture2D(tDiffuse, vUv).rgb : grained(texture2D(tDiffuse, vUv).rgb, px);
     if (uXray > 0.5) {
       // Transparency: the edges of what is behind the shell, as dashed hidden lines under the visible ones.
-      vec3 h = edgesAA(tH, c, gs, px);
-      col = mix(col, uLineCre, h.z * 0.55);
+      vec4 h = edgesAA(tH, c, gs, px, 1.0);
+      col = mix(col, uLineCre, h.w * 0.55);
     }
-    // The pen does not run quite evenly: the density varies slowly across the sheet, never with time.
+    // The pen does not run quite evenly: its pressure swells and fades slowly across the sheet,
+    // and its ink's density varies at another rate. Neither ever changes with time.
+    float press = 0.88 + 0.24 * vnoise(px / (uPr * 52.0) + 3.1);
     float density = 0.82 + 0.18 * vnoise(px / (uPr * 34.0));
-    // The silhouette is drawn over the crease, so the two share one stroke where they meet.
-    vec3 e = edgesAA(tG, c, gs, px);
-    col = mix(col, uLineCre, e.y * 0.85 * density);
+    vec4 e = edgesAA(tG, c, gs, px, press);
+    // The heaviest line is drawn last, so the three weights share one stroke where they meet.
+    e.xyz = max(e.xyz, overshootAt(c) * 0.8);
+    col = mix(col, uLineCre, e.z * 0.72 * density);
+    col = mix(col, uLineCre, e.y * 0.88 * density);
     col = mix(col, uLineSil, e.x * density);
     gl_FragColor = vec4(col, 1.0);
   }
@@ -215,10 +325,14 @@ export class MeasuredPass extends Pass {
       generateMipmaps: false,
     });
   private readonly target = MeasuredPass.targetOf();
+  /** The edge direction recorded per G-buffer texel, for the overshoot. */
+  private readonly edge = MeasuredPass.targetOf();
   /** The hidden-line G-buffer, made when Transparency is on and released when it goes off. */
   private hidden: THREE.WebGLRenderTarget | null = null;
   private readonly override: THREE.ShaderMaterial;
+  private readonly edgeMaterial: THREE.ShaderMaterial;
   private readonly material: THREE.ShaderMaterial;
+  private readonly edgeQuad: FullScreenQuad;
   private readonly quad: FullScreenQuad;
   private readonly clearColour = new THREE.Color();
   private texelsPerCss = 2;
@@ -263,28 +377,45 @@ export class MeasuredPass extends Pass {
       u.uClass!.value = cls;
       this.override.uniformsNeedUpdate = true;
     };
+    // The three passes read the G-buffer through one set of uniforms; the edge pass and the
+    // composite share those objects, so a size change updates both.
+    const shared = {
+      tG: { value: this.target.texture },
+      uGSize: { value: new THREE.Vector2(1, 1) },
+      uDSil: { value: 1 },
+      uDCls: { value: 1 },
+      uDCre: { value: 1 },
+      uPr: { value: 1 },
+      uThin: { value: new THREE.Vector2(-1, -1) },
+    };
+    this.edgeMaterial = new THREE.ShaderMaterial({
+      name: "measured-edges",
+      vertexShader: compositeVertex,
+      fragmentShader: edgeFragment,
+      uniforms: shared,
+      depthTest: false,
+      depthWrite: false,
+    });
     this.material = new THREE.ShaderMaterial({
       name: "measured-composite",
       vertexShader: compositeVertex,
       fragmentShader: compositeFragment,
       uniforms: {
+        ...shared,
         tDiffuse: { value: null },
-        tG: { value: this.target.texture },
         tH: { value: this.target.texture },
+        tE: { value: this.edge.texture },
         uXray: { value: 0 },
         uOut: { value: new THREE.Vector2(1, 1) },
-        uGSize: { value: new THREE.Vector2(1, 1) },
-        uDSil: { value: 1 },
-        uDCre: { value: 1 },
-        uPr: { value: 1 },
+        uOver: { value: 1 },
         uLineSil: { value: linear(LINE.silhouette) },
         uLineCre: { value: linear(LINE.crease) },
-        uThin: { value: new THREE.Vector2(-1, -1) },
       },
       depthTest: false,
       depthWrite: false,
     });
-    (this.material.uniforms.uThin!.value as THREE.Vector2).set(thin[0], thin[1]);
+    (shared.uThin.value as THREE.Vector2).set(thin[0], thin[1]);
+    this.edgeQuad = new FullScreenQuad(this.edgeMaterial);
     this.quad = new FullScreenQuad(this.material);
   }
 
@@ -299,13 +430,16 @@ export class MeasuredPass extends Pass {
     const w = Math.min(limit, Math.max(1, Math.ceil(width * scale)));
     const h = Math.min(limit, Math.max(1, Math.ceil(height * scale)));
     this.target.setSize(w, h);
+    this.edge.setSize(w, h);
     this.hidden?.setSize(w, h);
-    const u = this.material.uniforms;
-    (u.uOut!.value as THREE.Vector2).set(width, height);
+    const u = this.edgeMaterial.uniforms;
     (u.uGSize!.value as THREE.Vector2).set(w, h);
     u.uPr!.value = this.ctx.pixelRatio;
     u.uDSil!.value = (LINE_WIDTH.silhouette * this.texelsPerCss) / 2;
+    u.uDCls!.value = (LINE_WIDTH.classChange * this.texelsPerCss) / 2;
     u.uDCre!.value = (LINE_WIDTH.crease * this.texelsPerCss) / 2;
+    (this.material.uniforms.uOut!.value as THREE.Vector2).set(width, height);
+    this.material.uniforms.uOver!.value = OVERSHOOT * this.texelsPerCss;
   }
 
   /** The largest side a render target may have: the smaller of the texture and renderbuffer limits. */
@@ -341,6 +475,9 @@ export class MeasuredPass extends Pass {
       this.hidden.dispose();
       this.hidden = null;
     }
+    // Record which way each edge runs, so the composite can run the line on past a corner.
+    renderer.setRenderTarget(this.edge);
+    this.edgeQuad.render(renderer);
     const u = this.material.uniforms;
     u.tH!.value = (this.xray ? this.hidden! : this.target).texture;
     u.tDiffuse!.value = readBuffer.texture;
@@ -380,9 +517,12 @@ export class MeasuredPass extends Pass {
 
   override dispose(): void {
     this.target.dispose();
+    this.edge.dispose();
     this.hidden?.dispose();
     this.override.dispose();
+    this.edgeMaterial.dispose();
     this.material.dispose();
+    this.edgeQuad.dispose();
     this.quad.dispose();
   }
 }

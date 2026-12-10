@@ -18,8 +18,14 @@ export const LINE = { silhouette: 0x2b2722, crease: 0x3d372f } as const;
 /** Roof courses and paving joints, drawn in the fill darkened by this factor. */
 export const TEXTURE_DARKEN = 0.78;
 
-/** The line weights in CSS pixels: heavy silhouettes, medium creases. Texture is finer still, in the fill shader. */
-export const LINE_WIDTH = { silhouette: 2, crease: 1.2 } as const;
+/**
+ * The line weights in CSS pixels: heavy silhouettes, medium class changes (window and material
+ * openings), fine creases. Texture is finer still, in the fill shader.
+ */
+export const LINE_WIDTH = { silhouette: 2.2, classChange: 1.35, crease: 0.95 } as const;
+
+/** How far, in CSS pixels, a line runs on past the corner where it ends, as a pen along a straightedge does. */
+export const OVERSHOOT = 2.5;
 
 /** What Diff's added, changed and removed colours become on the paper: the same hues, dark enough to read on cream. */
 export const DIFF = { added: 0x3f7d4e, changed: 0xa8781f, removed: 0xb33b32 } as const;

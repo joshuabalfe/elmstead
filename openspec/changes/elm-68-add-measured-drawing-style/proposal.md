@@ -17,8 +17,9 @@ rather than a print or a study.
 - Add a fifth viewer style, `measured`, labelled **Measured** in the Style selector and chosen with
   `?style=measured`.
 - Draw it as a measured drawing: cream paper, ruled line-work from the geometry in three weights
-  (heavy silhouette, medium silhouette and crease, fine texture), and pale hand-colourist tints per
-  element class instead of the IFC's colours.
+  (heavy silhouette, medium class change, fine crease and texture), a pen whose pressure and ink
+  vary slowly and which runs a little past the corner where a line ends, and pale hand-colourist
+  tints per element class instead of the IFC's colours.
 - Texture only where the drawing office would show it: roof tile courses, and paving joints. No
   invented brick coursing on walls.
 - Draw the IFC ground, tinted neutral pale stone, and no drafting grid.

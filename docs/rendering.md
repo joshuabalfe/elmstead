@@ -505,7 +505,8 @@ routes.
       where the hatching starts.
   - `measured` (`scene/effects/measured.ts`, `measured-pass.ts`, `measured-palette.ts`) is a ruled
     architectural drawing on cream paper: flat pale tints per element class, ruled line-work in three
-    weights, roof tile courses and paving joints, and no grid. The scene background is the paper
+    weights (heavy silhouettes, medium class changes, fine creases), roof tile courses and paving
+    joints, and no grid. The scene background is the paper
     (`PAPER` 0xfbf8ee in `measured-palette.ts`), so faded and anti-aliased edges blend into it; the
     paper's grain is laid over every pixel with no building, the ground included.
     - Fills: `patchMaterial` makes each IFC material class one flat, pale tint (`FILLS`), unlit, with a
@@ -517,9 +518,13 @@ routes.
       Diff's green, yellow and red are told by hue, as in the blueprint, and become `DIFF`.
     - Paper and line-work: `MeasuredPass` draws the scene a second time into a half-float G-buffer of
       face normal, view depth and element class, as the blueprint does, with the same two-texel budget
-      and four sub-pixel line tests. Silhouettes are 2.0 CSS px in `LINE.silhouette` (0x2b2722);
-      creases and class changes 1.2 CSS px in `LINE.crease` (0x3d372f); railings and downpipes use the
-      thin line on a silhouette. The ink's density varies slowly across the sheet, never with time.
+      and four sub-pixel line tests. Silhouettes are 2.2 CSS px in `LINE.silhouette` (0x2b2722); class
+      changes 1.35 CSS px and creases 0.95 CSS px in `LINE.crease` (0x3d372f); railings and downpipes
+      use the thin line on a silhouette. A small edge pass records each edge's direction from the
+      G-buffer's gradient, so a silhouette or class-change line can run on a little past the corner
+      where it ends (`OVERSHOOT`, 2.5 CSS px), as a pen does along a straightedge; a fine crease stays
+      clean, and no line wobbles. The pen's pressure and the ink's density vary slowly across the
+      sheet, never with time.
       There is no grid. The terrain is left out of the G-buffer, as it is in `sketch`, so its soft
       edge is not a silhouette: where the G-buffer has no building, the composite takes the colour
       pass's own pixel — paper or tinted ground — and lays the paper's grain over it, so the ground

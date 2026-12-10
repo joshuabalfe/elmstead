@@ -4,7 +4,7 @@
 
 ### Requirement: Measured style
 
-The `measured` style SHALL draw the model as a ruled architectural drawing on cream paper: flat pale tints per element class, darker than the paper and lighter than the ink; line-work in three weights (silhouettes heaviest, creases and class changes medium, texture finest); a faint paper grain; and no drafting grid. Tints and line-work SHALL depend only on position, never on time, and line widths SHALL be in CSS pixels.
+The `measured` style SHALL draw the model as a ruled architectural drawing on cream paper: flat pale tints per element class, darker than the paper and lighter than the ink; line-work in three weights (silhouettes heaviest, class changes medium, creases and texture finest); a faint paper grain; and no drafting grid. Lines SHALL run a little past the corner where they end and SHALL vary slowly in width and ink density across the sheet, as a pen does, without wobbling. Tints and line-work SHALL depend only on position, never on time, and line widths SHALL be in CSS pixels.
 
 #### Scenario: Measured picture
 
@@ -20,6 +20,11 @@ The `measured` style SHALL draw the model as a ruled architectural drawing on cr
 
 - **WHEN** a wall is shown in `measured` style
 - **THEN** it carries no brick coursing or other texture the model does not record, only its tint and its edges
+
+#### Scenario: Ruled by hand
+
+- **WHEN** a building is shown in `measured` style
+- **THEN** a silhouette or class-change line continues a little past the corner where it ends, the lines swell and thin slowly across the sheet, and no line wobbles
 
 #### Scenario: Elevation
 

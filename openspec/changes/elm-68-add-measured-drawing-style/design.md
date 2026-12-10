@@ -90,13 +90,22 @@ optional texture. The effect patches each material to output its tint, unlit, th
 (one test per pixel where it already has a texel per device pixel), depth-step silhouettes, normal
 and class-change creases, thin-line classes (`railing`, `drainage`), and the same `MAX_TEXELS` limit.
 
-- A silhouette is 2.0 CSS px in `INK` (`0x2b2722`, warm near-black).
-- A crease or class change is 1.2 CSS px, in the same ink at slightly lower strength.
+- A silhouette is 2.2 CSS px in `INK` (`0x2b2722`, warm near-black).
+- A class change (a window or other material opening) is 1.35 CSS px; a crease is 0.95 CSS px, in
+  the same ink at slightly lower strength. Three weights, so the outline, the openings and the
+  plane changes read apart.
 - Railings and downpipes use the crease weight on a silhouette, so posts do not merge.
-- Lines are ruled: no wobble, no second pen pass. The handmade quality comes from the paper, the
-  tints and the varying ink density, not from a shaky hand.
-- The picture is anti-aliased the same way as blueprint's: four sub-pixel tests unless the buffer
-  already has a device texel per pixel.
+- The pen's pressure varies slowly across the sheet: the width of the three weights swells and
+  thins with a deterministic function of position. The ink's density varies at a different rate.
+- A line runs on a little (2.5 CSS px, `OVERSHOOT`) past the corner where it ends, as a pen does
+  along a straightedge. A small edge pass records, per G-buffer texel, which weight the edge has
+  and which way it runs, the direction taken from the G-buffer's gradient across the edge rather
+  than from whichever test fired first (a depth step fires any direction that crosses it). The
+  composite marches along that direction from each pixel and inks it only when the same line
+  reaches it one way but not the other, so pixels beside a line stay clean. Silhouettes and class
+  changes overshoot; the finest creases do not. The picture is still anti-aliased the same way as
+  blueprint's: four sub-pixel tests unless the buffer already has a device texel per pixel.
+- Lines are ruled: no wobble, and no second pen pass.
 
 ### Paper with no grid, and a drawn ground
 
@@ -153,8 +162,10 @@ and class-change creases, thin-line classes (`railing`, `drainage`), and the sam
   nears a pixel.
 - **Diff hues competing with model tints** (grasses, doors, drainage are already coloured) → only
   non-IFC materials are hue-detected as Diff, and the `DIFF` colours are chosen clear of the palette.
-- **Cost**: two scene draws per frame, three under Transparency, the same as blueprint. In software
-  GL the viewer tests are slow; use the existing cheap-rendering helpers and do not add heavy steps.
+- **Cost**: two scene draws per frame, three under Transparency, the same as blueprint, plus one
+  full-screen edge pass at G-buffer size and the composite's overshoot walk (up to eight candidate
+  directions, each marched five steps each way). That is fine on a GPU; in software GL the viewer
+  tests are slow, so use the existing cheap-rendering helpers and do not add heavy steps.
 - **Spec lists go stale** → the delta updates every requirement that names the style count or the
   effect styles, not just the new one.
 
