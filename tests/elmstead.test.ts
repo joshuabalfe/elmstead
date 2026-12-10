@@ -7,7 +7,7 @@ import elmstead from "../models/elmstead/index.js";
 import { stairwellOutline } from "../models/elmstead/first/index.js";
 import { stairArrivalX, stairLeftY, stairRightY } from "../models/elmstead/first/walls.js";
 import { coreD, coreW, extRearX, extRightY } from "../models/elmstead/shared.js";
-import { gardenWingEdgeY, patioOuterX } from "../models/elmstead/basement/patio.js";
+import { gardenWingEdgeY, patioOuterX, patioTaperY } from "../models/elmstead/basement/patio.js";
 import { checkModel } from "../src/backend/checks/model.js";
 import { railingGeometry } from "../src/shared/geometry/railing.js";
 import { roofWindowFootprint, sharedEdges, undersideAt } from "../src/shared/geometry/roof.js";
@@ -871,7 +871,7 @@ describe("Elmstead's rear garden", () => {
     const ys = slab.outline.map((p) => p.y);
     expect(Math.min(...xs)).toBe(extRearX); // the wing's edge on the extension's rear wall
     expect(Math.max(...xs)).toBe(patioOuterX + mm(14000));
-    expect(Math.min(...ys)).toBe(mm(0));
+    expect(Math.min(...ys)).toBe(patioTaperY); // the plot boundary has drawn in by the garden's near edge
     expect(Math.max(...ys)).toBe(coreD);
     // An L of six corners: the wing takes the extension's width less its 300 mm setback.
     expect(slab.outline).toHaveLength(6);
@@ -879,6 +879,20 @@ describe("Elmstead's rear garden", () => {
     expect(slab.outline).toContainEqual({ x: extRearX, y: gardenWingEdgeY });
     expect(slab.outline).toContainEqual({ x: patioOuterX, y: gardenWingEdgeY });
     expect(gardenWingEdgeY - extRightY).toBe(mm(300));
+  });
+
+  it("tapers from the house's rear corner to a 7.4 m rear boundary", () => {
+    const rear = slab.outline.filter((p) => p.x === patioOuterX + mm(14000)).map((p) => p.y);
+    expect(Math.max(...rear)).toBe(coreD);
+    expect(Math.max(...rear) - Math.min(...rear)).toBe(mm(7400)); // the owner's ~7.4 m at the far end
+
+    // The boundary runs from the house's rear corner across the patio, so the patio's edge leans
+    // in with it instead of the taper starting at the garden.
+    const basement = elmstead.storeys.find((s) => s.id === "storey-basement")!;
+    const patio = basement.slabs.find((s) => s.id === "slab-basement-patio")!;
+    expect(patio.outline).toContainEqual({ x: coreW, y: mm(0) });
+    expect(patio.outline).toContainEqual({ x: patioOuterX, y: patioTaperY });
+    expect(slab.outline).toContainEqual({ x: patioOuterX, y: patioTaperY });
   });
 
   it("leaves the paving to wrap the extension's rear corner by the wing's setback", () => {
