@@ -20,12 +20,13 @@ export const TEXTURE_DARKEN = 0.78;
 
 /**
  * The line weights in CSS pixels: heavy silhouettes, medium class changes (window and material
- * openings), fine creases. Texture is finer still, in the fill shader.
+ * openings), fine creases. Texture is finer still, in the fill shader. The weights are generous
+ * because the drawing is usually read well zoomed out, where a fine line disappears.
  */
-export const LINE_WIDTH = { silhouette: 2.2, classChange: 1.35, crease: 0.95 } as const;
+export const LINE_WIDTH = { silhouette: 3, classChange: 1.8, crease: 1.15 } as const;
 
 /** How far, in CSS pixels, a line runs on past the corner where it ends, as a pen along a straightedge does. */
-export const OVERSHOOT = 2.5;
+export const OVERSHOOT = 4;
 
 /** What Diff's added, changed and removed colours become on the paper: the same hues, dark enough to read on cream. */
 export const DIFF = { added: 0x3f7d4e, changed: 0xa8781f, removed: 0xb33b32 } as const;

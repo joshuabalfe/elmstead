@@ -256,7 +256,7 @@ ${edgeCommon}
       vec2 d = dirs[i];
       vec4 e = fetchG(tE, c + d * uOver);
       float pack = floor(e.r + 0.5);
-      if (pack < 0.5 || dot(e.gb, e.gb) < 0.25 || abs(dot(d, e.gb)) < 0.7) continue;
+      if (pack < 0.5 || dot(e.gb, e.gb) < 0.25 || abs(dot(d, e.gb)) < 0.6) continue;
       // Walk the line itself, both ways. A pixel beside a line sees it both ways, and gets
       // no ink; past an end it sees the line one way only, and the stub fades where the pen lifts.
       vec3 stub = vec3(0.0);
@@ -264,19 +264,19 @@ ${edgeCommon}
       bool forward = false;
       bool backward = false;
       for (int side = -1; side <= 1; side += 2) {
-        for (int k = 1; k <= 5; k++) {
-          vec4 q = fetchG(tE, c + e.gb * (float(side * k) * uOver / 5.0));
+        for (int k = 1; k <= 8; k++) {
+          vec4 q = fetchG(tE, c + e.gb * (float(side * k) * uOver / 8.0));
           float qp = floor(q.r + 0.5);
-          if (qp > 0.5 && abs(dot(e.gb, q.gb)) > 0.7) {
+          if (qp > 0.5 && abs(dot(e.gb, q.gb)) > 0.6) {
             if (side > 0) forward = true;
             else backward = true;
-            near = min(near, float(k) / 5.0);
+            near = min(near, float(k) / 8.0);
             stub.x = max(stub.x, mod(qp, 2.0));
             stub.y = max(stub.y, mod(floor(qp * 0.5), 2.0));
           }
         }
       }
-      if (forward != backward) ext = max(ext, stub * (1.0 - near));
+      if (forward != backward) ext = max(ext, stub * (1.0 - 0.55 * near));
     }
     return ext;
   }
@@ -294,13 +294,14 @@ ${edgeCommon}
       vec4 h = edgesAA(tH, c, gs, px, 1.0);
       col = mix(col, uLineCre, h.w * 0.55);
     }
-    // The pen does not run quite evenly: its pressure swells and fades slowly across the sheet,
-    // and its ink's density varies at another rate. Neither ever changes with time.
-    float press = 0.88 + 0.24 * vnoise(px / (uPr * 52.0) + 3.1);
-    float density = 0.82 + 0.18 * vnoise(px / (uPr * 34.0));
+    // The pen does not run quite evenly: its pressure swells and fades across the sheet strongly
+    // enough to read zoomed out, and its ink's density varies at another rate. Neither ever changes
+    // with time.
+    float press = 0.72 + 0.56 * vnoise(px / (uPr * 64.0) + 3.1);
+    float density = 0.78 + 0.22 * vnoise(px / (uPr * 34.0));
     vec4 e = edgesAA(tG, c, gs, px, press);
     // The heaviest line is drawn last, so the three weights share one stroke where they meet.
-    e.xyz = max(e.xyz, overshootAt(c) * 0.8);
+    e.xyz = max(e.xyz, overshootAt(c) * 0.9);
     col = mix(col, uLineCre, e.z * 0.72 * density);
     col = mix(col, uLineCre, e.y * 0.88 * density);
     col = mix(col, uLineSil, e.x * density);

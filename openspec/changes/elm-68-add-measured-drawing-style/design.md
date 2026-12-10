@@ -90,14 +90,15 @@ optional texture. The effect patches each material to output its tint, unlit, th
 (one test per pixel where it already has a texel per device pixel), depth-step silhouettes, normal
 and class-change creases, thin-line classes (`railing`, `drainage`), and the same `MAX_TEXELS` limit.
 
-- A silhouette is 2.2 CSS px in `INK` (`0x2b2722`, warm near-black).
-- A class change (a window or other material opening) is 1.35 CSS px; a crease is 0.95 CSS px, in
+- A silhouette is 3 CSS px in `INK` (`0x2b2722`, warm near-black).
+- A class change (a window or other material opening) is 1.8 CSS px; a crease is 1.15 CSS px, in
   the same ink at slightly lower strength. Three weights, so the outline, the openings and the
-  plane changes read apart.
+  plane changes read apart, even when the drawing is viewed zoomed out.
 - Railings and downpipes use the crease weight on a silhouette, so posts do not merge.
-- The pen's pressure varies slowly across the sheet: the width of the three weights swells and
-  thins with a deterministic function of position. The ink's density varies at a different rate.
-- A line runs on a little (2.5 CSS px, `OVERSHOOT`) past the corner where it ends, as a pen does
+- The pen's pressure varies across the sheet strongly enough to read at that size: the width of
+  the three weights swells and thins with a deterministic function of position. The ink's density
+  varies at a different rate.
+- A line runs on a little (4 CSS px, `OVERSHOOT`) past the corner where it ends, as a pen does
   along a straightedge. A small edge pass records, per G-buffer texel, which weight the edge has
   and which way it runs, the direction taken from the G-buffer's gradient across the edge rather
   than from whichever test fired first (a depth step fires any direction that crosses it). The
