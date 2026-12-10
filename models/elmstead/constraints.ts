@@ -169,6 +169,16 @@ export default defineConstraints([
       distance: mm(2500),
     },
   ]),
+  inStorey("storey-basement", [
+    {
+      id: "patio-depth",
+      note: "Patio depth from the owner (5 m): the Garden Room's rear wall to the patio's retaining wall",
+      from: wallEnd("wall-rear-basement", "end", "east"),
+      to: wallEnd("wall-patio-retaining-garden", "end", "west"),
+      measure: "x",
+      distance: m(5),
+    },
+  ]),
   inRoom("room-kitchen-first", [
     {
       id: "kitchen-depth",

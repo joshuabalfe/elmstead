@@ -6,8 +6,8 @@ import { describe, expect, it } from "vitest";
 import elmstead from "../models/elmstead/index.js";
 import { stairwellOutline } from "../models/elmstead/first/index.js";
 import { stairArrivalX, stairLeftY, stairRightY } from "../models/elmstead/first/walls.js";
-import { coreD, coreW, extRearX } from "../models/elmstead/shared.js";
-import { patioOuterX } from "../models/elmstead/basement/patio.js";
+import { coreD, coreW, extRearX, extRightY } from "../models/elmstead/shared.js";
+import { gardenWingEdgeY, patioOuterX } from "../models/elmstead/basement/patio.js";
 import { checkModel } from "../src/backend/checks/model.js";
 import { railingGeometry } from "../src/shared/geometry/railing.js";
 import { roofWindowFootprint, sharedEdges, undersideAt } from "../src/shared/geometry/roof.js";
@@ -52,7 +52,11 @@ const contains = (poly: Pt[], p: Pt): boolean => {
   return inside;
 };
 
-const wallTop = (s: Storey): number => s.elevation + Math.max(0, ...s.walls.map((w) => wallHeight(w)));
+// A storey's building walls, leaving out external works: the patio's retaining walls rise above the
+// floor they serve, so they do not carry the storey above.
+const wallTop = (s: Storey): number =>
+  s.elevation +
+  Math.max(0, ...s.walls.filter((w) => !w.id.startsWith("wall-patio-retaining-")).map((w) => wallHeight(w)));
 
 describe("Elmstead's orientation", () => {
   it("declares a plan-west front for the flat elevations", () => {
@@ -862,11 +866,41 @@ describe("Elmstead's rear garden", () => {
     expect(slab.elevationOffset).toBe(mm(0)); // the slab is the storey's floor
   });
 
-  it("runs 14 m out from the patio's far edge across the house's width", () => {
-    expect(Math.min(...slab.outline.map((p) => p.x))).toBe(patioOuterX);
-    expect(Math.max(...slab.outline.map((p) => p.x))).toBe(patioOuterX + mm(14000));
-    expect(Math.min(...slab.outline.map((p) => p.y))).toBe(mm(0));
-    expect(Math.max(...slab.outline.map((p) => p.y))).toBe(coreD);
+  it("runs 14 m out from the patio, with a wing reaching the extension's rear wall", () => {
+    const xs = slab.outline.map((p) => p.x);
+    const ys = slab.outline.map((p) => p.y);
+    expect(Math.min(...xs)).toBe(extRearX); // the wing's edge on the extension's rear wall
+    expect(Math.max(...xs)).toBe(patioOuterX + mm(14000));
+    expect(Math.min(...ys)).toBe(mm(0));
+    expect(Math.max(...ys)).toBe(coreD);
+    // An L of six corners: the wing takes the extension's width less its 300 mm setback.
+    expect(slab.outline).toHaveLength(6);
+    expect(slab.outline).toContainEqual({ x: extRearX, y: coreD });
+    expect(slab.outline).toContainEqual({ x: extRearX, y: gardenWingEdgeY });
+    expect(slab.outline).toContainEqual({ x: patioOuterX, y: gardenWingEdgeY });
+    expect(gardenWingEdgeY - extRightY).toBe(mm(300));
+  });
+
+  it("leaves the paving to wrap the extension's rear corner by the wing's setback", () => {
+    const basement = elmstead.storeys.find((s) => s.id === "storey-basement")!;
+    const patio = basement.slabs.find((s) => s.id === "slab-basement-patio")!;
+    expect(Math.max(...patio.outline.map((p) => p.y))).toBe(gardenWingEdgeY);
+    expect(Math.max(...patio.outline.map((p) => p.x))).toBe(patioOuterX);
+  });
+
+  it("retains the ground around the patio with walls to the garden and the ground", () => {
+    const basement = elmstead.storeys.find((s) => s.id === "storey-basement")!;
+    const retaining = basement.walls.filter((w) => w.id.startsWith("wall-patio-retaining-"));
+    expect(retaining.map((w) => w.id)).toEqual([
+      "wall-patio-retaining-end",
+      "wall-patio-retaining-garden",
+      "wall-patio-retaining-wing",
+    ]);
+    const top = (id: string) => basement.elevation + wallHeight(retaining.find((w) => w.id === id)!);
+    expect(top("wall-patio-retaining-end")).toBe(mm(1500)); // 2.1 m above the site's ground level
+    expect(top("wall-patio-retaining-garden")).toBe(mm(-1000)); // the garden's level
+    expect(top("wall-patio-retaining-wing")).toBe(mm(-1000));
+    expect(retaining.find((w) => w.id === "wall-patio-retaining-end")!.thickness).toBe(mm(350));
   });
 
   it("sits below the building's ground level, so the derived ground is cut over it", () => {
