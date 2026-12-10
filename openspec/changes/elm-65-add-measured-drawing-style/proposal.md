@@ -23,8 +23,9 @@ rather than a print or a study.
   invented brick coursing on walls.
 - Draw the IFC ground, tinted pale sage, and no drafting grid.
 - Keep the existing style machinery's behaviour: flat tints follow materials created later, the
-  line-work is cut by the storey sweep, Transparency draws dashed hidden lines, the opt-in sun still
-  composites its shadow, overlays stay crisp, and the picture is deterministic.
+  line-work is cut by the storey sweep, Transparency draws dashed hidden lines, the opt-in sun
+  lights the tints and still composites its shadow, overlays stay crisp, and the picture is
+  deterministic.
 - Update the style list, selector, `?style=` handling, docs and the tests that enumerate styles.
 
 Not in this change: printed dimension strings, a title block, or any new overlay.

@@ -36,8 +36,6 @@ See `proposal.md` for why. The relevant machinery:
 - Printed dimension strings, a title block, or any new overlay.
 - Invented material texture on walls (brick coursing, board-and-batten).
 - Recolouring overlays or changing the overlay contract.
-- Reusing the sun as directional lighting on the fills: like `blueprint`, the fills are flat; the
-  sun's ground shadow still composites.
 - Refactoring `blueprint` into a shared drafting pass (see Decisions).
 
 ## Decisions
@@ -121,8 +119,11 @@ and class-change creases, thin-line classes (`railing`, `drainage`), and the sam
   panels, glazing, frames, stairs, furniture, sanitary ware, structure), drawn without the walls,
   and their edges are dashed (7 CSS px period, 60% strength) in a lighter ink under the visible
   lines, exactly as blueprint does. Hidden storeys (`GONE_OPACITY`) stay out of both buffers.
-- The sun needs no per-style work: the renderer composites the screen-space ground shadow after the
-  effect, as it does for blueprint. The style's flat tints do not respond to the light.
+- The sun lights the fills. The patch runs after the stair bands and before the lighting chunks,
+  sets `diffuseColor` to the pale tint, and leaves the Lambert pipeline to light it while the sun
+  is on; with the sun off it overrides `outgoingLight` with the flat tint, so the no-sun picture is
+  the drawing's flat-paint look. The renderer still composites the screen-space ground shadow after
+  the effect, as it does for every effect style.
 
 ### Wiring, docs and tests
 

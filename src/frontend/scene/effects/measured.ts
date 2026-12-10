@@ -38,7 +38,7 @@ const STRIPE_GLSL = /* glsl */ `
   }
 `;
 
-/** The fragment code that replaces a material's lit output with its flat tint. */
+/** The fragment code that gives a material its tint, and its Diff colour where it has no IFC class. */
 function fillGlsl(fill: Fill | null): string {
   if (!fill)
     // Anything that is not an IFC presentation colour: a Diff highlight or ghost, told by hue. Each becomes
@@ -47,11 +47,12 @@ function fillGlsl(fill: Fill | null): string {
       vec3 mD = diffuseColor.rgb;
       float mSat = max(mD.r, max(mD.g, mD.b)) - min(mD.r, min(mD.g, mD.b));
       if (mSat > 0.2 && mD.b < max(mD.r, mD.g) * 0.9) {
-        if (mD.g > mD.r * 1.08) { outgoingLight = ${glslColour(DIFF.added)}; diffuseColor.a = max(diffuseColor.a, 0.9); }
-        else if (mD.g > mD.r * 0.72) { outgoingLight = ${glslColour(DIFF.changed)}; diffuseColor.a = max(diffuseColor.a, 0.9); }
-        else outgoingLight = ${glslColour(DIFF.removed)};
-      } else outgoingLight = ${glslColour(FILLS.other.colour)};`;
-  const lines: string[] = [`vec3 mFill = ${glslColour(fill.colour)};`, `vec3 mN = normal * mat3(viewMatrix);`];
+        if (mD.g > mD.r * 1.08) { measuredFill = ${glslColour(DIFF.added)}; diffuseColor.a = max(diffuseColor.a, 0.9); }
+        else if (mD.g > mD.r * 0.72) { measuredFill = ${glslColour(DIFF.changed)}; diffuseColor.a = max(diffuseColor.a, 0.9); }
+        else measuredFill = ${glslColour(DIFF.removed)};
+      } else measuredFill = ${glslColour(FILLS.other.colour)};
+      diffuseColor.rgb = measuredFill;`;
+  const lines: string[] = [`vec3 mN = normal * mat3(viewMatrix);`, `vec3 mFill = ${glslColour(fill.colour)};`];
   if (fill.top) lines.push(`mFill = mix(mFill, vec3(1.0), ${fill.top.toFixed(3)} * step(0.7, mN.y));`);
   if (fill.shade) lines.push(`mFill *= 1.0 - ${fill.shade.toFixed(3)} * step(mN.y, -0.7);`);
   if (fill.glass)
@@ -81,13 +82,15 @@ function fillGlsl(fill: Fill | null): string {
       );
       break;
   }
-  lines.push(`outgoingLight = mFill;`);
+  lines.push(`measuredFill = mFill;`);
+  lines.push(`diffuseColor.rgb = measuredFill;`);
   return lines.join("\n");
 }
 
-function fillPatch(fill: Fill | null, pixelRatio: { value: number }) {
+function fillPatch(fill: Fill | null, pixelRatio: { value: number }, sun: { value: number }) {
   return (shader: { uniforms: Record<string, THREE.IUniform>; vertexShader: string; fragmentShader: string }) => {
     shader.uniforms.uMeasuredPr = pixelRatio;
+    shader.uniforms.uMeasuredSun = sun;
     shader.vertexShader = shader.vertexShader
       .replace("void main() {", "varying vec3 vMeasuredWorld;\nvoid main() {")
       .replace(
@@ -97,14 +100,23 @@ function fillPatch(fill: Fill | null, pixelRatio: { value: number }) {
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "void main() {",
-        `uniform float uMeasuredPr;\nvarying vec3 vMeasuredWorld;\n${STRIPE_GLSL}\nvoid main() {`,
+        `uniform float uMeasuredPr;\nuniform float uMeasuredSun;\nvarying vec3 vMeasuredWorld;\nvec3 measuredFill;\n${STRIPE_GLSL}\nvoid main() {`,
       )
-      .replace("#include <opaque_fragment>", `{\n${fillGlsl(fill)}\n}\n#include <opaque_fragment>`);
+      // After the stair bands (which patch color_fragment) and before the lights, so the tint is what
+      // the Lambert pipeline lights, and the bands are still readable.
+      .replace("#include <normal_fragment_begin>", `#include <normal_fragment_begin>\n{\n${fillGlsl(fill)}\n}`)
+      // With the sun off the tints stay flat, as a drawing's; with it on the sun's light shades them.
+      .replace(
+        "#include <opaque_fragment>",
+        `if (uMeasuredSun < 0.5) outgoingLight = measuredFill;\n#include <opaque_fragment>`,
+      );
   };
 }
 
 export function createMeasuredEffect(): StyleEffect {
   const pixelRatio = { value: 1 };
+  /** 1 while the sun is on: the fills take the sun's light. 0 flat, as a drawing's are. */
+  const sun = { value: 0 };
   const classes = new WeakMap<THREE.Material, number>();
   /** What the pass reads each frame. */
   const state: FrameState = { xray: false };
@@ -118,7 +130,7 @@ export function createMeasuredEffect(): StyleEffect {
     patchMaterial(m, kind) {
       classes.set(m, classNumber(kind));
       const fill = kind ? FILLS[kind] : null;
-      chainShaderPatch(m, `measured-${kind ?? "other"}`, fillPatch(fill, pixelRatio));
+      chainShaderPatch(m, `measured-${kind ?? "other"}`, fillPatch(fill, pixelRatio, sun));
     },
     createPasses(ctx): Pass[] {
       pass = new MeasuredPass(
@@ -132,6 +144,7 @@ export function createMeasuredEffect(): StyleEffect {
     },
     update(ctx) {
       pixelRatio.value = ctx.pixelRatio;
+      sun.value = ctx.sunActive ? 1 : 0;
       state.xray = ctx.xray;
       pass?.update(state);
     },

@@ -457,13 +457,25 @@ describe("the Sun control", () => {
     "stays on across styles",
     async () => {
       await loadViewer(NAME, "style=ifc&sun=0.5&labels=0");
-      for (const look of ["plan", "blueprint", "sketch", "ifc"]) {
+      for (const look of ["plan", "blueprint", "sketch", "measured", "ifc"]) {
         await page.selectOption("#style", look);
         await page.waitForFunction((s) => window.__elmsteadRenderInfo!().style === s, look, { timeout: 60_000 });
         const info = await page.evaluate(() => window.__elmsteadSun!());
         expect(info.active, look).toBe(true);
         expect(info.bounce, look).toBeGreaterThan(0);
       }
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "lights the measured style's fills",
+    async () => {
+      const sunlit = await viewOf(NAME, "style=measured&sun=0.5&labels=0");
+      const flat = await viewOf(NAME, "style=measured&labels=0");
+      expect(samePixels(sunlit, flat), "the sun shades the pale tints").toBe(false);
+      // and the lit picture is as reproducible as every other style's
+      expect(samePixels(sunlit, await viewOf(NAME, "style=measured&sun=0.5&labels=0"))).toBe(true);
     },
     TIMEOUT,
   );

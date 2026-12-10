@@ -523,6 +523,9 @@ routes.
       edge is not a silhouette: where the G-buffer has no building, the composite takes the colour
       pass's own pixel — paper or tinted ground — and lays the paper's grain over it, so the ground
       fades into the paper with no ruled boundary.
+    - Sun: the fills are lit by the sun while it is on and stay flat when it is off (the pass keeps
+      the flat tint when the sun is not active). The renderer composites the sun's ground shadow
+      after the effect, as for the other effect styles.
     - Transparency: a second G-buffer holds the classes in `BEHIND`, and their edges are dashed (7 CSS
       px period, 55% strength) under the visible line-work, as in the blueprint. Materials below
       `GONE_OPACITY` are hidden storeys and are left out of both buffers.
@@ -578,11 +581,12 @@ routes.
   warm ground — lifts every lit surface a little, most visibly where the sun's shadow covers it, so
   a shaded interior stays readable; it is on only while the sun is on. `plan` and `ifc` lay the
   shadow on the ground with an in-scene decal shaped by the ground surface, holes included;
-  `blueprint` and `sketch` draw it as a screen-space overlay after their effect, sampling a
+  `blueprint`, `sketch` and `measured` draw it as a screen-space overlay after their effect, sampling a
   coverage mask of the same surface, so their colour washes are untouched. Either way the drawn
   shadow stops at a cut over a sunken area and at the ground's outer edge, and the surfaces of the
   excavation take the shadow map's shadow directly wherever the style lights them (`ifc`, `plan`,
-  `sketch`); `blueprint` stays flat and unlit. `plan` floors keep their flat
+  `measured`, `sketch`); `blueprint` stays flat and unlit. `measured` lights its pale tints while
+  the sun is on and keeps them flat when it is off. `plan` floors keep their flat
   no-sun fills and darken only where the building shadows them; the terrain's fade keeps the colour
   it has without the sun; the
   sketch drops its old faked ground shade while the sun is on. `?sun=` does not change the style:

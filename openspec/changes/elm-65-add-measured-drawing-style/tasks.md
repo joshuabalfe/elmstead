@@ -17,6 +17,7 @@
 - [x] 3.1 Patch every material to its flat pale tint, with a flat step lighter on up-facing faces and darker on down-facing ones, and turn non-IFC Diff colours into the palette's green, ochre and red by hue; verify in headless Chromium that a measured picture has distinct pale fills, Diff's colours are visible, and choosing `ifc` then `measured` restores the same picture
 - [x] 3.2 Draw roof tile courses on upward-facing roof planes at any pitch and paving joints on near-horizontal paving faces in the fill shader, fading each family once its spacing nears a pixel, and draw no texture on walls; verify by looking at a rendered cottage from a corner and the top view, with courses on the pitched roof and no coursing on wall faces
 - [x] 3.3 Leave the ground drawn in a pale sage tint with its faded edge, and the **Ground** switch enabled; verify that `?ground=0` removes the ground and the `Ground` switch reads as it does in `ifc`, and that the style draws no grid at any camera height
+- [x] 3.4 Light the pale tints with the opt-in sun while it is on, keeping them flat when it is off; verify in `tests/viewer-sun.test.ts` that the sun changes a measured picture, the same sun twice is identical, and the no-sun picture stays flat
 
 ## 4. Docs, tests and integration
 
