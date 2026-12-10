@@ -166,10 +166,11 @@ error count SHALL include unparseable output lines.
 
 The round-trip SHALL expect a stair flight's volume to be its stepped profile area × its width, a
 stair landing's to be its outline area × its thickness, and a stair winder's to be the sum, over its
-treads, of the tread's plan area × its height above the winder's base. The `IfcStair` container
-SHALL contribute no expected volume, because it has no body. These extend the _Expected volumes_
-list, which keeps the wall, slab, door and window rules — including a window reveal's splay — as
-they are.
+treads, of the tread's plan area × its walking index (1 for the first tread) × the riser height. A
+winder's k-th tread's solid is k risers high whether the winder opens the stair or closes it,
+because a closing winder's solids start one riser below its base. The `IfcStair` container SHALL
+contribute no expected volume, because it has no body. These extend the _Expected volumes_ list,
+which keeps the wall, slab, door and window rules — including a window reveal's splay — as they are.
 
 #### Scenario: Stair flight volume
 
@@ -183,7 +184,12 @@ they are.
 
 #### Scenario: Stair winder volume
 
-- **WHEN** a stair winder's IFC mesh volume differs from the sum of its treads' plan areas × heights
+- **WHEN** a stair winder's IFC mesh volume differs from the sum of its treads' plan areas × walking index × riser height
+- **THEN** build reports an ERROR against that winder
+
+#### Scenario: Closing winder volume
+
+- **WHEN** a closing winder's IFC mesh volume differs from the sum of its treads' plan areas × walking index × riser height
 - **THEN** build reports an ERROR against that winder
 
 #### Scenario: Winder treads cover the outline
