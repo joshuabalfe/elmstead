@@ -1,0 +1,52 @@
+# Proposal
+
+## Why
+
+ELM-64 and ELM-66 made the ground the receiver of the sun's drawn shadow and sized it to the
+longest shadow, but the ground still ends a finite distance past the building. From an orbit, a
+street-level view or a snapshot the edge is visible: the terrain fades into the backdrop a few tens
+of metres out, and beyond it there is no ground at all. A building does not stand on a disc. The
+viewer should show ground to the horizon, so the site never appears to float on the background.
+
+## What Changes
+
+- The viewer draws a viewer-only horizon ground beyond the IFC's terrain slab: a flat ring at the
+  same ground level, in the same colour and material, running from the slab's outer rectangle out
+  to a horizon 5 km past the building's plan extent. It is not model data and is never exported.
+- The terrain's soft edge moves outward: the ground stays solid from the building to most of the
+  horizon field and fades into the backdrop at its rim, instead of fading at the IFC slab's edge.
+  The IFC slab's own edge no longer fades, so no seam shows where the two meet.
+- The viewer's camera far plane moves beyond the horizon field, in both projections, so the field
+  is visible rather than clipped.
+- The horizon field follows the **Ground** switch and is drawn in every style that draws the
+  ground. `blueprint` and `?ground=0` draw none. The storey section sweep clips it exactly as it
+  clips the slab.
+- The sun's decal, coverage mask and shadow-camera fit are unchanged: the shadow never reaches the
+  horizon field, and the fields are not exported.
+- `docs/rendering.md` and the ground specs state the horizon field instead of a fade at the IFC
+  slab's margin.
+
+## Capabilities
+
+### New Capabilities
+
+None.
+
+### Modified Capabilities
+
+- `ifc-viewer`: the **Ground in the viewer** requirement gains the viewer-only horizon field, and
+  **Ground fades at its edge** moves its fade to that field's rim; **Ground switch** and **Ground
+  belongs to no storey** say the field follows the ground.
+
+## Impact
+
+- `src/frontend/lib/ground-shape.ts` — a horizon-field geometry helper (the ring from the ground
+  surface's outer rectangle to the horizon), unit-testable without a renderer.
+- `src/frontend/scene/style.ts` — the horizon mesh, sharing the loaded terrain material so colour,
+  opacity and every style patch match; the fade uniforms move to the horizon's rim.
+- `src/frontend/scene/engine.ts` — the camera far planes and the ground-shown check the style
+  reads.
+- No schema, model, IFC, plan or URL change: `groundSurface` and everything the IFC exports are
+  untouched, and another IFC viewer still sees the same finite slab.
+- Viewer pictures change wherever the ground is drawn; picture-comparison tests keep using
+  `?ground=0`, where the horizon field is hidden too.
