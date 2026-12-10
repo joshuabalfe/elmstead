@@ -869,7 +869,11 @@ describe("Elmstead's rear garden", () => {
   it("is an outdoor level of its own at -1000 mm, 1 m below the ground floor", () => {
     expect(garden.name).toBe("Rear garden");
     expect(garden.elevation).toBe(mm(-1000));
-    expect(garden.walls.map((w) => w.id)).toEqual(["wall-garden-boundary", "wall-garden-rear-boundary"]);
+    expect(garden.walls.map((w) => w.id)).toEqual([
+      "wall-garden-boundary",
+      "wall-garden-rear-boundary",
+      "wall-garden-party-fence",
+    ]);
     expect(garden.openings.map((o) => o.id)).toEqual(["gate-garden"]);
     expect(garden.rooms).toEqual([]);
     expect(slab.material).toBe("grass");
@@ -941,6 +945,15 @@ describe("Elmstead's rear garden", () => {
     // It starts at the garden's level and leaves a short pier at the rear corner. The model floors
     // the wall's length to whole mm, so the pier is measured against the floored length.
     expect(gate.offsetAlongWall + gate.width).toBe(mm(Math.floor(wallLength(boundary)) - 300));
+  });
+
+  it("runs a thin fence along the party garden boundary", () => {
+    const fence = garden.walls.find((w) => w.id === "wall-garden-party-fence")!;
+    expect(fence.start).toEqual({ x: extRearX, y: coreD }); // from the extension's rear corner
+    expect(fence.end).toEqual({ x: patioOuterX + mm(14000), y: coreD }); // to the garden's far corner
+    expect(fence.thickness).toBe(mm(50)); // a close-board fence, modelled as a thin wall; provisional
+    expect(fence.justification).toBe("right"); // its face on the party line, body inside the plot
+    expect(garden.elevation + wallHeight(fence)).toBe(mm(800)); // 1.8 m above the garden
   });
 
   it("leaves the paving to wrap the extension's rear corner by the wing's setback", () => {

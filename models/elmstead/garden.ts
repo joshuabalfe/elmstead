@@ -37,6 +37,7 @@
  */
 import {
   add,
+  m,
   mm,
   doorway,
   pt,
@@ -109,6 +110,23 @@ export const gardenRearBoundaryWall: Wall = wall(
   { thickness: endWallT, height: boundaryWallHeight, justification: "left" },
 );
 
+/** The party garden fence's thickness and height; provisional, not measured. */
+const partyFenceT = mm(50);
+const partyFenceHeight = m(1.8);
+
+/**
+ * The party garden fence, modelled as a thin wall: the model has no fence type and IFC4 has no
+ * IfcFence, so it exports as a wall. It runs the party boundary from the extension's rear corner
+ * to the garden's far corner, with its face on the party line and its body inside the plot, and
+ * stands 1.8 m above the garden. Its thickness and height are provisional; the owner has not
+ * measured them.
+ */
+export const gardenPartyFence: Wall = wall("wall-garden-party-fence", pt(extRearX, coreD), pt(gardenOuterX, coreD), {
+  thickness: partyFenceT,
+  height: partyFenceHeight,
+  justification: "right",
+});
+
 /** The garden gate's width; provisional, not measured. */
 const gateWidth = mm(900);
 /** The wall left between the gate and the garden's far corner; provisional, not measured. */
@@ -132,7 +150,7 @@ export const garden: Storey = {
   id: "storey-garden",
   name: "Rear garden",
   elevation: gardenTop,
-  walls: [gardenBoundaryWall, gardenRearBoundaryWall],
+  walls: [gardenBoundaryWall, gardenRearBoundaryWall, gardenPartyFence],
   openings: [gardenGate],
   slabs: [gardenSlab],
   rooms: [],
