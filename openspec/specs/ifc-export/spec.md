@@ -430,10 +430,11 @@ existing slab colour.
 ### Requirement: Stair container and flights
 
 A stair SHALL be an `IfcStair` contained in its storey, with a `PredefinedType` derived from the
-turning angle between consecutive flights' plan directions, except a stair that starts with a winder.
-Each flight SHALL be an `IfcStairFlight` with `NumberOfRisers`, `NumberOfTreads` (risers minus one),
-`RiserHeight`, `TreadLength` and a stepped body. These are the IFC4 names: IFC2x3 called them
-`ShapeType` and `NumberOfRiser`, and IFC4 rejects both spellings.
+turning angle between consecutive flights' plan directions, except a stair that has a winder; the
+_Winding stair type_ requirement decides that case. Each flight SHALL be an `IfcStairFlight` with
+`NumberOfRisers`, `NumberOfTreads` (risers minus one), `RiserHeight`, `TreadLength` and a stepped
+body. These are the IFC4 names: IFC2x3 called them `ShapeType` and `NumberOfRiser`, and IFC4 rejects
+both spellings.
 
 #### Scenario: Half-turn stair
 
@@ -521,7 +522,10 @@ swept along the run, plus posts from that surface to the rail, all styled with t
 
 A winder SHALL be an `IfcStairFlight` with `PredefinedType` `WINDER`, `NumberOfRisers` and
 `NumberOfTreads` both equal to its risers, the stair's `RiserHeight` and no `TreadLength`, because its
-treads have no single length. Its body SHALL be one solid per tread, in the stair's colour.
+treads have no single length. Its body SHALL be one solid per tread, in the stair's colour. An
+opening winder's tread k SHALL be a solid rising k risers above the winder's base. A closing
+winder's tread k SHALL be a solid rising k risers above one riser below its base, so its top is at
+k−1 risers above the base.
 
 #### Scenario: Winder attributes
 
@@ -530,8 +534,13 @@ treads have no single length. Its body SHALL be one solid per tread, in the stai
 
 #### Scenario: One solid per tread
 
-- **WHEN** a winder has 3 risers
+- **WHEN** an opening winder has 3 risers
 - **THEN** its body has three solids, the k-th rising k risers above the winder's base
+
+#### Scenario: Closing winder solids
+
+- **WHEN** a closing winder with 3 risers has its base at 1365 mm
+- **THEN** its body has three solids, rising from 1170 mm to 1365 mm, 1560 mm and 1755 mm
 
 #### Scenario: Winder colour
 
@@ -545,18 +554,34 @@ treads have no single length. Its body SHALL be one solid per tread, in the stai
 
 ### Requirement: Winding stair type
 
-A stair whose first segment is a winder SHALL have the `IfcStair` `PredefinedType`
-`QUARTER_WINDING_STAIR` when it is that winder and one flight and the winder turns through 90°, within
-1°. Any other stair that starts with a winder SHALL be `NOTDEFINED`.
+A stair whose segments are one winder and one flight, with the winder at either end, SHALL have the
+`IfcStair` `PredefinedType` `QUARTER_WINDING_STAIR` when the winder turns through 90°, within 1°. A
+stair of a winder, one flight and a second winder SHALL have `TWO_QUARTER_WINDING_STAIR` when both
+winders turn through 90°, within 1°. Any other stair with a winder SHALL be `NOTDEFINED`.
 
 #### Scenario: Quarter winding stair
 
 - **WHEN** a stair is a winder that turns through 90° followed by one flight
 - **THEN** its `IfcStair` has `PredefinedType` `QUARTER_WINDING_STAIR`
 
+#### Scenario: Closing quarter winding stair
+
+- **WHEN** a stair is one flight followed by a winder that turns through 90°
+- **THEN** its `IfcStair` has `PredefinedType` `QUARTER_WINDING_STAIR`
+
+#### Scenario: Two quarter winding stair
+
+- **WHEN** a stair is a 90° winder, one flight and a second 90° winder
+- **THEN** its `IfcStair` has `PredefinedType` `TWO_QUARTER_WINDING_STAIR`
+
 #### Scenario: Winding stair turning through another angle
 
 - **WHEN** a stair is a winder that turns through 120° followed by one flight
+- **THEN** its `IfcStair` has `PredefinedType` `NOTDEFINED`
+
+#### Scenario: One of two winders turns through another angle
+
+- **WHEN** a stair is a 90° winder, one flight and a winder that turns through 120°
 - **THEN** its `IfcStair` has `PredefinedType` `NOTDEFINED`
 
 #### Scenario: Winding stair that goes on to turn again

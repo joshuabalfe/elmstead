@@ -368,7 +368,7 @@ A stair SHALL have an id, an optional name, a `toStoreyId` and one or more segme
 order. A segment SHALL be a flight, a landing or a winder, discriminated by `kind`. A flight SHALL have
 `start`, `end`, `width` and an integer `risers` of at least 2. A landing SHALL have an `outline` and
 a positive `thickness`. A winder SHALL have an `outline`, a `pivot`, an `entry` and an integer
-`risers` of at least 2.
+`risers` of at least 2. A winder MAY be the first segment, the last segment, or both.
 
 #### Scenario: Unknown segment kind
 
@@ -410,6 +410,16 @@ a positive `thickness`. A winder SHALL have an `outline`, a `pivot`, an `entry` 
 - **WHEN** a stair has a winder segment followed by a flight segment
 - **THEN** schema validation passes
 
+#### Scenario: Valid closing winding stair
+
+- **WHEN** a stair has a flight segment followed by a winder segment
+- **THEN** schema validation passes
+
+#### Scenario: Valid stair winding at both ends
+
+- **WHEN** a stair has a winder, a flight and a winder in that order
+- **THEN** schema validation passes
+
 ### Requirement: Stair elevations are derived
 
 A stair SHALL NOT store elevations, riser height or going. Its bottom SHALL be its containing
@@ -441,6 +451,11 @@ counts. Going SHALL be a flight's plan run divided by its risers minus one.
 
 - **WHEN** a stair rises 2200 mm over a winder of 3 risers followed by a flight of 8 risers
 - **THEN** the riser height is 200 mm, the winder's last tread is 600 mm up, and the flight starts from 600 mm
+
+#### Scenario: Closing winder risers share the rise
+
+- **WHEN** a stair rises 1950 mm over a winder of 3 risers, a flight of 4 risers and a closing winder of 3 risers
+- **THEN** the riser height is 195 mm, the first winder's last tread is 585 mm up, the flight starts from 585 mm, the closing winder's first tread is 1365 mm up, its last tread is 1755 mm up, and the stair ends at 1950 mm
 
 ### Requirement: Pitched wall top edge
 
@@ -565,7 +580,11 @@ SHALL each be walked as one element, of kind `gutter` and `downpipe` respectivel
 
 A winder's treads SHALL NOT be stored. A winder with N risers SHALL have N treads, one in each of N
 sectors that fan out from its `pivot` and divide the angle between its entry and exit edges into
-equal parts. Tread k SHALL be at k risers above the winder's base, so the winder's top is at N risers.
+equal parts. An opening winder's tread k SHALL be at k risers above the winder's base, so its top is
+N risers up and its last tread is the level the following flight starts from. A closing winder's
+tread k SHALL be at k−1 risers above the winder's base, so its first tread is the level the preceding
+flight arrives at and its last tread is one riser below its top; the final riser at its exit edge
+steps onto the storey above.
 
 #### Scenario: Quarter-turn fan
 
@@ -581,6 +600,16 @@ equal parts. Tread k SHALL be at k risers above the winder's base, so the winder
 
 - **WHEN** a fan line leaves one side of a square winder outline and the next leaves the adjacent side
 - **THEN** the tread between them includes the outline's corner, so the treads together cover the outline exactly
+
+#### Scenario: Closing winder treads
+
+- **WHEN** a closing winder with 3 risers has its base at 1365 mm
+- **THEN** its three treads are at 1365 mm, 1560 mm and 1755 mm, and its top is at 1950 mm
+
+#### Scenario: Closing winder's final riser
+
+- **WHEN** a closing winder ends a stair whose upper storey is at 1950 mm and whose riser height is 195 mm
+- **THEN** its last tread is at 1755 mm and the final riser at its exit edge reaches the storey at 1950 mm
 
 ### Requirement: Roof shape
 
