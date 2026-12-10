@@ -8,6 +8,7 @@ import {
   central,
   rearIn,
   extRear,
+  extRight,
   hallRight,
   leftBedRear,
   partyIn,
@@ -19,6 +20,7 @@ import {
 } from "./walls.js";
 
 const extRearIn = face(extRear, "west");
+const extRightNorth = face(extRight, "north");
 
 export const rooms: Room[] = [
   // The long hallway: a simple L — in from the entrance, a right turn, then straight down to the
@@ -85,7 +87,13 @@ export const rooms: Room[] = [
     south: face(stairwellSouth, "north"),
     north: partyIn,
   }),
-  // The extension: the reduced-height back door and the stair's top. The stairwell's L wall
-  // (./walls.ts) crosses the room's north band; the room outline follows the extension it fills.
-  rectRoom("room-rear-hall-basement", "Rear hall", { west: coreW, east: extRearIn, south: extRightY, north: partyIn }),
+  // The extension: the reduced-height back door in its side wall and the stair's top. The stairwell's
+  // L wall (./walls.ts) crosses the room's north band; the room outline follows the extension it
+  // fills, stopping at the extRight wall's inner face so the door gap stays clear.
+  rectRoom("room-rear-hall-basement", "Rear hall", {
+    west: coreW,
+    east: extRearIn,
+    south: extRightNorth,
+    north: partyIn,
+  }),
 ];
