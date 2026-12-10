@@ -10,12 +10,12 @@
  * with the plan's walls, doors and windows laid on the wall tops, so the Top view reads like the plan.
  * Query params:
  * ?model=<name>&view=<sw|se|ne|nw|top (default)>&snapshot=1&labels=0|1&furniture=0|1&furnishings=0|1&ground=0|1&constraints=0|1&storeys=a,b
- * &measure=1&style=plan|ifc|blueprint|sketch&sun=0..1&perf=1&camera=px,py,pz,tx,ty,tz&walk=1&ids=0|1 (snapshot
+ * &measure=1&style=plan|ifc|blueprint|sketch|measured&sun=0..1&perf=1&camera=px,py,pz,tx,ty,tz&walk=1&ids=0|1 (snapshot
  * hides the UI and sets window.__elmsteadReady once the first frame is drawn; labels, furnishing labels
  * (furniture), the furniture itself (furnishings) and the plan style are on by default and constraints
  * start off, except in snapshots, which show the IFC alone (`ifc` style); walk=1 enters first-person
  * free-fly mode and measure=1 starts the measurement tool, both ignored in snapshots). `style=` forces
- * any of the four styles in either mode, and the toolbar's Style selector changes it at any time without
+ * any of the five styles in either mode, and the toolbar's Style selector changes it at any time without
  * reloading (see scene/style.ts and scene/post.ts); an unknown value is the mode's default. The `ifc` and
  * `blueprint` styles draw a grid, and both lie at the model's ground level (`building.groundLevel`, see
  * lib/ground-plane.ts), whichever storeys are shown, not at the lowest point of the model.

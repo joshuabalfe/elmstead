@@ -1,11 +1,11 @@
 /**
  * The viewer's styles, in headless Chromium: only what has to keep working. The Style selector lists
- * the four styles and `?style=` sets one; a choice changes the picture and the URL without reloading
+ * the five styles and `?style=` sets one; a choice changes the picture and the URL without reloading
  * and leaves the camera, storeys, revision, Diff and model alone, and plan and ifc never use the
  * post-processing path; an effect follows the window and the pixel ratio, builds one composer per
  * switch and frees the last, and draws straight (without errors) while its container is hidden; the
  * ifc, plan and blueprint grids lie at the ground level; room and furnishing labels stay crisp over an
- * effect; blueprint and sketch each still draw their paper; and on a GPU with no float render targets
+ * effect; blueprint, sketch and measured each still draw their paper; and on a GPU with no float render targets
  * the effect is skipped and said to be, and a viewer disposed mid-switch leaves the next one's URL
  * alone. Plan's picture is not compared with main's here: it was checked once, by hash, against a
  * build of main (openspec/changes/elm-52-add-viewer-visual-styles). The looks in detail (line width, hatching, speckle, colour of fills, Diff hues) are not
@@ -239,13 +239,13 @@ describe("one page, through the styles", () => {
     await dense?.close();
   });
 
-  it("lists the four styles and describes the current one, and no composer is made for plan or ifc", async () => {
+  it("lists the five styles and describes the current one, and no composer is made for plan or ifc", async () => {
     await choose("plan", dense);
     const options = await dense.$$eval("#style option", (os) =>
       os.map((o) => ({ value: (o as HTMLOptionElement).value, text: o.textContent })),
     );
     expect(options.map((o) => o.value)).toEqual([...STYLE_IDS]);
-    expect(options.map((o) => o.text)).toEqual(["Plan", "IFC", "Blueprint", "Sketch"]);
+    expect(options.map((o) => o.text)).toEqual(["Plan", "IFC", "Blueprint", "Sketch", "Measured"]);
     expect(await dense.inputValue("#style")).toBe("plan");
     expect(await dense.textContent('label[for="style"]')).toBe("Style");
     expect(await dense.getAttribute("#style", "aria-describedby")).toBe("style-description");
@@ -485,6 +485,51 @@ describe("one page, through the styles", () => {
     expect(last.composersDisposed, "sketch's composer was freed too").toBe(last.composersCreated);
   }, 120_000);
 
+  it("draws measured paper: cream and grained, ruled ink, no grid, and the model's own ground", async () => {
+    await choose("blueprint", dense);
+    const before = await renderInfo(dense);
+    await choose("measured", dense);
+    const after = await renderInfo(dense);
+    expect(after.style).toBe("measured");
+    expect(after.postProcessing).toBe(true);
+    // One composer was made for measured and blueprint's was freed: one alive, as there was.
+    expect(after.composersCreated).toBe(before.composersCreated + 1);
+    expect(after.composersDisposed).toBe(before.composersDisposed + 1);
+    expect(await gridY(dense), "measured has no grid").toBeNull();
+    const r = await canvasPixels(dense);
+    expect(r.width).toBe(DENSE.width * DENSITY);
+    expect(after.composer).toEqual({ width: r.width, height: r.height });
+    const paper = block(r, r.width - 90, 12, 70, 70);
+    const [reds, blues] = [0, 2].map((k) => paper.map((c) => c[k]!));
+    expect(mean(reds!), "cream: light").toBeGreaterThan(215);
+    expect(mean(reds!) - mean(blues!), "cream: warmer than grey").toBeGreaterThan(8);
+    expect(new Set(paper.map((c) => c.join(","))).size, "grain, not a flat colour").toBeGreaterThan(20);
+    const ink = inkFraction(r);
+    expect(ink).toBeGreaterThan(0.003);
+    expect(ink).toBeLessThan(0.25);
+    // a drawing, not a tint of the ifc picture
+    await choose("ifc", dense);
+    const ifc = await canvasPixels(dense);
+    expect(differingPixels(r, ifc)).toBeGreaterThan(r.width * r.height * 0.4);
+    expect(inkFraction(ifc)).toBeLessThan(ink);
+    // the ground is the model's, and the Ground switch still works
+    await choose("measured", dense);
+    try {
+      const withGround = await canvasPixels(dense);
+      await setSwitch(dense, "ground", false);
+      const without = await canvasPixels(dense);
+      expect(differingPixels(withGround, without), "the ground is drawn").toBeGreaterThan(
+        withGround.width * withGround.height * 0.02,
+      );
+    } finally {
+      await setSwitch(dense, "ground", true);
+    }
+    await choose("ifc", dense);
+    const last = await renderInfo(dense);
+    expect(last.composer).toBeNull();
+    expect(last.composersDisposed, "measured's composer was freed too").toBe(last.composersCreated);
+  }, 120_000);
+
   // Labels are sprites drawn after the effect, so each lands on the canvas as it does in ifc style,
   // whatever the effect did to the building under it: not tinted, hatched or blurred. The cottage here
   // has a sofa and a table, so there are furnishing labels as well as room labels. Compare the strongly
@@ -492,7 +537,7 @@ describe("one page, through the styles", () => {
   // furniture itself drawn in both) in ifc style with the same pixels under blueprint. Edge pixels
   // blend with a different background, so a few differ; a tinted or blurred label would differ nearly
   // everywhere.
-  it("draws room and furnishing labels in blueprint as they are in ifc style", async () => {
+  it("draws room and furnishing labels in blueprint and measured as they are in ifc style", async () => {
     await choose("ifc", dense);
     await showModel(dense, FURNISHED);
     const labels = ["labels", "furniture-labels"];
@@ -519,10 +564,18 @@ describe("one page, through the styles", () => {
     for (let i = 0; i < ifcOn.data.length; i += 4)
       if (Math.max(...[0, 1, 2].map((k) => Math.abs(ifcOn.data[i + k]! - ifcOff.data[i + k]!))) > 60) strong.push(i);
     expect(strong.length, "the labels draw something to compare").toBeGreaterThan(300);
-    const alike = strong.filter(
-      (i) => Math.max(...[0, 1, 2].map((k) => Math.abs(ifcOn.data[i + k]! - styled.data[i + k]!))) <= 24,
-    ).length;
-    expect(alike / strong.length, "label pixels as in ifc style").toBeGreaterThan(0.9);
+    const alikeUnder = (shot: Raster) =>
+      strong.filter((i) => Math.max(...[0, 1, 2].map((k) => Math.abs(ifcOn.data[i + k]! - shot.data[i + k]!))) <= 24)
+        .length / strong.length;
+    expect(alikeUnder(styled), "label pixels as in ifc style, over blueprint").toBeGreaterThan(0.9);
+
+    await choose("measured", dense);
+    const measured = await canvasPixels(dense);
+    expect(await drawn("__elmsteadFurnishingLabels"), "still there over measured").toBe(2);
+    expect(differingPixels(measured, ifcOn), "measured changed the building").toBeGreaterThan(
+      measured.width * measured.height * 0.2,
+    );
+    expect(alikeUnder(measured), "label pixels as in ifc style, over measured").toBeGreaterThan(0.9);
   }, 120_000);
 
   // Last, because it leaves the camera zoomed. An effect's cost follows its pixels, and a pan or an

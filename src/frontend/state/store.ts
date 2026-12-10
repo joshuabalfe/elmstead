@@ -91,7 +91,7 @@ export interface ViewerState {
   ground: boolean;
   /** The sun's position on its south-east to south-west arc, 0..1; null when the sun is off. */
   sun: number | null;
-  /** The viewer's style: plan, ifc, blueprint or sketch. */
+  /** The viewer's style: plan, ifc, blueprint, sketch or measured. */
   style: StyleId;
   constraints: boolean;
   ids: boolean;

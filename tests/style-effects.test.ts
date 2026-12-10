@@ -29,6 +29,12 @@ import {
 import { SketchPass } from "../src/frontend/scene/effects/sketch-pass.js";
 import { geometryFragment, geometryVertex } from "../src/frontend/scene/effects/sketch-shaders.js";
 import { FILLS } from "../src/frontend/scene/effects/blueprint-palette.js";
+import {
+  DIFF as MEASURED_DIFF,
+  FILLS as MEASURED_FILLS,
+  LINE as MEASURED_LINE,
+  PAPER as MEASURED_PAPER,
+} from "../src/frontend/scene/effects/measured-palette.js";
 
 describe("the effect registry", () => {
   it("gives paving the floor-slab fill in blueprint", () => {
@@ -64,6 +70,39 @@ describe("the effect registry", () => {
     expect(passes.length).toBeGreaterThan(0);
     for (const pass of passes) pass.dispose?.();
     expect(() => effect.dispose()).not.toThrow();
+  });
+});
+
+describe("the measured palette", () => {
+  const kinds = Object.keys(STYLES) as (keyof typeof STYLES)[];
+  /** Perceived lightness of an sRGB hex, in the linear space the shader works in. */
+  const luma = (hex: number) => {
+    const c = new THREE.Color(hex);
+    return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+  };
+
+  it("fills every element class, and no two fills are the same colour", () => {
+    for (const kind of kinds) expect(MEASURED_FILLS[kind], kind).toBeDefined();
+    const colours = [...kinds.map((kind) => MEASURED_FILLS[kind].colour), MEASURED_FILLS.other.colour];
+    expect(new Set(colours).size).toBe(colours.length);
+  });
+
+  it("keeps every fill darker than the paper and lighter than the ink", () => {
+    const paper = luma(MEASURED_PAPER);
+    const ink = luma(MEASURED_LINE.silhouette);
+    for (const kind of kinds) {
+      const fill = luma(MEASURED_FILLS[kind].colour);
+      expect(fill, kind).toBeLessThan(paper);
+      expect(fill, kind).toBeGreaterThan(ink);
+    }
+    expect(luma(MEASURED_LINE.crease)).toBeGreaterThan(ink);
+  });
+
+  it("gives Diff's three states colours of their own", () => {
+    const { added, changed, removed } = MEASURED_DIFF;
+    expect(new Set([added, changed, removed]).size).toBe(3);
+    const fills = new Set(kinds.map((kind) => MEASURED_FILLS[kind].colour));
+    for (const colour of [added, changed, removed]) expect(fills.has(colour)).toBe(false);
   });
 });
 

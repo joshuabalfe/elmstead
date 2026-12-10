@@ -295,7 +295,7 @@ routes.
   texels at most.
 
 - **Styles** (`?style=`, and the **Style** selector in the toolbar): the viewer draws the model in one
-  of four styles, and the selector changes it at any time without reloading the model. Choosing a
+  of five styles, and the selector changes it at any time without reloading the model. Choosing a
   style keeps the camera, the shown storeys, the revision, Diff, Transparency and every switch, and
   `?style=<id>` follows the choice (it is dropped from the URL when the mode's default is chosen).
   The ids, labels and one-line descriptions are in `src/frontend/lib/view-style.ts`, which the
@@ -307,9 +307,10 @@ routes.
   | `ifc`       | the IFC's own colours, as other viewers show them (the snapshot default)       | the materials as loaded   |
   | `blueprint` | blue paper, white line-work                                                    | material patches + effect |
   | `sketch`    | hand-drawn ink outlines on grained paper, with hatched shading                 | ground patch + effect     |
+  | `measured`  | ruled line-work and pale tints on cream paper                                  | material patches + effect |
 
-  The ground (the IFC's terrain) follows the style: `plan`, `ifc` and `sketch` draw it (in the sketch
-  as a ragged wash), and `blueprint` does not
+  The ground (the IFC's terrain) follows the style: `plan`, `ifc`, `sketch` and `measured` draw it
+  (in the sketch as a ragged wash, in measured as a pale sage tint), and `blueprint` does not
   draw it, because the drafting grid stands in for it, so the **Ground** switch is disabled there, shown off
   and followed by a note that says why.
 
@@ -322,7 +323,7 @@ routes.
   (the building, the ground, the labels) are unchanged; the plan style draws the same grid as `ifc`
   (below). The selector is not drawn in snapshots, where the UI is hidden.
   - The grids: `ifc` and `plan` draw the viewer's grey grid and `blueprint` draws its own drafting
-    grid (below); `sketch` draws none. Both lie at the model's **ground level**, `building.groundLevel`
+    grid (below); `sketch` and `measured` draw none. Both lie at the model's **ground level**, `building.groundLevel`
     (mm on the storey-elevation datum, 0 when omitted; [Ground level](ifc.md#ground-level)), which is
     the level of the IFC's ground slab, whichever storeys are shown. It used to lie at the lowest
     point of the model (`ifc`, from the model's bounding box) or of the meshes shown (`blueprint`,
@@ -348,7 +349,7 @@ routes.
     applied to every material Fragments has made and to each it makes later (Transparency's faded
     copies, the stair materials), and switching back restores the old shaders exactly
     (`createStyle` in `scene/style.ts`).
-  - `blueprint` and `sketch` are a `StyleEffect` each, in `scene/effects/<id>.ts`
+  - `blueprint`, `sketch` and `measured` are a `StyleEffect` each, in `scene/effects/<id>.ts`
     (the contract is `scene/effects/types.ts`, the registry `scene/effects/index.ts`): optionally a
     background colour and grid, a per-material shader patch, and screen-space passes. The renderer
     (`StyledRenderer` in `scene/post.ts`, a `SimpleRenderer` subclass) draws such a frame in two stages. The building, with
@@ -502,6 +503,32 @@ routes.
       is sparser than it was.
       The tone thresholds for the hatching were tuned to the viewer's lights, so a change to them moves
       where the hatching starts.
+  - `measured` (`scene/effects/measured.ts`, `measured-pass.ts`, `measured-palette.ts`) is a ruled
+    architectural drawing on cream paper: flat pale tints per element class, ruled line-work in three
+    weights, roof tile courses and paving joints, and no grid. The scene background is the paper
+    (`PAPER` 0xfbf8ee in `measured-palette.ts`), so faded and anti-aliased edges blend into it; the
+    paper's grain is laid over every pixel with no building, the ground included.
+    - Fills: `patchMaterial` makes each IFC material class one flat, pale tint (`FILLS`), unlit, with a
+      flat step lighter on up-facing faces and darker on down-facing ones. Roof planes carry tile
+      courses in world Y at any pitch, and paving carries joints in world X and Z, each drawn in the
+      fill darkened by `TEXTURE_DARKEN` (0.8) and fading once its spacing nears a pixel; walls carry no
+      texture. Stairs alternate two tints by the tread bands the viewer's stair patch already sets.
+      Diff's green, yellow and red are told by hue, as in the blueprint, and become `DIFF`.
+    - Paper and line-work: `MeasuredPass` draws the scene a second time into a half-float G-buffer of
+      face normal, view depth and element class, as the blueprint does, with the same two-texel budget
+      and four sub-pixel line tests. Silhouettes are 2.0 CSS px in `LINE.silhouette` (0x2b2722);
+      creases and class changes 1.2 CSS px in `LINE.crease` (0x3d372f); railings and downpipes use the
+      thin line on a silhouette. The ink's density varies slowly across the sheet, never with time.
+      There is no grid. The terrain is left out of the G-buffer, as it is in `sketch`, so its soft
+      edge is not a silhouette: where the G-buffer has no building, the composite takes the colour
+      pass's own pixel — paper or tinted ground — and lays the paper's grain over it, so the ground
+      fades into the paper with no ruled boundary.
+    - Transparency: a second G-buffer holds the classes in `BEHIND`, and their edges are dashed (7 CSS
+      px period, 55% strength) under the visible line-work, as in the blueprint. Materials below
+      `GONE_OPACITY` are hidden storeys and are left out of both buffers.
+    - Limits and cost: the blueprint's — hidden lines for the nearest hidden object only, a fixed line
+      width in CSS px, double-sided G-buffer lines. Two scene draws per frame, three under Transparency.
+      The **Ground** switch is enabled, and the style draws the model's own ground.
   - The viewer draws only when the picture can have changed, in every style. `StyledRenderer.update()` runs
     every animation frame and skips the tick unless: the frame's fingerprint (`scene/frame-signature.ts`:
     camera, scene graph, canvas size, clipping and GPU resource counts, and a few numbers from the caller)
@@ -705,7 +732,7 @@ routes.
     as usual, with no prompt and no walk input, so the 3D PNGs stay deterministic.
 - Snapshots (`?snapshot=1`) show the IFC's own colours apart from the stair readability presentation,
   so the 3D PNGs still check what other viewers will show for everything but the stair recolour.
-  `?style=` with any of the four ids (`plan`, `ifc`, `blueprint`, `sketch`) forces a
+  `?style=` with any of the five ids (`plan`, `ifc`, `blueprint`, `sketch`, `measured`) forces a
   style in either mode.
 - `npm run view` runs the same app for interactive use. It updates the changed model in place,
   keeping the camera and the page; a rebuild of a model that is not on screen only refreshes the

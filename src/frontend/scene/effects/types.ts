@@ -1,6 +1,6 @@
 /**
  * The contract between the viewer and a style's screen-space effect. A style that is more than
- * recolouring materials (`blueprint`, `sketch`) is one `StyleEffect` in its own file in
+ * recolouring materials (`blueprint`, `sketch`, `measured`) is one `StyleEffect` in its own file in
  * this folder, registered in `./index.ts`. The viewer owns everything else: the selector, the URL,
  * the render loop, the composer, resizing and drawing the labels over the result.
  *
