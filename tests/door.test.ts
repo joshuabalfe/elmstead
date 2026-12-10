@@ -366,5 +366,6 @@ describe("four-panel doors in IFC", () => {
     expect(solids.get("door-full-glazed")).toBe(7);
     expect(text).toMatch(/IFCSURFACESTYLE\('glazing'/);
     expect(text).toMatch(/IFCSURFACESTYLE\('door'/);
+    expect(await roundTripChecks(glazedDoors, ifc)).toEqual([]);
   });
 });

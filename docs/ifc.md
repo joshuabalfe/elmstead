@@ -175,7 +175,7 @@ A door whose component has `glazing` has a glazed leaf instead of the plain or f
 leaf keeps 100 mm stiles and a 100 mm head rail, is solid from its bottom edge up to the glazing's
 `solidHeight` (default 100 mm), and is glass above that:
 
-- stiles, head rail, solid lower leaf and bars `barWidth` wide, all 50 mm deep (`door` colour);
+- 100 mm stiles and head rail, bars `barWidth` wide, all 50 mm deep and `door`-coloured;
 - `columns` and `rows` pane ratios, as a window's, sharing out the glass area left after the bars;
 - one 20 mm pane in each cell (`glazing` colour), centred in the leaf so it is recessed 15 mm on
   each face.
