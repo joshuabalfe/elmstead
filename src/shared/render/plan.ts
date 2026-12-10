@@ -56,9 +56,9 @@ export interface PlanOptions {
   orientation?: "north" | "project";
 }
 
-/** A slab's plan fill: ground and paving are external surfaces with their own colour; other slabs read as floor. */
+/** A slab's plan fill: ground, paving and grass are external surfaces with their own colour; other slabs read as floor. */
 const slabFill = (material: Slab["material"]) =>
-  material === "ground" ? C.ground : material === "paving" ? C.paving : C.room;
+  material === "ground" ? C.ground : material === "paving" ? C.paving : material === "grass" ? C.grass : C.room;
 
 /** Plan (mm, y north) → SVG (px, y down), turned clockwise by `turn` degrees. */
 interface View {

@@ -46,7 +46,7 @@ const room = (x0: number, y0: number, x1: number, y1: number) =>
 /** A storey holding one 2 m × 2 m slab with its corner at `x0, y0` (mm), its top at `top`, with no walls or rooms. */
 const slabStorey = (
   top: number,
-  material: "ground" | "concrete" = "ground",
+  material: "ground" | "concrete" | "grass" = "ground",
   elevation = -1000,
   x0 = 0,
   y0 = 0,
@@ -208,6 +208,11 @@ describe("groundFootprint", () => {
   it("leaves out a ground slab at or above the ground level", () => {
     expect(groundFootprint(withStoreys(0, slabStorey(0)))).toEqual([]);
     expect(groundFootprint(withStoreys(0, slabStorey(500)))).toEqual([]);
+  });
+
+  it("cuts a hole over a grass slab at the ground level, unlike the ground material", () => {
+    // Grass is a modelled surface, not the ground itself: the derived ground is cut so the lawn shows.
+    expect(multiArea(groundFootprint(withStoreys(0, slabStorey(0, "grass"))) as Ring[][])).toBeCloseTo(2000 * 2000, 3);
   });
 
   it("measures a slab's top against the ground level, not zero", () => {

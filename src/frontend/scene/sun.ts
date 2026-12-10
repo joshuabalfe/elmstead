@@ -111,6 +111,10 @@ export interface SunInfo {
   glazing: number;
   /** Glazing tiles wrongly flagged as casters; 0 is right. */
   glazingCasters: number;
+  /** Shell tiles of external ground (grass slabs), which receive sunlight but do not cast. */
+  grass: number;
+  /** Grass tiles wrongly flagged as casters; 0 is right. */
+  grassCasters: number;
   /** Shadow-only proxies for the hidden units, which stay in the shadow map while unseen. */
   hiddenCasters: number;
   /** The triangles those proxies add to the shadow pass. */
@@ -644,8 +648,9 @@ export function createSunRig(host: SunHost): SunRig {
   function mark(mesh: THREE.Mesh): void {
     const kind = shellKind(mesh);
     if (kind === undefined) return; // lines, outlines and effects are not shell geometry
-    // Glazing lets sunlight through; the ground receives but has nothing to cast onto.
-    const casts = kind !== "glazing" && kind !== "ground" && kind !== "terrain";
+    // Glazing lets sunlight through; the external ground (terrain, ground and grass) receives but has
+    // nothing to cast onto.
+    const casts = kind !== "glazing" && kind !== "ground" && kind !== "grass" && kind !== "terrain";
     mesh.castShadow = casts;
     mesh.receiveShadow = true;
     if (active) {
@@ -739,6 +744,8 @@ export function createSunRig(host: SunHost): SunRig {
     let receivers = 0;
     let glazing = 0;
     let glazingCasters = 0;
+    let grass = 0;
+    let grassCasters = 0;
     if (attached) {
       for (const [, mesh] of attached.tiles) {
         if (mesh.castShadow) casters++;
@@ -746,6 +753,10 @@ export function createSunRig(host: SunHost): SunRig {
         if (shellKind(mesh) === "glazing") {
           glazing++;
           if (mesh.castShadow) glazingCasters++;
+        }
+        if (shellKind(mesh) === "grass") {
+          grass++;
+          if (mesh.castShadow) grassCasters++;
         }
       }
     }
@@ -780,6 +791,8 @@ export function createSunRig(host: SunHost): SunRig {
       overlays,
       glazing,
       glazingCasters,
+      grass,
+      grassCasters,
       hiddenCasters,
       hiddenTriangles,
       hiddenGlazing,

@@ -64,6 +64,21 @@ describe("IFC writer", () => {
     expect(await text(groundIfc)).not.toMatch(/IFCSURFACESTYLE\('paving'/);
   });
 
+  it("styles a grass slab with the grass colour, distinct from concrete, ground and paving", async () => {
+    const grass = BuildingModelSchema.parse(JSON.parse(JSON.stringify(cottage)));
+    grass.storeys[0]!.slabs[0]!.material = "grass";
+    const grassIfc = await text(grass);
+    expect(grassIfc).toMatch(/IFCSURFACESTYLE\('grass'/);
+    const concreteIfc = await text(model);
+    expect(concreteIfc).not.toMatch(/IFCSURFACESTYLE\('grass'/);
+    const groundIfc = BuildingModelSchema.parse(JSON.parse(JSON.stringify(cottage)));
+    groundIfc.storeys[0]!.slabs[0]!.material = "ground";
+    expect(await text(groundIfc)).not.toMatch(/IFCSURFACESTYLE\('grass'/);
+    const pavingIfc = BuildingModelSchema.parse(JSON.parse(JSON.stringify(cottage)));
+    pavingIfc.storeys[0]!.slabs[0]!.material = "paving";
+    expect(await text(pavingIfc)).not.toMatch(/IFCSURFACESTYLE\('grass'/);
+  });
+
   it("keeps the terrain colour far enough from every other style for the viewer to recognise it", () => {
     const toLinear = (c: number) => (c < 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
     const terrain = STYLES.terrain.rgb.map(toLinear);
@@ -121,6 +136,23 @@ describe("IFC writer", () => {
     ]);
     const colour = new THREE.Color().setRGB(...STYLES.paving.rgb, THREE.SRGBColorSpace);
     expect(styleOfColour(colour)).toBe("paving");
+  });
+
+  it("keeps the grass colour far enough from every other style for the viewer to recognise it", async () => {
+    const toLinear = (c: number) => (c < 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+    const grass = STYLES.grass.rgb.map(toLinear);
+    for (const [name, { rgb }] of Object.entries(STYLES)) {
+      if (name === "grass") continue;
+      const d = Math.hypot(...rgb.map((c, i) => toLinear(c) - grass[i]!));
+      expect(d, name).toBeGreaterThanOrEqual(0.02);
+    }
+    // The viewer's classifier recognises the colour as grass.
+    const [THREE, { styleOfColour }] = await Promise.all([
+      import("three"),
+      import("../src/frontend/scene/style-of.js"),
+    ]);
+    const colour = new THREE.Color().setRGB(...STYLES.grass.rgb, THREE.SRGBColorSpace);
+    expect(styleOfColour(colour)).toBe("grass");
   });
 
   it("derives element GlobalIds from element ids", async () => {
@@ -1212,8 +1244,8 @@ describe("elmstead external storey", () => {
     expect(text).not.toMatch(/slab-external-ground/);
     expect(text.match(/IFCGEOGRAPHICELEMENT\(/g) ?? []).toHaveLength(1);
     expect(text.match(/IFCSURFACESTYLE\('terrain'/g) ?? []).toHaveLength(1);
-    // The rear garden is external ground; the rear patio is paving.
-    expect(text.match(/IFCSURFACESTYLE\('ground'/g) ?? []).toHaveLength(1);
+    // The rear garden is grass; the rear patio is paving.
+    expect(text.match(/IFCSURFACESTYLE\('grass'/g) ?? []).toHaveLength(1);
     expect(text).toMatch(/'Rear garden'[^\n]*'slab-rear-garden'/);
     expect(text).toMatch(/'Rear patio'[^\n]*'slab-basement-patio'/);
     expect(text.match(/IFCRAILING\(/g) ?? []).toHaveLength(4);

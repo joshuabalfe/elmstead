@@ -121,13 +121,18 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
         );
     },
   });
-  const PLAN_TOPS = {
+  /**
+   * The plan-style patch for each kind that has one. This table is the whole list: `patchFor` looks
+   * a kind up in it rather than repeating the names, so adding an entry cannot leave it unpatched.
+   */
+  const PLAN_TOPS: Partial<Record<MaterialKind, ShaderPatch>> = {
     wall: topsPatch(1),
     sill: topsPatch(3),
     slab: topsPatch(2),
     ground: topsPatch(2),
     paving: topsPatch(2),
-  } as const;
+    grass: topsPatch(2),
+  };
 
   /**
    * Stair readability presentation, applied in every viewer mode including snapshots (the ifc-viewer
@@ -262,11 +267,8 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
   function patchFor(name: MaterialKind | undefined): ShaderPatch | null {
     if (name === "stair") return stairBandsPatch;
     if (name === "terrain") return sceneGrid() ? terrainBehindGridPatch : terrainPatch;
-    if (
-      current === "plan" &&
-      (name === "wall" || name === "sill" || name === "slab" || name === "ground" || name === "paving")
-    )
-      return PLAN_TOPS[name];
+    // PLAN_TOPS is the list of kinds with a plan-style patch; look the kind up in it.
+    if (current === "plan" && name) return PLAN_TOPS[name] ?? null;
     return null;
   }
 

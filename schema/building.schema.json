@@ -771,7 +771,8 @@
           "enum": [
             "concrete",
             "ground",
-            "paving"
+            "paving",
+            "grass"
           ]
         }
       },
