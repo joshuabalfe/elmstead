@@ -239,3 +239,18 @@ export const rearHallFloor = {
  * the street, which is provisional.
  */
 export const gardenTop = mm(-1000);
+
+// ── Plot boundary ────────────────────────────────────────────────────────────
+/**
+ * The plot narrows towards the rear (owner, 10 December 2026): its end-wall-side boundary runs
+ * from the house's rear corner at (coreW, 0) and draws in as it goes back, so the rear garden is
+ * about 7.4 m wide at its far edge against the core's 8.425 m at the house. The party side stays on
+ * the party line. The patio and the garden both walk this boundary, so its line lives here.
+ */
+/** How far the garden runs out from the patio's far edge (owner: roughly 14 m, not measured). */
+export const gardenDepth = m(14);
+/** The garden's width at its far edge (owner, 10 December 2026: about 7.4 m, not measured). */
+export const gardenRearWidth = m(7.4);
+/** The tapered boundary's plan y at `x`, on its run from the house's rear corner to `farX`. */
+export const plotBoundaryY = (x: Mm, farX: Mm): Mm =>
+  scale(sub(coreD, gardenRearWidth), sub(x, coreW) / sub(farX, coreW));
