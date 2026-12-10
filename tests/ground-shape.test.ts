@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import type { GroundSurface } from "../src/shared/geometry/ground.js";
-import { groundCoverageMask, groundDecalGeometry } from "../src/frontend/lib/ground-shape.js";
+import { groundCoverageMask, groundDecalGeometry, groundMaskSize } from "../src/frontend/lib/ground-shape.js";
 
 /** A 4 m × 4 m site with a 1 m × 1 m hole from (1 m, 1 m) to (2 m, 2 m). */
 const surface: GroundSurface = {
@@ -97,5 +97,16 @@ describe("the ground coverage mask", () => {
 
   it("rasterizes the same polygons the same way every time", () => {
     expect(groundCoverageMask(surface, 16).data).toEqual(mask.data);
+  });
+});
+
+describe("the coverage mask's size", () => {
+  it("stays at least 512 texels on a small site", () => {
+    expect(groundMaskSize(surface)).toBe(512);
+  });
+
+  it("grows with the ground so its texels stay fine", () => {
+    const big: GroundSurface = { ...surface, maxX: 60000, maxY: 40000 };
+    expect(groundMaskSize(big)).toBe(Math.ceil(60000 / 75));
   });
 });

@@ -35,13 +35,13 @@ None.
 - `ifc-export`: the **Derived ground** requirement's fixed 5 m margin becomes a margin derived
   from the building's height and the sun's lowest elevation.
 - `ifc-viewer`: the **Ground in the viewer** requirement gains the same derived margin, and its
-  scenarios stop naming 5 m.
+  scenarios name 5 m only as the floor.
 
 ## Impact
 
-- `src/shared/geometry/ground.ts` — the margin becomes a function of the model, not a constant.
-- `src/shared/geometry/extent.ts` (or the roof helpers) — a tallest-point-above-ground derivation
-  that includes roof planes.
+- `src/shared/geometry/ground.ts` — the margin becomes a function of the model and gains
+  `buildingTopMm`, the tallest point including roof planes and shed dormer roofs (built from
+  `storeyTops` in `extent.ts` and `planeTop`/`dormerTop` in the roof and dormer helpers).
 - `src/frontend/lib/sun.ts` — the arc's 20° floor comes from the shared constant.
 - IFC output: every model's `TERRAIN` is larger; `ground-ifc` and Elmstead's IFC tests move.
 - Viewer: the ground mesh, the sun decal and the coverage mask grow; `viewer-ground` bounds tests

@@ -43,7 +43,9 @@ room fills and a ground-level note — so a larger ground does not change plan p
 `groundMargin(model) = max(GROUND_MARGIN, ceil(height / tan(20°)) + SHADOW_FADE_MARGIN)`, where
 `height` is the tallest point above `groundLevel` (0 when omitted). The 5 m floor keeps small
 buildings' site unchanged, and the fade margin keeps the decal's soft edge (which begins where the
-farthest shadow ends and lasts 2 m) on the ground rather than past it.
+farthest shadow ends and lasts 2 m) on the ground rather than past it. The viewer's terrain fade
+stays solid out to `groundShadowReachMm` and fades over the last 2 m, so the long shadow never
+lands on ground the viewer has already faded to near-transparency.
 
 Alternatives considered: a larger fixed margin (say 25 m) fails for any building taller than about
 9 m; extending only the viewer's shadow receiver paints the shadow on the backdrop beyond the
@@ -59,19 +61,29 @@ holds the arc's lowest elevation to the constant.
 
 **3. The height includes roof planes and dormers.**
 `buildingTopMm(model)` takes the maximum of each storey's `storeyTopMm` (walls, slabs, stairs,
-roofs' dormers and everything else the extents table covers) and `storey.elevation + planeTop(p)`
-for every roof plane, less `groundLevel`. The ridge is the building's highest point and casts the
-longest shadow, so leaving roofs out would clip exactly the shadow this change exists to keep.
+dormer walls and everything else the extents table covers), `storey.elevation + planeTop(p)` for
+every roof plane and `storey.elevation + dormerTop(d, plane)` for every dormer. The ridge and a
+shed dormer's roof top are the building's highest points and cast the longest shadows; a legal
+gabled dormer can never stand above its host plane, so only shed dormers add height the extents
+table misses. Leaving them out would clip exactly the shadow this change exists to keep.
 
 **4. The margin is a whole number of millimetres, rounded up.**
 The IFC ground's coordinates are integers; `Math.ceil` keeps the rule deterministic and never
 short. Tests pin a tall building's margin and a low one's 5 m floor.
 
-**5. The coverage mask follows the larger ground and may need more texels.**
-The mask is 512² over the ground's bounds. A taller model's ground spans more metres, so the cut
-edge's texel grows; the sunken-area pictures and tests are checked and the resolution is raised
-(e.g. to 1024²) only if the edge looks stepped. The mask rasterizer is cheap and rebuilds per
-model either way.
+**5. The coverage mask grows with the ground.**
+The mask's side is at least 512 texels and scales so its texels stay about 75 mm across, capped by
+the device's largest texture (`groundMaskSize` in `src/frontend/lib/ground-shape.ts`). A fixed
+512² would have coarsened a tall building's cut edge as the ground grew. The mask rasterizer is
+cheap and rebuilds per model.
+
+**6. The sun's shadow camera fits the building, not the grown ground.**
+`model.box` is the IFC model's box and now includes the much larger ground slab, so fitting the
+shadow camera to it would spread the 4096² map over the whole terrain and halve its texel density.
+The engine builds a building-only box for the rig — `buildingPlanExtent` for x/z, the model box's
+y extent for the basement and roof — and passes it to `sunRig.fit`, while `model.box` keeps serving
+framing and the compass. The rig's reach already covers the longest shadow from the building, so
+nothing is lost.
 
 ## Risks / Trade-offs
 

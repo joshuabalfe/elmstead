@@ -6,6 +6,9 @@ import polygonClipping, { type MultiPolygon, type Polygon } from "polygon-clippi
 import type { StoreyCollection } from "../schema/kinds.js";
 import type { BuildingModel, Storey } from "../schema/schema.js";
 import { planBounds, storeyFootprint, storeyTops } from "./extent.js";
+import { dormerTop } from "./dormer.js";
+import { planeTop } from "./roof.js";
+import { SHADOW_FADE_MARGIN_MM, SHADOW_MIN_ELEVATION } from "./sun.js";
 import { wallLength, wallSegmentFootprint } from "./wall.js";
 
 /** The ground level (mm, on the datum of storey elevation) of a building: 0 when it omits one. */
@@ -28,6 +31,46 @@ export function storeyTopMm(
 ): number {
   const skip = options.downpipes === false ? new Set<StoreyCollection>(["downpipes"]) : undefined;
   return Math.max(storey.elevation, ...storeyTops(storey, byId, skip));
+}
+
+/**
+ * The building's highest point (mm on the storey datum): every storey's top from `storeyTopMm`,
+ * dormer walls included, and each roof plane's and dormer roof's highest surface. Roofs are left
+ * out of `storeyTopMm` because they are drawn apart from their storey; the ground needs the ridge
+ * and a shed dormer's roof, which cast the longest shadow at the sun's lowest elevation.
+ */
+export function buildingTopMm(model: Pick<BuildingModel, "storeys">): number {
+  const byId = new Map(model.storeys.map((s) => [s.id, s]));
+  let top = 0;
+  for (const storey of model.storeys) {
+    top = Math.max(top, storeyTopMm(storey, byId));
+    const planes = (storey.roofs ?? []).flatMap((roof) => roof.planes);
+    for (const plane of planes) top = Math.max(top, storey.elevation + planeTop(plane));
+    for (const dormer of storey.dormers ?? []) {
+      const plane = planes.find((p) => p.id === dormer.roofPlaneId);
+      if (plane) top = Math.max(top, storey.elevation + dormerTop(dormer, plane));
+    }
+  }
+  return top;
+}
+
+/**
+ * How far (mm) the longest shadow reaches past the building's plan extent: its height above the
+ * ground divided by the tangent of the sun's lowest elevation.
+ */
+export function groundShadowReachMm(model: Pick<BuildingModel, "storeys" | "building">): number {
+  const height = Math.max(0, buildingTopMm(model) - groundLevel(model));
+  return Math.ceil(height / Math.tan((SHADOW_MIN_ELEVATION * Math.PI) / 180));
+}
+
+/**
+ * How far the ground reaches past the building's plan extent (mm). It SHALL be at least
+ * `GROUND_MARGIN`, and enough to carry the longest shadow the viewer can draw, plus the margin the
+ * viewer's soft shadow edge needs. Wall bodies, sills and railing posts may stand a little outside
+ * the plan extent the shadow reach is measured from; the fade margin absorbs those overhangs.
+ */
+export function groundMargin(model: Pick<BuildingModel, "storeys" | "building">): number {
+  return Math.max(GROUND_MARGIN, groundShadowReachMm(model) + SHADOW_FADE_MARGIN_MM);
 }
 
 /** Whether a storey is wholly, partly or not at all above the ground. */
@@ -123,10 +166,11 @@ export function groundFootprint(model: Pick<BuildingModel, "storeys" | "building
 export function groundSurface(model: BuildingModel): GroundSurface | null {
   const extent = buildingPlanExtent(model);
   if (!extent) return null;
-  const minX = extent.minX - GROUND_MARGIN;
-  const maxX = extent.maxX + GROUND_MARGIN;
-  const minY = extent.minY - GROUND_MARGIN;
-  const maxY = extent.maxY + GROUND_MARGIN;
+  const margin = groundMargin(model);
+  const minX = extent.minX - margin;
+  const maxX = extent.maxX + margin;
+  const minY = extent.minY - margin;
+  const maxY = extent.maxY + margin;
   const whole: Polygon = [
     [
       [minX, minY],

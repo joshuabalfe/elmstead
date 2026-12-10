@@ -1,17 +1,22 @@
 /** The ground the IFC and the viewer draw: where it lies, how far it reaches and where the building cuts it out. */
 import polygonClipping, { type MultiPolygon } from "polygon-clipping";
 import { describe, expect, it } from "vitest";
-import { defineBuilding, mm, pt, wall } from "../src/backend/model/index.js";
+import { defineBuilding, deg, dormer, mm, pt, roof, roofPlane, wall } from "../src/backend/model/index.js";
 import { storeysLowestFirst } from "../src/frontend/lib/storeys.js";
 import { sweepHeight, sweepUnits, targetUnits } from "../src/frontend/lib/sweep.js";
 import {
   GROUND_MARGIN,
   GROUND_THICKNESS,
   buildingPlanExtent,
+  buildingTopMm,
   groundFootprint,
+  groundMargin,
+  groundShadowReachMm,
   groundSurface,
   storeyTopMm,
 } from "../src/shared/geometry/ground.js";
+import { dormerTop } from "../src/shared/geometry/dormer.js";
+import { planeTop } from "../src/shared/geometry/roof.js";
 import type { BuildingModel, Storey } from "../src/shared/schema/schema.js";
 
 type Ring = [number, number][];
@@ -232,10 +237,13 @@ describe("groundSurface", () => {
     expect(groundSurface(withStoreys(undefined, box("a", 0, 0, 4000, 3000)))!.level).toBe(0);
   });
 
-  it("reaches 5 m past the building's plan extent on every side", () => {
-    const g = groundSurface(withStoreys(0, box("a", 0, 0, 6000, 3000)))!;
+  it("reaches the derived margin past the building's plan extent on every side", () => {
+    const m = withStoreys(0, box("a", 0, 0, 6000, 3000));
+    const margin = groundMargin(m);
+    const g = groundSurface(m)!;
     expect(GROUND_MARGIN).toBe(5000);
-    expect([g.minX, g.maxX, g.minY, g.maxY]).toEqual([-5000, 11000, -5000, 8000]);
+    expect(margin).toBeGreaterThan(GROUND_MARGIN);
+    expect([g.minX, g.maxX, g.minY, g.maxY]).toEqual([-margin, 6000 + margin, -margin, 3000 + margin]);
   });
 
   it("has a hole where the building stands, and its area plus the footprint's is the whole extent", () => {
@@ -372,5 +380,115 @@ describe("the storey sweep and the ground", () => {
       const ids = targetUnits(m, (id) => shown.has(id), false);
       expect(sweepHeight(units, ids, 0) * 1000, `${n} storeys`).toBeGreaterThanOrEqual(level);
     }
+  });
+});
+
+describe("the ground's margin", () => {
+  it("covers the building's longest shadow at the sun's lowest elevation, plus the fade margin", () => {
+    const m = withStoreys(0, box("a", 0, 0, 4000, 3000)); // 2400 mm walls
+    expect(buildingTopMm(m)).toBe(2400);
+    expect(groundMargin(m)).toBe(Math.ceil(2400 / Math.tan((20 * Math.PI) / 180)) + 2000);
+  });
+
+  it("measures the height above the ground level", () => {
+    const m = withStoreys(-600, box("a", 0, 0, 4000, 3000));
+    expect(groundMargin(m)).toBe(Math.ceil(3000 / Math.tan((20 * Math.PI) / 180)) + 2000);
+  });
+
+  it("never goes below the floor for a building with nothing above the ground", () => {
+    const flat: Storey = {
+      id: "storey-flat",
+      name: "Flat",
+      elevation: mm(0),
+      walls: [],
+      openings: [],
+      rooms: [room(0, 0, 4000, 3000)],
+      slabs: [],
+    };
+    expect(buildingTopMm(withStoreys(0, flat))).toBe(0);
+    expect(groundMargin(withStoreys(0, flat))).toBe(GROUND_MARGIN);
+  });
+
+  it("counts a roof plane's ridge, which the section plane leaves out", () => {
+    const roofed = box("a", 0, 0, 4000, 3000);
+    roofed.roofs = [
+      {
+        id: "roof-a",
+        planes: [
+          {
+            id: "plane-a",
+            outline: [pt(mm(0), mm(0)), pt(mm(4000), mm(0)), pt(mm(4000), mm(3000)), pt(mm(0), mm(3000))],
+            eaves: { start: pt(mm(0), mm(0)), end: pt(mm(4000), mm(0)) },
+            eavesHeight: mm(2400),
+            pitch: deg(35),
+            thickness: mm(200),
+          },
+        ],
+      },
+    ];
+    const m = withStoreys(0, roofed);
+    expect(buildingTopMm(m)).toBeGreaterThan(2400);
+    expect(groundMargin(m)).toBeGreaterThan(groundMargin(withStoreys(0, box("b", 0, 0, 4000, 3000))));
+  });
+});
+
+describe("the ground's margin against the building's height", () => {
+  const withWalls = (height: number) => {
+    const s = box("a", 0, 0, 4000, 3000);
+    s.walls = s.walls.map((w) => ({ ...w, height: mm(height) }));
+    return s;
+  };
+
+  it("keeps the 5 m floor for a low building with walls above the ground", () => {
+    // The floor covers heights up to about 1.09 m: above that the shadow needs more than 2 m.
+    const m = withStoreys(0, withWalls(1000));
+    expect(buildingTopMm(m)).toBe(1000);
+    expect(groundMargin(m)).toBe(GROUND_MARGIN);
+  });
+
+  it("gives a 9 m building the 25 m its spec scenario promises", () => {
+    const m = withStoreys(0, withWalls(9000));
+    expect(buildingTopMm(m)).toBe(9000);
+    expect(groundMargin(m)).toBeGreaterThanOrEqual(25000);
+    expect(groundShadowReachMm(m)).toBe(Math.ceil(9000 / Math.tan((20 * Math.PI) / 180)));
+  });
+
+  it("never shrinks as the building grows", () => {
+    const margins = [500, 1000, 2400, 5000, 9000].map((h) => groundMargin(withStoreys(0, withWalls(h))));
+    for (let i = 1; i < margins.length; i++) expect(margins[i]!).toBeGreaterThanOrEqual(margins[i - 1]!);
+  });
+
+  it("counts a shed dormer's roof, which can stand above its host plane", () => {
+    const plane = roofPlane(
+      "plane-a",
+      [pt(mm(0), mm(0)), pt(mm(4000), mm(0)), pt(mm(4000), mm(3000)), pt(mm(0), mm(3000))],
+      {
+        eaves: { start: pt(mm(0), mm(0)), end: pt(mm(4000), mm(0)) },
+        eavesHeight: mm(2400),
+        pitch: deg(45),
+        thickness: mm(200),
+      },
+    );
+    const d = dormer(
+      "dormer-a",
+      plane,
+      { alongEaves: mm(500), upSlope: mm(500) },
+      {
+        width: mm(1500),
+        depth: mm(1500),
+        frontHeight: mm(2000),
+        wallThickness: mm(100),
+        roofThickness: mm(1800),
+      },
+      { kind: "shed", pitch: deg(30) },
+      { width: mm(600), height: mm(600), sillHeight: mm(200) },
+    );
+    const s = box("a", 0, 0, 4000, 3000);
+    s.roofs = [roof("roof-a", [plane])];
+    s.dormers = [d];
+    const m = withStoreys(0, s);
+    const top = Math.max(planeTop(plane), dormerTop(d, plane));
+    expect(dormerTop(d, plane)).toBeGreaterThan(planeTop(plane));
+    expect(buildingTopMm(m)).toBeCloseTo(top, 6);
   });
 });

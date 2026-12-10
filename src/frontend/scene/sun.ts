@@ -14,7 +14,8 @@ import type { FragmentsModel, MeshData } from "@thatopen/fragments";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { GroundSurface } from "../../shared/geometry/ground.js";
-import { groundCoverageMask, groundDecalGeometry, groundMaskTexture } from "../lib/ground-shape.js";
+import { SHADOW_FADE_MARGIN_MM } from "../../shared/geometry/sun.js";
+import { groundCoverageMask, groundDecalGeometry, groundMaskSize, groundMaskTexture } from "../lib/ground-shape.js";
 import { sunDirection, sunElevation, sunLighting, SUN_DEFAULT } from "../lib/sun.js";
 import { isPostProcessed, type StyleId } from "../lib/view-style.js";
 import { NO_INK } from "./effects/sketch-pass.js";
@@ -67,8 +68,8 @@ const SHADOW_MAP = 4096;
 const NORMAL_BIAS = 0.03;
 /** The ground decal's opacity where the building's shadow falls. */
 const DECAL_OPACITY = 0.35;
-/** The decal reaches this many scene metres past the worst-case shadow. */
-const DECAL_MARGIN = 2;
+/** The decal reaches this many scene metres past the worst-case shadow; the ground reaches it too. */
+const DECAL_MARGIN = SHADOW_FADE_MARGIN_MM / 1000;
 /** The render layer the shadow-only proxies live on, so the picture never draws them. */
 const PROXY_LAYER = 1;
 
@@ -516,7 +517,14 @@ export function createSunRig(host: SunHost): SunRig {
     decal.geometry.dispose();
     decal.geometry = surface ? groundDecalGeometry(surface) : new THREE.BufferGeometry();
     groundTexture?.dispose();
-    groundTexture = surface ? groundMaskTexture(groundCoverageMask(surface)) : null;
+    groundTexture = surface
+      ? groundMaskTexture(
+          groundCoverageMask(
+            surface,
+            Math.min(host.renderer.three.capabilities.maxTextureSize, groundMaskSize(surface)),
+          ),
+        )
+      : null;
     if (modelBox && !modelBox.isEmpty()) placeDecal(field(modelBox, host.sun() ?? SUN_DEFAULT));
     decal.visible = ground !== null && modelBox !== null && !isPostProcessed(host.style());
     invalidate();
