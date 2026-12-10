@@ -7,10 +7,10 @@
  * paper, with ruled line-work where the G-buffer jumps in depth (a silhouette, heaviest), changes
  * class (a window or material opening, medium), or turns a corner (a crease, finest).
  *
- * The pen is not a plotter: its width swells and thins slowly across the sheet, and a line runs a
- * little past the corner where it ends, as a pen does along a straightedge. The variation is a
- * function of position only, never of time or a random number, so a picture is reproducible, and
- * there is no wobble.
+ * The pen is not a plotter: its width swells and thins across the sheet, and a line runs on past
+ * the corner where it ends, by a proportion of its own drawn length, as a pen does along a
+ * straightedge. The variation is a function of position only, never of time or a random number, so
+ * a picture is reproducible, and there is no wobble.
  *
  * There is no grid: the paper is the ground's background, and the ground itself is drawn as a pale
  * tinted surface. While Transparency is on, a second G-buffer holds what stands behind the shell and
@@ -194,7 +194,7 @@ ${edgeCommon}
   uniform sampler2D tE;
   uniform float uXray;
   uniform vec2 uOut;
-  uniform float uOver;
+  uniform vec3 uOver;
   uniform vec3 uLineSil;
   uniform vec3 uLineCre;
   varying vec2 vUv;
@@ -240,10 +240,12 @@ ${edgeCommon}
   }
 
   /**
-   * Where a visible line ends within the overshoot distance, the pen runs on past the corner. A
-   * nearby edge texel gives the line's direction; the pixel is inked only if that same line really
-   * runs up to it, so pixels merely beside a line (a whole stroke away) stay clear. Silhouettes and
-   * class changes overshoot; the finest creases stay clean.
+   * Where a visible line ends, the pen runs on past the corner by a fraction of that line's own
+   * drawn length, so a long wall runs on further than a window edge; the fraction is clamped so a
+   * tiny detail still gets a short stub and a very long wall does not run away. A nearby edge texel
+   * gives the line's direction; the pixel is inked only if that same line runs up to it one way, so
+   * pixels merely beside a line stay clear. Silhouettes and class changes overshoot; the finest
+   * creases stay clean.
    */
   vec3 overshootAt(vec2 c) {
     vec3 ext = vec3(0.0);
@@ -254,29 +256,48 @@ ${edgeCommon}
     );
     for (int i = 0; i < 8; i++) {
       vec2 d = dirs[i];
-      vec4 e = fetchG(tE, c + d * uOver);
+      vec4 e = fetchG(tE, c + d * uOver.x);
       float pack = floor(e.r + 0.5);
       if (pack < 0.5 || dot(e.gb, e.gb) < 0.25 || abs(dot(d, e.gb)) < 0.6) continue;
       // Walk the line itself, both ways. A pixel beside a line sees it both ways, and gets
-      // no ink; past an end it sees the line one way only, and the stub fades where the pen lifts.
+      // no ink; past an end it sees the line one way only.
       vec3 stub = vec3(0.0);
-      float near = 1.0;
+      float hitDist = 1e9;
+      float hitSide = 0.0;
       bool forward = false;
       bool backward = false;
       for (int side = -1; side <= 1; side += 2) {
         for (int k = 1; k <= 8; k++) {
-          vec4 q = fetchG(tE, c + e.gb * (float(side * k) * uOver / 8.0));
+          float dist = float(k) * uOver.x / 8.0;
+          vec4 q = fetchG(tE, c + e.gb * (float(side) * dist));
           float qp = floor(q.r + 0.5);
           if (qp > 0.5 && abs(dot(e.gb, q.gb)) > 0.6) {
             if (side > 0) forward = true;
             else backward = true;
-            near = min(near, float(k) / 8.0);
+            if (dist < hitDist) {
+              hitDist = dist;
+              hitSide = float(side);
+            }
             stub.x = max(stub.x, mod(qp, 2.0));
             stub.y = max(stub.y, mod(floor(qp * 0.5), 2.0));
           }
         }
       }
-      if (forward != backward) ext = max(ext, stub * (1.0 - 0.55 * near));
+      if (forward != backward) {
+        // How far the line runs on from here: the measure of its own length.
+        float far = hitDist;
+        float step = max(1.0, uOver.x * 0.25);
+        for (int k = 0; k < 64; k++) {
+          float dist = hitDist + step * float(k + 1);
+          vec4 q = fetchG(tE, c + e.gb * (hitSide * dist));
+          float qp = floor(q.r + 0.5);
+          if (qp <= 0.5 || abs(dot(e.gb, q.gb)) <= 0.6) break;
+          far = dist;
+        }
+        float len = max(far - hitDist, 0.0);
+        float stubLen = clamp(len * uOver.z, uOver.y, uOver.x);
+        ext = max(ext, stub * clamp(1.0 - hitDist / max(stubLen, 1e-3), 0.0, 1.0));
+      }
     }
     return ext;
   }
@@ -408,7 +429,7 @@ export class MeasuredPass extends Pass {
         tE: { value: this.edge.texture },
         uXray: { value: 0 },
         uOut: { value: new THREE.Vector2(1, 1) },
-        uOver: { value: 1 },
+        uOver: { value: new THREE.Vector3(1, 1, OVERSHOOT.fraction) },
         uLineSil: { value: linear(LINE.silhouette) },
         uLineCre: { value: linear(LINE.crease) },
       },
@@ -440,7 +461,11 @@ export class MeasuredPass extends Pass {
     u.uDCls!.value = (LINE_WIDTH.classChange * this.texelsPerCss) / 2;
     u.uDCre!.value = (LINE_WIDTH.crease * this.texelsPerCss) / 2;
     (this.material.uniforms.uOut!.value as THREE.Vector2).set(width, height);
-    this.material.uniforms.uOver!.value = OVERSHOOT * this.texelsPerCss;
+    (this.material.uniforms.uOver!.value as THREE.Vector3).set(
+      OVERSHOOT.max * this.texelsPerCss,
+      OVERSHOOT.min * this.texelsPerCss,
+      OVERSHOOT.fraction,
+    );
   }
 
   /** The largest side a render target may have: the smaller of the texture and renderbuffer limits. */

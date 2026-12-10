@@ -98,8 +98,8 @@ and class-change creases, thin-line classes (`railing`, `drainage`), and the sam
 - The pen's pressure varies across the sheet strongly enough to read at that size: the width of
   the three weights swells and thins with a deterministic function of position. The ink's density
   varies at a different rate.
-- A line runs on a little (4 CSS px, `OVERSHOOT`) past the corner where it ends, as a pen does
-  along a straightedge. A small edge pass records, per G-buffer texel, which weight the edge has
+- A line runs on past the corner where it ends by a fraction of its own drawn length (`OVERSHOOT`:
+  8%, clamped to 0.75–6 CSS px), so a long wall runs on further than a window edge. A small edge pass records, per G-buffer texel, which weight the edge has
   and which way it runs, the direction taken from the G-buffer's gradient across the edge rather
   than from whichever test fired first (a depth step fires any direction that crosses it). The
   composite marches along that direction from each pixel and inks it only when the same line

@@ -25,8 +25,12 @@ export const TEXTURE_DARKEN = 0.78;
  */
 export const LINE_WIDTH = { silhouette: 3, classChange: 1.8, crease: 1.15 } as const;
 
-/** How far, in CSS pixels, a line runs on past the corner where it ends, as a pen along a straightedge does. */
-export const OVERSHOOT = 4;
+/**
+ * A line's overshoot is this fraction of its own drawn length, so a long wall runs on further than
+ * a window edge. It is clamped to these CSS-pixel bounds: tiny details still get a short stub, and
+ * a very long wall does not run away.
+ */
+export const OVERSHOOT = { fraction: 0.08, min: 0.75, max: 6 } as const;
 
 /** What Diff's added, changed and removed colours become on the paper: the same hues, dark enough to read on cream. */
 export const DIFF = { added: 0x3f7d4e, changed: 0xa8781f, removed: 0xb33b32 } as const;
