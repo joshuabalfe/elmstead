@@ -299,6 +299,26 @@ describe("stair checks", () => {
     expect(checkStairs(m)).toEqual([]);
   });
 
+  it("rejects a stair that runs through a floor meeting it only at T-junctions", () => {
+    const m = model();
+    // The lower flight's footprint is x 2600..4400, y 1000..1800. The slab starts at x 4300, so
+    // they share 100 mm of width, but its corners meet the flight's end edge: no vertex is strictly
+    // inside the other and no edges properly cross.
+    m.storeys[1]!.slabs[0]!.outline = [
+      pt(mm(4300), mm(1000)),
+      pt(mm(5200), mm(1000)),
+      pt(mm(5200), mm(1800)),
+      pt(mm(4300), mm(1800)),
+    ];
+    m.storeys[1]!.rooms = [];
+    stairOf(m).segments = [stairOf(m).segments[0]!];
+    m.storeys.push({ ...m.storeys[1]!, id: "storey-second", name: "Second floor", elevation: mm(6100) });
+    stairOf(m).toStoreyId = "storey-second";
+    expect(ids(checkStairs(m)).join()).toMatch(
+      /stair-main: toStoreyId storey-second skips storey-first, whose floor lies beneath the stair/,
+    );
+  });
+
   it("accepts either of two storeys at the next elevation", () => {
     const m = model();
     m.storeys.push({ ...m.storeys[1]!, id: "storey-tie", name: "Tie level" });

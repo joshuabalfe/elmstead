@@ -15,8 +15,8 @@
  * The main stair (ground/stair.ts) climbs to the first floor, and the attic stair (first/stair.ts)
  * climbs over it to the attic, each through a well left open in the slab above. Each stair's half
  * landing is a storey of its own, defined with its stair, so walls can stand on it. The rear-hall
- * storey is the same pattern for the basement stair, at the building's ground level; it is ordered
- * before the street level, which shares its elevation, so the basement stair does not skip it.
+ * storey is the same pattern for the basement stair, at the building's ground level; the street
+ * storey shares its elevation, so the basement stair may name either as its target.
  *
  * Plan axes follow the traced drawing, and ids use building sides (front, rear, party, end, left,
  * right); shared.ts maps one to the other. True north is 153° counter-clockwise from plan +y, so

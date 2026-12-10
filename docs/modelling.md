@@ -154,7 +154,7 @@ After every change, run `npm run build` and `npm run render`, and look at the pl
 | **Roof window**             | `roofPlaneId`, `offsetAlongEaves`, `offsetUpSlope`, `width`, `height`                                                                   | `kind: "roofWindow"`; a window in a roof plane, such as a Velux, placed and sized on the slope; see [Roof windows](#roof-windows)                                                                                 |
 | **Slab**                    | `outline`, `thickness`, `elevationOffset`, `material?`                                                                                  | top of slab is at storey elevation + `elevationOffset`; the slab extends downwards from there; `material: "ground"` renders an external ground slab and `material: "paving"` a paved surface (default `concrete`) |
 | **Room**                    | `name`, `outline`, `dimensionOutline?`                                                                                                  | 2D outline only, for now; `dimensionOutline` optionally gives the part the plan measures, while the label, area and IFC space keep `outline`                                                                      |
-| **Stair**                   | `toStoreyId`, `segments`                                                                                                                | a storey element climbing to the next storey up; `segments` run bottom to top                                                                                                                                     |
+| **Stair**                   | `toStoreyId`, `segments`                                                                                                                | a storey element climbing to a storey above, passing only over floors clear of its footprint; `segments` run bottom to top                                                                                        |
 | **Stair flight**            | `start`, `end`, `width`, `risers`                                                                                                       | `kind: "flight"`; a straight run, centred on its start→end line, of at least 2 risers                                                                                                                             |
 | **Stair landing**           | `outline`, `thickness`                                                                                                                  | `kind: "landing"`; a flat platform between flights or at the top of the stair, its level derived from the flights below it                                                                                        |
 | **Stair winder**            | `outline`, `pivot`, `entry`, `risers`                                                                                                   | `kind: "winder"`; a fan of equal-angle treads in a convex outline, turning about its `pivot`; the first or last segment of a stair, with a flight at the stair's side of it                                       |
@@ -387,10 +387,12 @@ defineBuilding({ ..., components: { doors: [internalDoor], windows: [sash] }, st
 
 ## Stairs
 
-A stair climbs from the storey that holds it to the storey named by `toStoreyId`, which must be the
-next one up. Its `segments` run bottom to top, start with a flight or a winder, and never put two
-landings in a row. A flight is centred on its start→end line, and a landing's outline must meet the
-end of the flight before it and, when there is one, the start of the flight after it.
+A stair climbs from the storey that holds it to a storey above, named by `toStoreyId`. It may pass
+over a storey between them only when that storey's slab or room floor is clear of the stair's plan
+footprint: a floor beneath the stair is one it could land on, so it must be named. Its `segments`
+run bottom to top, start with a flight or a winder, and never put two landings in a row. A flight is
+centred on its start→end line, and a landing's outline must meet the end of the flight before it
+and, when there is one, the start of the flight after it.
 
 A stair normally ends with a flight. It may instead end with a **top landing** one riser below the
 storey above: the last, implicit riser is the storey edge you step onto. The landing then has no

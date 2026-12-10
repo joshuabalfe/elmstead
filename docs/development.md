@@ -64,9 +64,10 @@ output is written and the command exits 1. The rules are:
 - room, slab, stair landing and stair winder outlines, and a room's optional dimension outline, are simple
   polygons: at least three distinct points, no repeated first or adjacent points, non-zero area
   and no self-intersection
-- a stair names the next storey up, alternates flight and landing starting with a flight, runs
-  somewhere on every flight, and each landing meets the flight before it and, when present, the
-  flight after it within 1 mm; a stair may end with a top landing one riser below its target storey
+- a stair names a storey above, never passes over a storey whose slab or room floor lies beneath
+  its footprint, alternates flight and landing starting with a flight, runs somewhere on every
+  flight, and each landing meets the flight before it and, when present, the flight after it within
+  1 mm; a stair may end with a top landing one riser below its target storey
 - a winder is the first segment of its stair and is followed by a flight; its outline is strictly
   convex with its pivot and entry beside each other on it; and the flight after it starts on its exit
   edge, no wider than the edge, running away from it
