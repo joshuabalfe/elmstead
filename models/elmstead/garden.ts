@@ -31,9 +31,12 @@
  * boundary on from there to 2.1 m above the outside ground, from the house's rear corner to the
  * garden's far corner and along the plot's rear edge.
  *
- * `material: "grass"` makes it a modelled lawn; because its top is below the building's ground
- * level, the derived ground is cut over it, so the drop shows in the IFC and the 3D viewer. The
- * plan draws its own sheet at the storey's elevation.
+ * The garden's far end is paved across its full width, about 5 m deep (owner, 10 December 2026,
+ * not measured), with lawn over the rest. The paving is a slab of the same level sharing the lawn's
+ * far edge, so the two tile the garden with no overlap. `material: "grass"` makes the rest a
+ * modelled lawn; because the level's top is below the building's ground level, the derived ground is
+ * cut over both slabs, so the drop shows in the IFC and the 3D viewer. The plan draws its own sheet
+ * at the storey's elevation.
  */
 import {
   add,
@@ -51,34 +54,59 @@ import {
   type Wall,
 } from "../../src/backend/model/index.js";
 import { endWallT, endWallTop, gardenWingEdgeY, patioOuterX, patioTaperY } from "./basement/patio.js";
-import { coreD, coreW, extRearX, gardenDepth, gardenRearWidth, gardenTop } from "./shared.js";
+import { coreD, coreW, extRearX, gardenDepth, gardenRearWidth, gardenTop, plotBoundaryY } from "./shared.js";
 
 /** The garden's far edge, parallel to the patio's. */
 export const gardenOuterX = add(patioOuterX, gardenDepth);
 /** How far the end-wall-side boundary draws in over the patio and garden run. */
 export const gardenTaper = sub(coreD, gardenRearWidth);
 
+/** How deep the paving runs across the garden's rear end; the owner's about 5 m, not measured. */
+const gardenPavingDepth = m(5);
+/** The paving's near edge: how far in from the garden's far edge the lawn stops and the paving starts. */
+const gardenPavingX = sub(gardenOuterX, gardenPavingDepth);
+/** The plot boundary's plan y at the paving's near edge. */
+const gardenPavingY = plotBoundaryY(gardenPavingX, gardenOuterX);
+
 /**
- * The garden's plan outline: from the patio's far edge out 14 m, and at the extension corner the
- * wing reaches back to the extension's rear wall. The wing stops about 300 mm short of the
- * extension's right wall, leaving the paving strip there (see ../basement/patio.ts), and its edges
- * follow the extension's rear wall's outside face. The end-wall-side edge carries on the plot
- * boundary the patio's edge walks (shared.ts), so its near corner is already drawn in from the
- * house's rear corner by the time the garden starts.
+ * The lawn's plan outline: from the patio's far edge, with the wing at the extension corner
+ * reaching back to the extension's rear wall, stopping at the paved area across the garden's rear
+ * end. The wing stops about 300 mm short of the extension's right wall, leaving the paving strip
+ * there (see ../basement/patio.ts), and the end-wall-side edge follows the plot boundary the
+ * patio's edge walks (shared.ts), so its near corner is already drawn in from the house's rear
+ * corner by the time the garden starts. Its far edge is the paving's near edge, so the two slabs
+ * tile the garden without overlap.
  */
-export const gardenOutline = [
+const lawnOutline = [
   pt(patioOuterX, patioTaperY),
-  pt(gardenOuterX, gardenTaper),
-  pt(gardenOuterX, coreD),
+  pt(gardenPavingX, gardenPavingY),
+  pt(gardenPavingX, coreD),
   pt(extRearX, coreD),
   pt(extRearX, gardenWingEdgeY),
   pt(patioOuterX, gardenWingEdgeY),
 ];
 
-export const gardenSlab: Slab = slab("slab-rear-garden", gardenOutline, {
+export const gardenSlab: Slab = slab("slab-rear-garden", lawnOutline, {
   thickness: mm(100),
   name: "Rear garden",
   material: "grass",
+});
+
+/**
+ * The paved area across the garden's rear end: from the tapered end-wall-side boundary across to
+ * the party line, the full width the garden has there.
+ */
+const gardenPavingOutline = [
+  pt(gardenPavingX, gardenPavingY),
+  pt(gardenOuterX, gardenTaper),
+  pt(gardenOuterX, coreD),
+  pt(gardenPavingX, coreD),
+];
+
+export const gardenPaving: Slab = slab("slab-rear-garden-paving", gardenPavingOutline, {
+  thickness: mm(100),
+  name: "Rear garden paving",
+  material: "paving",
 });
 
 /** The boundary walls' height: from the garden's level to 2.1 m above the outside ground. */
@@ -152,6 +180,6 @@ export const garden: Storey = {
   elevation: gardenTop,
   walls: [gardenBoundaryWall, gardenRearBoundaryWall, gardenPartyFence],
   openings: [gardenGate],
-  slabs: [gardenSlab],
+  slabs: [gardenSlab, gardenPaving],
   rooms: [],
 };

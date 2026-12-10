@@ -865,6 +865,7 @@ describe("Elmstead's basement external stair", () => {
 describe("Elmstead's rear garden", () => {
   const garden = elmstead.storeys.find((s) => s.id === "storey-garden")!;
   const slab = garden.slabs.find((s) => s.id === "slab-rear-garden")!;
+  const paving = garden.slabs.find((s) => s.id === "slab-rear-garden-paving")!;
 
   it("is an outdoor level of its own at -1000 mm, 1 m below the ground floor", () => {
     expect(garden.name).toBe("Rear garden");
@@ -876,14 +877,16 @@ describe("Elmstead's rear garden", () => {
     ]);
     expect(garden.openings.map((o) => o.id)).toEqual(["gate-garden"]);
     expect(garden.rooms).toEqual([]);
+    expect(garden.slabs.map((s) => s.id)).toEqual(["slab-rear-garden", "slab-rear-garden-paving"]);
     expect(slab.material).toBe("grass");
     expect(slab.thickness).toBe(mm(100));
     expect(slab.elevationOffset).toBe(mm(0)); // the slab is the storey's floor
   });
 
   it("runs 14 m out from the patio, with a wing reaching the extension's rear wall", () => {
-    const xs = slab.outline.map((p) => p.x);
-    const ys = slab.outline.map((p) => p.y);
+    const corners = garden.slabs.flatMap((s) => s.outline);
+    const xs = corners.map((p) => p.x);
+    const ys = corners.map((p) => p.y);
     expect(Math.min(...xs)).toBe(extRearX); // the wing's edge on the extension's rear wall
     expect(Math.max(...xs)).toBe(patioOuterX + mm(14000));
     expect(Math.min(...ys)).toBe(patioTaperY); // the plot boundary has drawn in by the garden's near edge
@@ -897,7 +900,7 @@ describe("Elmstead's rear garden", () => {
   });
 
   it("tapers from the house's rear corner to a 7.4 m rear boundary", () => {
-    const rear = slab.outline.filter((p) => p.x === patioOuterX + mm(14000)).map((p) => p.y);
+    const rear = paving.outline.filter((p) => p.x === patioOuterX + mm(14000)).map((p) => p.y);
     expect(Math.max(...rear)).toBe(coreD);
     expect(Math.max(...rear) - Math.min(...rear)).toBe(mm(7400)); // the owner's ~7.4 m at the far end
 
@@ -908,6 +911,26 @@ describe("Elmstead's rear garden", () => {
     expect(patio.outline).toContainEqual({ x: coreW, y: mm(0) });
     expect(patio.outline).toContainEqual({ x: patioOuterX, y: patioTaperY });
     expect(slab.outline).toContainEqual({ x: patioOuterX, y: patioTaperY });
+  });
+
+  it("paves the garden's rear end about 5 m deep across its full width", () => {
+    expect(paving.material).toBe("paving");
+    expect(paving.thickness).toBe(mm(100)); // the lawn's thickness, so the surfaces meet flush
+    expect(paving.elevationOffset).toBe(mm(0)); // the same surface as the lawn
+    const farX = patioOuterX + mm(14000);
+    const nearX = farX - mm(5000); // the owner's about 5 m deep
+    const xs = paving.outline.map((p) => p.x);
+    expect(Math.min(...xs)).toBe(nearX);
+    expect(Math.max(...xs)).toBe(farX);
+    // At the garden's far edge it spans the garden's full width there, boundary to party line.
+    const far = paving.outline.filter((p) => p.x === farX).map((p) => p.y);
+    expect(Math.max(...far)).toBe(coreD);
+    expect(Math.max(...far) - Math.min(...far)).toBe(mm(7400));
+    // Its near edge is the lawn's far edge, so the two slabs tile the garden: no overlap, no gap.
+    const near = paving.outline.filter((p) => p.x === nearX);
+    expect(near).toHaveLength(2);
+    for (const point of near) expect(slab.outline).toContainEqual(point);
+    expect(slab.outline.filter((p) => p.x === nearX)).toHaveLength(2);
   });
 
   it("runs over the patio's end wall from the house's rear corner to the garden's far corner", () => {
