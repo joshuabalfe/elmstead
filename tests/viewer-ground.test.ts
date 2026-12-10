@@ -8,7 +8,7 @@ import polygonClipping, { type MultiPolygon } from "polygon-clipping";
 import { model, page, publish, selectStorey, useViewer, viewOf } from "./support/viewer-page.js";
 import { VIEWPORT } from "./support/cheap-rendering.js";
 import { publishedSunken } from "./support/sunken.js";
-import { GROUND_MARGIN, buildingPlanExtent } from "../src/shared/geometry/ground.js";
+import { buildingPlanExtent, groundMargin } from "../src/shared/geometry/ground.js";
 
 useViewer();
 
@@ -47,16 +47,17 @@ describe("the ground", () => {
   it("is drawn by default, in plan style (the default) and in IFC style, at the model's ground level", async () => {
     const cottage = await published();
     const extent = buildingPlanExtent(cottage)!;
+    const margin = groundMargin(cottage);
     for (const style of ["plan", "ifc"]) {
       await viewOf("test-ground-default", `view=top&labels=0&style=${style}`);
       const g = (await ground())!;
       expect(g, style).not.toBeNull();
       expect(g.level).toBe(0);
       expect([g.minX, g.maxX, g.minY, g.maxY]).toEqual([
-        extent.minX - GROUND_MARGIN,
-        extent.maxX + GROUND_MARGIN,
-        extent.minY - GROUND_MARGIN,
-        extent.maxY + GROUND_MARGIN,
+        extent.minX - margin,
+        extent.maxX + margin,
+        extent.minY - margin,
+        extent.maxY + margin,
       ]);
       expect(g.polygons).toBeGreaterThanOrEqual(1);
       expect(await page.isChecked("#ground")).toBe(true);

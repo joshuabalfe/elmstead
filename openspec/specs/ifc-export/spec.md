@@ -137,20 +137,22 @@ by its plan outline extruded up its height, its splayed jambs continued 10 mm pa
 
 A door that is not a doorway SHALL fill its opening with an `IfcDoor`. A door whose design has
 glazing SHALL have a glazed leaf: 100 mm stiles, a 100 mm head rail and bars `barWidth` wide, all
-50 mm deep and door-coloured; a solid lower leaf up to the glazing's `solidHeight` (default 100 mm);
-and glass panes 20 mm deep, centred in the leaf and glazing-coloured, in the grid the design's
-columns, rows and bar width give. The framing and panes SHALL tile the leaf. Every other internal
-door SHALL have a four-panel leaf: a framework of stiles, rails and muntins 100 mm wide and 50 mm
-deep, and one 20 mm deep panel in each of two columns by two rows, centred in the framework's
-depth. The framework of a four-panel leaf SHALL use the door colour and its panels a darker panel
-colour. Every other door's leaf SHALL be one 50 mm panel. The framework, panels and panes SHALL NOT
-overlap, and their areas SHALL add up to the leaf's. The panels SHALL be clear of every other style
-colour. A door is internal when, level with the middle of the door, a room of its storey contains
-the point 100 mm beyond each face of its wall. A door whose leaf is less than three rail widths
-wide or high SHALL NOT be panelled. A glazed leaf too small for its stiles and bars SHALL be one
-50 mm panel. A door's `OperationType` SHALL be `SINGLE_SWING_LEFT` or `SINGLE_SWING_RIGHT`,
-following the IFC4 convention of looking from the side it opens towards. A door that is not a
-doorway and has no `swing` SHALL use `{ hinge: start, side: left }`.
+50 mm deep and in the design's framing colour (`door` for a wood door, `doorPvc` for a pvc one); a
+solid lower leaf up to the glazing's `solidHeight` (default 100 mm); and glass panes 20 mm deep,
+centred in the leaf and glazing-coloured, in the grid the design's columns, rows and bar width
+give. The framing and panes SHALL tile the leaf. Every other internal door SHALL have a four-panel
+leaf: a framework of stiles, rails and muntins 100 mm wide and 50 mm deep, and one 20 mm deep panel
+in each of two columns by two rows, centred in the framework's depth. The framework of a four-panel
+leaf SHALL use the design's framing colour and its panels the design's panel colour (`doorPanel`
+for wood, `doorPvcPanel` for pvc). Every other door's leaf SHALL be one 50 mm panel in the design's
+framing colour. The framework, panels and panes SHALL NOT overlap, and their areas SHALL add up to
+the leaf's. The panels SHALL be clear of every other style colour. A door is internal when, level
+with the middle of the door, a room of its storey contains the point 100 mm beyond each face of
+its wall. A door whose leaf is less than three rail widths wide or high SHALL NOT be panelled. A
+glazed leaf too small for its stiles and bars SHALL be one 50 mm panel in the design's framing
+colour. A door's `OperationType` SHALL be `SINGLE_SWING_LEFT` or `SINGLE_SWING_RIGHT`, following
+the IFC4 convention of looking from the side it opens towards. A door that is not a doorway and has
+no `swing` SHALL use `{ hinge: start, side: left }`.
 
 #### Scenario: Door handing
 
@@ -180,17 +182,27 @@ doorway and has no `swing` SHALL use `{ hinge: start, side: left }`.
 #### Scenario: Glazed door
 
 - **WHEN** a door's design has glazing
-- **THEN** the `IfcDoor` has 50 mm deep, door-coloured stiles, head rail and bars, a solid lower leaf, and 20 mm deep glass panes divided by the bars, the panes carry the glazing colour, and the pieces tile the leaf
+- **THEN** the `IfcDoor` has 50 mm deep stiles, head rail and bars in the design's framing colour, a solid lower leaf, and 20 mm deep glass panes divided by the bars, the panes carry the glazing colour, and the pieces tile the leaf
 
 #### Scenario: Glazed door too small for its glass
 
 - **WHEN** a glazed door's leaf is 250 mm wide
-- **THEN** the `IfcDoor`'s leaf is one 50 mm panel
+- **THEN** the `IfcDoor`'s leaf is one 50 mm panel in the design's framing colour
 
 #### Scenario: Door without glazing
 
 - **WHEN** a door's design has no glazing
 - **THEN** its leaf is the four-panel leaf of an internal door or one 50 mm panel, as before
+
+#### Scenario: PVC door
+
+- **WHEN** a door's design has `material: "pvc"`
+- **THEN** its leaf framing and bars carry `doorPvc`, and any recessed panels carry `doorPvcPanel`
+
+#### Scenario: Wood door unchanged
+
+- **WHEN** a door's design omits `material` or has `material: "wood"`
+- **THEN** its leaf carries the existing `door` and `doorPanel` colours
 
 ### Requirement: Doorways
 
@@ -340,10 +352,10 @@ The same model SHALL always give a byte-identical IFC file. The header timestamp
 Walls, slabs, doors, glazing, frames and bars, window sills, stair flights and stair landings,
 ground slabs, paving slabs, railings, roof planes, beams, truss members, gutters and downpipes SHALL
 carry `IfcStyledItem` surface colours. The colours only help tell elements apart and have no building
-meaning. The sill, stair, ground, paving, railing, roof, structure and drainage colours SHALL each
-be at least 0.02 away in RGB distance from every other entry in `STYLES`, so the viewer's `styleOf`
-recognises them as themselves rather than as a wall or a slab and applies the right presentation
-for their entry.
+meaning. The sill, stair, ground, paving, railing, roof, structure, drainage, doorPvc and
+doorPvcPanel colours SHALL each be at least 0.02 away in RGB distance from every other entry in
+`STYLES`, so the viewer's `styleOf` recognises them as themselves rather than as a wall or a slab
+and applies the right presentation for their entry.
 
 #### Scenario: Viewer colours
 
@@ -426,6 +438,16 @@ for their entry.
 - **WHEN** the viewer's plan style looks for the wall and slab colours among a gutter's or
   downpipe's material
 - **THEN** it finds neither, so the classifier leaves the drainage material alone
+
+#### Scenario: PVC door colour
+
+- **WHEN** the IFC is opened in any viewer
+- **THEN** PVC doors appear in a colour distinct from wooden doors, frames and sills
+
+#### Scenario: PVC door material is recognised as itself
+
+- **WHEN** the viewer looks for a displayed colour among a PVC door's material
+- **THEN** it finds `doorPvc` or `doorPvcPanel`, so the blueprint draws the door as itself rather than as an unknown material
 
 ### Requirement: Ground display colour
 
@@ -1111,8 +1133,12 @@ be `UNKNOWN`, meaning partly above ground.
 
 The IFC SHALL contain one `IfcGeographicElement` of type `TERRAIN`, named Ground and tagged
 `ground-level`, in the `IfcSite`: a slab 100 mm thick whose top is at the ground level, covering
-the building's plan extent and 5 m beyond it on every side, in the `terrain` display colour, a light grey 10% transparent. It
-SHALL be derived from the model, not authored, and absent for a model with nothing to size it by.
+the building's plan extent and a margin beyond it on every side, in the `terrain` display colour, a
+light grey 10% transparent. The margin SHALL be at least 5 m, and SHALL also cover the longest
+shadow the viewer can draw from the building: the tallest point above the ground level divided by
+the tangent of the sun's lowest elevation (20°), plus 2 m, so a low sun's shadow falls on the
+ground rather than past its edge. It SHALL be derived from the model, not authored, and absent for
+a model with nothing to size it by.
 
 #### Scenario: Ground at the ground level
 
@@ -1123,6 +1149,12 @@ SHALL be derived from the model, not authored, and absent for a model with nothi
 
 - **WHEN** the same model is built twice
 - **THEN** the `TERRAIN` element is identical, with a GlobalId derived from the building's id
+
+#### Scenario: A tall building's ground
+
+- **WHEN** the building's tallest point stands 9 m above the ground level
+- **THEN** the ground extends at least 25 m beyond the building's plan extent on every side, so the
+  shadow at the sun's lowest elevation lands on it
 
 #### Scenario: Nothing to size it by
 

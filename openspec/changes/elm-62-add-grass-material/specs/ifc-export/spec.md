@@ -5,12 +5,12 @@
 ### Requirement: Display colours
 
 Walls, slabs, doors, glazing, frames and bars, window sills, stair flights and stair landings,
-ground slabs, paving slabs, grass slabs, railings, roof planes, beams, truss members, gutters and
-downpipes SHALL carry `IfcStyledItem` surface colours. The colours only help tell elements apart and
-have no building meaning. The sill, stair, ground, paving, grass, railing, roof, structure and
-drainage colours SHALL each be at least 0.02 away in RGB distance from every other entry in `STYLES`,
-so the viewer's `styleOf` recognises them as themselves rather than as a wall or a slab and applies
-the right presentation for their entry.
+ground slabs, paving slabs, grass slabs, railings, roof planes, beams, truss members, gutters and downpipes SHALL
+carry `IfcStyledItem` surface colours. The colours only help tell elements apart and have no building
+meaning. The sill, stair, ground, paving, grass, railing, roof, structure, drainage, doorPvc and
+doorPvcPanel colours SHALL each be at least 0.02 away in RGB distance from every other entry in
+`STYLES`, so the viewer's `styleOf` recognises them as themselves rather than as a wall or a slab
+and applies the right presentation for their entry.
 
 #### Scenario: Viewer colours
 
@@ -103,6 +103,16 @@ the right presentation for their entry.
 - **WHEN** the viewer's plan style looks for the wall and slab colours among a gutter's or
   downpipe's material
 - **THEN** it finds neither, so the classifier leaves the drainage material alone
+
+#### Scenario: PVC door colour
+
+- **WHEN** the IFC is opened in any viewer
+- **THEN** PVC doors appear in a colour distinct from wooden doors, frames and sills
+
+#### Scenario: PVC door material is recognised as itself
+
+- **WHEN** the viewer looks for a displayed colour among a PVC door's material
+- **THEN** it finds `doorPvc` or `doorPvcPanel`, so the blueprint draws the door as itself rather than as an unknown material
 
 ### Requirement: Ground display colour
 

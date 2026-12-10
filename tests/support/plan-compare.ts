@@ -28,7 +28,10 @@ export const planPixels = (m: BuildingModel, storey: Storey = m.storeys[0]!): Ra
 };
 
 /** Registers a test per comparable storey of each model, inside the caller's describe. */
-export function compareEveryStorey(models: readonly (readonly [path: string, source: BuildingModel])[]) {
+export function compareEveryStorey(
+  models: readonly (readonly [path: string, source: BuildingModel])[],
+  { skipStorey }: { skipStorey?: (storey: Storey) => boolean } = {},
+) {
   // Every walled storey of every model, each against the top view of that storey alone: with more
   // than one storey shown the top view reads as the topmost storey's plan, not the one compared.
   // Wall-less external storeys (the street level) are covered by the ground-presentation test.
@@ -44,7 +47,11 @@ export function compareEveryStorey(models: readonly (readonly [path: string, sou
       return Math.max(...v) - Math.min(...v);
     };
     const comparable = (s: Storey) =>
-      s.walls.length > 0 && span(s, "x") >= 2000 && span(s, "y") >= 2000 && !s.walls.some((w) => w.profile);
+      !skipStorey?.(s) &&
+      s.walls.length > 0 &&
+      span(s, "x") >= 2000 &&
+      span(s, "y") >= 2000 &&
+      !s.walls.some((w) => w.profile);
     for (const storey of source.storeys.filter(comparable)) {
       it(`shows the same walls, rooms and openings as the plan: ${path} ${storey.id}`, async () => {
         const m = structuredClone(source) as BuildingModel;

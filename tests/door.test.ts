@@ -369,3 +369,60 @@ describe("four-panel doors in IFC", () => {
     expect(await roundTripChecks(glazedDoors, ifc)).toEqual([]);
   });
 });
+
+describe("door materials in IFC", () => {
+  /** The surface style name of each piece of each IfcDoor's body, by door id. */
+  const doorStyles = (text: string): Map<string, string[]> => {
+    const nameOf = new Map<string, string>();
+    for (const m of text.matchAll(/#(\d+)=IFCSURFACESTYLE\('([^']*)'/g)) nameOf.set(m[1]!, m[2]!);
+    const styleOf = new Map<string, string>();
+    for (const m of text.matchAll(/#\d+=IFCSTYLEDITEM\(#(\d+),\(#(\d+)\)/g)) styleOf.set(m[1]!, nameOf.get(m[2]!)!);
+    const styles = new Map<string, string[]>();
+    for (const m of text.matchAll(/#(\d+)=IFCDOOR\('[^']*',\$,'([^']*)',\$,\$,#\d+,#(\d+),/g)) {
+      const shape = text.match(new RegExp(`#${m[3]}=IFCPRODUCTDEFINITIONSHAPE\\(\\$,\\$,\\(#(\\d+)\\)\\)`))!;
+      const body = text.match(
+        new RegExp(`#${shape[1]}=IFCSHAPEREPRESENTATION\\([^,]+,'Body','SweptSolid',\\(([^)]*)\\)\\)`),
+      )!;
+      styles.set(
+        m[2]!,
+        body[1]!.split(",").map((s) => styleOf.get(s.trim().slice(1))!),
+      );
+    }
+    return styles;
+  };
+
+  it("styles a pvc door's framing and panels with the PVC colours", async () => {
+    const glazed = BuildingModelSchema.parse(JSON.parse(JSON.stringify(glazedDoors)));
+    glazed.components!.doors.find((c) => c.id === "door-type-full-glazed")!.material = "pvc";
+    const styles = doorStyles(new TextDecoder().decode(await writeIfc(glazed, { fileName: "t.ifc" })));
+    // Five framing members, then the two panes; pvc framing on one door, wood on the other.
+    expect(styles.get("door-full-glazed")).toEqual([...Array(5).fill("doorPvc"), "glazing", "glazing"]);
+    expect(styles.get("door-half-glazed")).toEqual([...Array(5).fill("door"), "glazing", "glazing"]);
+
+    const cottagePvc = BuildingModelSchema.parse(JSON.parse(JSON.stringify(cottage)));
+    cottagePvc.components!.doors.find((c) => c.id === "door-type-internal")!.material = "pvc";
+    const internal = doorStyles(new TextDecoder().decode(await writeIfc(cottagePvc, { fileName: "t.ifc" }))).get(
+      "door-living",
+    )!;
+    expect(internal.filter((s) => s === "doorPvc")).toHaveLength(7);
+    expect(internal.filter((s) => s === "doorPvcPanel")).toHaveLength(4);
+
+    // A pvc door with neither glazing nor panels is one plain pvc leaf.
+    const cottageExternalPvc = BuildingModelSchema.parse(JSON.parse(JSON.stringify(cottage)));
+    cottageExternalPvc.components!.doors.find((c) => c.id === "door-type-external")!.material = "pvc";
+    const external = doorStyles(new TextDecoder().decode(await writeIfc(cottageExternalPvc, { fileName: "t.ifc" })));
+    expect(external.get("door-front")).toEqual(["doorPvc"]);
+    expect(external.get("door-back")).toEqual(["doorPvc"]);
+  });
+
+  it("writes a wood door, or one whose material is omitted, with the existing colours", async () => {
+    const explicit = BuildingModelSchema.parse(JSON.parse(JSON.stringify(cottage)));
+    for (const c of explicit.components!.doors) c.material = "wood";
+    const base = new TextDecoder().decode(await writeIfc(cottage, { fileName: "t.ifc" }));
+    expect(new TextDecoder().decode(await writeIfc(explicit, { fileName: "t.ifc" }))).toBe(base);
+    const styles = doorStyles(base);
+    expect(styles.get("door-living")).toContain("door");
+    expect(styles.get("door-living")).toContain("doorPanel");
+    expect(base).not.toMatch(/IFCSURFACESTYLE\('doorPvc'/);
+  });
+});

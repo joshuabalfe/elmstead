@@ -12,7 +12,7 @@ import type { FragmentsModel } from "@thatopen/fragments";
 import * as THREE from "three";
 import { STYLES } from "../../shared/ifc/styles.js";
 import { C } from "../../shared/render/style.js";
-import { GROUND_MARGIN, buildingPlanExtent } from "../../shared/geometry/ground.js";
+import { GROUND_MARGIN, buildingPlanExtent, groundMargin, groundShadowReachMm } from "../../shared/geometry/ground.js";
 import type { BuildingModel } from "../../shared/schema/schema.js";
 import { groundPlaneY } from "../lib/ground-plane.js";
 import { isPostProcessed, type StyleId } from "../lib/view-style.js";
@@ -366,6 +366,13 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
     const e = model ? buildingPlanExtent(model) : null;
     if (e) groundBox.value.set(e.minX / 1000, e.maxX / 1000, -e.maxY / 1000, -e.minY / 1000);
     else groundBox.value.set(-1e6, 1e6, -1e6, 1e6);
+    const margin = (model ? groundMargin(model) : GROUND_MARGIN) / 1000;
+    // Solid under the whole shadow, then fading to nothing at the ground's edge: a fade that began
+    // at a fraction of the margin would leave a low sun's long shadow on nearly clear ground.
+    const solid = model
+      ? Math.max(margin * GROUND_FADE_START, groundShadowReachMm(model) / 1000)
+      : margin * GROUND_FADE_START;
+    groundFade.value.set(Math.min(solid, margin), margin);
   }
 
   const gridY = () => (grid.visible ? grid.position.y : (effect?.gridY?.() ?? null));

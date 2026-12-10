@@ -40,6 +40,8 @@ export const FILLS: Record<MaterialKind | "other", Fill> = {
   terrain: { colour: 0x1d5eb0 },
   door: { colour: 0x7fb2e6 },
   doorPanel: { colour: 0x6aa2de },
+  doorPvc: { colour: 0x8ec1ed },
+  doorPvcPanel: { colour: 0x7db4e8 },
   glazing: { colour: 0x7cc0ee, hatch: "glass" },
   frame: { colour: 0xa9d0f2 },
   stair: { colour: 0x5a98d8, hatch: "bands" },

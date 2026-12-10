@@ -1,6 +1,7 @@
 /**
- * Elmstead's rear garden: an outdoor level behind the patio, 14 m deep and the width of the house,
- * with a wing at its extension corner that reaches back to the extension's rear wall (a slight L).
+ * Elmstead's rear garden: an outdoor level behind the patio, 14 m deep and, at the house end, the
+ * width of the house, with a wing at its extension corner that reaches back to the extension's rear
+ * wall (a slight L).
  *
  * Provisional. The owner's garden is about 600 mm below street level at the house end and climbs
  * gradually to street level at the far end, roughly 14 m away, and steps will rise from the patio
@@ -18,31 +19,55 @@
  * The garden is a storey of its own, ordered between the basement and the rear hall, so its level
  * is real everywhere: plan style draws each storey's floor at that storey's elevation, the IFC
  * exports the level, and the coming patio steps have a storey to climb to (a stair must name one).
- * Its slab is the storey's floor, so it has no elevationOffset. The garden's width is assumed to
- * match the patio's (0..coreD), not measured, and its 100 mm thickness copies the patio's.
+ * Its slab is the storey's floor, so it has no elevationOffset. The plot boundary tapers in from
+ * the house's rear corner, across the patio and the garden, to about 7.4 m at the rear boundary
+ * against the core's 8.425 m (owner, 10 December 2026); the party side stays on the party line.
+ * The depth and the rear width are approximate, not measured. Its 100 mm thickness copies the
+ * patio's.
+ *
+ * The boundary wall runs the whole tapered end-wall-side boundary and then turns the garden's far
+ * corner and runs the rear boundary to the party line. The patio's end wall rises from the
+ * basement to the garden's level with the other retaining walls, and the garden's walls carry the
+ * boundary on from there to 2.1 m above the outside ground, from the house's rear corner to the
+ * garden's far corner and along the plot's rear edge.
  *
  * `material: "grass"` makes it a modelled lawn; because its top is below the building's ground
  * level, the derived ground is cut over it, so the drop shows in the IFC and the 3D viewer. The
  * plan draws its own sheet at the storey's elevation.
  */
-import { add, m, mm, pt, slab, type Slab, type Storey } from "../../src/backend/model/index.js";
-import { gardenWingEdgeY, patioOuterX } from "./basement/patio.js";
-import { coreD, extRearX, gardenTop } from "./shared.js";
+import {
+  add,
+  mm,
+  doorway,
+  pt,
+  slab,
+  sub,
+  wall,
+  wallLength,
+  type Opening,
+  type Slab,
+  type Storey,
+  type Wall,
+} from "../../src/backend/model/index.js";
+import { endWallT, endWallTop, gardenWingEdgeY, patioOuterX, patioTaperY } from "./basement/patio.js";
+import { coreD, coreW, extRearX, gardenDepth, gardenRearWidth, gardenTop } from "./shared.js";
 
-/** How far the garden runs out from the patio's far edge (owner: roughly 14 m, not measured). */
-export const gardenDepth = m(14);
 /** The garden's far edge, parallel to the patio's. */
 export const gardenOuterX = add(patioOuterX, gardenDepth);
+/** How far the end-wall-side boundary draws in over the patio and garden run. */
+export const gardenTaper = sub(coreD, gardenRearWidth);
 
 /**
  * The garden's plan outline: from the patio's far edge out 14 m, and at the extension corner the
  * wing reaches back to the extension's rear wall. The wing stops about 300 mm short of the
  * extension's right wall, leaving the paving strip there (see ../basement/patio.ts), and its edges
- * follow the extension's rear wall's outside face.
+ * follow the extension's rear wall's outside face. The end-wall-side edge carries on the plot
+ * boundary the patio's edge walks (shared.ts), so its near corner is already drawn in from the
+ * house's rear corner by the time the garden starts.
  */
 export const gardenOutline = [
-  pt(patioOuterX, mm(0)),
-  pt(gardenOuterX, mm(0)),
+  pt(patioOuterX, patioTaperY),
+  pt(gardenOuterX, gardenTaper),
   pt(gardenOuterX, coreD),
   pt(extRearX, coreD),
   pt(extRearX, gardenWingEdgeY),
@@ -55,12 +80,60 @@ export const gardenSlab: Slab = slab("slab-rear-garden", gardenOutline, {
   material: "grass",
 });
 
+/** The boundary walls' height: from the garden's level to 2.1 m above the outside ground. */
+const boundaryWallHeight = sub(endWallTop, gardenTop);
+
+/**
+ * The boundary wall along the end-wall side, from the house's rear corner to the garden's far
+ * corner. It stands on the garden's level — on the patio's end wall over the patio, on the grass
+ * beside the garden — and carries the boundary on up to 2.1 m above the outside ground with the
+ * same thickness. Splitting the boundary at the garden's level leaves a natural edge when either
+ * level is hidden.
+ */
+export const gardenBoundaryWall: Wall = wall("wall-garden-boundary", pt(coreW, mm(0)), pt(gardenOuterX, gardenTaper), {
+  thickness: endWallT,
+  height: boundaryWallHeight,
+  justification: "left",
+});
+
+/**
+ * The rear boundary wall: the same wall turned the garden's far corner and run along the plot's
+ * rear edge from (gardenOuterX, gardenTaper) to the party line, so the wall encloses the garden's
+ * far and end-wall sides. Its line is the plot boundary and its body stands on the grass inside
+ * the garden.
+ */
+export const gardenRearBoundaryWall: Wall = wall(
+  "wall-garden-rear-boundary",
+  pt(gardenOuterX, gardenTaper),
+  pt(gardenOuterX, coreD),
+  { thickness: endWallT, height: boundaryWallHeight, justification: "left" },
+);
+
+/** The garden gate's width; provisional, not measured. */
+const gateWidth = mm(900);
+/** The wall left between the gate and the garden's far corner; provisional, not measured. */
+const gateCornerClear = mm(300);
+
+/**
+ * The garden gate: a small gap in the end-wall-side boundary near the garden's far corner, facing
+ * out to the north (owner, 10 December 2026). It is a doorway — the opening only, with no leaf,
+ * frame or swing — and runs the wall's full height, from the garden's level to the wall's top,
+ * because the gate itself is not modelled. Its width and distance from the corner are provisional;
+ * the owner has not measured them.
+ */
+export const gardenGate: Opening = doorway(
+  "gate-garden",
+  gardenBoundaryWall,
+  sub(sub(wallLength(gardenBoundaryWall), gateCornerClear), gateWidth),
+  { width: gateWidth, height: boundaryWallHeight },
+);
+
 export const garden: Storey = {
   id: "storey-garden",
   name: "Rear garden",
   elevation: gardenTop,
-  walls: [],
-  openings: [],
+  walls: [gardenBoundaryWall, gardenRearBoundaryWall],
+  openings: [gardenGate],
   slabs: [gardenSlab],
   rooms: [],
 };

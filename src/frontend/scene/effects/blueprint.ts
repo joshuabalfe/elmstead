@@ -22,7 +22,18 @@ const KINDS = Object.keys(STYLES) as MaterialKind[];
 const classNumber = (kind: MaterialKind | undefined) => (kind ? KINDS.indexOf(kind) + 1 : 0);
 
 /** The classes that stand inside or behind a wall: under Transparency they are drawn as hidden lines. */
-const BEHIND: MaterialKind[] = ["door", "doorPanel", "glazing", "frame", "stair", "furniture", "sanitary", "structure"];
+export const BEHIND: MaterialKind[] = [
+  "door",
+  "doorPanel",
+  "doorPvc",
+  "doorPvcPanel",
+  "glazing",
+  "frame",
+  "stair",
+  "furniture",
+  "sanitary",
+  "structure",
+];
 
 const glslColour = (hex: number) => {
   const c = new THREE.Color(hex);

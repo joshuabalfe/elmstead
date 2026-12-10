@@ -580,6 +580,8 @@ export const DoorComponentSchema = z
     frame: FrameSchema.optional(),
     /** Glazing in the leaf; without it the leaf is plain or four-panel as before. */
     glazing: DoorGlazingSchema.optional(),
+    /** Presentation only: the leaf's colour. `wood` (the default) is the existing brown, `pvc` an off-white. */
+    material: z.enum(["wood", "pvc"]).optional(),
   })
   .meta({ id: "DoorComponent" });
 
