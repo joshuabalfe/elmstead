@@ -95,6 +95,18 @@ export function groundCoverageMask(surface: GroundSurface, size = 512): GroundMa
   return { data, width, height, minX, minY, maxX, maxY };
 }
 
+/** The coverage mask's texel size in plan millimetres, so a cut edge stays sharp on a large site. */
+export const GROUND_MASK_TEXEL_MM = 75;
+
+/**
+ * The coverage mask's side, in texels: at least 512, and finer as the ground grows so its texels
+ * stay about `texelMm` across. The caller caps it by the device's largest texture.
+ */
+export function groundMaskSize(surface: GroundSurface, texelMm = GROUND_MASK_TEXEL_MM): number {
+  const span = Math.max(surface.maxX - surface.minX, surface.maxY - surface.minY);
+  return Math.max(512, Math.ceil(span / Math.max(1, texelMm)));
+}
+
 /** A texture for the mask, nearest-sampled so a hole's edge stays where it was rasterized. */
 export function groundMaskTexture(mask: GroundMask): THREE.DataTexture {
   const texture = new THREE.DataTexture(mask.data, mask.width, mask.height, THREE.RedFormat, THREE.UnsignedByteType);

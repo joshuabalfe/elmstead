@@ -10,6 +10,7 @@ import {
   sunLighting,
   SUN_DEFAULT,
 } from "../src/frontend/lib/sun.js";
+import { SHADOW_MIN_ELEVATION } from "../src/shared/geometry/sun.js";
 
 const query = (q: string) => new URLSearchParams(q);
 const unit = (v: { x: number; y: number; z: number }) => Math.hypot(v.x, v.y, v.z);
@@ -56,9 +57,9 @@ describe("the arc", () => {
   });
 
   it("is low at the ends and high at midday", () => {
-    expect(sunElevation(0)).toBeCloseTo(20, 6);
+    expect(sunElevation(0)).toBeCloseTo(SHADOW_MIN_ELEVATION, 6);
     expect(sunElevation(SUN_DEFAULT)).toBeCloseTo(60, 6);
-    expect(sunElevation(1)).toBeCloseTo(20, 6);
+    expect(sunElevation(1)).toBeCloseTo(SHADOW_MIN_ELEVATION, 6);
   });
 });
 
