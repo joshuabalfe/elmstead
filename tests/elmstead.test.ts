@@ -913,10 +913,13 @@ describe("Elmstead's rear garden", () => {
     expect(slab.outline).toContainEqual({ x: patioOuterX, y: patioTaperY });
   });
 
-  it("paves the garden's rear end about 5 m deep across its full width", () => {
+  it("paves the garden's rear end about 5 m deep and a step above the lawn", () => {
     expect(paving.material).toBe("paving");
-    expect(paving.thickness).toBe(mm(100)); // the lawn's thickness, so the surfaces meet flush
-    expect(paving.elevationOffset).toBe(mm(0)); // the same surface as the lawn
+    expect(paving.thickness).toBe(mm(200)); // the build-up down to the garden's level
+    expect(paving.elevationOffset).toBe(mm(200)); // about 200 mm above the lawn
+    expect(garden.elevation + paving.elevationOffset).toBe(mm(-800)); // the paved surface
+    // Its underside sits on the garden's level, so it reads as a solid platform, not a floating slab.
+    expect(garden.elevation + paving.elevationOffset - paving.thickness).toBe(garden.elevation);
     const farX = patioOuterX + mm(14000);
     const nearX = farX - mm(5000); // the owner's about 5 m deep
     const xs = paving.outline.map((p) => p.x);

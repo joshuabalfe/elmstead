@@ -33,10 +33,11 @@
  *
  * The garden's far end is paved across its full width, about 5 m deep (owner, 10 December 2026,
  * not measured), with lawn over the rest. The paving is a slab of the same level sharing the lawn's
- * far edge, so the two tile the garden with no overlap. `material: "grass"` makes the rest a
- * modelled lawn; because the level's top is below the building's ground level, the derived ground is
- * cut over both slabs, so the drop shows in the IFC and the 3D viewer. The plan draws its own sheet
- * at the storey's elevation.
+ * far edge, so the two tile the garden with no overlap, and it stands about 200 mm above the lawn
+ * (owner, 10 December 2026, not measured): a single step up at its near edge. `material: "grass"`
+ * makes the rest a modelled lawn; because the level's top is below the building's ground level, the
+ * derived ground is cut over both slabs, so the drop shows in the IFC and the 3D viewer. The plan
+ * draws its own sheet at the storey's elevation.
  */
 import {
   add,
@@ -93,8 +94,8 @@ export const gardenSlab: Slab = slab("slab-rear-garden", lawnOutline, {
 });
 
 /**
- * The paved area across the garden's rear end: from the tapered end-wall-side boundary across to
- * the party line, the full width the garden has there.
+ * The raised paved area across the garden's rear end: from the tapered end-wall-side boundary
+ * across to the party line, the full width the garden has there.
  */
 const gardenPavingOutline = [
   pt(gardenPavingX, gardenPavingY),
@@ -103,8 +104,14 @@ const gardenPavingOutline = [
   pt(gardenPavingX, coreD),
 ];
 
+/**
+ * The paving stands about 200 mm above the lawn (owner, 10 December 2026, not measured), one step
+ * up at its near edge. Its 200 mm thickness runs down to the garden's level, so it reads as a solid
+ * build-up on the lawn's plane rather than a floating surface.
+ */
 export const gardenPaving: Slab = slab("slab-rear-garden-paving", gardenPavingOutline, {
-  thickness: mm(100),
+  thickness: mm(200),
+  elevationOffset: mm(200),
   name: "Rear garden paving",
   material: "paving",
 });
