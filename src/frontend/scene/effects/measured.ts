@@ -3,8 +3,10 @@
  * one flat, pale tint of its class (unlit, with a flat step lighter on up-facing faces and darker on
  * down-facing ones), and roof tile courses and paving joints are drawn in the fill where the drawing
  * office would show them. `MeasuredPass` then draws the paper and ruled line-work over the result:
- * heavy silhouettes, lighter creases and class changes, and dashed hidden lines under Transparency.
- * There is no grid; the ground is drawn as a pale tinted surface with its soft edge.
+ * heavy silhouettes, medium class changes and fine creases, with the pen's pressure and ink varying
+ * across the sheet and a line running a little past the corner where it ends, plus dashed hidden
+ * lines under Transparency. There is no grid; the ground is drawn as a pale tinted surface with its
+ * soft edge.
  *
  * Colours, line weights and fills are in ./measured-palette.ts; the pass is ./measured-pass.ts.
  */
