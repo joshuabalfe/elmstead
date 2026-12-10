@@ -5,20 +5,21 @@
 ### Requirement: Doors
 
 A door that is not a doorway SHALL fill its opening with an `IfcDoor`. A door whose design has
-glazing SHALL have a glazed leaf: 100 mm stiles and a 100 mm head rail, a solid lower leaf up to the
-glazing's `sillHeight` (default 100 mm), and glass panes 20 mm deep in the grid the design's
-columns, rows and bar width give, centred in the leaf's depth. Its framing SHALL use the door colour
-and its panes the glazing colour, and the framing and panes SHALL tile the leaf. Every other
-internal door SHALL have a four-panel leaf: a framework of stiles, rails and muntins 100 mm wide and
-50 mm deep, and one 20 mm deep panel in each of two columns by two rows, centred in the framework's
-depth. Every other door's leaf SHALL be one 50 mm panel. The framework, panels and panes SHALL NOT
-overlap, and their areas SHALL add up to the leaf's. The panels SHALL use a darker panel colour,
-clear of every other style colour. A door is internal when, level with the middle of the door, a
-room of its storey contains the point 100 mm beyond each face of its wall. A door whose leaf is less
-than three rail widths wide or high SHALL NOT be panelled. A glazed leaf too small for its stiles
-and bars SHALL be one 50 mm panel. A door's `OperationType` SHALL be `SINGLE_SWING_LEFT` or
-`SINGLE_SWING_RIGHT`, following the IFC4 convention of looking from the side it opens towards. A
-door that is not a doorway and has no `swing` SHALL use `{ hinge: start, side: left }`.
+glazing SHALL have a glazed leaf: 100 mm stiles, a 100 mm head rail and bars `barWidth` wide, all
+50 mm deep and door-coloured; a solid lower leaf up to the glazing's `solidHeight` (default 100 mm);
+and glass panes 20 mm deep, centred in the leaf and glazing-coloured, in the grid the design's
+columns, rows and bar width give. The framing and panes SHALL tile the leaf. Every other internal
+door SHALL have a four-panel leaf: a framework of stiles, rails and muntins 100 mm wide and 50 mm
+deep, and one 20 mm deep panel in each of two columns by two rows, centred in the framework's
+depth. The framework of a four-panel leaf SHALL use the door colour and its panels a darker panel
+colour. Every other door's leaf SHALL be one 50 mm panel. The framework, panels and panes SHALL NOT
+overlap, and their areas SHALL add up to the leaf's. The panels SHALL be clear of every other style
+colour. A door is internal when, level with the middle of the door, a room of its storey contains
+the point 100 mm beyond each face of its wall. A door whose leaf is less than three rail widths
+wide or high SHALL NOT be panelled. A glazed leaf too small for its stiles and bars SHALL be one
+50 mm panel. A door's `OperationType` SHALL be `SINGLE_SWING_LEFT` or `SINGLE_SWING_RIGHT`,
+following the IFC4 convention of looking from the side it opens towards. A door that is not a
+doorway and has no `swing` SHALL use `{ hinge: start, side: left }`.
 
 #### Scenario: Door handing
 
@@ -48,7 +49,7 @@ door that is not a doorway and has no `swing` SHALL use `{ hinge: start, side: l
 #### Scenario: Glazed door
 
 - **WHEN** a door's design has glazing
-- **THEN** the `IfcDoor` has 100 mm stiles and a head rail, a solid lower leaf, and glass panes divided by the bars, the panes are recessed in the leaf and carry the glazing colour, and the pieces tile the leaf
+- **THEN** the `IfcDoor` has 50 mm deep, door-coloured stiles, head rail and bars, a solid lower leaf, and 20 mm deep glass panes divided by the bars, the panes carry the glazing colour, and the pieces tile the leaf
 
 #### Scenario: Glazed door too small for its glass
 

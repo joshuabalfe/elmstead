@@ -4,11 +4,10 @@
 
 ### Requirement: Glazed doors leave room for glass
 
-For each door whose design has glazing, twice the 100 mm stile plus the glazing bars SHALL be less
-than the leaf's width, and the solid lower leaf plus the 100 mm head rail plus the bars SHALL be
-less than the leaf's height. The bars count as (panes − 1) × bar width in each direction. The leaf
-is what the opening leaves after its design's frame. A door whose design has no glazing is
-unchanged.
+For each door whose design has glazing, its two 100 mm stiles plus the glazing bars SHALL be less
+than the leaf's width, and its solid lower leaf (`solidHeight`, 100 mm when omitted) plus the head
+rail plus the bars SHALL be less than the leaf's height. Bars count as (panes − 1) × bar width in
+each direction. The leaf is the opening after its design's frame.
 
 #### Scenario: Glazed door too narrow
 

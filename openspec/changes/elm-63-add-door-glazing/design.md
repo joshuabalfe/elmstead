@@ -34,9 +34,13 @@ styles; `glazing`, `door` and `doorPanel` already exist in `STYLES`
 ### D1: An optional `glazing` field on the door component
 
 `DoorComponentSchema.glazing` is a strict object of `columns` and `rows` (positive ratios, at least
-one each), `barWidth` (positive mm) and an optional `sillHeight` (non-negative mm). It is the same
+one each), `barWidth` (positive mm) and an optional `solidHeight` (non-negative mm). It is the same
 pane-grid vocabulary as a window's `glazing`, so a modeller learns it once, but a distinct schema
-type (`DoorGlazing`) because of `sillHeight` and because a door leaf, not an opening, is divided.
+type (`DoorGlazing`) because of `solidHeight` and because a door leaf, not an opening, is divided.
+
+Schema order matters: `DoorComponentSchema` is defined before `ratios` and `GlazingSchema` in
+`schema.ts`. Move those two definitions above it, and define `DoorGlazingSchema` there too, so the
+module still loads; a `z.lazy` indirection is not needed.
 
 Alternatives: a new element type (a glazed door is still an `IfcDoor`, so a new type would
 misdescribe it); separate window panes beside a smaller door (two elements for one leaf); a fixed
@@ -47,11 +51,11 @@ without it produces byte-identical output.
 ### D2: The leaf keeps 100 mm stiles and a head rail, with a solid lower leaf
 
 The glazed leaf reuses the internal door's `RAIL_WIDTH` (100 mm): one stile down each side, a head
-rail across the top, and a solid lower leaf from the leaf's bottom to `glazing.sillHeight`. The
+rail across the top, and a solid lower leaf from the leaf's bottom to `glazing.solidHeight`. The
 glass area is what remains; the design's `columns`, `rows` and `barWidth` divide it, with vertical
 bars full height and horizontal bars between them (the same construction as a window's glazing).
-`sillHeight` defaults to `RAIL_WIDTH` — a 100 mm bottom rail — so a fully glazed door omits it, and
-a half-glazed door sets where its glass starts. `sillHeight` is measured from the leaf's bottom
+`solidHeight` defaults to `RAIL_WIDTH` — a 100 mm bottom rail — so a fully glazed door omits it, and
+a half-glazed door sets where its glass starts. `solidHeight` is measured from the leaf's bottom
 edge, not the storey floor, so the same component fits doors of different heights.
 
 Alternative: divide the whole leaf as a window (no stiles) — it would read as a glazed screen, not
@@ -86,23 +90,29 @@ function that already lives next to the only two callers.
 
 ### D6: `build` errors when the glazing cannot fit; the writer falls back
 
-`checkComponents` computes the leaf (opening minus the design's frame) and checks that
+`checkComponents` computes the leaf (opening minus the design's frame) and, when the frame leaves a
+leaf, resolves an omitted `solidHeight` to `RAIL_WIDTH`, then checks that
 `leafWidth − 2 × RAIL_WIDTH − (columns − 1) × barWidth > 0` and
-`leafHeight − sillHeight − RAIL_WIDTH − (rows − 1) × barWidth > 0`. If not, it reports an ERROR
-against the door, like a window with no room for glass. `doorDivision` still returns a plain leaf
-when the glazed division does not fit, so a model that skips the check still writes valid IFC; the
-error is what stops `build`. This mirrors the existing "door too small for its panels" fallback,
-which the spec keeps.
+`leafHeight − solidHeight − RAIL_WIDTH − (rows − 1) × barWidth > 0`. If not, it reports an ERROR
+against the door, like a window with no room for glass. A frame error already reported skips the
+glazing check, so one bad door does not collect two confusing errors, and the message omits the bars
+when there is only one column or row. `doorDivision` still returns a plain leaf when the glazed
+division does not fit, so a model that skips the check still writes valid IFC; the error is what
+stops `build`. This mirrors the existing "door too small for its panels" fallback, which the spec
+keeps.
 
 ### D7: Elmstead's three designs
 
 All take 60 mm bars, matching the house's windows. None takes a frame, like the doors they replace.
 
-| Component           | Id                         | Glazing                                                                               |
-| ------------------- | -------------------------- | ------------------------------------------------------------------------------------- |
-| Basement front door | `door-type-basement-front` | `columns: [1, 1, 1]`, `rows: [1]`, `sillHeight: 900` — three lights over a solid base |
-| Back door           | `door-type-back`           | `columns: [1, 1]`, `rows: [1]`, `sillHeight: 900` — two lights over a solid base      |
-| Patio door          | `door-type-patio`          | `columns: [1]`, `rows: [1, 1]` — fully glazed, one bar across each leaf               |
+| Component           | Id                         | Glazing                                                                                |
+| ------------------- | -------------------------- | -------------------------------------------------------------------------------------- |
+| Basement front door | `door-type-basement-front` | `columns: [1, 1, 1]`, `rows: [1]`, `solidHeight: 900` — three lights over a solid base |
+| Back door           | `door-type-back`           | `columns: [1, 1]`, `rows: [1]`, `solidHeight: 900` — two lights over a solid base      |
+| Patio door          | `door-type-patio`          | `columns: [1]`, `rows: [1, 1]` — fully glazed, one bar across each leaf                |
+
+Their exports are `basementFrontDoor`, `glazedBackDoor` and `patioDoor`: `backDoor` would collide
+with the local size constant in `basement/openings.ts`.
 
 The doors name them: `door-hallway-basement` the front, `door-back-basement` the back, and
 `door-garden-left-basement` / `door-garden-right-basement` the patio design. Pane counts and solid
