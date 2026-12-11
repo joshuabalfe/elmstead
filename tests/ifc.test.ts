@@ -719,7 +719,7 @@ describe("a railing in IFC", () => {
     }
   }
 
-  it("writes level railings as GUARDRAIL and sloped ones as HANDRAIL", async () => {
+  it("writes level free-standing railings as GUARDRAIL, and sloped or wall-mounted ones as HANDRAIL", async () => {
     const railings = await lines(await write(railingModel), WebIFC.IFCRAILING);
     const byTag = new Map(railings.map((r) => [r.Tag.value as string, r]));
     expect(enumValue(byTag.get("railing-level")!.PredefinedType)).toBe("GUARDRAIL");

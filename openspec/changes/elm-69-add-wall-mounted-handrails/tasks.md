@@ -10,7 +10,7 @@
 
 - [x] 2.1 Make `src/shared/geometry/railing.ts` mounting-aware: a wall-mounted railing derives no posts and its volume is the rail only; extend `tests/railing.test.ts` with a wall-mounted case and verify `npm run test:unit -- railing` passes.
 - [x] 2.2 Update `src/backend/ifc/writer.ts` to write a rail-only body for wall-mounted railings and `PredefinedType` `HANDRAIL` when wall-mounted or sloped; add IFC tests asserting one body solid, no posts and the type, and verify they pass.
-- [x] 2.3 Update `src/backend/ifc/roundtrip.ts` to expect no post volumes for a wall-mounted railing; verify the round-trip test reports the rail-only volume.
+- [x] 2.3 Verify the round-trip picks up a wall-mounted railing's rail-only volume through `railingGeometry`; no `roundtrip.ts` change was needed.
 - [x] 2.4 Update the railing rules in `docs/ifc.md` and verify the documented `PredefinedType` and body description match the writer.
 
 ## 3. Plan rendering
@@ -21,21 +21,21 @@
 
 ## 4. Elmstead main-stair handrail
 
-- [x] 4.1 Add the provisional handrail height and wall-face offset as named constants beside the stair in `models/elmstead/ground/stair.ts` (or `shared.ts` if the height is shared), with comments saying they await an owner measurement.
-- [x] 4.2 Add the six wall-mounted runs from `design.md`'s table: the lower flight on the ground storey and the landing runs, transition and upper flight on `storey-main-half-landing`; derive the bases from the stair risers and the half-landing elevation, and verify `npm run check models/elmstead` is clean.
+- [x] 4.1 Add the provisional handrail height and wall-face offset as named constants beside the stair in `models/elmstead/ground/stair.ts` (or `shared.ts` if the height is shared), with comments saying they await an owner measurement. Superseded by 6.1 and 7.1: the constants are shared in `shared.ts` and the rail is free-standing.
+- [x] 4.2 Add the six wall-mounted runs from `design.md`'s table: the lower flight on the ground storey and the landing runs, transition and upper flight on `storey-main-half-landing`; derive the bases from the stair risers and the half-landing elevation, and verify `npm run check models/elmstead` is clean. Superseded by 7.1: the rail is now a free-standing spindle handrail.
 - [x] 4.3 Add Elmstead integration assertions for the handrail's runs and storey ownership in `tests/elmstead.test.ts`, and verify they pass.
 - [x] 4.4 Run `npm run all models/elmstead` and verify the build, IFC checks and renders succeed.
 
 ## 5. Integration and output check
 
 - [x] 5.1 Run `npm run test:changed`, `npm run typecheck` and `npm run format`, and verify all pass.
-- [x] 5.2 Inspect the rendered output with the `inspect-the-rendered-output` skill: the ground and main-half-landing plan PNGs, a 3D view and `style=ifc`, and verify the rail is continuous around the landing, sits 100 mm off the wall and has no posts.
+- [x] 5.2 Inspect the rendered output with the `inspect-the-rendered-output` skill: the ground and main-half-landing plan PNGs, a 3D view and `style=ifc`, and verify the rail is continuous around the landing, sits 100 mm off the wall and has no posts. Superseded by 7.1: the rail now has spindles.
 - [x] 5.3 Verify a model without `mounting` (the example cottage and `tests/fixtures/every-kind.ts`) is unchanged in IFC and plan snapshots.
 
 ## 6. Attic-stair handrail
 
 - [x] 6.1 Move the provisional handrail height and wall offset to `models/elmstead/shared.ts` so both stairs share them, and use them from `ground/stair.ts`.
-- [x] 6.2 Add the six wall-mounted runs in `first/stair.ts`: the lower flight on the first floor, and the landing runs, transition and upper flight on `storey-attic-half-landing`, fixed to the party wall, the landing's back wall and the ensuite wall.
+- [x] 6.2 Add the six wall-mounted runs in `first/stair.ts`: the lower flight on the first floor, and the landing runs, transition and upper flight on `storey-attic-half-landing`, fixed to the party wall, the landing's back wall and the ensuite wall. Superseded by 7.4/7.5: the attic rail is now free-standing on the open spine side with five runs.
 - [x] 6.3 Extend `tests/elmstead.test.ts` with the attic handrail's ids, storey ownership, run coordinates and bases, and update the IFC railing and type counts, then verify the tests pass.
 - [x] 6.4 Run `npm run all models/elmstead` and verify the build, IFC checks and renders succeed; inspect the first-floor and attic-half-landing plans and a 3D view to confirm the rail flows from the first floor to the attic landing without posts.
 

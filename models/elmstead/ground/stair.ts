@@ -10,8 +10,9 @@
  * The half landing is a storey of its own (../shared.ts), so the stair is two: the lower flight
  * climbs from the ground floor to the half landing, and the upper flight from the half landing to
  * the first floor. No elevations are stored here: measuring the levels later re-derives the riser.
- * The handrail is wall-mounted on the spine and wraps its rear end across the landing, split
- * between the two storeys where the stair is.
+ * The handrail is a free-standing spindle handrail 100 mm in from the spine side of the flights;
+ * it wraps the spine's rear end across the landing, split between the two storeys where the stair
+ * is.
  */
 import {
   add,

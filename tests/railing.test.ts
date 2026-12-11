@@ -23,6 +23,12 @@ const wall = railing("railing-wall", pt(mm(0), mm(100)), pt(mm(880), mm(100)), {
   endBase: mm(600),
   mounting: "wall",
 });
+const freeStanding = railing("railing-free-standing", pt(mm(0), mm(200)), pt(mm(880), mm(200)), {
+  height: mm(900),
+  startBase: mm(150),
+  endBase: mm(600),
+  mounting: "free-standing",
+});
 
 describe("railing geometry", () => {
   it("measures the plan run and spaces posts at most 160 mm apart", () => {
@@ -86,6 +92,11 @@ describe("railing geometry", () => {
     expect(railingIsWallMounted(sloped)).toBe(false);
     expect(g.posts).toEqual([]);
     expect(g.volume).toBeCloseTo(length * RAIL_WIDTH * RAIL_DEPTH, 6);
+  });
+
+  it("treats an explicit free-standing mounting as a post-and-rail railing", () => {
+    expect(railingIsWallMounted(freeStanding)).toBe(false);
+    expect(railingGeometry(freeStanding).posts).toHaveLength(railingPostFractions(freeStanding).length);
   });
 
   it("rejects a zero plan run", () => {
