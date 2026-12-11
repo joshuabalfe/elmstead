@@ -286,11 +286,13 @@ ${edgeCommon}
     return vec3(mod(pack, 2.0), mod(floor(pack * 0.5), 2.0), mod(floor(pack * 0.25), 2.0));
   }
 
-  // Is there a line at p? The sample is filtered, so the finest line, whose recorded band is barely
-  // a texel wide, is seen even when the walk sits just off it. The walk runs along the line's own
-  // direction, so the band it meets is the same line.
-  bool sameLine(vec2 p) {
-    return texture2D(tE, p / uGSize).r > 0.15;
+  // Is there a line at p, running in the direction of t? The sample is filtered, so the finest
+  // line, whose recorded band is barely a texel wide, is seen even when the walk sits just off it.
+  // A loose direction test keeps the walk off a line that meets this one at a sharp corner.
+  bool sameLine(vec2 p, vec2 t) {
+    vec4 f = texture2D(tE, p / uGSize);
+    vec2 ft = texture2D(tO, p / uGSize).xy;
+    return f.r > 0.15 && dot(t, ft) > 0.7;
   }
 
   // The weight of the line at p, from the exact texels around it: a filtered sample can sit a
@@ -346,7 +348,7 @@ ${edgeCommon}
       for (int k = 1; k <= 40; k++) {
         float s = stepNear * float(k);
         if (s >= toward) break;
-        if (!sameLine(p + u * s)) {
+        if (!sameLine(p + u * s, u)) {
           ends = true;
           endDist = s;
           break;
@@ -358,7 +360,7 @@ ${edgeCommon}
       float stepFar = max(1.0, uOver.x * 0.125);
       for (int k = 0; k < 64; k++) {
         float s = stepFar * float(k + 1);
-        if (!sameLine(p - u * s)) break;
+        if (!sameLine(p - u * s, u)) break;
         far = s;
       }
       float len = endDist + far;
