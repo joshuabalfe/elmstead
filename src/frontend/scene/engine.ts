@@ -1025,6 +1025,8 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
       glazingCasters: 0,
       grass: 0,
       grassCasters: 0,
+      soil: 0,
+      soilCasters: 0,
       hiddenCasters: 0,
       hiddenTriangles: 0,
       hiddenGlazing: 0,

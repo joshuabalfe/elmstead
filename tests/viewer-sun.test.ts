@@ -159,6 +159,22 @@ describe("the sun's shadow rules", () => {
   );
 
   it(
+    "treats a soil slab as external ground: it receives but does not cast",
+    async () => {
+      const soil = "test-viewer-sun-soil";
+      const m = await model("models/elmstead");
+      const garden = m.storeys.find((s) => s.id === "storey-garden")!;
+      garden.slabs.find((s) => s.material === "grass")!.material = "soil";
+      await publish(soil, m);
+      await loadViewer(soil, "style=ifc&sun=0.5&labels=0");
+      const info = await page.evaluate(() => window.__elmsteadSun!());
+      expect(info.soil).toBeGreaterThan(0); // the rear garden
+      expect(info.soilCasters).toBe(0);
+    },
+    TIMEOUT,
+  );
+
+  it(
     "lets sunlight through glazing in a hidden storey",
     async () => {
       const glazed = "test-viewer-sun-hidden-glazing";

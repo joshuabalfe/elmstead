@@ -79,6 +79,20 @@ describe("IFC writer", () => {
     expect(await text(pavingIfc)).not.toMatch(/IFCSURFACESTYLE\('grass'/);
   });
 
+  it("styles a soil slab with the soil colour, distinct from concrete, ground, paving and grass", async () => {
+    const soil = BuildingModelSchema.parse(JSON.parse(JSON.stringify(cottage)));
+    soil.storeys[0]!.slabs[0]!.material = "soil";
+    const soilIfc = await text(soil);
+    expect(soilIfc).toMatch(/IFCSURFACESTYLE\('soil'/);
+    const concreteIfc = await text(model);
+    expect(concreteIfc).not.toMatch(/IFCSURFACESTYLE\('soil'/);
+    for (const material of ["ground", "paving", "grass"] as const) {
+      const other = BuildingModelSchema.parse(JSON.parse(JSON.stringify(cottage)));
+      other.storeys[0]!.slabs[0]!.material = material;
+      expect(await text(other)).not.toMatch(/IFCSURFACESTYLE\('soil'/);
+    }
+  });
+
   it("keeps the terrain colour far enough from every other style for the viewer to recognise it", () => {
     const toLinear = (c: number) => (c < 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
     const terrain = STYLES.terrain.rgb.map(toLinear);
@@ -153,6 +167,30 @@ describe("IFC writer", () => {
     ]);
     const colour = new THREE.Color().setRGB(...STYLES.grass.rgb, THREE.SRGBColorSpace);
     expect(styleOfColour(colour)).toBe("grass");
+  });
+
+  it("keeps the soil colour far enough from every other style for the viewer to recognise it", async () => {
+    const toLinear = (c: number) => (c < 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+    const soil = STYLES.soil.rgb.map(toLinear);
+    let nearest = "";
+    let nearestDistance = Infinity;
+    for (const [name, { rgb }] of Object.entries(STYLES)) {
+      if (name === "soil") continue;
+      const d = Math.hypot(...rgb.map((c, i) => toLinear(c) - soil[i]!));
+      expect(d, name).toBeGreaterThanOrEqual(0.02);
+      if (d < nearestDistance) {
+        nearest = name;
+        nearestDistance = d;
+      }
+    }
+    expect(nearest).toBe("doorPanel");
+    // The viewer's classifier recognises the colour as soil.
+    const [THREE, { styleOfColour }] = await Promise.all([
+      import("three"),
+      import("../src/frontend/scene/style-of.js"),
+    ]);
+    const colour = new THREE.Color().setRGB(...STYLES.soil.rgb, THREE.SRGBColorSpace);
+    expect(styleOfColour(colour)).toBe("soil");
   });
 
   it("keeps the PVC door colours far enough from every other style and from each other", async () => {

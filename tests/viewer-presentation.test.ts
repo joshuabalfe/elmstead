@@ -249,6 +249,32 @@ describe("grass presentation", () => {
   }, 120_000);
 });
 
+describe("soil presentation", () => {
+  const planFill: [number, number, number] = [181, 157, 133]; // C.soil, sRGB
+  const soil: [number, number, number] = [122, 97, 74]; // STYLES.soil, sRGB
+
+  it("shows a soil slab in the soil colour and not as concrete", async () => {
+    const m = await model("models/examples/example-cottage");
+    m.storeys = [m.storeys[0]!]; // the attic would cover the slab from above
+    m.storeys[0]!.slabs[0]!.material = "soil";
+    m.storeys[0]!.rooms = []; // expose the slab's fill in the plan-style floor
+    await publish("test-soil-presentation", m);
+    const plain = await model("models/examples/example-cottage");
+    plain.storeys = [plain.storeys[0]!];
+    plain.storeys[0]!.rooms = [];
+    await publish("test-soil-concrete", plain);
+
+    // The plan-style floor fill is unlit, so the plan's soil colour is exact.
+    const plan = await viewOf("test-soil-presentation", "view=top&labels=0&style=plan&ground=0");
+    expect(near(plan, planFill, 6)).toBeGreaterThan(1000);
+
+    // In IFC style the slab top is lit, so compare the soil model against a concrete copy.
+    const withSoil = await viewOf("test-soil-presentation", "view=top&labels=0&style=ifc&ground=0");
+    const concrete = await viewOf("test-soil-concrete", "view=top&labels=0&style=ifc&ground=0");
+    expect(near(withSoil, soil, 30)).toBeGreaterThan(near(concrete, soil, 30) + 1000);
+  }, 120_000);
+});
+
 describe("window sill presentation", () => {
   async function pair() {
     const withSills = await model("models/examples/example-cottage");

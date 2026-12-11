@@ -217,17 +217,17 @@ Roof windows carry no property set.
 ## Colours
 
 The surface colours are the `STYLES` table in `src/shared/ifc/styles.ts`: `wall`, `slab`, `ground`, `terrain`, `door`, `doorPanel`,
-`glazing`, `frame`, `sill`, `stair`, `railing`, `furniture`, `sanitary`, `roof`, `structure`, `drainage`, `paving`, `grass`,
+`glazing`, `frame`, `sill`, `stair`, `railing`, `furniture`, `sanitary`, `roof`, `structure`, `drainage`, `paving`, `grass`, `soil`,
 `doorPvc` and `doorPvcPanel`. They are presentation only, but the viewer depends on them:
 
 - `styleOfColour` in `src/frontend/scene/style-of.ts` matches each material's colour to the nearest `STYLES`
   entry, within a distance of 0.02 in three.js's linear working space, and `patchMaterial` in
   `src/frontend/main.ts` repaints what it recognises. In plan style a `wall` entry gets charcoal tops, a `sill` entry is charcoal all over, a
-  `slab`, `ground`, `paving` or `grass` entry has its tops discarded, and a `stair` entry gets tread bands.
+  `slab`, `ground`, `paving`, `grass` or `soil` entry has its tops discarded, and a `stair` entry gets tread bands.
 - So **a new entry must be well clear of every existing one**, above all `wall`, `slab` and
   `ground`. A colour too close to `wall` has its upward faces painted charcoal; too close to `slab`
   and they vanish. An element the viewer should leave alone needs a colour no entry is near.
-- `tests/ifc.test.ts` checks the `ground`, `paving`, `grass`, `doorPvc`, `doorPvcPanel`, `furniture`, `sanitary` and `roof` distances in linear RGB,
+- `tests/ifc.test.ts` checks the `ground`, `paving`, `grass`, `soil`, `doorPvc`, `doorPvcPanel`, `furniture`, `sanitary` and `roof` distances in linear RGB,
   `tests/sill-ifc.test.ts` the `sill`, `tests/structural.test.ts` `structure` and `tests/rainwater.test.ts` `drainage`. The others are not tested. When adding an entry,
   compute it against each existing one and check the element in the viewer in plan style and with
   `?style=ifc`.
