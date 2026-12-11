@@ -10,7 +10,7 @@
  * with the plan's walls, doors and windows laid on the wall tops, so the Top view reads like the plan.
  * Query params:
  * ?model=<name>&view=<sw|se|ne|nw|top (default)>&snapshot=1&labels=0|1&furniture=0|1&furnishings=0|1&ground=0|1&constraints=0|1&storeys=a,b
- * &measure=1&style=plan|ifc|blueprint|sketch&sun=0..1&perf=1&camera=px,py,pz,tx,ty,tz&walk=1&ids=0|1 (snapshot
+ * &measure=1&style=plan|ifc|blueprint|sketch&sun=0..1&perf=1&camera=px,py,pz,tx,ty,tz[,zoom]&proj=ortho&walk=1&ids=0|1 (snapshot
  * hides the UI and sets window.__elmsteadReady once the first frame is drawn; labels, furnishing labels
  * (furniture), the furniture itself (furnishings) and the plan style are on by default and constraints
  * start off, except in snapshots, which show the IFC alone (`ifc` style); walk=1 enters first-person
@@ -23,6 +23,9 @@
  * ?heartbeat=<ms> redraws that often even at rest, as a net under a change the renderer did not notice (off by
  * default). The **Show FPS** control in the Tools section, or `?perf=1`, shows a panel in the corner of
  * how the renderer spent the last second, its recent drawing rate and why it draws (scene/perf-overlay.ts).
+ * The viewer writes `camera` and `proj` back to the URL a moment after the camera stops moving (and drops `view`),
+ * so the address bar reproduces the view; see writeCamera. The Orthographic switch converts the view between
+ * projections, keeping what it looks at and how tall that is.
  * The Ids button or ?ids=1 shows each element's model id and name at the hovered point on hover, in the constraint
  * label's style and above everything. Room labels show name and area. Room and furnishing labels are camera-facing
  * billboards that hide on the Roof notch and in first-person mode.
@@ -971,6 +974,9 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     if (keepView) {
       updateCompass();
     } else {
+      // A model opened after the first frames itself, so the last model's camera must not sit in
+      // the URL until the new framing is written, where a reload would apply it to this model.
+      if (!urlCamera && (params.has("camera") || params.has("proj"))) writeParams({ camera: null, proj: null });
       await setView(parseView(requestedView)); // the plan view, unless the URL asks for another
       if (epoch !== loadEpoch) return;
       if (urlCamera) {
@@ -1459,7 +1465,12 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     toggleWalk: () => walk.toggle(),
     toggleDiff,
     toggleXray,
-    toggleOrthographic,
+    // Queued like the other view changes: a second click while the first is converting would
+    // otherwise convert the half-converted camera back.
+    toggleOrthographic: () =>
+      queue.enqueue(async () => {
+        if (!disposed) await toggleOrthographic();
+      }),
     toggleSun,
     setSun,
     setChangeCategory,

@@ -3,13 +3,19 @@
  * camera is still, a written URL reopens the same picture, and the switch converts a view between
  * the projections without changing how tall it is at the target.
  */
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { loadViewer, model, page, publish, useViewer } from "./support/viewer-page.js";
 
 useViewer();
 
 const COTTAGE = "test-camera-url-cottage";
 const TWO = "test-camera-url-two";
+
+beforeAll(async () => {
+  await publish(COTTAGE, await model("models/examples/example-cottage"));
+  await publish(TWO, await model("tests/fixtures/two-storey"));
+}, 60_000);
+
 const BASE = "view=top&labels=0&style=plan";
 
 type Camera = Awaited<ReturnType<typeof liveCamera>>;
@@ -73,7 +79,6 @@ const clickOrthographic = () => page.click("label:has(#orthographic)");
 
 describe("the camera in the URL", () => {
   it("leaves the URL as opened until the camera moves, then writes the camera and drops the view", async () => {
-    await publish(COTTAGE, await model("models/examples/example-cottage"));
     await loadViewer(COTTAGE, BASE);
     await page.waitForTimeout(500);
     expect(query().has("camera")).toBe(false);
@@ -139,13 +144,13 @@ describe("the camera in the URL", () => {
   }, 120_000);
 
   it("frames another model afresh instead of taking the last model's camera", async () => {
-    await publish(TWO, await model("tests/fixtures/two-storey"));
     await loadViewer(TWO, BASE);
     await page.waitForTimeout(300);
     const framed = await liveCamera();
 
     await loadViewer(COTTAGE, BASE);
     await wheelIn(true);
+    const fromCottage = query().get("camera");
     await page.selectOption("#model", TWO);
     await page.waitForFunction(
       (m: string) => document.querySelector("#status")?.textContent?.startsWith(`${m}.ifc`),
@@ -158,6 +163,7 @@ describe("the camera in the URL", () => {
     expect(Math.abs(after.viewHeight / framed.viewHeight - 1)).toBeLessThan(0.02);
     await written(true);
     expect(query().get("model")).toBe(TWO);
+    expect(query().get("camera")).not.toBe(fromCottage);
   }, 180_000);
 
   it("does not write while first-person mode is on, and writes again after it", async () => {
@@ -212,6 +218,19 @@ describe("the Orthographic switch", () => {
     expect(near(direction(after), direction(before), 0.001)).toBe(true);
     await written(true);
     expect(query().get("proj")).toBe("ortho");
+  }, 120_000);
+
+  it("settles on the second click when it is double-clicked", async () => {
+    await loadViewer(COTTAGE, `${BASE}&view=sw`);
+    const before = await liveCamera();
+    await page.dblclick("label:has(#orthographic)");
+    await page.waitForFunction(() => window.__elmsteadRenderInfo!().camera.orthographic);
+    await page.waitForTimeout(500);
+    const after = await liveCamera();
+    expect(await orthographicOn()).toBe(true);
+    expect(Math.abs(after.zoom / before.zoom - 1)).toBeLessThan(0.002);
+    expect(near(after.target, before.target, 0.001)).toBe(true);
+    expect(near(direction(after), direction(before), 0.001)).toBe(true);
   }, 120_000);
 
   it("is followed by a camera snap, which chooses its own projection", async () => {
