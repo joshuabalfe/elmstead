@@ -40,6 +40,13 @@
  * building's ground level, the derived ground is cut over both slabs, so the drop shows in the IFC
  * and the 3D viewer. The plan draws its own sheet at the storey's elevation.
  *
+ * A soil border runs along the garden's sides: 1.5 m wide on both sides of the steps (owner,
+ * 11 December 2026) and 800 mm wide down both long sides of the lawn for its full length to the
+ * raised paving (owner, 11 December 2026), with the whole wing behind the extension filled to the
+ * party fence (owner: the whole width of the area by the extension). The lawn is what remains
+ * between the borders and the paving, so the slabs tile the garden with no overlap. `material:
+ * "soil"` draws it as bare earth in the plan, the IFC and the viewer.
+ *
  * Two garden sheds stand on the paving at the rear (owner, 11 December 2026). They are ordinary
  * thin walls and a flat roof plane, with no door modelled. The large shed is 4 m long by 3 m wide,
  * its long side along the rear boundary wall, in the party-fence corner 400 mm from the rear
@@ -75,7 +82,6 @@ import {
   endWallTop,
   gardenStepsNorthWallY,
   gardenStepsSouthWallY,
-  gardenStepsTopX,
   gardenWingEdgeY,
   patioOuterX,
   patioTaperY,
@@ -93,34 +99,79 @@ const gardenPavingDepth = m(5);
 const gardenPavingX = sub(gardenOuterX, gardenPavingDepth);
 /** The plot boundary's plan y at the paving's near edge. */
 const gardenPavingY = plotBoundaryY(gardenPavingX, gardenOuterX);
+/**
+ * The soil border's width along the steps, measured into the garden from the patio's wall (owner,
+ * 11 December 2026). It matches the steps' 1.5 m reach, so the lawn's edge lines up with their top.
+ */
+const gardenBorderWidth = m(1.5);
+/** The border's edge in the lawn, parallel to the patio's far edge. */
+const gardenBorderInnerX = add(patioOuterX, gardenBorderWidth);
+/** The soil border's width down both sides of the garden, from the tapered boundary and the party fence (owner, 11 December 2026). */
+const gardenSideBorderWidth = mm(800);
+/** The lawn's and border's thickness, copying the patio's. */
+const gardenSlabT = mm(100);
 
 /**
- * The lawn's plan outline: from the patio's far edge, with the wing at the extension corner
- * reaching back to the extension's rear wall, stopping at the paved area across the garden's rear
- * end. The wing stops about 300 mm short of the extension's right wall, leaving the paving strip
- * there (see ../basement/patio.ts), and the end-wall-side edge follows the plot boundary the
- * patio's edge walks (shared.ts), so its near corner is already drawn in from the house's rear
- * corner by the time the garden starts. The patio steps' plan cuts a notch in the near edge, and
- * the far edge is the paving's near edge, so the slabs and the steps tile the garden without
- * overlap.
+ * The lawn's plan outline: the space the borders and the raised paving leave between them. The
+ * border takes the tapered side, the party side, the wing behind the extension and the strips
+ * beside the steps, so the lawn runs from the border's inner edges to the paving's near edge and
+ * the steps' top, tiling with both without overlap. The steps' well and the cheek walls sit west
+ * of its near edge, out of the lawn.
  */
 const lawnOutline = [
+  pt(gardenBorderInnerX, add(plotBoundaryY(gardenBorderInnerX, gardenOuterX), gardenSideBorderWidth)),
+  pt(gardenPavingX, add(gardenPavingY, gardenSideBorderWidth)),
+  pt(gardenPavingX, sub(coreD, gardenSideBorderWidth)),
+  pt(gardenBorderInnerX, sub(coreD, gardenSideBorderWidth)),
+];
+
+export const gardenSlab: Slab = slab("slab-rear-garden", lawnOutline, {
+  thickness: gardenSlabT,
+  name: "Rear garden",
+  material: "grass",
+});
+
+// ── Soil border ─────────────────────────────────────────────────────────────
+/**
+ * The border south of the steps: 1.5 m from the patio's retaining line, from the tapered boundary
+ * to the steps' south cheek wall, then the 800 mm side border along the tapered boundary to the
+ * paving's near edge.
+ */
+const gardenBorderSouthOutline = [
   pt(patioOuterX, patioTaperY),
   pt(gardenPavingX, gardenPavingY),
+  pt(gardenPavingX, add(gardenPavingY, gardenSideBorderWidth)),
+  pt(gardenBorderInnerX, add(plotBoundaryY(gardenBorderInnerX, gardenOuterX), gardenSideBorderWidth)),
+  pt(gardenBorderInnerX, gardenStepsSouthWallY),
+  pt(patioOuterX, gardenStepsSouthWallY),
+];
+
+/**
+ * The border north of the steps and behind the extension: a 1.5 m strip from the steps' north cheek
+ * wall up the retaining line, the 800 mm side border along the party fence to the paving's near
+ * edge, and the whole wing from the extension's rear wall to the party fence.
+ */
+const gardenBorderOutline = [
+  pt(patioOuterX, gardenStepsNorthWallY),
+  pt(gardenBorderInnerX, gardenStepsNorthWallY),
+  pt(gardenBorderInnerX, sub(coreD, gardenSideBorderWidth)),
+  pt(gardenPavingX, sub(coreD, gardenSideBorderWidth)),
   pt(gardenPavingX, coreD),
   pt(extRearX, coreD),
   pt(extRearX, gardenWingEdgeY),
   pt(patioOuterX, gardenWingEdgeY),
-  pt(patioOuterX, gardenStepsNorthWallY),
-  pt(gardenStepsTopX, gardenStepsNorthWallY),
-  pt(gardenStepsTopX, gardenStepsSouthWallY),
-  pt(patioOuterX, gardenStepsSouthWallY),
 ];
 
-export const gardenSlab: Slab = slab("slab-rear-garden", lawnOutline, {
-  thickness: mm(100),
-  name: "Rear garden",
-  material: "grass",
+export const gardenBorderSouth: Slab = slab("slab-rear-garden-border-south", gardenBorderSouthOutline, {
+  thickness: gardenSlabT,
+  name: "Rear garden border south",
+  material: "soil",
+});
+
+export const gardenBorder: Slab = slab("slab-rear-garden-border", gardenBorderOutline, {
+  thickness: gardenSlabT,
+  name: "Rear garden border",
+  material: "soil",
 });
 
 /**
@@ -403,7 +454,7 @@ export const garden: Storey = {
   elevation: gardenTop,
   walls: [gardenBoundaryWall, gardenRearBoundaryWall, gardenPartyFence, ...smallShedWalls, ...largeShedWalls],
   openings: [gardenGate],
-  slabs: [gardenSlab, gardenPaving],
+  slabs: [gardenSlab, gardenBorder, gardenBorderSouth, gardenPaving],
   rooms: [],
   roofs: [smallShedRoof, largeShedRoof],
 };
