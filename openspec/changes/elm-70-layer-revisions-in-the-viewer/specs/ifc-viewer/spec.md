@@ -289,7 +289,8 @@ names SHALL be rendered as text. A model whose base is not built SHALL have its 
 
 ### Requirement: Revision tree selection
 
-Checking a revision row SHALL add it to the stack, and unchecking it SHALL take it out, switching
+Checking a revision row's checkbox SHALL add it to the stack, and unchecking it SHALL take it out;
+choosing its name SHALL show it alone, as if every other were unchecked. Either switches
 in place without moving the camera, as _Revision stack in the URL_ and _Nested revisions check their
 parents_ say. Choosing Existing SHALL uncheck every revision, and SHALL be disabled when the base is
 not built. A revision row SHALL be disabled when that revision is not built. A model with no
@@ -299,6 +300,11 @@ revisions SHALL show Existing alone, with no revision rows. Choosing a model SHA
 
 - **WHEN** the viewer shows `elmstead` and the user checks the `rear-extension` row
 - **THEN** the revision is drawn and the URL's `revisions` parameter is `rear-extension`
+
+#### Scenario: Choosing a revision's name
+
+- **WHEN** `rear-extension` and `porch` are checked and the user chooses the `rear-extension` row's name
+- **THEN** `rear-extension` alone is checked and drawn, and the URL's `revisions` parameter is `rear-extension`
 
 #### Scenario: Back to the existing building
 

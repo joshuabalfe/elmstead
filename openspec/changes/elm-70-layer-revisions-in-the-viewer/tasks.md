@@ -14,8 +14,8 @@
 
 - [ ] 3.1 Keep every applied layer's resident model in the scene, and hide the items each does not win, by `Tag`, with stair segments and roof planes following their owner and the ground and horizon the last applied layer; a browser test shows two non-overlapping revisions together and one element drawn once.
 - [ ] 3.2 Feed plan overlays, labels, hover and Diff from the composed JSON; a browser test shows a room added by an applied revision in the plan overlay.
-- [ ] 3.3 Compare 3D snapshots of every example revision with their pictures before this change, which must not move.
-- [ ] 3.3a Colour Diff per layer and draw ghosts for ids whose winner is a removal; a browser test with one revision matches today's Diff picture.
+- [ ] 3.3 A stack of one revision is drawn as that revision alone, with no layers (`?model=<model>@<revision>` snapshots are unchanged); a browser test compares the pictures.
+- [ ] 3.3a Keep Diff as it is for the last applied revision against its own base, with earlier layers plain; ghosts are not drawn when the base is itself a layer (the status line says so). The existing Diff browser tests still pass.
 - [ ] 3.4 Build storey units from the items a layer wins, so floor, furnishing and ground switches never unhide a hidden item; a browser test changes floors with a stack applied.
 - [ ] 3.5 Take storey motion, sun casters, measure, horizon and constraint labels from the last applied layer; a browser test stacks two revisions and checks each still works.
 

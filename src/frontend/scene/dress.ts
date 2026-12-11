@@ -149,6 +149,11 @@ export function createDresser(ctx: SceneContext): Dresser {
       return;
     }
     if (ghost === model) return;
+    // Existing is one of the stack's layers, drawn for what it still owns: it cannot be the ghost too.
+    if (ctx.layerModels().includes(ghost)) {
+      ctx.setDiffNote(" · removed elements are not drawn on a stack");
+      return;
+    }
     await ghost.resetHighlight();
     await ghost.resetOpacity(undefined);
     const there = unitIndex(diff.base, ctx.storeyIndex(diff.base));
@@ -249,6 +254,12 @@ export function createDresser(ctx: SceneContext): Dresser {
       const all = [...(await model.getItems()).keys()];
       const faded = all.filter((id) => !coloured.has(id));
       if (faded.length) await model.setOpacity(faded, FADE);
+    }
+    // The models beneath a stack's last revision fade with it.
+    for (const layer of ctx.layerModels()) {
+      await layer.resetOpacity(undefined);
+      const all = view.xray ? [...(await layer.getItems()).keys()] : [];
+      if (all.length) await layer.setOpacity(all, FADE);
     }
     fadePlan(view.xray);
     await ctx.fragments.core.update(true);

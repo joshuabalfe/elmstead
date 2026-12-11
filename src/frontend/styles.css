@@ -62,6 +62,33 @@ body {
   height: 22px;
   border-radius: 3px;
 }
+#bar .revision-tree .revision-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+}
+#bar .revision-tree .revision-row .revision-tree-button {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+}
+#bar .revision-tree .revision-check {
+  margin: 0;
+  cursor: pointer;
+}
+#bar .revision-tree .revision-check:disabled {
+  cursor: default;
+}
+#bar .revision-tree .revision-note {
+  font-size: 10px;
+  font-style: italic;
+  opacity: 0.7;
+}
+#bar .revision-tree .revision-clash {
+  color: #9a6700;
+}
 #bar .revision-tree .revision-tree-button {
   all: unset;
   box-sizing: border-box;
