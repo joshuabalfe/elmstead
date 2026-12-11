@@ -220,6 +220,22 @@ export default defineConstraints([
       measure: "y",
       distance: mm(400),
     },
+    {
+      id: "small-shed-length",
+      note: "Small shed 2 m long, along the end-wall boundary beside the gate, from the owner",
+      from: wallEnd("wall-garden-shed-1-back", "start"),
+      to: wallEnd("wall-garden-shed-1-back", "end"),
+      measure: "straight",
+      distance: m(2),
+    },
+    {
+      id: "small-shed-depth",
+      note: "Small shed 1 m deep, out from the end-wall boundary, from the owner",
+      from: wallEnd("wall-garden-shed-1-gate", "start"),
+      to: wallEnd("wall-garden-shed-1-gate", "end"),
+      measure: "straight",
+      distance: m(1),
+    },
   ]),
   inRoom("room-kitchen-first", [
     {
