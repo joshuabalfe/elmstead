@@ -410,18 +410,22 @@ ${edgeCommon}
       float len = endDist + far;
       float stubLen = clamp(len * uOver.z, uOver.y, uOver.x);
       float past = toward - endDist;
-      // The stub's weight is the line's own, measured across the line just inside its end with
-      // the drawn weights' tests. Reading it from the widened probe band instead can take a
-      // neighbouring line's heavier bit, which is how a fine line got a heavy stub. The pixel
-      // must stand on the line's own extension, not merely near it, so pixels beside a line
-      // stay clear; the stub keeps that line's weight and ink.
+      // The stub's weight is the line's own, measured across the line along its body with the
+      // drawn weights' tests. Reading it at the end instead can catch the junction's depth step
+      // rather than the line's own edge, and reading it from the widened probe band can take a
+      // neighbouring line's heavier bit; either way a fine line got a heavy stub. The pixel must
+      // stand on the line's own extension, not merely near it, so pixels beside a line stay
+      // clear; the stub keeps that line's weight and ink.
       vec2 nd = vec2(-t.y, t.x);
-      vec2 e0 = p + u * max(endDist - stepNear, 0.0);
+      vec2 e0 = p + u * endDist * 0.5;
       vec3 wgt = edgeAcross(e0, nd, press);
       if (wgt.x + wgt.y + wgt.z < 0.5) wgt = weightAt(p);
       float texelsPerCss = uOver.y / 0.75;
-      float wHalf = (wgt.x > 0.5 ? 1.5 : wgt.y > 0.5 ? 0.9 : 0.575) * texelsPerCss;
-      float feather = ${STUB_FEATHER} * texelsPerCss;
+      // The drawn line's width follows the pen's pressure (its edge tests sample at press times
+      // their base distance); a stub that kept the nominal width looked heavy wherever the pen
+      // ran light. Scale it the same way, so a stub is no wider than the line it extends.
+      float wHalf = (wgt.x > 0.5 ? 1.5 : wgt.y > 0.5 ? 0.9 : 0.575) * texelsPerCss * press;
+      float feather = ${STUB_FEATHER} * texelsPerCss * press;
       float lateral = 1.0 - smoothstep(wHalf - feather, wHalf + feather, perp);
       ext = max(ext, wgt * lateral * clamp(1.0 - past / max(stubLen, 1e-3), 0.0, 1.0));
     }
