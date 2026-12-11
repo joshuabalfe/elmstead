@@ -244,9 +244,11 @@ last applied revision, or of Existing at step 0.
 
 ### Requirement: Diff on a stack
 
-In Diff mode the viewer SHALL colour the last applied revision against its base, a nested revision
-against its parent, exactly as it does when that revision is shown alone: its colours, outlines,
-ghosts and changes panel are the same. Earlier revisions of the stack SHALL be drawn plain.
+In Diff mode, with more than one revision applied as layers, the viewer SHALL colour the changes of every
+applied revision, as _Diff colours_ says, each drawn by the layer that owns the element, and the changes
+panel SHALL list them all, compared with Existing. A single revision, and a nested revision with its
+parent, SHALL be compared as when it is shown alone. Removed-element ghosts are drawn from Existing, so
+they SHALL NOT be drawn on a stack, and the status line SHALL say so.
 
 #### Scenario: One revision
 
@@ -255,13 +257,23 @@ ghosts and changes panel are the same. Earlier revisions of the stack SHALL be d
 
 #### Scenario: Two revisions
 
-- **WHEN** Diff mode is on and `porch` and `rear-extension` are applied, in that order
-- **THEN** only `rear-extension`'s changes are coloured, against Existing, and the porch is drawn plain
+- **WHEN** Diff mode is on and `bedroom` and `bath` are applied, in that order, each changing a window
+- **THEN** both windows are coloured as changed, and the panel lists both
 
-#### Scenario: Nested revision
+#### Scenario: Earlier revision's change
 
-- **WHEN** Diff mode is on and `rear-extension@roof-terrace` is the last applied revision
+- **WHEN** Diff mode is on and `kitchen` is applied under `living`
+- **THEN** what `kitchen` adds or changes is coloured, though `living` is the revision drawn whole
+
+#### Scenario: Nested revision alone
+
+- **WHEN** Diff mode is on and only `rear-extension@roof-terrace` is applied, with its parent
 - **THEN** only its own step is coloured, against `rear-extension`
+
+#### Scenario: Removed on a stack
+
+- **WHEN** Diff mode is on, two revisions are applied and one removes `wall-rear-kitchen`
+- **THEN** the panel lists the wall as removed, no ghost is drawn, and the status line says removed elements are not drawn on a stack
 
 #### Scenario: Step 0
 

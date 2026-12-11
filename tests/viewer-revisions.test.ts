@@ -178,6 +178,9 @@ beforeAll(async () => {
   await publish(STACK, cottage);
   await publish(`${STACK}@kitchen`, revise(cottage, [remove("window-kitchen")]));
   await publish(`${STACK}@living`, revise(cottage, [remove("window-living")]));
+  const widenWindow = (id: string) => revise(cottage, [update(id, (w: Window) => ({ ...w, width: mm(1300) }))]);
+  await publish(`${STACK}@bedroom`, widenWindow("window-bedroom"));
+  await publish(`${STACK}@bath`, widenWindow("window-bathroom"));
   // Two revisions that change the same window differently.
   const widened = (width: number) =>
     revise(cottage, [update("window-living", (w: Window) => ({ ...w, width: mm(width) }))]);
@@ -693,6 +696,23 @@ describe("stacked revisions", () => {
     await open(`model=${COTTAGE}&view=top&labels=1`);
     expect(await labels()).not.toContain("Lean-to");
   }, 180_000);
+
+  it("colours the changes of every applied revision in Diff, not only the last", async () => {
+    const outlinedChanges = () => page.evaluate(() => window.__elmsteadOutlines?.changed ?? 0);
+    const query = "diff=1&view=top&labels=0&storeys=storey-ground";
+    await open(`model=${STACK}&revisions=bath&${query}`);
+    const alone = await outlinedChanges();
+    expect(alone).toBeGreaterThan(0);
+    await open(`model=${STACK}&revisions=bedroom,bath&${query}`);
+    const diff = await page.evaluate(() => window.__elmsteadDiff);
+    expect(diff?.changed).toEqual(expect.arrayContaining(["window-bedroom", "window-bathroom"]));
+    // The earlier revision's window is outlined too, though the later revision is the one drawn whole.
+    expect(await outlinedChanges()).toBeGreaterThan(alone);
+    expect(await layerKeys()).not.toBeNull();
+    // Unchecking the later revision leaves only the earlier one's change.
+    await toggle("bath");
+    expect((await page.evaluate(() => window.__elmsteadDiff))?.changed).toEqual(["window-bedroom"]);
+  }, 240_000);
 
   it("leaves out the revisions a link names that are not built, and says so", async () => {
     await open(`model=${COTTAGE}&revisions=rear-extension,ghost&view=top&labels=0`);

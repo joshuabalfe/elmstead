@@ -351,8 +351,6 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
    * revisions are stacked, Existing with every layer applied. Null when there is none.
    */
   let modelJson: BuildingModel | null = null;
-  /** The shown revision's own JSON, which Diff compares with its base; the same as `modelJson` unless stacked. */
-  let primaryJson: BuildingModel | null = null;
   /** The models beneath the shown one when stacked, Existing last. */
   let layerModelList: FragmentsModel[] = [];
   /** The items each stacked model hides because another draws them, by model id. */
@@ -895,7 +893,6 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     if (epoch !== loadEpoch) return;
     const json = plan?.model ?? ownJson;
     layerNote = layerNoteFor(group, layers, plan, stacked, dropped);
-    primaryJson = ownJson;
     store.set({ clashes: plan?.clashes ?? [] });
     readStoreysParam(json);
     populateStoreySelector(json);
@@ -913,9 +910,9 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
         if (epoch !== loadEpoch) return;
       }
     }
-    // The diff decides how the plan layers below are drawn, so it is worked out first. It compares the
-    // last revision with its own base, as it does for a revision shown alone.
-    await diffMode.refresh(name, ownJson);
+    // The diff decides how the plan layers below are drawn, so it is worked out first. A revision shown
+    // alone is compared with its own base; a stack, as the composed building, with Existing.
+    await diffMode.refresh(name, json, plan ? group : undefined);
     if (epoch !== loadEpoch) return;
     const { model } = entry;
     world.scene.three.add(model.object);
@@ -1076,7 +1073,11 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
           if (model && modelJson) {
             const epoch = loadEpoch;
             if (restageStoreys) await storeyMotion.apply(model);
-            await diffMode.refresh(model.modelId, primaryJson ?? modelJson);
+            await diffMode.refresh(
+              model.modelId,
+              modelJson,
+              layerModelList.length ? splitName(model.modelId).model : undefined,
+            );
             await loadLabels(model.modelId, modelJson, epoch);
             if (epoch !== loadEpoch) return;
             style.apply();
