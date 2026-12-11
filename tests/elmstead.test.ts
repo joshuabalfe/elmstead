@@ -6,10 +6,10 @@ import { describe, expect, it } from "vitest";
 import elmstead from "../models/elmstead/index.js";
 import { stairwellOutline } from "../models/elmstead/first/index.js";
 import { stairArrivalX, stairLeftY, stairRightY } from "../models/elmstead/first/walls.js";
-import { coreD, coreW, extRearX, extRightY } from "../models/elmstead/shared.js";
+import { coreD, coreW, extRearX, extRightY, handrailHeight, plotBoundaryY } from "../models/elmstead/shared.js";
 import { gardenWingEdgeY, patioOuterX, patioTaperY } from "../models/elmstead/basement/patio.js";
 import { checkModel } from "../src/backend/checks/model.js";
-import { railingGeometry } from "../src/shared/geometry/railing.js";
+import { railingGeometry, railingIsWallMounted, railingPostFractions } from "../src/shared/geometry/railing.js";
 import { roofWindowFootprint, sharedEdges, undersideAt } from "../src/shared/geometry/roof.js";
 import { flightFootprint, stairLevels } from "../src/shared/geometry/stair.js";
 import {
@@ -21,13 +21,23 @@ import {
   wallTopAt,
 } from "../src/shared/geometry/wall.js";
 import { frontDormerBack } from "../models/elmstead/attic/dormers.js";
-import { face, faceCrossing, mm } from "../src/backend/model/index.js";
+import { add, face, faceCrossing, m, mm } from "../src/backend/model/index.js";
 import { renderFloor, renderPlan } from "../src/shared/render/plan.js";
 import { C } from "../src/shared/render/style.js";
-import type { Storey } from "../src/shared/schema/schema.js";
+import type { Railing, Storey } from "../src/shared/schema/schema.js";
 import { isWallOpening } from "../src/shared/schema/openings.js";
 
 type Pt = { x: number; y: number };
+
+/** A free-standing spindle handrail: posts at every spacing fraction, standing on the walking surface. */
+function expectSpindleRail(rail: Railing) {
+  expect(railingIsWallMounted(rail)).toBe(false);
+  const posts = railingGeometry(rail).posts;
+  expect(posts).toHaveLength(railingPostFractions(rail).length);
+  expect(posts[0]!.base).toBe(rail.startBase ?? 0);
+  expect(posts[posts.length - 1]!.base).toBe(rail.endBase ?? 0);
+  expect(posts[0]!.top).toBe((rail.startBase ?? 0) + rail.height);
+}
 
 const centroid = (poly: Pt[]): Pt => {
   let x = 0;
@@ -642,6 +652,82 @@ describe("Elmstead's stair", () => {
   });
 });
 
+describe("Elmstead's main-stair handrail", () => {
+  const storey = (id: string) => elmstead.storeys.find((s) => s.id === id)!;
+  const ground = storey("storey-ground");
+  const half = storey("storey-main-half-landing");
+  const first = storey("storey-first-floor");
+  const groundRailings = ground.railings ?? [];
+  const landingRailings = half.railings ?? [];
+  const all = [...groundRailings, ...landingRailings];
+
+  it("is a free-standing spindle handrail beside the spine, with the lower flight on the ground storey and the rest on the landing storey", () => {
+    expect(groundRailings.map((r) => r.id)).toEqual(["railing-main-stair-lower"]);
+    expect(landingRailings.map((r) => r.id)).toEqual([
+      "railing-main-stair-landing-left",
+      "railing-main-stair-landing-end",
+      "railing-main-stair-landing-right",
+      "railing-main-stair-transition",
+      "railing-main-stair-upper",
+    ]);
+    for (const rail of all) expectSpindleRail(rail);
+  });
+
+  it("follows the nosing line, wraps the spine's rear end and joins each run to the next", () => {
+    const [lower] = groundRailings;
+    expect(lower!.start).toEqual({ x: 5450, y: 7265 }); // 100 mm off the spine's north face
+    expect(lower!.end).toEqual({ x: 8010, y: 7265 });
+    expect([lower!.startBase, lower!.endBase]).toEqual([182, half.elevation - ground.elevation]); // one riser, then the landing
+    for (const rail of all) expect(rail.height).toBe(handrailHeight);
+    const [left, end, right, transition, upper] = landingRailings;
+    expect([left!.start, left!.end]).toEqual([lower!.end, { x: 9045, y: 7265 }]);
+    expect([end!.start, end!.end]).toEqual([left!.end, { x: 9045, y: 6890 }]);
+    expect([right!.start, right!.end]).toEqual([end!.end, { x: 8110, y: 6890 }]);
+    expect([transition!.start, transition!.end]).toEqual([right!.end, { x: 8010, y: 6890 }]);
+    expect([upper!.start, upper!.end]).toEqual([transition!.end, { x: 6050, y: 6890 }]);
+    expect([upper!.startBase, upper!.endBase]).toEqual([182, first.elevation - half.elevation]);
+    expect(transition!.endBase).toBe(182);
+    for (const r of [left!, end!, right!]) expect([r.startBase, r.endBase]).toEqual([undefined, undefined]);
+  });
+});
+
+describe("Elmstead's attic-stair handrail", () => {
+  const storey = (id: string) => elmstead.storeys.find((s) => s.id === id)!;
+  const first = storey("storey-first-floor");
+  const half = storey("storey-attic-half-landing");
+  const attic = storey("storey-attic");
+  const firstRailings = first.railings ?? [];
+  const landingRailings = half.railings ?? [];
+  const all = [...firstRailings, ...landingRailings];
+
+  it("is a free-standing spindle handrail on the open spine side, with the lower flight on the first floor and the rest on the landing storey", () => {
+    expect(firstRailings.map((r) => r.id)).toEqual(["railing-attic-stair-lower"]);
+    expect(landingRailings.map((r) => r.id)).toEqual([
+      "railing-attic-stair-landing-left",
+      "railing-attic-stair-landing-end",
+      "railing-attic-stair-transition",
+      "railing-attic-stair-upper",
+    ]);
+    for (const rail of all) expectSpindleRail(rail);
+  });
+
+  it("climbs the spine line above the main rail, wraps the gap's end at the landing edge and reaches the attic floor", () => {
+    const [lower] = firstRailings;
+    expect(lower!.start).toEqual({ x: 6050, y: 7265 }); // 100 mm in from the flight's open edge
+    expect(lower!.end).toEqual({ x: 8010, y: 7265 });
+    expect([lower!.startBase, lower!.endBase]).toEqual([181, half.elevation - first.elevation]); // one riser, then the landing
+    for (const rail of all) expect(rail.height).toBe(handrailHeight);
+    const [left, end, transition, upper] = landingRailings;
+    expect([left!.start, left!.end]).toEqual([lower!.end, { x: 8110, y: 7265 }]); // 100 mm on to the landing
+    expect([end!.start, end!.end]).toEqual([left!.end, { x: 8110, y: 6890 }]); // round the gap's end
+    expect([transition!.start, transition!.end]).toEqual([end!.end, { x: 8010, y: 6890 }]);
+    expect([upper!.start, upper!.end]).toEqual([transition!.end, { x: 6050, y: 6890 }]); // the attic landing
+    expect([upper!.startBase, upper!.endBase]).toEqual([181, attic.elevation - half.elevation]);
+    expect(transition!.endBase).toBe(181);
+    for (const r of [left!, end!]) expect([r.startBase, r.endBase]).toEqual([undefined, undefined]);
+  });
+});
+
 describe("Elmstead's main half landing window", () => {
   it("has the owner's 1.2 × 2.1 m window, 450 mm off the landing, in the extension's rear wall, framed like the bedroom window", () => {
     const half = elmstead.storeys.find((s) => s.id === "storey-main-half-landing")!;
@@ -810,6 +896,25 @@ describe("Elmstead's basement", () => {
     });
   });
 
+  it("widens the patio pair to the owner's 1.6 m towards the extension", () => {
+    const basement = elmstead.storeys.find((s) => s.id === "storey-basement")!;
+    const rear = basement.walls.find((w) => w.id === "wall-rear-basement")!;
+    const doorAt = (id: string) => {
+      const door = basement.openings.find((o) => o.id === id);
+      if (door?.kind !== "door") throw new Error(`${id} is a door`);
+      return door;
+    };
+    const right = doorAt("door-garden-right-basement"); // the south leaf, from the rear wall's start
+    const left = doorAt("door-garden-left-basement");
+    const planStart = (d: typeof right) => rear.start.y + d.offsetAlongWall;
+    expect(right.width).toBe(mm(800));
+    expect(left.width).toBe(mm(800));
+    expect(planStart(left)).toBe(planStart(right) + right.width); // the leaves meet
+    // 1.6 m in all, grown 100 mm on the extension side: the south edge keeps its position.
+    expect(planStart(left) + left.width - planStart(right)).toBe(m(1.6));
+    expect(planStart(right)).toBe(mm(2350));
+  });
+
   it("makes the basement's front, back and patio doors PVC, and the rest wood", () => {
     const designs = new Map((elmstead.components?.doors ?? []).map((c) => [c.id, c]));
     expect(designs.get("door-type-basement-front")?.material).toBe("pvc");
@@ -865,35 +970,58 @@ describe("Elmstead's basement external stair", () => {
 describe("Elmstead's rear garden", () => {
   const garden = elmstead.storeys.find((s) => s.id === "storey-garden")!;
   const slab = garden.slabs.find((s) => s.id === "slab-rear-garden")!;
+  const border = garden.slabs.find((s) => s.id === "slab-rear-garden-border")!;
+  const borderSouth = garden.slabs.find((s) => s.id === "slab-rear-garden-border-south")!;
+  const paving = garden.slabs.find((s) => s.id === "slab-rear-garden-paving")!;
 
-  it("is an outdoor level of its own at -1000 mm, 1 m below the ground floor", () => {
+  it("is an outdoor level of its own at -1200 mm, 1.2 m below the ground floor", () => {
     expect(garden.name).toBe("Rear garden");
-    expect(garden.elevation).toBe(mm(-1000));
-    expect(garden.walls.map((w) => w.id)).toEqual(["wall-garden-boundary", "wall-garden-rear-boundary"]);
+    expect(garden.elevation).toBe(mm(-1200));
+    expect(garden.walls.map((w) => w.id)).toEqual([
+      "wall-garden-boundary",
+      "wall-garden-rear-boundary",
+      "wall-garden-party-fence",
+      "wall-garden-shed-1-back",
+      "wall-garden-shed-1-gate",
+      "wall-garden-shed-1-front",
+      "wall-garden-shed-1-house",
+      "wall-garden-shed-2-south",
+      "wall-garden-shed-2-east",
+      "wall-garden-shed-2-north",
+      "wall-garden-shed-2-west",
+    ]);
     expect(garden.openings.map((o) => o.id)).toEqual(["gate-garden"]);
     expect(garden.rooms).toEqual([]);
+    expect(garden.slabs.map((s) => s.id)).toEqual([
+      "slab-rear-garden",
+      "slab-rear-garden-border",
+      "slab-rear-garden-border-south",
+      "slab-rear-garden-paving",
+    ]);
     expect(slab.material).toBe("grass");
     expect(slab.thickness).toBe(mm(100));
     expect(slab.elevationOffset).toBe(mm(0)); // the slab is the storey's floor
   });
 
-  it("runs 14 m out from the patio, with a wing reaching the extension's rear wall", () => {
-    const xs = slab.outline.map((p) => p.x);
-    const ys = slab.outline.map((p) => p.y);
+  it("runs 14 m out from the patio, its border filling the wing to the extension's rear wall", () => {
+    const corners = garden.slabs.flatMap((s) => s.outline);
+    const xs = corners.map((p) => p.x);
+    const ys = corners.map((p) => p.y);
     expect(Math.min(...xs)).toBe(extRearX); // the wing's edge on the extension's rear wall
     expect(Math.max(...xs)).toBe(patioOuterX + mm(14000));
     expect(Math.min(...ys)).toBe(patioTaperY); // the plot boundary has drawn in by the garden's near edge
     expect(Math.max(...ys)).toBe(coreD);
-    // An L of six corners: the wing takes the extension's width less its 300 mm setback.
-    expect(slab.outline).toHaveLength(6);
-    expect(slab.outline).toContainEqual({ x: extRearX, y: coreD });
-    expect(slab.outline).toContainEqual({ x: extRearX, y: gardenWingEdgeY });
-    expect(slab.outline).toContainEqual({ x: patioOuterX, y: gardenWingEdgeY });
+    // The soil border fills the wing, taking the extension's width less its 300 mm setback, and the
+    // lawn starts at the border's inner edge rather than at the patio's far edge.
+    expect(border.outline).toContainEqual({ x: extRearX, y: coreD });
+    expect(border.outline).toContainEqual({ x: extRearX, y: gardenWingEdgeY });
+    expect(border.outline).toContainEqual({ x: patioOuterX, y: gardenWingEdgeY });
+    expect(Math.min(...slab.outline.map((p) => p.x))).toBe(patioOuterX + mm(1500));
     expect(gardenWingEdgeY - extRightY).toBe(mm(300));
   });
 
   it("tapers from the house's rear corner to a 7.4 m rear boundary", () => {
-    const rear = slab.outline.filter((p) => p.x === patioOuterX + mm(14000)).map((p) => p.y);
+    const rear = paving.outline.filter((p) => p.x === patioOuterX + mm(14000)).map((p) => p.y);
     expect(Math.max(...rear)).toBe(coreD);
     expect(Math.max(...rear) - Math.min(...rear)).toBe(mm(7400)); // the owner's ~7.4 m at the far end
 
@@ -903,7 +1031,281 @@ describe("Elmstead's rear garden", () => {
     const patio = basement.slabs.find((s) => s.id === "slab-basement-patio")!;
     expect(patio.outline).toContainEqual({ x: coreW, y: mm(0) });
     expect(patio.outline).toContainEqual({ x: patioOuterX, y: patioTaperY });
-    expect(slab.outline).toContainEqual({ x: patioOuterX, y: patioTaperY });
+    expect(borderSouth.outline).toContainEqual({ x: patioOuterX, y: patioTaperY });
+  });
+
+  it("paves the garden's rear end about 5 m deep and a step above the lawn", () => {
+    expect(paving.material).toBe("paving");
+    expect(paving.thickness).toBe(mm(200)); // the build-up down to the garden's level
+    expect(paving.elevationOffset).toBe(mm(200)); // about 200 mm above the lawn
+    expect(garden.elevation + paving.elevationOffset).toBe(mm(-1000)); // the paved surface
+    // Its underside sits on the garden's level, so it reads as a solid platform, not a floating slab.
+    expect(garden.elevation + paving.elevationOffset - paving.thickness).toBe(garden.elevation);
+    const farX = patioOuterX + mm(14000);
+    const nearX = farX - mm(5000); // the owner's about 5 m deep
+    const xs = paving.outline.map((p) => p.x);
+    expect(Math.min(...xs)).toBe(nearX);
+    expect(Math.max(...xs)).toBe(farX);
+    // At the garden's far edge it spans the garden's full width there, boundary to party line.
+    const far = paving.outline.filter((p) => p.x === farX).map((p) => p.y);
+    expect(Math.max(...far)).toBe(coreD);
+    expect(Math.max(...far) - Math.min(...far)).toBe(mm(7400));
+    // Its near edge is the lawn's far edge between the side borders, so the slabs tile the garden:
+    // the paving's corners meet the borders, and the lawn spans between their inner edges.
+    const near = paving.outline.filter((p) => p.x === nearX);
+    expect(near).toHaveLength(2);
+    for (const point of near) expect([...border.outline, ...borderSouth.outline]).toContainEqual(point);
+    const nearYs = near.map((p) => p.y).sort((a, b) => a - b);
+    expect(
+      slab.outline
+        .filter((p) => p.x === nearX)
+        .map((p) => p.y)
+        .sort((a, b) => a - b),
+    ).toEqual([nearYs[0]! + mm(800), nearYs[1]! - mm(800)]);
+  });
+
+  it("stands two thin-walled sheds on the paving, the small one leaning against the end-wall boundary", () => {
+    // The owner has sheds on the paving (11 December 2026): a 4 m x 3 m shed, its long side along
+    // the rear boundary wall, in the party-fence corner 400 mm from the rear wall and the fence,
+    // and a 2 m x 1 m shed leaning against the tapered end-wall boundary beside the gate.
+    const rear = garden.walls.find((w) => w.id === "wall-garden-rear-boundary")!;
+    const fence = garden.walls.find((w) => w.id === "wall-garden-party-fence")!;
+    const boundary = garden.walls.find((w) => w.id === "wall-garden-boundary")!;
+    const farX = patioOuterX + mm(14000);
+    const rearInX = mm(farX - rear.thickness);
+
+    const shed = (n: number) => garden.walls.filter((w) => w.id.startsWith(`wall-garden-shed-${n}-`));
+    expect(shed(1).map((w) => w.id)).toEqual([
+      "wall-garden-shed-1-back",
+      "wall-garden-shed-1-gate",
+      "wall-garden-shed-1-front",
+      "wall-garden-shed-1-house",
+    ]);
+    expect(shed(2).map((w) => w.id)).toEqual([
+      "wall-garden-shed-2-south",
+      "wall-garden-shed-2-east",
+      "wall-garden-shed-2-north",
+      "wall-garden-shed-2-west",
+    ]);
+    for (const n of [1, 2]) for (const wall of shed(n)) expect(wall.thickness).toBe(mm(50)); // ordinary thin walls
+    // The small shed's walls are flat at the eaves; the large shed's gable walls rise to its ridge.
+    for (const wall of shed(1)) expect(wallHeight(wall)).toBe(mm(2200)); // 2 m clear above the paving
+    for (const wall of shed(2))
+      expect(wallHeight(wall)).toBe(wall.id.endsWith("-south") || wall.id.endsWith("-north") ? mm(2650) : mm(2200));
+
+    // The small shed (1): set square to the tapered boundary, 2 m along it and 1 m out, its back
+    // 25 mm off the wall's inner face, and its gate-side end at the gate's near jamb.
+    const boundaryLength = Math.hypot(boundary.end.x - boundary.start.x, boundary.end.y - boundary.start.y);
+    const ux = (boundary.end.x - boundary.start.x) / boundaryLength;
+    const uy = (boundary.end.y - boundary.start.y) / boundaryLength;
+    const along = (p: Pt) => (p.x - boundary.start.x) * ux + (p.y - boundary.start.y) * uy;
+    const inside = (p: Pt) => (p.x - boundary.start.x) * -uy + (p.y - boundary.start.y) * ux;
+    const length = (a: Pt, b: Pt) => Math.hypot(b.x - a.x, b.y - a.y);
+    const small = shed(1);
+    const gate = garden.openings.filter(isWallOpening).find((o) => o.id === "gate-garden")!;
+    expect(Math.round(length(small[0]!.start, small[0]!.end))).toBe(2000); // the owner's 2 m
+    expect(Math.round(length(small[1]!.start, small[1]!.end))).toBe(1000); // the owner's 1 m
+    expect(Math.round(inside(small[0]!.start))).toBe(375); // the wall's 350 mm plus a 25 mm gap
+    expect(Math.round(inside(small[2]!.start))).toBe(1375); // 1 m out from its back face
+    expect(Math.round(along(small[0]!.end))).toBe(gate.offsetAlongWall); // against the gate's near jamb
+
+    // The large shed (2) in the party-fence corner: 3 m out, 4 m along the rear wall, 400 mm from
+    // the rear boundary wall and the party fence (the owner's spacing).
+    const large = shed(2);
+    const partyBackX = mm(rearInX - mm(400));
+    const partyFrontX = mm(partyBackX - mm(3000));
+    const partyInY = coreD - fence.thickness;
+    const partyNorthY = partyInY - mm(400);
+    const partySouthY = partyNorthY - mm(4000);
+    expect(face(large[1]!, "east")).toBe(partyBackX);
+    expect(face(large[3]!, "west")).toBe(partyFrontX);
+    expect(face(large[2]!, "north")).toBe(partyNorthY);
+    expect(face(large[0]!, "south")).toBe(partySouthY);
+    expect(partyNorthY + mm(50)).toBeLessThan(partyInY); // the roof overhang stays clear of the fence
+    const smallMaxY = Math.max(...small.flatMap((w) => [w.start.y, w.end.y]));
+    expect(partySouthY - smallMaxY).toBeGreaterThan(mm(0)); // no overlap
+
+    // The large shed's short walls are its gable ends: their tops rise from the eaves to the ridge
+    // over mid-depth, and the long walls sit at the eaves.
+    for (const wall of large.filter((w) => w.id.endsWith("-south") || w.id.endsWith("-north"))) {
+      expect(wall.height).toBeUndefined();
+      expect(wall.profile).toEqual([
+        { along: mm(0), up: mm(2200) },
+        { along: mm(1500), up: mm(2650) },
+        { along: mm(3000), up: mm(2200) },
+      ]);
+    }
+    for (const wall of large.filter((w) => w.id.endsWith("-east") || w.id.endsWith("-west")))
+      expect(wall.profile).toBeUndefined();
+
+    // The small shed's roof is flat and sits on its wall tops.
+    expect(garden.roofs!.map((r) => r.id)).toEqual(["roof-garden-shed-1", "roof-garden-shed-2"]);
+    const smallRoof = garden.roofs!.find((r) => r.id === "roof-garden-shed-1")!.planes[0]!;
+    expect(smallRoof.pitch).toBe(0);
+    expect(smallRoof.eavesHeight).toBe(mm(2200));
+    expect(smallRoof.thickness).toBe(mm(50));
+    expect(garden.elevation + smallRoof.eavesHeight).toBe(garden.elevation + paving.elevationOffset + m(2));
+    // It stops flush at the wall and the gate end, overhanging the front and the house side.
+    const roofAlongs = smallRoof.outline.map(along);
+    const roofInsides = smallRoof.outline.map(inside);
+    expect(Math.round(Math.max(...roofAlongs))).toBe(gate.offsetAlongWall);
+    expect(Math.round(Math.min(...roofAlongs))).toBe(gate.offsetAlongWall - 2050);
+    expect(Math.round(Math.min(...roofInsides))).toBe(375);
+    expect(Math.round(Math.max(...roofInsides))).toBe(1425);
+
+    // The large shed's roof is pitched to a ridge over mid-depth: one plane from each long wall's
+    // eaves, the two meeting along the ridge, both overhanging the eaves and gable ends by 50 mm.
+    const largeRoof = garden.roofs!.find((r) => r.id === "roof-garden-shed-2")!;
+    expect(largeRoof.planes.map((p) => p.id)).toEqual(["roof-garden-shed-2-front", "roof-garden-shed-2-back"]);
+    for (const plane of largeRoof.planes) {
+      expect(plane.eavesHeight).toBe(mm(2200));
+      expect(plane.thickness).toBe(mm(50));
+      expect(plane.pitch).toBeGreaterThan(0);
+    }
+    expect(largeRoof.planes[0]!.pitch).toBe(largeRoof.planes[1]!.pitch);
+    const roofXs = largeRoof.planes.flatMap((p) => p.outline.map((q) => q.x));
+    const roofYs = largeRoof.planes.flatMap((p) => p.outline.map((q) => q.y));
+    expect(Math.min(...roofXs)).toBe(partyFrontX - mm(50));
+    expect(Math.max(...roofXs)).toBe(partyBackX + mm(50));
+    expect(Math.min(...roofYs)).toBe(partySouthY - mm(50));
+    expect(Math.max(...roofYs)).toBe(partyNorthY + mm(50));
+    const ridgeX = (partyFrontX + partyBackX) / 2;
+    for (const plane of largeRoof.planes) expect(plane.outline.map((q) => q.x)).toContain(ridgeX);
+
+    // Both stand wholly on the paving.
+    expect(partyFrontX).toBeGreaterThan(farX - mm(5000)); // inside the paving's 5 m depth
+    expect(Math.min(...small.flatMap((w) => [w.start.x, w.end.x]))).toBeGreaterThan(farX - mm(5000));
+  });
+
+  it("climbs from the patio to the garden opposite the patio doors", () => {
+    const basement = elmstead.storeys.find((s) => s.id === "storey-basement")!;
+    const steps = basement.stairs!.find((s) => s.id === "stair-patio-garden")!;
+    expect(steps.toStoreyId).toBe("storey-garden");
+    const flight = steps.segments[0]!;
+    if (flight.kind !== "flight") throw new Error("the garden steps are one flight");
+
+    // The patio doors' plan span: the two leaves meet in the middle, and the flight matches their
+    // outer edges, so the steps face the pair across the paving.
+    const rear = basement.walls.find((w) => w.id === "wall-rear-basement")!;
+    const doorPlanY = (id: string) => {
+      const door = basement.openings.find((o) => o.id === id);
+      if (door?.kind !== "door") throw new Error(`${id} is a door`);
+      const start = rear.start.y + door.offsetAlongWall; // the rear wall runs plan south to north
+      return [start, start + door.width] as const;
+    };
+    const [rightSouth, rightNorth] = doorPlanY("door-garden-right-basement");
+    const [leftSouth, leftNorth] = doorPlanY("door-garden-left-basement");
+    expect(leftSouth).toBe(rightNorth); // the leaves meet
+    expect(flight.start.y - flight.width / 2).toBe(rightSouth);
+    expect(flight.start.y + flight.width / 2).toBe(leftNorth);
+
+    // From the paving at the retaining wall's patio face to about 1.5 m into the garden.
+    expect(flight.start.x).toBe(patioOuterX - mm(175));
+    expect(flight.end.x).toBe(patioOuterX + mm(1500));
+    expect(flight.risers).toBe(5); // the owner's count: five rises, all told
+    expect(stairLevels(steps, garden.elevation - basement.elevation).riser).toBeCloseTo(1350 / 5, 9);
+  });
+
+  it("returns the garden-side retaining wall around the steps instead of opening it", () => {
+    const basement = elmstead.storeys.find((s) => s.id === "storey-basement")!;
+    const steps = basement.stairs!.find((s) => s.id === "stair-patio-garden")!;
+    const flight = steps.segments[0]!;
+    if (flight.kind !== "flight") throw new Error("the garden steps are one flight");
+    const south = flight.start.y - flight.width / 2;
+    const north = flight.start.y + flight.width / 2;
+    const wallAt = (id: string) => basement.walls.find((w) => w.id === id)!;
+    const main = wallAt("wall-patio-retaining-garden");
+
+    // The patio-side wall stops at the flight's edges; its two runs flank the gap the steps pass.
+    expect(wallAt("wall-patio-retaining-garden-south").end).toEqual({ x: patioOuterX, y: south });
+    expect(main.start).toEqual({ x: patioOuterX, y: north });
+    // No wall opening cuts it: the wall itself returns around the well.
+    expect(basement.openings.some((o) => isWallOpening(o) && o.wallId.startsWith("wall-patio-retaining-"))).toBe(false);
+
+    // The wall returns along both sides of the flight, its body in the lawn, its top at the garden.
+    const cheekSouth = wallAt("wall-patio-retaining-steps-south");
+    const cheekNorth = wallAt("wall-patio-retaining-steps-north");
+    expect(cheekSouth.start).toEqual({ x: patioOuterX, y: south });
+    expect(cheekSouth.end).toEqual({ x: flight.end.x, y: south });
+    expect(cheekNorth.start).toEqual({ x: patioOuterX, y: north });
+    expect(cheekNorth.end).toEqual({ x: flight.end.x, y: north });
+    expect(cheekSouth.justification).toBe("right"); // body south, in the lawn outside the flight
+    expect(cheekNorth.justification).toBe("left"); // body north
+    for (const cheek of [cheekSouth, cheekNorth]) {
+      expect(cheek.thickness).toBe(main.thickness);
+      expect(garden.elevation).toBe(basement.elevation + wallHeight(cheek)); // top flush with the lawn
+    }
+  });
+
+  it("keeps the lawn clear of the steps' well", () => {
+    const basement = elmstead.storeys.find((s) => s.id === "storey-basement")!;
+    const steps = basement.stairs!.find((s) => s.id === "stair-patio-garden")!;
+    const flight = steps.segments[0]!;
+    if (flight.kind !== "flight") throw new Error("the garden steps are one flight");
+    // The borders take the whole west edge, so the lawn starts at the border's inner edge, clear of
+    // the well and the cheek walls.
+    const innerX = add(patioOuterX, mm(1500));
+    expect(slab.outline.filter((p) => p.x < innerX)).toEqual([]);
+    expect(slab.outline).toContainEqual({
+      x: innerX,
+      y: plotBoundaryY(innerX, add(patioOuterX, mm(14000))) + mm(800),
+    });
+    expect(slab.outline).toContainEqual({ x: innerX, y: coreD - mm(800) });
+    expect(contains(slab.outline, { x: flight.start.x, y: flight.start.y })).toBe(false);
+    expect(contains(slab.outline, { x: patioOuterX + mm(750), y: flight.start.y })).toBe(false);
+  });
+
+  it("fills the borders with soil, 1.5 m beside the steps and 800 mm down both sides", () => {
+    // The owner's borders (11 December 2026): 1.5 m beside the stairs, 800 mm down both sides of
+    // the lawn's full length, and the whole width of the area by the extension.
+    for (const soil of [border, borderSouth]) {
+      expect(soil.material).toBe("soil");
+      expect(soil.thickness).toBe(slab.thickness); // tiling with the lawn at the same level
+      expect(soil.elevationOffset).toBe(mm(0));
+    }
+
+    const innerX = add(patioOuterX, mm(1500));
+    const farX = add(patioOuterX, mm(14000));
+    const pavingX = add(patioOuterX, mm(9000)); // the 14 m garden less the 5 m paving
+    const taperY = plotBoundaryY(innerX, farX);
+    const pavingY = plotBoundaryY(pavingX, farX);
+    const basement = elmstead.storeys.find((s) => s.id === "storey-basement")!;
+    const cheekSouth = basement.walls.find((w) => w.id === "wall-patio-retaining-steps-south")!;
+    const cheekNorth = basement.walls.find((w) => w.id === "wall-patio-retaining-steps-north")!;
+    const south = cheekSouth.start.y - cheekSouth.thickness;
+    const north = cheekNorth.start.y + cheekNorth.thickness;
+
+    // The south border: the 1.5 m strip by the steps, then 800 mm along the tapered side to the
+    // paving's near edge.
+    expect(borderSouth.outline).toEqual([
+      { x: patioOuterX, y: patioTaperY },
+      { x: pavingX, y: pavingY },
+      { x: pavingX, y: pavingY + mm(800) },
+      { x: innerX, y: taperY + mm(800) },
+      { x: innerX, y: south },
+      { x: patioOuterX, y: south },
+    ]);
+
+    // The north border: the 1.5 m strip by the steps, 800 mm along the party side to the paving,
+    // and the whole wing to the extension's rear wall.
+    expect(border.outline).toEqual([
+      { x: patioOuterX, y: north },
+      { x: innerX, y: north },
+      { x: innerX, y: coreD - mm(800) },
+      { x: pavingX, y: coreD - mm(800) },
+      { x: pavingX, y: coreD },
+      { x: extRearX, y: coreD },
+      { x: extRearX, y: gardenWingEdgeY },
+      { x: patioOuterX, y: gardenWingEdgeY },
+    ]);
+
+    // The lawn fills exactly between the borders and the paving.
+    expect(slab.outline).toEqual([
+      { x: innerX, y: taperY + mm(800) },
+      { x: pavingX, y: pavingY + mm(800) },
+      { x: pavingX, y: coreD - mm(800) },
+      { x: innerX, y: coreD - mm(800) },
+    ]);
   });
 
   it("runs over the patio's end wall from the house's rear corner to the garden's far corner", () => {
@@ -943,6 +1345,15 @@ describe("Elmstead's rear garden", () => {
     expect(gate.offsetAlongWall + gate.width).toBe(mm(Math.floor(wallLength(boundary)) - 300));
   });
 
+  it("runs a thin fence along the party garden boundary", () => {
+    const fence = garden.walls.find((w) => w.id === "wall-garden-party-fence")!;
+    expect(fence.start).toEqual({ x: extRearX, y: coreD }); // from the extension's rear corner
+    expect(fence.end).toEqual({ x: patioOuterX + mm(14000), y: coreD }); // to the garden's far corner
+    expect(fence.thickness).toBe(mm(50)); // a close-board fence, modelled as a thin wall; provisional
+    expect(fence.justification).toBe("right"); // its face on the party line, body inside the plot
+    expect(garden.elevation + wallHeight(fence)).toBe(mm(600)); // 1.8 m above the garden
+  });
+
   it("leaves the paving to wrap the extension's rear corner by the wing's setback", () => {
     const basement = elmstead.storeys.find((s) => s.id === "storey-basement")!;
     const patio = basement.slabs.find((s) => s.id === "slab-basement-patio")!;
@@ -955,13 +1366,14 @@ describe("Elmstead's rear garden", () => {
     const retaining = basement.walls.filter((w) => w.id.startsWith("wall-patio-retaining-"));
     expect(retaining.map((w) => w.id)).toEqual([
       "wall-patio-retaining-end",
+      "wall-patio-retaining-garden-south",
+      "wall-patio-retaining-steps-south",
+      "wall-patio-retaining-steps-north",
       "wall-patio-retaining-garden",
       "wall-patio-retaining-wing",
     ]);
     const top = (id: string) => basement.elevation + wallHeight(retaining.find((w) => w.id === id)!);
-    expect(top("wall-patio-retaining-end")).toBe(mm(-1000)); // the garden's level; the garden wall carries on above
-    expect(top("wall-patio-retaining-garden")).toBe(mm(-1000)); // the garden's level
-    expect(top("wall-patio-retaining-wing")).toBe(mm(-1000));
+    for (const wall of retaining) expect(top(wall.id)).toBe(mm(-1200)); // the garden's level
     expect(retaining.find((w) => w.id === "wall-patio-retaining-end")!.thickness).toBe(mm(350));
   });
 

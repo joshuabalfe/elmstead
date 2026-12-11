@@ -159,6 +159,22 @@ describe("the sun's shadow rules", () => {
   );
 
   it(
+    "treats a soil slab as external ground: it receives but does not cast",
+    async () => {
+      const soil = "test-viewer-sun-soil";
+      const m = await model("models/elmstead");
+      const garden = m.storeys.find((s) => s.id === "storey-garden")!;
+      garden.slabs.find((s) => s.material === "grass")!.material = "soil";
+      await publish(soil, m);
+      await loadViewer(soil, "style=ifc&sun=0.5&labels=0");
+      const info = await page.evaluate(() => window.__elmsteadSun!());
+      expect(info.soil).toBeGreaterThan(0); // the rear garden
+      expect(info.soilCasters).toBe(0);
+    },
+    TIMEOUT,
+  );
+
+  it(
     "lets sunlight through glazing in a hidden storey",
     async () => {
       const glazed = "test-viewer-sun-hidden-glazing";
@@ -396,13 +412,19 @@ describe("the sun's shadow map follows the model", () => {
     "refreshes after a storey is hidden, so the hidden floor's silhouette enters the shadows",
     async () => {
       const camera = "camera=4,20,-3,4,1.5,-3";
+      // The fresh load is the reference: read its shadow state first, then wait for the live page to
+      // reach the same state. Waiting only for the first hidden caster captures the page mid-refresh,
+      // before every hidden storey's proxy is attached.
+      const fresh = await viewOf(NAME, `style=ifc&sun=0.5&labels=0&${camera}&storeys=storey-ground`);
+      const wanted = await page.evaluate(() => window.__elmsteadSun!().hiddenCasters ?? 0);
+      expect(wanted).toBeGreaterThan(0);
       await loadViewer(NAME, `style=ifc&sun=0.5&labels=0&${camera}`);
       await selectStorey("storey-ground");
-      await page.waitForFunction(() => (window.__elmsteadSun!().hiddenCasters ?? 0) > 0, null, {
+      await page.waitForFunction((n: number) => (window.__elmsteadSun!().hiddenCasters ?? 0) === n, wanted, {
         timeout: 60_000,
       });
+      await redrawNow();
       const inPage = await canvasPixels();
-      const fresh = await viewOf(NAME, `style=ifc&sun=0.5&labels=0&${camera}&storeys=storey-ground`);
       expect(samePixels(inPage, fresh)).toBe(true);
     },
     TIMEOUT,

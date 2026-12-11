@@ -164,8 +164,8 @@ export const SlabSchema = z
     thickness: PositiveMmSchema,
     /** Top of slab relative to the storey elevation. The slab extends downwards from here. */
     elevationOffset: MmSchema,
-    /** Surface presentation only; `ground` renders an external ground slab, `paving` a paved surface and `grass` a lawn. Defaults to `concrete`. */
-    material: z.enum(["concrete", "ground", "paving", "grass"]).optional(),
+    /** Surface presentation only; `ground` renders an external ground slab, `paving` a paved surface, `grass` a lawn and `soil` bare earth. Defaults to `concrete`. */
+    material: z.enum(["concrete", "ground", "paving", "grass", "soil"]).optional(),
   })
   .meta({ id: "Slab" });
 
@@ -250,7 +250,8 @@ export const StairSchema = z
  * A straight guard rail or handrail. `start`→`end` is its plan run. `height` is the height of
  * the top of the rail above the walking surface; `startBase` and `endBase` are that surface at
  * each end, relative to the storey floor, and an omitted base is 0. Equal effective bases make a
- * level guard, different effective bases a sloped handrail.
+ * level guard, different effective bases a sloped handrail. `mounting` is `free-standing` when
+ * omitted; a `wall`-mounted railing has no posts.
  */
 export const RailingSchema = z
   .strictObject({
@@ -261,6 +262,7 @@ export const RailingSchema = z
     height: PositiveMmSchema,
     startBase: NonNegativeMmSchema.optional(),
     endBase: NonNegativeMmSchema.optional(),
+    mounting: z.enum(["free-standing", "wall"]).optional(),
   })
   .meta({ id: "Railing" });
 

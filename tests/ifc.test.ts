@@ -79,6 +79,20 @@ describe("IFC writer", () => {
     expect(await text(pavingIfc)).not.toMatch(/IFCSURFACESTYLE\('grass'/);
   });
 
+  it("styles a soil slab with the soil colour, distinct from concrete, ground, paving and grass", async () => {
+    const soil = BuildingModelSchema.parse(JSON.parse(JSON.stringify(cottage)));
+    soil.storeys[0]!.slabs[0]!.material = "soil";
+    const soilIfc = await text(soil);
+    expect(soilIfc).toMatch(/IFCSURFACESTYLE\('soil'/);
+    const concreteIfc = await text(model);
+    expect(concreteIfc).not.toMatch(/IFCSURFACESTYLE\('soil'/);
+    for (const material of ["ground", "paving", "grass"] as const) {
+      const other = BuildingModelSchema.parse(JSON.parse(JSON.stringify(cottage)));
+      other.storeys[0]!.slabs[0]!.material = material;
+      expect(await text(other)).not.toMatch(/IFCSURFACESTYLE\('soil'/);
+    }
+  });
+
   it("keeps the terrain colour far enough from every other style for the viewer to recognise it", () => {
     const toLinear = (c: number) => (c < 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
     const terrain = STYLES.terrain.rgb.map(toLinear);
@@ -153,6 +167,30 @@ describe("IFC writer", () => {
     ]);
     const colour = new THREE.Color().setRGB(...STYLES.grass.rgb, THREE.SRGBColorSpace);
     expect(styleOfColour(colour)).toBe("grass");
+  });
+
+  it("keeps the soil colour far enough from every other style for the viewer to recognise it", async () => {
+    const toLinear = (c: number) => (c < 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+    const soil = STYLES.soil.rgb.map(toLinear);
+    let nearest = "";
+    let nearestDistance = Infinity;
+    for (const [name, { rgb }] of Object.entries(STYLES)) {
+      if (name === "soil") continue;
+      const d = Math.hypot(...rgb.map((c, i) => toLinear(c) - soil[i]!));
+      expect(d, name).toBeGreaterThanOrEqual(0.02);
+      if (d < nearestDistance) {
+        nearest = name;
+        nearestDistance = d;
+      }
+    }
+    expect(nearest).toBe("doorPanel");
+    // The viewer's classifier recognises the colour as soil.
+    const [THREE, { styleOfColour }] = await Promise.all([
+      import("three"),
+      import("../src/frontend/scene/style-of.js"),
+    ]);
+    const colour = new THREE.Color().setRGB(...STYLES.soil.rgb, THREE.SRGBColorSpace);
+    expect(styleOfColour(colour)).toBe("soil");
   });
 
   it("keeps the PVC door colours far enough from every other style and from each other", async () => {
@@ -698,6 +736,10 @@ describe("a railing in IFC", () => {
         startBase: mm(150),
         endBase: mm(600),
       }),
+      railing("railing-wall", pt(mm(0), mm(2000)), pt(mm(880), mm(2000)), {
+        height: mm(900),
+        mounting: "wall",
+      }),
     ];
     return base;
   })();
@@ -715,19 +757,40 @@ describe("a railing in IFC", () => {
     }
   }
 
-  it("writes level railings as GUARDRAIL and sloped ones as HANDRAIL", async () => {
+  it("writes level free-standing railings as GUARDRAIL, and sloped or wall-mounted ones as HANDRAIL", async () => {
     const railings = await lines(await write(railingModel), WebIFC.IFCRAILING);
     const byTag = new Map(railings.map((r) => [r.Tag.value as string, r]));
     expect(enumValue(byTag.get("railing-level")!.PredefinedType)).toBe("GUARDRAIL");
     expect(enumValue(byTag.get("railing-sloped")!.PredefinedType)).toBe("HANDRAIL");
+    expect(enumValue(byTag.get("railing-wall")!.PredefinedType)).toBe("HANDRAIL"); // a level landing run is still a handrail
     expect(byTag.get("railing-level")!.Name.value).toBe("railing-level");
+  });
+
+  it("writes a wall-mounted railing as a rail-only body", async () => {
+    const ifc = await write(railingModel);
+    const api = new WebIFC.IfcAPI();
+    await api.Init();
+    const id = api.OpenModel(ifc);
+    try {
+      const wallLine = ids(api, id, WebIFC.IFCRAILING)
+        .map((e) => api.GetLine(id, e))
+        .find((r) => r.Tag.value === "railing-wall")!;
+      const shape = api.GetLine(id, wallLine.Representation.value);
+      const body = api.GetLine(id, shape.Representations[0].value);
+      expect(body.Items).toHaveLength(1);
+      const railSolid = api.GetLine(id, body.Items[0].value);
+      const depth = railSolid.Depth.value ?? railSolid.Depth;
+      expect(depth).toBeCloseTo(880, 6); // the rail along the run, not a 900 mm post
+    } finally {
+      api.CloseModel(id);
+    }
   });
 
   it("styles every rail and post with the railing colour", async () => {
     const text = new TextDecoder().decode(await write(railingModel));
     const style = /#(\d+)=IFCSURFACESTYLE\('railing'/.exec(text)![1];
     const styled = text.match(new RegExp(`IFCSTYLEDITEM\\(#\\d+,\\(#${style}\\)`, "g")) ?? [];
-    expect(styled).toHaveLength(29); // 21 for the 3 m level run (rail + 20 posts), 8 for the sloped run (rail + 7 posts)
+    expect(styled).toHaveLength(30); // 21 for the 3 m level run, 8 for the sloped run, 1 for the wall rail
   });
 
   it("orients the rail along the 3D run, not straight up", async () => {
@@ -1270,13 +1333,19 @@ describe("elmstead external storey", () => {
     expect(text.match(/IFCSURFACESTYLE\('grass'/g) ?? []).toHaveLength(1);
     expect(text).toMatch(/'Rear garden'[^\n]*'slab-rear-garden'/);
     expect(text).toMatch(/'Rear patio'[^\n]*'slab-basement-patio'/);
-    expect(text.match(/IFCRAILING\(/g) ?? []).toHaveLength(4);
+    expect(text.match(/IFCRAILING\(/g) ?? []).toHaveLength(15);
     expect(text).toMatch(/railing-front-left/);
     expect(text).toMatch(/railing-front-right/);
     expect(text).toMatch(/railing-front-facade-right/);
     expect(text).toMatch(/railing-front-corner/);
-    expect(text.match(/\.HANDRAIL\./g) ?? []).toHaveLength(2);
-    expect(text.match(/\.GUARDRAIL\./g) ?? []).toHaveLength(2);
+    expect(text).toMatch(/railing-main-stair-lower/);
+    expect(text).toMatch(/railing-main-stair-upper/);
+    expect(text).toMatch(/railing-attic-stair-lower/);
+    expect(text).toMatch(/railing-attic-stair-upper/);
+    // The eleven main- and attic-stair runs are free-standing spindle handrails: the sloped flight
+    // runs are HANDRAIL, the level landing runs GUARDRAIL.
+    expect(text.match(/\.HANDRAIL\./g) ?? []).toHaveLength(8);
+    expect(text.match(/\.GUARDRAIL\./g) ?? []).toHaveLength(7);
     expect(text).toMatch(/stair-basement-external/);
     expect(text).toMatch(/stair-flight-basement-external/);
     expect(text).toMatch(/stair-landing-basement-external/);
@@ -1286,10 +1355,11 @@ describe("elmstead external storey", () => {
   it("writes the attic, extension and bay roofs as IfcRoof over IfcSlab ROOF planes, and round-trips their volumes", async () => {
     const ifc = await writeIfc(elmsteadModel, { fileName: "t.ifc" });
     const text = new TextDecoder().decode(ifc);
-    // The attic's gable (2 planes), the extension's lean-to (1) and the bay's hipped roof (3), plus
-    // the two attic dormers' roofs, each an IfcSlab ROOF in its dormer rather than an IfcRoof.
-    expect(text.match(/IFCROOF\(/g) ?? []).toHaveLength(3);
-    expect(text.match(/\.ROOF\.\);/g) ?? []).toHaveLength(8);
+    // The attic's gable (2 planes), the extension's lean-to (1), the bay's hipped roof (3), the large
+    // garden shed's gable (2) and the small shed's flat roof (1), plus the two attic dormers' roofs,
+    // each an IfcSlab ROOF in its dormer rather than an IfcRoof.
+    expect(text.match(/IFCROOF\(/g) ?? []).toHaveLength(5);
+    expect(text.match(/\.ROOF\.\);/g) ?? []).toHaveLength(11);
     expect(text).toMatch(/IFCROOF\('[^']+',\$,'Extension roof',\$,\$,#\d+,\$,'roof-extension',\.SHED_ROOF\.\)/);
     const geom = await ifcGeometry(ifc);
     const attic = elmsteadModel.storeys.find((s) => s.id === "storey-attic")!;

@@ -186,10 +186,10 @@ from the outer walls' south-west corner.
 
 ### Requirement: Ground presentation
 
-The viewer SHALL recognise a ground slab's material as ground, and a paving slab's as paving, not
-as a wall or concrete slab, and present each in its own colour in both plan style and 3D. In plan
-style each SHALL read as a floor fill like other slabs, and their colours SHALL NOT disturb the
-plan-versus-3D comparison.
+The viewer SHALL recognise a ground slab's material as ground, a paving slab's as paving, a grass
+slab's as grass, and a soil slab's as soil, not as a wall or concrete slab, and present each in its
+own colour in both plan style and 3D. In plan style each SHALL read as a floor fill like other
+slabs, and their colours SHALL NOT disturb the plan-versus-3D comparison.
 
 #### Scenario: Ground in 3D
 
@@ -210,6 +210,26 @@ plan-versus-3D comparison.
 
 - **WHEN** the viewer shows a paving slab in plan style
 - **THEN** the paving reads as a floor fill in the plan's paving colour, and the plan-versus-3D comparison is unchanged
+
+#### Scenario: Grass in 3D
+
+- **WHEN** the viewer shows a grass slab in 3D or `?style=ifc`
+- **THEN** its top face appears in the grass colour
+
+#### Scenario: Grass in plan style
+
+- **WHEN** the viewer shows a grass slab in plan style
+- **THEN** the grass reads as a floor fill in the plan's grass colour, and the plan-versus-3D comparison is unchanged
+
+#### Scenario: Soil in 3D
+
+- **WHEN** the viewer shows a soil slab in 3D or `?style=ifc`
+- **THEN** its top face appears in the soil colour
+
+#### Scenario: Soil in plan style
+
+- **WHEN** the viewer shows a soil slab in plan style
+- **THEN** the soil reads as a floor fill in the plan's soil colour, and the plan-versus-3D comparison is unchanged
 
 ### Requirement: Custom camera
 
@@ -2645,16 +2665,92 @@ where the tops of floor slabs are not.
 - **WHEN** the viewer is opened with `?style=blueprint`
 - **THEN** the ground is not drawn, because the blueprint's drafting grid stands in for it, and the Ground switch is disabled and shown off, with a note that says so
 
+### Requirement: Ground reaches the horizon
+
+Beyond the IFC's ground element, in every style that draws the ground and when the model JSON
+beside the IFC is present, the viewer SHALL draw a viewer-only horizon field: a flat area at the
+same ground level, colour and transparency, joining the slab's outer edge with no seam and
+surrounding the viewer. Its far edge SHALL lie at least 5 km past the building's plan extent and
+past the camera in every direction, and SHALL grow with the camera's height, so the ground reaches
+the horizon from any viewpoint — including towards and behind the camera — and no ground edge is
+in view at any zoom, in either projection. It SHALL NOT be exported, part of the IFC, or part of
+the sun's shadow receivers. It SHALL be drawn from below as well, as its underside, so the ground
+plane is there from every angle.
+
+#### Scenario: Ground to the horizon
+
+- **WHEN** a model is shown in a style that draws the ground
+- **THEN** the ground runs from the building to the horizon in every direction with no visible
+  edge, in the same colour and at the same level as the IFC's slab
+
+#### Scenario: A distant or high view
+
+- **WHEN** the camera is kilometres from the building, or kilometres up
+- **THEN** the ground still fills the view to the horizon, including under the camera, rather than
+  ending as a finite patch around the building
+
+#### Scenario: Seamless join
+
+- **WHEN** the ground is shown from above or at a grazing angle
+- **THEN** no line or gap shows where the horizon field meets the IFC's slab
+
+#### Scenario: Street-level eye
+
+- **WHEN** the eye is lowered to a fraction of a metre above the ground
+- **THEN** the ground fills the foot of the picture, with no band of backdrop where the camera's
+  near plane would have cut it
+
+#### Scenario: Zoomed out
+
+- **WHEN** an orthographic orbit view is zoomed out, so its frustum widens without the camera
+  moving
+- **THEN** the ground fills the foot of the picture too, including the part nearer than the
+  camera's position, with no band of page
+
+#### Scenario: Eye below the ground
+
+- **WHEN** the eye is below the ground's level
+- **THEN** the field is still drawn, as its underside, at the same level and with the same fade at
+  its rim, so the ground plane is unbroken whether it is seen from above or from below
+
+#### Scenario: Another viewer
+
+- **WHEN** the IFC is opened in another viewer
+- **THEN** its ground is the same finite slab, without the horizon field
+
+#### Scenario: Horizon in blueprint
+
+- **WHEN** the viewer is opened with `?style=blueprint`
+- **THEN** no ground is drawn, and no horizon field either
+
+#### Scenario: Horizon in a snapshot
+
+- **WHEN** the viewer is opened with `?snapshot=1` and the ground on
+- **THEN** the horizon field is drawn, like the ground
+
+#### Scenario: Transparency
+
+- **WHEN** Transparency is on
+- **THEN** the slab and the horizon field are see-through by the same amount, with no visible join
+
+#### Scenario: No model JSON
+
+- **WHEN** the viewer shows an IFC with no building JSON beside it
+- **THEN** it draws the IFC's slab alone, with no horizon field, as it already has no derived
+  margin, sun decal or plan layers
+
 ### Requirement: Ground fades at its edge
 
-The viewer SHALL fade the ground out towards its outer edge, in every style that draws the ground, so it has no hard border.
-The ground SHALL be solid beside the building and SHALL reach full transparency at the outer edge of
-its margin. The fade SHALL be drawn by the viewer only: the IFC's ground element is unchanged.
+The viewer SHALL fade the ground out only at the far rim of its horizon field, in every style that
+draws the ground, so it has no hard border. The rim SHALL follow the camera: the field is solid
+from the building to the camera and around both, and the fade lies at that far edge, which SHALL
+stay beyond the visible horizon as the camera moves and rises. The fade SHALL be drawn by the
+viewer only: the IFC's ground element is unchanged.
 
 #### Scenario: Edge of the ground
 
-- **WHEN** the ground is shown from above
-- **THEN** it is solid near the building and gets steadily more transparent outwards, with no hard edge
+- **WHEN** the ground is shown at any zoom, from any viewpoint
+- **THEN** it is solid from the building to the horizon, with no hard edge in view
 
 #### Scenario: Other viewers
 
@@ -2663,10 +2759,11 @@ its margin. The fade SHALL be drawn by the viewer only: the IFC's ground element
 
 ### Requirement: Ground switch
 
-The viewer SHALL provide a **Ground** switch and `?ground=0|1` that hide or show the ground. The
-switch SHALL be on by default, including in snapshots, and `?ground=0` SHALL start it off. In
-`blueprint` style, which draws no ground, the switch is disabled and shown off (see _Ground switch
-with blueprint_). The tests that compare pictures SHALL open the viewer with `?ground=0`.
+The viewer SHALL provide a **Ground** switch and `?ground=0|1` that hide or show the ground,
+including its horizon field. The switch SHALL be on by default, including in snapshots, and
+`?ground=0` SHALL start it off. In `blueprint` style, which draws no ground, the switch is disabled
+and shown off (see _Ground switch with blueprint_). The tests that compare pictures SHALL open the
+viewer with `?ground=0`.
 
 #### Scenario: Default
 
@@ -2695,9 +2792,10 @@ with blueprint_). The tests that compare pictures SHALL open the viewer with `?g
 
 ### Requirement: Ground belongs to no storey
 
-A storey choice SHALL NOT hide, move or change the ground, and the ground SHALL NOT change how the
-view is framed. The storey section sweep MAY clip it only where the ground level lies above the
-lowest shown storey's top. The ground MAY be picked and measured to, as any element is.
+A storey choice SHALL NOT hide, move or change the ground or its horizon field, and neither SHALL
+change how the view is framed. The storey section sweep MAY clip the ground and its horizon field
+only where the ground level lies above the lowest shown storey's top. The ground MAY be picked and
+measured to, as any element is; the horizon field is not an element and is not picked.
 
 #### Scenario: Storey change
 
@@ -2713,6 +2811,12 @@ lowest shown storey's top. The ground MAY be picked and measured to, as any elem
 
 - **WHEN** Ids on hover is on and the pointer is over the ground
 - **THEN** the hover names the ground, and over the middle of the house it names the floor, not the ground
+
+#### Scenario: Sweeping the ground
+
+- **WHEN** only a storey below the ground level is shown and the section sweep lies below the
+  ground
+- **THEN** the ground and its horizon field are cut away together, so the storey below is visible
 
 ### Requirement: Drainage presentation
 
@@ -3341,8 +3445,9 @@ With the sun on, glazing SHALL NOT cast a shadow, the Diff ghost SHALL NOT cast,
 shown storey cut by the section plane SHALL NOT cast. A storey hidden by the storey selector or the
 Roof notch SHALL remain invisible but SHALL still cast its full silhouette, as if it were shown, so
 sunlight does not enter a shown floor through the ceiling or roof above it. Labels, constraint
-marks, measurements and outlines SHALL neither cast nor receive. The ground SHALL receive shadows.
-Transparency SHALL NOT change which elements cast: a faded element casts its full silhouette.
+marks, measurements and outlines SHALL neither cast nor receive. The external ground — the terrain
+and any ground, grass or soil slab — SHALL receive shadows and SHALL NOT cast them. Transparency
+SHALL NOT change which elements cast: a faded element casts its full silhouette.
 
 #### Scenario: Glazing
 
@@ -3387,6 +3492,11 @@ Transparency SHALL NOT change which elements cast: a faded element casts its ful
 
 - **WHEN** labels, constraint marks or measurements are shown with the sun on
 - **THEN** they are drawn as before and neither cast nor receive a shadow
+
+#### Scenario: External ground surfaces
+
+- **WHEN** the sun is on and a model has a grass or soil slab
+- **THEN** sunlight falls on it and it casts no shadow of its own
 
 #### Scenario: Transparency
 

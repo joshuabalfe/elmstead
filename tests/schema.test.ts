@@ -3,7 +3,7 @@
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { BuildingModelSchema, FURNISHING_KINDS } from "../src/shared/schema/schema.js";
+import { BuildingModelSchema, FURNISHING_KINDS, RailingSchema, type Railing } from "../src/shared/schema/schema.js";
 import { jsonSchemaText } from "../src/shared/schema/json-schema.js";
 
 /** Plain JSON, as the CLI would see it after JSON.parse. */
@@ -201,7 +201,7 @@ describe("building schema", () => {
     expect(reveal.properties.angle).toMatchObject({ exclusiveMinimum: 0, exclusiveMaximum: 90 });
   });
 
-  it("allows a ground, paving or grass material, and an omitted material", () => {
+  it("allows a ground, paving, grass or soil material, and an omitted material", () => {
     const d = minimal() as any;
     expect(issues(d)).toEqual([]);
     d.storeys[0].slabs[0].material = "ground";
@@ -209,6 +209,8 @@ describe("building schema", () => {
     d.storeys[0].slabs[0].material = "paving";
     expect(issues(d)).toEqual([]);
     d.storeys[0].slabs[0].material = "grass";
+    expect(issues(d)).toEqual([]);
+    d.storeys[0].slabs[0].material = "soil";
     expect(issues(d)).toEqual([]);
   });
 
@@ -237,6 +239,21 @@ describe("building schema", () => {
     const flat = minimal() as any;
     flat.storeys[0].railings = [{ id: "railing-a", start: { x: 0, y: 0 }, end: { x: 1000, y: 0 }, height: 0 }];
     expect(issues(flat).join()).toMatch(/railings\.0\.height/);
+  });
+
+  it("accepts a wall-mounted railing and rejects an unknown mounting", () => {
+    const wallRailing = RailingSchema.parse({
+      id: "railing-a",
+      start: { x: 0, y: 0 },
+      end: { x: 1000, y: 0 },
+      height: 900,
+      mounting: "wall",
+    });
+    const d = BuildingModelSchema.parse(minimal());
+    d.storeys[0]!.railings = [wallRailing];
+    expect(issues(d)).toEqual([]);
+    d.storeys[0]!.railings![0]!.mounting = "bolted" as unknown as Railing["mounting"];
+    expect(issues(d).join()).toMatch(/railings\.0\.mounting/);
   });
 
   it("accepts a minimal furnishing and every kind", () => {

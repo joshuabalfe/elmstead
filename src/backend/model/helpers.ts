@@ -455,12 +455,13 @@ export const slab = (id: string, outline: Polygon, opts: SlabOpts): Slab => ({
   ...(opts.material === undefined ? {} : { material: opts.material }),
 });
 
-export type RailingOpts = Pick<Railing, "height"> & Partial<Pick<Railing, "startBase" | "endBase">>;
+export type RailingOpts = Pick<Railing, "height"> & Partial<Pick<Railing, "startBase" | "endBase" | "mounting">>;
 
 /**
  * A straight railing run. `height` is to the top of the rail above the walking surface;
  * `startBase`/`endBase` are that surface at each end. Bases are recorded exactly as given and both
- * are omitted when neither is given; an omitted base means 0 (see the schema).
+ * are omitted when neither is given; an omitted base means 0 (see the schema). `mounting` is
+ * recorded as given and omitted otherwise, when it is free-standing.
  */
 export const railing = (id: string, start: Point, end: Point, opts: RailingOpts): Railing => ({
   id,
@@ -469,6 +470,7 @@ export const railing = (id: string, start: Point, end: Point, opts: RailingOpts)
   height: opts.height,
   ...(opts.startBase === undefined ? {} : { startBase: opts.startBase }),
   ...(opts.endBase === undefined ? {} : { endBase: opts.endBase }),
+  ...(opts.mounting === undefined ? {} : { mounting: opts.mounting }),
 });
 
 export type BeamOpts = Pick<Beam, "startTop" | "endTop" | "width" | "depth"> & Pick<Beam, "name">;

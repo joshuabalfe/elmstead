@@ -1,7 +1,18 @@
 /** The ground the IFC and the viewer draw: where it lies, how far it reaches and where the building cuts it out. */
 import polygonClipping, { type MultiPolygon } from "polygon-clipping";
 import { describe, expect, it } from "vitest";
-import { defineBuilding, deg, dormer, mm, pt, roof, roofPlane, wall } from "../src/backend/model/index.js";
+import {
+  defineBuilding,
+  deg,
+  dormer,
+  mm,
+  pt,
+  roof,
+  roofPlane,
+  stair,
+  stairFlight,
+  wall,
+} from "../src/backend/model/index.js";
 import { storeysLowestFirst } from "../src/frontend/lib/storeys.js";
 import { sweepHeight, sweepUnits, targetUnits } from "../src/frontend/lib/sweep.js";
 import {
@@ -85,6 +96,22 @@ const withStoreys = (groundLevel: number | undefined, ...storeys: Storey[]): Bui
     building: { id: "b", name: "B", ...(groundLevel === undefined ? {} : { groundLevel: mm(groundLevel) }) },
     storeys,
   });
+
+/** A storey holding one 2 m × 1 m flight from (0, 0), with no walls, rooms or slabs. */
+const stairStorey = (elevation: number): Storey => ({
+  id: "storey-stair",
+  name: "Stair",
+  elevation: mm(elevation),
+  walls: [],
+  openings: [],
+  rooms: [],
+  slabs: [],
+  stairs: [
+    stair("stair-a", "storey-above", [
+      stairFlight("flight-a", pt(mm(0), mm(0)), pt(mm(2000), mm(0)), { width: mm(1000), risers: 8 }),
+    ]),
+  ],
+});
 
 /** Area of a ring (mm²), by the shoelace formula. */
 const ringArea = (ring: Ring) => {
@@ -218,6 +245,13 @@ describe("groundFootprint", () => {
   it("cuts a hole over a grass slab at the ground level, unlike the ground material", () => {
     // Grass is a modelled surface, not the ground itself: the derived ground is cut so the lawn shows.
     expect(multiArea(groundFootprint(withStoreys(0, slabStorey(0, "grass"))) as Ring[][])).toBeCloseTo(2000 * 2000, 3);
+  });
+
+  it("cuts a stair down into the ground, but not one standing at or above it", () => {
+    // A stair in a storey below the ground stands in an open well: the ground must not roof it over.
+    expect(multiArea(groundFootprint(withStoreys(0, stairStorey(-1000))) as Ring[][])).toBeCloseTo(2000 * 1000, 3);
+    expect(groundFootprint(withStoreys(0, stairStorey(0)))).toEqual([]);
+    expect(groundFootprint(withStoreys(-600, stairStorey(-600)))).toEqual([]);
   });
 
   it("measures a slab's top against the ground level, not zero", () => {

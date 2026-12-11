@@ -45,11 +45,12 @@ The plan SHALL draw, in order:
 
 ### Requirement: Ground floor fill
 
-The plan SHALL draw a slab whose material is `ground` with a ground-coloured fill, and a slab whose
-material is `paving` with a paving-coloured fill, in the floor layer beneath room fills, in both the
-plan and the viewer's floor overlay. Each colour SHALL be distinct from room fills and from the
-wall, room and paper colours the plan-versus-3D comparison classifies. A concrete slab SHALL keep
-its existing presentation.
+The plan SHALL draw a slab whose material is `ground` with a ground-coloured fill, a slab whose
+material is `paving` with a paving-coloured fill, a slab whose material is `grass` with a
+grass-coloured fill, and a slab whose material is `soil` with a soil-coloured fill, in the floor
+layer beneath room fills, in both the plan and the viewer's floor overlay. Each colour SHALL be
+distinct from room fills and from the wall, room and paper colours the plan-versus-3D comparison
+classifies. A concrete slab SHALL keep its existing presentation.
 
 #### Scenario: Ground slab fill
 
@@ -61,9 +62,19 @@ its existing presentation.
 - **WHEN** a storey has a slab with `material: "paving"`
 - **THEN** the plan fills its outline with the paving colour, distinct from room fills, the ground colour and the concrete slab fill
 
+#### Scenario: Grass slab fill
+
+- **WHEN** a storey has a slab with `material: "grass"`
+- **THEN** the plan fills its outline with the grass colour, distinct from room fills, the ground colour, the paving colour and the concrete slab fill
+
+#### Scenario: Soil slab fill
+
+- **WHEN** a storey has a slab with `material: "soil"`
+- **THEN** the plan fills its outline with the soil colour, distinct from room fills, the ground colour, the paving colour, the grass colour and the concrete slab fill
+
 #### Scenario: Viewer floor overlay
 
-- **WHEN** the viewer composites its plan-style floor for a storey with a ground or paving slab
+- **WHEN** the viewer composites its plan-style floor for a storey with a ground, paving, grass or soil slab
 - **THEN** the slab reads in its own external colour, not the room-fill colour
 
 #### Scenario: Ground pixels are not comparable
@@ -74,6 +85,16 @@ its existing presentation.
 #### Scenario: Paving pixels are not comparable
 
 - **WHEN** the plan-versus-3D comparison classifies a pixel of a paving fill
+- **THEN** it classifies as neither wall, room nor paper, and the comparison skips it
+
+#### Scenario: Grass pixels are not comparable
+
+- **WHEN** the plan-versus-3D comparison classifies a pixel of a grass fill
+- **THEN** it classifies as neither wall, room nor paper, and the comparison skips it
+
+#### Scenario: Soil pixels are not comparable
+
+- **WHEN** the plan-versus-3D comparison classifies a pixel of a soil fill
 - **THEN** it classifies as neither wall, room nor paper, and the comparison skips it
 
 ### Requirement: Plan annotations
@@ -206,15 +227,21 @@ whose long runs also set the comparison's alignment box.
 
 ### Requirement: Railing symbols
 
-The plan SHALL draw each railing as a straight line from `start` to `end` with a tick at each
-derived post position, in a railing colour distinct from the wall, room and paper colours the
-plan-versus-3D comparison classifies. Railings SHALL be drawn after walls and openings and before
-stairs, so stairs remain the last geometry layer.
+The plan SHALL draw each railing as a straight line from `start` to `end`, with a tick at each
+derived post position when it is free-standing and no ticks when it is wall-mounted, in a railing
+colour distinct from the wall, room and paper colours the plan-versus-3D comparison classifies.
+Railings SHALL be drawn after walls and openings and before stairs, so stairs remain the last
+geometry layer.
 
 #### Scenario: Railing on the plan
 
-- **WHEN** a storey has a railing
+- **WHEN** a storey has a free-standing railing
 - **THEN** the plan has a `railing` group with the railing's id, drawn as a line with post ticks
+
+#### Scenario: Wall-mounted railing on the plan
+
+- **WHEN** a storey has a wall-mounted railing
+- **THEN** the plan has a `railing` group with the railing's id, drawn as a line with no post ticks
 
 #### Scenario: Railing pixels are not comparable
 

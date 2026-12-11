@@ -10,6 +10,7 @@ import type { FragmentsModel } from "@thatopen/fragments";
 import type * as THREE from "three";
 import type { DiffStatus } from "../../shared/diff/index.js";
 import type { BuildingModel } from "../../shared/schema/schema.js";
+import type { Point3 } from "../../shared/viewer-hooks.js";
 import type { StatusById } from "../lib/diff.js";
 import type { ViewerStore } from "../state/store.js";
 import type { ElementLabel } from "./element-label.js";
@@ -27,6 +28,8 @@ export interface SceneContext {
   readonly store: ViewerStore;
   readonly scene: THREE.Scene;
   readonly camera: OrthoPerspectiveCamera;
+  /** The active camera's position in scene metres: the viewer's ground follows it. */
+  cameraPose(): Point3;
   readonly renderer: StyledRenderer;
   readonly fragments: FragmentsManager;
   readonly canvas: HTMLCanvasElement;

@@ -94,6 +94,16 @@ describe("plan renderer", () => {
     expect(renderFloor(storey).svg).not.toContain(`fill="${C.grass}"`);
   });
 
+  it("fills a soil slab with the soil colour in the plan and the floor overlay", () => {
+    const soil = BuildingModelSchema.parse(JSON.parse(JSON.stringify(cottage)));
+    soil.storeys[0]!.slabs[0]!.material = "soil";
+    const soilStorey = soil.storeys[0]!;
+    expect(renderPlan(soil, soilStorey, { ids: false })).toContain(`fill="${C.soil}"`);
+    expect(renderFloor(soilStorey).svg).toContain(`fill="${C.soil}"`);
+    expect(svg).not.toContain(`fill="${C.soil}"`);
+    expect(renderFloor(storey).svg).not.toContain(`fill="${C.soil}"`);
+  });
+
   it("matches the committed reference drawing (update with: npx vitest run -u)", async () => {
     await expect(svg).toMatchFileSnapshot("__snapshots__/example-cottage.storey-ground.plan.svg");
   });
@@ -530,6 +540,21 @@ describe("railings on the plan", () => {
     expect([...body.matchAll(/<line /g)]).toHaveLength(21); // the rail plus one tick at each of 20 posts
     expect(plan).not.toContain(">railing-a<");
     expect(renderPlan(m, s, { ids: true })).toContain(">railing-a<");
+  });
+
+  it("draws only the rail line for a wall-mounted railing, with no post ticks", () => {
+    const m = withRailing(
+      railing("railing-wall", pt(mm(500), mm(500)), pt(mm(3500), mm(500)), {
+        height: mm(900),
+        mounting: "wall",
+      }),
+    );
+    const s = m.storeys[0]!;
+    const plan = renderPlan(m, s, { ids: false });
+    expect(plan).toContain('class="railing" data-id="railing-wall"');
+    const body = plan.match(/<g class="railing" data-id="railing-wall">([\s\S]*?)<\/g>/)![1]!;
+    expect(body).toContain(`stroke="${C.railing}"`);
+    expect([...body.matchAll(/<line /g)]).toHaveLength(1); // the rail alone, no posts
   });
 
   it("includes an outlying railing in the plan extent but not in the shared overlay bounds", () => {

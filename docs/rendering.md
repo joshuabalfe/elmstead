@@ -18,7 +18,8 @@ turned drawing. Text stays horizontal and dimension figures read along their lin
 north angle draws with plan +y up. The plan is drawn in this order:
 
 1. slab fill, cream (the ground colour for `material: "ground"`, the paving colour for
-   `material: "paving"`, the grass colour for `material: "grass"`) with a dashed outline
+   `material: "paving"`, the grass colour for `material: "grass"`, the soil colour for
+   `material: "soil"`) with a dashed outline
 2. room fills (the same cream, on top of the slab)
 3. walls at their true thickness, split around the openings. Beside a window with a splayed
    reveal the wall ends square from one face to the middle, then at the reveal's angle to the
@@ -44,7 +45,8 @@ north angle draws with plan +y up. The plan is drawn in this order:
    then its overall width × depth × height in mm. The label stays upright whatever the rotation and
    has no halo, so the plan-versus-3D comparison skips it; a label wider than a small or narrow
    furnishing runs past its outline, and past a wall the furnishing stands against
-8. railings: a line from start to end with a tick at each derived post, in the railing colour
+8. railings: a line from start to end, with a tick at each derived post for a free-standing railing
+   and no ticks for a wall-mounted one, in the railing colour
 9. stairs, drawn in full rather than cut: each flight's footprint, a tread line per tread and a
    walking-direction arrow, each landing's outline, and each winder's outline with a line on every
    interior fan line and a walking arrow that curves round the pivot to where the next flight starts,
@@ -103,7 +105,7 @@ style, so they have three jobs, and a new one must be chosen for all three:
 
 - **The plan-versus-3D comparison.** `tests/support/plan-vs-3d.ts` classifies each pixel as wall,
   room or paper, within 5 per channel of `C.wall`, `C.room` or `C.paper`, and compares only those
-  pixels. A colour that matches none of the three is ignored, as stair, ground, paving, grass, railing and structural pixels
+  pixels. A colour that matches none of the three is ignored, as stair, ground, paving, grass, soil, railing and structural pixels
   are, and furniture and sanitary fittings (`isIgnoredColour`). So a new element's plan colour is either one of those three, because it
   should be compared, or clear of all three. Never near one by accident: a pixel that is nearly
   wall colour is wrongly compared. Storeys with pitched walls, or walls under 2 m across, are
@@ -394,7 +396,7 @@ routes.
     cyanotype print: flat unlit fills, white line-work, a drafting grid on blue paper. It has no
     lighting or shadow.
     - Fills: `patchMaterial` makes each IFC material class one flat colour (`FILLS` in
-      `blueprint-palette.ts`). Walls are mid blue with a lighter top, slabs (concrete, paving, grass and
+      `blueprint-palette.ts`). Walls are mid blue with a lighter top, slabs (concrete, paving, grass, soil and
       the ground slab) dark with a diagonal hatch, roofs have tile courses and a lighter top, glazing
       is nearly opaque with an
       8 CSS px screen-space hatch, stairs alternate bands, railings are dark, and doors, frames, sills,
@@ -584,7 +586,7 @@ routes.
   reads morning, midday and afternoon from the slider. The arc turns with `site.northAngle`, so east
   to west is true east to west on a turned model. The light warms and dims toward the ends, and the
   ambient drops while the sun is on. Glazing receives but does not cast, so sunlight passes through;
-  the external ground — the terrain and any ground or grass slab — receives but does not cast;
+  the external ground — the terrain and any ground, grass or soil slab — receives but does not cast;
   the section plane cuts shadows as well as the picture; a hidden storey stays invisible but keeps
   casting its full silhouette, so a cutaway floor is shaded as if the floor above were there (its
   structural members are left out of the proxy: the fragments hand them back as a displaced copy,
@@ -595,8 +597,8 @@ routes.
   shadow on the ground with an in-scene decal shaped by the ground surface, holes included;
   `blueprint`, `sketch` and `measured` draw it as a screen-space overlay after their effect, sampling a
   coverage mask of the same surface, so their colour washes are untouched. Either way the drawn
-  shadow stops at a cut over a sunken area and at the ground's outer edge — a margin at least 5 m
-  wide and wide enough to carry the longest shadow at the ends of the arc — and the surfaces of the
+  shadow stops at a cut over a sunken area and where the longest shadow ends — the ground's
+  margin is wide enough to carry it at the ends of the arc — and the surfaces of the
   excavation take the shadow map's shadow directly wherever the style lights them (`ifc`, `plan`,
   `measured`, `sketch`); `blueprint` stays flat and unlit. `measured` lights its pale tints while
   the sun is on and keeps them flat when it is off. `plan` floors keep their flat
@@ -611,11 +613,11 @@ routes.
 
 - Plan colouring, the `plan` style (`createStyle` in `scene/style.ts`), the same in every view:
   - Floors are the plan's own floor fills and door swings (`renderFloor` in `src/shared/render/plan.ts`),
-    slab fills (cream, the ground colour for a ground slab, the paving colour for a paving slab, or the grass colour for a grass slab) and room fills, one layer per shown
+    slab fills (cream, the ground colour for a ground slab, the paving colour for a paving slab, the grass colour for a grass slab, or the soil colour for a soil slab) and room fills, one layer per shown
     storey at that storey's level. The slab
     fill covers floor outside the room outlines too, such as bay windows and alcoves. Each floor
     writes depth, so the topmost shown floor hides the storeys below it: from above you see the top
-    floor's rooms, not the grey slab and not the floor beneath. In plan style a slab's top is not drawn (paving and grass included); its
+    floor's rooms, not the grey slab and not the floor beneath. In plan style a slab's top is not drawn (paving, grass and soil included); its
     underside is the ceiling below, and its exposed edges show the floor structure's thickness. The
     lower storey's walls stop at the slab's underside, so the slab sits on them and its 200 mm edge
     is the structure band between storeys; in `?style=ifc` the slab renders whole.
@@ -715,9 +717,28 @@ routes.
   with holes where the building stands (every storey's walls, rooms and
   non-ground slabs) and over any slab below the ground level, so a storey below the ground, such as
   elmstead's basement under its street, or a sunken area is not covered. It is a real element: hovering it names it "Ground" and measuring can snap to
-  it. It fades out towards its outer edge in the viewer (solid beside the building, transparent at the
-  edge of that margin; the IFC keeps a hard edge). It belongs to no storey, so a storey choice does not move or
-  hide it, and it does not change the framing. The `ifc` and `blueprint` grids lie at the same level
+  it. Beyond it the viewer draws a horizon field of its own, at the same level and in the same colour
+  and transparency, held around the camera as well as the building: it reaches at least 5 km past
+  the building's plan extent and past the camera, and further as the camera rises, so the ground
+  runs to the horizon in every direction — towards and behind the eye too — with no edge in view at
+  any zoom. The orthographic orbit views zoom by widening the frustum without moving the camera, so
+  the ground on the viewer's side of the camera comes into the view; the orthographic near plane
+  therefore sits behind the camera (−20 km, symmetric with its far plane), or that ground would be
+  clipped away as a band of page across the foot of the picture. In the perspective views the near
+  plane is 0.1 m (first-person mode uses 0.05 m), so an eye a fraction of a metre above the ground
+  still sees the foreground ground rather than a band of backdrop. In the 3D views that is ground
+  where the page or paper used to show: the plan
+  style's page and the sketch's paper below the horizon are ground. The field is derived from the
+  model JSON, like the ground's derived margin and the sun's decal; a viewer with no JSON beside the
+  IFC draws the IFC's slab alone, with a hard edge. The field is drawn from below as well, as its
+  underside, so the ground plane runs to the horizon from every angle. The field is
+  viewer-only: it is
+  not in the IFC, another viewer does not draw it, and
+  it is not a real element (hovering it names nothing). The ground is solid from the building to
+  the horizon; it fades out only at the field's far rim, which follows the eye and lies beyond the
+  visible horizon (the IFC keeps a hard edge). They belong to no
+  storey, so a storey choice does not move or hide them, and they do not change the framing. The
+  `ifc` and `blueprint` grids lie at the same level
   ([The grids](#the-viewer)), so the grid reads as lines on the ground. The viewer's picture-comparing tests (the plan-versus-3D comparison and the pixel counts on the 3D
   views) take `?ground=0`. The URL says `ground=0` while the switch is off and nothing while it is on. In `blueprint` the ground is never drawn (the drafting grid stands in for it) and the switch is disabled and shown off, with a visible note and a tooltip that say so (`drawsGround` in `lib/view-style.ts`); choosing another style enables it again, as it was.
 - `?storeys=a,b` shows only those storeys: everything the IFC contains or aggregates in the others is

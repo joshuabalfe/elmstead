@@ -294,9 +294,9 @@ on it. The schema SHALL validate such a storey like any other.
 
 ### Requirement: Slab material
 
-A slab MAY have a `material` of `concrete`, `ground` or `paving`, defaulting to `concrete` when
-omitted. The material SHALL only select the slab's presentation colour and SHALL NOT change its
-geometry.
+A slab MAY have a `material` of `concrete`, `ground`, `paving`, `grass` or `soil`, defaulting to
+`concrete` when omitted. The material SHALL only select the slab's presentation colour and SHALL NOT
+change its geometry.
 
 #### Scenario: Ground material accepted
 
@@ -306,6 +306,16 @@ geometry.
 #### Scenario: Paving material accepted
 
 - **WHEN** a slab has `material: "paving"`
+- **THEN** schema validation passes
+
+#### Scenario: Grass material accepted
+
+- **WHEN** a slab has `material: "grass"`
+- **THEN** schema validation passes
+
+#### Scenario: Soil material accepted
+
+- **WHEN** a slab has `material: "soil"`
 - **THEN** schema validation passes
 
 #### Scenario: Material omitted
@@ -537,7 +547,9 @@ the profile SHALL rise above the floor somewhere (at least one `up` greater than
 A railing SHALL have an id, an optional name, `start` and `end` points, a positive `height`, and
 optional non-negative `startBase` and `endBase` offsets from the storey floor. It SHALL be a
 straight run from `start` to `end`, and `height` SHALL be the height of the top of the rail above
-the walking surface. A railing SHALL NOT store any other elevation.
+the walking surface. A railing SHALL NOT store any other elevation. It SHALL have an optional
+`mounting` of `free-standing` (the default when omitted) or `wall`; a wall-mounted railing SHALL
+have no posts.
 
 #### Scenario: Negative base
 
@@ -547,6 +559,21 @@ the walking surface. A railing SHALL NOT store any other elevation.
 #### Scenario: Zero height
 
 - **WHEN** a railing's `height` is `0`
+- **THEN** schema validation fails
+
+#### Scenario: Wall-mounted railing
+
+- **WHEN** a railing has `mounting: "wall"`
+- **THEN** schema validation passes and its derived geometry has no posts
+
+#### Scenario: Omitted mounting
+
+- **WHEN** a railing omits `mounting`
+- **THEN** schema validation passes and its mounting is `free-standing`
+
+#### Scenario: Unknown mounting
+
+- **WHEN** a railing's `mounting` is `"bolted"`
 - **THEN** schema validation fails
 
 ### Requirement: Railing base offsets

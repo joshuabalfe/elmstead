@@ -12,10 +12,19 @@ import type { FragmentsModel } from "@thatopen/fragments";
 import * as THREE from "three";
 import { STYLES } from "../../shared/ifc/styles.js";
 import { C } from "../../shared/render/style.js";
-import { GROUND_MARGIN, buildingPlanExtent, groundMargin, groundShadowReachMm } from "../../shared/geometry/ground.js";
+import { buildingPlanExtent, groundSurface, type GroundSurface } from "../../shared/geometry/ground.js";
+import {
+  groundHorizonGeometry,
+  HORIZON_REACH_MM,
+  HORIZON_REACH_PER_HEIGHT,
+  reversedWindings,
+} from "../lib/ground-shape.js";
+import { CAMERA_DEPTH_M } from "../lib/camera-range.js";
 import type { BuildingModel } from "../../shared/schema/schema.js";
+import type { Point3 } from "../../shared/viewer-hooks.js";
 import { groundPlaneY } from "../lib/ground-plane.js";
-import { isPostProcessed, type StyleId } from "../lib/view-style.js";
+import { drawsGround, isPostProcessed, type StyleId } from "../lib/view-style.js";
+import { FADE } from "./context.js";
 import { createEffect } from "./effects/index.js";
 import { FRAGMENTS_BIAS, setDepthBias, TERRAIN_BIAS } from "./grid-depth.js";
 import type { MaterialKind, StyleEffect } from "./effects/types.js";
@@ -40,6 +49,12 @@ export interface StyleHost {
     readonly three: { readonly properties: { remove(material: THREE.Material): void } };
   };
   setPlanVisible(on: boolean): void;
+  /** The view toggles the presentation follows: whether the ground is shown, and Transparency. */
+  viewState(): { ground: boolean; xray: boolean };
+  /** The model whose materials the style draws; null while none is shown. */
+  currentModel(): FragmentsModel | null;
+  /** The active camera's position in scene metres: the field follows it, so it surrounds the eye. */
+  cameraPose(): Point3;
 }
 
 export interface StairMesh {
@@ -70,12 +85,34 @@ export interface Style {
   gridY(): number | null;
   /** Re-apply the presentation to every material, the background, the grid and the plan layers. */
   apply(): void;
+  /** Adopt the model now in the scene's terrain material and show the field, part-way through a load. */
+  refreshHorizon(): void;
   /** The presentation of one material in the current style, by the IFC colour it carries. */
   patchMaterial(m: THREE.MeshLambertMaterial): void;
+  /**
+   * Follow the camera: keep the field around the eye and rebuild it when the eye has moved far
+   * enough or the view risen far enough to need more ground. Called before every drawn frame, so
+   * orbit navigation and first-person free flight both keep up. Returns the perspective far plane
+   * the field needs now, so the engine can apply it when it changes.
+   */
+  followCamera(): number;
+  /**
+   * Rebuild the field at the camera now. A deliberate view change (`setView`, `?camera=`, framing a
+   * change) can stay inside the follow thresholds while still moving the eye far enough to matter:
+   * snapping removes the timing dependence, so the ring is always built at the pose the view shows.
+   */
+  snapHorizon(): void;
+  /**
+   * The viewer-only horizon ground's inner plan bounds (mm, the IFC slab's outer edge) and whether
+   * it is drawn now; null without a model. The field reaches `reach` mm past them and the eye.
+   */
+  horizon(): { minX: number; maxX: number; minY: number; maxY: number; visible: boolean; reach: number } | null;
   /** Add an edge outline to each stair mesh, into `meshes` so it is disposed with the model. */
   addStairEdges(model: FragmentsModel, meshes: StairMesh[]): void;
   /** Re-patch the stair materials and show the loaded model's stair edges. */
   applyStairPresentation(meshes: readonly StairMesh[]): void;
+  /** Drop the horizon field's meshes and their GPU buffers, on viewer teardown. */
+  dispose(): void;
 }
 
 /** One shader patch: the program key three.js caches by, and the `onBeforeCompile` that builds that program. */
@@ -85,6 +122,21 @@ interface ShaderPatch {
   /** Material settings the patch needs, applied with it. */
   prepare?(m: THREE.MeshLambertMaterial): void;
 }
+
+/** A plan rectangle in millimetres: `GroundSurface`'s bounds, and the building's extent. */
+type PlanBounds = { minX: number; maxX: number; minY: number; maxY: number };
+
+/**
+ * How far the field follows the eye, in scene metres: 10,000 km, far past any view of a building.
+ * A URL camera outside it (or a pose that is not a number) is clamped, so the reach, the ring and
+ * the far plane stay finite and the ring can still rebuild.
+ */
+const MAX_EYE_M = 1e7;
+const clampPose = (v: number) => (Number.isFinite(v) ? Math.max(-MAX_EYE_M, Math.min(MAX_EYE_M, v)) : 0);
+
+/** How far the eye may move, and the reach may grow, before the ring is rebuilt. */
+const REBUILD_PER_FRACTION = 8;
+const REBUILD_REACH_FRACTION = 10;
 
 export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: StyleId): Style {
   let current: StyleId = initial;
@@ -132,6 +184,7 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
     ground: topsPatch(2),
     paving: topsPatch(2),
     grass: topsPatch(2),
+    soil: topsPatch(2),
   };
 
   /**
@@ -190,14 +243,23 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
   };
 
   /**
-   * The ground's soft edge, in the viewer only (the IFC's ground is one flat slab). The ground is
-   * solid within GROUND_FADE_START of the margin outside the building's plan extent and fades to
-   * nothing at the margin's outer edge, so it has no hard border. The extent is in scene metres:
-   * x is plan x, z is minus plan y. Until a model is set the box is huge, so nothing fades.
+   * The ground's soft edge, in the viewer only (the IFC's ground is one flat slab). The viewer draws
+   * a horizon field beyond the slab (see `groundHorizonGeometry`), so the ground is solid from the
+   * building to HORIZON_FADE_START of that field and fades to nothing at its rim, with no border at
+   * the slab's own edge. The extent is in scene metres: x is plan x, z is minus plan y. Until a model
+   * is set the box is huge, so nothing fades.
    */
-  const GROUND_FADE_START = 0.35; // the fraction of the margin that stays solid
-  const groundBox = { value: new THREE.Vector4(-1e6, 1e6, -1e6, 1e6) }; // minX, maxX, minZ, maxZ
-  const groundFade = { value: new THREE.Vector2((GROUND_MARGIN * GROUND_FADE_START) / 1000, GROUND_MARGIN / 1000) };
+  const HORIZON_FADE_START = 0.8; // the fraction of the horizon reach that stays solid
+  /** The plan box the ground stays solid inside (scene metres, minX/maxX/minZ/maxZ) with no model. */
+  const NO_FADE_BOX = [-1e6, 1e6, -1e6, 1e6] as const;
+  /** The IFC terrain's own alpha, which the patch writes itself so Transparency fades it uniformly. */
+  const TERRAIN_ALPHA = 1 - STYLES.terrain.transparency;
+  const terrainAlpha = { value: TERRAIN_ALPHA };
+  const groundBox = { value: new THREE.Vector4(...NO_FADE_BOX) };
+  const groundFade = { value: new THREE.Vector2() };
+  /** Set the fade at a reach: solid from the fade box out to `HORIZON_FADE_START` of it, gone at it. */
+  const setFade = (reachMm: number) => groundFade.value.set((reachMm / 1000) * HORIZON_FADE_START, reachMm / 1000);
+  setFade(HORIZON_REACH_MM);
   const terrainPatch: ShaderPatch = {
     key: "elmstead-terrain-steady-fade",
     // a fading material is drawn as transparent; it is the lowest thing, so nothing sorts behind it
@@ -208,6 +270,7 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
     compile: (shader) => {
       shader.uniforms.uGroundBox = groundBox;
       shader.uniforms.uGroundFade = groundFade;
+      shader.uniforms.uTerrainAlpha = terrainAlpha;
       shader.vertexShader = shader.vertexShader
         .replace("void main() {", "varying vec3 vGroundPos;\nvoid main() {")
         .replace(
@@ -217,7 +280,7 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
       shader.fragmentShader = shader.fragmentShader
         .replace(
           "void main() {",
-          "uniform vec4 uGroundBox;\nuniform vec2 uGroundFade;\nvarying vec3 vGroundPos;\nvoid main() {",
+          "uniform vec4 uGroundBox;\nuniform vec2 uGroundFade;\nuniform float uTerrainAlpha;\nvarying vec3 vGroundPos;\nvoid main() {",
         )
         .replace(
           "#include <color_fragment>",
@@ -225,7 +288,9 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
         // How far outside the building's extent this point is, straight-line, so the corners round off.
         float groundOutX = max(max(uGroundBox.x - vGroundPos.x, vGroundPos.x - uGroundBox.y), 0.0);
         float groundOutZ = max(max(uGroundBox.z - vGroundPos.z, vGroundPos.z - uGroundBox.w), 0.0);
-        diffuseColor.a *= 1.0 - smoothstep(uGroundFade.x, uGroundFade.y, length(vec2(groundOutX, groundOutZ)));
+        // The viewer writes the terrain's alpha itself: Fragments fades the slab under Transparency
+        // by swapping in a copied material, which the horizon field does not share.
+        diffuseColor.a = uTerrainAlpha * (1.0 - smoothstep(uGroundFade.x, uGroundFade.y, length(vec2(groundOutX, groundOutZ))));
         if (diffuseColor.a < 0.004) discard;`,
         )
         .replace(
@@ -255,6 +320,133 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
       setDepthBias(m, TERRAIN_BIAS);
     },
   };
+
+  /**
+   * The viewer-only ground beyond the IFC's slab, so the ground runs to the horizon instead of ending
+   * at the slab. It shares the model's terrain material, so its colour, its style patch and
+   * Transparency's fade are the slab's; a model with no terrain material (an IFC with no ground) hides
+   * it. See `groundHorizonGeometry` in lib/ground-shape.ts.
+   *
+   * The ring is held twice, wound both ways: with the slab's front-side material exactly one of the
+   * two is drawn from any side, so the plane is there seen from below too without making the IFC's
+   * solid slab two-sided (a solid's two faces would blend twice under Transparency). The copy facing
+   * down carries downward normals, so the underside shades as the slab's own underside does and the
+   * join does not show from underneath.
+   */
+  const horizonUp = new THREE.Mesh(new THREE.BufferGeometry());
+  const horizonDown = new THREE.Mesh(new THREE.BufferGeometry());
+  for (const mesh of [horizonUp, horizonDown]) {
+    mesh.castShadow = false;
+    mesh.receiveShadow = false;
+    mesh.frustumCulled = false; // its bounds span the site: it is always partly in view with the ground
+  }
+  const horizon = new THREE.Group();
+  horizon.add(horizonUp, horizonDown);
+  horizon.visible = false;
+  ctx.scene.add(horizon);
+  /** The ground surface the ring is built from, kept so it can be rebuilt around the eye. */
+  let horizonSurface: GroundSurface | null = null;
+  /** The building's plan extent in mm, for the fade's centre: solid from the slab to the eye. */
+  let planExtent: PlanBounds | null = null;
+  /** Where and how far the ring was built: the ring follows the eye, so it is rebuilt as it moves. */
+  let horizonBuild: { eyeX: number; eyeY: number; reachMm: number } | null = null;
+  /** The far plane the field now needs: beyond its far corner as seen from the eye. */
+  let horizonFarM = CAMERA_DEPTH_M;
+  /** The current model's own terrain material, found once per model, before Transparency copies it. */
+  let terrainMaterial: THREE.MeshLambertMaterial | null = null;
+
+  /** The first terrain-coloured material on the current model's own meshes, if it has one. */
+  function findTerrainMaterial(): THREE.MeshLambertMaterial | null {
+    const model = ctx.currentModel();
+    if (!model) return null;
+    let found: THREE.MeshLambertMaterial | null = null;
+    model.object.traverse((object) => {
+      if (found || !(object instanceof THREE.Mesh)) return;
+      const materials = Array.isArray(object.material) ? object.material : [object.material];
+      for (const material of materials) {
+        if (material instanceof THREE.MeshLambertMaterial && styleOf(material) === "terrain") {
+          found = material;
+          return;
+        }
+      }
+    });
+    return found;
+  }
+
+  /** Show the horizon field only when there is ground, the style draws it and it has a material. */
+  function updateHorizon() {
+    if (!terrainMaterial) terrainMaterial = findTerrainMaterial();
+    if (terrainMaterial) for (const mesh of [horizonUp, horizonDown]) mesh.material = terrainMaterial;
+    horizon.visible =
+      horizonSurface !== null && terrainMaterial !== null && drawsGround(current) && ctx.viewState().ground;
+    followCamera();
+  }
+
+  /**
+   * Keep the ground around the eye. The field's outer edge is at least `reach` past the camera and
+   * the slab, and the reach grows with the camera's height, so the ground always drains into the
+   * horizon in every direction and never ends beside the camera or behind it. The fade's centre is
+   * the ground solid from the slab to the eye and around both; its rim lies `reach` outside that.
+   * The ring is rebuilt only once the eye has moved a noticeable fraction of its reach or the view
+   * has risen far enough to need more, so a moving camera does not rebuild it every frame.
+   *
+   * Returns the perspective far plane the field now needs.
+   */
+  function followCamera(): number {
+    if (!horizonSurface) return horizonFarM;
+    const surface = horizonSurface;
+    const pose = ctx.cameraPose();
+    const eye = { x: clampPose(pose.x), y: clampPose(pose.y), z: clampPose(pose.z) };
+    const eyeX = eye.x * 1000;
+    const eyeY = -eye.z * 1000; // plan y is scene −z
+    const heightMm = Math.max(0, (eye.y - groundY) * 1000);
+    const reachMm = Math.max(HORIZON_REACH_MM, heightMm * HORIZON_REACH_PER_HEIGHT);
+    const extent = planExtent;
+    if (extent)
+      groundBox.value.set(
+        Math.min(extent.minX / 1000, eye.x),
+        Math.max(extent.maxX / 1000, eye.x),
+        Math.min(-extent.maxY / 1000, eye.z),
+        Math.max(-extent.minY / 1000, eye.z),
+      );
+    else groundBox.value.set(...NO_FADE_BOX);
+    // The fade and the far plane are functions of the pose alone, not of when the ring was last
+    // rebuilt, so two views at the same pose draw identically.
+    setFade(reachMm);
+    const spanX = Math.max(Math.abs(eyeX - surface.minX), Math.abs(surface.maxX - eyeX)) + reachMm;
+    const spanY = Math.max(Math.abs(eyeY - surface.minY), Math.abs(surface.maxY - eyeY)) + reachMm;
+    horizonFarM = Math.max(CAMERA_DEPTH_M, (2 * Math.hypot(spanX, spanY)) / 1000);
+    const built = horizonBuild;
+    const moved = !built || Math.hypot(eyeX - built.eyeX, eyeY - built.eyeY) > built.reachMm / REBUILD_PER_FRACTION;
+    const grown = !built || Math.abs(reachMm - built.reachMm) > built.reachMm / REBUILD_REACH_FRACTION;
+    // A hidden field is not drawn, so its geometry can wait until it is shown again.
+    if (horizon.visible && (moved || grown)) buildHorizon(surface, eyeX, eyeY, reachMm);
+    return horizonFarM;
+  }
+
+  /** Build the ring around `eye` (plan mm) at `reach`, facing up and down. */
+  function buildHorizon(surface: GroundSurface, eyeX: number, eyeY: number, reachMm: number) {
+    horizonBuild = { eyeX, eyeY, reachMm };
+    const previous = [horizonUp.geometry, horizonDown.geometry];
+    horizonUp.geometry = groundHorizonGeometry(surface, reachMm, { x: eyeX, y: eyeY });
+    horizonDown.geometry = reversedWindings(horizonUp.geometry);
+    for (const geometry of previous) geometry.dispose();
+  }
+
+  /** Rebuild the ring at the camera now, after a deliberate view change. */
+  function snapHorizon() {
+    horizonBuild = null;
+    followCamera();
+  }
+
+  /**
+   * Adopt the model now in the scene and show the field, so a load draws the ground whole as soon as
+   * the model's meshes exist, rather than ending at the slab until `apply()` at the end of the load.
+   */
+  function refreshHorizon() {
+    terrainMaterial = null;
+    updateHorizon();
+  }
 
   /**
    * Whether the current style shows the viewer's own grid mesh: `ifc` and `plan` do, and an effect that
@@ -320,12 +512,14 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
   }
 
   function apply() {
+    terrainAlpha.value = TERRAIN_ALPHA * (ctx.viewState().xray ? FADE : 1);
     for (const m of lambertMaterials()) patchMaterial(m);
     ctx.scene.background = new THREE.Color(
       current === "plan" ? C.paper : effect?.background !== undefined ? effect.background : 0xf4f4f2,
     );
     grid.visible = sceneGrid();
     ctx.setPlanVisible(current === "plan");
+    updateHorizon();
   }
 
   /** Make the effect of a style, or none, and hand it to the renderer, which disposes the previous one. */
@@ -363,16 +557,25 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
     stairRiser = stairBandRiser(model);
     groundY = groundPlaneY(model);
     grid.position.y = groundY;
-    const e = model ? buildingPlanExtent(model) : null;
-    if (e) groundBox.value.set(e.minX / 1000, e.maxX / 1000, -e.maxY / 1000, -e.minY / 1000);
-    else groundBox.value.set(-1e6, 1e6, -1e6, 1e6);
-    const margin = (model ? groundMargin(model) : GROUND_MARGIN) / 1000;
-    // Solid under the whole shadow, then fading to nothing at the ground's edge: a fade that began
-    // at a fraction of the margin would leave a low sun's long shadow on nearly clear ground.
-    const solid = model
-      ? Math.max(margin * GROUND_FADE_START, groundShadowReachMm(model) / 1000)
-      : margin * GROUND_FADE_START;
-    groundFade.value.set(Math.min(solid, margin), margin);
+    horizon.position.y = groundY;
+    const surface = model ? groundSurface(model) : null;
+    horizonSurface = surface;
+    horizonBuild = null;
+    horizonFarM = CAMERA_DEPTH_M;
+    horizon.visible = false; // apply() shows it once the model's terrain material is found
+    terrainMaterial = null;
+    planExtent = model ? buildingPlanExtent(model) : null;
+    if (planExtent)
+      groundBox.value.set(
+        planExtent.minX / 1000,
+        planExtent.maxX / 1000,
+        -planExtent.maxY / 1000,
+        -planExtent.minY / 1000,
+      );
+    else groundBox.value.set(...NO_FADE_BOX);
+    // The fade's rim follows the reach (see followCamera); this is the near-building default until
+    // the next apply or frame rebuilds it around the eye.
+    setFade(HORIZON_REACH_MM);
   }
 
   const gridY = () => (grid.visible ? grid.position.y : (effect?.gridY?.() ?? null));
@@ -386,7 +589,28 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
     groundY: () => groundY,
     gridY,
     apply,
+    refreshHorizon,
+    followCamera,
+    snapHorizon,
     patchMaterial,
+    horizon: () => {
+      const surface = horizonSurface;
+      if (!surface) return null;
+      return {
+        minX: surface.minX,
+        maxX: surface.maxX,
+        minY: surface.minY,
+        maxY: surface.maxY,
+        visible: horizon.visible,
+        reach: horizonBuild?.reachMm ?? HORIZON_REACH_MM,
+      };
+    },
+    /** Drop the field's meshes and their GPU buffers; the terrain materials belong to the model. */
+    dispose() {
+      ctx.scene.remove(horizon);
+      horizonUp.geometry.dispose();
+      horizonDown.geometry.dispose();
+    },
     addStairEdges,
     applyStairPresentation,
   };

@@ -33,7 +33,7 @@ import { coreD, coreW, groundFloor, groundSlabT } from "../shared.js";
 import { openings } from "./openings.js";
 import { recesses } from "./recesses.js";
 import { rooms } from "./rooms.js";
-import { stairs } from "./stair.js";
+import { stairs, groundStairRailings } from "./stair.js";
 import { bathLeft, partyIn, spine, spineEndX, spineRearX, walls } from "./walls.js";
 
 /** The slab's outline, with the rear-hall and stairwell opening cut in from its rear-east corner. */
@@ -62,5 +62,6 @@ export const ground: Storey = {
   slabs: [slab("slab-ground", groundSlabOutline, { thickness: groundSlabT, name: "Ground floor slab" })],
   rooms,
   stairs,
+  railings: groundStairRailings,
   downpipes: [frontDownpipe, rearDownpipe, extensionDownpipe],
 };

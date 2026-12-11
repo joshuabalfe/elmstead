@@ -36,6 +36,9 @@ export const railingRun = (r: Railing): number => len(vsub(toVec(r.end), toVec(r
 export const railingStartBase = (r: Railing): number => r.startBase ?? 0;
 export const railingEndBase = (r: Railing): number => r.endBase ?? 0;
 
+/** Whether the railing is fixed to a wall, which means it has no posts. */
+export const railingIsWallMounted = (r: Railing): boolean => r.mounting === "wall";
+
 /** Walking-surface level at `t` from start (0) to end (1), relative to the storey floor. */
 export const railingBaseAt = (r: Railing, t: number): number =>
   railingStartBase(r) + (railingEndBase(r) - railingStartBase(r)) * t;
@@ -81,6 +84,7 @@ export interface RailingGeometry {
   startBase: number;
   endBase: number;
   rail: RailingRail;
+  /** Post centres; empty for a wall-mounted railing, which has no posts. */
   posts: RailingPost[];
   /** Rail plus posts, mm³; the post/rail overlap is counted in both, matching the IFC body's solids. */
   volume: number;
@@ -107,14 +111,16 @@ export function railingGeometry(r: Railing): RailingGeometry {
   // Lower the centreline by half the rail depth so the TOP surface lies on the top line.
   const start = v3sub(topStart, v3scale(up, RAIL_DEPTH / 2));
   const end = v3sub(topEnd, v3scale(up, RAIL_DEPTH / 2));
-  const posts = railingPostFractions(r).map((t) => {
-    const base = railingBaseAt(r, t);
-    return {
-      at: v(r.start.x + (r.end.x - r.start.x) * t, r.start.y + (r.end.y - r.start.y) * t),
-      base,
-      top: base + r.height,
-    };
-  });
+  const posts = railingIsWallMounted(r)
+    ? []
+    : railingPostFractions(r).map((t) => {
+        const base = railingBaseAt(r, t);
+        return {
+          at: v(r.start.x + (r.end.x - r.start.x) * t, r.start.y + (r.end.y - r.start.y) * t),
+          base,
+          top: base + r.height,
+        };
+      });
   const volume = length * RAIL_WIDTH * RAIL_DEPTH + posts.length * POST_SIZE * POST_SIZE * r.height;
   return { run, startBase, endBase, rail: { start, end, length, direction, across, up }, posts, volume };
 }
