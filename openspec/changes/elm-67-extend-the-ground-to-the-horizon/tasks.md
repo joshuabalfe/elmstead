@@ -31,8 +31,9 @@
       `GROUND_FADE_START` / `groundShadowReachMm` solid start goes. Verify a `viewer-ground` picture
       shows no fade at the IFC slab's edge and a fade at the ring's rim.
 - [x] 2.5 Extend both cameras' far planes to 20 km where they are made, and verify a browser test
-      finds the horizon drawn in a perspective view with the reported far planes beyond its reach
-      (so it is not clipped).
+      finds the horizon drawn in a perspective view with the far plane beyond its reach (so it is
+      not clipped). The perspective far plane later followed the field (8.1) and the orthographic
+      near plane moved behind the camera (9.1).
 
 ## 3. The horizon is observable and tested
 
@@ -118,6 +119,25 @@
       the picture with the ground on and off. Verify the test fails without 9.1 and passes with it.
 - [x] 9.3 Say the zoomed-out orthographic view in the spec delta, the design and
       `docs/rendering.md`.
+
+## 10. Review follow-ups
+
+- [x] 10.1 Test the per-frame follow without a browser: an eighth-of-the-reach move and a tenth rise
+      rebuild the ring, smaller ones do not, the far plane follows the height, an absurd URL camera
+      stays finite and can return, and the field shows only with the model's terrain material, the
+      ground switch and a style that draws it. Verify `tests/style-effects.test.ts` passes.
+- [x] 10.2 Clamp a non-finite or absurd camera pose in `followCamera` and a bad reach or eye in
+      `groundHorizonGeometry`, so the ring and far plane stay finite instead of wedging the field at
+      an impossible pose.
+- [x] 10.3 Dispose the field's group and geometries on teardown; reset the far plane when the model
+      goes; stop rebuilding while the field is hidden; shrink the perspective far plane only after a
+      fifth of the need has gone.
+- [x] 10.4 Strengthen the ground tests: click the Ground switch and switch styles in-page, anchor
+      the Transparency samples to the slab's measured half-extent, require the foot of the picture to
+      be ground rather than a fraction of it, pin the reach and far plane at 3 km up, and derive the
+      hook type from the shared declaration.
+- [x] 10.5 Test the geometry defaults and bad inputs, and the normals-less winding copy; move the
+      camera depth constant out of the ground-shape module and name it for what it is.
 
 ## Workflow follow-up
 

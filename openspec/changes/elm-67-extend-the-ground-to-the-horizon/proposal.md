@@ -50,9 +50,12 @@ None.
   surface's outer rectangle to the horizon), unit-testable without a renderer.
 - `src/frontend/scene/style.ts` — the horizon mesh, sharing the loaded terrain material so colour
   and every style patch match; one shared terrain-alpha uniform so Transparency fades both; the
-  fade uniforms move to the horizon's rim.
-- `src/frontend/scene/engine.ts` — the camera far planes and the narrow view-state accessor the
-  style reads (already on the scene context).
+  fade uniforms move to the horizon's rim; the field follows the eye and returns the far plane it
+  needs.
+- `src/frontend/scene/engine.ts` — the camera far and near planes, the per-frame camera follow, the
+  load path's hide/show of the field, and the narrow view-state accessor the style reads (already
+  on the scene context).
+- `src/shared/viewer-hooks.ts` — the `__elmsteadHorizon` hook the browser tests read.
 - No schema, model, IFC, plan or URL change: `groundSurface` and everything the IFC exports are
   untouched, and another IFC viewer still sees the same finite slab.
 - Viewer pictures change wherever the ground is drawn; picture-comparison tests keep using
