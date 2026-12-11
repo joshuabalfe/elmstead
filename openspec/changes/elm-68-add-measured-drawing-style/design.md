@@ -99,15 +99,15 @@ and class-change creases, thin-line classes (`railing`, `drainage`), and the sam
   the three weights swells and thins with a deterministic function of position. The ink's density
   varies at a different rate.
 - A line runs on past the corner where it ends by a fraction of its own drawn length (`OVERSHOOT`:
-  8%, clamped to 0.75–20 CSS px), so a long wall runs on further than a window edge. A small edge
-  pass records, per G-buffer texel, which weight the edge has, with the bands widened so a probe can
-  find them from a distance. A second, coarse pass takes each band's direction from the structure
-  tensor of the band field itself: it measures the shape of the line rather than a gradient of depth,
-  class or normal, so the direction is right for every weight and at every screen angle. The
-  composite finds a line with rays cast round the pixel, close enough together that a line at any
-  screen angle is seen, then walks the line along that direction and inks the pixel only when the
-  line stops before reaching it — so pixels beside a line stay clean, and a line runs on past every
-  end by 8% of its own length. Every weight overshoots, the finest more faintly. The picture is
+  8%), reaching at most 0.3 m on the ground so a stub keeps its proportion as the camera zooms (and
+  never more than about 120 CSS px). A small edge pass records, per G-buffer texel, which weight the
+  edge has, with the bands widened so a probe can find them from a distance. A second, full-resolution
+  pass takes each texel's direction from the structure tensor of the band field itself: it measures
+  the shape of the line rather than a gradient of depth, class or normal, so the direction is right
+  for every weight and at every screen angle. The composite finds a line with rays cast round the
+  pixel, more of them the further they reach, then walks the line along that direction and inks the
+  pixel only when the line stops before reaching it — so pixels beside a line stay clean, and a line
+  runs on past every end by 8% of its own length, at its own weight. The picture is
   still anti-aliased the same way as blueprint's: four sub-pixel tests unless the buffer already has
   a device texel per pixel.
 - Lines are ruled: no wobble, and no second pen pass.
@@ -169,8 +169,8 @@ and class-change creases, thin-line classes (`railing`, `drainage`), and the sam
   non-IFC materials are hue-detected as Diff, and the `DIFF` colours are chosen clear of the palette.
 - **Cost**: two scene draws per frame, three under Transparency, the same as blueprint, plus one
   full-screen edge pass at G-buffer size, one coarse orientation pass at an eighth of it per side,
-  and the composite's overshoot ray search and walks (64 rays, each followed over the line only when
-  it finds one). That is fine on a GPU; in software GL the viewer
+  and the composite's overshoot ray search and walks (up to 256 rays, more the further they reach,
+  each followed over the line only when it finds one). That is fine on a GPU; in software GL the viewer
   tests are slow, so use the existing cheap-rendering helpers and do not add heavy steps.
 - **Spec lists go stale** → the delta updates every requirement that names the style count or the
   effect styles, not just the new one.

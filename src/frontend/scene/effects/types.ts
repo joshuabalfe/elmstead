@@ -37,6 +37,11 @@ export interface EffectContext {
   /** Whether the sun is on: the renderer composites its ground shadow after the effect. */
   readonly sunActive: boolean;
   /**
+   * The point the camera is looking at, in scene metres: the model's middle, in practice. Effects
+   * that keep a size in proportion as the camera zooms measure it here.
+   */
+  readonly target?: THREE.Vector3;
+  /**
    * The height of the ground's top face in scene metres: the model's ground level, whatever storeys are
    * shown (`groundPlaneY` in lib/ground-plane.ts). An effect that draws a grid on the ground draws it here.
    */

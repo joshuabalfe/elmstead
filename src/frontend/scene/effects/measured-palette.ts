@@ -27,10 +27,10 @@ export const LINE_WIDTH = { silhouette: 3, classChange: 1.8, crease: 1.15 } as c
 
 /**
  * A line's overshoot is this fraction of its own drawn length, so a long wall runs on further than
- * a window edge. It is clamped to these CSS-pixel bounds: tiny details still get a short stub, and
- * a very long wall does not run away.
+ * a window edge; tiny details still get a short stub. The reach is this many metres on the ground,
+ * so the overshoot keeps its proportion as the camera zooms, bounded at `maxCss` CSS pixels.
  */
-export const OVERSHOOT = { fraction: 0.08, min: 0.75, max: 20 } as const;
+export const OVERSHOOT = { fraction: 0.08, min: 0.75, metres: 0.3, maxCss: 120 } as const;
 
 /** What Diff's added, changed and removed colours become on the paper: the same hues, dark enough to read on cream. */
 export const DIFF = { added: 0x3f7d4e, changed: 0xa8781f, removed: 0xb33b32 } as const;

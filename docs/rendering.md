@@ -522,13 +522,15 @@ routes.
       face normal, view depth and element class, as the blueprint does, with the same two-texel budget
       and four sub-pixel line tests. Silhouettes are 3 CSS px in `LINE.silhouette` (0x2b2722); class
       changes 1.8 CSS px and creases 1.15 CSS px in `LINE.crease` (0x3d372f); railings and downpipes
-      use the thin line on a silhouette. A small edge pass records the line bands, and a second, coarse
-      pass takes each band's direction from the structure tensor of the bands themselves — the shape
-      of the line, not a gradient of depth or class — so any line can run on past the corner where
-      it ends by a fraction of its own drawn length (`OVERSHOOT`: 8%, clamped to 0.75–20 CSS px), as
-      a pen does along a straightedge; the composite finds the line with rays cast round the pixel,
-      so a line at any screen angle overshoots, and no line wobbles. The pen's pressure and the
-      ink's density vary across the sheet, never with time.
+      use the thin line on a silhouette. A small edge pass records the line bands, and a second,
+      full-resolution pass takes each texel's direction from the structure tensor of the bands
+      themselves — the shape of the line, not a gradient of depth or class — so any line can run on
+      past the corner where it ends by a fraction of its own drawn length (`OVERSHOOT`: 8%),
+      reaching at most 0.3 m on the ground, so a stub keeps its proportion as the camera zooms (and
+      never more than about 120 CSS px), as a pen does along a straightedge. The composite finds the
+      line with rays cast round the pixel — more of them the further they reach — so a line at any
+      screen angle overshoots, and each stub keeps its line's own weight. No line wobbles. The pen's
+      pressure and the ink's density vary across the sheet, never with time.
       There is no grid. The terrain is left out of the G-buffer, as it is in `sketch`, so its soft
       edge is not a silhouette: where the G-buffer has no building, the composite takes the colour
       pass's own pixel — paper or tinted ground — and lays the paper's grain over it, so the ground

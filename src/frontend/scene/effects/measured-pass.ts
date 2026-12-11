@@ -185,6 +185,7 @@ const orientFragment = /* glsl */ `
   uniform sampler2D tE;
   uniform vec2 uGSize;
   uniform float uBlock;
+  uniform float uStep;
 
   vec4 tFetch(vec2 p) {
     ivec2 i = clamp(ivec2(floor(p)), ivec2(0), ivec2(uGSize) - 1);
@@ -207,14 +208,19 @@ const orientFragment = /* glsl */ `
 
   void main() {
     vec2 p = gl_FragCoord.xy * uBlock;
+    // Only a texel on a line needs a direction; the open sheet is left empty and skipped.
+    if (present(p) < 0.5) {
+      gl_FragColor = vec4(0.0);
+      return;
+    }
     float s11 = 0.0;
     float s22 = 0.0;
     float s12 = 0.0;
     for (int j = -1; j <= 1; j++) {
       for (int i = -1; i <= 1; i++) {
-        vec2 q = p + vec2(float(i), float(j)) * uBlock;
-        float fx = cover(q + vec2(uBlock, 0.0)) - cover(q - vec2(uBlock, 0.0));
-        float fy = cover(q + vec2(0.0, uBlock)) - cover(q - vec2(0.0, uBlock));
+        vec2 q = p + vec2(float(i), float(j)) * uStep;
+        float fx = cover(q + vec2(uStep, 0.0)) - cover(q - vec2(uStep, 0.0));
+        float fy = cover(q + vec2(0.0, uStep)) - cover(q - vec2(0.0, uStep));
         s11 += fx * fx;
         s22 += fy * fy;
         s12 += fx * fy;
@@ -237,6 +243,8 @@ ${edgeCommon}
   uniform float uXray;
   uniform vec2 uOut;
   uniform vec3 uOver;
+  uniform float uRays;
+  uniform vec2 uRayStep;
   uniform vec3 uLineSil;
   uniform vec3 uLineCre;
   varying vec2 vUv;
@@ -308,42 +316,46 @@ ${edgeCommon}
 
   /**
    * Where a visible line ends, the pen runs on past the corner by a fraction of that line's own
-   * drawn length, so a long wall runs on further than a window edge; the fraction is clamped so a
-   * tiny detail still gets a short stub and a very long wall does not run away. The line is found
-   * by rays cast from the pixel round a full circle, dense enough that a line at any screen angle
-   * is seen. A nearby line gives its direction; the pixel is inked only if that same line runs up
-   * to it one way and not the other, so pixels merely beside a line stay clear. Every weight
-   * overshoots, the finest more faintly.
+   * drawn length, so a long wall runs on further than a window edge. The reach is a distance on
+   * the ground, so a stub keeps its proportion as the camera zooms; the ray count grows with the
+   * reach, staying dense enough that a line at any screen angle is seen. A nearby line gives its
+   * direction; the pixel is inked only if that same line runs up to it one way and not the other,
+   * so pixels merely beside a line stay clear. Every weight overshoots, the finest more faintly.
    */
   vec3 overshootAt(vec2 c) {
     vec3 ext = vec3(0.0);
-    // 64 rays, 5.6 degrees apart, dense enough that even the finest line's band is crossed. The
-    // probe is filtered, so a ray within a texel of the band still finds it and its direction.
+    // Rays round the full circle, stepped by rotation. The pass keeps the step dense enough for the
+    // furthest probe: uRayStep is cos and sin of 2*pi/uRays.
     vec2 d = vec2(1.0, 0.0);
-    for (int i = 0; i < 64; i++) {
+    for (int i = 0; i < 256; i++) {
+      if (float(i) >= uRays) break;
       vec2 p = c + d * uOver.x;
       vec4 e = texture2D(tE, p / uGSize);
       vec2 t = texture2D(tO, p / uGSize).xy;
-      bool hit = e.r > 0.2 && dot(t, t) > 0.5 && abs(dot(d, t)) >= 0.9;
-      d = vec2(d.x * 0.9951847266721969 - d.y * 0.0980171403295606,
-               d.x * 0.0980171403295606 + d.y * 0.9951847266721969);
+      float tl = length(t);
+      bool hit = e.r > 0.2 && tl > 0.3 && abs(dot(d, t)) >= 0.9 * tl;
+      d = vec2(d.x * uRayStep.x - d.y * uRayStep.y, d.x * uRayStep.y + d.y * uRayStep.x);
       if (!hit) continue;
+      t /= tl;
       // The pixel must stand on the line's own extension, not merely near it, or pixels to the
-      // side of a line would be inked as if the line ran on through them. The width is feathered,
-      // so the stub reads as ink rather than a hard-edged bar.
+      // side of a line would be inked as if the line ran on through them. The stub keeps the
+      // line's own weight, feathered at its edge, so it reads as the line running on.
+      vec3 wgt = weightAt(p);
+      float texelsPerCss = uOver.y / 0.75;
+      float wHalf = (wgt.x > 0.5 ? 1.5 : wgt.y > 0.5 ? 0.9 : 0.575) * texelsPerCss;
+      float feather = 0.4 * texelsPerCss;
       float perp = abs(dot(c - p, vec2(-t.y, t.x)));
-      float halfW = 1.2 * uOver.y;
-      if (perp > halfW + 0.7 * uOver.y) continue;
-      float lateral = 1.0 - smoothstep(halfW - 0.7 * uOver.y, halfW + 0.7 * uOver.y, perp);
+      if (perp > wHalf + feather) continue;
+      float lateral = 1.0 - smoothstep(wHalf - feather, wHalf + feather, perp);
       // Point the line's direction at the pixel, then walk over the line from p: if it stops
       // before reaching the pixel, the pixel lies past an end.
       float toward = dot(c - p, t);
       vec2 u = toward >= 0.0 ? t : -t;
       toward = abs(toward);
-      float stepNear = max(1.0, uOver.x / 32.0);
+      float stepNear = max(1.0, uOver.x / 64.0);
       float endDist = toward;
       bool ends = false;
-      for (int k = 1; k <= 40; k++) {
+      for (int k = 1; k <= 136; k++) {
         float s = stepNear * float(k);
         if (s >= toward) break;
         if (!sameLine(p + u * s)) {
@@ -355,8 +367,8 @@ ${edgeCommon}
       if (!ends) continue;
       // The line's own length, measured from p away from the pixel.
       float far = 0.0;
-      float stepFar = max(1.0, uOver.x * 0.125);
-      for (int k = 0; k < 64; k++) {
+      float stepFar = max(1.5, uOver.x / 16.0);
+      for (int k = 0; k < 128; k++) {
         float s = stepFar * float(k + 1);
         if (!sameLine(p - u * s)) break;
         far = s;
@@ -364,14 +376,15 @@ ${edgeCommon}
       float len = endDist + far;
       float stubLen = clamp(len * uOver.z, uOver.y, uOver.x);
       float past = toward - endDist;
-      ext = max(ext, weightAt(p) * lateral * clamp(1.0 - past / max(stubLen, 1e-3), 0.0, 1.0));
+      ext = max(ext, wgt * lateral * clamp(1.0 - past / max(stubLen, 1e-3), 0.0, 1.0));
     }
     return ext;
   }
 
   // An overshoot lies within one probe distance of its line, and lines lie on the model, so a pixel
-  // on open paper with no building within reach needs no ray search. This keeps the 64-ray search
-  // off the empty sheet, where most pixels are.
+  // on open paper with no building within reach needs no ray search. This keeps the rays off the
+  // empty sheet, where most pixels are. The half-distance ring catches a building the far ring
+  // oversteps when a wall is short.
   bool nearModel(vec2 c) {
     if (fetchG(tG, c).b > 0.0) return true;
     vec2 dirs[8] = vec2[8](
@@ -381,6 +394,7 @@ ${edgeCommon}
     );
     for (int i = 0; i < 8; i++) {
       if (fetchG(tG, c + dirs[i] * uOver.x).b > 0.0) return true;
+      if (fetchG(tG, c + dirs[i] * uOver.x * 0.5).b > 0.0) return true;
     }
     return false;
   }
@@ -417,6 +431,8 @@ ${edgeCommon}
 export interface FrameState {
   /** Transparency is on: draw the hidden lines. */
   xray: boolean;
+  /** CSS pixels per metre at the point the camera looks at, which sets the overshoot's reach. */
+  pxPerMetre: number;
 }
 
 export class MeasuredPass extends Pass {
@@ -522,7 +538,8 @@ export class MeasuredPass extends Pass {
       uniforms: {
         tE: { value: this.edge.texture },
         uGSize: shared.uGSize,
-        uBlock: { value: 8 },
+        uBlock: { value: 1 },
+        uStep: { value: 8 },
       },
       depthTest: false,
       depthWrite: false,
@@ -540,6 +557,8 @@ export class MeasuredPass extends Pass {
         uXray: { value: 0 },
         uOut: { value: new THREE.Vector2(1, 1) },
         uOver: { value: new THREE.Vector3(1, 1, OVERSHOOT.fraction) },
+        uRays: { value: 64 },
+        uRayStep: { value: new THREE.Vector2(Math.cos(Math.PI / 32), Math.sin(Math.PI / 32)) },
         uLineSil: { value: linear(LINE.silhouette) },
         uLineCre: { value: linear(LINE.crease) },
       },
@@ -564,7 +583,7 @@ export class MeasuredPass extends Pass {
     const h = Math.min(limit, Math.max(1, Math.ceil(height * scale)));
     this.target.setSize(w, h);
     this.edge.setSize(w, h);
-    this.orient.setSize(Math.max(1, Math.ceil(w / 8)), Math.max(1, Math.ceil(h / 8)));
+    this.orient.setSize(w, h);
     this.hidden?.setSize(w, h);
     const u = this.edgeMaterial.uniforms;
     (u.uGSize!.value as THREE.Vector2).set(w, h);
@@ -574,7 +593,7 @@ export class MeasuredPass extends Pass {
     u.uDCre!.value = (LINE_WIDTH.crease * this.texelsPerCss) / 2;
     (this.material.uniforms.uOut!.value as THREE.Vector2).set(width, height);
     (this.material.uniforms.uOver!.value as THREE.Vector3).set(
-      OVERSHOOT.max * this.texelsPerCss,
+      OVERSHOOT.maxCss * this.texelsPerCss,
       OVERSHOOT.min * this.texelsPerCss,
       OVERSHOOT.fraction,
     );
@@ -590,10 +609,22 @@ export class MeasuredPass extends Pass {
     );
   }
 
-  /** Per-frame: Transparency. */
+  /** Per-frame: Transparency, and how far an overshoot reaches at this camera zoom. */
   update(frame: FrameState): void {
     this.xray = frame.xray;
     this.material.uniforms.uXray!.value = frame.xray ? 1 : 0;
+    // The reach is a distance on the ground, so a stub keeps its proportion as the camera zooms;
+    // it is bounded so a ray search at extreme zoom does not run away.
+    const reachCss = Math.min(OVERSHOOT.metres * frame.pxPerMetre, OVERSHOOT.maxCss);
+    const reach = Math.max(1, reachCss * this.texelsPerCss);
+    (this.material.uniforms.uOver!.value as THREE.Vector3).x = reach;
+    // Enough rays that the heaviest line's band is crossed at the reach: half the circle over the
+    // half-angle of the band, with a floor of 64 (the default camera) and a ceiling of 256.
+    const half = Math.max(0.5, (LINE_WIDTH.silhouette * this.texelsPerCss) / 2);
+    const rays = Math.max(64, Math.min(256, Math.ceil(Math.PI / Math.atan(half / reach))));
+    const step = (Math.PI * 2) / rays;
+    this.material.uniforms.uRays!.value = rays;
+    (this.material.uniforms.uRayStep!.value as THREE.Vector2).set(Math.cos(step), Math.sin(step));
   }
 
   override render(
