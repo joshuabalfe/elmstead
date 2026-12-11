@@ -226,11 +226,14 @@ const orientFragment = /* glsl */ `
         s12 += fx * fy;
       }
     }
-    float mid = (s11 + s22) * 0.5;
-    float minor = mid - sqrt(max((s11 - s22) * (s11 - s22) * 0.25 + s12 * s12, 0.0));
-    vec2 g = vec2(s12, minor - s11);
-    vec2 t = dot(g, g) > 1e-8 ? normalize(g) : vec2(0.0);
-    gl_FragColor = vec4(t, s11 + s22 > 0.0 ? 1.0 : 0.0, 0.0);
+    // The tangent is the tensor's minor axis, at right angles to its principal gradient. Take it
+    // from the tensor's own angle: the closed-form eigenvector's x component is s12, and for a
+    // horizontal line s12 and s11 are both zero and that vector vanishes, leaving the commonest
+    // line in a drawing without a direction.
+    float mag = s11 + s22;
+    float theta = 0.5 * atan(2.0 * s12, s11 - s22);
+    vec2 t = mag > 1e-8 ? vec2(-sin(theta), cos(theta)) : vec2(0.0);
+    gl_FragColor = vec4(t, mag > 0.0 ? 1.0 : 0.0, 0.0);
   }
 `;
 
