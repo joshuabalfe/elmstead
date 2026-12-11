@@ -43,9 +43,10 @@
  * Two garden sheds stand on the paving at the rear, their backs to the rear boundary wall and
  * their fronts facing down the garden (owner, 11 December 2026). They are ordinary thin walls and
  * a flat roof plane, with no door modelled. The large shed is 4 m long by 3 m wide, its long side
- * along the rear boundary wall, standing at the party-fence end; the small shed is in the south
- * corner, 400 mm from the boundary walls (the owner's corner placement). The small shed's
- * 2.4 × 1.8 m plan, the wall height and the spacing are provisional.
+ * along the rear boundary wall, in the party-fence corner 400 mm from the rear boundary wall and
+ * the fence (owner: the south corner in compass terms). The small shed, 1.8 m square, stands in
+ * the end-wall corner 400 mm from the boundary walls; its size, the wall height and the spacing
+ * are provisional.
  */
 import {
   add,
@@ -217,16 +218,16 @@ export const gardenGate: Opening = doorway(
 
 // ── Sheds on the paved area ─────────────────────────────────────────────────
 /**
- * The small shed's provisional plan, 2.4 m across by 1.8 m deep, and the thin 50 mm walls and roof
- * both sheds are built from. The large shed's 4 x 3 m plan is the owner's (11 December 2026), as is
- * the corner shed's 400 mm clearance to the boundary walls; the small shed and the 2 m wall height
- * are provisional.
+ * The small shed's provisional plan, 1.8 m square, and the thin 50 mm walls and roof both sheds are
+ * built from. The large shed's 4 x 3 m plan is the owner's (11 December 2026), as is its 400 mm
+ * spacing from the rear boundary wall and the party fence in the compass-south corner; the small
+ * shed and the 2 m wall height are provisional.
  */
-const smallShedWidth = m(2.4);
+const smallShedWidth = m(1.8);
 const smallShedDepth = m(1.8);
 const largeShedLength = m(4);
 const largeShedDepth = m(3);
-/** Clearance from the boundary walls to the shed in the south corner, from the owner. */
+/** The rear clearance at each corner shed: 400 mm for the large shed, from the owner. */
 const shedCornerClear = mm(400);
 const shedWallT = mm(50);
 /** The walls' height above the garden floor: their bases sit in the paving's build-up. */
@@ -234,21 +235,14 @@ const shedWallHeight = add(gardenPavingRise, m(2));
 const shedRoofT = mm(50);
 /** How far the roof overhangs the walls on its three free sides. */
 const shedRoofOverhang = mm(50);
-/** How far the party-end shed stands off the fence: clear of its roof overhang plus a 25 mm gap. */
-const partyShedFenceClear = add(shedRoofOverhang, mm(25));
-/** How far the party-end shed's back stands off the rear boundary wall's inner face, so faces don't z-fight. */
-const partyShedSetback = mm(25);
 
-/** The rear boundary wall's inner face, along x. */
+/** The rear boundary wall's inner face, along x, and each shed's outer back face 400 mm from it. */
 const rearInX = sub(gardenOuterX, endWallT);
-/** The corner shed's outer back face: 400 mm from the rear boundary wall (owner). */
-const cornerShedBackX = sub(rearInX, shedCornerClear);
-/** The party-end shed's outer back face. */
-const partyShedBackX = sub(rearInX, partyShedSetback);
+const shedBackX = sub(rearInX, shedCornerClear);
 /** The tapered boundary's plan pitch, so the corner shed's 400 mm step off its face is perpendicular. */
 const boundaryPitch = pitchFrom(gardenTaper, sub(gardenOuterX, coreW));
 /** Where the tapered boundary wall's inner face crosses the corner shed's back line. */
-const cornerShedCorner = faceCrossing(gardenBoundaryWall, "left", "x", cornerShedBackX);
+const cornerShedCorner = faceCrossing(gardenBoundaryWall, "left", "x", shedBackX);
 
 /**
  * One shed: four thin walls whose outer faces are its plan rectangle, standing on the paving with
@@ -287,15 +281,15 @@ function gardenShed(n: number, southY: Mm, width: Mm, depth: Mm, backX: Mm): { w
 }
 
 /**
- * The small shed, in the south corner: 400 mm from both boundary walls. Its south face steps
+ * The small shed, in the end-wall corner: 400 mm from both boundary walls. Its south face steps
  * 400 mm perpendicular off the tapered wall's inner face at its nearest (back) corner, so the gap
  * grows slightly along the side.
  */
 const cornerShedSouthY = add(cornerShedCorner.y, mm(Math.round(slopeLength(shedCornerClear, boundaryPitch))));
-const cornerShed = gardenShed(1, cornerShedSouthY, smallShedWidth, smallShedDepth, cornerShedBackX);
-/** The large shed at the party end: its north face clears the fence by its roof overhang and 25 mm. */
-const partyShedNorthY = sub(sub(coreD, partyFenceT), partyShedFenceClear);
-const partyShed = gardenShed(2, sub(partyShedNorthY, largeShedLength), largeShedLength, largeShedDepth, partyShedBackX);
+const cornerShed = gardenShed(1, cornerShedSouthY, smallShedWidth, smallShedDepth, shedBackX);
+/** The large shed in the party-fence corner: 400 mm from the rear boundary wall and the fence. */
+const partyShedNorthY = sub(sub(coreD, partyFenceT), shedCornerClear);
+const partyShed = gardenShed(2, sub(partyShedNorthY, largeShedLength), largeShedLength, largeShedDepth, shedBackX);
 
 export const garden: Storey = {
   id: "storey-garden",
