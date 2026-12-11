@@ -30,8 +30,8 @@ import { LINE, LINE_WIDTH, OVERSHOOT } from "./measured-palette.js";
 /** The most texels a G-buffer is given when supersampling: a 4K canvas at a pixel ratio of 1 gets about 1.2 per pixel, not 2. */
 const MAX_TEXELS = 12_000_000;
 
-/** How far, in CSS pixels, a stub's ink feathers beyond its own half-width when it is found. */
-const STUB_FEATHER = 0.4;
+/** The extra reach, in CSS pixels, allowed when the ray count is sized for the finest line. */
+const RAY_TOLERANCE = 0.4;
 
 const linear = (hex: number) => new THREE.Color(hex);
 
@@ -295,33 +295,11 @@ ${edgeCommon}
     return vec4(cov, dash);
   }
 
-  // The weights packed in the edge texture's r, unpacked.
-  vec3 bitsOf(float pack) {
-    return vec3(mod(pack, 2.0), mod(floor(pack * 0.5), 2.0), mod(floor(pack * 0.25), 2.0));
-  }
-
   // Is there a line at p? The sample is filtered, so the finest line, whose recorded band is barely
   // a texel wide, is seen even when the walk sits just off it. The walk runs along the line's own
   // direction, so the band it meets is the same line.
   bool sameLine(vec2 p) {
     return texture2D(tE, p / uGSize).r > 0.15;
-  }
-
-  // The weight of the line at p, from the exact texels around it: a filtered sample can sit a
-  // texel off a fine line's recorded band. The footprint is the one the filtered hit sample
-  // covers: at p texels, a texture sample at p / uGSize taps floor(p - 0.5) and its neighbour,
-  // so a block at floor(p) would miss a one-texel band and leave the stub patchy. The bits are
-  // combined, not the packed value: one texel can hold a silhouette while its neighbour holds a
-  // class change, and taking the larger number would drop the heavier silhouette from the stub.
-  vec3 weightAt(vec2 p) {
-    vec2 q = floor(p - 0.5);
-    vec3 w = vec3(0.0);
-    for (int y = 0; y < 2; y++) {
-      for (int x = 0; x < 2; x++) {
-        w = max(w, bitsOf(floor(fetchG(tE, q + vec2(float(x), float(y))).r + 0.5)));
-      }
-    }
-    return w;
   }
 
   /**
@@ -383,24 +361,16 @@ ${edgeCommon}
       float len = endDist + far;
       float stubLen = clamp(len * uOver.z, uOver.y, uOver.x);
       float past = toward - endDist;
-      // The stub's weight is the line's own, measured across the line along its body with the
-      // drawn weights' tests. Reading it at the end instead can catch the junction's depth step
-      // rather than the line's own edge, and reading it from the widened probe band can take a
-      // neighbouring line's heavier bit; either way a fine line got a heavy stub. The weight is
-      // read with the composite's own drawn-edge test, so the stub takes exactly the weight the
-      // line is drawn with there — a crease stays a crease. The pixel must stand on the line's
-      // own extension, not merely near it, so pixels beside a line stay clear.
-      vec2 e0 = p + u * endDist * 0.5;
-      vec3 wgt = edgesAA(tG, e0, gs, gl_FragCoord.xy, press).xyz;
-      if (wgt.x + wgt.y + wgt.z < 0.5) wgt = weightAt(p);
-      float texelsPerCss = uOver.y / 0.75;
-      // The drawn line's width follows the pen's pressure (its edge tests sample at press times
-      // their base distance); a stub that kept the nominal width looked heavy wherever the pen
-      // ran light. Scale it the same way, so a stub is no wider than the line it extends.
-      float wHalf = (wgt.x > 0.5 ? 1.5 : wgt.y > 0.5 ? 0.9 : 0.575) * texelsPerCss * press;
-      float feather = ${STUB_FEATHER} * texelsPerCss * press;
-      float lateral = 1.0 - smoothstep(wHalf - feather, wHalf + feather, perp);
-      ext = max(ext, wgt * lateral * clamp(1.0 - past / max(stubLen, 1e-3), 0.0, 1.0));
+      // The stub's ink is the line's own: project the pixel back along the tangent to just
+      // inside the line's end and take the drawn coverage there. The pixel and that point lie at
+      // the same offset across the line, so the stub inherits the line's weight, width, anti-
+      // aliasing and ink strength exactly — a crease stays a crease, a heavy line a heavy stub —
+      // and a pixel beside the line finds no ink. Only the pen lifting along the stub's length
+      // is added.
+      vec2 q = c - u * (past + 1.0);
+      vec3 ink = edgesAA(tG, q, gs, gl_FragCoord.xy, press).xyz;
+      float fade = clamp(1.0 - past / max(stubLen, 1e-3), 0.0, 1.0);
+      ext = max(ext, ink * fade);
     }
     return ext;
   }
@@ -649,7 +619,7 @@ export class MeasuredPass extends Pass {
     // heaviest line instead would leave the fine weights unprobed between the rays at high zoom,
     // so their stubs would appear only at certain screen angles. The floor of 64 serves the
     // default camera; the ceiling keeps an extreme zoom so dense the search stays bounded.
-    const thin = Math.max(0.5, (LINE_WIDTH.crease / 2 + STUB_FEATHER) * this.texelsPerCss);
+    const thin = Math.max(0.5, (LINE_WIDTH.crease / 2 + RAY_TOLERANCE) * this.texelsPerCss);
     const rays = Math.max(64, Math.min(512, Math.ceil(Math.PI / Math.atan(thin / reach))));
     const step = (Math.PI * 2) / rays;
     this.material.uniforms.uRays!.value = rays;
