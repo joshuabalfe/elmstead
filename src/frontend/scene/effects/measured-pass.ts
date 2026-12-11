@@ -308,16 +308,20 @@ ${edgeCommon}
   }
 
   // The weight of the line at p, from the exact texels around it: a filtered sample can sit a
-  // texel off a fine line's recorded band.
+  // texel off a fine line's recorded band. The footprint is the one the filtered hit sample
+  // covers: at p texels, a texture sample at p / uGSize taps floor(p - 0.5) and its neighbour,
+  // so a block at floor(p) would miss a one-texel band and leave the stub patchy. The bits are
+  // combined, not the packed value: one texel can hold a silhouette while its neighbour holds a
+  // class change, and taking the larger number would drop the heavier silhouette from the stub.
   vec3 weightAt(vec2 p) {
-    vec2 q = floor(p);
-    float pack = 0.0;
+    vec2 q = floor(p - 0.5);
+    vec3 w = vec3(0.0);
     for (int y = 0; y < 2; y++) {
       for (int x = 0; x < 2; x++) {
-        pack = max(pack, floor(fetchG(tE, q + vec2(float(x), float(y))).r + 0.5));
+        w = max(w, bitsOf(floor(fetchG(tE, q + vec2(float(x), float(y))).r + 0.5)));
       }
     }
-    return bitsOf(pack);
+    return w;
   }
 
   /**
@@ -340,13 +344,23 @@ ${edgeCommon}
       vec2 t = texture2D(tO, p / uGSize).xy;
       float tl = length(t);
       bool hit = e.r > 0.2 && tl > 0.3 && abs(dot(d, t)) >= 0.9 * tl;
+      vec2 dr = d;
       d = vec2(d.x * uRayStep.x - d.y * uRayStep.y, d.x * uRayStep.y + d.y * uRayStep.x);
       if (!hit) continue;
       t /= tl;
+      if (abs(dot(dr, t)) < 0.95) t = dot(dr, t) >= 0.0 ? dr : -dr;
       // The pixel must stand on the line's own extension, not merely near it, or pixels to the
       // side of a line would be inked as if the line ran on through them. The stub keeps the
       // line's own weight, feathered at its edge, so it reads as the line running on.
+      // The probe band is widened for class changes and creases, so its rim can carry only a
+      // light bit while the line's own, narrower silhouette sits nearer the line. Take the
+      // heaviest weight across the band, so a stub is never lighter than the line it extends.
+      // The scan is short (±2 CSS px): a silhouette further off is another line's.
       vec3 wgt = weightAt(p);
+      for (int k = -2; k <= 2; k++) {
+        if (k == 0) continue;
+        wgt = max(wgt, weightAt(p + vec2(-t.y, t.x) * float(k) * 2.0));
+      }
       float texelsPerCss = uOver.y / 0.75;
       float wHalf = (wgt.x > 0.5 ? 1.5 : wgt.y > 0.5 ? 0.9 : 0.575) * texelsPerCss;
       float feather = ${STUB_FEATHER} * texelsPerCss;
@@ -425,7 +439,9 @@ ${edgeCommon}
     float density = 0.78 + 0.22 * vnoise(px / (uPr * 34.0));
     vec4 e = edgesAA(tG, c, gs, px, press);
     // The heaviest line is drawn last, so the three weights share one stroke where they meet.
-    if (nearModel(c)) e.xyz = max(e.xyz, overshootAt(c) * 0.9);
+    // A stub enters at its own line's weight and ink, so it reads as that line running on, then
+    // fades out along its length.
+    if (nearModel(c)) e.xyz = max(e.xyz, overshootAt(c));
     col = mix(col, uLineCre, e.z * 0.72 * density);
     col = mix(col, uLineCre, e.y * 0.88 * density);
     col = mix(col, uLineSil, e.x * density);
