@@ -55,6 +55,11 @@ declare global {
     __elmsteadStoreySweeps?: number;
     /** The section plane's height in scene metres: everything above it is clipped. Tests read it. */
     __elmsteadSectionPlane?: () => number;
+    /**
+     * While revisions are stacked: the element ids each model draws now, by model name, and the models in the
+     * order they are drawn (the last revision first, Existing last). Undefined otherwise.
+     */
+    __elmsteadLayerKeys?: () => Promise<{ order: string[]; drawn: Record<string, string[]> }>;
     /** Increments after a revision choice has been loaded and drawn; tests wait on it. */
     __elmsteadRevisionChanges?: number;
     /** Increments after a rebuilt IFC has replaced the shown scene; tests wait on it. */

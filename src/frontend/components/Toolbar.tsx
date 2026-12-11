@@ -100,7 +100,12 @@ function RevisionTree({ state, engine }: { state: ViewerState; engine: ViewerApi
   // rows above it (Existing, for Existing itself).
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   useEffect(() => setCollapsed(new Set()), [state.model]);
-  useEffect(() => setCollapsed((was) => reopenAbove(was, state.revision)), [state.revision]);
+  // The rows above every applied revision reopen, and Existing's when none is applied.
+  useEffect(() => {
+    const applied = state.checked.slice(0, state.step);
+    setCollapsed((was) => (applied.length ? applied : [null]).reduce((open, r) => reopenAbove(open, r), was));
+  }, [state.checked, state.step]);
+  const clashing = new Set(state.clashes.flatMap((c) => c.layers));
 
   const [existing] = state.revisions;
   if (!existing) return null;
@@ -109,30 +114,61 @@ function RevisionTree({ state, engine }: { state: ViewerState; engine: ViewerApi
     if (revision.disabled) return;
     void engine?.applyRevisionChoice(revision.value || null);
   };
-  const toNode = (revision: RevisionOption): TreeNodeInfo => {
+  /** `blocked`: a revision above this one is not built, so it cannot be checked. */
+  const toNode = (revision: RevisionOption, blocked = false): TreeNodeInfo => {
     const id = rowId(revision.value);
-    const selected = state.revision === revision.value;
+    const at = state.checked.indexOf(revision.value);
+    const isChecked = at >= 0;
+    const isApplied = isChecked && at < state.step;
+    const off = revision.disabled || blocked;
     return {
       id,
       className: "revision-tree-node",
       icon: "git-branch",
       hasCaret: revision.children.length > 0,
       isExpanded: !collapsed.has(id),
-      isSelected: selected,
+      isSelected: isChecked,
       label: (
-        <button
-          type="button"
-          className="revision-tree-button"
-          data-revision={revision.value}
-          disabled={revision.disabled}
-          aria-current={selected ? "true" : undefined}
-          title={revisionTitle(revision)}
-          onClick={() => choose(revision)}
-        >
-          {revision.text}
-        </button>
+        <span className="revision-row" data-clash={clashing.has(revision.value) ? "true" : undefined}>
+          <input
+            type="checkbox"
+            className="revision-check"
+            data-revision-check={revision.value}
+            checked={isChecked}
+            disabled={off}
+            aria-label={`Apply ${revision.text}`}
+            title={isChecked ? `Uncheck ${revision.text}` : `Check ${revision.text}, on top of what is checked`}
+            onChange={() =>
+              void (isChecked ? engine?.uncheckRevision(revision.value) : engine?.checkRevision(revision.value))
+            }
+          />
+          <button
+            type="button"
+            className="revision-tree-button"
+            data-revision={revision.value}
+            disabled={off}
+            aria-current={isChecked ? "true" : undefined}
+            title={revisionTitle(revision)}
+            onClick={() => choose(revision)}
+          >
+            {revision.text}
+          </button>
+          {isChecked && !isApplied ? (
+            <span className="revision-note" title="Checked, but not applied at this step">
+              not applied
+            </span>
+          ) : null}
+          {clashing.has(revision.value) ? (
+            <Icon
+              icon="warning-sign"
+              size={12}
+              className="revision-clash"
+              title="Clashes with another checked revision; the later one wins (see the status line)"
+            />
+          ) : null}
+        </span>
       ),
-      childNodes: revision.children.map(toNode),
+      childNodes: revision.children.map((child) => toNode(child, off)),
     };
   };
   const nodes: TreeNodeInfo[] = [
@@ -142,21 +178,21 @@ function RevisionTree({ state, engine }: { state: ViewerState; engine: ViewerApi
       icon: "office",
       hasCaret: revisions.length > 0,
       isExpanded: !collapsed.has(EXISTING_ROW),
-      isSelected: state.revision === null,
+      isSelected: state.checked.length === 0,
       label: (
         <button
           type="button"
           className="revision-tree-button"
           data-state="existing"
           disabled={existing.disabled}
-          aria-current={state.revision === null ? "true" : undefined}
+          aria-current={state.checked.length === 0 ? "true" : undefined}
           title={existingTitle(existing, revisions)}
           onClick={() => choose(existing)}
         >
           Existing
         </button>
       ),
-      childNodes: revisions.map(toNode),
+      childNodes: revisions.map((r) => toNode(r)),
     },
   ];
   const toggle = (node: TreeNodeInfo, open: boolean) => setCollapsed((was) => toggled(was, String(node.id), open));

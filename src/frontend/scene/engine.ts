@@ -51,7 +51,8 @@ import { createIdentify, type Identify } from "./identify.js";
 import { createDiffMode, type DiffMode } from "./diff-mode.js";
 import { createLabels } from "./labels.js";
 import type { DiffStatus } from "../../shared/diff/index.js";
-import { createModelSession, type ModelSession } from "../lib/model-session.js";
+import { planLayers, type LayerPlan } from "../lib/layer-plan.js";
+import { createModelSession, type LoadOptions, type ModelSession } from "../lib/model-session.js";
 import { splitName } from "../lib/revisions.js";
 import { createFrameHold, createTaskQueue } from "../lib/sequencing.js";
 import { shownHeightRange, shownPlanExtent } from "../lib/framing.js";
@@ -85,6 +86,10 @@ export interface ViewerApi {
   reloadModel(name: string): Promise<void>;
   chooseModel(model: string): Promise<void>;
   applyRevisionChoice(rev: string | null): Promise<void>;
+  /** Check a revision, with those above it, and apply it. */
+  checkRevision(rev: string): Promise<void>;
+  /** Uncheck a revision and those nested beneath it. */
+  uncheckRevision(rev: string): Promise<void>;
   applyStoreyChoice(topId: string): Promise<void>;
   stepStorey(direction: 1 | -1): Promise<void>;
   stepRevision(direction: 1 | -1): Promise<void>;
@@ -341,8 +346,18 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
   let frontAngle = 180;
   /** The lowest storey's elevation in scene metres, from the model JSON; null when there is none. */
   let lowestElevation: number | null = null;
-  /** The model JSON beside the IFC; null when there is none. */
+  /**
+   * The building the plan, labels and storeys read: the shown revision's JSON beside its IFC, or, when
+   * revisions are stacked, Existing with every layer applied. Null when there is none.
+   */
   let modelJson: BuildingModel | null = null;
+  /** The models beneath the shown one when stacked, Existing last. */
+  let layerModelList: FragmentsModel[] = [];
+  /** The items each stacked model hides because another draws them, by model id. */
+  const hiddenByLayer = new Map<string, Set<number>>();
+  const NO_ITEMS: ReadonlySet<number> = new Set();
+  /** What the status line says of a stack: its layers, clashes and anything that could not be stacked. */
+  let layerNote = "";
   /** The storey ids `?storeys=` asked for, in the model's order; null means every storey. */
   let shownStoreys: string[] | null = null;
   /** Whether a storey is shown: the `?storeys=` selection, or every storey when it is absent. */
@@ -365,6 +380,8 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     setPlanVisible: (on) => labels.setPlanVisible(on),
     constraintLineMaterial: () => labels.constraintLineMaterial(),
     currentModel: () => currentModel,
+    layerHidden: (model) => hiddenByLayer.get(model.modelId) ?? NO_ITEMS,
+    layerModels: () => layerModelList,
     currentName: () => session.currentName(),
     modelJson: () => modelJson,
     viewState: () => viewState,
@@ -497,7 +514,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
    * and the Diff note. The snapshot note (__elmsteadNote) gets the Diff note too, so the two agree.
    */
   function publishStatus(name: string) {
-    setStatus(`${name}.ifc${storeysNote}${diffMode.note()}`);
+    setStatus(`${name}.ifc${storeysNote}${layerNote}${diffMode.note()}`);
     if (!disposed) window.__elmsteadNote = diffMode.note();
   }
 
@@ -757,6 +774,8 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
   }
 
   async function disposeResident(name: string) {
+    jsonCache.delete(name);
+    hiddenByLayer.delete(name);
     const r = resident.get(name);
     if (!r) return;
     resident.delete(name);
@@ -771,15 +790,82 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     }
   }
 
+  /** Each built model's JSON, read once, for planning a stack; a rebuilt model's is dropped with its IFC. */
+  const jsonCache = new Map<string, Promise<BuildingModel | null>>();
+  function jsonOf(name: string): Promise<BuildingModel | null> {
+    let json = jsonCache.get(name);
+    if (!json) {
+      json = fetch(`/out/${name}.building.json`).then(async (res) =>
+        res.ok ? ((await res.json()) as BuildingModel) : null,
+      );
+      jsonCache.set(name, json);
+    }
+    return json;
+  }
+
+  /** The stack of `layers` (full names, in order) on `group`'s Existing, or null when a building is missing. */
+  async function planStack(group: string, layers: readonly string[]): Promise<LayerPlan | null> {
+    const [base, ...own] = await Promise.all([jsonOf(group), ...layers.map(jsonOf)]);
+    if (!base || own.some((j) => !j)) return null;
+    return planLayers(
+      base,
+      group,
+      layers.map((name, i) => ({ name, json: own[i]! })),
+    );
+  }
+
+  /** What the status line says of a stack: its layers, its clashes, and what the URL asked for that is not built. */
+  function layerNoteFor(
+    group: string,
+    layers: readonly string[],
+    plan: LayerPlan | null,
+    stacked: boolean,
+    dropped: readonly string[],
+  ): string {
+    const notBuilt = dropped.length ? ` · not built: ${dropped.join(", ")}` : "";
+    if (!stacked) return notBuilt;
+    if (!plan) return ` · stacking needs ${group} built; showing the last revision alone${notBuilt}`;
+    const clashes = plan.clashes.length
+      ? ` · clash: ${plan.clashes.map((c) => `${c.id} (${c.layers.join(", ")}: ${c.layers.at(-1)} wins)`).join("; ")}`
+      : "";
+    return ` · stacked on ${group}: ${layers.map((n) => splitName(n).revision ?? n).join(", ")}${clashes}${notBuilt}`;
+  }
+
+  /** Show again what the last stack hid, so a model shown on its own or in another stack starts whole. */
+  async function releaseLayers(): Promise<void> {
+    const hidden = [...hiddenByLayer];
+    hiddenByLayer.clear();
+    layerModelList = [];
+    for (const [modelId, items] of hidden) {
+      const kept = resident.get(modelId);
+      if (kept && items.size) await kept.model.setVisible([...items], true).catch(() => {});
+    }
+  }
+
+  /**
+   * Hide in a model every item another model of the stack draws. `shown` is the model that owns what
+   * it has no name for (the last revision, which is drawn whole): beneath it, such an item is hidden.
+   */
+  async function hideOtherLayers(plan: LayerPlan, model: FragmentsModel, shown: boolean): Promise<void> {
+    const hidden = new Set<number>();
+    for (const [localId, item] of await model.getItems()) {
+      const key = (item.data.Tag?.value ?? item.data.Name?.value) as string | undefined;
+      if (key ? plan.ownerOf(key) !== model.modelId : !shown) hidden.add(localId);
+    }
+    hiddenByLayer.set(model.modelId, hidden);
+    if (hidden.size) await model.setVisible([...hidden], false);
+  }
+
   /**
    * Load `out/<name>.ifc` and its JSON. A revision switch keeps the view: the camera, projection and
    * framing stay as they are (`?view=` and `?camera=` only apply when a model is first opened), while
    * the ground level the grids lie at and the extent the view buttons use follow the new model.
    */
-  async function load(name: string, { keepView = false }: { keepView?: boolean } = {}) {
+  async function load(name: string, { keepView = false, layers = [], dropped = [] }: LoadOptions = {}) {
     const epoch = ++loadEpoch;
     await storeyMotion.finish();
     storeyMotion.reset();
+    await releaseLayers();
     await sunRig?.setHiddenUnits(null, []); // the old model's proxy casters cannot outlive it
     currentModel = null;
     // The horizon field is the model's, not the scene's: hide it with the model it belongs to,
@@ -799,8 +885,15 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     for (const n of [...resident.keys()]) if (splitName(n).model !== group) await disposeResident(n);
     if (epoch !== loadEpoch) return;
     const res = await fetch(`/out/${name}.building.json`);
-    const json = res.ok ? ((await res.json()) as BuildingModel) : null;
+    const ownJson = res.ok ? ((await res.json()) as BuildingModel) : null;
     if (epoch !== loadEpoch) return;
+    // Revisions that are stacked are drawn from several IFCs, with Existing beneath them, and read as one building.
+    const stacked = layers.length > 1;
+    const plan = stacked && ownJson && session.groups().get(group)?.base ? await planStack(group, layers) : null;
+    if (epoch !== loadEpoch) return;
+    const json = plan?.model ?? ownJson;
+    layerNote = layerNoteFor(group, layers, plan, stacked, dropped);
+    store.set({ clashes: plan?.clashes ?? [] });
     readStoreysParam(json);
     populateStoreySelector(json);
     style.setModel(json);
@@ -808,12 +901,43 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     if (!loaded) throw new Error(`out/${name}.ifc not found`);
     const { entry, fresh } = loaded;
     if (epoch !== loadEpoch) return; // a newer load owns the scene; this model stays loaded, out of it
-    // The diff decides how the plan layers below are drawn, so it is worked out first.
-    await diffMode.refresh(name, json);
+    const beneath: Resident[] = [];
+    if (plan) {
+      for (const layer of [...layers.filter((n) => n !== name).reverse(), group]) {
+        const under = await loadResident(layer, group);
+        if (!under) throw new Error(`out/${layer}.ifc not found`);
+        beneath.push(under.entry);
+        if (epoch !== loadEpoch) return;
+      }
+    }
+    // The diff decides how the plan layers below are drawn, so it is worked out first. A revision shown
+    // alone is compared with its own base; a stack, as the composed building, with Existing.
+    await diffMode.refresh(name, json, plan ? group : undefined);
     if (epoch !== loadEpoch) return;
     const { model } = entry;
     world.scene.three.add(model.object);
     currentModel = model;
+    delete window.__elmsteadLayerKeys;
+    if (plan) {
+      layerModelList = beneath.map((r) => r.model);
+      for (const r of beneath) world.scene.three.add(r.model.object);
+      await hideOtherLayers(plan, model, true);
+      for (const r of beneath) await hideOtherLayers(plan, r.model, false);
+      const stack = [model, ...layerModelList];
+      window.__elmsteadLayerKeys = async () => {
+        const drawn: Record<string, string[]> = {};
+        for (const m of stack) {
+          const items = [...(await m.getItems())];
+          const visible = items.length ? await m.getVisible(items.map(([localId]) => localId)) : [];
+          const keys = items.flatMap(([, item], i) => {
+            const key = (item.data.Tag?.value ?? item.data.Name?.value) as string | undefined;
+            return visible[i] && key ? [key] : [];
+          });
+          drawn[m.modelId] = [...new Set(keys)];
+        }
+        return { order: stack.map((m) => m.modelId), drawn };
+      };
+    }
     stairMeshes = entry.stairs;
     await fragments.core.update(true);
     if (epoch !== loadEpoch) return;
@@ -832,6 +956,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     if (fresh) style.addStairEdges(model, stairMeshes);
     style.applyStairPresentation(stairMeshes);
     box = model.box.clone();
+    for (const r of beneath) box.union(r.model.box);
     // The sun shadows the building, not the ground it stands on: the ground slab grows with the
     // building's height, and fitting the shadow camera to it would spend the map on empty terrain.
     const sunExtent = json ? buildingPlanExtent(json) : null;
@@ -948,7 +1073,11 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
           if (model && modelJson) {
             const epoch = loadEpoch;
             if (restageStoreys) await storeyMotion.apply(model);
-            await diffMode.refresh(model.modelId, modelJson);
+            await diffMode.refresh(
+              model.modelId,
+              modelJson,
+              layerModelList.length ? splitName(model.modelId).model : undefined,
+            );
             await loadLabels(model.modelId, modelJson, epoch);
             if (epoch !== loadEpoch) return;
             style.apply();
@@ -1198,6 +1327,10 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
       diffOn: () => viewState.diff,
       publish: (state) => store.set(state),
       setModelParam: (name) => writeParam("model", name),
+      setStackParams: ({ revisions, step }) => {
+        writeParam("revisions", revisions);
+        writeParam("step", step);
+      },
       setStatus,
       announce: (kind) => {
         const counter = kind === "revision" ? "__elmsteadRevisionChanges" : "__elmsteadReloads";
@@ -1258,7 +1391,10 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
 
   async function start(): Promise<void> {
     try {
-      await session.open(await listModels(), params.get("model"));
+      await session.open(await listModels(), params.get("model"), {
+        revisions: params.get("revisions"),
+        step: params.get("step"),
+      });
       if (disposed) return; // torn down mid-start: the next viewer reports ready
       if (identify.requested()) identify.setIdentifying(true);
       await session.settleStartup();
@@ -1315,6 +1451,8 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     reloadModel: session.reloadModel,
     chooseModel: session.chooseModel,
     applyRevisionChoice: session.applyRevisionChoice,
+    checkRevision: session.checkRevision,
+    uncheckRevision: session.uncheckRevision,
     applyStoreyChoice,
     stepStorey,
     stepRevision: session.stepRevision,

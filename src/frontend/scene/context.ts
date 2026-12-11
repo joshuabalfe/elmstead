@@ -63,6 +63,13 @@ export interface SceneContext {
   lowestElevation(): number | null;
   /** The base model drawn as removed-element ghosts while Diff is on; null otherwise. */
   ghostModel(): FragmentsModel | null;
+  /**
+   * The items of a model that a stack of revisions draws from another model, so the storey sweep must never
+   * show them; empty when revisions are not stacked.
+   */
+  layerHidden(model: FragmentsModel): ReadonlySet<number>;
+  /** The models beneath the shown one when revisions are stacked, Existing last; empty otherwise. */
+  layerModels(): readonly FragmentsModel[];
   /** The model id and name of a ghost item, for hover. */
   ghostLabel(localId: number): ElementLabel | undefined;
   /** The shown diff's status for an element id, while Diff is on. */

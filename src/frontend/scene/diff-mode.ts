@@ -26,8 +26,12 @@ export interface DiffMode {
   /** The status-line note for what Diff could not draw. */
   note(): string;
   setNote(note: string): void;
-  /** Work out the diff of `name` against its base and publish the changes panel. */
-  refresh(name: string, json: BuildingModel | null): Promise<void>;
+  /**
+   * Work out the diff of `name` against its base and publish the changes panel. `against` names the model to
+   * compare with instead of `name`'s own base: a stack of revisions is `json`, the composed building, and is
+   * compared with Existing.
+   */
+  refresh(name: string, json: BuildingModel | null, against?: string): Promise<void>;
   /** Republish the changes panel from the current diff and storey selection. */
   publish(): void;
   setCategory(status: DiffStatus, on: boolean): void;
@@ -70,9 +74,9 @@ export function createDiffMode(ctx: SceneContext): DiffMode {
    * Diff mode is on: fetched and computed, with each listed id's status for the categories the panel
    * shows. Null on a base model or with Diff off.
    */
-  async function refresh(name: string, json: BuildingModel | null) {
+  async function refresh(name: string, json: BuildingModel | null, against?: string) {
     const { revision: rev } = splitName(name);
-    const baseName = parentName(name) ?? name;
+    const baseName = against ?? parentName(name) ?? name;
     note = "";
     if (!ctx.viewState().diff || rev === null || !json) {
       shown = null;
