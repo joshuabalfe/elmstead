@@ -528,6 +528,12 @@ describe("formatCameraSpec", () => {
     expect((Math.atan2(x - tx, z - tz) * 180) / Math.PI).toBeCloseTo(30, 0);
   });
 
+  it("writes a number too large to scale as it is, so the result still parses", () => {
+    const text = formatCameraSpec([1e306, -1e306, 0], [0, 0, 0]);
+    expect(text).not.toContain("Infinity");
+    expect(parseCameraSpec(text).position).toEqual([1e306, -1e306, 0]);
+  });
+
   it("never writes a negative zero", () => {
     expect(formatCameraSpec([-0.0000004, 0, 1], [0, -0, 1])).toBe("0,0,1,0,0,1");
   });

@@ -172,6 +172,12 @@ describe("the camera in the URL", () => {
     const opened = await liveCamera();
     expect(near(opened.position, [16, 11, 6], 0.01), `opened at ${opened.position}`).toBe(false);
     expect(opened.orthographic).toBe(true); // framed as a view, not as the perspective camera the URL asked for
+
+    // The URL follows from here, and nothing of the missing model's camera is left in it.
+    await wheelIn(true);
+    expect(query().get("model")).toBe(COTTAGE);
+    expect(query().get("camera")).not.toContain("16,11,6");
+    expect(query().has("proj")).toBe(true);
   }, 120_000);
 
   it("drops ?proj= when there is no camera", async () => {

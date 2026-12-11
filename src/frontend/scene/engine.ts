@@ -990,19 +990,22 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     if (keepView) {
       updateCompass();
     } else {
-      // A model opened after the first frames itself, so the last model's camera must not sit in
-      // the URL until the new framing is written, where a reload would apply it to this model.
+      // Only the model the URL opened takes its camera, once. Any other model frames itself, so a
+      // URL for a model that failed to load does not leave its camera for the next one chosen.
+      if (urlCamera && urlModelGroup !== null && name.split("@")[0] !== urlModelGroup) urlCamera = null;
+      // A model with no camera of the URL's frames itself, so the last model's camera must not sit
+      // in the URL until the new framing is written, where a reload would apply it to this model.
       if (!urlCamera && (params.has("camera") || params.has("proj"))) {
         clearTimeout(cameraWriteTimer); // a write for the last model's pose must not land after this
         writeParams({ camera: null, proj: null });
       }
       await setView(parseView(requestedView)); // the plan view, unless the URL asks for another
       if (epoch !== loadEpoch) return;
-      // Only the model the URL opened takes its camera, once: any other model frames itself, so a
-      // URL for a model that failed to load does not leave its camera for the next one chosen.
-      const spec = urlCamera && (urlModelGroup === null || name.split("@")[0] === urlModelGroup) ? urlCamera : null;
-      urlCamera = null;
-      if (spec) await setCamera(spec, urlProjection);
+      if (urlCamera) {
+        const spec = urlCamera;
+        urlCamera = null;
+        await setCamera(spec, urlProjection);
+      }
     }
     if (epoch !== loadEpoch) return;
     await dresser.dress(model, name);
@@ -1430,6 +1433,9 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
       );
     } catch (e) {
       if (disposed) return; // a load torn down by dispose is not an error to show
+      // A failed start (the URL's model is missing, say) still lets the next model chosen be
+      // written to the URL.
+      cameraWriteArmed = true;
       setStatus(String(e));
       window.__elmsteadError = String(e);
       store.set({ error: String(e) });

@@ -136,7 +136,8 @@ export function parseCameraSpec(spec: string): CameraSpec {
  * The zoom is left out when it is `undefined`, which is the perspective camera's.
  */
 export function formatCameraSpec(position: Vec3, target: Vec3, zoom?: number): string {
-  const round = (n: number) => `${Math.round(n * 1e6) / 1e6 + 0}`; // + 0 turns −0 into 0
+  // + 0 turns −0 into 0; a number too large to scale (a URL can ask for 1e306) is written as it is.
+  const round = (n: number) => `${(Number.isFinite(n * 1e6) ? Math.round(n * 1e6) / 1e6 : n) + 0}`;
   const values = [...position, ...target].map(round);
   if (zoom !== undefined) values.push(`${Number(zoom.toPrecision(4))}`);
   return values.join(",");
