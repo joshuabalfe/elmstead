@@ -294,9 +294,9 @@ on it. The schema SHALL validate such a storey like any other.
 
 ### Requirement: Slab material
 
-A slab MAY have a `material` of `concrete`, `ground`, `paving` or `grass`, defaulting to `concrete`
-when omitted. The material SHALL only select the slab's presentation colour and SHALL NOT change
-its geometry.
+A slab MAY have a `material` of `concrete`, `ground`, `paving`, `grass` or `soil`, defaulting to
+`concrete` when omitted. The material SHALL only select the slab's presentation colour and SHALL NOT
+change its geometry.
 
 #### Scenario: Ground material accepted
 
@@ -311,6 +311,11 @@ its geometry.
 #### Scenario: Grass material accepted
 
 - **WHEN** a slab has `material: "grass"`
+- **THEN** schema validation passes
+
+#### Scenario: Soil material accepted
+
+- **WHEN** a slab has `material: "soil"`
 - **THEN** schema validation passes
 
 #### Scenario: Material omitted

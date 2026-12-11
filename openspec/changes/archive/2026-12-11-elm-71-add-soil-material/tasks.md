@@ -27,7 +27,7 @@
 
 ## 5. Integration and evidence
 
-- [ ] 5.1 Run `npm test`, `npm run typecheck` and `npm run format:check`; verify they pass with the generated files regenerated
+- [x] 5.1 Run `npm test`, `npm run typecheck` and `npm run format:check`; verify they pass with the generated files regenerated
 - [x] 5.2 Render a scratch model with a soil slab (a temporary edit, reverted) in plan and 3D, and take the before/after pictures for the PR; verify the working tree has no model change left behind
 
 ## Workflow follow-up

@@ -186,10 +186,10 @@ from the outer walls' south-west corner.
 
 ### Requirement: Ground presentation
 
-The viewer SHALL recognise a ground slab's material as ground, a paving slab's as paving, and a
-grass slab's as grass, not as a wall or concrete slab, and present each in its own colour in both
-plan style and 3D. In plan style each SHALL read as a floor fill like other slabs, and their colours
-SHALL NOT disturb the plan-versus-3D comparison.
+The viewer SHALL recognise a ground slab's material as ground, a paving slab's as paving, a grass
+slab's as grass, and a soil slab's as soil, not as a wall or concrete slab, and present each in its
+own colour in both plan style and 3D. In plan style each SHALL read as a floor fill like other
+slabs, and their colours SHALL NOT disturb the plan-versus-3D comparison.
 
 #### Scenario: Ground in 3D
 
@@ -220,6 +220,16 @@ SHALL NOT disturb the plan-versus-3D comparison.
 
 - **WHEN** the viewer shows a grass slab in plan style
 - **THEN** the grass reads as a floor fill in the plan's grass colour, and the plan-versus-3D comparison is unchanged
+
+#### Scenario: Soil in 3D
+
+- **WHEN** the viewer shows a soil slab in 3D or `?style=ifc`
+- **THEN** its top face appears in the soil colour
+
+#### Scenario: Soil in plan style
+
+- **WHEN** the viewer shows a soil slab in plan style
+- **THEN** the soil reads as a floor fill in the plan's soil colour, and the plan-versus-3D comparison is unchanged
 
 ### Requirement: Custom camera
 
@@ -3435,8 +3445,9 @@ With the sun on, glazing SHALL NOT cast a shadow, the Diff ghost SHALL NOT cast,
 shown storey cut by the section plane SHALL NOT cast. A storey hidden by the storey selector or the
 Roof notch SHALL remain invisible but SHALL still cast its full silhouette, as if it were shown, so
 sunlight does not enter a shown floor through the ceiling or roof above it. Labels, constraint
-marks, measurements and outlines SHALL neither cast nor receive. The ground SHALL receive shadows.
-Transparency SHALL NOT change which elements cast: a faded element casts its full silhouette.
+marks, measurements and outlines SHALL neither cast nor receive. The external ground — the terrain
+and any ground, grass or soil slab — SHALL receive shadows and SHALL NOT cast them. Transparency
+SHALL NOT change which elements cast: a faded element casts its full silhouette.
 
 #### Scenario: Glazing
 
@@ -3481,6 +3492,11 @@ Transparency SHALL NOT change which elements cast: a faded element casts its ful
 
 - **WHEN** labels, constraint marks or measurements are shown with the sun on
 - **THEN** they are drawn as before and neither cast nor receive a shadow
+
+#### Scenario: External ground surfaces
+
+- **WHEN** the sun is on and a model has a grass or soil slab
+- **THEN** sunlight falls on it and it casts no shadow of its own
 
 #### Scenario: Transparency
 
