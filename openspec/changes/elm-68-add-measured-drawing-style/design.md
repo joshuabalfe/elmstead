@@ -169,7 +169,7 @@ and class-change creases, thin-line classes (`railing`, `drainage`), and the sam
   non-IFC materials are hue-detected as Diff, and the `DIFF` colours are chosen clear of the palette.
 - **Cost**: two scene draws per frame, three under Transparency, the same as blueprint, plus one
   full-screen edge pass at G-buffer size, one coarse orientation pass at an eighth of it per side,
-  and the composite's overshoot ray search and walks (up to 256 rays, more the further they reach,
+  and the composite's overshoot ray search and walks (up to 512 rays, more the further they reach,
   each followed over the line only when it finds one). That is fine on a GPU; in software GL the viewer
   tests are slow, so use the existing cheap-rendering helpers and do not add heavy steps.
 - **Spec lists go stale** → the delta updates every requirement that names the style count or the

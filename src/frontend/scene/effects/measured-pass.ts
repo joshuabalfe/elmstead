@@ -30,6 +30,9 @@ import { LINE, LINE_WIDTH, OVERSHOOT } from "./measured-palette.js";
 /** The most texels a G-buffer is given when supersampling: a 4K canvas at a pixel ratio of 1 gets about 1.2 per pixel, not 2. */
 const MAX_TEXELS = 12_000_000;
 
+/** How far, in CSS pixels, a stub's ink feathers beyond its own half-width when it is found. */
+const STUB_FEATHER = 0.4;
+
 const linear = (hex: number) => new THREE.Color(hex);
 
 const gVertex = /* glsl */ `
@@ -330,7 +333,7 @@ ${edgeCommon}
     // Rays round the full circle, stepped by rotation. The pass keeps the step dense enough for the
     // furthest probe: uRayStep is cos and sin of 2*pi/uRays.
     vec2 d = vec2(1.0, 0.0);
-    for (int i = 0; i < 256; i++) {
+    for (int i = 0; i < 512; i++) {
       if (float(i) >= uRays) break;
       vec2 p = c + d * uOver.x;
       vec4 e = texture2D(tE, p / uGSize);
@@ -346,7 +349,7 @@ ${edgeCommon}
       vec3 wgt = weightAt(p);
       float texelsPerCss = uOver.y / 0.75;
       float wHalf = (wgt.x > 0.5 ? 1.5 : wgt.y > 0.5 ? 0.9 : 0.575) * texelsPerCss;
-      float feather = 0.4 * texelsPerCss;
+      float feather = ${STUB_FEATHER} * texelsPerCss;
       float perp = abs(dot(c - p, vec2(-t.y, t.x)));
       if (perp > wHalf + feather) continue;
       float lateral = 1.0 - smoothstep(wHalf - feather, wHalf + feather, perp);
@@ -621,10 +624,13 @@ export class MeasuredPass extends Pass {
     const reachCss = Math.min(OVERSHOOT.metres * frame.pxPerMetre, OVERSHOOT.maxCss);
     const reach = Math.max(1, reachCss * this.texelsPerCss);
     (this.material.uniforms.uOver!.value as THREE.Vector3).x = reach;
-    // Enough rays that the heaviest line's band is crossed at the reach: half the circle over the
-    // half-angle of the band, with a floor of 64 (the default camera) and a ceiling of 256.
-    const half = Math.max(0.5, (LINE_WIDTH.silhouette * this.texelsPerCss) / 2);
-    const rays = Math.max(64, Math.min(256, Math.ceil(Math.PI / Math.atan(half / reach))));
+    // Enough rays that the thinnest line's stub is found at the reach: a probe must land within
+    // the stub's own half-width and feather, or it is rejected as beside the line. Sizing on the
+    // heaviest line instead would leave the fine weights unprobed between the rays at high zoom,
+    // so their stubs would appear only at certain screen angles. The floor of 64 serves the
+    // default camera; the ceiling keeps an extreme zoom so dense the search stays bounded.
+    const thin = Math.max(0.5, (LINE_WIDTH.crease / 2 + STUB_FEATHER) * this.texelsPerCss);
+    const rays = Math.max(64, Math.min(512, Math.ceil(Math.PI / Math.atan(thin / reach))));
     const step = (Math.PI * 2) / rays;
     this.material.uniforms.uRays!.value = rays;
     (this.material.uniforms.uRayStep!.value as THREE.Vector2).set(Math.cos(step), Math.sin(step));
