@@ -192,7 +192,8 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
   /** The model the URL opened, without a revision: only it takes the URL's camera. Null when it named none. */
   const urlModelGroup = params.get("model")?.split("@")[0] ?? null;
   const urlProjection = parseProjection(params.get("proj"));
-  if (!urlCamera && params.has("proj")) writeParam("proj", null); // a projection alone says nothing: the view decides
+  // A projection alone says nothing: the view decides. A snapshot URL is a recipe, left as it is.
+  if (!urlCamera && !snapshot && params.has("proj")) writeParam("proj", null);
   /** A switch written as `=1` while on and left out while off. */
   const flag = (on: boolean) => (on ? "1" : null);
   /** The store the viewer and its scene modules write to: writes stop once dispose starts. */
@@ -292,12 +293,9 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
   }
   function writeCamera() {
     if (disposed || walk.isWalking()) return;
-    if (loads.size > 0) {
-      // A model is loading: the camera still frames the last one, and the URL already names the
-      // next. Try again once the load has framed its own.
-      cameraWriteTimer = setTimeout(writeCamera, CAMERA_WRITE_MS);
-      return;
-    }
+    // A model is loading: the camera still frames the last one, and the URL already names the
+    // next. The load's end schedules the write again (see trackedLoad).
+    if (loads.size > 0) return;
     const controls = world.camera.controls;
     const ortho = world.camera.projection.current === "Orthographic";
     const position = controls.getPosition(new THREE.Vector3()).toArray();
@@ -1006,7 +1004,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
       if (urlCamera && urlModelGroup !== null && name.split("@")[0] !== urlModelGroup) urlCamera = null;
       // A model with no camera of the URL's frames itself, so the last model's camera must not sit
       // in the URL until the new framing is written, where a reload would apply it to this model.
-      if (!urlCamera && (params.has("camera") || params.has("proj"))) {
+      if (!urlCamera && !snapshot && (params.has("camera") || params.has("proj"))) {
         clearTimeout(cameraWriteTimer); // a write for the last model's pose must not land after this
         writeParams({ camera: null, proj: null });
       }
@@ -1030,7 +1028,10 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
   function trackedLoad(name: string, opts: { keepView?: boolean }): Promise<void> {
     const run = load(name, opts);
     loads.add(run);
-    const forget = () => loads.delete(run);
+    const forget = () => {
+      loads.delete(run);
+      scheduleCameraWrite(); // a write that waited for this load, or the camera it framed
+    };
     run.then(forget, forget);
     return run;
   }

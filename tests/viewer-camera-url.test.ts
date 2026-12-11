@@ -189,11 +189,12 @@ describe("the camera in the URL", () => {
   }, 120_000);
 
   it("writes nothing in snapshot mode", async () => {
-    await loadViewer(COTTAGE, `${BASE}&snapshot=1`);
+    // The snapshot's URL is a recipe: a projection with no camera is left in it too.
+    await loadViewer(COTTAGE, `${BASE}&snapshot=1&proj=ortho`);
     await page.evaluate(() => window.__elmsteadChooseView!("sw"));
     await page.waitForTimeout(600);
     expect(query().has("camera")).toBe(false);
-    expect(query().has("proj")).toBe(false);
+    expect(query().get("proj")).toBe("ortho");
   }, 120_000);
 
   it("replaces the view with the camera a snap gives", async () => {
