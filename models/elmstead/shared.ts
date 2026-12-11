@@ -223,6 +223,14 @@ export const atticHalfLanding = {
   elevation: halfLandingLevel(firstFloor.elevation, atticFloor.elevation, atticStairRisers),
 };
 /**
+ * Wall-mounted handrails: the rail's height above the walking surface, and its line's inset from
+ * the wall face, so the 50 mm rail's near face stands 75 mm off the wall. Both are provisional;
+ * update them when the owner measures them. They live here because the main and attic stair rails
+ * share them.
+ */
+export const handrailHeight = mm(900);
+export const handrailInset = mm(100);
+/**
  * The rear hall sits at the building's ground level, four steps below the lobby (owner). Its floor
  * is at the street's level; its clear ceiling is the underside of the main half landing's slab,
  * which is one half-landing slab thickness below that landing's top. The street storey shares its

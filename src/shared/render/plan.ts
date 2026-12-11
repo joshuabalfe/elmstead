@@ -18,7 +18,7 @@ import {
   partFootprint,
   visibleParts,
 } from "../geometry/furnishing.js";
-import { POST_SIZE, railingPostPoints } from "../geometry/railing.js";
+import { POST_SIZE, railingIsWallMounted, railingPostPoints } from "../geometry/railing.js";
 import { flightFootprint, flightTreads, stairFootprints, stairLevels, winderFan } from "../geometry/stair.js";
 import { GLAZING_BAR_DEPTH, windowDivision } from "../geometry/window.js";
 import { dot, perpLeft, toVec, unit, v, vadd, vscale, vsub, type Vec } from "../geometry/vec.js";
@@ -940,8 +940,9 @@ const drawDrainage = (storey: Storey, view: View, opts: PlanOptions): Node[] => 
 ];
 
 /**
- * Railings: a line from start to end with a tick at each derived post. Drawn after the walls and
- * before the stairs, so the stairs remain the last geometry layer. Only `renderPlan` draws them.
+ * Railings: a line from start to end with a tick at each derived post. A wall-mounted railing has no
+ * posts, so it is the line alone. Drawn after the walls and before the stairs, so the stairs remain
+ * the last geometry layer. Only `renderPlan` draws them.
  */
 function drawRailings(storey: Storey, view: View, opts: PlanOptions): Node[] {
   const out: Node[] = [];
@@ -951,9 +952,13 @@ function drawRailings(storey: Storey, view: View, opts: PlanOptions): Node[] {
     const parts: Node[] = [
       line(view.toPx(toVec(r.start)), view.toPx(toVec(r.end)), { stroke: C.railing, "stroke-width": 1.2 }),
     ];
-    for (const p of railingPostPoints(r)) {
-      const half = vscale(across, POST_SIZE / 2);
-      parts.push(line(view.toPx(vadd(p, half)), view.toPx(vsub(p, half)), { stroke: C.railing, "stroke-width": 1.2 }));
+    if (!railingIsWallMounted(r)) {
+      for (const p of railingPostPoints(r)) {
+        const half = vscale(across, POST_SIZE / 2);
+        parts.push(
+          line(view.toPx(vadd(p, half)), view.toPx(vsub(p, half)), { stroke: C.railing, "stroke-width": 1.2 }),
+        );
+      }
     }
     if (opts.ids) parts.push(idLabel(view.toPx(v((r.start.x + r.end.x) / 2, (r.start.y + r.end.y) / 2)), r.id));
     out.push(group({ class: "railing", "data-id": r.id }, parts));

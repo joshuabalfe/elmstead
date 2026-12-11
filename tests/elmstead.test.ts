@@ -642,6 +642,96 @@ describe("Elmstead's stair", () => {
   });
 });
 
+describe("Elmstead's main-stair handrail", () => {
+  const storey = (id: string) => elmstead.storeys.find((s) => s.id === id)!;
+  const ground = storey("storey-ground");
+  const half = storey("storey-main-half-landing");
+  const first = storey("storey-first-floor");
+  const groundRailings = ground.railings ?? [];
+  const landingRailings = half.railings ?? [];
+  const all = [...groundRailings, ...landingRailings];
+
+  it("is a free-standing spindle handrail beside the spine, with the lower flight on the ground storey and the rest on the landing storey", () => {
+    expect(groundRailings.map((r) => r.id)).toEqual(["railing-main-stair-lower"]);
+    expect(landingRailings.map((r) => r.id)).toEqual([
+      "railing-main-stair-landing-left",
+      "railing-main-stair-landing-end",
+      "railing-main-stair-landing-right",
+      "railing-main-stair-transition",
+      "railing-main-stair-upper",
+    ]);
+    for (const r of all) {
+      expect(r.mounting).toBeUndefined(); // a normal handrail with spindles, not a wall rail
+      const posts = railingGeometry(r).posts;
+      expect(posts.length).toBeGreaterThanOrEqual(2);
+      expect(posts[0]!.base).toBe(r.startBase ?? 0);
+      expect(posts[posts.length - 1]!.base).toBe(r.endBase ?? 0);
+      expect(posts[0]!.top).toBe((r.startBase ?? 0) + r.height);
+    }
+  });
+
+  it("follows the nosing line, wraps the spine's rear end and joins each run to the next", () => {
+    const [lower] = groundRailings;
+    expect(lower!.start).toEqual({ x: 5450, y: 7265 }); // 100 mm off the spine's north face
+    expect(lower!.end).toEqual({ x: 8010, y: 7265 });
+    expect([lower!.startBase, lower!.endBase]).toEqual([182, half.elevation - ground.elevation]); // one riser, then the landing
+    for (const r of all) expect(r.height).toBe(900); // provisional
+    const [left, end, right, transition, upper] = landingRailings;
+    expect([left!.start, left!.end]).toEqual([lower!.end, { x: 9045, y: 7265 }]);
+    expect([end!.start, end!.end]).toEqual([left!.end, { x: 9045, y: 6890 }]);
+    expect([right!.start, right!.end]).toEqual([end!.end, { x: 8110, y: 6890 }]);
+    expect([transition!.start, transition!.end]).toEqual([right!.end, { x: 8010, y: 6890 }]);
+    expect([upper!.start, upper!.end]).toEqual([transition!.end, { x: 6050, y: 6890 }]);
+    expect([upper!.startBase, upper!.endBase]).toEqual([182, first.elevation - half.elevation]);
+    expect(transition!.endBase).toBe(182);
+    for (const r of [left!, end!, right!]) expect([r.startBase, r.endBase]).toEqual([undefined, undefined]);
+  });
+});
+
+describe("Elmstead's attic-stair handrail", () => {
+  const storey = (id: string) => elmstead.storeys.find((s) => s.id === id)!;
+  const first = storey("storey-first-floor");
+  const half = storey("storey-attic-half-landing");
+  const attic = storey("storey-attic");
+  const firstRailings = first.railings ?? [];
+  const landingRailings = half.railings ?? [];
+  const all = [...firstRailings, ...landingRailings];
+
+  it("is a free-standing spindle handrail on the open spine side, with the lower flight on the first floor and the rest on the landing storey", () => {
+    expect(firstRailings.map((r) => r.id)).toEqual(["railing-attic-stair-lower"]);
+    expect(landingRailings.map((r) => r.id)).toEqual([
+      "railing-attic-stair-landing-left",
+      "railing-attic-stair-landing-end",
+      "railing-attic-stair-transition",
+      "railing-attic-stair-upper",
+    ]);
+    for (const r of all) {
+      expect(r.mounting).toBeUndefined(); // a normal handrail with spindles, not a wall rail
+      const posts = railingGeometry(r).posts;
+      expect(posts.length).toBeGreaterThanOrEqual(2);
+      expect(posts[0]!.base).toBe(r.startBase ?? 0);
+      expect(posts[posts.length - 1]!.base).toBe(r.endBase ?? 0);
+      expect(posts[0]!.top).toBe((r.startBase ?? 0) + r.height);
+    }
+  });
+
+  it("climbs the spine line above the main rail, wraps the gap's end at the landing edge and reaches the attic floor", () => {
+    const [lower] = firstRailings;
+    expect(lower!.start).toEqual({ x: 6050, y: 7265 }); // 100 mm in from the flight's open edge
+    expect(lower!.end).toEqual({ x: 8010, y: 7265 });
+    expect([lower!.startBase, lower!.endBase]).toEqual([181, half.elevation - first.elevation]); // one riser, then the landing
+    for (const r of all) expect(r.height).toBe(900); // provisional
+    const [left, end, transition, upper] = landingRailings;
+    expect([left!.start, left!.end]).toEqual([lower!.end, { x: 8110, y: 7265 }]); // 100 mm on to the landing
+    expect([end!.start, end!.end]).toEqual([left!.end, { x: 8110, y: 6890 }]); // round the gap's end
+    expect([transition!.start, transition!.end]).toEqual([end!.end, { x: 8010, y: 6890 }]);
+    expect([upper!.start, upper!.end]).toEqual([transition!.end, { x: 6050, y: 6890 }]); // the attic landing
+    expect([upper!.startBase, upper!.endBase]).toEqual([181, attic.elevation - half.elevation]);
+    expect(transition!.endBase).toBe(181);
+    for (const r of [left!, end!]) expect([r.startBase, r.endBase]).toEqual([undefined, undefined]);
+  });
+});
+
 describe("Elmstead's main half landing window", () => {
   it("has the owner's 1.2 × 2.1 m window, 450 mm off the landing, in the extension's rear wall, framed like the bedroom window", () => {
     const half = elmstead.storeys.find((s) => s.id === "storey-main-half-landing")!;

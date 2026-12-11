@@ -23,7 +23,7 @@ useViewer();
 describe("railing presentation", () => {
   const railing: [number, number, number] = [74, 81, 90]; // STYLES.railing, the IFC colour
 
-  it("shows the railings in 3D and hides them with the street storey", async () => {
+  it("shows the railings in 3D and hides them with their storeys", async () => {
     const m = structuredClone(await model("models/elmstead"));
     await publish("test-railing-view", m);
     const noRailings = structuredClone(m);
@@ -36,9 +36,15 @@ describe("railing presentation", () => {
       const without = await viewOf("test-railing-none", `${q}&snapshot=1&style=${style}`);
       expect(near(withRail, railing, 70), style).toBeGreaterThan(near(without, railing, 70) + 500);
     }
-    // All four railings are on the street storey; hiding it hides them with the rest of the street.
-    const hidden = `${q}&snapshot=1&style=ifc&storeys=storey-basement,storey-ground,storey-first-floor`;
-    expect(samePixels(await viewOf("test-railing-view", hidden), await viewOf("test-railing-none", hidden))).toBe(true);
+    // Railings sit on the street, ground, half-landing and first-floor storeys; show only the
+    // storeys without any, so hiding those leaves the same building in both pictures.
+    const withoutRailings = `${q}&snapshot=1&style=ifc&storeys=storey-basement,storey-garden,storey-rear-hall,storey-attic`;
+    expect(
+      samePixels(
+        await viewOf("test-railing-view", withoutRailings),
+        await viewOf("test-railing-none", withoutRailings),
+      ),
+    ).toBe(true);
   }, 120_000);
 });
 

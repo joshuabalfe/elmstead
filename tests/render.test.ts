@@ -532,6 +532,21 @@ describe("railings on the plan", () => {
     expect(renderPlan(m, s, { ids: true })).toContain(">railing-a<");
   });
 
+  it("draws only the rail line for a wall-mounted railing, with no post ticks", () => {
+    const m = withRailing(
+      railing("railing-wall", pt(mm(500), mm(500)), pt(mm(3500), mm(500)), {
+        height: mm(900),
+        mounting: "wall",
+      }),
+    );
+    const s = m.storeys[0]!;
+    const plan = renderPlan(m, s, { ids: false });
+    expect(plan).toContain('class="railing" data-id="railing-wall"');
+    const body = plan.match(/<g class="railing" data-id="railing-wall">([\s\S]*?)<\/g>/)![1]!;
+    expect(body).toContain(`stroke="${C.railing}"`);
+    expect([...body.matchAll(/<line /g)]).toHaveLength(1); // the rail alone, no posts
+  });
+
   it("includes an outlying railing in the plan extent but not in the shared overlay bounds", () => {
     const outlying = railing("railing-out", pt(m(20), m(20)), pt(m(22), m(20)), { height: mm(900) });
     const withRail = withRailing(outlying);

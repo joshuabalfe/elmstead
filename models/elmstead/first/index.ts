@@ -28,7 +28,7 @@ import { openings } from "./openings.js";
 import { bayRoof } from "./roof.js";
 import { recesses } from "./recesses.js";
 import { rooms } from "./rooms.js";
-import { stairs } from "./stair.js";
+import { stairs, firstStairRailings } from "./stair.js";
 import {
   bayFrontLeftY,
   bayFrontRightY,
@@ -99,5 +99,6 @@ export const first: Storey = {
   slabs,
   rooms,
   stairs,
+  railings: firstStairRailings,
   roofs: [bayRoof],
 };

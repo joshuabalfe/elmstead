@@ -44,7 +44,8 @@ north angle draws with plan +y up. The plan is drawn in this order:
    then its overall width × depth × height in mm. The label stays upright whatever the rotation and
    has no halo, so the plan-versus-3D comparison skips it; a label wider than a small or narrow
    furnishing runs past its outline, and past a wall the furnishing stands against
-8. railings: a line from start to end with a tick at each derived post, in the railing colour
+8. railings: a line from start to end, with a tick at each derived post for a free-standing railing
+   and no ticks for a wall-mounted one, in the railing colour
 9. stairs, drawn in full rather than cut: each flight's footprint, a tread line per tread and a
    walking-direction arrow, each landing's outline, and each winder's outline with a line on every
    interior fan line and a walking arrow that curves round the pivot to where the next flight starts,
