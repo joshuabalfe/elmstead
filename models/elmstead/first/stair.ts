@@ -66,12 +66,12 @@ export const stairs: Stair[] = [
 ];
 
 /**
- * Attic-stair handrail. Unlike the main stair, the spine line has no wall above the ground floor,
- * so the rail is fixed to the flights' outer walls: the party wall up the lower flight and along
- * the landing's north edge, round the back wall's inner corner, then the ensuite wall (the attic
- * well's right wall above the attic floor) along the landing's south edge and up the upper flight
- * to the attic landing. The lower flight's run is on the first-floor storey; the landing runs and
- * the upper flight's run are on this storey.
+ * Attic-stair handrail: a normal spindle handrail like the main stair's, free-standing 100 mm in
+ * from the flights' outer walls — the party wall up the lower flight and along the landing's north
+ * edge, round the back wall's inner corner, then the ensuite wall (the attic well's right wall
+ * above the attic floor) along the landing's south edge and up the upper flight to the attic
+ * landing. Its derived posts (the spindles) stand on the treads and landing. The lower flight's run
+ * is on the first-floor storey; the landing runs and the upper flight's run are on this storey.
  */
 const lowerRailY = sub(partyIn, handrailInset); // 7975: 100 mm off the party wall's face
 const upperRailY = add(stairRightY, handrailInset); // 6175: 100 mm off the ensuite wall's face
@@ -87,33 +87,27 @@ export const firstStairRailings = [
     height: handrailHeight,
     startBase: lowerRiser,
     endBase: lowerRise,
-    mounting: "wall",
   }),
 ];
 
 const landingRailings = [
   railing("railing-attic-stair-landing-left", pt(landingFront, lowerRailY), pt(landingEndX, lowerRailY), {
     height: handrailHeight,
-    mounting: "wall",
   }),
   railing("railing-attic-stair-landing-end", pt(landingEndX, lowerRailY), pt(landingEndX, upperRailY), {
     height: handrailHeight,
-    mounting: "wall",
   }),
   railing("railing-attic-stair-landing-right", pt(landingEndX, upperRailY), pt(transitionStartX, upperRailY), {
     height: handrailHeight,
-    mounting: "wall",
   }),
   railing("railing-attic-stair-transition", pt(transitionStartX, upperRailY), pt(landingFront, upperRailY), {
     height: handrailHeight,
     endBase: upperRiser,
-    mounting: "wall",
   }),
   railing("railing-attic-stair-upper", pt(landingFront, upperRailY), pt(front, upperRailY), {
     height: handrailHeight,
     startBase: upperRiser,
     endBase: upperRise,
-    mounting: "wall",
   }),
 ];
 

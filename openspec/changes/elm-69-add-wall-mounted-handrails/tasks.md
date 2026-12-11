@@ -39,6 +39,12 @@
 - [x] 6.3 Extend `tests/elmstead.test.ts` with the attic handrail's ids, storey ownership, run coordinates and bases, and update the IFC railing and type counts, then verify the tests pass.
 - [x] 6.4 Run `npm run all models/elmstead` and verify the build, IFC checks and renders succeed; inspect the first-floor and attic-half-landing plans and a 3D view to confirm the rail flows from the first floor to the attic landing without posts.
 
+## 7. Correct the handrail to a spindle handrail
+
+- [x] 7.1 Switch the twelve main- and attic-stair railings in `ground/stair.ts` and `first/stair.ts` from `mounting: "wall"` to free-standing so their derived posts (the spindles) stand on the treads and landing; keep the wall-mounted variant as an optional capability.
+- [x] 7.2 Update the Elmstead and IFC tests: the stair runs are free-standing, so sloped runs are `HANDRAIL` and level landing runs `GUARDRAIL`; verify `npm run test:changed` passes.
+- [x] 7.3 Update the proposal and design to record that Elmstead's handrail is a normal spindle handrail, and verify `npm run all models/elmstead` and the rendered plans and 3D views.
+
 ## Workflow follow-up
 
 - Take plan and 3D pictures for the pull request description as `AGENTS.md` requires, and publish them on the `pr-evidence` branch.

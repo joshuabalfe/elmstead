@@ -1304,9 +1304,10 @@ describe("elmstead external storey", () => {
     expect(text).toMatch(/railing-main-stair-upper/);
     expect(text).toMatch(/railing-attic-stair-lower/);
     expect(text).toMatch(/railing-attic-stair-upper/);
-    // The twelve main- and attic-stair runs are wall-mounted handrails, including the level landing runs.
-    expect(text.match(/\.HANDRAIL\./g) ?? []).toHaveLength(14);
-    expect(text.match(/\.GUARDRAIL\./g) ?? []).toHaveLength(2);
+    // The twelve main- and attic-stair runs are free-standing spindle handrails: the sloped flight
+    // runs are HANDRAIL, the level landing runs GUARDRAIL.
+    expect(text.match(/\.HANDRAIL\./g) ?? []).toHaveLength(8);
+    expect(text.match(/\.GUARDRAIL\./g) ?? []).toHaveLength(8);
     expect(text).toMatch(/stair-basement-external/);
     expect(text).toMatch(/stair-flight-basement-external/);
     expect(text).toMatch(/stair-landing-basement-external/);

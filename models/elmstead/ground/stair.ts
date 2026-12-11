@@ -73,12 +73,13 @@ const upper = stairFlight("stair-flight-upper", pt(landingFront, rightY), pt(sta
 });
 
 /**
- * Main-stair handrail. Both flights run wall-to-wall, so the rail is fixed to the spine wall, 100 mm
- * from its face (../shared.ts). The rail follows each flight's nosing line and wraps the spine's
- * rear end across the half landing: the lower flight, three level runs round the landing, a short
- * transition and the upper flight. The transition is the straight approximation of the bend at the
- * foot of the upper flight, where the level landing rail meets a flight whose first nosing is one
- * riser higher.
+ * Main-stair handrail: a normal spindle handrail, free-standing 100 mm in from the spine side of
+ * the flights (../shared.ts), so its derived posts (the spindles) stand on the treads and landing
+ * without narrowing the flights beyond that line. The rail follows each flight's nosing line and
+ * wraps the spine's rear end across the half landing: the lower flight, three level runs round the
+ * landing, a short transition and the upper flight. The transition is the straight approximation of
+ * the bend at the foot of the upper flight, where the level landing rail meets a flight whose first
+ * nosing is one riser higher.
  */
 const lowerRailY = add(spineLeft, handrailInset);
 const upperRailY = sub(spineY, handrailInset);
@@ -93,33 +94,27 @@ export const groundStairRailings = [
     height: handrailHeight,
     startBase: lowerRiser,
     endBase: mainHalfLanding.elevation,
-    mounting: "wall",
   }),
 ];
 
 const landingRailings = [
   railing("railing-main-stair-landing-left", pt(landingFront, lowerRailY), pt(landingEndX, lowerRailY), {
     height: handrailHeight,
-    mounting: "wall",
   }),
   railing("railing-main-stair-landing-end", pt(landingEndX, lowerRailY), pt(landingEndX, upperRailY), {
     height: handrailHeight,
-    mounting: "wall",
   }),
   railing("railing-main-stair-landing-right", pt(landingEndX, upperRailY), pt(transitionStartX, upperRailY), {
     height: handrailHeight,
-    mounting: "wall",
   }),
   railing("railing-main-stair-transition", pt(transitionStartX, upperRailY), pt(landingFront, upperRailY), {
     height: handrailHeight,
     endBase: upperRiser,
-    mounting: "wall",
   }),
   railing("railing-main-stair-upper", pt(landingFront, upperRailY), pt(stairArrivalX, upperRailY), {
     height: handrailHeight,
     startBase: upperRiser,
     endBase: upperRise,
-    mounting: "wall",
   }),
 ];
 

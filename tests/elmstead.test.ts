@@ -651,7 +651,7 @@ describe("Elmstead's main-stair handrail", () => {
   const landingRailings = half.railings ?? [];
   const all = [...groundRailings, ...landingRailings];
 
-  it("is wall-mounted on the spine, with the lower flight on the ground storey and the rest on the landing storey", () => {
+  it("is a free-standing spindle handrail beside the spine, with the lower flight on the ground storey and the rest on the landing storey", () => {
     expect(groundRailings.map((r) => r.id)).toEqual(["railing-main-stair-lower"]);
     expect(landingRailings.map((r) => r.id)).toEqual([
       "railing-main-stair-landing-left",
@@ -661,8 +661,12 @@ describe("Elmstead's main-stair handrail", () => {
       "railing-main-stair-upper",
     ]);
     for (const r of all) {
-      expect(r.mounting).toBe("wall");
-      expect(railingGeometry(r).posts).toEqual([]);
+      expect(r.mounting).toBeUndefined(); // a normal handrail with spindles, not a wall rail
+      const posts = railingGeometry(r).posts;
+      expect(posts.length).toBeGreaterThanOrEqual(2);
+      expect(posts[0]!.base).toBe(r.startBase ?? 0);
+      expect(posts[posts.length - 1]!.base).toBe(r.endBase ?? 0);
+      expect(posts[0]!.top).toBe((r.startBase ?? 0) + r.height);
     }
   });
 
@@ -693,7 +697,7 @@ describe("Elmstead's attic-stair handrail", () => {
   const landingRailings = half.railings ?? [];
   const all = [...firstRailings, ...landingRailings];
 
-  it("is wall-mounted on the outer walls, with the lower flight on the first floor and the rest on the landing storey", () => {
+  it("is a free-standing spindle handrail on the outer walls, with the lower flight on the first floor and the rest on the landing storey", () => {
     expect(firstRailings.map((r) => r.id)).toEqual(["railing-attic-stair-lower"]);
     expect(landingRailings.map((r) => r.id)).toEqual([
       "railing-attic-stair-landing-left",
@@ -703,8 +707,12 @@ describe("Elmstead's attic-stair handrail", () => {
       "railing-attic-stair-upper",
     ]);
     for (const r of all) {
-      expect(r.mounting).toBe("wall");
-      expect(railingGeometry(r).posts).toEqual([]);
+      expect(r.mounting).toBeUndefined(); // a normal handrail with spindles, not a wall rail
+      const posts = railingGeometry(r).posts;
+      expect(posts.length).toBeGreaterThanOrEqual(2);
+      expect(posts[0]!.base).toBe(r.startBase ?? 0);
+      expect(posts[posts.length - 1]!.base).toBe(r.endBase ?? 0);
+      expect(posts[0]!.top).toBe((r.startBase ?? 0) + r.height);
     }
   });
 
