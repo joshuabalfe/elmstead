@@ -17,8 +17,11 @@ viewer should show ground to the horizon, so the site never appears to float on 
 - The terrain's soft edge moves outward: the ground stays solid from the building to most of the
   horizon field and fades into the backdrop at its rim, instead of fading at the IFC slab's edge.
   The IFC slab's own edge no longer fades, so no seam shows where the two meet.
-- The viewer's camera far plane moves beyond the horizon field, in both projections, so the field
-  is visible rather than clipped.
+- The viewer's perspective camera far plane follows the horizon field, so the field is visible
+  rather than clipped; the orthographic camera keeps its 20 km far plane, because its depth is the
+  view direction, not the field's span. Both near planes are lowered: the perspective one to 0.1 m
+  so a street-level eye sees the foreground ground, and the orthographic one behind the camera
+  (−20 km) so a zoomed-out orbit view does not clip the ground on the viewer's side.
 - The horizon field follows the **Ground** switch and is drawn in every style that draws the
   ground. `blueprint` and `?ground=0` draw none. The storey section sweep clips it exactly as it
   clips the slab.

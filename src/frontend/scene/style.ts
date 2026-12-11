@@ -310,7 +310,7 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
   for (const mesh of [horizonUp, horizonDown]) {
     mesh.castShadow = false;
     mesh.receiveShadow = false;
-    mesh.frustumCulled = false; // its bounds span the site; when the ground is in view, it is
+    mesh.frustumCulled = false; // its bounds span the site: it is always partly in view with the ground
   }
   const horizon = new THREE.Group();
   horizon.add(horizonUp, horizonDown);

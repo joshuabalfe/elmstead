@@ -679,7 +679,9 @@ routes.
   any zoom. The orthographic orbit views zoom by widening the frustum without moving the camera, so
   the ground on the viewer's side of the camera comes into the view; the orthographic near plane
   therefore sits behind the camera (−20 km, symmetric with its far plane), or that ground would be
-  clipped away as a band of page across the foot of the picture. In the 3D views that is ground
+  clipped away as a band of page across the foot of the picture. In the perspective views the near
+  plane is 0.1 m (first-person mode uses 0.05 m), so an eye a fraction of a metre above the ground
+  still sees the foreground ground rather than a band of backdrop. In the 3D views that is ground
   where the page or paper used to show: the plan
   style's page and the sketch's paper below the horizon are ground. The field is derived from the
   model JSON, like the ground's derived margin and the sun's decal; a viewer with no JSON beside the

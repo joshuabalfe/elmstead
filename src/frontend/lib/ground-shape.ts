@@ -64,11 +64,12 @@ export const HORIZON_REACH_MM = 5_000_000;
  * How much further the field reaches for every metre the eye stands above the ground. A flat plane
  * meets the sky at the horizon, which is at infinity: a finite edge shows when the eye is high
  * enough for the edge's angle below the horizon to be more than a pixel, so the reach grows with the
- * height (1,000 × 20 m = 20 km puts the edge under a hundredth of a degree below the horizon).
+ * height (1,000 × 20 m = 20 km puts the edge about 0.06° below the horizon, under a tenth of a
+ * degree).
  */
 export const HORIZON_REACH_PER_HEIGHT = 1000;
 
-/** The viewer's camera far plane, in scene metres: a floor beyond the horizon field, so none of it is clipped. */
+/** The far plane both cameras start with, in scene metres: the orthographic keeps it, and the perspective's follows the field the style builds. */
 export const HORIZON_FAR_M = 20_000;
 
 /**

@@ -94,7 +94,7 @@ declare global {
       /** The ground's polygons in plan mm: an outline ring, then any holes. */
       outlines: MultiPolygon;
     } | null>;
-    /** The viewer-only horizon ground: its inner plan bounds (mm, the slab's outer edge), how far it reaches past them, whether it is drawn now, and both camera far planes; tests read it. */
+    /** The viewer-only horizon ground: its inner plan bounds (mm, the slab's outer edge), how far it reaches past them and the eye, whether it is drawn now, and both camera far planes; tests read it. */
     __elmsteadHorizon?: () => {
       level: number;
       minX: number;

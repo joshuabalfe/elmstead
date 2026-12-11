@@ -26,10 +26,10 @@
       opacity: `diffuseColor.a = uTerrainAlpha · fade`, with `uTerrainAlpha` the terrain's base
       alpha, times `FADE` under Transparency, read in `apply()`. Verify a `?xray=1` picture fades
       the slab and the ring by the same amount, with no join between them.
-- [x] 2.4 Move the terrain fade to the horizon rim: `uGroundFade` becomes the ground margin plus
-      the horizon reach, solid until 80% of it, and the old `GROUND_FADE_START` /
-      `groundShadowReachMm` solid start goes. Verify a `viewer-ground` picture shows no fade at the
-      IFC slab's edge and a fade at the ring's rim.
+- [x] 2.4 Move the terrain fade to the horizon rim: `uGroundFade` becomes `(0.8 × reach, reach)`
+      outside the plan-extent-and-eye box (8.1 adds the eye to the box), and the old
+      `GROUND_FADE_START` / `groundShadowReachMm` solid start goes. Verify a `viewer-ground` picture
+      shows no fade at the IFC slab's edge and a fade at the ring's rim.
 - [x] 2.5 Extend both cameras' far planes to 20 km where they are made, and verify a browser test
       finds the horizon drawn in a perspective view with the reported far planes beyond its reach
       (so it is not clipped).
@@ -39,7 +39,8 @@
 - [x] 3.1 Add `window.__elmsteadHorizon` (level, bounds, visibility, both camera far planes) in
       `src/shared/viewer-hooks.ts` and the engine. Verify the hook reports the ring on in `plan`,
       `ifc` and `sketch`, off with `?ground=0` and `?style=blueprint`, in a snapshot with the ground
-      on, and its far planes beyond the ring's bounds.
+      on, the perspective far plane beyond the ring's bounds, and the orthographic one fixed at its
+      20 km (depth, not the field's span).
 - [x] 3.2 Extend `tests/viewer-ground.test.ts`: the ring's inner bounds equal `__elmsteadGround`'s
       outer bounds, it follows the Ground switch and the style, and picture comparisons with
       `?ground=0` are unchanged. Verify the test file passes.

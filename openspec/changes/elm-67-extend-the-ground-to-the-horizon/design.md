@@ -49,11 +49,11 @@ reach is `max(5 km, camera height × 1,000)`. A plane's horizon is at infinity, 
 only invisible while its angle below the horizon is a fraction of a pixel; at a 1.7 m eye 5 km is
 already 0.02° below, but at a 3 km-high view 5 km is 30° — a disc in the middle of the page, which
 is what a zoomed-out or panned-away camera showed. Keying the reach to the height keeps the far
-edge under a hundredth of a degree below the horizon at every zoom, and expanding the rectangle to
-hold the eye keeps the camera inside the field wherever it goes. The ring is rebuilt when the eye
-has moved an eighth of the reach or the reach has changed by a tenth, so a moving camera does not
-rebuild it every frame; the fade's centre and the far plane follow every frame (see decisions 5 and
-6).
+edge under a tenth of a degree below the horizon at every zoom (about 0.06°, roughly a pixel), and
+expanding the rectangle to hold the eye keeps the camera inside the field wherever it goes. The ring
+is rebuilt when the eye has moved an eighth of the reach or the reach has changed by a tenth, so a
+moving camera does not rebuild it every frame; the fade's centre and the far plane follow every
+frame (see decisions 5 and 6).
 
 Alternatives considered: growing `groundSurface` (see the proposal — a meaningless exported site,
 a collapsed coverage mask, a shadow frustum spread over kilometres); one huge plane with the

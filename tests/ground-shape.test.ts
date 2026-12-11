@@ -1,6 +1,7 @@
 /**
  * The ground's shape for the sun: the decal's triangles keep the sunken slab's hole, and the
- * coverage mask the effect styles sample is hollow there and solid on ground.
+ * coverage mask the effect styles sample is hollow there and solid on ground. Also the viewer's
+ * horizon field: a ring from the slab to the horizon, held around the eye and wound both ways.
  */
 import { describe, expect, it } from "vitest";
 import type { GroundSurface } from "../src/shared/geometry/ground.js";

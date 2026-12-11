@@ -1,7 +1,8 @@
 /**
  * The ground the viewer shows: the IFC's own ground element, a thin slab at the building's ground
- * level with a hole where the building stands, behind the Ground switch and `?ground=0|1`. See
- * ground-surface.test.ts for its geometry and ground-ifc.test.ts for the IFC element.
+ * level with a hole where the building stands, behind the Ground switch and `?ground=0|1`, and the
+ * viewer-only horizon field beyond it, which reaches the horizon in every direction and from every
+ * angle. See ground-surface.test.ts for its geometry and ground-ifc.test.ts for the IFC element.
  */
 import { describe, expect, it } from "vitest";
 import polygonClipping, { type MultiPolygon } from "polygon-clipping";
@@ -18,6 +19,7 @@ import {
 import { VIEWPORT } from "./support/cheap-rendering.js";
 import { publishedSunken } from "./support/sunken.js";
 import { buildingPlanExtent, groundMargin } from "../src/shared/geometry/ground.js";
+import { HORIZON_FAR_M } from "../src/frontend/lib/ground-shape.js";
 
 useViewer();
 
@@ -130,8 +132,9 @@ describe("the horizon ground", () => {
   it("fills the foot of a zoomed-out orbit view, where the orthographic near plane would cut it", async () => {
     await published();
     // The toolbar's orbit views are orthographic, and zooming one out does not move the camera: it
-    // widens the frustum. The ground beyond the camera's 0.1 m near plane then fills the foot of the
-    // picture, and everything nearer than that plane is clipped away as a band of page.
+    // widens the frustum, so ground on the viewer's side of the camera enters the view while lying
+    // behind OBC's 0.1 m near plane, which clipped it away as a band of page. The near plane now
+    // sits behind the camera.
     await viewOf("test-ground-default", "view=sw&labels=0&style=plan");
     const box = (await page.locator("#container canvas").boundingBox())!;
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -147,6 +150,8 @@ describe("the horizon ground", () => {
     const info = await page.evaluate(() => window.__elmsteadRenderInfo!());
     expect(info.camera.orthographic).toBe(true);
     expect(info.camera.zoom).toBeLessThan(0.5); // well zoomed out: the frustum holds hundreds of metres
+    // The orthographic far plane is depth, not the field's span, so it stays at the fixed 20 km.
+    expect((await horizon())!.farOrthographic).toBe(HORIZON_FAR_M);
     await redrawNow();
     const on = await canvasPixels();
     await clickGround(); // the same camera with the ground off: the page shows through
