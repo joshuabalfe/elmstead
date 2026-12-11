@@ -1,10 +1,7 @@
 /**
  * The measured style's passes. The first draws the scene a second time with an override material
  * into a half-float G-buffer of face normal (from screen derivatives, so faceted whatever the mesh's
- * own normals say), view depth and element class. A small pass then records, per G-buffer texel,
- * which kind of edge is there, and a second, coarse pass records which way each line runs, so the
- * pen can overshoot a corner. The
- * composite draws the finished picture from the pale, flat fills the viewer drew and the blank
+ * own normals say), view depth and element class. The composite draws the finished picture from the pale, flat fills the viewer drew and the blank
  * paper, with ruled line-work where the G-buffer jumps in depth (a silhouette, heaviest), changes
  * class (a window or material opening, medium), or turns a corner (a crease, finest).
  *
@@ -12,6 +9,12 @@
  * the corner where it ends, by a proportion of its own drawn length, as a pen does along a
  * straightedge. The variation is a function of position only, never of time or a random number, so
  * a picture is reproducible, and there is no wobble.
+ *
+ * The overshoots are built from the model's own edges (./measured-stubs.ts) and drawn over the
+ * composite. For comparison, `?stubs=rays` brings back the earlier way, where a small pass records,
+ * per G-buffer texel, which kind of edge is there, a second, coarse pass records which way each line
+ * runs, and the composite searches the picture round each pixel for a line ending near it; and
+ * `?stubs=none` draws no overshoots at all.
  *
  * There is no grid: the paper is the ground's background, and the ground itself is drawn as a pale
  * tinted surface. While Transparency is on, a second G-buffer holds what stands behind the shell and
@@ -26,6 +29,7 @@ import * as THREE from "three";
 import { FullScreenQuad, Pass } from "three/addons/postprocessing/Pass.js";
 import { GONE_OPACITY, type EffectContext } from "./types.js";
 import { LINE, LINE_WIDTH, OVERSHOOT } from "./measured-palette.js";
+import { StubBuilder, StubLayer, stubShaders } from "./measured-stubs.js";
 
 /** The most texels a G-buffer is given when supersampling: a 4K canvas at a pixel ratio of 1 gets about 1.2 per pixel, not 2. */
 const MAX_TEXELS = 12_000_000;
@@ -240,21 +244,8 @@ const orientFragment = /* glsl */ `
   }
 `;
 
-export const compositeFragment = /* glsl */ `
-${edgeCommon}
-  uniform sampler2D tDiffuse;
-  uniform sampler2D tH;
-  uniform sampler2D tE;
-  uniform sampler2D tO;
-  uniform float uXray;
-  uniform vec2 uOut;
-  uniform vec3 uOver;
-  uniform float uRays;
-  uniform vec2 uRayStep;
-  uniform vec3 uLineSil;
-  uniform vec3 uLineCre;
-  varying vec2 vUv;
-
+/** The pen's and the paper's noise, shared by the composite and the stubs so the two read as one pen. */
+const penCommon = /* glsl */ `
   float hash(vec2 p) {
     vec3 q = fract(vec3(p.xyx) * 0.1031);
     q += dot(q, q.yzx + 33.33);
@@ -278,6 +269,24 @@ ${edgeCommon}
     float mottle = 0.6 * vnoise(px / (uPr * 90.0)) + 0.4 * vnoise(px / (uPr * 23.0) + 7.3);
     return col * (1.0 + 0.02 * (mottle - 0.5) + 0.09 * (hash(px) - 0.5));
   }
+`;
+
+export const compositeFragment = /* glsl */ `
+${edgeCommon}
+${penCommon}
+  uniform sampler2D tDiffuse;
+  uniform sampler2D tH;
+  uniform sampler2D tE;
+  uniform sampler2D tO;
+  uniform float uXray;
+  uniform vec2 uOut;
+  uniform vec3 uOver;
+  uniform float uRays;
+  uniform vec2 uRayStep;
+  uniform vec3 uLineSil;
+  uniform vec3 uLineCre;
+  varying vec2 vUv;
+
 
   // The edges at output pixel c: one test where the G-buffer has a texel per device pixel, four sub-pixel tests otherwise.
   vec4 edgesAA(sampler2D smp, vec2 c, vec2 gs, vec2 px, float press) {
@@ -415,13 +424,24 @@ ${edgeCommon}
     // The heaviest line is drawn last, so the three weights share one stroke where they meet.
     // A stub enters at its own line's weight and ink, so it reads as that line running on, then
     // fades out along its length.
+  #ifdef MEASURED_RAYS
     if (nearModel(c)) e.xyz = max(e.xyz, overshootAt(c, press, gs));
+  #endif
     col = mix(col, uLineCre, e.z * 0.72 * density);
     col = mix(col, uLineCre, e.y * 0.88 * density);
     col = mix(col, uLineSil, e.x * density);
     gl_FragColor = vec4(col, 1.0);
   }
 `;
+
+/** How the overshoots are drawn: from the model's edges, by a search of the picture, or not at all. */
+export type StubMode = "edges" | "rays" | "none";
+
+/** The overshoot mode a URL's query asks for with `?stubs=`; from the edges unless it says otherwise. */
+export function stubModeOf(search: string): StubMode {
+  const asked = new URLSearchParams(search).get("stubs");
+  return asked === "rays" || asked === "none" ? asked : "edges";
+}
 
 /** What the pass reads each frame. */
 export interface FrameState {
@@ -465,6 +485,11 @@ export class MeasuredPass extends Pass {
   private readonly edgeQuad: FullScreenQuad;
   private readonly orientQuad: FullScreenQuad;
   private readonly quad: FullScreenQuad;
+  /** The overshoots are searched for in the picture, so the edge and orientation passes run. */
+  private readonly rays: boolean;
+  /** The overshoots from the model's edges; absent under `?stubs=rays` and `?stubs=none`. */
+  private readonly stubBuilder: StubBuilder | null = null;
+  private readonly stubs: StubLayer | null = null;
   private readonly clearColour = new THREE.Color();
   private texelsPerCss = 2;
   private xray = false;
@@ -473,8 +498,8 @@ export class MeasuredPass extends Pass {
 
   constructor(
     private readonly ctx: EffectContext,
-    /** The class number of an element's original material, which the G-buffer carries. */
-    classOf: (material: THREE.Material) => number,
+    /** The class number of an element's original material, which the G-buffer carries; undefined for one the style did not patch. */
+    classOf: (material: THREE.Material) => number | undefined,
     /** Classes drawn with the crease's thin line even on a silhouette: railings, downpipes. */
     thin: readonly [number, number],
     /** Classes that sit behind a wall: their edges show as hidden lines under Transparency. */
@@ -484,8 +509,11 @@ export class MeasuredPass extends Pass {
      * draws and whose soft edge is composited from the colour picture instead of ruled.
      */
     private readonly noInk: ReadonlySet<number>,
+    /** How the overshoots are drawn (see `StubMode`). */
+    stubs: StubMode = "edges",
   ) {
     super();
+    this.rays = stubs === "rays";
     this.override = new THREE.ShaderMaterial({
       name: "measured-g",
       vertexShader: gVertex,
@@ -498,7 +526,7 @@ export class MeasuredPass extends Pass {
       const m = (object as THREE.Mesh).material as THREE.Material | THREE.Material[];
       const own = Array.isArray(m) ? m[(group as unknown as { materialIndex?: number } | null)?.materialIndex ?? 0] : m;
       const u = this.override.uniforms;
-      const cls = own ? classOf(own) : 0;
+      const cls = own ? (classOf(own) ?? 0) : 0;
       const unwanted =
         (object as THREE.Line).isLine ||
         (object as THREE.Points).isPoints ||
@@ -560,11 +588,16 @@ export class MeasuredPass extends Pass {
       },
       depthTest: false,
       depthWrite: false,
+      defines: this.rays ? { MEASURED_RAYS: 1 } : {},
     });
     (shared.uThin.value as THREE.Vector2).set(thin[0], thin[1]);
     this.edgeQuad = new FullScreenQuad(this.edgeMaterial);
     this.orientQuad = new FullScreenQuad(this.orientMaterial);
     this.quad = new FullScreenQuad(this.material);
+    if (stubs === "edges") {
+      this.stubBuilder = new StubBuilder(classOf, noInk);
+      this.stubs = new StubLayer(shared, stubShaders(edgeCommon, penCommon), () => this.ctx.pixelRatio);
+    }
   }
 
   override setSize(width: number, height: number): void {
@@ -578,8 +611,12 @@ export class MeasuredPass extends Pass {
     const w = Math.min(limit, Math.max(1, Math.ceil(width * scale)));
     const h = Math.min(limit, Math.max(1, Math.ceil(height * scale)));
     this.target.setSize(w, h);
-    this.edge.setSize(w, h);
-    this.orient.setSize(w, h);
+    // The edge and orientation textures serve only the ray search; without it they stay a texel.
+    if (this.rays) {
+      this.edge.setSize(w, h);
+      this.orient.setSize(w, h);
+    }
+    this.stubs?.setSize(width, height);
     this.hidden?.setSize(w, h);
     const u = this.edgeMaterial.uniforms;
     (u.uGSize!.value as THREE.Vector2).set(w, h);
@@ -643,16 +680,24 @@ export class MeasuredPass extends Pass {
       this.hidden.dispose();
       this.hidden = null;
     }
-    // Record which way each edge runs, so the composite can run the line on past a corner.
-    renderer.setRenderTarget(this.edge);
-    this.edgeQuad.render(renderer);
-    renderer.setRenderTarget(this.orient);
-    this.orientQuad.render(renderer);
+    if (this.rays) {
+      // Record which way each edge runs, so the composite can run the line on past a corner.
+      renderer.setRenderTarget(this.edge);
+      this.edgeQuad.render(renderer);
+      renderer.setRenderTarget(this.orient);
+      this.orientQuad.render(renderer);
+    } else if (this.stubBuilder) {
+      // Only when the drawn geometry changed; the passes see the scene with its overlays hidden.
+      const stubs = this.stubBuilder.update(renderer, this.ctx.scene);
+      if (stubs) this.stubs!.setStubs(stubs);
+    }
     const u = this.material.uniforms;
     u.tH!.value = (this.xray ? this.hidden! : this.target).texture;
     u.tDiffuse!.value = readBuffer.texture;
-    renderer.setRenderTarget(this.renderToScreen ? null : writeBuffer);
+    const out = this.renderToScreen ? null : writeBuffer;
+    renderer.setRenderTarget(out);
     this.quad.render(renderer);
+    this.stubs?.render(renderer, this.ctx.camera, out, readBuffer.texture);
   }
 
   private drawGBuffer(
@@ -697,5 +742,7 @@ export class MeasuredPass extends Pass {
     this.edgeQuad.dispose();
     this.orientQuad.dispose();
     this.quad.dispose();
+    this.stubBuilder?.dispose();
+    this.stubs?.dispose();
   }
 }

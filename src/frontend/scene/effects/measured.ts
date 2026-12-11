@@ -15,7 +15,7 @@ import type { Pass } from "three/addons/postprocessing/Pass.js";
 import { BEHIND } from "./blueprint.js";
 import { chainShaderPatch } from "./patch.js";
 import { BACKGROUND, DIFF, FILLS, TEXTURE_DARKEN, type Fill } from "./measured-palette.js";
-import { MeasuredPass, type FrameState } from "./measured-pass.js";
+import { MeasuredPass, stubModeOf, type FrameState } from "./measured-pass.js";
 import type { MaterialKind, StyleEffect } from "./types.js";
 import { STYLES } from "../../../shared/ifc/styles.js";
 
@@ -147,6 +147,7 @@ export function createMeasuredEffect(): StyleEffect {
   /** What the pass reads each frame. */
   const state: FrameState = { xray: false, pxPerMetre: 200 };
   let pass: MeasuredPass | null = null;
+  const stubs = stubModeOf(typeof location === "undefined" ? "" : location.search);
 
   return {
     id: "measured",
@@ -161,10 +162,11 @@ export function createMeasuredEffect(): StyleEffect {
     createPasses(ctx): Pass[] {
       pass = new MeasuredPass(
         ctx,
-        (m) => classes.get(m) ?? 0,
+        (m) => classes.get(m),
         [classNumber("railing"), classNumber("drainage")],
         new Set(BEHIND.map(classNumber)),
         new Set([classNumber("terrain")]),
+        stubs,
       );
       return [pass];
     },
