@@ -39,18 +39,29 @@
  * `material: "grass"` makes the rest a modelled lawn; because the level's top is below the
  * building's ground level, the derived ground is cut over both slabs, so the drop shows in the IFC
  * and the 3D viewer. The plan draws its own sheet at the storey's elevation.
+ *
+ * Two garden sheds stand on the paving at the rear, their backs to the rear boundary wall and
+ * their fronts facing down the garden (owner, 11 December 2026). They are ordinary thin walls and
+ * a flat roof plane, with no door modelled. The owner has not measured them, so their plan size,
+ * height and spacing are provisional.
  */
 import {
   add,
+  deg,
   m,
   mm,
   doorway,
   pt,
+  rectWalls,
+  roof,
+  roofPlane,
   slab,
   sub,
   wall,
   wallLength,
+  type Mm,
   type Opening,
+  type Roof,
   type Slab,
   type Storey,
   type Wall,
@@ -119,6 +130,9 @@ const gardenPavingOutline = [
   pt(gardenPavingX, coreD),
 ];
 
+/** How far the paving stands above the lawn; about 200 mm (owner, 10 December 2026, not measured). */
+export const gardenPavingRise = mm(200);
+
 /**
  * The paving stands about 200 mm above the lawn (owner, 10 December 2026, not measured), one step
  * up at its near edge. Its 200 mm thickness runs down to the garden's level, so it reads as a solid
@@ -126,7 +140,7 @@ const gardenPavingOutline = [
  */
 export const gardenPaving: Slab = slab("slab-rear-garden-paving", gardenPavingOutline, {
   thickness: mm(200),
-  elevationOffset: mm(200),
+  elevationOffset: gardenPavingRise,
   name: "Rear garden paving",
   material: "paving",
 });
@@ -196,12 +210,80 @@ export const gardenGate: Opening = doorway(
   { width: gateWidth, height: boundaryWallHeight },
 );
 
+// ── Sheds on the paved area ─────────────────────────────────────────────────
+/**
+ * The two sheds' plan size (2.4 m across by 1.8 m deep), 2 m of wall above the paving, and the thin
+ * 50 mm walls and roof they are built from. Provisional: the owner has sheds on the paving
+ * (11 December 2026) but has not measured them.
+ */
+const shedWidth = m(2.4);
+const shedDepth = m(1.8);
+const shedWallT = mm(50);
+/** The walls' height above the garden floor: their bases sit in the paving's build-up. */
+const shedWallHeight = add(gardenPavingRise, m(2));
+const shedRoofT = mm(50);
+/** How far the roof overhangs the walls on its three free sides. */
+const shedRoofOverhang = mm(50);
+/** The party-side shed's clearance to the fence, and the gap between the two sheds; provisional. */
+const shedFenceClear = mm(300);
+const shedGap = mm(1000);
+/** The sheds' backs stand just clear of the boundary wall's inner face, so their faces don't z-fight. */
+const shedSetback = mm(25);
+/** The sheds' outer back face, and their outer front face, along x. */
+const shedBackX = sub(sub(gardenOuterX, endWallT), shedSetback);
+const shedFrontX = sub(shedBackX, shedDepth);
+
+/**
+ * One shed: four thin walls whose outer faces are its plan rectangle, standing on the paving with
+ * their bases in its build-up, and a flat roof plane at their tops. The roof overhangs the three
+ * free sides by 50 mm and stops flush with the back, clear of the boundary wall behind it.
+ */
+function gardenShed(n: number, southY: Mm): { walls: Wall[]; roof: Roof } {
+  const walls = rectWalls(`wall-garden-shed-${n}`, pt(shedFrontX, southY), shedDepth, shedWidth, {
+    thickness: shedWallT,
+    height: shedWallHeight,
+  });
+  const roofFrontX = sub(shedFrontX, shedRoofOverhang);
+  const roofSouthY = sub(southY, shedRoofOverhang);
+  const roofNorthY = add(add(southY, shedWidth), shedRoofOverhang);
+  return {
+    walls: [walls.south, walls.east, walls.north, walls.west],
+    roof: roof(
+      `roof-garden-shed-${n}`,
+      [
+        roofPlane(
+          `roof-garden-shed-${n}-plane`,
+          [
+            pt(roofFrontX, roofSouthY),
+            pt(shedBackX, roofSouthY),
+            pt(shedBackX, roofNorthY),
+            pt(roofFrontX, roofNorthY),
+          ],
+          {
+            eaves: { start: pt(roofFrontX, roofNorthY), end: pt(roofFrontX, roofSouthY) },
+            eavesHeight: shedWallHeight,
+            pitch: deg(0),
+            thickness: shedRoofT,
+          },
+        ),
+      ],
+      { name: `Garden shed ${n} roof` },
+    ),
+  };
+}
+
+/** The party-side shed's outer south face: its north face stands 300 mm off the party fence. */
+const shedOneSouthY = sub(sub(sub(coreD, partyFenceT), shedFenceClear), shedWidth);
+const shedOne = gardenShed(1, shedOneSouthY);
+const shedTwo = gardenShed(2, sub(sub(shedOneSouthY, shedGap), shedWidth));
+
 export const garden: Storey = {
   id: "storey-garden",
   name: "Rear garden",
   elevation: gardenTop,
-  walls: [gardenBoundaryWall, gardenRearBoundaryWall, gardenPartyFence],
+  walls: [gardenBoundaryWall, gardenRearBoundaryWall, gardenPartyFence, ...shedOne.walls, ...shedTwo.walls],
   openings: [gardenGate],
   slabs: [gardenSlab, gardenPaving],
   rooms: [],
+  roofs: [shedOne.roof, shedTwo.roof],
 };

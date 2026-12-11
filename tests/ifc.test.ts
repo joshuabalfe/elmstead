@@ -1286,10 +1286,11 @@ describe("elmstead external storey", () => {
   it("writes the attic, extension and bay roofs as IfcRoof over IfcSlab ROOF planes, and round-trips their volumes", async () => {
     const ifc = await writeIfc(elmsteadModel, { fileName: "t.ifc" });
     const text = new TextDecoder().decode(ifc);
-    // The attic's gable (2 planes), the extension's lean-to (1) and the bay's hipped roof (3), plus
-    // the two attic dormers' roofs, each an IfcSlab ROOF in its dormer rather than an IfcRoof.
-    expect(text.match(/IFCROOF\(/g) ?? []).toHaveLength(3);
-    expect(text.match(/\.ROOF\.\);/g) ?? []).toHaveLength(8);
+    // The attic's gable (2 planes), the extension's lean-to (1), the bay's hipped roof (3) and the
+    // two garden sheds' flat roofs (1 plane each), plus the two attic dormers' roofs, each an
+    // IfcSlab ROOF in its dormer rather than an IfcRoof.
+    expect(text.match(/IFCROOF\(/g) ?? []).toHaveLength(5);
+    expect(text.match(/\.ROOF\.\);/g) ?? []).toHaveLength(10);
     expect(text).toMatch(/IFCROOF\('[^']+',\$,'Extension roof',\$,\$,#\d+,\$,'roof-extension',\.SHED_ROOF\.\)/);
     const geom = await ifcGeometry(ifc);
     const attic = elmsteadModel.storeys.find((s) => s.id === "storey-attic")!;
