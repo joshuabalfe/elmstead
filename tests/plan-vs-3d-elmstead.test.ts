@@ -12,7 +12,12 @@ import { DETAILED_VIEWPORT } from "./support/cheap-rendering.js";
 useViewer(DETAILED_VIEWPORT);
 
 describe("3D Top view against the plan", () => {
-  compareEveryStorey([["models/elmstead", elmstead]]);
+  // The rear garden is an external level whose walls run along two sides of it (the end-wall and
+  // rear boundaries) rather than enclosing it. The comparison aligns the two pictures on the wall
+  // box, and those thin boundary runs give it a box no wider than a wall, so they cannot align it.
+  compareEveryStorey([["models/elmstead", elmstead]], {
+    skipStorey: (s) => s.id === "storey-garden",
+  });
 
   it("catches a room outline that runs to a wall's centreline (the lobby door gap shows room fill on the plan only)", async () => {
     // Elmstead as first traced: the hallway and lobby both ran to the diagonal lobby screen's

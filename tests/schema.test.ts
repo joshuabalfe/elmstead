@@ -239,6 +239,22 @@ describe("building schema", () => {
     expect(issues(flat).join()).toMatch(/railings\.0\.height/);
   });
 
+  it("accepts a wall-mounted railing and rejects an unknown mounting", () => {
+    const d = minimal() as any;
+    d.storeys[0].railings = [
+      {
+        id: "railing-a",
+        start: { x: 0, y: 0 },
+        end: { x: 1000, y: 0 },
+        height: 900,
+        mounting: "wall",
+      },
+    ];
+    expect(issues(d)).toEqual([]);
+    d.storeys[0].railings[0].mounting = "bolted";
+    expect(issues(d).join()).toMatch(/railings\.0\.mounting/);
+  });
+
   it("accepts a minimal furnishing and every kind", () => {
     const d = minimal() as any;
     d.storeys[0].furnishings = [{ id: "sofa-a", kind: "sofa", at: { x: 1000, y: 1000 } }];

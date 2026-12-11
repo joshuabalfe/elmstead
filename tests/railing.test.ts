@@ -4,6 +4,7 @@ import {
   RAIL_DEPTH,
   RAIL_WIDTH,
   railingGeometry,
+  railingIsWallMounted,
   railingPostFractions,
   railingPostPoints,
   railingRun,
@@ -15,6 +16,12 @@ const sloped = railing("railing-sloped", pt(mm(0), mm(0)), pt(mm(880), mm(0)), {
   height: mm(900),
   startBase: mm(150),
   endBase: mm(600),
+});
+const wall = railing("railing-wall", pt(mm(0), mm(100)), pt(mm(880), mm(100)), {
+  height: mm(900),
+  startBase: mm(150),
+  endBase: mm(600),
+  mounting: "wall",
 });
 
 describe("railing geometry", () => {
@@ -70,6 +77,15 @@ describe("railing geometry", () => {
       expect(top - nosing).toBeGreaterThanOrEqual(889.9);
       expect(top - nosing).toBeLessThanOrEqual(900.1);
     }
+  });
+
+  it("derives no posts and only the rail's volume when wall-mounted", () => {
+    const g = railingGeometry(wall);
+    const length = Math.hypot(880, 450);
+    expect(railingIsWallMounted(wall)).toBe(true);
+    expect(railingIsWallMounted(sloped)).toBe(false);
+    expect(g.posts).toEqual([]);
+    expect(g.volume).toBeCloseTo(length * RAIL_WIDTH * RAIL_DEPTH, 6);
   });
 
   it("rejects a zero plan run", () => {

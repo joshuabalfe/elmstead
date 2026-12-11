@@ -1101,10 +1101,11 @@ class Writer {
   }
 
   /**
-   * A railing: an IfcRailing in the storey with a swept top rail and vertical posts. The rail solid
-   * is oriented with its local Z along the 3D run and its local X across it, and positioned so its
-   * top surface is `height` above the walking surface. Each post is a vertical box. All solids are
-   * positioned in storey coordinates.
+   * A railing: an IfcRailing in the storey with a swept top rail and, unless it is wall-mounted,
+   * vertical posts. The rail solid is oriented with its local Z along the 3D run and its local X
+   * across it, and positioned so its top surface is `height` above the walking surface. Each post
+   * is a vertical box. A wall-mounted railing's body is the rail alone. All solids are positioned
+   * in storey coordinates.
    */
   private railing(r: Railing, parent: InstanceType<typeof IFC4.IfcLocalPlacement>) {
     const g = railingGeometry(r);
@@ -1138,7 +1139,9 @@ class Writer {
     });
     const body = new IFC4.IfcShapeRepresentation(this.bodyCtx, label("Body"), label("SweptSolid"), [rail, ...posts]);
     const predefinedType =
-      g.startBase === g.endBase ? IFC4.IfcRailingTypeEnum.GUARDRAIL : IFC4.IfcRailingTypeEnum.HANDRAIL;
+      r.mounting === "wall" || g.startBase !== g.endBase
+        ? IFC4.IfcRailingTypeEnum.HANDRAIL
+        : IFC4.IfcRailingTypeEnum.GUARDRAIL;
     return this.write(
       new IFC4.IfcRailing(
         guid(r.id),
