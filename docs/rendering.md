@@ -524,7 +524,7 @@ routes.
       changes 1.8 CSS px and creases 1.15 CSS px in `LINE.crease` (0x3d372f); railings and downpipes
       use the thin line on a silhouette. A small edge pass records each edge's direction from the
       G-buffer's gradient, so a silhouette or class-change line can run on past the corner where it ends
-      by a fraction of its own drawn length (`OVERSHOOT`: 8%, clamped to 0.75–6 CSS px), as a pen
+      by a fraction of its own drawn length (`OVERSHOOT`: 8%, clamped to 0.75–20 CSS px), as a pen
       does along a straightedge; a fine crease stays clean, and no line wobbles. The pen's pressure
       and the ink's density vary across the sheet, never with time.
       There is no grid. The terrain is left out of the G-buffer, as it is in `sketch`, so its soft
