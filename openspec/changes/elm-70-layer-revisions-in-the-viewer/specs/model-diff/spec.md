@@ -32,3 +32,30 @@ that lists it says, and SHALL report each id that two diffs list with different 
 
 - **WHEN** two revisions change `wall-north` to the same value
 - **THEN** no clash is reported
+
+### Requirement: A patch names the hosts of changed openings
+
+Besides its added, changed and removed lists, a revision's diff SHALL give the set of ids whose
+drawn geometry differs. It SHALL hold every listed id, and the host of each door, window, roof window
+or dormer that is added, removed or changed: its wall, or its roof. A host that is not listed SHALL be in this set
+only, and SHALL NOT appear in the diff's lists, its summary or the changes panel's counts.
+
+#### Scenario: Door added to an unchanged wall
+
+- **WHEN** a revision adds `door-rear` to `wall-rear`, whose own value is unchanged
+- **THEN** `wall-rear` is in the set of ids whose geometry differs, and is not listed as changed
+
+#### Scenario: Window removed
+
+- **WHEN** a revision removes `window-kitchen` from `wall-kitchen`
+- **THEN** `wall-kitchen` is in that set
+
+#### Scenario: Roof window added
+
+- **WHEN** a revision adds a roof window to a plane of `roof-main`
+- **THEN** `roof-main` is in that set
+
+#### Scenario: Counts do not move
+
+- **WHEN** a revision adds one door to an unchanged wall
+- **THEN** the diff summary counts one added element and no changed element

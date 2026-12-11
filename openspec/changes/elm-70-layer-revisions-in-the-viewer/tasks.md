@@ -2,7 +2,7 @@
 
 ## 1. Patches and composing
 
-- [ ] 1.1 Add `applyDiff` and `composeRevisions` (with clash detection) to `src/shared/diff/`; unit tests cover each `model-diff` scenario, including a nested revision, run against `models/examples/example-cottage` and its revisions (`npm run test:unit`).
+- [ ] 1.1 Add `applyDiff`, `composeRevisions` (with clash detection) and the geometry-changed set (hosts of changed openings, kept out of the lists and counts) to `src/shared/diff/`; unit tests cover each `model-diff` scenario, including a nested revision, run against `models/examples/example-cottage` and its revisions (`npm run test:unit`).
 - [ ] 1.2 Add a pure stack module in `src/frontend/lib/` (check, uncheck with nested rules, step, URL parse and write, legacy `?model=a@b`); unit tests cover each stack, URL and step scenario.
 
 ## 2. Viewer state and URL
@@ -12,13 +12,16 @@
 
 ## 3. Scene layers
 
-- [ ] 3.1 Keep every applied layer's resident model in the scene, and hide the items each does not win, by `Tag`; a browser test shows two non-overlapping revisions together and one element drawn once.
+- [ ] 3.1 Keep every applied layer's resident model in the scene, and hide the items each does not win, by `Tag`, with stair segments and roof planes following their owner and the ground and horizon the last applied layer; a browser test shows two non-overlapping revisions together and one element drawn once.
 - [ ] 3.2 Feed plan overlays, labels, hover and Diff from the composed JSON; a browser test shows a room added by an applied revision in the plan overlay.
-- [ ] 3.3 Colour Diff per layer and draw ghosts for ids whose winner is a removal; a browser test with one revision matches today's Diff picture.
-- [ ] 3.4 Take storey motion, sun casters, measure, horizon and constraint labels from the last applied layer; a browser test stacks two revisions and checks each still works.
+- [ ] 3.3 Compare 3D snapshots of every example revision with their pictures before this change, which must not move.
+- [ ] 3.3a Colour Diff per layer and draw ghosts for ids whose winner is a removal; a browser test with one revision matches today's Diff picture.
+- [ ] 3.4 Build storey units from the items a layer wins, so floor, furnishing and ground switches never unhide a hidden item; a browser test changes floors with a stack applied.
+- [ ] 3.5 Take storey motion, sun casters, measure, horizon and constraint labels from the last applied layer; a browser test stacks two revisions and checks each still works.
 
 ## 4. Tree, shortcuts and clashes
 
+- [ ] 4.0 With Existing unbuilt, show one revision whole with radio rows and a status note; a component test covers it.
 - [ ] 4.1 Turn the revision rows into checkboxes with clash and not-applied marks in `Toolbar.tsx`; a component test covers each tree scenario.
 - [ ] 4.2 Make Arrow Left and Right move the step in `useViewerShortcuts.ts`, keeping the scope rules; tests cover each step scenario.
 - [ ] 4.3 Show clashes in the status line; a browser test with two revisions that change one wall names it.

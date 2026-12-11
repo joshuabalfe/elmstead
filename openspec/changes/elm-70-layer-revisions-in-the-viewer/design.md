@@ -36,6 +36,12 @@ changed: drawn from that layer only. Unlisted: drawn from Existing. Each layer's
 ids it wins and hides the rest (Fragments item visibility, matched by `Tag`). Alternative: draw every
 layer whole and hide by clipping, which z-fights and double-draws.
 
+**2a. Items without an id of their own follow an owner.** Stair segments and roof planes are tagged
+below their stair or roof, so each takes its owner's winner (the composed JSON gives the owner by id,
+as `lib/diff.ts` already does for roof planes). The derived ground surface and the horizon field have no
+element id; they follow the last applied layer, as decision 7 says. Alternative: leave them with
+Existing, which keeps the old ground cut-out under an extension.
+
 **3. A composed JSON drives everything that is not geometry.** A pure `composeRevisions(base, layers)` in
 `src/shared/diff/` applies each layer's patch to a clone of the base JSON (replace, add, remove by id,
 in place within a storey). Plan overlays, labels, hover, Diff and the changes panel read it, so they
@@ -43,9 +49,13 @@ need not know about layers. Its test is the round trip in the `model-diff` spec:
 diff to its base gives the revision.
 
 **4. A clash is an id two layers list with different values.** Identical results are not a clash. Host
-changes already reach openings in `diffModels`, so a wall changed by A and B clashes, and so do its
-openings. The later layer wins whole, which can leave an earlier revision's door in a wall that no
-longer has its cut-out; the clash note says so.
+changes reach openings in `diffModels`, but not the other way round: adding, removing or changing a door or
+window changes the wall it cuts (the writer voids the wall), and a roof window or dormer changes its
+roof, without the host's own JSON changing. So the patch also carries a **geometry-changed set**: the
+listed ids plus the hosts of listed openings, which a layer wins as it wins its listed ids. The
+changes panel, counts and Diff colours keep using the three lists, so they do not move. The later layer
+wins whole, so a later revision's wall can lose an earlier revision's door; the clash note says so.
+Alternative: list the host in `changed`, which changes counts and today's Diff.
 
 **5. The stack is `?revisions=` plus `?step=`.** Names are the revision part of the output name,
 comma-separated, in checked order. `step` is how many are applied and is omitted when it is all of them.
@@ -56,21 +66,35 @@ a nested one as its parent chain, and is written back in the new form. Alternati
 
 **6. Arrows move `step`.** Right applies the next checked revision, Left lifts the last one applied.
 Step 0 is Existing alone. With nothing checked the keys do nothing. The tree's depth-first stepping is
-dropped; checking is how a revision is chosen.
+dropped; checking is how a revision is chosen. Unchecking removes the revision and its nested
+revisions, and lowers `step` by how many of them were applied.
+
+**6a. A stack needs Existing built.** Layers hide and show items of Existing and diff against its JSON.
+When Existing is not built, the viewer shows one revision whole, as today; the rows act as radio
+buttons, step is not offered, and the status line says to build the base. Alternative: layer
+revisions over each other without a base, which has nothing to draw for unlisted items.
 
 **7. Model-level state follows the last applied layer.** The horizon field, constraint labels and
 ground level come from the model of the last applied revision (or Existing at step 0), as a
 single revision's do today. Alternative: compose them as well; deferred, see Open Questions.
 
-**8. Diff colours each layer's patch.** A shown element takes the status its winning layer gives it,
-and a nested revision is still compared with its parent, as now. Ghosts are the ids whose winner is a
-removal, drawn from the layer below the one that removed them.
+**8. Diff colours every applied layer against Existing.** A shown element takes the status its
+winning layer gives it. Each patch is still computed against the revision's own base (a nested one
+against its parent), so `diffModels` and the changes panel are unchanged, but a nested revision's
+parent is always applied too, so its changes are coloured as well. That is a change from today, where a
+nested revision shows only its own step. Ghosts are the ids whose winner is a removal, drawn from the
+layer below the one that removed them. Alternative: colour only the last layer, which hides what the
+earlier checked revisions change.
+
+**9. Visibility has one owner.** Storey motion sets visibility for whole storey units and would unhide
+what a layer hid. Layer ownership is applied when the units are built, so a unit holds only the items
+its layer wins, and every later `setVisible` stays inside it.
 
 ## Risks / Trade-offs
 
 - [Several subsystems assume one `currentModel` (storey motion, sun casters, identify, measure)] →
   Keep `currentModel` as the last applied layer for those, and give the others a list of layers;
-  cover each with a scenario in tasks.
+  cover each with a scenario in tasks. Storey motion's whole-unit `setVisible` is handled by decision 9.
 - [A layered wall may not match a rebuilt composite] → The clash note, and the round-trip test on
   the JSON; geometry is the revision's own IFC, never re-derived.
 - [More resident models cost memory] → Only checked revisions and Existing are added to the scene;

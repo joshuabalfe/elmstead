@@ -3,11 +3,11 @@
 ### Requirement: Revisions are drawn as a stack of layers
 
 The viewer SHALL draw the checked revisions as a stack applied in the order they were checked, each
-as a patch (see _A revision's diff is a patch_) on Existing. Each element SHALL be drawn from the
-last revision in the applied part of the stack whose diff adds or changes it, from Existing when no
-applied revision lists it, and not at all when the last applied revision to list it removes it. No
-element SHALL be drawn twice. With one revision checked, the picture SHALL be that revision's own,
-and with none, Existing's.
+as a patch (see _A revision's diff is a patch_) on Existing. Each element SHALL be drawn once, from the
+last applied revision that adds or changes it, from Existing when no applied revision lists it, and
+not at all when the last applied revision to list it removes it. A wall or roof SHALL be drawn from the
+last applied revision that changes any opening in it (see _A patch names the hosts of changed
+openings_). With one top-level revision checked, the picture SHALL be that revision's own, and with none, Existing's.
 
 #### Scenario: Two revisions that do not overlap
 
@@ -29,15 +29,56 @@ and with none, Existing's.
 - **WHEN** `a` removes `wall-rear-kitchen`, `b` changes it, and `b` was checked after `a`
 - **THEN** the wall is drawn as `b` has it
 
+#### Scenario: Door added to an unchanged wall
+
+- **WHEN** a checked revision adds `door-rear` to `wall-rear`, whose own value it does not change
+- **THEN** `wall-rear` is drawn from that revision, with the door's cut-out, and not from Existing
+
 #### Scenario: One revision checked
 
 - **WHEN** only `rear-extension` is checked
 - **THEN** the picture matches `rear-extension` shown alone
 
+#### Scenario: Snapshot of one revision
+
+- **WHEN** a 3D snapshot is taken of `?model=elmstead@rear-extension`
+- **THEN** the picture is the same as before revisions could be stacked
+
 #### Scenario: Camera stays put
 
 - **WHEN** a revision is checked or unchecked
 - **THEN** the camera, projection and framing are exactly as they were, and no frame shows a partly applied stack
+
+### Requirement: Derived items follow their owner
+
+A stair's segments and a roof's planes SHALL be drawn from the same revision as their stair or roof. The
+ground surface and the horizon field, which belong to no element, SHALL be drawn from the last
+applied revision, or from Existing at step 0.
+
+#### Scenario: Changed stair
+
+- **WHEN** a checked revision changes `stair-main`
+- **THEN** its segments are drawn from that revision and Existing's segments are not
+
+#### Scenario: Removed roof
+
+- **WHEN** a checked revision removes `roof-main`
+- **THEN** none of its planes is drawn
+
+#### Scenario: Extension ground
+
+- **WHEN** a checked revision enlarges the footprint
+- **THEN** the ground is drawn with the revision's cut-out, not Existing's
+
+### Requirement: Floor changes keep the layers
+
+Showing or hiding storeys, and the furnishings and ground switches, SHALL change only which storeys'
+items are drawn. An item a layer does not win SHALL stay hidden.
+
+#### Scenario: Another floor
+
+- **WHEN** `rear-extension` is applied and the user shows the first floor and then the ground floor again
+- **THEN** each element is still drawn once, from the layer that wins it
 
 ### Requirement: Clashes in the stack are shown
 
@@ -65,9 +106,7 @@ that the later revision wins. The marks SHALL go when the clash no longer holds.
 The viewer SHALL write the stack to `?revisions=`, as the revisions' names below the model, comma
 separated, in the order they were checked, and SHALL remove the parameter when none is checked.
 `?model=` SHALL name the model alone. Opening a URL SHALL restore the stack, in that order, with
-the tree rows checked. `?model=<model>@<revision>` with no `?revisions=` SHALL open as that revision checked
-(for a nested revision, its parents first), and the viewer SHALL write the new form back. A name in
-`?revisions=` that is not built SHALL be left out, with the status line saying so.
+the tree rows checked.
 
 #### Scenario: Checking appends
 
@@ -78,6 +117,13 @@ the tree rows checked. `?model=<model>@<revision>` with no `?revisions=` SHALL o
 
 - **WHEN** the viewer is opened with `?model=elmstead&revisions=porch,rear-extension`
 - **THEN** both rows are checked, `porch` is applied first, and `rear-extension` wins any clash
+
+### Requirement: Old revision links and unbuilt names
+
+`?model=<model>@<revision>` with no `?revisions=` SHALL open as that revision checked (for a nested
+revision, its parents first), and the viewer SHALL write the new form back. A name in `?revisions=`
+that is not built SHALL be left out together with every revision nested beneath it, and the status
+line SHALL say so.
 
 #### Scenario: Old link
 
@@ -91,14 +137,14 @@ the tree rows checked. `?model=<model>@<revision>` with no `?revisions=` SHALL o
 
 #### Scenario: Unbuilt name
 
-- **WHEN** `?revisions=` names a revision that is not in `out/`
-- **THEN** it is left out and the status line says it is not built
+- **WHEN** `?revisions=` names a revision that is not in `out/`, and another nested beneath it
+- **THEN** both are left out and the status line says the first is not built
 
 ### Requirement: Nested revisions check their parents
 
 Checking a nested revision SHALL also check each revision above it that is not checked, placing them
-before it in the stack. Unchecking a revision SHALL uncheck every revision nested beneath it. A parent
-that is not built has no checkbox, and its built nested revisions SHALL be disabled until it is built.
+before it in the stack. Unchecking a revision SHALL uncheck every revision nested beneath it. A built
+revision whose parent is not built SHALL be disabled.
 
 #### Scenario: Check a nested revision
 
@@ -115,29 +161,37 @@ that is not built has no checkbox, and its built nested revisions SHALL be disab
 - **WHEN** `out/` holds `elmstead@rear-extension@roof-terrace` but not `elmstead@rear-extension`
 - **THEN** the `roof-terrace` row is disabled
 
+### Requirement: A stack needs Existing built
+
+When Existing is not built the viewer SHALL show one revision whole, as it did before stacking: the
+revision rows act as radio buttons, nothing is stepped, and the status line says to build the base.
+
+#### Scenario: Only revisions built
+
+- **WHEN** `out/` holds `elmstead@a` and `elmstead@b` but no `elmstead.ifc`, and `a` is shown
+- **THEN** checking `b` shows `b` alone and unchecks `a`, and the status line says to build `elmstead`
+
 ### Requirement: Stepping through the stack
 
 Arrow Right SHALL apply the next revision of the stack, in checked order, and Arrow Left SHALL lift
-the last one applied. Step 0 SHALL draw Existing alone. The number applied SHALL be in the URL as
-`?step=`, omitted when every checked revision is applied. Checking a revision SHALL apply it and
-everything before it; unchecking one SHALL lower the step by one when it was within the applied
-part. Neither key SHALL wrap, and both SHALL do nothing when no revision is checked. The keys SHALL be
-ignored where the storey shortcut is, and SHALL leave a focused form control its own arrow keys.
+the last one applied. Step 0 SHALL draw Existing alone. Neither key SHALL wrap, and both SHALL do
+nothing when no revision is checked. The keys SHALL be ignored where the storey shortcut is, and SHALL
+leave a focused form control its own arrow keys.
 
 #### Scenario: Step forward
 
-- **WHEN** `porch` then `rear-extension` are checked, `?step=0` is set, and the user presses Arrow Right
-- **THEN** `porch` is applied, Existing is drawn with it, and the URL has `step=1`
+- **WHEN** `porch` then `rear-extension` are checked, step is 0, and the user presses Arrow Right
+- **THEN** `porch` is applied and Existing is drawn with it
 
 #### Scenario: Step back
 
 - **WHEN** both are applied and the user presses Arrow Left
-- **THEN** `rear-extension` is lifted and the URL has `step=1`
+- **THEN** `rear-extension` is lifted
 
 #### Scenario: Last step
 
 - **WHEN** both are applied and the user presses Arrow Right
-- **THEN** nothing changes, and the URL has no `step`
+- **THEN** nothing changes
 
 #### Scenario: Nothing checked
 
@@ -149,17 +203,34 @@ ignored where the storey shortcut is, and SHALL leave a focused form control its
 - **WHEN** `porch` and `rear-extension` are checked and only `porch` is applied
 - **THEN** both rows are checked and `rear-extension`'s is marked as not applied
 
+### Requirement: The step in the URL
+
+The number of applied revisions SHALL be in the URL as `?step=`, omitted when every checked
+revision is applied. Checking a revision SHALL apply it and everything before it. Unchecking a revision
+SHALL lower the step by the number of removed revisions that were applied, the revision's nested
+revisions included.
+
+#### Scenario: Step written
+
+- **WHEN** two revisions are checked and the user lifts one
+- **THEN** the URL has `step=1`
+
 #### Scenario: Shared link
 
 - **WHEN** the viewer is opened with `?revisions=porch,rear-extension&step=1`
 - **THEN** only `porch` is applied
 
+#### Scenario: Unchecking a parent
+
+- **WHEN** `a`, `a@b` and `c` are checked and all applied, and the user unchecks `a`
+- **THEN** only `c` is checked, and the step is 1
+
 ### Requirement: The composed stack drives the drawing
 
 The plan drawing, labels, hover identification, Diff and the changes panel SHALL read the stack's
 composed building (Existing with the applied revisions' diffs applied, see _A revision's diff is a
-patch_), not any one revision's. The ground level, the horizon field and the constraint labels SHALL
-be those of the last applied revision, or of Existing at step 0.
+patch_), not any one revision's. The ground level and the constraint labels SHALL be those of the
+last applied revision, or of Existing at step 0.
 
 #### Scenario: Plan follows the stack
 
@@ -170,6 +241,28 @@ be those of the last applied revision, or of Existing at step 0.
 
 - **WHEN** the last applied revision has a different `groundLevel` from Existing
 - **THEN** the grid lies at that revision's ground level
+
+### Requirement: Diff on a stack
+
+In Diff mode each applied revision's added, changed and removed elements SHALL be coloured as _Diff
+colours_ says, each by the revision that wins it, and removed elements SHALL be drawn as ghosts from the layer
+below the one that removed them. A nested revision's parent is always applied with it, so its
+changes are coloured too.
+
+#### Scenario: Two revisions
+
+- **WHEN** Diff mode is on and `porch` and `rear-extension` are applied
+- **THEN** the porch and the rear room are both pale green, and everything else keeps its colours
+
+#### Scenario: Nested revision alone
+
+- **WHEN** Diff mode is on and only `roof-terrace` is checked, so `rear-extension` is applied under it
+- **THEN** both revisions' additions and changes are coloured
+
+#### Scenario: Removed in the stack
+
+- **WHEN** an applied revision removes `wall-rear-kitchen`
+- **THEN** its ghost is drawn pale red where it stood in the layer below
 
 ## MODIFIED Requirements
 
@@ -240,8 +333,8 @@ expanded. The tree SHALL expand the rows above a revision when it is checked.
 
 #### Scenario: Selection changes
 
-- **WHEN** the user checks a revision or steps the stack while the tree is collapsed
-- **THEN** the tree expands and the checked revision's row is shown
+- **WHEN** the tree is collapsed and the user applies a checked revision with the arrow keys
+- **THEN** the tree expands and that revision's row is shown
 
 #### Scenario: Shared link to a nested revision
 

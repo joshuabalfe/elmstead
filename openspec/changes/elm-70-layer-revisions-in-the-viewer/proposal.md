@@ -14,7 +14,9 @@ treated as a patch that is switched on and off.
   applied as a patch.
 - A revision is a patch: what `diffModels` reports against its base (its parent, for a nested
   revision). The viewer draws each element from the last applied layer that adds, changes or removes
-  it, and from Existing otherwise, by matching IFC `Tag`s. No IFC is rebuilt.
+  it, and from Existing otherwise, by matching IFC `Tag`s. No IFC is rebuilt. The patch also names the
+  host of every changed opening, so a door's wall is drawn with its cut-out. A stack needs Existing
+  built; without it one revision is shown whole, as today.
 - Two revisions in the stack that both touch an id are a **clash**. The later one wins, and the tree and
   status line say which ids clash. Checking a nested revision checks its parent; unchecking a
   parent unchecks its nested revisions.
@@ -23,7 +25,8 @@ treated as a patch that is switched on and off.
   keep working.
 - Arrow Left and Right step through the stack in checked order, applying or lifting one revision at
   a time, instead of stepping through the tree.
-- Plan drawing, labels and Diff colours follow the composed stack, not a single revision's model.
+- Plan drawing, labels and Diff colours follow the composed stack, not a single revision's model. A nested
+  revision shown alone now also colours its parent's changes in Diff.
 
 Out of scope: building combined IFCs, 3D snapshots and plan PNGs of a stack from the CLI, a combined
 Diff against Existing as a separate mode, and any change to how revisions are written.
@@ -38,7 +41,7 @@ None.
 
 - `ifc-viewer`: the revision tree becomes a stack of checked revisions, drawn as layers, kept in the URL
   and stepped by the arrow keys; Diff colours follow the stack.
-- `model-diff`: a revision's diff can be applied to its base to give back the revision, so patches can be composed.
+- `model-diff`: a revision's diff can be applied to its base to give back the revision, and names the hosts of changed openings, so patches can be composed and drawn.
 
 ## Impact
 
