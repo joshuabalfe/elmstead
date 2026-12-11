@@ -3,7 +3,7 @@
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { BuildingModelSchema, FURNISHING_KINDS } from "../src/shared/schema/schema.js";
+import { BuildingModelSchema, FURNISHING_KINDS, RailingSchema, type Railing } from "../src/shared/schema/schema.js";
 import { jsonSchemaText } from "../src/shared/schema/json-schema.js";
 
 /** Plain JSON, as the CLI would see it after JSON.parse. */
@@ -240,18 +240,17 @@ describe("building schema", () => {
   });
 
   it("accepts a wall-mounted railing and rejects an unknown mounting", () => {
-    const d = minimal() as any;
-    d.storeys[0].railings = [
-      {
-        id: "railing-a",
-        start: { x: 0, y: 0 },
-        end: { x: 1000, y: 0 },
-        height: 900,
-        mounting: "wall",
-      },
-    ];
+    const wallRailing = RailingSchema.parse({
+      id: "railing-a",
+      start: { x: 0, y: 0 },
+      end: { x: 1000, y: 0 },
+      height: 900,
+      mounting: "wall",
+    });
+    const d = BuildingModelSchema.parse(minimal());
+    d.storeys[0]!.railings = [wallRailing];
     expect(issues(d)).toEqual([]);
-    d.storeys[0].railings[0].mounting = "bolted";
+    d.storeys[0]!.railings![0]!.mounting = "bolted" as unknown as Railing["mounting"];
     expect(issues(d).join()).toMatch(/railings\.0\.mounting/);
   });
 

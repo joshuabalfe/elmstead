@@ -24,7 +24,13 @@ import {
 } from "../../shared/geometry/ground.js";
 import { isSplayed, openingProfile } from "../../shared/geometry/opening.js";
 import { dormerSill, wallSill, type DormerSill, type WallSill } from "../../shared/geometry/sill.js";
-import { POST_SIZE, RAIL_DEPTH, RAIL_WIDTH, railingGeometry } from "../../shared/geometry/railing.js";
+import {
+  POST_SIZE,
+  RAIL_DEPTH,
+  RAIL_WIDTH,
+  railingGeometry,
+  railingIsWallMounted,
+} from "../../shared/geometry/railing.js";
 import {
   extrusionDirection,
   planeFrame,
@@ -1139,7 +1145,7 @@ class Writer {
     });
     const body = new IFC4.IfcShapeRepresentation(this.bodyCtx, label("Body"), label("SweptSolid"), [rail, ...posts]);
     const predefinedType =
-      r.mounting === "wall" || g.startBase !== g.endBase
+      railingIsWallMounted(r) || g.startBase !== g.endBase
         ? IFC4.IfcRailingTypeEnum.HANDRAIL
         : IFC4.IfcRailingTypeEnum.GUARDRAIL;
     return this.write(

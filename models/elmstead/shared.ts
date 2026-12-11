@@ -223,10 +223,9 @@ export const atticHalfLanding = {
   elevation: halfLandingLevel(firstFloor.elevation, atticFloor.elevation, atticStairRisers),
 };
 /**
- * Wall-mounted handrails: the rail's height above the walking surface, and its line's inset from
- * the wall face, so the 50 mm rail's near face stands 75 mm off the wall. Both are provisional;
- * update them when the owner measures them. They live here because the main and attic stair rails
- * share them.
+ * Stair handrails: the rail's height above the walking surface, and its line's inset from the
+ * flight edge. Both are provisional; update them when the owner measures them. They live here
+ * because the main and attic stair rails share them.
  */
 export const handrailHeight = mm(900);
 export const handrailInset = mm(100);

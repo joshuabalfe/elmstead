@@ -6,10 +6,10 @@ import { describe, expect, it } from "vitest";
 import elmstead from "../models/elmstead/index.js";
 import { stairwellOutline } from "../models/elmstead/first/index.js";
 import { stairArrivalX, stairLeftY, stairRightY } from "../models/elmstead/first/walls.js";
-import { coreD, coreW, extRearX, extRightY } from "../models/elmstead/shared.js";
+import { coreD, coreW, extRearX, extRightY, handrailHeight } from "../models/elmstead/shared.js";
 import { gardenWingEdgeY, patioOuterX, patioTaperY } from "../models/elmstead/basement/patio.js";
 import { checkModel } from "../src/backend/checks/model.js";
-import { railingGeometry } from "../src/shared/geometry/railing.js";
+import { railingGeometry, railingIsWallMounted, railingPostFractions } from "../src/shared/geometry/railing.js";
 import { roofWindowFootprint, sharedEdges, undersideAt } from "../src/shared/geometry/roof.js";
 import { flightFootprint, stairLevels } from "../src/shared/geometry/stair.js";
 import {
@@ -24,10 +24,20 @@ import { frontDormerBack } from "../models/elmstead/attic/dormers.js";
 import { face, faceCrossing, mm } from "../src/backend/model/index.js";
 import { renderFloor, renderPlan } from "../src/shared/render/plan.js";
 import { C } from "../src/shared/render/style.js";
-import type { Storey } from "../src/shared/schema/schema.js";
+import type { Railing, Storey } from "../src/shared/schema/schema.js";
 import { isWallOpening } from "../src/shared/schema/openings.js";
 
 type Pt = { x: number; y: number };
+
+/** A free-standing spindle handrail: posts at every spacing fraction, standing on the walking surface. */
+function expectSpindleRail(rail: Railing) {
+  expect(railingIsWallMounted(rail)).toBe(false);
+  const posts = railingGeometry(rail).posts;
+  expect(posts).toHaveLength(railingPostFractions(rail).length);
+  expect(posts[0]!.base).toBe(rail.startBase ?? 0);
+  expect(posts[posts.length - 1]!.base).toBe(rail.endBase ?? 0);
+  expect(posts[0]!.top).toBe((rail.startBase ?? 0) + rail.height);
+}
 
 const centroid = (poly: Pt[]): Pt => {
   let x = 0;
@@ -660,14 +670,7 @@ describe("Elmstead's main-stair handrail", () => {
       "railing-main-stair-transition",
       "railing-main-stair-upper",
     ]);
-    for (const r of all) {
-      expect(r.mounting).toBeUndefined(); // a normal handrail with spindles, not a wall rail
-      const posts = railingGeometry(r).posts;
-      expect(posts.length).toBeGreaterThanOrEqual(2);
-      expect(posts[0]!.base).toBe(r.startBase ?? 0);
-      expect(posts[posts.length - 1]!.base).toBe(r.endBase ?? 0);
-      expect(posts[0]!.top).toBe((r.startBase ?? 0) + r.height);
-    }
+    for (const rail of all) expectSpindleRail(rail);
   });
 
   it("follows the nosing line, wraps the spine's rear end and joins each run to the next", () => {
@@ -675,7 +678,7 @@ describe("Elmstead's main-stair handrail", () => {
     expect(lower!.start).toEqual({ x: 5450, y: 7265 }); // 100 mm off the spine's north face
     expect(lower!.end).toEqual({ x: 8010, y: 7265 });
     expect([lower!.startBase, lower!.endBase]).toEqual([182, half.elevation - ground.elevation]); // one riser, then the landing
-    for (const r of all) expect(r.height).toBe(900); // provisional
+    for (const rail of all) expect(rail.height).toBe(handrailHeight);
     const [left, end, right, transition, upper] = landingRailings;
     expect([left!.start, left!.end]).toEqual([lower!.end, { x: 9045, y: 7265 }]);
     expect([end!.start, end!.end]).toEqual([left!.end, { x: 9045, y: 6890 }]);
@@ -705,14 +708,7 @@ describe("Elmstead's attic-stair handrail", () => {
       "railing-attic-stair-transition",
       "railing-attic-stair-upper",
     ]);
-    for (const r of all) {
-      expect(r.mounting).toBeUndefined(); // a normal handrail with spindles, not a wall rail
-      const posts = railingGeometry(r).posts;
-      expect(posts.length).toBeGreaterThanOrEqual(2);
-      expect(posts[0]!.base).toBe(r.startBase ?? 0);
-      expect(posts[posts.length - 1]!.base).toBe(r.endBase ?? 0);
-      expect(posts[0]!.top).toBe((r.startBase ?? 0) + r.height);
-    }
+    for (const rail of all) expectSpindleRail(rail);
   });
 
   it("climbs the spine line above the main rail, wraps the gap's end at the landing edge and reaches the attic floor", () => {
@@ -720,7 +716,7 @@ describe("Elmstead's attic-stair handrail", () => {
     expect(lower!.start).toEqual({ x: 6050, y: 7265 }); // 100 mm in from the flight's open edge
     expect(lower!.end).toEqual({ x: 8010, y: 7265 });
     expect([lower!.startBase, lower!.endBase]).toEqual([181, half.elevation - first.elevation]); // one riser, then the landing
-    for (const r of all) expect(r.height).toBe(900); // provisional
+    for (const rail of all) expect(rail.height).toBe(handrailHeight);
     const [left, end, transition, upper] = landingRailings;
     expect([left!.start, left!.end]).toEqual([lower!.end, { x: 8110, y: 7265 }]); // 100 mm on to the landing
     expect([end!.start, end!.end]).toEqual([left!.end, { x: 8110, y: 6890 }]); // round the gap's end

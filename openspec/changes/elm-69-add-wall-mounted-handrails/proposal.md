@@ -54,11 +54,11 @@ None.
 - Schema: `src/shared/schema/schema.ts` and the regenerated `schema/building.schema.json`.
 - Geometry: `src/shared/geometry/railing.ts` (mounting-aware posts and volume).
 - Pipeline: `src/backend/model/helpers.ts`, `src/backend/ifc/writer.ts`,
-  `src/backend/ifc/roundtrip.ts`, `src/shared/render/plan.ts`.
+  `src/shared/render/plan.ts`.
 - Model: `models/elmstead/ground/stair.ts` gains six railings across two storeys;
-  `models/elmstead/first/stair.ts` gains six more, the lower flight's on the first floor and the
-  rest on the attic half landing; `models/elmstead/shared.ts` records the provisional height and
-  inset shared by both stairs.
+  `models/elmstead/first/stair.ts` gains five railings, the lower flight's on the first floor and
+  the other four on the attic half landing; `models/elmstead/shared.ts` records the provisional
+  height and inset shared by both stairs.
 - Tests: schema, railing geometry, IFC, round-trip, plan rendering and Elmstead integration; plan
   snapshots regenerate.
 - Docs: `docs/modelling.md`, `docs/ifc.md`, `docs/rendering.md`.

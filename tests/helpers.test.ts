@@ -278,6 +278,11 @@ describe("model helpers", () => {
       mounting: "wall",
     });
     expect(railing("railing-freestanding", a, b, { height: mm(900) })).not.toHaveProperty("mounting");
+    expect(
+      railing("railing-freestanding-explicit", a, b, { height: mm(900), mounting: "free-standing" }),
+    ).toMatchObject({
+      mounting: "free-standing",
+    });
   });
 
   it("furnishing() records the options it is given and omits the rest", () => {
