@@ -164,8 +164,8 @@ export const SlabSchema = z
     thickness: PositiveMmSchema,
     /** Top of slab relative to the storey elevation. The slab extends downwards from here. */
     elevationOffset: MmSchema,
-    /** Surface presentation only; `ground` renders an external ground slab, `paving` a paved surface and `grass` a lawn. Defaults to `concrete`. */
-    material: z.enum(["concrete", "ground", "paving", "grass"]).optional(),
+    /** Surface presentation only; `ground` renders an external ground slab, `paving` a paved surface, `grass` a lawn and `soil` bare earth. Defaults to `concrete`. */
+    material: z.enum(["concrete", "ground", "paving", "grass", "soil"]).optional(),
   })
   .meta({ id: "Slab" });
 

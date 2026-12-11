@@ -94,6 +94,16 @@ describe("plan renderer", () => {
     expect(renderFloor(storey).svg).not.toContain(`fill="${C.grass}"`);
   });
 
+  it("fills a soil slab with the soil colour in the plan and the floor overlay", () => {
+    const soil = BuildingModelSchema.parse(JSON.parse(JSON.stringify(cottage)));
+    soil.storeys[0]!.slabs[0]!.material = "soil";
+    const soilStorey = soil.storeys[0]!;
+    expect(renderPlan(soil, soilStorey, { ids: false })).toContain(`fill="${C.soil}"`);
+    expect(renderFloor(soilStorey).svg).toContain(`fill="${C.soil}"`);
+    expect(svg).not.toContain(`fill="${C.soil}"`);
+    expect(renderFloor(storey).svg).not.toContain(`fill="${C.soil}"`);
+  });
+
   it("matches the committed reference drawing (update with: npx vitest run -u)", async () => {
     await expect(svg).toMatchFileSnapshot("__snapshots__/example-cottage.storey-ground.plan.svg");
   });

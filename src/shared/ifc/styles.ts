@@ -58,5 +58,9 @@ export const STYLES = {
   // The recessed panels of a PVC door: a shade darker, so they read as set back, and clear of every
   // other entry (the nearest, `terrain`, is about 0.08 in linear RGB; `doorPvc` is about 0.24 away).
   doorPvcPanel: { rgb: [0.86, 0.86, 0.85], transparency: 0 },
+  // Soil. An earth brown, clear of every other entry (the nearest is `doorPanel`, about 0.06 in
+  // linear RGB) so styleOf recognises soil as itself and never as a wall, a door or a concrete
+  // slab. Appended last because the blueprint style numbers material classes by index.
+  soil: { rgb: [0.48, 0.38, 0.29], transparency: 0 },
 } as const;
 export type StyleName = keyof typeof STYLES;

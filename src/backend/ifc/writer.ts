@@ -105,6 +105,7 @@ const SLAB_STYLES: Record<NonNullable<Slab["material"]>, StyleName> = {
   ground: "ground",
   paving: "paving",
   grass: "grass",
+  soil: "soil",
 };
 
 /** A door leaf's framing and panel IFC surface styles, by its component's material: presentation only. */
