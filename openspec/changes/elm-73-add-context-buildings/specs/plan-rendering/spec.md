@@ -20,15 +20,24 @@ SHALL be labelled once with its name. Masses the cut misses SHALL NOT be drawn.
 - **WHEN** a context mass's `top` is below the first floor's cut height
 - **THEN** the first-floor plan does not draw it
 
-### Requirement: Context does not change the plan's frame
+### Requirement: Context band on the plan sheet
 
-Context SHALL NOT change a plan's extent or scale. A context mass that runs past the plan's frame
-SHALL be clipped at the frame's edge.
+Context SHALL NOT change a plan's drawing extent, its overall dimensions or its scale. Where a drawn
+context mass lies outside the drawing extent, the plan sheet SHALL grow on that side by a fixed
+context band of 2000 mm, as railings widen the sheet and not the viewer's overlay. Each drawn mass
+SHALL be clipped to the drawing extent plus the band, with a break line where the clip cuts it. A
+storey whose cut draws no context SHALL keep the sheet it has without context.
 
 #### Scenario: A long terrace
 
-- **WHEN** a context mass runs 20 m beyond the building
-- **THEN** the plan is the same size as without it, and the mass is drawn up to the frame's edge
+- **WHEN** a context mass runs 20 m beyond the building's party wall
+- **THEN** the sheet is 2000 mm wider on that side only, the mass is drawn up to the band's edge with
+  a break line there, and the overall dimensions are the building's
+
+#### Scenario: No context on a storey
+
+- **WHEN** no context mass is cut at a storey's cut height
+- **THEN** that storey's plan is the same size as without context
 
 ### Requirement: Context stays off the viewer's plan overlay
 

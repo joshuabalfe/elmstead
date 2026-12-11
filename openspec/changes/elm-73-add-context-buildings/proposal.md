@@ -33,7 +33,8 @@ building counts it.
   extent or Diff, and can be hovered to show its name. With the sun on, context casts shadows and
   does not receive them.
 - Each storey's plan draws the context masses its cut passes through as grey fills with a lighter
-  outline, labelled with the context building's name. The viewer's plan overlay and the
+  outline, labelled with the context building's name, in a 2 m band beside the building that ends
+  in a break line. The building's drawing extent and dimensions are unchanged. The viewer's plan overlay and the
   plan-versus-3D comparison leave them out.
 - A model helper, `contextBuilding()`, builds one from masses, roof planes and dormers, using the
   existing `roofPlane()` and `roof()` helpers.

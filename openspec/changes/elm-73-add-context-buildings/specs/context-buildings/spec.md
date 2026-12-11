@@ -64,13 +64,15 @@ plane's own slab where the outline overhangs the eaves.
 A context dormer SHALL be placed on one of its own context building's roof planes, by
 `roofPlaneId`, `offsetAlongEaves`, `offsetUpSlope`, `width`, `depth`, `frontHeight` and `roof`, as a
 building dormer is. It SHALL have no wall thickness, roof thickness or window. Its body SHALL be the
-space its front, cheeks and roof enclose above the host plane, solid.
+solid its front face, cheeks, back face at `depth` up the slope, and roof enclose above the host
+plane's top surface, with the heights a building dormer's front and back have.
 
 #### Scenario: A flat-roofed box dormer
 
 - **WHEN** a context dormer has `roof: { kind: "shed", pitch: 0 }`
-- **THEN** its body is a box whose top is level at `frontHeight` above the host plane's top surface
-  at its front face, running back up the slope until it meets the host plane
+- **THEN** its body has a level top at `frontHeight` above the host plane's top surface at its
+  front face, a vertical back face `depth` up the slope from the front, and sides that follow the
+  host plane down to its top surface
 
 #### Scenario: Dormer on another building's roof
 

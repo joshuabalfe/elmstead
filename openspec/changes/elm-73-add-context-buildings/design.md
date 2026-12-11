@@ -16,7 +16,15 @@ See proposal.md for why. The constraints that shape the approach:
   (`src/shared/geometry/roof.ts`).
 - Diff already draws see-through ghosts through Fragments' `highlight` (`src/frontend/scene/dress.ts`),
   and builds its own three.js outlines from `getItemsGeometry`. The ground already belongs to no
-  storey in the viewer (`ifc-viewer`: _Ground belongs to no storey_).
+  storey in the viewer (`ifc-viewer`: _Ground belongs to no storey_), and in the IFC it is an
+  `IfcGeographicElement` contained in the site, not in a storey (`src/backend/ifc/writer.ts`), so
+  the viewer already loads an element outside every storey.
+- `src/frontend/scene/context.ts` is taken: it is the viewer's shared `SceneContext`. The context
+  buildings' viewer module is `src/frontend/scene/context-buildings.ts`, and the geometry module is
+  `src/shared/geometry/context-building.ts`, to keep the two apart.
+- Each storey's plan sheet is fitted to that storey's own drawing, with only the dimension margin
+  round it (`makeView` in `src/shared/render/plan.ts`). Railings, structure and drainage already widen
+  the sheet through an option the viewer's overlay leaves off.
 
 ## Goals / Non-Goals
 
@@ -64,13 +72,16 @@ floor of 0. A context dormer is the placement and `roof` fields of `DormerSchema
 
 Bodies:
 
-- **Mass:** an extruded footprint.
+- **Mass:** an extruded footprint, built with the existing prism solid (`src/shared/geometry/prism.ts`).
 - **Roof plane:** a solid from the eaves level to the plane's top surface. Where the outline overhangs
   the eaves, it is the plane's own swept slab, as for the building.
 - **Dormer:** the solid that `dormerFootprintRect` and `dormerHeights` bound, from the host plane's
-  top surface to the dormer roof.
+  top surface to the dormer roof: the front at `offsetUpSlope`, the back face at
+  `offsetUpSlope + depth`, with the back heights (`hBack`, `hHostBack`) a building dormer has. A
+  flat-roofed box is level at the front height, with a back face shorter by the host's rise over
+  `depth`.
 
-These are new functions in `src/shared/geometry/context.ts`, shared by the writer, the expected
+These are new functions in `src/shared/geometry/context-building.ts`, shared by the writer, the expected
 volumes and the plan. They call the existing roof and dormer functions with a dormer whose wall and
 roof thicknesses are filled with 0.
 
@@ -81,8 +92,11 @@ The id walk appends `context building`, `context mass`, `context roof`, `context
 
 - Every consumer keyed on storey kinds (the viewer's storey ownership, the diff's per-storey index,
   roof ownership) never sees them.
-- With no `IdPlace`, `revise()` cannot find them, so an edit naming one fails loudly. That gives
-  _Revisions inherit context_ with a clear message and no new mechanism.
+- With no `IdPlace`, `revise()` already rejects an edit naming one (`editable` in
+  `src/backend/model/revise.ts`), with the generic "a context mass is not edited on its own". A
+  case for the `context ` kinds, beside the existing one for stair parts, words it as the spec says.
+  `revise()` starts from a `structuredClone` of the base, so context is carried with no change, and
+  `defineBuilding` already takes every top-level model field, so it accepts `context` as it is.
 - **Alternative: walk context roofs as `roof` and `roof plane`.** That would put storey-less roofs in
   front of code that assumes every roof has a storey, so it was rejected.
 
@@ -90,8 +104,11 @@ The id walk appends `context building`, `context mass`, `context roof`, `context
 
 The site aggregates the building, then each context building. Each context building is an
 `IfcBuilding` with no storeys, `ObjectType` `context`, whose parts are `IfcBuildingElementProxy`s
-contained directly in it. Context is written after everything else, so the building's entities are
-written in the same order with the same GlobalIds.
+contained directly in it. GlobalIds are derived from ids, so the building's stay the same. The writer
+writes the site's `IfcRelAggregates` early, before the storeys, so the context buildings are
+created after the building and that one relation is written once they exist, listing the building
+and then each context building. The building's other entities keep their order; the step numbers
+after the relation's old place shift, which no test or reader depends on.
 
 - **Alternative: a separate `context.ifc` loaded alongside the main file.** This is common practice
   for keeping context out of quantities. Here the checks already scope by node kind, and one file
@@ -102,7 +119,7 @@ written in the same order with the same GlobalIds.
 
 Fragments' `highlight` sets colour, opacity and faces, but not depth writes or draw order. So the
 see-through tint would darken where parts overlap, and inside faces would show through. Instead,
-`src/frontend/scene/context.ts`:
+`src/frontend/scene/context-buildings.ts`:
 
 - takes the context items, found by their `Tag` against the JSON's context ids, out of the
   Fragments draw with `setVisible(false)`;
@@ -117,11 +134,19 @@ The **Context** switch follows the pattern of the `ground` and `furnishings` swi
 Framing and the ground's extent read the storeys only, so they exclude context without a change,
 and a test proves it.
 
-### 6. The plan draws context from the JSON
+### 6. The plan draws context from the JSON, in a band beside the building
 
 `renderPlan` draws first, under the slabs, each mass whose `base` ≤ (storey elevation +
-`CUT_HEIGHT`) < `top`, in a context grey. The fill is clipped to the plan's frame with an SVG
-`clipPath`. One label per context building goes at the centroid of its largest drawn footprint.
+`CUT_HEIGHT`) < `top`, in a context grey. Context sits outside the building, so nothing it is drawn
+under overlaps it.
+
+Clipping to the existing frame would show the neighbour as nothing or a sliver in the dimension
+margin, because each sheet is fitted to the storey's own drawing. Instead `makeView` gains a
+`context` option, as `railings` is. With it, the sheet grows by a fixed 2000 mm band on each side
+where a cut mass lies beyond the drawing extent. The extent itself, and so the overall dimensions,
+stay the building's. The fills are clipped to the extent plus the band with an SVG `clipPath`, and a
+break line is drawn where the clip crosses a mass. One label per context building goes at the
+centroid of its largest drawn part, inside the band.
 `renderFloor`, `renderWallTops` and `renderPlanAnnotations` do not draw it. The plan-versus-3D test
 renders its plan with context left out and its top view with `?context=0`.
 
@@ -142,9 +167,14 @@ intersection with area greater than 1 mm², on a storey whose height range overl
   an effect breaks, that style falls back to a single see-through pass.
 - [Context casting shadows changes Elmstead's sun pictures] → This is intended, because the neighbour
   is real. The pictures are regenerated, and the PR shows them before and after.
-- [Fragments may not load geometry for proxies contained in an `IfcBuilding` with no storey] → This is
-  checked in the same spike. The fallback is one `IfcBuildingStorey` per context building, at its
-  lowest `base`, named as context.
+- [Fragments may not load geometry for proxies contained in an `IfcBuilding` with no storey] → Less
+  likely, since the ground, contained in the site, already loads. It is still checked in the same
+  spike. The fallback is one `IfcBuildingStorey` per context building, at its lowest `base`, named
+  as context.
+- [ELM-72 (trees, PR #238) modifies the same `building-schema`, `ifc-export` and `model-checks`
+  requirements] → Whichever change merges second rebases its MODIFIED blocks on the specs as the
+  first left them, so neither loses the other's scenarios. ELM-70 (PR #233) works in the viewer's
+  revision and ghost code, next to the context module.
 - [A neighbour from memory looks authoritative] → Every context building has a `note`, and Elmstead's
   says its outline is indicative and not measured. Context never carries constraints.
 
