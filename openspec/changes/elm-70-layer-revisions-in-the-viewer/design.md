@@ -78,13 +78,11 @@ revisions over each other without a base, which has nothing to draw for unlisted
 ground level come from the model of the last applied revision (or Existing at step 0), as a
 single revision's do today. Alternative: compose them as well; deferred, see Open Questions.
 
-**8. Diff colours every applied layer against Existing.** A shown element takes the status its
-winning layer gives it. Each patch is still computed against the revision's own base (a nested one
-against its parent), so `diffModels` and the changes panel are unchanged, but a nested revision's
-parent is always applied too, so its changes are coloured as well. That is a change from today, where a
-nested revision shows only its own step. Ghosts are the ids whose winner is a removal, drawn from the
-layer below the one that removed them. Alternative: colour only the last layer, which hides what the
-earlier checked revisions change.
+**8. Diff looks as it does today.** Diff mode colours the last applied revision against its base (a
+nested one against its parent), exactly as when that revision is shown alone, and the changes panel
+lists that diff. Ghosts are its removed elements, drawn from that base's IFC as now. Earlier layers
+are drawn plain. Alternative: colour every layer against Existing, which changes what a nested
+revision's Diff shows and hides which revision a colour belongs to.
 
 **9. Visibility has one owner.** Storey motion sets visibility for whole storey units and would unhide
 what a layer hid. Layer ownership is applied when the units are built, so a unit holds only the items

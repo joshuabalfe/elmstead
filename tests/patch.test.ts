@@ -1,0 +1,173 @@
+/**
+ * A revision's diff as a patch: applying it gives the revision back, patches compose in order with
+ * clashes reported, and the geometry-changed set names the hosts of changed openings (the writer
+ * voids a wall for each opening, so the wall's drawn geometry differs while its own JSON does not).
+ */
+import { describe, expect, it } from "vitest";
+import cottage from "../models/examples/example-cottage/index.js";
+import furnished from "../models/examples/example-cottage/revisions/furnished/index.js";
+import homeOffice from "../models/examples/example-cottage/revisions/furnished/revisions/home-office.js";
+import rearExtension from "../models/examples/example-cottage/revisions/rear-extension.js";
+import { addTo, doorway, mm, remove, revise, update, wallOf } from "../src/backend/model/index.js";
+import { diffModels } from "../src/shared/diff/index.js";
+import { applyDiff, composeRevisions, geometryChanged, ownersOf } from "../src/shared/diff/patch.js";
+import { idNodes } from "../src/shared/schema/ids.js";
+import { BuildingModelSchema, type BuildingModel, type Window } from "../src/shared/schema/schema.js";
+
+const model = (source: unknown): BuildingModel => BuildingModelSchema.parse(JSON.parse(JSON.stringify(source)));
+const base = () => model(cottage);
+
+/** Every compared node's id with its JSON, so two models can be compared whatever the array order. */
+const valuesById = (m: BuildingModel) =>
+  new Map(idNodes(m).flatMap((n) => ("place" in n ? [[n.element.id, JSON.stringify(n.element)] as const] : [])));
+
+describe("applyDiff", () => {
+  it.each([
+    ["a revision with changes and additions", () => model(rearExtension)],
+    ["a revision that only adds", () => model(furnished)],
+  ])("gives the revision back for %s", (_name, make) => {
+    const revision = make();
+    const result = applyDiff(base(), revision, diffModels(base(), revision));
+    expect(valuesById(result)).toEqual(valuesById(revision));
+  });
+
+  it("gives a nested revision back from its parent", () => {
+    const parent = model(furnished);
+    const child = model(homeOffice);
+    expect(valuesById(applyDiff(parent, child, diffModels(parent, child)))).toEqual(valuesById(child));
+  });
+
+  it("removes what the revision removed and does not change its argument", () => {
+    const b = base();
+    const wallId = b.storeys[0]!.walls.at(-1)!.id;
+    const revision = model(revise(b, [remove(wallId)]));
+    const before = JSON.stringify(b);
+    const result = applyDiff(b, revision, diffModels(b, revision));
+    expect(valuesById(result).has(wallId)).toBe(false);
+    expect(JSON.stringify(b)).toBe(before);
+  });
+});
+
+describe("composeRevisions", () => {
+  it("composes two revisions that touch different elements, in either order, with no clash", () => {
+    const a = model(rearExtension);
+    const b = model(furnished);
+    const ab = composeRevisions(base(), [
+      { name: "rear-extension", model: a },
+      { name: "furnished", model: b },
+    ]);
+    const ba = composeRevisions(base(), [
+      { name: "furnished", model: b },
+      { name: "rear-extension", model: a },
+    ]);
+    expect(ab.clashes).toEqual([]);
+    expect(valuesById(ab.model)).toEqual(valuesById(ba.model));
+    const added = diffModels(base(), a)
+      .added.concat(diffModels(base(), b).added)
+      .map((e) => e.id);
+    for (const id of added) expect(valuesById(ab.model).has(id)).toBe(true);
+  });
+
+  const widen = (id: string, width: number) =>
+    model(revise(base(), [update(id, (w: Window) => ({ ...w, width: mm(width) }))]));
+  const windowId = () => base().storeys[0]!.openings.find((o) => o.kind === "window")!.id;
+
+  it("lets the later revision win an element both change, and reports the clash", () => {
+    const id = windowId();
+    const result = composeRevisions(base(), [
+      { name: "a", model: widen(id, 1500) },
+      { name: "b", model: widen(id, 1800) },
+    ]);
+    const composed = result.model.storeys[0]!.openings.find((o) => o.id === id) as Window;
+    expect(Number(composed.width)).toBe(1800);
+    expect(result.clashes).toEqual([{ id, layers: ["a", "b"] }]);
+  });
+
+  it("does not report a clash when both revisions give the same value", () => {
+    const id = windowId();
+    const result = composeRevisions(base(), [
+      { name: "a", model: widen(id, 1500) },
+      { name: "b", model: widen(id, 1500) },
+    ]);
+    expect(result.clashes).toEqual([]);
+  });
+
+  it("reports a removal followed by a change as a clash, the later winning", () => {
+    const id = windowId();
+    const result = composeRevisions(base(), [
+      { name: "a", model: model(revise(base(), [remove(id)])) },
+      { name: "b", model: widen(id, 1800) },
+    ]);
+    expect(result.clashes.map((c) => c.id)).toEqual([id]);
+    expect(valuesById(result.model).has(id)).toBe(true);
+  });
+
+  it("with no revisions gives the base", () => {
+    expect(valuesById(composeRevisions(base(), []).model)).toEqual(valuesById(base()));
+  });
+
+  it("records who owns each listed id, a removal as null", () => {
+    const id = windowId();
+    const result = composeRevisions(base(), [{ name: "a", model: model(revise(base(), [remove(id)])) }]);
+    expect(result.owners.get(id)).toBeNull();
+  });
+});
+
+describe("geometryChanged", () => {
+  it("adds the host wall of an added doorway, which the diff does not list", () => {
+    const b = base();
+    const host = wallOf(cottage, "wall-north");
+    const revision = model(
+      revise(b, [
+        addTo("storey-ground", {
+          openings: [doorway("doorway-extra", host, mm(300), { width: mm(900), height: mm(2000) })],
+        }),
+      ]),
+    );
+    const diff = diffModels(b, revision);
+    expect(diff.changed.map((e) => e.id)).not.toContain("wall-north");
+    expect(geometryChanged(b, revision, diff).has("wall-north")).toBe(true);
+  });
+
+  it("adds the host wall of a removed window", () => {
+    const b = base();
+    const windowOpening = b.storeys[0]!.openings.find((o) => o.kind === "window")!;
+    const revision = model(revise(b, [remove(windowOpening.id)]));
+    expect(geometryChanged(b, revision).has((windowOpening as { wallId: string }).wallId)).toBe(true);
+  });
+
+  it("holds every listed id too, and nothing else for a revision with no openings changed", () => {
+    const b = base();
+    const revision = model(furnished);
+    const diff = diffModels(b, revision);
+    const geometry = geometryChanged(b, revision, diff);
+    for (const e of [...diff.added, ...diff.changed, ...diff.removed]) expect(geometry.has(e.id)).toBe(true);
+    expect(geometry.size).toBe(diff.added.length + diff.changed.length + diff.removed.length);
+  });
+
+  it("reports a host both revisions only touch through openings as a clash when composed", () => {
+    const b = base();
+    const host = wallOf(cottage, "wall-north");
+    const add = (id: string) =>
+      model(
+        revise(b, [
+          addTo("storey-ground", { openings: [doorway(id, host, mm(300), { width: mm(900), height: mm(2000) })] }),
+        ]),
+      );
+    const result = composeRevisions(b, [
+      { name: "a", model: add("doorway-a") },
+      { name: "b", model: add("doorway-b") },
+    ]);
+    expect(result.clashes.map((c) => c.id)).toContain("wall-north");
+  });
+});
+
+describe("ownersOf", () => {
+  it("names a stair's flights and a roof's planes by their owner", () => {
+    const every = idNodes(base());
+    expect(every.length).toBeGreaterThan(0);
+    const owners = ownersOf(model(cottage));
+    for (const n of idNodes(model(cottage)))
+      if (!("place" in n) && "storey" in n && n.kind !== "storey") expect(owners.has(n.element.id)).toBe(true);
+  });
+});

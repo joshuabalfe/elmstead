@@ -25,8 +25,8 @@ treated as a patch that is switched on and off.
   keep working.
 - Arrow Left and Right step through the stack in checked order, applying or lifting one revision at
   a time, instead of stepping through the tree.
-- Plan drawing, labels and Diff colours follow the composed stack, not a single revision's model. A nested
-  revision shown alone now also colours its parent's changes in Diff.
+- Plan drawing and labels follow the composed stack. Diff colours the last applied revision against its
+  base, exactly as it does today.
 
 Out of scope: building combined IFCs, 3D snapshots and plan PNGs of a stack from the CLI, a combined
 Diff against Existing as a separate mode, and any change to how revisions are written.

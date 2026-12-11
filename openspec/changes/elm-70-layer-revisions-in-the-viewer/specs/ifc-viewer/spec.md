@@ -244,25 +244,29 @@ last applied revision, or of Existing at step 0.
 
 ### Requirement: Diff on a stack
 
-In Diff mode each applied revision's added, changed and removed elements SHALL be coloured as _Diff
-colours_ says, each by the revision that wins it, and removed elements SHALL be drawn as ghosts from the layer
-below the one that removed them. A nested revision's parent is always applied with it, so its
-changes are coloured too.
+In Diff mode the viewer SHALL colour the last applied revision against its base, a nested revision
+against its parent, exactly as it does when that revision is shown alone: its colours, outlines,
+ghosts and changes panel are the same. Earlier revisions of the stack SHALL be drawn plain.
+
+#### Scenario: One revision
+
+- **WHEN** Diff mode is on and only `rear-extension` is checked
+- **THEN** the picture and the changes panel are what they were before stacking
 
 #### Scenario: Two revisions
 
-- **WHEN** Diff mode is on and `porch` and `rear-extension` are applied
-- **THEN** the porch and the rear room are both pale green, and everything else keeps its colours
+- **WHEN** Diff mode is on and `porch` and `rear-extension` are applied, in that order
+- **THEN** only `rear-extension`'s changes are coloured, against Existing, and the porch is drawn plain
 
-#### Scenario: Nested revision alone
+#### Scenario: Nested revision
 
-- **WHEN** Diff mode is on and only `roof-terrace` is checked, so `rear-extension` is applied under it
-- **THEN** both revisions' additions and changes are coloured
+- **WHEN** Diff mode is on and `rear-extension@roof-terrace` is the last applied revision
+- **THEN** only its own step is coloured, against `rear-extension`
 
-#### Scenario: Removed in the stack
+#### Scenario: Step 0
 
-- **WHEN** an applied revision removes `wall-rear-kitchen`
-- **THEN** its ghost is drawn pale red where it stood in the layer below
+- **WHEN** Diff mode is on and step is 0
+- **THEN** Existing is drawn without colours, as Diff does for Existing today
 
 ## MODIFIED Requirements
 
