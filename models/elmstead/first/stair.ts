@@ -13,20 +13,33 @@
  */
 import {
   add,
+  divRound,
   face,
   mid,
   mm,
   pt,
+  railing,
   slab,
   stair,
   stairFlight,
+  sub,
   wall,
   type Stair,
   type Storey,
 } from "../../../src/backend/model/index.js";
 import { atticHalfLandingWalls, extensionRoof, roofAt } from "../extension.js";
 import { extensionGutter } from "../attic/rainwater.js";
-import { atticHalfLanding, atticStairRisers, coreW, halfLandingSlabT, studT } from "../shared.js";
+import {
+  atticFloor,
+  atticHalfLanding,
+  atticStairRisers,
+  coreW,
+  firstFloor,
+  halfLandingSlabT,
+  handrailHeight,
+  handrailInset,
+  studT,
+} from "../shared.js";
 import { bathLeft, partyIn, spine, spineEndX, spineY } from "../ground/walls.js";
 import { stairArrivalX, stairRearX, stairLeftY, stairRightY } from "./walls.js";
 
@@ -50,6 +63,58 @@ const upper = stairFlight("stair-flight-attic-upper", pt(landingFront, rightY), 
 
 export const stairs: Stair[] = [
   stair("stair-attic-lower", "storey-attic-half-landing", [lower], { name: "Attic stair, lower flight" }),
+];
+
+/**
+ * Attic-stair handrail. Unlike the main stair, the spine line has no wall above the ground floor,
+ * so the rail is fixed to the flights' outer walls: the party wall up the lower flight and along
+ * the landing's north edge, round the back wall's inner corner, then the ensuite wall (the attic
+ * well's right wall above the attic floor) along the landing's south edge and up the upper flight
+ * to the attic landing. The lower flight's run is on the first-floor storey; the landing runs and
+ * the upper flight's run are on this storey.
+ */
+const lowerRailY = sub(partyIn, handrailInset); // 7975: 100 mm off the party wall's face
+const upperRailY = add(stairRightY, handrailInset); // 6175: 100 mm off the ensuite wall's face
+const landingEndX = sub(coreW, handrailInset); // 8925: 100 mm off the landing's back wall
+const transitionStartX = add(landingFront, handrailInset);
+const lowerRise = sub(atticHalfLanding.elevation, firstFloor.elevation);
+const lowerRiser = divRound(lowerRise, atticStairRisers.lower);
+const upperRise = sub(atticFloor.elevation, atticHalfLanding.elevation);
+const upperRiser = divRound(upperRise, atticStairRisers.upper);
+
+export const firstStairRailings = [
+  railing("railing-attic-stair-lower", pt(front, lowerRailY), pt(landingFront, lowerRailY), {
+    height: handrailHeight,
+    startBase: lowerRiser,
+    endBase: lowerRise,
+    mounting: "wall",
+  }),
+];
+
+const landingRailings = [
+  railing("railing-attic-stair-landing-left", pt(landingFront, lowerRailY), pt(landingEndX, lowerRailY), {
+    height: handrailHeight,
+    mounting: "wall",
+  }),
+  railing("railing-attic-stair-landing-end", pt(landingEndX, lowerRailY), pt(landingEndX, upperRailY), {
+    height: handrailHeight,
+    mounting: "wall",
+  }),
+  railing("railing-attic-stair-landing-right", pt(landingEndX, upperRailY), pt(transitionStartX, upperRailY), {
+    height: handrailHeight,
+    mounting: "wall",
+  }),
+  railing("railing-attic-stair-transition", pt(transitionStartX, upperRailY), pt(landingFront, upperRailY), {
+    height: handrailHeight,
+    endBase: upperRiser,
+    mounting: "wall",
+  }),
+  railing("railing-attic-stair-upper", pt(landingFront, upperRailY), pt(front, upperRailY), {
+    height: handrailHeight,
+    startBase: upperRiser,
+    endBase: upperRise,
+    mounting: "wall",
+  }),
 ];
 
 // The back wall runs across the landing's rear edge, just outside it, up to the extension roof,
@@ -88,4 +153,5 @@ export const atticHalfLandingStorey: Storey = {
   ],
   rooms: [],
   stairs: [stair("stair-attic-upper", "storey-attic", [upper], { name: "Attic stair, upper flight" })],
+  railings: landingRailings,
 };

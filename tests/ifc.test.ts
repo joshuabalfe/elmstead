@@ -1295,15 +1295,17 @@ describe("elmstead external storey", () => {
     expect(text.match(/IFCSURFACESTYLE\('grass'/g) ?? []).toHaveLength(1);
     expect(text).toMatch(/'Rear garden'[^\n]*'slab-rear-garden'/);
     expect(text).toMatch(/'Rear patio'[^\n]*'slab-basement-patio'/);
-    expect(text.match(/IFCRAILING\(/g) ?? []).toHaveLength(10);
+    expect(text.match(/IFCRAILING\(/g) ?? []).toHaveLength(16);
     expect(text).toMatch(/railing-front-left/);
     expect(text).toMatch(/railing-front-right/);
     expect(text).toMatch(/railing-front-facade-right/);
     expect(text).toMatch(/railing-front-corner/);
     expect(text).toMatch(/railing-main-stair-lower/);
     expect(text).toMatch(/railing-main-stair-upper/);
-    // The six main-stair runs are wall-mounted handrails, including the level landing runs.
-    expect(text.match(/\.HANDRAIL\./g) ?? []).toHaveLength(8);
+    expect(text).toMatch(/railing-attic-stair-lower/);
+    expect(text).toMatch(/railing-attic-stair-upper/);
+    // The twelve main- and attic-stair runs are wall-mounted handrails, including the level landing runs.
+    expect(text.match(/\.HANDRAIL\./g) ?? []).toHaveLength(14);
     expect(text.match(/\.GUARDRAIL\./g) ?? []).toHaveLength(2);
     expect(text).toMatch(/stair-basement-external/);
     expect(text).toMatch(/stair-flight-basement-external/);

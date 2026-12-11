@@ -32,6 +32,13 @@
 - [x] 5.2 Inspect the rendered output with the `inspect-the-rendered-output` skill: the ground and main-half-landing plan PNGs, a 3D view and `style=ifc`, and verify the rail is continuous around the landing, sits 100 mm off the wall and has no posts.
 - [x] 5.3 Verify a model without `mounting` (the example cottage and `tests/fixtures/every-kind.ts`) is unchanged in IFC and plan snapshots.
 
+## 6. Attic-stair handrail
+
+- [x] 6.1 Move the provisional handrail height and wall offset to `models/elmstead/shared.ts` so both stairs share them, and use them from `ground/stair.ts`.
+- [x] 6.2 Add the six wall-mounted runs in `first/stair.ts`: the lower flight on the first floor, and the landing runs, transition and upper flight on `storey-attic-half-landing`, fixed to the party wall, the landing's back wall and the ensuite wall.
+- [x] 6.3 Extend `tests/elmstead.test.ts` with the attic handrail's ids, storey ownership, run coordinates and bases, and update the IFC railing and type counts, then verify the tests pass.
+- [x] 6.4 Run `npm run all models/elmstead` and verify the build, IFC checks and renders succeed; inspect the first-floor and attic-half-landing plans and a 3D view to confirm the rail flows from the first floor to the attic landing without posts.
+
 ## Workflow follow-up
 
 - Take plan and 3D pictures for the pull request description as `AGENTS.md` requires, and publish them on the `pr-evidence` branch.

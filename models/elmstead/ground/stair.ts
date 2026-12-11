@@ -35,7 +35,14 @@ import { crossBarWindow } from "../components/index.js";
 import { stairwellOutline } from "../first/index.js";
 import { stairArrivalX } from "../first/walls.js";
 import { mainHalfLandingRear, mainHalfLandingWalls } from "../extension.js";
-import { firstFloor, mainHalfLanding, mainStairRisers, halfLandingSlabT } from "../shared.js";
+import {
+  firstFloor,
+  handrailHeight,
+  handrailInset,
+  mainHalfLanding,
+  mainStairRisers,
+  halfLandingSlabT,
+} from "../shared.js";
 import { bathLeft, partyIn, spine, spineRearX, spineEndX, spineY } from "./walls.js";
 
 // The traced first-floor well bounds the flights and landing; the half landing fills its rear end
@@ -67,16 +74,12 @@ const upper = stairFlight("stair-flight-upper", pt(landingFront, rightY), pt(sta
 
 /**
  * Main-stair handrail. Both flights run wall-to-wall, so the rail is fixed to the spine wall, 100 mm
- * from its face: enough for the 50 mm rail's near face to stand 75 mm off the wall. The 900 mm
- * height and the 100 mm offset are provisional; update them when the owner measures them.
- *
- * The rail follows each flight's nosing line and wraps the spine's rear end across the half
- * landing: the lower flight, three level runs round the landing, a short transition and the upper
- * flight. The transition is the straight approximation of the bend at the foot of the upper flight,
- * where the level landing rail meets a flight whose first nosing is one riser higher.
+ * from its face (../shared.ts). The rail follows each flight's nosing line and wraps the spine's
+ * rear end across the half landing: the lower flight, three level runs round the landing, a short
+ * transition and the upper flight. The transition is the straight approximation of the bend at the
+ * foot of the upper flight, where the level landing rail meets a flight whose first nosing is one
+ * riser higher.
  */
-const handrailHeight = mm(900);
-const handrailInset = mm(100);
 const lowerRailY = add(spineLeft, handrailInset);
 const upperRailY = sub(spineY, handrailInset);
 const landingEndX = add(spineRearX, handrailInset);

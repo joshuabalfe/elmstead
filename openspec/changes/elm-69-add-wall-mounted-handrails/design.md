@@ -15,6 +15,13 @@ wall and the bathroom's left wall, so a free-standing post-and-rail assembly is 
 fixing and a loss of walking width. The half landing is its own storey; the upper flight and its
 stairs are in `storey-main-half-landing`.
 
+The attic stair is stacked over it: the lower flight climbs towards the rear on the north side
+(run `x = 6050…8010`, between the party wall face `y = 8075` and the spine line), and the upper
+flight returns towards the front on the south side (run `x = 8010…6050`, between the spine line
+and the ensuite wall face `y = 6075`). The attic half landing is a smaller storey inside the
+extension, only about 1 m deep in front of its back wall at `x = 9025`. Unlike the main stair, the
+spine line has no wall above the ground floor, so there is nothing there to fix a rail to.
+
 ## Goals / Non-Goals
 
 **Goals:**
@@ -22,16 +29,15 @@ stairs are in `storey-main-half-landing`.
 - One optional field on `Railing` that distinguishes a wall-fixed handrail from today's
   free-standing rail, with every existing model unchanged in JSON, IFC and snapshots.
 - The three renderings agree: IFC body/type, plan symbol, viewer colour and round-trip volume.
-- Elmstead's main stair gains a continuous handrail that follows the flights and wraps the half
-  landing, without changing the owner's 910 mm flight widths.
+- Elmstead's main and attic stairs gain continuous handrails that follow the flights and wrap each
+  half landing, without changing the owner's 910 mm flight widths.
 
 **Non-Goals:**
 
 - Brackets or any other fixing geometry (the same choice as omitting door hinges and window
   handles); no `wallSide` field is needed because nothing is drawn to the wall.
 - Curved rails: the turn is modelled as several straight runs, as ELM-12 prescribed.
-- Handrails on the attic, basement or rear-hall stairs, or a guard rail around the first-floor
-  stair well.
+- Handrails on the basement or rear-hall stairs, or a guard rail around the first-floor stair well.
 - Any change to railing colour, viewer recognition, revision/diff handling or the element-kind
   table.
 
@@ -58,11 +64,11 @@ of one handrail. Free-standing railings keep the base rule unchanged.
 wall-mounted railing has none. Drawing bracket ticks would imply geometry the IFC does not have.
 The line stays in `C.railing`, after walls and before stairs, and the group id is unchanged.
 
-**Model the handrail on the spine wall, 100 mm from its face.** The spine is continuous past both
-flights and around the landing, so one path follows the climb; the outer walls are three different
-walls and a rail around the landing's perimeter would guard walls that need no guard. The 100 mm
-line offset puts the 50 mm rail's near face 75 mm off the wall, enough for a hand. The path is six
-straight runs:
+**Model the main-stair handrail on the spine wall, 100 mm from its face.** The spine is continuous
+past both flights and around the landing, so one path follows the climb; the outer walls are three
+different walls and a rail around the landing's perimeter would guard walls that need no guard. The
+100 mm line offset puts the 50 mm rail's near face 75 mm off the wall, enough for a hand. The path
+is six straight runs:
 
 | Storey            | Id                                 | Plan run                        | Bases (mm) |
 | ----------------- | ---------------------------------- | ------------------------------- | ---------- |
@@ -83,8 +89,35 @@ first floor (1459 above the half landing).
 
 The riser used at flight feet is the stair's own: 1641 / 9 ≈ 182 below, 1459 / 8 ≈ 182 above,
 rounded to the millimetre like the half-landing elevation. The 900 mm rail height and the 100 mm
-offset are provisional; no owner measurement exists. They live as named constants beside the stair
-so a measurement changes one number.
+offset are provisional; no owner measurement exists. They live as named constants in
+`models/elmstead/shared.ts`, because both stairs use them, so a measurement changes one number.
+
+**Model the attic-stair handrail on the outer walls.** The main stair's spine is a ground-storey
+partition that stops at the ground ceiling; the model has no wall along the spine line through the
+first-floor stair well, so the attic flights have nothing to fix a rail to on their inner side. The
+spine's rear end also cannot take a wrap like the main landing's: the attic half landing is only
+about 1 m deep and its back wall stands at `x = 9025`, leaving no room round the spine end. The
+flights' outer walls are continuous, though — the first-floor party wall up the lower flight and
+along the landing's north edge, the landing's back wall, then the ensuite wall (the attic well's
+right wall above the attic floor) along the landing's south edge and up the upper flight. The path
+is six straight runs:
+
+| Storey             | Id                                  | Plan run                        | Bases (mm) |
+| ------------------ | ----------------------------------- | ------------------------------- | ---------- |
+| first floor        | `railing-attic-stair-lower`         | `(6050, 7975)` → `(8010, 7975)` | 181 → 1450 |
+| attic half landing | `railing-attic-stair-landing-left`  | `(8010, 7975)` → `(8925, 7975)` | level      |
+| attic half landing | `railing-attic-stair-landing-end`   | `(8925, 7975)` → `(8925, 6175)` | level      |
+| attic half landing | `railing-attic-stair-landing-right` | `(8925, 6175)` → `(8110, 6175)` | level      |
+| attic half landing | `railing-attic-stair-transition`    | `(8110, 6175)` → `(8010, 6175)` | 0 → 181    |
+| attic half landing | `railing-attic-stair-upper`         | `(8010, 6175)` → `(6050, 6175)` | 181 → 1450 |
+
+The landing's wrap is a U round the inner corner of its back wall: the north run on the party
+wall, the end run 100 mm off the back wall, and the south run on the ensuite wall, which bounds
+the landing there on the first floor below and continues as the attic well's right wall above the
+attic floor. The lower rail's 1450 mm end base is the landing level above the first floor, and the
+upper rail rises 1450 mm to the attic floor at `x = 6050`, where the attic landing begins. The
+risers are 1450 / 8 ≈ 181 on both flights, rounded to the millimetre. The transition is the same
+100 mm straight approximation of the bend as on the main stair.
 
 **No new checks or stage-table entries.** `Railing` remains the same kind for the id walk,
 revisions, diff and storey ownership; only its value shape and derived geometry change. The
@@ -126,5 +159,6 @@ model can check without referencing a wall.
 ## Open Questions
 
 None that change the specs or tasks. The measured handrail height can replace the provisional
-900 mm later, and whether to draw brackets is a follow-up. The rail's wall (spine or an outer wall)
-is a model-level choice; moving it changes only the run coordinates.
+900 mm later, and whether to draw brackets is a follow-up. The main stair's rail is on the spine
+and the attic stair's on its outer walls; moving either is a model-level choice that changes only
+the run coordinates.
