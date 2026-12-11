@@ -676,7 +676,11 @@ routes.
   and transparency, held around the camera as well as the building: it reaches at least 5 km past
   the building's plan extent and past the camera, and further as the camera rises, so the ground
   runs to the horizon in every direction — towards and behind the eye too — with no edge in view at
-  any zoom. In the 3D views that is ground where the page or paper used to show: the plan
+  any zoom. The orthographic orbit views zoom by widening the frustum without moving the camera, so
+  the ground on the viewer's side of the camera comes into the view; the orthographic near plane
+  therefore sits behind the camera (−20 km, symmetric with its far plane), or that ground would be
+  clipped away as a band of page across the foot of the picture. In the 3D views that is ground
+  where the page or paper used to show: the plan
   style's page and the sketch's paper below the horizon are ground. The field is derived from the
   model JSON, like the ground's derived margin and the sun's decal; a viewer with no JSON beside the
   IFC draws the IFC's slab alone, with a hard edge. The field is drawn from below as well, as its

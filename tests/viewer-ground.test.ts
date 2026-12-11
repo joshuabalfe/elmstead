@@ -5,7 +5,16 @@
  */
 import { describe, expect, it } from "vitest";
 import polygonClipping, { type MultiPolygon } from "polygon-clipping";
-import { model, page, publish, selectStorey, useViewer, viewOf } from "./support/viewer-page.js";
+import {
+  canvasPixels,
+  model,
+  page,
+  publish,
+  redrawNow,
+  selectStorey,
+  useViewer,
+  viewOf,
+} from "./support/viewer-page.js";
 import { VIEWPORT } from "./support/cheap-rendering.js";
 import { publishedSunken } from "./support/sunken.js";
 import { buildingPlanExtent, groundMargin } from "../src/shared/geometry/ground.js";
@@ -116,6 +125,35 @@ describe("the horizon ground", () => {
         if (off.data[i]! >= 250 && off.data[i + 1]! >= 250 && off.data[i + 2]! >= 250 && on.data[i]! <= 247) darker++;
       }
     expect(darker, "ground pixels across the foot of the picture").toBeGreaterThan(5000);
+  }, 120_000);
+
+  it("fills the foot of a zoomed-out orbit view, where the orthographic near plane would cut it", async () => {
+    await published();
+    // The toolbar's orbit views are orthographic, and zooming one out does not move the camera: it
+    // widens the frustum. The ground beyond the camera's 0.1 m near plane then fills the foot of the
+    // picture, and everything nearer than that plane is clipped away as a band of page.
+    await viewOf("test-ground-default", "view=sw&labels=0&style=plan");
+    const box = (await page.locator("#container canvas").boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    for (let i = 0; i < 8; i++) await page.mouse.wheel(0, 120);
+    await page.waitForTimeout(600);
+    const info = await page.evaluate(() => window.__elmsteadRenderInfo!());
+    expect(info.camera.orthographic).toBe(true);
+    expect(info.camera.zoom).toBeLessThan(0.4); // well zoomed out: the frustum holds hundreds of metres
+    await redrawNow();
+    const on = await canvasPixels();
+    await clickGround(); // the same camera with the ground off: the page shows through
+    await redrawNow();
+    const off = await canvasPixels();
+    // The foot of the picture is ground: the page is near-white, the ground a light grey.
+    let darker = 0;
+    const foot = Math.floor(on.height * 0.85);
+    for (let y = foot; y < on.height; y++)
+      for (let x = 0; x < on.width; x++) {
+        const i = (y * on.width + x) * 4;
+        if (off.data[i]! >= 250 && off.data[i + 1]! >= 250 && off.data[i + 2]! >= 250 && on.data[i]! <= 247) darker++;
+      }
+    expect(darker, "ground pixels across the foot of the zoomed-out view").toBeGreaterThan(5000);
   }, 120_000);
 
   it("is drawn from below too: the ground runs under the eye, not just from above", async () => {

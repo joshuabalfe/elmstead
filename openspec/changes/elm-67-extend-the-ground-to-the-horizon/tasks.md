@@ -106,6 +106,18 @@
 - [x] 8.3 Say the camera-surrounding field in the spec delta (ground to the horizon in every
       direction; a distant or high view), the design and `docs/rendering.md`.
 
+## 9. The zoomed-out orbit view
+
+- [x] 9.1 Put the orthographic camera's near plane behind it (−20 km, symmetric with its far plane):
+      OBC zooms the orthographic views by widening the frustum without moving the camera, so a
+      zoomed-out view holds ground nearer than the camera, which a 0.1 m near plane cuts away as a
+      band of page across the foot of the picture. Verify a zoomed-out orbit view fills its foot
+      with ground and the standard views and plan-versus-3D pictures are unchanged.
+- [x] 9.2 Test the real UI: load an orbit view (orthographic), wheel it out, and compare the foot of
+      the picture with the ground on and off. Verify the test fails without 9.1 and passes with it.
+- [x] 9.3 Say the zoomed-out orthographic view in the spec delta, the design and
+      `docs/rendering.md`.
+
 ## Workflow follow-up
 
 - Open the pull request as a draft when the change number is taken, with before/after viewer

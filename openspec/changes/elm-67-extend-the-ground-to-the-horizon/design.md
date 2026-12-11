@@ -122,14 +122,21 @@ are uniform writes, so they follow a moving camera every frame.
 
 **6. The camera sees the whole field, and a low eye sees the ground.**
 The orthographic camera's far plane stays at 20 km: orthographic depth is linear, and a longer far
-plane would coarsen the plan view's depth ranking (about a millimetre at 20 km), while the top
-view never needs more. The perspective camera's far plane follows the field: the style returns it
-with the ring it built (`2 ×` the corner distance from the eye, floored at 20 km) and the engine
-applies it before drawing, so the far rim is never clipped no matter how high the view rises.
-Perspective depth precision is governed by the near plane, not the far one, so this leaves the
-building's millimetres untouched. The engine also lowers the perspective camera's near plane from
-OBC's 1 m to 0.1 m: at street level the eye can be a fraction of a metre above the ground, and with
-a 1 m near plane the foreground ground is closer than the plane and is clipped away, a band of
+plane would coarsen the plan view's depth ranking (about a millimetre at 20 km, a couple across the
+±20 km range below), while the top view never needs more. Its near plane, though, goes behind the
+camera: OBC keeps the orthographic camera a short distance from the target and zooms by widening the
+frustum, so a zoomed-out orbit view holds ground that is nearer to the viewer than the camera
+itself. With OBC's 0.1 m near plane that ground is clipped away, leaving a band of page across the
+foot of every zoomed-out view — the street-level symptom again, from a different cause. An
+orthographic projection has no perspective divide, so the near plane can sit at −20 km, symmetric
+with the far plane; the depth buffer then ranks the whole 40 km linearly, still about two
+millimetres at the building. The perspective camera's far plane follows the field: the style
+returns it with the ring it built (`2 ×` the corner distance from the eye, floored at 20 km) and
+the engine applies it before drawing, so the far rim is never clipped no matter how high the view
+rises. Perspective depth precision is governed by the near plane, not the far one, so this leaves
+the building's millimetres untouched. The engine also lowers the perspective camera's near plane
+from OBC's 1 m to 0.1 m: at street level the eye can be a fraction of a metre above the ground, and
+with a 1 m near plane the foreground ground is closer than the plane and is clipped away, a band of
 backdrop across the foot of the picture — the field's edge again, just at the camera. First-person
 mode already lowers the near plane to 0.05 m for the same reason (scene/walk.ts), and the tests
 read millimetres at the building, where a 0.1 m near plane still resolves about a millimetre in a
@@ -158,9 +165,10 @@ be picked. It is not exported: another IFC viewer still sees the finite terrace.
 - **Depth precision from the far plane and a lower near plane.** Perspective precision depends on
   the near plane, so lowering it from 1 m to 0.1 m trades about ten times the depth resolution at
   the building: still about a millimetre at the distances the views use, and first-person mode
-  already runs at 0.05 m. The grid, the floors and the ground keep their order because the polygon
-  offsets rank them in depth-buffer units, not world units. Mitigation: the standard views, the
-  picture-comparison tests and the plan-versus-3D comparison.
+  already runs at 0.05 m. The orthographic camera's symmetric ±20 km range is linear and about two
+  millimetres at the building. The grid, the floors and the ground keep their order because the
+  polygon offsets rank them in depth-buffer units, not world units. Mitigation: the standard views,
+  the picture-comparison tests and the plan-versus-3D comparison.
 - **The field rebuilds as the camera moves.** The ring's geometry holds the eye, so it is rebuilt as
   the view travels or rises: about 24 vertices, and only once per eighth of the reach, so a moving
   camera rebuilds it a handful of times a second at most. The fade's centre and the far plane are

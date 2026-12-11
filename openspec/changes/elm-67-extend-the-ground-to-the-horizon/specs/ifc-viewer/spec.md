@@ -10,9 +10,9 @@ same ground level, colour and transparency, joining the slab's outer edge with n
 surrounding the viewer. Its far edge SHALL lie at least 5 km past the building's plan extent and
 past the camera in every direction, and SHALL grow with the camera's height, so the ground reaches
 the horizon from any viewpoint — including towards and behind the camera — and no ground edge is
-in view at any zoom. It SHALL NOT be exported, part of the IFC, or part of the sun's shadow
-receivers. It SHALL be drawn from below as well, as its underside, so the ground plane is there
-from every angle.
+in view at any zoom, in either projection. It SHALL NOT be exported, part of the IFC, or part of
+the sun's shadow receivers. It SHALL be drawn from below as well, as its underside, so the ground
+plane is there from every angle.
 
 #### Scenario: Ground to the horizon
 
@@ -36,6 +36,13 @@ from every angle.
 - **WHEN** the eye is lowered to a fraction of a metre above the ground
 - **THEN** the ground fills the foot of the picture, with no band of backdrop where the camera's
   near plane would have cut it
+
+#### Scenario: Zoomed out
+
+- **WHEN** an orthographic orbit view is zoomed out, so its frustum widens without the camera
+  moving
+- **THEN** the ground fills the foot of the picture too, including the part nearer than the
+  camera's position, with no band of page
 
 #### Scenario: Eye below the ground
 

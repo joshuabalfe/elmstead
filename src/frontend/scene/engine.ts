@@ -204,6 +204,13 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
   // reason (scene/walk.ts), and the building's few-millimetre detail still resolves.
   world.camera.threePersp.near = CAMERA_NEAR_M;
   world.camera.threePersp.updateProjectionMatrix();
+  // The orthographic camera is different: zooming it out widens the frustum but leaves the camera
+  // where it is, so the ground on the viewer's side of it comes inside the frustum while lying
+  // behind its near plane. OBC's 0.1 m near plane would clip it, leaving a band of page across the
+  // foot of every zoomed-out view. An orthographic projection has no perspective divide, so the
+  // near plane can sit behind the camera and still give a linear, precise depth range.
+  world.camera.threeOrtho.near = -HORIZON_FAR_M;
+  world.camera.threeOrtho.updateProjectionMatrix();
   components.init();
   // OBC sizes the ortho frustum from the perspective pose at the moment of the switch, so the
   // frustum (and the zoom floats fitToSphere derives from it) would depend on the previous view.
