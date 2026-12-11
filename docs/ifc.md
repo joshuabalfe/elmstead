@@ -51,8 +51,10 @@ level, covering the building's plan extent plus a margin on every side, in the `
 **with holes where the building stands and over a sunken slab** (an `IfcArbitraryProfileDefWithVoids`), so
 that it does not run through a basement or cover a sunken area. The footprint is the union of every
 storey's walls, rooms and non-ground slabs, plus any slab whose top is below the ground level,
-whatever its material. A slab with `material: "ground"` at or above the ground level is ground, not
-building, and makes no hole; a courtyard open to the sky at the ground level is ground.
+whatever its material, and the plan of every stair in a storey below the ground level, so a stair
+cut down into the ground stands in an open well. A slab with `material: "ground"` at or above the
+ground level is ground, not building, and makes no hole; a courtyard open to the sky at the ground
+level is ground.
 The margin is derived from the building's height: at least 5 m, and otherwise the tallest point
 above the ground level (roof ridges included) divided by `tan 20°`, the lowest the viewer's sun
 sits, plus 2 m for the viewer's soft shadow edge — so a low sun's shadow lands on the ground rather

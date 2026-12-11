@@ -4,7 +4,7 @@
  * the garden room's patio pair and the reduced-height back door are glazed (../components/doors.ts).
  * Window sizes are typical (1.2 m on a 900 mm sill) except Bedroom 2's, which the owner measured.
  * The back door's "Reduced Height" is taken as 1.8 m. Positions are traced; widths chosen, not
- * measured.
+ * measured, except the patio pair's 1.6 m from the owner.
  */
 import {
   add,
@@ -12,6 +12,7 @@ import {
   centredOn,
   door,
   m,
+  mid,
   mm,
   sub,
   wallLength,
@@ -25,8 +26,25 @@ const doorH = m(2.1);
 const internal = { width: mm(768), height: doorH };
 const standard = { height: m(1.2), sillHeight: mm(900) };
 const windowW = mm(1200);
-const gardenDoor = { width: mm(750), height: doorH };
+const gardenDoor = { width: mm(800), height: doorH };
 const backDoor = { width: mm(800), height: mm(1800) };
+
+/**
+ * The patio pair's plan y centres, each door 800 wide; they meet at 3150. The pair is 1.6 m wide
+ * (owner, 10 December 2026): the extra 100 mm over the traced 1.5 m is all on the extension side,
+ * so the opening's south edge keeps its position.
+ */
+const gardenDoorRightY = mm(2750);
+const gardenDoorLeftY = mm(3550);
+
+/**
+ * The patio door pair's plan centre and overall width, which the garden steps from the patio face
+ * exactly: the flight is the pair's width, lined up with the doors across the paving.
+ */
+export const patioDoorPair = {
+  centreY: mid(gardenDoorRightY, gardenDoorLeftY),
+  width: add(gardenDoor.width, gardenDoor.width),
+};
 
 export const openings: Opening[] = [
   // Opens in, hinged at the party-wall end.
@@ -78,11 +96,11 @@ export const openings: Opening[] = [
   }),
 
   // A pair of doors to the outside, opening in.
-  door("door-garden-right-basement", rear, centredOn(rear, mm(2725), gardenDoor.width), patioDoor, gardenDoor, {
+  door("door-garden-right-basement", rear, centredOn(rear, gardenDoorRightY, gardenDoor.width), patioDoor, gardenDoor, {
     opensInto: "west",
     hingeAt: "south",
   }),
-  door("door-garden-left-basement", rear, centredOn(rear, mm(3475), gardenDoor.width), patioDoor, gardenDoor, {
+  door("door-garden-left-basement", rear, centredOn(rear, gardenDoorLeftY, gardenDoor.width), patioDoor, gardenDoor, {
     opensInto: "west",
     hingeAt: "north",
   }),
