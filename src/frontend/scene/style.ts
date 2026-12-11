@@ -97,6 +97,12 @@ export interface Style {
    */
   followCamera(): number;
   /**
+   * Rebuild the field at the camera now. A deliberate view change (`setView`, `?camera=`, framing a
+   * change) can stay inside the follow thresholds while still moving the eye far enough to matter:
+   * snapping removes the timing dependence, so the ring is always built at the pose the view shows.
+   */
+  snapHorizon(): void;
+  /**
    * The viewer-only horizon ground's inner plan bounds (mm, the IFC slab's outer edge) and whether
    * it is drawn now; null without a model. The field reaches `reach` mm past them and the eye.
    */
@@ -426,6 +432,12 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
     for (const geometry of previous) geometry.dispose();
   }
 
+  /** Rebuild the ring at the camera now, after a deliberate view change. */
+  function snapHorizon() {
+    horizonBuild = null;
+    followCamera();
+  }
+
   /**
    * Adopt the model now in the scene and show the field, so a load draws the ground whole as soon as
    * the model's meshes exist, rather than ending at the slab until `apply()` at the end of the load.
@@ -578,6 +590,7 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
     apply,
     refreshHorizon,
     followCamera,
+    snapHorizon,
     patchMaterial,
     horizon: () => {
       const surface = horizonSurface;

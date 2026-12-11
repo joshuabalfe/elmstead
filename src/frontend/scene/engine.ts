@@ -147,6 +147,13 @@ function announceDrawn(counter: DrawnCounter, disposed: () => boolean): void {
  */
 const CAMERA_NEAR_M = 0.1;
 
+/**
+ * The step, in scene metres, of the perspective far plane the field asks for. Quantised, the far
+ * plane is a function of the pose alone (two views at the same pose draw identically) and a small
+ * orbit does not rebuild the projection matrix.
+ */
+const FAR_PLANE_STEP_M = 10_000;
+
 export async function createViewer(container: HTMLElement, sharedStore: ViewerStore): Promise<ViewerApi> {
   const params = new URLSearchParams(location.search);
   const snapshot = params.has("snapshot");
@@ -592,11 +599,11 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
   const followGround = () => {
     const far = style.followCamera();
     const camera = world.camera.threePersp;
-    // Keep a fifth of headroom in each direction: grow past the need at once (with slack, so the
-    // next few metres of orbit do not touch the matrix), and shrink only once the need has dropped
-    // a fifth, so an orbiting eye does not rebuild the projection matrix every frame.
-    if (far <= camera.far && far >= camera.far * 0.8) return;
-    camera.far = far > camera.far ? far * 1.2 : far;
+    // Round the far plane up in 10 km steps. It is then a function of the pose alone, so two views
+    // at the same pose draw with the same matrix, and a small orbit does not rebuild the projection.
+    const wanted = Math.ceil(far / FAR_PLANE_STEP_M) * FAR_PLANE_STEP_M;
+    if (wanted === camera.far) return;
+    camera.far = wanted;
     camera.updateProjectionMatrix();
   };
   world.renderer!.onBeforeUpdate.add(followGround);
@@ -680,6 +687,8 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     const turned = turnedTopFit(size.x / 2, size.z / 2, angle, clientWidth / clientHeight);
     sphere.radius *= fitFactor(view, snapshot, turned);
     await world.camera.controls.fitToSphere(sphere, false);
+    world.camera.controls.update(0); // the fit is queued; apply it before the field reads the eye
+    style.snapHorizon(); // the field belongs at the view's own pose, whatever the follow thresholds allow
     await fragments.core.update(true);
     updateCompass();
   }
@@ -692,6 +701,8 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     const [px, py, pz, tx, ty, tz] = parseCameraSpec(spec);
     await world.camera.projection.set("Perspective");
     await world.camera.controls.setLookAt(px, py, pz, tx, ty, tz, false);
+    world.camera.controls.update(0); // the pose is queued; apply it before the field reads the eye
+    style.snapHorizon(); // build the field at the camera the URL asks for, not the default view's
     await fragments.core.update(true);
     updateCompass();
   }
@@ -1054,6 +1065,8 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     const sphere = (await model.getMergedBox(ids)).getBoundingSphere(new THREE.Sphere());
     sphere.radius = Math.max(sphere.radius * 1.8, 1.5); // some context round it
     await world.camera.controls.fitToSphere(sphere, false);
+    world.camera.controls.update(0);
+    style.snapHorizon(); // the framing moved the eye: the field belongs around the new pose
     await fragments.core.update(true);
     announce("__elmsteadViewChanges");
   }

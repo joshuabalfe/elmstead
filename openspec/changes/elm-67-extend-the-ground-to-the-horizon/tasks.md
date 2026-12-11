@@ -138,6 +138,11 @@
       hook type from the shared declaration.
 - [x] 10.5 Test the geometry defaults and bad inputs, and the normals-less winding copy; move the
       camera depth constant out of the ground-shape module and name it for what it is.
+- [x] 10.6 Snap the ring to the camera on a deliberate view change (`setView`, `?camera=`, framing a
+      change): the load builds it at the default view's pose, and the URL camera can stay inside the
+      follow thresholds while still moving the eye, so the field differed from a fresh load. Wait for
+      the storey change's shadow state to match a fresh load in the sun test, rather than its first
+      hidden caster.
 
 ## Workflow follow-up
 
