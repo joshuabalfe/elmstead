@@ -684,6 +684,16 @@ describe("stacked revisions", () => {
     expect(await page.locator(`[data-revision="b"]`).evaluate((b) => b.closest("[data-clash]") !== null)).toBe(false);
   }, 180_000);
 
+  it("reads the plan's labels from the composed stack, not the last revision alone", async () => {
+    const labels = () => page.evaluate(() => (window.__elmsteadRoomLabels ?? []).flat().join(" | "));
+    // The last applied revision (no-kitchen-window) does not have the lean-to; the one beneath it does.
+    await open(`model=${COTTAGE}&revisions=rear-extension,no-kitchen-window&view=top&labels=1`);
+    expect(await layerKeys()).not.toBeNull();
+    expect(await labels()).toContain("Lean-to");
+    await open(`model=${COTTAGE}&view=top&labels=1`);
+    expect(await labels()).not.toContain("Lean-to");
+  }, 180_000);
+
   it("leaves out the revisions a link names that are not built, and says so", async () => {
     await open(`model=${COTTAGE}&revisions=rear-extension,ghost&view=top&labels=0`);
     expect(param("revisions")).toBe("rear-extension");

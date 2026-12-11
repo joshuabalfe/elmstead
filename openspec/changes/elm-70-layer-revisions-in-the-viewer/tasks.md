@@ -12,19 +12,19 @@
 
 ## 3. Scene layers
 
-- [ ] 3.1 Keep every applied layer's resident model in the scene, and hide the items each does not win, by `Tag`, with stair segments and roof planes following their owner and the ground and horizon the last applied layer; a browser test shows two non-overlapping revisions together and one element drawn once.
-- [ ] 3.2 Feed plan overlays, labels, hover and Diff from the composed JSON; a browser test shows a room added by an applied revision in the plan overlay.
-- [ ] 3.3 A stack of one revision is drawn as that revision alone, with no layers (`?model=<model>@<revision>` snapshots are unchanged); a browser test compares the pictures.
-- [ ] 3.3a Keep Diff as it is for the last applied revision against its own base, with earlier layers plain; ghosts are not drawn when the base is itself a layer (the status line says so). The existing Diff browser tests still pass.
-- [ ] 3.4 Build storey units from the items a layer wins, so floor, furnishing and ground switches never unhide a hidden item; a browser test changes floors with a stack applied.
+- [x] 3.1 Keep every applied layer's resident model in the scene, and hide the items each does not win, by `Tag`, with stair segments and roof planes following their owner and the ground and horizon the last applied layer; a browser test shows two non-overlapping revisions together and one element drawn once.
+- [x] 3.2 Feed plan overlays, labels, hover and Diff from the composed JSON; a browser test shows a room added by an applied revision in the plan overlay.
+- [x] 3.3 A stack of one revision is drawn as that revision alone, with no layers (`?model=<model>@<revision>` snapshots are unchanged); a browser test compares the pictures.
+- [x] 3.3a Keep Diff as it is for the last applied revision against its own base, with earlier layers plain; ghosts are not drawn when the base is itself a layer (the status line says so). The existing Diff browser tests still pass.
+- [x] 3.4 Build storey units from the items a layer wins, so floor, furnishing and ground switches never unhide a hidden item; a browser test changes floors with a stack applied.
 - [ ] 3.5 Take storey motion, sun casters, measure, horizon and constraint labels from the last applied layer; a browser test stacks two revisions and checks each still works.
 
 ## 4. Tree, shortcuts and clashes
 
 - [ ] 4.0 With Existing unbuilt, show one revision whole with radio rows and a status note; a component test covers it.
-- [ ] 4.1 Turn the revision rows into checkboxes with clash and not-applied marks in `Toolbar.tsx`; a component test covers each tree scenario.
-- [ ] 4.2 Make Arrow Left and Right move the step in `useViewerShortcuts.ts`, keeping the scope rules; tests cover each step scenario.
-- [ ] 4.3 Show clashes in the status line; a browser test with two revisions that change one wall names it.
+- [x] 4.1 Turn the revision rows into checkboxes with clash and not-applied marks in `Toolbar.tsx`; a component test covers each tree scenario.
+- [x] 4.2 Make Arrow Left and Right move the step in `useViewerShortcuts.ts`, keeping the scope rules; tests cover each step scenario.
+- [x] 4.3 Show clashes in the status line; a browser test with two revisions that change one wall names it.
 
 ## 5. Docs and finish
 
