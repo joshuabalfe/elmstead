@@ -85,6 +85,10 @@ export interface ViewerApi {
   reloadModel(name: string): Promise<void>;
   chooseModel(model: string): Promise<void>;
   applyRevisionChoice(rev: string | null): Promise<void>;
+  /** Check a revision, with those above it, and apply it. */
+  checkRevision(rev: string): Promise<void>;
+  /** Uncheck a revision and those nested beneath it. */
+  uncheckRevision(rev: string): Promise<void>;
   applyStoreyChoice(topId: string): Promise<void>;
   stepStorey(direction: 1 | -1): Promise<void>;
   stepRevision(direction: 1 | -1): Promise<void>;
@@ -1196,6 +1200,10 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
       diffOn: () => viewState.diff,
       publish: (state) => store.set(state),
       setModelParam: (name) => writeParam("model", name),
+      setStackParams: ({ revisions, step }) => {
+        writeParam("revisions", revisions);
+        writeParam("step", step);
+      },
       setStatus,
       announce: (kind) => {
         const counter = kind === "revision" ? "__elmsteadRevisionChanges" : "__elmsteadReloads";
@@ -1256,7 +1264,10 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
 
   async function start(): Promise<void> {
     try {
-      await session.open(await listModels(), params.get("model"));
+      await session.open(await listModels(), params.get("model"), {
+        revisions: params.get("revisions"),
+        step: params.get("step"),
+      });
       if (disposed) return; // torn down mid-start: the next viewer reports ready
       if (identify.requested()) identify.setIdentifying(true);
       await session.settleStartup();
@@ -1313,6 +1324,8 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     reloadModel: session.reloadModel,
     chooseModel: session.chooseModel,
     applyRevisionChoice: session.applyRevisionChoice,
+    checkRevision: session.checkRevision,
+    uncheckRevision: session.uncheckRevision,
     applyStoreyChoice,
     stepStorey,
     stepRevision: session.stepRevision,

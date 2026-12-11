@@ -70,8 +70,14 @@ export interface ViewerState {
   revisions: RevisionOption[];
   /** The shown revision, or null for Existing. */
   revision: string | null;
-  /** True when the model has no revisions, so the revision shortcut is ignored. */
+  /** True when no revision is checked, so the revision shortcut is ignored. */
   revisionDisabled: boolean;
+  /** The checked revisions in the order they were checked, by their names below the model. */
+  checked: string[];
+  /** How many of the checked revisions are applied. */
+  step: number;
+  /** The ids two applied revisions both redraw, differently, with the revisions' names in order. */
+  clashes: { id: string; layers: string[] }[];
   /** The model's storeys, lowest first. */
   storeys: StoreyOption[];
   /** True for a single-storey model, where the storey selector is disabled. */
@@ -123,6 +129,9 @@ export const initialState: ViewerState = {
   revisions: [],
   revision: null,
   revisionDisabled: true,
+  checked: [],
+  step: 0,
+  clashes: [],
   storeys: [],
   storeyDisabled: true,
   storeyIndex: 0,

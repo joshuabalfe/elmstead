@@ -2,13 +2,13 @@
 
 ## 1. Patches and composing
 
-- [ ] 1.1 Add `applyDiff`, `composeRevisions` (with clash detection) and the geometry-changed set (hosts of changed openings, kept out of the lists and counts) to `src/shared/diff/`; unit tests cover each `model-diff` scenario, including a nested revision, run against `models/examples/example-cottage` and its revisions (`npm run test:unit`).
-- [ ] 1.2 Add a pure stack module in `src/frontend/lib/` (check, uncheck with nested rules, step, URL parse and write, legacy `?model=a@b`); unit tests cover each stack, URL and step scenario.
+- [x] 1.1 Add `applyDiff`, `composeRevisions` (with clash detection) and the geometry-changed set (hosts of changed openings, kept out of the lists and counts) to `src/shared/diff/`; unit tests cover each `model-diff` scenario, including a nested revision, run against `models/examples/example-cottage` and its revisions (`npm run test:unit`).
+- [x] 1.2 Add a pure stack module in `src/frontend/lib/` (check, uncheck with nested rules, step, URL parse and write, legacy `?model=a@b`); unit tests cover each stack, URL and step scenario.
 
 ## 2. Viewer state and URL
 
-- [ ] 2.1 Replace the single `revision` in `store.ts` and `model-session.ts` with the stack, step and clashes; `?revisions=` and `?step=` round-trip in a unit test of the session.
-- [ ] 2.2 Make the Existing row clear the stack and choosing a model reset it; covered by session tests.
+- [x] 2.1 Replace the single `revision` in `store.ts` and `model-session.ts` with the stack, step and clashes; `?revisions=` and `?step=` round-trip in a unit test of the session.
+- [x] 2.2 Make the Existing row clear the stack and choosing a model reset it; covered by session tests.
 
 ## 3. Scene layers
 
