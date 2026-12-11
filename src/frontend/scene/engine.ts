@@ -33,6 +33,7 @@ import workerUrl from "@thatopen/fragments/worker?url";
 import CameraControls from "camera-controls";
 import * as THREE from "three";
 import { buildingPlanExtent, groundSurface } from "../../shared/geometry/ground.js";
+import { CAMERA_DEPTH_M } from "../lib/camera-range.js";
 import type { CameraView } from "../../shared/render/views.js";
 import { idNodes } from "../../shared/schema/ids.js";
 import type { BuildingModel } from "../../shared/schema/schema.js";
@@ -138,6 +139,21 @@ function announceDrawn(counter: DrawnCounter, disposed: () => boolean): void {
   );
 }
 
+/**
+ * The camera's near plane in scene metres. Low enough that an eye at street level does not clip the
+ * ground in front of it, close to the `WALK_NEAR` first-person mode uses (scene/walk.ts); far
+ * enough to keep the depth buffer's millimetres at the building for the coplanar surfaces the
+ * polygon offsets rank.
+ */
+const CAMERA_NEAR_M = 0.1;
+
+/**
+ * The step, in scene metres, of the perspective far plane the field asks for. Quantised, the far
+ * plane is a function of the pose alone (two views at the same pose draw identically) and a small
+ * orbit does not rebuild the projection matrix.
+ */
+const FAR_PLANE_STEP_M = 10_000;
+
 export async function createViewer(container: HTMLElement, sharedStore: ViewerStore): Promise<ViewerApi> {
   const params = new URLSearchParams(location.search);
   const snapshot = params.has("snapshot");
@@ -184,6 +200,25 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
   world.renderer.showLogo = false;
   const canvas = world.renderer.three.domElement;
   world.camera = new OBC.OrthoPerspectiveCamera(components);
+  // The horizon field reaches kilometres past the building, so both cameras must see further than
+  // OBC's 1 km default or the far part of the ground would be clipped away.
+  for (const camera of [world.camera.threePersp, world.camera.threeOrtho]) {
+    camera.far = CAMERA_DEPTH_M;
+    camera.updateProjectionMatrix();
+  }
+  // OBC's perspective near plane is 1 m. With the eye at street level, a fraction of a metre above
+  // the ground, that clips the ground within a metre of the camera and leaves a band of backdrop
+  // across the foot of the picture. First-person mode already lowers it to 0.05 m for the same
+  // reason (scene/walk.ts), and the building's few-millimetre detail still resolves.
+  world.camera.threePersp.near = CAMERA_NEAR_M;
+  world.camera.threePersp.updateProjectionMatrix();
+  // The orthographic camera is different: zooming it out widens the frustum but leaves the camera
+  // where it is, so the ground on the viewer's side of it comes inside the frustum while lying
+  // behind its near plane. OBC's 0.1 m near plane would clip it, leaving a band of page across the
+  // foot of every zoomed-out view. An orthographic projection has no perspective divide, so the
+  // near plane can sit behind the camera and still give a linear, precise depth range.
+  world.camera.threeOrtho.near = -CAMERA_DEPTH_M;
+  world.camera.threeOrtho.updateProjectionMatrix();
   components.init();
   // OBC sizes the ortho frustum from the perspective pose at the moment of the switch, so the
   // frustum (and the zoom floats fitToSphere derives from it) would depend on the previous view.
@@ -320,6 +355,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     store,
     scene: world.scene.three,
     camera: world.camera,
+    cameraPose: () => world.camera.three.position,
     renderer: world.renderer!,
     fragments,
     canvas,
@@ -557,6 +593,21 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
   const orient = parseOrient(params.get("orient"));
 
   style = createStyle(ctx, grid.three, viewState.style);
+  // The ground field follows the eye: its far edge stays beyond the horizon in every direction as
+  // the camera moves and rises, with the far plane growing to see it. The renderer reports every
+  // frame it draws, so orbit navigation and first-person free flight both keep up.
+  const followGround = () => {
+    const far = style.followCamera();
+    const camera = world.camera.threePersp;
+    // Round the far plane up in 10 km steps. It is then a function of the pose alone, so two views
+    // at the same pose draw with the same matrix, and a small orbit does not rebuild the projection.
+    const wanted = Math.ceil(far / FAR_PLANE_STEP_M) * FAR_PLANE_STEP_M;
+    if (wanted === camera.far) return;
+    camera.far = wanted;
+    camera.updateProjectionMatrix();
+  };
+  world.renderer!.onBeforeUpdate.add(followGround);
+  disposers.push(() => world.renderer!.onBeforeUpdate.remove(followGround));
   sunRig = createSunRig({
     scene: world.scene.three,
     renderer: world.renderer,
@@ -636,6 +687,8 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     const turned = turnedTopFit(size.x / 2, size.z / 2, angle, clientWidth / clientHeight);
     sphere.radius *= fitFactor(view, snapshot, turned);
     await world.camera.controls.fitToSphere(sphere, false);
+    world.camera.controls.update(0); // the fit is queued; apply it before the field reads the eye
+    style.snapHorizon(); // the field belongs at the view's own pose, whatever the follow thresholds allow
     await fragments.core.update(true);
     updateCompass();
   }
@@ -648,6 +701,8 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     const [px, py, pz, tx, ty, tz] = parseCameraSpec(spec);
     await world.camera.projection.set("Perspective");
     await world.camera.controls.setLookAt(px, py, pz, tx, ty, tz, false);
+    world.camera.controls.update(0); // the pose is queued; apply it before the field reads the eye
+    style.snapHorizon(); // build the field at the camera the URL asks for, not the default view's
     await fragments.core.update(true);
     updateCompass();
   }
@@ -727,6 +782,9 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     storeyMotion.reset();
     await sunRig?.setHiddenUnits(null, []); // the old model's proxy casters cannot outlive it
     currentModel = null;
+    // The horizon field is the model's, not the scene's: hide it with the model it belongs to,
+    // before the scene loses that model, so a model change never shows the old field alone.
+    style.setModel(null);
     identify.reset();
     // The old model's plan layers and labels are drawings of it; clear them even if this load fails.
     labels.clear();
@@ -759,6 +817,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     stairMeshes = entry.stairs;
     await fragments.core.update(true);
     if (epoch !== loadEpoch) return;
+    style.refreshHorizon(); // the slab's material is here now: draw the field with it, not after the load
     await identify.labelsFor(model);
     if (epoch !== loadEpoch) return;
     await loadLabels(name, json, epoch);
@@ -1006,6 +1065,8 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     const sphere = (await model.getMergedBox(ids)).getBoundingSphere(new THREE.Sphere());
     sphere.radius = Math.max(sphere.radius * 1.8, 1.5); // some context round it
     await world.camera.controls.fitToSphere(sphere, false);
+    world.camera.controls.update(0);
+    style.snapHorizon(); // the framing moved the eye: the field belongs around the new pose
     await fragments.core.update(true);
     announce("__elmsteadViewChanges");
   }
@@ -1043,6 +1104,18 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
           outlines: g.polygons,
         }
       : null;
+  };
+
+  /** The viewer-only ground beyond the IFC's slab, while it is drawn: tests read it, as they read the ground. */
+  window.__elmsteadHorizon = () => {
+    const h = style.horizon();
+    if (!h) return null;
+    return {
+      ...h,
+      level: Math.round(style.groundY() * 1000),
+      farPerspective: world.camera.threePersp.far,
+      farOrthographic: world.camera.threeOrtho.far,
+    };
   };
 
   /**
@@ -1229,6 +1302,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     sunRig?.dispose();
     sunRig = null;
     for (const name of [...resident.keys()]) await disposeResident(name);
+    style.dispose();
     components.dispose(); // the world, its renderer and canvas, and the Fragments worker
   }
 

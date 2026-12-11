@@ -554,8 +554,8 @@ routes.
   shadow on the ground with an in-scene decal shaped by the ground surface, holes included;
   `blueprint` and `sketch` draw it as a screen-space overlay after their effect, sampling a
   coverage mask of the same surface, so their colour washes are untouched. Either way the drawn
-  shadow stops at a cut over a sunken area and at the ground's outer edge — a margin at least 5 m
-  wide and wide enough to carry the longest shadow at the ends of the arc — and the surfaces of the
+  shadow stops at a cut over a sunken area and where the longest shadow ends — the ground's
+  margin is wide enough to carry it at the ends of the arc — and the surfaces of the
   excavation take the shadow map's shadow directly wherever the style lights them (`ifc`, `plan`,
   `sketch`); `blueprint` stays flat and unlit. `plan` floors keep their flat
   no-sun fills and darken only where the building shadows them; the terrain's fade keeps the colour
@@ -673,9 +673,28 @@ routes.
   with holes where the building stands (every storey's walls, rooms and
   non-ground slabs) and over any slab below the ground level, so a storey below the ground, such as
   elmstead's basement under its street, or a sunken area is not covered. It is a real element: hovering it names it "Ground" and measuring can snap to
-  it. It fades out towards its outer edge in the viewer (solid beside the building, transparent at the
-  edge of that margin; the IFC keeps a hard edge). It belongs to no storey, so a storey choice does not move or
-  hide it, and it does not change the framing. The `ifc` and `blueprint` grids lie at the same level
+  it. Beyond it the viewer draws a horizon field of its own, at the same level and in the same colour
+  and transparency, held around the camera as well as the building: it reaches at least 5 km past
+  the building's plan extent and past the camera, and further as the camera rises, so the ground
+  runs to the horizon in every direction — towards and behind the eye too — with no edge in view at
+  any zoom. The orthographic orbit views zoom by widening the frustum without moving the camera, so
+  the ground on the viewer's side of the camera comes into the view; the orthographic near plane
+  therefore sits behind the camera (−20 km, symmetric with its far plane), or that ground would be
+  clipped away as a band of page across the foot of the picture. In the perspective views the near
+  plane is 0.1 m (first-person mode uses 0.05 m), so an eye a fraction of a metre above the ground
+  still sees the foreground ground rather than a band of backdrop. In the 3D views that is ground
+  where the page or paper used to show: the plan
+  style's page and the sketch's paper below the horizon are ground. The field is derived from the
+  model JSON, like the ground's derived margin and the sun's decal; a viewer with no JSON beside the
+  IFC draws the IFC's slab alone, with a hard edge. The field is drawn from below as well, as its
+  underside, so the ground plane runs to the horizon from every angle. The field is
+  viewer-only: it is
+  not in the IFC, another viewer does not draw it, and
+  it is not a real element (hovering it names nothing). The ground is solid from the building to
+  the horizon; it fades out only at the field's far rim, which follows the eye and lies beyond the
+  visible horizon (the IFC keeps a hard edge). They belong to no
+  storey, so a storey choice does not move or hide them, and they do not change the framing. The
+  `ifc` and `blueprint` grids lie at the same level
   ([The grids](#the-viewer)), so the grid reads as lines on the ground. The viewer's picture-comparing tests (the plan-versus-3D comparison and the pixel counts on the 3D
   views) take `?ground=0`. The URL says `ground=0` while the switch is off and nothing while it is on. In `blueprint` the ground is never drawn (the drafting grid stands in for it) and the switch is disabled and shown off, with a visible note and a tooltip that say so (`drawsGround` in `lib/view-style.ts`); choosing another style enables it again, as it was.
 - `?storeys=a,b` shows only those storeys: everything the IFC contains or aggregates in the others is
