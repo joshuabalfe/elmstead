@@ -40,12 +40,12 @@
  * building's ground level, the derived ground is cut over both slabs, so the drop shows in the IFC
  * and the 3D viewer. The plan draws its own sheet at the storey's elevation.
  *
- * A soil border runs along the top of the patio's retaining walls: 1.5 m wide on both sides of
- * the steps (owner, 11 December 2026), and filling the whole wing behind the extension to the party
- * fence (owner: the whole width of the area by the extension). The lawn's outline is cut back
- * around it, so the border and the lawn tile the garden with no overlap. Where the retaining wall
- * turns behind the extension, the border's outer corner is squared off a border width from both
- * wall lines. `material: "soil"` draws it as bare earth in the plan, the IFC and the viewer.
+ * A soil border runs along the garden's sides: 1.5 m wide on both sides of the steps (owner,
+ * 11 December 2026) and 800 mm wide down both long sides of the lawn for its full length to the
+ * raised paving (owner, 11 December 2026), with the whole wing behind the extension filled to the
+ * party fence (owner: the whole width of the area by the extension). The lawn is what remains
+ * between the borders and the paving, so the slabs tile the garden with no overlap. `material:
+ * "soil"` draws it as bare earth in the plan, the IFC and the viewer.
  *
  * Two garden sheds stand on the paving at the rear (owner, 11 December 2026). They are ordinary
  * thin walls and a flat roof plane, with no door modelled. The large shed is 4 m long by 3 m wide,
@@ -72,7 +72,6 @@ import {
   wall,
   wallLength,
   type Opening,
-  type Point,
   type Roof,
   type Slab,
   type Storey,
@@ -83,7 +82,6 @@ import {
   endWallTop,
   gardenStepsNorthWallY,
   gardenStepsSouthWallY,
-  gardenStepsTopX,
   gardenWingEdgeY,
   patioOuterX,
   patioTaperY,
@@ -108,37 +106,26 @@ const gardenPavingY = plotBoundaryY(gardenPavingX, gardenOuterX);
 const gardenBorderWidth = m(1.5);
 /** The border's edge in the lawn, parallel to the patio's far edge. */
 const gardenBorderInnerX = add(patioOuterX, gardenBorderWidth);
+/** The soil border's width down both sides of the garden, from the tapered boundary and the party fence (owner, 11 December 2026). */
+const gardenSideBorderWidth = mm(800);
 /** The lawn's and border's thickness, copying the patio's. */
 const gardenSlabT = mm(100);
 
-/** Drop points that repeat their neighbour, so the outline stays valid where its edges line up. */
-const withoutRepeatedPoints = (points: Point[]): Point[] =>
-  points.filter((p, i) => i === 0 || p.x !== points[i - 1]!.x || p.y !== points[i - 1]!.y);
-
 /**
- * The lawn's plan outline: from the patio's far edge, with the wing at the extension corner
- * reaching back to the extension's rear wall, stopping at the paved area across the garden's rear
- * end. The soil border takes the wing and a 1.5 m strip along the retaining wall on both sides of
- * the steps, so the near and extension edges are cut back around it: the lawn starts at the
- * border's inner edge, follows its squared outer corner behind the extension, and leaves the whole
- * wing to the border as far back as the party fence. The patio steps' plan cuts a notch in the
- * near edge, and the far edge is the paving's near edge, so the slabs and the steps tile the
- * garden without overlap.
+ * The lawn's plan outline: the space the borders and the raised paving leave between them. The
+ * border takes the tapered side, the party side, the wing behind the extension and the strips
+ * beside the steps, so the lawn runs from the border's inner edges to the paving's near edge and
+ * the steps' top, tiling with both without overlap. The steps' well and the cheek walls sit west
+ * of its near edge, out of the lawn.
  */
 const lawnOutline = [
-  pt(gardenBorderInnerX, plotBoundaryY(gardenBorderInnerX, gardenOuterX)),
-  pt(gardenPavingX, gardenPavingY),
-  pt(gardenPavingX, coreD),
-  pt(patioOuterX, coreD),
-  pt(patioOuterX, add(gardenWingEdgeY, gardenBorderWidth)),
-  pt(gardenBorderInnerX, add(gardenWingEdgeY, gardenBorderWidth)),
-  pt(gardenBorderInnerX, gardenStepsNorthWallY),
-  pt(gardenStepsTopX, gardenStepsNorthWallY),
-  pt(gardenStepsTopX, gardenStepsSouthWallY),
-  pt(gardenBorderInnerX, gardenStepsSouthWallY),
+  pt(gardenBorderInnerX, add(plotBoundaryY(gardenBorderInnerX, gardenOuterX), gardenSideBorderWidth)),
+  pt(gardenPavingX, add(gardenPavingY, gardenSideBorderWidth)),
+  pt(gardenPavingX, sub(coreD, gardenSideBorderWidth)),
+  pt(gardenBorderInnerX, sub(coreD, gardenSideBorderWidth)),
 ];
 
-export const gardenSlab: Slab = slab("slab-rear-garden", withoutRepeatedPoints(lawnOutline), {
+export const gardenSlab: Slab = slab("slab-rear-garden", lawnOutline, {
   thickness: gardenSlabT,
   name: "Rear garden",
   material: "grass",
@@ -146,27 +133,30 @@ export const gardenSlab: Slab = slab("slab-rear-garden", withoutRepeatedPoints(l
 
 // ── Soil border ─────────────────────────────────────────────────────────────
 /**
- * The border south of the steps: 1.5 m wide from the patio's retaining line into the garden, from
- * the tapered boundary to the steps' south cheek wall.
+ * The border south of the steps: 1.5 m from the patio's retaining line, from the tapered boundary
+ * to the steps' south cheek wall, then the 800 mm side border along the tapered boundary to the
+ * paving's near edge.
  */
 const gardenBorderSouthOutline = [
   pt(patioOuterX, patioTaperY),
-  pt(gardenBorderInnerX, plotBoundaryY(gardenBorderInnerX, gardenOuterX)),
+  pt(gardenPavingX, gardenPavingY),
+  pt(gardenPavingX, add(gardenPavingY, gardenSideBorderWidth)),
+  pt(gardenBorderInnerX, add(plotBoundaryY(gardenBorderInnerX, gardenOuterX), gardenSideBorderWidth)),
   pt(gardenBorderInnerX, gardenStepsSouthWallY),
   pt(patioOuterX, gardenStepsSouthWallY),
 ];
 
 /**
  * The border north of the steps and behind the extension: a 1.5 m strip from the steps' north cheek
- * wall up the retaining line, its outer corner squared off a border width from the turn behind the
- * extension, and the whole wing from the extension's rear wall to the party fence.
+ * wall up the retaining line, the 800 mm side border along the party fence to the paving's near
+ * edge, and the whole wing from the extension's rear wall to the party fence.
  */
 const gardenBorderOutline = [
   pt(patioOuterX, gardenStepsNorthWallY),
   pt(gardenBorderInnerX, gardenStepsNorthWallY),
-  pt(gardenBorderInnerX, add(gardenWingEdgeY, gardenBorderWidth)),
-  pt(patioOuterX, add(gardenWingEdgeY, gardenBorderWidth)),
-  pt(patioOuterX, coreD),
+  pt(gardenBorderInnerX, sub(coreD, gardenSideBorderWidth)),
+  pt(gardenPavingX, sub(coreD, gardenSideBorderWidth)),
+  pt(gardenPavingX, coreD),
   pt(extRearX, coreD),
   pt(extRearX, gardenWingEdgeY),
   pt(patioOuterX, gardenWingEdgeY),

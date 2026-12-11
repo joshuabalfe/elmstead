@@ -1011,12 +1011,12 @@ describe("Elmstead's rear garden", () => {
     expect(Math.max(...xs)).toBe(patioOuterX + mm(14000));
     expect(Math.min(...ys)).toBe(patioTaperY); // the plot boundary has drawn in by the garden's near edge
     expect(Math.max(...ys)).toBe(coreD);
-    // The soil border fills the wing, taking the extension's width less its 300 mm setback, so the
-    // lawn stops at the patio's far edge instead of reaching the extension.
+    // The soil border fills the wing, taking the extension's width less its 300 mm setback, and the
+    // lawn starts at the border's inner edge rather than at the patio's far edge.
     expect(border.outline).toContainEqual({ x: extRearX, y: coreD });
     expect(border.outline).toContainEqual({ x: extRearX, y: gardenWingEdgeY });
     expect(border.outline).toContainEqual({ x: patioOuterX, y: gardenWingEdgeY });
-    expect(Math.min(...slab.outline.map((p) => p.x))).toBe(patioOuterX);
+    expect(Math.min(...slab.outline.map((p) => p.x))).toBe(patioOuterX + mm(1500));
     expect(gardenWingEdgeY - extRightY).toBe(mm(300));
   });
 
@@ -1050,11 +1050,18 @@ describe("Elmstead's rear garden", () => {
     const far = paving.outline.filter((p) => p.x === farX).map((p) => p.y);
     expect(Math.max(...far)).toBe(coreD);
     expect(Math.max(...far) - Math.min(...far)).toBe(mm(7400));
-    // Its near edge is the lawn's far edge, so the two slabs tile the garden: no overlap, no gap.
+    // Its near edge is the lawn's far edge between the side borders, so the slabs tile the garden:
+    // the paving's corners meet the borders, and the lawn spans between their inner edges.
     const near = paving.outline.filter((p) => p.x === nearX);
     expect(near).toHaveLength(2);
-    for (const point of near) expect(slab.outline).toContainEqual(point);
-    expect(slab.outline.filter((p) => p.x === nearX)).toHaveLength(2);
+    for (const point of near) expect([...border.outline, ...borderSouth.outline]).toContainEqual(point);
+    const nearYs = near.map((p) => p.y).sort((a, b) => a - b);
+    expect(
+      slab.outline
+        .filter((p) => p.x === nearX)
+        .map((p) => p.y)
+        .sort((a, b) => a - b),
+    ).toEqual([nearYs[0]! + mm(800), nearYs[1]! - mm(800)]);
   });
 
   it("stands two thin-walled sheds on the paving, the small one leaning against the end-wall boundary", () => {
@@ -1235,23 +1242,22 @@ describe("Elmstead's rear garden", () => {
     const steps = basement.stairs!.find((s) => s.id === "stair-patio-garden")!;
     const flight = steps.segments[0]!;
     if (flight.kind !== "flight") throw new Error("the garden steps are one flight");
-    // The border is as deep as the flight's 1.5 m reach, so the lawn's west edge is one straight
-    // line down the border's inner edge, clear of the well and the cheek walls.
+    // The borders take the whole west edge, so the lawn starts at the border's inner edge, clear of
+    // the well and the cheek walls.
     const innerX = add(patioOuterX, mm(1500));
-    const west = slab.outline.filter((p) => p.x < innerX);
-    expect(west).toEqual([
-      { x: patioOuterX, y: coreD },
-      { x: patioOuterX, y: gardenWingEdgeY + mm(1500) },
-    ]);
-    expect(slab.outline).toContainEqual({ x: innerX, y: plotBoundaryY(innerX, add(patioOuterX, mm(14000))) });
-    expect(slab.outline).toContainEqual({ x: innerX, y: gardenWingEdgeY + mm(1500) });
+    expect(slab.outline.filter((p) => p.x < innerX)).toEqual([]);
+    expect(slab.outline).toContainEqual({
+      x: innerX,
+      y: plotBoundaryY(innerX, add(patioOuterX, mm(14000))) + mm(800),
+    });
+    expect(slab.outline).toContainEqual({ x: innerX, y: coreD - mm(800) });
     expect(contains(slab.outline, { x: flight.start.x, y: flight.start.y })).toBe(false);
     expect(contains(slab.outline, { x: patioOuterX + mm(750), y: flight.start.y })).toBe(false);
   });
 
-  it("fills the borders with soil, 1.5 m either side of the steps and the whole wing behind the extension", () => {
-    // The owner's border (11 December 2026): 1.5 m beside the stairs, and the whole width of the
-    // area by the extension.
+  it("fills the borders with soil, 1.5 m beside the steps and 800 mm down both sides", () => {
+    // The owner's borders (11 December 2026): 1.5 m beside the stairs, 800 mm down both sides of
+    // the lawn's full length, and the whole width of the area by the extension.
     for (const soil of [border, borderSouth]) {
       expect(soil.material).toBe("soil");
       expect(soil.thickness).toBe(slab.thickness); // tiling with the lawn at the same level
@@ -1259,47 +1265,47 @@ describe("Elmstead's rear garden", () => {
     }
 
     const innerX = add(patioOuterX, mm(1500));
-    const taperY = plotBoundaryY(innerX, add(patioOuterX, mm(14000)));
+    const farX = add(patioOuterX, mm(14000));
+    const pavingX = add(patioOuterX, mm(9000)); // the 14 m garden less the 5 m paving
+    const taperY = plotBoundaryY(innerX, farX);
+    const pavingY = plotBoundaryY(pavingX, farX);
     const basement = elmstead.storeys.find((s) => s.id === "storey-basement")!;
     const cheekSouth = basement.walls.find((w) => w.id === "wall-patio-retaining-steps-south")!;
     const cheekNorth = basement.walls.find((w) => w.id === "wall-patio-retaining-steps-north")!;
     const south = cheekSouth.start.y - cheekSouth.thickness;
     const north = cheekNorth.start.y + cheekNorth.thickness;
 
-    // South of the steps the border runs from the tapered boundary to the cheek wall.
-    expect(borderSouth.outline).toEqual(
-      expect.arrayContaining([
-        { x: patioOuterX, y: patioTaperY },
-        { x: innerX, y: taperY },
-        { x: innerX, y: south },
-        { x: patioOuterX, y: south },
-      ]),
-    );
+    // The south border: the 1.5 m strip by the steps, then 800 mm along the tapered side to the
+    // paving's near edge.
+    expect(borderSouth.outline).toEqual([
+      { x: patioOuterX, y: patioTaperY },
+      { x: pavingX, y: pavingY },
+      { x: pavingX, y: pavingY + mm(800) },
+      { x: innerX, y: taperY + mm(800) },
+      { x: innerX, y: south },
+      { x: patioOuterX, y: south },
+    ]);
 
-    // North of the steps it runs to the wall's turn, where its outer corner is squared off a
-    // border's width, and then fills the whole wing to the extension's rear wall.
-    expect(border.outline).toEqual(
-      expect.arrayContaining([
-        { x: patioOuterX, y: north },
-        { x: innerX, y: north },
-        { x: innerX, y: gardenWingEdgeY + mm(1500) },
-        { x: patioOuterX, y: gardenWingEdgeY + mm(1500) },
-        { x: patioOuterX, y: coreD },
-        { x: extRearX, y: coreD },
-        { x: extRearX, y: gardenWingEdgeY },
-        { x: patioOuterX, y: gardenWingEdgeY },
-      ]),
-    );
+    // The north border: the 1.5 m strip by the steps, 800 mm along the party side to the paving,
+    // and the whole wing to the extension's rear wall.
+    expect(border.outline).toEqual([
+      { x: patioOuterX, y: north },
+      { x: innerX, y: north },
+      { x: innerX, y: coreD - mm(800) },
+      { x: pavingX, y: coreD - mm(800) },
+      { x: pavingX, y: coreD },
+      { x: extRearX, y: coreD },
+      { x: extRearX, y: gardenWingEdgeY },
+      { x: patioOuterX, y: gardenWingEdgeY },
+    ]);
 
-    // The lawn shares the border's inner edge and its corners, so the two tile the garden without a
-    // gap; the edge is one straight line because the border is as deep as the steps' reach.
-    for (const point of [
-      { x: innerX, y: taperY },
-      { x: innerX, y: gardenWingEdgeY + mm(1500) },
-      { x: patioOuterX, y: gardenWingEdgeY + mm(1500) },
-      { x: patioOuterX, y: coreD },
-    ])
-      expect(slab.outline).toContainEqual(point);
+    // The lawn fills exactly between the borders and the paving.
+    expect(slab.outline).toEqual([
+      { x: innerX, y: taperY + mm(800) },
+      { x: pavingX, y: pavingY + mm(800) },
+      { x: pavingX, y: coreD - mm(800) },
+      { x: innerX, y: coreD - mm(800) },
+    ]);
   });
 
   it("runs over the patio's end wall from the house's rear corner to the garden's far corner", () => {
