@@ -45,6 +45,7 @@
 - [x] 7.2 Update the Elmstead and IFC tests: the stair runs are free-standing, so sloped runs are `HANDRAIL` and level landing runs `GUARDRAIL`; verify `npm run test:changed` passes.
 - [x] 7.3 Update the proposal and design to record that Elmstead's handrail is a normal spindle handrail, and verify `npm run all models/elmstead` and the rendered plans and 3D views.
 - [x] 7.4 Move the attic-stair runs from the outer walls to the flights' open spine side so they stack above the main stair's rail, and update the tests and design table.
+- [x] 7.5 Wrap the attic rail round the end of the gap between the flights at the landing's front edge (100 mm on to the landing) instead of across the landing to its back wall, which blocked the turn.
 
 ## Workflow follow-up
 

@@ -24,8 +24,9 @@ out and recorded the internal handrails as a model follow-up.
   runs wrapping the spine's rear end across the half landing, a short transition at the foot of the
   upper flight, and the upper flight. Its derived posts are the spindles.
 - Model the attic staircase's handrail in `models/elmstead/first/stair.ts` the same way on the
-  flights' open spine side, stacking above the main stair's runs: up the lower flight, round the
-  landing 100 mm inside its back wall, and up the upper flight to the attic landing.
+  flights' open spine side, stacking above the main stair's runs: up the lower flight, round the end
+  of the gap between the flights 100 mm on to the landing, and up the upper flight to the attic
+  landing.
 - The 900 mm height is provisional (no owner measurement); each line sits 100 mm in from the wall
   or flight edge. The shared values live in `models/elmstead/shared.ts`. Wall brackets themselves
   are not modelled, like other fixings.

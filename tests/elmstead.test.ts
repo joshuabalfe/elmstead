@@ -702,7 +702,6 @@ describe("Elmstead's attic-stair handrail", () => {
     expect(landingRailings.map((r) => r.id)).toEqual([
       "railing-attic-stair-landing-left",
       "railing-attic-stair-landing-end",
-      "railing-attic-stair-landing-right",
       "railing-attic-stair-transition",
       "railing-attic-stair-upper",
     ]);
@@ -716,21 +715,20 @@ describe("Elmstead's attic-stair handrail", () => {
     }
   });
 
-  it("climbs the spine line above the main rail, wraps the landing's back edge and reaches the attic floor", () => {
+  it("climbs the spine line above the main rail, wraps the gap's end at the landing edge and reaches the attic floor", () => {
     const [lower] = firstRailings;
     expect(lower!.start).toEqual({ x: 6050, y: 7265 }); // 100 mm in from the flight's open edge
     expect(lower!.end).toEqual({ x: 8010, y: 7265 });
     expect([lower!.startBase, lower!.endBase]).toEqual([181, half.elevation - first.elevation]); // one riser, then the landing
     for (const r of all) expect(r.height).toBe(900); // provisional
-    const [left, end, right, transition, upper] = landingRailings;
-    expect([left!.start, left!.end]).toEqual([lower!.end, { x: 8925, y: 7265 }]);
-    expect([end!.start, end!.end]).toEqual([left!.end, { x: 8925, y: 6890 }]); // inside the back wall
-    expect([right!.start, right!.end]).toEqual([end!.end, { x: 8110, y: 6890 }]);
-    expect([transition!.start, transition!.end]).toEqual([right!.end, { x: 8010, y: 6890 }]);
+    const [left, end, transition, upper] = landingRailings;
+    expect([left!.start, left!.end]).toEqual([lower!.end, { x: 8110, y: 7265 }]); // 100 mm on to the landing
+    expect([end!.start, end!.end]).toEqual([left!.end, { x: 8110, y: 6890 }]); // round the gap's end
+    expect([transition!.start, transition!.end]).toEqual([end!.end, { x: 8010, y: 6890 }]);
     expect([upper!.start, upper!.end]).toEqual([transition!.end, { x: 6050, y: 6890 }]); // the attic landing
     expect([upper!.startBase, upper!.endBase]).toEqual([181, attic.elevation - half.elevation]);
     expect(transition!.endBase).toBe(181);
-    for (const r of [left!, end!, right!]) expect([r.startBase, r.endBase]).toEqual([undefined, undefined]);
+    for (const r of [left!, end!]) expect([r.startBase, r.endBase]).toEqual([undefined, undefined]);
   });
 });
 
