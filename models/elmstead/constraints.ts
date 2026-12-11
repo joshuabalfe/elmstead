@@ -187,6 +187,32 @@ export default defineConstraints([
       distance: m(1.6),
     },
   ]),
+  inStorey("storey-garden", [
+    {
+      id: "south-shed-length",
+      note: "South shed 4 m long, its long side along the rear boundary wall, from the owner",
+      from: wallEnd("wall-garden-shed-2-south", "start", "south"),
+      to: wallEnd("wall-garden-shed-2-north", "start", "north"),
+      measure: "y",
+      distance: m(4),
+    },
+    {
+      id: "south-shed-width",
+      note: "South shed 3 m wide, out into the garden, from the owner",
+      from: wallEnd("wall-garden-shed-2-west", "start", "west"),
+      to: wallEnd("wall-garden-shed-2-east", "start", "east"),
+      measure: "x",
+      distance: m(3),
+    },
+    {
+      id: "south-shed-rear-clearance",
+      note: "South shed 400 mm from the rear boundary wall, from the owner",
+      from: wallEnd("wall-garden-shed-2-east", "start", "east"),
+      to: wallEnd("wall-garden-rear-boundary", "start", "west"),
+      measure: "x",
+      distance: mm(400),
+    },
+  ]),
   inRoom("room-kitchen-first", [
     {
       id: "kitchen-depth",

@@ -964,23 +964,18 @@ describe("Elmstead's rear garden", () => {
     expect(slab.outline.filter((p) => p.x === nearX)).toHaveLength(2);
   });
 
-  it("stands two thin-walled sheds on the paving against the rear boundary wall", () => {
-    // The owner has garden sheds on the paving, their backs to the rear boundary wall (11 December
-    // 2026). Their size, height and spacing are provisional, so these pin the modelled choice.
+  it("stands two thin-walled sheds on the paving, the south one 4 x 3 m in the corner", () => {
+    // The owner has sheds on the paving (11 December 2026). The south shed is 4 m long by 3 m wide,
+    // its long side along the rear boundary wall, 400 mm from the boundary walls. The north shed's
+    // size, height and spacing are provisional, so these pin the modelled choice.
     const rear = garden.walls.find((w) => w.id === "wall-garden-rear-boundary")!;
     const fence = garden.walls.find((w) => w.id === "wall-garden-party-fence")!;
+    const boundary = garden.walls.find((w) => w.id === "wall-garden-boundary")!;
     const farX = patioOuterX + mm(14000);
-    const backX = farX - rear.thickness - mm(25); // clear of the boundary wall's inner face
-    const frontX = backX - mm(1800);
-    const partyInY = coreD - fence.thickness;
-    const shedOneSouth = partyInY - mm(300) - mm(2400);
-    const shedTwoSouth = shedOneSouth - mm(1000) - mm(2400);
+    const rearInX = mm(farX - rear.thickness);
 
     const shed = (n: number) => garden.walls.filter((w) => w.id.startsWith(`wall-garden-shed-${n}-`));
-    for (const [n, southY] of [
-      [1, shedOneSouth],
-      [2, shedTwoSouth],
-    ] as const) {
+    for (const n of [1, 2]) {
       const walls = shed(n);
       expect(walls.map((w) => w.id)).toEqual([
         `wall-garden-shed-${n}-south`,
@@ -992,16 +987,46 @@ describe("Elmstead's rear garden", () => {
         expect(wall.thickness).toBe(mm(50)); // ordinary thin walls, like the party fence
         expect(wallHeight(wall)).toBe(mm(2200)); // 2 m clear above the paving
       }
-      // The outer faces are the shed's plan rectangle: 1.8 m deep, 2.4 m wide.
-      expect(face(walls[0]!, "south")).toBe(southY);
-      expect(face(walls[2]!, "north")).toBe(southY + mm(2400));
-      expect(face(walls[3]!, "west")).toBe(frontX);
-      expect(face(walls[1]!, "east")).toBe(backX);
     }
+
+    // The south shed: 3 m out from a back face 400 mm off the rear boundary wall, 4 m along it,
+    // and clear of the tapered boundary wall at its nearest (back) corner.
+    const south = shed(2);
+    const southBackX = mm(rearInX - mm(400));
+    const southFrontX = mm(southBackX - mm(3000));
+    const southSouthY = face(south[0]!, "south");
+    const southNorthY = face(south[2]!, "north");
+    expect(face(south[1]!, "east")).toBe(southBackX);
+    expect(face(south[3]!, "west")).toBe(southFrontX);
+    expect(southNorthY - southSouthY).toBe(mm(4000)); // the owner's 4 m, along the rear wall
+    expect(southBackX - southFrontX).toBe(mm(3000)); // the owner's 3 m, out into the garden
+    // The 400 mm step off the tapered wall is perpendicular to it, so along y at the corner it is
+    // a little over 400 mm; the wall was 350 mm thick, leaving 400 mm clear of its inner face.
+    const innerAtCorner = faceCrossing(boundary, "left", "x", southBackX);
+    expect(southSouthY - innerAtCorner.y).toBeGreaterThanOrEqual(mm(400));
+    expect(southSouthY - innerAtCorner.y).toBeLessThanOrEqual(mm(401));
+
+    // The north shed keeps its provisional 2.4 x 1.8 m plan, its back just clear of the rear wall,
+    // and its roof overhang just clear of the party fence.
+    const north = shed(1);
+    const northBackX = rearInX - mm(25);
+    const partyInY = coreD - fence.thickness;
+    const northNorthY = partyInY - mm(75); // roof overhang 50 + 25 clear of the fence
+    expect(face(north[1]!, "east")).toBe(northBackX);
+    expect(face(north[3]!, "west")).toBe(northBackX - mm(1800));
+    expect(face(north[2]!, "north")).toBe(northNorthY);
+    expect(face(north[0]!, "south")).toBe(northNorthY - mm(2400));
+    expect(northNorthY + mm(50)).toBeLessThan(partyInY); // the roof stays clear of the fence
+    expect(face(north[0]!, "south") - southNorthY).toBeGreaterThan(mm(0)); // no overlap
 
     // The roofs are flat, sit on the wall tops, and overhang the three free sides, flush at the back.
     expect(garden.roofs!.map((r) => r.id)).toEqual(["roof-garden-shed-1", "roof-garden-shed-2"]);
-    for (const [i, roof] of garden.roofs!.entries()) {
+    const sheds = [
+      { n: 1, backX: northBackX, frontX: northBackX - mm(1800), southY: northNorthY - mm(2400), northY: northNorthY },
+      { n: 2, backX: southBackX, frontX: southFrontX, southY: southSouthY, northY: southNorthY },
+    ];
+    for (const { n, backX, frontX, southY, northY } of sheds) {
+      const roof = garden.roofs!.find((r) => r.id === `roof-garden-shed-${n}`)!;
       expect(roof.planes).toHaveLength(1);
       const plane = roof.planes[0]!;
       expect(plane.pitch).toBe(0);
@@ -1010,17 +1035,15 @@ describe("Elmstead's rear garden", () => {
       expect(garden.elevation + plane.eavesHeight).toBe(garden.elevation + paving.elevationOffset + m(2));
       const xs = plane.outline.map((p) => p.x);
       const ys = plane.outline.map((p) => p.y);
-      const southY = i === 0 ? shedOneSouth : shedTwoSouth;
       expect(Math.min(...xs)).toBe(frontX - mm(50));
       expect(Math.max(...xs)).toBe(backX);
       expect(Math.min(...ys)).toBe(southY - mm(50));
-      expect(Math.max(...ys)).toBe(southY + mm(2400) + mm(50));
+      expect(Math.max(...ys)).toBe(northY + mm(50));
     }
 
-    // Both stand wholly on the paving, clear of the tapered boundary wall and the party fence.
-    expect(frontX).toBeGreaterThan(farX - mm(5000)); // inside the paving's 5 m depth
-    expect(shedTwoSouth - mm(50)).toBeGreaterThan(coreD - mm(7400) + mm(350));
-    expect(shedOneSouth + mm(2400) + mm(50)).toBeLessThan(partyInY);
+    // Both stand wholly on the paving.
+    expect(southFrontX).toBeGreaterThan(farX - mm(5000)); // inside the paving's 5 m depth
+    expect(face(north[0]!, "south")).toBeGreaterThan(coreD - mm(7400) + mm(350));
   });
 
   it("climbs from the patio to the garden opposite the patio doors", () => {
