@@ -324,33 +324,6 @@ ${edgeCommon}
     return w;
   }
 
-  // The weight of a line running along n's tangent at q, measured across it with the same tight
-  // tests the drawn lines use: the silhouette's second difference, a class change and a crease.
-  // Testing across the known direction finds that line only, not something crossing or running
-  // beside it, at the distances the drawn weights use.
-  vec3 edgeAcross(vec2 q, vec2 n, float press) {
-    vec3 w = vec3(0.0);
-    vec4 g0 = fetchG(tG, q);
-    float z0 = zOf(g0);
-    vec4 a = fetchG(tG, q + n * uDSil * press);
-    vec4 b = fetchG(tG, q - n * uDSil * press);
-    float za = zOf(a);
-    float zb = zOf(b);
-    if (abs(za + zb - 2.0 * z0) / min(min(za, zb), z0) > SIL_RATIO) {
-      vec4 n0 = z0 <= min(za, zb) ? g0 : (za <= zb ? a : b);
-      float k = clsOf(n0);
-      if (n0.b > 0.0 && (k == uThin.x || k == uThin.y)) w.z = 1.0;
-      else w.x = 1.0;
-    }
-    vec4 a2 = fetchG(tG, q + n * uDCls * press);
-    vec4 b2 = fetchG(tG, q - n * uDCls * press);
-    if (a2.b > 0.0 && b2.b > 0.0 && clsOf(a2) != clsOf(b2)) w.y = 1.0;
-    vec4 a3 = fetchG(tG, q + n * uDCre * press);
-    vec4 b3 = fetchG(tG, q - n * uDCre * press);
-    if (a3.b > 0.0 && b3.b > 0.0 && dot(nOf(a3), nOf(b3)) < CREASE_COS) w.z = 1.0;
-    return w;
-  }
-
   /**
    * Where a visible line ends, the pen runs on past the corner by a fraction of that line's own
    * drawn length, so a long wall runs on further than a window edge. The reach is a distance on
@@ -359,7 +332,7 @@ ${edgeCommon}
    * direction; the pixel is inked only if that same line runs up to it one way and not the other,
    * so pixels merely beside a line stay clear. Every weight overshoots, the finest more faintly.
    */
-  vec3 overshootAt(vec2 c, float press) {
+  vec3 overshootAt(vec2 c, float press, vec2 gs) {
     vec3 ext = vec3(0.0);
     // Rays round the full circle, stepped by rotation. The pass keeps the step dense enough for the
     // furthest probe: uRayStep is cos and sin of 2*pi/uRays.
@@ -413,12 +386,12 @@ ${edgeCommon}
       // The stub's weight is the line's own, measured across the line along its body with the
       // drawn weights' tests. Reading it at the end instead can catch the junction's depth step
       // rather than the line's own edge, and reading it from the widened probe band can take a
-      // neighbouring line's heavier bit; either way a fine line got a heavy stub. The pixel must
-      // stand on the line's own extension, not merely near it, so pixels beside a line stay
-      // clear; the stub keeps that line's weight and ink.
-      vec2 nd = vec2(-t.y, t.x);
+      // neighbouring line's heavier bit; either way a fine line got a heavy stub. The weight is
+      // read with the composite's own drawn-edge test, so the stub takes exactly the weight the
+      // line is drawn with there — a crease stays a crease. The pixel must stand on the line's
+      // own extension, not merely near it, so pixels beside a line stay clear.
       vec2 e0 = p + u * endDist * 0.5;
-      vec3 wgt = edgeAcross(e0, nd, press);
+      vec3 wgt = edgesAA(tG, e0, gs, gl_FragCoord.xy, press).xyz;
       if (wgt.x + wgt.y + wgt.z < 0.5) wgt = weightAt(p);
       float texelsPerCss = uOver.y / 0.75;
       // The drawn line's width follows the pen's pressure (its edge tests sample at press times
@@ -472,7 +445,7 @@ ${edgeCommon}
     // The heaviest line is drawn last, so the three weights share one stroke where they meet.
     // A stub enters at its own line's weight and ink, so it reads as that line running on, then
     // fades out along its length.
-    if (nearModel(c)) e.xyz = max(e.xyz, overshootAt(c, press));
+    if (nearModel(c)) e.xyz = max(e.xyz, overshootAt(c, press, gs));
     col = mix(col, uLineCre, e.z * 0.72 * density);
     col = mix(col, uLineCre, e.y * 0.88 * density);
     col = mix(col, uLineSil, e.x * density);
