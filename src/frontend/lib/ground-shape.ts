@@ -1,11 +1,20 @@
 /**
- * The ground's shape as the sun's shadow needs it. The direct styles' decal is a mesh over the
- * ground, holes included; the effect styles' screen-space shadow samples a coverage mask, because
- * a hole over a sunken area has no depth to test against. Both come from `groundSurface`, the same
- * derivation the IFC and the drawn ground use.
+ * The ground's shape for the viewer: the sun's shadow decal and coverage mask, and the horizon
+ * field beyond the IFC's slab. The direct styles' decal is a mesh over the ground, holes included;
+ * the effect styles' screen-space shadow samples a coverage mask, because a hole over a sunken area
+ * has no depth to test against. Both come from `groundSurface`, the same derivation the IFC and the
+ * drawn ground use.
  */
 import * as THREE from "three";
 import type { GroundSurface } from "../../shared/geometry/ground.js";
+
+/** The up-facing geometry both ground meshes (the decal and the horizon ring) hand to three.js. */
+function upFacingGeometry(positions: number[], normals: number[]): THREE.BufferGeometry {
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3));
+  return geometry;
+}
 
 /** A ground coverage grid over the ground's plan bounds: 255 where there is ground, 0 otherwise. */
 export interface GroundMask {
@@ -48,14 +57,131 @@ export function groundDecalGeometry(surface: GroundSurface): THREE.BufferGeometr
       }
     }
   }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3));
-  return geometry;
+  return upFacingGeometry(positions, normals);
 }
 
 /** A covered byte. An `UnsignedByte` texture normalizes it back to 1.0 when sampled. */
 const COVERED = 255;
+
+/** How far the viewer's horizon field reaches past the ground surface and the eye, in plan millimetres. */
+export const HORIZON_REACH_MM = 5_000_000;
+
+/**
+ * How much further the field reaches for every metre the eye stands above the ground. A flat plane
+ * meets the sky at the horizon, which is at infinity: a finite edge shows when the eye is high
+ * enough for the edge's angle below the horizon to be more than a pixel, so the reach grows with the
+ * height (1,000 × 20 m = 20 km puts the edge about 0.06° below the horizon, under a tenth of a
+ * degree).
+ */
+export const HORIZON_REACH_PER_HEIGHT = 1000;
+
+/**
+ * The viewer-only ground beyond the IFC's slab: a flat ring from the surface's outer rectangle out
+ * to `reach` past it *and* past the eye, at the same level, so the ground runs to the horizon in
+ * every direction instead of ending at the slab or beside the viewer. Plan millimetres become scene
+ * metres and plan +y becomes −z, as in `groundDecalGeometry`, and every vertex faces up. The inner
+ * edge is the slab's exact outer edge, so the two meet with no gap and no overlap; the surface's
+ * holes are all inside that rectangle, so the ring has none.
+ *
+ * `eyeMm` is the camera's plan position: the outer edge is expanded to hold it too, so the viewer
+ * stands inside the field wherever the view goes. Without it the field is centred on the slab.
+ */
+export function groundHorizonGeometry(
+  surface: GroundSurface,
+  reachMm = HORIZON_REACH_MM,
+  eyeMm?: { x: number; y: number },
+): THREE.BufferGeometry {
+  const { minX, minY, maxX, maxY } = surface;
+  // The helper trusts its caller, but a ring at a non-finite or negative reach is garbage rather
+  // than a big ring: fall back to the default reach and the slab's centre.
+  const reach = Number.isFinite(reachMm) ? Math.max(0, reachMm) : HORIZON_REACH_MM;
+  const eye =
+    eyeMm && Number.isFinite(eyeMm.x) && Number.isFinite(eyeMm.y)
+      ? eyeMm
+      : { x: (minX + maxX) / 2, y: (minY + maxY) / 2 };
+  const [outMinX, outMinY, outMaxX, outMaxY] = [
+    Math.min(minX, eye.x) - reach,
+    Math.min(minY, eye.y) - reach,
+    Math.max(maxX, eye.x) + reach,
+    Math.max(maxY, eye.y) + reach,
+  ];
+  // Four rectangles tiling the ring: the north and south ones span the full outer width (their
+  // corners fill what the side strips would leave open), and the west and east ones the inner
+  // height. Each is in plan counter-clockwise order, which faces up once +y becomes −z.
+  type Point = readonly [number, number];
+  const strips: readonly (readonly [Point, Point, Point, Point])[] = [
+    [
+      [outMinX, maxY],
+      [outMaxX, maxY],
+      [outMaxX, outMaxY],
+      [outMinX, outMaxY],
+    ],
+    [
+      [outMinX, outMinY],
+      [outMaxX, outMinY],
+      [outMaxX, minY],
+      [outMinX, minY],
+    ],
+    [
+      [outMinX, minY],
+      [minX, minY],
+      [minX, maxY],
+      [outMinX, maxY],
+    ],
+    [
+      [maxX, minY],
+      [outMaxX, minY],
+      [outMaxX, maxY],
+      [maxX, maxY],
+    ],
+  ];
+  const positions: number[] = [];
+  const normals: number[] = [];
+  for (const [a, b, c, d] of strips) {
+    const triangles: readonly (readonly [Point, Point, Point])[] = [
+      [a, b, c],
+      [a, c, d],
+    ];
+    for (const triangle of triangles) {
+      for (const [x, y] of triangle) {
+        // `0 - y / 1000` rather than `-y / 1000`, so y = 0 gives +0, not −0.
+        positions.push(x / 1000, 0, 0 - y / 1000);
+        normals.push(0, 1, 0);
+      }
+    }
+  }
+  return upFacingGeometry(positions, normals);
+}
+
+/**
+ * The same triangles wound the other way and facing down, so a front-side material draws them from
+ * below: the horizon field is a flat surface, and seen from underneath it is still the ground, not
+ * a hole. The downward normals shade that underside as the IFC slab's own underside is shaded, so
+ * the join does not show from below either.
+ */
+export function reversedWindings(geometry: THREE.BufferGeometry): THREE.BufferGeometry {
+  const reversed = geometry.clone();
+  const position = reversed.getAttribute("position");
+  const normal = reversed.getAttribute("normal");
+  for (let i = 0; i < position.count; i += 3) {
+    for (let component = 0; component < position.itemSize; component++) {
+      const second = position.getComponent(i + 1, component);
+      position.setComponent(i + 1, component, position.getComponent(i + 2, component));
+      position.setComponent(i + 2, component, second);
+    }
+  }
+  position.needsUpdate = true;
+  if (normal) {
+    for (let i = 0; i < normal.count; i++) {
+      for (let component = 0; component < normal.itemSize; component++) {
+        const original = normal.getComponent(i, component);
+        normal.setComponent(i, component, original === 0 ? 0 : -original); // no −0, so the sign stays exact
+      }
+    }
+    normal.needsUpdate = true;
+  }
+  return reversed;
+}
 
 /**
  * Rasterize the ground's polygons into a square coverage grid over their plan bounds, using the

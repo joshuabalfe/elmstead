@@ -536,10 +536,11 @@ The `IfcStair` itself SHALL have no body, so the stair geometry is counted once 
 
 ### Requirement: Railings
 
-A railing SHALL be an `IfcRailing` contained in its storey. Its `PredefinedType` SHALL be
-`HANDRAIL` when its effective base offsets differ (an omitted base is 0) and `GUARDRAIL` when they
-are equal. Its body SHALL be a top rail whose top surface is `height` above the walking surface,
-swept along the run, plus posts from that surface to the rail, all styled with the railing colour.
+A railing SHALL be an `IfcRailing` in its storey. Its `PredefinedType` SHALL be `HANDRAIL` when
+wall-mounted or its effective bases differ (an omitted base is 0), and `GUARDRAIL` when
+free-standing with equal bases. Its body SHALL be the swept top rail, whose top surface is
+`height` above the walking surface, plus posts when free-standing and no posts when wall-mounted,
+all in the railing colour.
 
 #### Scenario: Sloped handrail
 
@@ -548,13 +549,18 @@ swept along the run, plus posts from that surface to the rail, all styled with t
 
 #### Scenario: Level guardrail
 
-- **WHEN** a railing omits both bases
+- **WHEN** a free-standing railing omits both bases
 - **THEN** its `IfcRailing` has `PredefinedType` `GUARDRAIL` and its rail is level
 
 #### Scenario: Rail and posts
 
-- **WHEN** a railing is 2000 mm long with a 900 mm height
+- **WHEN** a free-standing railing is 2000 mm long with a 900 mm height
 - **THEN** its body contains one top rail and posts at both ends and at intervals no greater than 160 mm, in the railing display colour
+
+#### Scenario: Wall-mounted handrail
+
+- **WHEN** a railing has `mounting: "wall"`
+- **THEN** its `IfcRailing` has `PredefinedType` `HANDRAIL` and its body contains the top rail only, with no posts, even when its bases are equal
 
 #### Scenario: Oriented rail
 
