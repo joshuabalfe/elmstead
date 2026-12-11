@@ -2,7 +2,8 @@
  * The measured style's passes. The first draws the scene a second time with an override material
  * into a half-float G-buffer of face normal (from screen derivatives, so faceted whatever the mesh's
  * own normals say), view depth and element class. A small pass then records, per G-buffer texel,
- * which kind of edge is there and which way it runs, so the pen can overshoot a corner. The
+ * which kind of edge is there, and a second, coarse pass records which way each line runs, so the
+ * pen can overshoot a corner. The
  * composite draws the finished picture from the pale, flat fills the viewer drew and the blank
  * paper, with ruled line-work where the G-buffer jumps in depth (a silhouette, heaviest), changes
  * class (a window or material opening, medium), or turns a corner (a crease, finest).
@@ -115,8 +116,10 @@ const edgeCommon = /* glsl */ `
   }
 
   // Silhouette, class-change and crease coverage at c, and the direction (index + 1) of the first
-  // that fired; 0 when none did. The pen's width varies with press.
-  vec4 edgesAt(sampler2D smp, vec2 c, float press) {
+  // that fired; 0 when none did. The pen's width varies with press. A fat scale widens the class
+  // and crease tests, so the overshoot's edge texture carries their directions across a band wide
+  // enough to find from a distance.
+  vec4 edgesAt(sampler2D smp, vec2 c, float press, float fat) {
     vec4 g0 = fetchG(smp, c);
     float z0 = zOf(g0);
     float sil = 0.0;
@@ -138,11 +141,11 @@ const edgeCommon = /* glsl */ `
         if (n0.b > 0.0 && (k == uThin.x || k == uThin.y)) cre = 1.0;
         else sil = 1.0;
       }
-      vec4 a2 = fetchG(smp, c + o * uDCls * press);
-      vec4 b2 = fetchG(smp, c - o * uDCls * press);
+      vec4 a2 = fetchG(smp, c + o * uDCls * press * fat);
+      vec4 b2 = fetchG(smp, c - o * uDCls * press * fat);
       if (a2.b > 0.0 && b2.b > 0.0 && clsOf(a2) != clsOf(b2)) cls = 1.0;
-      vec4 a3 = fetchG(smp, c + o * uDCre * press);
-      vec4 b3 = fetchG(smp, c - o * uDCre * press);
+      vec4 a3 = fetchG(smp, c + o * uDCre * press * fat);
+      vec4 b3 = fetchG(smp, c - o * uDCre * press * fat);
       if (a3.b > 0.0 && b3.b > 0.0 && dot(nOf(a3), nOf(b3)) < CREASE_COS) cre = 1.0;
       if (fired < 0.5 && (sil > 0.5 || cls > 0.5 || cre > 0.5)) fired = float(i) + 1.0;
     }
@@ -158,32 +161,70 @@ const edgeCommon = /* glsl */ `
 
 /**
  * The edge pass: per G-buffer texel, the three coverages packed into r (silhouette 1, class change 2,
- * crease 4) and the direction the line runs in gb. The direction comes from the G-buffer's gradient
- * across the edge, not from which test fired first: a depth step fires whichever direction crosses
- * it, so the first-fired direction is not the line's own.
+ * crease 4). The bands are fat, so the overshoot can find a line from a distance; the composite
+ * draws the lines themselves at their true widths. The direction the line runs is not decided here:
+ * a depth step fires whichever test crosses it, and a fall-off to the background swamps any gradient,
+ * so the tangent comes from the shape of the bands themselves (see `orientFragment`).
  */
 const edgeFragment = /* glsl */ `
 ${edgeCommon}
-  vec2 tangentAt(vec2 p, vec4 e) {
-    vec2 t = vec2(0.0);
-    if (e.x > 0.5 || e.y > 0.5) {
-      vec2 off = vec2(3.0, 0.0);
-      vec4 l = fetchG(tG, p - off);
-      vec4 r = fetchG(tG, p + off);
-      vec4 u = fetchG(tG, p + vec2(0.0, 3.0));
-      vec4 d = fetchG(tG, p - vec2(0.0, 3.0));
-      vec2 g = e.x > 0.5
-        ? vec2(zOf(r) - zOf(l), zOf(u) - zOf(d))
-        : vec2(clsOf(r) - clsOf(l), clsOf(u) - clsOf(d));
-      if (dot(g, g) > 1e-8) t = normalize(vec2(-g.y, g.x));
-    }
-    return t;
-  }
   void main() {
     vec2 p = gl_FragCoord.xy;
-    vec4 e = edgesAt(tG, p, 1.0);
-    vec2 t = tangentAt(p, e);
-    gl_FragColor = vec4(e.x + 2.0 * e.y + 4.0 * e.z, t.x, t.y, 0.0);
+    vec4 e = edgesAt(tG, p, 1.0, 3.0);
+    gl_FragColor = vec4(e.x + 2.0 * e.y + 4.0 * e.z, 0.0, 0.0, 0.0);
+  }
+`;
+
+/**
+ * The orientation pass, at one texel per block of the edge texture: the direction of the band
+ * nearest the block centre, from the structure tensor of the band field. Because it measures the
+ * shape of the band rather than a gradient of depth, class or normal, it gives the same direction
+ * for every weight and at every screen angle. Written to a small texture, sampled filtered.
+ */
+const orientFragment = /* glsl */ `
+  uniform sampler2D tE;
+  uniform vec2 uGSize;
+  uniform float uBlock;
+
+  vec4 tFetch(vec2 p) {
+    ivec2 i = clamp(ivec2(floor(p)), ivec2(0), ivec2(uGSize) - 1);
+    return texelFetch(tE, i, 0);
+  }
+  float present(vec2 p) {
+    return tFetch(p).r > 0.5 ? 1.0 : 0.0;
+  }
+  // A slightly blurred coverage, so the gradient of the band has a true direction rather than the
+  // axis it happened to cross on the sampling grid.
+  float cover(vec2 p) {
+    float s = 0.0;
+    for (int j = -1; j <= 1; j++) {
+      for (int i = -1; i <= 1; i++) {
+        s += present(p + vec2(float(i), float(j)));
+      }
+    }
+    return s / 9.0;
+  }
+
+  void main() {
+    vec2 p = gl_FragCoord.xy * uBlock;
+    float s11 = 0.0;
+    float s22 = 0.0;
+    float s12 = 0.0;
+    for (int j = -1; j <= 1; j++) {
+      for (int i = -1; i <= 1; i++) {
+        vec2 q = p + vec2(float(i), float(j)) * uBlock;
+        float fx = cover(q + vec2(uBlock, 0.0)) - cover(q - vec2(uBlock, 0.0));
+        float fy = cover(q + vec2(0.0, uBlock)) - cover(q - vec2(0.0, uBlock));
+        s11 += fx * fx;
+        s22 += fy * fy;
+        s12 += fx * fy;
+      }
+    }
+    float mid = (s11 + s22) * 0.5;
+    float minor = mid - sqrt(max((s11 - s22) * (s11 - s22) * 0.25 + s12 * s12, 0.0));
+    vec2 g = vec2(s12, minor - s11);
+    vec2 t = dot(g, g) > 1e-8 ? normalize(g) : vec2(0.0);
+    gl_FragColor = vec4(t, s11 + s22 > 0.0 ? 1.0 : 0.0, 0.0);
   }
 `;
 
@@ -192,6 +233,7 @@ ${edgeCommon}
   uniform sampler2D tDiffuse;
   uniform sampler2D tH;
   uniform sampler2D tE;
+  uniform sampler2D tO;
   uniform float uXray;
   uniform vec2 uOut;
   uniform vec3 uOver;
@@ -226,80 +268,121 @@ ${edgeCommon}
   // The edges at output pixel c: one test where the G-buffer has a texel per device pixel, four sub-pixel tests otherwise.
   vec4 edgesAA(sampler2D smp, vec2 c, vec2 gs, vec2 px, float press) {
     if (gs.x < 1.01 && gs.y < 1.01) {
-      vec4 e = edgesAt(smp, c, press);
+      vec4 e = edgesAt(smp, c, press, 1.0);
       return vec4(e.xyz, dashFrom(e, px));
     }
     vec2 j = 0.25 * gs;
-    vec4 e0 = edgesAt(smp, c + vec2(-j.x, -j.y), press);
-    vec4 e1 = edgesAt(smp, c + vec2(j.x, -j.y), press);
-    vec4 e2 = edgesAt(smp, c + vec2(-j.x, j.y), press);
-    vec4 e3 = edgesAt(smp, c + vec2(j.x, j.y), press);
+    vec4 e0 = edgesAt(smp, c + vec2(-j.x, -j.y), press, 1.0);
+    vec4 e1 = edgesAt(smp, c + vec2(j.x, -j.y), press, 1.0);
+    vec4 e2 = edgesAt(smp, c + vec2(-j.x, j.y), press, 1.0);
+    vec4 e3 = edgesAt(smp, c + vec2(j.x, j.y), press, 1.0);
     vec3 cov = 0.25 * (e0.xyz + e1.xyz + e2.xyz + e3.xyz);
     float dash = 0.25 * (dashFrom(e0, px) + dashFrom(e1, px) + dashFrom(e2, px) + dashFrom(e3, px));
     return vec4(cov, dash);
   }
 
+  // The weights packed in the edge texture's r, unpacked.
+  vec3 bitsOf(float pack) {
+    return vec3(mod(pack, 2.0), mod(floor(pack * 0.5), 2.0), mod(floor(pack * 0.25), 2.0));
+  }
+
+  // Is there a line at p? The sample is filtered, so the finest line, whose recorded band is barely
+  // a texel wide, is seen even when the walk sits just off it. The walk runs along the line's own
+  // direction, so the band it meets is the same line.
+  bool sameLine(vec2 p) {
+    return texture2D(tE, p / uGSize).r > 0.15;
+  }
+
+  // The weight of the line at p, from the exact texels around it: a filtered sample can sit a
+  // texel off a fine line's recorded band.
+  vec3 weightAt(vec2 p) {
+    vec2 q = floor(p);
+    float pack = 0.0;
+    for (int y = 0; y < 2; y++) {
+      for (int x = 0; x < 2; x++) {
+        pack = max(pack, floor(fetchG(tE, q + vec2(float(x), float(y))).r + 0.5));
+      }
+    }
+    return bitsOf(pack);
+  }
+
   /**
    * Where a visible line ends, the pen runs on past the corner by a fraction of that line's own
    * drawn length, so a long wall runs on further than a window edge; the fraction is clamped so a
-   * tiny detail still gets a short stub and a very long wall does not run away. A nearby edge texel
-   * gives the line's direction; the pixel is inked only if that same line runs up to it one way, so
-   * pixels merely beside a line stay clear. Silhouettes and class changes overshoot; the finest
-   * creases stay clean.
+   * tiny detail still gets a short stub and a very long wall does not run away. The line is found
+   * by rays cast from the pixel round a full circle, dense enough that a line at any screen angle
+   * is seen. A nearby line gives its direction; the pixel is inked only if that same line runs up
+   * to it one way and not the other, so pixels merely beside a line stay clear. Every weight
+   * overshoots, the finest more faintly.
    */
   vec3 overshootAt(vec2 c) {
     vec3 ext = vec3(0.0);
+    // 64 rays, 5.6 degrees apart, dense enough that even the finest line's band is crossed. The
+    // probe is filtered, so a ray within a texel of the band still finds it and its direction.
+    vec2 d = vec2(1.0, 0.0);
+    for (int i = 0; i < 64; i++) {
+      vec2 p = c + d * uOver.x;
+      vec4 e = texture2D(tE, p / uGSize);
+      vec2 t = texture2D(tO, p / uGSize).xy;
+      bool hit = e.r > 0.2 && dot(t, t) > 0.5 && abs(dot(d, t)) >= 0.9;
+      d = vec2(d.x * 0.9951847266721969 - d.y * 0.0980171403295606,
+               d.x * 0.0980171403295606 + d.y * 0.9951847266721969);
+      if (!hit) continue;
+      // The pixel must stand on the line's own extension, not merely near it, or pixels to the
+      // side of a line would be inked as if the line ran on through them. The width is feathered,
+      // so the stub reads as ink rather than a hard-edged bar.
+      float perp = abs(dot(c - p, vec2(-t.y, t.x)));
+      float halfW = 1.2 * uOver.y;
+      if (perp > halfW + 0.7 * uOver.y) continue;
+      float lateral = 1.0 - smoothstep(halfW - 0.7 * uOver.y, halfW + 0.7 * uOver.y, perp);
+      // Point the line's direction at the pixel, then walk over the line from p: if it stops
+      // before reaching the pixel, the pixel lies past an end.
+      float toward = dot(c - p, t);
+      vec2 u = toward >= 0.0 ? t : -t;
+      toward = abs(toward);
+      float stepNear = max(1.0, uOver.x / 32.0);
+      float endDist = toward;
+      bool ends = false;
+      for (int k = 1; k <= 40; k++) {
+        float s = stepNear * float(k);
+        if (s >= toward) break;
+        if (!sameLine(p + u * s)) {
+          ends = true;
+          endDist = s;
+          break;
+        }
+      }
+      if (!ends) continue;
+      // The line's own length, measured from p away from the pixel.
+      float far = 0.0;
+      float stepFar = max(1.0, uOver.x * 0.125);
+      for (int k = 0; k < 64; k++) {
+        float s = stepFar * float(k + 1);
+        if (!sameLine(p - u * s)) break;
+        far = s;
+      }
+      float len = endDist + far;
+      float stubLen = clamp(len * uOver.z, uOver.y, uOver.x);
+      float past = toward - endDist;
+      ext = max(ext, weightAt(p) * lateral * clamp(1.0 - past / max(stubLen, 1e-3), 0.0, 1.0));
+    }
+    return ext;
+  }
+
+  // An overshoot lies within one probe distance of its line, and lines lie on the model, so a pixel
+  // on open paper with no building within reach needs no ray search. This keeps the 64-ray search
+  // off the empty sheet, where most pixels are.
+  bool nearModel(vec2 c) {
+    if (fetchG(tG, c).b > 0.0) return true;
     vec2 dirs[8] = vec2[8](
       vec2(1.0, 0.0), vec2(-1.0, 0.0), vec2(0.0, 1.0), vec2(0.0, -1.0),
       vec2(0.70710678, 0.70710678), vec2(0.70710678, -0.70710678),
       vec2(-0.70710678, 0.70710678), vec2(-0.70710678, -0.70710678)
     );
     for (int i = 0; i < 8; i++) {
-      vec2 d = dirs[i];
-      vec4 e = fetchG(tE, c + d * uOver.x);
-      float pack = floor(e.r + 0.5);
-      if (pack < 0.5 || dot(e.gb, e.gb) < 0.25 || abs(dot(d, e.gb)) < 0.6) continue;
-      // Walk the line itself, both ways. A pixel beside a line sees it both ways, and gets
-      // no ink; past an end it sees the line one way only.
-      vec3 stub = vec3(0.0);
-      float hitDist = 1e9;
-      float hitSide = 0.0;
-      bool forward = false;
-      bool backward = false;
-      for (int side = -1; side <= 1; side += 2) {
-        for (int k = 1; k <= 8; k++) {
-          float dist = float(k) * uOver.x / 8.0;
-          vec4 q = fetchG(tE, c + e.gb * (float(side) * dist));
-          float qp = floor(q.r + 0.5);
-          if (qp > 0.5 && abs(dot(e.gb, q.gb)) > 0.6) {
-            if (side > 0) forward = true;
-            else backward = true;
-            if (dist < hitDist) {
-              hitDist = dist;
-              hitSide = float(side);
-            }
-            stub.x = max(stub.x, mod(qp, 2.0));
-            stub.y = max(stub.y, mod(floor(qp * 0.5), 2.0));
-          }
-        }
-      }
-      if (forward != backward) {
-        // How far the line runs on from here: the measure of its own length.
-        float far = hitDist;
-        float step = max(1.0, uOver.x * 0.25);
-        for (int k = 0; k < 64; k++) {
-          float dist = hitDist + step * float(k + 1);
-          vec4 q = fetchG(tE, c + e.gb * (hitSide * dist));
-          float qp = floor(q.r + 0.5);
-          if (qp <= 0.5 || abs(dot(e.gb, q.gb)) <= 0.6) break;
-          far = dist;
-        }
-        float len = max(far - hitDist, 0.0);
-        float stubLen = clamp(len * uOver.z, uOver.y, uOver.x);
-        ext = max(ext, stub * clamp(1.0 - hitDist / max(stubLen, 1e-3), 0.0, 1.0));
-      }
+      if (fetchG(tG, c + dirs[i] * uOver.x).b > 0.0) return true;
     }
-    return ext;
+    return false;
   }
 
   void main() {
@@ -322,7 +405,7 @@ ${edgeCommon}
     float density = 0.78 + 0.22 * vnoise(px / (uPr * 34.0));
     vec4 e = edgesAA(tG, c, gs, px, press);
     // The heaviest line is drawn last, so the three weights share one stroke where they meet.
-    e.xyz = max(e.xyz, overshootAt(c) * 0.9);
+    if (nearModel(c)) e.xyz = max(e.xyz, overshootAt(c) * 0.9);
     col = mix(col, uLineCre, e.z * 0.72 * density);
     col = mix(col, uLineCre, e.y * 0.88 * density);
     col = mix(col, uLineSil, e.x * density);
@@ -346,15 +429,29 @@ export class MeasuredPass extends Pass {
       depthBuffer: true,
       generateMipmaps: false,
     });
+  /** The edge texture is probed with linear filtering, so a ray a texel off a line still finds it. */
+  private static edgeTargetOf = () =>
+    new THREE.WebGLRenderTarget(1, 1, {
+      type: THREE.HalfFloatType,
+      format: THREE.RGBAFormat,
+      minFilter: THREE.LinearFilter,
+      magFilter: THREE.LinearFilter,
+      depthBuffer: false,
+      generateMipmaps: false,
+    });
   private readonly target = MeasuredPass.targetOf();
-  /** The edge direction recorded per G-buffer texel, for the overshoot. */
-  private readonly edge = MeasuredPass.targetOf();
+  /** The edge band per G-buffer texel, for the overshoot. */
+  private readonly edge = MeasuredPass.edgeTargetOf();
+  /** The bands' direction, one texel per block of the edge texture. */
+  private readonly orient = MeasuredPass.edgeTargetOf();
   /** The hidden-line G-buffer, made when Transparency is on and released when it goes off. */
   private hidden: THREE.WebGLRenderTarget | null = null;
   private readonly override: THREE.ShaderMaterial;
   private readonly edgeMaterial: THREE.ShaderMaterial;
+  private readonly orientMaterial: THREE.ShaderMaterial;
   private readonly material: THREE.ShaderMaterial;
   private readonly edgeQuad: FullScreenQuad;
+  private readonly orientQuad: FullScreenQuad;
   private readonly quad: FullScreenQuad;
   private readonly clearColour = new THREE.Color();
   private texelsPerCss = 2;
@@ -418,6 +515,18 @@ export class MeasuredPass extends Pass {
       depthTest: false,
       depthWrite: false,
     });
+    this.orientMaterial = new THREE.ShaderMaterial({
+      name: "measured-orient",
+      vertexShader: compositeVertex,
+      fragmentShader: orientFragment,
+      uniforms: {
+        tE: { value: this.edge.texture },
+        uGSize: shared.uGSize,
+        uBlock: { value: 8 },
+      },
+      depthTest: false,
+      depthWrite: false,
+    });
     this.material = new THREE.ShaderMaterial({
       name: "measured-composite",
       vertexShader: compositeVertex,
@@ -427,6 +536,7 @@ export class MeasuredPass extends Pass {
         tDiffuse: { value: null },
         tH: { value: this.target.texture },
         tE: { value: this.edge.texture },
+        tO: { value: this.orient.texture },
         uXray: { value: 0 },
         uOut: { value: new THREE.Vector2(1, 1) },
         uOver: { value: new THREE.Vector3(1, 1, OVERSHOOT.fraction) },
@@ -438,6 +548,7 @@ export class MeasuredPass extends Pass {
     });
     (shared.uThin.value as THREE.Vector2).set(thin[0], thin[1]);
     this.edgeQuad = new FullScreenQuad(this.edgeMaterial);
+    this.orientQuad = new FullScreenQuad(this.orientMaterial);
     this.quad = new FullScreenQuad(this.material);
   }
 
@@ -453,6 +564,7 @@ export class MeasuredPass extends Pass {
     const h = Math.min(limit, Math.max(1, Math.ceil(height * scale)));
     this.target.setSize(w, h);
     this.edge.setSize(w, h);
+    this.orient.setSize(Math.max(1, Math.ceil(w / 8)), Math.max(1, Math.ceil(h / 8)));
     this.hidden?.setSize(w, h);
     const u = this.edgeMaterial.uniforms;
     (u.uGSize!.value as THREE.Vector2).set(w, h);
@@ -504,6 +616,8 @@ export class MeasuredPass extends Pass {
     // Record which way each edge runs, so the composite can run the line on past a corner.
     renderer.setRenderTarget(this.edge);
     this.edgeQuad.render(renderer);
+    renderer.setRenderTarget(this.orient);
+    this.orientQuad.render(renderer);
     const u = this.material.uniforms;
     u.tH!.value = (this.xray ? this.hidden! : this.target).texture;
     u.tDiffuse!.value = readBuffer.texture;
@@ -544,11 +658,14 @@ export class MeasuredPass extends Pass {
   override dispose(): void {
     this.target.dispose();
     this.edge.dispose();
+    this.orient.dispose();
     this.hidden?.dispose();
     this.override.dispose();
     this.edgeMaterial.dispose();
+    this.orientMaterial.dispose();
     this.material.dispose();
     this.edgeQuad.dispose();
+    this.orientQuad.dispose();
     this.quad.dispose();
   }
 }

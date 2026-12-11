@@ -24,7 +24,7 @@ The `measured` style SHALL draw the model as a ruled architectural drawing on cr
 #### Scenario: Ruled by hand
 
 - **WHEN** a building is shown in `measured` style
-- **THEN** a silhouette or class-change line continues past the corner where it ends by a proportion of its own length, the lines swell and thin across the sheet, and no line wobbles
+- **THEN** a line continues past the corner where it ends by a proportion of its own length, the lines swell and thin across the sheet, and no line wobbles
 
 #### Scenario: Elevation
 
