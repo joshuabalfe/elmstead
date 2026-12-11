@@ -46,10 +46,11 @@ The plan SHALL draw, in order:
 ### Requirement: Ground floor fill
 
 The plan SHALL draw a slab whose material is `ground` with a ground-coloured fill, a slab whose
-material is `paving` with a paving-coloured fill, and a slab whose material is `grass` with a
-grass-coloured fill, in the floor layer beneath room fills, in both the plan and the viewer's floor
-overlay. Each colour SHALL be distinct from room fills and from the wall, room and paper colours the
-plan-versus-3D comparison classifies. A concrete slab SHALL keep its existing presentation.
+material is `paving` with a paving-coloured fill, a slab whose material is `grass` with a
+grass-coloured fill, and a slab whose material is `soil` with a soil-coloured fill, in the floor
+layer beneath room fills, in both the plan and the viewer's floor overlay. Each colour SHALL be
+distinct from room fills and from the wall, room and paper colours the plan-versus-3D comparison
+classifies. A concrete slab SHALL keep its existing presentation.
 
 #### Scenario: Ground slab fill
 
@@ -66,9 +67,14 @@ plan-versus-3D comparison classifies. A concrete slab SHALL keep its existing pr
 - **WHEN** a storey has a slab with `material: "grass"`
 - **THEN** the plan fills its outline with the grass colour, distinct from room fills, the ground colour, the paving colour and the concrete slab fill
 
+#### Scenario: Soil slab fill
+
+- **WHEN** a storey has a slab with `material: "soil"`
+- **THEN** the plan fills its outline with the soil colour, distinct from room fills, the ground colour, the paving colour, the grass colour and the concrete slab fill
+
 #### Scenario: Viewer floor overlay
 
-- **WHEN** the viewer composites its plan-style floor for a storey with a ground, paving or grass slab
+- **WHEN** the viewer composites its plan-style floor for a storey with a ground, paving, grass or soil slab
 - **THEN** the slab reads in its own external colour, not the room-fill colour
 
 #### Scenario: Ground pixels are not comparable
@@ -84,6 +90,11 @@ plan-versus-3D comparison classifies. A concrete slab SHALL keep its existing pr
 #### Scenario: Grass pixels are not comparable
 
 - **WHEN** the plan-versus-3D comparison classifies a pixel of a grass fill
+- **THEN** it classifies as neither wall, room nor paper, and the comparison skips it
+
+#### Scenario: Soil pixels are not comparable
+
+- **WHEN** the plan-versus-3D comparison classifies a pixel of a soil fill
 - **THEN** it classifies as neither wall, room nor paper, and the comparison skips it
 
 ### Requirement: Plan annotations
