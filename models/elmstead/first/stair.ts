@@ -66,16 +66,15 @@ export const stairs: Stair[] = [
 ];
 
 /**
- * Attic-stair handrail: a normal spindle handrail like the main stair's, free-standing 100 mm in
- * from the flights' outer walls — the party wall up the lower flight and along the landing's north
- * edge, round the back wall's inner corner, then the ensuite wall (the attic well's right wall
- * above the attic floor) along the landing's south edge and up the upper flight to the attic
- * landing. Its derived posts (the spindles) stand on the treads and landing. The lower flight's run
- * is on the first-floor storey; the landing runs and the upper flight's run are on this storey.
+ * Attic-stair handrail: a normal spindle handrail on the flights' open side, so it stacks directly
+ * above the main stair's rail on the spine line. The lower flight's rail runs on its south edge and
+ * the upper flight's on its north edge, with the derived posts (the spindles) standing on the
+ * treads. The landing wrap turns 100 mm inside the back wall; the lower flight's run is on the
+ * first-floor storey, and the landing runs and the upper flight's run are on this storey.
  */
-const lowerRailY = sub(partyIn, handrailInset); // 7975: 100 mm off the party wall's face
-const upperRailY = add(stairRightY, handrailInset); // 6175: 100 mm off the ensuite wall's face
-const landingEndX = sub(coreW, handrailInset); // 8925: 100 mm off the landing's back wall
+const lowerRailY = add(face(spine, "north"), handrailInset); // 7265: the spine line, over the main rail
+const upperRailY = sub(spineY, handrailInset); // 6890: the spine line, over the main rail
+const landingEndX = sub(coreW, handrailInset); // 8925: 100 mm inside the landing's back wall
 const transitionStartX = add(landingFront, handrailInset);
 const lowerRise = sub(atticHalfLanding.elevation, firstFloor.elevation);
 const lowerRiser = divRound(lowerRise, atticStairRisers.lower);

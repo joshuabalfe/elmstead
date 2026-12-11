@@ -20,7 +20,8 @@ The attic stair is stacked over it: the lower flight climbs towards the rear on 
 flight returns towards the front on the south side (run `x = 8010…6050`, between the spine line
 and the ensuite wall face `y = 6075`). The attic half landing is a smaller storey inside the
 extension, only about 1 m deep in front of its back wall at `x = 9025`. The spine line has no wall
-above the ground floor, so the attic handrail follows the flights' outer walls instead.
+above the ground floor, so the attic handrail is free-standing there, on the open side of the
+flights.
 
 ## Goals / Non-Goals
 
@@ -92,30 +93,27 @@ rounded to the millimetre like the half-landing elevation. The 900 mm rail heigh
 offset are provisional; no owner measurement exists. They live as named constants in
 `models/elmstead/shared.ts`, because both stairs use them, so a measurement changes one number.
 
-**Model the attic-stair handrail as a spindle rail on the outer walls.** The spine line has no wall
-above the ground floor, and the attic half landing is only about 1 m deep in front of its back wall
-at `x = 9025`, so the rail follows the flights' outer walls instead: the first-floor party wall up
-the lower flight and along the landing's north edge, the landing's back wall, then the ensuite wall
-(the attic well's right wall above the attic floor) along the landing's south edge and up the upper
-flight. The line runs 100 mm in from those walls, with the spindles on the treads and landing. The
-path is six straight runs:
+**Model the attic-stair handrail on the flights' open side.** The spine line has no wall above the
+ground floor, but the handrail is free-standing with spindles, so it stands on the treads and
+landing there instead. It stacks directly above the main stair's rail on the same lines, making one
+continuous balustrade up the stair well. The attic half landing is only about 1 m deep in front of
+its back wall at `x = 9025`, so the wrap turns 100 mm inside it. The path is six straight runs:
 
 | Storey             | Id                                  | Plan run                        | Bases (mm) |
 | ------------------ | ----------------------------------- | ------------------------------- | ---------- |
-| first floor        | `railing-attic-stair-lower`         | `(6050, 7975)` → `(8010, 7975)` | 181 → 1450 |
-| attic half landing | `railing-attic-stair-landing-left`  | `(8010, 7975)` → `(8925, 7975)` | level      |
-| attic half landing | `railing-attic-stair-landing-end`   | `(8925, 7975)` → `(8925, 6175)` | level      |
-| attic half landing | `railing-attic-stair-landing-right` | `(8925, 6175)` → `(8110, 6175)` | level      |
-| attic half landing | `railing-attic-stair-transition`    | `(8110, 6175)` → `(8010, 6175)` | 0 → 181    |
-| attic half landing | `railing-attic-stair-upper`         | `(8010, 6175)` → `(6050, 6175)` | 181 → 1450 |
+| first floor        | `railing-attic-stair-lower`         | `(6050, 7265)` → `(8010, 7265)` | 181 → 1450 |
+| attic half landing | `railing-attic-stair-landing-left`  | `(8010, 7265)` → `(8925, 7265)` | level      |
+| attic half landing | `railing-attic-stair-landing-end`   | `(8925, 7265)` → `(8925, 6890)` | level      |
+| attic half landing | `railing-attic-stair-landing-right` | `(8925, 6890)` → `(8110, 6890)` | level      |
+| attic half landing | `railing-attic-stair-transition`    | `(8110, 6890)` → `(8010, 6890)` | 0 → 181    |
+| attic half landing | `railing-attic-stair-upper`         | `(8010, 6890)` → `(6050, 6890)` | 181 → 1450 |
 
-The landing's wrap is a U round the inner corner of its back wall: the north run on the party
-wall, the end run 100 mm in from the back wall, and the south run on the ensuite wall, which bounds
-the landing there on the first floor below and continues as the attic well's right wall above the
-attic floor. The lower rail's 1450 mm end base is the landing level above the first floor, and the
-upper rail rises 1450 mm to the attic floor at `x = 6050`, where the attic landing begins. The
-risers are 1450 / 8 ≈ 181 on both flights, rounded to the millimetre. The transition is the same
-100 mm straight approximation of the bend as on the main stair.
+The landing's wrap is a U inside the back wall: the north run continues the lower flight's line,
+the end run turns 100 mm in from the wall, and the south run continues the upper flight's line.
+The lower rail's 1450 mm end base is the landing level above the first floor, and the upper rail
+rises 1450 mm to the attic floor at `x = 6050`, where the attic landing begins. The risers are
+1450 / 8 ≈ 181 on both flights, rounded to the millimetre. The transition is the same 100 mm
+straight approximation of the bend as on the main stair.
 
 **No new checks or stage-table entries.** `Railing` remains the same kind for the id walk,
 revisions, diff and storey ownership; only its value shape and derived geometry change. The
@@ -160,6 +158,5 @@ model can check without referencing a wall.
 ## Open Questions
 
 None that change the specs or tasks. The measured handrail height can replace the provisional
-900 mm later, and whether to draw brackets is a follow-up. The main stair's rail is on the spine
-and the attic stair's on its outer walls; moving either is a model-level choice that changes only
-the run coordinates.
+900 mm later, and whether to draw brackets is a follow-up. Both stairs' rails are on the spine
+line; moving either is a model-level choice that changes only the run coordinates.

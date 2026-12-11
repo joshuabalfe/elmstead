@@ -44,6 +44,7 @@
 - [x] 7.1 Switch the twelve main- and attic-stair railings in `ground/stair.ts` and `first/stair.ts` from `mounting: "wall"` to free-standing so their derived posts (the spindles) stand on the treads and landing; keep the wall-mounted variant as an optional capability.
 - [x] 7.2 Update the Elmstead and IFC tests: the stair runs are free-standing, so sloped runs are `HANDRAIL` and level landing runs `GUARDRAIL`; verify `npm run test:changed` passes.
 - [x] 7.3 Update the proposal and design to record that Elmstead's handrail is a normal spindle handrail, and verify `npm run all models/elmstead` and the rendered plans and 3D views.
+- [x] 7.4 Move the attic-stair runs from the outer walls to the flights' open spine side so they stack above the main stair's rail, and update the tests and design table.
 
 ## Workflow follow-up
 

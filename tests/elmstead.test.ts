@@ -697,7 +697,7 @@ describe("Elmstead's attic-stair handrail", () => {
   const landingRailings = half.railings ?? [];
   const all = [...firstRailings, ...landingRailings];
 
-  it("is a free-standing spindle handrail on the outer walls, with the lower flight on the first floor and the rest on the landing storey", () => {
+  it("is a free-standing spindle handrail on the open spine side, with the lower flight on the first floor and the rest on the landing storey", () => {
     expect(firstRailings.map((r) => r.id)).toEqual(["railing-attic-stair-lower"]);
     expect(landingRailings.map((r) => r.id)).toEqual([
       "railing-attic-stair-landing-left",
@@ -716,18 +716,18 @@ describe("Elmstead's attic-stair handrail", () => {
     }
   });
 
-  it("climbs the party and ensuite walls, wraps the landing's back wall and reaches the attic floor", () => {
+  it("climbs the spine line above the main rail, wraps the landing's back edge and reaches the attic floor", () => {
     const [lower] = firstRailings;
-    expect(lower!.start).toEqual({ x: 6050, y: 7975 }); // 100 mm off the party wall's face
-    expect(lower!.end).toEqual({ x: 8010, y: 7975 });
+    expect(lower!.start).toEqual({ x: 6050, y: 7265 }); // 100 mm in from the flight's open edge
+    expect(lower!.end).toEqual({ x: 8010, y: 7265 });
     expect([lower!.startBase, lower!.endBase]).toEqual([181, half.elevation - first.elevation]); // one riser, then the landing
     for (const r of all) expect(r.height).toBe(900); // provisional
     const [left, end, right, transition, upper] = landingRailings;
-    expect([left!.start, left!.end]).toEqual([lower!.end, { x: 8925, y: 7975 }]);
-    expect([end!.start, end!.end]).toEqual([left!.end, { x: 8925, y: 6175 }]); // round the back wall
-    expect([right!.start, right!.end]).toEqual([end!.end, { x: 8110, y: 6175 }]);
-    expect([transition!.start, transition!.end]).toEqual([right!.end, { x: 8010, y: 6175 }]);
-    expect([upper!.start, upper!.end]).toEqual([transition!.end, { x: 6050, y: 6175 }]); // the attic landing
+    expect([left!.start, left!.end]).toEqual([lower!.end, { x: 8925, y: 7265 }]);
+    expect([end!.start, end!.end]).toEqual([left!.end, { x: 8925, y: 6890 }]); // inside the back wall
+    expect([right!.start, right!.end]).toEqual([end!.end, { x: 8110, y: 6890 }]);
+    expect([transition!.start, transition!.end]).toEqual([right!.end, { x: 8010, y: 6890 }]);
+    expect([upper!.start, upper!.end]).toEqual([transition!.end, { x: 6050, y: 6890 }]); // the attic landing
     expect([upper!.startBase, upper!.endBase]).toEqual([181, attic.elevation - half.elevation]);
     expect(transition!.endBase).toBe(181);
     for (const r of [left!, end!, right!]) expect([r.startBase, r.endBase]).toEqual([undefined, undefined]);
