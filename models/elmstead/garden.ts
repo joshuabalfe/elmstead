@@ -50,12 +50,13 @@
 import {
   add,
   deg,
+  div,
   m,
+  mid,
   mm,
   doorway,
   pitchFrom,
   pt,
-  rectWalls,
   roof,
   roofPlane,
   slab,
@@ -63,7 +64,6 @@ import {
   sub,
   wall,
   wallLength,
-  type Mm,
   type Opening,
   type Roof,
   type Slab,
@@ -217,9 +217,10 @@ export const gardenGate: Opening = doorway("gate-garden", gardenBoundaryWall, ga
 // ── Sheds on the paved area ─────────────────────────────────────────────────
 /**
  * The sheds' owner plans — the large shed 4 m long by 3 m wide, the small one 2 m long by 1 m deep
- * — and the thin 50 mm walls and flat 50 mm roofs they are built from. The large shed's 400 mm
- * spacing from the rear boundary wall and the party fence is the owner's; the small shed's exact
- * position and the 2 m wall height are provisional.
+ * — and the thin 50 mm walls and 50 mm roofs they are built from. The large shed's roof is pitched,
+ * gabled over its short walls. The large shed's 400 mm spacing from the rear boundary wall and the
+ * party fence is the owner's; the roof's 450 mm rise, the small shed's exact position and the 2 m
+ * wall height are provisional.
  */
 const largeShedLength = m(4);
 const largeShedDepth = m(3);
@@ -231,7 +232,7 @@ const shedWallT = mm(50);
 /** The walls' height above the garden floor: their bases sit in the paving's build-up. */
 const shedWallHeight = add(gardenPavingRise, m(2));
 const shedRoofT = mm(50);
-/** How far the roof overhangs the walls on its three free sides. */
+/** How far the roofs overhang the walls. */
 const shedRoofOverhang = mm(50);
 
 /** The rear boundary wall's inner face, along x, and the large shed's outer back face 400 mm from it. */
@@ -250,42 +251,6 @@ const boundaryUy = gardenTaper / boundaryLength;
 /** A plan point `s` along the tapered boundary from the house's rear corner, `t` inside from its line. */
 const boundaryPoint = (s: number, t: number) =>
   pt(mm(Math.round(coreW + s * boundaryUx - t * boundaryUy)), mm(Math.round(s * boundaryUy + t * boundaryUx)));
-
-/**
- * One axis-aligned shed: four thin walls whose outer faces are its plan rectangle, standing on the
- * paving with their bases in its build-up, and a flat roof plane at their tops. `southY` is the
- * outer south face, `width` the outer size along y, `depth` the outer size along x and `backX` the
- * outer back face; the roof overhangs the three free sides and stops flush with the back.
- */
-function gardenShed(n: number, southY: Mm, width: Mm, depth: Mm, backX: Mm): { walls: Wall[]; roof: Roof } {
-  const frontX = sub(backX, depth);
-  const walls = rectWalls(`wall-garden-shed-${n}`, pt(frontX, southY), depth, width, {
-    thickness: shedWallT,
-    height: shedWallHeight,
-  });
-  const roofFrontX = sub(frontX, shedRoofOverhang);
-  const roofSouthY = sub(southY, shedRoofOverhang);
-  const roofNorthY = add(add(southY, width), shedRoofOverhang);
-  return {
-    walls: [walls.south, walls.east, walls.north, walls.west],
-    roof: roof(
-      `roof-garden-shed-${n}`,
-      [
-        roofPlane(
-          `roof-garden-shed-${n}-plane`,
-          [pt(roofFrontX, roofSouthY), pt(backX, roofSouthY), pt(backX, roofNorthY), pt(roofFrontX, roofNorthY)],
-          {
-            eaves: { start: pt(roofFrontX, roofNorthY), end: pt(roofFrontX, roofSouthY) },
-            eavesHeight: shedWallHeight,
-            pitch: deg(0),
-            thickness: shedRoofT,
-          },
-        ),
-      ],
-      { name: `Garden shed ${n} roof` },
-    ),
-  };
-}
 
 // The small shed: set square to the tapered end-wall boundary, its long side against the wall and
 // its gate-side end at the gate's near jamb, so it leans against the wall right beside the gate.
@@ -351,17 +316,94 @@ const smallShedRoof: Roof = roof(
   { name: "Garden shed 1 roof" },
 );
 
-/** The large shed in the party-fence corner: 400 mm from the rear boundary wall and the fence. */
-const partyShedNorthY = sub(sub(coreD, partyFenceT), shedCornerClear);
-const partyShed = gardenShed(2, sub(partyShedNorthY, largeShedLength), largeShedLength, largeShedDepth, largeShedBackX);
+// The large shed: 4 m long by 3 m wide in the party-fence corner. Its roof is a gable over the
+// short walls: the long sides sit at the eaves, and the south and north walls rise to the ridge.
+/** How far the ridge stands above the eaves; provisional, about 17 degrees over the half-depth. */
+const largeShedRise = mm(450);
+const largeShedRun = div(largeShedDepth, 2);
+const largeShedPitch = pitchFrom(largeShedRise, largeShedRun);
+const largeShedFrontX = sub(largeShedBackX, largeShedDepth);
+const largeShedNorthY = sub(sub(coreD, partyFenceT), shedCornerClear);
+const largeShedSouthY = sub(largeShedNorthY, largeShedLength);
+const largeShedRidgeX = mid(largeShedFrontX, largeShedBackX);
+/** The gable walls' top edge: eaves at either end, rising to the ridge over mid-depth. */
+const largeShedGable = [
+  { along: mm(0), up: shedWallHeight },
+  { along: largeShedRun, up: add(shedWallHeight, largeShedRise) },
+  { along: largeShedDepth, up: shedWallHeight },
+];
+const largeShedWalls: Wall[] = [
+  wall("wall-garden-shed-2-south", pt(largeShedFrontX, largeShedSouthY), pt(largeShedBackX, largeShedSouthY), {
+    thickness: shedWallT,
+    justification: "left",
+    profile: largeShedGable,
+  }),
+  wall(
+    "wall-garden-shed-2-east",
+    pt(largeShedBackX, add(largeShedSouthY, shedWallT)),
+    pt(largeShedBackX, sub(largeShedNorthY, shedWallT)),
+    { thickness: shedWallT, height: shedWallHeight, justification: "left" },
+  ),
+  wall("wall-garden-shed-2-north", pt(largeShedBackX, largeShedNorthY), pt(largeShedFrontX, largeShedNorthY), {
+    thickness: shedWallT,
+    justification: "left",
+    profile: largeShedGable,
+  }),
+  wall(
+    "wall-garden-shed-2-west",
+    pt(largeShedFrontX, sub(largeShedNorthY, shedWallT)),
+    pt(largeShedFrontX, add(largeShedSouthY, shedWallT)),
+    { thickness: shedWallT, height: shedWallHeight, justification: "left" },
+  ),
+];
+/**
+ * Its pitched roof: one plane from each long wall's eaves up to the ridge, the two meeting along
+ * it. Both overhang the eaves and the gable ends by 50 mm.
+ */
+const largeShedRoof: Roof = roof(
+  "roof-garden-shed-2",
+  [
+    roofPlane(
+      "roof-garden-shed-2-front",
+      [
+        pt(sub(largeShedFrontX, shedRoofOverhang), sub(largeShedSouthY, shedRoofOverhang)),
+        pt(largeShedRidgeX, sub(largeShedSouthY, shedRoofOverhang)),
+        pt(largeShedRidgeX, add(largeShedNorthY, shedRoofOverhang)),
+        pt(sub(largeShedFrontX, shedRoofOverhang), add(largeShedNorthY, shedRoofOverhang)),
+      ],
+      {
+        eaves: { start: pt(largeShedFrontX, largeShedNorthY), end: pt(largeShedFrontX, largeShedSouthY) },
+        eavesHeight: shedWallHeight,
+        pitch: largeShedPitch,
+        thickness: shedRoofT,
+      },
+    ),
+    roofPlane(
+      "roof-garden-shed-2-back",
+      [
+        pt(largeShedRidgeX, sub(largeShedSouthY, shedRoofOverhang)),
+        pt(add(largeShedBackX, shedRoofOverhang), sub(largeShedSouthY, shedRoofOverhang)),
+        pt(add(largeShedBackX, shedRoofOverhang), add(largeShedNorthY, shedRoofOverhang)),
+        pt(largeShedRidgeX, add(largeShedNorthY, shedRoofOverhang)),
+      ],
+      {
+        eaves: { start: pt(largeShedBackX, largeShedSouthY), end: pt(largeShedBackX, largeShedNorthY) },
+        eavesHeight: shedWallHeight,
+        pitch: largeShedPitch,
+        thickness: shedRoofT,
+      },
+    ),
+  ],
+  { name: "Garden shed 2 roof" },
+);
 
 export const garden: Storey = {
   id: "storey-garden",
   name: "Rear garden",
   elevation: gardenTop,
-  walls: [gardenBoundaryWall, gardenRearBoundaryWall, gardenPartyFence, ...smallShedWalls, ...partyShed.walls],
+  walls: [gardenBoundaryWall, gardenRearBoundaryWall, gardenPartyFence, ...smallShedWalls, ...largeShedWalls],
   openings: [gardenGate],
   slabs: [gardenSlab, gardenPaving],
   rooms: [],
-  roofs: [smallShedRoof, partyShed.roof],
+  roofs: [smallShedRoof, largeShedRoof],
 };

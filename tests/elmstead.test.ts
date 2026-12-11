@@ -987,11 +987,11 @@ describe("Elmstead's rear garden", () => {
       "wall-garden-shed-2-north",
       "wall-garden-shed-2-west",
     ]);
-    for (const n of [1, 2])
-      for (const wall of shed(n)) {
-        expect(wall.thickness).toBe(mm(50)); // ordinary thin walls, like the party fence
-        expect(wallHeight(wall)).toBe(mm(2200)); // 2 m clear above the paving
-      }
+    for (const n of [1, 2]) for (const wall of shed(n)) expect(wall.thickness).toBe(mm(50)); // ordinary thin walls
+    // The small shed's walls are flat at the eaves; the large shed's gable walls rise to its ridge.
+    for (const wall of shed(1)) expect(wallHeight(wall)).toBe(mm(2200)); // 2 m clear above the paving
+    for (const wall of shed(2))
+      expect(wallHeight(wall)).toBe(wall.id.endsWith("-south") || wall.id.endsWith("-north") ? mm(2650) : mm(2200));
 
     // The small shed (1): set square to the tapered boundary, 2 m along it and 1 m out, its back
     // 25 mm off the wall's inner face, and its gate-side end at the gate's near jamb.
@@ -1021,38 +1021,56 @@ describe("Elmstead's rear garden", () => {
     expect(face(large[3]!, "west")).toBe(partyFrontX);
     expect(face(large[2]!, "north")).toBe(partyNorthY);
     expect(face(large[0]!, "south")).toBe(partySouthY);
-    expect(partyNorthY + mm(50)).toBeLessThan(partyInY); // the roof stays clear of the fence
+    expect(partyNorthY + mm(50)).toBeLessThan(partyInY); // the roof overhang stays clear of the fence
     const smallMaxY = Math.max(...small.flatMap((w) => [w.start.y, w.end.y]));
     expect(partySouthY - smallMaxY).toBeGreaterThan(mm(0)); // no overlap
 
-    // The roofs are flat and sit on the wall tops.
-    expect(garden.roofs!.map((r) => r.id)).toEqual(["roof-garden-shed-1", "roof-garden-shed-2"]);
-    for (const id of ["roof-garden-shed-1", "roof-garden-shed-2"]) {
-      const roof = garden.roofs!.find((r) => r.id === id)!;
-      expect(roof.planes).toHaveLength(1);
-      const plane = roof.planes[0]!;
-      expect(plane.pitch).toBe(0);
-      expect(plane.eavesHeight).toBe(mm(2200));
-      expect(plane.thickness).toBe(mm(50));
-      expect(garden.elevation + plane.eavesHeight).toBe(garden.elevation + paving.elevationOffset + m(2));
+    // The large shed's short walls are its gable ends: their tops rise from the eaves to the ridge
+    // over mid-depth, and the long walls sit at the eaves.
+    for (const wall of large.filter((w) => w.id.endsWith("-south") || w.id.endsWith("-north"))) {
+      expect(wall.height).toBeUndefined();
+      expect(wall.profile).toEqual([
+        { along: mm(0), up: mm(2200) },
+        { along: mm(1500), up: mm(2650) },
+        { along: mm(3000), up: mm(2200) },
+      ]);
     }
-    // The small shed's roof stops flush at the wall and the gate end, overhanging the front and
-    // the house side.
+    for (const wall of large.filter((w) => w.id.endsWith("-east") || w.id.endsWith("-west")))
+      expect(wall.profile).toBeUndefined();
+
+    // The small shed's roof is flat and sits on its wall tops.
+    expect(garden.roofs!.map((r) => r.id)).toEqual(["roof-garden-shed-1", "roof-garden-shed-2"]);
     const smallRoof = garden.roofs!.find((r) => r.id === "roof-garden-shed-1")!.planes[0]!;
+    expect(smallRoof.pitch).toBe(0);
+    expect(smallRoof.eavesHeight).toBe(mm(2200));
+    expect(smallRoof.thickness).toBe(mm(50));
+    expect(garden.elevation + smallRoof.eavesHeight).toBe(garden.elevation + paving.elevationOffset + m(2));
+    // It stops flush at the wall and the gate end, overhanging the front and the house side.
     const roofAlongs = smallRoof.outline.map(along);
     const roofInsides = smallRoof.outline.map(inside);
     expect(Math.round(Math.max(...roofAlongs))).toBe(gate.offsetAlongWall);
     expect(Math.round(Math.min(...roofAlongs))).toBe(gate.offsetAlongWall - 2050);
     expect(Math.round(Math.min(...roofInsides))).toBe(375);
     expect(Math.round(Math.max(...roofInsides))).toBe(1425);
-    // The large shed's roof overhangs its three free sides, flush at the back.
-    const largeRoof = garden.roofs!.find((r) => r.id === "roof-garden-shed-2")!.planes[0]!;
-    const largeXs = largeRoof.outline.map((p) => p.x);
-    const largeYs = largeRoof.outline.map((p) => p.y);
-    expect(Math.min(...largeXs)).toBe(partyFrontX - mm(50));
-    expect(Math.max(...largeXs)).toBe(partyBackX);
-    expect(Math.min(...largeYs)).toBe(partySouthY - mm(50));
-    expect(Math.max(...largeYs)).toBe(partyNorthY + mm(50));
+
+    // The large shed's roof is pitched to a ridge over mid-depth: one plane from each long wall's
+    // eaves, the two meeting along the ridge, both overhanging the eaves and gable ends by 50 mm.
+    const largeRoof = garden.roofs!.find((r) => r.id === "roof-garden-shed-2")!;
+    expect(largeRoof.planes.map((p) => p.id)).toEqual(["roof-garden-shed-2-front", "roof-garden-shed-2-back"]);
+    for (const plane of largeRoof.planes) {
+      expect(plane.eavesHeight).toBe(mm(2200));
+      expect(plane.thickness).toBe(mm(50));
+      expect(plane.pitch).toBeGreaterThan(0);
+    }
+    expect(largeRoof.planes[0]!.pitch).toBe(largeRoof.planes[1]!.pitch);
+    const roofXs = largeRoof.planes.flatMap((p) => p.outline.map((q) => q.x));
+    const roofYs = largeRoof.planes.flatMap((p) => p.outline.map((q) => q.y));
+    expect(Math.min(...roofXs)).toBe(partyFrontX - mm(50));
+    expect(Math.max(...roofXs)).toBe(partyBackX + mm(50));
+    expect(Math.min(...roofYs)).toBe(partySouthY - mm(50));
+    expect(Math.max(...roofYs)).toBe(partyNorthY + mm(50));
+    const ridgeX = (partyFrontX + partyBackX) / 2;
+    for (const plane of largeRoof.planes) expect(plane.outline.map((q) => q.x)).toContain(ridgeX);
 
     // Both stand wholly on the paving.
     expect(partyFrontX).toBeGreaterThan(farX - mm(5000)); // inside the paving's 5 m depth
