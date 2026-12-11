@@ -16,10 +16,11 @@ import {
   useViewer,
   viewOf,
 } from "./support/viewer-page.js";
+import type { Raster } from "./support/plan-vs-3d.js";
 import { VIEWPORT } from "./support/cheap-rendering.js";
 import { publishedSunken } from "./support/sunken.js";
 import { buildingPlanExtent, groundMargin } from "../src/shared/geometry/ground.js";
-import { HORIZON_FAR_M } from "../src/frontend/lib/ground-shape.js";
+import { CAMERA_DEPTH_M } from "../src/frontend/lib/camera-range.js";
 
 useViewer();
 
@@ -37,20 +38,32 @@ interface Reported {
 /** The ground as the viewer reports it: null while it is hidden or absent. */
 const ground = () => page.evaluate(() => window.__elmsteadGround!()) as Promise<Reported | null>;
 
-interface ReportedHorizon {
-  level: number;
-  minX: number;
-  maxX: number;
-  minY: number;
-  maxY: number;
-  reach: number;
-  visible: boolean;
-  farPerspective: number;
-  farOrthographic: number;
-}
+/** The horizon field as the viewer reports it, from the hook's own declaration (no copy to drift). */
+type ReportedHorizon = NonNullable<ReturnType<NonNullable<Window["__elmsteadHorizon"]>>>;
 
 /** The viewer-only horizon field as the viewer reports it: null with no model. */
-const horizon = () => page.evaluate(() => window.__elmsteadHorizon!()) as Promise<ReportedHorizon | null>;
+const horizon = (): Promise<ReportedHorizon | null> => page.evaluate(() => window.__elmsteadHorizon!());
+
+/** The page's white, and the light grey the ground draws over it. */
+const PAGE_MIN = 250;
+const GROUND_MAX = 247;
+
+/** How many pixels in rows `[fromY, toY)` the ground covers, where the page showed with it off. */
+function groundPixels(on: Raster, off: Raster, fromY: number, toY: number): number {
+  let count = 0;
+  for (let y = fromY; y < toY; y++)
+    for (let x = 0; x < on.width; x++) {
+      const i = (y * on.width + x) * 4;
+      if (
+        off.data[i]! >= PAGE_MIN &&
+        off.data[i + 1]! >= PAGE_MIN &&
+        off.data[i + 2]! >= PAGE_MIN &&
+        on.data[i]! <= GROUND_MAX
+      )
+        count++;
+    }
+  return count;
+}
 
 /** The cottage, and the cottage with a street level that puts the ground below its floor. */
 async function published() {
@@ -97,10 +110,23 @@ describe("the horizon ground", () => {
 
   it("follows the Ground switch and is left out of blueprint", async () => {
     await published();
-    await viewOf("test-ground-default", "view=top&labels=0&ground=0");
+    // The live switch: the field goes and comes back with the ground, through the same apply path.
+    await viewOf("test-ground-default", "view=top&labels=0");
+    expect((await horizon())!.visible).toBe(true);
+    await clickGround();
     expect((await horizon())!.visible).toBe(false);
+    await clickGround();
+    expect((await horizon())!.visible).toBe(true);
+    // Blueprint draws no ground, so no field; the bounds are still reported, so this is the style's
+    // doing, not a missing model. Switching back to ifc brings it back.
     await viewOf("test-ground-default", "view=top&labels=0&style=blueprint");
-    expect((await horizon())!.visible).toBe(false);
+    const out = (await horizon())!;
+    expect(out.visible).toBe(false);
+    expect(out.maxX).toBeGreaterThan(out.minX); // the field exists; the style hides it
+    const before = await page.evaluate(() => window.__elmsteadViewChanges ?? 0);
+    await page.selectOption("#style", "ifc");
+    await page.waitForFunction((n: number) => (window.__elmsteadViewChanges ?? 0) > n, before, { timeout: 60_000 });
+    expect((await horizon())!.visible).toBe(true);
   }, 120_000);
 
   it("is drawn in a snapshot with the ground on", async () => {
@@ -119,14 +145,10 @@ describe("the horizon ground", () => {
     const q = `view=top&labels=0&snapshot=1&style=plan&camera=${cx},0.4,${-cy + 38},${cx},0,${-cy}`;
     const on = await viewOf("test-ground-default", q);
     const off = await viewOf("test-ground-default", `${q}&ground=0`);
-    // The foot of the picture is ground: the page is near-white, the ground a light grey.
-    let darker = 0;
-    for (let y = on.height - 20; y < on.height; y++)
-      for (let x = 0; x < on.width; x++) {
-        const i = (y * on.width + x) * 4;
-        if (off.data[i]! >= 250 && off.data[i + 1]! >= 250 && off.data[i + 2]! >= 250 && on.data[i]! <= 247) darker++;
-      }
-    expect(darker, "ground pixels across the foot of the picture").toBeGreaterThan(5000);
+    // The page is white and the ground a light grey, so nearly every bottom-row pixel must be
+    // ground: a band of page, however narrow, is what the near plane produced.
+    const foot = groundPixels(on, off, on.height - 20, on.height);
+    expect(foot / (on.width * 20), "the foot of the picture is ground").toBeGreaterThan(0.9);
   }, 120_000);
 
   it("fills the foot of a zoomed-out orbit view, where the orthographic near plane would cut it", async () => {
@@ -151,21 +173,17 @@ describe("the horizon ground", () => {
     expect(info.camera.orthographic).toBe(true);
     expect(info.camera.zoom).toBeLessThan(0.5); // well zoomed out: the frustum holds hundreds of metres
     // The orthographic far plane is depth, not the field's span, so it stays at the fixed 20 km.
-    expect((await horizon())!.farOrthographic).toBe(HORIZON_FAR_M);
+    expect((await horizon())!.farOrthographic).toBe(CAMERA_DEPTH_M);
     await redrawNow();
     const on = await canvasPixels();
     await clickGround(); // the same camera with the ground off: the page shows through
     await redrawNow();
     const off = await canvasPixels();
-    // The foot of the picture is ground: the page is near-white, the ground a light grey.
-    let darker = 0;
-    const foot = Math.floor(on.height * 0.85);
-    for (let y = foot; y < on.height; y++)
-      for (let x = 0; x < on.width; x++) {
-        const i = (y * on.width + x) * 4;
-        if (off.data[i]! >= 250 && off.data[i + 1]! >= 250 && off.data[i + 2]! >= 250 && on.data[i]! <= 247) darker++;
-      }
-    expect(darker, "ground pixels across the foot of the zoomed-out view").toBeGreaterThan(5000);
+    // The whole foot is ground, not just part of it: before the fix the near plane left a band of
+    // page across the bottom.
+    const footRow = Math.floor(on.height * 0.85);
+    const foot = groundPixels(on, off, footRow, on.height);
+    expect(foot / (on.width * (on.height - footRow)), "the zoomed-out foot is ground").toBeGreaterThan(0.9);
   }, 120_000);
 
   it("is drawn from below too: the ground runs under the eye, not just from above", async () => {
@@ -177,13 +195,8 @@ describe("the horizon ground", () => {
     expect((await horizon())!.visible).toBe(true);
     const off = await viewOf("test-ground-default", `${q}&ground=0`);
     // The top of the picture is the ground's underside where the page showed with the ground off.
-    let ground = 0;
-    for (let y = 0; y < 40; y++)
-      for (let x = 0; x < on.width; x++) {
-        const i = (y * on.width + x) * 4;
-        if (off.data[i]! >= 250 && off.data[i + 1]! >= 250 && off.data[i + 2]! >= 250 && on.data[i]! <= 247) ground++;
-      }
-    expect(ground, "ground pixels above the horizon").toBeGreaterThan(10_000);
+    const above = groundPixels(on, off, 0, 40);
+    expect(above / (on.width * 40), "the picture above the horizon is ground").toBeGreaterThan(0.8);
   }, 120_000);
 
   it("fades the slab and the horizon field together under Transparency", async () => {
@@ -206,6 +219,16 @@ describe("the horizon ground", () => {
     const slabX = Math.floor(on.width / 2 + 80);
     const ringX = Math.floor(on.width / 2);
     const row = Math.floor(on.height / 2);
+    // Pin the samples to the geometry rather than trusting the pixel offsets: the camera is 80 m up
+    // with the default 60° field of view, so the ground plane spans 2·tan(30°)·80 m over the
+    // picture's height. The slab reaches its half-extent plus the ground margin from the centre;
+    // 80 px beside it must be on the slab, and 270 px above it must be out on the field.
+    const pxPerM = on.height / 2 / (Math.tan(Math.PI / 6) * 80);
+    const slabHalfM = (e.maxX - e.minX) / 2000 + groundMargin(cottage) / 1000;
+    const fieldHalfM = (e.maxY - e.minY) / 2000 + groundMargin(cottage) / 1000;
+    expect(80 / pxPerM, "the first sample lies on the slab").toBeLessThan(slabHalfM);
+    expect(80 / pxPerM, "and outside the house").toBeGreaterThan((e.maxX - e.minX) / 2000);
+    expect(270 / pxPerM, "the second sample lies beyond the slab").toBeGreaterThan(fieldHalfM);
     const slab = patch(off, slabX, row) - patch(on, slabX, row);
     const ring = patch(off, ringX, 30) - patch(on, ringX, 30);
     expect(slab, "the slab's own fade").toBeGreaterThan(1);
@@ -343,16 +366,14 @@ describe("the ground", () => {
     const on = await viewOf("test-ground-default", q);
     const h = (await horizon())!;
     expect(h.visible).toBe(true);
-    expect(h.reach, "the field's reach grows with the view's height").toBeGreaterThan(1_000_000_000);
+    // 3 km up is a reach of 3 km × 1,000, in plan millimetres.
+    expect(h.reach, "the field's reach grows with the view's height").toBeCloseTo(3_000_000_000, -3);
+    // The far plane sees the whole field from that height: more than twice the eye-to-corner distance.
+    expect(h.farPerspective, "the far plane grows with the field").toBeGreaterThan(8_000_000);
     const off = await viewOf("test-ground-default", `${q}&ground=0`);
     // The foot of the picture is ground under the camera, where the page showed before.
-    let ground = 0;
-    for (let y = on.height - 20; y < on.height; y++)
-      for (let x = 0; x < on.width; x++) {
-        const i = (y * on.width + x) * 4;
-        if (off.data[i]! >= 250 && off.data[i + 1]! >= 250 && off.data[i + 2]! >= 250 && on.data[i]! <= 247) ground++;
-      }
-    expect(ground, "ground pixels across the foot of the picture").toBeGreaterThan(5000);
+    const foot = groundPixels(on, off, on.height - 20, on.height);
+    expect(foot / (on.width * 20), "the foot of the distant view is ground").toBeGreaterThan(0.9);
   }, 120_000);
 
   it("changes no wall pixel of a top view: the framing is the same with it on and off", async () => {

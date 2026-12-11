@@ -9,6 +9,8 @@ import { join } from "node:path";
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import type { BuildingModel } from "../src/shared/schema/schema.js";
+import type { FragmentsModel } from "@thatopen/fragments";
+import { loadModel } from "../src/backend/cli/load.js";
 import { STYLES } from "../src/shared/ifc/styles.js";
 import { isPostProcessed, STYLE_IDS, type StyleId } from "../src/frontend/lib/view-style.js";
 import { chainShaderPatch, createEffect, EFFECTS } from "../src/frontend/scene/effects/index.js";
@@ -108,13 +110,19 @@ describe("chainShaderPatch", () => {
 });
 
 /** A context with the little createStyle reads: the Fragments material list, the scene and a renderer that records. */
-function fakeContext() {
+function fakeContext(
+  options: {
+    pose?: () => { x: number; y: number; z: number };
+    ground?: () => boolean;
+    currentModel?: () => FragmentsModel | null;
+  } = {},
+) {
   const materials = new Map<string, THREE.Material>();
   const removed: THREE.Material[] = [];
   const effects: (StyleEffect | null)[] = [];
   const planVisible: boolean[] = [];
   const scene = new THREE.Scene();
-  const ctx = {
+  const ctx: StyleHost = {
     scene,
     fragments: { core: { models: { materials: { list: materials } } } },
     renderer: {
@@ -122,10 +130,10 @@ function fakeContext() {
       setEffect: (e: StyleEffect | null) => effects.push(e),
     },
     setPlanVisible: (on: boolean) => planVisible.push(on),
-    viewState: () => ({ ground: true, xray: false }),
-    currentModel: () => null,
-    cameraPose: () => ({ x: 0, y: 10, z: 0 }),
-  } as unknown as StyleHost;
+    viewState: () => ({ ground: options.ground?.() ?? true, xray: false }),
+    currentModel: options.currentModel ?? (() => null),
+    cameraPose: options.pose ?? (() => ({ x: 0, y: 10, z: 0 })),
+  };
   return { ctx, materials, removed, effects, planVisible, scene };
 }
 
@@ -500,5 +508,132 @@ describe("where the grids lie", () => {
       const want = id === "ifc" || id === "plan" ? TERRAIN_BIAS : FRAGMENTS_BIAS;
       expect([id, terrain.polygonOffsetFactor, terrain.polygonOffsetUnits]).toEqual([id, want, want]);
     }
+  });
+});
+
+describe("the horizon field", () => {
+  /** The cottage, so the field has a real ground surface; its plan extent is 8 m × 6.2 m. */
+  async function cottage(): Promise<BuildingModel> {
+    const loaded = await loadModel("models/examples/example-cottage");
+    if (!loaded.ok) throw new Error(loaded.issues.map((i) => i.message).join("\n"));
+    return loaded.value.model;
+  }
+
+  /** A model whose only mesh carries the terrain colour, so `findTerrainMaterial` finds it. */
+  function modelWithTerrain(): { model: FragmentsModel; terrain: THREE.MeshLambertMaterial } {
+    const terrain = lambert("terrain");
+    const object = new THREE.Group();
+    object.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), terrain));
+    // The style reads only `object` of a Fragments model.
+    return { model: { object } as unknown as FragmentsModel, terrain };
+  }
+
+  /** The field's group, the only one createStyle adds to the scene. */
+  const field = (scene: THREE.Scene) => {
+    const group = scene.children.find((child): child is THREE.Group => child instanceof THREE.Group);
+    if (!group) throw new Error("the horizon field is not in the scene");
+    return group;
+  };
+
+  const geometryOf = (scene: THREE.Scene) => (field(scene).children[0] as THREE.Mesh).geometry;
+
+  it("builds the ring once, and rebuilds it only when the eye has moved an eighth of its reach or the view has risen a tenth", async () => {
+    let pose = { x: 0, y: 10, z: 0 };
+    const f = fakeContext({ pose: () => pose, currentModel: () => modelWithTerrain().model });
+    const style = createStyle(f.ctx, new THREE.Object3D(), "plan");
+    style.setModel(await cottage());
+    style.refreshHorizon();
+    const built = geometryOf(f.scene);
+    expect(built.getAttribute("position").count, "the ring is drawn").toBeGreaterThan(0);
+    // At 10 m up the reach is 10 m × 1,000, in plan millimetres: 10 km. The eye must move an
+    // eighth of that (1.25 km) before the ring follows it.
+    pose = { ...pose, x: 1000 };
+    style.followCamera();
+    expect(geometryOf(f.scene), "a short move leaves the ring alone").toBe(built);
+    pose = { ...pose, x: 1300 };
+    style.followCamera();
+    expect(geometryOf(f.scene), "a move past an eighth of the reach rebuilds it").not.toBe(built);
+    // The reach follows the height too: 10.9 m is under a tenth more than 10 m, 11.1 m is over it.
+    const afterMove = geometryOf(f.scene);
+    pose = { ...pose, y: 10.9 };
+    style.followCamera();
+    expect(geometryOf(f.scene), "a small rise leaves the ring alone").toBe(afterMove);
+    pose = { ...pose, y: 11.1 };
+    style.followCamera();
+    expect(geometryOf(f.scene), "a rise past a tenth of the reach rebuilds it").not.toBe(afterMove);
+  });
+
+  it("returns a finite field and far plane for a camera the URL made absurd", async () => {
+    // ?camera= accepts any finite number; 1e306 overflows the millimetre maths.
+    const f = fakeContext({
+      pose: () => ({ x: 1e306, y: 1e306, z: -1e306 }),
+      currentModel: () => modelWithTerrain().model,
+    });
+    const style = createStyle(f.ctx, new THREE.Object3D(), "plan");
+    style.setModel(await cottage());
+    style.refreshHorizon();
+    const far = style.followCamera();
+    expect(Number.isFinite(far), "the far plane stays finite").toBe(true);
+    for (const mesh of field(f.scene).children as THREE.Mesh[]) {
+      const positions = mesh.geometry.getAttribute("position").array as Float32Array;
+      expect(
+        positions.every((v) => Number.isFinite(v)),
+        "the ring's vertices stay finite",
+      ).toBe(true);
+    }
+    // And the camera can come back: the ring keeps following rather than sticking at the absurd pose.
+    const absurd = geometryOf(f.scene);
+    f.ctx.cameraPose = () => ({ x: 0, y: 10, z: 0 });
+    style.followCamera();
+    expect(geometryOf(f.scene), "a sane pose rebuilds the ring").not.toBe(absurd);
+  });
+
+  it("shows only with the model's terrain material, the ground and a style that draws it", async () => {
+    let ground = true;
+    const wall = lambert("wall");
+    const bare = { object: new THREE.Group() } as unknown as FragmentsModel;
+    (bare.object as THREE.Group).add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), wall));
+    let current = modelWithTerrain();
+    const f = fakeContext({ ground: () => ground, currentModel: () => current.model });
+    const style = createStyle(f.ctx, new THREE.Object3D(), "plan");
+    style.setModel(await cottage());
+    expect(field(f.scene).visible, "hidden until the model's material is in the scene").toBe(false);
+    style.refreshHorizon();
+    expect(field(f.scene).visible).toBe(true);
+    expect((field(f.scene).children[0] as THREE.Mesh).material, "the field shares the slab's material").toBe(
+      current.terrain,
+    );
+    // The ground switch, and a style that draws no ground.
+    ground = false;
+    style.apply();
+    expect(field(f.scene).visible, "hidden with the ground").toBe(false);
+    ground = true;
+    style.apply();
+    expect(field(f.scene).visible, "shown with the ground again").toBe(true);
+    style.setStyle("blueprint");
+    expect(field(f.scene).visible, "hidden in blueprint").toBe(false);
+    style.setStyle("plan");
+    expect(field(f.scene).visible, "shown again outside blueprint").toBe(true);
+    // A model with no terrain material shows none, and unloading hides the field entirely.
+    current = { model: bare, terrain: current.terrain };
+    style.setModel(await cottage());
+    style.refreshHorizon();
+    expect(field(f.scene).visible, "hidden without a terrain material").toBe(false);
+    current = modelWithTerrain();
+    style.setModel(await cottage());
+    style.refreshHorizon();
+    style.setModel(null);
+    expect(field(f.scene).visible, "hidden with no model").toBe(false);
+    expect(style.horizon()).toBeNull();
+  });
+
+  it("takes its meshes out of the scene on dispose", async () => {
+    const f = fakeContext({ currentModel: () => modelWithTerrain().model });
+    const style = createStyle(f.ctx, new THREE.Object3D(), "plan");
+    style.setModel(await cottage());
+    style.refreshHorizon();
+    expect(f.scene.children).toContain(field(f.scene));
+    style.dispose();
+    expect(f.scene.children, "the field is gone from the scene").toEqual([]);
   });
 });

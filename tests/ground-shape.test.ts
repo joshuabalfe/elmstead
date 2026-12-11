@@ -4,12 +4,14 @@
  * horizon field: a ring from the slab to the horizon, held around the eye and wound both ways.
  */
 import { describe, expect, it } from "vitest";
+import * as THREE from "three";
 import type { GroundSurface } from "../src/shared/geometry/ground.js";
 import {
   groundCoverageMask,
   groundDecalGeometry,
   groundHorizonGeometry,
   groundMaskSize,
+  HORIZON_REACH_MM,
   reversedWindings,
 } from "../src/frontend/lib/ground-shape.js";
 
@@ -168,6 +170,52 @@ describe("the horizon ground geometry", () => {
     // The outer edge now holds the eye too, with the reach past it (plan −y is scene z).
     expect(points).toContainEqual([14.5, 0, 14.5]);
     expect(points).toContainEqual([-0.5, 0, -4.5]);
+  });
+
+  it("falls back to the default reach and the slab's centre, and clamps a bad reach or eye", () => {
+    const set = (g: THREE.BufferGeometry) => {
+      const p = g.getAttribute("position");
+      const out: [number, number, number][] = [];
+      for (let i = 0; i < p.count; i++) out.push([p.getX(i), p.getY(i), p.getZ(i)]);
+      return out;
+    };
+    const bounds = (g: THREE.BufferGeometry) => {
+      g.computeBoundingBox();
+      return [g.boundingBox!.min.toArray(), g.boundingBox!.max.toArray()];
+    };
+    // No reach: the 5 km default, centred on the slab (the surface is 0..4 m in x and y; scene z is −y).
+    const fallback = set(groundHorizonGeometry(surface));
+    const far = HORIZON_REACH_MM / 1000;
+    expect(bounds(groundHorizonGeometry(surface))).toEqual([
+      [-far, 0, -(4 + far)],
+      [4 + far, 0, far],
+    ]);
+    // A non-finite reach and eye are a bad caller, not a bigger field: the same default ring.
+    expect(set(groundHorizonGeometry(surface, Number.POSITIVE_INFINITY))).toEqual(fallback);
+    expect(set(groundHorizonGeometry(surface, reach, { x: Number.NaN, y: Number.NaN }))).toEqual(
+      set(groundHorizonGeometry(surface, reach)),
+    );
+    // An eye inside the slab adds nothing beyond the slab's own reach.
+    expect(set(groundHorizonGeometry(surface, reach, { x: 2000, y: 2000 }))).toEqual(
+      set(groundHorizonGeometry(surface, reach)),
+    );
+    // An eye south-west of the slab expands the min x and min y edges (scene z is −y).
+    expect(bounds(groundHorizonGeometry(surface, reach, { x: -2000, y: -2000 }))).toEqual([
+      [-2.5, 0, -4.5],
+      [4.5, 0, 2.5],
+    ]);
+  });
+
+  it("reverses a geometry that has no normals without inventing them", () => {
+    const bare = new THREE.BufferGeometry();
+    bare.setAttribute("position", new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 0, -1], 3));
+    const down = reversedWindings(bare);
+    expect(down.getAttribute("normal")).toBeUndefined();
+    const p = down.getAttribute("position");
+    expect([p.getX(0), p.getY(0), p.getZ(0)]).toEqual([0, 0, 0]);
+    // Swapped vertices 1 and 2.
+    expect([p.getX(1), p.getZ(1)]).toEqual([0, -1]);
+    expect([p.getX(2), p.getZ(2)]).toEqual([1, 0]);
   });
 });
 

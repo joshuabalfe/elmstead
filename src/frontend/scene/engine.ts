@@ -33,7 +33,7 @@ import workerUrl from "@thatopen/fragments/worker?url";
 import CameraControls from "camera-controls";
 import * as THREE from "three";
 import { buildingPlanExtent, groundSurface } from "../../shared/geometry/ground.js";
-import { HORIZON_FAR_M } from "../lib/ground-shape.js";
+import { CAMERA_DEPTH_M } from "../lib/camera-range.js";
 import type { CameraView } from "../../shared/render/views.js";
 import { idNodes } from "../../shared/schema/ids.js";
 import type { BuildingModel } from "../../shared/schema/schema.js";
@@ -141,8 +141,9 @@ function announceDrawn(counter: DrawnCounter, disposed: () => boolean): void {
 
 /**
  * The camera's near plane in scene metres. Low enough that an eye at street level does not clip the
- * ground in front of it, close to the 0.05 m first-person mode uses; far enough to keep the depth
- * buffer's millimetres at the building for the coplanar surfaces the polygon offsets rank.
+ * ground in front of it, close to the `WALK_NEAR` first-person mode uses (scene/walk.ts); far
+ * enough to keep the depth buffer's millimetres at the building for the coplanar surfaces the
+ * polygon offsets rank.
  */
 const CAMERA_NEAR_M = 0.1;
 
@@ -195,7 +196,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
   // The horizon field reaches kilometres past the building, so both cameras must see further than
   // OBC's 1 km default or the far part of the ground would be clipped away.
   for (const camera of [world.camera.threePersp, world.camera.threeOrtho]) {
-    camera.far = HORIZON_FAR_M;
+    camera.far = CAMERA_DEPTH_M;
     camera.updateProjectionMatrix();
   }
   // OBC's perspective near plane is 1 m. With the eye at street level, a fraction of a metre above
@@ -209,7 +210,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
   // behind its near plane. OBC's 0.1 m near plane would clip it, leaving a band of page across the
   // foot of every zoomed-out view. An orthographic projection has no perspective divide, so the
   // near plane can sit behind the camera and still give a linear, precise depth range.
-  world.camera.threeOrtho.near = -HORIZON_FAR_M;
+  world.camera.threeOrtho.near = -CAMERA_DEPTH_M;
   world.camera.threeOrtho.updateProjectionMatrix();
   components.init();
   // OBC sizes the ortho frustum from the perspective pose at the moment of the switch, so the
@@ -590,9 +591,13 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
   // frame it draws, so orbit navigation and first-person free flight both keep up.
   const followGround = () => {
     const far = style.followCamera();
-    if (far === world.camera.threePersp.far) return;
-    world.camera.threePersp.far = far;
-    world.camera.threePersp.updateProjectionMatrix();
+    const camera = world.camera.threePersp;
+    // Keep a fifth of headroom in each direction: grow past the need at once (with slack, so the
+    // next few metres of orbit do not touch the matrix), and shrink only once the need has dropped
+    // a fifth, so an orbiting eye does not rebuild the projection matrix every frame.
+    if (far <= camera.far && far >= camera.far * 0.8) return;
+    camera.far = far > camera.far ? far * 1.2 : far;
+    camera.updateProjectionMatrix();
   };
   world.renderer!.onBeforeUpdate.add(followGround);
   disposers.push(() => world.renderer!.onBeforeUpdate.remove(followGround));
@@ -800,8 +805,8 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     currentModel = model;
     stairMeshes = entry.stairs;
     await fragments.core.update(true);
-    style.refreshHorizon(); // the slab's material is here now: draw the field with it, not after the load
     if (epoch !== loadEpoch) return;
+    style.refreshHorizon(); // the slab's material is here now: draw the field with it, not after the load
     await identify.labelsFor(model);
     if (epoch !== loadEpoch) return;
     await loadLabels(name, json, epoch);
@@ -1284,6 +1289,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     sunRig?.dispose();
     sunRig = null;
     for (const name of [...resident.keys()]) await disposeResident(name);
+    style.dispose();
     components.dispose(); // the world, its renderer and canvas, and the Fragments worker
   }
 
