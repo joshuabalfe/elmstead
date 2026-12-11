@@ -34,5 +34,5 @@
 
 ## 7. Finish
 
-- [ ] 7.1 Take a screenshot of the Camera section with the switch, and of a perspective and an orthographic view of one URL pose, with the `inspect-the-rendered-output` recipe, for the PR description.
-- [ ] 7.2 `npm run format`, `npm run typecheck`, `npm run test:changed` and `npx openspec validate --all` pass; no generated file needs regenerating.
+- [x] 7.1 Take a screenshot of the Camera section with the switch, and of a perspective and an orthographic view of one URL pose, with the `inspect-the-rendered-output` recipe, for the PR description.
+- [x] 7.2 `npm run format`, `npm run typecheck`, `npm run test:changed` and `npx openspec validate --all` pass; no generated file needs regenerating.
