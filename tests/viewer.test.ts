@@ -31,8 +31,10 @@ import { confinedPath } from "../src/frontend/vite/serve.js";
 import {
   cameraForView,
   fitFactor,
+  formatCameraSpec,
   parseCameraSpec,
   parseOrient,
+  parseProjection,
   parseView,
   turnedTopFit,
   viewLabels,
@@ -483,13 +485,59 @@ describe("fitFactor", () => {
 
 describe("parseCameraSpec", () => {
   it("reads a position and a target", () => {
-    expect(parseCameraSpec("16,11,6,5.2,1.5,-4.2")).toEqual([16, 11, 6, 5.2, 1.5, -4.2]);
+    expect(parseCameraSpec("16,11,6,5.2,1.5,-4.2")).toEqual({
+      position: [16, 11, 6],
+      target: [5.2, 1.5, -4.2],
+      zoom: undefined,
+    });
   });
 
-  it("names the spec when it is not six numbers", () => {
-    for (const spec of ["1,2,3", "1,2,3,4,5,6,7", "1,2,3,4,5,x", ""])
-      expect(() => parseCameraSpec(spec), spec).toThrow(`?camera needs six numbers, got "${spec}"`);
-    expect(() => parseCameraSpec("1,2,3,4,5,Infinity")).toThrow("six numbers");
+  it("reads an optional zoom as the seventh number", () => {
+    expect(parseCameraSpec("16,11,6,5.2,1.5,-4.2,0.5")).toEqual({
+      position: [16, 11, 6],
+      target: [5.2, 1.5, -4.2],
+      zoom: 0.5,
+    });
+  });
+
+  it("names the spec when it is not six or seven numbers", () => {
+    for (const spec of ["1,2,3", "1,2,3,4,5,6,7,8", "1,2,3,4,5,x", "1,2,3,4,5,6,x", ""])
+      expect(() => parseCameraSpec(spec), spec).toThrow(`?camera needs six or seven numbers, got "${spec}"`);
+    expect(() => parseCameraSpec("1,2,3,4,5,Infinity")).toThrow("six or seven numbers");
+  });
+
+  it("rejects a zoom that is not positive", () => {
+    for (const zoom of ["0", "-1"]) expect(() => parseCameraSpec(`1,2,3,4,5,6,${zoom}`), zoom).toThrow("positive zoom");
+  });
+});
+
+describe("formatCameraSpec", () => {
+  it("rounds metres to the millimetre and drops trailing zeros", () => {
+    expect(formatCameraSpec([16.00004, 11.12349, -6], [5.2, 1.5, -4.2])).toBe("16,11.123,-6,5.2,1.5,-4.2");
+  });
+
+  it("never writes a negative zero", () => {
+    expect(formatCameraSpec([-0.0004, 0, 1], [0, -0, 1])).toBe("0,0,1,0,0,1");
+  });
+
+  it("adds the zoom to four significant figures, and only when there is one", () => {
+    expect(formatCameraSpec([1, 2, 3], [4, 5, 6], 0.123456)).toBe("1,2,3,4,5,6,0.1235");
+    expect(formatCameraSpec([1, 2, 3], [4, 5, 6], 12.3456)).toBe("1,2,3,4,5,6,12.35");
+    expect(formatCameraSpec([1, 2, 3], [4, 5, 6])).toBe("1,2,3,4,5,6");
+  });
+
+  it("round-trips through parseCameraSpec to the same string", () => {
+    const text = formatCameraSpec([16.0004, 11.1234, 6], [5.2, 1.5, -4.2], 0.0123456);
+    const { position, target, zoom } = parseCameraSpec(text);
+    expect(formatCameraSpec(position, target, zoom)).toBe(text);
+  });
+});
+
+describe("parseProjection", () => {
+  it("is orthographic only for ortho", () => {
+    expect(parseProjection("ortho")).toBe("Orthographic");
+    for (const value of [null, "", "perspective", "Ortho", "1"])
+      expect(parseProjection(value), `${value}`).toBe("Perspective");
   });
 });
 

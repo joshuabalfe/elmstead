@@ -429,6 +429,17 @@ export function Toolbar({ state, engine }: { state: ViewerState; engine: ViewerA
           {cameraSnap("s")}
         </div>
         <ToolSwitch
+          id="orthographic"
+          icon="grid"
+          label="Orthographic"
+          title="Orthographic keeps parallel edges parallel; off draws the view in perspective. Camera snaps choose their own."
+          checked={state.orthographic}
+          disabled={state.walking}
+          innerLabel="Off"
+          innerLabelChecked="On"
+          onChange={() => void engine?.toggleOrthographic()}
+        />
+        <ToolSwitch
           id="walk"
           icon="walk"
           label="First Person"

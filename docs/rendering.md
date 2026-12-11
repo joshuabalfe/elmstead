@@ -187,8 +187,25 @@ routes.
     aligns walls with pixel rows and columns.
     Model and revision names in the model picker and revision tree are rendered as text, so a file
     name containing markup is shown literally.
-  - `?camera=px,py,pz,tx,ty,tz` places a perspective camera at p looking at t, in the scene's
-    metres (Y up, IFC +Y along −Z), for close-ups such as one window.
+  - `?camera=px,py,pz,tx,ty,tz[,zoom]` places a camera at p looking at t, in the scene's metres
+    (Y up, IFC +Y along −Z), for close-ups such as one window. It is perspective unless the URL also
+    has `?proj=ortho`, when the optional seventh number is the orthographic zoom (1 if left out; a
+    perspective camera has no zoom, so the number is ignored). `?proj=` alone does nothing and is
+    removed.
+  - **The URL follows the camera.** Once the camera has been still for a quarter of a second, the
+    viewer writes `camera` (metres to the millimetre, zoom to four figures) and `proj=ortho` while
+    orthographic, and drops `view`, which the camera now supersedes. So the address bar always
+    reproduces the picture: paste it to someone, or to an LLM with the
+    [inspect-the-rendered-output](../.agents/skills/inspect-the-rendered-output/SKILL.md) skill, and
+    they get the same view of the same model, style, storeys and switches. A reopened URL fixes the
+    picture's height at the target, so a window of another shape shows more or less to the side.
+    Nothing is written in snapshot mode, whose URL is a recipe, or in first-person mode. The URL
+    opens the model it names with that camera; choosing another model frames that model as usual.
+  - The **Orthographic** switch in the Camera section converts the current view to perspective and
+    back, keeping its direction, its target and the height of the view at the target. It is a
+    conversion, not a preference: the camera snaps still choose their own projection (corners,
+    elevations and Top are orthographic), and the switch follows whatever the camera is in. It is
+    disabled, and Off, in first-person mode.
   - With `?snapshot=1` in the URL it hides the navigation and sets `window.__elmsteadReady` once the
     first camera's frame is drawn. A rebuild announced while the first model is loading is carried
     out first (the engine holds the notice in `reloadModel` until `start()` has shown the model), so
