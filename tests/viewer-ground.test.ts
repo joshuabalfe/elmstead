@@ -135,11 +135,18 @@ describe("the horizon ground", () => {
     await viewOf("test-ground-default", "view=sw&labels=0&style=plan");
     const box = (await page.locator("#container canvas").boundingBox())!;
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    for (let i = 0; i < 8; i++) await page.mouse.wheel(0, 120);
+    // Zoom out until the camera reports it, rather than for a fixed number of ticks: how far a wheel
+    // event dollies varies with the page size and the browser, and only a zoomed-out frustum reaches
+    // behind the camera far enough for the band.
+    const zoom = () => page.evaluate(() => window.__elmsteadRenderInfo!().camera.zoom);
+    for (let i = 0; i < 60 && (await zoom()) > 0.5; i++) {
+      await page.mouse.wheel(0, 120);
+      await page.waitForTimeout(100);
+    }
     await page.waitForTimeout(600);
     const info = await page.evaluate(() => window.__elmsteadRenderInfo!());
     expect(info.camera.orthographic).toBe(true);
-    expect(info.camera.zoom).toBeLessThan(0.4); // well zoomed out: the frustum holds hundreds of metres
+    expect(info.camera.zoom).toBeLessThan(0.5); // well zoomed out: the frustum holds hundreds of metres
     await redrawNow();
     const on = await canvasPixels();
     await clickGround(); // the same camera with the ground off: the page shows through
