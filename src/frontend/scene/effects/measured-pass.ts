@@ -228,6 +228,39 @@ const orientFragment = /* glsl */ `
   }
 `;
 
+/**
+ * One step of an anisotropic dilation of the orientation field: every empty block takes the direction
+ * of a neighbour that points at it, so a line's direction runs on along its own extension into the
+ * empty paper where its overshoot is drawn, and nowhere else.
+ */
+const propagateFragment = /* glsl */ `
+  uniform sampler2D tSrc;
+  uniform vec2 uOSize;
+
+  void main() {
+    vec2 p = gl_FragCoord.xy;
+    vec4 o = texture2D(tSrc, p / uOSize);
+    if (o.z > 0.5) {
+      gl_FragColor = vec4(o.xy, o.z, 0.0);
+      return;
+    }
+    vec2 dirs[8] = vec2[8](
+      vec2(1.0, 0.0), vec2(-1.0, 0.0), vec2(0.0, 1.0), vec2(0.0, -1.0),
+      vec2(0.70710678, 0.70710678), vec2(0.70710678, -0.70710678),
+      vec2(-0.70710678, 0.70710678), vec2(-0.70710678, -0.70710678)
+    );
+    for (int i = 0; i < 8; i++) {
+      vec2 d = dirs[i];
+      vec4 n = texture2D(tSrc, (p + d) / uOSize);
+      if (n.z > 0.5 && abs(dot(d, n.xy)) > 0.9) {
+        gl_FragColor = vec4(n.xy, 2.0, 0.0);
+        return;
+      }
+    }
+    gl_FragColor = vec4(0.0);
+  }
+`;
+
 export const compositeFragment = /* glsl */ `
 ${edgeCommon}
   uniform sampler2D tDiffuse;
@@ -310,26 +343,32 @@ ${edgeCommon}
 
   /**
    * Where a visible line ends, the pen runs on past the corner by a fraction of that line's own
-   * drawn length, so a long wall runs on further than a window edge; the fraction is clamped so a
-   * tiny detail still gets a short stub and a very long wall does not run away. The line is found
-   * by rays cast from the pixel round a full circle, dense enough that a line at any screen angle
-   * is seen. A nearby line gives its direction; the pixel is inked only if that same line runs up
-   * to it one way and not the other, so pixels merely beside a line stay clear. Every weight
-   * overshoots, the finest more faintly.
+   * drawn length (uOver.z), so a long wall runs on further than a window edge, and the overshoot
+   * keeps its proportion as the camera zooms: the reach is a distance on the ground, not on the
+   * screen. The orientation field runs on along each line's own extension; from a pixel there we
+   * walk back along it until the line is met, then along the line: if it stops before reaching the
+   * pixel, the pixel lies past an end and takes ink. Every weight overshoots, the finest faintly.
    */
   vec3 overshootAt(vec2 c) {
+    vec4 o = texture2D(tO, c / uGSize);
+    if (o.z < 0.5) return vec3(0.0);
     vec3 ext = vec3(0.0);
-    // 64 rays, 5.6 degrees apart, dense enough that even the finest line's band is crossed. The
-    // probe is filtered, so a ray within a texel of the band still finds it and its direction.
-    vec2 d = vec2(1.0, 0.0);
-    for (int i = 0; i < 64; i++) {
-      vec2 p = c + d * uOver.x;
-      vec4 e = texture2D(tE, p / uGSize);
+    float step = max(1.5, uOver.x / 192.0);
+    for (int side = -1; side <= 1; side += 2) {
+      vec2 u = o.xy * float(side);
+      float hit = -1.0;
+      for (int k = 1; k <= 192; k++) {
+        float d = step * float(k);
+        if (d > uOver.x) break;
+        if (sameLine(c + u * d, u)) {
+          hit = d;
+          break;
+        }
+      }
+      if (hit < 0.0) continue;
+      vec2 p = c + u * hit;
       vec2 t = texture2D(tO, p / uGSize).xy;
-      bool hit = e.r > 0.2 && dot(t, t) > 0.5 && abs(dot(d, t)) >= 0.9;
-      d = vec2(d.x * 0.9951847266721969 - d.y * 0.0980171403295606,
-               d.x * 0.0980171403295606 + d.y * 0.9951847266721969);
-      if (!hit) continue;
+      t = dot(t, t) > 0.25 ? normalize(t) : u;
       // The pixel must stand on the line's own extension, not merely near it, or pixels to the
       // side of a line would be inked as if the line ran on through them. The width is feathered,
       // so the stub reads as ink rather than a hard-edged bar.
@@ -340,7 +379,7 @@ ${edgeCommon}
       // Point the line's direction at the pixel, then walk over the line from p: if it stops
       // before reaching the pixel, the pixel lies past an end.
       float toward = dot(c - p, t);
-      vec2 u = toward >= 0.0 ? t : -t;
+      vec2 w = toward >= 0.0 ? t : -t;
       toward = abs(toward);
       float stepNear = max(1.0, uOver.x / 32.0);
       float endDist = toward;
@@ -348,19 +387,24 @@ ${edgeCommon}
       for (int k = 1; k <= 40; k++) {
         float s = stepNear * float(k);
         if (s >= toward) break;
-        if (!sameLine(p + u * s, u)) {
+        if (!sameLine(p + w * s, w)) {
           ends = true;
           endDist = s;
           break;
         }
       }
+      // The end may lie between the last walk sample and the pixel itself.
+      if (!ends && !sameLine(c, w)) {
+        ends = true;
+        endDist = toward;
+      }
       if (!ends) continue;
       // The line's own length, measured from p away from the pixel.
       float far = 0.0;
       float stepFar = max(1.0, uOver.x * 0.125);
-      for (int k = 0; k < 64; k++) {
+      for (int k = 0; k < 128; k++) {
         float s = stepFar * float(k + 1);
-        if (!sameLine(p - u * s, u)) break;
+        if (!sameLine(p - w * s, w)) break;
         far = s;
       }
       float len = endDist + far;
@@ -369,22 +413,6 @@ ${edgeCommon}
       ext = max(ext, weightAt(p) * lateral * clamp(1.0 - past / max(stubLen, 1e-3), 0.0, 1.0));
     }
     return ext;
-  }
-
-  // An overshoot lies within one probe distance of its line, and lines lie on the model, so a pixel
-  // on open paper with no building within reach needs no ray search. This keeps the 64-ray search
-  // off the empty sheet, where most pixels are.
-  bool nearModel(vec2 c) {
-    if (fetchG(tG, c).b > 0.0) return true;
-    vec2 dirs[8] = vec2[8](
-      vec2(1.0, 0.0), vec2(-1.0, 0.0), vec2(0.0, 1.0), vec2(0.0, -1.0),
-      vec2(0.70710678, 0.70710678), vec2(0.70710678, -0.70710678),
-      vec2(-0.70710678, 0.70710678), vec2(-0.70710678, -0.70710678)
-    );
-    for (int i = 0; i < 8; i++) {
-      if (fetchG(tG, c + dirs[i] * uOver.x).b > 0.0) return true;
-    }
-    return false;
   }
 
   void main() {
@@ -407,7 +435,7 @@ ${edgeCommon}
     float density = 0.78 + 0.22 * vnoise(px / (uPr * 34.0));
     vec4 e = edgesAA(tG, c, gs, px, press);
     // The heaviest line is drawn last, so the three weights share one stroke where they meet.
-    if (nearModel(c)) e.xyz = max(e.xyz, overshootAt(c) * 0.9);
+    e.xyz = max(e.xyz, overshootAt(c) * 0.9);
     col = mix(col, uLineCre, e.z * 0.72 * density);
     col = mix(col, uLineCre, e.y * 0.88 * density);
     col = mix(col, uLineSil, e.x * density);
@@ -419,6 +447,8 @@ ${edgeCommon}
 export interface FrameState {
   /** Transparency is on: draw the hidden lines. */
   xray: boolean;
+  /** CSS pixels per metre on the ground, which sets how far an overshoot reaches as the camera zooms. */
+  pxPerMetre: number;
 }
 
 export class MeasuredPass extends Pass {
@@ -446,15 +476,21 @@ export class MeasuredPass extends Pass {
   private readonly edge = MeasuredPass.edgeTargetOf();
   /** The bands' direction, one texel per block of the edge texture. */
   private readonly orient = MeasuredPass.edgeTargetOf();
+  /** The orientation field after it has been run on along the lines, for the overshoot. */
+  private readonly orientB = MeasuredPass.edgeTargetOf();
   /** The hidden-line G-buffer, made when Transparency is on and released when it goes off. */
   private hidden: THREE.WebGLRenderTarget | null = null;
   private readonly override: THREE.ShaderMaterial;
   private readonly edgeMaterial: THREE.ShaderMaterial;
   private readonly orientMaterial: THREE.ShaderMaterial;
+  private readonly propagateMaterial: THREE.ShaderMaterial;
   private readonly material: THREE.ShaderMaterial;
   private readonly edgeQuad: FullScreenQuad;
   private readonly orientQuad: FullScreenQuad;
+  private readonly propagateQuad: FullScreenQuad;
   private readonly quad: FullScreenQuad;
+  /** How many steps the orientation field is run on along the lines each frame; even, so it ends in `orient`. */
+  private propagateSteps = 8;
   private readonly clearColour = new THREE.Color();
   private texelsPerCss = 2;
   private xray = false;
@@ -529,6 +565,17 @@ export class MeasuredPass extends Pass {
       depthTest: false,
       depthWrite: false,
     });
+    this.propagateMaterial = new THREE.ShaderMaterial({
+      name: "measured-propagate",
+      vertexShader: compositeVertex,
+      fragmentShader: propagateFragment,
+      uniforms: {
+        tSrc: { value: this.orient.texture },
+        uOSize: { value: new THREE.Vector2(1, 1) },
+      },
+      depthTest: false,
+      depthWrite: false,
+    });
     this.material = new THREE.ShaderMaterial({
       name: "measured-composite",
       vertexShader: compositeVertex,
@@ -551,6 +598,7 @@ export class MeasuredPass extends Pass {
     (shared.uThin.value as THREE.Vector2).set(thin[0], thin[1]);
     this.edgeQuad = new FullScreenQuad(this.edgeMaterial);
     this.orientQuad = new FullScreenQuad(this.orientMaterial);
+    this.propagateQuad = new FullScreenQuad(this.propagateMaterial);
     this.quad = new FullScreenQuad(this.material);
   }
 
@@ -566,7 +614,12 @@ export class MeasuredPass extends Pass {
     const h = Math.min(limit, Math.max(1, Math.ceil(height * scale)));
     this.target.setSize(w, h);
     this.edge.setSize(w, h);
-    this.orient.setSize(Math.max(1, Math.ceil(w / 8)), Math.max(1, Math.ceil(h / 8)));
+    // The orientation field is one texel per four CSS pixels: the propagation step and the
+    // orientation window then keep their size on the sheet at any pixel ratio.
+    const ow = Math.max(1, Math.ceil(width / this.ctx.pixelRatio / 4));
+    const oh = Math.max(1, Math.ceil(height / this.ctx.pixelRatio / 4));
+    this.orient.setSize(ow, oh);
+    this.orientB.setSize(ow, oh);
     this.hidden?.setSize(w, h);
     const u = this.edgeMaterial.uniforms;
     (u.uGSize!.value as THREE.Vector2).set(w, h);
@@ -574,9 +627,11 @@ export class MeasuredPass extends Pass {
     u.uDSil!.value = (LINE_WIDTH.silhouette * this.texelsPerCss) / 2;
     u.uDCls!.value = (LINE_WIDTH.classChange * this.texelsPerCss) / 2;
     u.uDCre!.value = (LINE_WIDTH.crease * this.texelsPerCss) / 2;
+    this.orientMaterial.uniforms.uBlock!.value = w / ow;
+    (this.propagateMaterial.uniforms.uOSize!.value as THREE.Vector2).set(ow, oh);
     (this.material.uniforms.uOut!.value as THREE.Vector2).set(width, height);
     (this.material.uniforms.uOver!.value as THREE.Vector3).set(
-      OVERSHOOT.max * this.texelsPerCss,
+      OVERSHOOT.maxCss * this.texelsPerCss,
       OVERSHOOT.min * this.texelsPerCss,
       OVERSHOOT.fraction,
     );
@@ -592,10 +647,18 @@ export class MeasuredPass extends Pass {
     );
   }
 
-  /** Per-frame: Transparency. */
+  /** Per-frame: Transparency, and how far an overshoot reaches at this camera zoom. */
   update(frame: FrameState): void {
     this.xray = frame.xray;
     this.material.uniforms.uXray!.value = frame.xray ? 1 : 0;
+    // The reach is half a metre on the ground, so a stub keeps its proportion as the camera zooms;
+    // it is bounded by the composite's walk. The orientation is run on along the lines far enough
+    // to cover it: one block per step, and the step is four CSS pixels on the sheet.
+    const reachCss = Math.min(OVERSHOOT.metres * frame.pxPerMetre, OVERSHOOT.maxCss);
+    const reach = Math.min(reachCss * this.texelsPerCss, 384);
+    (this.material.uniforms.uOver!.value as THREE.Vector3).x = reach;
+    const steps = Math.ceil(reach / Math.max(1, 4 * this.texelsPerCss));
+    this.propagateSteps = Math.min(48, 2 * Math.ceil(steps / 2));
   }
 
   override render(
@@ -620,6 +683,18 @@ export class MeasuredPass extends Pass {
     this.edgeQuad.render(renderer);
     renderer.setRenderTarget(this.orient);
     this.orientQuad.render(renderer);
+    // Run the orientation field on along the lines, from `orient` into `orientB` and back; an even
+    // number of steps leaves it in `orient`, which the composite reads.
+    let src = this.orient;
+    let dst = this.orientB;
+    for (let i = 0; i < this.propagateSteps; i++) {
+      this.propagateMaterial.uniforms.tSrc!.value = src.texture;
+      renderer.setRenderTarget(dst);
+      this.propagateQuad.render(renderer);
+      const swap = src;
+      src = dst;
+      dst = swap;
+    }
     const u = this.material.uniforms;
     u.tH!.value = (this.xray ? this.hidden! : this.target).texture;
     u.tDiffuse!.value = readBuffer.texture;
@@ -661,13 +736,16 @@ export class MeasuredPass extends Pass {
     this.target.dispose();
     this.edge.dispose();
     this.orient.dispose();
+    this.orientB.dispose();
     this.hidden?.dispose();
     this.override.dispose();
     this.edgeMaterial.dispose();
     this.orientMaterial.dispose();
+    this.propagateMaterial.dispose();
     this.material.dispose();
     this.edgeQuad.dispose();
     this.orientQuad.dispose();
+    this.propagateQuad.dispose();
     this.quad.dispose();
   }
 }

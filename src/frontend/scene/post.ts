@@ -195,6 +195,8 @@ export class StyledRenderer extends OBC.SimpleRenderer {
   xray: () => boolean = () => false;
   /** The height of the ground's top face in scene metres, for effects that draw on it; the engine points this at the style's. */
   groundY: () => number = () => 0;
+  /** The point on the ground the camera looks at, for effects that keep a size in proportion. */
+  cameraTarget: () => THREE.Vector3 = () => new THREE.Vector3();
   /** The sun's shadow for the screen-space ground pass; null when the sun is off. */
   sunShadow: () => SunShadow | null = () => null;
   /** Whether the sun is lit in this frame, so an effect can drop its own fake ground shade. */
@@ -566,12 +568,14 @@ export class StyledRenderer extends OBC.SimpleRenderer {
       xray: false,
       sunActive: false,
       groundY: 0,
+      target: new THREE.Vector3(),
     });
     live.scene = scene;
     live.camera = camera;
     live.xray = this.xray();
     live.sunActive = this.sunActive();
     live.groundY = this.groundY();
+    live.target!.copy(this.cameraTarget());
     live.pixelRatio = pixelRatio;
     live.width = Math.floor(size.x * pixelRatio);
     live.height = Math.floor(size.y * pixelRatio);

@@ -524,11 +524,13 @@ routes.
       changes 1.8 CSS px and creases 1.15 CSS px in `LINE.crease` (0x3d372f); railings and downpipes
       use the thin line on a silhouette. A small edge pass records the line bands, and a second, coarse
       pass takes each band's direction from the structure tensor of the bands themselves — the shape
-      of the line, not a gradient of depth or class — so any line can run on past the corner where
-      it ends by a fraction of its own drawn length (`OVERSHOOT`: 8%, clamped to 0.75–20 CSS px), as
-      a pen does along a straightedge; the composite finds the line with rays cast round the pixel,
-      so a line at any screen angle overshoots, and no line wobbles. The pen's pressure and the
-      ink's density vary across the sheet, never with time.
+      of the line, not a gradient of depth or class — and a short chain of dilation passes runs that
+      direction on along the line's own extension into the empty paper. Any line can then run on past
+      the corner where it ends by a fraction of its own drawn length (`OVERSHOOT`: 8%, reaching at
+      most half a metre on the ground, so a stub keeps its proportion as the camera zooms, and never
+      more than about 96 CSS px), as a pen does along a straightedge; the composite walks back along
+      that direction, so a line at any screen angle overshoots, and no line wobbles. The pen's
+      pressure and the ink's density vary across the sheet, never with time.
       There is no grid. The terrain is left out of the G-buffer, as it is in `sketch`, so its soft
       edge is not a silhouette: where the G-buffer has no building, the composite takes the colour
       pass's own pixel — paper or tinted ground — and lays the paper's grain over it, so the ground

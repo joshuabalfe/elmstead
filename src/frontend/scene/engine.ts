@@ -570,6 +570,8 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
   world.renderer.sunShadow = () => sunRig?.shadowState() ?? null;
   world.renderer.sunActive = () => sunRig?.enabled() ?? false;
   world.renderer.groundY = style.groundY; // the blueprint's grid lies where the viewer's does
+  const cameraTarget = new THREE.Vector3();
+  world.renderer.cameraTarget = () => world.camera.controls.getTarget(cameraTarget);
 
   /**
    * Map-style input: left drag or one finger pans; the wheel or a pinch zooms; the middle or right

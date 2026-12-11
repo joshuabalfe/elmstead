@@ -99,17 +99,16 @@ and class-change creases, thin-line classes (`railing`, `drainage`), and the sam
   the three weights swells and thins with a deterministic function of position. The ink's density
   varies at a different rate.
 - A line runs on past the corner where it ends by a fraction of its own drawn length (`OVERSHOOT`:
-  8%, clamped to 0.75–20 CSS px), so a long wall runs on further than a window edge. A small edge
-  pass records, per G-buffer texel, which weight the edge has, with the bands widened so a probe can
-  find them from a distance. A second, coarse pass takes each band's direction from the structure
-  tensor of the band field itself: it measures the shape of the line rather than a gradient of depth,
-  class or normal, so the direction is right for every weight and at every screen angle. The
-  composite finds a line with rays cast round the pixel, close enough together that a line at any
-  screen angle is seen, then walks the line along that direction and inks the pixel only when the
-  line stops before reaching it — so pixels beside a line stay clean, and a line runs on past every
-  end by 8% of its own length. Every weight overshoots, the finest more faintly. The picture is
-  still anti-aliased the same way as blueprint's: four sub-pixel tests unless the buffer already has
-  a device texel per pixel.
+  8%), reaching at most half a metre on the ground so the stub keeps its proportion as the camera
+  zooms (and never more than about 96 CSS px). A small edge pass records, per G-buffer texel, which
+  weight the edge has, with the bands widened so a probe can find them from a distance. A coarse
+  orientation pass takes each band's direction from the structure tensor of the band field itself —
+  the shape of the line, not a gradient of depth, class or normal — and a short chain of dilation
+  passes runs that direction on along the line's own extension into the empty paper. The composite
+  walks back along it until the line is met, then along the line: if it stops before reaching the
+  pixel, the pixel lies past an end and takes ink, with its own line-length proportion. Every
+  weight overshoots, the finest more faintly. The picture is still anti-aliased the same way as
+  blueprint's: four sub-pixel tests unless the buffer already has a device texel per pixel.
 - Lines are ruled: no wobble, and no second pen pass.
 
 ### Paper with no grid, and a drawn ground

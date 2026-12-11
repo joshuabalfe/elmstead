@@ -109,13 +109,47 @@ function fillPatch(fill: Fill | null, pixelRatio: { value: number }, sun: { valu
   };
 }
 
+/**
+ * CSS pixels per metre on the ground: how large the model reads on the sheet. An overshoot reaches
+ * half a metre, so this is what keeps it in proportion as the camera zooms.
+ */
+const _ground = new THREE.Vector3();
+const _right = new THREE.Vector3();
+const _dir = new THREE.Vector3();
+const _ndc = new THREE.Vector3();
+function cssPixelsPerMetre(ctx: {
+  camera: THREE.Camera;
+  groundY: number;
+  width: number;
+  height: number;
+  pixelRatio: number;
+  target?: THREE.Vector3;
+}): number {
+  const { camera } = ctx;
+  // The model's middle, where the camera is looking: the scale there is the one the drawing reads at.
+  if (ctx.target) _ground.copy(ctx.target);
+  else {
+    _dir.set(0, 0, -1).applyQuaternion(camera.quaternion);
+    _ground.copy(camera.position).addScaledVector(_dir, Math.max(1, Math.abs(camera.position.y - ctx.groundY)));
+  }
+  _ndc.copy(_ground).project(camera);
+  const ax = _ndc.x;
+  const ay = _ndc.y;
+  _right.set(1, 0, 0).applyQuaternion(camera.quaternion);
+  _ndc.copy(_ground).add(_right).project(camera);
+  const dx = Math.abs(_ndc.x - ax);
+  const dy = Math.abs(_ndc.y - ay);
+  const scale = Math.max(dx * 0.5 * (ctx.width / ctx.pixelRatio), dy * 0.5 * (ctx.height / ctx.pixelRatio));
+  return Number.isFinite(scale) && scale > 0 ? Math.min(scale, 10_000) : 200;
+}
+
 export function createMeasuredEffect(): StyleEffect {
   const pixelRatio = { value: 1 };
   /** 1 while the sun is on: the fills take the sun's light. 0 flat, as a drawing's are. */
   const sun = { value: 0 };
   const classes = new WeakMap<THREE.Material, number>();
   /** What the pass reads each frame. */
-  const state: FrameState = { xray: false };
+  const state: FrameState = { xray: false, pxPerMetre: 200 };
   let pass: MeasuredPass | null = null;
 
   return {
@@ -142,6 +176,7 @@ export function createMeasuredEffect(): StyleEffect {
       pixelRatio.value = ctx.pixelRatio;
       sun.value = ctx.sunActive ? 1 : 0;
       state.xray = ctx.xray;
+      state.pxPerMetre = cssPixelsPerMetre(ctx);
       pass?.update(state);
     },
     dispose() {
