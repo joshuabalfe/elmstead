@@ -195,7 +195,7 @@ routes.
   - **The URL follows the camera.** Once the camera has been still for a quarter of a second, the
     viewer writes `camera` and `proj=ortho` while orthographic, and drops `view`, which the camera
     now supersedes. Metres go to the micrometre, since a turned Top view's heading is a few
-    millimetres of eye offset, and the zoom to four figures, measured so that it does not depend on
+    millimetres of eye offset, and the zoom to six figures, measured so that it does not depend on
     how the window was resized. So the address bar always reproduces the picture: paste it to someone, or to an LLM with the
     [inspect-the-rendered-output](../.agents/skills/inspect-the-rendered-output/SKILL.md) skill, and
     they get the same view of the same model, style, storeys and switches. A reopened URL fixes the

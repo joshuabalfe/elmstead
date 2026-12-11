@@ -538,9 +538,9 @@ describe("formatCameraSpec", () => {
     expect(formatCameraSpec([-0.0000004, 0, 1], [0, -0, 1])).toBe("0,0,1,0,0,1");
   });
 
-  it("adds the zoom to four significant figures, and only when there is one", () => {
-    expect(formatCameraSpec([1, 2, 3], [4, 5, 6], 0.123456)).toBe("1,2,3,4,5,6,0.1235");
-    expect(formatCameraSpec([1, 2, 3], [4, 5, 6], 12.3456)).toBe("1,2,3,4,5,6,12.35");
+  it("adds the zoom to six significant figures, and only when there is one", () => {
+    expect(formatCameraSpec([1, 2, 3], [4, 5, 6], 0.1234567)).toBe("1,2,3,4,5,6,0.123457");
+    expect(formatCameraSpec([1, 2, 3], [4, 5, 6], 12.34567)).toBe("1,2,3,4,5,6,12.3457");
     expect(formatCameraSpec([1, 2, 3], [4, 5, 6])).toBe("1,2,3,4,5,6");
   });
 

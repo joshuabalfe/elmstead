@@ -99,6 +99,8 @@ describe("the camera in the URL", () => {
     expect(near([tx!, ty!, tz!], live.target, 0.002)).toBe(true);
     expect(Math.abs(zoom! / live.zoom - 1)).toBeLessThan(0.001);
     expect(query().get("style")).toBe("plan"); // the other parameters are not touched
+    expect(page.url()).toMatch(/camera=-?[\d.]+(,-?[\d.e+]+){6}/); // commas as written, not %2C
+    expect(page.url()).not.toContain("%2C");
   }, 120_000);
 
   it("reopens a written orthographic URL to the same camera", async () => {

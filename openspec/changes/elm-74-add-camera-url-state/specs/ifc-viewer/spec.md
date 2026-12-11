@@ -62,14 +62,20 @@ SHALL have a visible affordance. While first-person mode is on, the camera snaps
 
 The viewer SHALL write the camera to the URL as `camera` and, while orthographic, `proj=ortho`,
 once the camera has been still for about a quarter of a second, whatever moved it. Position and
-target SHALL be rounded to a micrometre, which keeps the Top view's heading, and zoom to four
-significant figures. The zoom SHALL not depend on the window's size history. The write SHALL replace
-`view`, SHALL NOT reload the page, and SHALL NOT add a history entry.
+target SHALL be rounded to a micrometre, which keeps the Top view's heading, and zoom to six
+significant figures. The zoom SHALL not depend on the window's size history, and the commas SHALL
+be written as commas. The write SHALL replace `view`, SHALL NOT reload the page, and SHALL NOT add
+a history entry.
 
 #### Scenario: Moving the camera
 
 - **WHEN** the user pans, zooms or orbits and lets go
 - **THEN** the URL's `camera` holds the camera's position, target and, if orthographic, zoom, and `proj=ortho` is present only if the camera is orthographic
+
+#### Scenario: A readable address
+
+- **WHEN** the URL has been written after a move
+- **THEN** the address bar shows `camera=` followed by the numbers separated by commas, not percent-encoded
 
 #### Scenario: A shared link reopens the view
 

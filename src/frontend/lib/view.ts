@@ -129,7 +129,7 @@ export function parseCameraSpec(spec: string): CameraSpec {
 }
 
 /**
- * The `?camera=` value for a pose: metres to the micrometre, zoom to four significant figures, so a
+ * The `?camera=` value for a pose: metres to the micrometre, zoom to six significant figures, so a
  * camera that has not moved formats the same string every time. The micrometre is deliberate: the
  * Top view's heading lives in a horizontal offset of the eye from its target of only a few
  * millimetres (see `cameraForView`), and rounding the two to a millimetre each would turn the plan.
@@ -139,7 +139,7 @@ export function formatCameraSpec(position: Vec3, target: Vec3, zoom?: number): s
   // + 0 turns −0 into 0; a number too large to scale (a URL can ask for 1e306) is written as it is.
   const round = (n: number) => `${(Number.isFinite(n * 1e6) ? Math.round(n * 1e6) / 1e6 : n) + 0}`;
   const values = [...position, ...target].map(round);
-  if (zoom !== undefined) values.push(`${Number(zoom.toPrecision(4))}`);
+  if (zoom !== undefined) values.push(`${Number(zoom.toPrecision(6))}`);
   return values.join(",");
 }
 

@@ -42,7 +42,7 @@ default, so `proj` appears only for orthographic and the common URLs stay short.
 
 **Writing: debounced, from the controls' `update` event, after the first model is ready.** Each
 update restarts a 250 ms timer; when it fires the pose is formatted (position and target to a
-micrometre, zoom to four significant figures) and written only if the string changed, so rounding
+micrometre, zoom to six significant figures) and written only if the string changed, so rounding
 noise cannot cause writes. Hooking the camera itself covers every cause (drag, wheel, snaps, fly to
 a change, storey sweeps, model changes) without each call site remembering to write. Arming after
 the first model is ready keeps a `?view=sw` URL as it is until something moves the camera. A write
@@ -81,7 +81,7 @@ live in `lib/view.ts` with unit tests, in the style of `parseCameraSpec`.
 
 ## Risks / Trade-offs
 
-- [Rounding makes the reopened view differ slightly] → micrometre positions and four-figure zoom
+- [Rounding makes the reopened view differ slightly] → micrometre positions and six-figure zoom
   keep it well under a pixel at viewer scales; the tests allow that tolerance and no more.
 - [Many `replaceState` calls while dragging] → the debounce writes once per pause, and an unchanged
   string writes nothing.

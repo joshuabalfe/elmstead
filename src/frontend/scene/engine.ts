@@ -179,7 +179,9 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
       if (value === null) params.delete(key);
       else params.set(key, value);
     }
-    history.replaceState(null, "", `?${params}`);
+    // A comma is legal in a query, and a camera or a storey list is read and edited by hand, so keep
+    // the commas URLSearchParams would write as %2C.
+    history.replaceState(null, "", `?${params}`.replaceAll("%2C", ","));
   };
   const writeParam = (key: string, value: string | null) => writeParams({ [key]: value });
   // The camera the URL asked for, as it was at start. `params` follows the live camera from here on
@@ -290,13 +292,21 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
   }
   function writeCamera() {
     if (disposed || walk.isWalking()) return;
+    if (loads.size > 0) {
+      // A model is loading: the camera still frames the last one, and the URL already names the
+      // next. Try again once the load has framed its own.
+      cameraWriteTimer = setTimeout(writeCamera, CAMERA_WRITE_MS);
+      return;
+    }
     const controls = world.camera.controls;
     const ortho = world.camera.projection.current === "Orthographic";
-    const spec = formatCameraSpec(
-      controls.getPosition(new THREE.Vector3()).toArray(),
-      controls.getTarget(new THREE.Vector3()).toArray(),
-      ortho ? urlZoom() : undefined,
-    );
+    const position = controls.getPosition(new THREE.Vector3()).toArray();
+    const target = controls.getTarget(new THREE.Vector3()).toArray();
+    const zoom = ortho ? urlZoom() : undefined;
+    // A degenerate camera (a zero-size container, say) must not put NaN in an address that then
+    // fails to open.
+    if (![...position, ...target, zoom ?? 1].every(Number.isFinite)) return;
+    const spec = formatCameraSpec(position, target, zoom);
     const proj = ortho ? "ortho" : null;
     if (params.get("camera") === spec && params.get("proj") === proj && !params.has("view")) return;
     writeParams({ camera: spec, proj, view: null });
@@ -835,6 +845,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
       const position = controls.getPosition(new THREE.Vector3());
       const target = controls.getTarget(new THREE.Vector3());
       const height = viewHeightAtTarget();
+      if (!(height > 0)) return; // an eye on its target has no height to keep
       await setProjection("Orthographic");
       const frustum = camera.threeOrtho.top - camera.threeOrtho.bottom;
       await controls.setLookAt(position.x, position.y, position.z, target.x, target.y, target.z, false);

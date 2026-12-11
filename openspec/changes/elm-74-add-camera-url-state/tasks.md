@@ -2,7 +2,7 @@
 
 ## 1. Camera parameter
 
-- [x] 1.1 In `src/frontend/lib/view.ts`, extend `parseCameraSpec` to accept six or seven numbers (zoom is the optional seventh), add `formatCameraSpec` (micrometres, four significant figures for zoom) and `parseProjection` (`ortho` or perspective), with unit tests for the accepted forms, rounding and rejection of other lengths.
+- [x] 1.1 In `src/frontend/lib/view.ts`, extend `parseCameraSpec` to accept six or seven numbers (zoom is the optional seventh), add `formatCameraSpec` (micrometres, six significant figures for zoom) and `parseProjection` (`ortho` or perspective), with unit tests for the accepted forms, rounding and rejection of other lengths.
 - [x] 1.2 Capture `camera` and `proj` from the URL at start in `createViewer`, apply them only on the first open, and drop a `proj` that has no `camera`.
 
 ## 2. Orthographic restore and conversion
