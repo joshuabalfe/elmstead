@@ -4,16 +4,22 @@
  * the projections without changing how tall it is at the target.
  */
 import { beforeAll, describe, expect, it } from "vitest";
-import { loadViewer, model, page, publish, useViewer } from "./support/viewer-page.js";
+import { deg } from "../src/shared/schema/units.js";
+import { loadViewer, model, page, publish, server, useViewer, VIEWPORT, withViewport } from "./support/viewer-page.js";
 
 useViewer();
 
 const COTTAGE = "test-camera-url-cottage";
 const TWO = "test-camera-url-two";
+const TURNED = "test-camera-url-turned";
 
 beforeAll(async () => {
   await publish(COTTAGE, await model("models/examples/example-cottage"));
   await publish(TWO, await model("tests/fixtures/two-storey"));
+  // A plan turned off the axes: its Top view is north-up, and that turn is a few millimetres of eye offset.
+  const turned = await model("models/examples/example-cottage");
+  turned.site = { ...turned.site, northAngle: deg(30) };
+  await publish(TURNED, turned);
 }, 60_000);
 
 const BASE = "view=top&labels=0&style=plan";
@@ -113,6 +119,31 @@ describe("the camera in the URL", () => {
     sameCamera(before, await reopen(COTTAGE));
   }, 120_000);
 
+  it("reopens a turned plan's Top view with the heading it had", async () => {
+    await loadViewer(TURNED, BASE);
+    await wheelIn(true);
+    const before = await liveCamera();
+    const heading = (c: Camera) =>
+      (Math.atan2(c.position[0]! - c.target[0]!, c.position[2]! - c.target[2]!) * 180) / Math.PI;
+    expect(Math.abs(heading(before))).toBeGreaterThan(20); // the turn is in the eye's offset
+    const after = await reopen(TURNED);
+    expect(Math.abs(heading(after) - heading(before))).toBeLessThan(0.5);
+    expect(Math.abs(after.viewHeight / before.viewHeight - 1)).toBeLessThan(0.002);
+  }, 120_000);
+
+  it("reopens to the same height at the target after the window was resized", async () => {
+    await loadViewer(COTTAGE, `${BASE}&view=sw`);
+    // OBC rescales the orthographic frustum with the window's height, so a raw zoom would not carry over.
+    await withViewport({ width: VIEWPORT.width, height: Math.round(VIEWPORT.height / 2) }, async () => {
+      await page.waitForTimeout(400);
+      await wheelIn(true);
+      const before = await liveCamera();
+      const after = await reopen(COTTAGE);
+      expect(Math.abs(after.viewHeight / before.viewHeight - 1)).toBeLessThan(0.002);
+      expect(near(after.target, before.target, 0.002)).toBe(true);
+    });
+  }, 120_000);
+
   it("still opens a six-number ?camera= as a perspective camera", async () => {
     await loadViewer(COTTAGE, `${BASE}&camera=16,11,6,5.2,1.5,-4.2`);
     const camera = await liveCamera();
@@ -120,6 +151,27 @@ describe("the camera in the URL", () => {
     expect(near(camera.position, [16, 11, 6], 0.002)).toBe(true);
     expect(near(camera.target, [5.2, 1.5, -4.2], 0.002)).toBe(true);
     expect(await orthographicOn()).toBe(false);
+  }, 120_000);
+
+  it("fails visibly on a truncated camera instead of reading the gap as zero", async () => {
+    await expect(loadViewer(COTTAGE, `${BASE}&camera=1,2,3,,5,6`)).rejects.toThrow("six or seven numbers");
+  }, 120_000);
+
+  it("does not hand the URL's camera to another model after the one it named failed to open", async () => {
+    const base = server!.resolvedUrls!.local[0]!;
+    await page.goto(`${base}?model=test-camera-url-missing&${BASE}&camera=16,11,6,5.2,1.5,-4.2`);
+    await page.waitForFunction(() => window.__elmsteadError, null, { timeout: 60_000 });
+
+    await page.selectOption("#model", COTTAGE);
+    await page.waitForFunction(
+      (m: string) => document.querySelector("#status")?.textContent?.startsWith(`${m}.ifc`),
+      COTTAGE,
+      { timeout: 60_000 },
+    );
+    await page.waitForTimeout(500);
+    const opened = await liveCamera();
+    expect(near(opened.position, [16, 11, 6], 0.01), `opened at ${opened.position}`).toBe(false);
+    expect(opened.orthographic).toBe(true); // framed as a view, not as the perspective camera the URL asked for
   }, 120_000);
 
   it("drops ?proj= when there is no camera", async () => {

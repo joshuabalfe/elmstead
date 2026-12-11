@@ -506,18 +506,30 @@ describe("parseCameraSpec", () => {
     expect(() => parseCameraSpec("1,2,3,4,5,Infinity")).toThrow("six or seven numbers");
   });
 
+  it("rejects an empty number instead of reading it as zero", () => {
+    for (const spec of ["1,2,3,,5,6", "1,2,3,4,5,6,", ",2,3,4,5,6", "1,2,3,4,5, "])
+      expect(() => parseCameraSpec(spec), spec).toThrow("six or seven numbers");
+  });
+
   it("rejects a zoom that is not positive", () => {
     for (const zoom of ["0", "-1"]) expect(() => parseCameraSpec(`1,2,3,4,5,6,${zoom}`), zoom).toThrow("positive zoom");
   });
 });
 
 describe("formatCameraSpec", () => {
-  it("rounds metres to the millimetre and drops trailing zeros", () => {
-    expect(formatCameraSpec([16.00004, 11.12349, -6], [5.2, 1.5, -4.2])).toBe("16,11.123,-6,5.2,1.5,-4.2");
+  it("rounds metres to the micrometre and drops trailing zeros", () => {
+    expect(formatCameraSpec([16.0000004, 11.1234567, -6], [5.2, 1.5, -4.2])).toBe("16,11.123457,-6,5.2,1.5,-4.2");
+  });
+
+  it("keeps the few-millimetre offset that gives the Top view its heading", () => {
+    // cameraForView("top") turns the plan by offsetting the eye 1 to 12 mm from above its target.
+    const text = formatCameraSpec([10.0006, 20, 3.0010392], [10, 0, 3]);
+    const [x, , z, tx, , tz] = text.split(",").map(Number) as [number, number, number, number, number, number];
+    expect((Math.atan2(x - tx, z - tz) * 180) / Math.PI).toBeCloseTo(30, 0);
   });
 
   it("never writes a negative zero", () => {
-    expect(formatCameraSpec([-0.0004, 0, 1], [0, -0, 1])).toBe("0,0,1,0,0,1");
+    expect(formatCameraSpec([-0.0000004, 0, 1], [0, -0, 1])).toBe("0,0,1,0,0,1");
   });
 
   it("adds the zoom to four significant figures, and only when there is one", () => {
@@ -527,7 +539,7 @@ describe("formatCameraSpec", () => {
   });
 
   it("round-trips through parseCameraSpec to the same string", () => {
-    const text = formatCameraSpec([16.0004, 11.1234, 6], [5.2, 1.5, -4.2], 0.0123456);
+    const text = formatCameraSpec([16.0000004, 11.1234, 6], [5.2, 1.5, -4.2], 0.0123456);
     const { position, target, zoom } = parseCameraSpec(text);
     expect(formatCameraSpec(position, target, zoom)).toBe(text);
   });

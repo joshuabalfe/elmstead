@@ -193,7 +193,7 @@ routes.
     perspective camera has no zoom, so the number is ignored). `?proj=` alone does nothing and is
     removed.
   - **The URL follows the camera.** Once the camera has been still for a quarter of a second, the
-    viewer writes `camera` (metres to the millimetre, zoom to four figures) and `proj=ortho` while
+    viewer writes `camera` (metres to the micrometre, zoom to four figures and independent of the window's size history) and `proj=ortho` while
     orthographic, and drops `view`, which the camera now supersedes. So the address bar always
     reproduces the picture: paste it to someone, or to an LLM with the
     [inspect-the-rendered-output](../.agents/skills/inspect-the-rendered-output/SKILL.md) skill, and

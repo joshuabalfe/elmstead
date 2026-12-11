@@ -119,20 +119,24 @@ export interface CameraSpec {
  * zoom. Throws unless it is six finite numbers, or seven with a positive zoom.
  */
 export function parseCameraSpec(spec: string): CameraSpec {
-  const v = spec.split(",").map(Number);
-  if ((v.length !== 6 && v.length !== 7) || v.some((n) => !Number.isFinite(n)))
+  const parts = spec.split(",");
+  const v = parts.map(Number);
+  // Number("") is 0, so a truncated "1,2,3,,5,6" or a trailing comma would read as a zero.
+  if ((v.length !== 6 && v.length !== 7) || parts.some((p) => p.trim() === "") || v.some((n) => !Number.isFinite(n)))
     throw new Error(`?camera needs six or seven numbers, got "${spec}"`);
   if (v.length === 7 && v[6]! <= 0) throw new Error(`?camera needs a positive zoom, got "${spec}"`);
   return { position: [v[0]!, v[1]!, v[2]!], target: [v[3]!, v[4]!, v[5]!], zoom: v[6] };
 }
 
 /**
- * The `?camera=` value for a pose: metres to the millimetre, zoom to four significant figures, so a
- * camera that has not moved formats the same string every time. The zoom is left out when it is
- * `undefined`, which is the perspective camera's.
+ * The `?camera=` value for a pose: metres to the micrometre, zoom to four significant figures, so a
+ * camera that has not moved formats the same string every time. The micrometre is deliberate: the
+ * Top view's heading lives in a horizontal offset of the eye from its target of only a few
+ * millimetres (see `cameraForView`), and rounding the two to a millimetre each would turn the plan.
+ * The zoom is left out when it is `undefined`, which is the perspective camera's.
  */
 export function formatCameraSpec(position: Vec3, target: Vec3, zoom?: number): string {
-  const round = (n: number) => `${Math.round(n * 1000) / 1000 + 0}`; // + 0 turns −0 into 0
+  const round = (n: number) => `${Math.round(n * 1e6) / 1e6 + 0}`; // + 0 turns −0 into 0
   const values = [...position, ...target].map(round);
   if (zoom !== undefined) values.push(`${Number(zoom.toPrecision(4))}`);
   return values.join(",");

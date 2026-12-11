@@ -42,11 +42,20 @@ default, so `proj` appears only for orthographic and the common URLs stay short.
 
 **Writing: debounced, from the controls' `update` event, after the first model is ready.** Each
 update restarts a 250 ms timer; when it fires the pose is formatted (position and target to a
-millimetre, zoom to four significant figures) and written only if the string changed, so rounding
+micrometre, zoom to four significant figures) and written only if the string changed, so rounding
 noise cannot cause writes. Hooking the camera itself covers every cause (drag, wheel, snaps, fly to
 a change, storey sweeps, model changes) without each call site remembering to write. Arming after
 the first model is ready keeps a `?view=sw` URL as it is until something moves the camera. A write
-sets `camera`, sets or drops `proj`, and drops `view`, which the camera now supersedes. Nothing is
+sets `camera`, sets or drops `proj`, and drops `view`, which the camera now supersedes. Positions are
+rounded to a micrometre, not a millimetre: the Top view's heading lives in a 1 to 12 mm horizontal
+offset of the eye from its target (`cameraForView`), and rounding the two ends independently to a
+millimetre could turn a reopened plan by tens of degrees.
+
+**The written zoom is relative to the frustum the camera was born with.** OBC rescales the
+orthographic frustum by the window's height ratio on every resize, so a raw zoom means different
+metres once the window has changed. The URL carries zoom × (reference ÷ live frustum height), where
+the reference is the frustum height OBC gave when the camera last became orthographic, and
+`setCamera` converts back. That fixes the height at the target, which is what the switch keeps too. Nothing is
 written in snapshot mode or while walking. Alternative: write on pointer-up only, which misses the
 wheel, snaps and programmatic moves.
 
@@ -72,8 +81,8 @@ live in `lib/view.ts` with unit tests, in the style of `parseCameraSpec`.
 
 ## Risks / Trade-offs
 
-- [Rounding makes the reopened view differ slightly] → millimetre positions and four-figure zoom
-  keep it well under a pixel at viewer scales; the test allows that tolerance and no more.
+- [Rounding makes the reopened view differ slightly] → micrometre positions and four-figure zoom
+  keep it well under a pixel at viewer scales; the tests allow that tolerance and no more.
 - [Many `replaceState` calls while dragging] → the debounce writes once per pause, and an unchanged
   string writes nothing.
 - [The URL changes after load though the user did nothing, if a late camera move happens] → every

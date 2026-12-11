@@ -26,6 +26,7 @@
 - [x] 5.2 Viewer test: the switch converts orthographic to perspective and back, the height at the target holds, a snap flips the switch, first-person mode disables it, and snapshot mode writes nothing.
 - [x] 5.3 Viewer test: a model change does not re-apply the previous camera.
 - [x] 5.4 Update any existing test that asserts the URL or the camera parameter.
+- [x] 5.5 Viewer tests for a resized window, a turned plan's Top view, a truncated camera, a model the URL named that failed to open, and a double-clicked switch.
 
 ## 6. Docs and skill
 
