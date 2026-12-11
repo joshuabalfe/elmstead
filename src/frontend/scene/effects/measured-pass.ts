@@ -369,13 +369,16 @@ ${edgeCommon}
       vec2 p = c + u * hit;
       vec2 t = texture2D(tO, p / uGSize).xy;
       t = dot(t, t) > 0.25 ? normalize(t) : u;
+      vec3 wgt = weightAt(p);
       // The pixel must stand on the line's own extension, not merely near it, or pixels to the
-      // side of a line would be inked as if the line ran on through them. The width is feathered,
-      // so the stub reads as ink rather than a hard-edged bar.
+      // side of a line would be inked as if the line ran on through them. The stub keeps the line's
+      // own weight, feathered at its edge so it reads as ink rather than a bar.
+      float texelsPerCss = uOver.y / 0.75;
+      float wHalf = (wgt.x > 0.5 ? 1.5 : wgt.y > 0.5 ? 0.9 : 0.575) * texelsPerCss;
+      float feather = 0.4 * texelsPerCss;
       float perp = abs(dot(c - p, vec2(-t.y, t.x)));
-      float halfW = 1.2 * uOver.y;
-      if (perp > halfW + 0.7 * uOver.y) continue;
-      float lateral = 1.0 - smoothstep(halfW - 0.7 * uOver.y, halfW + 0.7 * uOver.y, perp);
+      if (perp > wHalf + feather) continue;
+      float lateral = 1.0 - smoothstep(wHalf - feather, wHalf + feather, perp);
       // Point the line's direction at the pixel, then walk over the line from p: if it stops
       // before reaching the pixel, the pixel lies past an end.
       float toward = dot(c - p, t);
@@ -410,7 +413,7 @@ ${edgeCommon}
       float len = endDist + far;
       float stubLen = clamp(len * uOver.z, uOver.y, uOver.x);
       float past = toward - endDist;
-      ext = max(ext, weightAt(p) * lateral * clamp(1.0 - past / max(stubLen, 1e-3), 0.0, 1.0));
+      ext = max(ext, wgt * lateral * clamp(1.0 - past / max(stubLen, 1e-3), 0.0, 1.0));
     }
     return ext;
   }
