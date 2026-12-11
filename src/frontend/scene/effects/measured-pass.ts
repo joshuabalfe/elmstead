@@ -122,41 +122,46 @@ const edgeCommon = /* glsl */ `
     return smoothstep(0.0, 0.12, fract(s)) * (1.0 - smoothstep(0.5, 0.62, fract(s)));
   }
 
+  // Silhouette, class change and crease at c, probed one way only, along unit o in texels; g0 is
+  // the texel at c. A line lying along o is not seen.
+  vec3 edgesAcross(sampler2D smp, vec2 c, vec4 g0, vec2 o, float press, float fat) {
+    float z0 = zOf(g0);
+    vec3 e = vec3(0.0);
+    vec4 a = fetchG(smp, c + o * uDSil * press);
+    vec4 b = fetchG(smp, c - o * uDSil * press);
+    float za = zOf(a);
+    float zb = zOf(b);
+    float s = abs(za + zb - 2.0 * z0) / min(min(za, zb), z0);
+    if (s > SIL_RATIO) {
+      // The nearest of the three decides how heavy the line is: a railing's posts would merge into a sheet of ink.
+      vec4 n0 = z0 <= min(za, zb) ? g0 : (za <= zb ? a : b);
+      float k = clsOf(n0);
+      if (n0.b > 0.0 && (k == uThin.x || k == uThin.y)) e.z = 1.0;
+      else e.x = 1.0;
+    }
+    vec4 a2 = fetchG(smp, c + o * uDCls * press * fat);
+    vec4 b2 = fetchG(smp, c - o * uDCls * press * fat);
+    if (a2.b > 0.0 && b2.b > 0.0 && clsOf(a2) != clsOf(b2)) e.y = 1.0;
+    vec4 a3 = fetchG(smp, c + o * uDCre * press * fat);
+    vec4 b3 = fetchG(smp, c - o * uDCre * press * fat);
+    if (a3.b > 0.0 && b3.b > 0.0 && dot(nOf(a3), nOf(b3)) < CREASE_COS) e.z = 1.0;
+    return e;
+  }
+
   // Silhouette, class-change and crease coverage at c, and the direction (index + 1) of the first
   // that fired; 0 when none did. The pen's width varies with press. A fat scale widens the class
   // and crease tests, so the overshoot's edge texture carries their directions across a band wide
   // enough to find from a distance.
   vec4 edgesAt(sampler2D smp, vec2 c, float press, float fat) {
     vec4 g0 = fetchG(smp, c);
-    float z0 = zOf(g0);
-    float sil = 0.0;
-    float cls = 0.0;
-    float cre = 0.0;
+    vec3 e = vec3(0.0);
     float fired = 0.0;
     vec2 dirs[4] = vec2[4](vec2(1.0, 0.0), vec2(0.0, 1.0), vec2(0.70710678, 0.70710678), vec2(0.70710678, -0.70710678));
     for (int i = 0; i < 4; i++) {
-      vec2 o = dirs[i];
-      vec4 a = fetchG(smp, c + o * uDSil * press);
-      vec4 b = fetchG(smp, c - o * uDSil * press);
-      float za = zOf(a);
-      float zb = zOf(b);
-      float s = abs(za + zb - 2.0 * z0) / min(min(za, zb), z0);
-      if (s > SIL_RATIO) {
-        // The nearest of the three decides how heavy the line is: a railing's posts would merge into a sheet of ink.
-        vec4 n0 = z0 <= min(za, zb) ? g0 : (za <= zb ? a : b);
-        float k = clsOf(n0);
-        if (n0.b > 0.0 && (k == uThin.x || k == uThin.y)) cre = 1.0;
-        else sil = 1.0;
-      }
-      vec4 a2 = fetchG(smp, c + o * uDCls * press * fat);
-      vec4 b2 = fetchG(smp, c - o * uDCls * press * fat);
-      if (a2.b > 0.0 && b2.b > 0.0 && clsOf(a2) != clsOf(b2)) cls = 1.0;
-      vec4 a3 = fetchG(smp, c + o * uDCre * press * fat);
-      vec4 b3 = fetchG(smp, c - o * uDCre * press * fat);
-      if (a3.b > 0.0 && b3.b > 0.0 && dot(nOf(a3), nOf(b3)) < CREASE_COS) cre = 1.0;
-      if (fired < 0.5 && (sil > 0.5 || cls > 0.5 || cre > 0.5)) fired = float(i) + 1.0;
+      e = max(e, edgesAcross(smp, c, g0, dirs[i], press, fat));
+      if (fired < 0.5 && e.x + e.y + e.z > 0.5) fired = float(i) + 1.0;
     }
-    return vec4(sil, cls, cre, fired);
+    return vec4(e, fired);
   }
 
   // The dash coverage for an edge result, measured along the line's direction.

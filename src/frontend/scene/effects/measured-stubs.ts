@@ -8,14 +8,16 @@
  * straight line, split by triangulation, T-vertices or by being separate elements, are merged into
  * maximal lines. Each end of a maximal line gets a stub, unless another line carries on from it at
  * a shallow turn (a faceted curve, such as the rim of a downpipe, is one bending line, not a run of
- * corners).
+ * corners), or it stops on the middle of another line (a T-joint, such as a mullion meeting the
+ * head of its frame: the pen stops at the line it meets).
  *
  * On the GPU, every frame, each stub is a screen-space quad drawn over the composite. Its vertex
  * shader reads the composite's own line test (`edgesAt` on the G-buffer) just inside the line's end:
- * the heaviest weight that fires there sets the stub's width and ink, and if none fires (the edge is
- * hidden, or too faint to draw) the quad collapses. The fragment shader hides the stub where the
- * G-buffer holds something nearer than it, fades it along its length, and blends it with a minimum,
- * so where it runs over its own line's end or over another line the darker ink wins, as one pen.
+ * the weights that fire there are the ones the stub draws, each at its own width and ink, mixed in
+ * the composite's order, and if none fires (the edge is hidden, or too faint to draw) the quad
+ * collapses. The fragment shader hides the stub where the G-buffer holds something nearer than it,
+ * fades it along its length, and blends it with a minimum, so where it runs over its own line's end
+ * or over another line the darker ink wins, as one pen.
  *
  * Fragments keeps no CPU copy of a tile's positions once they are on the GPU (only its index), so
  * the positions are read back from the GPU: the tile's own vertex buffer is drawn as points into a
@@ -33,6 +35,15 @@ const SMOOTH_TURN_COS = Math.cos((40 * Math.PI) / 180);
 
 /** Collinear pieces closer than this, in metres, are one line; ends this close are one point. */
 const JOIN_METRES = 0.002;
+
+/** An end this close to the middle of another line, in metres, stops on it: a T-joint, no stub. */
+const T_METRES = 0.005;
+
+/** The cell of the lines' spatial hash, in metres. */
+const T_CELL = 0.5;
+
+/** The shortest stub on screen, in CSS pixels, for a silhouette; the finer weights scale down from it. */
+const STUB_MIN_CSS = 4;
 
 /** The widest a pen gets: the composite's press runs from 0.72 to 1.28. */
 const MAX_PRESS = 1.28;
@@ -141,11 +152,33 @@ const READ_WIDTH = 2048;
 
 /**
  * Reads geometries' positions back from the GPU: each vertex buffer drawn as points, each vertex to
- * its own texel of one float atlas by `gl_VertexID`, through the geometry's own index and draw range,
- * and the atlas read once, so the CPU waits on the GPU once however many geometries there are. A
- * vertex no drawn index refers to is left NaN. A geometry that still has its CPU array is not drawn.
+ * its own texel of one float atlas by `gl_VertexID`, and the atlas read once, so the CPU waits on the
+ * GPU once however many geometries there are. Every vertex is read, not only those the index draws
+ * now, so a storey shown again, or an index Fragments rewrites, needs no second read. A geometry
+ * that still has its CPU array is not drawn.
  */
 class PositionReader {
+  /**
+   * Each geometry's stand-in for the read: its own position attribute, so its own GPU buffer, with no
+   * index and a full draw range. A stand-in is never disposed while its geometry lives, because
+   * disposing it would free the buffer the two share; it goes when the geometry does.
+   */
+  private readonly proxies = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
+
+  private proxyOf(g: THREE.BufferGeometry): THREE.BufferGeometry {
+    let proxy = this.proxies.get(g);
+    if (!proxy) {
+      const made = new THREE.BufferGeometry();
+      made.setAttribute("position", g.attributes.position!);
+      // three.js would measure it from the CPU array, which is gone; it is never culled, so any sphere does.
+      made.boundingSphere = new THREE.Sphere();
+      g.addEventListener("dispose", () => made.dispose());
+      this.proxies.set(g, (proxy = made));
+    }
+    proxy.setDrawRange(0, g.attributes.position!.count);
+    return proxy;
+  }
+
   private readonly material = new THREE.ShaderMaterial({
     name: "measured-stub-read",
     vertexShader: readVertex,
@@ -212,7 +245,7 @@ class PositionReader {
       renderer.setClearColor(0x000000, 0);
       renderer.clear(true, false, false);
       for (const { g, first } of gpu) {
-        const points = new THREE.Points(g, this.material);
+        const points = new THREE.Points(this.proxyOf(g), this.material);
         points.frustumCulled = false;
         u.uFirst!.value = first;
         this.material.uniformsNeedUpdate = true;
@@ -335,11 +368,56 @@ function mergeLines(segments: Float32Array, count: number): Line[] {
 }
 
 /**
+ * Which ends stop on the middle of another line: a spatial hash of the lines, each entered in every
+ * cell it passes through (sampled at half a cell, so a point on it is in its cell or a neighbour).
+ */
+class TJoints {
+  private readonly cells = new Map<string, number[]>();
+  private readonly v = new THREE.Vector3();
+
+  constructor(private readonly lines: readonly Line[]) {
+    const at = new THREE.Vector3();
+    lines.forEach((l, i) => {
+      const steps = Math.max(1, Math.ceil((l.t1 - l.t0) / (T_CELL * 0.5)));
+      let last = "";
+      for (let s = 0; s <= steps; s++) {
+        const k = TJoints.key(at.copy(l.p).addScaledVector(l.d, l.t0 + ((l.t1 - l.t0) * s) / steps), 0, 0, 0);
+        if (k === last) continue;
+        last = k;
+        const list = this.cells.get(k);
+        if (!list) this.cells.set(k, [i]);
+        else if (list[list.length - 1] !== i) list.push(i);
+      }
+    });
+  }
+
+  private static key(p: THREE.Vector3, dx: number, dy: number, dz: number): string {
+    return `${Math.floor(p.x / T_CELL) + dx},${Math.floor(p.y / T_CELL) + dy},${Math.floor(p.z / T_CELL) + dz}`;
+  }
+
+  /** Does the point lie on the middle of a line that is not parallel to `out`? */
+  stopsAt(at: THREE.Vector3, out: THREE.Vector3): boolean {
+    for (let dx = -1; dx <= 1; dx++)
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dz = -1; dz <= 1; dz++) {
+          for (const i of this.cells.get(TJoints.key(at, dx, dy, dz)) ?? []) {
+            const l = this.lines[i]!;
+            if (Math.abs(l.d.dot(out)) > 0.999) continue;
+            const t = this.v.subVectors(at, l.p).dot(l.d);
+            if (t <= l.t0 + T_METRES || t >= l.t1 - T_METRES) continue;
+            if (this.v.addScaledVector(l.d, -t).lengthSq() < T_METRES * T_METRES) return true;
+          }
+        }
+    return false;
+  }
+}
+
+/**
  * The stubs for a set of lines: each as the line's end (xyz) and the stub's length in metres, and the
  * outward direction (xyz) and the line's own length. An end where another line carries on at a
- * shallow turn gets none.
+ * shallow turn gets none, nor does one that stops on the middle of another line.
  */
-function stubsOf(lines: readonly Line[]): Stubs & { bends: number } {
+function stubsOf(lines: readonly Line[]): Stubs & { bends: number; joints: number } {
   const ends: { at: THREE.Vector3; out: THREE.Vector3; len: number }[] = [];
   for (const l of lines) {
     const len = l.t1 - l.t0;
@@ -359,6 +437,8 @@ function stubsOf(lines: readonly Line[]): Stubs & { bends: number } {
   const start: number[] = [];
   const dir: number[] = [];
   let bends = 0;
+  let joints = 0;
+  const tJoints = new TJoints(lines);
   ends.forEach((e, i) => {
     // Another line leaving this point runs into itself, away from the point: -out. If that is close to
     // this line's own way on (out), the two are one bending line.
@@ -367,24 +447,30 @@ function stubsOf(lines: readonly Line[]): Stubs & { bends: number } {
       bends++;
       return;
     }
+    if (tJoints.stopsAt(e.at, e.out)) {
+      joints++;
+      return;
+    }
     start.push(e.at.x, e.at.y, e.at.z, Math.min(e.len * OVERSHOOT.fraction, OVERSHOOT.metres));
     dir.push(e.out.x, e.out.y, e.out.z, e.len);
   });
-  return { start: new Float32Array(start), dir: new Float32Array(dir), count: start.length / 4, bends };
+  return { start: new Float32Array(start), dir: new Float32Array(dir), count: start.length / 4, bends, joints };
 }
 
 /**
  * The stubs of the patched meshes in a scene, rebuilt only when what is drawn changes: a cheap
  * signature of the drawn meshes, their transforms, buffer versions and the index ranges their
- * patched, unfaded materials draw. The read-back positions are kept, a CPU copy of each tile, so a
- * storey shown or hidden only re-runs the edges.
+ * patched, unfaded materials draw. The read-back positions are kept for as long as their geometry
+ * lives, whatever its index or whether it is drawn now, so a storey shown or hidden, or an index
+ * Fragments rewrites, only re-runs the edges; a geometry is read again only when its positions change.
  */
 export class StubBuilder {
   private readonly hash = new Hash();
   private signature = "";
   private readonly reader = new PositionReader();
-  /** Positions by geometry and buffer versions; edges by geometry, versions and ranges. Pruned on each rebuild. */
-  private positions = new Map<string, Float32Array | null>();
+  /** Positions by geometry, with the position version they were read at. */
+  private positions = new WeakMap<THREE.BufferGeometry, { version: number; pos: Float32Array | null }>();
+  /** Edges by geometry, position and index versions, and ranges. Pruned to what is drawn on each rebuild. */
   private edges = new Map<string, Float32Array>();
 
   constructor(
@@ -421,35 +507,36 @@ export class StubBuilder {
     const t0 = performance.now();
     let readMs = 0;
     let edgeMs = 0;
-    const positions = new Map<string, Float32Array | null>();
     const edges = new Map<string, Float32Array>();
     const world: Float32Array[] = [];
     let segments = 0;
     const v = new THREE.Vector3();
     const m = new THREE.Matrix4();
     const im = new THREE.Matrix4();
-    const keyOf = (g: THREE.BufferGeometry) =>
-      `${g.uuid}|${versionOf(g.attributes.position)}|${g.index?.version ?? -1}`;
+    const keyOf = (g: THREE.BufferGeometry, ranges: readonly number[]) =>
+      `${g.uuid}|${versionOf(g.attributes.position)}|${g.index?.version ?? -1}|${ranges.join(",")}`;
+    const readOf = (g: THREE.BufferGeometry) => {
+      const kept = this.positions.get(g);
+      return kept && kept.version === versionOf(g.attributes.position) ? kept : undefined;
+    };
     // First every geometry whose edges are not cached and whose positions are not either, read back together.
-    const unread = new Map<string, THREE.BufferGeometry>();
+    const unread = new Set<THREE.BufferGeometry>();
     for (const { mesh, ranges } of pieces) {
-      const key = keyOf(mesh.geometry);
-      const old = this.positions.get(key);
-      if (old !== undefined) positions.set(key, old);
-      else if (!this.edges.has(`${key}|${ranges.join(",")}`)) unread.set(key, mesh.geometry);
+      if (!readOf(mesh.geometry) && !this.edges.has(keyOf(mesh.geometry, ranges))) unread.add(mesh.geometry);
     }
     if (unread.size) {
       const r0 = performance.now();
-      const read = this.reader.readAll(renderer, [...unread.values()]);
-      for (const [key, g] of unread) positions.set(key, read.get(g) ?? null);
+      const read = this.reader.readAll(renderer, [...unread]);
+      for (const g of unread)
+        this.positions.set(g, { version: versionOf(g.attributes.position), pos: read.get(g) ?? null });
       readMs = performance.now() - r0;
     }
     for (const { mesh, ranges } of pieces) {
       const g = mesh.geometry;
-      const pieceKey = `${keyOf(g)}|${ranges.join(",")}`;
+      const pieceKey = keyOf(g, ranges);
       let local = this.edges.get(pieceKey) ?? edges.get(pieceKey);
       if (!local) {
-        const pos = positions.get(keyOf(g));
+        const pos = readOf(g)?.pos;
         const e0 = performance.now();
         local = pos
           ? pieceEdges(pos, g.index ? (g.index.array as ArrayLike<number>) : null, ranges)
@@ -471,7 +558,6 @@ export class StubBuilder {
         segments += local.length / 6;
       }
     }
-    this.positions = positions;
     this.edges = edges;
     const all = new Float32Array(segments * 6);
     let at = 0;
@@ -484,14 +570,14 @@ export class StubBuilder {
     const stubs = stubsOf(lines);
     const mergeMs = performance.now() - m0;
     console.debug(
-      `[stubs] ${pieces.length} pieces, ${segments} edges, ${lines.length} lines, ${stubs.count} stubs (${stubs.bends} ends left on a bend), ${this.reader.gpuReads} GPU reads so far, in ${Math.round(performance.now() - t0)} ms (read ${Math.round(readMs)}, edges ${Math.round(edgeMs)}, merge ${Math.round(mergeMs)})`,
+      `[stubs] ${pieces.length} pieces, ${segments} edges, ${lines.length} lines, ${stubs.count} stubs (${stubs.bends} ends left on a bend, ${stubs.joints} on a T-joint),${this.reader.gpuReads} GPU reads so far, in ${Math.round(performance.now() - t0)} ms (read ${Math.round(readMs)}, edges ${Math.round(edgeMs)}, merge ${Math.round(mergeMs)})`,
     );
     return stubs;
   }
 
   dispose(): void {
     this.reader.dispose();
-    this.positions.clear();
+    this.positions = new WeakMap();
     this.edges.clear();
   }
 }
@@ -505,17 +591,15 @@ export function stubShaders(edgeCommon: string, penCommon: string): { vertex: st
 ${edgeCommon}
 ${penCommon}
   uniform vec2 uOut;
-  uniform vec2 uLen;    // shortest and longest stub, in output pixels
+  uniform vec2 uLen;    // shortest silhouette stub and longest stub, in output pixels
   uniform float uBack;  // how far inside its end a line is read, in output pixels
   uniform vec3 uWidth;  // silhouette, class change and crease widths, in CSS pixels
-  uniform vec3 uLineSil;
-  uniform vec3 uLineCre;
   attribute vec4 aStart; // the line's end (world), and the stub's length in metres
   attribute vec4 aDir;   // the way on past the end (world, unit), and the line's own length in metres
   varying vec2 vStub;    // 0 at the line's end to 1 at the tip; pixels across from the centre
-  varying float vHalf;   // half the pen's width, in pixels
+  varying vec3 vHalf;    // half the pen's width for each weight, in pixels
+  varying vec3 vWeight;  // which weights the line draws: silhouette, class change, crease
   varying float vDepth;  // view depth, or its reciprocal in perspective, so it interpolates in screen space
-  varying vec4 vInk;     // the ink, and the weight's strength
 
   bool perspective() { return !isOrthographic; }
 
@@ -533,12 +617,21 @@ ${penCommon}
 
   // The composite's line weights at output pixel q, on a line across n, if that line is this edge:
   // something across it must lie at the edge's own depth zq, or the line is another one that the edge
-  // passes in front of or behind. Zero when no line is drawn there.
-  vec3 lineAt(vec2 q, float zq, vec2 n, float press) {
+  // passes in front of or behind. And the line must run along the edge, not across it: probed along
+  // t, a line along t is not seen, while one crossing it is (a short joint edge, coplanar and undrawn,
+  // whose read points fall on a line that crosses it). The probe is made a pixel and a half to either
+  // side of q, as q lies on the edge's own discontinuity, where texels along it fall either side.
+  // Zero when no line is drawn there.
+  vec3 lineAt(vec2 q, float zq, vec2 t, vec2 n, float press) {
     vec2 gs = uGSize / uOut;
     vec3 e = vec3(0.0);
     for (int k = -1; k <= 1; k++) e = max(e, edgesAt(tG, (q + n * float(k)) * gs, press, 1.0).xyz);
     if (e.x + e.y + e.z < 0.5) return vec3(0.0);
+    vec2 c0 = (q + n * 1.5 * uPr) * gs;
+    vec2 c1 = (q - n * 1.5 * uPr) * gs;
+    vec3 a0 = edgesAcross(tG, c0, fetchG(tG, c0), t, press, 1.0);
+    vec3 a1 = edgesAcross(tG, c1, fetchG(tG, c1), t, press, 1.0);
+    if (a0.x + a0.y + a0.z > 0.5 && a1.x + a1.y + a1.z > 0.5) return vec3(0.0);
     for (int k = -2; k <= 2; k++) {
       vec4 g = fetchG(tG, q * gs + n * uDSil * press * float(k) * 0.5);
       if (g.b > 0.0 && abs(g.b - zq) < 0.006 * zq + 0.03) return e;
@@ -556,7 +649,9 @@ ${penCommon}
     if (any(lessThan(sP.xy, vec2(-margin))) || any(greaterThan(sP.xy, uOut + margin))) return;
     vec2 along = sP.xy - sO.xy;
     float lineLen = length(along);
-    if (lineLen < 2.0 * uPr) return;
+    // Too short on screen to read twice clear of its corners: such an edge is a detail the pen would
+    // not overshoot, and its read points would land on whatever lines meet it.
+    if (lineLen < 2.0 * uBack) return;
     vec2 t = along / lineLen;
     vec2 n = vec2(-t.y, t.x);
 
@@ -566,17 +661,20 @@ ${penCommon}
     float back = min(uBack, 0.5 * lineLen);
     vec2 q = sP.xy - t * back;
     float press = 0.72 + 0.56 * vnoise(q / (uPr * 64.0) + 3.1);
-    vec3 e = lineAt(q, depthAt(sP.z, sO.z, back / lineLen), n, press);
+    vec3 e = lineAt(q, depthAt(sP.z, sO.z, back / lineLen), t, n, press);
     float back2 = min(2.0 * uBack, 0.75 * lineLen);
-    vec3 e2 = lineAt(sP.xy - t * back2, depthAt(sP.z, sO.z, back2 / lineLen), n, press);
+    vec3 e2 = lineAt(sP.xy - t * back2, depthAt(sP.z, sO.z, back2 / lineLen), t, n, press);
     if (e.x + e.y + e.z < 0.5 || e2.x + e2.y + e2.z < 0.5) return;
 
+    // Every weight that fires is drawn, as the composite draws them all where they meet; the heaviest
+    // sets the quad's width and the shortest the stub may be, so a faint crease runs on less far.
+    vWeight = step(0.5, e);
+    vHalf = 0.5 * uWidth * press * uPr;
     float width = e.x > 0.5 ? uWidth.x : e.y > 0.5 ? uWidth.y : uWidth.z;
-    vInk = e.x > 0.5 ? vec4(uLineSil, 1.0) : e.y > 0.5 ? vec4(uLineCre, 0.88) : vec4(uLineCre, 0.72);
-    vHalf = 0.5 * width * press * uPr;
-    float extent = vHalf + 1.0;
+    float extent = 0.5 * width * press * uPr + 1.0;
     float reach = length(sT.xy - sP.xy);
-    float len = clamp(reach, uLen.x, uLen.y);
+    float shortest = min(uLen.x * (0.5 + 0.5 * width / uWidth.x), 0.25 * lineLen);
+    float len = clamp(reach, shortest, uLen.y);
     float zTip = depthAt(sP.z, sT.z, len / max(reach, 1e-3));
     vec2 pos = sP.xy + t * (position.x * len) + n * (position.y * extent);
     vStub = vec2(position.x, position.y * extent);
@@ -590,29 +688,42 @@ ${edgeCommon}
 ${penCommon}
   uniform sampler2D tDiffuse;
   uniform vec2 uOut;
+  uniform vec3 uLineSil;
+  uniform vec3 uLineCre;
   varying vec2 vStub;
-  varying float vHalf;
+  varying vec3 vHalf;
+  varying vec3 vWeight;
   varying float vDepth;
-  varying vec4 vInk;
 
   bool perspective() { return !isOrthographic; }
 
   void main() {
     vec2 px = gl_FragCoord.xy;
-    float cover = clamp(vHalf + 0.5 - abs(vStub.y), 0.0, 1.0);
     float density = 0.78 + 0.22 * vnoise(px / (uPr * 34.0));
-    float a = cover * (1.0 - vStub.x) * vInk.a * density;
-    if (a < 1.0 / 512.0) discard;
+    // Each weight's own band, as wide as the composite draws it, faded along the stub.
+    vec3 cover = clamp(vHalf + 0.5 - abs(vStub.y), 0.0, 1.0) * vWeight * ((1.0 - vStub.x) * density);
+    if (max(cover.x, max(cover.y, cover.z)) < 1.0 / 512.0) discard;
     // Hidden where the G-buffer holds something nearer: the stub floats into the air past its corner, or
-    // over farther faces, and shows there.
-    vec4 g = fetchG(tG, px * uGSize / uOut);
+    // over farther faces, and shows there. The bias is a centimetre, the half-float depth's own step,
+    // and the surface's slope across a texel, from its flatter side, so a face seen at a grazing angle
+    // does not hide a stub lying on it, while one a few centimetres in front of the stub does.
+    vec2 c = px * uGSize / uOut;
+    vec4 g = fetchG(tG, c);
     float z = perspective() ? 1.0 / vDepth : vDepth;
-    if (g.b > 0.0 && z > g.b * 1.02 + 0.02) discard;
-    // What the composite would have drawn here with this ink: its own fill or grained paper, inked.
-    // The blend keeps the darker of that and the composite, so a stub never inks a line twice.
+    if (g.b > 0.0) {
+      float zx = min(abs(zOf(fetchG(tG, c + vec2(1.0, 0.0))) - g.b), abs(zOf(fetchG(tG, c - vec2(1.0, 0.0))) - g.b));
+      float zy = min(abs(zOf(fetchG(tG, c + vec2(0.0, 1.0))) - g.b), abs(zOf(fetchG(tG, c - vec2(0.0, 1.0))) - g.b));
+      if (z > g.b + 0.01 + 0.002 * g.b + 1.5 * max(zx, zy)) discard;
+    }
+    // What the composite would have drawn here with this ink: its own fill or grained paper, inked
+    // with its three mixes in its order. The blend keeps the darker of that and the composite, so a
+    // stub never inks a line twice.
     vec3 base = texture2D(tDiffuse, px / uOut).rgb;
     vec3 col = g.b > 0.0 ? base : grained(base, px);
-    gl_FragColor = vec4(mix(col, vInk.rgb, a), 1.0);
+    col = mix(col, uLineCre, cover.z * 0.72);
+    col = mix(col, uLineCre, cover.y * 0.88);
+    col = mix(col, uLineSil, cover.x);
+    gl_FragColor = vec4(col, 1.0);
   }
 `;
   return { vertex, fragment };
@@ -669,7 +780,7 @@ export class StubLayer {
     const pr = this.pixelRatio();
     const u = this.material.uniforms;
     (u.uOut!.value as THREE.Vector2).set(width, height);
-    (u.uLen!.value as THREE.Vector2).set(OVERSHOOT.min * pr, OVERSHOOT.maxCss * pr);
+    (u.uLen!.value as THREE.Vector2).set(STUB_MIN_CSS * pr, OVERSHOOT.maxCss * pr);
     u.uBack!.value = (LINE_WIDTH.silhouette * MAX_PRESS + 2) * pr;
   }
 
