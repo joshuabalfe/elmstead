@@ -60,6 +60,8 @@ export const FILLS: Record<MaterialKind | "other", Fill> = {
   terrain: { colour: 0xe6e2d6 },
   paving: { colour: 0xe4dccb, top: 0.05, hatch: "paving" },
   grass: { colour: 0xd6dfb0 },
+  // Bare earth, a pale step of the plan's soil brown, clear of the paving's grey.
+  soil: { colour: 0xcdb79b },
   door: { colour: 0xd8b98e },
   doorPanel: { colour: 0xc9a878 },
   // PVC doors are off-white in the model: near paper, with the panels a shade deeper.
