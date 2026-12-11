@@ -350,9 +350,9 @@ The same model SHALL always give a byte-identical IFC file. The header timestamp
 ### Requirement: Display colours
 
 Walls, slabs, doors, glazing, frames and bars, window sills, stair flights and stair landings,
-ground slabs, paving slabs, railings, roof planes, beams, truss members, gutters and downpipes SHALL
+ground slabs, paving slabs, grass slabs, railings, roof planes, beams, truss members, gutters and downpipes SHALL
 carry `IfcStyledItem` surface colours. The colours only help tell elements apart and have no building
-meaning. The sill, stair, ground, paving, railing, roof, structure, drainage, doorPvc and
+meaning. The sill, stair, ground, paving, grass, railing, roof, structure, drainage, doorPvc and
 doorPvcPanel colours SHALL each be at least 0.02 away in RGB distance from every other entry in
 `STYLES`, so the viewer's `styleOf` recognises them as themselves rather than as a wall or a slab
 and applies the right presentation for their entry.
@@ -397,6 +397,16 @@ and applies the right presentation for their entry.
 
 - **WHEN** the viewer's plan style looks for the wall and slab colours among a paving slab's material
 - **THEN** it finds neither, so it does not mistake the paving for a wall or a concrete slab, and discards its upward faces like any other slab's
+
+#### Scenario: Grass colour
+
+- **WHEN** the IFC is opened in any viewer
+- **THEN** grass slabs appear in a grass colour distinct from walls, concrete slabs, ground, paving, stairs, doors and glazing
+
+#### Scenario: Grass material is recognised as itself
+
+- **WHEN** the viewer's plan style looks for the wall and slab colours among a grass slab's material
+- **THEN** it finds neither, so it does not mistake the grass for a wall, a stair or a concrete slab, and discards its upward faces like any other slab's
 
 #### Scenario: Roof colour
 
@@ -451,9 +461,10 @@ and applies the right presentation for their entry.
 
 ### Requirement: Ground display colour
 
-A slab whose material is `ground` SHALL carry the `ground` entry's surface colour, and one whose
-material is `paving` SHALL carry the `paving` entry's surface colour; a concrete slab SHALL keep the
-existing slab colour.
+A slab whose material is `ground` SHALL carry the `ground` entry's surface colour, one whose
+material is `paving` SHALL carry the `paving` entry's surface colour, and one whose material is
+`grass` SHALL carry the `grass` entry's surface colour; a concrete slab SHALL keep the existing slab
+colour.
 
 #### Scenario: Ground slab colour
 
@@ -464,6 +475,11 @@ existing slab colour.
 
 - **WHEN** a model has a slab with `material: "paving"`
 - **THEN** the IFC gives it the paving display colour, distinct from concrete slabs and ground
+
+#### Scenario: Grass slab colour
+
+- **WHEN** a model has a slab with `material: "grass"`
+- **THEN** the IFC gives it the grass display colour, distinct from concrete slabs, ground and paving
 
 #### Scenario: Concrete slab unchanged
 
