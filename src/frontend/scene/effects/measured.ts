@@ -15,7 +15,7 @@ import type { Pass } from "three/addons/postprocessing/Pass.js";
 import { BEHIND } from "./blueprint.js";
 import { chainShaderPatch } from "./patch.js";
 import { BACKGROUND, DIFF, FILLS, TEXTURE_DARKEN, type Fill } from "./measured-palette.js";
-import { MeasuredPass, stubModeOf, type FrameState } from "./measured-pass.js";
+import { MeasuredPass, type FrameState } from "./measured-pass.js";
 import type { MaterialKind, StyleEffect } from "./types.js";
 import { STYLES } from "../../../shared/ifc/styles.js";
 
@@ -109,45 +109,14 @@ function fillPatch(fill: Fill | null, pixelRatio: { value: number }, sun: { valu
   };
 }
 
-/**
- * CSS pixels per metre at the point the camera looks at: how large the model reads on the sheet.
- * An overshoot reaches a distance on the ground, so this is what keeps it in proportion as the
- * camera zooms.
- */
-const _ground = new THREE.Vector3();
-const _right = new THREE.Vector3();
-const _ndc = new THREE.Vector3();
-function cssPixelsPerMetre(ctx: {
-  camera: THREE.Camera;
-  groundY: number;
-  width: number;
-  height: number;
-  pixelRatio: number;
-  target?: THREE.Vector3;
-}): number {
-  const { camera } = ctx;
-  if (ctx.target) _ground.copy(ctx.target);
-  else _ground.set(0, ctx.groundY, 0);
-  _ndc.copy(_ground).project(camera);
-  const ax = _ndc.x;
-  const ay = _ndc.y;
-  _right.set(1, 0, 0).applyQuaternion(camera.quaternion);
-  _ndc.copy(_ground).add(_right).project(camera);
-  const dx = Math.abs(_ndc.x - ax);
-  const dy = Math.abs(_ndc.y - ay);
-  const scale = Math.max(dx * 0.5 * (ctx.width / ctx.pixelRatio), dy * 0.5 * (ctx.height / ctx.pixelRatio));
-  return Number.isFinite(scale) && scale > 0 ? Math.min(scale, 10_000) : 200;
-}
-
 export function createMeasuredEffect(): StyleEffect {
   const pixelRatio = { value: 1 };
   /** 1 while the sun is on: the fills take the sun's light. 0 flat, as a drawing's are. */
   const sun = { value: 0 };
   const classes = new WeakMap<THREE.Material, number>();
   /** What the pass reads each frame. */
-  const state: FrameState = { xray: false, pxPerMetre: 200 };
+  const state: FrameState = { xray: false };
   let pass: MeasuredPass | null = null;
-  const stubs = stubModeOf(typeof location === "undefined" ? "" : location.search);
 
   return {
     id: "measured",
@@ -166,7 +135,6 @@ export function createMeasuredEffect(): StyleEffect {
         [classNumber("railing"), classNumber("drainage")],
         new Set(BEHIND.map(classNumber)),
         new Set([classNumber("terrain")]),
-        stubs,
       );
       return [pass];
     },
@@ -174,7 +142,6 @@ export function createMeasuredEffect(): StyleEffect {
       pixelRatio.value = ctx.pixelRatio;
       sun.value = ctx.sunActive ? 1 : 0;
       state.xray = ctx.xray;
-      state.pxPerMetre = cssPixelsPerMetre(ctx);
       pass?.update(state);
     },
     dispose() {

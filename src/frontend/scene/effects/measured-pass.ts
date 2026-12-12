@@ -1,20 +1,17 @@
 /**
  * The measured style's passes. The first draws the scene a second time with an override material
  * into a half-float G-buffer of face normal (from screen derivatives, so faceted whatever the mesh's
- * own normals say), view depth and element class. The composite draws the finished picture from the pale, flat fills the viewer drew and the blank
- * paper, with ruled line-work where the G-buffer jumps in depth (a silhouette, heaviest), changes
- * class (a window or material opening, medium), or turns a corner (a crease, finest).
+ * own normals say), view depth and element class. The composite draws the finished picture from the
+ * pale, flat fills the viewer drew and the blank paper, with ruled line-work where the G-buffer jumps
+ * in depth (a silhouette, heaviest), changes class (a window or material opening, medium), or turns a
+ * corner (a crease, finest).
  *
  * The pen is not a plotter: its width swells and thins across the sheet, and a line runs on past
- * the corner where it ends, by a proportion of its own drawn length, as a pen does along a
- * straightedge. The variation is a function of position only, never of time or a random number, so
- * a picture is reproducible, and there is no wobble.
- *
- * The overshoots are built from the model's own edges (./measured-stubs.ts) and drawn over the
- * composite. For comparison, `?stubs=rays` brings back the earlier way, where a small pass records,
- * per G-buffer texel, which kind of edge is there, a second, coarse pass records which way each line
- * runs, and the composite searches the picture round each pixel for a line ending near it; and
- * `?stubs=none` draws no overshoots at all.
+ * the corner where it ends, by a proportion of its own length, as a pen does along a straightedge.
+ * The variation is a function of position only, never of time or a random number, so a picture is
+ * reproducible, and there is no wobble. Those overshoots are built from the model's own edges and
+ * drawn over the composite (./measured-stubs.ts), reading the same G-buffer line test, so a stub
+ * runs on at its line's own weight.
  *
  * There is no grid: the paper is the ground's background, and the ground itself is drawn as a pale
  * tinted surface. While Transparency is on, a second G-buffer holds what stands behind the shell and
@@ -28,14 +25,11 @@
 import * as THREE from "three";
 import { FullScreenQuad, Pass } from "three/addons/postprocessing/Pass.js";
 import { GONE_OPACITY, type EffectContext } from "./types.js";
-import { LINE, LINE_WIDTH, OVERSHOOT } from "./measured-palette.js";
+import { LINE, LINE_WIDTH } from "./measured-palette.js";
 import { StubBuilder, StubLayer, stubShaders } from "./measured-stubs.js";
 
 /** The most texels a G-buffer is given when supersampling: a 4K canvas at a pixel ratio of 1 gets about 1.2 per pixel, not 2. */
 const MAX_TEXELS = 12_000_000;
-
-/** The extra reach, in CSS pixels, allowed when the ray count is sized for the finest line. */
-const RAY_TOLERANCE = 0.4;
 
 const linear = (hex: number) => new THREE.Color(hex);
 
@@ -80,7 +74,7 @@ const compositeVertex = /* glsl */ `
   }
 `;
 
-/** The G-buffer's decoding and edge tests, shared by the edge pass and the composite. */
+/** The G-buffer's decoding and edge tests, shared by the composite and the stubs. */
 const edgeCommon = /* glsl */ `
   uniform sampler2D tG;
   uniform vec2 uGSize;
@@ -124,7 +118,7 @@ const edgeCommon = /* glsl */ `
 
   // Silhouette, class change and crease at c, probed one way only, along unit o in texels; g0 is
   // the texel at c. A line lying along o is not seen.
-  vec3 edgesAcross(sampler2D smp, vec2 c, vec4 g0, vec2 o, float press, float fat) {
+  vec3 edgesAcross(sampler2D smp, vec2 c, vec4 g0, vec2 o, float press) {
     float z0 = zOf(g0);
     vec3 e = vec3(0.0);
     vec4 a = fetchG(smp, c + o * uDSil * press);
@@ -139,26 +133,24 @@ const edgeCommon = /* glsl */ `
       if (n0.b > 0.0 && (k == uThin.x || k == uThin.y)) e.z = 1.0;
       else e.x = 1.0;
     }
-    vec4 a2 = fetchG(smp, c + o * uDCls * press * fat);
-    vec4 b2 = fetchG(smp, c - o * uDCls * press * fat);
+    vec4 a2 = fetchG(smp, c + o * uDCls * press);
+    vec4 b2 = fetchG(smp, c - o * uDCls * press);
     if (a2.b > 0.0 && b2.b > 0.0 && clsOf(a2) != clsOf(b2)) e.y = 1.0;
-    vec4 a3 = fetchG(smp, c + o * uDCre * press * fat);
-    vec4 b3 = fetchG(smp, c - o * uDCre * press * fat);
+    vec4 a3 = fetchG(smp, c + o * uDCre * press);
+    vec4 b3 = fetchG(smp, c - o * uDCre * press);
     if (a3.b > 0.0 && b3.b > 0.0 && dot(nOf(a3), nOf(b3)) < CREASE_COS) e.z = 1.0;
     return e;
   }
 
   // Silhouette, class-change and crease coverage at c, and the direction (index + 1) of the first
-  // that fired; 0 when none did. The pen's width varies with press. A fat scale widens the class
-  // and crease tests, so the overshoot's edge texture carries their directions across a band wide
-  // enough to find from a distance.
-  vec4 edgesAt(sampler2D smp, vec2 c, float press, float fat) {
+  // that fired, which the dashes are measured across; 0 when none did. The pen's width varies with press.
+  vec4 edgesAt(sampler2D smp, vec2 c, float press) {
     vec4 g0 = fetchG(smp, c);
     vec3 e = vec3(0.0);
     float fired = 0.0;
     vec2 dirs[4] = vec2[4](vec2(1.0, 0.0), vec2(0.0, 1.0), vec2(0.70710678, 0.70710678), vec2(0.70710678, -0.70710678));
     for (int i = 0; i < 4; i++) {
-      e = max(e, edgesAcross(smp, c, g0, dirs[i], press, fat));
+      e = max(e, edgesAcross(smp, c, g0, dirs[i], press));
       if (fired < 0.5 && e.x + e.y + e.z > 0.5) fired = float(i) + 1.0;
     }
     return vec4(e, fired);
@@ -168,84 +160,6 @@ const edgeCommon = /* glsl */ `
   float dashFrom(vec4 e, vec2 px) {
     if (e.a < 0.5) return 0.0;
     return dashOf(dot(px, tangentOf(e.a - 1.0)) / (7.0 * uPr));
-  }
-`;
-
-/**
- * The edge pass: per G-buffer texel, the three coverages packed into r (silhouette 1, class change 2,
- * crease 4). The bands are fat, so the overshoot can find a line from a distance; the composite
- * draws the lines themselves at their true widths. The direction the line runs is not decided here:
- * a depth step fires whichever test crosses it, and a fall-off to the background swamps any gradient,
- * so the tangent comes from the shape of the bands themselves (see `orientFragment`).
- */
-const edgeFragment = /* glsl */ `
-${edgeCommon}
-  void main() {
-    vec2 p = gl_FragCoord.xy;
-    vec4 e = edgesAt(tG, p, 1.0, 3.0);
-    gl_FragColor = vec4(e.x + 2.0 * e.y + 4.0 * e.z, 0.0, 0.0, 0.0);
-  }
-`;
-
-/**
- * The orientation pass, at one texel per block of the edge texture: the direction of the band
- * nearest the block centre, from the structure tensor of the band field. Because it measures the
- * shape of the band rather than a gradient of depth, class or normal, it gives the same direction
- * for every weight and at every screen angle. Written to a small texture, sampled filtered.
- */
-const orientFragment = /* glsl */ `
-  uniform sampler2D tE;
-  uniform vec2 uGSize;
-  uniform float uBlock;
-  uniform float uStep;
-
-  vec4 tFetch(vec2 p) {
-    ivec2 i = clamp(ivec2(floor(p)), ivec2(0), ivec2(uGSize) - 1);
-    return texelFetch(tE, i, 0);
-  }
-  float present(vec2 p) {
-    return tFetch(p).r > 0.5 ? 1.0 : 0.0;
-  }
-  // A slightly blurred coverage, so the gradient of the band has a true direction rather than the
-  // axis it happened to cross on the sampling grid.
-  float cover(vec2 p) {
-    float s = 0.0;
-    for (int j = -1; j <= 1; j++) {
-      for (int i = -1; i <= 1; i++) {
-        s += present(p + vec2(float(i), float(j)));
-      }
-    }
-    return s / 9.0;
-  }
-
-  void main() {
-    vec2 p = gl_FragCoord.xy * uBlock;
-    // Only a texel on a line needs a direction; the open sheet is left empty and skipped.
-    if (present(p) < 0.5) {
-      gl_FragColor = vec4(0.0);
-      return;
-    }
-    float s11 = 0.0;
-    float s22 = 0.0;
-    float s12 = 0.0;
-    for (int j = -1; j <= 1; j++) {
-      for (int i = -1; i <= 1; i++) {
-        vec2 q = p + vec2(float(i), float(j)) * uStep;
-        float fx = cover(q + vec2(uStep, 0.0)) - cover(q - vec2(uStep, 0.0));
-        float fy = cover(q + vec2(0.0, uStep)) - cover(q - vec2(0.0, uStep));
-        s11 += fx * fx;
-        s22 += fy * fy;
-        s12 += fx * fy;
-      }
-    }
-    // The tangent is the tensor's minor axis, at right angles to its principal gradient. Take it
-    // from the tensor's own angle: the closed-form eigenvector's x component is s12, and for a
-    // horizontal line s12 and s11 are both zero and that vector vanishes, leaving the commonest
-    // line in a drawing without a direction.
-    float mag = s11 + s22;
-    float theta = 0.5 * atan(2.0 * s12, s11 - s22);
-    vec2 t = mag > 1e-8 ? vec2(-sin(theta), cos(theta)) : vec2(0.0);
-    gl_FragColor = vec4(t, mag > 0.0 ? 1.0 : 0.0, 0.0);
   }
 `;
 
@@ -281,130 +195,26 @@ ${edgeCommon}
 ${penCommon}
   uniform sampler2D tDiffuse;
   uniform sampler2D tH;
-  uniform sampler2D tE;
-  uniform sampler2D tO;
   uniform float uXray;
   uniform vec2 uOut;
-  uniform vec3 uOver;
-  uniform float uRays;
-  uniform vec2 uRayStep;
   uniform vec3 uLineSil;
   uniform vec3 uLineCre;
   varying vec2 vUv;
 
-
   // The edges at output pixel c: one test where the G-buffer has a texel per device pixel, four sub-pixel tests otherwise.
   vec4 edgesAA(sampler2D smp, vec2 c, vec2 gs, vec2 px, float press) {
     if (gs.x < 1.01 && gs.y < 1.01) {
-      vec4 e = edgesAt(smp, c, press, 1.0);
+      vec4 e = edgesAt(smp, c, press);
       return vec4(e.xyz, dashFrom(e, px));
     }
     vec2 j = 0.25 * gs;
-    vec4 e0 = edgesAt(smp, c + vec2(-j.x, -j.y), press, 1.0);
-    vec4 e1 = edgesAt(smp, c + vec2(j.x, -j.y), press, 1.0);
-    vec4 e2 = edgesAt(smp, c + vec2(-j.x, j.y), press, 1.0);
-    vec4 e3 = edgesAt(smp, c + vec2(j.x, j.y), press, 1.0);
+    vec4 e0 = edgesAt(smp, c + vec2(-j.x, -j.y), press);
+    vec4 e1 = edgesAt(smp, c + vec2(j.x, -j.y), press);
+    vec4 e2 = edgesAt(smp, c + vec2(-j.x, j.y), press);
+    vec4 e3 = edgesAt(smp, c + vec2(j.x, j.y), press);
     vec3 cov = 0.25 * (e0.xyz + e1.xyz + e2.xyz + e3.xyz);
     float dash = 0.25 * (dashFrom(e0, px) + dashFrom(e1, px) + dashFrom(e2, px) + dashFrom(e3, px));
     return vec4(cov, dash);
-  }
-
-  // Is there a line at p? The sample is filtered, so the finest line, whose recorded band is barely
-  // a texel wide, is seen even when the walk sits just off it. The walk runs along the line's own
-  // direction, so the band it meets is the same line.
-  bool sameLine(vec2 p) {
-    return texture2D(tE, p / uGSize).r > 0.15;
-  }
-
-  /**
-   * Where a visible line ends, the pen runs on past the corner by a fraction of that line's own
-   * drawn length, so a long wall runs on further than a window edge. The reach is a distance on
-   * the ground, so a stub keeps its proportion as the camera zooms; the ray count grows with the
-   * reach, staying dense enough that a line at any screen angle is seen. A nearby line gives its
-   * direction; the pixel is inked only if that same line runs up to it one way and not the other,
-   * so pixels merely beside a line stay clear. Every weight overshoots, the finest more faintly.
-   */
-  vec3 overshootAt(vec2 c, float press, vec2 gs) {
-    vec3 ext = vec3(0.0);
-    // Rays round the full circle, stepped by rotation. The pass keeps the step dense enough for the
-    // furthest probe: uRayStep is cos and sin of 2*pi/uRays.
-    vec2 d = vec2(1.0, 0.0);
-    for (int i = 0; i < 512; i++) {
-      if (float(i) >= uRays) break;
-      vec2 p = c + d * uOver.x;
-      vec4 e = texture2D(tE, p / uGSize);
-      vec2 t = texture2D(tO, p / uGSize).xy;
-      float tl = length(t);
-      bool hit = e.r > 0.2 && tl > 0.3 && abs(dot(d, t)) >= 0.9 * tl;
-      vec2 dr = d;
-      d = vec2(d.x * uRayStep.x - d.y * uRayStep.y, d.x * uRayStep.y + d.y * uRayStep.x);
-      if (!hit) continue;
-      t /= tl;
-      if (abs(dot(dr, t)) < 0.95) t = dot(dr, t) >= 0.0 ? dr : -dr;
-      // A loose bound only: the probe can sit several texels beside the line inside the widened
-      // band, and pixels merely beside a line are rejected by the exact width test below. So the
-      // walk is not run from probes that cannot belong to this line.
-      float perp = abs(dot(c - p, vec2(-t.y, t.x)));
-      if (perp > 16.0) continue;
-      // Point the line's direction at the pixel, then walk over the line from p: if it stops
-      // before reaching the pixel, the pixel lies past an end.
-      float toward = dot(c - p, t);
-      vec2 u = toward >= 0.0 ? t : -t;
-      toward = abs(toward);
-      float stepNear = max(1.0, uOver.x / 64.0);
-      float endDist = toward;
-      bool ends = false;
-      for (int k = 1; k <= 136; k++) {
-        float s = stepNear * float(k);
-        if (s >= toward) break;
-        if (!sameLine(p + u * s)) {
-          ends = true;
-          endDist = s;
-          break;
-        }
-      }
-      if (!ends) continue;
-      // The line's own length, measured from p away from the pixel.
-      float far = 0.0;
-      float stepFar = max(1.5, uOver.x / 16.0);
-      for (int k = 0; k < 128; k++) {
-        float s = stepFar * float(k + 1);
-        if (!sameLine(p - u * s)) break;
-        far = s;
-      }
-      float len = endDist + far;
-      float stubLen = clamp(len * uOver.z, uOver.y, uOver.x);
-      float past = toward - endDist;
-      // The stub's ink is the line's own: project the pixel back along the tangent to just
-      // inside the line's end and take the drawn coverage there. The pixel and that point lie at
-      // the same offset across the line, so the stub inherits the line's weight, width, anti-
-      // aliasing and ink strength exactly — a crease stays a crease, a heavy line a heavy stub —
-      // and a pixel beside the line finds no ink. Only the pen lifting along the stub's length
-      // is added.
-      vec2 q = c - u * (past + 1.0);
-      vec3 ink = edgesAA(tG, q, gs, gl_FragCoord.xy, press).xyz;
-      float fade = clamp(1.0 - past / max(stubLen, 1e-3), 0.0, 1.0);
-      ext = max(ext, ink * fade);
-    }
-    return ext;
-  }
-
-  // An overshoot lies within one probe distance of its line, and lines lie on the model, so a pixel
-  // on open paper with no building within reach needs no ray search. This keeps the rays off the
-  // empty sheet, where most pixels are. The half-distance ring catches a building the far ring
-  // oversteps when a wall is short.
-  bool nearModel(vec2 c) {
-    if (fetchG(tG, c).b > 0.0) return true;
-    vec2 dirs[8] = vec2[8](
-      vec2(1.0, 0.0), vec2(-1.0, 0.0), vec2(0.0, 1.0), vec2(0.0, -1.0),
-      vec2(0.70710678, 0.70710678), vec2(0.70710678, -0.70710678),
-      vec2(-0.70710678, 0.70710678), vec2(-0.70710678, -0.70710678)
-    );
-    for (int i = 0; i < 8; i++) {
-      if (fetchG(tG, c + dirs[i] * uOver.x).b > 0.0) return true;
-      if (fetchG(tG, c + dirs[i] * uOver.x * 0.5).b > 0.0) return true;
-    }
-    return false;
   }
 
   void main() {
@@ -427,11 +237,6 @@ ${penCommon}
     float density = 0.78 + 0.22 * vnoise(px / (uPr * 34.0));
     vec4 e = edgesAA(tG, c, gs, px, press);
     // The heaviest line is drawn last, so the three weights share one stroke where they meet.
-    // A stub enters at its own line's weight and ink, so it reads as that line running on, then
-    // fades out along its length.
-  #ifdef MEASURED_RAYS
-    if (nearModel(c)) e.xyz = max(e.xyz, overshootAt(c, press, gs));
-  #endif
     col = mix(col, uLineCre, e.z * 0.72 * density);
     col = mix(col, uLineCre, e.y * 0.88 * density);
     col = mix(col, uLineSil, e.x * density);
@@ -439,21 +244,10 @@ ${penCommon}
   }
 `;
 
-/** How the overshoots are drawn: from the model's edges, by a search of the picture, or not at all. */
-export type StubMode = "edges" | "rays" | "none";
-
-/** The overshoot mode a URL's query asks for with `?stubs=`; from the edges unless it says otherwise. */
-export function stubModeOf(search: string): StubMode {
-  const asked = new URLSearchParams(search).get("stubs");
-  return asked === "rays" || asked === "none" ? asked : "edges";
-}
-
 /** What the pass reads each frame. */
 export interface FrameState {
   /** Transparency is on: draw the hidden lines. */
   xray: boolean;
-  /** CSS pixels per metre at the point the camera looks at, which sets the overshoot's reach. */
-  pxPerMetre: number;
 }
 
 export class MeasuredPass extends Pass {
@@ -466,35 +260,17 @@ export class MeasuredPass extends Pass {
       depthBuffer: true,
       generateMipmaps: false,
     });
-  /** The edge texture is probed with linear filtering, so a ray a texel off a line still finds it. */
-  private static edgeTargetOf = () =>
-    new THREE.WebGLRenderTarget(1, 1, {
-      type: THREE.HalfFloatType,
-      format: THREE.RGBAFormat,
-      minFilter: THREE.LinearFilter,
-      magFilter: THREE.LinearFilter,
-      depthBuffer: false,
-      generateMipmaps: false,
-    });
   private readonly target = MeasuredPass.targetOf();
-  /** The edge band per G-buffer texel, for the overshoot. */
-  private readonly edge = MeasuredPass.edgeTargetOf();
-  /** The bands' direction, one texel per block of the edge texture. */
-  private readonly orient = MeasuredPass.edgeTargetOf();
   /** The hidden-line G-buffer, made when Transparency is on and released when it goes off. */
   private hidden: THREE.WebGLRenderTarget | null = null;
   private readonly override: THREE.ShaderMaterial;
-  private readonly edgeMaterial: THREE.ShaderMaterial;
-  private readonly orientMaterial: THREE.ShaderMaterial;
+  /** The G-buffer's uniforms, which the composite and the stubs share, so a size change updates both. */
+  private readonly shared: Record<string, THREE.IUniform>;
   private readonly material: THREE.ShaderMaterial;
-  private readonly edgeQuad: FullScreenQuad;
-  private readonly orientQuad: FullScreenQuad;
   private readonly quad: FullScreenQuad;
-  /** The overshoots are searched for in the picture, so the edge and orientation passes run. */
-  private readonly rays: boolean;
-  /** The overshoots from the model's edges; absent under `?stubs=rays` and `?stubs=none`. */
-  private readonly stubBuilder: StubBuilder | null = null;
-  private readonly stubs: StubLayer | null = null;
+  /** The overshoots, from the model's own edges. */
+  private readonly stubBuilder: StubBuilder;
+  private readonly stubs: StubLayer;
   private readonly clearColour = new THREE.Color();
   private texelsPerCss = 2;
   private xray = false;
@@ -514,11 +290,8 @@ export class MeasuredPass extends Pass {
      * draws and whose soft edge is composited from the colour picture instead of ruled.
      */
     private readonly noInk: ReadonlySet<number>,
-    /** How the overshoots are drawn (see `StubMode`). */
-    stubs: StubMode = "edges",
   ) {
     super();
-    this.rays = stubs === "rays";
     this.override = new THREE.ShaderMaterial({
       name: "measured-g",
       vertexShader: gVertex,
@@ -541,8 +314,6 @@ export class MeasuredPass extends Pass {
       u.uClass!.value = cls;
       this.override.uniformsNeedUpdate = true;
     };
-    // The three passes read the G-buffer through one set of uniforms; the edge pass and the
-    // composite share those objects, so a size change updates both.
     const shared = {
       tG: { value: this.target.texture },
       uGSize: { value: new THREE.Vector2(1, 1) },
@@ -552,27 +323,7 @@ export class MeasuredPass extends Pass {
       uPr: { value: 1 },
       uThin: { value: new THREE.Vector2(-1, -1) },
     };
-    this.edgeMaterial = new THREE.ShaderMaterial({
-      name: "measured-edges",
-      vertexShader: compositeVertex,
-      fragmentShader: edgeFragment,
-      uniforms: shared,
-      depthTest: false,
-      depthWrite: false,
-    });
-    this.orientMaterial = new THREE.ShaderMaterial({
-      name: "measured-orient",
-      vertexShader: compositeVertex,
-      fragmentShader: orientFragment,
-      uniforms: {
-        tE: { value: this.edge.texture },
-        uGSize: shared.uGSize,
-        uBlock: { value: 1 },
-        uStep: { value: 8 },
-      },
-      depthTest: false,
-      depthWrite: false,
-    });
+    this.shared = shared;
     this.material = new THREE.ShaderMaterial({
       name: "measured-composite",
       vertexShader: compositeVertex,
@@ -581,28 +332,18 @@ export class MeasuredPass extends Pass {
         ...shared,
         tDiffuse: { value: null },
         tH: { value: this.target.texture },
-        tE: { value: this.edge.texture },
-        tO: { value: this.orient.texture },
         uXray: { value: 0 },
         uOut: { value: new THREE.Vector2(1, 1) },
-        uOver: { value: new THREE.Vector3(1, 1, OVERSHOOT.fraction) },
-        uRays: { value: 64 },
-        uRayStep: { value: new THREE.Vector2(Math.cos(Math.PI / 32), Math.sin(Math.PI / 32)) },
         uLineSil: { value: linear(LINE.silhouette) },
         uLineCre: { value: linear(LINE.crease) },
       },
       depthTest: false,
       depthWrite: false,
-      defines: this.rays ? { MEASURED_RAYS: 1 } : {},
     });
     (shared.uThin.value as THREE.Vector2).set(thin[0], thin[1]);
-    this.edgeQuad = new FullScreenQuad(this.edgeMaterial);
-    this.orientQuad = new FullScreenQuad(this.orientMaterial);
     this.quad = new FullScreenQuad(this.material);
-    if (stubs === "edges") {
-      this.stubBuilder = new StubBuilder(classOf, noInk);
-      this.stubs = new StubLayer(shared, stubShaders(edgeCommon, penCommon), () => this.ctx.pixelRatio);
-    }
+    this.stubBuilder = new StubBuilder(classOf, noInk);
+    this.stubs = new StubLayer(shared, stubShaders(edgeCommon, penCommon), () => this.ctx.pixelRatio);
   }
 
   override setSize(width: number, height: number): void {
@@ -616,25 +357,15 @@ export class MeasuredPass extends Pass {
     const w = Math.min(limit, Math.max(1, Math.ceil(width * scale)));
     const h = Math.min(limit, Math.max(1, Math.ceil(height * scale)));
     this.target.setSize(w, h);
-    // The edge and orientation textures serve only the ray search; without it they stay a texel.
-    if (this.rays) {
-      this.edge.setSize(w, h);
-      this.orient.setSize(w, h);
-    }
-    this.stubs?.setSize(width, height);
+    this.stubs.setSize(width, height);
     this.hidden?.setSize(w, h);
-    const u = this.edgeMaterial.uniforms;
+    const u = this.shared;
     (u.uGSize!.value as THREE.Vector2).set(w, h);
     u.uPr!.value = this.ctx.pixelRatio;
     u.uDSil!.value = (LINE_WIDTH.silhouette * this.texelsPerCss) / 2;
     u.uDCls!.value = (LINE_WIDTH.classChange * this.texelsPerCss) / 2;
     u.uDCre!.value = (LINE_WIDTH.crease * this.texelsPerCss) / 2;
     (this.material.uniforms.uOut!.value as THREE.Vector2).set(width, height);
-    (this.material.uniforms.uOver!.value as THREE.Vector3).set(
-      OVERSHOOT.maxCss * this.texelsPerCss,
-      OVERSHOOT.min * this.texelsPerCss,
-      OVERSHOOT.fraction,
-    );
   }
 
   /** The largest side a render target may have: the smaller of the texture and renderbuffer limits. */
@@ -647,25 +378,10 @@ export class MeasuredPass extends Pass {
     );
   }
 
-  /** Per-frame: Transparency, and how far an overshoot reaches at this camera zoom. */
+  /** Per-frame: whether Transparency is on. */
   update(frame: FrameState): void {
     this.xray = frame.xray;
     this.material.uniforms.uXray!.value = frame.xray ? 1 : 0;
-    // The reach is a distance on the ground, so a stub keeps its proportion as the camera zooms;
-    // it is bounded so a ray search at extreme zoom does not run away.
-    const reachCss = Math.min(OVERSHOOT.metres * frame.pxPerMetre, OVERSHOOT.maxCss);
-    const reach = Math.max(1, reachCss * this.texelsPerCss);
-    (this.material.uniforms.uOver!.value as THREE.Vector3).x = reach;
-    // Enough rays that the thinnest line's stub is found at the reach: a probe must land within
-    // the stub's own half-width and feather, or it is rejected as beside the line. Sizing on the
-    // heaviest line instead would leave the fine weights unprobed between the rays at high zoom,
-    // so their stubs would appear only at certain screen angles. The floor of 64 serves the
-    // default camera; the ceiling keeps an extreme zoom so dense the search stays bounded.
-    const thin = Math.max(0.5, (LINE_WIDTH.crease / 2 + RAY_TOLERANCE) * this.texelsPerCss);
-    const rays = Math.max(64, Math.min(512, Math.ceil(Math.PI / Math.atan(thin / reach))));
-    const step = (Math.PI * 2) / rays;
-    this.material.uniforms.uRays!.value = rays;
-    (this.material.uniforms.uRayStep!.value as THREE.Vector2).set(Math.cos(step), Math.sin(step));
   }
 
   override render(
@@ -685,24 +401,19 @@ export class MeasuredPass extends Pass {
       this.hidden.dispose();
       this.hidden = null;
     }
-    if (this.rays) {
-      // Record which way each edge runs, so the composite can run the line on past a corner.
-      renderer.setRenderTarget(this.edge);
-      this.edgeQuad.render(renderer);
-      renderer.setRenderTarget(this.orient);
-      this.orientQuad.render(renderer);
-    } else if (this.stubBuilder) {
-      // Only when the drawn geometry changed; the passes see the scene with its overlays hidden.
-      const stubs = this.stubBuilder.update(renderer, this.ctx.scene);
-      if (stubs) this.stubs!.setStubs(stubs);
-    }
+    // Rebuilt only when the drawn geometry changed; the passes see the scene with its overlays hidden.
+    const stubs = this.stubBuilder.update(renderer, this.ctx.scene);
+    if (stubs) this.stubs.setStubs(stubs);
+    // Each stub is tested against the G-buffer before the composite, so the composite's target, once
+    // drawn into, is not left for another and drawn into again.
+    this.stubs.classify(renderer, this.ctx.camera);
     const u = this.material.uniforms;
     u.tH!.value = (this.xray ? this.hidden! : this.target).texture;
     u.tDiffuse!.value = readBuffer.texture;
     const out = this.renderToScreen ? null : writeBuffer;
     renderer.setRenderTarget(out);
     this.quad.render(renderer);
-    this.stubs?.render(renderer, this.ctx.camera, out, readBuffer.texture);
+    this.stubs.render(renderer, this.ctx.camera, out, readBuffer.texture);
   }
 
   private drawGBuffer(
@@ -737,17 +448,12 @@ export class MeasuredPass extends Pass {
 
   override dispose(): void {
     this.target.dispose();
-    this.edge.dispose();
-    this.orient.dispose();
     this.hidden?.dispose();
+    this.hidden = null;
     this.override.dispose();
-    this.edgeMaterial.dispose();
-    this.orientMaterial.dispose();
     this.material.dispose();
-    this.edgeQuad.dispose();
-    this.orientQuad.dispose();
     this.quad.dispose();
-    this.stubBuilder?.dispose();
-    this.stubs?.dispose();
+    this.stubBuilder.dispose();
+    this.stubs.dispose();
   }
 }
