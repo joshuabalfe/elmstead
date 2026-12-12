@@ -6,12 +6,9 @@
  * in depth (a silhouette, heaviest), changes class (a window or material opening, medium), or turns a
  * corner (a crease, finest).
  *
- * The pen is not a plotter: its width swells and thins across the sheet, and a line runs on past
- * the corner where it ends, by a proportion of its own length, as a pen does along a straightedge.
- * The variation is a function of position only, never of time or a random number, so a picture is
- * reproducible, and there is no wobble. Those overshoots are built from the model's own edges and
- * drawn over the composite (./measured-stubs.ts), reading the same G-buffer line test, so a stub
- * runs on at its line's own weight.
+ * The pen is not a plotter: its width swells and thins across the sheet, a function of position
+ * only, never of time or a random number, so a picture is reproducible. The overshoots past corners
+ * are drawn over the composite (./measured-stubs.ts).
  *
  * There is no grid: the paper is the ground's background, and the ground itself is drawn as a pale
  * tinted surface. While Transparency is on, a second G-buffer holds what stands behind the shell and
@@ -25,13 +22,11 @@
 import * as THREE from "three";
 import { FullScreenQuad, Pass } from "three/addons/postprocessing/Pass.js";
 import { GONE_OPACITY, type EffectContext } from "./types.js";
-import { LINE, LINE_WIDTH } from "./measured-palette.js";
+import { CREASE_COS, LINE, LINE_WIDTH, PRESS_MAX, PRESS_MIN } from "./measured-palette.js";
 import { StubBuilder, StubLayer, stubShaders } from "./measured-stubs.js";
 
 /** The most texels a G-buffer is given when supersampling: a 4K canvas at a pixel ratio of 1 gets about 1.2 per pixel, not 2. */
 const MAX_TEXELS = 12_000_000;
-
-const linear = (hex: number) => new THREE.Color(hex);
 
 const gVertex = /* glsl */ `
   #include <common>
@@ -86,7 +81,7 @@ const edgeCommon = /* glsl */ `
 
   const float FAR = 1000.0;
   const float SIL_RATIO = 0.03;   // relative second difference of depth that makes a silhouette
-  const float CREASE_COS = 0.72;  // normals further apart than about 44 degrees make a crease
+  const float CREASE_COS = ${CREASE_COS.toFixed(2)};  // normals further apart than about 44 degrees make a crease
 
   vec4 fetchG(sampler2D smp, vec2 p) {
     ivec2 i = clamp(ivec2(floor(p)), ivec2(0), ivec2(uGSize) - 1);
@@ -148,9 +143,8 @@ const edgeCommon = /* glsl */ `
     vec4 g0 = fetchG(smp, c);
     vec3 e = vec3(0.0);
     float fired = 0.0;
-    vec2 dirs[4] = vec2[4](vec2(1.0, 0.0), vec2(0.0, 1.0), vec2(0.70710678, 0.70710678), vec2(0.70710678, -0.70710678));
     for (int i = 0; i < 4; i++) {
-      e = max(e, edgesAcross(smp, c, g0, dirs[i], press));
+      e = max(e, edgesAcross(smp, c, g0, dirOf(float(i)), press));
       if (fired < 0.5 && e.x + e.y + e.z > 0.5) fired = float(i) + 1.0;
     }
     return vec4(e, fired);
@@ -179,6 +173,18 @@ const penCommon = /* glsl */ `
     return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
   }
 
+  // The pen's pressure at output pixel px, swelling and fading across the sheet, and its ink's density.
+  float pressOf(vec2 px) { return ${PRESS_MIN.toFixed(2)} + ${(PRESS_MAX - PRESS_MIN).toFixed(2)} * vnoise(px / (uPr * 64.0) + 3.1); }
+  float densityOf(vec2 px) { return 0.78 + 0.22 * vnoise(px / (uPr * 34.0)); }
+
+  // The pen's three weights over col, each given as its coverage already scaled by the ink's density.
+  // The heaviest is drawn last, so the three share one stroke where they meet.
+  vec3 inkOver(vec3 col, vec3 cover, vec3 sil, vec3 cre) {
+    col = mix(col, cre, cover.z * 0.72);
+    col = mix(col, cre, cover.y * 0.88);
+    return mix(col, sil, cover.x);
+  }
+
   /**
    * The paper's grain, over a pixel the colour pass drew with no building in it. The ground is left
    * out of the G-buffer, so it too comes from the colour pass, and its soft edge fades into the
@@ -190,7 +196,7 @@ const penCommon = /* glsl */ `
   }
 `;
 
-export const compositeFragment = /* glsl */ `
+const compositeFragment = /* glsl */ `
 ${edgeCommon}
 ${penCommon}
   uniform sampler2D tDiffuse;
@@ -230,16 +236,10 @@ ${penCommon}
       vec4 h = edgesAA(tH, c, gs, px, 1.0);
       col = mix(col, uLineCre, h.w * 0.55);
     }
-    // The pen does not run quite evenly: its pressure swells and fades across the sheet strongly
-    // enough to read zoomed out, and its ink's density varies at another rate. Neither ever changes
-    // with time.
-    float press = 0.72 + 0.56 * vnoise(px / (uPr * 64.0) + 3.1);
-    float density = 0.78 + 0.22 * vnoise(px / (uPr * 34.0));
-    vec4 e = edgesAA(tG, c, gs, px, press);
-    // The heaviest line is drawn last, so the three weights share one stroke where they meet.
-    col = mix(col, uLineCre, e.z * 0.72 * density);
-    col = mix(col, uLineCre, e.y * 0.88 * density);
-    col = mix(col, uLineSil, e.x * density);
+    // The pen does not run quite evenly: its pressure and its ink's density vary across the sheet,
+    // strongly enough to read zoomed out, and never with time.
+    vec4 e = edgesAA(tG, c, gs, px, pressOf(px));
+    col = inkOver(col, e.xyz * densityOf(px), uLineSil, uLineCre);
     gl_FragColor = vec4(col, 1.0);
   }
 `;
@@ -272,7 +272,6 @@ export class MeasuredPass extends Pass {
   private readonly stubBuilder: StubBuilder;
   private readonly stubs: StubLayer;
   private readonly clearColour = new THREE.Color();
-  private texelsPerCss = 2;
   private xray = false;
   /** Which classes the next G-buffer draws: all of them, or only the ones behind the shell. */
   private only: ReadonlySet<number> | null = null;
@@ -334,8 +333,8 @@ export class MeasuredPass extends Pass {
         tH: { value: this.target.texture },
         uXray: { value: 0 },
         uOut: { value: new THREE.Vector2(1, 1) },
-        uLineSil: { value: linear(LINE.silhouette) },
-        uLineCre: { value: linear(LINE.crease) },
+        uLineSil: { value: new THREE.Color(LINE.silhouette) },
+        uLineCre: { value: new THREE.Color(LINE.crease) },
       },
       depthTest: false,
       depthWrite: false,
@@ -343,7 +342,7 @@ export class MeasuredPass extends Pass {
     (shared.uThin.value as THREE.Vector2).set(thin[0], thin[1]);
     this.quad = new FullScreenQuad(this.material);
     this.stubBuilder = new StubBuilder(classOf, noInk);
-    this.stubs = new StubLayer(shared, stubShaders(edgeCommon, penCommon), () => this.ctx.pixelRatio);
+    this.stubs = new StubLayer(shared, stubShaders(edgeCommon, penCommon));
   }
 
   override setSize(width: number, height: number): void {
@@ -353,18 +352,18 @@ export class MeasuredPass extends Pass {
     const wanted = Math.min(2, Math.max(1, 2 / this.ctx.pixelRatio));
     const budget = Math.max(1, Math.sqrt(MAX_TEXELS / Math.max(1, width * height)));
     const scale = Math.min(wanted, budget, limit / width, limit / height);
-    this.texelsPerCss = scale * this.ctx.pixelRatio;
+    const texelsPerCss = scale * this.ctx.pixelRatio;
     const w = Math.min(limit, Math.max(1, Math.ceil(width * scale)));
     const h = Math.min(limit, Math.max(1, Math.ceil(height * scale)));
     this.target.setSize(w, h);
-    this.stubs.setSize(width, height);
+    this.stubs.setSize(width, height, this.ctx.pixelRatio);
     this.hidden?.setSize(w, h);
     const u = this.shared;
     (u.uGSize!.value as THREE.Vector2).set(w, h);
     u.uPr!.value = this.ctx.pixelRatio;
-    u.uDSil!.value = (LINE_WIDTH.silhouette * this.texelsPerCss) / 2;
-    u.uDCls!.value = (LINE_WIDTH.classChange * this.texelsPerCss) / 2;
-    u.uDCre!.value = (LINE_WIDTH.crease * this.texelsPerCss) / 2;
+    u.uDSil!.value = (LINE_WIDTH.silhouette * texelsPerCss) / 2;
+    u.uDCls!.value = (LINE_WIDTH.classChange * texelsPerCss) / 2;
+    u.uDCre!.value = (LINE_WIDTH.crease * texelsPerCss) / 2;
     (this.material.uniforms.uOut!.value as THREE.Vector2).set(width, height);
   }
 

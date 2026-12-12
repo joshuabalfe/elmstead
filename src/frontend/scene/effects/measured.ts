@@ -4,8 +4,8 @@
  * down-facing ones), and roof tile courses and paving joints are drawn in the fill where the drawing
  * office would show them. `MeasuredPass` then draws the paper and ruled line-work over the result:
  * heavy silhouettes, medium class changes and fine creases, with the pen's pressure and ink varying
- * across the sheet and a line running a little past the corner where it ends, plus dashed hidden
- * lines under Transparency. There is no grid; the ground is drawn as a pale tinted surface with its
+ * across the sheet, the overshoots past corners (./measured-stubs.ts), and dashed hidden lines under
+ * Transparency. There is no grid; the ground is drawn as a pale tinted surface with its
  * soft edge.
  *
  * Colours, line weights and fills are in ./measured-palette.ts; the pass is ./measured-pass.ts.
@@ -14,7 +14,7 @@ import * as THREE from "three";
 import type { Pass } from "three/addons/postprocessing/Pass.js";
 import { BEHIND } from "./blueprint.js";
 import { chainShaderPatch } from "./patch.js";
-import { BACKGROUND, DIFF, FILLS, TEXTURE_DARKEN, type Fill } from "./measured-palette.js";
+import { DIFF, FILLS, PAPER, TEXTURE_DARKEN, type Fill } from "./measured-palette.js";
 import { MeasuredPass, type FrameState } from "./measured-pass.js";
 import type { MaterialKind, StyleEffect } from "./types.js";
 import { STYLES } from "../../../shared/ifc/styles.js";
@@ -47,8 +47,10 @@ function fillGlsl(fill: Fill | null): string {
       vec3 mD = diffuseColor.rgb;
       float mSat = max(mD.r, max(mD.g, mD.b)) - min(mD.r, min(mD.g, mD.b));
       if (mSat > 0.2 && mD.b < max(mD.r, mD.g) * 0.9) {
-        if (mD.g > mD.r * 1.08) { measuredFill = ${glslColour(DIFF.added)}; diffuseColor.a = max(diffuseColor.a, 0.9); }
-        else if (mD.g > mD.r * 0.72) { measuredFill = ${glslColour(DIFF.changed)}; diffuseColor.a = max(diffuseColor.a, 0.9); }
+        // Added and changed are raised toward opaque; removed stays the ghost it is.
+        if (mD.g > mD.r * 0.72) diffuseColor.a = max(diffuseColor.a, 0.9);
+        if (mD.g > mD.r * 1.08) measuredFill = ${glslColour(DIFF.added)};
+        else if (mD.g > mD.r * 0.72) measuredFill = ${glslColour(DIFF.changed)};
         else measuredFill = ${glslColour(DIFF.removed)};
       } else measuredFill = ${glslColour(FILLS.other.colour)};
       diffuseColor.rgb = measuredFill;`;
@@ -120,7 +122,7 @@ export function createMeasuredEffect(): StyleEffect {
 
   return {
     id: "measured",
-    background: BACKGROUND,
+    background: PAPER,
     // No grid: the paper is blank, and the model's own ground is drawn as a tinted surface.
     grid: false,
     patchMaterial(m, kind) {

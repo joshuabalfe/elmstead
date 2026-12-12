@@ -728,10 +728,11 @@ describe("a snapshot, and the grids on the ground", () => {
 // The measured style's overshoot: where a line ends at a corner the pen runs on past it along the
 // line's own direction, and only there. The camera looks straight at one top corner of a wall standing
 // alone, with the ground hidden, from above, south and west of it, so the wall's east end is out of
-// sight and its vertical south-east edge is a silhouette against the paper. The corner is at the middle of the picture, and
-// the edge, a vertical line through it, runs down the picture's middle column; its overshoot runs on up
-// that column, into the air above the corner. The wall's top edges run off to the left from the corner,
-// so to the right of the column, above the corner, there is only paper.
+// sight and its vertical south-east edge is a silhouette against the paper. The corner is at the
+// middle of the picture, and the edge, a vertical line through it, runs down the picture's middle
+// column; its overshoot runs on up that column, into the air above the corner. The wall's top edges
+// run off to the left from the corner, so to the right of the column, above the corner, there is
+// only paper.
 describe("the measured overshoot, at a wall's corner", () => {
   let lone: Page;
   /** At a pixel ratio of 1, so a CSS pixel is a pixel of the picture. */

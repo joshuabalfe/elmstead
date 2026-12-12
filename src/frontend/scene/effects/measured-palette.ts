@@ -7,13 +7,18 @@
  */
 import type { MaterialKind } from "./types.js";
 
-/** The paper, an even warm cream: no vignette, unlike the blueprint's. */
+/** The paper, an even warm cream: no vignette, unlike the blueprint's. It is also the scene background while the style is on, so faded edges blend into it. */
 export const PAPER = 0xfbf8ee;
-/** What the scene background is while the style is on, so anti-aliased and faded edges blend into the paper. */
-export const BACKGROUND = PAPER;
 
 /** The ink: warm near-black. Silhouettes are drawn in it; creases are a shade lighter, so the two read apart. */
 export const LINE = { silhouette: 0x2b2722, crease: 0x3d372f } as const;
+
+/** The composite's crease test: normals with a dot product below this (about 44 degrees apart) make a crease. */
+export const CREASE_COS = 0.72;
+
+/** The pen's pressure swells and fades across the sheet between these, scaling every line's width. */
+export const PRESS_MIN = 0.72;
+export const PRESS_MAX = 1.28;
 
 /** Roof courses and paving joints, drawn in the fill darkened by this factor. */
 export const TEXTURE_DARKEN = 0.78;

@@ -138,10 +138,9 @@ describe("the measured palette", () => {
  * which ends of a line the pen runs on past and how far. How a stub looks is in viewer-styles.test.ts.
  */
 describe("the measured overshoots", () => {
-  type Point = readonly [number, number, number];
-  /** Segments as the edge pass gives them: pairs of points, flattened. */
-  const segments = (...pairs: (readonly [Point, Point])[]) => new Float32Array(pairs.flatMap(([a, b]) => [...a, ...b]));
-  const linesOf = (...pairs: (readonly [Point, Point])[]) => mergeLines(segments(...pairs), pairs.length);
+  /** A segment as the edge pass gives it: two points, flattened. */
+  const seg = (ax: number, ay: number, az: number, bx: number, by: number, bz: number) => [ax, ay, az, bx, by, bz];
+  const linesOf = (...segs: number[][]) => mergeLines(new Float32Array(segs.flat()));
   /** Each stub's end, rounded to the millimetre, its outward direction, and its length in metres. */
   const stubList = (s: ReturnType<typeof stubsOf>) =>
     Array.from({ length: s.count }, (_, i) => ({
@@ -156,18 +155,9 @@ describe("the measured overshoots", () => {
 
   it("merges collinear pieces that touch or overlap into one line, whichever way each runs", () => {
     const lines = linesOf(
-      [
-        [0, 0, 0],
-        [1, 0, 0],
-      ],
-      [
-        [2, 0, 0],
-        [1, 0, 0],
-      ], // the same line, the other way round, touching
-      [
-        [1.5, 0, 0],
-        [3, 0, 0],
-      ], // overlapping
+      seg(0, 0, 0, 1, 0, 0),
+      seg(2, 0, 0, 1, 0, 0), // the same line, the other way round, touching
+      seg(1.5, 0, 0, 3, 0, 0), // overlapping
     );
     expect(lines).toHaveLength(1);
     expect(lines[0]!.t1 - lines[0]!.t0).toBeCloseTo(3, 5);
@@ -176,61 +166,33 @@ describe("the measured overshoots", () => {
   it("keeps apart pieces with a gap between them, parallel lines and lines at an angle", () => {
     expect(
       linesOf(
-        [
-          [0, 0, 0],
-          [1, 0, 0],
-        ],
-        [
-          [1.01, 0, 0],
-          [2, 0, 0],
-        ], // a centimetre's gap
+        seg(0, 0, 0, 1, 0, 0),
+        seg(1.01, 0, 0, 2, 0, 0), // a centimetre's gap
       ),
     ).toHaveLength(2);
     expect(
       linesOf(
-        [
-          [0, 0, 0],
-          [1, 0, 0],
-        ],
-        [
-          [0, 0.01, 0],
-          [1, 0.01, 0],
-        ], // parallel, a centimetre apart
+        seg(0, 0, 0, 1, 0, 0),
+        seg(0, 0.01, 0, 1, 0.01, 0), // parallel, a centimetre apart
       ),
     ).toHaveLength(2);
     expect(
       linesOf(
-        [
-          [0, 0, 0],
-          [1, 0, 0],
-        ],
-        [
-          [1, 0, 0],
-          [2, 0.1, 0],
-        ], // turning by about 6 degrees
+        seg(0, 0, 0, 1, 0, 0),
+        seg(1, 0, 0, 2, 0.1, 0), // turning by about 6 degrees
       ),
     ).toHaveLength(2);
   });
 
   it("runs a line on past both its ends, by a fraction of its length up to a limit", () => {
-    const short = stubsOf(
-      linesOf([
-        [0, 0, 0],
-        [1, 0, 0],
-      ]),
-    );
+    const short = stubsOf(linesOf(seg(0, 0, 0, 1, 0, 0)));
     expect(stubList(short)).toEqual([
       { at: [1, 0, 0], out: [1, 0, 0], length: expect.closeTo(OVERSHOOT.fraction, 6) },
       { at: [0, 0, 0], out: [-1, 0, 0], length: expect.closeTo(OVERSHOOT.fraction, 6) },
     ]);
     // A line's own length goes with its stub, for the shader's line test and shortest stub.
     expect(short.dir[3]).toBeCloseTo(1, 6);
-    const long = stubsOf(
-      linesOf([
-        [0, 0, 0],
-        [0, 20, 0],
-      ]),
-    );
+    const long = stubsOf(linesOf(seg(0, 0, 0, 0, 20, 0)));
     expect(stubList(long).map((t) => t.length)).toEqual(
       [OVERSHOOT.metres, OVERSHOOT.metres].map((m) => expect.closeTo(m, 6)),
     );
@@ -238,67 +200,23 @@ describe("the measured overshoots", () => {
 
   it("gives every end of a corner a stub, and none where a faceted curve bends", () => {
     // Two lines meeting square: a corner, each runs on past it.
-    const corner = stubsOf(
-      linesOf(
-        [
-          [0, 0, 0],
-          [1, 0, 0],
-        ],
-        [
-          [1, 0, 0],
-          [1, 1, 0],
-        ],
-      ),
-    );
+    const corner = stubsOf(linesOf(seg(0, 0, 0, 1, 0, 0), seg(1, 0, 0, 1, 1, 0)));
     expect(corner.count).toBe(4);
     expect(corner.bends).toBe(0);
     // The same two lines meeting at a turn of 30 degrees: one bending line, with stubs at its two
     // free ends only.
     const turn = (30 * Math.PI) / 180;
-    const bend = stubsOf(
-      linesOf(
-        [
-          [0, 0, 0],
-          [1, 0, 0],
-        ],
-        [
-          [1, 0, 0],
-          [1 + Math.cos(turn), Math.sin(turn), 0],
-        ],
-      ),
-    );
+    const bend = stubsOf(linesOf(seg(0, 0, 0, 1, 0, 0), seg(1, 0, 0, 1 + Math.cos(turn), Math.sin(turn), 0)));
     expect(bend.bends).toBe(2);
     expect(ends(bend)).toEqual(["0,0,0", `${Math.round((1 + Math.cos(turn)) * 1000) / 1000},0.5,0`]);
   });
 
   it("stops a line that ends on the middle of another, as a mullion on its frame's head: a T-joint", () => {
-    const tee = stubsOf(
-      linesOf(
-        [
-          [0, 0, 0],
-          [2, 0, 0],
-        ],
-        [
-          [1, 0, 0],
-          [1, 1, 0],
-        ],
-      ),
-    );
+    const tee = stubsOf(linesOf(seg(0, 0, 0, 2, 0, 0), seg(1, 0, 0, 1, 1, 0)));
     expect(tee.joints).toBe(1);
     expect(ends(tee)).toEqual(["0,0,0", "1,1,0", "2,0,0"]);
     // A line that stops short of the other by more than the joint's tolerance still runs on.
-    const apart = stubsOf(
-      linesOf(
-        [
-          [0, 0, 0],
-          [2, 0, 0],
-        ],
-        [
-          [1, 0.02, 0],
-          [1, 1, 0],
-        ],
-      ),
-    );
+    const apart = stubsOf(linesOf(seg(0, 0, 0, 2, 0, 0), seg(1, 0.02, 0, 1, 1, 0)));
     expect(apart.joints).toBe(0);
     expect(apart.count).toBe(4);
   });
@@ -307,34 +225,10 @@ describe("the measured overshoots", () => {
     // A 0.3 m jamb at x = 5, split at y = 1.1 by a T-vertex one float32 ulp off the line, with a sill
     // ending on it there.
     const x = Math.fround(5 + 4.8e-7);
-    const jamb = linesOf(
-      [
-        [5, 1, 0],
-        [x, 1.1, 0],
-      ],
-      [
-        [x, 1.1, 0],
-        [5, 1.3, 0],
-      ],
-    );
+    const jamb = linesOf(seg(5, 1, 0, x, 1.1, 0), seg(x, 1.1, 0, 5, 1.3, 0));
     expect(jamb).toHaveLength(1);
     expect(jamb[0]!.t1 - jamb[0]!.t0).toBeCloseTo(0.3, 5);
-    const withSill = stubsOf(
-      linesOf(
-        [
-          [5, 1, 0],
-          [x, 1.1, 0],
-        ],
-        [
-          [x, 1.1, 0],
-          [5, 1.3, 0],
-        ],
-        [
-          [4, 1.1, 0],
-          [5, 1.1, 0],
-        ],
-      ),
-    );
+    const withSill = stubsOf(linesOf(seg(5, 1, 0, x, 1.1, 0), seg(x, 1.1, 0, 5, 1.3, 0), seg(4, 1.1, 0, 5, 1.1, 0)));
     expect(withSill.joints).toBe(1);
     expect(
       stubList(withSill)
@@ -345,31 +239,13 @@ describe("the measured overshoots", () => {
 
   it("joins pieces and ends at odd millimetres that two meshes disagree on below a micron", () => {
     // Two walls in line, their tops at 2.413 m, one a fraction of a micron lower, meeting at x = 3.
-    const lines = linesOf(
-      [
-        [0, 2.413, 0],
-        [3, 2.413, 0],
-      ],
-      [
-        [3, 2.413 - 3e-7, 0],
-        [6, 2.413 - 3e-7, 0],
-      ],
-    );
+    const lines = linesOf(seg(0, 2.413, 0, 3, 2.413, 0), seg(3, 2.413 - 3e-7, 0, 6, 2.413 - 3e-7, 0));
     expect(lines).toHaveLength(1);
     expect(lines[0]!.t1 - lines[0]!.t0).toBeCloseTo(6, 5);
     // A faceted bend whose shared point sits on a millimetre boundary, seen differently by each piece.
     const turn = (30 * Math.PI) / 180;
     const bend = stubsOf(
-      linesOf(
-        [
-          [0, 0, 0],
-          [1.001 - 1.5e-7, 0, 0],
-        ],
-        [
-          [1.001 + 1.5e-7, 0, 0],
-          [1.001 + Math.cos(turn), Math.sin(turn), 0],
-        ],
-      ),
+      linesOf(seg(0, 0, 0, 1.001 - 1.5e-7, 0, 0), seg(1.001 + 1.5e-7, 0, 0, 1.001 + Math.cos(turn), Math.sin(turn), 0)),
     );
     expect(bend.bends).toBe(2);
     expect(bend.count).toBe(2);

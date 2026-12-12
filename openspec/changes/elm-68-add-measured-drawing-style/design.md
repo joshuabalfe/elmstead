@@ -126,7 +126,8 @@ composite, rather than searched for in the picture.
   the line's end, twice, and keeps the weights that fire at both: a stub draws only where its line
   is drawn, at each weight it has. The test runs once per stub, not at each corner of its quad.
 - Then each stub is an instanced screen-space quad over the composite, as long as its length in the
-  model on screen (at least a few CSS px, at most 120), as wide as its heaviest weight. It fades
+  model on screen (at least 4 CSS px for a silhouette, a little less for the finer weights, and at
+  most 120 CSS px), as wide as its heaviest weight. It fades
   along its length, is hidden where the G-buffer holds something nearer, and is blended with a
   minimum, so where it runs over its own line's end or another line the darker ink wins, as one pen.
 - A line whose far end, or whose stub's tip, is behind the camera is cut at the near plane before
@@ -175,8 +176,8 @@ Known gaps:
 
 - While Transparency is on, a second G-buffer holds the classes behind the shell (doors, door
   panels, glazing, frames, stairs, furniture, sanitary ware, structure), drawn without the walls,
-  and their edges are dashed (7 CSS px period, 60% strength) in a lighter ink under the visible
-  lines, exactly as blueprint does. Hidden storeys (`GONE_OPACITY`) stay out of both buffers.
+  and their edges are dashed (7 CSS px period, 55% strength) in a lighter ink under the visible
+  lines, a little lighter than blueprint's. Hidden storeys (`GONE_OPACITY`) stay out of both buffers.
 - The sun lights the fills. The patch runs after the stair bands and before the lighting chunks,
   sets `diffuseColor` to the pale tint, and leaves the Lambert pipeline to light it while the sun
   is on; with the sun off it overrides `outgoingLight` with the flat tint, so the no-sun picture is

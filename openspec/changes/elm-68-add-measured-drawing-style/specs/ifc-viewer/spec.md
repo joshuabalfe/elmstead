@@ -48,7 +48,7 @@ The `measured` style SHALL draw the model as a ruled architectural drawing on cr
 
 ### Requirement: Overshoots in measured
 
-In `measured` style, where an edge of the model's geometry ends at a corner and is drawn, its line SHALL run on past the corner along its own direction, at its own weight, by a proportion of the edge's length in the model up to a limit, fading as it goes. It SHALL NOT run on where another edge carries on from it at a shallow turn (a faceted curve) or where it ends on the middle of another edge (a T-joint), and SHALL be hidden where something nearer stands in front of it.
+In `measured` style, where an edge of the model's geometry ends at a corner and is drawn, its line SHALL run on past the corner along its own direction, at its own weight, by a proportion of the edge's length in the model up to a limit, fading as it goes. It SHALL NOT run on where another edge carries on from it at a shallow turn (a faceted curve) or where it ends on the middle of another edge (a T-joint), and SHALL be hidden where something nearer stands in front of it. On screen a stub SHALL be at least 4 CSS px long for a silhouette (a little less for the finer weights) and at most 120 CSS px. Transparency's hidden lines and the cut a storey section makes SHALL have no overshoots.
 
 #### Scenario: A line runs on past its corner
 

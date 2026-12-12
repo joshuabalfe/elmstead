@@ -1,39 +1,23 @@
 /**
  * The measured style's overshoots, built from the model's own edges. Where a ruled line ends at a
- * corner, the pen runs on past it along the line's own direction, by a fraction of the line's length
- * in the model (`OVERSHOOT`), so a stub keeps its proportion as the camera zooms.
+ * corner, the pen runs on past it along the line's direction, by a fraction of the line's length in
+ * the model (`OVERSHOOT`), so a stub keeps its proportion as the camera zooms.
  *
- * On the CPU, and only when the drawn geometry changes, every mesh the style patched is turned into
- * its edges (`THREE.EdgesGeometry` at the composite's crease angle), in world space. Pieces of one
- * straight line, split by triangulation, T-vertices or by being separate elements, are merged into
- * maximal lines (`mergeLines`). Each end of a maximal line gets a stub (`stubsOf`), unless another
- * line carries on from it at a shallow turn (a faceted curve, such as the rim of a downpipe, is one
- * bending line, not a run of corners), or it stops on the middle of another line (a T-joint, such as
- * a mullion meeting the head of its frame: the pen stops at the line it meets).
- *
- * On the GPU, every frame, the stubs are drawn over the composite in two steps. First, before the
- * composite, each stub is classified once, by a pass with one fragment per stub over a small texture
- * of one texel per stub: the composite's own line test (`edgesAt` on the G-buffer) is read just
- * inside the line's end, and the weights that fire there are the ones the stub draws; none fire where
- * the edge is hidden or too faint to draw. Then, after the composite, each stub is a screen-space
- * quad whose vertex shader reads its texel, and collapses when it is empty. Its fragment shader draws each weight at its own width and ink, mixed in the composite's
- * order, hides the stub where the G-buffer holds something nearer than it, fades it along its
- * length, and blends it with a minimum, so where it runs over its own line's end or over another line
- * the darker ink wins, as one pen.
- *
- * A line whose far end is behind the camera is cut at the near plane before its direction and depths
- * are taken, so a long wall the camera stands close to still runs on past its corner.
- *
- * Fragments keeps no CPU copy of a tile's positions once they are on the GPU (only its index), so
- * the positions are read back from the GPU: the tile's own vertex buffer is drawn as points into a
- * float target, one texel per vertex.
+ * On the CPU, only when the drawn geometry changes: each patched mesh becomes its edges
+ * (`THREE.EdgesGeometry` at the composite's crease angle, positions read back from the GPU), merged
+ * into maximal lines (`mergeLines`). Each end gets a stub (`stubsOf`) unless another line carries on
+ * from it at a shallow turn (a bending line, such as a faceted rim) or it stops on the middle of
+ * another line (a T-joint). On the GPU, every frame: a pass with one fragment per stub reads the
+ * composite's own line test just inside the end, and then each stub that passed is drawn over the
+ * composite as a quad, hidden behind nearer surfaces, fading along its length, blended with a minimum
+ * so overlapping ink does not double. A line whose far end is behind the camera is cut at the near plane.
  */
 import * as THREE from "three";
 import { GONE_OPACITY } from "./types.js";
-import { LINE, LINE_WIDTH, OVERSHOOT } from "./measured-palette.js";
+import { CREASE_COS, LINE, LINE_WIDTH, OVERSHOOT, PRESS_MAX } from "./measured-palette.js";
 
-/** The composite's crease test, `dot(n0, n1) < CREASE_COS` with CREASE_COS 0.72: about 44 degrees. */
-const CREASE_DEGREES = (Math.acos(0.72) * 180) / Math.PI;
+/** The composite's crease test (`dot(n0, n1) < CREASE_COS`) as an angle. */
+const CREASE_DEGREES = (Math.acos(CREASE_COS) * 180) / Math.PI;
 
 /** A line that carries on from another's end at less than this turn is one bending line: no stub between them. */
 const SMOOTH_TURN_COS = Math.cos((40 * Math.PI) / 180);
@@ -49,9 +33,6 @@ const T_CELL = 0.5;
 
 /** The shortest stub on screen, in CSS pixels, for a silhouette; the finer weights scale down from it. */
 const STUB_MIN_CSS = 4;
-
-/** The widest a pen gets: the composite's press runs from 0.72 to 1.28. */
-const MAX_PRESS = 1.28;
 
 /** One mesh's drawn triangles in one material: index ranges, in elements, as three.js would draw them. */
 interface Piece {
@@ -71,7 +52,8 @@ class Hash {
   }
   num(x: number): void {
     this.f[0] = x;
-    for (const word of this.w) {
+    for (let k = 0; k < 2; k++) {
+      const word = this.w[k]!;
       this.lo = Math.imul(this.lo ^ word, 0x01000193);
       this.hi = Math.imul(this.hi + word + ((this.hi << 6) | 0), 0x85ebca6b);
       this.hi ^= this.hi >>> 13;
@@ -84,6 +66,15 @@ class Hash {
 
 const versionOf = (a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute | undefined): number =>
   a === undefined ? -1 : "version" in a ? a.version : a.data.version;
+
+/** Clip the element range [s, e) to the draw range [from, to) and whole triangles, and add it to `ranges`. */
+function addRange(ranges: number[], s: number, e: number, from: number, to: number): void {
+  s = Math.max(s, from);
+  e = Math.min(e, to);
+  s -= s % 3;
+  e -= e % 3;
+  if (e > s) ranges.push(s, e);
+}
 
 /**
  * The triangles three.js will draw, by mesh and material: what the G-buffer draws, so what can carry
@@ -112,21 +103,14 @@ function drawnPieces(
     const from = Math.max(0, g.drawRange.start);
     const to = Math.min(total, g.drawRange.start + g.drawRange.count);
     const ranges: number[] = [];
-    const add = (s: number, e: number) => {
-      s = Math.max(s, from);
-      e = Math.min(e, to);
-      s -= s % 3;
-      e -= e % 3;
-      if (e > s) ranges.push(s, e);
-    };
     const m = mesh.material;
     // three.js draws a material array group by group, each clipped to the draw range, and draws nothing
     // of an array with no groups; a single material draws the whole draw range.
     if (Array.isArray(m)) {
       for (const group of g.groups) {
-        if (wanted(m[group.materialIndex ?? 0])) add(group.start, group.start + group.count);
+        if (wanted(m[group.materialIndex ?? 0])) addRange(ranges, group.start, group.start + group.count, from, to);
       }
-    } else if (wanted(m)) add(from, to);
+    } else if (wanted(m)) addRange(ranges, from, to, from, to);
     if (ranges.length) pieces.push({ mesh, ranges });
   });
   return pieces;
@@ -311,13 +295,16 @@ function pieceEdges(positions: Float32Array, index: ArrayLike<number> | null, ra
   source.setAttribute("position", new THREE.BufferAttribute(positions, 3));
   source.setIndex(tris);
   const edges = new THREE.EdgesGeometry(source, CREASE_DEGREES);
-  const out = (edges.attributes.position!.array as Float32Array).slice();
+  const out = edges.attributes.position!.array as Float32Array; // its own array: dispose frees only GPU buffers
   source.dispose();
   edges.dispose();
   return out;
 }
 
-/** Stub instances: each end (xyz) and stub length in metres, and outward direction (xyz) and line length. */
+/**
+ * Stub instances, four floats each in two arrays: `start` is the line's end (xyz) and the stub's
+ * length in metres (w); `dir` is the outward direction (xyz) and the line's own length in metres (w).
+ */
 export interface Stubs {
   start: Float32Array;
   dir: Float32Array;
@@ -383,12 +370,15 @@ const PARALLEL_COS = Math.cos(1e-3);
  * (parallel, with their closest points to the origin within `JOIN_METRES`) whose extents touch or
  * overlap become one.
  */
-export function mergeLines(segments: Float32Array, count: number): Line[] {
+export function mergeLines(segments: Float32Array): Line[] {
   const buckets: { p: THREE.Vector3; d: THREE.Vector3; spans: number[] }[] = [];
   const near = new NearPoints<(typeof buckets)[number]>();
   const a = new THREE.Vector3();
   const b = new THREE.Vector3();
   const d = new THREE.Vector3();
+  const p = new THREE.Vector3();
+  const rel = new THREE.Vector3();
+  const count = segments.length / 6;
   for (let i = 0; i < count; i++) {
     a.fromArray(segments, i * 6);
     b.fromArray(segments, i * 6 + 3);
@@ -400,15 +390,15 @@ export function mergeLines(segments: Float32Array, count: number): Line[] {
     // is well above float noise, so a vertical piece tilted by an ulp is signed by its y, not its x.
     const flip = Math.abs(d.x) > 1e-3 ? d.x < 0 : Math.abs(d.y) > 1e-3 ? d.y < 0 : d.z < 0;
     if (flip) d.negate();
-    const p = a.clone().addScaledVector(d, -a.dot(d));
+    p.copy(a).addScaledVector(d, -a.dot(d));
     let bucket = near.find(p, (k) => k.d.dot(d) > PARALLEL_COS && k.p.distanceToSquared(p) < JOIN_METRES * JOIN_METRES);
     if (!bucket) {
-      bucket = { p, d: d.clone(), spans: [] };
+      bucket = { p: p.clone(), d: d.clone(), spans: [] };
       buckets.push(bucket);
-      near.add(p, bucket);
+      near.add(bucket.p, bucket);
     }
-    const ta = a.clone().sub(bucket.p).dot(bucket.d);
-    const tb = b.clone().sub(bucket.p).dot(bucket.d);
+    const ta = rel.subVectors(a, bucket.p).dot(bucket.d);
+    const tb = rel.subVectors(b, bucket.p).dot(bucket.d);
     bucket.spans.push(Math.min(ta, tb), Math.max(ta, tb));
   }
   const lines: Line[] = [];
@@ -553,14 +543,15 @@ export class StubBuilder {
       h.num(g.id);
       h.num(versionOf(g.attributes.position));
       h.num(g.index?.version ?? -1);
-      for (const x of mesh.matrixWorld.elements) h.num(x);
+      const me = mesh.matrixWorld.elements;
+      for (let k = 0; k < 16; k++) h.num(me[k]!);
       const inst = mesh as unknown as THREE.InstancedMesh;
       if (inst.isInstancedMesh) {
         h.num(inst.count);
         h.num(inst.instanceMatrix.version);
       }
       h.num(ranges.length);
-      for (const x of ranges) h.num(x);
+      for (let k = 0; k < ranges.length; k++) h.num(ranges[k]!);
     }
     if (h.value === this.signature) return null;
     this.signature = h.value;
@@ -569,30 +560,32 @@ export class StubBuilder {
 
   private build(renderer: THREE.WebGLRenderer, pieces: readonly Piece[]): Stubs {
     const edges = new Map<string, Float32Array>();
-    const world: Float32Array[] = [];
-    let segments = 0;
     const v = new THREE.Vector3();
     const m = new THREE.Matrix4();
     const im = new THREE.Matrix4();
     const keyOf = (g: THREE.BufferGeometry, ranges: readonly number[]) =>
       `${g.uuid}|${versionOf(g.attributes.position)}|${g.index?.version ?? -1}|${ranges.join(",")}`;
+    const keys = pieces.map(({ mesh, ranges }) => keyOf(mesh.geometry, ranges));
     const readOf = (g: THREE.BufferGeometry) => {
       const kept = this.positions.get(g);
       return kept && kept.version === versionOf(g.attributes.position) ? kept : undefined;
     };
     // First every geometry whose edges are not cached and whose positions are not either, read back together.
     const unread = new Set<THREE.BufferGeometry>();
-    for (const { mesh, ranges } of pieces) {
-      if (!readOf(mesh.geometry) && !this.edges.has(keyOf(mesh.geometry, ranges))) unread.add(mesh.geometry);
-    }
+    pieces.forEach(({ mesh }, k) => {
+      if (!readOf(mesh.geometry) && !this.edges.has(keys[k]!)) unread.add(mesh.geometry);
+    });
     if (unread.size) {
       const read = this.reader.readAll(renderer, [...unread]);
       for (const g of unread)
         this.positions.set(g, { version: versionOf(g.attributes.position), pos: read.get(g) ?? null });
     }
-    for (const { mesh, ranges } of pieces) {
+    // Each piece's edges in its mesh's space, and how many times it is drawn (once per instance).
+    const locals: { local: Float32Array; mesh: THREE.Mesh; copies: number }[] = [];
+    let segments = 0;
+    pieces.forEach(({ mesh, ranges }, k) => {
       const g = mesh.geometry;
-      const pieceKey = keyOf(g, ranges);
+      const pieceKey = keys[k]!;
       let local = this.edges.get(pieceKey) ?? edges.get(pieceKey);
       if (!local) {
         const pos = readOf(g)?.pos;
@@ -601,28 +594,29 @@ export class StubBuilder {
           : new Float32Array(0);
       }
       edges.set(pieceKey, local);
-      if (!local.length) continue;
+      if (!local.length) return;
       const inst = mesh as unknown as THREE.InstancedMesh;
       const copies = inst.isInstancedMesh ? inst.count : 1;
+      locals.push({ local, mesh, copies });
+      segments += (local.length / 6) * copies;
+    });
+    this.edges = edges;
+    // Every segment, in world space, in one array.
+    const all = new Float32Array(segments * 6);
+    let at = 0;
+    for (const { local, mesh, copies } of locals) {
+      const inst = mesh as unknown as THREE.InstancedMesh;
       for (let c = 0; c < copies; c++) {
         m.copy(mesh.matrixWorld);
         if (inst.isInstancedMesh) m.multiply(inst.getMatrixAt(c, im));
-        const out = new Float32Array(local.length);
-        for (let i = 0; i < local.length; i += 3) {
-          v.fromArray(local, i).applyMatrix4(m).toArray(out, i);
-        }
-        world.push(out);
-        segments += local.length / 6;
+        for (let i = 0; i < local.length; i += 3)
+          v.fromArray(local, i)
+            .applyMatrix4(m)
+            .toArray(all, at + i);
+        at += local.length;
       }
     }
-    this.edges = edges;
-    const all = new Float32Array(segments * 6);
-    let at = 0;
-    for (const w of world) {
-      all.set(w, at);
-      at += w.length;
-    }
-    return stubsOf(mergeLines(all, segments));
+    return stubsOf(mergeLines(all));
   }
 
   dispose(): void {
@@ -642,6 +636,13 @@ const MIN_CAPACITY = 4096;
 /** The most stubs drawn: as many as the smallest classification texture WebGL 2 promises can hold. */
 const MAX_STUBS = CLASS_WIDTH * 2048;
 
+/** What the stubs' vertex, classify and fragment shaders all use: the output size and the projection kind. */
+const screenCommon = /* glsl */ `
+  uniform vec2 uOut;
+
+  bool perspective() { return !isOrthographic; }
+`;
+
 /**
  * The stubs' shaders. `edgeCommon` (the composite's G-buffer decoding and line test) and `penCommon`
  * (its noise and paper grain) are the composite's own, so a stub reads as its line. The classify pass
@@ -655,14 +656,12 @@ export function stubShaders(
   // quads read a stub from their instance attributes; the classify pass, a fragment per stub, from
   // textures over the same arrays, into globals of the same names.
   const stubCommon = (source: string) => /* glsl */ `
-  uniform vec2 uOut;
+${screenCommon}
   uniform vec2 uLen;    // shortest silhouette stub and longest stub, in output pixels
   uniform float uBack;  // how far inside its end a line is read, in output pixels
   uniform vec3 uWidth;  // silhouette, class change and crease widths, in CSS pixels
   uniform vec2 uClassSize; // the classification texture's size, in texels
 ${source}
-
-  bool perspective() { return !isOrthographic; }
 
   // The camera's near distance, from its projection.
   float nearOf() { return projectionMatrix[3][2] / (projectionMatrix[2][2] - 1.0); }
@@ -696,9 +695,6 @@ ${source}
     sT = screenOf(vT);
     return true;
   }
-
-  // The pen's pressure where the line is read, just inside its end: the composite's own at that pixel.
-  float pressAt(vec2 q) { return 0.72 + 0.56 * vnoise(q / (uPr * 64.0) + 3.1); }
 `;
 
   const classifyVertex = /* glsl */ `
@@ -761,7 +757,7 @@ ${stubCommon(`
     // crossing it, is not drawn at the second.
     float back = min(uBack, 0.5 * lineLen);
     vec2 q = sP.xy - t * back;
-    float press = pressAt(q);
+    float press = pressOf(q); // the composite's own pressure at the pixel the line is read
     vec3 e = lineAt(q, depthAt(sP.z, sO.z, back / lineLen), t, n, press);
     float back2 = min(2.0 * uBack, 0.75 * lineLen);
     vec3 e2 = lineAt(sP.xy - t * back2, depthAt(sP.z, sO.z, back2 / lineLen), t, n, press);
@@ -806,7 +802,7 @@ ${stubCommon(`
     vec2 t = along / lineLen;
     vec2 n = vec2(-t.y, t.x);
     float back = min(uBack, 0.5 * lineLen);
-    float press = pressAt(sP.xy - t * back);
+    float press = pressOf(sP.xy - t * back);
 
     // Every weight that fires is drawn, as the composite draws them all where they meet; the heaviest
     // sets the quad's width and the shortest the stub may be, so a faint crease runs on less far.
@@ -828,8 +824,8 @@ ${stubCommon(`
   const quadFragment = /* glsl */ `
 ${edgeCommon}
 ${penCommon}
+${screenCommon}
   uniform sampler2D tDiffuse;
-  uniform vec2 uOut;
   uniform vec3 uLineSil;
   uniform vec3 uLineCre;
   varying vec2 vStub;
@@ -837,13 +833,10 @@ ${penCommon}
   varying vec3 vWeight;
   varying float vDepth;
 
-  bool perspective() { return !isOrthographic; }
-
   void main() {
     vec2 px = gl_FragCoord.xy;
-    float density = 0.78 + 0.22 * vnoise(px / (uPr * 34.0));
     // Each weight's own band, as wide as the composite draws it, faded along the stub.
-    vec3 cover = clamp(vHalf + 0.5 - abs(vStub.y), 0.0, 1.0) * vWeight * ((1.0 - vStub.x) * density);
+    vec3 cover = clamp(vHalf + 0.5 - abs(vStub.y), 0.0, 1.0) * vWeight * ((1.0 - vStub.x) * densityOf(px));
     if (max(cover.x, max(cover.y, cover.z)) < 1.0 / 512.0) discard;
     // Hidden where the G-buffer holds something nearer: the stub floats into the air past its corner, or
     // over farther faces, and shows there. The bias is a centimetre, the half-float depth's own step,
@@ -862,10 +855,7 @@ ${penCommon}
     // stub never inks a line twice.
     vec3 base = texture2D(tDiffuse, px / uOut).rgb;
     vec3 col = g.b > 0.0 ? base : grained(base, px);
-    col = mix(col, uLineCre, cover.z * 0.72);
-    col = mix(col, uLineCre, cover.y * 0.88);
-    col = mix(col, uLineSil, cover.x);
-    gl_FragColor = vec4(col, 1.0);
+    gl_FragColor = vec4(inkOver(col, cover, uLineSil, uLineCre), 1.0);
   }
 `;
   return {
@@ -897,7 +887,7 @@ export class StubLayer {
   /** One full-screen triangle pair over the classification texture: a fragment per stub. */
   private readonly classGeometry = new THREE.PlaneGeometry(2, 2);
   private readonly classMaterial: THREE.ShaderMaterial;
-  readonly material: THREE.ShaderMaterial;
+  private readonly material: THREE.ShaderMaterial;
   /** Each stub's weights, one texel per stub, written every frame by the classify pass. */
   private readonly classTarget = new THREE.WebGLRenderTarget(CLASS_WIDTH, 1, {
     type: THREE.UnsignedByteType,
@@ -919,11 +909,7 @@ export class StubLayer {
   private readonly classSize = new THREE.Vector2(CLASS_WIDTH, 1);
   private readonly classUniforms: Record<string, THREE.IUniform>;
 
-  constructor(
-    shared: Record<string, THREE.IUniform>,
-    shaders: ReturnType<typeof stubShaders>,
-    private readonly pixelRatio: () => number,
-  ) {
+  constructor(shared: Record<string, THREE.IUniform>, shaders: ReturnType<typeof stubShaders>) {
     // x: 0 at the line's end, 1 at the tip; y: -1 to 1 across.
     this.quadGeometry.setAttribute(
       "position",
@@ -938,7 +924,7 @@ export class StubLayer {
       uClassSize: { value: this.classSize },
     };
     this.classUniforms = { ...shared, ...stub, tStart: { value: null }, tDir: { value: null }, uCount: this.count };
-    this.reserve(1);
+    this.reserve(MIN_CAPACITY);
     this.classMaterial = new THREE.ShaderMaterial({
       name: "measured-stub-classify",
       vertexShader: shaders.classify.vertex,
@@ -1020,12 +1006,11 @@ export class StubLayer {
     this.quadGeometry.instanceCount = count;
   }
 
-  setSize(width: number, height: number): void {
-    const pr = this.pixelRatio();
+  setSize(width: number, height: number, pr: number): void {
     const u = this.material.uniforms;
     (u.uOut!.value as THREE.Vector2).set(width, height);
     (u.uLen!.value as THREE.Vector2).set(STUB_MIN_CSS * pr, OVERSHOOT.maxCss * pr);
-    u.uBack!.value = (LINE_WIDTH.silhouette * MAX_PRESS + 2) * pr;
+    u.uBack!.value = (LINE_WIDTH.silhouette * PRESS_MAX + 2) * pr;
   }
 
   /**

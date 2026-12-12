@@ -541,8 +541,10 @@ routes.
       draws only where its line is drawn, at each weight that line has; then each stub is an
       instanced screen-space quad over the composite, faded along its length, hidden where the
       G-buffer holds something nearer, and blended with a minimum so the darker ink wins where it
-      crosses a line. A line whose far end is behind the camera is cut at the near plane first, so
-      a long wall seen from close by still runs on past its corner.
+      crosses a line. A stub is at least 4 CSS px long for a silhouette (a little less for the finer
+      weights) and at most 120. A line whose far end is behind the camera is cut at the near plane
+      first, so a long wall seen from close by still runs on past its corner. Transparency's hidden
+      lines and the cut a storey section makes have no stubs.
       There is no grid. The terrain is left out of the G-buffer, as it is in `sketch`, so its soft
       edge is not a silhouette: where the G-buffer has no building, the composite takes the colour
       pass's own pixel — paper or tinted ground — and lays the paper's grain over it, so the ground
