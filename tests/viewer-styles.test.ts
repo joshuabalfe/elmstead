@@ -1,11 +1,13 @@
 /**
  * The viewer's styles, in headless Chromium: only what has to keep working. The Style selector lists
- * the four styles and `?style=` sets one; a choice changes the picture and the URL without reloading
+ * the five styles and `?style=` sets one; a choice changes the picture and the URL without reloading
  * and leaves the camera, storeys, revision, Diff and model alone, and plan and ifc never use the
  * post-processing path; an effect follows the window and the pixel ratio, builds one composer per
  * switch and frees the last, and draws straight (without errors) while its container is hidden; the
  * ifc, plan and blueprint grids lie at the ground level; room and furnishing labels stay crisp over an
- * effect; blueprint and sketch each still draw their paper; and on a GPU with no float render targets
+ * effect; blueprint, sketch and measured each still draw their paper; measured runs a line on past
+ * the corner where it ends and not beside it, draws dashed hidden lines under Transparency, and gives
+ * its textures back when it goes; and on a GPU with no float render targets
  * the effect is skipped and said to be, and a viewer disposed mid-switch leaves the next one's URL
  * alone. Plan's picture is not compared with main's here: it was checked once, by hash, against a
  * build of main (openspec/changes/elm-52-add-viewer-visual-styles). The looks in detail (line width, hatching, speckle, colour of fills, Diff hues) are not
@@ -38,7 +40,7 @@ import {
 import { newViewerPage, SMALL_VIEWPORT, type Viewport } from "./support/cheap-rendering.js";
 import { choose, openers, renderInfo, viewChanges, viewFades } from "./support/style-page.js";
 import type { Raster } from "./support/plan-vs-3d.js";
-import { furnishing, mm, pt } from "../src/backend/model/index.js";
+import { furnishing, m, mm, pt, wall } from "../src/backend/model/index.js";
 import { BACKGROUND, PAPER } from "../src/frontend/scene/effects/blueprint-palette.js";
 import { STYLE_IDS } from "../src/frontend/lib/view-style.js";
 
@@ -48,6 +50,8 @@ const COTTAGE = "test-styles-cottage";
 const REV = `${COTTAGE}@rear-extension`;
 /** The cottage with two furnishings on its ground storey, for the labels over an effect. */
 const FURNISHED = "test-styles-furnished";
+/** One wall standing alone, whose corner the measured overshoot test looks at. */
+const WALL = "test-styles-wall";
 
 let published: Promise<void> | undefined;
 /**
@@ -67,6 +71,20 @@ const publishModels = () =>
       furnishing("table-a", "table", pt(mm(2000), mm(4000))),
     ];
     await publish(FURNISHED, furnished);
+    // A wall 4 m long east-west from the origin, 200 mm thick about its line and 2.4 m high, and nothing
+    // else: in the scene its south-east top corner is at x 4, y 2.4, z 0.1 (plan north is -z).
+    const lone = structuredClone(await model("models/examples/example-cottage"));
+    lone.storeys = [
+      {
+        ...lone.storeys[0]!,
+        walls: [wall("wall-lone", pt(mm(0), mm(0)), pt(m(4), mm(0)), { thickness: mm(200), height: m(2.4) })],
+        openings: [],
+        slabs: [],
+        rooms: [],
+        downpipes: [],
+      },
+    ];
+    await publish(WALL, lone);
   })());
 
 const { open } = openers(publishModels, COTTAGE);
@@ -114,7 +132,7 @@ const setSwitch = async (target: Page, id: string, on: boolean) => {
   if ((await target.isChecked(`#${id}`)) === on) return;
   const before = await viewChanges(target);
   await target.click(`label:has(#${id})`);
-  if (id === "furniture" || id === "ground")
+  if (id === "furniture" || id === "ground" || id === "xray")
     await target.waitForFunction((n: number) => (window.__elmsteadViewChanges ?? 0) > n, before);
   await nextFrames(target);
 };
@@ -239,13 +257,13 @@ describe("one page, through the styles", () => {
     await dense?.close();
   });
 
-  it("lists the four styles and describes the current one, and no composer is made for plan or ifc", async () => {
+  it("lists the five styles and describes the current one, and no composer is made for plan or ifc", async () => {
     await choose("plan", dense);
     const options = await dense.$$eval("#style option", (os) =>
       os.map((o) => ({ value: (o as HTMLOptionElement).value, text: o.textContent })),
     );
     expect(options.map((o) => o.value)).toEqual([...STYLE_IDS]);
-    expect(options.map((o) => o.text)).toEqual(["Plan", "IFC", "Blueprint", "Sketch"]);
+    expect(options.map((o) => o.text)).toEqual(["Plan", "IFC", "Blueprint", "Sketch", "Measured"]);
     expect(await dense.inputValue("#style")).toBe("plan");
     expect(await dense.textContent('label[for="style"]')).toBe("Style");
     expect(await dense.getAttribute("#style", "aria-describedby")).toBe("style-description");
@@ -485,6 +503,78 @@ describe("one page, through the styles", () => {
     expect(last.composersDisposed, "sketch's composer was freed too").toBe(last.composersCreated);
   }, 120_000);
 
+  it("draws measured paper: cream and grained, ruled ink, no grid, and the model's own ground", async () => {
+    await choose("blueprint", dense);
+    const before = await renderInfo(dense);
+    await choose("measured", dense);
+    const after = await renderInfo(dense);
+    expect(after.style).toBe("measured");
+    expect(after.postProcessing).toBe(true);
+    // One composer was made for measured and blueprint's was freed: one alive, as there was.
+    expect(after.composersCreated).toBe(before.composersCreated + 1);
+    expect(after.composersDisposed).toBe(before.composersDisposed + 1);
+    expect(await gridY(dense), "measured has no grid").toBeNull();
+    const r = await canvasPixels(dense);
+    expect(r.width).toBe(DENSE.width * DENSITY);
+    expect(after.composer).toEqual({ width: r.width, height: r.height });
+    const paper = block(r, r.width - 90, 12, 70, 70);
+    const [reds, blues] = [0, 2].map((k) => paper.map((c) => c[k]!));
+    expect(mean(reds!), "cream: light").toBeGreaterThan(215);
+    expect(mean(reds!) - mean(blues!), "cream: warmer than grey").toBeGreaterThan(8);
+    expect(new Set(paper.map((c) => c.join(","))).size, "grain, not a flat colour").toBeGreaterThan(20);
+    const ink = inkFraction(r);
+    expect(ink).toBeGreaterThan(0.003);
+    expect(ink).toBeLessThan(0.25);
+    // a drawing, not a tint of the ifc picture
+    await choose("ifc", dense);
+    const ifc = await canvasPixels(dense);
+    const ifcTextures = (await renderInfo(dense)).textures;
+    expect(differingPixels(r, ifc)).toBeGreaterThan(r.width * r.height * 0.4);
+    expect(inkFraction(ifc)).toBeLessThan(ink);
+    // the ground is the model's, and the Ground switch still works
+    await choose("measured", dense);
+    try {
+      const withGround = await canvasPixels(dense);
+      await setSwitch(dense, "ground", false);
+      const without = await canvasPixels(dense);
+      expect(differingPixels(withGround, without), "the ground is drawn").toBeGreaterThan(
+        withGround.width * withGround.height * 0.02,
+      );
+    } finally {
+      await setSwitch(dense, "ground", true);
+    }
+    await choose("ifc", dense);
+    const last = await renderInfo(dense);
+    expect(last.composer).toBeNull();
+    expect(last.composersDisposed, "measured's composer was freed too").toBe(last.composersCreated);
+    expect(last.textures, "its targets and the overshoots' textures were given back").toBe(ifcTextures);
+  }, 120_000);
+
+  // Transparency draws the edges of what stands behind the shell (here the doors, frames and glazing
+  // inside the cottage) as dashed lines under the visible ones: ink that the same view without it
+  // lacks, and gives back when it goes off.
+  it("draws hidden lines in measured under Transparency, and takes them away again", async () => {
+    await choose("measured", dense);
+    const without = await canvasPixels(dense);
+    let withXray: Raster;
+    try {
+      await setSwitch(dense, "xray", true);
+      withXray = await canvasPixels(dense);
+    } finally {
+      await setSwitch(dense, "xray", false);
+    }
+    // Pixels the hidden lines darkened: well past the grain and the pen's variation, which are the same
+    // in both pictures anyway.
+    let inked = 0;
+    for (let i = 0; i < without.data.length; i += 4) {
+      const before = luma([without.data[i]!, without.data[i + 1]!, without.data[i + 2]!]);
+      const after = luma([withXray.data[i]!, withXray.data[i + 1]!, withXray.data[i + 2]!]);
+      if (after < before - 40) inked++;
+    }
+    expect(inked, "hidden lines inked").toBeGreaterThan(without.width * without.height * 0.002);
+    expect(samePixels(await canvasPixels(dense), without), "and gone with Transparency off").toBe(true);
+  }, 120_000);
+
   // Labels are sprites drawn after the effect, so each lands on the canvas as it does in ifc style,
   // whatever the effect did to the building under it: not tinted, hatched or blurred. The cottage here
   // has a sofa and a table, so there are furnishing labels as well as room labels. Compare the strongly
@@ -492,7 +582,7 @@ describe("one page, through the styles", () => {
   // furniture itself drawn in both) in ifc style with the same pixels under blueprint. Edge pixels
   // blend with a different background, so a few differ; a tinted or blurred label would differ nearly
   // everywhere.
-  it("draws room and furnishing labels in blueprint as they are in ifc style", async () => {
+  it("draws room and furnishing labels in blueprint and measured as they are in ifc style", async () => {
     await choose("ifc", dense);
     await showModel(dense, FURNISHED);
     const labels = ["labels", "furniture-labels"];
@@ -519,10 +609,18 @@ describe("one page, through the styles", () => {
     for (let i = 0; i < ifcOn.data.length; i += 4)
       if (Math.max(...[0, 1, 2].map((k) => Math.abs(ifcOn.data[i + k]! - ifcOff.data[i + k]!))) > 60) strong.push(i);
     expect(strong.length, "the labels draw something to compare").toBeGreaterThan(300);
-    const alike = strong.filter(
-      (i) => Math.max(...[0, 1, 2].map((k) => Math.abs(ifcOn.data[i + k]! - styled.data[i + k]!))) <= 24,
-    ).length;
-    expect(alike / strong.length, "label pixels as in ifc style").toBeGreaterThan(0.9);
+    const alikeUnder = (shot: Raster) =>
+      strong.filter((i) => Math.max(...[0, 1, 2].map((k) => Math.abs(ifcOn.data[i + k]! - shot.data[i + k]!))) <= 24)
+        .length / strong.length;
+    expect(alikeUnder(styled), "label pixels as in ifc style, over blueprint").toBeGreaterThan(0.9);
+
+    await choose("measured", dense);
+    const measured = await canvasPixels(dense);
+    expect(await drawn("__elmsteadFurnishingLabels"), "still there over measured").toBe(2);
+    expect(differingPixels(measured, ifcOn), "measured changed the building").toBeGreaterThan(
+      measured.width * measured.height * 0.2,
+    );
+    expect(alikeUnder(measured), "label pixels as in ifc style, over measured").toBeGreaterThan(0.9);
   }, 120_000);
 
   // Last, because it leaves the camera zoomed. An effect's cost follows its pixels, and a pan or an
@@ -625,6 +723,51 @@ describe("a snapshot, and the grids on the ground", () => {
     }),
     120_000,
   );
+});
+
+// The measured style's overshoot: where a line ends at a corner the pen runs on past it along the
+// line's own direction, and only there. The camera looks straight at one top corner of a wall standing
+// alone, with the ground hidden, from above, south and west of it, so the wall's east end is out of
+// sight and its vertical south-east edge is a silhouette against the paper. The corner is at the middle of the picture, and
+// the edge, a vertical line through it, runs down the picture's middle column; its overshoot runs on up
+// that column, into the air above the corner. The wall's top edges run off to the left from the corner,
+// so to the right of the column, above the corner, there is only paper.
+describe("the measured overshoot, at a wall's corner", () => {
+  let lone: Page;
+  /** At a pixel ratio of 1, so a CSS pixel is a pixel of the picture. */
+  const SIZE: Viewport = { width: 320, height: 240 };
+
+  beforeAll(async () => {
+    await publishModels();
+    await park();
+    lone = await newViewerPage(browser!, SIZE, 1);
+    await loadViewer(WALL, "style=measured&labels=0&ground=0&camera=2.8,3.0,2.6,4,2.4,0.1", lone);
+  }, 120_000);
+  afterAll(async () => {
+    await lone?.close();
+  });
+
+  it("runs the corner's line on past it, and leaves the paper beside that run clear", async () => {
+    const r = await canvasPixels(lone);
+    const [cx, cy] = [r.width / 2, r.height / 2];
+    const lumaAt = (x: number, y: number) => luma(colourAt(r, x, y));
+    /** The darkest pixel of a row across the middle column, two pixels either side of its middle. */
+    const inkOn = (y: number) => Math.min(...[-2, -1, 0, 1].map((dx) => lumaAt(cx + dx, y)));
+    const paper = mean(block(r, cx + 30, cy - 40, 20, 20).map(luma));
+    // The edge itself, below the corner: the heavy line.
+    for (const dy of [6, 12, 20])
+      expect(paper - inkOn(cy + dy), `the edge, ${dy} px below the corner`).toBeGreaterThan(100);
+    // Past the corner, up the column: the overshoot, fading along its length. The first few pixels are
+    // left out, where the wall's top edge meets the corner and runs on to the right.
+    for (let dy = 5; dy <= 9; dy++) {
+      expect(paper - inkOn(cy - dy), `${dy} px past the corner`).toBeGreaterThan(30);
+      // A few pixels to the side of the overshoot: the paper.
+      for (const dx of [5, 8])
+        expect(Math.abs(lumaAt(cx + dx, cy - dy) - paper), `${dx} px beside it, ${dy} px up`).toBeLessThan(12);
+    }
+    // Past the overshoot's length: the paper again.
+    expect(paper - inkOn(cy - 30), "beyond the overshoot").toBeLessThan(12);
+  }, 120_000);
 });
 
 // A page of its own, because it has to be a different browser: one with no float render targets, which

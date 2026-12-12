@@ -1,0 +1,82 @@
+/**
+ * The measured style's paper, inks and how each class of element is filled, in sRGB hex throughout;
+ * the effect converts to linear where it builds uniforms and shader constants. A measured drawing is
+ * a ruled drawing on cream paper: pale hand-colourist tints darker than the paper and lighter than
+ * the ink, line-work in three weights, and texture only where the drawing office would show it (roof
+ * courses, paving joints). No wall texture is invented: the schema records no wall material.
+ */
+import type { MaterialKind } from "./types.js";
+
+/** The paper, an even warm cream: no vignette, unlike the blueprint's. */
+export const PAPER = 0xfbf8ee;
+/** What the scene background is while the style is on, so anti-aliased and faded edges blend into the paper. */
+export const BACKGROUND = PAPER;
+
+/** The ink: warm near-black. Silhouettes are drawn in it; creases are a shade lighter, so the two read apart. */
+export const LINE = { silhouette: 0x2b2722, crease: 0x3d372f } as const;
+
+/** Roof courses and paving joints, drawn in the fill darkened by this factor. */
+export const TEXTURE_DARKEN = 0.78;
+
+/**
+ * The line weights in CSS pixels: heavy silhouettes, medium class changes (window and material
+ * openings), fine creases. Texture is finer still, in the fill shader. The weights are generous
+ * because the drawing is usually read well zoomed out, where a fine line disappears.
+ */
+export const LINE_WIDTH = { silhouette: 3, classChange: 1.8, crease: 1.15 } as const;
+
+/**
+ * A line runs on past the corner where it ends by this fraction of its own length in the model, up
+ * to `metres`, so a long wall runs on further than a window edge and the stub keeps its proportion
+ * as the camera zooms. On screen a stub is never longer than `maxCss` CSS pixels.
+ */
+export const OVERSHOOT = { fraction: 0.08, metres: 0.3, maxCss: 120 } as const;
+
+/** What Diff's added, changed and removed colours become on the paper: the same hues, dark enough to read on cream. */
+export const DIFF = { added: 0x3f7d4e, changed: 0xa8781f, removed: 0xb33b32 } as const;
+
+/** How a kind of element is filled, before the line-work: a flat pale tint and an optional texture. */
+export interface Fill {
+  /** The fill, sRGB hex. */
+  colour: number;
+  /** Faces that point up are lightened by this fraction toward white (a flat step, not shading). */
+  top?: number;
+  /** Faces that point down are darkened by this fraction (a flat step, not shading). */
+  shade?: number;
+  /** Texture drawn in the fill, in world space, on near-horizontal faces. */
+  hatch?: "roof" | "paving" | "bands";
+}
+
+/**
+ * Tints tell the classes apart the way a hand-colourist's palette does: all near the paper in
+ * lightness, each a step away from its neighbours, with roofs and floors the warmest and the
+ * pale blues of glazing and sanitary ware the coolest. Every fill is clearly darker than the paper
+ * and clearly lighter than the ink.
+ */
+export const FILLS: Record<MaterialKind | "other", Fill> = {
+  wall: { colour: 0xf0e6d0, top: 0.12, shade: 0.05 },
+  slab: { colour: 0xe2dccd, top: 0.06 },
+  ground: { colour: 0xe1dbc9, top: 0.06 },
+  terrain: { colour: 0xe6e2d6 },
+  paving: { colour: 0xe4dccb, top: 0.05, hatch: "paving" },
+  grass: { colour: 0xd6dfb0 },
+  // Bare earth, a pale step of the plan's soil brown, clear of the paving's grey.
+  soil: { colour: 0xcdb79b },
+  door: { colour: 0xd8b98e },
+  doorPanel: { colour: 0xc9a878 },
+  // PVC doors are off-white in the model: near paper, with the panels a shade deeper.
+  doorPvc: { colour: 0xeeeae0 },
+  doorPvcPanel: { colour: 0xe4e0d4 },
+  // Glazing keeps the model's own transparency, so the drawing looks through the windows as the IFC does.
+  glazing: { colour: 0xe0ebec },
+  frame: { colour: 0xf7f3e7 },
+  sill: { colour: 0xf6f1e4 },
+  stair: { colour: 0xe7e4d0, hatch: "bands" },
+  railing: { colour: 0x9d9a90 },
+  furniture: { colour: 0xe6dac0 },
+  sanitary: { colour: 0xe4ebee },
+  roof: { colour: 0xdcc3a4, top: 0.08, hatch: "roof" },
+  structure: { colour: 0xd6c9b2, top: 0.06 },
+  drainage: { colour: 0xc7d9d2 },
+  other: { colour: 0xefe9db },
+};

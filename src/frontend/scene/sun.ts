@@ -4,7 +4,7 @@
  * three.js light, the shadow camera and the per-tile flags.
  *
  * The light is applied in every style; each style then draws what it can with it (the ifc style has
- * full Lambert lighting and shadows; plan, blueprint and sketch were built around their own looks).
+ * full Lambert lighting and shadows; plan, blueprint, sketch and measured were built around their own looks).
  *
  * The scene is Y up with plan +y along −Z. OBC's `SimpleScene` already has one directional light and
  * one ambient light; the rig hides the directional while it is active and restores both exactly when
