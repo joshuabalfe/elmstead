@@ -1,8 +1,9 @@
 /**
  * The style effects' registry and the runtime switching of material patches, without a browser: the
  * registry agrees with lib/view-style.ts, an effect honours the StyleEffect contract, and switching
- * plan to ifc to plan gives every material back exactly the patches it started with. How the pictures
- * look is in tests/viewer-styles.test.ts.
+ * plan to ifc to plan gives every material back exactly the patches it started with; and the measured
+ * style's overshoots are taken from the right ends of the right lines. How the pictures look is in
+ * tests/viewer-styles.test.ts.
  */
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -36,8 +37,10 @@ import {
   DIFF as MEASURED_DIFF,
   FILLS as MEASURED_FILLS,
   LINE as MEASURED_LINE,
+  OVERSHOOT,
   PAPER as MEASURED_PAPER,
 } from "../src/frontend/scene/effects/measured-palette.js";
+import { mergeLines, stubsOf } from "../src/frontend/scene/effects/measured-stubs.js";
 
 describe("the effect registry", () => {
   it("gives paving the floor-slab fill in blueprint", () => {
@@ -127,6 +130,177 @@ describe("the measured palette", () => {
     expect(new Set([added, changed, removed]).size).toBe(3);
     const fills = new Set(kinds.map((kind) => MEASURED_FILLS[kind].colour));
     for (const colour of [added, changed, removed]) expect(fills.has(colour)).toBe(false);
+  });
+});
+
+/**
+ * The measured overshoots' CPU side, from world-space edge segments: which pieces are one line, and
+ * which ends of a line the pen runs on past and how far. How a stub looks is in viewer-styles.test.ts.
+ */
+describe("the measured overshoots", () => {
+  type Point = readonly [number, number, number];
+  /** Segments as the edge pass gives them: pairs of points, flattened. */
+  const segments = (...pairs: (readonly [Point, Point])[]) => new Float32Array(pairs.flatMap(([a, b]) => [...a, ...b]));
+  const linesOf = (...pairs: (readonly [Point, Point])[]) => mergeLines(segments(...pairs), pairs.length);
+  /** Each stub's end, rounded to the millimetre, its outward direction, and its length in metres. */
+  const stubList = (s: ReturnType<typeof stubsOf>) =>
+    Array.from({ length: s.count }, (_, i) => ({
+      at: [0, 1, 2].map((k) => Math.round(s.start[i * 4 + k]! * 1000) / 1000 + 0),
+      out: [0, 1, 2].map((k) => Math.round(s.dir[i * 4 + k]!) + 0),
+      length: s.start[i * 4 + 3]!,
+    }));
+  const ends = (s: ReturnType<typeof stubsOf>) =>
+    stubList(s)
+      .map((t) => t.at.join(","))
+      .sort();
+
+  it("merges collinear pieces that touch or overlap into one line, whichever way each runs", () => {
+    const lines = linesOf(
+      [
+        [0, 0, 0],
+        [1, 0, 0],
+      ],
+      [
+        [2, 0, 0],
+        [1, 0, 0],
+      ], // the same line, the other way round, touching
+      [
+        [1.5, 0, 0],
+        [3, 0, 0],
+      ], // overlapping
+    );
+    expect(lines).toHaveLength(1);
+    expect(lines[0]!.t1 - lines[0]!.t0).toBeCloseTo(3, 5);
+  });
+
+  it("keeps apart pieces with a gap between them, parallel lines and lines at an angle", () => {
+    expect(
+      linesOf(
+        [
+          [0, 0, 0],
+          [1, 0, 0],
+        ],
+        [
+          [1.01, 0, 0],
+          [2, 0, 0],
+        ], // a centimetre's gap
+      ),
+    ).toHaveLength(2);
+    expect(
+      linesOf(
+        [
+          [0, 0, 0],
+          [1, 0, 0],
+        ],
+        [
+          [0, 0.01, 0],
+          [1, 0.01, 0],
+        ], // parallel, a centimetre apart
+      ),
+    ).toHaveLength(2);
+    expect(
+      linesOf(
+        [
+          [0, 0, 0],
+          [1, 0, 0],
+        ],
+        [
+          [1, 0, 0],
+          [2, 0.1, 0],
+        ], // turning by about 6 degrees
+      ),
+    ).toHaveLength(2);
+  });
+
+  it("runs a line on past both its ends, by a fraction of its length up to a limit", () => {
+    const short = stubsOf(
+      linesOf([
+        [0, 0, 0],
+        [1, 0, 0],
+      ]),
+    );
+    expect(stubList(short)).toEqual([
+      { at: [1, 0, 0], out: [1, 0, 0], length: expect.closeTo(OVERSHOOT.fraction, 6) },
+      { at: [0, 0, 0], out: [-1, 0, 0], length: expect.closeTo(OVERSHOOT.fraction, 6) },
+    ]);
+    // A line's own length goes with its stub, for the shader's line test and shortest stub.
+    expect(short.dir[3]).toBeCloseTo(1, 6);
+    const long = stubsOf(
+      linesOf([
+        [0, 0, 0],
+        [0, 20, 0],
+      ]),
+    );
+    expect(stubList(long).map((t) => t.length)).toEqual(
+      [OVERSHOOT.metres, OVERSHOOT.metres].map((m) => expect.closeTo(m, 6)),
+    );
+  });
+
+  it("gives every end of a corner a stub, and none where a faceted curve bends", () => {
+    // Two lines meeting square: a corner, each runs on past it.
+    const corner = stubsOf(
+      linesOf(
+        [
+          [0, 0, 0],
+          [1, 0, 0],
+        ],
+        [
+          [1, 0, 0],
+          [1, 1, 0],
+        ],
+      ),
+    );
+    expect(corner.count).toBe(4);
+    expect(corner.bends).toBe(0);
+    // The same two lines meeting at a turn of 30 degrees: one bending line, with stubs at its two
+    // free ends only.
+    const turn = (30 * Math.PI) / 180;
+    const bend = stubsOf(
+      linesOf(
+        [
+          [0, 0, 0],
+          [1, 0, 0],
+        ],
+        [
+          [1, 0, 0],
+          [1 + Math.cos(turn), Math.sin(turn), 0],
+        ],
+      ),
+    );
+    expect(bend.bends).toBe(2);
+    expect(ends(bend)).toEqual(["0,0,0", `${Math.round((1 + Math.cos(turn)) * 1000) / 1000},0.5,0`]);
+  });
+
+  it("stops a line that ends on the middle of another, as a mullion on its frame's head: a T-joint", () => {
+    const tee = stubsOf(
+      linesOf(
+        [
+          [0, 0, 0],
+          [2, 0, 0],
+        ],
+        [
+          [1, 0, 0],
+          [1, 1, 0],
+        ],
+      ),
+    );
+    expect(tee.joints).toBe(1);
+    expect(ends(tee)).toEqual(["0,0,0", "1,1,0", "2,0,0"]);
+    // A line that stops short of the other by more than the joint's tolerance still runs on.
+    const apart = stubsOf(
+      linesOf(
+        [
+          [0, 0, 0],
+          [2, 0, 0],
+        ],
+        [
+          [1, 0.02, 0],
+          [1, 1, 0],
+        ],
+      ),
+    );
+    expect(apart.joints).toBe(0);
+    expect(apart.count).toBe(4);
   });
 });
 
