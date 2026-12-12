@@ -4,7 +4,7 @@
 
 ### Requirement: Measured style
 
-The `measured` style SHALL draw the model as a ruled architectural drawing on cream paper: flat pale tints per element class, darker than the paper and lighter than the ink; line-work in three weights (silhouettes heaviest, class changes medium, creases and texture finest); a faint paper grain; and no drafting grid. Lines SHALL run on past the corner where they end by a proportion of their own length, and SHALL vary in width and ink density across the sheet, as a pen does, without wobbling. Tints and line-work SHALL depend only on position, never on time, and line widths SHALL be in CSS pixels.
+The `measured` style SHALL draw the model as a ruled architectural drawing on cream paper: flat pale tints per element class, darker than the paper and lighter than the ink; line-work in three weights (silhouettes heaviest, class changes medium, creases and texture finest); a faint paper grain; and no drafting grid. Lines SHALL vary in width and ink density across the sheet, as a pen does, without wobbling, and run on past the corner where they end (see _Overshoots in measured_). Tints and line-work SHALL depend only on position, never on time, and line widths SHALL be in CSS pixels.
 
 #### Scenario: Measured picture
 
@@ -24,7 +24,7 @@ The `measured` style SHALL draw the model as a ruled architectural drawing on cr
 #### Scenario: Ruled by hand
 
 - **WHEN** a building is shown in `measured` style
-- **THEN** a line continues past the corner where it ends by a proportion of its own length, the lines swell and thin across the sheet, and no line wobbles
+- **THEN** the lines swell and thin across the sheet, and no line wobbles
 
 #### Scenario: Elevation
 
@@ -46,6 +46,25 @@ The `measured` style SHALL draw the model as a ruled architectural drawing on cr
 - **WHEN** the sun is switched on in `measured` style
 - **THEN** the picture changes: the building's pale fills are shaded by the sun's light, while with the sun off they stay flat
 
+### Requirement: Overshoots in measured
+
+In `measured` style, where an edge of the model's geometry ends at a corner and is drawn, its line SHALL run on past the corner along its own direction, at its own weight, by a proportion of the edge's length in the model up to a limit, fading as it goes. It SHALL NOT run on where another edge carries on from it at a shallow turn (a faceted curve) or where it ends on the middle of another edge (a T-joint), and SHALL be hidden where something nearer stands in front of it.
+
+#### Scenario: A line runs on past its corner
+
+- **WHEN** a wall standing alone is shown in `measured` style with one of its corners in view, and its edge there is drawn
+- **THEN** the pixels just past the corner, along that edge's direction, are inked, and pixels a few CSS pixels to the side of that run are paper
+
+#### Scenario: A long edge, close up
+
+- **WHEN** the camera stands close to a long wall in `measured` style, so the far end of an edge that ends at a visible corner is behind the camera
+- **THEN** that edge still runs on past the corner
+
+#### Scenario: No overshoot inside a line
+
+- **WHEN** a faceted curve, or a line that ends on the middle of another line, is shown in `measured` style
+- **THEN** no line runs on between the facets of the curve, or past the other line at the joint
+
 ### Requirement: Transparency in measured
 
 While Transparency is on in `measured` style, the edges of what stands behind the building's shell (doors, glazing, frames, stairs, furniture, sanitary ware and structure) SHALL be drawn as dashed lines under the visible line-work. Transparency SHALL be read from the viewer's switch and not inferred from material opacities, so no dashed line is left once Transparency is turned off.
@@ -53,7 +72,7 @@ While Transparency is on in `measured` style, the edges of what stands behind th
 #### Scenario: Hidden lines
 
 - **WHEN** Transparency is turned on in `measured` style
-- **THEN** the picture changes, and drawing the same view twice gives the same picture
+- **THEN** dashed ink appears that the same view without Transparency lacks, and drawing the same view twice gives the same picture
 
 #### Scenario: Transparency off again
 

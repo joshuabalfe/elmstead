@@ -98,19 +98,61 @@ and class-change creases, thin-line classes (`railing`, `drainage`), and the sam
 - The pen's pressure varies across the sheet strongly enough to read at that size: the width of
   the three weights swells and thins with a deterministic function of position. The ink's density
   varies at a different rate.
-- A line runs on past the corner where it ends by a fraction of its own drawn length (`OVERSHOOT`:
-  8%), reaching at most 0.3 m on the ground so a stub keeps its proportion as the camera zooms (and
-  never more than about 120 CSS px). A small edge pass records, per G-buffer texel, which weight the
-  edge has, with the bands widened so a probe can find them from a distance. A second, full-resolution
-  pass takes each texel's direction from the structure tensor of the band field itself: it measures
-  the shape of the line rather than a gradient of depth, class or normal, so the direction is right
-  for every weight and at every screen angle. The composite finds a line with rays cast round the
-  pixel, more of them the further they reach, then walks the line along that direction and inks the
-  pixel only when the line stops before reaching it — so pixels beside a line stay clean, and a line
-  runs on past every end by 8% of its own length, at its own weight. The picture is
-  still anti-aliased the same way as blueprint's: four sub-pixel tests unless the buffer already has
-  a device texel per pixel.
+- A line runs on past the corner where it ends by a fraction of its own length in the model
+  (`OVERSHOOT`: 8%, at most 0.3 m, so a stub keeps its proportion as the camera zooms, and never more
+  than 120 CSS px on screen), at its own weight. See _Overshoots from the model's edges_ below.
+- The picture is anti-aliased the same way as blueprint's: four sub-pixel tests unless the buffer
+  already has a device texel per pixel.
 - Lines are ruled: no wobble, and no second pen pass.
+
+### Overshoots from the model's edges
+
+The overshoots (`measured-stubs.ts`) are built from the model's own edges and drawn over the
+composite, rather than searched for in the picture.
+
+- On the CPU, only when the drawn geometry changes (a signature of the drawn meshes, their
+  transforms, buffer versions and drawn index ranges), every mesh the style patched is turned into
+  its edges with `THREE.EdgesGeometry` at the composite's crease angle (about 44°), in world space.
+  Fragments keeps no CPU copy of a tile's positions, so they are read back from the tile's own GPU
+  buffer, drawn as points into one float atlas and read once; a stand-in geometry shares the
+  buffer, and is let go (without freeing the buffer) with its geometry or the style.
+- Collinear pieces, split by triangulation, T-vertices or by being separate elements, are merged
+  into maximal lines. Each end of a line gets a stub of 8% of the line's length, up to 0.3 m,
+  unless another line carries on from it at a turn under 40° (a faceted curve, such as a downpipe's
+  rim, is one bending line, not a run of corners) or it stops on the middle of another line (a
+  T-joint, such as a mullion meeting its frame's head: the pen stops at the line it meets).
+- Every frame, before the composite, a classify pass with one fragment per stub (over a small
+  texture of a texel per stub) runs the composite's own line test on the G-buffer a little inside
+  the line's end, twice, and keeps the weights that fire at both: a stub draws only where its line
+  is drawn, at each weight it has. The test runs once per stub, not at each corner of its quad.
+- Then each stub is an instanced screen-space quad over the composite, as long as its length in the
+  model on screen (at least a few CSS px, at most 120), as wide as its heaviest weight. It fades
+  along its length, is hidden where the G-buffer holds something nearer, and is blended with a
+  minimum, so where it runs over its own line's end or another line the darker ink wins, as one pen.
+- A line whose far end, or whose stub's tip, is behind the camera is cut at the near plane before
+  its screen direction and depths are taken, so a long wall seen from close by still runs on past
+  its corner.
+- The stubs' data lives in one pair of arrays, read by the quads as instance attributes and by the
+  classify pass as float textures. They are reused from one rebuild to the next and grow by
+  doubling, freeing the old GPU buffers at once; everything is disposed with the style.
+
+Alternatives considered:
+
+- **Search the picture** (the first version): an edge pass recorded the line bands per G-buffer
+  texel, an orientation pass took each band's direction from its structure tensor, and the
+  composite cast rays round every pixel near the model and walked any line it found to see whether
+  it ended short of the pixel. It found lines at any screen angle, but its stubs came out thick and
+  smeared, and the search cost most of the frame. The edges are what a draughtsman runs on from,
+  and they are known exactly.
+
+Known gaps:
+
+- No stubs on view-dependent silhouettes: the outline of a curved surface (a downpipe's side, a
+  round column) is not an edge of the mesh.
+- A stub can run on below the ground: the terrain is not in the G-buffer, so nothing hides it.
+- Transparency's hidden lines and the cut a storey section makes have no stubs.
+- The T-joint rule can drop a stub at some inside corners, where one line's end happens to lie on
+  the middle of another line.
 
 ### Paper with no grid, and a drawn ground
 
@@ -167,11 +209,11 @@ and class-change creases, thin-line classes (`railing`, `drainage`), and the sam
   nears a pixel.
 - **Diff hues competing with model tints** (grasses, doors, drainage are already coloured) → only
   non-IFC materials are hue-detected as Diff, and the `DIFF` colours are chosen clear of the palette.
-- **Cost**: two scene draws per frame, three under Transparency, the same as blueprint, plus one
-  full-screen edge pass at G-buffer size, one coarse orientation pass at an eighth of it per side,
-  and the composite's overshoot ray search and walks (up to 512 rays, more the further they reach,
-  each followed over the line only when it finds one). That is fine on a GPU; in software GL the viewer
-  tests are slow, so use the existing cheap-rendering helpers and do not add heavy steps.
+- **Cost**: two scene draws per frame, three under Transparency, the same as blueprint, plus the
+  stubs' classify pass (a fragment per stub) and their instanced quads. Rebuilding the stubs when the
+  drawn geometry changes takes about 40 ms for elmstead's 6,600 stubs; the first build also waits
+  once on the GPU for the tiles' positions. That is fine on a GPU; in software GL the viewer tests
+  are slow, so use the existing cheap-rendering helpers and do not add heavy steps.
 - **Spec lists go stale** → the delta updates every requirement that names the style count or the
   effect styles, not just the new one.
 

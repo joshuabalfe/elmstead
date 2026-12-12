@@ -524,15 +524,25 @@ routes.
       face normal, view depth and element class, as the blueprint does, with the same two-texel budget
       and four sub-pixel line tests. Silhouettes are 3 CSS px in `LINE.silhouette` (0x2b2722); class
       changes 1.8 CSS px and creases 1.15 CSS px in `LINE.crease` (0x3d372f); railings and downpipes
-      use the thin line on a silhouette. A small edge pass records the line bands, and a second,
-      full-resolution pass takes each texel's direction from the structure tensor of the bands
-      themselves — the shape of the line, not a gradient of depth or class — so any line can run on
-      past the corner where it ends by a fraction of its own drawn length (`OVERSHOOT`: 8%),
-      reaching at most 0.3 m on the ground, so a stub keeps its proportion as the camera zooms (and
-      never more than about 120 CSS px), as a pen does along a straightedge. The composite finds the
-      line with rays cast round the pixel — more of them the further they reach — so a line at any
-      screen angle overshoots, and each stub keeps its line's own weight. No line wobbles. The pen's
-      pressure and the ink's density vary across the sheet, never with time.
+      use the thin line on a silhouette. No line wobbles. The pen's pressure and the ink's density
+      vary across the sheet, never with time.
+    - Overshoots (`measured-stubs.ts`): where a line ends at a corner, the pen runs on past it along
+      the line's own direction by a fraction of the line's length in the model (`OVERSHOOT`: 8%, at
+      most 0.3 m, so a stub keeps its proportion as the camera zooms, and never more than 120 CSS px
+      on screen), as a pen does along a straightedge. The stubs come from the model's own edges, not
+      from the picture. Only when the drawn geometry changes, every mesh the style patched is turned
+      into its edges (`THREE.EdgesGeometry` at the composite's 44° crease angle) in world space; the
+      positions of Fragments tiles, which keep no CPU copy, are read back from their GPU buffers in
+      one float atlas. Collinear pieces are merged into maximal lines, and each end of a line gets a
+      stub unless another line carries on from it at a turn under 40° (a faceted curve is one
+      bending line) or it stops on the middle of another line (a T-joint, such as a mullion meeting
+      its frame's head). Every frame, before the composite, a fragment pass with one texel per stub
+      runs the composite's own line test on the G-buffer just inside each line's end, so a stub
+      draws only where its line is drawn, at each weight that line has; then each stub is an
+      instanced screen-space quad over the composite, faded along its length, hidden where the
+      G-buffer holds something nearer, and blended with a minimum so the darker ink wins where it
+      crosses a line. A line whose far end is behind the camera is cut at the near plane first, so
+      a long wall seen from close by still runs on past its corner.
       There is no grid. The terrain is left out of the G-buffer, as it is in `sketch`, so its soft
       edge is not a silhouette: where the G-buffer has no building, the composite takes the colour
       pass's own pixel — paper or tinted ground — and lays the paper's grain over it, so the ground
@@ -544,8 +554,15 @@ routes.
       px period, 55% strength) under the visible line-work, as in the blueprint. Materials below
       `GONE_OPACITY` are hidden storeys and are left out of both buffers.
     - Limits and cost: the blueprint's — hidden lines for the nearest hidden object only, a fixed line
-      width in CSS px, double-sided G-buffer lines. Two scene draws per frame, three under Transparency.
-      The **Ground** switch is enabled, and the style draws the model's own ground.
+      width in CSS px, double-sided G-buffer lines. Two scene draws per frame, three under Transparency,
+      plus the stubs' classify pass (a fragment per stub) and their quads. Rebuilding the stubs, when
+      the drawn geometry changes, takes about 40 ms for elmstead (6,600 stubs), and the first build
+      waits once on the GPU for the tiles' positions (about 1.5 s in software GL). The overshoots'
+      known gaps: no stub on a view-dependent silhouette, the outline of a curved surface such as a
+      downpipe's side, which is no edge of the mesh; a stub can run on below the ground, which is not
+      in the G-buffer to hide it; Transparency's hidden lines and the cut a storey section makes have
+      none; and the T-joint rule can drop a stub at an inside corner where one line's end lies on
+      another's middle. The **Ground** switch is enabled, and the style draws the model's own ground.
   - The viewer draws only when the picture can have changed, in every style. `StyledRenderer.update()` runs
     every animation frame and skips the tick unless: the frame's fingerprint (`scene/frame-signature.ts`:
     camera, scene graph, canvas size, clipping and GPU resource counts, and a few numbers from the caller)
