@@ -10,7 +10,7 @@
  * with the plan's walls, doors and windows laid on the wall tops, so the Top view reads like the plan.
  * Query params:
  * ?model=<name>&view=<sw|se|ne|nw|top (default)>&snapshot=1&labels=0|1&furniture=0|1&furnishings=0|1&ground=0|1&constraints=0|1&storeys=a,b
- * &measure=1&style=plan|ifc|blueprint|sketch&sun=0..1&perf=1&camera=px,py,pz,tx,ty,tz&walk=1&ids=0|1 (snapshot
+ * &measure=1&style=plan|ifc|blueprint|sketch&sun=0..1&perf=1&camera=px,py,pz,tx,ty,tz[,zoom]&proj=ortho&walk=1&ids=0|1 (snapshot
  * hides the UI and sets window.__elmsteadReady once the first frame is drawn; labels, furnishing labels
  * (furniture), the furniture itself (furnishings) and the plan style are on by default and constraints
  * start off, except in snapshots, which show the IFC alone (`ifc` style); walk=1 enters first-person
@@ -23,6 +23,9 @@
  * ?heartbeat=<ms> redraws that often even at rest, as a net under a change the renderer did not notice (off by
  * default). The **Show FPS** control in the Tools section, or `?perf=1`, shows a panel in the corner of
  * how the renderer spent the last second, its recent drawing rate and why it draws (scene/perf-overlay.ts).
+ * The viewer writes `camera` and `proj` back to the URL a moment after the camera stops moving (and drops `view`),
+ * so the address bar reproduces the view; see writeCamera. The Orthographic switch converts the view between
+ * projections, keeping what it looks at and how tall that is.
  * The Ids button or ?ids=1 shows each element's model id and name at the hovered point on hover, in the constraint
  * label's style and above everything. Room labels show name and area. Room and furnishing labels are camera-facing
  * billboards that hide on the Roof notch and in first-person mode.
@@ -72,8 +75,10 @@ import { defaultStyle, drawsGround, parseStyle, type StyleId } from "../lib/view
 import {
   cameraForView,
   fitFactor,
+  formatCameraSpec,
   parseCameraSpec,
   parseOrient,
+  parseProjection,
   parseView,
   turnedTopFit,
   viewLabels,
@@ -104,6 +109,8 @@ export interface ViewerApi {
   toggleWalk(): Promise<void>;
   toggleDiff(): Promise<void>;
   toggleXray(): Promise<void>;
+  /** Convert the camera between orthographic and perspective, keeping what it looks at and how tall that is. */
+  toggleOrthographic(): Promise<void>;
   /** Turn the sun on at its middle, or off; turning it on from another style switches to ifc. */
   toggleSun(): Promise<void>;
   /** Move the sun along its arc, 0..1, keeping it on. */
@@ -154,6 +161,9 @@ const CAMERA_NEAR_M = 0.1;
  */
 const FAR_PLANE_STEP_M = 10_000;
 
+/** How long the camera must be still before the URL follows it. */
+const CAMERA_WRITE_MS = 250;
+
 export async function createViewer(container: HTMLElement, sharedStore: ViewerStore): Promise<ViewerApi> {
   const params = new URLSearchParams(location.search);
   const snapshot = params.has("snapshot");
@@ -163,12 +173,27 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
    * Set `?key=value` in the address bar, or drop it for null, without a navigation. A disposed
    * viewer writes nothing: its copy of the query would overwrite the next viewer's.
    */
-  const writeParam = (key: string, value: string | null) => {
+  const writeParams = (updates: Record<string, string | null>) => {
     if (disposed) return;
-    if (value === null) params.delete(key);
-    else params.set(key, value);
-    history.replaceState(null, "", `?${params}`);
+    for (const [key, value] of Object.entries(updates)) {
+      if (value === null) params.delete(key);
+      else params.set(key, value);
+    }
+    // A comma is legal in a query, and a camera or a storey list is read and edited by hand, so keep
+    // the commas URLSearchParams would write as %2C.
+    history.replaceState(null, "", `?${params}`.replaceAll("%2C", ","));
   };
+  const writeParam = (key: string, value: string | null) => writeParams({ [key]: value });
+  // The camera the URL asked for, as it was at start. `params` follows the live camera from here on
+  // (see writeCamera), so a model change must not read it back: it frames its own model instead.
+  // The `view` is kept too, as it always was, so that framing does not depend on a camera move.
+  const requestedView = params.get("view");
+  let urlCamera = params.get("camera");
+  /** The model the URL opened, without a revision: only it takes the URL's camera. Null when it named none. */
+  const urlModelGroup = params.get("model")?.split("@")[0] ?? null;
+  const urlProjection = parseProjection(params.get("proj"));
+  // A projection alone says nothing: the view decides. A snapshot URL is a recipe, left as it is.
+  if (!urlCamera && !snapshot && params.has("proj")) writeParam("proj", null);
   /** A switch written as `=1` while on and left out while off. */
   const flag = (on: boolean) => (on ? "1" : null);
   /** The store the viewer and its scene modules write to: writes stop once dispose starts. */
@@ -228,6 +253,64 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
   setNavigationInput();
   world.camera.projection.onChanged.add(setNavigationInput);
   disposers.push(() => world.camera.projection.onChanged.remove(setNavigationInput));
+  // The Orthographic switch reads the camera's projection, whoever changed it: the switch, a camera
+  // snap, a URL camera or walk mode. A projection change moves nothing the controls report, so it
+  // also schedules the URL write itself.
+  /** The orthographic frustum's height when the camera last became orthographic, in scene metres at zoom 1. */
+  let orthoReferenceHeight = 1;
+  const frustumHeight = () => world.camera.threeOrtho.top - world.camera.threeOrtho.bottom;
+  /**
+   * The orthographic zoom the URL carries: the zoom the camera would have in the frustum it was
+   * born with, for the same height at the target (frustum ÷ zoom). OBC rescales the frustum with
+   * the window's height on every resize, so the raw zoom means different metres in a window that
+   * has been resized than in a fresh one; this does not. setCamera converts it back.
+   */
+  const urlZoom = () => (world.camera.three.zoom * orthoReferenceHeight) / frustumHeight();
+  const syncProjection = () => {
+    const ortho = world.camera.projection.current === "Orthographic";
+    // OBC has just sized the frustum afresh: that height is what a URL's zoom is measured against.
+    if (ortho) orthoReferenceHeight = frustumHeight();
+    store.set({ orthographic: ortho });
+    scheduleCameraWrite();
+  };
+  world.camera.projection.onChanged.add(syncProjection);
+  disposers.push(() => world.camera.projection.onChanged.remove(syncProjection));
+
+  /**
+   * Keep ?camera= and ?proj= at the camera's pose once it has been still for CAMERA_WRITE_MS, so the
+   * address bar always reproduces the view. Whatever moved the camera is covered, a drag, the wheel,
+   * a snap or a fly-to, because it is the camera that is watched. It is armed when the first model
+   * is ready, so the URL a person opened stays as it is until something moves the camera. `view`
+   * goes: the camera supersedes it. Nothing is written for a snapshot, whose URL is a recipe, or in
+   * first-person mode, whose pose is not an orbit camera's (leaving it schedules a write).
+   */
+  let cameraWriteTimer: ReturnType<typeof setTimeout> | undefined;
+  let cameraWriteArmed = false;
+  function scheduleCameraWrite() {
+    if (!cameraWriteArmed || disposed || snapshot) return;
+    clearTimeout(cameraWriteTimer);
+    cameraWriteTimer = setTimeout(writeCamera, CAMERA_WRITE_MS);
+  }
+  function writeCamera() {
+    if (disposed || walk.isWalking()) return;
+    // A model is loading: the camera still frames the last one, and the URL already names the
+    // next. The load's end schedules the write again (see trackedLoad).
+    if (loads.size > 0) return;
+    const controls = world.camera.controls;
+    const ortho = world.camera.projection.current === "Orthographic";
+    const position = controls.getPosition(new THREE.Vector3()).toArray();
+    const target = controls.getTarget(new THREE.Vector3()).toArray();
+    const zoom = ortho ? urlZoom() : undefined;
+    // A degenerate camera (a zero-size container, say) must not put NaN in an address that then
+    // fails to open.
+    if (![...position, ...target, zoom ?? 1].every(Number.isFinite)) return;
+    const spec = formatCameraSpec(position, target, zoom);
+    const proj = ortho ? "ortho" : null;
+    if (params.get("camera") === spec && params.get("proj") === proj && !params.has("view")) return;
+    writeParams({ camera: spec, proj, view: null });
+  }
+  onControlsUpdate(scheduleCameraWrite);
+  disposers.push(() => clearTimeout(cameraWriteTimer));
   // A pinch spreading the fingers 4× should zoom about 4×; camera-controls' one dollySpeed also sets
   // the wheel's, so pick it per gesture. The container's capture listeners run before the canvas's.
   container.addEventListener(
@@ -393,6 +476,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
       updateCompass();
       labels.updateAnnotationVisibility(); // labels come back when walking ends
       identify.repick();
+      scheduleCameraWrite(); // the camera was not written while walking
     },
     exitWalk: () => walk.exit(),
   };
@@ -408,6 +492,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     constraints: labels.constraintsVisible(),
     diff: viewState.diff,
     xray: viewState.xray,
+    orthographic: world.camera.projection.current === "Orthographic",
     style: viewState.style,
     // A viewer made after a disposed one (Fast Refresh, a remount) shares its store: start with the
     // modes off, as this viewer is, until start() turns on what the URL asks for.
@@ -644,6 +729,23 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
   }
 
   /**
+   * Switch the camera to `projection`. Entering orthographic first puts the perspective camera back
+   * at its load-time pose: OBC sizes the orthographic frustum from the perspective pose at the
+   * moment of the switch, so from any other pose the frustum, and with it the zoom floats the
+   * views derive from it, would depend on where the camera had been.
+   */
+  async function setProjection(projection: "Orthographic" | "Perspective") {
+    if (projection === "Orthographic" && world.camera.projection.current === "Perspective") {
+      const p = defaultPerspPosition;
+      const t = defaultPerspTarget;
+      await world.camera.controls.setLookAt(p.x, p.y, p.z, t.x, t.y, t.z, false);
+      // setLookAt only queues the pose; OBC reads the camera itself, so apply it before the switch.
+      world.camera.controls.update(0);
+    }
+    await world.camera.projection.set(projection);
+  }
+
+  /**
    * Three.js is Y-up with plan north along −Z (IFC +Y).
    */
   async function setView(view: CameraView) {
@@ -660,14 +762,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     const centre = frame.getCenter(new THREE.Vector3());
     const angle = orient === "project" ? 0 : (northAngle ?? 0);
     const { direction, projection } = cameraForView(view, snapshot, angle, frontAngle);
-    if (projection === "Orthographic" && world.camera.projection.current === "Perspective") {
-      const p = defaultPerspPosition;
-      const t = defaultPerspTarget;
-      await world.camera.controls.setLookAt(p.x, p.y, p.z, t.x, t.y, t.z, false);
-      // setLookAt only queues the pose; OBC reads the camera itself, so apply it before the switch.
-      world.camera.controls.update(0);
-    }
-    await world.camera.projection.set(projection);
+    await setProjection(projection);
     // Start well outside the model, then fit to its bounding sphere: fitToSphere keeps the viewing
     // direction (fitToBox would snap to the nearest face).
     const sphere = frame.getBoundingSphere(new THREE.Sphere());
@@ -694,15 +789,68 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
   }
 
   /**
-   * ?camera=px,py,pz,tx,ty,tz: a perspective camera at p looking at t, in the scene's metres (Y up,
-   * IFC +Y along −Z), for close-ups such as one window. Overrides the view on load.
+   * ?camera=px,py,pz,tx,ty,tz[,zoom] with ?proj=ortho or not: a camera at p looking at t, in the
+   * scene's metres (Y up, IFC +Y along −Z), for close-ups such as one window or a view someone
+   * shared. Overrides the view on load. An orthographic camera is set by its zoom (1 when the URL
+   * gives none), a perspective one by its distance, so a perspective zoom is ignored.
    */
-  async function setCamera(spec: string) {
-    const [px, py, pz, tx, ty, tz] = parseCameraSpec(spec);
-    await world.camera.projection.set("Perspective");
-    await world.camera.controls.setLookAt(px, py, pz, tx, ty, tz, false);
+  async function setCamera(spec: string, projection: "Orthographic" | "Perspective") {
+    const { position: p, target: t, zoom } = parseCameraSpec(spec);
+    await setProjection(projection);
+    await world.camera.controls.setLookAt(...p, ...t, false);
+    if (projection === "Orthographic")
+      await world.camera.controls.zoomTo(((zoom ?? 1) * frustumHeight()) / orthoReferenceHeight, false);
     world.camera.controls.update(0); // the pose is queued; apply it before the field reads the eye
     style.snapHorizon(); // build the field at the camera the URL asks for, not the default view's
+    await fragments.core.update(true);
+    updateCompass();
+  }
+
+  /**
+   * How many scene metres tall the picture is at the camera's target: an orthographic frustum over
+   * its zoom, or the perspective cone's width at the target's distance.
+   */
+  function viewHeightAtTarget(): number {
+    const camera = world.camera;
+    if (camera.projection.current === "Orthographic") {
+      const ortho = camera.threeOrtho;
+      return (ortho.top - ortho.bottom) / ortho.zoom;
+    }
+    const controls = camera.controls;
+    const distance = controls.getPosition(new THREE.Vector3()).distanceTo(controls.getTarget(new THREE.Vector3()));
+    return 2 * distance * Math.tan(THREE.MathUtils.degToRad(camera.threePersp.fov) / 2);
+  }
+
+  /**
+   * Convert the camera between the two projections, keeping its direction, its target and the height
+   * of the view at the target, so the picture changes by perspective alone. The camera snaps are not
+   * affected: each still chooses its own projection (see setView).
+   */
+  async function toggleOrthographic(): Promise<void> {
+    if (walk.isWalking()) return; // first-person mode is perspective, and OBC refuses to leave it
+    const camera = world.camera;
+    const controls = camera.controls;
+    controls.update(0); // read the pose the camera has, not the one still queued
+    if (camera.projection.current === "Orthographic") {
+      // OBC then sets the distance whose perspective view is as tall at the target as this one.
+      camera.projection.matchOrthoDistanceEnabled = true;
+      try {
+        await camera.projection.set("Perspective");
+      } finally {
+        camera.projection.matchOrthoDistanceEnabled = false;
+      }
+    } else {
+      const position = controls.getPosition(new THREE.Vector3());
+      const target = controls.getTarget(new THREE.Vector3());
+      const height = viewHeightAtTarget();
+      if (!(height > 0)) return; // an eye on its target has no height to keep
+      await setProjection("Orthographic");
+      const frustum = camera.threeOrtho.top - camera.threeOrtho.bottom;
+      await controls.setLookAt(position.x, position.y, position.z, target.x, target.y, target.z, false);
+      await controls.zoomTo(frustum / height, false);
+    }
+    controls.update(0);
+    style.snapHorizon();
     await fragments.core.update(true);
     updateCompass();
   }
@@ -851,9 +999,22 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     if (keepView) {
       updateCompass();
     } else {
-      await setView(parseView(params.get("view"))); // the plan view, unless the URL asks for another
+      // Only the model the URL opened takes its camera, once. Any other model frames itself, so a
+      // URL for a model that failed to load does not leave its camera for the next one chosen.
+      if (urlCamera && urlModelGroup !== null && name.split("@")[0] !== urlModelGroup) urlCamera = null;
+      // A model with no camera of the URL's frames itself, so the last model's camera must not sit
+      // in the URL until the new framing is written, where a reload would apply it to this model.
+      if (!urlCamera && !snapshot && (params.has("camera") || params.has("proj"))) {
+        clearTimeout(cameraWriteTimer); // a write for the last model's pose must not land after this
+        writeParams({ camera: null, proj: null });
+      }
+      await setView(parseView(requestedView)); // the plan view, unless the URL asks for another
       if (epoch !== loadEpoch) return;
-      if (params.get("camera")) await setCamera(params.get("camera")!);
+      if (urlCamera) {
+        const spec = urlCamera;
+        urlCamera = null;
+        await setCamera(spec, urlProjection);
+      }
     }
     if (epoch !== loadEpoch) return;
     await dresser.dress(model, name);
@@ -867,7 +1028,10 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
   function trackedLoad(name: string, opts: { keepView?: boolean }): Promise<void> {
     const run = load(name, opts);
     loads.add(run);
-    const forget = () => loads.delete(run);
+    const forget = () => {
+      loads.delete(run);
+      scheduleCameraWrite(); // a write that waited for this load, or the camera it framed
+    };
     run.then(forget, forget);
     return run;
   }
@@ -1044,6 +1208,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
       target: world.camera.controls.getTarget(new THREE.Vector3()).toArray(),
       zoom: world.camera.three.zoom,
       orthographic: world.camera.projection.current === "Orthographic",
+      viewHeight: viewHeightAtTarget(),
     },
   });
 
@@ -1269,6 +1434,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
       // snapshot or test that reads the page at ready must see that finished state.
       if (walk.requested()) await walk.enter(false, false);
       else if (measure.requested()) measure.setMeasuring(true);
+      cameraWriteArmed = true; // from here the URL follows the camera (see scheduleCameraWrite)
       // Two frames so the renderer has drawn the final camera position before a snapshot.
       requestAnimationFrame(() =>
         requestAnimationFrame(() => {
@@ -1279,6 +1445,9 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
       );
     } catch (e) {
       if (disposed) return; // a load torn down by dispose is not an error to show
+      // A failed start (the URL's model is missing, say) still lets the next model chosen be
+      // written to the URL.
+      cameraWriteArmed = true;
       setStatus(String(e));
       window.__elmsteadError = String(e);
       store.set({ error: String(e) });
@@ -1332,6 +1501,12 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     toggleWalk: () => walk.toggle(),
     toggleDiff,
     toggleXray,
+    // Queued like the other view changes: a second click while the first is converting would
+    // otherwise convert the half-converted camera back.
+    toggleOrthographic: () =>
+      queue.enqueue(async () => {
+        if (!disposed) await toggleOrthographic();
+      }),
     toggleSun,
     setSun,
     setChangeCategory,
