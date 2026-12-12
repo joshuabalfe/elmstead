@@ -302,6 +302,78 @@ describe("the measured overshoots", () => {
     expect(apart.joints).toBe(0);
     expect(apart.count).toBe(4);
   });
+
+  it("keeps a vertical line whole when a float's noise tilts its pieces opposite ways", () => {
+    // A 0.3 m jamb at x = 5, split at y = 1.1 by a T-vertex one float32 ulp off the line, with a sill
+    // ending on it there.
+    const x = Math.fround(5 + 4.8e-7);
+    const jamb = linesOf(
+      [
+        [5, 1, 0],
+        [x, 1.1, 0],
+      ],
+      [
+        [x, 1.1, 0],
+        [5, 1.3, 0],
+      ],
+    );
+    expect(jamb).toHaveLength(1);
+    expect(jamb[0]!.t1 - jamb[0]!.t0).toBeCloseTo(0.3, 5);
+    const withSill = stubsOf(
+      linesOf(
+        [
+          [5, 1, 0],
+          [x, 1.1, 0],
+        ],
+        [
+          [x, 1.1, 0],
+          [5, 1.3, 0],
+        ],
+        [
+          [4, 1.1, 0],
+          [5, 1.1, 0],
+        ],
+      ),
+    );
+    expect(withSill.joints).toBe(1);
+    expect(
+      stubList(withSill)
+        .filter((t) => t.out[1] !== 0)
+        .map((t) => t.length),
+    ).toEqual([0.3, 0.3].map((m) => expect.closeTo(m * OVERSHOOT.fraction, 6)));
+  });
+
+  it("joins pieces and ends at odd millimetres that two meshes disagree on below a micron", () => {
+    // Two walls in line, their tops at 2.413 m, one a fraction of a micron lower, meeting at x = 3.
+    const lines = linesOf(
+      [
+        [0, 2.413, 0],
+        [3, 2.413, 0],
+      ],
+      [
+        [3, 2.413 - 3e-7, 0],
+        [6, 2.413 - 3e-7, 0],
+      ],
+    );
+    expect(lines).toHaveLength(1);
+    expect(lines[0]!.t1 - lines[0]!.t0).toBeCloseTo(6, 5);
+    // A faceted bend whose shared point sits on a millimetre boundary, seen differently by each piece.
+    const turn = (30 * Math.PI) / 180;
+    const bend = stubsOf(
+      linesOf(
+        [
+          [0, 0, 0],
+          [1.001 - 1.5e-7, 0, 0],
+        ],
+        [
+          [1.001 + 1.5e-7, 0, 0],
+          [1.001 + Math.cos(turn), Math.sin(turn), 0],
+        ],
+      ),
+    );
+    expect(bend.bends).toBe(2);
+    expect(bend.count).toBe(2);
+  });
 });
 
 describe("chainShaderPatch", () => {

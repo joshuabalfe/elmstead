@@ -333,12 +333,59 @@ export interface Line {
 }
 
 /**
+ * A spatial hash of points in cells of `JOIN_METRES`: a point within that distance of another is in
+ * its cell or a neighbour, so a lookup tries all 27 and does not depend on which side of a cell's
+ * boundary float noise put either point. Cells are hashed to numbers, and a collision only adds
+ * candidates, which the caller checks by distance.
+ */
+class NearPoints<T> {
+  private readonly cells = new Map<number, T[]>();
+
+  private static hash(ix: number, iy: number, iz: number): number {
+    return (Math.imul(ix, 73856093) ^ Math.imul(iy, 19349663) ^ Math.imul(iz, 83492791)) >>> 0;
+  }
+
+  add(p: THREE.Vector3, item: T): void {
+    const k = NearPoints.hash(
+      Math.floor(p.x / JOIN_METRES),
+      Math.floor(p.y / JOIN_METRES),
+      Math.floor(p.z / JOIN_METRES),
+    );
+    const list = this.cells.get(k);
+    if (list) list.push(item);
+    else this.cells.set(k, [item]);
+  }
+
+  /** The first item in the cells around `p` that `match` accepts. */
+  find(p: THREE.Vector3, match: (item: T) => boolean): T | undefined {
+    const ix = Math.floor(p.x / JOIN_METRES);
+    const iy = Math.floor(p.y / JOIN_METRES);
+    const iz = Math.floor(p.z / JOIN_METRES);
+    for (let dx = -1; dx <= 1; dx++)
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dz = -1; dz <= 1; dz++) {
+          const list = this.cells.get(NearPoints.hash(ix + dx, iy + dy, iz + dz));
+          if (!list) continue;
+          for (const item of list) if (match(item)) return item;
+        }
+    return undefined;
+  }
+}
+
+/**
+ * Pieces whose directions agree this closely (the cosine of about a milliradian) are parallel: well
+ * above a float32 ulp's tilt of a short piece, well below any turn a model draws on purpose.
+ */
+const PARALLEL_COS = Math.cos(1e-3);
+
+/**
  * Merge world-space segments (pairs of xyz points) into maximal lines: pieces on one infinite line
- * (same direction, same closest point to the origin, within a tolerance) whose extents touch or
+ * (parallel, with their closest points to the origin within `JOIN_METRES`) whose extents touch or
  * overlap become one.
  */
 export function mergeLines(segments: Float32Array, count: number): Line[] {
-  const buckets = new Map<string, { p: THREE.Vector3; d: THREE.Vector3; spans: number[] }>();
+  const buckets: { p: THREE.Vector3; d: THREE.Vector3; spans: number[] }[] = [];
+  const near = new NearPoints<(typeof buckets)[number]>();
   const a = new THREE.Vector3();
   const b = new THREE.Vector3();
   const d = new THREE.Vector3();
@@ -349,22 +396,23 @@ export function mergeLines(segments: Float32Array, count: number): Line[] {
     const len = d.length();
     if (len < 1e-5) continue;
     d.divideScalar(len);
-    // One direction for both ways round: the first clear component positive.
-    const flip = Math.abs(d.x) > 1e-6 ? d.x < 0 : Math.abs(d.y) > 1e-6 ? d.y < 0 : d.z < 0;
+    // One direction for both ways round: the first component clearly off zero is positive. "Clearly"
+    // is well above float noise, so a vertical piece tilted by an ulp is signed by its y, not its x.
+    const flip = Math.abs(d.x) > 1e-3 ? d.x < 0 : Math.abs(d.y) > 1e-3 ? d.y < 0 : d.z < 0;
     if (flip) d.negate();
     const p = a.clone().addScaledVector(d, -a.dot(d));
-    const key =
-      [d.x, d.y, d.z].map((x) => Math.round(x * 1e4)).join(",") +
-      "|" +
-      [p.x, p.y, p.z].map((x) => Math.round(x / JOIN_METRES)).join(",");
-    let bucket = buckets.get(key);
-    if (!bucket) buckets.set(key, (bucket = { p, d: d.clone(), spans: [] }));
+    let bucket = near.find(p, (k) => k.d.dot(d) > PARALLEL_COS && k.p.distanceToSquared(p) < JOIN_METRES * JOIN_METRES);
+    if (!bucket) {
+      bucket = { p, d: d.clone(), spans: [] };
+      buckets.push(bucket);
+      near.add(p, bucket);
+    }
     const ta = a.clone().sub(bucket.p).dot(bucket.d);
     const tb = b.clone().sub(bucket.p).dot(bucket.d);
     bucket.spans.push(Math.min(ta, tb), Math.max(ta, tb));
   }
   const lines: Line[] = [];
-  for (const { p, d: dir, spans } of buckets.values()) {
+  for (const { p, d: dir, spans } of buckets) {
     const order = Array.from({ length: spans.length / 2 }, (_, i) => i).sort((x, y) => spans[x * 2]! - spans[y * 2]!);
     let t0 = NaN;
     let t1 = NaN;
@@ -441,15 +489,8 @@ export function stubsOf(lines: readonly Line[]): Stubs & { bends: number; joints
     ends.push({ at: l.p.clone().addScaledVector(l.d, l.t1), out: l.d.clone(), len });
     ends.push({ at: l.p.clone().addScaledVector(l.d, l.t0), out: l.d.clone().negate(), len });
   }
-  const cell = (v: THREE.Vector3) =>
-    `${Math.round(v.x / JOIN_METRES)},${Math.round(v.y / JOIN_METRES)},${Math.round(v.z / JOIN_METRES)}`;
-  const byPoint = new Map<string, number[]>();
-  ends.forEach((e, i) => {
-    const k = cell(e.at);
-    const list = byPoint.get(k);
-    if (list) list.push(i);
-    else byPoint.set(k, [i]);
-  });
+  const byPoint = new NearPoints<number>();
+  ends.forEach((e, i) => byPoint.add(e.at, i));
   const start: number[] = [];
   const dir: number[] = [];
   let bends = 0;
@@ -458,7 +499,14 @@ export function stubsOf(lines: readonly Line[]): Stubs & { bends: number; joints
   ends.forEach((e, i) => {
     // Another line leaving this point runs into itself, away from the point: -out. If that is close to
     // this line's own way on (out), the two are one bending line.
-    const smooth = byPoint.get(cell(e.at))!.some((j) => j !== i && -ends[j]!.out.dot(e.out) > SMOOTH_TURN_COS);
+    const smooth =
+      byPoint.find(
+        e.at,
+        (j) =>
+          j !== i &&
+          ends[j]!.at.distanceToSquared(e.at) < JOIN_METRES * JOIN_METRES &&
+          -ends[j]!.out.dot(e.out) > SMOOTH_TURN_COS,
+      ) !== undefined;
     if (smooth) {
       bends++;
       return;
