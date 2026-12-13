@@ -134,7 +134,14 @@ declare global {
       /** Whether the camera moved in the last 150 ms, so the effect is at its lower pixel ratio. */
       moving: boolean;
       /** The camera's pose, to check that a style switch leaves the view alone. */
-      camera: { position: number[]; target: number[]; zoom: number; orthographic: boolean };
+      camera: {
+        position: number[];
+        target: number[];
+        zoom: number;
+        orthographic: boolean;
+        /** How many scene metres tall the picture is at the target: what a projection switch keeps. */
+        viewHeight: number;
+      };
     };
     /** Whether each storey's flat dimension lines are drawn now, for tests. */
     __elmsteadDimensionOverlays?: () => { storey: string; drawn: boolean }[];

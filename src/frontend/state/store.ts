@@ -109,6 +109,8 @@ export interface ViewerState {
   /** True for a revision, where Diff is offered. */
   diffAvailable: boolean;
   xray: boolean;
+  /** True while the camera is orthographic: the Orthographic switch reads it. */
+  orthographic: boolean;
   measurements: MeasurementRow[];
   /** The changes panel while Diff is on; null otherwise. */
   changes: ChangesState | null;
@@ -145,6 +147,7 @@ export const initialState: ViewerState = {
   diff: false,
   diffAvailable: false,
   xray: false,
+  orthographic: false,
   measurements: [],
   changes: null,
   ready: false,
