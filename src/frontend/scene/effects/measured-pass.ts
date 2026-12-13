@@ -81,7 +81,7 @@ const edgeCommon = /* glsl */ `
 
   const float FAR = 1000.0;
   const float SIL_RATIO = 0.03;   // relative second difference of depth that makes a silhouette
-  const float CREASE_COS = ${CREASE_COS.toFixed(2)};  // normals further apart than about 44 degrees make a crease
+  const float CREASE_COS = ${CREASE_COS.toFixed(4)};  // normals further apart than about 44 degrees make a crease
 
   vec4 fetchG(sampler2D smp, vec2 p) {
     ivec2 i = clamp(ivec2(floor(p)), ivec2(0), ivec2(uGSize) - 1);
@@ -174,7 +174,7 @@ const penCommon = /* glsl */ `
   }
 
   // The pen's pressure at output pixel px, swelling and fading across the sheet, and its ink's density.
-  float pressOf(vec2 px) { return ${PRESS_MIN.toFixed(2)} + ${(PRESS_MAX - PRESS_MIN).toFixed(2)} * vnoise(px / (uPr * 64.0) + 3.1); }
+  float pressOf(vec2 px) { return ${PRESS_MIN.toFixed(4)} + ${(PRESS_MAX - PRESS_MIN).toFixed(4)} * vnoise(px / (uPr * 64.0) + 3.1); }
   float densityOf(vec2 px) { return 0.78 + 0.22 * vnoise(px / (uPr * 34.0)); }
 
   // The pen's three weights over col, each given as its coverage already scaled by the ink's density.
