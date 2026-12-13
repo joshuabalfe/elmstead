@@ -5,7 +5,7 @@
  */
 
 /** Every style the viewer can draw, in the order the selector lists them. */
-export const STYLE_IDS = ["plan", "ifc", "blueprint", "sketch"] as const;
+export const STYLE_IDS = ["plan", "ifc", "blueprint", "sketch", "measured"] as const;
 
 export type StyleId = (typeof STYLE_IDS)[number];
 
@@ -22,13 +22,14 @@ export const STYLE_INFO: readonly StyleInfo[] = [
   { id: "ifc", label: "IFC", description: "The IFC's own colours" },
   { id: "blueprint", label: "Blueprint", description: "Blue paper with white line-work" },
   { id: "sketch", label: "Sketch", description: "Hand-drawn ink and hatching" },
+  { id: "measured", label: "Measured", description: "Ruled line-work and pale tints on cream paper" },
 ];
 
 /**
  * The styles whose picture goes through a screen-space effect. Every other style draws straight to
  * the canvas, exactly as the viewer did before effects existed.
  */
-const POST_PROCESSED: ReadonlySet<StyleId> = new Set<StyleId>(["blueprint", "sketch"]);
+const POST_PROCESSED: ReadonlySet<StyleId> = new Set<StyleId>(["blueprint", "sketch", "measured"]);
 
 export const isStyleId = (value: unknown): value is StyleId =>
   typeof value === "string" && (STYLE_IDS as readonly string[]).includes(value);
