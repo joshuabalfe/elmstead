@@ -177,7 +177,7 @@ export const atticFloorStructure = mm(200);
  * it is recorded here. The ridge's plan position is still provisional — revisit it when the roof is
  * measured.
  *
- * The two slopes start from different places (owner). The front slope ends behind the 900 mm
+ * The two slopes start from different places (owner). The front slope ends behind the 1000 mm
  * parapet, its underside meeting the parapet's inner face 319 mm above the floor, where it met it
  * before the ridge was measured. The rear slope bears on a wall plate about 200 mm above the attic
  * floor (owner), its underside at that height on the core's rear edge. So the front is a little

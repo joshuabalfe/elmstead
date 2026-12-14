@@ -1,7 +1,7 @@
 /**
  * Attic external walls. Elmstead is an end terrace under a dual-pitch gable roof, so the party wall
  * and the exposed end wall are gable ends, rising from the eaves to a ridge over the core's
- * mid-span that runs parallel to the street. The front wall is a 900 mm parapet at the front edge;
+ * mid-span that runs parallel to the street. The front wall is a 1000 mm parapet at the front edge;
  * the rear and the extension are open above a short wall that carries the rear wall plate. The
  * extension's roof is a later pass.
  *
@@ -40,7 +40,7 @@ import { stairRightY } from "../first/walls.js";
 
 const ridge = atticRidgeHeight;
 const eaves = atticRearEaves.height;
-const parapetHeight = mm(900); // owner: raised 200 mm from the first 700 mm
+const parapetHeight = mm(1000); // owner: raised 300 mm from the first 700 mm
 
 // At the front, the end gable returns the parapet back towards the roof (owner's photo): it holds the
 // parapet's height, flat, until the roof's underside rises to meet it, then follows the underside up
@@ -84,7 +84,7 @@ export const end = wall("wall-end-attic", externalRuns.end.start, externalRuns.e
   profile: endProfile,
 });
 
-// The front wall stands 900 mm high (owner) at the front edge, running the full width of the
+// The front wall stands 1000 mm high (owner) at the front edge, running the full width of the
 // building. The rear and extension have no full wall: the roof runs down to the wall plate there.
 export const front = wall("wall-front-attic", pt(mm(0), coreD), pt(mm(0), mm(0)), {
   thickness: frontT,
