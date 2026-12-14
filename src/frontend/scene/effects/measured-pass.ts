@@ -239,7 +239,7 @@ const penCommon = /* glsl */ `
 
 /**
  * The edge mask: one if a pixel lies within a pixel or two of an edge of its face, which is the paper, a
- * different material, a turn in the surface or a step in depth, else zero. The wash's pooled pigment is this, blurred.
+ * different material, a turn in the surface or a step in depth, else zero. Its mip levels are the blurs the wash's pooled pigment is made of.
  */
 const maskFragment = /* glsl */ `
 ${edgeCommon}
@@ -266,56 +266,14 @@ ${edgeCommon}
   }
 `;
 
-/**
- * The widths (Gaussian sigmas, in CSS pixels) the edge mask is blurred to, fractions of the band's reach:
- * their average falls off about as fast as the band's edge fades out, slowly at first.
- */
-const BLUR_SIGMAS = [1 / 24, 5 / 48, 1 / 4, 5 / 8].map((f) => WASH.edgePx * f);
-/** Taps each side of the centre: out to two and a half sigmas of the widest. */
-const BLUR_TAPS = Math.ceil(2.5 * Math.max(...BLUR_SIGMAS)) + 1;
-
-/** The weight of each tap, one channel per width, each channel summing to one over both sides. */
-function blurWeights(): THREE.Vector4[] {
-  const raw = Array.from({ length: BLUR_TAPS }, (_, i) => BLUR_SIGMAS.map((sg) => Math.exp((-i * i) / (2 * sg * sg))));
-  const total = BLUR_SIGMAS.map((_, k) => raw.reduce((sum, w, i) => sum + w[k]! * (i === 0 ? 1 : 2), 0));
-  return raw.map((w) => new THREE.Vector4(...(w.map((x, k) => x / total[k]!) as [number, number, number, number])));
-}
-
-/**
- * A separable Gaussian blur of the edge mask at four widths at once, one per channel. The weights are
- * a uniform array, so a pass is multiply-adds. Unlike the mip levels it replaces, whose blocks sit on
- * a fixed grid of the screen, it does not change with where the content sits on the grid, so the
- * pigment's band stays on its surface as the camera pans.
- */
-const blurFragment = /* glsl */ `
-  uniform sampler2D tSrc;
-  uniform vec2 uStep;
-  uniform float uFirst;
-  uniform vec4 uW[${BLUR_TAPS}];
-  varying vec2 vUv;
-
-  vec4 pick(vec2 uv) {
-    vec4 t = texture2D(tSrc, uv);
-    return uFirst > 0.5 ? vec4(t.r) : t;
-  }
-
-  void main() {
-    vec4 sum = uW[0] * pick(vUv);
-    for (int i = 1; i < ${BLUR_TAPS}; i++) {
-      vec2 o = uStep * float(i);
-      sum += uW[i] * (pick(vUv + o) + pick(vUv - o));
-    }
-    gl_FragColor = sum;
-  }
-`;
-
 const compositeFragment = /* glsl */ `
 ${edgeCommon}
 ${penCommon}
   uniform sampler2D tDiffuse;
   uniform sampler2D tH;
-  uniform sampler2D tBlur;
-  uniform vec4 uBlurScale;
+  uniform sampler2D tMask;
+  uniform float uWashPx;
+  uniform float uMaskCss;
   uniform float uUnwashed;
   uniform mat4 uProjInv;
   uniform mat4 uCamWorld;
@@ -342,8 +300,8 @@ ${penCommon}
   }
 
   // The pigment pooling where the brush stopped: a band just inside the edge of each face, darkest at the edge and
-  // fading inward. The edges are drawn once into a small mask (the edge mask pass), blurred at four widths and
-  // averaged, so the band falls off smoothly and keeps to its surface as the camera pans; its width wanders as a hand's does.
+  // fading inward. The edges are drawn once into a small mask (the edge mask pass) and its mip levels, each twice as
+  // blurred as the last, are summed, so the band falls off smoothly; its width wanders as a hand's does.
   // The wobble is laid in the model's own space, found from the pixel's depth, so it stays on the surface as the camera moves.
   vec3 wash(vec3 col, float depth) {
     vec4 n4 = uProjInv * vec4(vUv * 2.0 - 1.0, -1.0, 1.0);
@@ -354,9 +312,16 @@ ${penCommon}
     vec2 q = vec2(wp.x + wp.z * 0.61, wp.y + wp.z * 0.37) * 1.8;
     vec2 wobble = (vec2(vnoise(q + 3.7), vnoise(q + 9.1)) - 0.5) * 2.0;
     vec2 uv = vUv + wobble * ${WASH.wobblePx.toFixed(4)} * uPr / uOut;
-    // Each channel is the mask blurred at one width, scaled so a line is full strength at its own centre.
-    float sum = dot(min(vec4(1.0), texture2D(tBlur, uv) * uBlurScale), vec4(0.25));
-    float band = pow(smoothstep(0.0, 1.0, clamp(sum * ${WASH.density.toFixed(4)}, 0.0, 1.0)), ${WASH.tail.toFixed(4)});
+    float sum = 0.0;
+    float total = 0.0;
+    for (int l = 0; l < 7; l++) {
+      float lod = float(l);
+      float w = clamp(uWashPx / (exp2(lod) * uMaskCss * 0.5) - 0.5, 0.0, 1.0);
+      // A line two mask texels wide, blurred to level l, is about 2 / 2^l where it reaches; scaled back to one.
+      sum += w * min(1.0, textureLod(tMask, uv, lod).r * exp2(lod) * 0.5);
+      total += w;
+    }
+    float band = pow(smoothstep(0.0, 1.0, clamp(sum / max(total, 1e-3) * ${WASH.density.toFixed(4)}, 0.0, 1.0)), ${WASH.tail.toFixed(4)});
     // Darker and richer at the edge: the colour pushed away from its grey.
     float grey = dot(col, vec3(0.3333));
     col = mix(col, vec3(grey) + (col - vec3(grey)) * ${(1 + WASH.richer).toFixed(4)}, band);
@@ -392,15 +357,6 @@ export interface FrameState {
 }
 
 export class MeasuredPass extends Pass {
-  private static maskTarget = () =>
-    new THREE.WebGLRenderTarget(1, 1, {
-      type: THREE.HalfFloatType,
-      format: THREE.RGBAFormat,
-      minFilter: THREE.LinearFilter,
-      magFilter: THREE.LinearFilter,
-      depthBuffer: false,
-      generateMipmaps: false,
-    });
   private static targetOf = () =>
     new THREE.WebGLRenderTarget(1, 1, {
       type: THREE.HalfFloatType,
@@ -413,12 +369,15 @@ export class MeasuredPass extends Pass {
   private readonly target = MeasuredPass.targetOf();
   /** The hidden-line G-buffer, made when Transparency is on and released when it goes off. */
   private hidden: THREE.WebGLRenderTarget | null = null;
-  /** The edge mask, a pixel per CSS pixel, and the two targets its blur passes draw between. */
-  private readonly mask = MeasuredPass.maskTarget();
-  private readonly blurA = MeasuredPass.maskTarget();
-  private readonly blurB = MeasuredPass.maskTarget();
-  private readonly blurMaterial: THREE.ShaderMaterial;
-  private readonly blurQuad: FullScreenQuad;
+  /** The edge mask, a pixel per CSS pixel, with the mip levels the wash's pooled pigment is blurred from. */
+  private readonly mask = new THREE.WebGLRenderTarget(1, 1, {
+    type: THREE.HalfFloatType,
+    format: THREE.RGBAFormat,
+    minFilter: THREE.LinearMipmapLinearFilter,
+    magFilter: THREE.LinearFilter,
+    generateMipmaps: true,
+    depthBuffer: false,
+  });
   private readonly maskMaterial: THREE.ShaderMaterial;
   private readonly maskQuad: FullScreenQuad;
   private readonly override: THREE.ShaderMaterial;
@@ -493,11 +452,9 @@ export class MeasuredPass extends Pass {
         ...shared,
         tDiffuse: { value: null },
         tH: { value: this.target.texture },
-        tBlur: { value: this.blurB.texture },
-        // A line is full strength at its own centre: its blurred peak is about 1 / (1.25 sigma).
-        uBlurScale: {
-          value: new THREE.Vector4(...(BLUR_SIGMAS.map((sg) => 1.25 * sg) as [number, number, number, number])),
-        },
+        tMask: { value: this.mask.texture },
+        uWashPx: { value: WASH.edgePx },
+        uMaskCss: { value: 1 },
         uUnwashed: { value: this.unwashed },
         uProjInv: { value: new THREE.Matrix4() },
         uCamWorld: { value: new THREE.Matrix4() },
@@ -520,20 +477,6 @@ export class MeasuredPass extends Pass {
       depthWrite: false,
     });
     this.maskQuad = new FullScreenQuad(this.maskMaterial);
-    this.blurMaterial = new THREE.ShaderMaterial({
-      name: "measured-blur",
-      vertexShader: compositeVertex,
-      fragmentShader: blurFragment,
-      uniforms: {
-        tSrc: { value: null },
-        uStep: { value: new THREE.Vector2(1, 0) },
-        uFirst: { value: 1 },
-        uW: { value: blurWeights() },
-      },
-      depthTest: false,
-      depthWrite: false,
-    });
-    this.blurQuad = new FullScreenQuad(this.blurMaterial);
     this.stubBuilder = new StubBuilder(classOf, noInk);
     this.stubs = new StubLayer(shared, stubShaders(edgeCommon, penCommon));
   }
@@ -561,9 +504,10 @@ export class MeasuredPass extends Pass {
     // The mask has a texel per CSS pixel.
     const maskW = Math.max(1, Math.ceil(width));
     const maskH = Math.max(1, Math.ceil(height));
-    for (const t of [this.mask, this.blurA, this.blurB]) t.setSize(maskW, maskH);
+    this.mask.setSize(maskW, maskH);
     (this.maskMaterial.uniforms.uMaskSize!.value as THREE.Vector2).set(maskW, maskH);
     this.maskMaterial.uniforms.uMaskRad!.value = 1.2 * texelsPerCss;
+    this.material.uniforms.uMaskCss!.value = 1;
     (this.material.uniforms.uOut!.value as THREE.Vector2).set(width, height);
   }
 
@@ -595,23 +539,6 @@ export class MeasuredPass extends Pass {
     this.drawGBuffer(renderer, this.target, null);
     renderer.setRenderTarget(this.mask);
     this.maskQuad.render(renderer);
-    // Blur the mask across, then down: each channel ends as the mask at one width.
-    const blur = (
-      from: THREE.WebGLRenderTarget,
-      to: THREE.WebGLRenderTarget,
-      dx: number,
-      dy: number,
-      first: number,
-    ) => {
-      const u = this.blurMaterial.uniforms;
-      u.tSrc!.value = from.texture;
-      (u.uStep!.value as THREE.Vector2).set(dx / from.width, dy / from.height);
-      u.uFirst!.value = first;
-      renderer.setRenderTarget(to);
-      this.blurQuad.render(renderer);
-    };
-    blur(this.mask, this.blurA, 1, 0, 1);
-    blur(this.blurA, this.blurB, 0, 1, 0);
     if (this.xray) {
       if (!this.hidden) {
         this.hidden = MeasuredPass.targetOf();
@@ -671,12 +598,8 @@ export class MeasuredPass extends Pass {
   override dispose(): void {
     this.target.dispose();
     this.mask.dispose();
-    this.blurA.dispose();
-    this.blurB.dispose();
     this.maskMaterial.dispose();
     this.maskQuad.dispose();
-    this.blurMaterial.dispose();
-    this.blurQuad.dispose();
     this.hidden?.dispose();
     this.hidden = null;
     this.override.dispose();
