@@ -517,8 +517,8 @@ export class MeasuredPass extends Pass {
     const maskH = Math.max(1, Math.ceil(height / MASK_CSS));
     this.mask.setSize(maskW, maskH);
     (this.maskMaterial.uniforms.uMaskSize!.value as THREE.Vector2).set(maskW, maskH);
-    // The test's reach is a little wider than at full resolution, so the coarser texels leave no gap along a thin edge.
-    this.maskMaterial.uniforms.uMaskRad!.value = 1.5 * texelsPerCss;
+    // The reach is the same in CSS pixels as at full resolution, so the band keeps its width.
+    this.maskMaterial.uniforms.uMaskRad!.value = 1.2 * texelsPerCss;
     this.material.uniforms.uMaskCss!.value = MASK_CSS;
     (this.material.uniforms.uOut!.value as THREE.Vector2).set(width, height);
   }
