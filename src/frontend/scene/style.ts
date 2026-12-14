@@ -29,7 +29,7 @@ import { createEffect } from "./effects/index.js";
 import { FRAGMENTS_BIAS, setDepthBias, TERRAIN_BIAS } from "./grid-depth.js";
 import type { MaterialKind, StyleEffect } from "./effects/types.js";
 import { stairBandRiser } from "./stair-bands.js";
-import { setCoveringColours, styleOfColour } from "./style-of.js";
+import { hasCoverings, setCoveringColours, styleOfColour } from "./style-of.js";
 
 /**
  * What the style reads of the viewer's scene context (scene/context.ts), spelled out so the style can
@@ -486,6 +486,13 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
    */
   function patchMaterial(m: THREE.MeshLambertMaterial) {
     const name = styleOf(m);
+    // Set on every call, before the unchanged-patch shortcut below: a switch of style or of the
+    // exterior changes what shows without changing the patch.
+    const coveringsShown = exterior && hasCoverings() && (current === "ifc" || current === "measured");
+    // A covering is drawn only where coverings show. A floor slab is left out there, so the walls'
+    // covering runs unbroken: its edge would otherwise show as a band across the facade.
+    if (name === "covering") m.visible = coveringsShown;
+    else if (name === "slab") m.visible = !coveringsShown;
     const base = patchFor(name);
     const signature = `${base?.key ?? "-"}|${effect?.patchMaterial ? effect.id : "-"}`;
     const last = patched.get(m);
@@ -498,8 +505,6 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
       m.customProgramCacheKey = () => base.key;
     }
     effect?.patchMaterial?.(m, name);
-    // A covering is drawn in the `ifc` and `measured` styles, and only while the exterior is on.
-    if (name === "covering") m.visible = exterior && (current === "ifc" || current === "measured");
     const has = Object.hasOwn(m, "onBeforeCompile") || Object.hasOwn(m, "customProgramCacheKey");
     patched.set(m, { signature, patched: has });
     if (!has && !last?.patched) return; // never patched, and still not: leave it as three.js has it

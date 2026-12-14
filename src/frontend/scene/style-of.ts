@@ -20,6 +20,9 @@ export function setCoveringColours(model: Pick<BuildingModel, "storeys"> | null)
   coverings = [...hexes].map((h) => new THREE.Color().setStyle(h, THREE.SRGBColorSpace));
 }
 
+/** Whether the model has any wall covering. */
+export const hasCoverings = (): boolean => coverings.length > 0;
+
 /** Which of the IFC's presentation colours (src/shared/ifc/styles.ts) a colour is, or a covering's, if any. */
 export function styleOfColour(c: THREE.Color): keyof typeof STYLES | "covering" | undefined {
   // The model names its coverings' colours, so they come before the table's.
