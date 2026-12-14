@@ -12,8 +12,11 @@ import type { Pass } from "three/addons/postprocessing/Pass.js";
 import type { STYLES } from "../../../shared/ifc/styles.js";
 import type { StyleId } from "../../lib/view-style.js";
 
-/** Which of the IFC's presentation colours a material carries (src/shared/ifc/styles.ts). */
-export type MaterialKind = keyof typeof STYLES;
+/**
+ * Which of the IFC's presentation colours a material carries (src/shared/ifc/styles.ts), or `covering`:
+ * the free colour of a wall's covering, which the model's JSON names (see style-of.ts).
+ */
+export type MaterialKind = keyof typeof STYLES | "covering";
 
 /**
  * What an effect may read. One object lives as long as the effect is active, and the viewer updates

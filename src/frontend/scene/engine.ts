@@ -678,6 +678,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
   const orient = parseOrient(params.get("orient"));
 
   style = createStyle(ctx, grid.three, viewState.style);
+  style.setExterior(onUnlessOff(params, "exterior")); // ?exterior=0 leaves wall coverings out
   // The ground field follows the eye: its far edge stays beyond the horizon in every direction as
   // the camera moves and rises, with the far plane growing to see it. The renderer reports every
   // frame it draws, so orbit navigation and first-person free flight both keep up.

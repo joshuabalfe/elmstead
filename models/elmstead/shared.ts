@@ -95,9 +95,21 @@ export const externalRuns = {
   extRight: { start: pt(coreW, extRightY), end: pt(extRearInX, extRightY), thickness: brickT, justification: "left" },
 } satisfies Record<string, WallRun>;
 
+/**
+ * The house's painted exterior: a muted sage green, read from a photograph of the front, on the
+ * outside of every external wall. The runs run counter-clockwise with the body to the left, so the
+ * outside is the right face.
+ */
+export const exteriorCovering = { face: "right", colour: "#7c8764" } as const;
+
 /** Build one storey's external wall from a shared run, at that storey's height. */
 export function externalWall(id: string, run: WallRun, height: Mm): Wall {
-  return wall(id, run.start, run.end, { thickness: run.thickness, height, justification: run.justification });
+  return wall(id, run.start, run.end, {
+    thickness: run.thickness,
+    height,
+    justification: run.justification,
+    covering: exteriorCovering,
+  });
 }
 
 // ── Levels ───────────────────────────────────────────────────────────────────

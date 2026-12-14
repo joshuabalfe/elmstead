@@ -16,6 +16,7 @@ import {
   coreW,
   extRearX,
   extRightY,
+  exteriorCovering,
   externalRuns,
   externalWall,
   firstFloor,
@@ -70,11 +71,13 @@ export const frontLeft = wall("wall-front-first-left", externalRuns.front.start,
   thickness: frontT,
   height: wallH,
   justification: "left",
+  covering: exteriorCovering,
 });
 export const frontRight = wall("wall-front-first-right", pt(mm(0), bayRightY), externalRuns.front.end, {
   thickness: frontT,
   height: wallH,
   justification: "left",
+  covering: exteriorCovering,
 });
 export const frontIn = face(frontLeft, "east");
 

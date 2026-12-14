@@ -33,6 +33,9 @@ export interface StoreyMotion {
   groundDrawn(model: FragmentsModel): Promise<boolean>;
 }
 
+/** The suffix of a covering's Tag after its wall's id (see the IFC writer). */
+const COVERING_TAG = "#covering";
+
 /** How long a floor change takes to ease to its new floor level, in milliseconds. */
 const STOREY_EASE_MS = 60;
 /** Exponential time constant: about 95% of a floor change is done after STOREY_EASE_MS. */
@@ -218,7 +221,9 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
     // storey elements, so they stay with the storey.
     const roofItemIds = new Set<number>();
     const keyed = [...(await model.getItems())].map(([localId, item]) => {
-      const tag = (item.data.Tag?.value ?? item.data.Name?.value) as string | undefined;
+      const raw = (item.data.Tag?.value ?? item.data.Name?.value) as string | undefined;
+      // A wall's covering has a Tag of its own (`<wallId>#covering`) and goes with its wall's storey.
+      const tag = raw?.endsWith(COVERING_TAG) ? raw.slice(0, -COVERING_TAG.length) : raw;
       if (tag && dormerIds.has(tag) && item.data.Name?.value?.endsWith(" roof")) roofItemIds.add(localId);
       return [localId, tag] as const;
     });

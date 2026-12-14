@@ -14,13 +14,13 @@ import * as THREE from "three";
 import type { Pass } from "three/addons/postprocessing/Pass.js";
 import { BEHIND } from "./blueprint.js";
 import { chainShaderPatch } from "./patch.js";
-import { DIFF, FILLS, PAPER, TEXTURE_DARKEN, type Fill } from "./measured-palette.js";
+import { COVERING, DIFF, FILLS, PAPER, TEXTURE_DARKEN, type Fill } from "./measured-palette.js";
 import { MeasuredPass, type FrameState } from "./measured-pass.js";
 import type { MaterialKind, StyleEffect } from "./types.js";
 import { STYLES } from "../../../shared/ifc/styles.js";
 
 /** Class numbers in the G-buffer: 0 for anything unrecognised, then one per presentation colour. */
-const KINDS = Object.keys(STYLES) as MaterialKind[];
+const KINDS = [...Object.keys(STYLES), "covering"] as MaterialKind[];
 const classNumber = (kind: MaterialKind | undefined) => (kind ? KINDS.indexOf(kind) + 1 : 0);
 
 const glslColour = (hex: number) => {
@@ -85,6 +85,13 @@ function fillGlsl(fill: Fill | null): string {
   return lines.join("\n");
 }
 
+/** A wall covering's fill: the wall's tint pushed toward the covering's colour, so it stays in the drawing's palette. */
+function coveringFill(colour: THREE.Color): Fill {
+  const wall = new THREE.Color(FILLS.wall.colour);
+  const tint = wall.clone().lerp(colour, COVERING.toward);
+  return { ...FILLS.covering, colour: tint.getHex() };
+}
+
 function fillPatch(fill: Fill | null, pixelRatio: { value: number }, sun: { value: number }) {
   return (shader: { uniforms: Record<string, THREE.IUniform>; vertexShader: string; fragmentShader: string }) => {
     shader.uniforms.uMeasuredPr = pixelRatio;
@@ -127,8 +134,11 @@ export function createMeasuredEffect(): StyleEffect {
     grid: false,
     patchMaterial(m, kind) {
       classes.set(m, classNumber(kind));
-      const fill = kind ? FILLS[kind] : null;
-      chainShaderPatch(m, `measured-${kind ?? "other"}`, fillPatch(fill, pixelRatio, sun));
+      const fill = kind === "covering" ? coveringFill(m.color) : kind ? FILLS[kind] : null;
+      // A covering's tint is its own, so each colour is a program of its own.
+      const key =
+        kind === "covering" ? `measured-covering-${fill?.colour.toString(16)}` : `measured-${kind ?? "other"}`;
+      chainShaderPatch(m, key, fillPatch(fill, pixelRatio, sun));
     },
     createPasses(ctx): Pass[] {
       pass = new MeasuredPass(

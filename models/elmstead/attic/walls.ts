@@ -17,6 +17,7 @@ import {
   atticRoofPitch,
   coreD,
   coreW,
+  exteriorCovering,
   externalRuns,
   frontT,
 } from "../shared.js";
@@ -79,6 +80,7 @@ export const party = wall("wall-party-attic", pt(coreW, coreD), pt(mm(0), coreD)
 export const end = wall("wall-end-attic", externalRuns.end.start, externalRuns.end.end, {
   thickness: externalRuns.end.thickness,
   justification: externalRuns.end.justification,
+  covering: exteriorCovering,
   profile: endProfile,
 });
 
@@ -88,6 +90,7 @@ export const front = wall("wall-front-attic", pt(mm(0), coreD), pt(mm(0), mm(0))
   thickness: frontT,
   height: parapetHeight,
   justification: "left",
+  covering: exteriorCovering,
 });
 
 // The parapet's return on the end wall, as thick as the front wall (owner): it runs back along the
@@ -97,6 +100,7 @@ export const returnEnd = wall("wall-return-end-attic", pt(mm(0), mm(0)), pt(retu
   thickness: frontT,
   height: parapetHeight,
   justification: "left",
+  covering: exteriorCovering,
 });
 
 // The short wall the rear wall plate sits on (owner): the rear wall carried up through the attic
@@ -108,6 +112,7 @@ export const rearPlateWall = wall("wall-rear-attic", externalRuns.rear.start, pt
   thickness: externalRuns.rear.thickness,
   height: atticRearEaves.height,
   justification: externalRuns.rear.justification,
+  covering: exteriorCovering,
 });
 
 export const walls = [
