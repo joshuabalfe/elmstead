@@ -1701,7 +1701,13 @@ class Writer {
   }
 
   /** A dormer wall: an IfcWall carrying the dormer's Tag, with a derived GlobalId. */
-  private dormerWall(part: PrismSolid, parent: InstanceType<typeof IFC4.IfcLocalPlacement>, tag: string, name: string) {
+  private dormerWall(
+    part: PrismSolid,
+    parent: InstanceType<typeof IFC4.IfcLocalPlacement>,
+    tag: string,
+    name: string,
+    style: StyleName = "wall",
+  ) {
     const placement = this.prismFrame(part, parent);
     const entity = this.write(
       new IFC4.IfcWall(
@@ -1711,7 +1717,7 @@ class Writer {
         null,
         null,
         placement,
-        new IFC4.IfcProductDefinitionShape(null, null, [this.prismBody(part, "wall")]),
+        new IFC4.IfcProductDefinitionShape(null, null, [this.prismBody(part, style)]),
         ident(tag),
         IFC4.IfcWallTypeEnum.NOTDEFINED,
       ),
@@ -1859,8 +1865,9 @@ class Writer {
     );
     const front = this.dormerWall(dormerFrontWall(d, host.plane), parent, d.id, `${d.id} front`);
     const [cheekStart, cheekEnd] = dormerCheeks(d, host.plane);
-    const start = this.dormerWall(cheekStart, parent, d.id, `${d.id} cheek start`);
-    const end = this.dormerWall(cheekEnd, parent, d.id, `${d.id} cheek end`);
+    // The cheeks are the roof's finish, so they take its colour; the front wall is the house's.
+    const start = this.dormerWall(cheekStart, parent, d.id, `${d.id} cheek start`, "roof");
+    const end = this.dormerWall(cheekEnd, parent, d.id, `${d.id} cheek end`, "roof");
     const roof = this.dormerSlab(dormerRoof(d, host.plane), parent, d.id, `${d.id} roof`);
     const window = this.dormerWindow(d, front);
     this.write(
