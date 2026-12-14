@@ -34,11 +34,16 @@ import { geometryFragment, geometryVertex } from "../src/frontend/scene/effects/
 import { FILLS } from "../src/frontend/scene/effects/blueprint-palette.js";
 import { BEHIND } from "../src/frontend/scene/effects/blueprint.js";
 import {
+  CORNER_COS,
+  CREASE_COS,
+  DEPTH_WEIGHT,
   DIFF as MEASURED_DIFF,
   FILLS as MEASURED_FILLS,
   LINE as MEASURED_LINE,
+  LINE_WIDTH,
   OVERSHOOT,
   PAPER as MEASURED_PAPER,
+  SIL_FULL,
 } from "../src/frontend/scene/effects/measured-palette.js";
 import { mergeLines, stubsOf } from "../src/frontend/scene/effects/measured-stubs.js";
 
@@ -123,6 +128,19 @@ describe("the measured palette", () => {
       expect(fill, kind).toBeGreaterThan(ink);
     }
     expect(luma(MEASURED_LINE.crease)).toBeGreaterThan(ink);
+  });
+
+  it("orders the pen's weights from heavy to fine, and its easings so each runs the right way", () => {
+    // Silhouette and outside corner are the heavy weights, then class changes, then creases.
+    expect(LINE_WIDTH.silhouette).toBeGreaterThan(LINE_WIDTH.classChange);
+    expect(LINE_WIDTH.corner).toBeGreaterThan(LINE_WIDTH.classChange);
+    expect(LINE_WIDTH.classChange).toBeGreaterThan(LINE_WIDTH.crease);
+    // Nearer lines are heavier and farther ones finer, so the depth weight straddles 1.
+    expect(DEPTH_WEIGHT.min).toBeLessThan(1);
+    expect(DEPTH_WEIGHT.max).toBeGreaterThan(1);
+    // An outside corner eases in from the crease test down to a sharper turn; a silhouette eases in over a range.
+    expect(CORNER_COS).toBeLessThan(CREASE_COS);
+    expect(SIL_FULL).toBeGreaterThan(0.03);
   });
 
   it("gives Diff's three states colours of their own", () => {

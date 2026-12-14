@@ -22,7 +22,16 @@
 import * as THREE from "three";
 import { FullScreenQuad, Pass } from "three/addons/postprocessing/Pass.js";
 import { GONE_OPACITY, type EffectContext } from "./types.js";
-import { CREASE_COS, LINE, LINE_WIDTH, PRESS_MAX, PRESS_MIN } from "./measured-palette.js";
+import {
+  CORNER_COS,
+  CREASE_COS,
+  DEPTH_WEIGHT,
+  LINE,
+  LINE_WIDTH,
+  PRESS_MAX,
+  PRESS_MIN,
+  SIL_FULL,
+} from "./measured-palette.js";
 import { StubBuilder, StubLayer, stubShaders } from "./measured-stubs.js";
 
 /** The most texels a G-buffer is given when supersampling: a 4K canvas at a pixel ratio of 1 gets about 1.2 per pixel, not 2. */
@@ -76,11 +85,15 @@ const edgeCommon = /* glsl */ `
   uniform float uDSil;
   uniform float uDCls;
   uniform float uDCre;
+  uniform float uDCor;
   uniform float uPr;
   uniform vec2 uThin;
+  uniform float uZRef;  // view depth at which a line has its nominal width: the camera's distance to the model's middle
 
   const float FAR = 1000.0;
   const float SIL_RATIO = 0.03;   // relative second difference of depth that makes a silhouette
+  const float CORNER_COS = ${CORNER_COS.toFixed(4)};  // an outside corner this sharp or sharper is drawn at the full corner weight
+  const float SIL_FULL = ${SIL_FULL.toFixed(4)};  // and the one at which that silhouette is drawn at its full weight
   const float CREASE_COS = ${CREASE_COS.toFixed(4)};  // normals further apart than about 44 degrees make a crease
 
   vec4 fetchG(sampler2D smp, vec2 p) {
@@ -88,6 +101,13 @@ const edgeCommon = /* glsl */ `
     return texelFetch(smp, i, 0);
   }
   float zOf(vec4 g) { return g.b > 0.0 ? g.b : FAR; }
+  // How much heavier (nearer) or finer (farther) a line at view depth z is drawn, as a pen leans harder on what is close.
+  float depthW(float z) {
+    // Octaves nearer than the reference, eased towards +-1 so the weight settles at its ends with no step.
+    float t = ${DEPTH_WEIGHT.exponent.toFixed(4)} * log2(uZRef / max(z, 1e-3));
+    float e = t / (1.0 + abs(t));
+    return e >= 0.0 ? pow(${DEPTH_WEIGHT.max.toFixed(4)}, e) : pow(${DEPTH_WEIGHT.min.toFixed(4)}, -e);
+  }
   vec3 nOf(vec4 g) {
     float nz = sqrt(max(0.0, 1.0 - dot(g.xy, g.xy)));
     return vec3(g.xy, mod(g.a, 2.0) > 0.5 ? -nz : nz);
@@ -120,17 +140,37 @@ const edgeCommon = /* glsl */ `
     vec4 b = fetchG(smp, c - o * uDSil * press);
     float za = zOf(a);
     float zb = zOf(b);
+    // The nearest of the three sets the pen's weight; the silhouette is probed again at that weight.
+    float w = depthW(min(min(za, zb), z0));
+    a = fetchG(smp, c + o * uDSil * press * w);
+    b = fetchG(smp, c - o * uDSil * press * w);
+    za = zOf(a);
+    zb = zOf(b);
+    press *= w;
     float s = abs(za + zb - 2.0 * z0) / min(min(za, zb), z0);
     if (s > SIL_RATIO) {
       // The nearest of the three decides how heavy the line is: a railing's posts would merge into a sheet of ink.
       vec4 n0 = z0 <= min(za, zb) ? g0 : (za <= zb ? a : b);
       float k = clsOf(n0);
       if (n0.b > 0.0 && (k == uThin.x || k == uThin.y)) e.z = 1.0;
-      else e.x = 1.0;
+      else {
+        // A small depth jump is a fine line with the heavy one faint over it, a large one the heavy line alone,
+        // so one outline eases from heavy to fine where what lies behind it changes, with no step.
+        float h = smoothstep(SIL_RATIO, SIL_FULL, s);
+        e.x = h;
+        e.z = max(e.z, 1.0 - h);
+      }
     }
     vec4 a2 = fetchG(smp, c + o * uDCls * press);
     vec4 b2 = fetchG(smp, c - o * uDCls * press);
     if (a2.b > 0.0 && b2.b > 0.0 && clsOf(a2) != clsOf(b2)) e.y = 1.0;
+    // The two faces turn away from each other: an outside corner, probed at its own weight and heavier the
+    // sharper it is, from nothing at CREASE_COS up to the full weight at CORNER_COS. An inside corner stays fine.
+    vec4 a4 = fetchG(smp, c + o * uDCor * press);
+    vec4 b4 = fetchG(smp, c - o * uDCor * press);
+    if (a4.b > 0.0 && b4.b > 0.0 && abs(a4.b - b4.b) < SIL_RATIO * min(a4.b, b4.b) && dot(a4.xy - b4.xy, o) > 0.0) {
+      e.y = max(e.y, 1.0 - smoothstep(CORNER_COS, CREASE_COS, dot(nOf(a4), nOf(b4))));
+    }
     vec4 a3 = fetchG(smp, c + o * uDCre * press);
     vec4 b3 = fetchG(smp, c - o * uDCre * press);
     if (a3.b > 0.0 && b3.b > 0.0 && dot(nOf(a3), nOf(b3)) < CREASE_COS) e.z = 1.0;
@@ -319,8 +359,10 @@ export class MeasuredPass extends Pass {
       uDSil: { value: 1 },
       uDCls: { value: 1 },
       uDCre: { value: 1 },
+      uDCor: { value: 1 },
       uPr: { value: 1 },
       uThin: { value: new THREE.Vector2(-1, -1) },
+      uZRef: { value: 10 },
     };
     this.shared = shared;
     this.material = new THREE.ShaderMaterial({
@@ -364,6 +406,7 @@ export class MeasuredPass extends Pass {
     u.uDSil!.value = (LINE_WIDTH.silhouette * texelsPerCss) / 2;
     u.uDCls!.value = (LINE_WIDTH.classChange * texelsPerCss) / 2;
     u.uDCre!.value = (LINE_WIDTH.crease * texelsPerCss) / 2;
+    u.uDCor!.value = (LINE_WIDTH.corner * texelsPerCss) / 2;
     (this.material.uniforms.uOut!.value as THREE.Vector2).set(width, height);
   }
 
@@ -380,6 +423,8 @@ export class MeasuredPass extends Pass {
   /** Per-frame: whether Transparency is on. */
   update(frame: FrameState): void {
     this.xray = frame.xray;
+    const { camera, target } = this.ctx;
+    if (target) this.shared.uZRef!.value = Math.max(0.5, camera.position.distanceTo(target));
     this.material.uniforms.uXray!.value = frame.xray ? 1 : 0;
   }
 
