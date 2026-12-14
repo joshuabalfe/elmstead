@@ -138,8 +138,8 @@ export const walls = [
 // A flat stone coping over the parapet and its return on the end wall: 50 mm thick, its underside on
 // the walls' top. It overhangs the walls' outer and inner faces by 20 mm each (the front and the back of
 // the parapet, and the return's two sides) and ends flush with them at the party wall and at the
-// return's end. The two walls make an L, which is its outline. A slab, not a roof plane, so it reads
-// as stone against the slate slope behind it.
+// return's end. The two walls make an L, which is its outline. A paving slab, not a roof plane, so it reads
+// as stone (with the paving's joints) against the slate slope behind it.
 const capOverhang = mm(20);
 export const parapetCap = slab(
   "slab-parapet-cap",
@@ -152,5 +152,5 @@ export const parapetCap = slab(
     pt(sub(mm(0), capOverhang), coreD),
   ],
   // A slab hangs down from its top: the top is the parapet's top plus the 50 mm.
-  { thickness: mm(50), elevationOffset: add(parapetHeight, mm(50)), name: "Parapet coping" },
+  { thickness: mm(50), elevationOffset: add(parapetHeight, mm(50)), material: "paving", name: "Parapet coping" },
 );
