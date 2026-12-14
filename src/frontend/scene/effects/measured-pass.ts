@@ -347,7 +347,7 @@ ${penCommon}
     // The pen's lines lie within a few pixels of a break in the surface, and the edge mask, blurred to a
     // few texels, says whether one is near: far from every break there is nothing to probe for, which is
     // most of the picture.
-    if (textureLod(tMask, vUv, 3.0 - log2(uMaskCss)).r > 0.0) {
+    if (textureLod(tMask, vUv, 4.0 - log2(uMaskCss)).r > 0.0) {
       vec4 e = edgesAA(tG, c, gs, px, pressOf(px));
       col = inkOver(col, e.xyz * densityOf(px), uLineSil, uLineCre);
     }
