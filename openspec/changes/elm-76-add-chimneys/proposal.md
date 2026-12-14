@@ -19,9 +19,9 @@ draw the wall treatment, which the schema rules say not to do when IFC4 has the 
 - Add shared chimney geometry, model checks (a positive run and `top > bottom`), a round-trip
   volume check, plan drawing, viewer presentation, an authoring `chimney()` helper, the regenerated
   JSON Schema, tests and docs.
-- Add one chimney to Elmstead's attic storey, over the breast run and passing through the roof
-  planes, with provisional dimensions marked as provisional in the model, as the roof's pitch and
-  thickness already are. This changes Elmstead's plan and IFC output.
+- Add one chimney to Elmstead's attic storey, centred on the gable's apex and passing through the
+  roof planes, with provisional dimensions marked as provisional in the model, as the roof's pitch
+  and thickness already are. This changes Elmstead's plan and IFC output.
 - Add a committed fixture, an entry in the every-kind fixture, and the tests the pipeline expects
   for a new element kind.
 
