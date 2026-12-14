@@ -434,6 +434,40 @@ describe("building schema", () => {
     });
   });
 
+  describe("chimneys", () => {
+    const chimney = (over: Record<string, unknown> = {}) => ({
+      id: "chimney-a",
+      start: { x: 0, y: 0 },
+      end: { x: 1200, y: 0 },
+      thickness: 600,
+      bottom: -200,
+      top: 5200,
+      justification: "left",
+      ...over,
+    });
+    const withChimney = (o: unknown) => {
+      const d = minimal() as any;
+      d.storeys[0].chimneys = [o];
+      return d;
+    };
+
+    it("accepts a chimney, with or without a name, and a storey with none", () => {
+      expect(issues(withChimney(chimney()))).toEqual([]);
+      expect(issues(withChimney(chimney({ name: "End stack", bottom: -2400, justification: "right" })))).toEqual([]);
+      expect(issues(minimal())).toEqual([]);
+    });
+
+    it("needs a side, a positive thickness and integer heights", () => {
+      expect(issues(withChimney(chimney({ justification: undefined }))).join()).toMatch(/chimneys\.0\.justification/);
+      expect(issues(withChimney(chimney({ thickness: 0 }))).join()).toMatch(/chimneys\.0\.thickness/);
+      expect(issues(withChimney(chimney({ top: 5200.5 }))).join()).toMatch(/chimneys\.0\.top/);
+    });
+
+    it("rejects an unknown field", () => {
+      expect(issues(withChimney(chimney({ pots: 1 }))).join()).toMatch(/chimneys\.0: Unrecognized key.*pots/);
+    });
+  });
+
   describe("dormers", () => {
     const dormer = (over: Record<string, unknown> = {}) => ({
       id: "dormer-a",

@@ -370,6 +370,26 @@ export const DownpipeSchema = z
   .meta({ id: "Downpipe" });
 
 /**
+ * A rectangular masonry chimney stack: a plan run `start`→`end` with a `thickness` across it, on the
+ * side `justification` names, from `bottom` up to `top` (heights relative to the storey floor; either
+ * may lie above or below the storey, so one stack can start inside the building and finish above its
+ * roof). Every other dimension is derived, never stored.
+ */
+export const ChimneySchema = z
+  .strictObject({
+    id: IdSchema,
+    name: z.string().optional(),
+    start: PointSchema,
+    end: PointSchema,
+    thickness: PositiveMmSchema,
+    bottom: MmSchema,
+    top: MmSchema,
+    /** Where the body sits relative to the start→end line, looking from start towards end. */
+    justification: z.enum(["centre", "left", "right"]),
+  })
+  .meta({ id: "Chimney" });
+
+/**
  * The kinds of furniture and sanitary fitting a storey can hold, named for the IFC4 predefined
  * types they export as: `IfcFurnitureTypeEnum` for the first seven, `IfcSanitaryTerminalTypeEnum`
  * (`BATH`, `SHOWER`, `SINK`, `TOILETPAN`, `WASHHANDBASIN`) for the rest.
@@ -521,6 +541,8 @@ export const StoreySchema = z
     gutters: z.array(GutterSchema).optional(),
     /** Vertical round downpipes standing on this storey. */
     downpipes: z.array(DownpipeSchema).optional(),
+    /** Rectangular chimney stacks on this storey, which may reach below or above it. */
+    chimneys: z.array(ChimneySchema).optional(),
     /** Furniture and sanitary fittings standing on this storey. */
     furnishings: z.array(FurnishingSchema).optional(),
     /** Roofs over this storey, their heights relative to its floor. */
@@ -670,6 +692,7 @@ export type Beam = z.infer<typeof BeamSchema>;
 export type Truss = z.infer<typeof TrussSchema>;
 export type Gutter = z.infer<typeof GutterSchema>;
 export type Downpipe = z.infer<typeof DownpipeSchema>;
+export type Chimney = z.infer<typeof ChimneySchema>;
 export type FurnishingKind = (typeof FURNISHING_KINDS)[number];
 export type Furnishing = z.infer<typeof FurnishingSchema>;
 export type RoofPlane = z.infer<typeof RoofPlaneSchema>;

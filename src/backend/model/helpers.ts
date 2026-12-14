@@ -6,6 +6,7 @@ import {
   SCHEMA_VERSION,
   type Beam,
   type BuildingModel,
+  type Chimney,
   type Door,
   type DoorComponent,
   type Dormer,
@@ -549,6 +550,24 @@ export const downpipe = (id: string, at: Point, opts: DownpipeOpts): Downpipe =>
   diameter: opts.diameter,
   thickness: opts.thickness,
   ...(opts.outletId === undefined ? {} : { outletId: opts.outletId }),
+});
+
+export type ChimneyOpts = Pick<Chimney, "thickness" | "bottom" | "top" | "justification"> & Pick<Chimney, "name">;
+
+/**
+ * A rectangular chimney stack running from `start` to `end` in plan, `thickness` across that run on
+ * the `justification` side, from `bottom` up to `top` above this storey's floor (either may lie
+ * beyond the storey). Computes no geometry (see src/shared/geometry/chimney.ts).
+ */
+export const chimney = (id: string, start: Point, end: Point, opts: ChimneyOpts): Chimney => ({
+  id,
+  ...(opts.name === undefined ? {} : { name: opts.name }),
+  start,
+  end,
+  thickness: opts.thickness,
+  bottom: opts.bottom,
+  top: opts.top,
+  justification: opts.justification,
 });
 
 export type FurnishingOpts = Partial<

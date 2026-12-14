@@ -12,6 +12,7 @@ import { area as polygonArea } from "../../shared/geometry/polygon.js";
 import { furnishingGeometry } from "../../shared/geometry/furnishing.js";
 import { planeVolume, roofWindowCut } from "../../shared/geometry/roof.js";
 import { beamSpec, beamGeometry } from "../../shared/geometry/beam.js";
+import { chimneyGeometry, chimneySpec } from "../../shared/geometry/chimney.js";
 import { downpipeGeometry, downpipeSpec } from "../../shared/geometry/downpipe.js";
 import { gutterGeometry, gutterSpec } from "../../shared/geometry/gutter.js";
 import { dormerVolume } from "../../shared/geometry/dormer.js";
@@ -287,6 +288,12 @@ const EXPECTED_VOLUMES = {
       const volume = downpipeGeometry(downpipeSpec(d)).volume;
       return { id: d.id, volume, what: "downpipe", meshed: hollowCircleMeshed(volume) };
     }),
+  chimneys: (_model, s) =>
+    (s.chimneys ?? []).map((c) => ({
+      id: c.id,
+      volume: chimneyGeometry(chimneySpec(c)).volume,
+      what: "chimney",
+    })),
   furnishings: (_model, s) =>
     (s.furnishings ?? []).map((f) => ({ id: f.id, volume: furnishingGeometry(f).volume, what: "furnishing" })),
   // The IfcRoof container has no body: its geometry is counted once, through its planes.
@@ -380,6 +387,7 @@ export const IFC_TREATMENT: { [K in IdNode["kind"]]: IfcTreatment | ((element: E
   truss: "aggregate",
   gutter: "body",
   downpipe: "body",
+  chimney: "body",
   furnishing: "body",
   roof: "container",
   "roof plane": "body",

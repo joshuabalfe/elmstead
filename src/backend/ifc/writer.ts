@@ -7,6 +7,7 @@
  */
 import * as WebIFC from "web-ifc";
 import { beamGeometry, beamSpec, type BeamSpec } from "../../shared/geometry/beam.js";
+import { chimneyGeometry, chimneySpec } from "../../shared/geometry/chimney.js";
 import { downpipeGeometry, downpipeSpec } from "../../shared/geometry/downpipe.js";
 import { gutterGeometry, gutterSpec } from "../../shared/geometry/gutter.js";
 import { doorDivision, INSET_PANEL_THICKNESS, isInternalDoor } from "../../shared/geometry/door.js";
@@ -59,6 +60,7 @@ import { isRoofWindow, isWallOpening } from "../../shared/schema/openings.js";
 import type {
   Beam,
   BuildingModel,
+  Chimney,
   Door,
   DoorComponent,
   Dormer,
@@ -246,6 +248,7 @@ export const STOREY_WRITES = {
   trusses: "written",
   gutters: "written",
   downpipes: "written",
+  chimneys: "written",
   furnishings: "written",
   roofs: "written before what they host: roof windows and dormers",
   dormers: "written after the roofs",
@@ -636,6 +639,7 @@ class Writer {
     for (const truss of s.trusses ?? []) contained.push(this.truss(truss, placement));
     for (const gutter of s.gutters ?? []) contained.push(this.gutter(gutter, placement));
     for (const pipe of s.downpipes ?? []) contained.push(this.downpipe(pipe, placement));
+    for (const c of s.chimneys ?? []) contained.push(this.chimney(c, placement));
     for (const furnishing of s.furnishings ?? []) contained.push(this.furnishing(furnishing, placement));
     const planes = new Map<string, WrittenPlane>();
     for (const roof of s.roofs ?? []) contained.push(this.roof(roof, placement, planes));
@@ -1232,6 +1236,27 @@ class Writer {
         new IFC4.IfcProductDefinitionShape(null, null, [body]),
         ident(d.id),
         IFC4.IfcPipeSegmentTypeEnum.RIGIDSEGMENT,
+      ),
+    );
+  }
+
+  /**
+   * A rectangular chimney stack: an IfcChimney in the storey, the shared prism swept up from its
+   * bottom, in the `chimney` colour.
+   */
+  private chimney(c: Chimney, parent: InstanceType<typeof IFC4.IfcLocalPlacement>) {
+    const part = chimneyGeometry(chimneySpec(c)).solid;
+    return this.write(
+      new IFC4.IfcChimney(
+        guid(c.id),
+        null,
+        label(c.name ?? c.id),
+        null,
+        null,
+        this.prismFrame(part, parent),
+        new IFC4.IfcProductDefinitionShape(null, null, [this.prismBody(part, "chimney")]),
+        ident(c.id),
+        IFC4.IfcChimneyTypeEnum.NOTDEFINED,
       ),
     );
   }

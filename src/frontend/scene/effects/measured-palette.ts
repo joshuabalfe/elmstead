@@ -106,5 +106,6 @@ export const FILLS: Record<MaterialKind | "other", Fill> = {
   roof: { colour: 0xdcc3a4, top: 0.08, hatch: "roof" },
   structure: { colour: 0xd6c9b2, top: 0.06 },
   drainage: { colour: 0xc7d9d2 },
+  chimney: { colour: 0xd3b7a0, top: 0.06 },
   other: { colour: 0xefe9db },
 };

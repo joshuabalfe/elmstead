@@ -23,6 +23,7 @@
 import {
   add,
   centredOn,
+  chimney,
   defineBuilding,
   deg,
   door,
@@ -245,6 +246,14 @@ const ground: Storey = {
       thickness: mm(2),
       top: add(atticElevation, mm(-150)),
       bottom: mm(0),
+    }),
+  ],
+  chimneys: [
+    chimney("chimney-front", pt(mm(0), mm(-600)), pt(mm(1200), mm(-600)), {
+      thickness: mm(600),
+      bottom: mm(0),
+      top: add(atticElevation, ridgeHeight),
+      justification: "left",
     }),
   ],
   furnishings: [furnishing("sofa-ground", "sofa", pt(mm(1500), mm(4500)))],

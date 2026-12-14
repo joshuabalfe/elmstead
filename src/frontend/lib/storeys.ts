@@ -28,11 +28,12 @@ export function storeyTop(storey: Storey, byId: Map<string, Storey>): number {
 
 /**
  * The height (scene m) a storey's section plane must clear to show its drawings: `storeyTop` with
- * downpipes left out. A downpipe runs through the storeys above, so counting it would lift the
- * plane clear of them and leave the pipe drawn all the way up when a lower floor is chosen.
+ * storey-spanning elements left out. A downpipe or a chimney runs through the storeys above, so
+ * counting it would lift the plane clear of them and leave the element drawn all the way up when a
+ * lower floor is chosen.
  */
 export function storeySectionTop(storey: Storey, byId: Map<string, Storey>): number {
-  return storeyTopMm(storey, byId, { downpipes: false }) / 1000;
+  return storeyTopMm(storey, byId, { storeySpanning: false }) / 1000;
 }
 
 /** The storey selector's notch above the topmost storey, for a model with a roof. Not a valid id, so no storey can clash. */
@@ -113,6 +114,7 @@ export const ROOF_PARTS = {
   trusses: "none: goes with its storey",
   gutters: "none: goes with its storey",
   downpipes: "none: goes with its storey",
+  chimneys: "none: goes with its storey",
   furnishings: "none: goes with its storey",
   roofs: (s) => (s.roofs ?? []).flatMap((r) => r.planes.map((p) => p.id)),
   // Base visibility splits a dormer by part: its walls and window go with the storey and its roof

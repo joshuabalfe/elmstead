@@ -147,10 +147,11 @@ replace and remove one and the diff compares it as an element with no new logic.
 
 `models/elmstead/attic/chimney.ts` exports one chimney and the attic storey adds it to `chimneys`:
 
-- run `(1950, 0)`→`(3150, 0)`, 1200 mm wide, centred on the 2800 mm breast run (1150→3950), so it
-  stands 800 mm clear of each breast end;
-- `thickness: 600`, `justification: "left"`, so it runs from the end wall's outside face (y = 0) to
-  the breast face (y = 600) and continues the breast line;
+- run `(1950, −10)`→`(3150, −10)`, 1200 mm wide, centred on the 2800 mm breast run (1150→3950), so
+  it stands 800 mm clear of each breast end;
+- `thickness: 610`, `justification: "left"`, so it runs from 10 mm proud of the end wall's outside
+  face (y = −10) to the breast face (y = 600) and continues the breast line. The 10 mm projection
+  keeps its outside face off the wall's, which would otherwise be coplanar and z-fight;
 - `bottom: mm(-200)`, meeting the first-floor breast's top at the attic slab's soffit (5800
   absolute), so the stack passes through the attic slab and both roof planes;
 - `top: mm(5200)`, 1240 mm above the ridge's top surface.
