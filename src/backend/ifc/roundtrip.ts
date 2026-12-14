@@ -172,7 +172,10 @@ function wallVolumes(s: Storey): ExpectedVolume[] {
     if (!w.covering) return [wall];
     // The covering is a solid of its own, open where the wall is: its face's area less the cuts, times its thickness.
     const openings = s.openings.filter(isWallOpening).filter((o) => o.wallId === w.id);
-    return [wall, { id: `${w.id}#covering`, volume: coveringVolume(w, openings, recesses), what: "wall covering" }];
+    return [
+      wall,
+      { id: `${w.id}#covering`, volume: coveringVolume(w, openings, recesses, s.walls), what: "wall covering" },
+    ];
   });
 }
 

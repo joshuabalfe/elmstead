@@ -22,7 +22,7 @@ import {
   groundSurface,
   type GroundStatus,
 } from "../../shared/geometry/ground.js";
-import { coveringProfile, coveringSpan } from "../../shared/geometry/covering.js";
+import { coveringBoxes, coveringProfile, coveringSpan } from "../../shared/geometry/covering.js";
 import { isSplayed, openingProfile } from "../../shared/geometry/opening.js";
 import { dormerSill, wallSill, type DormerSill, type WallSill } from "../../shared/geometry/sill.js";
 import {
@@ -645,7 +645,7 @@ class Writer {
       if (!host.wall.covering) continue;
       const openings = s.openings.filter(isWallOpening).filter((o) => o.wallId === host.wall.id);
       const recesses = (s.recesses ?? []).filter((r) => r.wallId === host.wall.id);
-      contained.push(this.covering(host.wall, host.entity, host.placement, openings, recesses));
+      contained.push(this.covering(host.wall, host.entity, host.placement, openings, recesses, s.walls));
     }
     for (const slab of s.slabs) contained.push(this.slab(slab, placement));
     for (const stair of s.stairs ?? []) {
@@ -729,6 +729,7 @@ class Writer {
     wallPlacement: InstanceType<typeof IFC4.IfcLocalPlacement>,
     openings: readonly WallOpening[],
     recesses: readonly Recess[],
+    walls: readonly Wall[],
   ) {
     const { outer, holes } = coveringProfile(w, openings, recesses);
     const ring = (pts: readonly Vec[]) => this.closedPolyline(pts.map((p) => v(round9(p.x), round9(p.y))));
@@ -744,8 +745,22 @@ class Writer {
       new IFC4.IfcDirection([real(1), real(0), real(0)]),
     );
     const solid = new IFC4.IfcExtrudedAreaSolid(profile, position, this.zAxis, posLen(round9(to - from)));
-    this.write(new IFC4.IfcStyledItem(solid, [this.colourStyle(w.covering!.colour)], null));
-    const body = new IFC4.IfcShapeRepresentation(this.bodyCtx, label("Body"), label("SweptSolid"), [solid]);
+    const style = this.colourStyle(w.covering!.colour);
+    this.write(new IFC4.IfcStyledItem(solid, [style], null));
+    // The returns lining its openings and the wraps round its free ends, each a box in wall coordinates.
+    const pieces = coveringBoxes(w, openings, walls).map((b) => {
+      const rect = this.rectangle(
+        (b.along[0] + b.along[1]) / 2,
+        (b.across[0] + b.across[1]) / 2,
+        b.along[1] - b.along[0],
+        b.across[1] - b.across[0],
+      );
+      const at = new IFC4.IfcAxis2Placement3D(this.pt3(0, 0, round9(b.up[0])), null, null);
+      const piece = new IFC4.IfcExtrudedAreaSolid(rect, at, this.zAxis, posLen(round9(b.up[1] - b.up[0])));
+      this.write(new IFC4.IfcStyledItem(piece, [style], null));
+      return piece;
+    });
+    const body = new IFC4.IfcShapeRepresentation(this.bodyCtx, label("Body"), label("SweptSolid"), [solid, ...pieces]);
     const covering = this.write(
       new IFC4.IfcCovering(
         guid(`${w.id}#covering`),

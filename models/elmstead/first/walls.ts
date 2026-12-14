@@ -91,16 +91,19 @@ export const bayLeft = wall("wall-bay-left-first", pt(mm(0), bayLeftY), pt(bayOu
   thickness: studT,
   height: bayH,
   justification: "centre",
+  covering: exteriorCovering,
 });
 export const bayFront = wall("wall-bay-front-first", pt(bayOutX, bayFrontLeftY), pt(bayOutX, bayFrontRightY), {
   thickness: studT,
   height: bayH,
   justification: "centre",
+  covering: exteriorCovering,
 });
 export const bayRight = wall("wall-bay-right-first", pt(bayOutX, bayFrontRightY), pt(mm(0), bayRightY), {
   thickness: studT,
   height: bayH,
   justification: "centre",
+  covering: exteriorCovering,
 });
 
 // ── Internal walls ──────────────────────────────────────────────────────────

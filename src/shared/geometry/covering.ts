@@ -1,8 +1,8 @@
 import { COVERING_THICKNESS, type Recess, type Wall, type WallOpening } from "../schema/schema.js";
 import { openingExtent } from "./opening.js";
-import { area } from "./polygon.js";
+import { area, convexOverlap } from "./polygon.js";
 import { v, type Vec } from "./vec.js";
-import { faceOffsets, wallSideProfile } from "./wall.js";
+import { faceOffsets, wallLength, wallPoint, wallSegmentFootprint, wallSideProfile, wallTopAt } from "./wall.js";
 
 /**
  * A wall's covering: a finish lying outside one face (the schema's `covering`), as thick as it says,
@@ -76,6 +76,66 @@ export function coveringArea(w: Wall, openings: readonly WallOpening[], recesses
   return area(outer) - holes.reduce((sum, h) => sum + area(h), 0);
 }
 
-/** The covering's volume in mm³. */
-export const coveringVolume = (w: Wall, openings: readonly WallOpening[], recesses: readonly Recess[]): number =>
-  coveringArea(w, openings, recesses) * coveringThickness(w);
+/** A box in wall coordinates: along the wall, across it (positive to the left) and up, each as [from, to] in mm. */
+export interface CoveringBox {
+  along: [number, number];
+  across: [number, number];
+  up: [number, number];
+}
+
+const boxVolume = (b: CoveringBox): number =>
+  (b.along[1] - b.along[0]) * (b.across[1] - b.across[0]) * (b.up[1] - b.up[0]);
+
+/** How far a window or door return runs into the opening from the covered face, as far as the frame's edge: a little short of mid-wall. */
+export const returnDepth = (w: Wall): number => Math.max(20, w.thickness / 2 - 40);
+
+/**
+ * The covering's pieces beyond its face. Returns line the opening's jambs, head and sill from the
+ * covered face inward, as thick as the covering (a splayed opening on the covered face has none: its
+ * jambs slant). A wrap covers the end face of a wall that ends free at a corner, as thick as the
+ * covering, so the corner is not left bare; it is left out where another wall of the storey stands.
+ */
+export function coveringBoxes(w: Wall, openings: readonly WallOpening[], others: readonly Wall[] = []): CoveringBox[] {
+  const cover = w.covering!;
+  const t = coveringThickness(w);
+  const { left, right } = faceOffsets(w);
+  const d = returnDepth(w);
+  const across: [number, number] = cover.face === "right" ? [right, right + d] : [left - d, left];
+  const boxes: CoveringBox[] = [];
+  for (const o of openings) {
+    if (o.kind === "window" && o.reveal !== undefined && o.reveal.face === cover.face) continue;
+    const [from, to] = openingExtent(w, o, cover.face);
+    const bottom = o.sillHeight;
+    const top = o.sillHeight + o.height;
+    boxes.push({ along: [from, from + t], across, up: [bottom, top] });
+    boxes.push({ along: [to - t, to], across, up: [bottom, top] });
+    boxes.push({ along: [from + t, to - t], across, up: [top - t, top] });
+    if (bottom > 0) boxes.push({ along: [from + t, to - t], across, up: [bottom, bottom + t] });
+  }
+  const length = wallLength(w);
+  const wrapAcross: [number, number] = cover.face === "right" ? [right - t, left] : [right, left + t];
+  for (const end of [0, 1] as const) {
+    const height = wallTopAt(w, end === 0 ? 0 : length);
+    if (height <= 0) continue;
+    const along: [number, number] = end === 0 ? [-t, 0] : [length, length + t];
+    const plan = [
+      wallPoint(w, along[0], wrapAcross[0]),
+      wallPoint(w, along[1], wrapAcross[0]),
+      wallPoint(w, along[1], wrapAcross[1]),
+      wallPoint(w, along[0], wrapAcross[1]),
+    ];
+    if (others.some((o) => o.id !== w.id && convexOverlap(plan, wallSegmentFootprint(o, 0, wallLength(o))))) continue;
+    boxes.push({ along, across: wrapAcross, up: [0, height] });
+  }
+  return boxes;
+}
+
+/** The covering's volume in mm³: its face and its returns and wraps. */
+export const coveringVolume = (
+  w: Wall,
+  openings: readonly WallOpening[],
+  recesses: readonly Recess[],
+  others: readonly Wall[] = [],
+): number =>
+  coveringArea(w, openings, recesses) * coveringThickness(w) +
+  coveringBoxes(w, openings, others).reduce((sum, b) => sum + boxVolume(b), 0);
