@@ -40,7 +40,7 @@ import {
   handrailInset,
   studT,
 } from "../shared.js";
-import { bathLeft, partyIn, spine, spineEndX, spineY } from "../ground/walls.js";
+import { bathLeft, partyIn, spine, spineEndX, spineRearX, spineY } from "../ground/walls.js";
 import { stairArrivalX, stairRearX, stairLeftY, stairRightY } from "./walls.js";
 
 // The flights keep the main stair's centrelines and width, so each sits over the flight below it.
@@ -98,6 +98,23 @@ export const atticStairSpine = wall("wall-attic-stair-spine", pt(front, spineY),
   ],
   justification: "left",
 });
+
+/**
+ * The spine carries on past the taper, in line, under the attic half landing: flat and full height,
+ * from the landing's front edge to the spine's rear end, as the ground-floor spine runs
+ * (../ground/walls.ts). It stops at the underside of the landing's slab, which hangs down from the
+ * landing's level by its thickness, so the landing rests on it.
+ */
+export const atticStairSpineLanding = wall(
+  "wall-attic-stair-spine-landing",
+  pt(landingFront, spineY),
+  pt(spineRearX, spineY),
+  {
+    thickness: spine.thickness,
+    height: sub(lowerRise, halfLandingSlabT),
+    justification: "left",
+  },
+);
 
 export const firstStairRailings = [
   railing("railing-attic-stair-lower", pt(front, lowerRailY), pt(landingFront, lowerRailY), {

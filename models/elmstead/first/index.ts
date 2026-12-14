@@ -28,7 +28,7 @@ import { openings } from "./openings.js";
 import { bayRoof } from "./roof.js";
 import { recesses } from "./recesses.js";
 import { rooms } from "./rooms.js";
-import { atticStairSpine, stairs, firstStairRailings } from "./stair.js";
+import { atticStairSpine, atticStairSpineLanding, stairs, firstStairRailings } from "./stair.js";
 import {
   bayFrontLeftY,
   bayFrontRightY,
@@ -87,13 +87,13 @@ const slabs = [
     pt(coreW, coreD),
     pt(stairFrontX, coreD),
   ]),
-  // The attic stair's spine wall stands in the well, over the ground spine. With no slab there
+  // The attic stair's spine walls stand in the well, over the ground spine. With no slab there
   // either, the same 200 mm slot would open between the two walls, so carry a band of slab along
-  // its footprint, from the well's front edge to the wall's end, to close it.
+  // their footprint, from the well's front edge to the flat section's rear end, to close it.
   slabPiece("slab-first-spine-band", "First floor spine band", [
     pt(atticStairSpine.start.x, face(atticStairSpine, "south")),
-    pt(atticStairSpine.end.x, face(atticStairSpine, "south")),
-    pt(atticStairSpine.end.x, face(atticStairSpine, "north")),
+    pt(atticStairSpineLanding.end.x, face(atticStairSpine, "south")),
+    pt(atticStairSpineLanding.end.x, face(atticStairSpine, "north")),
     pt(atticStairSpine.start.x, face(atticStairSpine, "north")),
   ]),
 ];
@@ -102,7 +102,7 @@ export const first: Storey = {
   id: "storey-first-floor",
   name: "First floor",
   elevation: firstFloor.elevation,
-  walls: [...walls, atticStairSpine],
+  walls: [...walls, atticStairSpine, atticStairSpineLanding],
   openings,
   recesses,
   slabs,
