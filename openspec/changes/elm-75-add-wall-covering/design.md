@@ -36,30 +36,48 @@ so a colour outside the table is not recognised. Doors already carry a free pres
    (`IfcArbitraryProfileDefWithVoids`), taken from the same opening geometry the wall uses, in a
    new function beside `wall.ts`. The alternative, a second opening element per covering, doubles
    the openings in the file and in other tools' counts.
-5. **The covering lies outside the face**, so the wall's own volume and its other quantities do not
-   change, at the cost of the building being 15 mm larger on a covered side. A covering that
-   eats into the wall (a render coat) would change the openings' reveal depth instead.
-6. **The viewer recognises a covering by its IFC type, and shades it from the colour given.** The
-   colour is free, so `styleOfColour` cannot find it. The fragments model reports each item's
-   category; the viewer marks `IfcCovering` meshes, skipping the colour table. Task 4.1 confirms
-   this works before anything depends on it. If it does not, the fallback is a reserved marker
-   colour in `STYLES` plus the true colour in a property set, which the writer also emits.
-7. **The measured style washes the covering's colour as a pale tint**, as it does the stone, not
+5. **The covering lies outside the wall's face**, against it and not inside it, so the wall's own
+   volume and quantities do not change, at the cost of the building being 15 mm larger on a
+   covered side. A covering cut into the wall (a render coat) would change the openings' reveal depth.
+6. **The covering has its own Tag**, `<wallId>#covering`, as well as a GlobalId derived from the
+   wall's. The round-trip check groups meshes by Tag, so a shared Tag would make the wall a
+   compound and add the covering's volume to it. The round-trip also gains an expected volume for
+   each covering (thickness times the face's area less the openings), so a covering that covers a
+   window fails the check.
+7. **The outline uses each opening's footprint on the covered face.** A splayed reveal
+   (`revealSplay`) is wider on the splayed face than in the middle of the wall, so the cut follows
+   the splay and not the nominal width.
+8. **The viewer recognises a covering by its IFC type, and shades it from the colour given.** The
+   colour is free, so `styleOfColour` cannot find it, and an unrecognised colour is treated by the
+   rest of the viewer as no kind at all: the sun skips it as not shell geometry, and the plan style
+   leaves it in its own colour. So the type recognition is the base everything else uses: the
+   viewer marks `IfcCovering` meshes once, and the sun, each style and the `exterior` switch read
+   that mark. Task 3.1 confirms the fragments model reports the category before anything depends
+   on it. If it does not, the fallback is a reserved marker colour in `STYLES` (appended last,
+   as the blueprint style numbers classes by index) plus the true colour in a property set.
+   Each style then has an explicit rule: `ifc` shows the colour, `measured` tints, and `plan`,
+   `blueprint` and `sketch` hide coverings, so they draw the wall as they do now.
+9. **The measured style washes the covering's colour as a pale tint**, as it does the stone, not
    the saturated colour from the IFC: the colour is pushed toward the paper by the same amount as
    the wall fill, so a green house stays in the drawing's palette. `exterior=0` removes the
    covering meshes, which also shows the wall's own tint underneath.
 
 ## Risks / Trade-offs
 
-- A covering is coplanar with nothing but touches the wall: depth precision at a distance could
-  make the faces fight → the covering sits on the face with no gap but the wall's own face is
-  hidden by the covering; check at close and far camera distances (task 4.4).
-- The covering's solid is another occluder for the sun and shadows → treat it as part of its wall:
-  casts as the wall does, not as external ground (task 4.3).
+- The covering's inner face and the wall's covered face are coincident, so at a distance the depth
+  buffer could make them fight → the wall's covered face is hidden, or the covering stands off by
+  a hair; check at near and far camera distances (task 4.4).
+- The sun reads kinds from colour, and a covering has none → it is a shell mesh that casts and
+  receives as its wall does, taken from the type mark in decision 6 (task 4.3).
 - The measured pen draws lines for each solid, so the covering's edges would double the wall's
   → draw only the covering's silhouette and openings, and let the wall's creases through where
   they coincide (task 4.2); judge on a close-up.
+- Elmstead has about 45 wall definitions over nine storeys, a bay, a rear extension and pitched
+  gables, and many are `justification: "left"` or `"centre"` → the walls and each one's outward
+  face are listed and checked by the owner before the colour is applied (task 5.1).
 - Elmstead's colour is read from a photo → confirm with the owner and keep it one constant.
+- A dormer's walls are separate `IfcWall`s and carry no covering → a test puts a covered wall
+  beside a dormer, to show the covering code leaves it alone.
 - Wall tops and ends: the covering stops at the wall's top and ends, so a pitched wall's profile
   is used for the outline → the top edge follows `wallSideProfile`.
 

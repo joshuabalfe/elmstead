@@ -2,6 +2,15 @@
 
 ## ADDED Requirements
 
+### Requirement: The wall helpers can set a covering
+
+`wall` SHALL accept an optional `covering` and set it on the wall, and without it the wall SHALL be exactly as before.
+
+#### Scenario: A covering is passed through
+
+- **WHEN** `wall` is given a covering
+- **THEN** the wall has that covering
+
 ### Requirement: rectWalls can cover its outer faces
 
 `rectWalls` SHALL accept an optional `covering` (a colour, and optionally a thickness) and, when
