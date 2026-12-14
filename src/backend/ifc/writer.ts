@@ -1708,18 +1708,25 @@ class Writer {
     parent: InstanceType<typeof IFC4.IfcLocalPlacement>,
     tag: string,
     name: string,
-    skin?: { style: StyleName; thickness: number },
+    skin?: { style: StyleName; thickness: number; outerAtStart: boolean },
   ) {
     const placement = this.prismFrame(part, parent);
-    // A part with a skin is its own colour through and a finish on its outer face (its profile plane,
-    // where the extrusion starts): the skin is the first slice of the extrusion, in its own colour.
+    // A part with a skin is its own colour through and a finish on its outer face, a slice of the
+    // extrusion in its own colour: the first slice when the outer face is where the extrusion starts,
+    // else the last.
     const body = skin
       ? new IFC4.IfcShapeRepresentation(this.bodyCtx, label("Body"), label("SweptSolid"), [
-          this.prismSolid({ ...part, depth: skin.thickness }, skin.style, null),
+          this.prismSolid(
+            { ...part, depth: skin.thickness },
+            skin.style,
+            skin.outerAtStart
+              ? null
+              : new IFC4.IfcAxis2Placement3D(this.pt3(0, 0, part.depth - skin.thickness), null, null),
+          ),
           this.prismSolid(
             { ...part, depth: part.depth - skin.thickness },
             "wall",
-            new IFC4.IfcAxis2Placement3D(this.pt3(0, 0, skin.thickness), null, null),
+            skin.outerAtStart ? new IFC4.IfcAxis2Placement3D(this.pt3(0, 0, skin.thickness), null, null) : null,
           ),
         ])
       : this.prismBody(part, "wall");
@@ -1881,9 +1888,17 @@ class Writer {
     const [cheekStart, cheekEnd] = dormerCheeks(d, host.plane);
     // The cheeks' outer faces are the roof's finish, so they take its colour; their inside and the front
     // wall are the house's.
-    const skin = { style: "roof" as const, thickness: CHEEK_SKIN };
-    const start = this.dormerWall(cheekStart, parent, d.id, `${d.id} cheek start`, skin);
-    const end = this.dormerWall(cheekEnd, parent, d.id, `${d.id} cheek end`, skin);
+    // Each cheek is extruded from its profile plane; the outer face is that plane when the extrusion runs
+    // towards the other cheek, and the far end when it runs away.
+    const skinOf = (part: PrismSolid, other: PrismSolid) => {
+      const toward =
+        part.z.x * (other.origin.x - part.origin.x) +
+        part.z.y * (other.origin.y - part.origin.y) +
+        part.z.z * (other.origin.z - part.origin.z);
+      return { style: "roof" as const, thickness: CHEEK_SKIN, outerAtStart: toward > 0 };
+    };
+    const start = this.dormerWall(cheekStart, parent, d.id, `${d.id} cheek start`, skinOf(cheekStart, cheekEnd));
+    const end = this.dormerWall(cheekEnd, parent, d.id, `${d.id} cheek end`, skinOf(cheekEnd, cheekStart));
     const roof = this.dormerSlab(dormerRoof(d, host.plane), parent, d.id, `${d.id} roof`);
     const window = this.dormerWindow(d, front);
     this.write(
