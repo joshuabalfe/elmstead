@@ -6,7 +6,15 @@ import { describe, expect, it } from "vitest";
 import elmstead from "../models/elmstead/index.js";
 import { stairwellOutline } from "../models/elmstead/first/index.js";
 import { stairArrivalX, stairLeftY, stairRightY } from "../models/elmstead/first/walls.js";
-import { coreD, coreW, extRearX, extRightY, handrailHeight, plotBoundaryY } from "../models/elmstead/shared.js";
+import {
+  coreD,
+  coreW,
+  extRearX,
+  extRightY,
+  halfLandingSlabT,
+  handrailHeight,
+  plotBoundaryY,
+} from "../models/elmstead/shared.js";
 import { gardenWingEdgeY, patioOuterX, patioTaperY } from "../models/elmstead/basement/patio.js";
 import { checkModel } from "../src/backend/checks/model.js";
 import { railingGeometry, railingIsWallMounted, railingPostFractions } from "../src/shared/geometry/railing.js";
@@ -77,6 +85,32 @@ describe("Elmstead's orientation", () => {
 describe("Elmstead's floor structure", () => {
   const storeys = [...elmstead.storeys].sort((a, b) => a.elevation - b.elevation);
 
+  it("tapers the attic stair's spine wall with the flights, from the landing up to the half landing", () => {
+    const first = elmstead.storeys.find((s) => s.id === "storey-first-floor");
+    const half = elmstead.storeys.find((s) => s.id === "storey-attic-half-landing");
+    const lower = first?.stairs
+      ?.flatMap((s) => s.segments)
+      .find((f) => f.kind === "flight" && f.id === "stair-flight-attic-lower");
+    const spine = first?.walls.find((w) => w.id === "wall-attic-stair-spine");
+    if (!first || !half || lower?.kind !== "flight" || !spine)
+      throw new Error("Elmstead has no attic stair spine wall");
+    expect(spine.height).toBeUndefined();
+    const profile = spine.profile!;
+    // It stands over the flights' run, from the first-floor landing to the half landing's front edge.
+    expect(spine.start.x).toBe(lower.start.x);
+    expect(spine.end.x).toBe(lower.end.x);
+    expect(profile.at(-1)!.along).toBe(spine.end.x - spine.start.x);
+    // Its top rises to the half landing's level, flush with the nosings, and never dips.
+    expect(profile.at(-1)!.up).toBe(half.elevation - first.elevation);
+    expect(profile[0]!.up).toBeLessThan(profile.at(-1)!.up);
+    // It carries on in line under the half landing, flat, up to the underside of the landing's slab.
+    const flat = first.walls.find((w) => w.id === "wall-attic-stair-spine-landing");
+    if (!flat) throw new Error("Elmstead has no flat spine wall under the attic half landing");
+    expect(flat.start).toEqual(spine.end);
+    expect(flat.start.y).toBe(flat.end.y);
+    expect(flat.height).toBe(half.elevation - halfLandingSlabT - first.elevation);
+  });
+
   it("uses the owner's 2.7 m first-floor ceiling and a 150 mm lower bay", () => {
     const first = elmstead.storeys.find((s) => s.id === "storey-first-floor");
     if (!first) throw new Error("Elmstead has no first floor");
@@ -88,6 +122,7 @@ describe("Elmstead's floor structure", () => {
     ]);
     for (const wall of first.walls) {
       if (extension.has(wall.id)) continue; // the extension roof slopes; see the taper test below
+      if (wall.id.startsWith("wall-attic-stair-spine")) continue; // follows the attic stair; see its test below
       expect(wall.height, wall.id).toBe(bay.has(wall.id) ? mm(2550) : mm(2700));
     }
   });
