@@ -314,7 +314,7 @@ ${penCommon}
     vec2 uv = vUv + wobble * ${WASH.wobblePx.toFixed(4)} * uPr / uOut;
     float sum = 0.0;
     float total = 0.0;
-    for (int l = 0; l < 7; l++) {
+    for (int l = 2; l < 7; l++) {
       float lod = float(l);
       float w = clamp(uWashPx / (exp2(lod) * uMaskCss * 0.5) - 0.5, 0.0, 1.0);
       // A line two mask texels wide, blurred to level l, is about 2 / 2^l where it reaches; scaled back to one.
