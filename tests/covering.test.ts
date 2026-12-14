@@ -8,7 +8,7 @@ import { mm, pt, rectWalls, wall } from "../src/backend/model/index.js";
 import { roundTripChecks } from "../src/backend/ifc/roundtrip.js";
 import { writeIfc } from "../src/backend/ifc/writer.js";
 import { BuildingModelSchema, COVERING_THICKNESS, type BuildingModel } from "../src/shared/schema/schema.js";
-import { coveringArea } from "../src/shared/geometry/covering.js";
+import { coveringArea, coveringBoxes, coveringDrop } from "../src/shared/geometry/covering.js";
 import { isWallOpening } from "../src/shared/schema/openings.js";
 import { splayedCottage } from "./support/reveal.js";
 
@@ -105,5 +105,38 @@ describe("covering in the IFC", () => {
     const cut = coveringArea(w, openings, []);
     expect(cut).toBeLessThan(solid);
     expect(solid - cut).toBeGreaterThan(0);
+  });
+});
+
+describe("covering geometry", () => {
+  const opts = { thickness: mm(200), height: mm(2400), covering: { colour: "#7b8c4c" } };
+  const rect = rectWalls("r", pt(mm(0), mm(0)), mm(4000), mm(3000), opts);
+  const all = Object.values(rect);
+
+  it("runs a covering down over the storey's concrete floor slab only", () => {
+    const slab = (material: string | undefined, thickness: number) => ({ material, thickness }) as never;
+    expect(coveringDrop([slab(undefined, 150), slab("concrete", 200), slab("paving", 300)])).toBe(200);
+    expect(coveringDrop([slab("paving", 50)])).toBe(0);
+  });
+
+  it("wraps the free end of a wall, and not an end that meets another wall", () => {
+    // The south wall runs the full width: both its ends are free corners (the east and west walls butt
+    // between the south and north walls), so it wraps; the east wall's ends meet the south and north walls.
+    expect(coveringBoxes(rect.south, [], all).length).toBe(2);
+    expect(coveringBoxes(rect.east, [], all).length).toBe(0);
+  });
+
+  it("lines a window's jambs, head and sill", () => {
+    const s = BuildingModelSchema.parse(JSON.parse(JSON.stringify(cottage)));
+    const storey = s.storeys.find((x) => x.openings.some(isWallOpening))!;
+    const o = storey.openings.filter(isWallOpening).find((x) => x.kind === "window" && !x.reveal)!;
+    const w = {
+      ...storey.walls.find((x) => x.id === o.wallId)!,
+      covering: { face: "right" as const, colour: "#7b8c4c" },
+    };
+    const lining = coveringBoxes(w, [o], [w]).filter(
+      (b) => b.up[0] >= o.sillHeight && b.up[1] <= o.sillHeight + o.height,
+    );
+    expect(lining.length).toBe(o.sillHeight > 0 ? 4 : 3);
   });
 });
