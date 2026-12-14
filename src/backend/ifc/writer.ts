@@ -226,6 +226,8 @@ const len = (n: number) => new IFC4.IfcLengthMeasure(n);
 const posLen = (n: number) => new IFC4.IfcPositiveLengthMeasure(n);
 const real = (n: number) => new IFC4.IfcReal(n);
 /** The IfcLogical a storey's status is written as: above ground .T., below .F., partly above .U. */
+/** How thick the roof-coloured finish on a dormer cheek's outer face is, mm. */
+const CHEEK_SKIN = 15;
 const LOGICAL: Record<GroundStatus, string> = { above: "T", below: "F", partly: "U" };
 
 /**
@@ -1706,9 +1708,21 @@ class Writer {
     parent: InstanceType<typeof IFC4.IfcLocalPlacement>,
     tag: string,
     name: string,
-    style: StyleName = "wall",
+    skin?: { style: StyleName; thickness: number },
   ) {
     const placement = this.prismFrame(part, parent);
+    // A part with a skin is its own colour through and a finish on its outer face (its profile plane,
+    // where the extrusion starts): the skin is the first slice of the extrusion, in its own colour.
+    const body = skin
+      ? new IFC4.IfcShapeRepresentation(this.bodyCtx, label("Body"), label("SweptSolid"), [
+          this.prismSolid({ ...part, depth: skin.thickness }, skin.style, null),
+          this.prismSolid(
+            { ...part, depth: part.depth - skin.thickness },
+            "wall",
+            new IFC4.IfcAxis2Placement3D(this.pt3(0, 0, skin.thickness), null, null),
+          ),
+        ])
+      : this.prismBody(part, "wall");
     const entity = this.write(
       new IFC4.IfcWall(
         guid(part.id),
@@ -1717,7 +1731,7 @@ class Writer {
         null,
         null,
         placement,
-        new IFC4.IfcProductDefinitionShape(null, null, [this.prismBody(part, style)]),
+        new IFC4.IfcProductDefinitionShape(null, null, [body]),
         ident(tag),
         IFC4.IfcWallTypeEnum.NOTDEFINED,
       ),
@@ -1865,9 +1879,11 @@ class Writer {
     );
     const front = this.dormerWall(dormerFrontWall(d, host.plane), parent, d.id, `${d.id} front`);
     const [cheekStart, cheekEnd] = dormerCheeks(d, host.plane);
-    // The cheeks are the roof's finish, so they take its colour; the front wall is the house's.
-    const start = this.dormerWall(cheekStart, parent, d.id, `${d.id} cheek start`, "roof");
-    const end = this.dormerWall(cheekEnd, parent, d.id, `${d.id} cheek end`, "roof");
+    // The cheeks' outer faces are the roof's finish, so they take its colour; their inside and the front
+    // wall are the house's.
+    const skin = { style: "roof" as const, thickness: CHEEK_SKIN };
+    const start = this.dormerWall(cheekStart, parent, d.id, `${d.id} cheek start`, skin);
+    const end = this.dormerWall(cheekEnd, parent, d.id, `${d.id} cheek end`, skin);
     const roof = this.dormerSlab(dormerRoof(d, host.plane), parent, d.id, `${d.id} roof`);
     const window = this.dormerWindow(d, front);
     this.write(
