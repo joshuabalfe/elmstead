@@ -8,7 +8,7 @@
  * Heights and the ridge position are provisional (see ../shared.ts). The internal layout, traced
  * from the owner's attic plan, is in ./layout.ts.
  */
-import { mm, pt, runFor, sub, wall } from "../../../src/backend/model/index.js";
+import { deg, mm, pt, roof, roofPlane, runFor, sub, wall } from "../../../src/backend/model/index.js";
 import {
   atticFrontEaves,
   atticRearEaves,
@@ -134,3 +134,25 @@ export const walls = [
   showerRear,
   wellRight,
 ];
+
+// A flat cap over the parapet and its return on the end wall: 50 mm thick, its underside on the
+// walls' top, flush with their outer faces and as wide as they are. The two walls make an L, which is
+// its outline. It is a roof of its own, apart from the slopes behind it.
+const parapetCapPlane = roofPlane(
+  "roof-parapet-cap-plane",
+  [
+    pt(mm(0), mm(0)),
+    pt(returnLength, mm(0)),
+    pt(returnLength, frontT),
+    pt(frontT, frontT),
+    pt(frontT, coreD),
+    pt(mm(0), coreD),
+  ],
+  {
+    eaves: { start: pt(mm(0), coreD), end: pt(mm(0), mm(0)) },
+    eavesHeight: parapetHeight,
+    pitch: deg(0),
+    thickness: mm(50),
+  },
+);
+export const parapetCap = roof("roof-parapet-cap", [parapetCapPlane], { name: "Parapet cap" });

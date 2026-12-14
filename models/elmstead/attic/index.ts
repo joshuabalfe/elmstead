@@ -16,7 +16,7 @@ import { parapetGutter, parapetHole, rearGutter } from "./rainwater.js";
 import { roofs } from "./roof.js";
 import { rooms } from "./rooms.js";
 import { trusses } from "./truss.js";
-import { walls } from "./walls.js";
+import { parapetCap, walls } from "./walls.js";
 
 export const attic: Storey = {
   id: "storey-attic",
@@ -42,7 +42,7 @@ export const attic: Storey = {
     ),
   ],
   rooms,
-  roofs,
+  roofs: [...roofs, parapetCap],
   dormers,
   trusses,
 };
