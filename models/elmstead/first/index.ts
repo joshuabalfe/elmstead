@@ -22,7 +22,7 @@
  * a simple polygon and the stair well is a hole in the middle of the floor. The half landing's
  * window is on the main half landing's storey (../ground/stair.ts), not this one.
  */
-import { mm, pt, slab, type Polygon, type Storey } from "../../../src/backend/model/index.js";
+import { face, mm, pt, slab, type Polygon, type Storey } from "../../../src/backend/model/index.js";
 import { coreD, coreW, firstFloor, firstFloorStructure } from "../shared.js";
 import { openings } from "./openings.js";
 import { bayRoof } from "./roof.js";
@@ -86,6 +86,15 @@ const slabs = [
     pt(coreW, stairLeftY),
     pt(coreW, coreD),
     pt(stairFrontX, coreD),
+  ]),
+  // The attic stair's spine wall stands in the well, over the ground spine. With no slab there
+  // either, the same 200 mm slot would open between the two walls, so carry a band of slab along
+  // its footprint, from the well's front edge to the wall's end, to close it.
+  slabPiece("slab-first-spine-band", "First floor spine band", [
+    pt(atticStairSpine.start.x, face(atticStairSpine, "south")),
+    pt(atticStairSpine.end.x, face(atticStairSpine, "south")),
+    pt(atticStairSpine.end.x, face(atticStairSpine, "north")),
+    pt(atticStairSpine.start.x, face(atticStairSpine, "north")),
   ]),
 ];
 
