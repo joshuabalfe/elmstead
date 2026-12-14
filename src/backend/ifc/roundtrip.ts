@@ -6,7 +6,7 @@
 import type { Issue } from "../checks/issue.js";
 import { ifcApi } from "./api.js";
 import { doorDivision, INSET_PANEL_THICKNESS, isInternalDoor } from "../../shared/geometry/door.js";
-import { coveringDrop, coveringVolume } from "../../shared/geometry/covering.js";
+import { coveringDrop, coveringTag, coveringVolume } from "../../shared/geometry/covering.js";
 import { wallSill } from "../../shared/geometry/sill.js";
 import { revealSplay } from "../../shared/geometry/opening.js";
 import { area as polygonArea } from "../../shared/geometry/polygon.js";
@@ -175,7 +175,7 @@ function wallVolumes(s: Storey): ExpectedVolume[] {
     return [
       wall,
       {
-        id: `${w.id}#covering`,
+        id: coveringTag(w.id),
         volume: coveringVolume(w, openings, recesses, s.walls, coveringDrop(s.slabs)),
         what: "wall covering",
       },

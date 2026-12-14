@@ -8,7 +8,7 @@ import { mm, pt, rectWalls, wall } from "../src/backend/model/index.js";
 import { roundTripChecks } from "../src/backend/ifc/roundtrip.js";
 import { writeIfc } from "../src/backend/ifc/writer.js";
 import { BuildingModelSchema, COVERING_THICKNESS, type BuildingModel } from "../src/shared/schema/schema.js";
-import { coveringArea, coveringBoxes, coveringDrop } from "../src/shared/geometry/covering.js";
+import { coveringArea, coveringBoxes, coveringDrop, coveringTag, ownerOfTag } from "../src/shared/geometry/covering.js";
 import { isWallOpening } from "../src/shared/schema/openings.js";
 import { splayedCottage } from "./support/reveal.js";
 
@@ -138,5 +138,14 @@ describe("covering geometry", () => {
       (b) => b.up[0] >= o.sillHeight && b.up[1] <= o.sillHeight + o.height,
     );
     expect(lining.length).toBe(o.sillHeight > 0 ? 4 : 3);
+  });
+});
+
+describe("covering Tags", () => {
+  it("names a covering after its wall, and finds the wall again", () => {
+    expect(coveringTag("wall-front")).toBe("wall-front#covering");
+    expect(ownerOfTag("wall-front#covering")).toBe("wall-front");
+    expect(ownerOfTag("wall-front")).toBe("wall-front");
+    expect(ownerOfTag(undefined)).toBeUndefined();
   });
 });

@@ -2,10 +2,10 @@
 
 ## ADDED Requirements
 
-### Requirement: The viewer recognises a covering by what it is
+### Requirement: The viewer recognises a covering
 
-The viewer SHALL recognise an `IfcCovering` of type `CLADDING` as a covering, whatever its colour,
-and SHALL not treat it as a material of no kind. The sun SHALL let a covering cast and receive
+The viewer SHALL recognise a material of one of the colours the model's walls name as a covering,
+whatever the colour, and SHALL not treat it as a material of no kind. The sun SHALL let a covering cast and receive
 as its wall does.
 
 #### Scenario: A covering of any colour is recognised

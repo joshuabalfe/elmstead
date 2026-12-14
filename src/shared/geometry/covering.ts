@@ -18,6 +18,16 @@ import {
  * and the checks take its shape from here.
  */
 
+/** What follows a wall's id in the Tag of its covering, so the IFC, the round trip and the viewer name it the same way. */
+export const COVERING_TAG_SUFFIX = "#covering";
+
+/** The Tag of a wall's covering. */
+export const coveringTag = (wallId: string): string => `${wallId}${COVERING_TAG_SUFFIX}`;
+
+/** The element an item's Tag names: a covering's Tag names its wall, any other Tag itself. */
+export const ownerOfTag = <T extends string | undefined>(tag: T): T =>
+  (typeof tag === "string" && tag.endsWith(COVERING_TAG_SUFFIX) ? tag.slice(0, -COVERING_TAG_SUFFIX.length) : tag) as T;
+
 /** The covering's thickness in mm: the wall's own, or the default. */
 export const coveringThickness = (w: Wall): number => w.covering?.thickness ?? COVERING_THICKNESS;
 

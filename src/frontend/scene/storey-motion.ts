@@ -21,6 +21,7 @@ import { GROUND_ELEMENT_ID } from "../../shared/geometry/ground.js";
 import { furnishingIds, roofPartIds } from "../lib/storeys.js";
 import { FADE, type SceneContext } from "./context.js";
 import { LABEL_LIFT } from "./lifts.js";
+import { ownerOfTag } from "../../shared/geometry/covering.js";
 
 export interface StoreyMotion {
   /** Apply the storey selection: instantly by default, or with the section sweep when `animate`. */
@@ -32,9 +33,6 @@ export interface StoreyMotion {
   /** Whether the IFC's ground element is in the model and shown now. */
   groundDrawn(model: FragmentsModel): Promise<boolean>;
 }
-
-/** The suffix of a covering's Tag after its wall's id (see the IFC writer). */
-const COVERING_TAG = "#covering";
 
 /** How long a floor change takes to ease to its new floor level, in milliseconds. */
 const STOREY_EASE_MS = 60;
@@ -221,9 +219,8 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
     // storey elements, so they stay with the storey.
     const roofItemIds = new Set<number>();
     const keyed = [...(await model.getItems())].map(([localId, item]) => {
-      const raw = (item.data.Tag?.value ?? item.data.Name?.value) as string | undefined;
-      // A wall's covering has a Tag of its own (`<wallId>#covering`) and goes with its wall's storey.
-      const tag = raw?.endsWith(COVERING_TAG) ? raw.slice(0, -COVERING_TAG.length) : raw;
+      // A wall's covering has a Tag of its own and goes with its wall's storey.
+      const tag = ownerOfTag((item.data.Tag?.value ?? item.data.Name?.value) as string | undefined);
       if (tag && dormerIds.has(tag) && item.data.Name?.value?.endsWith(" roof")) roofItemIds.add(localId);
       return [localId, tag] as const;
     });

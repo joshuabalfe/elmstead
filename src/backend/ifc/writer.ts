@@ -22,7 +22,13 @@ import {
   groundSurface,
   type GroundStatus,
 } from "../../shared/geometry/ground.js";
-import { coveringBoxes, coveringDrop, coveringProfile, coveringSpan } from "../../shared/geometry/covering.js";
+import {
+  coveringBoxes,
+  coveringDrop,
+  coveringProfile,
+  coveringSpan,
+  coveringTag,
+} from "../../shared/geometry/covering.js";
 import { isSplayed, openingProfile } from "../../shared/geometry/opening.js";
 import { dormerSill, wallSill, type DormerSill, type WallSill } from "../../shared/geometry/sill.js";
 import {
@@ -767,14 +773,14 @@ class Writer {
     const body = new IFC4.IfcShapeRepresentation(this.bodyCtx, label("Body"), label("SweptSolid"), [solid, ...pieces]);
     const covering = this.write(
       new IFC4.IfcCovering(
-        guid(`${w.id}#covering`),
+        guid(coveringTag(w.id)),
         null,
         label(`${w.name ?? w.id} covering`),
         null,
         null,
         wallPlacement,
         new IFC4.IfcProductDefinitionShape(null, null, [body]),
-        ident(`${w.id}#covering`),
+        ident(coveringTag(w.id)),
         IFC4.IfcCoveringTypeEnum.CLADDING,
       ),
     );

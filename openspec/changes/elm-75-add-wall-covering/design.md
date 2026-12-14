@@ -47,16 +47,18 @@ so a colour outside the table is not recognised. Doors already carry a free pres
 7. **The outline uses each opening's footprint on the covered face.** A splayed reveal
    (`revealSplay`) is wider on the splayed face than in the middle of the wall, so the cut follows
    the splay and not the nominal width.
-8. **The viewer recognises a covering by its IFC type, and shades it from the colour given.** The
-   colour is free, so `styleOfColour` cannot find it, and an unrecognised colour is treated by the
-   rest of the viewer as no kind at all: the sun skips it as not shell geometry, and the plan style
-   leaves it in its own colour. So the type recognition is the base everything else uses: the
-   viewer marks `IfcCovering` meshes once, and the sun, each style and the `exterior` switch read
-   that mark. Task 3.1 confirms the fragments model reports the category before anything depends
-   on it. If it does not, the fallback is a reserved marker colour in `STYLES` (appended last,
-   as the blueprint style numbers classes by index) plus the true colour in a property set.
-   Each style then has an explicit rule: `ifc` shows the colour, `measured` tints, and `plan`,
-   `blueprint` and `sketch` hide coverings, so they draw the wall as they do now.
+8. **The viewer recognises a covering by the colours the model names, and shades it from the colour given.**
+   The colour is free, so the table of presentation colours cannot find it, and an unrecognised colour
+   would be treated by the rest of the viewer as no kind at all: the sun would skip it as not shell
+   geometry, and the plan style would leave it in its own colour. Task 3.1's spike found that the
+   viewer patches materials, which carry no item category. So `setModel` registers the covering colours
+   from the model's JSON (`style-of.ts`), `styleOfColour` returns `covering` for them ahead of the table,
+   and the sun, each style and the `exterior` switch read that kind. Each style has an explicit rule:
+   `ifc` shows the colour, `measured` tints, and `plan`, `blueprint` and `sketch` hide coverings, so they
+   draw the wall as they do now. Item-level uses of the Tag (storey sweeps, Diff, fly-to, hover) read it
+   through `ownerOfTag`, so a covering is its wall for them. A covering colour that matched another
+   material's would be taken for a covering: Elmstead's is 0.09 from the nearest table colour, against a
+   tolerance of 0.02. Recognising by IFC category would need the viewer to patch per item, which it does not.
 9. **The measured style washes the covering's colour as a pale tint**, as it does the stone, not
    the saturated colour from the IFC: the colour is pushed toward the paper by the same amount as
    the wall fill, so a green house stays in the drawing's palette. `exterior=0` removes the

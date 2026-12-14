@@ -12,6 +12,7 @@ import { furnishingIds, unitIndex, unitShown } from "../lib/storeys.js";
 import { FADE, type SceneContext } from "./context.js";
 import { disposeTree } from "./dispose.js";
 import { elementLabel, type ElementLabel } from "./element-label.js";
+import { ownerOfTag } from "../../shared/geometry/covering.js";
 
 export interface Dresser {
   /** Reset the shown model and draw the current Diff and Transparency state. */
@@ -124,7 +125,8 @@ export function createDresser(ctx: SceneContext): Dresser {
     const out: Record<DiffStatus, Map<string, number[]>> = { added: new Map(), changed: new Map(), removed: new Map() };
     const plain: number[] = [];
     for (const [localId, item] of await model.getItems()) {
-      const key = (item.data.Tag?.value ?? item.data.Name?.value) as string | undefined;
+      // A wall's covering is the wall for Diff: it is highlighted, ghosted and shown with it.
+      const key = ownerOfTag((item.data.Tag?.value ?? item.data.Name?.value) as string | undefined);
       if (!key) continue;
       const s = status.get(key);
       const storey = storeyOf(key);
