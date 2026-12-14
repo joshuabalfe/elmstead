@@ -137,6 +137,7 @@ export function createMeasuredEffect(): StyleEffect {
         [classNumber("railing"), classNumber("drainage")],
         new Set(BEHIND.map(classNumber)),
         new Set([classNumber("terrain")]),
+        classNumber("glazing"),
       );
       return [pass];
     },

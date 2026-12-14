@@ -31,6 +31,7 @@ import {
   PRESS_MAX,
   PRESS_MIN,
   SIL_FULL,
+  WASH,
 } from "./measured-palette.js";
 import { StubBuilder, StubLayer, stubShaders } from "./measured-stubs.js";
 
@@ -236,11 +237,46 @@ const penCommon = /* glsl */ `
   }
 `;
 
+/**
+ * The edge mask: one if a pixel lies within a pixel or two of an edge of its face, which is the paper, a
+ * different material, a turn in the surface or a step in depth, else zero. Its mip levels are the blurs the wash's pooled pigment is made of.
+ */
+const maskFragment = /* glsl */ `
+${edgeCommon}
+  uniform vec2 uMaskSize;
+  uniform float uMaskRad;
+
+  float acrossEdge(vec2 c, vec4 g0, vec2 o) {
+    vec4 a = fetchG(tG, c + o);
+    vec4 b = fetchG(tG, c - o);
+    float z0 = zOf(g0);
+    float step3 = step(0.03, abs(zOf(a) + zOf(b) - 2.0 * z0) / min(min(zOf(a), zOf(b)), z0));
+    float turn = 0.0;
+    if (a.b > 0.0) turn = max(turn, max(step(0.5, abs(clsOf(a) - clsOf(g0))), step(dot(nOf(a), nOf(g0)), CREASE_COS)));
+    if (b.b > 0.0) turn = max(turn, max(step(0.5, abs(clsOf(b) - clsOf(g0))), step(dot(nOf(b), nOf(g0)), CREASE_COS)));
+    return max(step3, turn);
+  }
+
+  void main() {
+    vec2 c = gl_FragCoord.xy * (uGSize / uMaskSize);
+    vec4 g0 = fetchG(tG, c);
+    float e = 0.0;
+    if (g0.b > 0.0) for (int i = 0; i < 4; i++) e = max(e, acrossEdge(c, g0, dirOf(float(i)) * uMaskRad));
+    gl_FragColor = vec4(e, 0.0, 0.0, 1.0);
+  }
+`;
+
 const compositeFragment = /* glsl */ `
 ${edgeCommon}
 ${penCommon}
   uniform sampler2D tDiffuse;
   uniform sampler2D tH;
+  uniform sampler2D tMask;
+  uniform float uWashPx;
+  uniform float uMaskCss;
+  uniform float uUnwashed;
+  uniform mat4 uProjInv;
+  uniform mat4 uCamWorld;
   uniform float uXray;
   uniform vec2 uOut;
   uniform vec3 uLineSil;
@@ -263,6 +299,35 @@ ${penCommon}
     return vec4(cov, dash);
   }
 
+  // The pigment pooling where the brush stopped: a band just inside the edge of each face, darkest at the edge and
+  // fading inward. The edges are drawn once into a small mask (the edge mask pass) and its mip levels, each twice as
+  // blurred as the last, are summed, so the band falls off smoothly; its width wanders as a hand's does.
+  // The wobble is laid in the model's own space, found from the pixel's depth, so it stays on the surface as the camera moves.
+  vec3 wash(vec3 col, float depth) {
+    vec4 n4 = uProjInv * vec4(vUv * 2.0 - 1.0, -1.0, 1.0);
+    vec4 f4 = uProjInv * vec4(vUv * 2.0 - 1.0, 1.0, 1.0);
+    vec3 nv = n4.xyz / n4.w;
+    vec3 fv = f4.xyz / f4.w;
+    vec3 wp = (uCamWorld * vec4(nv + (fv - nv) * ((-depth - nv.z) / (fv.z - nv.z)), 1.0)).xyz;
+    vec2 q = vec2(wp.x + wp.z * 0.61, wp.y + wp.z * 0.37) * 1.8;
+    vec2 wobble = (vec2(vnoise(q + 3.7), vnoise(q + 9.1)) - 0.5) * 2.0;
+    vec2 uv = vUv + wobble * ${WASH.wobblePx.toFixed(4)} * uPr / uOut;
+    float sum = 0.0;
+    float total = 0.0;
+    for (int l = 0; l < 7; l++) {
+      float lod = float(l);
+      float w = clamp(uWashPx / (exp2(lod) * uMaskCss * 0.5) - 0.5, 0.0, 1.0);
+      // A line two mask texels wide, blurred to level l, is about 2 / 2^l where it reaches; scaled back to one.
+      sum += w * min(1.0, textureLod(tMask, uv, lod).r * exp2(lod) * 0.5);
+      total += w;
+    }
+    float band = pow(smoothstep(0.0, 1.0, clamp(sum / max(total, 1e-3) * ${WASH.density.toFixed(4)}, 0.0, 1.0)), ${WASH.tail.toFixed(4)});
+    // Darker and richer at the edge: the colour pushed away from its grey.
+    float grey = dot(col, vec3(0.3333));
+    col = mix(col, vec3(grey) + (col - vec3(grey)) * ${(1 + WASH.richer).toFixed(4)}, band);
+    return col * (1.0 - ${WASH.darker.toFixed(4)} * band);
+  }
+
   void main() {
     vec2 px = gl_FragCoord.xy;
     vec2 gs = uGSize / uOut;
@@ -271,6 +336,7 @@ ${penCommon}
     // The G-buffer leaves out lines, points and the ground: the colour pass already draws the ground
     // and the paper there, so its pixel is taken and the paper's grain laid over it.
     vec3 col = g.b > 0.0 ? texture2D(tDiffuse, vUv).rgb : grained(texture2D(tDiffuse, vUv).rgb, px);
+    if (g.b > 0.0 && clsOf(g) != uUnwashed) col = wash(col, g.b);
     if (uXray > 0.5) {
       // Transparency: the edges of what is behind the shell, as dashed hidden lines under the visible ones.
       vec4 h = edgesAA(tH, c, gs, px, 1.0);
@@ -303,6 +369,17 @@ export class MeasuredPass extends Pass {
   private readonly target = MeasuredPass.targetOf();
   /** The hidden-line G-buffer, made when Transparency is on and released when it goes off. */
   private hidden: THREE.WebGLRenderTarget | null = null;
+  /** The edge mask, a pixel per CSS pixel, with the mip levels the wash's pooled pigment is blurred from. */
+  private readonly mask = new THREE.WebGLRenderTarget(1, 1, {
+    type: THREE.HalfFloatType,
+    format: THREE.RGBAFormat,
+    minFilter: THREE.LinearMipmapLinearFilter,
+    magFilter: THREE.LinearFilter,
+    generateMipmaps: true,
+    depthBuffer: false,
+  });
+  private readonly maskMaterial: THREE.ShaderMaterial;
+  private readonly maskQuad: FullScreenQuad;
   private readonly override: THREE.ShaderMaterial;
   /** The G-buffer's uniforms, which the composite and the stubs share, so a size change updates both. */
   private readonly shared: Record<string, THREE.IUniform>;
@@ -329,6 +406,8 @@ export class MeasuredPass extends Pass {
      * draws and whose soft edge is composited from the colour picture instead of ruled.
      */
     private readonly noInk: ReadonlySet<number>,
+    /** The class left unwashed: glazing, whose clear pane takes no pigment. */
+    private readonly unwashed: number,
   ) {
     super();
     this.override = new THREE.ShaderMaterial({
@@ -373,6 +452,12 @@ export class MeasuredPass extends Pass {
         ...shared,
         tDiffuse: { value: null },
         tH: { value: this.target.texture },
+        tMask: { value: this.mask.texture },
+        uWashPx: { value: WASH.edgePx },
+        uMaskCss: { value: 1 },
+        uUnwashed: { value: this.unwashed },
+        uProjInv: { value: new THREE.Matrix4() },
+        uCamWorld: { value: new THREE.Matrix4() },
         uXray: { value: 0 },
         uOut: { value: new THREE.Vector2(1, 1) },
         uLineSil: { value: new THREE.Color(LINE.silhouette) },
@@ -383,6 +468,15 @@ export class MeasuredPass extends Pass {
     });
     (shared.uThin.value as THREE.Vector2).set(thin[0], thin[1]);
     this.quad = new FullScreenQuad(this.material);
+    this.maskMaterial = new THREE.ShaderMaterial({
+      name: "measured-edge-mask",
+      vertexShader: compositeVertex,
+      fragmentShader: maskFragment,
+      uniforms: { ...shared, uMaskSize: { value: new THREE.Vector2(1, 1) }, uMaskRad: { value: 1 } },
+      depthTest: false,
+      depthWrite: false,
+    });
+    this.maskQuad = new FullScreenQuad(this.maskMaterial);
     this.stubBuilder = new StubBuilder(classOf, noInk);
     this.stubs = new StubLayer(shared, stubShaders(edgeCommon, penCommon));
   }
@@ -407,6 +501,13 @@ export class MeasuredPass extends Pass {
     u.uDCls!.value = (LINE_WIDTH.classChange * texelsPerCss) / 2;
     u.uDCre!.value = (LINE_WIDTH.crease * texelsPerCss) / 2;
     u.uDCor!.value = (LINE_WIDTH.corner * texelsPerCss) / 2;
+    // The mask has a texel per CSS pixel.
+    const maskW = Math.max(1, Math.ceil(width));
+    const maskH = Math.max(1, Math.ceil(height));
+    this.mask.setSize(maskW, maskH);
+    (this.maskMaterial.uniforms.uMaskSize!.value as THREE.Vector2).set(maskW, maskH);
+    this.maskMaterial.uniforms.uMaskRad!.value = 1.2 * texelsPerCss;
+    this.material.uniforms.uMaskCss!.value = 1;
     (this.material.uniforms.uOut!.value as THREE.Vector2).set(width, height);
   }
 
@@ -426,6 +527,8 @@ export class MeasuredPass extends Pass {
     const { camera, target } = this.ctx;
     if (target) this.shared.uZRef!.value = Math.max(0.5, camera.position.distanceTo(target));
     this.material.uniforms.uXray!.value = frame.xray ? 1 : 0;
+    this.material.uniforms.uProjInv!.value.copy(camera.projectionMatrixInverse);
+    this.material.uniforms.uCamWorld!.value.copy(camera.matrixWorld);
   }
 
   override render(
@@ -434,6 +537,8 @@ export class MeasuredPass extends Pass {
     readBuffer: THREE.WebGLRenderTarget,
   ): void {
     this.drawGBuffer(renderer, this.target, null);
+    renderer.setRenderTarget(this.mask);
+    this.maskQuad.render(renderer);
     if (this.xray) {
       if (!this.hidden) {
         this.hidden = MeasuredPass.targetOf();
@@ -492,6 +597,9 @@ export class MeasuredPass extends Pass {
 
   override dispose(): void {
     this.target.dispose();
+    this.mask.dispose();
+    this.maskMaterial.dispose();
+    this.maskQuad.dispose();
     this.hidden?.dispose();
     this.hidden = null;
     this.override.dispose();

@@ -23,6 +23,15 @@ export const PRESS_MAX = 1.28;
 /** Roof courses and paving joints, drawn in the fill darkened by this factor. */
 export const TEXTURE_DARKEN = 0.78;
 
+/**
+ * The watercolour wash's pigment, pooled where the brush stopped: a band reaching `edgePx` CSS pixels
+ * inside the edge of each face or material, made `darker` (a fraction of the fill's brightness) and
+ * `richer` (a fraction more colour) at the edge and fading inward to nothing. The edges are blurred in
+ * stages from a mask, so the fade is smooth; `density` sets where in that fade the band is full strength
+ * and `tail` above 1 thins its outer part. `wobblePx` is how far the band's edge wanders, as a hand's does.
+ */
+export const WASH = { edgePx: 48, darker: 0.32, richer: 0.55, density: 1.6, tail: 1.5, wobblePx: 6 } as const;
+
 /** An outside corner whose faces' normals have a dot product at or below this (about 78 degrees apart) is drawn at the full corner weight; from the crease test's threshold up to it the line eases in. */
 export const CORNER_COS = 0.2;
 
