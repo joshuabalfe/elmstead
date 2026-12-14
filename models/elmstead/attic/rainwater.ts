@@ -1,5 +1,5 @@
 /**
- * The front parapet gutter. It runs inside the 700 mm parapet along the front of the house, in the
+ * The front parapet gutter. It runs inside the 900 mm parapet along the front of the house, in the
  * valley where the front roof slope meets the parapet's back (./roof.ts), and falls to the corner
  * above the front door. There it drains out through a hole in the parapet into a downpipe, which
  * runs down the front face to the ground.

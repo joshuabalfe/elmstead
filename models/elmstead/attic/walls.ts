@@ -1,14 +1,14 @@
 /**
  * Attic external walls. Elmstead is an end terrace under a dual-pitch gable roof, so the party wall
  * and the exposed end wall are gable ends, rising from the eaves to a ridge over the core's
- * mid-span that runs parallel to the street. The front wall is a 700 mm parapet at the front edge;
+ * mid-span that runs parallel to the street. The front wall is a 900 mm parapet at the front edge;
  * the rear and the extension are open above a short wall that carries the rear wall plate. The
  * extension's roof is a later pass.
  *
  * Heights and the ridge position are provisional (see ../shared.ts). The internal layout, traced
  * from the owner's attic plan, is in ./layout.ts.
  */
-import { deg, mm, pt, roof, roofPlane, runFor, sub, wall } from "../../../src/backend/model/index.js";
+import { add, deg, mm, pt, roof, roofPlane, runFor, sub, wall } from "../../../src/backend/model/index.js";
 import {
   atticFrontEaves,
   atticRearEaves,
@@ -40,7 +40,7 @@ import { stairRightY } from "../first/walls.js";
 
 const ridge = atticRidgeHeight;
 const eaves = atticRearEaves.height;
-const parapetHeight = mm(700); // owner
+const parapetHeight = mm(900); // owner: raised 200 mm from the first 700 mm
 
 // At the front, the end gable returns the parapet back towards the roof (owner's photo): it holds the
 // parapet's height, flat, until the roof's underside rises to meet it, then follows the underside up
@@ -84,7 +84,7 @@ export const end = wall("wall-end-attic", externalRuns.end.start, externalRuns.e
   profile: endProfile,
 });
 
-// The front wall stands 700 mm high (owner) at the front edge, running the full width of the
+// The front wall stands 900 mm high (owner) at the front edge, running the full width of the
 // building. The rear and extension have no full wall: the roof runs down to the wall plate there.
 export const front = wall("wall-front-attic", pt(mm(0), coreD), pt(mm(0), mm(0)), {
   thickness: frontT,
@@ -136,17 +136,20 @@ export const walls = [
 ];
 
 // A flat cap over the parapet and its return on the end wall: 50 mm thick, its underside on the
-// walls' top, flush with their outer faces and as wide as they are. The two walls make an L, which is
-// its outline. It is a roof of its own, apart from the slopes behind it.
+// walls' top. It overhangs the walls' outer and inner faces by 20 mm each (the front and the back of
+// the parapet, and the return's two sides) and ends flush with them at the party wall and at the
+// return's end. The two walls make an L, which is its outline. It is a roof of its own, apart from
+// the slopes behind it.
+const capOverhang = mm(20);
 const parapetCapPlane = roofPlane(
   "roof-parapet-cap-plane",
   [
-    pt(mm(0), mm(0)),
-    pt(returnLength, mm(0)),
-    pt(returnLength, frontT),
-    pt(frontT, frontT),
-    pt(frontT, coreD),
-    pt(mm(0), coreD),
+    pt(sub(mm(0), capOverhang), sub(mm(0), capOverhang)),
+    pt(returnLength, sub(mm(0), capOverhang)),
+    pt(returnLength, add(frontT, capOverhang)),
+    pt(add(frontT, capOverhang), add(frontT, capOverhang)),
+    pt(add(frontT, capOverhang), coreD),
+    pt(sub(mm(0), capOverhang), coreD),
   ],
   {
     eaves: { start: pt(mm(0), coreD), end: pt(mm(0), mm(0)) },
