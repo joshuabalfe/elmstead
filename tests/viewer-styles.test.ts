@@ -759,8 +759,8 @@ describe("the measured overshoot, at a wall's corner", () => {
     for (const dy of [6, 12, 20])
       expect(paper - inkOn(cy + dy), `the edge, ${dy} px below the corner`).toBeGreaterThan(100);
     // Past the corner, up the column: the overshoot, fading along its length. The first few pixels are
-    // left out, where the wall's top edge meets the corner and runs on to the right.
-    for (let dy = 5; dy <= 9; dy++) {
+    // left out, where the wall's top edges meet the corner and their own overshoots run on to the right.
+    for (let dy = 7; dy <= 11; dy++) {
       expect(paper - inkOn(cy - dy), `${dy} px past the corner`).toBeGreaterThan(30);
       // A few pixels to the side of the overshoot: the paper.
       for (const dx of [5, 8])

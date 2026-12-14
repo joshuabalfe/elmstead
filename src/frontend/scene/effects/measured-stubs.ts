@@ -802,7 +802,7 @@ ${stubCommon(`
     vec2 t = along / lineLen;
     vec2 n = vec2(-t.y, t.x);
     float back = min(uBack, 0.5 * lineLen);
-    float press = pressOf(sP.xy - t * back);
+    float press = pressOf(sP.xy - t * back) * depthW(sP.z);
 
     // Every weight that fires is drawn, as the composite draws them all where they meet; the heaviest
     // sets the quad's width and the shortest the stub may be, so a faint crease runs on less far.
