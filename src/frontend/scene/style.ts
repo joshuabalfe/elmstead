@@ -489,10 +489,8 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
     // Set on every call, before the unchanged-patch shortcut below: a switch of style or of the
     // exterior changes what shows without changing the patch.
     const coveringsShown = exterior && hasCoverings() && (current === "ifc" || current === "measured");
-    // A covering is drawn only where coverings show. A floor slab is left out there, so the walls'
-    // covering runs unbroken: its edge would otherwise show as a band across the facade.
+    // A covering is drawn only where coverings show.
     if (name === "covering") m.visible = coveringsShown;
-    else if (name === "slab") m.visible = !coveringsShown;
     const base = patchFor(name);
     const signature = `${base?.key ?? "-"}|${effect?.patchMaterial ? effect.id : "-"}`;
     const last = patched.get(m);

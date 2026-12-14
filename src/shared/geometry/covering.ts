@@ -1,4 +1,4 @@
-import { COVERING_THICKNESS, type Recess, type Wall, type WallOpening } from "../schema/schema.js";
+import { COVERING_THICKNESS, type Recess, type Slab, type Wall, type WallOpening } from "../schema/schema.js";
 import { openingExtent } from "./opening.js";
 import { area, convexOverlap } from "./polygon.js";
 import { v, type Vec } from "./vec.js";
@@ -19,6 +19,13 @@ export function coveringSpan(w: Wall): { from: number; to: number } {
   const t = coveringThickness(w);
   return w.covering?.face === "right" ? { from: right - t, to: right } : { from: left, to: left + t };
 }
+
+/**
+ * How far a covering runs down below its wall's base: the thickness of the floor slab under the
+ * storey, whose edge would otherwise show as a band between the covering above and the one below.
+ */
+export const coveringDrop = (slabs: readonly Slab[]): number =>
+  Math.max(0, ...slabs.filter((s) => (s.material ?? "concrete") === "concrete").map((s) => s.thickness));
 
 /** A rectangle cut out of the covering's face, in (along, up) mm. */
 interface Cut {
@@ -56,23 +63,27 @@ export function coveringProfile(
   w: Wall,
   openings: readonly WallOpening[],
   recesses: readonly Recess[],
+  drop = 0,
 ): { outer: Vec[]; holes: Vec[][] } {
   const side = wallSideProfile(w);
-  const [start, end, ...top] = side as [Vec, Vec, ...Vec[]];
+  const [first, last, ...top] = side as [Vec, Vec, ...Vec[]];
+  const start = v(first.x, -drop);
+  const end = v(last.x, -drop);
   const all = cuts(w, openings, recesses).sort((a, b) => a.from - b.from);
-  const notches = all.filter((c) => c.bottom <= 0);
+  // A cut that reaches the covering's base is a notch in it; any other is a hole.
+  const notches = all.filter((c) => c.bottom <= -drop);
   const holes = all
-    .filter((c) => c.bottom > 0)
+    .filter((c) => c.bottom > -drop)
     .map((c) => [v(c.from, c.bottom), v(c.to, c.bottom), v(c.to, c.top), v(c.from, c.top)]);
   const base: Vec[] = [start];
-  for (const n of notches) base.push(v(n.from, 0), v(n.from, n.top), v(n.to, n.top), v(n.to, 0));
+  for (const n of notches) base.push(v(n.from, -drop), v(n.from, n.top), v(n.to, n.top), v(n.to, -drop));
   base.push(end);
   return { outer: [...base, ...top], holes };
 }
 
 /** The covering's face area in mm²: the outline's, less its holes. */
-export function coveringArea(w: Wall, openings: readonly WallOpening[], recesses: readonly Recess[]): number {
-  const { outer, holes } = coveringProfile(w, openings, recesses);
+export function coveringArea(w: Wall, openings: readonly WallOpening[], recesses: readonly Recess[], drop = 0): number {
+  const { outer, holes } = coveringProfile(w, openings, recesses, drop);
   return area(outer) - holes.reduce((sum, h) => sum + area(h), 0);
 }
 
@@ -95,7 +106,12 @@ export const returnDepth = (w: Wall): number => Math.max(20, w.thickness / 2 - 4
  * jambs slant). A wrap covers the end face of a wall that ends free at a corner, as thick as the
  * covering, so the corner is not left bare; it is left out where another wall of the storey stands.
  */
-export function coveringBoxes(w: Wall, openings: readonly WallOpening[], others: readonly Wall[] = []): CoveringBox[] {
+export function coveringBoxes(
+  w: Wall,
+  openings: readonly WallOpening[],
+  others: readonly Wall[] = [],
+  drop = 0,
+): CoveringBox[] {
   const cover = w.covering!;
   const t = coveringThickness(w);
   const { left, right } = faceOffsets(w);
@@ -125,7 +141,7 @@ export function coveringBoxes(w: Wall, openings: readonly WallOpening[], others:
       wallPoint(w, along[0], wrapAcross[1]),
     ];
     if (others.some((o) => o.id !== w.id && convexOverlap(plan, wallSegmentFootprint(o, 0, wallLength(o))))) continue;
-    boxes.push({ along, across: wrapAcross, up: [0, height] });
+    boxes.push({ along, across: wrapAcross, up: [-drop, height] });
   }
   return boxes;
 }
@@ -136,6 +152,7 @@ export const coveringVolume = (
   openings: readonly WallOpening[],
   recesses: readonly Recess[],
   others: readonly Wall[] = [],
+  drop = 0,
 ): number =>
-  coveringArea(w, openings, recesses) * coveringThickness(w) +
-  coveringBoxes(w, openings, others).reduce((sum, b) => sum + boxVolume(b), 0);
+  coveringArea(w, openings, recesses, drop) * coveringThickness(w) +
+  coveringBoxes(w, openings, others, drop).reduce((sum, b) => sum + boxVolume(b), 0);

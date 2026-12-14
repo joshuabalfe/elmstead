@@ -22,7 +22,7 @@ import {
   groundSurface,
   type GroundStatus,
 } from "../../shared/geometry/ground.js";
-import { coveringBoxes, coveringProfile, coveringSpan } from "../../shared/geometry/covering.js";
+import { coveringBoxes, coveringDrop, coveringProfile, coveringSpan } from "../../shared/geometry/covering.js";
 import { isSplayed, openingProfile } from "../../shared/geometry/opening.js";
 import { dormerSill, wallSill, type DormerSill, type WallSill } from "../../shared/geometry/sill.js";
 import {
@@ -645,7 +645,7 @@ class Writer {
       if (!host.wall.covering) continue;
       const openings = s.openings.filter(isWallOpening).filter((o) => o.wallId === host.wall.id);
       const recesses = (s.recesses ?? []).filter((r) => r.wallId === host.wall.id);
-      contained.push(this.covering(host.wall, host.entity, host.placement, openings, recesses, s.walls));
+      contained.push(this.covering(host.wall, host.entity, host.placement, openings, recesses, s.walls, s.slabs));
     }
     for (const slab of s.slabs) contained.push(this.slab(slab, placement));
     for (const stair of s.stairs ?? []) {
@@ -730,8 +730,10 @@ class Writer {
     openings: readonly WallOpening[],
     recesses: readonly Recess[],
     walls: readonly Wall[],
+    slabs: readonly Slab[],
   ) {
-    const { outer, holes } = coveringProfile(w, openings, recesses);
+    const drop = coveringDrop(slabs);
+    const { outer, holes } = coveringProfile(w, openings, recesses, drop);
     const ring = (pts: readonly Vec[]) => this.closedPolyline(pts.map((p) => v(round9(p.x), round9(p.y))));
     const profile = holes.length
       ? new IFC4.IfcArbitraryProfileDefWithVoids(IFC4.IfcProfileTypeEnum.AREA, null, ring(outer), holes.map(ring))
@@ -748,7 +750,7 @@ class Writer {
     const style = this.colourStyle(w.covering!.colour);
     this.write(new IFC4.IfcStyledItem(solid, [style], null));
     // The returns lining its openings and the wraps round its free ends, each a box in wall coordinates.
-    const pieces = coveringBoxes(w, openings, walls).map((b) => {
+    const pieces = coveringBoxes(w, openings, walls, drop).map((b) => {
       const rect = this.rectangle(
         (b.along[0] + b.along[1]) / 2,
         (b.across[0] + b.across[1]) / 2,
