@@ -270,7 +270,7 @@ ${edgeCommon}
  * The widths (Gaussian sigmas, in CSS pixels) the edge mask is blurred to, fractions of the band's reach:
  * their average falls off about as fast as the band's edge fades out, slowly at first.
  */
-const BLUR_SIGMAS = [1 / 16, 1 / 8, 1 / 4, 1 / 2].map((f) => WASH.edgePx * f);
+const BLUR_SIGMAS = [1 / 24, 5 / 48, 1 / 4, 5 / 8].map((f) => WASH.edgePx * f);
 /** Taps each side of the centre: out to two and a half sigmas of the widest. */
 const BLUR_TAPS = Math.ceil(2.5 * Math.max(...BLUR_SIGMAS)) + 1;
 
