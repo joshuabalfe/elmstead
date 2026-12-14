@@ -69,9 +69,8 @@ export const stairs: Stair[] = [
  * Attic-stair handrail: a normal spindle handrail on the flights' open side, so it stacks directly
  * above the main stair's rail on the spine line. The lower flight's rail runs on its south edge and
  * the upper flight's on its north edge, with the derived posts (the spindles) standing on the
- * treads. Unlike the main stair, there is no spine wall between the flights above the first floor:
- * that gap ends at the landing's front edge, so the landing wrap turns 100 mm on to the landing
- * (x = 8110) instead of running across it. The lower flight's run is on the first-floor storey; the
+ * treads. The spine wall between the flights (atticStairSpine) ends at the landing's front edge, so
+ * the landing wrap turns 100 mm on to the landing (x = 8110) instead of running across it. The lower flight's run is on the first-floor storey; the
  * wrap and the upper flight's run are on this storey.
  */
 const lowerRailY = add(face(spine, "north"), handrailInset); // 7265: the spine line, over the main rail
@@ -81,6 +80,24 @@ const lowerRise = sub(atticHalfLanding.elevation, firstFloor.elevation);
 const lowerRiser = divRound(lowerRise, atticStairRisers.lower);
 const upperRise = sub(atticFloor.elevation, atticHalfLanding.elevation);
 const upperRiser = divRound(upperRise, atticStairRisers.upper);
+
+/**
+ * The spine wall between the attic stair's flights. It continues the main stair's spine
+ * (../ground/walls.ts) up the first floor: its top is flush with the flights' nosings, so it stands
+ * one riser high at the first-floor landing and rises with the stair to the attic half landing's
+ * level at the landing's front edge, where it stops. Its length is the flights' run. Its
+ * thickness and line match the ground-floor spine, so it stacks over it.
+ *
+ * Provisional: the wall's top follows the nosing line. Measure the real wall's top and update it.
+ */
+export const atticStairSpine = wall("wall-attic-stair-spine", pt(front, spineY), pt(landingFront, spineY), {
+  thickness: spine.thickness,
+  profile: [
+    { along: mm(0), up: lowerRiser },
+    { along: sub(landingFront, front), up: lowerRise },
+  ],
+  justification: "left",
+});
 
 export const firstStairRailings = [
   railing("railing-attic-stair-lower", pt(front, lowerRailY), pt(landingFront, lowerRailY), {
