@@ -53,7 +53,7 @@ export interface Fill {
 }
 
 /** A wall covering's tint: how far the wall's fill is pushed toward the covering's own colour (0 the wall's, 1 its colour). */
-export const COVERING = { toward: 0.5 } as const;
+export const COVERING = { toward: 0.7 } as const;
 
 /**
  * Tints tell the classes apart the way a hand-colourist's palette does: all near the paper in
