@@ -12,7 +12,7 @@ SHALL be rejected.
 
 #### Scenario: A covered wall is accepted
 
-- **WHEN** a wall has `covering: { face: "right", colour: "#77815c" }`
+- **WHEN** a wall has `covering: { face: "right", colour: "#7b8c4c" }`
 - **THEN** the model parses, and the covering's thickness is 15 mm
 
 #### Scenario: A bad colour is rejected
