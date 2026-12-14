@@ -14,7 +14,7 @@ export const PAPER = 0xfbf8ee;
 export const LINE = { silhouette: 0x2b2722, crease: 0x3d372f } as const;
 
 /** The heavy line along the ground round the building: how wide it is on the screen, in CSS pixels, across the ground (a ribbon lying on the ground is foreshortened, so it reads about half of this from a usual high angle). */
-export const GROUND_LINE = { px: 16 } as const;
+export const GROUND_LINE = { px: 10 } as const;
 
 /** The composite's crease test: normals with a dot product below this (about 44 degrees apart) make a crease. */
 export const CREASE_COS = 0.72;
