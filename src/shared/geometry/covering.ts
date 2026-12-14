@@ -1,8 +1,16 @@
 import { COVERING_THICKNESS, type Recess, type Slab, type Wall, type WallOpening } from "../schema/schema.js";
 import { openingExtent } from "./opening.js";
 import { area, convexOverlap } from "./polygon.js";
-import { v, type Vec } from "./vec.js";
-import { faceOffsets, wallLength, wallPoint, wallSegmentFootprint, wallSideProfile, wallTopAt } from "./wall.js";
+import { dot, perpLeft, toVec, v, vsub, type Vec } from "./vec.js";
+import {
+  faceOffsets,
+  wallDirection,
+  wallLength,
+  wallPoint,
+  wallSegmentFootprint,
+  wallSideProfile,
+  wallTopAt,
+} from "./wall.js";
 
 /**
  * A wall's covering: a finish lying outside one face (the schema's `covering`), as thick as it says,
@@ -97,6 +105,32 @@ export interface CoveringBox {
 const boxVolume = (b: CoveringBox): number =>
   (b.along[1] - b.along[0]) * (b.across[1] - b.across[0]) * (b.up[1] - b.up[0]);
 
+/** The longest an end face is carried over by a covering, mm. */
+const MAX_FLUSH_REACH = 800;
+
+/**
+ * How far wall `o` reaches beyond wall `w`'s end, along `w`, when `o`'s end face lies in the plane of
+ * `w`'s covered face (`plane`, an offset across `w`): the stretch of the facade `o` shows. 0 if it
+ * does not reach that plane.
+ */
+function flushReach(w: Wall, o: Wall, plane: number, end: 0 | 1): number {
+  const dir = wallDirection(w);
+  const left = perpLeft(dir);
+  const start = toVec(w.start);
+  const points = wallSegmentFootprint(o, 0, wallLength(o)).map((p) => {
+    const d = vsub(p, start);
+    return { along: dot(d, dir), across: dot(d, left) };
+  });
+  const across = points.map((p) => p.across);
+  const reachesPlane = Math.min(...across) <= plane + 1 && Math.max(...across) >= plane - 1;
+  const onPlane = points.some((p) => Math.abs(p.across - plane) <= 1);
+  if (!reachesPlane || !onPlane) return 0;
+  const length = wallLength(w);
+  const alongs = points.filter((p) => Math.abs(p.across - plane) <= 1).map((p) => p.along);
+  const reach = end === 0 ? -Math.min(...alongs) : Math.max(...alongs) - length;
+  return Math.min(Math.max(0, reach), MAX_FLUSH_REACH);
+}
+
 /** How far a window or door return runs into the opening from the covered face, as far as the frame's edge: a little short of mid-wall. */
 export const returnDepth = (w: Wall): number => Math.max(20, w.thickness / 2 - 40);
 
@@ -140,8 +174,24 @@ export function coveringBoxes(
       wallPoint(w, along[1], wrapAcross[1]),
       wallPoint(w, along[0], wrapAcross[1]),
     ];
-    if (others.some((o) => o.id !== w.id && convexOverlap(plan, wallSegmentFootprint(o, 0, wallLength(o))))) continue;
-    boxes.push({ along, across: wrapAcross, up: [-drop, height] });
+    const blocking = others.filter(
+      (o) => o.id !== w.id && convexOverlap(plan, wallSegmentFootprint(o, 0, wallLength(o))),
+    );
+    if (!blocking.length) {
+      boxes.push({ along, across: wrapAcross, up: [-drop, height] });
+      continue;
+    }
+    // The end meets another wall. If that wall's end face is flush with the covered face, the facade
+    // runs on across it: carry the covering over that face, as far as the wall reaches.
+    const plane = cover.face === "right" ? right : left;
+    // A covered wall covers its own face, so only a bare one is carried over.
+    const reach = Math.max(0, ...blocking.filter((o) => !o.covering).map((o) => flushReach(w, o, plane, end)));
+    if (reach <= 1) continue;
+    boxes.push({
+      along: end === 0 ? [-reach, 0] : [length, length + reach],
+      across: cover.face === "right" ? [right - t, right] : [left, left + t],
+      up: [-drop, height],
+    });
   }
   return boxes;
 }
