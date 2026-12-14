@@ -31,7 +31,7 @@ import type { MaterialKind, StyleEffect } from "./effects/types.js";
 import { stairBandRiser } from "./stair-bands.js";
 import { styleOfColour } from "./style-of.js";
 import { createGroundLine } from "./ground-line.js";
-import { GROUND_LINE, LINE } from "./effects/measured-palette.js";
+import { GROUND_LINE, LINE, OVERSHOOT } from "./effects/measured-palette.js";
 
 /**
  * What the style reads of the viewer's scene context (scene/context.ts), spelled out so the style can
@@ -349,7 +349,7 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
   horizon.visible = false;
   ctx.scene.add(horizon);
   /** The heavy line round the building at ground level, in the measured style. */
-  const groundLine = createGroundLine(LINE.silhouette);
+  const groundLine = createGroundLine(LINE.silhouette, OVERSHOOT);
   ctx.scene.add(groundLine.object);
   /** The ground surface the ring is built from, kept so it can be rebuilt around the eye. */
   let horizonSurface: GroundSurface | null = null;
@@ -401,7 +401,8 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
    */
   function followCamera(): number {
     // As wide on the screen at any zoom: half the width in pixels, in metres.
-    groundLine.setHalfWidth(Math.min(2, Math.max(0.004, (GROUND_LINE.px / 2) * (ctx.metresPerPixel?.() ?? 0.02))));
+    const pixel = ctx.metresPerPixel?.() ?? 0.02;
+    groundLine.setScale(Math.min(2, Math.max(0.004, (GROUND_LINE.px / 2) * pixel)), pixel);
     if (!horizonSurface) return horizonFarM;
     const surface = horizonSurface;
     const pose = ctx.cameraPose();
