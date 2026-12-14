@@ -6,7 +6,9 @@
  * it behind the walls, and the measured style's own edge lines draw round it like any other surface.
  *
  * Each edge is ruled as a line of its own and runs on past a corner of the building, as the pen's other
- * lines do (see `OVERSHOOT`), so two meet in a cross there, not a clean mitre.
+ * lines do (see `OVERSHOOT`), so two meet in a cross there, not a clean mitre. Past the corner it
+ * tapers and fades to nothing at its tip, as the pen's stubs do, so the ribbon is not drawn into the
+ * edge detection (its soft end would be outlined): it is only ink laid on the ground.
  */
 import * as THREE from "three";
 
@@ -29,6 +31,9 @@ interface Edge {
   convex0: boolean;
   convex1: boolean;
 }
+
+/** How wide the overrun is at its tip, as a fraction of the line's width. */
+const TIP_WIDTH = 0.25;
 
 /** How far above the ground the ribbon lies, in scene metres, so it is not lost in the ground's own surface. */
 const LIFT = 0.004;
@@ -71,8 +76,11 @@ function edgesOf(ring: readonly { x: number; y: number }[]): Edge[] {
 }
 
 export function createGroundLine(colour: number, overshoot: Overshoot): GroundLine {
+  const ink = new THREE.Color(colour);
   const material = new THREE.MeshBasicMaterial({
-    color: colour,
+    vertexColors: true,
+    transparent: true,
+    depthWrite: false,
     side: THREE.DoubleSide,
     // Ahead of the ground's surface it lies on, and of the slab top inside the footprint.
     polygonOffset: true,
@@ -81,6 +89,9 @@ export function createGroundLine(colour: number, overshoot: Overshoot): GroundLi
   });
   const object = new THREE.Mesh(new THREE.BufferGeometry(), material);
   object.name = "ground-line";
+  // Not part of the building's drawing: left out of the edge detection (see the measured pass).
+  object.userData.noInk = true;
+  object.renderOrder = 1;
   object.frustumCulled = false;
   object.castShadow = false;
   object.receiveShadow = false;
@@ -91,46 +102,66 @@ export function createGroundLine(colour: number, overshoot: Overshoot): GroundLi
   let pixel = 0;
   let builtHalf = -1;
 
+  /** Four cross-sections along each edge: the tip of its start, the corner at each end, the tip of its end. */
+  const SECTIONS = 4;
   const build = () => {
-    const position = new Float32Array(edges.length * 4 * 3);
+    const position = new Float32Array(edges.length * SECTIONS * 2 * 3);
+    const colours = new Float32Array(edges.length * SECTIONS * 2 * 4);
     let k = 0;
+    let c = 0;
     for (const e of edges) {
       const dx = e.x1 - e.x0;
       const dy = e.y1 - e.y0;
       const lengthMm = Math.hypot(dx, dy) || 1;
       const ux = dx / lengthMm;
       const uy = dy / lengthMm;
-      // Runs on past a corner that stands out by the pen's overshoot, and past one that turns in by only
-      // the ribbon's half width, so the two ribbons still meet there with no notch.
+      // Runs on past a corner that stands out by the pen's overshoot, tapering and fading to its tip; past
+      // one that turns in it only reaches the ribbon's half width, at full width, so the two meet with no notch.
       const run = Math.min(overshoot.fraction * (lengthMm / 1000), overshoot.metres, overshoot.maxCss * pixel);
       const tail0 = e.convex0 ? Math.max(run, half) : half;
       const tail1 = e.convex1 ? Math.max(run, half) : half;
-      const ax = e.x0 / 1000 - ux * tail0;
-      const ay = e.y0 / 1000 - uy * tail0;
-      const bx = e.x1 / 1000 + ux * tail1;
-      const by = e.y1 / 1000 + uy * tail1;
-      const nx = -uy * half;
-      const ny = ux * half;
-      // Plan y is scene -z.
-      for (const [px, py] of [
-        [ax + nx, ay + ny],
-        [ax - nx, ay - ny],
-        [bx + nx, by + ny],
-        [bx - nx, by - ny],
-      ] as const) {
-        position[k++] = px;
-        position[k++] = y + LIFT;
-        position[k++] = -py;
-      }
+      const nx = -uy;
+      const ny = ux;
+      const sections: { x: number; y: number; w: number; a: number }[] = [
+        {
+          x: e.x0 / 1000 - ux * tail0,
+          y: e.y0 / 1000 - uy * tail0,
+          w: e.convex0 ? TIP_WIDTH : 1,
+          a: e.convex0 ? 0 : 1,
+        },
+        { x: e.x0 / 1000, y: e.y0 / 1000, w: 1, a: 1 },
+        { x: e.x1 / 1000, y: e.y1 / 1000, w: 1, a: 1 },
+        {
+          x: e.x1 / 1000 + ux * tail1,
+          y: e.y1 / 1000 + uy * tail1,
+          w: e.convex1 ? TIP_WIDTH : 1,
+          a: e.convex1 ? 0 : 1,
+        },
+      ];
+      for (const sct of sections)
+        for (const side of [1, -1]) {
+          // Plan y is scene -z.
+          position[k++] = sct.x + nx * half * sct.w * side;
+          position[k++] = y + LIFT;
+          position[k++] = -(sct.y + ny * half * sct.w * side);
+          colours[c++] = ink.r;
+          colours[c++] = ink.g;
+          colours[c++] = ink.b;
+          colours[c++] = sct.a;
+        }
     }
     object.geometry.setAttribute("position", new THREE.BufferAttribute(position, 3));
+    object.geometry.setAttribute("color", new THREE.BufferAttribute(colours, 4));
     builtHalf = half;
   };
   const index = () => {
     const out: number[] = [];
     for (let i = 0; i < edges.length; i++) {
-      const a = i * 4;
-      out.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+      const base = i * SECTIONS * 2;
+      for (let q = 0; q < SECTIONS - 1; q++) {
+        const a = base + q * 2;
+        out.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+      }
     }
     object.geometry.setIndex(out);
   };

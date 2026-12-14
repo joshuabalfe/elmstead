@@ -438,6 +438,8 @@ export class MeasuredPass extends Pass {
         (object as THREE.Line).isLine ||
         (object as THREE.Points).isPoints ||
         (own && own.opacity < GONE_OPACITY) ||
+        // Ink laid on the ground by the viewer (the ground line) is not part of the building's drawing.
+        object.userData.noInk === true ||
         this.noInk.has(cls);
       u.uSkip!.value = unwanted || (this.only && !this.only.has(cls)) ? 1 : 0;
       u.uClass!.value = cls;
