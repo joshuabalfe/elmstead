@@ -96,11 +96,11 @@ export const externalRuns = {
 } satisfies Record<string, WallRun>;
 
 /**
- * The house's painted exterior: a muted sage green, read from a photograph of the front, on the
+ * The house's painted exterior: a muted sage green (#77815c, the owner's colour), on the
  * outside of every external wall. The runs run counter-clockwise with the body to the left, so the
  * outside is the right face.
  */
-export const exteriorCovering = { face: "right", colour: "#7c8764" } as const;
+export const exteriorCovering = { face: "right", colour: "#77815c" } as const;
 
 /** Build one storey's external wall from a shared run, at that storey's height. */
 export function externalWall(id: string, run: WallRun, height: Mm): Wall {
