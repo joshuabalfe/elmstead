@@ -8,7 +8,7 @@
  * Heights and the ridge position are provisional (see ../shared.ts). The internal layout, traced
  * from the owner's attic plan, is in ./layout.ts.
  */
-import { add, deg, mm, pt, roof, roofPlane, runFor, sub, wall } from "../../../src/backend/model/index.js";
+import { add, mm, pt, runFor, slab, sub, wall } from "../../../src/backend/model/index.js";
 import {
   atticFrontEaves,
   atticRearEaves,
@@ -135,14 +135,14 @@ export const walls = [
   wellRight,
 ];
 
-// A flat cap over the parapet and its return on the end wall: 50 mm thick, its underside on the
-// walls' top. It overhangs the walls' outer and inner faces by 20 mm each (the front and the back of
+// A flat stone coping over the parapet and its return on the end wall: 50 mm thick, its underside on
+// the walls' top. It overhangs the walls' outer and inner faces by 20 mm each (the front and the back of
 // the parapet, and the return's two sides) and ends flush with them at the party wall and at the
-// return's end. The two walls make an L, which is its outline. It is a roof of its own, apart from
-// the slopes behind it.
+// return's end. The two walls make an L, which is its outline. A slab, not a roof plane, so it reads
+// as stone against the slate slope behind it.
 const capOverhang = mm(20);
-const parapetCapPlane = roofPlane(
-  "roof-parapet-cap-plane",
+export const parapetCap = slab(
+  "slab-parapet-cap",
   [
     pt(sub(mm(0), capOverhang), sub(mm(0), capOverhang)),
     pt(returnLength, sub(mm(0), capOverhang)),
@@ -151,11 +151,6 @@ const parapetCapPlane = roofPlane(
     pt(add(frontT, capOverhang), coreD),
     pt(sub(mm(0), capOverhang), coreD),
   ],
-  {
-    eaves: { start: pt(mm(0), coreD), end: pt(mm(0), mm(0)) },
-    eavesHeight: parapetHeight,
-    pitch: deg(0),
-    thickness: mm(50),
-  },
+  // A slab hangs down from its top: the top is the parapet's top plus the 50 mm.
+  { thickness: mm(50), elevationOffset: add(parapetHeight, mm(50)), name: "Parapet coping" },
 );
-export const parapetCap = roof("roof-parapet-cap", [parapetCapPlane], { name: "Parapet cap" });

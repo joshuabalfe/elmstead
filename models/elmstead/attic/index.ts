@@ -40,9 +40,10 @@ export const attic: Storey = {
       ],
       { thickness: atticFloorStructure, name: "Attic slab" },
     ),
+    parapetCap,
   ],
   rooms,
-  roofs: [...roofs, parapetCap],
+  roofs,
   dormers,
   trusses,
 };
