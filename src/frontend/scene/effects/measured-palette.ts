@@ -75,7 +75,7 @@ export interface Fill {
   /** Faces that point down are darkened by this fraction (a flat step, not shading). */
   shade?: number;
   /** Texture drawn in the fill, in world space, on near-horizontal faces. */
-  hatch?: "roof" | "paving" | "bands";
+  hatch?: "roof" | "paving" | "bands" | "diagonal" | "dense" | "clad" | "glass";
 }
 
 /**
@@ -89,6 +89,11 @@ export interface DrawingPalette {
   fills: Record<MaterialKind | "other", Fill>;
   /** How far a wall covering's fill is pushed from the wall's tint toward the covering's own colour (0 the wall's, 1 its colour). */
   coveringToward: number;
+  /**
+   * Whether the style is one hue in steps of lightness: a covering is then filled in the grey of its own
+   * lightness (not its colour), so it reads by being darker than the wall, and by its courses.
+   */
+  monochrome: boolean;
   /** How much richer (a fraction more colour) the pigment is where it pools: near 0 where the fills are nearly grey. */
   washRicher: number;
 }
@@ -137,49 +142,55 @@ const WASH_FILLS: Record<MaterialKind | "other", Fill> = {
   other: { colour: 0xe9e6dd },
 };
 
+/** One warm grey at a lightness (0 to 255): the single hue of Drawing - Shade, so classes differ by step, not tint. */
+const warm = (l: number): number => (l << 16) | (Math.round(l * 0.98) << 8) | Math.round(l * 0.95);
+
 /**
- * Drawing - Shade: the same drawing in one warm grey-brown. Walls, slabs and paving are its lightest
- * steps, roofs, timber and structure its darkest; only glazing keeps a faint cool tint, so a window
- * still reads as glass.
+ * Drawing - Shade: the same drawing in one warm grey. Classes are told apart by their step of
+ * lightness and by texture drawn in the fill (hatching on the ground, courses on the roof and the
+ * covering, a glint across glass), not by hue. Walls and slabs are its lightest steps, roofs, timber
+ * and structure its darkest.
  */
 const SHADE_FILLS: Record<MaterialKind | "other", Fill> = {
-  wall: { colour: 0xe6e0d6, top: 0.1, shade: 0.05 },
-  slab: { colour: 0xd8d3ca, top: 0.05 },
-  ground: { colour: 0xd0cbc1, top: 0.05 },
-  terrain: { colour: 0xe6e1d7 },
-  paving: { colour: 0xd4cfc6, top: 0.05, hatch: "paving" },
-  grass: { colour: 0xd0ccbf },
-  soil: { colour: 0xbfb3a2 },
-  door: { colour: 0xb5a690 },
-  doorPanel: { colour: 0xa89884 },
-  doorPvc: { colour: 0xeae6dd },
-  doorPvcPanel: { colour: 0xe0dbd0 },
-  glazing: { colour: 0xd9e0e3 },
-  frame: { colour: 0xf1eee7 },
-  sill: { colour: 0xefece4 },
-  stair: { colour: 0xdcd7cc, hatch: "bands" },
-  railing: { colour: 0x9a958b },
-  furniture: { colour: 0xe0d9cb },
-  sanitary: { colour: 0xe0e3e4 },
-  roof: { colour: 0xa9a49b, top: 0.06, hatch: "roof" },
-  structure: { colour: 0x9d8f7a, top: 0.05 },
-  drainage: { colour: 0xcfd2cf },
-  chimney: { colour: 0xa49687, top: 0.05 },
-  covering: { colour: 0xe6e0d6, top: 0.1, shade: 0.05 },
-  other: { colour: 0xe6e2da },
+  wall: { colour: warm(0xe8), top: 0.1, shade: 0.05 },
+  slab: { colour: warm(0xd8), top: 0.05 },
+  ground: { colour: warm(0xd0), top: 0.05 },
+  terrain: { colour: warm(0xe4) },
+  paving: { colour: warm(0xd2), top: 0.05, hatch: "paving" },
+  grass: { colour: warm(0xc4), hatch: "diagonal" },
+  soil: { colour: warm(0xb0), hatch: "dense" },
+  door: { colour: warm(0xa0) },
+  doorPanel: { colour: warm(0x90) },
+  doorPvc: { colour: warm(0xee) },
+  doorPvcPanel: { colour: warm(0xe2) },
+  glazing: { colour: warm(0xdc), hatch: "glass" },
+  frame: { colour: warm(0xf2) },
+  sill: { colour: warm(0xf0) },
+  stair: { colour: warm(0xd6), hatch: "bands" },
+  railing: { colour: warm(0x8c) },
+  furniture: { colour: warm(0xda) },
+  sanitary: { colour: warm(0xe6) },
+  roof: { colour: warm(0x9c), top: 0.06, hatch: "roof" },
+  structure: { colour: warm(0x84), top: 0.05 },
+  drainage: { colour: warm(0xc8) },
+  chimney: { colour: warm(0xa8), top: 0.05 },
+  covering: { colour: warm(0xe8), top: 0.1, shade: 0.05, hatch: "clad" },
+  other: { colour: warm(0xe0) },
 };
 
 export const WASH_PALETTE: DrawingPalette = {
   id: "drawing-wash",
   fills: WASH_FILLS,
   coveringToward: 0.7,
+  monochrome: false,
   washRicher: WASH.richer,
 };
 
 export const SHADE_PALETTE: DrawingPalette = {
   id: "drawing-shade",
   fills: SHADE_FILLS,
-  // A covering stays a little tinted, so it reads against the bare wall.
-  coveringToward: 0.25,
-  washRicher: 0.1,
+  // A covering takes the grey of its own lightness, so a dark green reads as a darker wall.
+  coveringToward: 0.85,
+  monochrome: true,
+  washRicher: 0,
 };

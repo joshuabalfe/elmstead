@@ -79,6 +79,29 @@ function fillGlsl(fill: Fill | null, palette: DrawingPalette): string {
         `}`,
       );
       break;
+    case "diagonal": // loose hatching across the top of the ground
+      lines.push(
+        `if (mN.y > 0.6) mFill = mix(mFill, mFill * ${TEXTURE_DARKEN.toFixed(2)}, 0.7 * measuredStripe(vMeasuredWorld.x + vMeasuredWorld.z, 0.16, uMeasuredPr * 0.8));`,
+      );
+      break;
+    case "dense": // close hatching, both ways: bare earth
+      lines.push(
+        `if (mN.y > 0.6) {`,
+        `  float mCross = max(measuredStripe(vMeasuredWorld.x + vMeasuredWorld.z, 0.09, uMeasuredPr * 0.8), measuredStripe(vMeasuredWorld.x - vMeasuredWorld.z, 0.09, uMeasuredPr * 0.8));`,
+        `  mFill = mix(mFill, mFill * ${TEXTURE_DARKEN.toFixed(2)}, 0.7 * mCross);`,
+        `}`,
+      );
+      break;
+    case "clad": // courses of cladding: level lines across the covered face
+      lines.push(
+        `if (abs(mN.y) < 0.3) mFill = mix(mFill, mFill * ${TEXTURE_DARKEN.toFixed(2)}, 0.6 * measuredStripe(vMeasuredWorld.y, 0.12, uMeasuredPr * 0.8));`,
+      );
+      break;
+    case "glass": // a few slanting lines across a pane, as a drawing shows a reflection
+      lines.push(
+        `if (abs(mN.y) < 0.3) mFill = mix(mFill, mFill * ${TEXTURE_DARKEN.toFixed(2)}, 0.55 * measuredStripe(vMeasuredWorld.y + (vMeasuredWorld.x + vMeasuredWorld.z) * 0.6, 0.16, uMeasuredPr * 0.8));`,
+      );
+      break;
     case "bands": // the viewer's stair patch alternates two creams up the treads; keep the alternation
       lines.push(
         `if (mN.y > 0.7) {`,
@@ -96,6 +119,11 @@ function fillGlsl(fill: Fill | null, palette: DrawingPalette): string {
 /** A wall covering's fill: the wall's tint pushed toward the covering's colour, so it stays in the drawing's palette. */
 function coveringFill(colour: THREE.Color, palette: DrawingPalette): Fill {
   const wall = new THREE.Color(palette.fills.wall.colour);
+  if (palette.monochrome) {
+    // Its own lightness, in the palette's grey: the wall's step pushed toward how light the covering is.
+    const l = colour.r * 0.2126 + colour.g * 0.7152 + colour.b * 0.0722;
+    colour = new THREE.Color(l, l * 0.98, l * 0.95);
+  }
   const tint = wall.clone().lerp(colour, palette.coveringToward);
   return { ...palette.fills.covering, colour: tint.getHex() };
 }

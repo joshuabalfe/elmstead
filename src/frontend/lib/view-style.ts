@@ -30,7 +30,7 @@ export const STYLE_INFO: readonly StyleInfo[] = [
   {
     id: "drawing-shade",
     label: "Drawing - Shade",
-    description: "Ruled line-work and a single grey-brown wash on cream paper",
+    description: "Ruled line-work in one warm grey, by tone and texture, on cream paper",
   },
 ];
 

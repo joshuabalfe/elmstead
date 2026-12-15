@@ -137,30 +137,30 @@ describe.each([WASH_PALETTE, SHADE_PALETTE])("the $id palette", (palette) => {
 });
 
 describe("the Drawing - Shade palette", () => {
-  /** How far a colour is from grey: the spread of its channels. */
-  const chroma = (hex: number) => {
-    const c = new THREE.Color(hex);
-    return Math.max(c.r, c.g, c.b) - Math.min(c.r, c.g, c.b);
-  };
-
-  it("keeps to one warm hue, with glass and sanitary ware the only cool tints, and is quieter overall", () => {
-    const cool = new Set(["glazing", "sanitary", "drainage"]);
+  it("is one warm hue in steps of lightness: no tints, only grey-browns", () => {
+    const bytes = (hex: number) => [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255] as const;
     for (const [kind, fill] of Object.entries(SHADE_PALETTE.fills)) {
-      const c = new THREE.Color(fill.colour);
-      if (!cool.has(kind)) {
-        expect(c.r, kind).toBeGreaterThanOrEqual(c.g);
-        expect(c.g, kind).toBeGreaterThanOrEqual(c.b);
-      }
+      const [r, g, b] = bytes(fill.colour);
+      expect(r, kind).toBeGreaterThanOrEqual(g);
+      expect(g, kind).toBeGreaterThanOrEqual(b);
+      expect(r - b, kind).toBeLessThanOrEqual(14);
     }
-    const loudest = (fills: Record<string, { colour: number }>) =>
-      Math.max(...Object.values(fills).map((f) => chroma(f.colour)));
-    expect(loudest(SHADE_PALETTE.fills)).toBeLessThan(loudest(WASH_PALETTE.fills));
-    expect(chroma(SHADE_PALETTE.fills.roof.colour)).toBeLessThan(chroma(WASH_PALETTE.fills.roof.colour));
   });
 
-  it("is less colourful than Drawing - Wash: a quieter pigment and a fainter covering", () => {
-    expect(SHADE_PALETTE.washRicher).toBeLessThan(WASH_PALETTE.washRicher);
-    expect(SHADE_PALETTE.coveringToward).toBeLessThan(WASH_PALETTE.coveringToward);
+  it("tells classes apart by texture where lightness runs close", () => {
+    const f = SHADE_PALETTE.fills;
+    expect(f.grass.hatch).toBe("diagonal");
+    expect(f.soil.hatch).toBe("dense");
+    expect(f.glazing.hatch).toBe("glass");
+    expect(f.covering.hatch).toBe("clad");
+    expect(f.roof.hatch).toBe("roof");
+    expect(f.paving.hatch).toBe("paving");
+  });
+
+  it("adds no colour to the pigment and fills a covering in its own grey", () => {
+    expect(SHADE_PALETTE.washRicher).toBe(0);
+    expect(SHADE_PALETTE.monochrome).toBe(true);
+    expect(WASH_PALETTE.monochrome).toBe(false);
     expect(SHADE_PALETTE.id).not.toBe(WASH_PALETTE.id);
   });
 });
