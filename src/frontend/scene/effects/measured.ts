@@ -70,10 +70,13 @@ const speckGlsl = (p: DrawingPalette) => /* glsl */ `
  * lays hatching at 45 degrees, crossed where it falls shorter still. The lines are laid on the screen, at a
  * steady spacing, as a draughtsman rules them.
  */
-const HATCH_GLSL = /* glsl */ `
+const hatchGlsl = (palette: DrawingPalette, highlighted: boolean): string => /* glsl */ `
+  float mLit = 1.0;
+  float mShade = 0.0;
+  if (uMeasuredSun < 0.5) outgoingLight = measuredFill;
   else {
-    float mLit = dot(outgoingLight, vec3(0.3333)) / max(dot(measuredFill, vec3(0.3333)), 1e-3);
-    float mShade = clamp(1.0 - mLit, 0.0, 1.0);
+    mLit = dot(outgoingLight, vec3(0.3333)) / max(dot(measuredFill, vec3(0.3333)), 1e-3);
+    mShade = clamp(1.0 - mLit, 0.0, 1.0);
     float mP = 6.0 * uMeasuredPr;
     float mHalf = 0.45 * uMeasuredPr;
     // Each line is ruled by hand: a little off its place, a little lighter or heavier, and lifted from the
@@ -91,7 +94,25 @@ const HATCH_GLSL = /* glsl */ `
     float mInk = max(clamp(mHalf + 0.5 - mD1, 0.0, 1.0) * mL1 * smoothstep(0.3, 0.36, mShade), clamp(mHalf + 0.5 - mD2, 0.0, 1.0) * mL2 * smoothstep(0.62, 0.7, mShade));
     outgoingLight = mix(measuredFill, measuredFill * 0.45, mInk);
   }
-`;
+${
+  palette.highlight && highlighted
+    ? `  {
+    // Highlights, laid over the fill where the light falls: the faces turned to the sun (or, with it off, to a light
+    // from above and the left), lifted toward the paper's white, with a few loose white strokes ruled across them.
+    vec3 mWorldN = normalize(normal * mat3(viewMatrix));
+    float mGlow = uMeasuredSun > 0.5 ? 1.0 - smoothstep(0.0, 0.16, mShade) : smoothstep(0.62, 0.86, dot(mWorldN, normalize(vec3(-0.45, 0.8, -0.4))));
+    float mPh = 8.0 * uMeasuredPr;
+    float mSh = (gl_FragCoord.x + gl_FragCoord.y * 0.62) / mPh;
+    float mKh = floor(mSh + 0.5);
+    float mDh = abs(mSh - mKh - (mHandHash(mKh + 41.0) - 0.5) * 0.5) * mPh * 0.8;
+    float mTh = (gl_FragCoord.y - gl_FragCoord.x * 0.62) / (uMeasuredPr * 38.0) + mHandHash(mKh + 29.0) * 9.0;
+    float mLh = step(0.55, mHandHash(mKh + 53.0)) * step(0.3, mHandHash(floor(mTh) * 1.3 + mKh * 2.9));
+    float mStroke = clamp(0.45 * uMeasuredPr + 0.5 - mDh, 0.0, 1.0) * mLh;
+    outgoingLight = mix(outgoingLight, vec3(0.97, 0.955, 0.92), mGlow * (${palette.highlight.lift.toFixed(3)} + ${palette.highlight.stroke.toFixed(3)} * mStroke));
+  }
+`
+    : ""
+}`;
 
 /** The fragment code that gives a material its tint, and its Diff colour where it has no IFC class. */
 /** What a kind draws as a section's poché: its colour, and whether its inside and its up-facing faces are cut. */
@@ -157,7 +178,8 @@ function fillGlsl(fill: Fill | null, palette: DrawingPalette, poche: Poche | nul
       break;
     case "glass": // a few slanting lines across a pane, as a drawing shows a reflection
       lines.push(
-        `if (abs(mN.y) < 0.3) mFill = mix(mFill, mFill * ${palette.textureDarken.toFixed(2)}, 0.55 * measuredStripe(vMeasuredWorld.y + (vMeasuredWorld.x + vMeasuredWorld.z) * 0.6, 0.16, uMeasuredPr * 0.8));`,
+        // On a sheet with highlights the glint is white, as glass is drawn; otherwise it is a darker line.
+        `if (abs(mN.y) < 0.3) mFill = mix(mFill, ${palette.highlight ? "vec3(0.96, 0.95, 0.92)" : `mFill * ${palette.textureDarken.toFixed(2)}`}, 0.55 * measuredStripe(vMeasuredWorld.y + (vMeasuredWorld.x + vMeasuredWorld.z) * 0.6, 0.16, uMeasuredPr * 0.8));`,
       );
       break;
     case "courses": // fine level courses across a wall, as a drawing rules masonry
@@ -207,6 +229,7 @@ function coveringFill(colour: THREE.Color, palette: DrawingPalette): Fill {
 function fillPatch(
   fill: Fill | null,
   palette: DrawingPalette,
+  kind: MaterialKind | undefined,
   poche: Poche | null,
   pixelRatio: { value: number },
   sun: { value: number },
@@ -234,7 +257,7 @@ function fillPatch(
       // With the sun off the tints stay flat, as a drawing's; with it on the sun's light shades them.
       .replace(
         "#include <opaque_fragment>",
-        `if (uMeasuredSun < 0.5) outgoingLight = measuredFill;\n${palette.hatchedShade ? HATCH_GLSL : ""}${poche !== null ? `if (${pocheTest(poche, "(normal * mat3(viewMatrix)).y")}) outgoingLight = measuredFill;\n` : ""}#include <opaque_fragment>`,
+        `${palette.hatchedShade ? hatchGlsl(palette, !(kind && palette.highlight?.skip.includes(kind))) : "if (uMeasuredSun < 0.5) outgoingLight = measuredFill;\n"}${poche !== null ? `if (${pocheTest(poche, "(normal * mat3(viewMatrix)).y")}) outgoingLight = measuredFill;\n` : ""}#include <opaque_fragment>`,
       );
   };
 }
@@ -271,7 +294,7 @@ function createDrawingEffect(palette: DrawingPalette): StyleEffect {
       chainShaderPatch(
         m,
         key + (poche ? `-poche${poche.back ? "b" : ""}${poche.top ? "t" : ""}` : ""),
-        fillPatch(fill, palette, poche, pixelRatio, sun),
+        fillPatch(fill, palette, kind, poche, pixelRatio, sun),
       );
     },
     createPasses(ctx): Pass[] {

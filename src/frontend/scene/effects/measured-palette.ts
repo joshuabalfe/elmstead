@@ -116,6 +116,11 @@ export interface DrawingPalette {
   } | null;
   /** With the sun on, shade is drawn as ruled hatching (more of it the darker) on the flat fill, not as soft tone. */
   hatchedShade: boolean;
+  /**
+   * Highlights laid over the fills, where the light falls, in the paper's white: faces turned to it are lifted by
+   * `lift` and crossed by loose white strokes of up to `stroke` (all but the `skip` kinds); glass is glinted white, not darker. Null for none.
+   */
+  highlight: { lift: number; stroke: number; skip: readonly (MaterialKind | "covering")[] } | null;
   /** Draws the sheet's furniture: a title block, a scale bar (in an orthographic view) and the north arrow. */
   sheet: boolean;
   /** How much richer (a fraction more colour) the pigment is where it pools: near 0 where the fills are nearly grey. */
@@ -214,6 +219,7 @@ export const WASH_PALETTE: DrawingPalette = {
   cutWeight: 1,
   poche: null,
   hatchedShade: false,
+  highlight: null,
   sheet: false,
   washRicher: WASH.richer,
 };
@@ -235,6 +241,8 @@ export const SHADE_PALETTE: DrawingPalette = {
   cutWeight: 1.5,
   poche: { colour: 0x2e2a25, kinds: ["wall", "slab", "covering", "roof", "chimney"], tops: ["wall"] },
   hatchedShade: true,
+  // Not on the ground, which is a flat plane of the whole sheet's width: strokes there read as rain.
+  highlight: { lift: 0.12, stroke: 0.7, skip: ["terrain", "ground"] },
   sheet: true,
   washRicher: 0,
 };

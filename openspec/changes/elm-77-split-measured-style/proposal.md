@@ -21,7 +21,9 @@ drawing lets a model be read for its form without its colours, and the two read 
   scale bar (in an orthographic view) and the north arrow are drawn over the picture. It stays a hand's
   and not a machine's: a pen that still swells and drifts a little, hatching whose lines are a little
   off their place and broken here and there, poché whose ink pools and thins, and hand lettering with a
-  border ruled one line at a time.
+  border ruled one line at a time. Contrast comes from highlights, not from changing the fills: faces turned
+  to the light are lifted toward the paper's white and crossed by loose white strokes, glass is glinted
+  white, and the poché has a few flecks of paper.
 - Both styles are built from one effect and a palette each. Each palette's id keys its shader
   programs, so switching between them never reuses the other's compiled program, and the pigment's
   extra colour is set by the palette (near zero in Shade).

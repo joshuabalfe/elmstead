@@ -175,6 +175,18 @@ describe("the Drawing styles' fill shaders", () => {
     expect(compiled("drawing-wash", "wall").source).not.toContain("mShade");
   });
 
+  it("lays white highlights over Shade's lit faces, except the ground, and not at all in Wash", () => {
+    const wall = compiled("drawing-shade", "wall").source;
+    expect(wall).toContain("mGlow");
+    expect(wall).toContain("vec3(0.97, 0.955, 0.92)");
+    expect(compiled("drawing-shade", "terrain").source).not.toContain("mGlow");
+    expect(compiled("drawing-shade", "ground").source).not.toContain("mGlow");
+    expect(compiled("drawing-wash", "wall").source).not.toContain("mGlow");
+    // Glass is glinted white in Shade, and a darker line in Wash.
+    expect(compiled("drawing-shade", "glazing").source).toContain("vec3(0.96, 0.95, 0.92)");
+    expect(compiled("drawing-wash", "glazing").source).not.toContain("vec3(0.96, 0.95, 0.92)");
+  });
+
   it("keeps the two styles' compiled programs, and a cut kind's from an uncut kind's, apart", () => {
     const keys = [
       compiled("drawing-shade", "wall").key,
@@ -245,6 +257,7 @@ describe("the Drawing - Shade palette", () => {
     expect(WASH_PALETTE.hatchedShade).toBe(false);
     expect(WASH_PALETTE.wash).toBe(1);
     expect(WASH_PALETTE.sheet).toBe(false);
+    expect(WASH_PALETTE.highlight).toBeNull();
   });
 
   it("adds no colour to the pigment and fills a covering in its own grey", () => {
