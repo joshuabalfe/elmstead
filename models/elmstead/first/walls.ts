@@ -16,6 +16,7 @@ import {
   coreW,
   extRearX,
   extRightY,
+  exteriorCovering,
   externalRuns,
   externalWall,
   firstFloor,
@@ -70,11 +71,13 @@ export const frontLeft = wall("wall-front-first-left", externalRuns.front.start,
   thickness: frontT,
   height: wallH,
   justification: "left",
+  covering: exteriorCovering,
 });
 export const frontRight = wall("wall-front-first-right", pt(mm(0), bayRightY), externalRuns.front.end, {
   thickness: frontT,
   height: wallH,
   justification: "left",
+  covering: exteriorCovering,
 });
 export const frontIn = face(frontLeft, "east");
 
@@ -88,16 +91,19 @@ export const bayLeft = wall("wall-bay-left-first", pt(mm(0), bayLeftY), pt(bayOu
   thickness: studT,
   height: bayH,
   justification: "centre",
+  covering: exteriorCovering,
 });
 export const bayFront = wall("wall-bay-front-first", pt(bayOutX, bayFrontLeftY), pt(bayOutX, bayFrontRightY), {
   thickness: studT,
   height: bayH,
   justification: "centre",
+  covering: exteriorCovering,
 });
 export const bayRight = wall("wall-bay-right-first", pt(bayOutX, bayFrontRightY), pt(mm(0), bayRightY), {
   thickness: studT,
   height: bayH,
   justification: "centre",
+  covering: exteriorCovering,
 });
 
 // ── Internal walls ──────────────────────────────────────────────────────────

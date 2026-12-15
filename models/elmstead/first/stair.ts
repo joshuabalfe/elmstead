@@ -34,6 +34,7 @@ import {
   atticHalfLanding,
   atticStairRisers,
   coreW,
+  exteriorCovering,
   firstFloor,
   halfLandingSlabT,
   handrailHeight,
@@ -150,6 +151,7 @@ const backWall = wall("wall-attic-half-landing-back", pt(coreW, stairRightY), pt
   thickness: studT,
   height: roofAt(add(coreW, studT)),
   justification: "right",
+  covering: exteriorCovering,
 });
 
 export const atticHalfLandingStorey: Storey = {

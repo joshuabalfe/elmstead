@@ -9,7 +9,7 @@
  * (`?model=<model>@<revision>`) without moving the camera. The default style uses the plan's colours,
  * with the plan's walls, doors and windows laid on the wall tops, so the Top view reads like the plan.
  * Query params:
- * ?model=<name>&view=<sw|se|ne|nw|top (default)>&snapshot=1&labels=0|1&furniture=0|1&furnishings=0|1&ground=0|1&constraints=0|1&storeys=a,b
+ * ?model=<name>&view=<sw|se|ne|nw|top (default)>&snapshot=1&labels=0|1&furniture=0|1&furnishings=0|1&ground=0|1&exterior=0|1&constraints=0|1&storeys=a,b
  * &measure=1&style=plan|ifc|blueprint|sketch|measured&sun=0..1&perf=1&camera=px,py,pz,tx,ty,tz[,zoom]&proj=ortho&walk=1&ids=0|1 (snapshot
  * hides the UI and sets window.__elmsteadReady once the first frame is drawn; labels, furnishing labels
  * (furniture), the furniture itself (furnishings) and the plan style are on by default and constraints
@@ -84,6 +84,7 @@ import {
   viewLabels,
 } from "../lib/view.js";
 import { guardedStore, type ViewerStore } from "../state/store.js";
+import { ownerOfTag } from "../../shared/geometry/covering.js";
 
 export interface ViewerApi {
   start(): Promise<void>;
@@ -678,6 +679,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
   const orient = parseOrient(params.get("orient"));
 
   style = createStyle(ctx, grid.three, viewState.style);
+  style.setExterior(onUnlessOff(params, "exterior")); // ?exterior=0 leaves wall coverings out
   // The ground field follows the eye: its far edge stays beyond the horizon in every direction as
   // the camera moves and rises, with the far plane growing to see it. The renderer reports every
   // frame it draws, so orbit navigation and first-person free flight both keep up.
@@ -1229,7 +1231,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     const wanted = new Set(tags);
     const ids: number[] = [];
     for (const [localId, item] of await model.getItems())
-      if (wanted.has((item.data.Tag?.value ?? item.data.Name?.value) as string)) ids.push(localId);
+      if (wanted.has(ownerOfTag((item.data.Tag?.value ?? item.data.Name?.value) as string))) ids.push(localId);
     if (!ids.length) return;
     const sphere = (await model.getMergedBox(ids)).getBoundingSphere(new THREE.Sphere());
     sphere.radius = Math.max(sphere.radius * 1.8, 1.5); // some context round it

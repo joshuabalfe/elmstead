@@ -11,6 +11,7 @@ import {
   coreW,
   breastProjection,
   rearT,
+  exteriorCovering,
   externalRuns,
   externalWall,
   groundFloor,
@@ -61,6 +62,7 @@ export const rear = wall("wall-rear", externalRuns.rear.start, pt(coreW, face(ba
   thickness: rearT,
   height: wallH,
   justification: "left",
+  covering: exteriorCovering,
 });
 export const rearIn = face(rear, "west");
 
