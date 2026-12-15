@@ -80,9 +80,9 @@ export interface Fill {
 
 /**
  * Tints tell the classes apart the way a hand-colourist's palette does: all near the paper in
- * lightness, each a step away from its neighbours, with roofs and floors the warmest and the
- * pale blues of glazing and sanitary ware the coolest. Every fill is clearly darker than the paper
- * and clearly lighter than the ink.
+ * lightness, each a step away from its neighbours. Walls are a neutral stone, ground and paving
+ * cooler greys, roofs slate, timber brown, and glazing and sanitary ware the pale blues. Every fill
+ * is clearly darker than the paper and clearly lighter than the ink.
  */
 export const FILLS: Record<MaterialKind | "other", Fill> = {
   wall: { colour: 0xede6d9, top: 0.12, shade: 0.05 },

@@ -101,6 +101,7 @@ export function createGroundLine(colour: number, overshoot: Overshoot): GroundLi
   let half = 0;
   let pixel = 0;
   let builtHalf = -1;
+  let builtPixel = -1;
 
   /** Four cross-sections along each edge: the tip of its start, the corner at each end, the tip of its end. */
   const SECTIONS = 4;
@@ -153,6 +154,7 @@ export function createGroundLine(colour: number, overshoot: Overshoot): GroundLi
     object.geometry.setAttribute("position", new THREE.BufferAttribute(position, 3));
     object.geometry.setAttribute("color", new THREE.BufferAttribute(colours, 4));
     builtHalf = half;
+    builtPixel = pixel;
   };
   const index = () => {
     const out: number[] = [];
@@ -180,7 +182,10 @@ export function createGroundLine(colour: number, overshoot: Overshoot): GroundLi
       half = halfWidth;
       pixel = metresPerPixel;
       // Rebuilt only when the scale has moved a few percent: the ribbon follows the zoom, not every frame.
-      const moved = builtHalf < 0 || Math.abs(half - builtHalf) > builtHalf * 0.03;
+      const moved =
+        builtHalf < 0 ||
+        Math.abs(half - builtHalf) > builtHalf * 0.03 ||
+        Math.abs(pixel - builtPixel) > builtPixel * 0.03;
       if (edges.length && moved) build();
     },
     dispose() {
