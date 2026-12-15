@@ -35,7 +35,8 @@
  * 5 m depth from the Garden Room (owner).
  *
  * Inside, the stair spine walls between both stairs' flights are taken out (user), and the main
- * stair's two flight widths, measured from its spine, with them (./constraints.ts).
+ * stair's two flight widths, measured from its spine, with them (./constraints.ts). So is the lobby
+ * screen between the hallway and the lobby (user).
  *
  * Provisional, for the user to iterate on: the pitch and the ridge's height, the gutter on the
  * right eaves and its downpipe at the rear corner, and the windows, centred under the ridge on the rear
@@ -429,6 +430,11 @@ export default revise(base, [
   // band of slab that only closed the slot between them. Both stairs keep their free-standing
   // handrails 100 mm in from the spine line on each side, which now guard the open flight edges.
   remove("wall-stair-spine", "wall-attic-stair-spine", "wall-attic-stair-spine-landing", "slab-first-spine-band"),
+
+  // ── The lobby screen goes (user) ──
+  // The diagonal stud screen between the hallway and the lobby, with the doorway in it. The two
+  // rooms keep their outlines, open to each other along the screen's old line.
+  remove("wall-lobby-screen", "door-lobby"),
   update("gutter-rear", (g: Gutter) => ({ ...g, end: pt(g.end.x, add(mainPipeY, mainPipeRadius)) })),
 
   // ── The main half landing's window: centred under the ridge on the longer rear wall, which starts
