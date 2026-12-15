@@ -268,9 +268,12 @@ export default revise(base, [
   ),
   // The wall at the back of the landing rises to the gable's underside (user), closing the stair off
   // from the roof space behind it.
+  // It runs the room's full width, from the new right wall's inside face to the party wall, so the
+  // strip the extension gains beside the core is closed off too.
   update("wall-attic-half-landing-back", (w: Wall) => {
     const { height: _height, ...rest } = w;
-    return { ...rest, profile: gableProfile(w.start.x, w.start.y, w.end.y) };
+    const start = pt(w.start.x, newRightIn);
+    return { ...rest, start, profile: gableProfile(start.x, start.y, w.end.y) };
   }),
   moveSlab("slab-attic-half-landing-behind"),
   replace(extensionRoof),
