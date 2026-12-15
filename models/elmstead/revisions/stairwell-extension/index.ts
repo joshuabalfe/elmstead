@@ -90,6 +90,7 @@ import {
   coreD,
   coreW,
   extRearX,
+  exteriorCovering,
   extRightY,
   gutterOverhang,
   partyT,
@@ -244,7 +245,9 @@ const extStartBase = add(extEndBase, mm(10));
 // It rises to the gable's underside and runs the room's full width, from the new right wall's inside
 // face to the party wall (user), so the strip the extension gains beside the core is closed too.
 const baseBack = wallOf(base, "wall-attic-half-landing-back");
-const { height: _baseBackHeight, ...baseBackRest } = baseBack;
+// Its face behind the landing is now inside the extension's top room, so it loses the outside
+// covering it had towards the old roof space.
+const { height: _baseBackHeight, covering: _baseBackCovering, ...baseBackRest } = baseBack;
 const backStart = pt(baseBack.start.x, newRightIn);
 const backWall: Wall = {
   ...baseBackRest,
@@ -371,6 +374,7 @@ export default revise(base, [
     wall("wall-extension-rear-attic-half-landing", pt(newRearX, newRightY), pt(newRearX, coreD), {
       thickness: extT,
       justification: "left",
+      covering: exteriorCovering,
       profile: gableProfile(newRearX, newRightY, coreD),
     }),
   ),
