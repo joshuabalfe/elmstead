@@ -263,7 +263,14 @@ describe("one page, through the styles", () => {
       os.map((o) => ({ value: (o as HTMLOptionElement).value, text: o.textContent })),
     );
     expect(options.map((o) => o.value)).toEqual([...STYLE_IDS]);
-    expect(options.map((o) => o.text)).toEqual(["Plan", "IFC", "Blueprint", "Sketch", "Measured"]);
+    expect(options.map((o) => o.text)).toEqual([
+      "Plan",
+      "IFC",
+      "Blueprint",
+      "Sketch",
+      "Drawing - Wash",
+      "Drawing - Shade",
+    ]);
     expect(await dense.inputValue("#style")).toBe("plan");
     expect(await dense.textContent('label[for="style"]')).toBe("Style");
     expect(await dense.getAttribute("#style", "aria-describedby")).toBe("style-description");
@@ -506,9 +513,9 @@ describe("one page, through the styles", () => {
   it("draws measured paper: cream and grained, ruled ink, no grid, and the model's own ground", async () => {
     await choose("blueprint", dense);
     const before = await renderInfo(dense);
-    await choose("measured", dense);
+    await choose("drawing-wash", dense);
     const after = await renderInfo(dense);
-    expect(after.style).toBe("measured");
+    expect(after.style).toBe("drawing-wash");
     expect(after.postProcessing).toBe(true);
     // One composer was made for measured and blueprint's was freed: one alive, as there was.
     expect(after.composersCreated).toBe(before.composersCreated + 1);
@@ -532,7 +539,7 @@ describe("one page, through the styles", () => {
     expect(differingPixels(r, ifc)).toBeGreaterThan(r.width * r.height * 0.4);
     expect(inkFraction(ifc)).toBeLessThan(ink);
     // the ground is the model's, and the Ground switch still works
-    await choose("measured", dense);
+    await choose("drawing-wash", dense);
     try {
       const withGround = await canvasPixels(dense);
       await setSwitch(dense, "ground", false);
@@ -554,7 +561,7 @@ describe("one page, through the styles", () => {
   // inside the cottage) as dashed lines under the visible ones: ink that the same view without it
   // lacks, and gives back when it goes off.
   it("draws hidden lines in measured under Transparency, and takes them away again", async () => {
-    await choose("measured", dense);
+    await choose("drawing-wash", dense);
     const without = await canvasPixels(dense);
     let withXray: Raster;
     try {
@@ -614,7 +621,7 @@ describe("one page, through the styles", () => {
         .length / strong.length;
     expect(alikeUnder(styled), "label pixels as in ifc style, over blueprint").toBeGreaterThan(0.9);
 
-    await choose("measured", dense);
+    await choose("drawing-wash", dense);
     const measured = await canvasPixels(dense);
     expect(await drawn("__elmsteadFurnishingLabels"), "still there over measured").toBe(2);
     expect(differingPixels(measured, ifcOn), "measured changed the building").toBeGreaterThan(
@@ -742,7 +749,7 @@ describe("the measured overshoot, at a wall's corner", () => {
     await publishModels();
     await park();
     lone = await newViewerPage(browser!, SIZE, 1);
-    await loadViewer(WALL, "style=measured&labels=0&ground=0&camera=2.8,3.0,2.6,4,2.4,0.1", lone);
+    await loadViewer(WALL, "style=drawing-wash&labels=0&ground=0&camera=2.8,3.0,2.6,4,2.4,0.1", lone);
   }, 120_000);
   afterAll(async () => {
     await lone?.close();
@@ -853,5 +860,36 @@ describe("a GPU with no float render targets, and a viewer disposed mid-switch",
       };
     })()`);
     expect(left).toEqual({ search: next, changes: 0, fades: 0, fadeCanvases: 0 });
+  }, 120_000);
+});
+
+describe("Drawing - Shade's sheet", () => {
+  beforeAll(async () => {
+    await publishModels();
+  }, 120_000);
+
+  it("draws a title block and north arrow, and Drawing - Wash does not", async () => {
+    await loadViewer(WALL, "style=drawing-shade&view=sw&labels=0&ground=0");
+    expect(await page.locator("#sheet").count(), "the title block").toBe(1);
+    expect(await page.locator("#sheet").textContent(), "says it is orthographic").toContain("Axonometric");
+    expect(await page.isChecked("#orthographic")).toBe(true);
+    expect(await page.locator("#compass").isVisible(), "the north arrow, with the labels off").toBe(true);
+    await page.waitForFunction(() => document.body.dataset.style === "drawing-shade");
+
+    await loadViewer(WALL, "style=drawing-wash&view=sw&labels=0&ground=0");
+    expect(await page.locator("#sheet").count()).toBe(0);
+  }, 120_000);
+
+  it("keeps a camera the URL gives, and draws the sheet when chosen at runtime without moving the camera", async () => {
+    await loadViewer(WALL, "style=drawing-shade&labels=0&ground=0&camera=2.8,3.0,2.6,4,2.4,0.1");
+    expect(await page.isChecked("#orthographic"), "the URL's camera is perspective").toBe(false);
+    expect(await page.locator("#sheet").textContent(), "says it is perspective").toContain("Perspective");
+    expect(await page.locator("#sheet").count()).toBe(1);
+
+    await loadViewer(WALL, "style=ifc&labels=0&ground=0");
+    const before = await page.evaluate(() => window.__elmsteadRenderInfo!().camera);
+    await choose("drawing-shade", page);
+    expect(await page.locator("#sheet").count()).toBe(1);
+    expect(await page.evaluate(() => window.__elmsteadRenderInfo!().camera)).toEqual(before);
   }, 120_000);
 });
