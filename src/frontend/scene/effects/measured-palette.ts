@@ -94,6 +94,8 @@ export interface DrawingPalette {
    * lightness (not its colour), so it reads by being darker than the wall, and by its courses.
    */
   monochrome: boolean;
+  /** How far the sun's shading takes a fill from its flat tint (1 all the way, as in Wash; less for a quieter sheet). */
+  sunShade: number;
   /** What texture lines darken the fill to (a factor of its brightness): lower is bolder. */
   textureDarken: number;
   /** Texture fades out as its period shrinks on the screen, from `from` to `to` times the pixel ratio, in CSS pixels. Lower keeps it visible from further. */
@@ -114,8 +116,6 @@ export interface DrawingPalette {
     kinds: readonly (MaterialKind | "covering")[];
     tops: readonly (MaterialKind | "covering")[];
   } | null;
-  /** With the sun on, shade is drawn as ruled hatching (more of it the darker) on the flat fill, not as soft tone. */
-  hatchedShade: boolean;
   /**
    * Highlights laid over the fills, where the light falls, in the paper's white: faces turned to it are lifted by
    * `lift` and crossed by loose white strokes of up to `stroke` (all but the `skip` kinds); glass is glinted white, not darker. Null for none.
@@ -213,12 +213,12 @@ export const WASH_PALETTE: DrawingPalette = {
   coveringToward: 0.7,
   monochrome: false,
   textureDarken: TEXTURE_DARKEN,
+  sunShade: 1,
   textureFade: { from: 5, to: 11 },
   wash: 1,
   pen: { pressMin: PRESS_MIN, pressMax: PRESS_MAX, densityMin: 0.78, wobble: 0 },
   cutWeight: 1,
   poche: null,
-  hatchedShade: false,
   highlight: null,
   sheet: false,
   washRicher: WASH.richer,
@@ -232,6 +232,7 @@ export const SHADE_PALETTE: DrawingPalette = {
   monochrome: true,
   // Texture does the separating here, so the lines are bolder and stay visible from further away.
   textureDarken: 0.6,
+  sunShade: 0.65,
   textureFade: { from: 2.5, to: 6 },
   // An architect's sheet: flat tone with a clean edge, an even pen, cut solids in solid ink, shade ruled.
   wash: 0,
@@ -240,7 +241,6 @@ export const SHADE_PALETTE: DrawingPalette = {
   pen: { pressMin: 0.82, pressMax: 1.18, densityMin: 0.86, wobble: 0.9 },
   cutWeight: 1.5,
   poche: { colour: 0x2e2a25, kinds: ["wall", "slab", "covering", "roof", "chimney"], tops: ["wall"] },
-  hatchedShade: true,
   // Not on the ground, which is a flat plane of the whole sheet's width: strokes there read as rain.
   highlight: { lift: 0.12, stroke: 0.7, skip: ["terrain", "ground"] },
   sheet: true,

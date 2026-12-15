@@ -169,10 +169,13 @@ describe("the Drawing styles' fill shaders", () => {
     expect(slab.source).not.toContain("> 0.7) mFill");
   });
 
-  it("rules shade as hatching in Shade, each line a little off and broken, and as soft tone in Wash", () => {
-    expect(compiled("drawing-shade", "wall").source).toContain("mShade");
-    expect(compiled("drawing-shade", "wall").source).toContain("mHandHash(mK1");
-    expect(compiled("drawing-wash", "wall").source).not.toContain("mShade");
+  it("shades softly under the sun in both styles: no ruled hatching of the shade", () => {
+    for (const id of ["drawing-shade", "drawing-wash"] as const) {
+      const source = compiled(id, "wall").source;
+      expect(source, id).toContain("if (uMeasuredSun < 0.5) outgoingLight = measuredFill;");
+      expect(source, id).not.toContain("mHandHash(mK1");
+      expect(source, id).not.toContain("mInk");
+    }
   });
 
   it("lays white highlights over Shade's lit faces, except the ground, and not at all in Wash", () => {
@@ -234,14 +237,14 @@ describe("the Drawing - Shade palette", () => {
     expect(SHADE_PALETTE.textureFade.to).toBeLessThan(WASH_PALETTE.textureFade.to);
   });
 
-  it("is an architect's sheet: cut solids in solid ink, shade ruled, an even pen, flat tone", () => {
+  it("is an architect's sheet: cut solids in solid ink, highlights, an even pen, flat tone", () => {
     expect(SHADE_PALETTE.poche?.kinds).toEqual(expect.arrayContaining(["wall", "slab"]));
     expect(SHADE_PALETTE.poche?.tops).toContain("wall");
     expect(luma(SHADE_PALETTE.poche!.colour)).toBeLessThan(luma(SHADE_PALETTE.fills.roof.colour));
     expect(SHADE_PALETTE.cutWeight).toBeGreaterThan(1);
-    expect(SHADE_PALETTE.hatchedShade).toBe(true);
     expect(SHADE_PALETTE.wash).toBe(0);
     expect(SHADE_PALETTE.sheet).toBe(true);
+    expect(SHADE_PALETTE.sunShade).toBeLessThan(WASH_PALETTE.sunShade);
     const swing = (p: typeof SHADE_PALETTE) => p.pen.pressMax - p.pen.pressMin;
     expect(swing(SHADE_PALETTE)).toBeLessThan(swing(WASH_PALETTE));
     expect(SHADE_PALETTE.pen.densityMin).toBeGreaterThan(WASH_PALETTE.pen.densityMin);
@@ -255,7 +258,6 @@ describe("the Drawing - Shade palette", () => {
   it("leaves Drawing - Wash as it was: no poché, no ruled shade, full wash, no sheet", () => {
     expect(WASH_PALETTE.poche).toBeNull();
     expect(WASH_PALETTE.cutWeight).toBe(1);
-    expect(WASH_PALETTE.hatchedShade).toBe(false);
     expect(WASH_PALETTE.wash).toBe(1);
     expect(WASH_PALETTE.sheet).toBe(false);
     expect(WASH_PALETTE.highlight).toBeNull();

@@ -66,40 +66,19 @@ const speckGlsl = (p: DrawingPalette) => /* glsl */ `
 `;
 
 /**
- * With the sun on, shade is ruled: the fill stays flat, and where the sun's light falls short of it the pen
- * lays hatching at 45 degrees, crossed where it falls shorter still. The lines are laid on the screen, at a
- * steady spacing, as a draughtsman rules them.
+ * What follows the fill's lighting. With the sun off the tints stay flat, as a drawing's; with it on the sun's
+ * light shades them softly (by `sunShade` of the way). A sheet with highlights then lays them over the fill, where the light falls.
  */
-const hatchGlsl = (palette: DrawingPalette, highlighted: boolean): string => /* glsl */ `
-  float mLit = 1.0;
-  float mShade = 0.0;
+const lightingGlsl = (palette: DrawingPalette, highlighted: boolean): string => /* glsl */ `
   if (uMeasuredSun < 0.5) outgoingLight = measuredFill;
-  else {
-    mLit = dot(outgoingLight, vec3(0.3333)) / max(dot(measuredFill, vec3(0.3333)), 1e-3);
-    mShade = clamp(1.0 - mLit, 0.0, 1.0);
-    float mP = 6.0 * uMeasuredPr;
-    float mHalf = 0.45 * uMeasuredPr;
-    // Each line is ruled by hand: a little off its place, a little lighter or heavier, and lifted from the
-    // paper here and there along its length, so it is not a pattern.
-    float mS1 = (gl_FragCoord.x + gl_FragCoord.y) / mP;
-    float mK1 = floor(mS1 + 0.5);
-    float mD1 = abs(mS1 - mK1 - (mHandHash(mK1) - 0.5) * 0.4) * mP * 0.70710678;
-    float mT1 = (gl_FragCoord.x - gl_FragCoord.y) / (uMeasuredPr * 46.0) + mHandHash(mK1 + 7.0) * 9.0;
-    float mL1 = step(0.14, mHandHash(floor(mT1) * 1.7 + mK1 * 3.1)) * (0.72 + 0.28 * mHandHash(mK1 + 3.0));
-    float mS2 = (gl_FragCoord.x - gl_FragCoord.y) / mP;
-    float mK2 = floor(mS2 + 0.5);
-    float mD2 = abs(mS2 - mK2 - (mHandHash(mK2 + 19.0) - 0.5) * 0.4) * mP * 0.70710678;
-    float mT2 = (gl_FragCoord.x + gl_FragCoord.y) / (uMeasuredPr * 46.0) + mHandHash(mK2 + 11.0) * 9.0;
-    float mL2 = step(0.14, mHandHash(floor(mT2) * 2.3 + mK2 * 5.7)) * (0.72 + 0.28 * mHandHash(mK2 + 5.0));
-    float mInk = max(clamp(mHalf + 0.5 - mD1, 0.0, 1.0) * mL1 * smoothstep(0.3, 0.36, mShade), clamp(mHalf + 0.5 - mD2, 0.0, 1.0) * mL2 * smoothstep(0.62, 0.7, mShade));
-    outgoingLight = mix(measuredFill, measuredFill * 0.45, mInk);
-  }
+  else outgoingLight = mix(measuredFill, outgoingLight, ${palette.sunShade.toFixed(2)});
 ${
   palette.highlight && highlighted
     ? `  {
     // Highlights, laid over the fill where the light falls: the faces turned to the sun (or, with it off, to a light
     // from above and the left), lifted toward the paper's white, with a few loose white strokes ruled across the upright ones.
     vec3 mWorldN = normalize(normal * mat3(viewMatrix));
+    float mShade = uMeasuredSun > 0.5 ? clamp(1.0 - dot(outgoingLight, vec3(0.3333)) / max(dot(measuredFill, vec3(0.3333)), 1e-3), 0.0, 1.0) : 0.0;
     float mGlow = uMeasuredSun > 0.5 ? 1.0 - smoothstep(0.0, 0.16, mShade) : smoothstep(0.62, 0.86, dot(mWorldN, normalize(vec3(-0.45, 0.8, -0.4))));
     float mPh = 8.0 * uMeasuredPr;
     float mSh = (gl_FragCoord.x + gl_FragCoord.y * 0.62) / mPh;
@@ -258,7 +237,7 @@ function fillPatch(
       // With the sun off the tints stay flat, as a drawing's; with it on the sun's light shades them.
       .replace(
         "#include <opaque_fragment>",
-        `${palette.hatchedShade ? hatchGlsl(palette, !(kind && palette.highlight?.skip.includes(kind))) : "if (uMeasuredSun < 0.5) outgoingLight = measuredFill;\n"}${poche !== null ? `if (${pocheTest(poche, "(normal * mat3(viewMatrix)).y")}) outgoingLight = measuredFill;\n` : ""}#include <opaque_fragment>`,
+        `${lightingGlsl(palette, !(kind && palette.highlight?.skip.includes(kind)))}${poche !== null ? `if (${pocheTest(poche, "(normal * mat3(viewMatrix)).y")}) outgoingLight = measuredFill;\n` : ""}#include <opaque_fragment>`,
       );
   };
 }

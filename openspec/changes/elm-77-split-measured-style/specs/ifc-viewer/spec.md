@@ -20,11 +20,10 @@ SHALL open Drawing - Wash.
 - **THEN** the tops of the cut walls, and the inside of any solid the plane opens, are solid ink, and
   their cut edges are heavier than a silhouette
 
-#### Scenario: Shade rules its shade
+#### Scenario: Shade is lit softly, with highlights
 
 - **WHEN** the sun is on in Drawing - Shade
-- **THEN** a face turned from the sun is hatched at 45 degrees on its flat fill, crossed where it is
-  darker, with no soft tone, and Drawing - Wash still shades with soft tone
+- **THEN** its faces are shaded with soft tone as in Drawing - Wash, with no ruled hatching of the shade, and the faces turned to the sun are lifted toward the paper's white
 
 #### Scenario: Shade draws the sheet's furniture
 
