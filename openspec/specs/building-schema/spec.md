@@ -13,7 +13,7 @@ The schema SHALL describe a building as one project, one site, one building, opt
 window components, and at least one storey. Each storey SHALL hold only walls, openings (doors,
 windows and roof windows), slabs, rooms, optional stairs, optional railings, optional furnishings,
 optional roofs, optional dormers, optional beams, optional trusses, optional gutters, optional
-downpipes and optional recesses. The schema SHALL carry `schemaVersion: 1`.
+downpipes, optional chimneys and optional recesses. The schema SHALL carry `schemaVersion: 1`.
 
 #### Scenario: Model with no storeys
 
@@ -22,7 +22,7 @@ downpipes and optional recesses. The schema SHALL carry `schemaVersion: 1`.
 
 #### Scenario: Unsupported element
 
-- **WHEN** a storey contains a field such as `chimneys` that the schema does not define
+- **WHEN** a storey contains a field such as `balconies` that the schema does not define
 - **THEN** schema validation fails
 
 #### Scenario: Storey with a stair
@@ -113,6 +113,16 @@ downpipes and optional recesses. The schema SHALL carry `schemaVersion: 1`.
 #### Scenario: Storey without downpipes
 
 - **WHEN** a storey omits `downpipes`
+- **THEN** schema validation passes
+
+#### Scenario: Storey with chimneys
+
+- **WHEN** a storey has a valid `chimneys` array
+- **THEN** schema validation passes
+
+#### Scenario: Storey without chimneys
+
+- **WHEN** a storey omits `chimneys`
 - **THEN** schema validation passes
 
 #### Scenario: Storey with recesses
@@ -606,7 +616,8 @@ last. A roof's planes SHALL be walked as its children, directly after it, as a s
 are. A dormer SHALL be walked as one element of kind `dormer`; its derived parts SHALL NOT be
 walked. A beam and a truss SHALL each be walked as one element, of kind `beam` and `truss`
 respectively; a truss's derived chords and collar SHALL NOT be walked. A gutter and a downpipe
-SHALL each be walked as one element, of kind `gutter` and `downpipe` respectively.
+SHALL each be walked as one element, of kind `gutter` and `downpipe` respectively. A chimney SHALL
+be walked as one element, of kind `chimney`.
 
 #### Scenario: Untabled collection
 
@@ -616,7 +627,7 @@ SHALL each be walked as one element, of kind `gutter` and `downpipe` respectivel
 #### Scenario: Every kind walked
 
 - **WHEN** a model carries walls, openings, slabs, rooms, stairs with segments, railings, roofs with
-  planes, dormers, beams, trusses, gutters, downpipes and components
+  planes, dormers, beams, trusses, gutters, downpipes, chimneys and components
 - **THEN** the id walk names each element once with its kind, storey and place, in model order,
   components last
 
@@ -640,6 +651,11 @@ SHALL each be walked as one element, of kind `gutter` and `downpipe` respectivel
 
 - **WHEN** a storey has a gutter and a downpipe
 - **THEN** the id walk yields one `gutter` node and one `downpipe` node, each carrying the storey
+
+#### Scenario: Chimneys are walked once
+
+- **WHEN** a storey has two chimneys
+- **THEN** the id walk yields one `chimney` node per chimney, each carrying the storey
 
 ### Requirement: Winder treads are derived
 
@@ -1135,3 +1151,61 @@ SHALL be rejected.
 
 - **WHEN** a wall has no `covering`
 - **THEN** it parses as before and its IFC output is unchanged
+
+### Requirement: Chimney shape
+
+A chimney SHALL have an `id`, an optional `name`, plan `start` and `end` points, a positive
+`thickness` across the run, `bottom` and `top` heights relative to the storey floor, and a
+`justification` of `centre`, `left` or `right`. Either height MAY be above or below the storey, so
+one stack can start inside the building and finish above its roof. The footprint SHALL be the run
+by `thickness`, on the side `justification` names. A chimney MAY carry a `cap` — a `projection`
+that MAY be 0 and a positive `thickness`, its upper face at `top` — and MAY carry `pots` — a
+positive whole `count`, a positive `diameter` and a positive `height`. It SHALL store no outline,
+derived part or predefined type.
+
+#### Scenario: Valid chimney
+
+- **WHEN** a chimney has integer-mm `start`, `end`, `bottom` and `top`, a positive `thickness` and a
+  `justification`
+- **THEN** schema validation passes
+
+#### Scenario: Capped chimney with pots
+
+- **WHEN** a chimney has `cap: { projection: 75, thickness: 150 }` and
+  `pots: { count: 2, diameter: 200, height: 400 }`
+- **THEN** schema validation passes
+
+#### Scenario: A flush cap and pots without a cap
+
+- **WHEN** a chimney has `cap: { projection: 0, thickness: 150 }`, or `pots` and no `cap`
+- **THEN** schema validation passes
+
+#### Scenario: Negative cap projection
+
+- **WHEN** a chimney's `cap.projection` is below 0
+- **THEN** schema validation fails
+
+#### Scenario: Fractional pot count
+
+- **WHEN** a chimney's `pots.count` is not a whole number
+- **THEN** schema validation fails
+
+#### Scenario: Chimney reaching below its storey
+
+- **WHEN** a chimney has a negative `bottom`
+- **THEN** schema validation passes
+
+#### Scenario: Missing justification
+
+- **WHEN** a chimney omits `justification`
+- **THEN** schema validation fails
+
+#### Scenario: Zero thickness
+
+- **WHEN** a chimney has `thickness: 0`
+- **THEN** schema validation fails
+
+#### Scenario: Fractional height
+
+- **WHEN** a chimney has `top: 9000.5`
+- **THEN** schema validation fails

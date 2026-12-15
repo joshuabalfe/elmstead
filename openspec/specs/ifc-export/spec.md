@@ -77,7 +77,7 @@ the id. A dormer's derived parts SHALL carry the dormer's id as `Tag`, and their
 derived part name such as `dormer-attic front`, so every part names one model element. A truss's
 derived members SHALL carry the truss's id as `Tag`, and their `Name` SHALL be a derived member name
 such as `truss-attic start chord`. A gutter and a downpipe SHALL each be one `IfcPipeSegment`
-carrying its id as `Tag`.
+carrying its id as `Tag`. A chimney SHALL be one `IfcChimney` carrying its id as `Tag`.
 
 #### Scenario: Unnamed wall
 
@@ -100,6 +100,11 @@ carrying its id as `Tag`.
 
 - **WHEN** a gutter has id `gutter-front` and no name
 - **THEN** its `IfcPipeSegment` has `Tag` `gutter-front` and `Name` `gutter-front`
+
+#### Scenario: Chimney identity
+
+- **WHEN** a chimney has id `chimney-end` and no name
+- **THEN** its `IfcChimney` has `Tag` `chimney-end` and `Name` `chimney-end`
 
 ### Requirement: Walls and openings
 
@@ -351,11 +356,12 @@ The same model SHALL always give a byte-identical IFC file. The header timestamp
 
 Walls, slabs, doors, glazing, frames and bars, window sills, stair flights and stair landings,
 ground slabs, paving slabs, grass slabs, soil slabs, railings, roof planes, beams, truss members,
-gutters and downpipes SHALL carry `IfcStyledItem` surface colours. The colours only help tell
-elements apart and have no building meaning. The sill, stair, ground, paving, grass, soil, railing,
-roof, structure, drainage, doorPvc and doorPvcPanel colours SHALL each be at least 0.02 away in RGB
-distance from every other entry in `STYLES`, so the viewer's `styleOf` recognises them as themselves
-rather than as a wall or a slab and applies the right presentation for their entry.
+gutters, downpipes and chimneys SHALL carry `IfcStyledItem` surface colours. The colours only help
+tell elements apart and have no building meaning. The sill, stair, ground, paving, grass, soil,
+railing, roof, structure, drainage, chimney, doorPvc and doorPvcPanel colours SHALL each be at
+least 0.02 away in RGB distance from every other entry in `STYLES`, so the viewer's `styleOf`
+recognises them as themselves rather than as a wall or a slab and applies the right presentation
+for their entry.
 
 #### Scenario: Viewer colours
 
@@ -458,6 +464,17 @@ rather than as a wall or a slab and applies the right presentation for their ent
 - **WHEN** the viewer's plan style looks for the wall and slab colours among a gutter's or
   downpipe's material
 - **THEN** it finds neither, so the classifier leaves the drainage material alone
+
+#### Scenario: Chimney colour
+
+- **WHEN** the IFC is opened in any viewer
+- **THEN** chimneys appear in a chimney colour distinct from walls, slabs, doors, glazing, stairs,
+  ground, railings, roof planes, beams, trusses, gutters and downpipes
+
+#### Scenario: Chimney material is not recognised as a wall or slab
+
+- **WHEN** the viewer's plan style looks for the wall and slab colours among a chimney's material
+- **THEN** it finds neither, so the classifier leaves the chimney material alone
 
 #### Scenario: PVC door colour
 
@@ -1373,3 +1390,46 @@ gives the same ones and its geometry is never counted as its wall's.
 
 - **WHEN** a covering's volume is larger than its face's area less the openings, times its thickness
 - **THEN** the round-trip check reports it
+
+### Requirement: Chimney export
+
+A chimney SHALL be an `IfcChimney`, contained in its storey, with `Tag` its id and `Name` its name
+or id. Its body SHALL be its plan footprint — the run by its `thickness`, on the side its
+`justification` names — extruded vertically from `bottom` to `top`, less any cap. A `cap` SHALL be
+a further solid in the same body representation and placement: the footprint grown by its
+`projection` on every side, its upper face at `top`. Each pot SHALL be a solid circle of its
+`diameter`, `height` high, standing on `top`, evenly spaced along the run. Every solid SHALL carry
+the chimney colour, so the whole stack is one element.
+
+#### Scenario: Chimney body
+
+- **WHEN** a chimney 1200 mm long and 600 mm thick, from −2400 mm up to 5500 mm, is exported
+- **THEN** its body is a rectangular prism of those dimensions, starting below its storey's floor
+  and ending above it
+
+#### Scenario: Capped chimney
+
+- **WHEN** a chimney has a cap 150 mm deep projecting 75 mm
+- **THEN** its body stops 150 mm below `top` and the cap is a second solid, 150 mm wider than the
+  body on each side, reaching `top`
+
+#### Scenario: Chimney pots
+
+- **WHEN** a chimney has two 200 mm pots 400 mm high
+- **THEN** two solid circles rise from `top` to `top` + 400 mm, one at a quarter and one at three
+  quarters of the run, all in the same `IfcChimney`
+
+#### Scenario: Justified chimney
+
+- **WHEN** a chimney's `justification` is `left`
+- **THEN** its body lies to the left of the run looking from `start` to `end`
+
+#### Scenario: Chimney below its storey
+
+- **WHEN** a chimney has a negative `bottom`
+- **THEN** its body starts below its storey's floor and is still contained in that storey
+
+#### Scenario: Chimney identity
+
+- **WHEN** a chimney has id `chimney-end` and no name
+- **THEN** its `IfcChimney` has `Tag` `chimney-end` and `Name` `chimney-end`
