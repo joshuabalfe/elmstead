@@ -26,4 +26,4 @@
 ## 6. Check
 
 - [x] 6.1 `npm run typecheck`, `npm run format`, `npm run test:changed`
-- [ ] 6.2 Open the pull request with before and after pictures
+- [x] 6.2 Open the pull request with before and after pictures (#247)
