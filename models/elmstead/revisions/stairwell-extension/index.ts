@@ -22,9 +22,10 @@
  * behind its back wall) fill the larger footprint.
  *
  * The roof is a gable, its ridge running out from the house into the garden, its eaves along the
- * party wall and the right wall. Its walls rise to the core's rear wall's top (user), so its eaves
- * are level with the main roof's rear eaves, and it is pitched as the main roof's rear slope (about
- * 38°). Its ridge is then above the main roof's eaves, so the gable runs back into the main roof's
+ * party wall and the right wall. Its walls rise to the attic floor's level (user), in line with the
+ * core's walls, 200 mm under the main roof's rear eaves (on the attic's wall plate), and it is
+ * pitched as the main roof's rear slope (about 38°). Its ridge is above the main roof's eaves, so
+ * the gable tucks under the main roof's eaves at the core's corners and runs back into the main roof's
  * rear slope as a cross gable: the two meet in a valley each side, and the main slope is cut back
  * along them, opening the attic stair's well to the gable's roof space. The stair's roof window moves
  * up the main slope, clear of the valleys. The main roof's rear overhang now stops where the wider
@@ -148,10 +149,14 @@ const grownCorner = [pt(coreW, oldRightIn), pt(coreW, newRightIn), pt(newRearIn,
 // ── The roof ─────────────────────────────────────────────────────────────────
 // Heights are above the attic half landing, the storey that carries the roof, as the base's are.
 /**
- * The core's rear wall's top, which is the main roof's rear eaves: the underside where it bears on
- * the wall. The extension's walls rise to it, and its eaves are there too.
+ * The extension's walls rise to the attic floor's level, in line with the core's walls below the
+ * attic's wall plate (user), and its eaves are there.
  */
-const eaves = sub(add(atticFloor.elevation, atticRearEaves.height), atticHalfLanding.elevation); // 1650
+const eaves = sub(atticFloor.elevation, atticHalfLanding.elevation); // 1450
+/** The main roof's rear eaves, on the wall plate: the underside where it bears on the core's rear wall. */
+const mainEaves = sub(add(atticFloor.elevation, atticRearEaves.height), atticHalfLanding.elevation); // 1650
+/** How far the main roof's eaves stand above the extension's. */
+const eavesStep = sub(mainEaves, eaves);
 const pitch = atticRoofPitch.rear;
 // The ridge is centred on the extension's outside, and both roof edges finish flush with the walls'
 // outside faces, so the gable is symmetric from the garden (user). With all three walls the same
@@ -162,16 +167,19 @@ const rightRun = sub(ridgeY, newRightY);
 const partyRun = sub(coreD, ridgeY);
 const rise = mm(Math.round(riseOver(rightRun, pitch)));
 /**
- * Where the ridge meets the main roof's rear slope, in plan: the valleys run from there down to the
- * eaves at the core's rear corners, where both roofs' undersides are at the eaves height.
+ * Where the ridge meets the main roof's rear slope, in plan, and where each valley's foot meets the
+ * core's rear wall: the gable's slopes climb the eaves step there, so below the feet the gable runs
+ * under the main roof's eaves to the wall.
  */
-const valleyX = sub(coreW, mm(Math.round(runFor(rise, pitch))));
+const valleyX = sub(coreW, mm(Math.round(runFor(sub(rise, eavesStep), pitch))));
+const rightFootY = add(newRightY, mm(Math.round((eavesStep * rightRun) / rise)));
+const partyFootY = sub(coreD, mm(Math.round((eavesStep * partyRun) / rise)));
 
 // No overhang on either side: the party side's would hang over the neighbour, so the right side's
 // finishes flush too, its gutter on a fascia.
 const rightPlane = roofPlane(
   "roof-extension-right",
-  [pt(coreW, newRightY), pt(newRearX, newRightY), pt(newRearX, ridgeY), pt(valleyX, ridgeY)],
+  [pt(coreW, newRightY), pt(newRearX, newRightY), pt(newRearX, ridgeY), pt(valleyX, ridgeY), pt(coreW, rightFootY)],
   {
     // Along the right eaves, out from the house, so the slope rises to its left: towards the ridge.
     eaves: { start: pt(coreW, newRightY), end: pt(newRearX, newRightY) },
@@ -182,7 +190,7 @@ const rightPlane = roofPlane(
 );
 const partyPlane = roofPlane(
   "roof-extension-party",
-  [pt(valleyX, ridgeY), pt(newRearX, ridgeY), pt(newRearX, coreD), pt(coreW, coreD)],
+  [pt(valleyX, ridgeY), pt(newRearX, ridgeY), pt(newRearX, coreD), pt(coreW, coreD), pt(coreW, partyFootY)],
   {
     eaves: { start: pt(newRearX, coreD), end: pt(coreW, coreD) },
     eavesHeight: eaves,
@@ -195,11 +203,10 @@ const extensionRoof: Roof = roof("roof-extension", [rightPlane, partyPlane], { n
 /** The main rear slope, cut back along the valleys, and its overhang stopped at the extension's. */
 function cutMainRear(outline: Point[]): Point[] {
   const verge = outline.find((p) => p.x === coreW && p.y > ridgeY)!; // the party verge's corner
-  // The party valley, from the eaves at (coreW, coreD) to the ridge, where it crosses the verge.
-  const vergeX = sub(coreW, mm(Math.round(((coreD - verge.y) / partyRun) * (coreW - valleyX))));
+  if (verge.y < partyFootY) throw new Error("the party valley's foot is past the main roof's verge");
   let cut = splice(outline, add(coreW, gutterOverhang), extRightY, [pt(add(coreW, gutterOverhang), newRightY)]);
-  cut = splice(cut, coreW, extRightY, [pt(coreW, newRightY), pt(valleyX, ridgeY)]);
-  return splice(cut, coreW, verge.y, [pt(vergeX, verge.y)]);
+  cut = splice(cut, coreW, extRightY, [pt(coreW, rightFootY), pt(valleyX, ridgeY)]);
+  return splice(cut, coreW, verge.y, [pt(coreW, partyFootY), pt(coreW, verge.y)]);
 }
 
 /** The gable's underside at a plan y: on whichever plane is over it. */
@@ -311,7 +318,7 @@ export default revise(base, [
   }),
 
   // ── Attic half landing ──
-  // The side walls rise flat to the eaves, the core's rear wall's top; the rear is the gable.
+  // The side walls rise flat to the eaves, at the attic floor's level; the rear is the gable.
   ...["wall-party-extension-attic-half-landing", "wall-extension-right-attic-half-landing"].map((id) =>
     update(id, (w: Wall) => {
       const { profile: _profile, ...rest } = w;
