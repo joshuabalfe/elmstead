@@ -198,6 +198,7 @@ interface Pen {
   pressMin: number;
   pressMax: number;
   densityMin: number;
+  wobble: number;
 }
 
 const penCommonOf = (pen: Pen) => /* glsl */ `
@@ -278,6 +279,7 @@ ${penCommon}
   uniform float uUnwashed;
   uniform float uWashRich;
   uniform float uWashAmt;
+  uniform float uWobble;
   uniform mat4 uProjInv;
   uniform mat4 uCamWorld;
   uniform float uXray;
@@ -306,12 +308,17 @@ ${penCommon}
   // fading inward. The edges are drawn once into a small mask (the edge mask pass) and its mip levels, each twice as
   // blurred as the last, are summed, so the band falls off smoothly; its width wanders as a hand's does.
   // The wobble is laid in the model's own space, found from the pixel's depth, so it stays on the surface as the camera moves.
-  vec3 wash(vec3 col, float depth) {
+  // The model-space position of this pixel's surface at view depth depth.
+  vec3 worldAt(float depth) {
     vec4 n4 = uProjInv * vec4(vUv * 2.0 - 1.0, -1.0, 1.0);
     vec4 f4 = uProjInv * vec4(vUv * 2.0 - 1.0, 1.0, 1.0);
     vec3 nv = n4.xyz / n4.w;
     vec3 fv = f4.xyz / f4.w;
-    vec3 wp = (uCamWorld * vec4(nv + (fv - nv) * ((-depth - nv.z) / (fv.z - nv.z)), 1.0)).xyz;
+    return (uCamWorld * vec4(nv + (fv - nv) * ((-depth - nv.z) / (fv.z - nv.z)), 1.0)).xyz;
+  }
+
+  vec3 wash(vec3 col, float depth) {
+    vec3 wp = worldAt(depth);
     vec2 q = vec2(wp.x + wp.z * 0.61, wp.y + wp.z * 0.37) * 1.8;
     vec2 wobble = (vec2(vnoise(q + 3.7), vnoise(q + 9.1)) - 0.5) * 2.0;
     vec2 uv = vUv + wobble * ${WASH.wobblePx.toFixed(4)} * uPr / uOut;
@@ -351,7 +358,15 @@ ${penCommon}
     // few texels, says whether one is near: far from every break there is nothing to probe for, which is
     // most of the picture.
     if (textureLod(tMask, vUv, 4.0 - log2(uMaskCss)).r > 0.0) {
-      vec4 e = edgesAA(tG, c, gs, px, pressOf(px));
+      // A hand does not rule quite true: the line is found a little off, by an amount that drifts slowly along the
+      // model's own surfaces, so it stays with them as the camera moves.
+      vec2 cw = c;
+      if (uWobble > 0.0) {
+        vec3 wq = worldAt(g.b > 0.0 ? g.b : uZRef);
+        vec2 q = vec2(wq.x + wq.z * 0.61, wq.y + wq.z * 0.37) * 0.7;
+        cw += (vec2(vnoise(q + 1.3), vnoise(q + 6.1)) - 0.5) * 2.0 * uWobble * uPr * gs;
+      }
+      vec4 e = edgesAA(tG, cw, gs, px, pressOf(px));
       col = inkOver(col, e.xyz * densityOf(px), uLineSil, uLineCre);
     }
     gl_FragColor = vec4(col, 1.0);
@@ -486,6 +501,7 @@ export class MeasuredPass extends Pass {
         uUnwashed: { value: this.unwashed },
         uWashRich: { value: this.look.washRicher },
         uWashAmt: { value: this.look.wash },
+        uWobble: { value: this.look.pen.wobble },
         uProjInv: { value: new THREE.Matrix4() },
         uCamWorld: { value: new THREE.Matrix4() },
         uXray: { value: 0 },

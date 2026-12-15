@@ -24,6 +24,15 @@ export function Sheet({ engine, state }: { engine: ViewerApi | null; state: View
   const revision = state.revision || "Existing";
   return (
     <div id="sheet" aria-label="Drawing title block">
+      {/* Four lines ruled one at a time, each running a little past its corner and a little off true, as a hand draws a border. */}
+      <svg className="sheet-border" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        <g fill="none" stroke="currentColor" strokeWidth="1.6" vectorEffect="non-scaling-stroke" strokeLinecap="round">
+          <path vectorEffect="non-scaling-stroke" d="M-1.2 3.2 L101.4 2.2" />
+          <path vectorEffect="non-scaling-stroke" d="M98.6 -2 L99.4 102.6" />
+          <path vectorEffect="non-scaling-stroke" d="M102 96.6 L-1.8 97.8" />
+          <path vectorEffect="non-scaling-stroke" d="M1.4 102.4 L0.6 -1.6" />
+        </g>
+      </svg>
       <div className="sheet-title">
         <div className="sheet-name">{title}</div>
         <div className="sheet-sub">

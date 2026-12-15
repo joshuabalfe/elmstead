@@ -100,8 +100,8 @@ export interface DrawingPalette {
   textureFade: { from: number; to: number };
   /** How strongly the pigment pools at an edge: 1 as in Drawing - Wash, 0 for flat tone with a clean edge. */
   wash: number;
-  /** The pen's evenness: its pressure swells between these, and its ink's density falls to `densityMin` at the lightest. */
-  pen: { pressMin: number; pressMax: number; densityMin: number };
+  /** The pen's evenness: its pressure swells between these, its ink's density falls to `densityMin` at the lightest, and a line drifts up to `wobble` CSS px off true. */
+  pen: { pressMin: number; pressMax: number; densityMin: number; wobble: number };
   /** How much heavier a cut edge (where the section plane opens a solid) is drawn than a silhouette: 1 for no difference. */
   cutWeight: number;
   /**
@@ -210,7 +210,7 @@ export const WASH_PALETTE: DrawingPalette = {
   textureDarken: TEXTURE_DARKEN,
   textureFade: { from: 5, to: 11 },
   wash: 1,
-  pen: { pressMin: PRESS_MIN, pressMax: PRESS_MAX, densityMin: 0.78 },
+  pen: { pressMin: PRESS_MIN, pressMax: PRESS_MAX, densityMin: 0.78, wobble: 0 },
   cutWeight: 1,
   poche: null,
   hatchedShade: false,
@@ -229,7 +229,9 @@ export const SHADE_PALETTE: DrawingPalette = {
   textureFade: { from: 2.5, to: 6 },
   // An architect's sheet: flat tone with a clean edge, an even pen, cut solids in solid ink, shade ruled.
   wash: 0,
-  pen: { pressMin: 0.92, pressMax: 1.08, densityMin: 0.96 },
+  // Steadier than Wash's, but a hand's: lines swell and thin a little, the ink varies, and a long line drifts
+  // under a pixel off true, along the model's own coordinates so that it stays with its surface as the camera moves.
+  pen: { pressMin: 0.82, pressMax: 1.18, densityMin: 0.86, wobble: 0.9 },
   cutWeight: 1.5,
   poche: { colour: 0x2e2a25, kinds: ["wall", "slab", "covering", "roof", "chimney"], tops: ["wall"] },
   hatchedShade: true,

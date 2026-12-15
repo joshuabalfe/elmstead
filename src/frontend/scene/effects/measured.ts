@@ -38,6 +38,21 @@ const stripeGlsl = (p: DrawingPalette) => /* glsl */ `
   }
 `;
 
+/** A hash and a value noise for the marks of a hand: the ink of a filled wall, and where each hatched line starts and stops. */
+const HAND_GLSL = /* glsl */ `
+  float mHandHash(float n) { return fract(sin(n * 127.1 + 1.7) * 43758.5453); }
+  float mHandNoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float a = mHandHash(i.x + i.y * 57.0);
+    float b = mHandHash(i.x + 1.0 + i.y * 57.0);
+    float c = mHandHash(i.x + (i.y + 1.0) * 57.0);
+    float d = mHandHash(i.x + 1.0 + (i.y + 1.0) * 57.0);
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+  }
+`;
+
 /** Speckle: dots on a grid of `cell` metres, a fraction of the cells inked, fading out when too fine to see. */
 const speckGlsl = (p: DrawingPalette) => /* glsl */ `
   float measuredSpeck(vec2 p, float cell) {
@@ -61,9 +76,19 @@ const HATCH_GLSL = /* glsl */ `
     float mShade = clamp(1.0 - mLit, 0.0, 1.0);
     float mP = 6.0 * uMeasuredPr;
     float mHalf = 0.45 * uMeasuredPr;
-    float mD1 = abs(fract((gl_FragCoord.x + gl_FragCoord.y) / mP) - 0.5) * mP * 0.70710678;
-    float mD2 = abs(fract((gl_FragCoord.x - gl_FragCoord.y) / mP) - 0.5) * mP * 0.70710678;
-    float mInk = max(clamp(mHalf + 0.5 - mD1, 0.0, 1.0) * smoothstep(0.3, 0.36, mShade), clamp(mHalf + 0.5 - mD2, 0.0, 1.0) * smoothstep(0.62, 0.7, mShade));
+    // Each line is ruled by hand: a little off its place, a little lighter or heavier, and lifted from the
+    // paper here and there along its length, so it is not a pattern.
+    float mS1 = (gl_FragCoord.x + gl_FragCoord.y) / mP;
+    float mK1 = floor(mS1 + 0.5);
+    float mD1 = abs(mS1 - mK1 - (mHandHash(mK1) - 0.5) * 0.4) * mP * 0.70710678;
+    float mT1 = (gl_FragCoord.x - gl_FragCoord.y) / (uMeasuredPr * 46.0) + mHandHash(mK1 + 7.0) * 9.0;
+    float mL1 = step(0.14, mHandHash(floor(mT1) * 1.7 + mK1 * 3.1)) * (0.72 + 0.28 * mHandHash(mK1 + 3.0));
+    float mS2 = (gl_FragCoord.x - gl_FragCoord.y) / mP;
+    float mK2 = floor(mS2 + 0.5);
+    float mD2 = abs(mS2 - mK2 - (mHandHash(mK2 + 19.0) - 0.5) * 0.4) * mP * 0.70710678;
+    float mT2 = (gl_FragCoord.x + gl_FragCoord.y) / (uMeasuredPr * 46.0) + mHandHash(mK2 + 11.0) * 9.0;
+    float mL2 = step(0.14, mHandHash(floor(mT2) * 2.3 + mK2 * 5.7)) * (0.72 + 0.28 * mHandHash(mK2 + 5.0));
+    float mInk = max(clamp(mHalf + 0.5 - mD1, 0.0, 1.0) * mL1 * smoothstep(0.3, 0.36, mShade), clamp(mHalf + 0.5 - mD2, 0.0, 1.0) * mL2 * smoothstep(0.62, 0.7, mShade));
     outgoingLight = mix(measuredFill, measuredFill * 0.45, mInk);
   }
 `;
@@ -198,7 +223,7 @@ function fillPatch(
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "void main() {",
-        `uniform float uMeasuredPr;\nuniform float uMeasuredSun;\nvarying vec3 vMeasuredWorld;\nvec3 measuredFill;\n${stripeGlsl(palette)}\n${speckGlsl(palette)}\nvoid main() {`,
+        `uniform float uMeasuredPr;\nuniform float uMeasuredSun;\nvarying vec3 vMeasuredWorld;\nvec3 measuredFill;\n${HAND_GLSL}\n${stripeGlsl(palette)}\n${speckGlsl(palette)}\nvoid main() {`,
       )
       // After the stair bands (which patch color_fragment) and before the lights, so the tint is what
       // the Lambert pipeline lights, and the bands are still readable.

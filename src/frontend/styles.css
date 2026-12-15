@@ -379,24 +379,34 @@ body.snapshot #changes {
   display: flex;
   align-items: flex-end;
   gap: 18px;
-  padding: 8px 12px 6px;
   color: #2b2722;
   background: rgba(251, 248, 238, 0.9);
-  border: 1.5px solid #2b2722;
-  outline: 1px solid #2b2722;
-  outline-offset: 2px;
+  padding: 10px 16px 8px;
   pointer-events: none;
-  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  /* Lettered by hand where the system has a hand to offer, and an italic serif where it has not. */
+  font-family: "Bradley Hand", "Segoe Print", "Noteworthy", "Marker Felt", "Iowan Old Style", Georgia, serif;
+  font-style: italic;
+}
+#sheet .sheet-border {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+#sheet > :not(.sheet-border) {
+  position: relative;
 }
 #sheet .sheet-name {
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: 0.14em;
+  font-size: 17px;
+  font-weight: 700;
+  font-style: normal;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
 }
 #sheet .sheet-sub {
-  font-size: 11px;
-  letter-spacing: 0.06em;
+  font-size: 13px;
+  letter-spacing: 0.04em;
   margin-top: 2px;
 }
 #sheet .sheet-scale {

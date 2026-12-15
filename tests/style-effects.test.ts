@@ -169,8 +169,9 @@ describe("the Drawing styles' fill shaders", () => {
     expect(slab.source).not.toContain("> 0.7) mFill");
   });
 
-  it("rules shade as hatching in Shade, and as soft tone in Wash", () => {
+  it("rules shade as hatching in Shade, each line a little off and broken, and as soft tone in Wash", () => {
     expect(compiled("drawing-shade", "wall").source).toContain("mShade");
+    expect(compiled("drawing-shade", "wall").source).toContain("mHandHash(mK1");
     expect(compiled("drawing-wash", "wall").source).not.toContain("mShade");
   });
 
@@ -231,6 +232,11 @@ describe("the Drawing - Shade palette", () => {
     const swing = (p: typeof SHADE_PALETTE) => p.pen.pressMax - p.pen.pressMin;
     expect(swing(SHADE_PALETTE)).toBeLessThan(swing(WASH_PALETTE));
     expect(SHADE_PALETTE.pen.densityMin).toBeGreaterThan(WASH_PALETTE.pen.densityMin);
+    // But a hand's, not a machine's: the pen still swells and the line drifts a little, which Wash's does not.
+    expect(swing(SHADE_PALETTE)).toBeGreaterThan(0.2);
+    expect(SHADE_PALETTE.pen.wobble).toBeGreaterThan(0);
+    expect(SHADE_PALETTE.pen.wobble).toBeLessThanOrEqual(1.5);
+    expect(WASH_PALETTE.pen.wobble).toBe(0);
   });
 
   it("leaves Drawing - Wash as it was: no poché, no ruled shade, full wash, no sheet", () => {
