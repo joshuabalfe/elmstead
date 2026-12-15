@@ -27,6 +27,9 @@ drawing lets a model be read for its form without its colours, and the two read 
 - Both styles are built from one effect and a palette each. Each palette's id keys its shader
   programs, so switching between them never reuses the other's compiled program, and the pigment's
   extra colour is set by the palette (near zero in Shade).
+- Drawing - Wash takes a gentler version of what Shade learned: poché in a warm brown (not near black), highlights
+  a little lighter (none on the ground, grass or soil), softer sun shading, a pen that drifts a little, and fine
+  courses, grain and a glass glint in its fills. Its colours and pigment pooling are unchanged.
 - Everything that was true of `measured` (coverings shown, ground line, sun, Transparency, Diff) is
   true of both.
 - Not in this change: a colour toggle on one style, or a third palette.

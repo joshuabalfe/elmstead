@@ -31,6 +31,12 @@ SHALL open Drawing - Wash.
 - **THEN** a title block, which says whether the view is orthographic, and the north arrow are drawn
   over the picture; no such furniture is drawn in the other styles
 
+#### Scenario: Wash takes a gentler version
+
+- **WHEN** a building is cut at a storey in Drawing - Wash
+- **THEN** the tops of the cut walls are a warm brown ink, the faces turned to the light are lifted toward
+  the paper's white, and the fills and the pigment's pooling are as they were
+
 #### Scenario: Both styles are listed
 
 - **WHEN** the Style selector is opened

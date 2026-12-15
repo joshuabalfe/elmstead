@@ -140,7 +140,7 @@ export interface DrawingPalette {
  * is clearly darker than the paper and clearly lighter than the ink.
  */
 const WASH_FILLS: Record<MaterialKind | "other", Fill> = {
-  wall: { colour: 0xede6d9, top: 0.12, shade: 0.05 },
+  wall: { colour: 0xede6d9, top: 0.12, shade: 0.05, hatch: "courses" },
   slab: { colour: 0xd9d9d2, top: 0.06 },
   ground: { colour: 0xd3d5cd, top: 0.06 },
   terrain: { colour: 0xe6e2d6 },
@@ -148,13 +148,13 @@ const WASH_FILLS: Record<MaterialKind | "other", Fill> = {
   grass: { colour: 0xcad6ae },
   // Bare earth, a pale step of the plan's soil brown, clear of the paving's grey.
   soil: { colour: 0xc6b49b },
-  door: { colour: 0xbfa888 },
-  doorPanel: { colour: 0xaf9677 },
+  door: { colour: 0xbfa888, hatch: "grain" },
+  doorPanel: { colour: 0xaf9677, hatch: "grain" },
   // PVC doors are off-white in the model: near paper, with the panels a shade deeper.
   doorPvc: { colour: 0xeeeae0 },
   doorPvcPanel: { colour: 0xe4e0d4 },
   // Glazing keeps the model's own transparency, so the drawing looks through the windows as the IFC does.
-  glazing: { colour: 0xd3e2ea },
+  glazing: { colour: 0xd3e2ea, hatch: "glass" },
   frame: { colour: 0xf4f2ea },
   sill: { colour: 0xf2efe6 },
   stair: { colour: 0xe0e0d5, hatch: "bands" },
@@ -162,10 +162,10 @@ const WASH_FILLS: Record<MaterialKind | "other", Fill> = {
   furniture: { colour: 0xe3dccb },
   sanitary: { colour: 0xdfe7ec },
   roof: { colour: 0xb4bcc4, top: 0.08, hatch: "roof" },
-  structure: { colour: 0xb09676, top: 0.06 },
+  structure: { colour: 0xb09676, top: 0.06, hatch: "grain" },
   drainage: { colour: 0xc3d3d0 },
   // Brick, a step warmer than the structure's timber and clearly deeper than the soil.
-  chimney: { colour: 0xb8735f, top: 0.06 },
+  chimney: { colour: 0xb8735f, top: 0.06, hatch: "courses" },
   // A covering's own fill is the wall's tint pushed toward its colour (see COVERING); this is its fallback.
   covering: { colour: 0xede6d9, top: 0.12, shade: 0.05 },
   other: { colour: 0xe9e6dd },
@@ -213,13 +213,19 @@ export const WASH_PALETTE: DrawingPalette = {
   coveringToward: 0.7,
   monochrome: false,
   textureDarken: TEXTURE_DARKEN,
-  sunShade: 1,
-  textureFade: { from: 5, to: 11 },
+  sunShade: 0.8,
+  textureFade: { from: 4, to: 9 },
   wash: 1,
-  pen: { pressMin: PRESS_MIN, pressMax: PRESS_MAX, densityMin: 0.78, wobble: 0 },
-  cutWeight: 1,
-  poche: null,
-  highlight: null,
+  // The pen drifts a little, as Shade's does, but less: the pigment is Wash's own hand.
+  pen: { pressMin: PRESS_MIN, pressMax: PRESS_MAX, densityMin: 0.78, wobble: 0.6 },
+  cutWeight: 1.3,
+  // What a section cuts is a deep warm brown, not Shade's near black, to stay with the colours.
+  poche: {
+    colour: 0x3b3029,
+    kinds: ["wall", "slab", "covering", "roof", "chimney"],
+    tops: ["wall", "covering"],
+  },
+  highlight: { lift: 0.1, stroke: 0.55, skip: ["terrain", "ground", "grass", "soil"] },
   sheet: false,
   washRicher: WASH.richer,
 };
@@ -240,7 +246,7 @@ export const SHADE_PALETTE: DrawingPalette = {
   // under a pixel off true, along the model's own coordinates so that it stays with its surface as the camera moves.
   pen: { pressMin: 0.82, pressMax: 1.18, densityMin: 0.86, wobble: 0.9 },
   cutWeight: 1.5,
-  poche: { colour: 0x2e2a25, kinds: ["wall", "slab", "covering", "roof", "chimney"], tops: ["wall"] },
+  poche: { colour: 0x2e2a25, kinds: ["wall", "slab", "covering", "roof", "chimney"], tops: ["wall", "covering"] },
   // Not on the ground, which is a flat plane of the whole sheet's width: strokes there read as rain.
   highlight: { lift: 0.12, stroke: 0.7, skip: ["terrain", "ground"] },
   sheet: true,

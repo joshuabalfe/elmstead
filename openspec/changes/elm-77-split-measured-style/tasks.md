@@ -19,7 +19,11 @@
 - [x] 4.2 Ruled shade with the sun on, no pigment pooling, an even pen; verify the palette tests
 - [x] 4.3 Title block and north arrow (`Sheet`), shown for Shade only; verify `drawsSheet` in `tests/view-style.test.ts` and the browser test in `tests/viewer-styles.test.ts`
 
-## 5. Check
+## 5. Wash
 
-- [x] 5.1 `npm run typecheck`, `npm run format`, `npm run test:changed`
-- [ ] 5.2 Open the pull request with before and after pictures
+- [x] 5.1 Give Wash a gentler poché, highlights, softer sun shading, a little drift and fine textures; verify `tests/style-effects.test.ts`
+
+## 6. Check
+
+- [x] 6.1 `npm run typecheck`, `npm run format`, `npm run test:changed`
+- [ ] 6.2 Open the pull request with before and after pictures

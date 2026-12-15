@@ -151,12 +151,14 @@ describe("the Drawing styles' fill shaders", () => {
     return { m, source: shader.fragmentShader, key: m.customProgramCacheKey() };
   };
 
-  it("draws a cut wall's inside and its top in solid ink in Shade, and leaves Wash alone", () => {
+  it("draws a cut wall's inside and its top in solid ink in both styles, near black in Shade and warm brown in Wash", () => {
     const shade = compiled("drawing-shade", "wall");
     expect(shade.m.side, "both faces, so the inside of a cut solid is drawn").toBe(THREE.DoubleSide);
     expect(shade.source).toContain("!gl_FrontFacing || mN.y > 0.7");
-    expect(compiled("drawing-wash", "wall").source).not.toContain("gl_FrontFacing");
-    expect(compiled("drawing-wash", "wall").m.side).toBe(THREE.FrontSide);
+    const wash = compiled("drawing-wash", "wall");
+    expect(wash.source).toContain("!gl_FrontFacing || mN.y > 0.7");
+    expect(wash.m.side).toBe(THREE.DoubleSide);
+    expect(wash.source).not.toBe(shade.source);
   });
 
   it("cuts only the kinds that are solid: a door's inside is not poché", () => {
@@ -178,17 +180,19 @@ describe("the Drawing styles' fill shaders", () => {
     }
   });
 
-  it("lays white highlights over Shade's lit faces, except the ground, and not at all in Wash", () => {
+  it("lays white highlights over the lit faces of both styles, except the ground", () => {
     const wall = compiled("drawing-shade", "wall").source;
     expect(wall).toContain("mGlow");
     expect(wall).toContain("vec3(0.97, 0.955, 0.92)");
     expect(wall, "no strokes on a face that points up").toContain("(1.0 - smoothstep(0.45, 0.65, mWorldN.y))");
     expect(compiled("drawing-shade", "terrain").source).not.toContain("mGlow");
     expect(compiled("drawing-shade", "ground").source).not.toContain("mGlow");
-    expect(compiled("drawing-wash", "wall").source).not.toContain("mGlow");
-    // Glass is glinted white in Shade, and a darker line in Wash.
+    // Wash has highlights too, a little gentler, and keeps grass and soil clear of the strokes as well.
+    expect(compiled("drawing-wash", "wall").source).toContain("mGlow");
+    expect(compiled("drawing-wash", "grass").source).not.toContain("mGlow");
+    // Glass is glinted white in both.
     expect(compiled("drawing-shade", "glazing").source).toContain("vec3(0.96, 0.95, 0.92)");
-    expect(compiled("drawing-wash", "glazing").source).not.toContain("vec3(0.96, 0.95, 0.92)");
+    expect(compiled("drawing-wash", "glazing").source).toContain("vec3(0.96, 0.95, 0.92)");
   });
 
   it("keeps the two styles' compiled programs, and a cut kind's from an uncut kind's, apart", () => {
@@ -252,15 +256,19 @@ describe("the Drawing - Shade palette", () => {
     expect(swing(SHADE_PALETTE)).toBeGreaterThan(0.2);
     expect(SHADE_PALETTE.pen.wobble).toBeGreaterThan(0);
     expect(SHADE_PALETTE.pen.wobble).toBeLessThanOrEqual(1.5);
-    expect(WASH_PALETTE.pen.wobble).toBe(0);
+    expect(WASH_PALETTE.pen.wobble).toBeGreaterThan(0);
+    expect(WASH_PALETTE.pen.wobble).toBeLessThan(SHADE_PALETTE.pen.wobble);
   });
 
-  it("leaves Drawing - Wash as it was: no poché, no ruled shade, full wash, no sheet", () => {
-    expect(WASH_PALETTE.poche).toBeNull();
-    expect(WASH_PALETTE.cutWeight).toBe(1);
+  it("gives Drawing - Wash a gentler version of the same: warm poché, lighter highlights, full pigment, no sheet", () => {
+    expect(WASH_PALETTE.poche).not.toBeNull();
+    expect(luma(WASH_PALETTE.poche!.colour)).toBeGreaterThan(luma(SHADE_PALETTE.poche!.colour));
+    expect(luma(WASH_PALETTE.poche!.colour)).toBeLessThan(luma(WASH_PALETTE.fills.roof.colour));
+    expect(WASH_PALETTE.cutWeight).toBeGreaterThan(1);
+    expect(WASH_PALETTE.cutWeight).toBeLessThan(SHADE_PALETTE.cutWeight);
+    expect(WASH_PALETTE.highlight!.lift).toBeLessThanOrEqual(SHADE_PALETTE.highlight!.lift);
     expect(WASH_PALETTE.wash).toBe(1);
     expect(WASH_PALETTE.sheet).toBe(false);
-    expect(WASH_PALETTE.highlight).toBeNull();
   });
 
   it("adds no colour to the pigment and fills a covering in its own grey", () => {
