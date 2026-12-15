@@ -59,6 +59,7 @@ import {
   undersideAt,
   update,
   wall,
+  openingOf,
   wallOf,
   type Downpipe,
   type Gutter,
@@ -250,6 +251,26 @@ const backDoor = door(
   { opensInto: "east", hingeAt: "south" },
 );
 
+// ── The gable's window ───────────────────────────────────────────────────────
+// Like the main half landing's window below it (user): the same design, width and sill, centred
+// under the ridge. That window's 2.1 m height would run above the gable's slopes at its jambs, so
+// it is as tall as fits, in 50 mm steps, with 250 mm of wall left over its corners for the lintel.
+const halfLandingWindow = openingOf(base, "window-main-half-landing") as Opening & { kind: "window" };
+const gableJambY = sub(ridgeY, div(halfLandingWindow.width, 2));
+const gableWindowHeight = mm(
+  Math.min(
+    halfLandingWindow.height,
+    Math.floor((undersideAtY(gableJambY, newRearX) - halfLandingWindow.sillHeight - 250) / 50) * 50,
+  ),
+);
+const gableWindow: Opening = {
+  ...halfLandingWindow,
+  id: "window-attic-half-landing-gable",
+  wallId: "wall-extension-rear-attic-half-landing",
+  offsetAlongWall: sub(gableJambY, newRightY),
+  height: gableWindowHeight,
+};
+
 export default revise(base, [
   // ── Basement ──
   moveWall("wall-party-extension-basement"),
@@ -310,7 +331,7 @@ export default revise(base, [
   // The wall at the back of the landing rises to the gable's underside and runs the room's full
   // width (user), with a door through its middle from the landing into the room behind.
   replace(backWall),
-  addTo("storey-attic-half-landing", { openings: [backDoor] }),
+  addTo("storey-attic-half-landing", { openings: [backDoor, gableWindow] }),
   moveSlab("slab-attic-half-landing-behind"),
   replace(extensionRoof),
   replace(
