@@ -178,14 +178,29 @@ for their entry.
 
 A chimney SHALL be an `IfcChimney`, contained in its storey, with `Tag` its id and `Name` its name
 or id. Its body SHALL be its plan footprint — the run by its `thickness`, on the side its
-`justification` names — extruded vertically from `bottom` to `top`. It SHALL carry the chimney
-colour.
+`justification` names — extruded vertically from `bottom` to `top`, less any cap. A `cap` SHALL be
+a further solid in the same body representation and placement: the footprint grown by its
+`projection` on every side, its upper face at `top`. Each pot SHALL be a solid circle of its
+`diameter`, `height` high, standing on `top`, evenly spaced along the run. Every solid SHALL carry
+the chimney colour, so the whole stack is one element.
 
 #### Scenario: Chimney body
 
 - **WHEN** a chimney 1200 mm long and 600 mm thick, from −2400 mm up to 5500 mm, is exported
 - **THEN** its body is a rectangular prism of those dimensions, starting below its storey's floor
   and ending above it
+
+#### Scenario: Capped chimney
+
+- **WHEN** a chimney has a cap 150 mm deep projecting 75 mm
+- **THEN** its body stops 150 mm below `top` and the cap is a second solid, 150 mm wider than the
+  body on each side, reaching `top`
+
+#### Scenario: Chimney pots
+
+- **WHEN** a chimney has two 200 mm pots 400 mm high
+- **THEN** two solid circles rise from `top` to `top` + 400 mm, one at a quarter and one at three
+  quarters of the run, all in the same `IfcChimney`
 
 #### Scenario: Justified chimney
 

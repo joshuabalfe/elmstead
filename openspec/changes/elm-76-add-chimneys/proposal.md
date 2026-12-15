@@ -15,21 +15,22 @@ draw the wall treatment, which the schema rules say not to do when IFC4 has the 
   `start` and `end` along its run, a positive `thickness` measured across the run (which side the
   body sits on is given by `justification`, as for a wall), and `bottom` and `top` heights relative
   to the storey floor. Either height may be above or below the storey, so one element can start
-  inside the building and finish above the roof. It exports as `IfcChimney`.
-- Add shared chimney geometry, model checks (a positive run and `top > bottom`), a round-trip
-  volume check, plan drawing, viewer presentation, an authoring `chimney()` helper, the regenerated
-  JSON Schema, tests and docs.
+  inside the building and finish above the roof. It may carry a `cap` — a projecting crown whose
+  upper face is `top` — and `pots`, evenly spaced along the run. It exports as `IfcChimney`.
+- Add shared chimney geometry, model checks (a positive run, `top > bottom`, a cap shallower than
+  the stack, and pots that fit the run), a round-trip volume check, plan drawing, viewer
+  presentation, an authoring `chimney()` helper, the regenerated JSON Schema, tests and docs.
 - Add one chimney to Elmstead's attic storey, centred on the gable's apex and passing through the
-  roof planes, with provisional dimensions marked as provisional in the model, as the roof's pitch
-  and thickness already are. This changes Elmstead's plan and IFC output.
+  roof planes, with a projecting cap and two pots and with provisional dimensions marked as
+  provisional in the model, as the roof's pitch and thickness already are. This changes Elmstead's
+  plan and IFC output.
 - Add a committed fixture, an entry in the every-kind fixture, and the tests the pipeline expects
   for a new element kind.
 
-Out of scope: chimney pots, caps, corbels, plinths and flaunching; flues, smoke tests and
-fireplace openings; `IfcChimneyType`; curved, circular, tapering or corbelled stacks; masonry
-courses, texture and materials; chimney breasts (already walls, unchanged); and moving or resizing
-any existing breast. Elmstead's dimensions are provisional: recording owner measurements as
-constraints is a follow-up.
+Out of scope: chimney corbels, plinths and flaunching; flues, smoke tests and fireplace openings;
+`IfcChimneyType`; curved, circular, tapering or corbelled stacks; masonry courses, texture and
+materials; chimney breasts (already walls, unchanged); and moving or resizing any existing breast.
+Elmstead's dimensions are provisional: recording owner measurements as constraints is a follow-up.
 
 ## Capabilities
 

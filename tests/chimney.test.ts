@@ -70,15 +70,61 @@ describe("chimney geometry", () => {
 
   it("builds a vertical prism from the footprint", () => {
     const g = chimneyGeometry(chimneySpec(stack("left")));
-    expect(g.solid.origin).toEqual({ x: 0, y: 0, z: -200 });
-    expect(g.solid.z).toEqual({ x: 0, y: 0, z: 1 });
-    expect(g.solid.depth).toBe(5400);
-    expect(g.solid.outline).toEqual([
+    expect(g.body.solid.origin).toEqual({ x: 0, y: 0, z: -200 });
+    expect(g.body.solid.z).toEqual({ x: 0, y: 0, z: 1 });
+    expect(g.body.solid.depth).toBe(5400);
+    expect(g.body.solid.outline).toEqual([
       { x: 0, y: 0 },
       { x: 1200, y: 0 },
       { x: 1200, y: 600 },
       { x: 0, y: 600 },
     ]);
+  });
+
+  it("puts a cap on the top and pots above it, leaving the body below", () => {
+    const capped = chimney("chimney-capped", pt(mm(0), mm(0)), pt(mm(1200), mm(0)), {
+      thickness: mm(600),
+      bottom: mm(0),
+      top: mm(5000),
+      justification: "left",
+      cap: { projection: mm(75), thickness: mm(150) },
+      pots: { count: 2, diameter: mm(200), height: mm(400) },
+    });
+    const g = chimneyGeometry(chimneySpec(capped));
+    // The body stops under the cap; the cap's upper face is the stack's `top`.
+    expect(g.body.solid.depth).toBe(4850);
+    expect(g.cap!.solid.origin).toEqual({ x: 0, y: 0, z: 4850 });
+    expect(g.cap!.solid.depth).toBe(150);
+    expect(g.cap!.solid.outline).toEqual([
+      { x: -75, y: -75 },
+      { x: 1275, y: -75 },
+      { x: 1275, y: 675 },
+      { x: -75, y: 675 },
+    ]);
+    // Two pots, centred along the run and centred across the stack.
+    expect(g.pots.centres).toEqual([
+      { x: 300, y: 300 },
+      { x: 900, y: 300 },
+    ]);
+    expect(g.pots.radius).toBe(100);
+    expect(g.volume).toBeCloseTo(1200 * 600 * 4850 + 1350 * 750 * 150 + 2 * Math.PI * 100 * 100 * 400, 6);
+    // The pots are the highest point, and the cap is the widest plan outline.
+    expect(g.top).toBe(5400);
+    expect(g.bounds).toEqual([
+      { x: 0, y: -75 },
+      { x: 1200, y: -75 },
+      { x: 1200, y: 675 },
+      { x: 0, y: 675 },
+    ]);
+  });
+
+  it("takes the cap and pots as optional", () => {
+    const plain = chimneyGeometry(chimneySpec(stack("left")));
+    expect(plain.cap).toBeUndefined();
+    expect(plain.pots.centres).toEqual([]);
+    expect(plain.pots.volume).toBe(0);
+    expect(plain.bounds).toEqual(plain.footprint);
+    expect(plain.top).toBe(5200);
   });
 
   it("returns an empty footprint and refuses a body for a zero run", () => {
@@ -118,6 +164,15 @@ describe("chimney checks", () => {
     const deep = parse(chimneyFixture);
     expect(chimneyOf(deep).bottom).toBe(-3200);
     expect(checkChimneys(deep)).toEqual([]);
+  });
+
+  it("reports a cap as deep as the stack and pots wider than its run", () => {
+    const deepCap = parse(chimneyFixture);
+    chimneyOf(deepCap, "chimney-high").cap!.thickness = mm(3000);
+    expect(messages(checkChimneys(deepCap))).toContain("chimney cap is as deep as the stack, leaving no body below it");
+    const widePots = parse(chimneyFixture);
+    chimneyOf(widePots, "chimney-high").pots!.count = 7;
+    expect(messages(checkChimneys(widePots))).toContain("chimney pots do not fit along the stack's run");
   });
 });
 
@@ -167,10 +222,14 @@ describe("chimney IFC", () => {
     const bytes = await writeIfc(fixture, { fileName: "chimney.ifc" });
     expect(await roundTripChecks(fixture, bytes)).toEqual([]);
     const geometry = await ifcGeometry(bytes);
+    const expected = new Map(expectedVolumes(fixture).map((e) => [e.id, e]));
     for (const c of upper(fixture).chimneys!) {
       const mesh = geometry.get(c.id)!;
+      const want = expected.get(c.id)!;
       expect(mesh.ifcType).toBe("IfcChimney");
-      expect(Math.abs(mesh.volume - chimneyGeometry(chimneySpec(c)).volume)).toBeLessThan(1);
+      // A capped stack with pots is meshed: the pots become an inscribed polygon.
+      const expectedVolume = want.meshed ? want.meshed(mesh) : want.volume;
+      expect(Math.abs(mesh.volume - expectedVolume) / expectedVolume).toBeLessThan(1e-3);
     }
     const thicker = parse(chimneyFixture);
     chimneyOf(thicker, "chimney-right").thickness = mm(650);
@@ -183,11 +242,10 @@ describe("chimney IFC", () => {
   it("expects each stack's volume under its id", () => {
     const byId = new Map(expectedVolumes(fixture).map((e) => [e.id, e]));
     for (const c of upper(fixture).chimneys!) {
-      expect(byId.get(c.id)).toMatchObject({
-        volume: chimneyGeometry(chimneySpec(c)).volume,
-        what: "chimney",
-      });
+      expect(byId.get(c.id)!.volume).toBeCloseTo(chimneyGeometry(chimneySpec(c)).volume, 6);
     }
+    expect(byId.get("chimney-left")!.what).toBe("chimney");
+    expect(byId.get("chimney-high")!.what).toBe("chimney (stack, cap and pots)");
   });
 
   it("keeps the chimney colour clear of every other IFC style", () => {
@@ -247,7 +305,14 @@ describe("chimney plan", () => {
 describe("chimney framing", () => {
   it("counts the stacks' tops and bottoms in the storey", () => {
     expect(storeyTop(upper(fixture), new Map())).toBe(11); // 8000 above the upper floor, plus 3000
-    expect(storeySectionTop(upper(fixture), new Map())).toBe(5.4); // the walls, chimneys left out
+    // The upper storey is topmost, so its section plane clears the stacks rather than cutting them.
+    expect(storeySectionTop(upper(fixture), new Map())).toBe(11);
+    // On a storey with another above it, the section plane stays at the walls.
+    const withAttic = new Map([
+      ["storey-upper", upper(fixture)],
+      ["storey-attic", { ...upper(fixture), id: "storey-attic", elevation: mm(6000) }],
+    ]);
+    expect(storeySectionTop(upper(fixture), withAttic)).toBe(5.4);
   });
 
   it("frames the fixture's plan and heights", () => {

@@ -501,6 +501,30 @@ describe("model helpers", () => {
       expect(c).not.toHaveProperty("name");
       expect(c.bottom).toBe(-2900);
     });
+
+    it("adds a cap and pots when given, and no keys when not", () => {
+      const capped = chimney("chimney-capped", pt(mm(0), mm(0)), pt(mm(1200), mm(0)), {
+        thickness: mm(600),
+        bottom: mm(0),
+        top: mm(5200),
+        justification: "left",
+        cap: { projection: mm(75), thickness: mm(150) },
+        pots: { count: 2, diameter: mm(200), height: mm(400) },
+      });
+      expect(capped.cap).toEqual({ projection: 75, thickness: 150 });
+      expect(capped.pots).toEqual({ count: 2, diameter: 200, height: 400 });
+      expect(Object.keys(capped)).toEqual([
+        "id",
+        "start",
+        "end",
+        "thickness",
+        "bottom",
+        "top",
+        "justification",
+        "cap",
+        "pots",
+      ]);
+    });
   });
 
   describe("slab()", () => {

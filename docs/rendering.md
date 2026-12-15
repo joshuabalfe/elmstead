@@ -237,9 +237,11 @@ routes.
   storey's framing, and their footprints widen the shown bounds.
 - Chimneys show and hide with their storey (a stack that reaches other storeys goes with the one it
   is authored on). They keep the IFC `chimney` colour in 3D and in plan style, and the plan overlay
-  does not draw them. Their tops and lowest points count towards the storey's framing, and their
-  footprints widen the shown bounds. The viewer's section plane leaves them out, as it leaves out
-  downpipes, so a stack above the roof does not lift it clear of the floors above.
+  does not draw them. Their tops (pots included) and lowest points count towards the storey's
+  framing, and their widest footprint (the cap's, when it projects) widens the shown bounds. The
+  viewer's section plane leaves them out of a lower storey's top, as it leaves out downpipes, so a
+  stack does not lift the plane clear of the floors above; on the topmost storey there is nothing
+  above to hide, so the plane clears the stack and its cap and pots show.
 - Window sills are part of their `IfcWindow`, so they show and hide with its storey and take its Diff
   status (pale and see-through, like its glazing). Their IFC `sill` colour is white, like the
   window frames, and in plan style every face of a sill is the plan's charcoal, unlit, like the wall's tops, so the

@@ -138,6 +138,10 @@ export const polygonAreaRatio = (sides: number): number => (sides / (2 * Math.PI
 
 /** web-ifc meshes a hollow circle with 8 triangles per polygon side: outer and inner walls, two caps. */
 export const TRIANGLES_PER_SIDE = 8;
+/** A box: six quads, two triangles each. */
+export const BOX_TRIANGLES = 12;
+/** web-ifc meshes a solid circle with 4 triangles per polygon side: one wall and one cap each. */
+export const SOLID_CIRCLE_TRIANGLES_PER_SIDE = 4;
 /** The fewest sides that make a polygon. */
 const MIN_POLYGON_SIDES = 3;
 
@@ -289,11 +293,26 @@ const EXPECTED_VOLUMES = {
       return { id: d.id, volume, what: "downpipe", meshed: hollowCircleMeshed(volume) };
     }),
   chimneys: (_model, s) =>
-    (s.chimneys ?? []).map((c) => ({
-      id: c.id,
-      volume: chimneyGeometry(chimneySpec(c)).volume,
-      what: "chimney",
-    })),
+    (s.chimneys ?? []).map((c) => {
+      const g = chimneyGeometry(chimneySpec(c));
+      const boxes = 1 + (g.cap ? 1 : 0);
+      const pots = g.pots.centres.length;
+      const exact = g.volume - g.pots.volume;
+      return {
+        id: c.id,
+        volume: g.volume,
+        what: pots ? "chimney (stack, cap and pots)" : g.cap ? "chimney (stack and cap)" : "chimney",
+        // A pot is a solid circle, which web-ifc meshes as an inscribed regular polygon.
+        ...(pots === 0
+          ? {}
+          : {
+              meshed: (m: ElementGeometry) =>
+                exact +
+                g.pots.volume *
+                  polygonAreaRatio((m.triangles - boxes * BOX_TRIANGLES) / (SOLID_CIRCLE_TRIANGLES_PER_SIDE * pots)),
+            }),
+      };
+    }),
   furnishings: (_model, s) =>
     (s.furnishings ?? []).map((f) => ({ id: f.id, volume: furnishingGeometry(f).volume, what: "furnishing" })),
   // The IfcRoof container has no body: its geometry is counted once, through its planes.

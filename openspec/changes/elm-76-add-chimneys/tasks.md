@@ -61,6 +61,18 @@
 - [x] 7.1 Run `npm test`, `npm run typecheck`, `npm run format` and `npx openspec validate --all`; verify all pass and no generated file is stale (`schema/building.schema.json`, plan snapshots).
 - [x] 7.2 Re-read `docs/modelling.md`, `docs/ifc.md`, `docs/rendering.md` and `docs/ifc-coverage.md` for chimney entries that contradict the code or the tests; verify every documented field, colour and class appears in the implementation.
 
+## 8. Cap, pots and the raised stack
+
+- [x] 8.1 Add `ChimneyCapSchema` (`projection`, `thickness`) and `ChimneyPotsSchema` (`count`, `diameter`, `height`) to `src/shared/schema/schema.ts`, as optional `cap` and `pots` on a chimney; verify `tests/schema.test.ts` accepts a cap and pots and rejects a negative projection, a fractional count and a zero diameter.
+- [x] 8.2 Extend `ChimneyOpts` and the `chimney()` helper with optional `cap` and `pots`; verify `tests/helpers.test.ts` covers both and their absence.
+- [x] 8.3 Derive the cap (a slab `projection` proud on every side, its upper face at `top`) and the pots (cylinders evenly spaced along the run) in `src/shared/geometry/chimney.ts`, with `volume`, `top` and `bounds` including them; verify `tests/chimney.test.ts` covers a capped stack's body height, cap outline, pot centres, volume, top and bounds.
+- [x] 8.4 Check a cap as deep as the stack and pots wider than the run; verify `tests/checks.test.ts` and `tests/chimney.test.ts` cover both.
+- [x] 8.5 Write the cap and pots as further solids in the chimney's one body representation and placement; expect their volume in the round-trip, scaling the meshed pot circles by their polygon area ratio; verify the fixture's capped stack round-trips and the build reports 0 warnings.
+- [x] 8.6 Take the framer's plan bounds from the cap and its top from the pots; verify `tests/extent.test.ts` and `tests/chimney.test.ts` cover the widest outline and the highest point.
+- [x] 8.7 Count a storey-spanning element in the section top on the topmost storey only, so the viewer no longer cuts a stack off at the roof; verify `tests/storeys.test.ts` covers a topmost stack and a lower storey's.
+- [x] 8.8 Raise Elmstead's stack to `top: mm(5800)` and add its cap and two pots, and give the fixture's `chimney-high` a cap and two pots; verify `npm run build models/elmstead/index.ts` round-trips and the viewer shows the cap and pots above the roof.
+- [x] 8.9 Update `docs/modelling.md`, `docs/ifc.md` and `docs/rendering.md` for the cap, the pots and the section rule; verify every documented field and scenario appears in the code and the tests.
+
 ## Workflow follow-up
 
 - Open a draft pull request titled `ELM-76: Add chimneys` as soon as the number is taken, and update it with the implementation summary and screenshots (Elmstead's plan, a 3D view, the attic alone and a close-up of the stack through the roof), following `AGENTS.md`.

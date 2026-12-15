@@ -66,12 +66,14 @@ export default defineBuilding({
           top: mm(4200),
           justification: "centre",
         }),
-        // Wholly above the 1200 mm cut, so the plan draws it dashed.
+        // Wholly above the 1200 mm cut, so the plan draws it dashed; capped, with two pots.
         chimney("chimney-high", pt(mm(3000), mm(4300)), pt(mm(4200), mm(4300)), {
           thickness: mm(600),
           bottom: mm(2000),
           top: mm(5000),
           justification: "left",
+          cap: { projection: mm(75), thickness: mm(150) },
+          pots: { count: 2, diameter: mm(200), height: mm(400) },
         }),
       ],
     },

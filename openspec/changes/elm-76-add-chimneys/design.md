@@ -31,13 +31,13 @@ See [proposal.md](proposal.md) for why. The parts this builds on:
 - A `chimney` type that is correct as `IfcChimney`, in the plan and in the viewer, with one shared
   geometry module all three read.
 - A stack on Elmstead that continues the breast line, passes through the front roof plane and
-  finishes above the ridge, with dimensions marked provisional.
+  finishes above the ridge, with a projecting cap and two pots, with dimensions marked provisional.
 - Models without chimneys stay byte-identical.
 
 **Non-Goals:**
 
-- Pots, caps, corbels, plinths, flaunching, flues and fireplace openings. A chimney is one solid
-  prism.
+- Corbels, plinths, flaunching, flues and fireplace openings. A cap and its pots are plain solids,
+  not masonry details.
 - `IfcChimneyType`, a `PredefinedType`, or any data property set.
 - A roof-penetration field or a hole cut in a roof plane. The stack intersects the roof's body; the
   roof is not voided.
@@ -59,8 +59,9 @@ schema keeps a type it can map to.
 
 A chimney stores `start` and `end` (its plan run), a positive `thickness` across that run,
 `justification` (`centre`, `left` or `right`), and `bottom` and `top` relative to the storey floor.
+It may also store a `cap` (`projection`, `thickness`) and `pots` (`count`, `diameter`, `height`).
 The footprint is the run by `thickness` on the justified side; the body is that footprint extruded
-from `bottom` to `top`.
+from `bottom` to `top`, less the cap.
 
 - **Why a run and a thickness, not `at` plus `width` and `depth`.** The stack continues a breast
   that is already a run with a thickness. Its outer face lies on the end wall's outside face and
@@ -72,6 +73,14 @@ from `bottom` to `top`.
   that pair.
 - **Why `justification` is required.** It is how the rest of the schema says which side of a line a
   body sits on, and it makes the footprint unambiguous without a stored outline.
+- **Why `cap` and `pots`, not a second element.** A crown and its pots are what make a stack read as
+  a chimney rather than a cut-off column, and they are the same masonry in the same place. Storing
+  them on the chimney keeps one element, one `IfcChimney`, one id and one colour. Their shapes are
+  the smallest that read: a slab proud on every side and plain cylinders. A separate element would
+  need its own kind and a second entity for something that is never modelled apart from the stack.
+- **Why `top` is the cap's upper face.** `top` stays "the top of the masonry", whatever else is on
+  it, so the checks, the round-trip and every existing reader keep their meaning; pots rise above
+  `top` and are counted only where a highest point is needed (framing).
 
 _Alternatives considered:_ an `outline` polygon (more general, but every model must repeat the
 rectangle's four corners, and the IFC would need an arbitrary profile); a `height` plus
@@ -80,25 +89,29 @@ a `Wall` with a `material: "chimney"` field (still writes `IfcWall`).
 
 ### 3. Geometry: one rectangular prism
 
-`src/shared/geometry/chimney.ts` derives the plan length, footprint, height (`top − bottom`) and
-volume (`length × thickness × height`) from the stored values, and returns the body as a
-`PrismSolid`: a horizontal profile frame (X along the run, Y across it, Z up), the footprint
-rectangle as its outline, and `depth` the height. The footprint uses the wall's justification
+`src/shared/geometry/chimney.ts` derives the plan length, footprint, body height, the cap's
+outline, the pot centres and the total volume from the stored values, and returns each part as a
+`PrismSolid` in one horizontal profile frame (X along the run, Y across it, Z up): the body from
+`bottom` to `top` less the cap, the cap from its underside to `top` and `projection` proud on every
+side, and the pots as cylinders standing on `top`. The footprint uses the wall's justification
 convention: with the run as +X, `left` offsets the body towards +Y, `right` towards −Y and `centre`
 half each way. `faceOffsets` and `wallSegmentFootprint` in `wall.ts` only read `start`, `end`,
 `thickness` and `justification`, so widen their parameter types to that shape and let the chimney
 use them rather than duplicating the maths.
 
-The writer then uses the existing `prismFrame` + `prismBody(part, "chimney")` path, as the gutter
-does. The mesh is an exact box, so the round-trip volume needs no tessellation allowance.
+The writer puts the body, the cap and the pots in the same `IfcShapeRepresentation`, each an
+`IfcExtrudedAreaSolid` at its own height in the one placement, as the terrain and winder stairs do.
+The pot cylinders are meshed by web-ifc as regular polygons, so the round-trip scales their volume
+by the meshed area ratio, as it already does for a hollow downpipe.
 
 ### 4. IFC mapping
 
 A chimney is one `IfcChimney`, contained in its storey, with `Tag` its id and `Name` its name or id,
-carrying the `chimney` style. `IfcChimney` is an `IfcBuildingElement` in IFC4. web-ifc 0.0.80
-exposes `IFC4.IfcChimney` with `IfcChimneyTypeEnum` `USERDEFINED`/`NOTDEFINED`, and IfcOpenShell
-0.9.0.post1 validates IFC4, so no dependency change is needed. The writer passes `NOTDEFINED`; the
-enum has no other neutral value, and `USERDEFINED` would require an `ObjectType`.
+carrying the `chimney` style on every one of its solids. `IfcChimney` is an `IfcBuildingElement` in
+IFC4. web-ifc 0.0.80 exposes `IFC4.IfcChimney` with `IfcChimneyTypeEnum`
+`USERDEFINED`/`NOTDEFINED`, and IfcOpenShell 0.9.0.post1 validates IFC4, so no dependency change is
+needed. The writer passes `NOTDEFINED`; the enum has no other neutral value, and `USERDEFINED` would
+require an `ObjectType`.
 
 ### 5. Colours
 
@@ -113,9 +126,10 @@ enum has no other neutral value, and `USERDEFINED` would require an `ObjectType`
 
 Chimneys draw after walls and openings and before furnishings, one SVG group each with
 `class="chimney"` and `data-id`. The footprint is solid when any part is at or below the 1200 mm
-cut and dashed when wholly above it, the rule beams, trusses and drainage use. The footprint counts
-towards the sheet's extent through the same option that structure uses, so `renderPlan` widens and
-the viewer's floor overlay does not.
+cut and dashed when wholly above it, the rule beams, trusses and drainage use. The footprint is the
+masonry body's: the cap and the pots are above the cut in any real stack, so the plan neither draws
+their outlines nor widens for them. The footprint counts towards the sheet's extent through the
+same option that structure uses, so `renderPlan` widens and the viewer's floor overlay does not.
 
 The viewer's plan overlay does not draw chimneys; the 3D body is what shows them. Their pixels
 classify as neither wall, room nor paper, so the plan-versus-3D comparison ignores them — a stated
@@ -126,13 +140,20 @@ decision, not an oversight.
 The `chimney` colour is recognised in 3D and plan style with no special recolour. Adding a
 `STYLES` key makes the blueprint and measured palettes require a matching fill entry and a unique
 fill colour, so both gain one. A chimney belongs to its storey's unit; hiding the storey hides it,
-and Diff mode gives it its own status. Its `STOREY_EXTENTS` row adds its plan footprint, its `top`
-to the storey's top and its `bottom` to the lowest point, so a stack reaching below the floor or
+and Diff mode gives it its own status. Its `STOREY_EXTENTS` row adds its widest plan outline — the
+cap's, when it projects — its pots' top and its `bottom`, so a stack reaching below the floor or
 above the walls is framed correctly and one outside the walls widens the shown bounds.
+
+The storey section plane needs one change. It clips everything above the highest shown unit, and a
+storey's section top deliberately leaves storey-spanning elements out so a pipe or stack cannot
+lift the plane clear of the floors above. On the topmost storey there is nothing above to hide, so
+its section top now counts them: otherwise a stack on the attic storey was cut off level with the
+roof and its cap and pots never showed.
 
 ### 8. Checks
 
-A chimney is an ERROR when its run is 0 mm or its `top` is not above its `bottom`. Nothing else is
+A chimney is an ERROR when its run is 0 mm, its `top` is not above its `bottom`, its cap is as deep
+as the stack (leaving no body below it), or its pots do not fit along its run. Nothing else is
 required: a stack may be internal or external, may or may not pass through a roof, and its heights
 are explicit. A roof-penetration check would encode one building's arrangement in the pipeline, and
 a "stays out of rooms" rule would reject a valid internal stack. Elmstead's stack is placed to pass
@@ -155,7 +176,10 @@ replace and remove one and the diff compares it as an element with no new logic.
   keeps its outside face off the wall's, which would otherwise be coplanar and z-fight;
 - `bottom: mm(-200)`, meeting the first-floor breast's top at the attic slab's soffit (5800
   absolute), so the stack passes through the attic slab and both roof planes;
-- `top: mm(5200)`, 1240 mm above the ridge's top surface.
+- `top: mm(5800)`, 1900 mm above the ridge's top surface, so the stack breaks the roofline from
+  ordinary angles as the owner's photo shows;
+- `cap: { projection: mm(75), thickness: mm(150) }`, a crown proud on every side;
+- `pots: { count: 2, diameter: mm(200), height: mm(400) }`, two pots rising from the cap.
 
 Every number is provisional: the photo gives proportions, not measurements, and the comment says
 so, as `attic/roof.ts` already does for the pitch and thickness. The inner 150 mm of the stack

@@ -813,6 +813,14 @@ export function checkChimneys(model: BuildingModel): Issue[] {
         });
       if (c.top <= c.bottom)
         issues.push({ level: "ERROR", id: c.id, message: "chimney has no height: top is not above bottom" });
+      if (c.cap !== undefined && c.cap.thickness >= c.top - c.bottom)
+        issues.push({
+          level: "ERROR",
+          id: c.id,
+          message: "chimney cap is as deep as the stack, leaving no body below it",
+        });
+      if (c.pots !== undefined && c.pots.count * c.pots.diameter > chimneyRun(c))
+        issues.push({ level: "ERROR", id: c.id, message: "chimney pots do not fit along the stack's run" });
     }
   return issues;
 }

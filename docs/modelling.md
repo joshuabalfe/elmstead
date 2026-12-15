@@ -163,7 +163,7 @@ After every change, run `npm run build` and `npm run render`, and look at the pl
 | **Truss**                   | `start`, `end`, `apex`, `baseTop`, `apexTop`, `collarTop`, `width`, `depth`                                                             | an A-shaped collar truss: two top chords from the feet to the apex and a horizontal collar; see [Trusses](#trusses)                                                                                                                                                                   |
 | **Gutter**                  | `start`, `end`, `startBase`, `endBase`, `width`, `depth`, `thickness`, `outletId?`                                                      | a straight open channel with a fall, draining to `end`; see [Gutters and downpipes](#gutters-and-downpipes)                                                                                                                                                                           |
 | **Downpipe**                | `at`, `top`, `bottom`, `diameter`, `thickness`, `outletId?`                                                                             | a vertical round tube that may reach other storeys; see [Gutters and downpipes](#gutters-and-downpipes)                                                                                                                                                                               |
-| **Chimney**                 | `start`, `end`, `thickness`, `bottom`, `top`, `justification`                                                                           | a rectangular masonry stack on the justified side of its run, from `bottom` to `top` above the storey floor; may reach other storeys; see [Chimneys](#chimneys)                                                                                                                       |
+| **Chimney**                 | `start`, `end`, `thickness`, `bottom`, `top`, `justification`, optional `cap`, `pots`                                                   | a rectangular masonry stack on the justified side of its run, from `bottom` to `top` above the storey floor, with an optional cap and pots; may reach other storeys; see [Chimneys](#chimneys)                                                                                        |
 | **Furnishing**              | `kind`, `at`, `rotation?`, `elevationOffset?`, `width?`, `depth?`, `height?`                                                            | a piece of furniture or a sanitary fitting from a fixed catalogue of twelve kinds; `at` is the centre of its footprint; an omitted size is the kind's default; see [Furnishings](#furnishings)                                                                                        |
 | **Roof**                    | `name?`, `planes`                                                                                                                       | a roof of one or more planes over its storey; ridges and hips are where planes share an outline edge                                                                                                                                                                                  |
 | **Roof plane**              | `outline`, `eaves`, `eavesHeight`, `pitch`, `thickness`                                                                                 | one flat, sloping surface; its underside is at `eavesHeight` along the `eaves` line and rises at `pitch` to the line's left; `thickness` is square to the slope                                                                                                                       |
@@ -675,6 +675,12 @@ plan `start` and `end`, a `thickness` across that run, which side of the run the
 (`justification`, as for a wall), and `bottom` and `top` heights above the storey floor. The
 footprint is the run by `thickness`; the body is that footprint extruded from `bottom` to `top`.
 
+A stack may carry a `cap` and `pots`. The `cap` is a crown `projection` proud of the body on every
+side and `thickness` deep, its upper face at `top`. `pots` is a whole `count` of plain cylinders of
+`diameter` and `height`, evenly spaced along the run and standing on the cap (or on `top` when
+there is no cap). Both are optional, and they are part of the one element: one id, one
+`IfcChimney`, one colour.
+
 Either height may be above or below the storey, so one stack can start inside the building and
 finish above its roof. Put it on the storey that owns its top (usually the attic), so it shows and
 hides with the roof; a stack that passes through other storeys is still one element on one storey.
@@ -683,20 +689,23 @@ hides with the roof; a stack that passes through other storeys is still one elem
 const stack = chimney("chimney-end", pt(mm(1950), mm(0)), pt(mm(3150), mm(0)), {
   thickness: mm(600),
   bottom: mm(-200),
-  top: mm(5200),
+  top: mm(5800),
   justification: "left",
+  cap: { projection: mm(75), thickness: mm(150) },
+  pots: { count: 2, diameter: mm(200), height: mm(400) },
 });
 ```
 
-The checks report a stack with no plan run, or a `top` at or below its `bottom`, as an ERROR
-against it. A chimney exports as `IfcChimney`. The plan draws its footprint, solid when any part is
-at or below the 1200 mm cut and dashed when wholly above it.
+The checks report a stack with no plan run, a `top` at or below its `bottom`, a cap as deep as the
+stack, or pots that do not fit along its run, as an ERROR against it. A chimney exports as
+`IfcChimney`. The plan draws its footprint, solid when any part is at or below the 1200 mm cut and
+dashed when wholly above it; the cap and pots are above the cut, so the plan leaves them out.
 
-A stack is one solid prism: it has no pots, cap, corbel, plinth, flaunching or flue, and it does not
-cut a hole in a roof plane. It also does not have to sit in a wall or pass through a roof; its
-heights are explicit, as a gutter's and a beam's are. Elmstead's `chimney-end` on the attic storey is
-provisional (its size and heights come from a photo), and becomes a constraint when the owner
-measures it.
+The stack and its top are plain solids: there is no corbel, plinth, flaunching or flue, and it does
+not cut a hole in a roof plane. It also does not have to sit in a wall or pass through a roof; its
+heights are explicit, as a gutter's and a beam's are. Elmstead's `chimney-end` on the attic storey
+is provisional (its size, cap, pots and heights come from a photo), and becomes a constraint when
+the owner measures it.
 
 ## Furnishings
 
@@ -1031,7 +1040,7 @@ is a change to the pipeline, not to the model.
 | `truss(id, start, end, apex, { baseTop, apexTop, collarTop, width, depth, name? })`                                                | an A-shaped collar truss; its two chords and collar are derived                                                                                   |
 | `gutter(id, start, end, { startBase, endBase, width, depth, thickness, outletId?, name? })`                                        | an open gutter draining to `end`; `outletId` names the doorway it drains through                                                                  |
 | `downpipe(id, at, { top, bottom, diameter, thickness, outletId?, name? })`                                                         | a vertical downpipe; either height may lie beyond its storey; `outletId` names the doorway it collects from                                       |
-| `chimney(id, start, end, { thickness, bottom, top, justification, name? })`                                                        | a rectangular stack from `bottom` to `top` above the storey floor, on the justified side of its run                                               |
+| `chimney(id, start, end, { thickness, bottom, top, justification, name?, cap?, pots? })`                                           | a rectangular stack from `bottom` to `top` above the storey floor, on the justified side of its run, with an optional cap and pots                |
 | `roofPlane(id, outline, { eaves, eavesHeight, pitch, thickness })`                                                                 | one sloping plane of a roof; its underside is the datum, rising to the eaves line's left; computes no heights                                     |
 | `roof(id, planes, { name? })`                                                                                                      | a roof of one or more planes                                                                                                                      |
 | `roofWindow(id, plane, { alongEaves, upSlope }, component \| undefined, { width, height }, { name? })`                             | a roof window in `plane`, placed and sized on the slope; computes no heights                                                                      |

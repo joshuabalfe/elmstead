@@ -335,10 +335,14 @@ class Writer {
     return this.bodyOf([{ profile, depth }], style);
   }
 
-  /** A body of several extruded solids, each with its own profile and depth, all in one style. */
-  private bodyOf(parts: { profile: InstanceType<typeof IFC4.IfcProfileDef>; depth: number }[], style?: StyleName) {
-    const solids = parts.map(({ profile, depth }) => {
-      const solid = new IFC4.IfcExtrudedAreaSolid(profile, null, this.zAxis, posLen(depth));
+  /** A body of several extruded solids, each with its own profile, depth and height in the frame. */
+  private bodyOf(
+    parts: { profile: InstanceType<typeof IFC4.IfcProfileDef>; depth: number; at?: number }[],
+    style?: StyleName,
+  ) {
+    const solids = parts.map(({ profile, depth, at }) => {
+      const position = at === undefined ? null : new IFC4.IfcAxis2Placement3D(this.pt3(0, 0, at), null, null);
+      const solid = new IFC4.IfcExtrudedAreaSolid(profile, position, this.zAxis, posLen(depth));
       if (style) this.write(new IFC4.IfcStyledItem(solid, [this.surfaceStyle(style)], null));
       return solid;
     });
@@ -1244,8 +1248,36 @@ class Writer {
    * A rectangular chimney stack: an IfcChimney in the storey, the shared prism swept up from its
    * bottom, in the `chimney` colour.
    */
+  /**
+   * A chimney stack: an IfcChimney in the storey whose body is the masonry, with the cap and the pots
+   * as further solids in the same body representation and the same placement, so the whole stack is
+   * one element with one Tag and one colour.
+   */
   private chimney(c: Chimney, parent: InstanceType<typeof IFC4.IfcLocalPlacement>) {
-    const part = chimneyGeometry(chimneySpec(c)).solid;
+    const g = chimneyGeometry(chimneySpec(c));
+    const parts: { profile: InstanceType<typeof IFC4.IfcProfileDef>; depth: number; at?: number }[] = [
+      { profile: this.outlineProfile(g.body.solid.outline), depth: round9(g.body.solid.depth) },
+    ];
+    if (g.cap) {
+      parts.push({
+        profile: this.outlineProfile(g.cap.solid.outline),
+        depth: round9(g.cap.solid.depth),
+        at: round9(g.height),
+      });
+    }
+    const potsAt = round9(g.height + (c.cap?.thickness ?? 0));
+    for (const centre of g.pots.centres) {
+      parts.push({
+        profile: new IFC4.IfcCircleProfileDef(
+          IFC4.IfcProfileTypeEnum.AREA,
+          null,
+          new IFC4.IfcAxis2Placement2D(this.pt2(round9(centre.x), round9(centre.y)), null),
+          posLen(round9(g.pots.radius)),
+        ),
+        depth: round9(g.pots.height),
+        at: potsAt,
+      });
+    }
     return this.write(
       new IFC4.IfcChimney(
         guid(c.id),
@@ -1253,8 +1285,8 @@ class Writer {
         label(c.name ?? c.id),
         null,
         null,
-        this.prismFrame(part, parent),
-        new IFC4.IfcProductDefinitionShape(null, null, [this.prismBody(part, "chimney")]),
+        this.prismFrame(g.body.solid, parent),
+        new IFC4.IfcProductDefinitionShape(null, null, [this.bodyOf(parts, "chimney")]),
         ident(c.id),
         IFC4.IfcChimneyTypeEnum.NOTDEFINED,
       ),
@@ -1605,6 +1637,15 @@ class Writer {
     ]);
   }
 
+  /** A closed outline in a profile frame's XY as an area profile. */
+  private outlineProfile(outline: readonly Vec[]) {
+    return new IFC4.IfcArbitraryClosedProfileDef(
+      IFC4.IfcProfileTypeEnum.AREA,
+      null,
+      this.closedPolyline(outline.map((q) => v(round9(q.x), round9(q.y)))),
+    );
+  }
+
   /**
    * A prism's extruded solid, at `position` in its placement (null: the placement itself), along
    * the part's oblique `direction` when it has one, else its local Z.
@@ -1614,11 +1655,7 @@ class Writer {
     style: StyleName,
     position: InstanceType<typeof IFC4.IfcAxis2Placement3D> | null,
   ) {
-    const profile = new IFC4.IfcArbitraryClosedProfileDef(
-      IFC4.IfcProfileTypeEnum.AREA,
-      null,
-      this.closedPolyline(part.outline.map((q) => v(round9(q.x), round9(q.y)))),
-    );
+    const profile = this.outlineProfile(part.outline);
     const along = part.direction ? this.direction(part.direction) : this.zAxis;
     const solid = new IFC4.IfcExtrudedAreaSolid(profile, position, along, posLen(round9(part.depth)));
     this.write(new IFC4.IfcStyledItem(solid, [this.surfaceStyle(style)], null));

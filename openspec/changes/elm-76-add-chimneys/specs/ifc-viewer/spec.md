@@ -29,7 +29,10 @@ comparison skips them. Plan style SHALL give chimney material no special recolou
 A chimney SHALL be hidden and shown with its storey, like its other geometry, even when it reaches
 other storeys. A drawn chimney SHALL count towards the storey's framed height and towards its
 lowest point. One outside the walls, slabs and rooms SHALL widen the shown bounds for 3D views and
-walk entry. In Diff mode each chimney SHALL carry its own added, changed or removed status.
+walk entry. In Diff mode each chimney SHALL carry its own added, changed or removed status. The
+storey section plane SHALL clear a chimney on the topmost storey, so its cap and pots are not cut
+off at the roof; on a storey with another above it, the plane SHALL stop at that storey's top as
+for any storey-spanning element.
 
 #### Scenario: Hiding the storey
 
@@ -45,6 +48,11 @@ walk entry. In Diff mode each chimney SHALL carry its own added, changed or remo
 
 - **WHEN** a chimney's top is above its storey's walls
 - **THEN** the framed view of that storey includes the top
+
+#### Scenario: A stack above the top storey's walls
+
+- **WHEN** the topmost storey is shown and its chimney rises above its walls and roof
+- **THEN** the section plane clears the stack's top, so its cap and pots are drawn in full
 
 #### Scenario: Chimney below the storey floor
 

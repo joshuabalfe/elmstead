@@ -9,7 +9,7 @@ import type { StoreyCollection } from "../schema/kinds.js";
 import { isWallOpening } from "../schema/openings.js";
 import type { Storey } from "../schema/schema.js";
 import { beamBottom, beamFootprint, beamTop } from "./beam.js";
-import { chimneyBottom, chimneyFootprint, chimneyTop } from "./chimney.js";
+import { chimneyBottom, chimneyBounds, chimneyTop } from "./chimney.js";
 import { dormerWallTop } from "./dormer.js";
 import { downpipeBottom, downpipeFootprint, downpipeTop } from "./downpipe.js";
 import { furnishingFootprint, furnishingGeometry } from "./furnishing.js";
@@ -98,7 +98,7 @@ export const STOREY_EXTENTS = {
     bottom: (s) => (s.downpipes ?? []).map((d) => s.elevation + downpipeBottom(d)),
   },
   chimneys: {
-    footprint: (s) => (s.chimneys ?? []).flatMap(chimneyFootprint),
+    footprint: (s) => (s.chimneys ?? []).flatMap(chimneyBounds),
     top: (s) => (s.chimneys ?? []).map((c) => s.elevation + chimneyTop(c)),
     bottom: (s) => (s.chimneys ?? []).map((c) => s.elevation + chimneyBottom(c)),
   },

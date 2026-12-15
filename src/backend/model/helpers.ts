@@ -552,12 +552,15 @@ export const downpipe = (id: string, at: Point, opts: DownpipeOpts): Downpipe =>
   ...(opts.outletId === undefined ? {} : { outletId: opts.outletId }),
 });
 
-export type ChimneyOpts = Pick<Chimney, "thickness" | "bottom" | "top" | "justification"> & Pick<Chimney, "name">;
+export type ChimneyOpts = Pick<Chimney, "thickness" | "bottom" | "top" | "justification"> &
+  Partial<Pick<Chimney, "cap" | "pots">> &
+  Pick<Chimney, "name">;
 
 /**
  * A rectangular chimney stack running from `start` to `end` in plan, `thickness` across that run on
  * the `justification` side, from `bottom` up to `top` above this storey's floor (either may lie
- * beyond the storey). Computes no geometry (see src/shared/geometry/chimney.ts).
+ * beyond the storey), with an optional `cap` on the top and optional `pots` rising from it. Computes
+ * no geometry (see src/shared/geometry/chimney.ts).
  */
 export const chimney = (id: string, start: Point, end: Point, opts: ChimneyOpts): Chimney => ({
   id,
@@ -568,6 +571,8 @@ export const chimney = (id: string, start: Point, end: Point, opts: ChimneyOpts)
   bottom: opts.bottom,
   top: opts.top,
   justification: opts.justification,
+  ...(opts.cap === undefined ? {} : { cap: opts.cap }),
+  ...(opts.pots === undefined ? {} : { pots: opts.pots }),
 });
 
 export type FurnishingOpts = Partial<

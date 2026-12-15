@@ -370,10 +370,35 @@ export const DownpipeSchema = z
   .meta({ id: "Downpipe" });
 
 /**
+ * A capping course or projecting cap on a chimney's top: `thickness` deep, standing `projection`
+ * proud of the stack's four faces.
+ */
+export const ChimneyCapSchema = z
+  .strictObject({
+    /** How far the cap stands out from the stack, on every side. */
+    projection: NonNegativeMmSchema,
+    /** The cap's depth. Its underside is this far below the stack's `top`. */
+    thickness: PositiveMmSchema,
+  })
+  .meta({ id: "ChimneyCap" });
+
+/** Clay chimney pots standing on a stack's top, evenly spaced along its run. */
+export const ChimneyPotsSchema = z
+  .strictObject({
+    count: z.number().int().positive(),
+    /** Outside. */
+    diameter: PositiveMmSchema,
+    /** How far each pot rises above the stack's top. */
+    height: PositiveMmSchema,
+  })
+  .meta({ id: "ChimneyPots" });
+
+/**
  * A rectangular masonry chimney stack: a plan run `start`→`end` with a `thickness` across it, on the
  * side `justification` names, from `bottom` up to `top` (heights relative to the storey floor; either
  * may lie above or below the storey, so one stack can start inside the building and finish above its
- * roof). Every other dimension is derived, never stored.
+ * roof). An optional `cap` sits on the top, and optional `pots` rise from it. Every other dimension
+ * is derived, never stored.
  */
 export const ChimneySchema = z
   .strictObject({
@@ -386,6 +411,10 @@ export const ChimneySchema = z
     top: MmSchema,
     /** Where the body sits relative to the start→end line, looking from start towards end. */
     justification: z.enum(["centre", "left", "right"]),
+    /** A cap on the stack's top, its upper face at `top`. */
+    cap: ChimneyCapSchema.optional(),
+    /** Pots standing on the cap, or on `top` when there is no cap. */
+    pots: ChimneyPotsSchema.optional(),
   })
   .meta({ id: "Chimney" });
 

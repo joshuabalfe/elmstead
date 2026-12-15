@@ -188,14 +188,37 @@ A chimney SHALL have an `id`, an optional `name`, plan `start` and `end` points,
 `thickness` across the run, `bottom` and `top` heights relative to the storey floor, and a
 `justification` of `centre`, `left` or `right`. Either height MAY be above or below the storey, so
 one stack can start inside the building and finish above its roof. The footprint SHALL be the run
-by `thickness`, on the side `justification` names. It SHALL store no outline, derived part or
-predefined type.
+by `thickness`, on the side `justification` names. A chimney MAY carry a `cap` — a `projection`
+that MAY be 0 and a positive `thickness`, its upper face at `top` — and MAY carry `pots` — a
+positive whole `count`, a positive `diameter` and a positive `height`. It SHALL store no outline,
+derived part or predefined type.
 
 #### Scenario: Valid chimney
 
 - **WHEN** a chimney has integer-mm `start`, `end`, `bottom` and `top`, a positive `thickness` and a
   `justification`
 - **THEN** schema validation passes
+
+#### Scenario: Capped chimney with pots
+
+- **WHEN** a chimney has `cap: { projection: 75, thickness: 150 }` and
+  `pots: { count: 2, diameter: 200, height: 400 }`
+- **THEN** schema validation passes
+
+#### Scenario: A flush cap and pots without a cap
+
+- **WHEN** a chimney has `cap: { projection: 0, thickness: 150 }`, or `pots` and no `cap`
+- **THEN** schema validation passes
+
+#### Scenario: Negative cap projection
+
+- **WHEN** a chimney's `cap.projection` is below 0
+- **THEN** schema validation fails
+
+#### Scenario: Fractional pot count
+
+- **WHEN** a chimney's `pots.count` is not a whole number
+- **THEN** schema validation fails
 
 #### Scenario: Chimney reaching below its storey
 

@@ -1277,6 +1277,12 @@
             "left",
             "right"
           ]
+        },
+        "cap": {
+          "$ref": "#/$defs/ChimneyCap"
+        },
+        "pots": {
+          "$ref": "#/$defs/ChimneyPots"
         }
       },
       "required": [
@@ -1287,6 +1293,52 @@
         "bottom",
         "top",
         "justification"
+      ],
+      "additionalProperties": false
+    },
+    "ChimneyCap": {
+      "type": "object",
+      "properties": {
+        "projection": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "thickness": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "projection",
+        "thickness"
+      ],
+      "additionalProperties": false
+    },
+    "ChimneyPots": {
+      "type": "object",
+      "properties": {
+        "count": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "diameter": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "height": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "count",
+        "diameter",
+        "height"
       ],
       "additionalProperties": false
     },
