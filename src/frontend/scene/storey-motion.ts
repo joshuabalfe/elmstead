@@ -21,6 +21,7 @@ import { GROUND_ELEMENT_ID } from "../../shared/geometry/ground.js";
 import { furnishingIds, roofPartIds } from "../lib/storeys.js";
 import { FADE, type SceneContext } from "./context.js";
 import { LABEL_LIFT } from "./lifts.js";
+import { ownerOfTag } from "../../shared/geometry/covering.js";
 
 export interface StoreyMotion {
   /** Apply the storey selection: instantly by default, or with the section sweep when `animate`. */
@@ -224,7 +225,8 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
     const keyed = [...(await model.getItems())]
       .filter(([localId]) => !elsewhere.has(localId))
       .map(([localId, item]) => {
-        const tag = (item.data.Tag?.value ?? item.data.Name?.value) as string | undefined;
+        // A wall's covering has a Tag of its own and goes with its wall's storey.
+        const tag = ownerOfTag((item.data.Tag?.value ?? item.data.Name?.value) as string | undefined);
         if (tag && dormerIds.has(tag) && item.data.Name?.value?.endsWith(" roof")) roofItemIds.add(localId);
         return [localId, tag] as const;
       });

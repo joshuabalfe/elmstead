@@ -45,6 +45,9 @@ export const STYLES = {
   // Gutters and downpipes. Verdigris, clear of every other entry (the nearest are `stair` and
   // `sanitary`) so the viewer recognises drainage and plan style leaves it alone.
   drainage: { rgb: [0.1490196078, 0.5019607843, 0.5490196078], transparency: 0 },
+  // Chimney stacks. Muted brick, clear of every other entry (the nearest are `door` and `soil`,
+  // about 0.09 in RGB) so styleOf recognises a chimney and plan style leaves it alone.
+  chimney: { rgb: [0.57, 0.36, 0.32], transparency: 0 },
   // Paving slabs. Warm stone, clear of every other entry (the nearest, `slab`, is about 0.16 in
   // linear RGB) so styleOf recognises paving as itself and never as a wall or a concrete slab.
   paving: { rgb: [0.66, 0.63, 0.57], transparency: 0 },
@@ -58,5 +61,9 @@ export const STYLES = {
   // The recessed panels of a PVC door: a shade darker, so they read as set back, and clear of every
   // other entry (the nearest, `terrain`, is about 0.08 in linear RGB; `doorPvc` is about 0.24 away).
   doorPvcPanel: { rgb: [0.86, 0.86, 0.85], transparency: 0 },
+  // Soil. An earth brown, clear of every other entry (the nearest is `doorPanel`, about 0.06 in
+  // linear RGB) so styleOf recognises soil as itself and never as a wall, a door or a concrete
+  // slab. Appended last because the blueprint style numbers material classes by index.
+  soil: { rgb: [0.48, 0.38, 0.29], transparency: 0 },
 } as const;
 export type StyleName = keyof typeof STYLES;

@@ -5,12 +5,14 @@
  */
 import type { StyleId } from "../../lib/view-style.js";
 import { createBlueprintEffect } from "./blueprint.js";
+import { createMeasuredEffect } from "./measured.js";
 import { createSketchEffect } from "./sketch.js";
 import type { StyleEffect, StyleEffectFactory } from "./types.js";
 
 export const EFFECTS: Partial<Record<StyleId, StyleEffectFactory>> = {
   blueprint: createBlueprintEffect,
   sketch: createSketchEffect,
+  measured: createMeasuredEffect,
 };
 
 /** A fresh effect for a style, or null for one that has none (`plan`, `ifc`). */

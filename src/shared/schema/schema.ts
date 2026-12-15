@@ -32,6 +32,24 @@ const WallProfileSchema = z
   )
   .refine((pts) => pts.some((p) => p.up > 0), "profile must rise above the floor somewhere");
 
+/** The default thickness of a wall's covering, in mm. */
+export const COVERING_THICKNESS = 15;
+
+/**
+ * A finish on one face of a wall, written to the IFC as an IfcCovering (cladding) lying outside the
+ * face: a render, a paint, a cladding. `face` is the outward side, looking from the wall's start
+ * towards its end. Presentation only: the wall itself is unchanged.
+ */
+export const CoveringSchema = z
+  .strictObject({
+    face: z.enum(["left", "right"]),
+    /** The covering's colour, `#rrggbb`. */
+    colour: z.string().regex(/^#[0-9a-fA-F]{6}$/, "a covering's colour is #rrggbb"),
+    /** How thick the covering is. Defaults to 15 mm. */
+    thickness: PositiveMmSchema.optional(),
+  })
+  .meta({ id: "Covering" });
+
 export const WallSchema = z
   .strictObject({
     id: IdSchema,
@@ -45,6 +63,8 @@ export const WallSchema = z
     profile: WallProfileSchema.optional(),
     /** Where the body sits relative to the start→end line, looking from start towards end. */
     justification: z.enum(["centre", "left", "right"]),
+    /** A finish on one face of the wall, drawn as a covering outside it. */
+    covering: CoveringSchema.optional(),
   })
   // The exactly-one-of rule is a zod refine, so it is enforced on parse but not carried into the
   // exported JSON Schema (refinements have no JSON Schema equivalent); the zod schema is authoritative.
@@ -164,8 +184,8 @@ export const SlabSchema = z
     thickness: PositiveMmSchema,
     /** Top of slab relative to the storey elevation. The slab extends downwards from here. */
     elevationOffset: MmSchema,
-    /** Surface presentation only; `ground` renders an external ground slab, `paving` a paved surface and `grass` a lawn. Defaults to `concrete`. */
-    material: z.enum(["concrete", "ground", "paving", "grass"]).optional(),
+    /** Surface presentation only; `ground` renders an external ground slab, `paving` a paved surface, `grass` a lawn and `soil` bare earth. Defaults to `concrete`. */
+    material: z.enum(["concrete", "ground", "paving", "grass", "soil"]).optional(),
   })
   .meta({ id: "Slab" });
 
@@ -370,6 +390,55 @@ export const DownpipeSchema = z
   .meta({ id: "Downpipe" });
 
 /**
+ * A capping course or projecting cap on a chimney's top: `thickness` deep, standing `projection`
+ * proud of the stack's four faces.
+ */
+export const ChimneyCapSchema = z
+  .strictObject({
+    /** How far the cap stands out from the stack, on every side. */
+    projection: NonNegativeMmSchema,
+    /** The cap's depth. Its underside is this far below the stack's `top`. */
+    thickness: PositiveMmSchema,
+  })
+  .meta({ id: "ChimneyCap" });
+
+/** Clay chimney pots standing on a stack's top, evenly spaced along its run. */
+export const ChimneyPotsSchema = z
+  .strictObject({
+    count: z.number().int().positive(),
+    /** Outside. */
+    diameter: PositiveMmSchema,
+    /** How far each pot rises above the stack's top. */
+    height: PositiveMmSchema,
+  })
+  .meta({ id: "ChimneyPots" });
+
+/**
+ * A rectangular masonry chimney stack: a plan run `start`→`end` with a `thickness` across it, on the
+ * side `justification` names, from `bottom` up to `top` (heights relative to the storey floor; either
+ * may lie above or below the storey, so one stack can start inside the building and finish above its
+ * roof). An optional `cap` sits on the top, and optional `pots` rise from it. Every other dimension
+ * is derived, never stored.
+ */
+export const ChimneySchema = z
+  .strictObject({
+    id: IdSchema,
+    name: z.string().optional(),
+    start: PointSchema,
+    end: PointSchema,
+    thickness: PositiveMmSchema,
+    bottom: MmSchema,
+    top: MmSchema,
+    /** Where the body sits relative to the start→end line, looking from start towards end. */
+    justification: z.enum(["centre", "left", "right"]),
+    /** A cap on the stack's top, its upper face at `top`. */
+    cap: ChimneyCapSchema.optional(),
+    /** Pots standing on the cap, or on `top` when there is no cap. */
+    pots: ChimneyPotsSchema.optional(),
+  })
+  .meta({ id: "Chimney" });
+
+/**
  * The kinds of furniture and sanitary fitting a storey can hold, named for the IFC4 predefined
  * types they export as: `IfcFurnitureTypeEnum` for the first seven, `IfcSanitaryTerminalTypeEnum`
  * (`BATH`, `SHOWER`, `SINK`, `TOILETPAN`, `WASHHANDBASIN`) for the rest.
@@ -521,6 +590,8 @@ export const StoreySchema = z
     gutters: z.array(GutterSchema).optional(),
     /** Vertical round downpipes standing on this storey. */
     downpipes: z.array(DownpipeSchema).optional(),
+    /** Rectangular chimney stacks on this storey, which may reach below or above it. */
+    chimneys: z.array(ChimneySchema).optional(),
     /** Furniture and sanitary fittings standing on this storey. */
     furnishings: z.array(FurnishingSchema).optional(),
     /** Roofs over this storey, their heights relative to its floor. */
@@ -670,6 +741,7 @@ export type Beam = z.infer<typeof BeamSchema>;
 export type Truss = z.infer<typeof TrussSchema>;
 export type Gutter = z.infer<typeof GutterSchema>;
 export type Downpipe = z.infer<typeof DownpipeSchema>;
+export type Chimney = z.infer<typeof ChimneySchema>;
 export type FurnishingKind = (typeof FURNISHING_KINDS)[number];
 export type Furnishing = z.infer<typeof FurnishingSchema>;
 export type RoofPlane = z.infer<typeof RoofPlaneSchema>;

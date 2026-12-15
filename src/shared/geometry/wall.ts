@@ -2,13 +2,25 @@ import type { Wall } from "../schema/schema.js";
 import { area } from "./polygon.js";
 import { dot, len, perpLeft, toVec, unit, v, vadd, vscale, vsub, type Vec } from "./vec.js";
 
-export const wallLength = (w: Wall): number => len(vsub(toVec(w.end), toVec(w.start)));
+/** The plan run a wall and a chimney share, in plain numbers. */
+export interface PlanRun {
+  start: { x: number; y: number };
+  end: { x: number; y: number };
+}
+
+/** A run with the thickness and side a wall and a chimney also share. */
+export interface PlanBody extends PlanRun {
+  thickness: number;
+  justification: "centre" | "left" | "right";
+}
+
+export const wallLength = (w: PlanRun): number => len(vsub(toVec(w.end), toVec(w.start)));
 
 /** Unit vector from start to end; its components are NaN for zero-length walls, which callers check first. */
-export const wallDirection = (w: Wall): Vec => unit(vsub(toVec(w.end), toVec(w.start)));
+export const wallDirection = (w: PlanRun): Vec => unit(vsub(toVec(w.end), toVec(w.start)));
 
 /** Signed offsets of the wall's two faces from its start→end line, positive to the left. */
-export function faceOffsets(w: Wall): { left: number; right: number } {
+export function faceOffsets(w: Pick<PlanBody, "thickness" | "justification">): { left: number; right: number } {
   const t = w.thickness;
   switch (w.justification) {
     case "left":
@@ -38,13 +50,13 @@ export function compassSide(w: Wall, face: Compass): "left" | "right" | "diagona
 }
 
 /** Point at distance `along` from the wall start, offset `across` to the left of the wall line. */
-export function wallPoint(w: Wall, along: number, across: number): Vec {
+export function wallPoint(w: PlanRun, along: number, across: number): Vec {
   const d = wallDirection(w);
   return vadd(toVec(w.start), vadd(vscale(d, along), vscale(perpLeft(d), across)));
 }
 
 /** Footprint of a stretch of wall between two distances along it (e.g. an opening cut). */
-export function wallSegmentFootprint(w: Wall, from: number, to: number): Vec[] {
+export function wallSegmentFootprint(w: PlanBody, from: number, to: number): Vec[] {
   const { left, right } = faceOffsets(w);
   return [wallPoint(w, from, right), wallPoint(w, to, right), wallPoint(w, to, left), wallPoint(w, from, left)];
 }

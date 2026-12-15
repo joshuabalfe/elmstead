@@ -139,7 +139,14 @@ declare global {
       /** Whether the camera moved in the last 150 ms, so the effect is at its lower pixel ratio. */
       moving: boolean;
       /** The camera's pose, to check that a style switch leaves the view alone. */
-      camera: { position: number[]; target: number[]; zoom: number; orthographic: boolean };
+      camera: {
+        position: number[];
+        target: number[];
+        zoom: number;
+        orthographic: boolean;
+        /** How many scene metres tall the picture is at the target: what a projection switch keeps. */
+        viewHeight: number;
+      };
     };
     /** Whether each storey's flat dimension lines are drawn now, for tests. */
     __elmsteadDimensionOverlays?: () => { storey: string; drawn: boolean }[];
@@ -156,10 +163,14 @@ declare global {
       glazing: number;
       /** Glazing tiles wrongly flagged as casters; 0 is right. */
       glazingCasters: number;
-      /** Shell tiles of external ground (grass slabs), which receive sunlight but do not cast. */
+      /** Shell tiles of external ground (grass and soil slabs), which receive sunlight but do not cast. */
       grass: number;
       /** Grass tiles wrongly flagged as casters; 0 is right. */
       grassCasters: number;
+      /** Soil tiles, which receive sunlight but do not cast. */
+      soil: number;
+      /** Soil tiles wrongly flagged as casters; 0 is right. */
+      soilCasters: number;
       /** Shadow-only proxies for hidden units, which keep casting while they are not drawn. */
       hiddenCasters: number;
       /** The triangles those proxies add to the shadow pass. */

@@ -9,8 +9,28 @@
  * measurement (10 December 2026), recorded as `patio-depth` in ../constraints.ts.
  *
  * The surface is paving slabs, drawn in the plan, IFC and viewer's paving colour.
+ *
+ * Steps climb from the patio to the garden opposite the Garden Room's patio doors: one flight
+ * through the garden-side retaining wall, its bottom on the paving at the wall's patio face and
+ * its top about 1.5 m into the garden (owner, 10 December 2026; the 1.5 m is approximate, and the
+ * riser count is a modelling choice). The retaining wall returns along both sides of the flight, so
+ * it wraps the steps' well instead of being cut by an opening.
  */
-import { add, m, mm, pt, slab, sub, wall, type Slab, type Wall } from "../../../src/backend/model/index.js";
+import {
+  add,
+  divRound,
+  m,
+  mm,
+  pt,
+  slab,
+  stair,
+  stairFlight,
+  sub,
+  wall,
+  type Slab,
+  type Stair,
+  type Wall,
+} from "../../../src/backend/model/index.js";
 import {
   basementFloor,
   coreW,
@@ -21,11 +41,14 @@ import {
   plotBoundaryY,
   streetFloor,
 } from "../shared.js";
+import { patioDoorPair } from "./openings.js";
 
 /** How deep the patio is, from the Garden Room's rear wall to the retaining wall (owner, 10 December 2026). */
 export const patioDepth = m(5);
 /** The garden-side retaining walls' thickness; provisional, the extension's brickwork. */
 const retainingT = mm(175);
+/** How high the retaining walls rise: from the paving to the garden's level. */
+const retainingH = sub(gardenTop, basementFloor.elevation);
 /** The paving's far edge: the retaining wall's line, its thickness beyond the patio's clear depth. */
 export const patioOuterX = add(add(coreW, patioDepth), retainingT);
 /**
@@ -60,6 +83,18 @@ export const patio: Slab = slab("slab-basement-patio", patioOutline, {
   material: "paving",
 });
 
+// ── Steps to the garden ─────────────────────────────────────────────────────
+/** How far the steps run into the garden from the retaining wall's garden face; about 1.5 m (owner). */
+export const gardenStepsReach = m(1.5);
+/** The steps' top edge, in the garden. */
+export const gardenStepsTopX = add(patioOuterX, gardenStepsReach);
+/** The flight's plan edges across it: the patio door pair's width, which the steps face. */
+export const gardenStepsSouthY = sub(patioDoorPair.centreY, divRound(patioDoorPair.width, 2));
+export const gardenStepsNorthY = add(patioDoorPair.centreY, divRound(patioDoorPair.width, 2));
+/** The retaining walls return outside the flight; their outer faces are where the lawn stops. */
+export const gardenStepsSouthWallY = sub(gardenStepsSouthY, retainingT);
+export const gardenStepsNorthWallY = add(gardenStepsNorthY, retainingT);
+
 // ── Retaining walls ─────────────────────────────────────────────────────────
 /** The end-wall-side boundary wall's thickness (owner, 10 December 2026); the patio and garden walls share it. */
 export const endWallT = mm(350);
@@ -76,23 +111,82 @@ export const endWallTop = add(streetFloor.elevation, endWallRise);
  * meets its back face. The end wall follows the tapered plot boundary, so the garden-side wall
  * starts at the same boundary corner: its body laps the end wall's at the junction rather than
  * leaving the garden edge open. The end wall stops at the garden's level like the other retaining
- * walls, and the garden's boundary wall carries it on above (see ../garden.ts). The steps from
- * the patio to the garden will open a gap in the garden-side wall when they are modelled.
+ * walls, and the garden's boundary wall carries it on above (see ../garden.ts). The garden-side
+ * wall is broken by the steps and returns along both sides of the flight, so the wall wraps the
+ * steps' well: the flight passes through the gap between its two runs and climbs between the
+ * cheek walls.
  */
-export const patioRetainingWalls: Wall[] = [
-  wall("wall-patio-retaining-end", pt(coreW, mm(0)), pt(patioOuterX, patioTaperY), {
+export const patioRetainingEndWall: Wall = wall(
+  "wall-patio-retaining-end",
+  pt(coreW, mm(0)),
+  pt(patioOuterX, patioTaperY),
+  {
     thickness: endWallT,
-    height: sub(gardenTop, basementFloor.elevation),
+    height: retainingH,
     justification: "left",
-  }),
-  wall("wall-patio-retaining-garden", pt(patioOuterX, patioTaperY), pt(patioOuterX, gardenWingEdgeY), {
-    thickness: retainingT,
-    height: sub(gardenTop, basementFloor.elevation),
-    justification: "left",
-  }),
-  wall("wall-patio-retaining-wing", pt(extRearX, gardenWingEdgeY), pt(sub(patioOuterX, retainingT), gardenWingEdgeY), {
-    thickness: retainingT,
-    height: sub(gardenTop, basementFloor.elevation),
-    justification: "right",
-  }),
+  },
+);
+/** The garden-side wall's south run: from the plot-boundary corner to the steps' south side. */
+export const patioRetainingGardenSouthWall: Wall = wall(
+  "wall-patio-retaining-garden-south",
+  pt(patioOuterX, patioTaperY),
+  pt(patioOuterX, gardenStepsSouthY),
+  { thickness: retainingT, height: retainingH, justification: "left" },
+);
+/** The cheek wall along the steps' south side, its body in the lawn, its top at the garden's level. */
+export const patioRetainingStepsSouthWall: Wall = wall(
+  "wall-patio-retaining-steps-south",
+  pt(patioOuterX, gardenStepsSouthY),
+  pt(gardenStepsTopX, gardenStepsSouthY),
+  { thickness: retainingT, height: retainingH, justification: "right" },
+);
+/** The cheek wall along the steps' north side. */
+export const patioRetainingStepsNorthWall: Wall = wall(
+  "wall-patio-retaining-steps-north",
+  pt(patioOuterX, gardenStepsNorthY),
+  pt(gardenStepsTopX, gardenStepsNorthY),
+  { thickness: retainingT, height: retainingH, justification: "left" },
+);
+/** The garden-side wall's north run: from the steps' north side to the wing's line. */
+export const patioRetainingGardenWall: Wall = wall(
+  "wall-patio-retaining-garden",
+  pt(patioOuterX, gardenStepsNorthY),
+  pt(patioOuterX, gardenWingEdgeY),
+  { thickness: retainingT, height: retainingH, justification: "left" },
+);
+export const patioRetainingWingWall: Wall = wall(
+  "wall-patio-retaining-wing",
+  pt(extRearX, gardenWingEdgeY),
+  pt(sub(patioOuterX, retainingT), gardenWingEdgeY),
+  { thickness: retainingT, height: retainingH, justification: "right" },
+);
+
+export const patioRetainingWalls: Wall[] = [
+  patioRetainingEndWall,
+  patioRetainingGardenSouthWall,
+  patioRetainingStepsSouthWall,
+  patioRetainingStepsNorthWall,
+  patioRetainingGardenWall,
+  patioRetainingWingWall,
 ];
+
+/**
+ * The steps from the patio up to the garden, opposite the Garden Room's patio doors: one straight
+ * flight the doors' full width, from the paving at the retaining wall's patio face to about 1.5 m
+ * into the garden (owner, 10 December 2026). The bottom riser stands at the wall's patio face, so
+ * the flight passes through the wall's gap; its top lands on the garden's level. Five risers share
+ * the 1350 mm rise (270 mm each) over the 1675 mm run (418.8 mm goings): the owner's count.
+ */
+export const gardenSteps: Stair = stair(
+  "stair-patio-garden",
+  "storey-garden",
+  [
+    stairFlight(
+      "stair-flight-patio-garden",
+      pt(sub(patioOuterX, retainingT), patioDoorPair.centreY),
+      pt(gardenStepsTopX, patioDoorPair.centreY),
+      { width: patioDoorPair.width, risers: 5 },
+    ),
+  ],
+  { name: "Garden steps" },
+);

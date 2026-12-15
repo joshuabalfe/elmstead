@@ -4,7 +4,7 @@
  * three.js light, the shadow camera and the per-tile flags.
  *
  * The light is applied in every style; each style then draws what it can with it (the ifc style has
- * full Lambert lighting and shadows; plan, blueprint and sketch were built around their own looks).
+ * full Lambert lighting and shadows; plan, blueprint, sketch and measured were built around their own looks).
  *
  * The scene is Y up with plan +y along −Z. OBC's `SimpleScene` already has one directional light and
  * one ambient light; the rig hides the directional while it is active and restores both exactly when
@@ -112,10 +112,14 @@ export interface SunInfo {
   glazing: number;
   /** Glazing tiles wrongly flagged as casters; 0 is right. */
   glazingCasters: number;
-  /** Shell tiles of external ground (grass slabs), which receive sunlight but do not cast. */
+  /** Shell tiles of external ground (grass and soil slabs), which receive sunlight but do not cast. */
   grass: number;
   /** Grass tiles wrongly flagged as casters; 0 is right. */
   grassCasters: number;
+  /** Soil tiles; like grass, they receive sunlight but do not cast. */
+  soil: number;
+  /** Soil tiles wrongly flagged as casters; 0 is right. */
+  soilCasters: number;
   /** Shadow-only proxies for the hidden units, which stay in the shadow map while unseen. */
   hiddenCasters: number;
   /** The triangles those proxies add to the shadow pass. */
@@ -656,9 +660,9 @@ export function createSunRig(host: SunHost): SunRig {
   function mark(mesh: THREE.Mesh): void {
     const kind = shellKind(mesh);
     if (kind === undefined) return; // lines, outlines and effects are not shell geometry
-    // Glazing lets sunlight through; the external ground (terrain, ground and grass) receives but has
-    // nothing to cast onto.
-    const casts = kind !== "glazing" && kind !== "ground" && kind !== "grass" && kind !== "terrain";
+    // Glazing lets sunlight through; the external ground (terrain, ground, grass and soil slabs)
+    // receives but has nothing to cast onto.
+    const casts = kind !== "glazing" && kind !== "ground" && kind !== "grass" && kind !== "soil" && kind !== "terrain";
     mesh.castShadow = casts;
     mesh.receiveShadow = true;
     if (active) {
@@ -754,6 +758,8 @@ export function createSunRig(host: SunHost): SunRig {
     let glazingCasters = 0;
     let grass = 0;
     let grassCasters = 0;
+    let soil = 0;
+    let soilCasters = 0;
     if (attached) {
       for (const [, mesh] of attached.tiles) {
         if (mesh.castShadow) casters++;
@@ -765,6 +771,10 @@ export function createSunRig(host: SunHost): SunRig {
         if (shellKind(mesh) === "grass") {
           grass++;
           if (mesh.castShadow) grassCasters++;
+        }
+        if (shellKind(mesh) === "soil") {
+          soil++;
+          if (mesh.castShadow) soilCasters++;
         }
       }
     }
@@ -801,6 +811,8 @@ export function createSunRig(host: SunHost): SunRig {
       glazingCasters,
       grass,
       grassCasters,
+      soil,
+      soilCasters,
       hiddenCasters,
       hiddenTriangles,
       hiddenGlazing,

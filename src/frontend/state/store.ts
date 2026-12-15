@@ -97,7 +97,7 @@ export interface ViewerState {
   ground: boolean;
   /** The sun's position on its south-east to south-west arc, 0..1; null when the sun is off. */
   sun: number | null;
-  /** The viewer's style: plan, ifc, blueprint or sketch. */
+  /** The viewer's style: plan, ifc, blueprint, sketch or measured. */
   style: StyleId;
   constraints: boolean;
   ids: boolean;
@@ -115,6 +115,8 @@ export interface ViewerState {
   /** True for a revision, where Diff is offered. */
   diffAvailable: boolean;
   xray: boolean;
+  /** True while the camera is orthographic: the Orthographic switch reads it. */
+  orthographic: boolean;
   measurements: MeasurementRow[];
   /** The changes panel while Diff is on; null otherwise. */
   changes: ChangesState | null;
@@ -154,6 +156,7 @@ export const initialState: ViewerState = {
   diff: false,
   diffAvailable: false,
   xray: false,
+  orthographic: false,
   measurements: [],
   changes: null,
   ready: false,

@@ -6,7 +6,7 @@
  * each gable's parapet return stands up through the slab), and its outline stops 25 mm short of the
  * gables' outer faces.
  *
- * The front slope stops at the 700 mm parapet's inner face (x = frontT) rather than running through
+ * The front slope stops at the 1000 mm parapet's inner face (x = frontT) rather than running through
  * it: its eaves line stays at the front edge, so the pitch and every height are unchanged, and the
  * roof meets the parapet's back about 520 mm up, below its top, as a parapet gutter would. The gutter
  * itself is out of scope. The thickness and the ridge position are provisional. The extension's roof

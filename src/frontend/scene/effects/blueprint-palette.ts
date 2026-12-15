@@ -33,10 +33,13 @@ export interface Fill {
  */
 export const FILLS: Record<MaterialKind | "other", Fill> = {
   wall: { colour: 0x4a8bd2, top: 0.18 },
+  // Hidden in this style (a covering is drawn only in `ifc` and `measured`); the wall's fill if one slips through.
+  covering: { colour: 0x4a8bd2, top: 0.18 },
   slab: { colour: 0x2f6bb5, hatch: "slab" },
   ground: { colour: 0x2a64ad, hatch: "slab" },
   paving: { colour: 0x2f6bb5, hatch: "slab" },
   grass: { colour: 0x2f6bb5, hatch: "slab" },
+  soil: { colour: 0x2f6bb5, hatch: "slab" },
   terrain: { colour: 0x1d5eb0 },
   door: { colour: 0x7fb2e6 },
   doorPanel: { colour: 0x6aa2de },
@@ -52,5 +55,6 @@ export const FILLS: Record<MaterialKind | "other", Fill> = {
   sill: { colour: 0xa9d0f2 },
   structure: { colour: 0x7db0e4 },
   drainage: { colour: 0x86c3e6 },
+  chimney: { colour: 0x5b93cf, top: 0.14 },
   other: { colour: 0x4a8bd2 },
 };

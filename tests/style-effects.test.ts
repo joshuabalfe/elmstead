@@ -1,8 +1,9 @@
 /**
  * The style effects' registry and the runtime switching of material patches, without a browser: the
  * registry agrees with lib/view-style.ts, an effect honours the StyleEffect contract, and switching
- * plan to ifc to plan gives every material back exactly the patches it started with. How the pictures
- * look is in tests/viewer-styles.test.ts.
+ * plan to ifc to plan gives every material back exactly the patches it started with; and the measured
+ * style's overshoots are taken from the right ends of the right lines. How the pictures look is in
+ * tests/viewer-styles.test.ts.
  */
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -16,6 +17,7 @@ import { isPostProcessed, STYLE_IDS, type StyleId } from "../src/frontend/lib/vi
 import { chainShaderPatch, createEffect, EFFECTS } from "../src/frontend/scene/effects/index.js";
 import { GONE_OPACITY, type StyleEffect } from "../src/frontend/scene/effects/types.js";
 import { createStyle, type StyleHost } from "../src/frontend/scene/style.js";
+import { styleOfColour } from "../src/frontend/scene/style-of.js";
 import { groundPlaneY } from "../src/frontend/lib/ground-plane.js";
 import {
   FRAGMENTS_BIAS,
@@ -32,6 +34,19 @@ import { SketchPass } from "../src/frontend/scene/effects/sketch-pass.js";
 import { geometryFragment, geometryVertex } from "../src/frontend/scene/effects/sketch-shaders.js";
 import { FILLS } from "../src/frontend/scene/effects/blueprint-palette.js";
 import { BEHIND } from "../src/frontend/scene/effects/blueprint.js";
+import {
+  CORNER_COS,
+  CREASE_COS,
+  DEPTH_WEIGHT,
+  DIFF as MEASURED_DIFF,
+  FILLS as MEASURED_FILLS,
+  LINE as MEASURED_LINE,
+  LINE_WIDTH,
+  OVERSHOOT,
+  PAPER as MEASURED_PAPER,
+  SIL_FULL,
+} from "../src/frontend/scene/effects/measured-palette.js";
+import { mergeLines, stubsOf } from "../src/frontend/scene/effects/measured-stubs.js";
 
 describe("the effect registry", () => {
   it("gives paving the floor-slab fill in blueprint", () => {
@@ -40,6 +55,10 @@ describe("the effect registry", () => {
 
   it("gives grass the floor-slab fill in blueprint", () => {
     expect(FILLS.grass).toEqual(FILLS.slab);
+  });
+
+  it("gives soil the floor-slab fill in blueprint", () => {
+    expect(FILLS.soil).toEqual(FILLS.slab);
   });
 
   it("draws every door material as a dashed hidden line in blueprint", () => {
@@ -84,6 +103,171 @@ describe("the effect registry", () => {
     expect(passes.length).toBeGreaterThan(0);
     for (const pass of passes) pass.dispose?.();
     expect(() => effect.dispose()).not.toThrow();
+  });
+});
+
+describe("the measured palette", () => {
+  const kinds = Object.keys(STYLES) as (keyof typeof STYLES)[];
+  /** Perceived lightness of an sRGB hex, in the linear space the shader works in. */
+  const luma = (hex: number) => {
+    const c = new THREE.Color(hex);
+    return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+  };
+
+  it("fills every element class, and no two fills are the same colour", () => {
+    for (const kind of kinds) expect(MEASURED_FILLS[kind], kind).toBeDefined();
+    const colours = [...kinds.map((kind) => MEASURED_FILLS[kind].colour), MEASURED_FILLS.other.colour];
+    expect(new Set(colours).size).toBe(colours.length);
+  });
+
+  it("keeps every fill darker than the paper and lighter than the ink", () => {
+    const paper = luma(MEASURED_PAPER);
+    const ink = luma(MEASURED_LINE.silhouette);
+    for (const kind of kinds) {
+      const fill = luma(MEASURED_FILLS[kind].colour);
+      expect(fill, kind).toBeLessThan(paper);
+      expect(fill, kind).toBeGreaterThan(ink);
+    }
+    expect(luma(MEASURED_LINE.crease)).toBeGreaterThan(ink);
+  });
+
+  it("orders the pen's weights from heavy to fine, and its easings so each runs the right way", () => {
+    // Silhouette and outside corner are the heavy weights, then class changes, then creases.
+    expect(LINE_WIDTH.silhouette).toBeGreaterThan(LINE_WIDTH.classChange);
+    expect(LINE_WIDTH.corner).toBeGreaterThan(LINE_WIDTH.classChange);
+    expect(LINE_WIDTH.classChange).toBeGreaterThan(LINE_WIDTH.crease);
+    // Nearer lines are heavier and farther ones finer, so the depth weight straddles 1.
+    expect(DEPTH_WEIGHT.min).toBeLessThan(1);
+    expect(DEPTH_WEIGHT.max).toBeGreaterThan(1);
+    // An outside corner eases in from the crease test down to a sharper turn; a silhouette eases in over a range.
+    expect(CORNER_COS).toBeLessThan(CREASE_COS);
+    expect(SIL_FULL).toBeGreaterThan(0.03);
+  });
+
+  it("gives Diff's three states colours of their own", () => {
+    const { added, changed, removed } = MEASURED_DIFF;
+    expect(new Set([added, changed, removed]).size).toBe(3);
+    const fills = new Set(kinds.map((kind) => MEASURED_FILLS[kind].colour));
+    for (const colour of [added, changed, removed]) expect(fills.has(colour)).toBe(false);
+  });
+});
+
+/**
+ * The measured overshoots' CPU side, from world-space edge segments: which pieces are one line, and
+ * which ends of a line the pen runs on past and how far. How a stub looks is in viewer-styles.test.ts.
+ */
+describe("the measured overshoots", () => {
+  /** A segment as the edge pass gives it: two points, flattened. */
+  const seg = (ax: number, ay: number, az: number, bx: number, by: number, bz: number) => [ax, ay, az, bx, by, bz];
+  const linesOf = (...segs: number[][]) => mergeLines(new Float32Array(segs.flat()));
+  /** Each stub's end, rounded to the millimetre, its outward direction, and its length in metres. */
+  const stubList = (s: ReturnType<typeof stubsOf>) =>
+    Array.from({ length: s.count }, (_, i) => ({
+      at: [0, 1, 2].map((k) => Math.round(s.start[i * 4 + k]! * 1000) / 1000 + 0),
+      out: [0, 1, 2].map((k) => Math.round(s.dir[i * 4 + k]!) + 0),
+      length: s.start[i * 4 + 3]!,
+    }));
+  const ends = (s: ReturnType<typeof stubsOf>) =>
+    stubList(s)
+      .map((t) => t.at.join(","))
+      .sort();
+
+  it("merges collinear pieces that touch or overlap into one line, whichever way each runs", () => {
+    const lines = linesOf(
+      seg(0, 0, 0, 1, 0, 0),
+      seg(2, 0, 0, 1, 0, 0), // the same line, the other way round, touching
+      seg(1.5, 0, 0, 3, 0, 0), // overlapping
+    );
+    expect(lines).toHaveLength(1);
+    expect(lines[0]!.t1 - lines[0]!.t0).toBeCloseTo(3, 5);
+  });
+
+  it("keeps apart pieces with a gap between them, parallel lines and lines at an angle", () => {
+    expect(
+      linesOf(
+        seg(0, 0, 0, 1, 0, 0),
+        seg(1.01, 0, 0, 2, 0, 0), // a centimetre's gap
+      ),
+    ).toHaveLength(2);
+    expect(
+      linesOf(
+        seg(0, 0, 0, 1, 0, 0),
+        seg(0, 0.01, 0, 1, 0.01, 0), // parallel, a centimetre apart
+      ),
+    ).toHaveLength(2);
+    expect(
+      linesOf(
+        seg(0, 0, 0, 1, 0, 0),
+        seg(1, 0, 0, 2, 0.1, 0), // turning by about 6 degrees
+      ),
+    ).toHaveLength(2);
+  });
+
+  it("runs a line on past both its ends, by a fraction of its length up to a limit", () => {
+    const short = stubsOf(linesOf(seg(0, 0, 0, 1, 0, 0)));
+    expect(stubList(short)).toEqual([
+      { at: [1, 0, 0], out: [1, 0, 0], length: expect.closeTo(OVERSHOOT.fraction, 6) },
+      { at: [0, 0, 0], out: [-1, 0, 0], length: expect.closeTo(OVERSHOOT.fraction, 6) },
+    ]);
+    // A line's own length goes with its stub, for the shader's line test and shortest stub.
+    expect(short.dir[3]).toBeCloseTo(1, 6);
+    const long = stubsOf(linesOf(seg(0, 0, 0, 0, 20, 0)));
+    expect(stubList(long).map((t) => t.length)).toEqual(
+      [OVERSHOOT.metres, OVERSHOOT.metres].map((m) => expect.closeTo(m, 6)),
+    );
+  });
+
+  it("gives every end of a corner a stub, and none where a faceted curve bends", () => {
+    // Two lines meeting square: a corner, each runs on past it.
+    const corner = stubsOf(linesOf(seg(0, 0, 0, 1, 0, 0), seg(1, 0, 0, 1, 1, 0)));
+    expect(corner.count).toBe(4);
+    expect(corner.bends).toBe(0);
+    // The same two lines meeting at a turn of 30 degrees: one bending line, with stubs at its two
+    // free ends only.
+    const turn = (30 * Math.PI) / 180;
+    const bend = stubsOf(linesOf(seg(0, 0, 0, 1, 0, 0), seg(1, 0, 0, 1 + Math.cos(turn), Math.sin(turn), 0)));
+    expect(bend.bends).toBe(2);
+    expect(ends(bend)).toEqual(["0,0,0", `${Math.round((1 + Math.cos(turn)) * 1000) / 1000},0.5,0`]);
+  });
+
+  it("stops a line that ends on the middle of another, as a mullion on its frame's head: a T-joint", () => {
+    const tee = stubsOf(linesOf(seg(0, 0, 0, 2, 0, 0), seg(1, 0, 0, 1, 1, 0)));
+    expect(tee.joints).toBe(1);
+    expect(ends(tee)).toEqual(["0,0,0", "1,1,0", "2,0,0"]);
+    // A line that stops short of the other by more than the joint's tolerance still runs on.
+    const apart = stubsOf(linesOf(seg(0, 0, 0, 2, 0, 0), seg(1, 0.02, 0, 1, 1, 0)));
+    expect(apart.joints).toBe(0);
+    expect(apart.count).toBe(4);
+  });
+
+  it("keeps a vertical line whole when a float's noise tilts its pieces opposite ways", () => {
+    // A 0.3 m jamb at x = 5, split at y = 1.1 by a T-vertex one float32 ulp off the line, with a sill
+    // ending on it there.
+    const x = Math.fround(5 + 4.8e-7);
+    const jamb = linesOf(seg(5, 1, 0, x, 1.1, 0), seg(x, 1.1, 0, 5, 1.3, 0));
+    expect(jamb).toHaveLength(1);
+    expect(jamb[0]!.t1 - jamb[0]!.t0).toBeCloseTo(0.3, 5);
+    const withSill = stubsOf(linesOf(seg(5, 1, 0, x, 1.1, 0), seg(x, 1.1, 0, 5, 1.3, 0), seg(4, 1.1, 0, 5, 1.1, 0)));
+    expect(withSill.joints).toBe(1);
+    expect(
+      stubList(withSill)
+        .filter((t) => t.out[1] !== 0)
+        .map((t) => t.length),
+    ).toEqual([0.3, 0.3].map((m) => expect.closeTo(m * OVERSHOOT.fraction, 6)));
+  });
+
+  it("joins pieces and ends at odd millimetres that two meshes disagree on below a micron", () => {
+    // Two walls in line, their tops at 2.413 m, one a fraction of a micron lower, meeting at x = 3.
+    const lines = linesOf(seg(0, 2.413, 0, 3, 2.413, 0), seg(3, 2.413 - 3e-7, 0, 6, 2.413 - 3e-7, 0));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]!.t1 - lines[0]!.t0).toBeCloseTo(6, 5);
+    // A faceted bend whose shared point sits on a millimetre boundary, seen differently by each piece.
+    const turn = (30 * Math.PI) / 180;
+    const bend = stubsOf(
+      linesOf(seg(0, 0, 0, 1.001 - 1.5e-7, 0, 0), seg(1.001 + 1.5e-7, 0, 0, 1.001 + Math.cos(turn), Math.sin(turn), 0)),
+    );
+    expect(bend.bends).toBe(2);
+    expect(bend.count).toBe(2);
   });
 });
 
@@ -157,7 +341,8 @@ describe("runtime style switching", () => {
     const terrain = lambert("terrain");
     const door = lambert("door");
     const grass = lambert("grass");
-    const all = { wall, slab, sill, stair, terrain, door, grass };
+    const soil = lambert("soil");
+    const all = { wall, slab, sill, stair, terrain, door, grass, soil };
     for (const [name, m] of Object.entries(all)) f.materials.set(name, m);
     style.apply();
     return { ...f, grid, style, ...all, all };
@@ -169,9 +354,10 @@ describe("runtime style switching", () => {
     expect(keyOf(plan.sill)).toBe("elmstead-plan-top-3");
     expect(keyOf(plan.slab)).toBe("elmstead-plan-top-2");
     expect(keyOf(plan.grass)).toBe("elmstead-plan-top-2");
+    expect(keyOf(plan.soil)).toBe("elmstead-plan-top-2");
     expect(patchedOwn(plan.door)).toBe(false);
     const ifc = setup("ifc");
-    for (const m of [ifc.wall, ifc.slab, ifc.sill, ifc.door, ifc.grass]) expect(patchedOwn(m)).toBe(false);
+    for (const m of [ifc.wall, ifc.slab, ifc.sill, ifc.door, ifc.grass, ifc.soil]) expect(patchedOwn(m)).toBe(false);
     // Stairs and the ground's fade belong to every style; the ifc and plan styles' ground also sits
     // behind their grid.
     expect(keyOf(ifc.stair)).toBe("elmstead-stair-bands");
@@ -191,7 +377,7 @@ describe("runtime style switching", () => {
     for (const m of [s.wall, s.slab, s.sill]) expect(patchedOwn(m)).toBe(false);
     // Only the materials whose patch changed are reset, so nothing else is recompiled.
     // (The ground does not: both styles keep it behind their grid. The stairs, doors and the rest do not.)
-    expect(new Set(s.removed)).toEqual(new Set([s.wall, s.slab, s.sill, s.grass]));
+    expect(new Set(s.removed)).toEqual(new Set([s.wall, s.slab, s.sill, s.grass, s.soil]));
     s.style.setStyle("plan");
     for (const [k, m] of Object.entries(s.all)) {
       expect(m.onBeforeCompile, k).toBe(before[k]![0]);
@@ -635,5 +821,57 @@ describe("the horizon field", () => {
     expect(f.scene.children).toContain(field(f.scene));
     style.dispose();
     expect(f.scene.children, "the field is gone from the scene").toEqual([]);
+  });
+});
+
+describe("wall coverings in the viewer", () => {
+  const GREEN = "#7b8c4c";
+  /** The cottage with one covered wall: enough of a model for the style to read. */
+  const coveredModel = async (): Promise<BuildingModel> => {
+    const [{ default: cottage }, { BuildingModelSchema }] = await Promise.all([
+      import("../models/examples/example-cottage/index.js"),
+      import("../src/shared/schema/schema.js"),
+    ]);
+    const m = BuildingModelSchema.parse(JSON.parse(JSON.stringify(cottage)));
+    m.storeys[0]!.walls[0]!.covering = { face: "right", colour: GREEN };
+    return m;
+  };
+  const green = () => new THREE.MeshLambertMaterial({ color: new THREE.Color().setStyle(GREEN, THREE.SRGBColorSpace) });
+
+  it("recognises the colours the model names as coverings, and forgets them with the model", async () => {
+    const covered = await coveredModel();
+    const f = fakeContext();
+    const style = createStyle(f.ctx, new THREE.Object3D(), "ifc");
+    const m = green();
+    expect(styleOfColour(m.color), "an unnamed colour is no kind").toBeUndefined();
+    style.setModel(covered);
+    expect(styleOfColour(m.color)).toBe("covering");
+    expect(styleOfColour(lambert("wall").color), "a wall is still a wall").toBe("wall");
+    style.setModel(null);
+    expect(styleOfColour(m.color)).toBeUndefined();
+  });
+
+  it("draws a covering in the ifc and measured styles, and leaves it out of the others and with exterior off", async () => {
+    const covered = await coveredModel();
+    const f = fakeContext();
+    const style = createStyle(f.ctx, new THREE.Object3D(), "ifc");
+    style.setModel(covered);
+    const m = green();
+    f.materials.set("covering", m);
+    const shown = (id: StyleId) => {
+      style.setStyle(id);
+      return m.visible;
+    };
+    expect(shown("ifc")).toBe(true);
+    expect(shown("measured")).toBe(true);
+    expect(shown("plan")).toBe(false);
+    expect(shown("blueprint")).toBe(false);
+    expect(shown("sketch")).toBe(false);
+    expect(shown("ifc"), "back again: nothing sticks").toBe(true);
+    style.setExterior(false);
+    expect(m.visible, "exterior off").toBe(false);
+    style.setExterior(true);
+    expect(m.visible).toBe(true);
+    style.setModel(null);
   });
 });

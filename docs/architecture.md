@@ -119,7 +119,7 @@ accessors so a module never holds a stale load-time value:
 - `storey-motion.ts` — the section sweep, its plane and the retarget chain.
 - `labels.ts` — room and dimension labels, plan layers and constraint labels.
 - `diff-mode.ts` — the revision diff, its status map and the changes panel.
-- `style.ts` — the switchable style (plan, ifc, blueprint, sketch): plan-style shader
+- `style.ts` — the switchable style (plan, ifc, blueprint, sketch, measured): plan-style shader
   patches, stair banding, the background and grid (which lies at the model's ground level,
   `lib/ground-plane.ts`, ranked among coplanar surfaces by `grid-depth.ts`), and the current style's effect.
 - `sun.ts` — the opt-in sun for the `ifc` style: its directional light, the shadow camera fitted to

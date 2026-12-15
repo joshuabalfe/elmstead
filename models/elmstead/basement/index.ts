@@ -17,7 +17,8 @@
  * the pavement. The front-wall piers and the shower-room end-wall thickening await the eye check.
  *
  * The rear patio (./patio.ts) is the outside space on this storey; the garden beyond it is its own
- * storey (../garden.ts).
+ * storey (../garden.ts). Steps up to the garden climb through the patio's garden-side retaining
+ * wall from the paving (./patio.ts).
  */
 import {
   add,
@@ -34,7 +35,7 @@ import {
 import { basementFloor, coreD, coreW, extRearX, extRightY, frontStepGoing } from "../shared.js";
 import { street } from "../street.js";
 import { openings } from "./openings.js";
-import { patio, patioRetainingWalls } from "./patio.js";
+import { gardenSteps, patio, patioRetainingWalls } from "./patio.js";
 import { rooms } from "./rooms.js";
 import { internalStair } from "./stair.js";
 import { walls } from "./walls.js";
@@ -87,5 +88,5 @@ export const basement: Storey = {
     patio,
   ],
   rooms,
-  stairs: [externalStair, internalStair],
+  stairs: [externalStair, internalStair, gardenSteps],
 };

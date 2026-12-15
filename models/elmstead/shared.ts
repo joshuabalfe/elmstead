@@ -95,9 +95,21 @@ export const externalRuns = {
   extRight: { start: pt(coreW, extRightY), end: pt(extRearInX, extRightY), thickness: brickT, justification: "left" },
 } satisfies Record<string, WallRun>;
 
+/**
+ * The house's painted exterior: a muted sage green (#7b8c4c, the owner's colour), on the
+ * outside of every external wall. The runs run counter-clockwise with the body to the left, so the
+ * outside is the right face.
+ */
+export const exteriorCovering = { face: "right", colour: "#7b8c4c" } as const;
+
 /** Build one storey's external wall from a shared run, at that storey's height. */
 export function externalWall(id: string, run: WallRun, height: Mm): Wall {
-  return wall(id, run.start, run.end, { thickness: run.thickness, height, justification: run.justification });
+  return wall(id, run.start, run.end, {
+    thickness: run.thickness,
+    height,
+    justification: run.justification,
+    covering: exteriorCovering,
+  });
 }
 
 // ── Levels ───────────────────────────────────────────────────────────────────
@@ -165,7 +177,7 @@ export const atticFloorStructure = mm(200);
  * it is recorded here. The ridge's plan position is still provisional — revisit it when the roof is
  * measured.
  *
- * The two slopes start from different places (owner). The front slope ends behind the 700 mm
+ * The two slopes start from different places (owner). The front slope ends behind the 1000 mm
  * parapet, its underside meeting the parapet's inner face 319 mm above the floor, where it met it
  * before the ridge was measured. The rear slope bears on a wall plate about 200 mm above the attic
  * floor (owner), its underside at that height on the core's rear edge. So the front is a little
@@ -241,11 +253,11 @@ export const rearHallFloor = {
 };
 
 /**
- * The rear garden's surface: a flat plane 1 m below the ground floor and 400 mm below the
- * provisional street, as the owner asked (see ../garden.ts). An absolute level, not derived from
- * the street, which is provisional.
+ * The rear garden's surface: a flat plane 1.2 m below the ground floor and 600 mm below the
+ * provisional street, as the owner asked (dropped 200 mm on 10 December 2026). An absolute level,
+ * not derived from the street, which is provisional.
  */
-export const gardenTop = mm(-1000);
+export const gardenTop = mm(-1200);
 
 // ── Plot boundary ────────────────────────────────────────────────────────────
 /**

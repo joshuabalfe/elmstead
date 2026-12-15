@@ -103,8 +103,29 @@ describe("storeySectionTop", () => {
       walls: [wall("w", pt(mm(0), mm(0)), pt(mm(1000), mm(0)), { thickness: mm(200), height: mm(2400) })],
       downpipes: [{ top: 6000, bottom: -1000 } as never],
     });
-    expect(storeyTop(s, new Map())).toBe(6); // the pipe still counts in the storey's top
-    expect(storeySectionTop(s, new Map())).toBe(2.4); // but not in the section plane's
+    const above = storey({ elevation: mm(3000) });
+    const byId = new Map([["first", above]]);
+    expect(storeyTop(s, byId)).toBe(6); // the pipe still counts in the storey's top
+    expect(storeySectionTop(s, byId)).toBe(2.4); // but not in the section plane's
+  });
+
+  it("counts a stack on the topmost storey, so its top is not cut off at the roof", () => {
+    const s = storey({
+      walls: [wall("w", pt(mm(0), mm(0)), pt(mm(1000), mm(0)), { thickness: mm(200), height: mm(2400) })],
+      chimneys: [
+        {
+          start: { x: 0, y: 0 },
+          end: { x: 1000, y: 0 },
+          thickness: 600,
+          bottom: mm(0),
+          top: mm(5000),
+          justification: "left",
+        } as never,
+      ],
+    });
+    expect(storeySectionTop(s, new Map())).toBe(5); // nothing above to hide, so the plane clears it
+    const above = storey({ elevation: mm(3000) });
+    expect(storeySectionTop(s, new Map([["attic", above]]))).toBe(2.4); // a lower floor's plane does not
   });
 });
 

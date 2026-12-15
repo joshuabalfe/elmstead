@@ -8,6 +8,7 @@ import type { BuildingModel, Storey } from "../schema/schema.js";
 import { planBounds, storeyFootprint, storeyTops } from "./extent.js";
 import { dormerTop } from "./dormer.js";
 import { planeTop } from "./roof.js";
+import { stairFootprints } from "./stair.js";
 import { SHADOW_FADE_MARGIN_MM, SHADOW_MIN_ELEVATION } from "./sun.js";
 import { wallLength, wallSegmentFootprint } from "./wall.js";
 
@@ -21,15 +22,16 @@ export function groundLevel(model: Pick<BuildingModel, "building">): number {
  * STOREY_EXTENTS (extent.ts), and at least its floor. A storey with no walls, such as the street
  * level, is topped by its railings and furnishings; a stair climbs to the storey above. Roofs are
  * left out: they are drawn apart from their storey, so the viewer treats their height on its own.
- * `options.downpipes: false` leaves the downpipes out too, for the viewer's section plane, which
- * must not be lifted clear of the floors above by a pipe that runs through them.
+ * `options.storeySpanning: false` leaves out the collections whose elements may leave the storey
+ * (downpipes and chimneys), for the viewer's section plane, which must not be lifted clear of the
+ * floors above by a pipe or stack that runs through them.
  */
 export function storeyTopMm(
   storey: Storey,
   byId: ReadonlyMap<string, Storey>,
-  options: { downpipes?: boolean } = {},
+  options: { storeySpanning?: boolean } = {},
 ): number {
-  const skip = options.downpipes === false ? new Set<StoreyCollection>(["downpipes"]) : undefined;
+  const skip = options.storeySpanning === false ? new Set<StoreyCollection>(["downpipes", "chimneys"]) : undefined;
   return Math.max(storey.elevation, ...storeyTops(storey, byId, skip));
 }
 
@@ -135,8 +137,10 @@ export function buildingPlanExtent(model: Pick<BuildingModel, "storeys">) {
  * Where the ground is cut: the union of every storey's walls, rooms and non-ground slabs, plus any
  * slab whose top is below the ground level, whatever its material, so a sunken area is not covered.
  * A ground-material slab at or above the ground level is the ground, not the building, and is left
- * out. Empty for a model with nothing to stand. A polygon's first ring is its outline and any others
- * are holes in it, a courtyard open to the sky.
+ * out. A stair in a storey below the ground level is cut down into it, so the ground is also cut
+ * over the stair's plan: it stands in an open well, not roofed over by the ground. Empty for a
+ * model with nothing to stand. A polygon's first ring is its outline and any others are holes in
+ * it, a courtyard open to the sky.
  */
 export function groundFootprint(model: Pick<BuildingModel, "storeys" | "building">): MultiPolygon {
   const ground = groundLevel(model);
@@ -152,6 +156,9 @@ export function groundFootprint(model: Pick<BuildingModel, "storeys" | "building
     for (const room of storey.rooms) add(room.outline);
     for (const slab of storey.slabs) {
       if (slab.material !== "ground" || storey.elevation + slab.elevationOffset < ground) add(slab.outline);
+    }
+    if (storey.elevation < ground) {
+      for (const stair of storey.stairs ?? []) for (const footprint of stairFootprints(stair)) add(footprint);
     }
   }
   if (!polygons.length) return [];

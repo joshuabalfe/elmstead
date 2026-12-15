@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   alongWall,
   centredOn,
+  chimney,
   deg,
   door,
   doorComponent,
@@ -466,6 +467,64 @@ describe("model helpers", () => {
   it("wallLength() is a wall's length in whole mm, rounded down", () => {
     expect(wallLength(wall("wall-a", pt(mm(0), mm(0)), pt(m(3), m(4)), opts))).toBe(5000);
     expect(wallLength(wall("wall-b", pt(mm(0), mm(0)), pt(mm(1000), mm(1000)), opts))).toBe(1414); // 1414.2
+  });
+
+  describe("chimney()", () => {
+    it("builds a stack from its run, thickness, heights and side", () => {
+      const c = chimney("chimney-end", pt(mm(0), mm(0)), pt(mm(1200), mm(0)), {
+        thickness: mm(600),
+        bottom: mm(-200),
+        top: mm(5200),
+        justification: "left",
+        name: "End stack",
+      });
+      expect(c).toEqual({
+        id: "chimney-end",
+        name: "End stack",
+        start: { x: 0, y: 0 },
+        end: { x: 1200, y: 0 },
+        thickness: 600,
+        bottom: -200,
+        top: 5200,
+        justification: "left",
+      });
+      expect(Object.keys(c)).toEqual(["id", "name", "start", "end", "thickness", "bottom", "top", "justification"]);
+    });
+
+    it("omits the name when not given and keeps a bottom below the storey", () => {
+      const c = chimney("chimney-rear", pt(mm(0), mm(0)), pt(mm(1200), mm(0)), {
+        thickness: mm(600),
+        bottom: mm(-2900),
+        top: mm(5200),
+        justification: "centre",
+      });
+      expect(c).not.toHaveProperty("name");
+      expect(c.bottom).toBe(-2900);
+    });
+
+    it("adds a cap and pots when given, and no keys when not", () => {
+      const capped = chimney("chimney-capped", pt(mm(0), mm(0)), pt(mm(1200), mm(0)), {
+        thickness: mm(600),
+        bottom: mm(0),
+        top: mm(5200),
+        justification: "left",
+        cap: { projection: mm(75), thickness: mm(150) },
+        pots: { count: 2, diameter: mm(200), height: mm(400) },
+      });
+      expect(capped.cap).toEqual({ projection: 75, thickness: 150 });
+      expect(capped.pots).toEqual({ count: 2, diameter: 200, height: 400 });
+      expect(Object.keys(capped)).toEqual([
+        "id",
+        "start",
+        "end",
+        "thickness",
+        "bottom",
+        "top",
+        "justification",
+        "cap",
+        "pots",
+      ]);
+    });
   });
 
   describe("slab()", () => {
