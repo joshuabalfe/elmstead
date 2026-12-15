@@ -1,6 +1,6 @@
 /**
  * Elmstead, stairwell extension: how the proposal changes the owner's measurements. The rear hall,
- * measured 2 m across from the extension's right wall to the party wall, becomes 3 m in the
+ * measured 2 m across from the extension's right wall to the party wall, becomes 2.8 m in the
  * proposal (user, 15 December 2026).
  */
 import { replaceConstraint, reviseConstraints, m } from "../../../../src/backend/constraints/index.js";
@@ -11,7 +11,7 @@ const rearHallDepth = base.flatMap((g) => g.constraints).find((c) => c.id === "r
 export default reviseConstraints(base, [
   replaceConstraint({
     ...rearHallDepth,
-    note: "Stairwell extension proposal (user, 15 December 2026): 3 m clear, extension right wall to party wall",
-    distance: m(3),
+    note: "Stairwell extension proposal (user, 15 December 2026): 2.8 m clear, extension right wall to party wall",
+    distance: m(2.8),
   }),
 ]);

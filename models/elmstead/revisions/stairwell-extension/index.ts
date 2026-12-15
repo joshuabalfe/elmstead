@@ -1,20 +1,20 @@
 /**
  * Elmstead, stairwell extension: the split-level rear extension that holds both stairs' half
- * landings, enlarged to 3.0 m × 3.0 m clear inside, under a gable roof of its own (user,
- * 15 December 2026).
+ * landings, enlarged to 2.8 m × 2.8 m clear inside, under a gable roof of its own (user,
+ * 15 December 2026; first drawn at 3.0 m × 3.0 m, then brought in 200 mm each way).
  *
  *            party wall (plan +y)
  *   +--------+==================+           existing:  1.225 m out × 2.0 m across, inside
- *   |        |                  |  garden   proposed:  3.0 m out   × 3.0 m across, inside
- *   |  core  |   3.0 × 3.0 m    |
+ *   |        |                  |  garden   proposed:  2.8 m out   × 2.8 m across, inside
+ *   |  core  |   2.8 × 2.8 m    |
  *   |        |   ridge ------>  |  gable end faces the garden
  *   |        +------------------+
- *   |        |  (patio, 1.175 m narrower)
+ *   |        |  (patio, 0.975 m narrower)
  *
  * Its rear and right walls are 350 mm thick, as the party wall is (user), in place of the base's
  * 175 mm brick, so all three outside walls match. It grows out into the garden (its rear wall's
- * outside face from 10.425 m to 12.375 m) and towards the end wall (its right wall's outside face
- * from 5.9 m to 4.725 m), at every level it has: the
+ * outside face from 10.425 m to 12.175 m) and towards the end wall (its right wall's outside face
+ * from 5.9 m to 4.925 m), at every level it has: the
  * basement, the rear hall, the main half landing and the attic half landing. The party side cannot
  * move. The core's rear walls already close every level behind it, so nothing inside the house
  * changes; the stairs, the half landings' stair edges and the basement stair's well stay where they
@@ -90,15 +90,15 @@ import {
 } from "../../shared.js";
 
 // ── The new outline ──────────────────────────────────────────────────────────
-const clear = m(3); // inside, both ways (user)
+const clear = m(2.8); // inside, both ways (user)
 const partyIn = sub(coreD, partyT);
 
 /** The extension's rear and right walls, as thick as the party wall (user). */
 const extT = partyT; // 350
-const newRearX = add(add(coreW, clear), extT); // 12375, the rear wall's outside face
-const newRearIn = sub(newRearX, extT); // 12025
-const newRightY = sub(sub(partyIn, clear), extT); // 4725, the right wall's outside face
-const newRightIn = add(newRightY, extT); // 5075
+const newRearX = add(add(coreW, clear), extT); // 12175, the rear wall's outside face
+const newRearIn = sub(newRearX, extT); // 11825
+const newRightY = sub(sub(partyIn, clear), extT); // 4925, the right wall's outside face
+const newRightIn = add(newRightY, extT); // 5275
 
 const oldRearIn = sub(extRearX, brickT); // 10250
 const oldRightIn = add(extRightY, brickT); // 6075
