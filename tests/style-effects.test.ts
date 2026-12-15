@@ -17,6 +17,7 @@ import { isPostProcessed, STYLE_IDS, type StyleId } from "../src/frontend/lib/vi
 import { chainShaderPatch, createEffect, EFFECTS } from "../src/frontend/scene/effects/index.js";
 import { GONE_OPACITY, type StyleEffect } from "../src/frontend/scene/effects/types.js";
 import { createStyle, type StyleHost } from "../src/frontend/scene/style.js";
+import { styleOfColour } from "../src/frontend/scene/style-of.js";
 import { groundPlaneY } from "../src/frontend/lib/ground-plane.js";
 import {
   FRAGMENTS_BIAS,
@@ -820,5 +821,57 @@ describe("the horizon field", () => {
     expect(f.scene.children).toContain(field(f.scene));
     style.dispose();
     expect(f.scene.children, "the field is gone from the scene").toEqual([]);
+  });
+});
+
+describe("wall coverings in the viewer", () => {
+  const GREEN = "#7b8c4c";
+  /** The cottage with one covered wall: enough of a model for the style to read. */
+  const coveredModel = async (): Promise<BuildingModel> => {
+    const [{ default: cottage }, { BuildingModelSchema }] = await Promise.all([
+      import("../models/examples/example-cottage/index.js"),
+      import("../src/shared/schema/schema.js"),
+    ]);
+    const m = BuildingModelSchema.parse(JSON.parse(JSON.stringify(cottage)));
+    m.storeys[0]!.walls[0]!.covering = { face: "right", colour: GREEN };
+    return m;
+  };
+  const green = () => new THREE.MeshLambertMaterial({ color: new THREE.Color().setStyle(GREEN, THREE.SRGBColorSpace) });
+
+  it("recognises the colours the model names as coverings, and forgets them with the model", async () => {
+    const covered = await coveredModel();
+    const f = fakeContext();
+    const style = createStyle(f.ctx, new THREE.Object3D(), "ifc");
+    const m = green();
+    expect(styleOfColour(m.color), "an unnamed colour is no kind").toBeUndefined();
+    style.setModel(covered);
+    expect(styleOfColour(m.color)).toBe("covering");
+    expect(styleOfColour(lambert("wall").color), "a wall is still a wall").toBe("wall");
+    style.setModel(null);
+    expect(styleOfColour(m.color)).toBeUndefined();
+  });
+
+  it("draws a covering in the ifc and measured styles, and leaves it out of the others and with exterior off", async () => {
+    const covered = await coveredModel();
+    const f = fakeContext();
+    const style = createStyle(f.ctx, new THREE.Object3D(), "ifc");
+    style.setModel(covered);
+    const m = green();
+    f.materials.set("covering", m);
+    const shown = (id: StyleId) => {
+      style.setStyle(id);
+      return m.visible;
+    };
+    expect(shown("ifc")).toBe(true);
+    expect(shown("measured")).toBe(true);
+    expect(shown("plan")).toBe(false);
+    expect(shown("blueprint")).toBe(false);
+    expect(shown("sketch")).toBe(false);
+    expect(shown("ifc"), "back again: nothing sticks").toBe(true);
+    style.setExterior(false);
+    expect(m.visible, "exterior off").toBe(false);
+    style.setExterior(true);
+    expect(m.visible).toBe(true);
+    style.setModel(null);
   });
 });

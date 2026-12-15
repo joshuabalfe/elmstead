@@ -147,7 +147,7 @@ After every change, run `npm run build` and `npm run render`, and look at the pl
 
 | Element                     | Key fields                                                                                                                              | Notes                                                                                                                                                                                                                                                                                 |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Wall**                    | `start`, `end`, `thickness`, `height`, `justification`                                                                                  | straight; `justification` is `centre`, `left` or `right`                                                                                                                                                                                                                              |
+| **Wall**                    | `start`, `end`, `thickness`, `height`, `justification`, `covering?`                                                                     | straight; `justification` is `centre`, `left` or `right`                                                                                                                                                                                                                              |
 | **Door**                    | `wallId`, `offsetAlongWall`, `width`, `height`, `sillHeight`, `swing?`, `doorway?`                                                      | `kind: "door"`; a doorway has no leaf, component or swing                                                                                                                                                                                                                             |
 | **Window**                  | `wallId`, `offsetAlongWall`, `width`, `height`, `sillHeight`, `reveal?`, `externalSill?`                                                | `kind: "window"`; has an [external sill](#external-sills) unless `externalSill: false`                                                                                                                                                                                                |
 | **Recess**                  | `wallId`, `face`, `offsetAlongWall`, `width`, `depth`, `sillHeight`, `height`                                                           | a blind pocket cut into one face of a wall, such as an alcove, with no filling; see [Recesses](#recesses)                                                                                                                                                                             |
@@ -187,6 +187,38 @@ from `start` towards `end`:
 `rectWalls` draws its walls counter-clockwise with `left` justification, so the rectangle you
 give it is the **outside** of the building. The south and north walls run the full width, and the
 east and west walls fit between them, so the corners neither overlap nor leave gaps.
+
+### Wall coverings
+
+A wall can carry a `covering`: a finish on one face, such as paint, render or cladding. It is
+written to the IFC as an `IfcCovering` (cladding) lying against that face, and the viewer draws it in
+its colour.
+
+```ts
+wall("wall-front", start, end, {
+  thickness,
+  height,
+  justification: "left",
+  covering: { face: "right", colour: "#7b8c4c", thickness: 15 },
+});
+```
+
+- `face` is the **outward** side, `left` or `right`, looking from the wall's start towards its end.
+  Walls drawn counter-clockwise with `left` justification (the helpers' convention) have their
+  outside on the `right`.
+- `colour` is `#rrggbb`. `thickness` is optional and defaults to 15 mm.
+- The covering is open wherever the wall has an opening or a recess through that face. Windows and
+  doors are lined (returns) on their jambs, head and sill, and a covered wall that ends free at a
+  corner wraps its end face, so the corner is not left bare. A covering also runs down over the
+  storey's concrete floor slab, so its edge does not show as a band between storeys.
+- Where a covered wall meets a bare wall whose end face is flush with the covered face (a party wall
+  at the street front), the covering carries on over that end face. The bare wall itself stays bare.
+- It is presentation only: the wall's volume, openings and checks are unchanged. The IFC's coverings
+  have their own Tag, `<wallId>#covering`.
+- `rectWalls` takes an optional `covering: { colour, thickness? }` and covers all four outer
+  faces; `wall` takes a `covering` option.
+- In the viewer, coverings show in the `ifc` and `measured` styles and are left out of `plan`,
+  `blueprint` and `sketch`. `?exterior=0` leaves them out everywhere ([Rendering](rendering.md)).
 
 ### Openings
 
@@ -976,7 +1008,7 @@ is a change to the pipeline, not to the model.
 | `defineBuilding(b)`                                                                                                                | fills in `schemaVersion` and type-checks the whole model                                                                                          |
 | `pt(x, y)`                                                                                                                         | a plan point                                                                                                                                      |
 | `wall(id, start, end, { thickness, height, justification?, name? })`                                                               | a wall, `centre`-justified by default                                                                                                             |
-| `rectWalls(prefix, origin, width, depth, { thickness, height })`                                                                   | four external walls `<prefix>-south/east/north/west` whose outer faces form the rectangle                                                         |
+| `rectWalls(prefix, origin, width, depth, { thickness, height, covering? })`                                                        | four external walls `<prefix>-south/east/north/west` whose outer faces form the rectangle                                                         |
 | `face(wall, "north" \| "south" \| "east" \| "west")`                                                                               | the coordinate of one face of an axis-aligned wall                                                                                                |
 | `rectRoom(id, name, { west, east, south, north })`                                                                                 | a rectangular room outline                                                                                                                        |
 | `centredOn(wall, at, width)`                                                                                                       | the `offsetAlongWall` that centres an opening of `width` on plan coordinate `at`                                                                  |

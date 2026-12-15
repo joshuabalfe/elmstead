@@ -32,6 +32,24 @@ const WallProfileSchema = z
   )
   .refine((pts) => pts.some((p) => p.up > 0), "profile must rise above the floor somewhere");
 
+/** The default thickness of a wall's covering, in mm. */
+export const COVERING_THICKNESS = 15;
+
+/**
+ * A finish on one face of a wall, written to the IFC as an IfcCovering (cladding) lying outside the
+ * face: a render, a paint, a cladding. `face` is the outward side, looking from the wall's start
+ * towards its end. Presentation only: the wall itself is unchanged.
+ */
+export const CoveringSchema = z
+  .strictObject({
+    face: z.enum(["left", "right"]),
+    /** The covering's colour, `#rrggbb`. */
+    colour: z.string().regex(/^#[0-9a-fA-F]{6}$/, "a covering's colour is #rrggbb"),
+    /** How thick the covering is. Defaults to 15 mm. */
+    thickness: PositiveMmSchema.optional(),
+  })
+  .meta({ id: "Covering" });
+
 export const WallSchema = z
   .strictObject({
     id: IdSchema,
@@ -45,6 +63,8 @@ export const WallSchema = z
     profile: WallProfileSchema.optional(),
     /** Where the body sits relative to the start→end line, looking from start towards end. */
     justification: z.enum(["centre", "left", "right"]),
+    /** A finish on one face of the wall, drawn as a covering outside it. */
+    covering: CoveringSchema.optional(),
   })
   // The exactly-one-of rule is a zod refine, so it is enforced on parse but not carried into the
   // exported JSON Schema (refinements have no JSON Schema equivalent); the zod schema is authoritative.

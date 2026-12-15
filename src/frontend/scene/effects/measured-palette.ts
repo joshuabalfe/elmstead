@@ -78,6 +78,9 @@ export interface Fill {
   hatch?: "roof" | "paving" | "bands";
 }
 
+/** A wall covering's tint: how far the wall's fill is pushed toward the covering's own colour (0 the wall's, 1 its colour). */
+export const COVERING = { toward: 0.7 } as const;
+
 /**
  * Tints tell the classes apart the way a hand-colourist's palette does: all near the paper in
  * lightness, each a step away from its neighbours. Walls are a neutral stone, ground and paving
@@ -109,5 +112,7 @@ export const FILLS: Record<MaterialKind | "other", Fill> = {
   roof: { colour: 0xb4bcc4, top: 0.08, hatch: "roof" },
   structure: { colour: 0xb09676, top: 0.06 },
   drainage: { colour: 0xc3d3d0 },
+  // A covering's own fill is the wall's tint pushed toward its colour (see COVERING); this is its fallback.
+  covering: { colour: 0xede6d9, top: 0.12, shade: 0.05 },
   other: { colour: 0xe9e6dd },
 };

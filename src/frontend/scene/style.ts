@@ -29,7 +29,7 @@ import { createEffect } from "./effects/index.js";
 import { FRAGMENTS_BIAS, setDepthBias, TERRAIN_BIAS } from "./grid-depth.js";
 import type { MaterialKind, StyleEffect } from "./effects/types.js";
 import { stairBandRiser } from "./stair-bands.js";
-import { styleOfColour } from "./style-of.js";
+import { hasCoverings, setCoveringColours, styleOfColour } from "./style-of.js";
 import { createGroundLine } from "./ground-line.js";
 import { GROUND_LINE, LINE, OVERSHOOT } from "./effects/measured-palette.js";
 
@@ -79,6 +79,8 @@ export interface Style {
    * edge, and the ground level the grid lies at.
    */
   setModel(model: BuildingModel | null): void;
+  /** Draw wall coverings, or leave them out; they show only in the `ifc` and `measured` styles. */
+  setExterior(on: boolean): void;
   /** The height of the ground's top face in scene metres: where every style's grid lies. */
   groundY(): number;
   /**
@@ -148,10 +150,11 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
   let groundY = 0;
   /** The effect of the current style, which the renderer owns and disposes; null for `plan` and `ifc`. */
   let effect: StyleEffect | null = null;
+  /** Whether a wall's covering is drawn (`?exterior=0` turns it off). */
+  let exterior = true;
 
   /** Which of the IFC's presentation colours (src/shared/ifc/styles.ts) a material carries, if any. */
-  const styleOf = (material: THREE.MeshLambertMaterial): keyof typeof STYLES | undefined =>
-    styleOfColour(material.color);
+  const styleOf = (material: THREE.MeshLambertMaterial): MaterialKind | undefined => styleOfColour(material.color);
 
   const wallTop = new THREE.Color(C.wall); // linear, as the shader works in linear
 
@@ -493,6 +496,11 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
    */
   function patchMaterial(m: THREE.MeshLambertMaterial) {
     const name = styleOf(m);
+    // Set on every call, before the unchanged-patch shortcut below: a switch of style or of the
+    // exterior changes what shows without changing the patch.
+    const coveringsShown = exterior && hasCoverings() && (current === "ifc" || current === "measured");
+    // A covering is drawn only where coverings show.
+    if (name === "covering") m.visible = coveringsShown;
     const base = patchFor(name);
     const signature = `${base?.key ?? "-"}|${effect?.patchMaterial ? effect.id : "-"}`;
     const last = patched.get(m);
@@ -565,6 +573,7 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
   }
 
   function setModel(model: BuildingModel | null) {
+    setCoveringColours(model);
     stairRiser = stairBandRiser(model);
     groundY = groundPlaneY(model);
     grid.position.y = groundY;
@@ -602,6 +611,10 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
     current: () => current,
     setStyle,
     setModel,
+    setExterior(on) {
+      exterior = on;
+      apply();
+    },
     groundY: () => groundY,
     gridY,
     apply,

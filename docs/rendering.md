@@ -765,6 +765,11 @@ routes.
   its own state and takes effect again when furniture is shown. **Furniture Labels** is drawn
   as its child, indented beneath it and disabled while furniture is hidden. Under Diff, a hidden furnishing gets
   no outline or ghost either. The separate `?furniture=0|1` controls furnishing labels only.
+- **Exterior** (`?exterior=0|1`, on by default) shows or hides the walls' coverings
+  ([Wall coverings](modelling.md#wall-coverings)). They are drawn in the `ifc` style, in its own colour, and in
+  the `measured` style, as the wall's tint pushed toward it (`COVERING` in the palette); the `plan`, `blueprint`
+  and `sketch` styles leave them out. The viewer knows a covering by the colours the model names, which are
+  free, not in the table of presentation colours.
 - **Ground** (`?ground=0|1`, on by default, snapshots and every style but `blueprint` included) shows or hides the
   IFC's ground ([Ground level](ifc.md#ground-level)): a slab at the building's ground level
   (`building.groundLevel`, 0 when omitted), in the `terrain` colour, reaching the ground's derived

@@ -6,6 +6,7 @@
 import type { Issue } from "../checks/issue.js";
 import { ifcApi } from "./api.js";
 import { doorDivision, INSET_PANEL_THICKNESS, isInternalDoor } from "../../shared/geometry/door.js";
+import { coveringDrop, coveringTag, coveringVolume } from "../../shared/geometry/covering.js";
 import { wallSill } from "../../shared/geometry/sill.js";
 import { revealSplay } from "../../shared/geometry/opening.js";
 import { area as polygonArea } from "../../shared/geometry/polygon.js";
@@ -154,7 +155,7 @@ const hollowCircleMeshed = (analytic: number) => (g: ElementGeometry) =>
   analytic * polygonAreaRatio(meshedSides(g) ?? Number.NaN);
 
 function wallVolumes(s: Storey): ExpectedVolume[] {
-  return s.walls.map((w) => {
+  return s.walls.flatMap((w) => {
     // Each opening's plan area within the wall: a splayed reveal adds a triangle at each jamb.
     const cut = s.openings
       .filter(isWallOpening)
@@ -163,11 +164,22 @@ function wallVolumes(s: Storey): ExpectedVolume[] {
     // Each recess takes its box out of the wall's body; it never goes through, so there is no splay.
     const recesses = (s.recesses ?? []).filter((r) => r.wallId === w.id);
     const pocketed = recesses.reduce((sum, r) => sum + r.width * r.depth * r.height, 0);
-    return {
+    const wall = {
       id: w.id,
       volume: wallSideArea(w) * w.thickness - cut - pocketed,
       what: recesses.length ? "wall (after opening and recess cuts)" : "wall (after opening cuts)",
     };
+    if (!w.covering) return [wall];
+    // The covering is a solid of its own, open where the wall is: its face's area less the cuts, times its thickness.
+    const openings = s.openings.filter(isWallOpening).filter((o) => o.wallId === w.id);
+    return [
+      wall,
+      {
+        id: coveringTag(w.id),
+        volume: coveringVolume(w, openings, recesses, s.walls, coveringDrop(s.slabs)),
+        what: "wall covering",
+      },
+    ];
   });
 }
 
