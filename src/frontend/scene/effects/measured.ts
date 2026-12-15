@@ -50,8 +50,37 @@ const speckGlsl = (p: DrawingPalette) => /* glsl */ `
   }
 `;
 
+/**
+ * With the sun on, shade is ruled: the fill stays flat, and where the sun's light falls short of it the pen
+ * lays hatching at 45 degrees, crossed where it falls shorter still. The lines are laid on the screen, at a
+ * steady spacing, as a draughtsman rules them.
+ */
+const HATCH_GLSL = /* glsl */ `
+  else {
+    float mLit = dot(outgoingLight, vec3(0.3333)) / max(dot(measuredFill, vec3(0.3333)), 1e-3);
+    float mShade = clamp(1.0 - mLit, 0.0, 1.0);
+    float mP = 6.0 * uMeasuredPr;
+    float mHalf = 0.45 * uMeasuredPr;
+    float mD1 = abs(fract((gl_FragCoord.x + gl_FragCoord.y) / mP) - 0.5) * mP * 0.70710678;
+    float mD2 = abs(fract((gl_FragCoord.x - gl_FragCoord.y) / mP) - 0.5) * mP * 0.70710678;
+    float mInk = max(clamp(mHalf + 0.5 - mD1, 0.0, 1.0) * smoothstep(0.3, 0.36, mShade), clamp(mHalf + 0.5 - mD2, 0.0, 1.0) * smoothstep(0.62, 0.7, mShade));
+    outgoingLight = mix(measuredFill, measuredFill * 0.45, mInk);
+  }
+`;
+
 /** The fragment code that gives a material its tint, and its Diff colour where it has no IFC class. */
-function fillGlsl(fill: Fill | null, palette: DrawingPalette): string {
+/** What a kind draws as a section's poché: its colour, and whether its inside and its up-facing faces are cut. */
+interface Poche {
+  colour: number;
+  back: boolean;
+  top: boolean;
+}
+
+/** The GLSL test for a fragment that is cut: an inside face, or one facing up, whose y is `up`. */
+const pocheTest = (poche: Poche, up: string): string =>
+  [poche.back ? "!gl_FrontFacing" : "", poche.top ? `${up} > 0.7` : ""].filter(Boolean).join(" || ");
+
+function fillGlsl(fill: Fill | null, palette: DrawingPalette, poche: Poche | null): string {
   if (!fill)
     // Anything that is not an IFC presentation colour: a Diff highlight or ghost, told by hue. Each becomes
     // a richer, lighter version of its colour, so it reads against the cream paper as it does on the plan.
@@ -131,6 +160,8 @@ function fillGlsl(fill: Fill | null, palette: DrawingPalette): string {
       );
       break;
   }
+  // A solid the section plane has cut open shows its inside (a back face): drawn in solid ink, as a section's poché.
+  if (poche !== null) lines.push(`if (${pocheTest(poche, "mN.y")}) mFill = ${glslColour(poche.colour)};`);
   lines.push(`measuredFill = mFill;`);
   lines.push(`diffuseColor.rgb = measuredFill;`);
   return lines.join("\n");
@@ -148,7 +179,13 @@ function coveringFill(colour: THREE.Color, palette: DrawingPalette): Fill {
   return { ...palette.fills.covering, colour: tint.getHex() };
 }
 
-function fillPatch(fill: Fill | null, palette: DrawingPalette, pixelRatio: { value: number }, sun: { value: number }) {
+function fillPatch(
+  fill: Fill | null,
+  palette: DrawingPalette,
+  poche: Poche | null,
+  pixelRatio: { value: number },
+  sun: { value: number },
+) {
   return (shader: { uniforms: Record<string, THREE.IUniform>; vertexShader: string; fragmentShader: string }) => {
     shader.uniforms.uMeasuredPr = pixelRatio;
     shader.uniforms.uMeasuredSun = sun;
@@ -165,11 +202,14 @@ function fillPatch(fill: Fill | null, palette: DrawingPalette, pixelRatio: { val
       )
       // After the stair bands (which patch color_fragment) and before the lights, so the tint is what
       // the Lambert pipeline lights, and the bands are still readable.
-      .replace("#include <normal_fragment_begin>", `#include <normal_fragment_begin>\n{\n${fillGlsl(fill, palette)}\n}`)
+      .replace(
+        "#include <normal_fragment_begin>",
+        `#include <normal_fragment_begin>\n{\n${fillGlsl(fill, palette, poche)}\n}`,
+      )
       // With the sun off the tints stay flat, as a drawing's; with it on the sun's light shades them.
       .replace(
         "#include <opaque_fragment>",
-        `if (uMeasuredSun < 0.5) outgoingLight = measuredFill;\n#include <opaque_fragment>`,
+        `if (uMeasuredSun < 0.5) outgoingLight = measuredFill;\n${palette.hatchedShade ? HATCH_GLSL : ""}${poche !== null ? `if (${pocheTest(poche, "(normal * mat3(viewMatrix)).y")}) outgoingLight = measuredFill;\n` : ""}#include <opaque_fragment>`,
       );
   };
 }
@@ -198,7 +238,16 @@ function createDrawingEffect(palette: DrawingPalette): StyleEffect {
         kind === "covering"
           ? `${palette.id}-covering-${fill?.colour.toString(16)}`
           : `${palette.id}-${kind ?? "other"}`;
-      chainShaderPatch(m, key, fillPatch(fill, palette, pixelRatio, sun));
+      const back = !!kind && !!palette.poche?.kinds.includes(kind);
+      const top = !!kind && !!palette.poche?.tops.includes(kind);
+      const poche: Poche | null = palette.poche && (back || top) ? { colour: palette.poche.colour, back, top } : null;
+      // The inside of a cut solid is a back face, which three.js leaves undrawn unless the material is two-sided.
+      if (poche?.back) m.side = THREE.DoubleSide;
+      chainShaderPatch(
+        m,
+        key + (poche ? `-poche${poche.back ? "b" : ""}${poche.top ? "t" : ""}` : ""),
+        fillPatch(fill, palette, poche, pixelRatio, sun),
+      );
     },
     createPasses(ctx): Pass[] {
       pass = new MeasuredPass(
@@ -208,7 +257,7 @@ function createDrawingEffect(palette: DrawingPalette): StyleEffect {
         new Set(BEHIND.map(classNumber)),
         new Set([classNumber("terrain")]),
         classNumber("glazing"),
-        palette.washRicher,
+        { washRicher: palette.washRicher, wash: palette.wash, cutWeight: palette.cutWeight, pen: palette.pen },
       );
       return [pass];
     },

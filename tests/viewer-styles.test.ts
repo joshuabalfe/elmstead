@@ -862,3 +862,34 @@ describe("a GPU with no float render targets, and a viewer disposed mid-switch",
     expect(left).toEqual({ search: next, changes: 0, fades: 0, fadeCanvases: 0 });
   }, 120_000);
 });
+
+describe("Drawing - Shade's sheet", () => {
+  beforeAll(async () => {
+    await publishModels();
+  }, 120_000);
+
+  it("draws a title block, scale bar and north arrow, and Drawing - Wash does not", async () => {
+    await loadViewer(WALL, "style=drawing-shade&view=sw&labels=0&ground=0");
+    expect(await page.locator("#sheet").count(), "the title block").toBe(1);
+    expect(await page.locator("#sheet .sheet-scale").count(), "the scale bar, as the view is orthographic").toBe(1);
+    expect(await page.isChecked("#orthographic")).toBe(true);
+    expect(await page.locator("#compass").isVisible(), "the north arrow, with the labels off").toBe(true);
+    await page.waitForFunction(() => document.body.dataset.style === "drawing-shade");
+
+    await loadViewer(WALL, "style=drawing-wash&view=sw&labels=0&ground=0");
+    expect(await page.locator("#sheet").count()).toBe(0);
+  }, 120_000);
+
+  it("keeps a camera the URL gives, and draws the sheet when chosen at runtime without moving the camera", async () => {
+    await loadViewer(WALL, "style=drawing-shade&labels=0&ground=0&camera=2.8,3.0,2.6,4,2.4,0.1");
+    expect(await page.isChecked("#orthographic"), "the URL's camera is perspective").toBe(false);
+    expect(await page.locator("#sheet .sheet-scale").count(), "no scale bar in perspective").toBe(0);
+    expect(await page.locator("#sheet").count()).toBe(1);
+
+    await loadViewer(WALL, "style=ifc&labels=0&ground=0");
+    const before = await page.evaluate(() => window.__elmsteadRenderInfo!().camera);
+    await choose("drawing-shade", page);
+    expect(await page.locator("#sheet").count()).toBe(1);
+    expect(await page.evaluate(() => window.__elmsteadRenderInfo!().camera)).toEqual(before);
+  }, 120_000);
+});

@@ -13,7 +13,13 @@
 - [x] 3.1 Rename the id to `drawing-wash`, add `drawing-shade`, accept `?style=measured`, and treat both as one family where the ground line and coverings are decided; verify `tests/view-style.test.ts` and the viewer tests
 - [x] 3.2 Update `docs/rendering.md`, `docs/modelling.md` and `docs/architecture.md`
 
-## 4. Check
+## 4. Architect's sheet (Shade)
 
-- [x] 4.1 `npm run typecheck`, `npm run format`, `npm run test:changed`
-- [ ] 4.2 Open the pull request with before and after pictures
+- [x] 4.1 Poché: cut solids and the tops of walls in solid ink, with a heavier cut edge; verify `tests/style-effects.test.ts` shows the shader for walls and slabs, not doors, and that Wash is untouched
+- [x] 4.2 Ruled shade with the sun on, no pigment pooling, an even pen; verify the palette tests
+- [x] 4.3 Title block, scale bar and north arrow (`Sheet`), shown for Shade only; verify `tests/scale-bar.test.ts` and the browser test in `tests/viewer-styles.test.ts`
+
+## 5. Check
+
+- [x] 5.1 `npm run typecheck`, `npm run format`, `npm run test:changed`
+- [ ] 5.2 Open the pull request with before and after pictures

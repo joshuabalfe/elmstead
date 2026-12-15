@@ -494,6 +494,7 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
    * makes the next draw build it afresh; the program itself is still shared by key, so nothing is
    * recompiled that was compiled before.
    */
+  const sides = new WeakMap<THREE.Material, THREE.Side>();
   function patchMaterial(m: THREE.MeshLambertMaterial) {
     const name = styleOf(m);
     // Set on every call, before the unchanged-patch shortcut below: a switch of style or of the
@@ -507,6 +508,10 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
     if (last?.signature === signature) return;
     Reflect.deleteProperty(m, "onBeforeCompile");
     Reflect.deleteProperty(m, "customProgramCacheKey");
+    // An effect may draw both faces of a material (a section's poché is the inside of a cut solid): the
+    // side the material came with is what every other style gets back.
+    if (!sides.has(m)) sides.set(m, m.side);
+    m.side = sides.get(m)!;
     if (base) {
       base.prepare?.(m);
       m.onBeforeCompile = base.compile;

@@ -427,6 +427,13 @@ routes.
   - `blueprint` (`scene/effects/blueprint.ts`, `blueprint-pass.ts`, `blueprint-palette.ts`) is a
     cyanotype print: flat unlit fills, white line-work, a drafting grid on blue paper. It has no
     lighting or shadow.
+    - Drawing - Shade as an architect's sheet. The palette carries what makes the difference, and Wash sets each to its old behaviour:
+      - `poche`: what a section cuts is solid ink. A solid the storey sweep's plane opens shows its inside, a back face (the materials of the `kinds` are drawn two-sided, and a material gets back the side it came with when the style changes, in `style.ts`), and the up-facing faces of walls (`tops`), which end at the top shown storey, are the cut of its walls. Under the sun they stay flat ink.
+      - `cutWeight`: the G-buffer carries a back-face bit (`class * 4 + back * 2 + flip`), and where one side of a silhouette probe is a back face and the other is not, the pen is that much heavier (1.5).
+      - `hatchedShade`: with the sun on, the fill stays flat, and where the lit fill is more than about 30% short of it the pen lays 45-degree hatching on the screen at a steady 6 CSS px spacing, crossed beyond about 62%. The cast shadow on the ground is the viewer's own decal and stays soft.
+      - `wash: 0`: no pigment pooling, so flat tone with a clean ruled edge (the composite skips the wash's loop).
+      - `pen`: pressure swells 0.92 to 1.08 (Wash 0.72 to 1.28) and the ink's density falls only to 0.96 (Wash 0.78), so the line is even, as a drafted one is. The overshoots are as in Wash.
+      - `sheet`: the title block (model, revision and projection) and, in an orthographic view, a scale bar of a round length (`lib/scale-bar.ts`), drawn by `components/Sheet.tsx` over the picture; the north arrow is the viewer's compass, shown whatever the labels do, and restyled for the sheet with `body[data-style]`.
     - Fills: `patchMaterial` makes each IFC material class one flat colour (`FILLS` in
       `blueprint-palette.ts`). Walls are mid blue with a lighter top, slabs (concrete, paving, grass, soil and
       the ground slab) dark with a diagonal hatch, roofs have tile courses and a lighter top, glazing

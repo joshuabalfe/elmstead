@@ -14,6 +14,25 @@ lightness with no tints, SHALL tell classes apart by texture in the fill where l
 pigment's colour. A wall covering SHALL show in both, in Shade as the grey of its own lightness. `?style=measured`
 SHALL open Drawing - Wash.
 
+#### Scenario: Shade draws a section as an architect's sheet
+
+- **WHEN** Drawing - Shade shows a building cut at a storey
+- **THEN** the tops of the cut walls, and the inside of any solid the plane opens, are solid ink, and
+  their cut edges are heavier than a silhouette
+
+#### Scenario: Shade rules its shade
+
+- **WHEN** the sun is on in Drawing - Shade
+- **THEN** a face turned from the sun is hatched at 45 degrees on its flat fill, crossed where it is
+  darker, with no soft tone, and Drawing - Wash still shades with soft tone
+
+#### Scenario: Shade draws the sheet's furniture
+
+- **WHEN** Drawing - Shade is shown
+- **THEN** a title block and the north arrow are drawn over the picture, and in an orthographic view a
+  scale bar whose length on the screen is its length in the model; no such furniture is drawn in the
+  other styles
+
 #### Scenario: Both styles are listed
 
 - **WHEN** the Style selector is opened

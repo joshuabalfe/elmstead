@@ -98,6 +98,26 @@ export interface DrawingPalette {
   textureDarken: number;
   /** Texture fades out as its period shrinks on the screen, from `from` to `to` times the pixel ratio, in CSS pixels. Lower keeps it visible from further. */
   textureFade: { from: number; to: number };
+  /** How strongly the pigment pools at an edge: 1 as in Drawing - Wash, 0 for flat tone with a clean edge. */
+  wash: number;
+  /** The pen's evenness: its pressure swells between these, and its ink's density falls to `densityMin` at the lightest. */
+  pen: { pressMin: number; pressMax: number; densityMin: number };
+  /** How much heavier a cut edge (where the section plane opens a solid) is drawn than a silhouette: 1 for no difference. */
+  cutWeight: number;
+  /**
+   * The fill of what a section cuts, in solid ink, or null for none: a solid the section plane opens shows its
+   * inside (a back face) for the `kinds`, and the up-facing faces of the `tops` kinds, which end at the top
+   * shown storey, are drawn as the cut of its walls.
+   */
+  poche: {
+    colour: number;
+    kinds: readonly (MaterialKind | "covering")[];
+    tops: readonly (MaterialKind | "covering")[];
+  } | null;
+  /** With the sun on, shade is drawn as ruled hatching (more of it the darker) on the flat fill, not as soft tone. */
+  hatchedShade: boolean;
+  /** Draws the sheet's furniture: a title block, a scale bar (in an orthographic view) and the north arrow. */
+  sheet: boolean;
   /** How much richer (a fraction more colour) the pigment is where it pools: near 0 where the fills are nearly grey. */
   washRicher: number;
 }
@@ -189,6 +209,12 @@ export const WASH_PALETTE: DrawingPalette = {
   monochrome: false,
   textureDarken: TEXTURE_DARKEN,
   textureFade: { from: 5, to: 11 },
+  wash: 1,
+  pen: { pressMin: PRESS_MIN, pressMax: PRESS_MAX, densityMin: 0.78 },
+  cutWeight: 1,
+  poche: null,
+  hatchedShade: false,
+  sheet: false,
   washRicher: WASH.richer,
 };
 
@@ -201,5 +227,12 @@ export const SHADE_PALETTE: DrawingPalette = {
   // Texture does the separating here, so the lines are bolder and stay visible from further away.
   textureDarken: 0.6,
   textureFade: { from: 2.5, to: 6 },
+  // An architect's sheet: flat tone with a clean edge, an even pen, cut solids in solid ink, shade ruled.
+  wash: 0,
+  pen: { pressMin: 0.92, pressMax: 1.08, densityMin: 0.96 },
+  cutWeight: 1.5,
+  poche: { colour: 0x2e2a25, kinds: ["wall", "slab", "covering", "roof", "chimney"], tops: ["wall"] },
+  hatchedShade: true,
+  sheet: true,
   washRicher: 0,
 };

@@ -65,5 +65,11 @@ export const drawsGround = (id: StyleId): boolean => id !== "blueprint";
 /** Whether a style draws through post-processing passes. */
 export const isPostProcessed = (id: StyleId): boolean => POST_PROCESSED.has(id);
 
+/**
+ * Whether a style draws the sheet's furniture (title block, scale bar and north arrow): Drawing - Shade.
+ * See `DrawingPalette.sheet`. Every interactive view but a camera the URL gives is orthographic already.
+ */
+export const drawsSheet = (id: StyleId): boolean => id === "drawing-shade";
+
 /** Whether a style is one of the two Drawing styles, which share a pass, a ground line and coverings. */
 export const isDrawing = (id: StyleId): boolean => id === "drawing-wash" || id === "drawing-shade";

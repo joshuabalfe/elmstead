@@ -14,6 +14,11 @@ drawing lets a model be read for its form without its colours, and the two read 
   are steps of one warm grey with no tints, classes are separated by hatching (grass, bare earth,
   glass, covering courses) where lightness runs close, a wall covering takes the grey of its own
   lightness, and Diff keeps its colours.
+- Drawing - Shade is drawn as an architect's sheet: what a section cuts (the inside of a solid the
+  storey plane opens, and the tops of the top shown storey's walls) is solid ink, and a cut edge is
+  drawn heavier; with the sun on, shade is ruled hatching on a flat fill, not soft tone; there is no
+  pigment pooling, only flat tone and a clean edge; the pen runs more evenly; and a title block, a
+  scale bar (in an orthographic view) and the north arrow are drawn over the picture.
 - Both styles are built from one effect and a palette each. Each palette's id keys its shader
   programs, so switching between them never reuses the other's compiled program, and the pigment's
   extra colour is set by the palette (near zero in Shade).

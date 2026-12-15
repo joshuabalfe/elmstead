@@ -136,7 +136,61 @@ describe.each([WASH_PALETTE, SHADE_PALETTE])("the $id palette", (palette) => {
   });
 });
 
+describe("the Drawing styles' fill shaders", () => {
+  /** The fragment shader a material gets from an effect, as three.js would build it from these stand-in chunks. */
+  const compiled = (id: "drawing-wash" | "drawing-shade", kind: keyof typeof STYLES) => {
+    const effect = createEffect(id)!;
+    const m = new THREE.MeshLambertMaterial();
+    effect.patchMaterial!(m, kind);
+    const shader = {
+      uniforms: {} as Record<string, THREE.IUniform>,
+      vertexShader: "void main() {\n#include <begin_vertex>\n}",
+      fragmentShader: "void main() {\n#include <normal_fragment_begin>\n#include <opaque_fragment>\n}",
+    };
+    m.onBeforeCompile(shader as unknown as THREE.WebGLProgramParametersWithUniforms, {} as THREE.WebGLRenderer);
+    return { m, source: shader.fragmentShader, key: m.customProgramCacheKey() };
+  };
+
+  it("draws a cut wall's inside and its top in solid ink in Shade, and leaves Wash alone", () => {
+    const shade = compiled("drawing-shade", "wall");
+    expect(shade.m.side, "both faces, so the inside of a cut solid is drawn").toBe(THREE.DoubleSide);
+    expect(shade.source).toContain("!gl_FrontFacing || mN.y > 0.7");
+    expect(compiled("drawing-wash", "wall").source).not.toContain("gl_FrontFacing");
+    expect(compiled("drawing-wash", "wall").m.side).toBe(THREE.FrontSide);
+  });
+
+  it("cuts only the kinds that are solid: a door's inside is not poché", () => {
+    const door = compiled("drawing-shade", "door");
+    expect(door.source).not.toContain("gl_FrontFacing");
+    expect(door.m.side).toBe(THREE.FrontSide);
+    // A slab is cut where the plane opens it, but its top is a floor, not a cut.
+    const slab = compiled("drawing-shade", "slab");
+    expect(slab.source).toContain("!gl_FrontFacing");
+    expect(slab.source).not.toContain("> 0.7) mFill");
+  });
+
+  it("rules shade as hatching in Shade, and as soft tone in Wash", () => {
+    expect(compiled("drawing-shade", "wall").source).toContain("mShade");
+    expect(compiled("drawing-wash", "wall").source).not.toContain("mShade");
+  });
+
+  it("keeps the two styles' compiled programs, and a cut kind's from an uncut kind's, apart", () => {
+    const keys = [
+      compiled("drawing-shade", "wall").key,
+      compiled("drawing-wash", "wall").key,
+      compiled("drawing-shade", "door").key,
+      compiled("drawing-shade", "slab").key,
+    ];
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+});
+
 describe("the Drawing - Shade palette", () => {
+  const luma = (hex: number) => {
+    const c = new THREE.Color(hex);
+    return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+  };
+
   it("is one warm hue in steps of lightness: no tints, only grey-browns", () => {
     const bytes = (hex: number) => [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255] as const;
     for (const [kind, fill] of Object.entries(SHADE_PALETTE.fills)) {
@@ -164,6 +218,27 @@ describe("the Drawing - Shade palette", () => {
   it("draws its texture bolder, and keeps it visible from further, than Drawing - Wash does", () => {
     expect(SHADE_PALETTE.textureDarken).toBeLessThan(WASH_PALETTE.textureDarken);
     expect(SHADE_PALETTE.textureFade.to).toBeLessThan(WASH_PALETTE.textureFade.to);
+  });
+
+  it("is an architect's sheet: cut solids in solid ink, shade ruled, an even pen, flat tone", () => {
+    expect(SHADE_PALETTE.poche?.kinds).toEqual(expect.arrayContaining(["wall", "slab"]));
+    expect(SHADE_PALETTE.poche?.tops).toContain("wall");
+    expect(luma(SHADE_PALETTE.poche!.colour)).toBeLessThan(luma(SHADE_PALETTE.fills.roof.colour));
+    expect(SHADE_PALETTE.cutWeight).toBeGreaterThan(1);
+    expect(SHADE_PALETTE.hatchedShade).toBe(true);
+    expect(SHADE_PALETTE.wash).toBe(0);
+    expect(SHADE_PALETTE.sheet).toBe(true);
+    const swing = (p: typeof SHADE_PALETTE) => p.pen.pressMax - p.pen.pressMin;
+    expect(swing(SHADE_PALETTE)).toBeLessThan(swing(WASH_PALETTE));
+    expect(SHADE_PALETTE.pen.densityMin).toBeGreaterThan(WASH_PALETTE.pen.densityMin);
+  });
+
+  it("leaves Drawing - Wash as it was: no poché, no ruled shade, full wash, no sheet", () => {
+    expect(WASH_PALETTE.poche).toBeNull();
+    expect(WASH_PALETTE.cutWeight).toBe(1);
+    expect(WASH_PALETTE.hatchedShade).toBe(false);
+    expect(WASH_PALETTE.wash).toBe(1);
+    expect(WASH_PALETTE.sheet).toBe(false);
   });
 
   it("adds no colour to the pigment and fills a covering in its own grey", () => {
