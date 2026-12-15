@@ -63,11 +63,11 @@ It may also store a `cap` (`projection`, `thickness`) and `pots` (`count`, `diam
 The footprint is the run by `thickness` on the justified side; the body is that footprint extruded
 from `bottom` to `top`, less the cap.
 
-- **Why a run and a thickness, not `at` plus `width` and `depth`.** The stack continues a breast
-  that is already a run with a thickness. Its outer face lies on the end wall's outside face and
-  its inner face on the breast face, so `thickness` is exactly `breastFaceY − 0` (600 mm), the same
-  number the model already uses, and `justification: "left"` puts the body inside the building. A
-  centred box would re-derive both faces by hand and could drift.
+- **Why a run and a thickness, not `at` plus `width` and `depth`.** The stack is the end wall's
+  thickness, and a breast above it is already a run with a thickness. Its outer face sits a little
+  proud of the end wall's outside face and its inner face just inside the wall's inner face, so
+  `thickness` is `endT` (450 mm), a number the model already uses, and `justification: "left"` puts
+  the body inside the building. A centred box would re-derive both faces by hand and could drift.
 - **Why `bottom` and `top`.** A wall's single `height` cannot cross storeys. A chimney's flue
   starts below the storey it is drawn on and finishes above the roof; `Downpipe` already models
   that pair.
@@ -171,13 +171,15 @@ replace and remove one and the diff compares it as an element with no new logic.
 - run `(3912, −10)`→`(5112, −10)`, 1200 mm wide, centred on the gable's apex, whose ridge is at
   `atticRidgeX` (4512), so the stack reads in line with the gable. Its front edge reaches the rear
   end of the 1150→3950 breast run, where the flues rise;
-- `thickness: 610`, `justification: "left"`, so it runs from 10 mm proud of the end wall's outside
-  face (y = −10) to the breast face (y = 600) and continues the breast line. The 10 mm projection
-  keeps its outside face off the wall's, which would otherwise be coplanar and z-fight;
+- `thickness: 450`, `justification: "left"`, so it is the end wall's own thickness, running from
+  10 mm proud of its outside face (y = −10) to y = 440, just inside the wall's inner face. The
+  10 mm projection keeps its outside face off the wall's, which would otherwise be coplanar and
+  z-fight;
 - `bottom: mm(-200)`, meeting the first-floor breast's top at the attic slab's soffit (5800
   absolute), so the stack passes through the attic slab and both roof planes;
-- `top: mm(5300)`, 1400 mm above the ridge's top surface, and two 400 mm pots reaching 1700 mm
-  above it, so the stack breaks the roofline from ordinary angles as the owner's photo shows;
+- `top: mm(4460)`, 500 mm above the ridge's top surface (about 3960 above the attic floor), with
+  the two 400 mm pots reaching 900 mm above it, so the stack reads as a stack without towering
+  over the roof;
 - `cap: { projection: mm(75), thickness: mm(150) }`, a crown proud on every side;
 - `pots: { count: 2, diameter: mm(200), height: mm(400) }`, two pots rising from the cap.
 
