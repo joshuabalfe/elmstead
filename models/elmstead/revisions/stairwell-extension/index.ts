@@ -37,7 +37,9 @@
  */
 import {
   add,
+  addTo,
   div,
+  door,
   downpipe,
   gutter,
   m,
@@ -55,6 +57,8 @@ import {
   undersideAt,
   update,
   wall,
+  wallLength,
+  wallOf,
   type Downpipe,
   type Gutter,
   type Opening,
@@ -66,6 +70,7 @@ import {
   type Slab,
   type Wall,
 } from "../../../../src/backend/model/index.js";
+import { internalDoor } from "../../components/index.js";
 import base from "../../index.js";
 import {
   atticFloor,
@@ -212,6 +217,28 @@ const extPipeX = add(newRearX, add(div(extPipeDiameter, 2), mm(30)));
 const extEndBase = mm(undersideAt(rightPlane, pt(coreW, roofOut)) - 14 - extDepth);
 const extStartBase = add(extEndBase, mm(10));
 
+// ── The attic half landing's back wall ───────────────────────────────────────
+// It rises to the gable's underside and runs the room's full width, from the new right wall's inside
+// face to the party wall (user), so the strip the extension gains beside the core is closed too.
+const baseBack = wallOf(base, "wall-attic-half-landing-back");
+const { height: _baseBackHeight, ...baseBackRest } = baseBack;
+const backStart = pt(baseBack.start.x, newRightIn);
+const backWall: Wall = {
+  ...baseBackRest,
+  start: backStart,
+  profile: gableProfile(backStart.x, backStart.y, baseBack.end.y),
+};
+/** An internal door in its middle, from the landing into the room behind (user). */
+const backDoorSize = { width: mm(768), height: m(2.1) }; // the house's internal doors
+const backDoor = door(
+  "door-attic-half-landing-back",
+  backWall,
+  div(sub(wallLength(backWall), backDoorSize.width), 2),
+  internalDoor,
+  backDoorSize,
+  { opensInto: "east", hingeAt: "south" },
+);
+
 export default revise(base, [
   // ── Basement ──
   moveWall("wall-party-extension-basement"),
@@ -266,15 +293,10 @@ export default revise(base, [
       profile: gableProfile(newRearX, newRightY, partyIn),
     }),
   ),
-  // The wall at the back of the landing rises to the gable's underside (user), closing the stair off
-  // from the roof space behind it.
-  // It runs the room's full width, from the new right wall's inside face to the party wall, so the
-  // strip the extension gains beside the core is closed off too.
-  update("wall-attic-half-landing-back", (w: Wall) => {
-    const { height: _height, ...rest } = w;
-    const start = pt(w.start.x, newRightIn);
-    return { ...rest, start, profile: gableProfile(start.x, start.y, w.end.y) };
-  }),
+  // The wall at the back of the landing rises to the gable's underside and runs the room's full
+  // width (user), with a door through its middle from the landing into the room behind.
+  replace(backWall),
+  addTo("storey-attic-half-landing", { openings: [backDoor] }),
   moveSlab("slab-attic-half-landing-behind"),
   replace(extensionRoof),
   replace(
