@@ -540,10 +540,29 @@ routes.
       become `DIFF`.
     - Paper and line-work: `MeasuredPass` draws the scene a second time into a half-float G-buffer of
       face normal, view depth and element class, as the blueprint does, with the same two-texel budget
-      and four sub-pixel line tests. Silhouettes are 3 CSS px in `LINE.silhouette` (0x2b2722); class
-      changes 1.8 CSS px and creases 1.15 CSS px in `LINE.crease` (0x3d372f); railings and downpipes
+      and four sub-pixel line tests. Silhouettes are 3.8 CSS px in `LINE.silhouette` (0x2b2722); class
+      changes 1.7 CSS px and creases 0.9 CSS px in `LINE.crease` (0x3d372f); railings and downpipes
       use the thin line on a silhouette. No line wobbles. The pen's pressure and the ink's density
-      vary across the sheet, never with time.
+      vary across the sheet, never with time. A line is heavier the nearer it is (`DEPTH_WEIGHT`), eased
+      so the weight never steps, and an outside corner is drawn at `LINE_WIDTH.corner`, easing in as the
+      faces turn from `CREASE_COS` to `CORNER_COS`.
+    - Pigment (`WASH`): the flat tints are deeper and richer in a band just inside the edge of each
+      face, as watercolour pools where the brush stops. The edges are drawn once into a small mask (one
+      texel per `MASK_CSS` CSS px, half the picture's resolution), and the band is made from the mask's mip
+      levels summed, so it falls off smoothly; glazing takes none. Its edge wanders by `WASH.wobblePx`,
+      from noise laid in the model's own space so it stays on its surface as the camera moves. The
+      mip blocks lie on the screen's grid, so the band can shift slightly as the camera pans; a Gaussian
+      blur held it still but changed the look too much and was dropped.
+    - Speed: the pen's edge probes (several dependent G-buffer reads a pixel) run only where the mask,
+      blurred to 16 CSS px, says a break in a surface is near, which is a small part of the picture and
+      leaves the lines unchanged. The G-buffer is a second drawing of the scene.
+    - Ground line (`scene/ground-line.ts`, `GROUND_LINE`): a heavy ink line round the building where it
+      meets the ground, along the edges of the hole the ground has for it. It is a flat ribbon lying on
+      the ground, kept `GROUND_LINE.px` CSS px wide across the ground whatever the zoom (it reads about
+      half of that from a high angle), part of the scene so the walls hide what is behind them, and left
+      out of the pen's edge detection (`userData.noInk`). Each edge runs on past an outside corner by
+      the pen's overshoot, tapering and fading to its tip; at a corner that turns in it only meets its
+      neighbour. It stays drawn when the ground is switched off, and does not fade under Transparency.
     - Overshoots (`measured-stubs.ts`): where a line ends at a corner, the pen runs on past it along
       the line's own direction by a fraction of the line's length in the model (`OVERSHOOT`: 8%, at
       most 0.3 m, so a stub keeps its proportion as the camera zooms, and never more than 120 CSS px

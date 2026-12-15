@@ -440,6 +440,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     scene: world.scene.three,
     camera: world.camera,
     cameraPose: () => world.camera.three.position,
+    metresPerPixel: () => viewHeightAtTarget() / Math.max(1, canvas.clientHeight || 1),
     renderer: world.renderer!,
     fragments,
     canvas,

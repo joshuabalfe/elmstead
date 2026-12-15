@@ -317,8 +317,8 @@ ${penCommon}
     for (int l = 0; l < 7; l++) {
       float lod = float(l);
       float w = clamp(uWashPx / (exp2(lod) * uMaskCss * 0.5) - 0.5, 0.0, 1.0);
-      // A line two mask texels wide, blurred to level l, is about 2 / 2^l where it reaches; scaled back to one.
-      sum += w * min(1.0, textureLod(tMask, uv, lod).r * exp2(lod) * 0.5);
+      // A line about two CSS pixels wide, blurred to level l, is about that wide over 2^l texels where it reaches; scaled back to one.
+      sum += w * min(1.0, textureLod(tMask, uv, lod).r * exp2(lod) * 0.5 * uMaskCss);
       total += w;
     }
     float band = pow(smoothstep(0.0, 1.0, clamp(sum / max(total, 1e-3) * ${WASH.density.toFixed(4)}, 0.0, 1.0)), ${WASH.tail.toFixed(4)});
@@ -344,8 +344,13 @@ ${penCommon}
     }
     // The pen does not run quite evenly: its pressure and its ink's density vary across the sheet,
     // strongly enough to read zoomed out, and never with time.
-    vec4 e = edgesAA(tG, c, gs, px, pressOf(px));
-    col = inkOver(col, e.xyz * densityOf(px), uLineSil, uLineCre);
+    // The pen's lines lie within a few pixels of a break in the surface, and the edge mask, blurred to a
+    // few texels, says whether one is near: far from every break there is nothing to probe for, which is
+    // most of the picture.
+    if (textureLod(tMask, vUv, 4.0 - log2(uMaskCss)).r > 0.0) {
+      vec4 e = edgesAA(tG, c, gs, px, pressOf(px));
+      col = inkOver(col, e.xyz * densityOf(px), uLineSil, uLineCre);
+    }
     gl_FragColor = vec4(col, 1.0);
   }
 `;
@@ -355,6 +360,12 @@ export interface FrameState {
   /** Transparency is on: draw the hidden lines. */
   xray: boolean;
 }
+
+/**
+ * How many CSS pixels a texel of the edge mask spans: the mask and the pigment blurred from it are soft, so
+ * they are drawn at half the picture's resolution, a quarter of the pixels.
+ */
+const MASK_CSS = 2;
 
 export class MeasuredPass extends Pass {
   private static targetOf = () =>
@@ -427,6 +438,8 @@ export class MeasuredPass extends Pass {
         (object as THREE.Line).isLine ||
         (object as THREE.Points).isPoints ||
         (own && own.opacity < GONE_OPACITY) ||
+        // Ink laid on the ground by the viewer (the ground line) is not part of the building's drawing.
+        object.userData.noInk === true ||
         this.noInk.has(cls);
       u.uSkip!.value = unwanted || (this.only && !this.only.has(cls)) ? 1 : 0;
       u.uClass!.value = cls;
@@ -501,13 +514,14 @@ export class MeasuredPass extends Pass {
     u.uDCls!.value = (LINE_WIDTH.classChange * texelsPerCss) / 2;
     u.uDCre!.value = (LINE_WIDTH.crease * texelsPerCss) / 2;
     u.uDCor!.value = (LINE_WIDTH.corner * texelsPerCss) / 2;
-    // The mask has a texel per CSS pixel.
-    const maskW = Math.max(1, Math.ceil(width));
-    const maskH = Math.max(1, Math.ceil(height));
+    // The mask has a texel per MASK_CSS CSS pixels.
+    const maskW = Math.max(1, Math.ceil(width / MASK_CSS));
+    const maskH = Math.max(1, Math.ceil(height / MASK_CSS));
     this.mask.setSize(maskW, maskH);
     (this.maskMaterial.uniforms.uMaskSize!.value as THREE.Vector2).set(maskW, maskH);
+    // The reach is the same in CSS pixels as at full resolution, so the band keeps its width.
     this.maskMaterial.uniforms.uMaskRad!.value = 1.2 * texelsPerCss;
-    this.material.uniforms.uMaskCss!.value = 1;
+    this.material.uniforms.uMaskCss!.value = MASK_CSS;
     (this.material.uniforms.uOut!.value as THREE.Vector2).set(width, height);
   }
 
