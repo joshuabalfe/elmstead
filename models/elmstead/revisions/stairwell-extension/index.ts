@@ -434,6 +434,9 @@ export default revise(base, [
   // band of slab that only closed the slot between them. Both stairs keep their free-standing
   // handrails 100 mm in from the spine line on each side, which now guard the open flight edges.
   remove("wall-stair-spine", "wall-attic-stair-spine", "wall-attic-stair-spine-landing", "slab-first-spine-band"),
+  // With the spine, the wall across the landing's party side from it to the party wall goes too, with
+  // its doorway, so the landing opens straight into the extension (user).
+  remove("wall-main-half-landing-rear", "doorway-main-half-landing-rear"),
   // The main half landing's floor was cut round the spine's rear end; with the spine gone it closes
   // over that slot, leaving the landing whole from the flights' tops back to the core's rear wall.
   update("slab-main-half-landing", (s: Slab) => {
