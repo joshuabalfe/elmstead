@@ -22,7 +22,17 @@
 import * as THREE from "three";
 import { FullScreenQuad, Pass } from "three/addons/postprocessing/Pass.js";
 import { GONE_OPACITY, type EffectContext } from "./types.js";
-import { CREASE_COS, LINE, LINE_WIDTH, PRESS_MAX, PRESS_MIN } from "./measured-palette.js";
+import {
+  CORNER_COS,
+  CREASE_COS,
+  DEPTH_WEIGHT,
+  LINE,
+  LINE_WIDTH,
+  PRESS_MAX,
+  PRESS_MIN,
+  SIL_FULL,
+  WASH,
+} from "./measured-palette.js";
 import { StubBuilder, StubLayer, stubShaders } from "./measured-stubs.js";
 
 /** The most texels a G-buffer is given when supersampling: a 4K canvas at a pixel ratio of 1 gets about 1.2 per pixel, not 2. */
@@ -76,11 +86,15 @@ const edgeCommon = /* glsl */ `
   uniform float uDSil;
   uniform float uDCls;
   uniform float uDCre;
+  uniform float uDCor;
   uniform float uPr;
   uniform vec2 uThin;
+  uniform float uZRef;  // view depth at which a line has its nominal width: the camera's distance to the model's middle
 
   const float FAR = 1000.0;
   const float SIL_RATIO = 0.03;   // relative second difference of depth that makes a silhouette
+  const float CORNER_COS = ${CORNER_COS.toFixed(4)};  // an outside corner this sharp or sharper is drawn at the full corner weight
+  const float SIL_FULL = ${SIL_FULL.toFixed(4)};  // and the one at which that silhouette is drawn at its full weight
   const float CREASE_COS = ${CREASE_COS.toFixed(4)};  // normals further apart than about 44 degrees make a crease
 
   vec4 fetchG(sampler2D smp, vec2 p) {
@@ -88,6 +102,13 @@ const edgeCommon = /* glsl */ `
     return texelFetch(smp, i, 0);
   }
   float zOf(vec4 g) { return g.b > 0.0 ? g.b : FAR; }
+  // How much heavier (nearer) or finer (farther) a line at view depth z is drawn, as a pen leans harder on what is close.
+  float depthW(float z) {
+    // Octaves nearer than the reference, eased towards +-1 so the weight settles at its ends with no step.
+    float t = ${DEPTH_WEIGHT.exponent.toFixed(4)} * log2(uZRef / max(z, 1e-3));
+    float e = t / (1.0 + abs(t));
+    return e >= 0.0 ? pow(${DEPTH_WEIGHT.max.toFixed(4)}, e) : pow(${DEPTH_WEIGHT.min.toFixed(4)}, -e);
+  }
   vec3 nOf(vec4 g) {
     float nz = sqrt(max(0.0, 1.0 - dot(g.xy, g.xy)));
     return vec3(g.xy, mod(g.a, 2.0) > 0.5 ? -nz : nz);
@@ -120,17 +141,37 @@ const edgeCommon = /* glsl */ `
     vec4 b = fetchG(smp, c - o * uDSil * press);
     float za = zOf(a);
     float zb = zOf(b);
+    // The nearest of the three sets the pen's weight; the silhouette is probed again at that weight.
+    float w = depthW(min(min(za, zb), z0));
+    a = fetchG(smp, c + o * uDSil * press * w);
+    b = fetchG(smp, c - o * uDSil * press * w);
+    za = zOf(a);
+    zb = zOf(b);
+    press *= w;
     float s = abs(za + zb - 2.0 * z0) / min(min(za, zb), z0);
     if (s > SIL_RATIO) {
       // The nearest of the three decides how heavy the line is: a railing's posts would merge into a sheet of ink.
       vec4 n0 = z0 <= min(za, zb) ? g0 : (za <= zb ? a : b);
       float k = clsOf(n0);
       if (n0.b > 0.0 && (k == uThin.x || k == uThin.y)) e.z = 1.0;
-      else e.x = 1.0;
+      else {
+        // A small depth jump is a fine line with the heavy one faint over it, a large one the heavy line alone,
+        // so one outline eases from heavy to fine where what lies behind it changes, with no step.
+        float h = smoothstep(SIL_RATIO, SIL_FULL, s);
+        e.x = h;
+        e.z = max(e.z, 1.0 - h);
+      }
     }
     vec4 a2 = fetchG(smp, c + o * uDCls * press);
     vec4 b2 = fetchG(smp, c - o * uDCls * press);
     if (a2.b > 0.0 && b2.b > 0.0 && clsOf(a2) != clsOf(b2)) e.y = 1.0;
+    // The two faces turn away from each other: an outside corner, probed at its own weight and heavier the
+    // sharper it is, from nothing at CREASE_COS up to the full weight at CORNER_COS. An inside corner stays fine.
+    vec4 a4 = fetchG(smp, c + o * uDCor * press);
+    vec4 b4 = fetchG(smp, c - o * uDCor * press);
+    if (a4.b > 0.0 && b4.b > 0.0 && abs(a4.b - b4.b) < SIL_RATIO * min(a4.b, b4.b) && dot(a4.xy - b4.xy, o) > 0.0) {
+      e.y = max(e.y, 1.0 - smoothstep(CORNER_COS, CREASE_COS, dot(nOf(a4), nOf(b4))));
+    }
     vec4 a3 = fetchG(smp, c + o * uDCre * press);
     vec4 b3 = fetchG(smp, c - o * uDCre * press);
     if (a3.b > 0.0 && b3.b > 0.0 && dot(nOf(a3), nOf(b3)) < CREASE_COS) e.z = 1.0;
@@ -196,11 +237,46 @@ const penCommon = /* glsl */ `
   }
 `;
 
+/**
+ * The edge mask: one if a pixel lies within a pixel or two of an edge of its face, which is the paper, a
+ * different material, a turn in the surface or a step in depth, else zero. Its mip levels are the blurs the wash's pooled pigment is made of.
+ */
+const maskFragment = /* glsl */ `
+${edgeCommon}
+  uniform vec2 uMaskSize;
+  uniform float uMaskRad;
+
+  float acrossEdge(vec2 c, vec4 g0, vec2 o) {
+    vec4 a = fetchG(tG, c + o);
+    vec4 b = fetchG(tG, c - o);
+    float z0 = zOf(g0);
+    float step3 = step(0.03, abs(zOf(a) + zOf(b) - 2.0 * z0) / min(min(zOf(a), zOf(b)), z0));
+    float turn = 0.0;
+    if (a.b > 0.0) turn = max(turn, max(step(0.5, abs(clsOf(a) - clsOf(g0))), step(dot(nOf(a), nOf(g0)), CREASE_COS)));
+    if (b.b > 0.0) turn = max(turn, max(step(0.5, abs(clsOf(b) - clsOf(g0))), step(dot(nOf(b), nOf(g0)), CREASE_COS)));
+    return max(step3, turn);
+  }
+
+  void main() {
+    vec2 c = gl_FragCoord.xy * (uGSize / uMaskSize);
+    vec4 g0 = fetchG(tG, c);
+    float e = 0.0;
+    if (g0.b > 0.0) for (int i = 0; i < 4; i++) e = max(e, acrossEdge(c, g0, dirOf(float(i)) * uMaskRad));
+    gl_FragColor = vec4(e, 0.0, 0.0, 1.0);
+  }
+`;
+
 const compositeFragment = /* glsl */ `
 ${edgeCommon}
 ${penCommon}
   uniform sampler2D tDiffuse;
   uniform sampler2D tH;
+  uniform sampler2D tMask;
+  uniform float uWashPx;
+  uniform float uMaskCss;
+  uniform float uUnwashed;
+  uniform mat4 uProjInv;
+  uniform mat4 uCamWorld;
   uniform float uXray;
   uniform vec2 uOut;
   uniform vec3 uLineSil;
@@ -223,6 +299,35 @@ ${penCommon}
     return vec4(cov, dash);
   }
 
+  // The pigment pooling where the brush stopped: a band just inside the edge of each face, darkest at the edge and
+  // fading inward. The edges are drawn once into a small mask (the edge mask pass) and its mip levels, each twice as
+  // blurred as the last, are summed, so the band falls off smoothly; its width wanders as a hand's does.
+  // The wobble is laid in the model's own space, found from the pixel's depth, so it stays on the surface as the camera moves.
+  vec3 wash(vec3 col, float depth) {
+    vec4 n4 = uProjInv * vec4(vUv * 2.0 - 1.0, -1.0, 1.0);
+    vec4 f4 = uProjInv * vec4(vUv * 2.0 - 1.0, 1.0, 1.0);
+    vec3 nv = n4.xyz / n4.w;
+    vec3 fv = f4.xyz / f4.w;
+    vec3 wp = (uCamWorld * vec4(nv + (fv - nv) * ((-depth - nv.z) / (fv.z - nv.z)), 1.0)).xyz;
+    vec2 q = vec2(wp.x + wp.z * 0.61, wp.y + wp.z * 0.37) * 1.8;
+    vec2 wobble = (vec2(vnoise(q + 3.7), vnoise(q + 9.1)) - 0.5) * 2.0;
+    vec2 uv = vUv + wobble * ${WASH.wobblePx.toFixed(4)} * uPr / uOut;
+    float sum = 0.0;
+    float total = 0.0;
+    for (int l = 0; l < 7; l++) {
+      float lod = float(l);
+      float w = clamp(uWashPx / (exp2(lod) * uMaskCss * 0.5) - 0.5, 0.0, 1.0);
+      // A line two mask texels wide, blurred to level l, is about 2 / 2^l where it reaches; scaled back to one.
+      sum += w * min(1.0, textureLod(tMask, uv, lod).r * exp2(lod) * 0.5);
+      total += w;
+    }
+    float band = pow(smoothstep(0.0, 1.0, clamp(sum / max(total, 1e-3) * ${WASH.density.toFixed(4)}, 0.0, 1.0)), ${WASH.tail.toFixed(4)});
+    // Darker and richer at the edge: the colour pushed away from its grey.
+    float grey = dot(col, vec3(0.3333));
+    col = mix(col, vec3(grey) + (col - vec3(grey)) * ${(1 + WASH.richer).toFixed(4)}, band);
+    return col * (1.0 - ${WASH.darker.toFixed(4)} * band);
+  }
+
   void main() {
     vec2 px = gl_FragCoord.xy;
     vec2 gs = uGSize / uOut;
@@ -231,6 +336,7 @@ ${penCommon}
     // The G-buffer leaves out lines, points and the ground: the colour pass already draws the ground
     // and the paper there, so its pixel is taken and the paper's grain laid over it.
     vec3 col = g.b > 0.0 ? texture2D(tDiffuse, vUv).rgb : grained(texture2D(tDiffuse, vUv).rgb, px);
+    if (g.b > 0.0 && clsOf(g) != uUnwashed) col = wash(col, g.b);
     if (uXray > 0.5) {
       // Transparency: the edges of what is behind the shell, as dashed hidden lines under the visible ones.
       vec4 h = edgesAA(tH, c, gs, px, 1.0);
@@ -263,6 +369,17 @@ export class MeasuredPass extends Pass {
   private readonly target = MeasuredPass.targetOf();
   /** The hidden-line G-buffer, made when Transparency is on and released when it goes off. */
   private hidden: THREE.WebGLRenderTarget | null = null;
+  /** The edge mask, a pixel per CSS pixel, with the mip levels the wash's pooled pigment is blurred from. */
+  private readonly mask = new THREE.WebGLRenderTarget(1, 1, {
+    type: THREE.HalfFloatType,
+    format: THREE.RGBAFormat,
+    minFilter: THREE.LinearMipmapLinearFilter,
+    magFilter: THREE.LinearFilter,
+    generateMipmaps: true,
+    depthBuffer: false,
+  });
+  private readonly maskMaterial: THREE.ShaderMaterial;
+  private readonly maskQuad: FullScreenQuad;
   private readonly override: THREE.ShaderMaterial;
   /** The G-buffer's uniforms, which the composite and the stubs share, so a size change updates both. */
   private readonly shared: Record<string, THREE.IUniform>;
@@ -289,6 +406,8 @@ export class MeasuredPass extends Pass {
      * draws and whose soft edge is composited from the colour picture instead of ruled.
      */
     private readonly noInk: ReadonlySet<number>,
+    /** The class left unwashed: glazing, whose clear pane takes no pigment. */
+    private readonly unwashed: number,
   ) {
     super();
     this.override = new THREE.ShaderMaterial({
@@ -319,8 +438,10 @@ export class MeasuredPass extends Pass {
       uDSil: { value: 1 },
       uDCls: { value: 1 },
       uDCre: { value: 1 },
+      uDCor: { value: 1 },
       uPr: { value: 1 },
       uThin: { value: new THREE.Vector2(-1, -1) },
+      uZRef: { value: 10 },
     };
     this.shared = shared;
     this.material = new THREE.ShaderMaterial({
@@ -331,6 +452,12 @@ export class MeasuredPass extends Pass {
         ...shared,
         tDiffuse: { value: null },
         tH: { value: this.target.texture },
+        tMask: { value: this.mask.texture },
+        uWashPx: { value: WASH.edgePx },
+        uMaskCss: { value: 1 },
+        uUnwashed: { value: this.unwashed },
+        uProjInv: { value: new THREE.Matrix4() },
+        uCamWorld: { value: new THREE.Matrix4() },
         uXray: { value: 0 },
         uOut: { value: new THREE.Vector2(1, 1) },
         uLineSil: { value: new THREE.Color(LINE.silhouette) },
@@ -341,6 +468,15 @@ export class MeasuredPass extends Pass {
     });
     (shared.uThin.value as THREE.Vector2).set(thin[0], thin[1]);
     this.quad = new FullScreenQuad(this.material);
+    this.maskMaterial = new THREE.ShaderMaterial({
+      name: "measured-edge-mask",
+      vertexShader: compositeVertex,
+      fragmentShader: maskFragment,
+      uniforms: { ...shared, uMaskSize: { value: new THREE.Vector2(1, 1) }, uMaskRad: { value: 1 } },
+      depthTest: false,
+      depthWrite: false,
+    });
+    this.maskQuad = new FullScreenQuad(this.maskMaterial);
     this.stubBuilder = new StubBuilder(classOf, noInk);
     this.stubs = new StubLayer(shared, stubShaders(edgeCommon, penCommon));
   }
@@ -364,6 +500,14 @@ export class MeasuredPass extends Pass {
     u.uDSil!.value = (LINE_WIDTH.silhouette * texelsPerCss) / 2;
     u.uDCls!.value = (LINE_WIDTH.classChange * texelsPerCss) / 2;
     u.uDCre!.value = (LINE_WIDTH.crease * texelsPerCss) / 2;
+    u.uDCor!.value = (LINE_WIDTH.corner * texelsPerCss) / 2;
+    // The mask has a texel per CSS pixel.
+    const maskW = Math.max(1, Math.ceil(width));
+    const maskH = Math.max(1, Math.ceil(height));
+    this.mask.setSize(maskW, maskH);
+    (this.maskMaterial.uniforms.uMaskSize!.value as THREE.Vector2).set(maskW, maskH);
+    this.maskMaterial.uniforms.uMaskRad!.value = 1.2 * texelsPerCss;
+    this.material.uniforms.uMaskCss!.value = 1;
     (this.material.uniforms.uOut!.value as THREE.Vector2).set(width, height);
   }
 
@@ -380,7 +524,11 @@ export class MeasuredPass extends Pass {
   /** Per-frame: whether Transparency is on. */
   update(frame: FrameState): void {
     this.xray = frame.xray;
+    const { camera, target } = this.ctx;
+    if (target) this.shared.uZRef!.value = Math.max(0.5, camera.position.distanceTo(target));
     this.material.uniforms.uXray!.value = frame.xray ? 1 : 0;
+    this.material.uniforms.uProjInv!.value.copy(camera.projectionMatrixInverse);
+    this.material.uniforms.uCamWorld!.value.copy(camera.matrixWorld);
   }
 
   override render(
@@ -389,6 +537,8 @@ export class MeasuredPass extends Pass {
     readBuffer: THREE.WebGLRenderTarget,
   ): void {
     this.drawGBuffer(renderer, this.target, null);
+    renderer.setRenderTarget(this.mask);
+    this.maskQuad.render(renderer);
     if (this.xray) {
       if (!this.hidden) {
         this.hidden = MeasuredPass.targetOf();
@@ -447,6 +597,9 @@ export class MeasuredPass extends Pass {
 
   override dispose(): void {
     this.target.dispose();
+    this.mask.dispose();
+    this.maskMaterial.dispose();
+    this.maskQuad.dispose();
     this.hidden?.dispose();
     this.hidden = null;
     this.override.dispose();

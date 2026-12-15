@@ -24,11 +24,34 @@ export const PRESS_MAX = 1.28;
 export const TEXTURE_DARKEN = 0.78;
 
 /**
+ * The watercolour wash's pigment, pooled where the brush stopped: a band reaching `edgePx` CSS pixels
+ * inside the edge of each face or material, made `darker` (a fraction of the fill's brightness) and
+ * `richer` (a fraction more colour) at the edge and fading inward to nothing. The edges are blurred in
+ * stages from a mask, so the fade is smooth; `density` sets where in that fade the band is full strength
+ * and `tail` above 1 thins its outer part. `wobblePx` is how far the band's edge wanders, as a hand's does.
+ */
+export const WASH = { edgePx: 48, darker: 0.32, richer: 0.55, density: 1.6, tail: 1.5, wobblePx: 6 } as const;
+
+/** An outside corner whose faces' normals have a dot product at or below this (about 78 degrees apart) is drawn at the full corner weight; from the crease test's threshold up to it the line eases in. */
+export const CORNER_COS = 0.2;
+
+/**
  * The line weights in CSS pixels: heavy silhouettes, medium class changes (window and material
  * openings), fine creases. Texture is finer still, in the fill shader. The weights are generous
- * because the drawing is usually read well zoomed out, where a fine line disappears.
+ * because the drawing is usually read well zoomed out, where a fine line disappears. `corner` is the
+ * width of an outside corner, as heavy as a silhouette.
  */
-export const LINE_WIDTH = { silhouette: 3, classChange: 1.8, crease: 1.15 } as const;
+export const LINE_WIDTH = { silhouette: 3.8, classChange: 1.7, crease: 0.9, corner: 3.8 } as const;
+
+/**
+ * Lines get heavier as they near the camera and finer as they recede. The weight eases from 1 at the
+ * reference depth (the camera's distance to the model's middle) towards `max` for near lines and `min`
+ * for far ones, `exponent` setting how fast it eases per doubling of distance.
+ */
+export const DEPTH_WEIGHT = { exponent: 0.8, min: 0.6, max: 1.7 } as const;
+
+/** The depth jump (relative second difference) at which a silhouette is drawn at full weight; from the test's threshold up to this it eases in. */
+export const SIL_FULL = 0.2;
 
 /**
  * A line runs on past the corner where it ends by this fraction of its own length in the model, up
