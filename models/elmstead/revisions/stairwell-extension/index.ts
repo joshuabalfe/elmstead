@@ -32,7 +32,7 @@
  * 5 m depth from the Garden Room (owner).
  *
  * Provisional, for the user to iterate on: the pitch and the ridge's height, the gutter on the
- * right eaves and its downpipe at the rear corner, and the windows, re-centred on the longer rear
+ * right eaves and its downpipe at the rear corner, and the windows, centred under the ridge on the rear
  * wall at their current sizes. There is no gutter on the party side's eaves yet.
  */
 import {
@@ -57,7 +57,6 @@ import {
   undersideAt,
   update,
   wall,
-  wallLength,
   wallOf,
   type Downpipe,
   type Gutter,
@@ -146,8 +145,10 @@ const grownCorner = [pt(coreW, oldRightIn), pt(coreW, newRightIn), pt(newRearIn,
  */
 const eaves = sub(add(atticFloor.elevation, atticRearEaves.height), atticHalfLanding.elevation); // 1650
 const pitch = atticRoofPitch.rear;
-// The span is odd (3525 mm), so the ridge sits half a millimetre off centre and each plane takes
-// its own pitch from the shared rise: the planes then meet exactly on the ridge.
+// The ridge is centred on the extension's outside, the party wall included, and both roof edges
+// finish flush with the walls' outside faces, so the gable is symmetric from the garden (user). The
+// span is odd (3525 mm), so the ridge sits half a millimetre off centre on the whole-mm grid, and
+// each plane takes its own pitch from the shared rise: the planes then meet exactly on the ridge.
 const ridgeY = mm(Math.round((newRightY + coreD) / 2));
 const rightRun = sub(ridgeY, newRightY);
 const partyRun = sub(coreD, ridgeY);
@@ -158,10 +159,11 @@ const rise = mm(Math.round(riseOver(rightRun, pitch)));
  */
 const valleyX = sub(coreW, mm(Math.round(runFor(rise, pitch))));
 
-const roofOut = sub(newRightY, gutterOverhang); // the right plane runs on past the eaves for the gutter
+// No overhang on either side: the party side's would hang over the neighbour, so the right side's
+// finishes flush too, its gutter on a fascia.
 const rightPlane = roofPlane(
   "roof-extension-right",
-  [pt(coreW, roofOut), pt(newRearX, roofOut), pt(newRearX, ridgeY), pt(valleyX, ridgeY), pt(coreW, newRightY)],
+  [pt(coreW, newRightY), pt(newRearX, newRightY), pt(newRearX, ridgeY), pt(valleyX, ridgeY)],
   {
     // Along the right eaves, out from the house, so the slope rises to its left: towards the ridge.
     eaves: { start: pt(coreW, newRightY), end: pt(newRearX, newRightY) },
@@ -170,7 +172,6 @@ const rightPlane = roofPlane(
     thickness: atticRoofThickness,
   },
 );
-// No overhang over the party line: the neighbour's side.
 const partyPlane = roofPlane(
   "roof-extension-party",
   [pt(valleyX, ridgeY), pt(newRearX, ridgeY), pt(newRearX, coreD), pt(coreW, coreD)],
@@ -188,8 +189,8 @@ function cutMainRear(outline: Point[]): Point[] {
   const verge = outline.find((p) => p.x === coreW && p.y > ridgeY)!; // the party verge's corner
   // The party valley, from the eaves at (coreW, coreD) to the ridge, where it crosses the verge.
   const vergeX = sub(coreW, mm(Math.round(((coreD - verge.y) / partyRun) * (coreW - valleyX))));
-  let cut = splice(outline, add(coreW, gutterOverhang), extRightY, [pt(add(coreW, gutterOverhang), roofOut)]);
-  cut = splice(cut, coreW, extRightY, [pt(coreW, roofOut), pt(coreW, newRightY), pt(valleyX, ridgeY)]);
+  let cut = splice(outline, add(coreW, gutterOverhang), extRightY, [pt(add(coreW, gutterOverhang), newRightY)]);
+  cut = splice(cut, coreW, extRightY, [pt(coreW, newRightY), pt(valleyX, ridgeY)]);
   return splice(cut, coreW, verge.y, [pt(vergeX, verge.y)]);
 }
 
@@ -208,13 +209,15 @@ const gableProfile = (x: number, y0: number, y1: number) => {
 // gutter, its downpipe clear of it (the base's pipe stood a bracket off the old right wall).
 const mainPipeY = mm(4600);
 
-// The extension's gutter runs along the right eaves, the slope's edge plus a little, as the base's
-// rear gutter does, and falls out to the rear corner, where its downpipe stands just past the gable.
-const extGutterY = sub(roofOut, mm(20));
+// The extension's gutter hangs on a fascia along the right eaves, its inner edge 10 mm off the
+// wall, and falls out to the rear corner, where its downpipe stands just past the gable. It starts
+// clear of the main roof's overhang, which runs on to the extension's right wall.
+const extWidth = mm(100);
+const extGutterY = sub(newRightY, add(div(extWidth, 2), mm(10)));
 const extDepth = mm(55);
 const extPipeDiameter = mm(50);
 const extPipeX = add(newRearX, add(div(extPipeDiameter, 2), mm(30)));
-const extEndBase = mm(undersideAt(rightPlane, pt(coreW, roofOut)) - 14 - extDepth);
+const extEndBase = mm(undersideAt(rightPlane, pt(coreW, newRightY)) - 14 - extDepth);
 const extStartBase = add(extEndBase, mm(10));
 
 // ── The attic half landing's back wall ───────────────────────────────────────
@@ -228,12 +231,12 @@ const backWall: Wall = {
   start: backStart,
   profile: gableProfile(backStart.x, backStart.y, baseBack.end.y),
 };
-/** An internal door in its middle, from the landing into the room behind (user). */
+/** An internal door from the landing into the room behind, centred under the ridge (user). */
 const backDoorSize = { width: mm(768), height: m(2.1) }; // the house's internal doors
 const backDoor = door(
   "door-attic-half-landing-back",
   backWall,
-  div(sub(wallLength(backWall), backDoorSize.width), 2),
+  sub(sub(ridgeY, backStart.y), div(backDoorSize.width, 2)),
   internalDoor,
   backDoorSize,
   { opensInto: "east", hingeAt: "south" },
@@ -302,12 +305,12 @@ export default revise(base, [
   replace(
     gutter(
       "gutter-extension-rear",
-      pt(add(coreW, mm(50)), extGutterY),
+      pt(add(add(coreW, gutterOverhang), mm(30)), extGutterY),
       pt(sub(extPipeX, div(extPipeDiameter, 2)), extGutterY),
       {
         startBase: extStartBase,
         endBase: extEndBase,
-        width: mm(100),
+        width: extWidth,
         depth: extDepth,
         thickness: mm(3),
         name: "Extension gutter",
@@ -342,8 +345,8 @@ export default revise(base, [
   })),
   update("gutter-rear", (g: Gutter) => ({ ...g, end: pt(g.end.x, add(mainPipeY, mm(34))) })),
 
-  // ── Windows: re-centred on the longer rear wall, inside the room ──
+  // ── Windows: centred under the ridge on the longer rear wall, which starts at its outside corner ──
   ...["window-rear-hall", "window-main-half-landing"].map((id) =>
-    update(id, (o: Opening) => ({ ...o, offsetAlongWall: add(brickT, div(sub(clear, o.width), 2)) })),
+    update(id, (o: Opening) => ({ ...o, offsetAlongWall: sub(sub(ridgeY, newRightY), div(o.width, 2)) })),
   ),
 ]);
