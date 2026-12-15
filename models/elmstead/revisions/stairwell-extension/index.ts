@@ -9,10 +9,12 @@
  *   |  core  |   3.0 × 3.0 m    |
  *   |        |   ridge ------>  |  gable end faces the garden
  *   |        +------------------+
- *   |        |  (patio, 1 m narrower)
+ *   |        |  (patio, 1.175 m narrower)
  *
- * It grows out into the garden (its rear wall's outside face from 10.425 m to 12.2 m) and towards
- * the end wall (its right wall's outside face from 5.9 m to 4.9 m), at every level it has: the
+ * Its rear and right walls are 350 mm thick, as the party wall is (user), in place of the base's
+ * 175 mm brick, so all three outside walls match. It grows out into the garden (its rear wall's
+ * outside face from 10.425 m to 12.375 m) and towards the end wall (its right wall's outside face
+ * from 5.9 m to 4.725 m), at every level it has: the
  * basement, the rear hall, the main half landing and the attic half landing. The party side cannot
  * move. The core's rear walls already close every level behind it, so nothing inside the house
  * changes; the stairs, the half landings' stair edges and the basement stair's well stay where they
@@ -91,10 +93,12 @@ import {
 const clear = m(3); // inside, both ways (user)
 const partyIn = sub(coreD, partyT);
 
-const newRearX = add(add(coreW, clear), brickT); // 12200, the rear wall's outside face
-const newRearIn = sub(newRearX, brickT); // 12025
-const newRightY = sub(sub(partyIn, clear), brickT); // 4900, the right wall's outside face
-const newRightIn = add(newRightY, brickT); // 5075
+/** The extension's rear and right walls, as thick as the party wall (user). */
+const extT = partyT; // 350
+const newRearX = add(add(coreW, clear), extT); // 12375, the rear wall's outside face
+const newRearIn = sub(newRearX, extT); // 12025
+const newRightY = sub(sub(partyIn, clear), extT); // 4725, the right wall's outside face
+const newRightIn = add(newRightY, extT); // 5075
 
 const oldRearIn = sub(extRearX, brickT); // 10250
 const oldRightIn = add(extRightY, brickT); // 6075
@@ -118,6 +122,9 @@ const moveY = (y: number): number =>
 const move = (p: Point): Point => pt(mm(moveX(p.x)), mm(moveY(p.y)));
 
 const moveWall = (id: string) => update(id, (w: Wall) => ({ ...w, start: move(w.start), end: move(w.end) }));
+/** The rear and right walls are also thickened, inwards from their new outside faces. */
+const moveOuterWall = (id: string) =>
+  update(id, (w: Wall) => ({ ...w, start: move(w.start), end: move(w.end), thickness: extT }));
 const moveSlab = (id: string) => update(id, (s: Slab) => ({ ...s, outline: s.outline.map(move) }));
 const moveRoom = (id: string) => update(id, (r: Room) => ({ ...r, outline: r.outline.map(move) }));
 
@@ -145,10 +152,10 @@ const grownCorner = [pt(coreW, oldRightIn), pt(coreW, newRightIn), pt(newRearIn,
  */
 const eaves = sub(add(atticFloor.elevation, atticRearEaves.height), atticHalfLanding.elevation); // 1650
 const pitch = atticRoofPitch.rear;
-// The ridge is centred on the extension's outside, the party wall included, and both roof edges
-// finish flush with the walls' outside faces, so the gable is symmetric from the garden (user). The
-// span is odd (3525 mm), so the ridge sits half a millimetre off centre on the whole-mm grid, and
-// each plane takes its own pitch from the shared rise: the planes then meet exactly on the ridge.
+// The ridge is centred on the extension's outside, and both roof edges finish flush with the walls'
+// outside faces, so the gable is symmetric from the garden (user). With all three walls the same
+// thickness, that is also the room's centre line. Each plane takes its own pitch from the shared
+// rise, so they meet exactly on the ridge however the span rounds.
 const ridgeY = mm(Math.round((newRightY + coreD) / 2));
 const rightRun = sub(ridgeY, newRightY);
 const partyRun = sub(coreD, ridgeY);
@@ -205,15 +212,16 @@ const gableProfile = (x: number, y0: number, y1: number) => {
 };
 
 // ── Rainwater ────────────────────────────────────────────────────────────────
-// The main rear gutter keeps its section and fall and now ends short of the extension's right
-// gutter, its downpipe clear of it (the base's pipe stood a bracket off the old right wall).
-const mainPipeY = mm(4600);
-
 // The extension's gutter hangs on a fascia along the right eaves, its inner edge 10 mm off the
 // wall, and falls out to the rear corner, where its downpipe stands just past the gable. It starts
 // clear of the main roof's overhang, which runs on to the extension's right wall.
 const extWidth = mm(100);
 const extGutterY = sub(newRightY, add(div(extWidth, 2), mm(10)));
+
+// The main rear gutter keeps its section and fall and now ends short of the extension's gutter, its
+// 68 mm downpipe a bracket's depth (30 mm) clear of that gutter's outer edge.
+const mainPipeRadius = mm(34);
+const mainPipeY = sub(sub(extGutterY, div(extWidth, 2)), add(mm(30), mainPipeRadius));
 const extDepth = mm(55);
 const extPipeDiameter = mm(50);
 const extPipeX = add(newRearX, add(div(extPipeDiameter, 2), mm(30)));
@@ -245,8 +253,8 @@ const backDoor = door(
 export default revise(base, [
   // ── Basement ──
   moveWall("wall-party-extension-basement"),
-  moveWall("wall-extension-rear-basement"),
-  moveWall("wall-extension-right-basement"),
+  moveOuterWall("wall-extension-rear-basement"),
+  moveOuterWall("wall-extension-right-basement"),
   moveSlab("slab-basement"),
   moveRoom("room-rear-hall-basement"),
   moveWall("wall-patio-retaining-wing"),
@@ -259,8 +267,8 @@ export default revise(base, [
 
   // ── Rear hall ──
   moveWall("wall-party-extension"),
-  moveWall("wall-extension-rear"),
-  moveWall("wall-extension-right"),
+  moveOuterWall("wall-extension-rear"),
+  moveOuterWall("wall-extension-right"),
   // The basement stair's well (behind the spine, up to the old rear wall) stays open; the floor
   // fills the rest, behind the stair's top and beside the core.
   update("slab-rear-hall", (s: Slab) => ({
@@ -274,8 +282,8 @@ export default revise(base, [
 
   // ── Main half landing ──
   moveWall("wall-party-extension-main-half-landing"),
-  moveWall("wall-extension-rear-main-half-landing"),
-  moveWall("wall-extension-right-main-half-landing"),
+  moveOuterWall("wall-extension-rear-main-half-landing"),
+  moveOuterWall("wall-extension-right-main-half-landing"),
   update("slab-main-half-landing", (s: Slab) => {
     const grown = splice(s.outline, oldRearIn, oldRightIn, grownCorner);
     return { ...s, outline: grown.filter((p) => !same(p, oldRearIn, partyIn)) };
@@ -286,14 +294,15 @@ export default revise(base, [
   ...["wall-party-extension-attic-half-landing", "wall-extension-right-attic-half-landing"].map((id) =>
     update(id, (w: Wall) => {
       const { profile: _profile, ...rest } = w;
-      return { ...rest, start: move(w.start), end: move(w.end), height: eaves };
+      const thickness = id === "wall-extension-right-attic-half-landing" ? extT : w.thickness;
+      return { ...rest, start: move(w.start), end: move(w.end), thickness, height: eaves };
     }),
   ),
   // The gable runs corner to corner, over the party wall's end as well as the right wall's, so its
   // slope comes down to the eaves on both sides rather than onto the party wall's flat top.
   replace(
     wall("wall-extension-rear-attic-half-landing", pt(newRearX, newRightY), pt(newRearX, coreD), {
-      thickness: brickT,
+      thickness: extT,
       justification: "left",
       profile: gableProfile(newRearX, newRightY, coreD),
     }),
@@ -345,7 +354,7 @@ export default revise(base, [
     ...o,
     offsetUpSlope: mm(Math.ceil(slopeLength(sub(coreW, valleyX) + 150, pitch))),
   })),
-  update("gutter-rear", (g: Gutter) => ({ ...g, end: pt(g.end.x, add(mainPipeY, mm(34))) })),
+  update("gutter-rear", (g: Gutter) => ({ ...g, end: pt(g.end.x, add(mainPipeY, mainPipeRadius)) })),
 
   // ── Windows: centred under the ridge on the longer rear wall, which starts at its outside corner ──
   ...["window-rear-hall", "window-main-half-landing"].map((id) =>
