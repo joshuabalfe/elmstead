@@ -27,8 +27,8 @@
  * pitched as the main roof's rear slope (about 38°). Its ridge is above the main roof's eaves, so
  * the gable tucks under the main roof's eaves at the core's corners and runs back into the main roof's
  * rear slope as a cross gable: the two meet in a valley each side, and the main slope is cut back
- * along them, opening the attic stair's well to the gable's roof space. The stair's roof window moves
- * up the main slope, clear of the valleys. The main roof's rear overhang now stops where the wider
+ * along them, opening the attic stair's well to the gable's roof space. The stair's roof window, in
+ * the main slope over the extension, is taken out (user). The main roof's rear overhang now stops where the wider
  * extension begins, and the rear gutter and its downpipe move with it.
  *
  * Outside, the basement patio and the garden's wing pull back to the new walls; the patio keeps its
@@ -59,7 +59,6 @@ import {
   roof,
   roofPlane,
   runFor,
-  slopeLength,
   sub,
   undersideAt,
   update,
@@ -71,7 +70,6 @@ import {
   type Opening,
   type Point,
   type Roof,
-  type RoofWindow,
   type RoofPlane,
   type Room,
   type Slab,
@@ -420,11 +418,8 @@ export default revise(base, [
       outline: p.id === "roof-attic-rear" ? cutMainRear(p.outline) : p.outline,
     })),
   })),
-  // Up the slope, clear of the valleys, still over the attic stair's well.
-  update("roof-window-stair-attic", (o: RoofWindow) => ({
-    ...o,
-    offsetUpSlope: mm(Math.ceil(slopeLength(sub(coreW, valleyX) + 150, pitch))),
-  })),
+  // The stair's roof window, in the main slope over the extension, goes (user).
+  remove("roof-window-stair-attic"),
   update("gutter-rear", (g: Gutter) => ({ ...g, end: pt(g.end.x, add(mainPipeY, mainPipeRadius)) })),
 
   // ── The main half landing's window: centred under the ridge on the longer rear wall, which starts
