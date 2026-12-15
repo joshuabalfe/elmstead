@@ -190,7 +190,7 @@ export const SHADE_PALETTE: DrawingPalette = {
   id: "drawing-shade",
   fills: SHADE_FILLS,
   // A covering takes the grey of its own lightness, so a dark green reads as a darker wall.
-  coveringToward: 0.85,
+  coveringToward: 0.4,
   monochrome: true,
   washRicher: 0,
 };
