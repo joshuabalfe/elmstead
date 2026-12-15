@@ -28,9 +28,8 @@ SHALL open Drawing - Wash.
 #### Scenario: Shade draws the sheet's furniture
 
 - **WHEN** Drawing - Shade is shown
-- **THEN** a title block and the north arrow are drawn over the picture, and in an orthographic view a
-  scale bar whose length on the screen is its length in the model; no such furniture is drawn in the
-  other styles
+- **THEN** a title block, which says whether the view is orthographic, and the north arrow are drawn
+  over the picture; no such furniture is drawn in the other styles
 
 #### Scenario: Both styles are listed
 

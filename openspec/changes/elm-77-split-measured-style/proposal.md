@@ -17,8 +17,8 @@ drawing lets a model be read for its form without its colours, and the two read 
 - Drawing - Shade is drawn as an architect's sheet: what a section cuts (the inside of a solid the
   storey plane opens, and the tops of the top shown storey's walls) is solid ink, and a cut edge is
   drawn heavier; there is no
-  pigment pooling, only flat tone and a clean edge; the pen runs more evenly; and a title block, a
-  scale bar (in an orthographic view) and the north arrow are drawn over the picture. It stays a hand's
+  pigment pooling, only flat tone and a clean edge; the pen runs more evenly; and a title block and the
+  north arrow are drawn over the picture. It stays a hand's
   and not a machine's: a pen that still swells and drifts a little, white strokes whose lines are a little
   off their place and broken here and there, poché whose ink pools and thins, and hand lettering with a
   border ruled one line at a time. Contrast comes from highlights, not from changing the fills: faces turned

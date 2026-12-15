@@ -119,8 +119,8 @@ export interface ViewerApi {
   setChangeCategory(status: DiffStatus, on: boolean): Promise<void>;
   flyToChange(id: string, status: DiffStatus, storey: string): Promise<void>;
   onCompass(listener: (state: { visible: boolean; turn: number } | null) => void): () => void;
-  /** Called as the camera moves with what the sheet's scale bar needs: whether the view is orthographic, and what a CSS pixel spans at the target, in metres. */
-  onSheet(listener: (state: { orthographic: boolean; metresPerPixel: number }) => void): () => void;
+  /** Called as the camera moves with what the sheet's title block says: whether the view is orthographic. */
+  onSheet(listener: (state: { orthographic: boolean }) => void): () => void;
   /**
    * Tear the viewer down: remove its listeners, stop its timers and frame loops, let queued work
    * finish, and dispose its models, renderer and Fragments worker. React calls it when the effect
@@ -540,13 +540,10 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
   }
   onControlsUpdate(updateCompass);
 
-  const sheetListeners = new Set<(state: { orthographic: boolean; metresPerPixel: number }) => void>();
+  const sheetListeners = new Set<(state: { orthographic: boolean }) => void>();
   function updateSheet() {
     if (!sheetListeners.size) return;
-    const state = {
-      orthographic: world.camera.projection.current === "Orthographic",
-      metresPerPixel: viewHeightAtTarget() / Math.max(1, world.renderer!.three.domElement.clientHeight || 1),
-    };
+    const state = { orthographic: world.camera.projection.current === "Orthographic" };
     for (const listener of sheetListeners) listener(state);
   }
   onControlsUpdate(updateSheet);
@@ -1437,7 +1434,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     });
   }
 
-  function onSheet(listener: (state: { orthographic: boolean; metresPerPixel: number }) => void): () => void {
+  function onSheet(listener: (state: { orthographic: boolean }) => void): () => void {
     sheetListeners.add(listener);
     updateSheet();
     return () => sheetListeners.delete(listener);

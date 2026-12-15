@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   defaultStyle,
   drawsGround,
+  drawsSheet,
   isDrawing,
   isPostProcessed,
   isStyleId,
@@ -72,6 +73,12 @@ describe("parseStyle", () => {
       expect(parseStyle(query(q), false), q).toBe("plan");
       expect(parseStyle(query(q), true), q).toBe("ifc");
     }
+  });
+});
+
+describe("drawsSheet", () => {
+  it("is true for Drawing - Shade alone", () => {
+    expect(STYLE_IDS.filter(drawsSheet)).toEqual(["drawing-shade"]);
   });
 });
 

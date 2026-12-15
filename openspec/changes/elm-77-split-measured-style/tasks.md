@@ -17,7 +17,7 @@
 
 - [x] 4.1 Poché: cut solids and the tops of walls in solid ink, with a heavier cut edge; verify `tests/style-effects.test.ts` shows the shader for walls and slabs, not doors, and that Wash is untouched
 - [x] 4.2 Ruled shade with the sun on, no pigment pooling, an even pen; verify the palette tests
-- [x] 4.3 Title block, scale bar and north arrow (`Sheet`), shown for Shade only; verify `tests/scale-bar.test.ts` and the browser test in `tests/viewer-styles.test.ts`
+- [x] 4.3 Title block and north arrow (`Sheet`), shown for Shade only; verify `drawsSheet` in `tests/view-style.test.ts` and the browser test in `tests/viewer-styles.test.ts`
 
 ## 5. Check
 

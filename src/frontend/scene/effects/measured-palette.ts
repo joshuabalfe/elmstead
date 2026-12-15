@@ -121,7 +121,7 @@ export interface DrawingPalette {
    * `lift` and crossed by loose white strokes of up to `stroke` (all but the `skip` kinds); glass is glinted white, not darker. Null for none.
    */
   highlight: { lift: number; stroke: number; skip: readonly (MaterialKind | "covering")[] } | null;
-  /** Draws the sheet's furniture: a title block, a scale bar (in an orthographic view) and the north arrow. */
+  /** Draws the sheet's furniture: a title block and the north arrow. */
   sheet: boolean;
   /** How much richer (a fraction more colour) the pigment is where it pools: near 0 where the fills are nearly grey. */
   washRicher: number;
