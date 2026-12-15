@@ -289,11 +289,13 @@ export default revise(base, [
       return { ...rest, start: move(w.start), end: move(w.end), height: eaves };
     }),
   ),
+  // The gable runs corner to corner, over the party wall's end as well as the right wall's, so its
+  // slope comes down to the eaves on both sides rather than onto the party wall's flat top.
   replace(
-    wall("wall-extension-rear-attic-half-landing", pt(newRearX, newRightY), pt(newRearX, partyIn), {
+    wall("wall-extension-rear-attic-half-landing", pt(newRearX, newRightY), pt(newRearX, coreD), {
       thickness: brickT,
       justification: "left",
-      profile: gableProfile(newRearX, newRightY, partyIn),
+      profile: gableProfile(newRearX, newRightY, coreD),
     }),
   ),
   // The wall at the back of the landing rises to the gable's underside and runs the room's full
