@@ -179,6 +179,7 @@ describe("the Drawing styles' fill shaders", () => {
     const wall = compiled("drawing-shade", "wall").source;
     expect(wall).toContain("mGlow");
     expect(wall).toContain("vec3(0.97, 0.955, 0.92)");
+    expect(wall, "no strokes on a face that points up").toContain("(1.0 - smoothstep(0.45, 0.65, mWorldN.y))");
     expect(compiled("drawing-shade", "terrain").source).not.toContain("mGlow");
     expect(compiled("drawing-shade", "ground").source).not.toContain("mGlow");
     expect(compiled("drawing-wash", "wall").source).not.toContain("mGlow");

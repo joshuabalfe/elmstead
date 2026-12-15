@@ -98,7 +98,7 @@ ${
   palette.highlight && highlighted
     ? `  {
     // Highlights, laid over the fill where the light falls: the faces turned to the sun (or, with it off, to a light
-    // from above and the left), lifted toward the paper's white, with a few loose white strokes ruled across them.
+    // from above and the left), lifted toward the paper's white, with a few loose white strokes ruled across the upright ones.
     vec3 mWorldN = normalize(normal * mat3(viewMatrix));
     float mGlow = uMeasuredSun > 0.5 ? 1.0 - smoothstep(0.0, 0.16, mShade) : smoothstep(0.62, 0.86, dot(mWorldN, normalize(vec3(-0.45, 0.8, -0.4))));
     float mPh = 8.0 * uMeasuredPr;
@@ -107,7 +107,8 @@ ${
     float mDh = abs(mSh - mKh - (mHandHash(mKh + 41.0) - 0.5) * 0.5) * mPh * 0.8;
     float mTh = (gl_FragCoord.y - gl_FragCoord.x * 0.62) / (uMeasuredPr * 38.0) + mHandHash(mKh + 29.0) * 9.0;
     float mLh = step(0.55, mHandHash(mKh + 53.0)) * step(0.3, mHandHash(floor(mTh) * 1.3 + mKh * 2.9));
-    float mStroke = clamp(0.45 * uMeasuredPr + 0.5 - mDh, 0.0, 1.0) * mLh;
+    // Strokes only across the upright faces: laid across a floor or a roof they read as rain.
+    float mStroke = clamp(0.45 * uMeasuredPr + 0.5 - mDh, 0.0, 1.0) * mLh * (1.0 - smoothstep(0.45, 0.65, mWorldN.y));
     outgoingLight = mix(outgoingLight, vec3(0.97, 0.955, 0.92), mGlow * (${palette.highlight.lift.toFixed(3)} + ${palette.highlight.stroke.toFixed(3)} * mStroke));
   }
 `
