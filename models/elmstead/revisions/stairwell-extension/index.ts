@@ -266,6 +266,12 @@ export default revise(base, [
       profile: gableProfile(newRearX, newRightY, partyIn),
     }),
   ),
+  // The wall at the back of the landing rises to the gable's underside (user), closing the stair off
+  // from the roof space behind it.
+  update("wall-attic-half-landing-back", (w: Wall) => {
+    const { height: _height, ...rest } = w;
+    return { ...rest, profile: gableProfile(w.start.x, w.start.y, w.end.y) };
+  }),
   moveSlab("slab-attic-half-landing-behind"),
   replace(extensionRoof),
   replace(
