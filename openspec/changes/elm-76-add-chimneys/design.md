@@ -176,8 +176,8 @@ replace and remove one and the diff compares it as an element with no new logic.
   keeps its outside face off the wall's, which would otherwise be coplanar and z-fight;
 - `bottom: mm(-200)`, meeting the first-floor breast's top at the attic slab's soffit (5800
   absolute), so the stack passes through the attic slab and both roof planes;
-- `top: mm(5800)`, 1900 mm above the ridge's top surface, so the stack breaks the roofline from
-  ordinary angles as the owner's photo shows;
+- `top: mm(5300)`, 1400 mm above the ridge's top surface, and two 400 mm pots reaching 1700 mm
+  above it, so the stack breaks the roofline from ordinary angles as the owner's photo shows;
 - `cap: { projection: mm(75), thickness: mm(150) }`, a crown proud on every side;
 - `pots: { count: 2, diameter: mm(200), height: mm(400) }`, two pots rising from the cap.
 

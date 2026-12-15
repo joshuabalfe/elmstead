@@ -689,7 +689,7 @@ hides with the roof; a stack that passes through other storeys is still one elem
 const stack = chimney("chimney-end", pt(mm(1950), mm(0)), pt(mm(3150), mm(0)), {
   thickness: mm(600),
   bottom: mm(-200),
-  top: mm(5800),
+  top: mm(5300),
   justification: "left",
   cap: { projection: mm(75), thickness: mm(150) },
   pots: { count: 2, diameter: mm(200), height: mm(400) },
