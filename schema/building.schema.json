@@ -442,6 +442,9 @@
             "left",
             "right"
           ]
+        },
+        "covering": {
+          "$ref": "#/$defs/Covering"
         }
       },
       "required": [
@@ -470,6 +473,32 @@
       "required": [
         "x",
         "y"
+      ],
+      "additionalProperties": false
+    },
+    "Covering": {
+      "type": "object",
+      "properties": {
+        "face": {
+          "type": "string",
+          "enum": [
+            "left",
+            "right"
+          ]
+        },
+        "colour": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "thickness": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "face",
+        "colour"
       ],
       "additionalProperties": false
     },

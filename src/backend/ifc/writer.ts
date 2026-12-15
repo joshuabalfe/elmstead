@@ -23,6 +23,13 @@ import {
   groundSurface,
   type GroundStatus,
 } from "../../shared/geometry/ground.js";
+import {
+  coveringBoxes,
+  coveringDrop,
+  coveringProfile,
+  coveringSpan,
+  coveringTag,
+} from "../../shared/geometry/covering.js";
 import { isSplayed, openingProfile } from "../../shared/geometry/opening.js";
 import { dormerSill, wallSill, type DormerSill, type WallSill } from "../../shared/geometry/sill.js";
 import {
@@ -227,6 +234,8 @@ const len = (n: number) => new IFC4.IfcLengthMeasure(n);
 const posLen = (n: number) => new IFC4.IfcPositiveLengthMeasure(n);
 const real = (n: number) => new IFC4.IfcReal(n);
 /** The IfcLogical a storey's status is written as: above ground .T., below .F., partly above .U. */
+/** How thick the roof-coloured finish on a dormer cheek's outer face is, mm. */
+const CHEEK_SKIN = 15;
 const LOGICAL: Record<GroundStatus, string> = { above: "T", below: "F", partly: "U" };
 
 /**
@@ -315,6 +324,7 @@ class Writer {
   }
 
   private readonly styles = new Map<StyleName, InstanceType<typeof IFC4.IfcSurfaceStyle>>();
+  private readonly colourStyles = new Map<string, InstanceType<typeof IFC4.IfcSurfaceStyle>>();
 
   private surfaceStyle(name: StyleName) {
     let style = this.styles.get(name);
@@ -326,6 +336,21 @@ class Writer {
         new IFC4.IfcSurfaceStyleShading(colour, ratio(transparency)),
       ]);
       this.styles.set(name, style);
+    }
+    return style;
+  }
+
+  /** A surface style in a free `#rrggbb` colour, as a covering's, written once per colour. */
+  private colourStyle(hex: string) {
+    const key = hex.toLowerCase();
+    let style = this.colourStyles.get(key);
+    if (!style) {
+      const ratio = (n: number) => new IFC4.IfcNormalisedRatioMeasure(n);
+      const c = (i: number) => ratio(Number.parseInt(key.slice(i, i + 2), 16) / 255);
+      style = new IFC4.IfcSurfaceStyle(label(`covering ${key}`), IFC4.IfcSurfaceSide.BOTH, [
+        new IFC4.IfcSurfaceStyleShading(new IFC4.IfcColourRgb(null, c(1), c(3), c(5)), ratio(0)),
+      ]);
+      this.colourStyles.set(key, style);
     }
     return style;
   }
@@ -631,6 +656,12 @@ class Writer {
       if (!host) throw new Error(`${r.id}: wallId "${r.wallId}" is not a wall on ${s.id}`);
       this.recess(r, host.wall, host.placement, host.entity);
     }
+    for (const host of written.values()) {
+      if (!host.wall.covering) continue;
+      const openings = s.openings.filter(isWallOpening).filter((o) => o.wallId === host.wall.id);
+      const recesses = (s.recesses ?? []).filter((r) => r.wallId === host.wall.id);
+      contained.push(this.covering(host.wall, host.entity, host.placement, openings, recesses, s.walls, s.slabs));
+    }
     for (const slab of s.slabs) contained.push(this.slab(slab, placement));
     for (const stair of s.stairs ?? []) {
       const to = elevations.get(stair.toStoreyId);
@@ -699,6 +730,70 @@ class Writer {
       ),
     );
     return { wall, placement };
+  }
+
+  /**
+   * A wall's covering: an IfcCovering CLADDING lying outside the wall's covered face, related to the
+   * wall by IfcRelCoversBldgElements. Its body is the face's outline (the wall's side elevation, with
+   * a notch where a door reaches the floor and a hole for every other opening or recess on that face)
+   * extruded across the covering's thickness, in the covering's own colour. It carries its own Tag,
+   * so the round trip counts it apart from its wall.
+   */
+  private covering(
+    w: Wall,
+    wallEntity: InstanceType<typeof IFC4.IfcWall>,
+    wallPlacement: InstanceType<typeof IFC4.IfcLocalPlacement>,
+    openings: readonly WallOpening[],
+    recesses: readonly Recess[],
+    walls: readonly Wall[],
+    slabs: readonly Slab[],
+  ) {
+    const drop = coveringDrop(slabs);
+    const { outer, holes } = coveringProfile(w, openings, recesses, drop);
+    const ring = (pts: readonly Vec[]) => this.closedPolyline(pts.map((p) => v(round9(p.x), round9(p.y))));
+    const profile = holes.length
+      ? new IFC4.IfcArbitraryProfileDefWithVoids(IFC4.IfcProfileTypeEnum.AREA, null, ring(outer), holes.map(ring))
+      : new IFC4.IfcArbitraryClosedProfileDef(IFC4.IfcProfileTypeEnum.AREA, null, ring(outer));
+    // As pitchedWallBody: local X along the wall, Y up, and the extrusion running across to the right
+    // from the covering's left-most face.
+    const { from, to } = coveringSpan(w);
+    const position = new IFC4.IfcAxis2Placement3D(
+      this.pt3(0, round9(to), 0),
+      new IFC4.IfcDirection([real(0), real(-1), real(0)]),
+      new IFC4.IfcDirection([real(1), real(0), real(0)]),
+    );
+    const solid = new IFC4.IfcExtrudedAreaSolid(profile, position, this.zAxis, posLen(round9(to - from)));
+    const style = this.colourStyle(w.covering!.colour);
+    this.write(new IFC4.IfcStyledItem(solid, [style], null));
+    // The returns lining its openings and the wraps round its free ends, each a box in wall coordinates.
+    const pieces = coveringBoxes(w, openings, walls, drop).map((b) => {
+      const rect = this.rectangle(
+        (b.along[0] + b.along[1]) / 2,
+        (b.across[0] + b.across[1]) / 2,
+        b.along[1] - b.along[0],
+        b.across[1] - b.across[0],
+      );
+      const at = new IFC4.IfcAxis2Placement3D(this.pt3(0, 0, round9(b.up[0])), null, null);
+      const piece = new IFC4.IfcExtrudedAreaSolid(rect, at, this.zAxis, posLen(round9(b.up[1] - b.up[0])));
+      this.write(new IFC4.IfcStyledItem(piece, [style], null));
+      return piece;
+    });
+    const body = new IFC4.IfcShapeRepresentation(this.bodyCtx, label("Body"), label("SweptSolid"), [solid, ...pieces]);
+    const covering = this.write(
+      new IFC4.IfcCovering(
+        guid(coveringTag(w.id)),
+        null,
+        label(`${w.name ?? w.id} covering`),
+        null,
+        null,
+        wallPlacement,
+        new IFC4.IfcProductDefinitionShape(null, null, [body]),
+        ident(coveringTag(w.id)),
+        IFC4.IfcCoveringTypeEnum.CLADDING,
+      ),
+    );
+    this.write(new IFC4.IfcRelCoversBldgElements(guid(`${w.id}#covers`), null, null, null, wallEntity, [covering]));
+    return covering;
   }
 
   /**
@@ -1676,8 +1771,33 @@ class Writer {
   }
 
   /** A dormer wall: an IfcWall carrying the dormer's Tag, with a derived GlobalId. */
-  private dormerWall(part: PrismSolid, parent: InstanceType<typeof IFC4.IfcLocalPlacement>, tag: string, name: string) {
+  private dormerWall(
+    part: PrismSolid,
+    parent: InstanceType<typeof IFC4.IfcLocalPlacement>,
+    tag: string,
+    name: string,
+    skin?: { style: StyleName; thickness: number; outerAtStart: boolean },
+  ) {
     const placement = this.prismFrame(part, parent);
+    // A part with a skin is its own colour through and a finish on its outer face, a slice of the
+    // extrusion in its own colour: the first slice when the outer face is where the extrusion starts,
+    // else the last.
+    const body = skin
+      ? new IFC4.IfcShapeRepresentation(this.bodyCtx, label("Body"), label("SweptSolid"), [
+          this.prismSolid(
+            { ...part, depth: skin.thickness },
+            skin.style,
+            skin.outerAtStart
+              ? null
+              : new IFC4.IfcAxis2Placement3D(this.pt3(0, 0, part.depth - skin.thickness), null, null),
+          ),
+          this.prismSolid(
+            { ...part, depth: part.depth - skin.thickness },
+            "wall",
+            skin.outerAtStart ? new IFC4.IfcAxis2Placement3D(this.pt3(0, 0, skin.thickness), null, null) : null,
+          ),
+        ])
+      : this.prismBody(part, "wall");
     const entity = this.write(
       new IFC4.IfcWall(
         guid(part.id),
@@ -1686,7 +1806,7 @@ class Writer {
         null,
         null,
         placement,
-        new IFC4.IfcProductDefinitionShape(null, null, [this.prismBody(part, "wall")]),
+        new IFC4.IfcProductDefinitionShape(null, null, [body]),
         ident(tag),
         IFC4.IfcWallTypeEnum.NOTDEFINED,
       ),
@@ -1834,8 +1954,19 @@ class Writer {
     );
     const front = this.dormerWall(dormerFrontWall(d, host.plane), parent, d.id, `${d.id} front`);
     const [cheekStart, cheekEnd] = dormerCheeks(d, host.plane);
-    const start = this.dormerWall(cheekStart, parent, d.id, `${d.id} cheek start`);
-    const end = this.dormerWall(cheekEnd, parent, d.id, `${d.id} cheek end`);
+    // The cheeks' outer faces are the roof's finish, so they take its colour; their inside and the front
+    // wall are the house's.
+    // Each cheek is extruded from its profile plane; the outer face is that plane when the extrusion runs
+    // towards the other cheek, and the far end when it runs away.
+    const skinOf = (part: PrismSolid, other: PrismSolid) => {
+      const toward =
+        part.z.x * (other.origin.x - part.origin.x) +
+        part.z.y * (other.origin.y - part.origin.y) +
+        part.z.z * (other.origin.z - part.origin.z);
+      return { style: "roof" as const, thickness: CHEEK_SKIN, outerAtStart: toward > 0 };
+    };
+    const start = this.dormerWall(cheekStart, parent, d.id, `${d.id} cheek start`, skinOf(cheekStart, cheekEnd));
+    const end = this.dormerWall(cheekEnd, parent, d.id, `${d.id} cheek end`, skinOf(cheekEnd, cheekStart));
     const roof = this.dormerSlab(dormerRoof(d, host.plane), parent, d.id, `${d.id} roof`);
     const window = this.dormerWindow(d, front);
     this.write(

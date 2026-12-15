@@ -23,6 +23,7 @@ import {
   extRightY,
   externalRuns,
   externalWall,
+  exteriorCovering,
   gutterOverhang,
   mainHalfLanding,
 } from "./shared.js";
@@ -74,6 +75,7 @@ export const atticHalfLandingWalls: Wall[] = [
   wall("wall-extension-right-attic-half-landing", extRight.start, pt(extRearX, extRightY), {
     thickness: extRight.thickness,
     justification: extRight.justification,
+    covering: exteriorCovering,
     profile: [
       { along: mm(0), up: roofAt(coreW) },
       { along: extLength, up: eaves },

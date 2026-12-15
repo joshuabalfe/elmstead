@@ -30,6 +30,8 @@ export interface SceneContext {
   readonly camera: OrthoPerspectiveCamera;
   /** The active camera's position in scene metres: the viewer's ground follows it. */
   cameraPose(): Point3;
+  /** How many scene metres one CSS pixel spans at the camera's target. */
+  metresPerPixel(): number;
   readonly renderer: StyledRenderer;
   readonly fragments: FragmentsManager;
   readonly canvas: HTMLCanvasElement;

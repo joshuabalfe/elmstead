@@ -63,7 +63,8 @@ export const defineBuilding = (b: Omit<BuildingModel, "schemaVersion">): Buildin
   ...b,
 });
 
-type WallOpts = Pick<Wall, "thickness"> & Partial<Pick<Wall, "height" | "profile" | "justification" | "name">>;
+type WallOpts = Pick<Wall, "thickness"> &
+  Partial<Pick<Wall, "height" | "profile" | "justification" | "name" | "covering">>;
 
 export function wall(id: string, start: Point, end: Point, opts: WallOpts): Wall {
   return {
@@ -75,6 +76,7 @@ export function wall(id: string, start: Point, end: Point, opts: WallOpts): Wall
     ...(opts.height === undefined ? {} : { height: opts.height }),
     ...(opts.profile === undefined ? {} : { profile: opts.profile }),
     justification: opts.justification ?? "centre",
+    ...(opts.covering === undefined ? {} : { covering: opts.covering }),
   };
 }
 
@@ -95,13 +97,22 @@ export function rectWalls(
   origin: Point,
   width: Mm,
   depth: Mm,
-  opts: Pick<Wall, "thickness" | "height">,
+  opts: Pick<Wall, "thickness" | "height"> & {
+    /** Cover the outside of all four walls in this colour (`#rrggbb`), optionally this thick. */
+    covering?: { colour: string; thickness?: Mm };
+  },
 ): RectWalls {
   const { x: x0, y: y0 } = origin;
   const x1 = add(x0, width);
   const y1 = add(y0, depth);
   const t = opts.thickness;
-  const o = { ...opts, justification: "left" as const };
+  const { covering, ...rest } = opts;
+  // Each wall runs with its body to the left, so the outside is always the right face.
+  const o = {
+    ...rest,
+    justification: "left" as const,
+    ...(covering ? { covering: { face: "right" as const, ...covering } } : {}),
+  };
   return {
     south: wall(`${idPrefix}-south`, pt(x0, y0), pt(x1, y0), o),
     east: wall(`${idPrefix}-east`, pt(x1, add(y0, t)), pt(x1, sub(y1, t)), o),

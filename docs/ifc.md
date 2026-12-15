@@ -236,6 +236,11 @@ The surface colours are the `STYLES` table in `src/shared/ifc/styles.ts`: `wall`
 - The plan has its own colour table ([Rendering](rendering.md#colours)). The two tables are
   separate, and each has its own rule.
 
+A wall's covering ([Wall coverings](modelling.md#wall-coverings)) is the one exception: it is an `IfcCovering`
+(`CLADDING`) with an `IfcSurfaceStyle` in the colour the model gives it, which is not in `STYLES`. The viewer
+knows it by the colours the model's JSON names, so a covering colour should not be close to a table entry.
+A dormer cheek's outer face is a thin skin in the `roof` colour over the `wall` body.
+
 ## GlobalIds
 
 GlobalIds are **deterministic**:

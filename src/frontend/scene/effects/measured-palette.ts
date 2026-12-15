@@ -13,6 +13,9 @@ export const PAPER = 0xfbf8ee;
 /** The ink: warm near-black. Silhouettes are drawn in it; creases are a shade lighter, so the two read apart. */
 export const LINE = { silhouette: 0x2b2722, crease: 0x3d372f } as const;
 
+/** The heavy line along the ground round the building: how wide it is on the screen, in CSS pixels, across the ground (a ribbon lying on the ground is foreshortened, so it reads about half of this from a usual high angle). */
+export const GROUND_LINE = { px: 10 } as const;
+
 /** The composite's crease test: normals with a dot product below this (about 44 degrees apart) make a crease. */
 export const CREASE_COS = 0.72;
 
@@ -75,37 +78,43 @@ export interface Fill {
   hatch?: "roof" | "paving" | "bands";
 }
 
+/** A wall covering's tint: how far the wall's fill is pushed toward the covering's own colour (0 the wall's, 1 its colour). */
+export const COVERING = { toward: 0.7 } as const;
+
 /**
  * Tints tell the classes apart the way a hand-colourist's palette does: all near the paper in
- * lightness, each a step away from its neighbours, with roofs and floors the warmest and the
- * pale blues of glazing and sanitary ware the coolest. Every fill is clearly darker than the paper
- * and clearly lighter than the ink.
+ * lightness, each a step away from its neighbours. Walls are a neutral stone, ground and paving
+ * cooler greys, roofs slate, timber brown, and glazing and sanitary ware the pale blues. Every fill
+ * is clearly darker than the paper and clearly lighter than the ink.
  */
 export const FILLS: Record<MaterialKind | "other", Fill> = {
-  wall: { colour: 0xf0e6d0, top: 0.12, shade: 0.05 },
-  slab: { colour: 0xe2dccd, top: 0.06 },
-  ground: { colour: 0xe1dbc9, top: 0.06 },
+  wall: { colour: 0xede6d9, top: 0.12, shade: 0.05 },
+  slab: { colour: 0xd9d9d2, top: 0.06 },
+  ground: { colour: 0xd3d5cd, top: 0.06 },
   terrain: { colour: 0xe6e2d6 },
-  paving: { colour: 0xe4dccb, top: 0.05, hatch: "paving" },
-  grass: { colour: 0xd6dfb0 },
+  paving: { colour: 0xd7d8d2, top: 0.05, hatch: "paving" },
+  grass: { colour: 0xcad6ae },
   // Bare earth, a pale step of the plan's soil brown, clear of the paving's grey.
-  soil: { colour: 0xcdb79b },
-  door: { colour: 0xd8b98e },
-  doorPanel: { colour: 0xc9a878 },
+  soil: { colour: 0xc6b49b },
+  door: { colour: 0xbfa888 },
+  doorPanel: { colour: 0xaf9677 },
   // PVC doors are off-white in the model: near paper, with the panels a shade deeper.
   doorPvc: { colour: 0xeeeae0 },
   doorPvcPanel: { colour: 0xe4e0d4 },
   // Glazing keeps the model's own transparency, so the drawing looks through the windows as the IFC does.
-  glazing: { colour: 0xe0ebec },
-  frame: { colour: 0xf7f3e7 },
-  sill: { colour: 0xf6f1e4 },
-  stair: { colour: 0xe7e4d0, hatch: "bands" },
+  glazing: { colour: 0xd3e2ea },
+  frame: { colour: 0xf4f2ea },
+  sill: { colour: 0xf2efe6 },
+  stair: { colour: 0xe0e0d5, hatch: "bands" },
   railing: { colour: 0x9d9a90 },
-  furniture: { colour: 0xe6dac0 },
-  sanitary: { colour: 0xe4ebee },
-  roof: { colour: 0xdcc3a4, top: 0.08, hatch: "roof" },
-  structure: { colour: 0xd6c9b2, top: 0.06 },
-  drainage: { colour: 0xc7d9d2 },
-  chimney: { colour: 0xd3b7a0, top: 0.06 },
-  other: { colour: 0xefe9db },
+  furniture: { colour: 0xe3dccb },
+  sanitary: { colour: 0xdfe7ec },
+  roof: { colour: 0xb4bcc4, top: 0.08, hatch: "roof" },
+  structure: { colour: 0xb09676, top: 0.06 },
+  drainage: { colour: 0xc3d3d0 },
+  // Brick, a step warmer than the structure's timber and clearly deeper than the soil.
+  chimney: { colour: 0xb8735f, top: 0.06 },
+  // A covering's own fill is the wall's tint pushed toward its colour (see COVERING); this is its fallback.
+  covering: { colour: 0xede6d9, top: 0.12, shade: 0.05 },
+  other: { colour: 0xe9e6dd },
 };
