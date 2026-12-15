@@ -43,6 +43,10 @@ import {
   addTo,
   div,
   door,
+  remove,
+  stair,
+  stairFlight,
+  storeyOf,
   downpipe,
   gutter,
   m,
@@ -73,7 +77,7 @@ import {
   type Slab,
   type Wall,
 } from "../../../../src/backend/model/index.js";
-import { internalDoor } from "../../components/index.js";
+import { glazedBackDoor, internalDoor } from "../../components/index.js";
 import base from "../../index.js";
 import {
   atticFloor,
@@ -278,6 +282,41 @@ const gableWindow: Opening = {
   height: gableWindowHeight,
 };
 
+// ── The rear hall's garden door ──────────────────────────────────────────────
+// In place of the rear hall's window, a glazed back door out to the garden (user), centred under the
+// ridge. The rear hall's ceiling is the main half landing's underside, about 2.09 m up, so the door
+// is a standard 838 × 1980 mm rather than the house's 2.1 m; it opens in, hinged on the party side.
+const rearHallRear = wallOf(base, "wall-extension-rear");
+const rearHallRearMoved: Wall = {
+  ...rearHallRear,
+  start: move(rearHallRear.start),
+  end: move(rearHallRear.end),
+  thickness: extT,
+};
+const rearHallDoorSize = { width: mm(838), height: mm(1980) };
+const rearHallDoor = door(
+  "door-rear-hall-garden",
+  rearHallRearMoved,
+  sub(sub(ridgeY, newRightY), div(rearHallDoorSize.width, 2)),
+  glazedBackDoor,
+  rearHallDoorSize,
+  { opensInto: "west", hingeAt: "north" },
+);
+/**
+ * Outside it, the garden's wing (a soil border) is 600 mm below the rear hall, so steps come down
+ * from the door's threshold at the wall's face: 150 mm risers and 300 mm goings, as the front steps
+ * have, 1 m wide. Provisional: the owner has not said what is outside the door.
+ */
+const stepRise = sub(storeyOf(base, "storey-rear-hall").elevation, storeyOf(base, "storey-garden").elevation);
+const stepRisers = Math.round(stepRise / 150);
+const stepOut = mm(300 * (stepRisers - 1));
+const gardenSteps = stair("stair-rear-hall-garden", "storey-rear-hall", [
+  stairFlight("stair-flight-rear-hall-garden", pt(add(newRearX, stepOut), ridgeY), pt(newRearX, ridgeY), {
+    width: mm(1000),
+    risers: stepRisers,
+  }),
+]);
+
 export default revise(base, [
   // ── Basement ──
   moveWall("wall-party-extension-basement"),
@@ -384,8 +423,21 @@ export default revise(base, [
   })),
   update("gutter-rear", (g: Gutter) => ({ ...g, end: pt(g.end.x, add(mainPipeY, mainPipeRadius)) })),
 
-  // ── Windows: centred under the ridge on the longer rear wall, which starts at its outside corner ──
-  ...["window-rear-hall", "window-main-half-landing"].map((id) =>
-    update(id, (o: Opening) => ({ ...o, offsetAlongWall: sub(sub(ridgeY, newRightY), div(o.width, 2)) })),
-  ),
+  // ── The main half landing's window: centred under the ridge on the longer rear wall, which starts
+  // at its outside corner ──
+  update("window-main-half-landing", (o: Opening) => ({
+    ...o,
+    offsetAlongWall: sub(sub(ridgeY, newRightY), div(o.width, 2)),
+  })),
+
+  // ── The rear hall: a door out to the garden in place of its window (user), with steps down ──
+  remove("window-rear-hall"),
+  addTo("storey-rear-hall", { openings: [rearHallDoor] }),
+  addTo("storey-garden", { stairs: [gardenSteps] }),
+
+  // ── The basement's back door: kept 300 mm from the rear wall's inner face on the longer side wall ──
+  update("door-back-basement", (o: Opening) => ({
+    ...o,
+    offsetAlongWall: sub(sub(sub(newRearIn, coreW), mm(300)), o.width),
+  })),
 ]);
