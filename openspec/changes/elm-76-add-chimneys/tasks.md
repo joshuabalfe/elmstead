@@ -43,12 +43,12 @@
 
 - [x] 6.1 Add `tests/fixtures/chimney.ts` with two storeys and a chimney that starts below its floor and finishes above its walls, plus left, right and centre justifications and the invalid cases the checks need; add `tests/chimney.test.ts` covering geometry, checks, the `IfcChimney` body and GlobalId, the round-trip volume, the plan group and colour, framing, revisions and diff; verify it passes.
 - [x] 6.2 Add a chimney to `tests/fixtures/every-kind.ts`, `chimney: true` to `EVERY_KIND` and `chimney: "drawn"` to `PLAN_DRAWS` in `tests/every-kind.test.ts`; verify `tests/every-kind.test.ts` passes and the fixture reaches the IFC with geometry, the expected volume and the plan.
-- [x] 6.3 Add `models/elmstead/attic/chimney.ts` with `chimney-end` (run (3912, −10)→(5112, −10), centred on `atticRidgeX`, `thickness` 450, `justification: "left"`, `bottom` −200, `top` 4460) and a comment marking every dimension provisional; add `chimneys: chimneys` to the attic storey in `models/elmstead/attic/index.ts`; verify `npm run check models/elmstead/index.ts` passes and `npm run build models/elmstead/index.ts` round-trips the expected body, cap and pots.
+- [x] 6.3 Add `models/elmstead/attic/chimney.ts` with `chimney-end` (run (3912, 5)→(5112, 5), centred on `atticRidgeX`, `thickness` 440, `justification: "left"`, `bottom` −200, `top` 4460) and a comment marking every dimension provisional; add `chimneys: chimneys` to the attic storey in `models/elmstead/attic/index.ts`; verify `npm run check models/elmstead/index.ts` passes and `npm run build models/elmstead/index.ts` round-trips the expected body, cap and pots.
 - [x] 6.4 Build and render the fixture and Elmstead (`npm run all tests/fixtures/chimney.ts`, `npm run all models/elmstead/index.ts`), then use the `inspect-the-rendered-output` skill to look at the plan PNG, the 3D PNGs with the attic alone (`storeys=storey-attic`), `style=ifc`, plan style and a close-up of the stack meeting the roof; record what was checked in this task. For Diff, add the chimney to a scratch revision of a folder model, look at it, and delete the revision without committing.
 
   Checked on 2026-12-14 with `npm run all models/elmstead/index.ts` (0 IfcOpenShell errors) and the viewer recipe:
   - attic plan: the stack is a brick rectangle on the end wall, centred on the gable's apex and ridge;
-  - 3D `sw` and `se` (plan style): the stack rises through the roof; its outer face is clean after the 10 mm projection, where the flush version z-fought the end wall;
+  - 3D `sw` and `se` (plan style): the stack rises through the roof; its faces sit 5 mm inside the end wall's, so it neither protrudes nor z-fights (the flush version did);
   - attic alone (`storeys=storey-attic`) and an IFC-style close-up: the roof planes meet the stack, and it continues down to the first-floor breast top;
   - Diff: a scratch revision of the example cottage adding a chimney drew it green, then the revision was deleted.
 
@@ -70,7 +70,7 @@
 - [x] 8.5 Write the cap and pots as further solids in the chimney's one body representation and placement; expect their volume in the round-trip, scaling the meshed pot circles by their polygon area ratio; verify the fixture's capped stack round-trips and the build reports 0 warnings.
 - [x] 8.6 Take the framer's plan bounds from the cap and its top from the pots; verify `tests/extent.test.ts` and `tests/chimney.test.ts` cover the widest outline and the highest point.
 - [x] 8.7 Count a storey-spanning element in the section top on the topmost storey only, so the viewer no longer cuts a stack off at the roof; verify `tests/storeys.test.ts` covers a topmost stack and a lower storey's.
-- [x] 8.8 Set Elmstead's stack to `top: mm(4460)` (500 mm above the ridge's top surface, with the pots reaching 900 mm) and add its cap and four pots, and give the fixture's `chimney-high` a cap and two pots; verify `npm run build models/elmstead/index.ts` round-trips and the viewer shows the cap and pots above the roof.
+- [x] 8.8 Set Elmstead's stack to `top: mm(4460)` (500 mm above the ridge's top surface, with the pots reaching 800 mm), inset 5 mm inside the wall's faces, with a cap and four 250 × 300 pots, and give the fixture's `chimney-high` a cap and two pots; verify `npm run build models/elmstead/index.ts` round-trips and the viewer shows the cap and pots above the roof.
 - [x] 8.9 Update `docs/modelling.md`, `docs/ifc.md` and `docs/rendering.md` for the cap, the pots and the section rule; verify every documented field and scenario appears in the code and the tests.
 
 ## Workflow follow-up

@@ -64,10 +64,11 @@ The footprint is the run by `thickness` on the justified side; the body is that 
 from `bottom` to `top`, less the cap.
 
 - **Why a run and a thickness, not `at` plus `width` and `depth`.** The stack is the end wall's
-  thickness, and a breast above it is already a run with a thickness. Its outer face sits a little
-  proud of the end wall's outside face and its inner face just inside the wall's inner face, so
-  `thickness` is `endT` (450 mm), a number the model already uses, and `justification: "left"` puts
-  the body inside the building. A centred box would re-derive both faces by hand and could drift.
+  thickness, and a breast above it is already a run with a thickness. Its faces sit a few
+  millimetres inside the end wall's, so the stack never stands proud of the wall and no face is
+  coplanar with one of the wall's; `thickness` is `endT` less that inset on each side, and
+  `justification: "left"` puts the body inside the building. A centred box would re-derive both
+  faces by hand and could drift.
 - **Why `bottom` and `top`.** A wall's single `height` cannot cross storeys. A chimney's flue
   starts below the storey it is drawn on and finishes above the roof; `Downpipe` already models
   that pair.
@@ -168,26 +169,26 @@ replace and remove one and the diff compares it as an element with no new logic.
 
 `models/elmstead/attic/chimney.ts` exports one chimney and the attic storey adds it to `chimneys`:
 
-- run `(3912, −10)`→`(5112, −10)`, 1200 mm wide, centred on the gable's apex, whose ridge is at
+- run `(3912, 5)`→`(5112, 5)`, 1200 mm wide, centred on the gable's apex, whose ridge is at
   `atticRidgeX` (4512), so the stack reads in line with the gable. Its front edge reaches the rear
   end of the 1150→3950 breast run, where the flues rise;
-- `thickness: 450`, `justification: "left"`, so it is the end wall's own thickness, running from
-  10 mm proud of its outside face (y = −10) to y = 440, just inside the wall's inner face. The
-  10 mm projection keeps its outside face off the wall's, which would otherwise be coplanar and
-  z-fight;
+- `thickness: 440`, `justification: "left"`, so it runs from 5 mm inside the end wall's outside
+  face (y = 5) to 5 mm inside its inner face (y = 445): the wall's 450 less an inset each side,
+  kept so the stack never stands proud of the wall and no face is coplanar with the wall's, which
+  would z-fight;
 - `bottom: mm(-200)`, meeting the first-floor breast's top at the attic slab's soffit (5800
   absolute), so the stack passes through the attic slab and both roof planes;
 - `top: mm(4460)`, 500 mm above the ridge's top surface (about 3960 above the attic floor), with
-  the four 400 mm pots reaching 900 mm above it, so the stack reads as a stack without towering
+  the four 300 mm pots reaching 800 mm above it, so the stack reads as a stack without towering
   over the roof;
 - `cap: { projection: mm(75), thickness: mm(150) }`, a crown proud on every side;
-- `pots: { count: 4, diameter: mm(200), height: mm(400) }`, four pots rising from the cap.
+- `pots: { count: 4, diameter: mm(250), height: mm(300) }`, four pots rising from the cap.
 
 Every number is provisional: the photo gives proportions, not measurements, and the comment says
-so, as `attic/roof.ts` already does for the pitch and thickness. The inner 150 mm of the stack
-stands over the breast line; the attic rooms' traced outlines stop at the end wall's inside face
-(y = 450), so the stack reads as the attic breast those outlines do not show. Adding that breast is
-a separate model change; this change does not alter any room.
+so, as `attic/roof.ts` already does for the pitch and thickness. The stack stays inside the end
+wall's thickness, so it protrudes into neither the rooms nor the pavement, and the attic rooms'
+traced outlines still stop at the end wall's inside face (y = 450). An attic breast, if the rooms
+show one, is a separate model change; this change does not alter any room.
 
 ### 11. Tests and fixtures
 
