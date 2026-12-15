@@ -34,6 +34,9 @@
  * Outside, the basement patio and the garden's wing pull back to the new walls; the patio keeps its
  * 5 m depth from the Garden Room (owner).
  *
+ * Inside, the stair spine walls between both stairs' flights are taken out (user), and the main
+ * stair's two flight widths, measured from its spine, with them (./constraints.ts).
+ *
  * Provisional, for the user to iterate on: the pitch and the ridge's height, the gutter on the
  * right eaves and its downpipe at the rear corner, and the windows, centred under the ridge on the rear
  * wall at their current sizes. There is no gutter on the party side's eaves yet.
@@ -420,6 +423,12 @@ export default revise(base, [
   })),
   // The stair's roof window, in the main slope over the extension, goes (user).
   remove("roof-window-stair-attic"),
+
+  // ── The stair spine walls go (user) ──
+  // The main stair's spine on the ground floor and the attic stair's above it, with the first floor's
+  // band of slab that only closed the slot between them. Both stairs keep their free-standing
+  // handrails 100 mm in from the spine line on each side, which now guard the open flight edges.
+  remove("wall-stair-spine", "wall-attic-stair-spine", "wall-attic-stair-spine-landing", "slab-first-spine-band"),
   update("gutter-rear", (g: Gutter) => ({ ...g, end: pt(g.end.x, add(mainPipeY, mainPipeRadius)) })),
 
   // ── The main half landing's window: centred under the ridge on the longer rear wall, which starts
