@@ -14,15 +14,7 @@ import * as THREE from "three";
 import type { Pass } from "three/addons/postprocessing/Pass.js";
 import { BEHIND } from "./blueprint.js";
 import { chainShaderPatch } from "./patch.js";
-import {
-  DIFF,
-  PAPER,
-  SHADE_PALETTE,
-  TEXTURE_DARKEN,
-  WASH_PALETTE,
-  type DrawingPalette,
-  type Fill,
-} from "./measured-palette.js";
+import { DIFF, PAPER, SHADE_PALETTE, WASH_PALETTE, type DrawingPalette, type Fill } from "./measured-palette.js";
 import { MeasuredPass, type FrameState } from "./measured-pass.js";
 import type { MaterialKind, StyleEffect } from "./types.js";
 import { STYLES } from "../../../shared/ifc/styles.js";
@@ -37,12 +29,24 @@ const glslColour = (hex: number) => {
 };
 
 /** A stripe of constant `x`, `period` apart, fading out when too fine to see. */
-const STRIPE_GLSL = /* glsl */ `
+const stripeGlsl = (p: DrawingPalette) => /* glsl */ `
   float measuredStripe(float x, float period, float widthPx) {
     float w = max(fwidth(x), 1e-6);
     float d = abs(fract(x / period - 0.5) - 0.5) * period / w;
     float cov = clamp(widthPx * 0.5 + 0.5 - d, 0.0, 1.0);
-    return cov * smoothstep(uMeasuredPr * 5.0, uMeasuredPr * 11.0, period / w);
+    return cov * smoothstep(uMeasuredPr * ${p.textureFade.from.toFixed(1)}, uMeasuredPr * ${p.textureFade.to.toFixed(1)}, period / w);
+  }
+`;
+
+/** Speckle: dots on a grid of `cell` metres, a fraction of the cells inked, fading out when too fine to see. */
+const speckGlsl = (p: DrawingPalette) => /* glsl */ `
+  float measuredSpeck(vec2 p, float cell) {
+    vec2 g = p / cell;
+    vec2 id = floor(g);
+    float h = fract(sin(dot(id, vec2(127.1, 311.7))) * 43758.5453);
+    float d = length(fract(g) - 0.5);
+    float w = max(fwidth(p.x) + fwidth(p.y), 1e-6);
+    return step(0.55, h) * (1.0 - smoothstep(0.14, 0.26, d)) * smoothstep(uMeasuredPr * ${p.textureFade.from.toFixed(1)}, uMeasuredPr * ${p.textureFade.to.toFixed(1)}, cell / w);
   }
 `;
 
@@ -68,38 +72,54 @@ function fillGlsl(fill: Fill | null, palette: DrawingPalette): string {
   switch (fill.hatch) {
     case "roof": // tile courses: lines of constant height, on the roof's upward faces at any pitch
       lines.push(
-        `if (mN.y > 0.3) mFill = mix(mFill, mFill * ${TEXTURE_DARKEN.toFixed(2)}, 0.75 * measuredStripe(vMeasuredWorld.y, 0.3, uMeasuredPr * 0.9));`,
+        `if (mN.y > 0.3) mFill = mix(mFill, mFill * ${palette.textureDarken.toFixed(2)}, 0.75 * measuredStripe(vMeasuredWorld.y, 0.3, uMeasuredPr * 0.9));`,
       );
       break;
     case "paving": // joints at right angles across a paving slab's top
       lines.push(
         `if (mN.y > 0.6) {`,
         `  float mJoints = max(measuredStripe(vMeasuredWorld.x, 0.4, uMeasuredPr * 0.9), measuredStripe(vMeasuredWorld.z, 0.4, uMeasuredPr * 0.9));`,
-        `  mFill = mix(mFill, mFill * ${TEXTURE_DARKEN.toFixed(2)}, 0.8 * mJoints);`,
+        `  mFill = mix(mFill, mFill * ${palette.textureDarken.toFixed(2)}, 0.8 * mJoints);`,
         `}`,
       );
       break;
     case "diagonal": // loose hatching across the top of the ground
       lines.push(
-        `if (mN.y > 0.6) mFill = mix(mFill, mFill * ${TEXTURE_DARKEN.toFixed(2)}, 0.7 * measuredStripe(vMeasuredWorld.x + vMeasuredWorld.z, 0.16, uMeasuredPr * 0.8));`,
+        `if (mN.y > 0.6) mFill = mix(mFill, mFill * ${palette.textureDarken.toFixed(2)}, 0.7 * measuredStripe(vMeasuredWorld.x + vMeasuredWorld.z, 0.16, uMeasuredPr * 0.8));`,
       );
       break;
     case "dense": // close hatching, both ways: bare earth
       lines.push(
         `if (mN.y > 0.6) {`,
         `  float mCross = max(measuredStripe(vMeasuredWorld.x + vMeasuredWorld.z, 0.09, uMeasuredPr * 0.8), measuredStripe(vMeasuredWorld.x - vMeasuredWorld.z, 0.09, uMeasuredPr * 0.8));`,
-        `  mFill = mix(mFill, mFill * ${TEXTURE_DARKEN.toFixed(2)}, 0.7 * mCross);`,
+        `  mFill = mix(mFill, mFill * ${palette.textureDarken.toFixed(2)}, 0.7 * mCross);`,
         `}`,
       );
       break;
     case "clad": // courses of cladding: level lines across the covered face
       lines.push(
-        `if (abs(mN.y) < 0.3) mFill = mix(mFill, mFill * ${TEXTURE_DARKEN.toFixed(2)}, 0.6 * measuredStripe(vMeasuredWorld.y, 0.12, uMeasuredPr * 0.8));`,
+        `if (abs(mN.y) < 0.3) mFill = mix(mFill, mFill * ${palette.textureDarken.toFixed(2)}, 0.6 * measuredStripe(vMeasuredWorld.y, 0.12, uMeasuredPr * 0.8));`,
       );
       break;
     case "glass": // a few slanting lines across a pane, as a drawing shows a reflection
       lines.push(
-        `if (abs(mN.y) < 0.3) mFill = mix(mFill, mFill * ${TEXTURE_DARKEN.toFixed(2)}, 0.55 * measuredStripe(vMeasuredWorld.y + (vMeasuredWorld.x + vMeasuredWorld.z) * 0.6, 0.16, uMeasuredPr * 0.8));`,
+        `if (abs(mN.y) < 0.3) mFill = mix(mFill, mFill * ${palette.textureDarken.toFixed(2)}, 0.55 * measuredStripe(vMeasuredWorld.y + (vMeasuredWorld.x + vMeasuredWorld.z) * 0.6, 0.16, uMeasuredPr * 0.8));`,
+      );
+      break;
+    case "courses": // fine level courses across a wall, as a drawing rules masonry
+      lines.push(
+        `if (abs(mN.y) < 0.3) mFill = mix(mFill, mFill * ${palette.textureDarken.toFixed(2)}, 0.4 * measuredStripe(vMeasuredWorld.y, 0.075, uMeasuredPr * 0.7));`,
+      );
+      break;
+    case "grain": // the grain of timber: fine lines along a vertical face, across a top
+      lines.push(
+        `float mGrain = abs(mN.y) < 0.5 ? measuredStripe(vMeasuredWorld.x + vMeasuredWorld.z, 0.06, uMeasuredPr * 0.7) : measuredStripe(vMeasuredWorld.x, 0.06, uMeasuredPr * 0.7);`,
+        `mFill = mix(mFill, mFill * ${palette.textureDarken.toFixed(2)}, 0.5 * mGrain);`,
+      );
+      break;
+    case "speck": // stipple on a flat of ground or slab
+      lines.push(
+        `if (mN.y > 0.6) mFill = mix(mFill, mFill * ${palette.textureDarken.toFixed(2)}, 0.8 * measuredSpeck(vMeasuredWorld.xz, 0.12));`,
       );
       break;
     case "bands": // the viewer's stair patch alternates two creams up the treads; keep the alternation
@@ -141,7 +161,7 @@ function fillPatch(fill: Fill | null, palette: DrawingPalette, pixelRatio: { val
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "void main() {",
-        `uniform float uMeasuredPr;\nuniform float uMeasuredSun;\nvarying vec3 vMeasuredWorld;\nvec3 measuredFill;\n${STRIPE_GLSL}\nvoid main() {`,
+        `uniform float uMeasuredPr;\nuniform float uMeasuredSun;\nvarying vec3 vMeasuredWorld;\nvec3 measuredFill;\n${stripeGlsl(palette)}\n${speckGlsl(palette)}\nvoid main() {`,
       )
       // After the stair bands (which patch color_fragment) and before the lights, so the tint is what
       // the Lambert pipeline lights, and the bands are still readable.

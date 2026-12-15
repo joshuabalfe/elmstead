@@ -75,7 +75,7 @@ export interface Fill {
   /** Faces that point down are darkened by this fraction (a flat step, not shading). */
   shade?: number;
   /** Texture drawn in the fill, in world space, on near-horizontal faces. */
-  hatch?: "roof" | "paving" | "bands" | "diagonal" | "dense" | "clad" | "glass";
+  hatch?: "roof" | "paving" | "bands" | "diagonal" | "dense" | "clad" | "glass" | "courses" | "grain" | "speck";
 }
 
 /**
@@ -94,6 +94,10 @@ export interface DrawingPalette {
    * lightness (not its colour), so it reads by being darker than the wall, and by its courses.
    */
   monochrome: boolean;
+  /** What texture lines darken the fill to (a factor of its brightness): lower is bolder. */
+  textureDarken: number;
+  /** Texture fades out as its period shrinks on the screen, from `from` to `to` times the pixel ratio, in CSS pixels. Lower keeps it visible from further. */
+  textureFade: { from: number; to: number };
   /** How much richer (a fraction more colour) the pigment is where it pools: near 0 where the fills are nearly grey. */
   washRicher: number;
 }
@@ -152,15 +156,15 @@ const warm = (l: number): number => (l << 16) | (Math.round(l * 0.98) << 8) | Ma
  * and structure its darkest.
  */
 const SHADE_FILLS: Record<MaterialKind | "other", Fill> = {
-  wall: { colour: warm(0xe8), top: 0.1, shade: 0.05 },
-  slab: { colour: warm(0xd8), top: 0.05 },
-  ground: { colour: warm(0xd0), top: 0.05 },
-  terrain: { colour: warm(0xe4) },
+  wall: { colour: warm(0xe8), top: 0.1, shade: 0.05, hatch: "courses" },
+  slab: { colour: warm(0xd8), top: 0.05, hatch: "speck" },
+  ground: { colour: warm(0xd0), top: 0.05, hatch: "speck" },
+  terrain: { colour: warm(0xe4), hatch: "speck" },
   paving: { colour: warm(0xd2), top: 0.05, hatch: "paving" },
   grass: { colour: warm(0xc4), hatch: "diagonal" },
   soil: { colour: warm(0xb0), hatch: "dense" },
-  door: { colour: warm(0xa0) },
-  doorPanel: { colour: warm(0x90) },
+  door: { colour: warm(0xa0), hatch: "grain" },
+  doorPanel: { colour: warm(0x90), hatch: "grain" },
   doorPvc: { colour: warm(0xee) },
   doorPvcPanel: { colour: warm(0xe2) },
   glazing: { colour: warm(0xdc), hatch: "glass" },
@@ -168,12 +172,12 @@ const SHADE_FILLS: Record<MaterialKind | "other", Fill> = {
   sill: { colour: warm(0xf0) },
   stair: { colour: warm(0xd6), hatch: "bands" },
   railing: { colour: warm(0x8c) },
-  furniture: { colour: warm(0xda) },
+  furniture: { colour: warm(0xda), hatch: "grain" },
   sanitary: { colour: warm(0xe6) },
   roof: { colour: warm(0x9c), top: 0.06, hatch: "roof" },
-  structure: { colour: warm(0x84), top: 0.05 },
+  structure: { colour: warm(0x84), top: 0.05, hatch: "grain" },
   drainage: { colour: warm(0xc8) },
-  chimney: { colour: warm(0xa8), top: 0.05 },
+  chimney: { colour: warm(0xa8), top: 0.05, hatch: "courses" },
   covering: { colour: warm(0xe8), top: 0.1, shade: 0.05, hatch: "clad" },
   other: { colour: warm(0xe0) },
 };
@@ -183,6 +187,8 @@ export const WASH_PALETTE: DrawingPalette = {
   fills: WASH_FILLS,
   coveringToward: 0.7,
   monochrome: false,
+  textureDarken: TEXTURE_DARKEN,
+  textureFade: { from: 5, to: 11 },
   washRicher: WASH.richer,
 };
 
@@ -192,5 +198,8 @@ export const SHADE_PALETTE: DrawingPalette = {
   // A covering takes the grey of its own lightness, so a dark green reads as a darker wall.
   coveringToward: 0.4,
   monochrome: true,
+  // Texture does the separating here, so the lines are bolder and stay visible from further away.
+  textureDarken: 0.6,
+  textureFade: { from: 2.5, to: 6 },
   washRicher: 0,
 };

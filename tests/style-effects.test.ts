@@ -155,6 +155,15 @@ describe("the Drawing - Shade palette", () => {
     expect(f.covering.hatch).toBe("clad");
     expect(f.roof.hatch).toBe("roof");
     expect(f.paving.hatch).toBe("paving");
+    expect(f.wall.hatch).toBe("courses");
+    expect(f.door.hatch).toBe("grain");
+    expect(f.structure.hatch).toBe("grain");
+    expect(f.ground.hatch).toBe("speck");
+  });
+
+  it("draws its texture bolder, and keeps it visible from further, than Drawing - Wash does", () => {
+    expect(SHADE_PALETTE.textureDarken).toBeLessThan(WASH_PALETTE.textureDarken);
+    expect(SHADE_PALETTE.textureFade.to).toBeLessThan(WASH_PALETTE.textureFade.to);
   });
 
   it("adds no colour to the pigment and fills a covering in its own grey", () => {

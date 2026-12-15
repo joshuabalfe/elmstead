@@ -10,7 +10,7 @@ same ruled drawing on the same paper, with the same line-work, overshoots, pigme
 ground line, sun, Transparency and Diff behaviour, and differ only in their fills. Drawing - Wash
 SHALL tint each class its own hue. Drawing - Shade SHALL fill every class in one warm grey, in steps of
 lightness with no tints, SHALL tell classes apart by texture in the fill where lightness runs close
-(hatching on grass and bare earth, a glint on glass, courses on a covering), and SHALL NOT enrich the
+(hatching on grass and bare earth, a glint on glass, courses on walls and coverings, grain on timber, stipple on slabs and the ground), and SHALL NOT enrich the
 pigment's colour. A wall covering SHALL show in both, in Shade as the grey of its own lightness. `?style=measured`
 SHALL open Drawing - Wash.
 
