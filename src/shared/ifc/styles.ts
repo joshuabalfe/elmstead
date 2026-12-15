@@ -45,6 +45,9 @@ export const STYLES = {
   // Gutters and downpipes. Verdigris, clear of every other entry (the nearest are `stair` and
   // `sanitary`) so the viewer recognises drainage and plan style leaves it alone.
   drainage: { rgb: [0.1490196078, 0.5019607843, 0.5490196078], transparency: 0 },
+  // Chimney stacks. Muted brick, clear of every other entry (the nearest are `door` and `soil`,
+  // about 0.09 in RGB) so styleOf recognises a chimney and plan style leaves it alone.
+  chimney: { rgb: [0.57, 0.36, 0.32], transparency: 0 },
   // Paving slabs. Warm stone, clear of every other entry (the nearest, `slab`, is about 0.16 in
   // linear RGB) so styleOf recognises paving as itself and never as a wall or a concrete slab.
   paving: { rgb: [0.66, 0.63, 0.57], transparency: 0 },

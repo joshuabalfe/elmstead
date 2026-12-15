@@ -434,6 +434,71 @@ describe("building schema", () => {
     });
   });
 
+  describe("chimneys", () => {
+    const chimney = (over: Record<string, unknown> = {}) => ({
+      id: "chimney-a",
+      start: { x: 0, y: 0 },
+      end: { x: 1200, y: 0 },
+      thickness: 600,
+      bottom: -200,
+      top: 5200,
+      justification: "left",
+      ...over,
+    });
+    const withChimney = (o: unknown) => {
+      const d = minimal() as any;
+      d.storeys[0].chimneys = [o];
+      return d;
+    };
+
+    it("accepts a chimney, with or without a name, and a storey with none", () => {
+      expect(issues(withChimney(chimney()))).toEqual([]);
+      expect(issues(withChimney(chimney({ name: "End stack", bottom: -2400, justification: "right" })))).toEqual([]);
+      expect(issues(minimal())).toEqual([]);
+    });
+
+    it("needs a side, a positive thickness and integer heights", () => {
+      expect(issues(withChimney(chimney({ justification: undefined }))).join()).toMatch(/chimneys\.0\.justification/);
+      expect(issues(withChimney(chimney({ thickness: 0 }))).join()).toMatch(/chimneys\.0\.thickness/);
+      expect(issues(withChimney(chimney({ top: 5200.5 }))).join()).toMatch(/chimneys\.0\.top/);
+    });
+
+    it("accepts a cap and pots, and checks their numbers", () => {
+      expect(
+        issues(
+          withChimney(
+            chimney({
+              cap: { projection: 75, thickness: 150 },
+              pots: { count: 2, diameter: 200, height: 400 },
+            }),
+          ),
+        ),
+      ).toEqual([]);
+      // A cap may sit flush, and pots need no cap.
+      expect(issues(withChimney(chimney({ cap: { projection: 0, thickness: 150 } })))).toEqual([]);
+      expect(issues(withChimney(chimney({ pots: { count: 1, diameter: 200, height: 400 } })))).toEqual([]);
+      expect(issues(withChimney(chimney({ cap: { projection: -1, thickness: 150 } }))).join()).toMatch(
+        /chimneys\.0\.cap\.projection/,
+      );
+      expect(issues(withChimney(chimney({ cap: { projection: 75, thickness: 0 } }))).join()).toMatch(
+        /chimneys\.0\.cap\.thickness/,
+      );
+      expect(issues(withChimney(chimney({ pots: { count: 1.5, diameter: 200, height: 400 } }))).join()).toMatch(
+        /chimneys\.0\.pots\.count/,
+      );
+      expect(issues(withChimney(chimney({ pots: { count: 2, diameter: 0, height: 400 } }))).join()).toMatch(
+        /chimneys\.0\.pots\.diameter/,
+      );
+      expect(issues(withChimney(chimney({ cap: { projection: 75, thickness: 150, colour: "red" } }))).join()).toMatch(
+        /chimneys\.0\.cap: Unrecognized key/,
+      );
+    });
+
+    it("rejects an unknown field", () => {
+      expect(issues(withChimney(chimney({ potsCount: 1 }))).join()).toMatch(/chimneys\.0: Unrecognized key.*potsCount/);
+    });
+  });
+
   describe("dormers", () => {
     const dormer = (over: Record<string, unknown> = {}) => ({
       id: "dormer-a",

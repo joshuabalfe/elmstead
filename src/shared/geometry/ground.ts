@@ -22,15 +22,16 @@ export function groundLevel(model: Pick<BuildingModel, "building">): number {
  * STOREY_EXTENTS (extent.ts), and at least its floor. A storey with no walls, such as the street
  * level, is topped by its railings and furnishings; a stair climbs to the storey above. Roofs are
  * left out: they are drawn apart from their storey, so the viewer treats their height on its own.
- * `options.downpipes: false` leaves the downpipes out too, for the viewer's section plane, which
- * must not be lifted clear of the floors above by a pipe that runs through them.
+ * `options.storeySpanning: false` leaves out the collections whose elements may leave the storey
+ * (downpipes and chimneys), for the viewer's section plane, which must not be lifted clear of the
+ * floors above by a pipe or stack that runs through them.
  */
 export function storeyTopMm(
   storey: Storey,
   byId: ReadonlyMap<string, Storey>,
-  options: { downpipes?: boolean } = {},
+  options: { storeySpanning?: boolean } = {},
 ): number {
-  const skip = options.downpipes === false ? new Set<StoreyCollection>(["downpipes"]) : undefined;
+  const skip = options.storeySpanning === false ? new Set<StoreyCollection>(["downpipes", "chimneys"]) : undefined;
   return Math.max(storey.elevation, ...storeyTops(storey, byId, skip));
 }
 

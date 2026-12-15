@@ -1,5 +1,6 @@
 import { openingExtent } from "../../shared/geometry/opening.js";
 import { beamRun } from "../../shared/geometry/beam.js";
+import { chimneyRun } from "../../shared/geometry/chimney.js";
 import { gutterRun } from "../../shared/geometry/gutter.js";
 import { dormerFootprintRect, dormerHeights, dormerOpeningRect, gableMeeting } from "../../shared/geometry/dormer.js";
 import {
@@ -799,6 +800,31 @@ export function checkDownpipes(model: BuildingModel): Issue[] {
   return issues;
 }
 
+/** A chimney must have a plan run and rise from its bottom to its top. */
+export function checkChimneys(model: BuildingModel): Issue[] {
+  const issues: Issue[] = [];
+  for (const storey of model.storeys)
+    for (const c of storey.chimneys ?? []) {
+      if (chimneyRun(c) === 0)
+        issues.push({
+          level: "ERROR",
+          id: c.id,
+          message: "chimney has no plan run, so its thickness has no direction",
+        });
+      if (c.top <= c.bottom)
+        issues.push({ level: "ERROR", id: c.id, message: "chimney has no height: top is not above bottom" });
+      if (c.cap !== undefined && c.cap.thickness >= c.top - c.bottom)
+        issues.push({
+          level: "ERROR",
+          id: c.id,
+          message: "chimney cap is as deep as the stack, leaving no body below it",
+        });
+      if (c.pots !== undefined && c.pots.count * c.pots.diameter > chimneyRun(c))
+        issues.push({ level: "ERROR", id: c.id, message: "chimney pots do not fit along the stack's run" });
+    }
+  return issues;
+}
+
 const OUTLET_TOLERANCE = 1e-6;
 
 /** A doorway (a hole) that a gutter or downpipe may name, with the wall it cuts. */
@@ -928,6 +954,7 @@ export const MODEL_CHECKS: readonly ModelCheck[] = [
   checkTrusses,
   checkGutters,
   checkDownpipes,
+  checkChimneys,
   checkFurnishings,
   checkRoofs,
   checkRoofWindows,
@@ -957,6 +984,7 @@ export const CHECKS_BY_COLLECTION = {
   trusses: [checkTrusses],
   gutters: [checkGutters, checkOutlets],
   downpipes: [checkDownpipes, checkOutlets],
+  chimneys: [checkChimneys],
   furnishings: [checkFurnishings],
   roofs: [checkRoofs, checkOutlines],
   dormers: [checkDormers, checkComponents],

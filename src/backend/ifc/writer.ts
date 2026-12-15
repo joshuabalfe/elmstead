@@ -7,6 +7,7 @@
  */
 import * as WebIFC from "web-ifc";
 import { beamGeometry, beamSpec, type BeamSpec } from "../../shared/geometry/beam.js";
+import { chimneyGeometry, chimneySpec } from "../../shared/geometry/chimney.js";
 import { downpipeGeometry, downpipeSpec } from "../../shared/geometry/downpipe.js";
 import { gutterGeometry, gutterSpec } from "../../shared/geometry/gutter.js";
 import { doorDivision, INSET_PANEL_THICKNESS, isInternalDoor } from "../../shared/geometry/door.js";
@@ -66,6 +67,7 @@ import { isRoofWindow, isWallOpening } from "../../shared/schema/openings.js";
 import type {
   Beam,
   BuildingModel,
+  Chimney,
   Door,
   DoorComponent,
   Dormer,
@@ -255,6 +257,7 @@ export const STOREY_WRITES = {
   trusses: "written",
   gutters: "written",
   downpipes: "written",
+  chimneys: "written",
   furnishings: "written",
   roofs: "written before what they host: roof windows and dormers",
   dormers: "written after the roofs",
@@ -357,10 +360,14 @@ class Writer {
     return this.bodyOf([{ profile, depth }], style);
   }
 
-  /** A body of several extruded solids, each with its own profile and depth, all in one style. */
-  private bodyOf(parts: { profile: InstanceType<typeof IFC4.IfcProfileDef>; depth: number }[], style?: StyleName) {
-    const solids = parts.map(({ profile, depth }) => {
-      const solid = new IFC4.IfcExtrudedAreaSolid(profile, null, this.zAxis, posLen(depth));
+  /** A body of several extruded solids, each with its own profile, depth and height in the frame. */
+  private bodyOf(
+    parts: { profile: InstanceType<typeof IFC4.IfcProfileDef>; depth: number; at?: number }[],
+    style?: StyleName,
+  ) {
+    const solids = parts.map(({ profile, depth, at }) => {
+      const position = at === undefined ? null : new IFC4.IfcAxis2Placement3D(this.pt3(0, 0, at), null, null);
+      const solid = new IFC4.IfcExtrudedAreaSolid(profile, position, this.zAxis, posLen(depth));
       if (style) this.write(new IFC4.IfcStyledItem(solid, [this.surfaceStyle(style)], null));
       return solid;
     });
@@ -667,6 +674,7 @@ class Writer {
     for (const truss of s.trusses ?? []) contained.push(this.truss(truss, placement));
     for (const gutter of s.gutters ?? []) contained.push(this.gutter(gutter, placement));
     for (const pipe of s.downpipes ?? []) contained.push(this.downpipe(pipe, placement));
+    for (const c of s.chimneys ?? []) contained.push(this.chimney(c, placement));
     for (const furnishing of s.furnishings ?? []) contained.push(this.furnishing(furnishing, placement));
     const planes = new Map<string, WrittenPlane>();
     for (const roof of s.roofs ?? []) contained.push(this.roof(roof, placement, planes));
@@ -1332,6 +1340,55 @@ class Writer {
   }
 
   /**
+   * A rectangular chimney stack: an IfcChimney in the storey, the shared prism swept up from its
+   * bottom, in the `chimney` colour.
+   */
+  /**
+   * A chimney stack: an IfcChimney in the storey whose body is the masonry, with the cap and the pots
+   * as further solids in the same body representation and the same placement, so the whole stack is
+   * one element with one Tag and one colour.
+   */
+  private chimney(c: Chimney, parent: InstanceType<typeof IFC4.IfcLocalPlacement>) {
+    const g = chimneyGeometry(chimneySpec(c));
+    const parts: { profile: InstanceType<typeof IFC4.IfcProfileDef>; depth: number; at?: number }[] = [
+      { profile: this.outlineProfile(g.body.solid.outline), depth: round9(g.body.solid.depth) },
+    ];
+    if (g.cap) {
+      parts.push({
+        profile: this.outlineProfile(g.cap.solid.outline),
+        depth: round9(g.cap.solid.depth),
+        at: round9(g.height),
+      });
+    }
+    const potsAt = round9(g.height + (c.cap?.thickness ?? 0));
+    for (const centre of g.pots.centres) {
+      parts.push({
+        profile: new IFC4.IfcCircleProfileDef(
+          IFC4.IfcProfileTypeEnum.AREA,
+          null,
+          new IFC4.IfcAxis2Placement2D(this.pt2(round9(centre.x), round9(centre.y)), null),
+          posLen(round9(g.pots.radius)),
+        ),
+        depth: round9(g.pots.height),
+        at: potsAt,
+      });
+    }
+    return this.write(
+      new IFC4.IfcChimney(
+        guid(c.id),
+        null,
+        label(c.name ?? c.id),
+        null,
+        null,
+        this.prismFrame(g.body.solid, parent),
+        new IFC4.IfcProductDefinitionShape(null, null, [this.bodyOf(parts, "chimney")]),
+        ident(c.id),
+        IFC4.IfcChimneyTypeEnum.NOTDEFINED,
+      ),
+    );
+  }
+
+  /**
    * An A-shaped collar truss: an IfcElementAssembly (TRUSS) with no body, aggregating its two
    * RAFTER top chords and one COLLAR member. Every member carries the truss's Tag and a derived
    * GlobalId, so the round-trip sums their volumes under the truss id and the viewer and diff treat
@@ -1675,6 +1732,15 @@ class Writer {
     ]);
   }
 
+  /** A closed outline in a profile frame's XY as an area profile. */
+  private outlineProfile(outline: readonly Vec[]) {
+    return new IFC4.IfcArbitraryClosedProfileDef(
+      IFC4.IfcProfileTypeEnum.AREA,
+      null,
+      this.closedPolyline(outline.map((q) => v(round9(q.x), round9(q.y)))),
+    );
+  }
+
   /**
    * A prism's extruded solid, at `position` in its placement (null: the placement itself), along
    * the part's oblique `direction` when it has one, else its local Z.
@@ -1684,11 +1750,7 @@ class Writer {
     style: StyleName,
     position: InstanceType<typeof IFC4.IfcAxis2Placement3D> | null,
   ) {
-    const profile = new IFC4.IfcArbitraryClosedProfileDef(
-      IFC4.IfcProfileTypeEnum.AREA,
-      null,
-      this.closedPolyline(part.outline.map((q) => v(round9(q.x), round9(q.y)))),
-    );
+    const profile = this.outlineProfile(part.outline);
     const along = part.direction ? this.direction(part.direction) : this.zAxis;
     const solid = new IFC4.IfcExtrudedAreaSolid(profile, position, along, posLen(round9(part.depth)));
     this.write(new IFC4.IfcStyledItem(solid, [this.surfaceStyle(style)], null));

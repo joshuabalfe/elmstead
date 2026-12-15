@@ -58,6 +58,7 @@ describe("idNodes places", () => {
     const unplaced = new Set(nodes.filter((n) => !("place" in n)).map((n) => n.kind));
     expect([...placed].sort()).toEqual([
       "beam",
+      "chimney",
       "door",
       "door component",
       "dormer",
@@ -117,6 +118,29 @@ describe("idNodes places", () => {
     ]);
     const ids = idNodes(m).map((n) => n.element.id);
     expect(ids.indexOf("roof-plane-front")).toBe(ids.indexOf("roof-main") + 1);
+  });
+
+  it("walks a chimney as one element, with its storey and a place", () => {
+    const m = model(twoStorey);
+    const first = m.storeys[1]!;
+    first.chimneys = BuildingModelSchema.shape.storeys.element.shape.chimneys.parse([
+      {
+        id: "chimney-end",
+        start: { x: 0, y: 0 },
+        end: { x: 1200, y: 0 },
+        thickness: 600,
+        bottom: -200,
+        top: 5200,
+        justification: "left",
+      },
+    ]);
+    const node = idNodes(m).find((n) => n.kind === "chimney")!;
+    expect(node).toMatchObject({
+      kind: "chimney",
+      storey: "storey-first",
+      place: { storey: "storey-first", collection: "chimneys", index: 0 },
+    });
+    expect(node.element).toMatchObject({ id: "chimney-end" });
   });
 
   it("walks a roof window as an opening, with the roof window kind and a place", () => {

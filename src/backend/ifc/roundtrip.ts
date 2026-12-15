@@ -13,6 +13,7 @@ import { area as polygonArea } from "../../shared/geometry/polygon.js";
 import { furnishingGeometry } from "../../shared/geometry/furnishing.js";
 import { planeVolume, roofWindowCut } from "../../shared/geometry/roof.js";
 import { beamSpec, beamGeometry } from "../../shared/geometry/beam.js";
+import { chimneyGeometry, chimneySpec } from "../../shared/geometry/chimney.js";
 import { downpipeGeometry, downpipeSpec } from "../../shared/geometry/downpipe.js";
 import { gutterGeometry, gutterSpec } from "../../shared/geometry/gutter.js";
 import { dormerVolume } from "../../shared/geometry/dormer.js";
@@ -124,9 +125,12 @@ export interface ExpectedVolume {
   what: string;
   /**
    * For a curved shape: the volume to expect given how web-ifc meshed it, since it makes a circle
-   * a regular polygon of a number of sides it chooses.
+   * a polygon of a number of sides it chooses. It may return NaN when the mesh is not the shape it
+   * models, which fails the check.
    */
   meshed?: (g: ElementGeometry) => number;
+  /** The whole element is one hollow circle, so its triangle count must be a whole polygon. */
+  hollowCircle?: boolean;
 }
 
 /**
@@ -138,6 +142,17 @@ export const polygonAreaRatio = (sides: number): number => (sides / (2 * Math.PI
 
 /** web-ifc meshes a hollow circle with 8 triangles per polygon side: outer and inner walls, two caps. */
 export const TRIANGLES_PER_SIDE = 8;
+/** A box: six quads, two triangles each. */
+export const BOX_TRIANGLES = 12;
+/** web-ifc meshes a solid circle with 40 triangles, whatever its radius. */
+export const SOLID_CIRCLE_TRIANGLES = 40;
+/**
+ * The fraction of a solid circle's area web-ifc meshes it at. Its circle is a ten-segment polygon
+ * that is not a regular decagon: measured over 80–600 mm diameters, every solid circle covers
+ * 0.94650 of the analytic area (`polygonAreaRatio(10)` would give 0.9355, so that formula does not
+ * apply). A mesh whose triangle count is not `SOLID_CIRCLE_TRIANGLES` fails the check instead.
+ */
+export const SOLID_CIRCLE_AREA_RATIO = 0.9465;
 /** The fewest sides that make a polygon. */
 const MIN_POLYGON_SIDES = 3;
 
@@ -297,7 +312,29 @@ const EXPECTED_VOLUMES = {
   downpipes: (_model, s) =>
     (s.downpipes ?? []).map((d) => {
       const volume = downpipeGeometry(downpipeSpec(d)).volume;
-      return { id: d.id, volume, what: "downpipe", meshed: hollowCircleMeshed(volume) };
+      return { id: d.id, volume, what: "downpipe", meshed: hollowCircleMeshed(volume), hollowCircle: true };
+    }),
+  chimneys: (_model, s) =>
+    (s.chimneys ?? []).map((c) => {
+      const g = chimneyGeometry(chimneySpec(c));
+      const boxes = 1 + (g.cap ? 1 : 0);
+      const pots = g.pots.centres.length;
+      const exact = g.volume - g.pots.volume;
+      return {
+        id: c.id,
+        volume: g.volume,
+        what: pots ? "chimney (stack, cap and pots)" : g.cap ? "chimney (stack and cap)" : "chimney",
+        // A pot is a solid circle, which web-ifc meshes as a ten-segment polygon at a measured
+        // area ratio; any other triangle count is a tessellation this check does not model.
+        ...(pots === 0
+          ? {}
+          : {
+              meshed: (m: ElementGeometry) => {
+                if (m.triangles - boxes * BOX_TRIANGLES !== pots * SOLID_CIRCLE_TRIANGLES) return Number.NaN;
+                return exact + g.pots.volume * SOLID_CIRCLE_AREA_RATIO;
+              },
+            }),
+      };
     }),
   furnishings: (_model, s) =>
     (s.furnishings ?? []).map((f) => ({ id: f.id, volume: furnishingGeometry(f).volume, what: "furnishing" })),
@@ -392,6 +429,7 @@ export const IFC_TREATMENT: { [K in IdNode["kind"]]: IfcTreatment | ((element: E
   truss: "aggregate",
   gutter: "body",
   downpipe: "body",
+  chimney: "body",
   furnishing: "body",
   roof: "container",
   "roof plane": "body",
@@ -438,13 +476,13 @@ export async function roundTripChecks(model: BuildingModel, ifc: Uint8Array): Pr
   const geom = await ifcGeometry(ifc);
   const issues: Issue[] = [];
   const volumes = expectedVolumes(model);
-  for (const { id, volume: analytic, what, meshed } of volumes) {
+  for (const { id, volume: analytic, what, meshed, hollowCircle } of volumes) {
     const g = geom.get(id);
     if (!g) {
       issues.push({ level: "ERROR", id, message: `round-trip: web-ifc produced no geometry for this ${what}` });
       continue;
     }
-    if (meshed && meshedSides(g) === undefined) {
+    if (hollowCircle && meshedSides(g) === undefined) {
       issues.push({
         level: "ERROR",
         id,
@@ -453,6 +491,14 @@ export async function roundTripChecks(model: BuildingModel, ifc: Uint8Array): Pr
       continue;
     }
     const expected = meshed ? meshed(g) : analytic;
+    if (Number.isNaN(expected)) {
+      issues.push({
+        level: "ERROR",
+        id,
+        message: `round-trip: ${what} has ${g.triangles} triangles, which its volume check does not model`,
+      });
+      continue;
+    }
     if (!Number.isFinite(g.volume) || expected <= 0) {
       issues.push({
         level: "ERROR",

@@ -59,6 +59,7 @@ describe("STOREY_EXTENTS, collection by collection", () => {
       "trusses",
       "gutters",
       "downpipes",
+      "chimneys",
       "furnishings",
       "roofs",
     ]);
@@ -72,10 +73,11 @@ describe("STOREY_EXTENTS, collection by collection", () => {
       "trusses",
       "gutters",
       "downpipes",
+      "chimneys",
       "furnishings",
       "dormers",
     ]);
-    expect(measured("bottom")).toEqual(["slabs", "beams", "trusses", "gutters", "downpipes"]);
+    expect(measured("bottom")).toEqual(["slabs", "beams", "trusses", "gutters", "downpipes", "chimneys"]);
   });
 
   it("measures the fixture's elements as it always has", () => {
@@ -123,6 +125,20 @@ describe("STOREY_EXTENTS, collection by collection", () => {
           },
           "tops": [
             3400,
+          ],
+        },
+        "chimneys": {
+          "bottoms": [
+            1000,
+          ],
+          "box": {
+            "maxX": 1200,
+            "maxY": 0,
+            "minX": 0,
+            "minY": -600,
+          },
+          "tops": [
+            6200,
           ],
         },
         "dormers": {

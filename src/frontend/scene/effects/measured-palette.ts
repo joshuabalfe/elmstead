@@ -112,6 +112,8 @@ export const FILLS: Record<MaterialKind | "other", Fill> = {
   roof: { colour: 0xb4bcc4, top: 0.08, hatch: "roof" },
   structure: { colour: 0xb09676, top: 0.06 },
   drainage: { colour: 0xc3d3d0 },
+  // Brick, a step warmer than the structure's timber and clearly deeper than the soil.
+  chimney: { colour: 0xb8735f, top: 0.06 },
   // A covering's own fill is the wall's tint pushed toward its colour (see COVERING); this is its fallback.
   covering: { colour: 0xede6d9, top: 0.12, shade: 0.05 },
   other: { colour: 0xe9e6dd },

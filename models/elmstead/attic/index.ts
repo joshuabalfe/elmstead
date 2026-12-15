@@ -9,6 +9,7 @@
  */
 import { mm, pt, slab, type Storey } from "../../../src/backend/model/index.js";
 import { atticFloor, atticFloorStructure, coreD, coreW } from "../shared.js";
+import { chimneys } from "./chimney.js";
 import { stairArrivalX, stairLeftY, stairRightY } from "../first/walls.js";
 import { dormers } from "./dormers.js";
 import { openings } from "./openings.js";
@@ -25,6 +26,7 @@ export const attic: Storey = {
   walls,
   openings: [...openings, parapetHole],
   gutters: [parapetGutter, rearGutter],
+  chimneys,
   slabs: [
     slab(
       "slab-attic",

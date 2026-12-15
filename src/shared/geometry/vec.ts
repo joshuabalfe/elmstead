@@ -1,5 +1,3 @@
-import type { Point } from "../schema/schema.js";
-
 /** Plain-number 2D vector maths. Geometry works in float mm; only the model stores integer Mm. */
 export interface Vec {
   x: number;
@@ -17,4 +15,4 @@ export const unit = (a: Vec): Vec => vscale(a, 1 / len(a));
 /** Rotate 90° counter-clockwise: the left-hand normal of a direction. */
 export const perpLeft = (a: Vec): Vec => v(-a.y, a.x);
 
-export const toVec = (p: Point): Vec => v(p.x, p.y);
+export const toVec = (p: { x: number; y: number }): Vec => v(p.x, p.y);
