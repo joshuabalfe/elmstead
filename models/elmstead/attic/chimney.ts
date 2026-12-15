@@ -6,7 +6,7 @@
  * coplanar and z-fight; it is well inside the provisional tolerance. The stack starts at the
  * first-floor breast's top, at the attic slab's soffit (200 mm below the attic floor), its masonry
  * finishing 4460 mm above the attic floor: about 3960 is the ridge's top surface, and the stack
- * stands 500 mm above it. A 150 mm cap stands 75 mm proud on every side, and two 200 mm pots rise
+ * stands 500 mm above it. A 150 mm cap stands 75 mm proud on every side, and four 200 mm pots rise
  * 400 mm from it, so they reach 900 mm above the ridge.
  *
  * Every dimension is provisional: the owner's photo gives proportions, not measurements. When the
@@ -25,7 +25,7 @@ export const chimneys = [
     top: mm(4460),
     justification: "left",
     cap: { projection: mm(75), thickness: mm(150) }, // provisional
-    pots: { count: 2, diameter: mm(200), height: mm(400) }, // provisional
+    pots: { count: 4, diameter: mm(200), height: mm(400) }, // provisional
     name: "End chimney",
   }),
 ];

@@ -31,7 +31,7 @@ See [proposal.md](proposal.md) for why. The parts this builds on:
 - A `chimney` type that is correct as `IfcChimney`, in the plan and in the viewer, with one shared
   geometry module all three read.
 - A stack on Elmstead that continues the breast line, passes through the front roof plane and
-  finishes above the ridge, with a projecting cap and two pots, with dimensions marked provisional.
+  finishes above the ridge, with a projecting cap and four pots, with dimensions marked provisional.
 - Models without chimneys stay byte-identical.
 
 **Non-Goals:**
@@ -178,10 +178,10 @@ replace and remove one and the diff compares it as an element with no new logic.
 - `bottom: mm(-200)`, meeting the first-floor breast's top at the attic slab's soffit (5800
   absolute), so the stack passes through the attic slab and both roof planes;
 - `top: mm(4460)`, 500 mm above the ridge's top surface (about 3960 above the attic floor), with
-  the two 400 mm pots reaching 900 mm above it, so the stack reads as a stack without towering
+  the four 400 mm pots reaching 900 mm above it, so the stack reads as a stack without towering
   over the roof;
 - `cap: { projection: mm(75), thickness: mm(150) }`, a crown proud on every side;
-- `pots: { count: 2, diameter: mm(200), height: mm(400) }`, two pots rising from the cap.
+- `pots: { count: 4, diameter: mm(200), height: mm(400) }`, four pots rising from the cap.
 
 Every number is provisional: the photo gives proportions, not measurements, and the comment says
 so, as `attic/roof.ts` already does for the pitch and thickness. The inner 150 mm of the stack
