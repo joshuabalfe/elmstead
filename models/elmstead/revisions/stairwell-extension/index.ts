@@ -47,6 +47,7 @@ import {
   addTo,
   div,
   door,
+  face,
   remove,
   stair,
   stairFlight,
@@ -287,6 +288,9 @@ const gableWindow: Opening = {
   height: gableWindowHeight,
 };
 
+/** The main stair's spine, which the revision removes (user). */
+const spine = wallOf(base, "wall-stair-spine");
+
 // ── The rear hall's garden door ──────────────────────────────────────────────
 // In place of the rear hall's window, a glazed back door out to the garden (user), centred under the
 // ridge. The rear hall's ceiling is the main half landing's underside, about 2.09 m up, so the door
@@ -430,6 +434,15 @@ export default revise(base, [
   // band of slab that only closed the slot between them. Both stairs keep their free-standing
   // handrails 100 mm in from the spine line on each side, which now guard the open flight edges.
   remove("wall-stair-spine", "wall-attic-stair-spine", "wall-attic-stair-spine-landing", "slab-first-spine-band"),
+  // The main half landing's floor was cut round the spine's rear end; with the spine gone it closes
+  // over that slot, leaving the landing whole from the flights' tops back to the core's rear wall.
+  update("slab-main-half-landing", (s: Slab) => {
+    // The slot's corners are the points on the spine's two faces; the rest of the outline is off them.
+    const spineFaces = [face(spine, "south"), face(spine, "north")];
+    const outline = s.outline.filter((p) => !spineFaces.includes(p.y));
+    if (outline.length !== s.outline.length - 4) throw new Error("the landing's spine slot is not four corners");
+    return { ...s, outline };
+  }),
 
   // ── The lobby screen goes (user) ──
   // The diagonal stud screen between the hallway and the lobby, with the doorway in it. The two
