@@ -39,7 +39,8 @@ import {
   CREASE_COS,
   DEPTH_WEIGHT,
   DIFF as MEASURED_DIFF,
-  FILLS as MEASURED_FILLS,
+  SHADE_PALETTE,
+  WASH_PALETTE,
   LINE as MEASURED_LINE,
   LINE_WIDTH,
   OVERSHOOT,
@@ -106,7 +107,8 @@ describe("the effect registry", () => {
   });
 });
 
-describe("the measured palette", () => {
+describe.each([WASH_PALETTE, SHADE_PALETTE])("the $id palette", (palette) => {
+  const MEASURED_FILLS = palette.fills;
   const kinds = Object.keys(STYLES) as (keyof typeof STYLES)[];
   /** Perceived lightness of an sRGB hex, in the linear space the shader works in. */
   const luma = (hex: number) => {
@@ -117,7 +119,9 @@ describe("the measured palette", () => {
   it("fills every element class, and no two fills are the same colour", () => {
     for (const kind of kinds) expect(MEASURED_FILLS[kind], kind).toBeDefined();
     const colours = [...kinds.map((kind) => MEASURED_FILLS[kind].colour), MEASURED_FILLS.other.colour];
-    expect(new Set(colours).size).toBe(colours.length);
+    // A covering falls back to the wall's tint, so those two may match.
+    const distinct = colours.filter((_, i) => (kinds[i] as string) !== "covering");
+    expect(new Set(distinct).size).toBe(distinct.length);
   });
 
   it("keeps every fill darker than the paper and lighter than the ink", () => {
@@ -130,7 +134,38 @@ describe("the measured palette", () => {
     }
     expect(luma(MEASURED_LINE.crease)).toBeGreaterThan(ink);
   });
+});
 
+describe("the Drawing - Shade palette", () => {
+  /** How far a colour is from grey: the spread of its channels. */
+  const chroma = (hex: number) => {
+    const c = new THREE.Color(hex);
+    return Math.max(c.r, c.g, c.b) - Math.min(c.r, c.g, c.b);
+  };
+
+  it("keeps to one warm hue, with glass and sanitary ware the only cool tints, and is quieter overall", () => {
+    const cool = new Set(["glazing", "sanitary", "drainage"]);
+    for (const [kind, fill] of Object.entries(SHADE_PALETTE.fills)) {
+      const c = new THREE.Color(fill.colour);
+      if (!cool.has(kind)) {
+        expect(c.r, kind).toBeGreaterThanOrEqual(c.g);
+        expect(c.g, kind).toBeGreaterThanOrEqual(c.b);
+      }
+    }
+    const loudest = (fills: Record<string, { colour: number }>) =>
+      Math.max(...Object.values(fills).map((f) => chroma(f.colour)));
+    expect(loudest(SHADE_PALETTE.fills)).toBeLessThan(loudest(WASH_PALETTE.fills));
+    expect(chroma(SHADE_PALETTE.fills.roof.colour)).toBeLessThan(chroma(WASH_PALETTE.fills.roof.colour));
+  });
+
+  it("is less colourful than Drawing - Wash: a quieter pigment and a fainter covering", () => {
+    expect(SHADE_PALETTE.washRicher).toBeLessThan(WASH_PALETTE.washRicher);
+    expect(SHADE_PALETTE.coveringToward).toBeLessThan(WASH_PALETTE.coveringToward);
+    expect(SHADE_PALETTE.id).not.toBe(WASH_PALETTE.id);
+  });
+});
+
+describe("the measured pen", () => {
   it("orders the pen's weights from heavy to fine, and its easings so each runs the right way", () => {
     // Silhouette and outside corner are the heavy weights, then class changes, then creases.
     expect(LINE_WIDTH.silhouette).toBeGreaterThan(LINE_WIDTH.classChange);
@@ -147,8 +182,10 @@ describe("the measured palette", () => {
   it("gives Diff's three states colours of their own", () => {
     const { added, changed, removed } = MEASURED_DIFF;
     expect(new Set([added, changed, removed]).size).toBe(3);
-    const fills = new Set(kinds.map((kind) => MEASURED_FILLS[kind].colour));
-    for (const colour of [added, changed, removed]) expect(fills.has(colour)).toBe(false);
+    for (const palette of [WASH_PALETTE, SHADE_PALETTE]) {
+      const fills = new Set(Object.values(palette.fills).map((f) => f.colour));
+      for (const colour of [added, changed, removed]) expect(fills.has(colour)).toBe(false);
+    }
   });
 });
 
@@ -851,7 +888,7 @@ describe("wall coverings in the viewer", () => {
     expect(styleOfColour(m.color)).toBeUndefined();
   });
 
-  it("draws a covering in the ifc and measured styles, and leaves it out of the others and with exterior off", async () => {
+  it("draws a covering in the ifc and Drawing styles, and leaves it out of the others and with exterior off", async () => {
     const covered = await coveredModel();
     const f = fakeContext();
     const style = createStyle(f.ctx, new THREE.Object3D(), "ifc");
@@ -863,7 +900,8 @@ describe("wall coverings in the viewer", () => {
       return m.visible;
     };
     expect(shown("ifc")).toBe(true);
-    expect(shown("measured")).toBe(true);
+    expect(shown("drawing-wash")).toBe(true);
+    expect(shown("drawing-shade")).toBe(true);
     expect(shown("plan")).toBe(false);
     expect(shown("blueprint")).toBe(false);
     expect(shown("sketch")).toBe(false);

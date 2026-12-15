@@ -78,8 +78,20 @@ export interface Fill {
   hatch?: "roof" | "paving" | "bands";
 }
 
-/** A wall covering's tint: how far the wall's fill is pushed toward the covering's own colour (0 the wall's, 1 its colour). */
-export const COVERING = { toward: 0.7 } as const;
+/**
+ * A drawing style's colours. Drawing - Wash tints each class its own hue; Drawing - Shade keeps to one
+ * warm grey-brown in steps. Everything else (paper, ink, line weights, the pigment's reach) is shared.
+ */
+export interface DrawingPalette {
+  /** The style's id, which also keys its shader programs, so the two never share a compiled one. */
+  id: "drawing-wash" | "drawing-shade";
+  /** How each kind of element is filled. */
+  fills: Record<MaterialKind | "other", Fill>;
+  /** How far a wall covering's fill is pushed from the wall's tint toward the covering's own colour (0 the wall's, 1 its colour). */
+  coveringToward: number;
+  /** How much richer (a fraction more colour) the pigment is where it pools: near 0 where the fills are nearly grey. */
+  washRicher: number;
+}
 
 /**
  * Tints tell the classes apart the way a hand-colourist's palette does: all near the paper in
@@ -87,7 +99,13 @@ export const COVERING = { toward: 0.7 } as const;
  * cooler greys, roofs slate, timber brown, and glazing and sanitary ware the pale blues. Every fill
  * is clearly darker than the paper and clearly lighter than the ink.
  */
-export const FILLS: Record<MaterialKind | "other", Fill> = {
+/**
+ * Tints tell the classes apart the way a hand-colourist's palette does: all near the paper in
+ * lightness, each a step away from its neighbours. Walls are a neutral stone, ground and paving
+ * cooler greys, roofs slate, timber brown, and glazing and sanitary ware the pale blues. Every fill
+ * is clearly darker than the paper and clearly lighter than the ink.
+ */
+const WASH_FILLS: Record<MaterialKind | "other", Fill> = {
   wall: { colour: 0xede6d9, top: 0.12, shade: 0.05 },
   slab: { colour: 0xd9d9d2, top: 0.06 },
   ground: { colour: 0xd3d5cd, top: 0.06 },
@@ -117,4 +135,51 @@ export const FILLS: Record<MaterialKind | "other", Fill> = {
   // A covering's own fill is the wall's tint pushed toward its colour (see COVERING); this is its fallback.
   covering: { colour: 0xede6d9, top: 0.12, shade: 0.05 },
   other: { colour: 0xe9e6dd },
+};
+
+/**
+ * Drawing - Shade: the same drawing in one warm grey-brown. Walls, slabs and paving are its lightest
+ * steps, roofs, timber and structure its darkest; only glazing keeps a faint cool tint, so a window
+ * still reads as glass.
+ */
+const SHADE_FILLS: Record<MaterialKind | "other", Fill> = {
+  wall: { colour: 0xe6e0d6, top: 0.1, shade: 0.05 },
+  slab: { colour: 0xd8d3ca, top: 0.05 },
+  ground: { colour: 0xd0cbc1, top: 0.05 },
+  terrain: { colour: 0xe6e1d7 },
+  paving: { colour: 0xd4cfc6, top: 0.05, hatch: "paving" },
+  grass: { colour: 0xd0ccbf },
+  soil: { colour: 0xbfb3a2 },
+  door: { colour: 0xb5a690 },
+  doorPanel: { colour: 0xa89884 },
+  doorPvc: { colour: 0xeae6dd },
+  doorPvcPanel: { colour: 0xe0dbd0 },
+  glazing: { colour: 0xd9e0e3 },
+  frame: { colour: 0xf1eee7 },
+  sill: { colour: 0xefece4 },
+  stair: { colour: 0xdcd7cc, hatch: "bands" },
+  railing: { colour: 0x9a958b },
+  furniture: { colour: 0xe0d9cb },
+  sanitary: { colour: 0xe0e3e4 },
+  roof: { colour: 0xa9a49b, top: 0.06, hatch: "roof" },
+  structure: { colour: 0x9d8f7a, top: 0.05 },
+  drainage: { colour: 0xcfd2cf },
+  chimney: { colour: 0xa49687, top: 0.05 },
+  covering: { colour: 0xe6e0d6, top: 0.1, shade: 0.05 },
+  other: { colour: 0xe6e2da },
+};
+
+export const WASH_PALETTE: DrawingPalette = {
+  id: "drawing-wash",
+  fills: WASH_FILLS,
+  coveringToward: 0.7,
+  washRicher: WASH.richer,
+};
+
+export const SHADE_PALETTE: DrawingPalette = {
+  id: "drawing-shade",
+  fills: SHADE_FILLS,
+  // A covering stays a little tinted, so it reads against the bare wall.
+  coveringToward: 0.25,
+  washRicher: 0.1,
 };

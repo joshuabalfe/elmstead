@@ -1,5 +1,5 @@
 /**
- * The measured style: a ruled architectural drawing on cream paper. Each IFC material is patched to
+ * The Drawing styles, Wash and Shade: a ruled architectural drawing on cream paper. Each IFC material is patched to
  * one flat, pale tint of its class (unlit, with a flat step lighter on up-facing faces and darker on
  * down-facing ones), and roof tile courses and paving joints are drawn in the fill where the drawing
  * office would show them. `MeasuredPass` then draws the paper and ruled line-work over the result:
@@ -14,7 +14,15 @@ import * as THREE from "three";
 import type { Pass } from "three/addons/postprocessing/Pass.js";
 import { BEHIND } from "./blueprint.js";
 import { chainShaderPatch } from "./patch.js";
-import { COVERING, DIFF, FILLS, PAPER, TEXTURE_DARKEN, type Fill } from "./measured-palette.js";
+import {
+  DIFF,
+  PAPER,
+  SHADE_PALETTE,
+  TEXTURE_DARKEN,
+  WASH_PALETTE,
+  type DrawingPalette,
+  type Fill,
+} from "./measured-palette.js";
 import { MeasuredPass, type FrameState } from "./measured-pass.js";
 import type { MaterialKind, StyleEffect } from "./types.js";
 import { STYLES } from "../../../shared/ifc/styles.js";
@@ -39,7 +47,7 @@ const STRIPE_GLSL = /* glsl */ `
 `;
 
 /** The fragment code that gives a material its tint, and its Diff colour where it has no IFC class. */
-function fillGlsl(fill: Fill | null): string {
+function fillGlsl(fill: Fill | null, palette: DrawingPalette): string {
   if (!fill)
     // Anything that is not an IFC presentation colour: a Diff highlight or ghost, told by hue. Each becomes
     // a richer, lighter version of its colour, so it reads against the cream paper as it does on the plan.
@@ -52,7 +60,7 @@ function fillGlsl(fill: Fill | null): string {
         if (mD.g > mD.r * 1.08) measuredFill = ${glslColour(DIFF.added)};
         else if (mD.g > mD.r * 0.72) measuredFill = ${glslColour(DIFF.changed)};
         else measuredFill = ${glslColour(DIFF.removed)};
-      } else measuredFill = ${glslColour(FILLS.other.colour)};
+      } else measuredFill = ${glslColour(palette.fills.other.colour)};
       diffuseColor.rgb = measuredFill;`;
   const lines: string[] = [`vec3 mN = normal * mat3(viewMatrix);`, `vec3 mFill = ${glslColour(fill.colour)};`];
   if (fill.top) lines.push(`mFill = mix(mFill, vec3(1.0), ${fill.top.toFixed(3)} * step(0.7, mN.y));`);
@@ -86,13 +94,13 @@ function fillGlsl(fill: Fill | null): string {
 }
 
 /** A wall covering's fill: the wall's tint pushed toward the covering's colour, so it stays in the drawing's palette. */
-function coveringFill(colour: THREE.Color): Fill {
-  const wall = new THREE.Color(FILLS.wall.colour);
-  const tint = wall.clone().lerp(colour, COVERING.toward);
-  return { ...FILLS.covering, colour: tint.getHex() };
+function coveringFill(colour: THREE.Color, palette: DrawingPalette): Fill {
+  const wall = new THREE.Color(palette.fills.wall.colour);
+  const tint = wall.clone().lerp(colour, palette.coveringToward);
+  return { ...palette.fills.covering, colour: tint.getHex() };
 }
 
-function fillPatch(fill: Fill | null, pixelRatio: { value: number }, sun: { value: number }) {
+function fillPatch(fill: Fill | null, palette: DrawingPalette, pixelRatio: { value: number }, sun: { value: number }) {
   return (shader: { uniforms: Record<string, THREE.IUniform>; vertexShader: string; fragmentShader: string }) => {
     shader.uniforms.uMeasuredPr = pixelRatio;
     shader.uniforms.uMeasuredSun = sun;
@@ -109,7 +117,7 @@ function fillPatch(fill: Fill | null, pixelRatio: { value: number }, sun: { valu
       )
       // After the stair bands (which patch color_fragment) and before the lights, so the tint is what
       // the Lambert pipeline lights, and the bands are still readable.
-      .replace("#include <normal_fragment_begin>", `#include <normal_fragment_begin>\n{\n${fillGlsl(fill)}\n}`)
+      .replace("#include <normal_fragment_begin>", `#include <normal_fragment_begin>\n{\n${fillGlsl(fill, palette)}\n}`)
       // With the sun off the tints stay flat, as a drawing's; with it on the sun's light shades them.
       .replace(
         "#include <opaque_fragment>",
@@ -118,7 +126,8 @@ function fillPatch(fill: Fill | null, pixelRatio: { value: number }, sun: { valu
   };
 }
 
-export function createMeasuredEffect(): StyleEffect {
+/** The drawing effect in a palette: the two Drawing styles differ only in the colours they pass. */
+function createDrawingEffect(palette: DrawingPalette): StyleEffect {
   const pixelRatio = { value: 1 };
   /** 1 while the sun is on: the fills take the sun's light. 0 flat, as a drawing's are. */
   const sun = { value: 0 };
@@ -128,17 +137,20 @@ export function createMeasuredEffect(): StyleEffect {
   let pass: MeasuredPass | null = null;
 
   return {
-    id: "measured",
+    id: palette.id,
     background: PAPER,
     // No grid: the paper is blank, and the model's own ground is drawn as a tinted surface.
     grid: false,
     patchMaterial(m, kind) {
       classes.set(m, classNumber(kind));
-      const fill = kind === "covering" ? coveringFill(m.color) : kind ? FILLS[kind] : null;
-      // A covering's tint is its own, so each colour is a program of its own.
+      const fill = kind === "covering" ? coveringFill(m.color, palette) : kind ? palette.fills[kind] : null;
+      // A covering's tint is its own, so each colour is a program of its own; the palette's id keeps the
+      // two styles' programs apart, as three.js reuses a compiled program by key.
       const key =
-        kind === "covering" ? `measured-covering-${fill?.colour.toString(16)}` : `measured-${kind ?? "other"}`;
-      chainShaderPatch(m, key, fillPatch(fill, pixelRatio, sun));
+        kind === "covering"
+          ? `${palette.id}-covering-${fill?.colour.toString(16)}`
+          : `${palette.id}-${kind ?? "other"}`;
+      chainShaderPatch(m, key, fillPatch(fill, palette, pixelRatio, sun));
     },
     createPasses(ctx): Pass[] {
       pass = new MeasuredPass(
@@ -148,6 +160,7 @@ export function createMeasuredEffect(): StyleEffect {
         new Set(BEHIND.map(classNumber)),
         new Set([classNumber("terrain")]),
         classNumber("glazing"),
+        palette.washRicher,
       );
       return [pass];
     },
@@ -162,3 +175,6 @@ export function createMeasuredEffect(): StyleEffect {
     },
   };
 }
+
+export const createDrawingWashEffect = (): StyleEffect => createDrawingEffect(WASH_PALETTE);
+export const createDrawingShadeEffect = (): StyleEffect => createDrawingEffect(SHADE_PALETTE);

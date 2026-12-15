@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   defaultStyle,
   drawsGround,
+  isDrawing,
   isPostProcessed,
   isStyleId,
   parseStyle,
@@ -14,7 +15,7 @@ const query = (q: string) => new URLSearchParams(q);
 
 describe("the style list", () => {
   it("has the five styles, plan and ifc first, in the selector's order", () => {
-    expect([...STYLE_IDS]).toEqual(["plan", "ifc", "blueprint", "sketch", "measured"]);
+    expect([...STYLE_IDS]).toEqual(["plan", "ifc", "blueprint", "sketch", "drawing-wash", "drawing-shade"]);
     expect(STYLE_INFO.map((s) => s.id)).toEqual([...STYLE_IDS]);
   });
 
@@ -27,7 +28,7 @@ describe("the style list", () => {
     }
   });
 
-  it("recognises exactly the five ids", () => {
+  it("recognises exactly the six ids", () => {
     for (const id of STYLE_IDS) expect(isStyleId(id)).toBe(true);
     for (const bad of ["", "Plan", "watercolour", "plan ", null, undefined, 3]) expect(isStyleId(bad)).toBe(false);
   });
@@ -37,6 +38,20 @@ describe("parseStyle", () => {
   it.each(STYLE_IDS)("takes ?style=%s in the interactive viewer and in a snapshot", (id) => {
     expect(parseStyle(query(`style=${id}`), false)).toBe(id);
     expect(parseStyle(query(`style=${id}`), true)).toBe(id);
+  });
+
+  it("still takes the old ?style=measured, as Drawing - Wash", () => {
+    expect(parseStyle(query("style=measured"), false)).toBe("drawing-wash");
+    expect(parseStyle(query("style=measured"), true)).toBe("drawing-wash");
+    expect(isStyleId("measured")).toBe(false);
+    expect(parseStyle(query("style=constructor"), false)).toBe("plan");
+  });
+
+  it("labels the two Drawing styles", () => {
+    expect(STYLE_INFO.filter((s) => isDrawing(s.id)).map((s) => s.label)).toEqual([
+      "Drawing - Wash",
+      "Drawing - Shade",
+    ]);
   });
 
   it("defaults to plan interactively and ifc in a snapshot", () => {
@@ -61,8 +76,8 @@ describe("parseStyle", () => {
 });
 
 describe("isPostProcessed", () => {
-  it("is true for the three effect styles and false for plan and ifc", () => {
-    expect(STYLE_IDS.filter(isPostProcessed)).toEqual(["blueprint", "sketch", "measured"]);
+  it("is true for the four effect styles and false for plan and ifc", () => {
+    expect(STYLE_IDS.filter(isPostProcessed)).toEqual(["blueprint", "sketch", "drawing-wash", "drawing-shade"]);
   });
 });
 

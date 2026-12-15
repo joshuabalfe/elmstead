@@ -275,6 +275,7 @@ ${penCommon}
   uniform float uWashPx;
   uniform float uMaskCss;
   uniform float uUnwashed;
+  uniform float uWashRich;
   uniform mat4 uProjInv;
   uniform mat4 uCamWorld;
   uniform float uXray;
@@ -324,7 +325,7 @@ ${penCommon}
     float band = pow(smoothstep(0.0, 1.0, clamp(sum / max(total, 1e-3) * ${WASH.density.toFixed(4)}, 0.0, 1.0)), ${WASH.tail.toFixed(4)});
     // Darker and richer at the edge: the colour pushed away from its grey.
     float grey = dot(col, vec3(0.3333));
-    col = mix(col, vec3(grey) + (col - vec3(grey)) * ${(1 + WASH.richer).toFixed(4)}, band);
+    col = mix(col, vec3(grey) + (col - vec3(grey)) * (1.0 + uWashRich), band);
     return col * (1.0 - ${WASH.darker.toFixed(4)} * band);
   }
 
@@ -419,6 +420,8 @@ export class MeasuredPass extends Pass {
     private readonly noInk: ReadonlySet<number>,
     /** The class left unwashed: glazing, whose clear pane takes no pigment. */
     private readonly unwashed: number,
+    /** How much richer the pigment is where it pools (see `WASH`); a palette's own. */
+    private readonly washRicher: number,
   ) {
     super();
     this.override = new THREE.ShaderMaterial({
@@ -469,6 +472,7 @@ export class MeasuredPass extends Pass {
         uWashPx: { value: WASH.edgePx },
         uMaskCss: { value: 1 },
         uUnwashed: { value: this.unwashed },
+        uWashRich: { value: this.washRicher },
         uProjInv: { value: new THREE.Matrix4() },
         uCamWorld: { value: new THREE.Matrix4() },
         uXray: { value: 0 },
