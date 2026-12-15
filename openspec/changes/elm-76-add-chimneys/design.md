@@ -102,8 +102,9 @@ use them rather than duplicating the maths.
 
 The writer puts the body, the cap and the pots in the same `IfcShapeRepresentation`, each an
 `IfcExtrudedAreaSolid` at its own height in the one placement, as the terrain and winder stairs do.
-The pot cylinders are meshed by web-ifc as regular polygons, so the round-trip scales their volume
-by the meshed area ratio, as it already does for a hollow downpipe.
+The pot cylinders are meshed by web-ifc as fixed 40-triangle polygons at a measured 0.94650 of the
+analytic area — not the regular-polygon formula a hollow downpipe takes — so the round-trip scales
+their volume by that measured ratio and fails a pot mesh of any other triangle count.
 
 ### 4. IFC mapping
 

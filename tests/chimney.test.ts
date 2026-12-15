@@ -239,6 +239,22 @@ describe("chimney IFC", () => {
     expect((await roundTripChecks(taller, bytes)).map((i) => i.id)).toEqual(["chimney-centre"]);
   });
 
+  it("round-trips a stack whose volume is mostly pots", async () => {
+    // Pots with no cap: the mesh is one box and one solid circle, so its triangle count is not a
+    // whole number of hollow-circle sides, and the pots' tessellation dominates the volume.
+    const potted = parse(chimneyFixture);
+    Object.assign(chimneyOf(potted, "chimney-right"), {
+      top: mm(300),
+      thickness: mm(300),
+      pots: { count: 1, diameter: mm(280), height: mm(900) },
+    });
+    const bytes = await writeIfc(potted, { fileName: "chimney-pots.ifc" });
+    expect(await roundTripChecks(potted, bytes)).toEqual([]);
+    const mesh = (await ifcGeometry(bytes)).get("chimney-right")!;
+    const want = expectedVolumes(potted).find((e) => e.id === "chimney-right")!;
+    expect(Math.abs(mesh.volume - want.meshed!(mesh)) / want.volume).toBeLessThan(1e-3);
+  });
+
   it("expects each stack's volume under its id", () => {
     const byId = new Map(expectedVolumes(fixture).map((e) => [e.id, e]));
     for (const c of upper(fixture).chimneys!) {

@@ -309,9 +309,9 @@ the model:
   ratio, and fails a mesh that is not a whole number of sides.
 - **Chimney:** the body's run × `thickness` × its height, plus the cap's outline × its thickness,
   plus the pots. The body and cap are exact boxes. A pot is a solid circle, which web-ifc meshes as
-  a regular polygon (10 sides for a 200 mm pot), so the round-trip reads the side count from the
-  mesh's triangle count (4 a side: a wall and a cap each) and expects the analytic cylinder times
-  that polygon's area ratio.
+  a 40-triangle polygon at a measured 0.94650 of the analytic area — a ten-segment polygon that is
+  not a regular decagon, so the round-trip uses that measured ratio, not the inscribed-polygon
+  formula a hollow circle takes. A pot mesh of any other triangle count fails the check.
 
 The tolerance is 0.1% relative. A mismatch is an ERROR against the element id.
 

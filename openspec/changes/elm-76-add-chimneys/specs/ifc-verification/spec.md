@@ -7,8 +7,9 @@
 The round-trip SHALL expect a chimney's mesh volume to be the sum of its parts, using the shared
 chimney geometry: the body's plan run × its `thickness` × its height, plus the cap's outline × its
 `thickness` when there is a cap, plus each pot's analytic cylinder. Because a pot is a solid circle
-that web-ifc meshes as an inscribed polygon, the round-trip SHALL scale the pots' volume by the
-meshed polygon's area ratio. It SHALL compare the chimney as one element.
+that web-ifc meshes as a fixed 40-triangle polygon at a measured fraction of the analytic area, the
+round-trip SHALL scale the pots' volume by that measured fraction, and SHALL fail a pot mesh that
+is not 40 triangles. It SHALL compare the chimney as one element.
 
 #### Scenario: Chimney volume
 
