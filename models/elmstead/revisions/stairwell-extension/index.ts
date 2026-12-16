@@ -47,7 +47,6 @@ import {
   addTo,
   div,
   door,
-  face,
   remove,
   stair,
   stairFlight,
@@ -313,9 +312,6 @@ const landingExtensionDoor = door(
   { opensInto: "east", hingeAt: "south" },
 );
 
-/** The main stair's spine, which the revision removes (user). */
-const spine = wallOf(base, "wall-stair-spine");
-
 // ── The rear hall's garden door ──────────────────────────────────────────────
 // In place of the rear hall's window, a glazed back door out to the garden (user), centred under the
 // ridge. The rear hall's ceiling is the main half landing's underside, about 2.09 m up, so the door
@@ -455,24 +451,22 @@ export default revise(base, [
   remove("roof-window-stair-attic"),
 
   // ── The stair spine walls go (user) ──
-  // The main stair's spine on the ground floor and the attic stair's above it, with the first floor's
-  // band of slab that only closed the slot between them. Both stairs keep their free-standing
-  // handrails 100 mm in from the spine line on each side, which now guard the open flight edges.
-  remove("wall-stair-spine", "wall-attic-stair-spine", "wall-attic-stair-spine-landing", "slab-first-spine-band"),
+  // The main stair's spine, on the ground floor and its rear part on the main half landing, and the
+  // attic stair's above it, with the first floor's band of slab that only closed the slot between
+  // them. Both stairs keep their free-standing handrails 100 mm in from the spine line on each side,
+  // which now guard the open flight edges.
+  remove(
+    "wall-stair-spine",
+    "wall-stair-spine-landing",
+    "wall-attic-stair-spine",
+    "wall-attic-stair-spine-landing",
+    "slab-first-spine-band",
+  ),
   // With the spine, the wall across the landing's party side from it to the party wall goes too, with
   // its doorway, so the landing opens straight into the extension (user).
   remove("wall-main-half-landing-rear", "doorway-main-half-landing-rear"),
   // In their place, a wall that separates the extension from the landing (user).
   addTo("storey-main-half-landing", { walls: [landingExtensionWall], openings: [landingExtensionDoor] }),
-  // The main half landing's floor was cut round the spine's rear end; with the spine gone it closes
-  // over that slot, leaving the landing whole from the flights' tops back to the core's rear wall.
-  update("slab-main-half-landing", (s: Slab) => {
-    // The slot's corners are the points on the spine's two faces; the rest of the outline is off them.
-    const spineFaces = [face(spine, "south"), face(spine, "north")];
-    const outline = s.outline.filter((p) => !spineFaces.includes(p.y));
-    if (outline.length !== s.outline.length - 4) throw new Error("the landing's spine slot is not four corners");
-    return { ...s, outline };
-  }),
 
   // ── The lobby screen goes (user) ──
   // The diagonal stud screen between the hallway and the lobby, with the doorway in it. The two
