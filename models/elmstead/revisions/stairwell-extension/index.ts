@@ -85,6 +85,8 @@ import base from "../../index.js";
 import {
   atticFloor,
   atticHalfLanding,
+  halfLandingSlabT,
+  mainHalfLanding,
   atticRearEaves,
   atticRoofPitch,
   atticRoofThickness,
@@ -288,6 +290,19 @@ const gableWindow: Opening = {
   height: gableWindowHeight,
 };
 
+/**
+ * The wall between the main half landing and the extension (user): on the core's rear wall line,
+ * its body on the extension's side so the landing keeps its full depth for the stair's turn, and as
+ * thin as the attic half landing's back wall above it (100 mm), so the two stack. It runs the room's
+ * full width, from the right wall's inside face to the party wall, and rises from the landing to the
+ * underside of the attic half landing's floor.
+ */
+const landingExtensionWall = wall("wall-main-half-landing-extension", pt(coreW, newRightIn), pt(coreW, partyIn), {
+  thickness: baseBack.thickness,
+  height: sub(sub(atticHalfLanding.elevation, halfLandingSlabT), mainHalfLanding.elevation),
+  justification: "right", // body towards the rear, in the extension
+});
+
 /** The main stair's spine, which the revision removes (user). */
 const spine = wallOf(base, "wall-stair-spine");
 
@@ -437,6 +452,8 @@ export default revise(base, [
   // With the spine, the wall across the landing's party side from it to the party wall goes too, with
   // its doorway, so the landing opens straight into the extension (user).
   remove("wall-main-half-landing-rear", "doorway-main-half-landing-rear"),
+  // In their place, a wall that separates the extension from the landing (user).
+  addTo("storey-main-half-landing", { walls: [landingExtensionWall] }),
   // The main half landing's floor was cut round the spine's rear end; with the spine gone it closes
   // over that slot, leaving the landing whole from the flights' tops back to the core's rear wall.
   update("slab-main-half-landing", (s: Slab) => {
