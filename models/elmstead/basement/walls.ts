@@ -20,7 +20,7 @@ import {
   partT,
   rearHallFloor,
 } from "../shared.js";
-import { partitionX } from "../ground/walls.js";
+import { bathLeft, partitionX, spine } from "../ground/walls.js";
 import { stairBottomX } from "../rear-hall/layout.js";
 
 export const wallH = basementFloor.ceilingHeight;
@@ -57,7 +57,8 @@ export const extRight = externalWall("wall-extension-right-basement", externalRu
  * line (real-world; up-right on the north-up plan) to the bottom of the stair, then south-east
  * (down-right) to the party wall. The garden room is cut back behind it; a door in the first arm
  * (./openings.ts) links the room to the stair. Both arms rise to the ground slab's underside, which
- * spans the well here.
+ * spans the well here, except where the second arm passes under the four rear-hall steps
+ * (../rear-hall/stair.ts): there it stops at the rear-hall floor, so the steps sit on it (owner).
  */
 export const stairwellSouth = wall(
   "wall-stairwell-south-basement",
@@ -65,11 +66,26 @@ export const stairwellSouth = wall(
   pt(stairBottomX, extRightY),
   { thickness: partT, height: wallH, justification: "right" }, // body north, into the well
 );
+const stepsHallSouthY = face(bathLeft, "north"); // the four steps' hall, between the bathroom wall
+const stepsHallNorthY = face(spine, "south"); //    and the stair spine
+const stairwellWestOpts = { thickness: partT, justification: "left" } as const; // body west, along the stair
 export const stairwellWest = wall(
   "wall-stairwell-west-basement",
   pt(stairBottomX, extRightY),
+  pt(stairBottomX, stepsHallSouthY),
+  { ...stairwellWestOpts, height: wallH },
+);
+const stairwellWestUnderSteps = wall(
+  "wall-stairwell-west-under-steps-basement",
+  pt(stairBottomX, stepsHallSouthY),
+  pt(stairBottomX, stepsHallNorthY),
+  { ...stairwellWestOpts, height: extensionH },
+);
+const stairwellWestLanding = wall(
+  "wall-stairwell-west-landing-basement",
+  pt(stairBottomX, stepsHallNorthY),
   pt(stairBottomX, partyIn),
-  { thickness: partT, height: wallH, justification: "left" }, // body west, along the stair
+  { ...stairwellWestOpts, height: wallH },
 );
 
 // ── Traced plan positions ────────────────────────────────────────────────────
@@ -150,6 +166,8 @@ export const walls = [
   extRight,
   stairwellSouth,
   stairwellWest,
+  stairwellWestUnderSteps,
+  stairwellWestLanding,
   central,
   hallRight,
   leftBedRear,

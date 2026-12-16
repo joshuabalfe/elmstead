@@ -15,8 +15,10 @@ describe("3D Top view against the plan", () => {
   // The rear garden is an external level whose walls run along two sides of it (the end-wall and
   // rear boundaries) rather than enclosing it. The comparison aligns the two pictures on the wall
   // box, and those thin boundary runs give it a box no wider than a wall, so they cannot align it.
+  // The main half landing is framed by the 1.4 m extension like the attic's; the stair spine's rear
+  // part on it takes its walls past the 2 m span, but no row or column of them is a floor across.
   compareEveryStorey([["models/elmstead", elmstead]], {
-    skipStorey: (s) => s.id === "storey-garden",
+    skipStorey: (s) => s.id === "storey-garden" || s.id === "storey-main-half-landing",
   });
 
   it("catches a room outline that runs to a wall's centreline (the lobby door gap shows room fill on the plan only)", async () => {
