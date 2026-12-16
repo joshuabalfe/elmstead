@@ -303,6 +303,16 @@ const landingExtensionWall = wall("wall-main-half-landing-extension", pt(coreW, 
   justification: "right", // body towards the rear, in the extension
 });
 
+/** A door through it into the room, centred under the ridge, as the attic half landing's is (user). */
+const landingExtensionDoor = door(
+  "door-main-half-landing-extension",
+  landingExtensionWall,
+  sub(sub(ridgeY, newRightIn), div(backDoorSize.width, 2)),
+  internalDoor,
+  backDoorSize,
+  { opensInto: "east", hingeAt: "south" },
+);
+
 /** The main stair's spine, which the revision removes (user). */
 const spine = wallOf(base, "wall-stair-spine");
 
@@ -453,7 +463,7 @@ export default revise(base, [
   // its doorway, so the landing opens straight into the extension (user).
   remove("wall-main-half-landing-rear", "doorway-main-half-landing-rear"),
   // In their place, a wall that separates the extension from the landing (user).
-  addTo("storey-main-half-landing", { walls: [landingExtensionWall] }),
+  addTo("storey-main-half-landing", { walls: [landingExtensionWall], openings: [landingExtensionDoor] }),
   // The main half landing's floor was cut round the spine's rear end; with the spine gone it closes
   // over that slot, leaving the landing whole from the flights' tops back to the core's rear wall.
   update("slab-main-half-landing", (s: Slab) => {
