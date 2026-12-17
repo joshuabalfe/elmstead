@@ -259,6 +259,17 @@ const backWall: Wall = {
   start: backStart,
   profile: gableProfile(backStart.x, backStart.y, baseBack.end.y),
 };
+/** The room behind it, the family bathroom (user): from the wall's rear face to the extension's inner faces. */
+const familyBathroom: Room = {
+  id: "room-family-bathroom",
+  name: "Family Bathroom",
+  outline: [
+    pt(face(backWall, "east"), newRightIn),
+    pt(newRearIn, newRightIn),
+    pt(newRearIn, partyIn),
+    pt(face(backWall, "east"), partyIn),
+  ],
+};
 /** An internal door from the landing into the room behind, centred under the ridge (user). */
 const backDoorSize = { width: mm(768), height: m(2.1) }; // the house's internal doors
 const backDoor = door(
@@ -421,7 +432,7 @@ export default revise(base, [
   // The wall at the back of the landing rises to the gable's underside and runs the room's full
   // width (user), with a door through its middle from the landing into the room behind.
   replace(backWall),
-  addTo("storey-attic-half-landing", { openings: [backDoor, gableWindow] }),
+  addTo("storey-attic-half-landing", { openings: [backDoor, gableWindow], rooms: [familyBathroom] }),
   moveSlab("slab-attic-half-landing-behind"),
   replace(extensionRoof),
   replace(
