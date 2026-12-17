@@ -153,7 +153,7 @@ export interface SunRig {
    */
   setGround(surface: GroundSurface | null): void;
   /** Hook this model's tiles as casters and receivers, and unhook the previous model. */
-  attach(model: FragmentsModel | null): void;
+  attach(model: FragmentsModel | null, layers?: readonly FragmentsModel[]): void;
   /**
    * Hook the context models' tiles: they cast shadows over the shown model and its ground, and receive
    * shadows, whatever their shell colour. Replaces the previous set; an empty list unhooks them.
@@ -201,7 +201,10 @@ export function createSunRig(host: SunHost): SunRig {
   let active = false;
   let modelBox: THREE.Box3 | null = null;
   let attached: FragmentsModel | null = null;
-  let onTile: ((event: { value: THREE.Mesh }) => void) | null = null;
+  /** The layers beneath a stack's shown model, which cast and receive shadows too. */
+  let attachedLayers: FragmentsModel[] = [];
+  const onTiles = new Map<FragmentsModel, (event: { value: THREE.Mesh }) => void>();
+  const attachedAll = () => (attached ? [attached, ...attachedLayers] : []);
   /** Materials this rig gave the section plane to, so it can take it back exactly. */
   const clipped = new Set<THREE.Material>();
 
@@ -561,7 +564,7 @@ export function createSunRig(host: SunHost): SunRig {
         baseState.ambientIntensity = base.ambient.intensity;
         base.ambient.intensity = AMBIENT;
       }
-      if (attached) for (const [, mesh] of attached.tiles) clip(mesh.material);
+      for (const m of attachedAll()) for (const [, mesh] of m.tiles) clip(mesh.material);
     }
     fill.visible = true;
     configureShadows();
@@ -685,11 +688,13 @@ export function createSunRig(host: SunHost): SunRig {
     return shell ? styleOfColour(shell.color) : undefined;
   }
 
-  function attach(model: FragmentsModel | null): void {
-    if (model === attached) return;
-    if (attached && onTile) attached.tiles.onItemSet.remove(onTile);
-    onTile = null;
+  function attach(model: FragmentsModel | null, layers: readonly FragmentsModel[] = []): void {
+    const next = model ? [model, ...layers] : [];
+    if (model === attached && next.length === attachedAll().length && next.every((m) => onTiles.has(m))) return;
+    for (const [m, handler] of onTiles) m.tiles.onItemSet.remove(handler);
+    onTiles.clear();
     attached = model;
+    attachedLayers = [...layers];
     if (model !== hiddenModel) {
       // The proxies' local ids belong to the previous model, so they cannot outlive it.
       proxyBuild++;
@@ -697,10 +702,12 @@ export function createSunRig(host: SunHost): SunRig {
       hiddenModel = model;
       hiddenUnits = [];
     }
-    if (!model) return;
-    for (const [, mesh] of model.tiles) mark(mesh); // tiles made before the rig attached
-    onTile = (event) => mark(event.value);
-    model.tiles.onItemSet.add(onTile);
+    for (const m of next) {
+      for (const [, mesh] of m.tiles) mark(mesh); // tiles made before the rig attached
+      const handler = (event: { value: THREE.Mesh }) => mark(event.value);
+      onTiles.set(m, handler);
+      m.tiles.onItemSet.add(handler);
+    }
   }
 
   let contextHooks: { model: FragmentsModel; onTile: (event: { value: THREE.Mesh }) => void }[] = [];
@@ -793,8 +800,8 @@ export function createSunRig(host: SunHost): SunRig {
     let grassCasters = 0;
     let soil = 0;
     let soilCasters = 0;
-    if (attached) {
-      for (const [, mesh] of attached.tiles) {
+    {
+      for (const [, mesh] of attachedAll().flatMap((m) => [...m.tiles])) {
         if (mesh.castShadow) casters++;
         if (mesh.receiveShadow) receivers++;
         if (shellKind(mesh) === "glazing") {
@@ -814,7 +821,7 @@ export function createSunRig(host: SunHost): SunRig {
     let contextCasters = 0;
     for (const { model } of contextHooks) for (const [, mesh] of model.tiles) if (mesh.castShadow) contextCasters++;
     const inModel = new Set<THREE.Object3D>();
-    attached?.object.traverse((o) => inModel.add(o));
+    for (const m of attachedAll()) m.object.traverse((o) => inModel.add(o));
     let overlays = 0;
     host.scene.traverse((o) => {
       if (inModel.has(o) || (o as THREE.Light).isLight) return; // our own light casts, deliberately

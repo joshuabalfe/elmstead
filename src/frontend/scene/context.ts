@@ -67,6 +67,13 @@ export interface SceneContext {
   ghostModel(): FragmentsModel | null;
   /** The context models loaded beside the shown one, with their references, for hover. */
   contextModels(): { model: FragmentsModel; reference: ContextModel }[];
+  /**
+   * The items of a model that a stack of revisions draws from another model, so the storey sweep must never
+   * show them; empty when revisions are not stacked.
+   */
+  layerHidden(model: FragmentsModel): ReadonlySet<number>;
+  /** The models beneath the shown one when revisions are stacked, Existing last; empty otherwise. */
+  layerModels(): readonly FragmentsModel[];
   /** The model id and name of a ghost item, for hover. */
   ghostLabel(localId: number): ElementLabel | undefined;
   /** The shown diff's status for an element id, while Diff is on. */
@@ -76,7 +83,7 @@ export interface SceneContext {
   /** Each element id's storey in a model, from its JSON. */
   storeyIndex(model: BuildingModel): Map<string, string>;
   /** Load a model for dressing, keeping it resident; null when its IFC is not built. */
-  loadResident(name: string, group: string): Promise<FragmentsModel | null>;
+  loadResident(name: string, group: string, as?: string): Promise<FragmentsModel | null>;
   /** The plan's floor-fill and wall-top layers, which Transparency fades. */
   planLayers(): THREE.Group;
   /** Set the status line's note for what Diff could not draw. */

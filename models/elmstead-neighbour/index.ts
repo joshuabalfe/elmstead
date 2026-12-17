@@ -650,6 +650,13 @@ const attic: Storey = {
   walls: [
     divider("wall-neighbour-dormer-divider-front", frontDormerFaceX, 1),
     divider("wall-neighbour-dormer-divider-rear", rearDormerFaceX, -1),
+    // The short wall the rear slope's underside meets, Elmstead's: the rear wall carried up through the attic floor to the
+    // roof's eaves height, between the two gables. Without it the slab and the roof leave a 200 mm slit along the rear.
+    wall("wall-neighbour-attic-rear", pt(W, wallT), pt(W, sub(D, wallT)), {
+      thickness: wallT,
+      height: rearEaves,
+      justification: "left",
+    }),
     wall("wall-neighbour-attic-south", pt(mm(0), mm(0)), pt(W, mm(0)), {
       thickness: wallT,
       justification: "left",

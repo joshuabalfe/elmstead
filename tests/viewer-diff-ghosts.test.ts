@@ -83,16 +83,12 @@ describe("Removed elements", () => {
 });
 
 describe("Removed elements of a nested revision", () => {
-  it("are ghosts drawn from the parent, which added them", async () => {
+  it("are those Existing had, its parent's removals included; what only the parent added is not one", async () => {
     await open(`model=${encodeURIComponent(`${NESTED}@extension@no-slab`)}&view=se&diff=1`);
-    expect(await page.evaluate(() => window.__elmsteadGhosts)).toEqual(["slab-lean-to"]);
-  }, 120_000);
-
-  it("still colour the rest when the parent's IFC is missing, with a note naming the parent", async () => {
-    await open(`model=${encodeURIComponent(`${NESTED}@noifc@no-slab`)}&view=se&diff=1`);
-    expect(await page.evaluate(() => window.__elmsteadDiff?.removed)).toEqual(["slab-lean-to"]);
-    expect(await page.evaluate(() => window.__elmsteadGhosts)).toEqual([]);
-    expect(await page.textContent("#status")).toContain(`removed elements need ${NESTED}@noifc built`);
+    const removed = await page.evaluate(() => window.__elmsteadDiff?.removed);
+    expect(removed).toContain("wall-living-kitchen");
+    expect(removed).not.toContain("slab-lean-to");
+    expect(await page.evaluate(() => window.__elmsteadGhosts)).toEqual(expect.arrayContaining(["wall-living-kitchen"]));
   }, 120_000);
 });
 

@@ -11,6 +11,7 @@ import type { SceneContext } from "./context.js";
 import { disposeTree } from "./dispose.js";
 import { askedFor } from "../lib/switches.js";
 import { elementLabel, type ElementLabel } from "./element-label.js";
+import { drawnModels, nearestDrawnHit } from "./layer-pick.js";
 
 export interface Identify {
   /** Whether `?ids=1` asks for identification at startup (snapshots never identify). */
@@ -29,8 +30,8 @@ export interface Identify {
 export function createIdentify(ctx: SceneContext): Identify {
   let hoverSprite: THREE.Sprite | null = null;
   let identifying = false;
-  /** Model id and name per fragments item, rebuilt on every load; Tags exist even without model JSON. */
-  const elementLabels = new Map<number, ElementLabel>();
+  /** Model id and name per fragments item of each model drawn, rebuilt on every load; Tags exist even without model JSON. */
+  const elementLabels = new Map<FragmentsModel, Map<number, ElementLabel>>();
   let hoverQueued: { x: number; y: number } | null = null;
   let hoverPicking = false;
   let hoverEpoch = 0;
@@ -76,9 +77,10 @@ export function createIdentify(ctx: SceneContext): Identify {
         if (!identifying || ctx.snapshot || ctx.isWalking() || !model) continue;
         const ray = { camera: ctx.camera.three, mouse: new THREE.Vector2(next.x, next.y), dom: ctx.canvas };
         const ghost = ctx.ghostModel();
-        // In Diff mode the removed elements' ghosts are picked too, and the nearer hit wins.
-        const [own, removed, contexts] = await Promise.all([
-          model.raycast(ray),
+        // A stack draws items from several models, so each is picked, and the nearest drawn hit wins.
+        // In Diff mode the removed elements' ghosts are picked too.
+        const [nearest, removed, contexts] = await Promise.all([
+          nearestDrawnHit(drawnModels(ctx), ray),
           ghost ? ghost.raycast(ray) : Promise.resolve(null),
           // The models this one refers to are picked as well, and the nearest of every hit wins.
           Promise.all(
@@ -86,8 +88,10 @@ export function createIdentify(ctx: SceneContext): Identify {
           ),
         ]);
         if (epoch !== hoverEpoch || ctx.currentModel() !== model || !identifying || ctx.isWalking()) continue;
+        const ownHit = nearest?.hit ?? null;
+        const ownModel = nearest?.model ?? model;
         const context = contexts.filter((c) => c.hit).sort((a, b) => a.hit!.distance - b.hit!.distance)[0];
-        if (context && (!own || context.hit!.distance < own.distance)) {
+        if (context && (!ownHit || context.hit!.distance < ownHit.distance)) {
           const name = `${context.reference.name} (context)`;
           window.__elmsteadHover = { id: context.reference.id, name };
           if (!hoverSprite || hoverSprite.userData.id !== `context:${name}`) {
@@ -100,9 +104,13 @@ export function createIdentify(ctx: SceneContext): Identify {
           continue;
         }
         const ghostHit =
-          removed && ctx.ghostLabel(removed.localId) !== undefined && (!own || removed.distance < own.distance);
-        const hit = ghostHit ? removed : own;
-        const label = hit ? (ghostHit ? ctx.ghostLabel(hit.localId) : elementLabels.get(hit.localId)) : undefined;
+          removed && ctx.ghostLabel(removed.localId) !== undefined && (!ownHit || removed.distance < ownHit.distance);
+        const hit = ghostHit ? removed : ownHit;
+        const label = hit
+          ? ghostHit
+            ? ctx.ghostLabel(hit.localId)
+            : elementLabels.get(ownModel)?.get(hit.localId)
+          : undefined;
         if (!hit || !label) {
           hideHover();
           continue;
@@ -157,10 +165,12 @@ export function createIdentify(ctx: SceneContext): Identify {
   }
 
   async function labelsFor(model: FragmentsModel) {
+    const labels = new Map<number, ElementLabel>();
     for (const [localId, item] of await model.getItems()) {
       const label = elementLabel(item.data);
-      if (label) elementLabels.set(localId, label);
+      if (label) labels.set(localId, label);
     }
+    elementLabels.set(model, labels);
   }
 
   return {
