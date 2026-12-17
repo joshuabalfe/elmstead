@@ -81,7 +81,7 @@ export interface SceneContext {
   /** Each element id's storey in a model, from its JSON. */
   storeyIndex(model: BuildingModel): Map<string, string>;
   /** Load a model for dressing, keeping it resident; null when its IFC is not built. */
-  loadResident(name: string, group: string): Promise<FragmentsModel | null>;
+  loadResident(name: string, group: string, as?: string): Promise<FragmentsModel | null>;
   /** The plan's floor-fill and wall-top layers, which Transparency fades. */
   planLayers(): THREE.Group;
   /** Set the status line's note for what Diff could not draw. */

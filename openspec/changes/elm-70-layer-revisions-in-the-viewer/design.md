@@ -83,7 +83,8 @@ base (a nested one with its parent), as before. Once revisions are stacked, Diff
 building with Existing, so the changes panel lists and the colours show what every applied revision adds,
 changes and removes, each drawn by the model that owns the element. Outlines are built only for the
 items a model draws, because an outline of a hidden item would still show. Removed-element ghosts come
-from Existing, which is itself a layer, so they are not drawn on a stack; the status line says so.
+from Existing, which is itself a layer, so a second copy of its IFC (`<model>#ghosts`) is loaded and drawn
+whole, see-through, as it is for a single revision.
 Alternatives: colour only the last revision (the first cut, which hides what the earlier checked
 revisions change), or colour each revision's own step (a nested revision's parent would be coloured
 against Existing but its child against the parent, which a reader cannot tell apart).

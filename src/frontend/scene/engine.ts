@@ -479,7 +479,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     diffStatusOf: (id) => diffMode.statusOf(id),
     shownDiff: () => diffMode.shown(),
     storeyIndex: (model) => storeyIndex(model),
-    loadResident: async (name, group) => (await loadResident(name, group))?.entry.model ?? null,
+    loadResident: async (name, group, as) => (await loadResident(name, group, as))?.entry.model ?? null,
     planLayers: () => labels.planLayers(),
     setDiffNote: (note) => diffMode.setNote(note),
     setDressingStoreyVisibility: () => dresser.setStoreyVisibility(),
@@ -905,12 +905,17 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
    * A model of this group, loaded once and kept (see `resident`), not added to the scene; null when its
    * IFC is not in out/. `fresh` says it was loaded now, so its stair outlines are still to add.
    */
-  async function loadResident(name: string, group: string): Promise<{ entry: Resident; fresh: boolean } | null> {
-    const kept = resident.get(name);
+  async function loadResident(
+    name: string,
+    group: string,
+    /** The key and model id, when a second copy of `name`'s IFC is wanted beside the first (a stack's ghosts). */
+    as = name,
+  ): Promise<{ entry: Resident; fresh: boolean } | null> {
+    const kept = resident.get(as);
     if (kept) return { entry: kept, fresh: false };
     const res = await fetch(`/out/${name}.ifc`);
     if (!res.ok) return null;
-    const model = await ifcLoader.load(new Uint8Array(await res.arrayBuffer()), true, name);
+    const model = await ifcLoader.load(new Uint8Array(await res.arrayBuffer()), true, as);
     model.useCamera(world.camera.three);
     // The model's own changes (an item shown or hidden, tiles streamed in) reach the scene through
     // buffers the renderer's fingerprint of the frame does not see: draw when a view update has landed.
@@ -920,9 +925,9 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     // could see through. Our models are small enough not to need it.
     await model.setLodMode(LodMode.ALL_VISIBLE);
     const entry = { model, stairs: [] };
-    resident.set(name, entry);
+    resident.set(as, entry);
     // Overtaken by a change to another model: this one will not be shown, so let it go.
-    if (loadingGroup !== group) await disposeResident(name);
+    if (loadingGroup !== group) await disposeResident(as);
     return { entry, fresh: true };
   }
 

@@ -148,17 +148,17 @@ export function createDresser(ctx: SceneContext): Dresser {
     if (!diff) return;
     const removed = new Map([...diff.status].filter(([, s]) => s === "removed"));
     if (!removed.size) return;
-    const ghost = await ctx.loadResident(diff.baseName, splitName(diff.baseName).model);
+    const group = splitName(diff.baseName).model;
+    let ghost = await ctx.loadResident(diff.baseName, group);
+    // Existing is one of a stack's layers, drawn for what it still owns: the ghosts of what the stack
+    // removed come from a second copy of it, drawn whole.
+    if (ghost && ctx.layerModels().includes(ghost))
+      ghost = await ctx.loadResident(diff.baseName, group, `${diff.baseName}#ghosts`);
     if (!ghost) {
       ctx.setDiffNote(` · removed elements need ${diff.baseName} built`);
       return;
     }
     if (ghost === model) return;
-    // Existing is one of the stack's layers, drawn for what it still owns: it cannot be the ghost too.
-    if (ctx.layerModels().includes(ghost)) {
-      ctx.setDiffNote(" · removed elements are not drawn on a stack");
-      return;
-    }
     await ghost.resetHighlight();
     await ghost.resetOpacity(undefined);
     const there = unitIndex(diff.base, ctx.storeyIndex(diff.base));

@@ -273,7 +273,7 @@ they SHALL NOT be drawn on a stack, and the status line SHALL say so.
 #### Scenario: Removed on a stack
 
 - **WHEN** Diff mode is on, two revisions are applied and one removes `wall-rear-kitchen`
-- **THEN** the panel lists the wall as removed, no ghost is drawn, and the status line says removed elements are not drawn on a stack
+- **THEN** the panel lists the wall as removed and it is drawn whole as a see-through ghost, from a second copy of Existing
 
 #### Scenario: Step 0
 
