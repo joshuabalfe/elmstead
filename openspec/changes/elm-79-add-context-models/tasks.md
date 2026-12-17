@@ -36,7 +36,7 @@
 - [ ] 6.3 Add the **Context** switch and `?context=`, and the status-line note for an unbuilt context model. Verify with browser tests for _Default_, _Context off_ and _Context not built_.
 - [ ] 6.4 Clip context with the section sweep and leave it alone for storey choices and the Roof notch. Verify with _Ground floor shown alone_.
 - [ ] 6.5 Hover: pick context against the shown model and label it "<name> (context)". Verify with _Hovering the neighbour_ and _Building in front of context_.
-- [ ] 6.6 Sun: context casts and does not receive, does not cast while off, and still casts where cut. Verify with _Neighbour shades the garden_ and _Context off_.
+- [x] 6.6 Sun: context casts and receives shadows, does not cast while off, and still casts where cut. Verify with _Neighbour shades the garden_ and _Context off_.
 - [ ] 6.7 Verify that framing, the view buttons, Diff and Transparency ignore context.
 
 ## 7. Elmstead's neighbour
@@ -50,10 +50,16 @@
 
 - [ ] 8.1 Document context models in `docs/modelling.md`, the **Context** switch and `?context=` in `docs/rendering.md` and the viewer's URL comment in `engine.ts`, and the build order in `docs/development.md`.
 - [ ] 8.2 Run `npm test`, `npm run typecheck` and `npm run format:check`, and verify all pass, with generated files regenerated and no other model's output changed.
-- [ ] 8.3 Run `npx openspec validate elm-78-add-context-models --strict` and verify it passes.
+- [ ] 8.3 Run `npx openspec validate elm-79-add-context-models --strict` and verify it passes.
 - [ ] 8.4 Put Elmstead's plan, its 3D view with `context=0` against the default, and a sun view in the PR description, published on the `pr-evidence` branch as AGENTS.md describes.
+
+## 9. Solid stair flights
+
+- [x] 9.1 Add the optional `solid` field to a stair flight and `flightProfile`'s filled variant, used by the writer and the round-trip volume. Verify with the _Solid flight_ and _Flight without the flag_ unit tests, and that the basement stairs build and validate.
+- [x] 9.2 Set `solid` on Elmstead's and the neighbour's basement external flights, and give their top landings the depth of their height above the basement floor. Verify in the viewer that no void shows under either stair.
+- [x] 9.3 Document `solid` in `docs/modelling.md` and `docs/ifc.md`.
 
 ## Workflow follow-up
 
 - Close ELM-73's draft PR (#239) once this is agreed, keeping its branch.
-- Sync the delta specs and archive the change after the PR is reviewed, on a branch named `elm-78-add-context-models-archive`.
+- Sync the delta specs and archive the change after the PR is reviewed, on a branch named `elm-79-add-context-models-archive`.

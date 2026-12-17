@@ -41,6 +41,9 @@ sweep, shadows, switch) and plan band are reused here, but its schema, IFC and g
 - The ground of the referencing model leaves a hole where a context model stands, including any
   sunken area of its own, and the context model's own ground is not drawn beside it.
 - A model helper, `contextModel()`, builds a reference.
+- A stair flight may be `solid`, filled under its treads down to its base instead of a hollow waist. Elmstead's
+  and its neighbour's basement steps use it, with their top landings as blocks down to the floor, so no void
+  shows under them.
 - Elmstead gains `models/elmstead-neighbour/`, its attached neighbour, starting with its main
   house, rear extension and flat-roofed box dormers and then the basement lightwell with its steps
   and railing, and refers to it.
@@ -58,6 +61,7 @@ sweep, shadows, switch) and plan band are reused here, but its schema, IFC and g
 - `ifc-viewer`: loading, presenting, switching, clipping, hovering and shading context models.
 - `plan-rendering`: context models on the storey plans.
 - `cli`: `build` and `all` build referenced models first, and `watch` rebuilds on a change to one.
+- `ifc-export`: a stair flight may be `solid`.
 
 ## Impact
 

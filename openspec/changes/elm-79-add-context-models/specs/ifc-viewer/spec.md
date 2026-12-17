@@ -73,8 +73,9 @@ the referenced model's own element ids. Hover SHALL pick the nearer of context a
 
 ### Requirement: Context casts shadows
 
-With the sun on, context SHALL cast onto the shown model and the ground, and SHALL NOT receive
-shadows. Context hidden by the switch SHALL NOT cast, and context cut by the section sweep SHALL still
+With the sun on, context SHALL cast onto the shown model and the ground, and SHALL receive shadows
+too, from the shown model and from itself. The sun's shadow camera SHALL cover context as well as the
+shown building. Context hidden by the switch SHALL NOT cast, and context cut by the section sweep SHALL still
 cast.
 
 #### Scenario: Neighbour shades the garden
