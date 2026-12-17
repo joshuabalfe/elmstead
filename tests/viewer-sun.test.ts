@@ -34,7 +34,10 @@ const nextFrame = () =>
 beforeAll(async () => {
   await publish(NAME, await model("models/examples/example-cottage"));
   await publish(`${NAME}@rear-extension`, await model("models/examples/example-cottage/revisions/rear-extension"));
-  await publish(`${NAME}@no-window`, revise(await model("models/examples/example-cottage"), [remove("window-kitchen")]));
+  await publish(
+    `${NAME}@no-window`,
+    revise(await model("models/examples/example-cottage"), [remove("window-kitchen")]),
+  );
 }, TIMEOUT);
 
 describe("the sun's URL value", () => {
