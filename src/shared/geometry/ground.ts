@@ -6,6 +6,7 @@ import polygonClipping, { type MultiPolygon, type Polygon } from "polygon-clippi
 import type { StoreyCollection } from "../schema/kinds.js";
 import type { BuildingModel, Storey } from "../schema/schema.js";
 import { planBounds, storeyFootprint, storeyTops } from "./extent.js";
+import type { GroundContext } from "./placement.js";
 import { dormerTop } from "./dormer.js";
 import { planeTop } from "./roof.js";
 import { stairFootprints } from "./stair.js";
@@ -170,9 +171,22 @@ export function groundFootprint(model: Pick<BuildingModel, "storeys" | "building
  * The ground of a model: its plan extent plus a margin, less the building's footprint and any
  * sunken slab, at the ground level. Null for a model with nothing to size it by.
  */
-export function groundSurface(model: BuildingModel): GroundSurface | null {
-  const extent = buildingPlanExtent(model);
-  if (!extent) return null;
+export function groundSurface(model: BuildingModel, context: readonly GroundContext[] = []): GroundSurface | null {
+  const own = buildingPlanExtent(model);
+  if (!own) return null;
+  // A context model stands on the same ground: it must cover it too, and have a hole where it stands.
+  const extent = context.reduce(
+    (e, c) =>
+      c.extent
+        ? {
+            minX: Math.min(e.minX, c.extent.minX),
+            minY: Math.min(e.minY, c.extent.minY),
+            maxX: Math.max(e.maxX, c.extent.maxX),
+            maxY: Math.max(e.maxY, c.extent.maxY),
+          }
+        : e,
+    own,
+  );
   const margin = groundMargin(model);
   const minX = extent.minX - margin;
   const maxX = extent.maxX + margin;
@@ -187,7 +201,8 @@ export function groundSurface(model: BuildingModel): GroundSurface | null {
       [minX, minY],
     ],
   ];
-  const footprint = groundFootprint(model);
+  const ownFootprint = groundFootprint(model);
+  const footprint = polygonClipping.union(ownFootprint, ...context.map((c) => c.footprint));
   const polygons = footprint.length ? polygonClipping.difference(whole, ...footprint) : [whole];
   return { level: groundLevel(model), minX, maxX, minY, maxY, polygons };
 }

@@ -3,6 +3,7 @@
  * Everything here is optional sugar: a model can always write the JSON shape out by hand.
  */
 import {
+  type ContextModel,
   SCHEMA_VERSION,
   type Beam,
   type BuildingModel,
@@ -44,9 +45,28 @@ import {
   wallLength as exactLength,
   type Compass,
 } from "../../shared/geometry/wall.js";
-import { add, divRound, mm, sub, type Mm } from "../../shared/schema/units.js";
+import { add, deg, divRound, mm, sub, type Deg, type Mm } from "../../shared/schema/units.js";
 
 export const pt = (x: Mm, y: Mm): Point => ({ x, y });
+
+/**
+ * Another model standing beside this one as grey context. `model` is its output name, such as
+ * `elmstead-neighbour`; its own plan origin stands at `at`, turned counter-clockwise by `rotation`
+ * degrees, with its datum `elevation` above this model's.
+ */
+export const contextModel = (
+  id: string,
+  name: string,
+  model: string,
+  placement: { at: Point; rotation?: Deg; elevation?: Mm },
+): ContextModel => ({
+  id,
+  name,
+  model,
+  at: placement.at,
+  rotation: placement.rotation ?? deg(0),
+  ...(placement.elevation === undefined ? {} : { elevation: placement.elevation }),
+});
 
 /**
  * A wall's length from its start to its end, in whole mm rounded down, so an opening sized from it
@@ -397,7 +417,7 @@ export const stairFlight = (
   id: string,
   start: Point,
   end: Point,
-  opts: Pick<StairFlight, "width" | "risers">,
+  opts: Pick<StairFlight, "width" | "risers"> & Partial<Pick<StairFlight, "solid">>,
 ): StairFlight => ({
   kind: "flight",
   id,
@@ -405,6 +425,7 @@ export const stairFlight = (
   end,
   width: opts.width,
   risers: opts.risers,
+  ...(opts.solid === undefined ? {} : { solid: opts.solid }),
 });
 
 /** A flat platform between flights, or a stair's top landing, for `stair()`. Its level follows from the flights below it. */

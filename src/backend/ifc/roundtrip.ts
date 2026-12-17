@@ -435,6 +435,8 @@ export const IFC_TREATMENT: { [K in IdNode["kind"]]: IfcTreatment | ((element: E
   "roof plane": "body",
   // Walls, cheeks, roof and window, each carrying the dormer's Tag.
   dormer: "aggregate",
+  // A reference has no IFC of its own: the referenced model builds its own.
+  "context model": "none",
   "door component": "none",
   "window component": "none",
 };

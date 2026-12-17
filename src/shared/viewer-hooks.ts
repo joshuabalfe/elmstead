@@ -84,6 +84,8 @@ declare global {
     /** The same for each room label. */
     __elmsteadRoomLabelObjects?: () => LabelObjectRow[];
     /** The IFC's ground as drawn now (level and extent in mm, its polygon count and the polygons), or null when it is hidden or absent; tests read it. */
+    /** The output names of the context models drawn beside the shown model, for tests; empty while Context is off. */
+    __elmsteadContext?: () => string[];
     __elmsteadGround?: () => Promise<{
       level: number;
       minX: number;
@@ -151,6 +153,8 @@ declare global {
       value: number | null;
       bounds: { radius: number; near: number; far: number } | null;
       casters: number;
+      /** Tiles of the context models that cast shadows over the shown model. */
+      contextCasters: number;
       receivers: number;
       /** Labels, constraints or measurements wrongly flagged as casters or receivers; 0 is right. */
       overlays: number;

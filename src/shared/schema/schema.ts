@@ -212,6 +212,8 @@ export const StairFlightSchema = z
     width: PositiveMmSchema,
     /** Risers climbed. The top one lands on the next landing or storey, so treads are risers - 1. */
     risers: z.number().int().min(2),
+    /** Fill under the treads down to the flight's base, as masonry steps are. Omitted, a flight is a hollow waist. */
+    solid: z.boolean().optional(),
   })
   .meta({ id: "StairFlight" });
 
@@ -566,6 +568,23 @@ export const DormerSchema = z
   })
   .meta({ id: "Dormer" });
 
+/**
+ * A model standing beside this one as grey context, such as the neighbour an end terrace is attached
+ * to. It is another full model, found by its output name (`model`, which may name a revision as
+ * `model@revision`). Its own plan origin stands at `at` in this model's plan, turned counter-clockwise
+ * by `rotation` degrees about it, with its datum `elevation` above this model's (0 when omitted).
+ */
+export const ContextModelSchema = z
+  .strictObject({
+    id: IdSchema,
+    name: z.string().min(1),
+    model: z.string().min(1),
+    at: PointSchema,
+    rotation: DegSchema,
+    elevation: MmSchema.optional(),
+  })
+  .meta({ id: "ContextModel" });
+
 export const StoreySchema = z
   .strictObject({
     id: IdSchema,
@@ -710,6 +729,8 @@ export const BuildingModelSchema = z.strictObject({
   /** Door and window designs that openings refer to by componentId. */
   components: ComponentsSchema.optional(),
   storeys: z.array(StoreySchema).min(1),
+  /** Other models standing beside this one, drawn as grey context and kept out of its measures and checks. */
+  context: z.array(ContextModelSchema).optional(),
 });
 
 export type Point = z.infer<typeof PointSchema>;
@@ -749,6 +770,7 @@ export type Roof = z.infer<typeof RoofSchema>;
 export type DormerRoof = z.infer<typeof DormerRoofSchema>;
 export type DormerWindow = z.infer<typeof DormerWindowSchema>;
 export type Dormer = z.infer<typeof DormerSchema>;
+export type ContextModel = z.infer<typeof ContextModelSchema>;
 export type Storey = z.infer<typeof StoreySchema>;
 export type Site = z.infer<typeof SiteSchema>;
 export type Building = z.infer<typeof BuildingSchema>;

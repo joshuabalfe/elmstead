@@ -93,6 +93,8 @@ function editable(model: BuildingModel, id: string, verb: string): IdPlace {
   const node = nodeOf(model, id);
   if (!node) throw new RevisionError(id, `cannot ${verb} ${id}: it is not in the model`);
   if (node.kind === "storey") throw new RevisionError(id, `cannot ${verb} ${id}: revisions cannot change storeys`);
+  if (node.kind === "context model")
+    throw new RevisionError(id, `cannot ${verb} ${id}: context is not edited by revisions`);
   if (!("place" in node))
     throw new RevisionError(
       id,

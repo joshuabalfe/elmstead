@@ -12,6 +12,7 @@ import { validateIfc } from "../ifc/validate.js";
 import { writeFileAtomic } from "../io.js";
 import { render3d, renderAll } from "../render/index.js";
 import type { BuildingModel } from "../../shared/schema/schema.js";
+import { contextGround, referencedModels } from "./context.js";
 import { formatJson } from "./json-format.js";
 import { loadModel, type LoadedModel } from "./load.js";
 
@@ -111,7 +112,10 @@ async function runBuild(
   const resolvedJson = constraints ? formatJson(checked.resolved) : undefined;
   const base = loaded.base?.name;
   const diffJson = diff && base ? formatJson({ base, revision: loaded.name, ...diff }) : undefined;
-  const ifc = await writeIfc(loaded.model, { fileName: `${loaded.name}.ifc` });
+  const ifc = await writeIfc(loaded.model, {
+    fileName: `${loaded.name}.ifc`,
+    context: await contextGround(loaded.model),
+  });
   mkdirSync(out, { recursive: true });
   const jsonPath = join(out, `${loaded.name}.building.json`);
   const ifcPath = join(out, `${loaded.name}.ifc`);
@@ -157,8 +161,49 @@ async function runRender(
   issues.push(...r.issues);
 }
 
+/**
+ * Build every model the loaded model refers to, and the models those refer to, before it: a context
+ * model is a model of its own, found by output name. `stack` holds the models being built, so a
+ * reference back to one of them is a cycle. Returns whether every one built.
+ */
+async function buildContext(
+  loaded: LoadedModel,
+  io: CliIo,
+  deps: CliDeps,
+  issues: Issue[],
+  stack: readonly string[],
+): Promise<boolean> {
+  let ok = true;
+  for (const ref of referencedModels(loaded.model)) {
+    if ("issue" in ref.found) {
+      issues.push(ref.found.issue);
+      ok = false;
+    } else if (stack.includes(ref.name) || ref.name === loaded.name) {
+      issues.push({
+        level: "ERROR",
+        id: ref.id,
+        message: `context models refer to each other in a cycle: ${[...stack, loaded.name, ref.name].join(" → ")}`,
+      });
+      ok = false;
+    } else {
+      io.log(`context ${ref.name}: building first, for ${loaded.name}`);
+      const status = await runCli(["build", ref.found.path], io, deps, [...stack, loaded.name]);
+      if (status !== 0) {
+        issues.push({ level: "ERROR", id: ref.id, message: `context model ${ref.name} did not build` });
+        ok = false;
+      }
+    }
+  }
+  return ok;
+}
+
 /** Runs one command and returns the exit status: 0, 1 when it reported an ERROR, 2 for bad usage. */
-export async function runCli(argv: string[], io: CliIo, deps: CliDeps = REAL): Promise<number> {
+export async function runCli(
+  argv: string[],
+  io: CliIo,
+  deps: CliDeps = REAL,
+  stack: readonly string[] = [],
+): Promise<number> {
   const { log, error } = io;
   const flags = new Set(argv.filter((a) => a.startsWith("--")));
   const [command, modelPath] = argv.filter((a) => !a.startsWith("--"));
@@ -186,6 +231,11 @@ export async function runCli(argv: string[], io: CliIo, deps: CliDeps = REAL): P
       return 1;
     }
     const constraints = constrained.value;
+    // A model that refers to others builds them first, so the viewer finds their IFCs.
+    if ((command === "build" || command === "all") && !(await buildContext(loaded, io, deps, issues, stack))) {
+      print(issues, log);
+      return 1;
+    }
     switch (command) {
       case "build":
         await runBuild(loaded, constraints, io, deps, issues);

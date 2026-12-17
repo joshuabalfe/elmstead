@@ -79,6 +79,7 @@ describe("idNodes places", () => {
     ]);
     expect([...unplaced].sort()).toEqual([
       "building",
+      "context model",
       "project",
       "roof plane",
       "site",

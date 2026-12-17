@@ -308,7 +308,16 @@ describe("diffModels furnishings", () => {
 describe("diffModels coverage", () => {
   it("reports a change to every kind of element idNodes walks", () => {
     // The fixture has every kind. A kind idNodes gains later fails here until the diff compares it.
-    const NOT_COMPARED = ["project", "site", "building", "stair flight", "stair landing", "stair winder", "roof plane"];
+    const NOT_COMPARED = [
+      "project",
+      "site",
+      "building",
+      "stair flight",
+      "stair landing",
+      "stair winder",
+      "roof plane",
+      "context model",
+    ];
     const b = model(everyKind);
     const kinds = [...new Set(idNodes(b).map((n) => n.kind))].filter((k) => !NOT_COMPARED.includes(k));
     expect(kinds.sort()).toEqual([
