@@ -56,7 +56,7 @@ import { createLabels } from "./labels.js";
 import type { DiffStatus } from "../../shared/diff/index.js";
 import { planLayers, type LayerPlan } from "../lib/layer-plan.js";
 import { createModelSession, type LoadOptions, type ModelSession } from "../lib/model-session.js";
-import { splitName } from "../lib/revisions.js";
+import { GHOST_COPY, splitName } from "../lib/revisions.js";
 import { createFrameHold, createTaskQueue } from "../lib/sequencing.js";
 import { shownHeightRange, shownPlanExtent } from "../lib/framing.js";
 import {
@@ -934,6 +934,8 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
   async function disposeResident(name: string) {
     jsonCache.delete(name);
     hiddenByLayer.delete(name);
+    // The second copy kept for a stack's ghosts is of the same IFC: a rebuilt IFC makes it stale too.
+    if (!name.endsWith(GHOST_COPY)) await disposeResident(`${name}${GHOST_COPY}`);
     const r = resident.get(name);
     if (!r) return;
     resident.delete(name);

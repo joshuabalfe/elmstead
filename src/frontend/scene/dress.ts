@@ -7,7 +7,7 @@ import type { FragmentsModel } from "@thatopen/fragments";
 import * as THREE from "three";
 import type { DiffStatus } from "../../shared/diff/index.js";
 import { DIFF_COLOURS, type StatusById } from "../lib/diff.js";
-import { splitName } from "../lib/revisions.js";
+import { GHOST_COPY, splitName } from "../lib/revisions.js";
 import { furnishingIds, unitIndex, unitShown } from "../lib/storeys.js";
 import { FADE, type SceneContext } from "./context.js";
 import { disposeTree } from "./dispose.js";
@@ -153,7 +153,7 @@ export function createDresser(ctx: SceneContext): Dresser {
     // Existing is one of a stack's layers, drawn for what it still owns: the ghosts of what the stack
     // removed come from a second copy of it, drawn whole.
     if (ghost && ctx.layerModels().includes(ghost))
-      ghost = await ctx.loadResident(diff.baseName, group, `${diff.baseName}#ghosts`);
+      ghost = await ctx.loadResident(diff.baseName, group, `${diff.baseName}${GHOST_COPY}`);
     if (!ghost) {
       ctx.setDiffNote(` · removed elements need ${diff.baseName} built`);
       return;
