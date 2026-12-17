@@ -22,17 +22,7 @@
 import * as THREE from "three";
 import { FullScreenQuad, Pass } from "three/addons/postprocessing/Pass.js";
 import { GONE_OPACITY, type EffectContext } from "./types.js";
-import {
-  CORNER_COS,
-  CREASE_COS,
-  DEPTH_WEIGHT,
-  LINE,
-  LINE_WIDTH,
-  PRESS_MAX,
-  PRESS_MIN,
-  SIL_FULL,
-  WASH,
-} from "./measured-palette.js";
+import { CORNER_COS, CREASE_COS, DEPTH_WEIGHT, LINE, LINE_WIDTH, SIL_FULL, WASH } from "./measured-palette.js";
 import { StubBuilder, StubLayer, stubShaders } from "./measured-stubs.js";
 
 /** The most texels a G-buffer is given when supersampling: a 4K canvas at a pixel ratio of 1 gets about 1.2 per pixel, not 2. */
@@ -54,7 +44,7 @@ const gVertex = /* glsl */ `
   }
 `;
 
-/** x, y of the face normal toward the viewer, view depth, and class * 2 + (normal points away in z). */
+/** x, y of the face normal toward the viewer, view depth, and class * 4 + 2 (a back face: the inside of a solid the section plane has cut open) + 1 (normal points away in z). */
 const gFragment = /* glsl */ `
   #include <clipping_planes_pars_fragment>
   uniform float uClass;
@@ -67,7 +57,7 @@ const gFragment = /* glsl */ `
     vec3 n = normalize(cross(dFdx(vView), dFdy(vView)));
     vec3 toEye = vPerspective > 0.5 ? normalize(-vView) : vec3(0.0, 0.0, 1.0);
     if (dot(n, toEye) < 0.0) n = -n;
-    gl_FragColor = vec4(n.xy, -vView.z, uClass * 2.0 + (n.z < 0.0 ? 1.0 : 0.0));
+    gl_FragColor = vec4(n.xy, -vView.z, uClass * 4.0 + (gl_FrontFacing ? 0.0 : 2.0) + (n.z < 0.0 ? 1.0 : 0.0));
   }
 `;
 
@@ -89,6 +79,7 @@ const edgeCommon = /* glsl */ `
   uniform float uDCor;
   uniform float uPr;
   uniform vec2 uThin;
+  uniform float uCutW;  // how much heavier a cut edge is drawn
   uniform float uZRef;  // view depth at which a line has its nominal width: the camera's distance to the model's middle
 
   const float FAR = 1000.0;
@@ -113,7 +104,8 @@ const edgeCommon = /* glsl */ `
     float nz = sqrt(max(0.0, 1.0 - dot(g.xy, g.xy)));
     return vec3(g.xy, mod(g.a, 2.0) > 0.5 ? -nz : nz);
   }
-  float clsOf(vec4 g) { return floor(g.a * 0.5); }
+  float clsOf(vec4 g) { return floor(g.a * 0.25); }
+  float backOf(vec4 g) { return mod(floor(g.a * 0.5), 2.0); }
 
   // The four directions across an edge, and the one along it.
   vec2 dirOf(float i) {
@@ -143,6 +135,8 @@ const edgeCommon = /* glsl */ `
     float zb = zOf(b);
     // The nearest of the three sets the pen's weight; the silhouette is probed again at that weight.
     float w = depthW(min(min(za, zb), z0));
+    // A cut: one side the inside of a solid opened by the section plane, the other a face outside it.
+    if (za < FAR && zb < FAR && backOf(a) != backOf(b)) w *= uCutW;
     a = fetchG(smp, c + o * uDSil * press * w);
     b = fetchG(smp, c - o * uDSil * press * w);
     za = zOf(a);
@@ -199,7 +193,15 @@ const edgeCommon = /* glsl */ `
 `;
 
 /** The pen's and the paper's noise, shared by the composite and the stubs so the two read as one pen. */
-const penCommon = /* glsl */ `
+/** The pen's evenness: see `DrawingPalette.pen`. */
+interface Pen {
+  pressMin: number;
+  pressMax: number;
+  densityMin: number;
+  wobble: number;
+}
+
+const penCommonOf = (pen: Pen) => /* glsl */ `
   float hash(vec2 p) {
     vec3 q = fract(vec3(p.xyx) * 0.1031);
     q += dot(q, q.yzx + 33.33);
@@ -215,8 +217,8 @@ const penCommon = /* glsl */ `
   }
 
   // The pen's pressure at output pixel px, swelling and fading across the sheet, and its ink's density.
-  float pressOf(vec2 px) { return ${PRESS_MIN.toFixed(4)} + ${(PRESS_MAX - PRESS_MIN).toFixed(4)} * vnoise(px / (uPr * 64.0) + 3.1); }
-  float densityOf(vec2 px) { return 0.78 + 0.22 * vnoise(px / (uPr * 34.0)); }
+  float pressOf(vec2 px) { return ${pen.pressMin.toFixed(4)} + ${(pen.pressMax - pen.pressMin).toFixed(4)} * vnoise(px / (uPr * 64.0) + 3.1); }
+  float densityOf(vec2 px) { return ${pen.densityMin.toFixed(4)} + ${(1 - pen.densityMin).toFixed(4)} * vnoise(px / (uPr * 34.0)); }
 
   // The pen's three weights over col, each given as its coverage already scaled by the ink's density.
   // The heaviest is drawn last, so the three share one stroke where they meet.
@@ -266,7 +268,7 @@ ${edgeCommon}
   }
 `;
 
-const compositeFragment = /* glsl */ `
+const compositeFragmentOf = (penCommon: string) => /* glsl */ `
 ${edgeCommon}
 ${penCommon}
   uniform sampler2D tDiffuse;
@@ -275,6 +277,9 @@ ${penCommon}
   uniform float uWashPx;
   uniform float uMaskCss;
   uniform float uUnwashed;
+  uniform float uWashRich;
+  uniform float uWashAmt;
+  uniform float uWobble;
   uniform mat4 uProjInv;
   uniform mat4 uCamWorld;
   uniform float uXray;
@@ -303,12 +308,17 @@ ${penCommon}
   // fading inward. The edges are drawn once into a small mask (the edge mask pass) and its mip levels, each twice as
   // blurred as the last, are summed, so the band falls off smoothly; its width wanders as a hand's does.
   // The wobble is laid in the model's own space, found from the pixel's depth, so it stays on the surface as the camera moves.
-  vec3 wash(vec3 col, float depth) {
+  // The model-space position of this pixel's surface at view depth depth.
+  vec3 worldAt(float depth) {
     vec4 n4 = uProjInv * vec4(vUv * 2.0 - 1.0, -1.0, 1.0);
     vec4 f4 = uProjInv * vec4(vUv * 2.0 - 1.0, 1.0, 1.0);
     vec3 nv = n4.xyz / n4.w;
     vec3 fv = f4.xyz / f4.w;
-    vec3 wp = (uCamWorld * vec4(nv + (fv - nv) * ((-depth - nv.z) / (fv.z - nv.z)), 1.0)).xyz;
+    return (uCamWorld * vec4(nv + (fv - nv) * ((-depth - nv.z) / (fv.z - nv.z)), 1.0)).xyz;
+  }
+
+  vec3 wash(vec3 col, float depth) {
+    vec3 wp = worldAt(depth);
     vec2 q = vec2(wp.x + wp.z * 0.61, wp.y + wp.z * 0.37) * 1.8;
     vec2 wobble = (vec2(vnoise(q + 3.7), vnoise(q + 9.1)) - 0.5) * 2.0;
     vec2 uv = vUv + wobble * ${WASH.wobblePx.toFixed(4)} * uPr / uOut;
@@ -324,7 +334,7 @@ ${penCommon}
     float band = pow(smoothstep(0.0, 1.0, clamp(sum / max(total, 1e-3) * ${WASH.density.toFixed(4)}, 0.0, 1.0)), ${WASH.tail.toFixed(4)});
     // Darker and richer at the edge: the colour pushed away from its grey.
     float grey = dot(col, vec3(0.3333));
-    col = mix(col, vec3(grey) + (col - vec3(grey)) * ${(1 + WASH.richer).toFixed(4)}, band);
+    col = mix(col, vec3(grey) + (col - vec3(grey)) * (1.0 + uWashRich), band);
     return col * (1.0 - ${WASH.darker.toFixed(4)} * band);
   }
 
@@ -336,7 +346,8 @@ ${penCommon}
     // The G-buffer leaves out lines, points and the ground: the colour pass already draws the ground
     // and the paper there, so its pixel is taken and the paper's grain laid over it.
     vec3 col = g.b > 0.0 ? texture2D(tDiffuse, vUv).rgb : grained(texture2D(tDiffuse, vUv).rgb, px);
-    if (g.b > 0.0 && clsOf(g) != uUnwashed) col = wash(col, g.b);
+    // Glazing takes no pigment, and nor does class 0, which is what Diff paints: its colour is the message.
+    if (g.b > 0.0 && uWashAmt > 0.0 && clsOf(g) != uUnwashed && clsOf(g) > 0.5) col = mix(col, wash(col, g.b), uWashAmt);
     if (uXray > 0.5) {
       // Transparency: the edges of what is behind the shell, as dashed hidden lines under the visible ones.
       vec4 h = edgesAA(tH, c, gs, px, 1.0);
@@ -348,7 +359,15 @@ ${penCommon}
     // few texels, says whether one is near: far from every break there is nothing to probe for, which is
     // most of the picture.
     if (textureLod(tMask, vUv, 4.0 - log2(uMaskCss)).r > 0.0) {
-      vec4 e = edgesAA(tG, c, gs, px, pressOf(px));
+      // A hand does not rule quite true: the line is found a little off, by an amount that drifts slowly along the
+      // model's own surfaces, so it stays with them as the camera moves.
+      vec2 cw = c;
+      if (uWobble > 0.0) {
+        vec3 wq = worldAt(g.b > 0.0 ? g.b : uZRef);
+        vec2 q = vec2(wq.x + wq.z * 0.61, wq.y + wq.z * 0.37) * 0.7;
+        cw += (vec2(vnoise(q + 1.3), vnoise(q + 6.1)) - 0.5) * 2.0 * uWobble * uPr * gs;
+      }
+      vec4 e = edgesAA(tG, cw, gs, px, pressOf(px));
       col = inkOver(col, e.xyz * densityOf(px), uLineSil, uLineCre);
     }
     gl_FragColor = vec4(col, 1.0);
@@ -366,6 +385,14 @@ export interface FrameState {
  * they are drawn at half the picture's resolution, a quarter of the pixels.
  */
 const MASK_CSS = 2;
+
+/** What a palette sets in the pass: see `DrawingPalette`. */
+export interface PassLook {
+  washRicher: number;
+  wash: number;
+  cutWeight: number;
+  pen: Pen;
+}
 
 export class MeasuredPass extends Pass {
   private static targetOf = () =>
@@ -419,8 +446,11 @@ export class MeasuredPass extends Pass {
     private readonly noInk: ReadonlySet<number>,
     /** The class left unwashed: glazing, whose clear pane takes no pigment. */
     private readonly unwashed: number,
+    /** The palette's own look: how its pigment pools, how heavy a cut is drawn and how even its pen runs. */
+    private readonly look: PassLook,
   ) {
     super();
+    const penCommon = penCommonOf(this.look.pen);
     this.override = new THREE.ShaderMaterial({
       name: "measured-g",
       vertexShader: gVertex,
@@ -455,12 +485,13 @@ export class MeasuredPass extends Pass {
       uPr: { value: 1 },
       uThin: { value: new THREE.Vector2(-1, -1) },
       uZRef: { value: 10 },
+      uCutW: { value: this.look.cutWeight },
     };
     this.shared = shared;
     this.material = new THREE.ShaderMaterial({
       name: "measured-composite",
       vertexShader: compositeVertex,
-      fragmentShader: compositeFragment,
+      fragmentShader: compositeFragmentOf(penCommon),
       uniforms: {
         ...shared,
         tDiffuse: { value: null },
@@ -469,6 +500,9 @@ export class MeasuredPass extends Pass {
         uWashPx: { value: WASH.edgePx },
         uMaskCss: { value: 1 },
         uUnwashed: { value: this.unwashed },
+        uWashRich: { value: this.look.washRicher },
+        uWashAmt: { value: this.look.wash },
+        uWobble: { value: this.look.pen.wobble },
         uProjInv: { value: new THREE.Matrix4() },
         uCamWorld: { value: new THREE.Matrix4() },
         uXray: { value: 0 },

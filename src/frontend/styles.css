@@ -397,3 +397,16 @@ body.snapshot #changes {
 #compass[hidden] {
   display: none;
 }
+
+/* Drawing - Shade's sheet: the compass as a plain ink north arrow. */
+body[data-style="drawing-shade"] #compass circle {
+  fill: rgba(251, 248, 238, 0.9);
+  stroke: #2b2722;
+}
+body[data-style="drawing-shade"] #compass polygon {
+  fill: #2b2722;
+}
+body[data-style="drawing-shade"] #compass text {
+  fill: #2b2722;
+  stroke: rgba(251, 248, 238, 0.9);
+}

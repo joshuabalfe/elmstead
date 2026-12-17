@@ -23,7 +23,7 @@ import { CAMERA_DEPTH_M } from "../lib/camera-range.js";
 import type { BuildingModel } from "../../shared/schema/schema.js";
 import type { Point3 } from "../../shared/viewer-hooks.js";
 import { groundPlaneY } from "../lib/ground-plane.js";
-import { drawsGround, isPostProcessed, type StyleId } from "../lib/view-style.js";
+import { drawsGround, isDrawing, isPostProcessed, type StyleId } from "../lib/view-style.js";
 import { FADE } from "./context.js";
 import { createEffect } from "./effects/index.js";
 import { FRAGMENTS_BIAS, setDepthBias, TERRAIN_BIAS } from "./grid-depth.js";
@@ -79,7 +79,7 @@ export interface Style {
    * edge, and the ground level the grid lies at.
    */
   setModel(model: BuildingModel | null): void;
-  /** Draw wall coverings, or leave them out; they show only in the `ifc` and `measured` styles. */
+  /** Draw wall coverings, or leave them out; they show only in the `ifc` and Drawing styles. */
   setExterior(on: boolean): void;
   /** The height of the ground's top face in scene metres: where every style's grid lies. */
   groundY(): number;
@@ -351,7 +351,7 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
   horizon.add(horizonUp, horizonDown);
   horizon.visible = false;
   ctx.scene.add(horizon);
-  /** The heavy line round the building at ground level, in the measured style. */
+  /** The heavy line round the building at ground level, in the Drawing styles. */
   const groundLine = createGroundLine(LINE.silhouette, OVERSHOOT);
   ctx.scene.add(groundLine.object);
   /** The ground surface the ring is built from, kept so it can be rebuilt around the eye. */
@@ -494,11 +494,12 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
    * makes the next draw build it afresh; the program itself is still shared by key, so nothing is
    * recompiled that was compiled before.
    */
+  const sides = new WeakMap<THREE.Material, THREE.Side>();
   function patchMaterial(m: THREE.MeshLambertMaterial) {
     const name = styleOf(m);
     // Set on every call, before the unchanged-patch shortcut below: a switch of style or of the
     // exterior changes what shows without changing the patch.
-    const coveringsShown = exterior && hasCoverings() && (current === "ifc" || current === "measured");
+    const coveringsShown = exterior && hasCoverings() && (current === "ifc" || isDrawing(current));
     // A covering is drawn only where coverings show.
     if (name === "covering") m.visible = coveringsShown;
     const base = patchFor(name);
@@ -507,6 +508,10 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
     if (last?.signature === signature) return;
     Reflect.deleteProperty(m, "onBeforeCompile");
     Reflect.deleteProperty(m, "customProgramCacheKey");
+    // An effect may draw both faces of a material (a section's poché is the inside of a cut solid): the
+    // side the material came with is what every other style gets back.
+    if (!sides.has(m)) sides.set(m, m.side);
+    m.side = sides.get(m)!;
     if (base) {
       base.prepare?.(m);
       m.onBeforeCompile = base.compile;
@@ -536,7 +541,7 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
       current === "plan" ? C.paper : effect?.background !== undefined ? effect.background : 0xf4f4f2,
     );
     grid.visible = sceneGrid();
-    groundLine.object.visible = current === "measured";
+    groundLine.object.visible = isDrawing(current);
     ctx.setPlanVisible(current === "plan");
     updateHorizon();
   }

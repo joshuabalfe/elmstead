@@ -15,16 +15,22 @@ as its wall does.
 
 ### Requirement: The viewer shows a wall's covering
 
-In the `measured` style a covering SHALL be filled in the wall tint, pushed toward its own colour,
-with the measured style's lines and pigment treatment. The `ifc` style SHALL show the covering's
+In the Drawing styles a covering SHALL be filled in the wall tint, pushed toward its own colour in
+Drawing - Wash and toward the grey of its own lightness in Drawing - Shade, with the style's lines
+and pigment treatment. The `ifc` style SHALL show the covering's
 own colour. The `plan`, `blueprint` and `sketch` styles SHALL hide coverings and draw the wall as
 they do now. The `exterior=0` URL switch SHALL remove coverings from every style, and
 `exterior=1` (the default) show them.
 
-#### Scenario: The measured style tints the covered face
+#### Scenario: The Drawing styles tint the covered face
 
-- **WHEN** a model with a green covering is viewed with `style=measured`
+- **WHEN** a model with a green covering is viewed with `style=drawing-wash`
 - **THEN** the covered face is green-tinted and the uncovered faces keep the stone tint
+
+#### Scenario: Shade shows the covering as a darker grey
+
+- **WHEN** the same model is viewed with `style=drawing-shade`
+- **THEN** the covered face is a darker grey than the uncovered faces, with no green
 
 #### Scenario: The switch hides coverings
 

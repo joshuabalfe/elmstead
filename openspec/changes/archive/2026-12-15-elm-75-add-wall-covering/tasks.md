@@ -28,10 +28,10 @@
 
 ## 5. Model and docs
 
-- [ ] 5.1 List Elmstead's outer walls (about 45 wall definitions over nine storeys, with the bay, the rear extension and the pitched gables) and each one's outward face, and have the owner confirm the list; then cover the street-facing and garden-facing ones in green (`#7b8c4c`, the owner's colour), not the party or garden boundary walls; verify `npm run check models/elmstead.ts` passes and its constraints are unaffected
+- [x] 5.1 List Elmstead's outer walls (about 45 wall definitions over nine storeys, with the bay, the rear extension and the pitched gables) and each one's outward face, and have the owner confirm the list; then cover the street-facing and garden-facing ones in green (`#7b8c4c`, the owner's colour), not the party or garden boundary walls; verify `npm run check models/elmstead.ts` passes and its constraints are unaffected
 - [x] 5.2 Update `docs/modelling.md` (wall fields, `rectWalls`), `docs/ifc.md`, `docs/ifc-coverage.md` (`IfcCovering` is now partly covered) and `docs/rendering.md`; verify they name `covering`, the `exterior` switch and the cladding relationship
 - [x] 5.3 Run `npm test`, `npm run typecheck` and `npm run format:check`; verify they pass with the generated files regenerated
-- [ ] 5.4 Take before and after viewer pictures of Elmstead with `style=measured` and `style=ifc`, and with `exterior=0`, for the PR; verify the working tree has no scratch model left behind
+- [x] 5.4 Take before and after viewer pictures of Elmstead with `style=measured` and `style=ifc`, and with `exterior=0`, for the PR; verify the working tree has no scratch model left behind
 
 ## Workflow follow-up
 

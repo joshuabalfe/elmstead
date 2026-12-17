@@ -332,16 +332,19 @@ routes.
   The ids, labels and one-line descriptions are in `src/frontend/lib/view-style.ts`, which the
   toolbar and the engine both read.
 
-  | `?style=`   | Look                                                                           | How it is drawn           |
-  | ----------- | ------------------------------------------------------------------------------ | ------------------------- |
-  | `plan`      | the plan's colours, wall tops, room fills and labels (the interactive default) | material patches          |
-  | `ifc`       | the IFC's own colours, as other viewers show them (the snapshot default)       | the materials as loaded   |
-  | `blueprint` | blue paper, white line-work                                                    | material patches + effect |
-  | `sketch`    | hand-drawn ink outlines on grained paper, with hatched shading                 | ground patch + effect     |
-  | `measured`  | ruled line-work and pale tints on cream paper                                  | material patches + effect |
+  | `?style=`       | Look                                                                           | How it is drawn           |
+  | --------------- | ------------------------------------------------------------------------------ | ------------------------- |
+  | `plan`          | the plan's colours, wall tops, room fills and labels (the interactive default) | material patches          |
+  | `ifc`           | the IFC's own colours, as other viewers show them (the snapshot default)       | the materials as loaded   |
+  | `blueprint`     | blue paper, white line-work                                                    | material patches + effect |
+  | `sketch`        | hand-drawn ink outlines on grained paper, with hatched shading                 | ground patch + effect     |
+  | `drawing-wash`  | ruled line-work and pale coloured washes on cream paper (the old `measured`)   | material patches + effect |
+  | `drawing-shade` | the same drawing in one warm grey, told apart by tone and texture              | material patches + effect |
 
-  The ground (the IFC's terrain) follows the style: `plan`, `ifc`, `sketch` and `measured` draw it
-  (in the sketch as a ragged wash, in measured as a pale stone tint), and `blueprint` does not
+  The labels are Drawing - Wash and Drawing - Shade. `?style=measured` still opens Drawing - Wash.
+
+  The ground (the IFC's terrain) follows the style: `plan`, `ifc`, `sketch` and the two Drawing styles draw it
+  (in the sketch as a ragged wash, in the Drawing styles as a pale stone tint), and `blueprint` does not
   draw it, because the drafting grid stands in for it, so the **Ground** switch is disabled there, shown off
   and followed by a note that says why.
 
@@ -380,7 +383,7 @@ routes.
     applied to every material Fragments has made and to each it makes later (Transparency's faded
     copies, the stair materials), and switching back restores the old shaders exactly
     (`createStyle` in `scene/style.ts`).
-  - `blueprint`, `sketch` and `measured` are a `StyleEffect` each, in `scene/effects/<id>.ts`
+  - `blueprint`, `sketch` and the two Drawing styles are a `StyleEffect` each, in `scene/effects/<id>.ts` (the two Drawing styles share `measured.ts`, which builds one effect from a palette)
     (the contract is `scene/effects/types.ts`, the registry `scene/effects/index.ts`): optionally a
     background colour and grid, a per-material shader patch, and screen-space passes. The renderer
     (`StyledRenderer` in `scene/post.ts`, a `SimpleRenderer` subclass) draws such a frame in two stages. The building, with
@@ -534,13 +537,24 @@ routes.
       is sparser than it was.
       The tone thresholds for the hatching were tuned to the viewer's lights, so a change to them moves
       where the hatching starts.
-  - `measured` (`scene/effects/measured.ts`, `measured-pass.ts`, `measured-palette.ts`) is a ruled
+  - The Drawing styles, `drawing-wash` and `drawing-shade` (`scene/effects/measured.ts`, `measured-pass.ts`, `measured-palette.ts`) is a ruled
     architectural drawing on cream paper: flat pale tints per element class, ruled line-work in three
     weights (heavy silhouettes, medium class changes, fine creases), roof tile courses and paving
     joints, and no grid. The scene background is the paper
     (`PAPER` 0xfbf8ee in `measured-palette.ts`), so faded and anti-aliased edges blend into it; the
     paper's grain is laid over every pixel with no building, the ground included.
-    - Fills: `patchMaterial` makes each IFC material class one flat, pale tint (`FILLS`), unlit, with a
+    - Palettes: the two styles differ only in `DrawingPalette` (`WASH_PALETTE`, `SHADE_PALETTE`): the fills, how far a covering is pushed toward its colour, and how much richer the pigment is where it pools (zero in Shade). Shade is one hue in steps of lightness, and separates classes by texture drawn in the fill, not tint: hatching on grass (`diagonal`) and bare earth (`dense`), a slanting glint across glass (`glass`), level courses on a covering (`clad`) and, finer, on walls and chimneys (`courses`), timber grain on doors, beams and furniture (`grain`), stipple on slabs and the ground (`speck`), plus the roof courses and paving joints. Shade draws its lines bolder (`textureDarken`) and keeps them from fading until they are finer on the screen (`textureFade`); a covering takes the grey of its own lightness (`monochrome`). The palette's id is part of each shader program's key, so the two never share a compiled program. Paper, ink, weights, overshoots and the ground line are the same.
+    - Wash's textures: fine courses on walls and chimneys, grain on doors and beams, and a glass glint (all in the fills, as in Shade, but not Shade's hatching and stipple on the ground, which would fight the washes). A covering stays clean.
+    - What the palettes set besides colours. Shade is an architect's sheet, and Wash takes a gentler version of the same (the values below are Shade's, with Wash's in brackets):
+      - `poche`: what a section cuts is solid ink (near black in Shade, a warm brown in Wash). A solid the storey sweep's plane opens shows its inside, a back face (the materials of the `kinds` are drawn two-sided, and a material gets back the side it came with when the style changes, in `style.ts`), and the up-facing faces of walls (`tops`), which end at the top shown storey, are the cut of its walls. Under the sun they stay flat ink.
+      - `cutWeight`: the G-buffer carries a back-face bit (`class * 4 + back * 2 + flip`), and where one side of a silhouette probe is a back face and the other is not, the pen is that much heavier (1.5; Wash 1.3).
+      - Shade under the sun is soft tone, as in Wash, taken only 65% of the way from the flat tint (`sunShade`; Wash 0.8) so the sheet stays light. An earlier version ruled the shade as hatching, and it read as busy. The highlights below are laid over that tone.
+      - `wash: 0`: no pigment pooling, so flat tone with a clean ruled edge (the composite skips the wash's loop).
+      - `pen`: steadier than Wash's but a hand's. Pressure swells 0.82 to 1.18 (Wash 0.72 to 1.28), the ink's density falls to 0.86 (Wash 0.78), and a line is found up to 0.9 CSS px off true (`wobble`; Wash 0.6), by an amount that drifts along the model's own surfaces (found from the pixel's depth, as the pigment's wobble is), so a line stays with its surface as the camera moves. The overshoots are as in Wash.
+      - `highlight` (Wash lift 0.1 and stroke 0.55, and grass and soil kept clear as well as the ground): contrast comes from highlights laid over the fills, not from changing them. Faces turned to the light (the sun's, when it is on; otherwise a notional light from above and the left) are lifted toward the paper's white, and the upright ones are crossed by loose white strokes, ruled a little off and broken here and there (laid on the screen, so they do not follow the surface when the camera moves; none on a floor or a roof, where they read as rain); glass is glinted white, not darker; the poché has a few paper-coloured flecks. The ground is left out of the lift too.
+      - The marks of a hand: the poché's ink pools and thins in patches, with the faint strokes that filled it.
+      - `sheet`: the north arrow, which is the viewer's compass, shown whatever the labels do and restyled in ink with `body[data-style]`. There is no title block (an earlier version drew one).
+    - Fills: `patchMaterial` makes each IFC material class one flat, pale tint (the palette's `fills`), unlit, with a
       flat step lighter on up-facing faces and darker on down-facing ones. Roof planes carry tile
       courses in world Y at any pitch, and paving carries joints in world X and Z, each drawn in the
       fill darkened by `TEXTURE_DARKEN` (0.78) and fading once its spacing nears a pixel; walls carry no
@@ -662,12 +676,12 @@ routes.
   warm ground — lifts every lit surface a little, most visibly where the sun's shadow covers it, so
   a shaded interior stays readable; it is on only while the sun is on. `plan` and `ifc` lay the
   shadow on the ground with an in-scene decal shaped by the ground surface, holes included;
-  `blueprint`, `sketch` and `measured` draw it as a screen-space overlay after their effect, sampling a
+  `blueprint`, `sketch` and the Drawing styles draw it as a screen-space overlay after their effect, sampling a
   coverage mask of the same surface, so their colour washes are untouched. Either way the drawn
   shadow stops at a cut over a sunken area and where the longest shadow ends — the ground's
   margin is wide enough to carry it at the ends of the arc — and the surfaces of the
   excavation take the shadow map's shadow directly wherever the style lights them (`ifc`, `plan`,
-  `measured`, `sketch`); `blueprint` stays flat and unlit. `measured` lights its pale tints while
+  the Drawing styles, `sketch`); `blueprint` stays flat and unlit. The Drawing styles light its pale tints while
   the sun is on and keeps them flat when it is off. `plan` floors keep their flat
   no-sun fills and darken only where the building shadows them; the terrain's fade keeps the colour
   it has without the sun; the
@@ -778,7 +792,7 @@ routes.
   no outline or ghost either. The separate `?furniture=0|1` controls furnishing labels only.
 - **Exterior** (`?exterior=0|1`, on by default) shows or hides the walls' coverings
   ([Wall coverings](modelling.md#wall-coverings)). They are drawn in the `ifc` style, in its own colour, and in
-  the `measured` style, as the wall's tint pushed toward it (`COVERING` in the palette); the `plan`, `blueprint`
+  the Drawing styles, as the wall's tint pushed toward it (`coveringToward` in the palette: 0.7 in Wash; in Shade it is the wall's grey pushed 0.4 toward the grey of its own lightness, with courses); the `plan`, `blueprint`
   and `sketch` styles leave them out. The viewer knows a covering by the colours the model names, which are
   free, not in the table of presentation colours.
 - **Ground** (`?ground=0|1`, on by default, snapshots and every style but `blueprint` included) shows or hides the
@@ -844,7 +858,7 @@ routes.
     as usual, with no prompt and no walk input, so the 3D PNGs stay deterministic.
 - Snapshots (`?snapshot=1`) show the IFC's own colours apart from the stair readability presentation,
   so the 3D PNGs still check what other viewers will show for everything but the stair recolour.
-  `?style=` with any of the five ids (`plan`, `ifc`, `blueprint`, `sketch`, `measured`) forces a
+  `?style=` with any of the six ids (`plan`, `ifc`, `blueprint`, `sketch`, `drawing-wash`, `drawing-shade`) forces a
   style in either mode.
 - `npm run view` runs the same app for interactive use. It updates the changed model in place,
   keeping the camera and the page; a rebuild of a model that is not on screen only refreshes the

@@ -39,7 +39,8 @@ import {
   CREASE_COS,
   DEPTH_WEIGHT,
   DIFF as MEASURED_DIFF,
-  FILLS as MEASURED_FILLS,
+  SHADE_PALETTE,
+  WASH_PALETTE,
   LINE as MEASURED_LINE,
   LINE_WIDTH,
   OVERSHOOT,
@@ -106,7 +107,8 @@ describe("the effect registry", () => {
   });
 });
 
-describe("the measured palette", () => {
+describe.each([WASH_PALETTE, SHADE_PALETTE])("the $id palette", (palette) => {
+  const MEASURED_FILLS = palette.fills;
   const kinds = Object.keys(STYLES) as (keyof typeof STYLES)[];
   /** Perceived lightness of an sRGB hex, in the linear space the shader works in. */
   const luma = (hex: number) => {
@@ -117,7 +119,9 @@ describe("the measured palette", () => {
   it("fills every element class, and no two fills are the same colour", () => {
     for (const kind of kinds) expect(MEASURED_FILLS[kind], kind).toBeDefined();
     const colours = [...kinds.map((kind) => MEASURED_FILLS[kind].colour), MEASURED_FILLS.other.colour];
-    expect(new Set(colours).size).toBe(colours.length);
+    // A covering falls back to the wall's tint, so those two may match.
+    const distinct = colours.filter((_, i) => (kinds[i] as string) !== "covering");
+    expect(new Set(distinct).size).toBe(distinct.length);
   });
 
   it("keeps every fill darker than the paper and lighter than the ink", () => {
@@ -130,7 +134,152 @@ describe("the measured palette", () => {
     }
     expect(luma(MEASURED_LINE.crease)).toBeGreaterThan(ink);
   });
+});
 
+describe("the Drawing styles' fill shaders", () => {
+  /** The fragment shader a material gets from an effect, as three.js would build it from these stand-in chunks. */
+  const compiled = (id: "drawing-wash" | "drawing-shade", kind: keyof typeof STYLES) => {
+    const effect = createEffect(id)!;
+    const m = new THREE.MeshLambertMaterial();
+    effect.patchMaterial!(m, kind);
+    const shader = {
+      uniforms: {} as Record<string, THREE.IUniform>,
+      vertexShader: "void main() {\n#include <begin_vertex>\n}",
+      fragmentShader: "void main() {\n#include <normal_fragment_begin>\n#include <opaque_fragment>\n}",
+    };
+    m.onBeforeCompile(shader as unknown as THREE.WebGLProgramParametersWithUniforms, {} as THREE.WebGLRenderer);
+    return { m, source: shader.fragmentShader, key: m.customProgramCacheKey() };
+  };
+
+  it("draws a cut wall's inside and its top in solid ink in both styles, near black in Shade and warm brown in Wash", () => {
+    const shade = compiled("drawing-shade", "wall");
+    expect(shade.m.side, "both faces, so the inside of a cut solid is drawn").toBe(THREE.DoubleSide);
+    expect(shade.source).toContain("!gl_FrontFacing || mN.y > 0.7");
+    const wash = compiled("drawing-wash", "wall");
+    expect(wash.source).toContain("!gl_FrontFacing || mN.y > 0.7");
+    expect(wash.m.side).toBe(THREE.DoubleSide);
+    expect(wash.source).not.toBe(shade.source);
+  });
+
+  it("cuts only the kinds that are solid: a door's inside is not poché", () => {
+    const door = compiled("drawing-shade", "door");
+    expect(door.source).not.toContain("gl_FrontFacing");
+    expect(door.m.side).toBe(THREE.FrontSide);
+    // A slab is cut where the plane opens it, but its top is a floor, not a cut.
+    const slab = compiled("drawing-shade", "slab");
+    expect(slab.source).toContain("!gl_FrontFacing");
+    expect(slab.source).not.toContain("> 0.7) mFill");
+  });
+
+  it("shades softly under the sun in both styles: no ruled hatching of the shade", () => {
+    for (const id of ["drawing-shade", "drawing-wash"] as const) {
+      const source = compiled(id, "wall").source;
+      expect(source, id).toContain("if (uMeasuredSun < 0.5) outgoingLight = measuredFill;");
+      expect(source, id).not.toContain("mHandHash(mK1");
+      expect(source, id).not.toContain("mInk");
+    }
+  });
+
+  it("lays white highlights over the lit faces of both styles, except the ground", () => {
+    const wall = compiled("drawing-shade", "wall").source;
+    expect(wall).toContain("mGlow");
+    expect(wall).toContain("vec3(0.97, 0.955, 0.92)");
+    expect(wall, "no strokes on a face that points up").toContain("(1.0 - smoothstep(0.45, 0.65, mWorldN.y))");
+    expect(compiled("drawing-shade", "terrain").source).not.toContain("mGlow");
+    expect(compiled("drawing-shade", "ground").source).not.toContain("mGlow");
+    // Wash has highlights too, a little gentler, and keeps grass and soil clear of the strokes as well.
+    expect(compiled("drawing-wash", "wall").source).toContain("mGlow");
+    expect(compiled("drawing-wash", "grass").source).not.toContain("mGlow");
+    // Glass is glinted white in both.
+    expect(compiled("drawing-shade", "glazing").source).toContain("vec3(0.96, 0.95, 0.92)");
+    expect(compiled("drawing-wash", "glazing").source).toContain("vec3(0.96, 0.95, 0.92)");
+  });
+
+  it("keeps the two styles' compiled programs, and a cut kind's from an uncut kind's, apart", () => {
+    const keys = [
+      compiled("drawing-shade", "wall").key,
+      compiled("drawing-wash", "wall").key,
+      compiled("drawing-shade", "door").key,
+      compiled("drawing-shade", "slab").key,
+    ];
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+});
+
+describe("the Drawing - Shade palette", () => {
+  const luma = (hex: number) => {
+    const c = new THREE.Color(hex);
+    return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+  };
+
+  it("is one warm hue in steps of lightness: no tints, only grey-browns", () => {
+    const bytes = (hex: number) => [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255] as const;
+    for (const [kind, fill] of Object.entries(SHADE_PALETTE.fills)) {
+      const [r, g, b] = bytes(fill.colour);
+      expect(r, kind).toBeGreaterThanOrEqual(g);
+      expect(g, kind).toBeGreaterThanOrEqual(b);
+      expect(r - b, kind).toBeLessThanOrEqual(14);
+    }
+  });
+
+  it("tells classes apart by texture where lightness runs close", () => {
+    const f = SHADE_PALETTE.fills;
+    expect(f.grass.hatch).toBe("diagonal");
+    expect(f.soil.hatch).toBe("dense");
+    expect(f.glazing.hatch).toBe("glass");
+    expect(f.covering.hatch).toBe("clad");
+    expect(f.roof.hatch).toBe("roof");
+    expect(f.paving.hatch).toBe("paving");
+    expect(f.wall.hatch).toBe("courses");
+    expect(f.door.hatch).toBe("grain");
+    expect(f.structure.hatch).toBe("grain");
+    expect(f.ground.hatch).toBe("speck");
+  });
+
+  it("draws its texture bolder, and keeps it visible from further, than Drawing - Wash does", () => {
+    expect(SHADE_PALETTE.textureDarken).toBeLessThan(WASH_PALETTE.textureDarken);
+    expect(SHADE_PALETTE.textureFade.to).toBeLessThan(WASH_PALETTE.textureFade.to);
+  });
+
+  it("is an architect's sheet: cut solids in solid ink, highlights, an even pen, flat tone", () => {
+    expect(SHADE_PALETTE.poche?.kinds).toEqual(expect.arrayContaining(["wall", "slab"]));
+    expect(SHADE_PALETTE.poche?.tops).toContain("wall");
+    expect(luma(SHADE_PALETTE.poche!.colour)).toBeLessThan(luma(SHADE_PALETTE.fills.roof.colour));
+    expect(SHADE_PALETTE.cutWeight).toBeGreaterThan(1);
+    expect(SHADE_PALETTE.wash).toBe(0);
+    expect(SHADE_PALETTE.sheet).toBe(true);
+    expect(SHADE_PALETTE.sunShade).toBeLessThan(WASH_PALETTE.sunShade);
+    const swing = (p: typeof SHADE_PALETTE) => p.pen.pressMax - p.pen.pressMin;
+    expect(swing(SHADE_PALETTE)).toBeLessThan(swing(WASH_PALETTE));
+    expect(SHADE_PALETTE.pen.densityMin).toBeGreaterThan(WASH_PALETTE.pen.densityMin);
+    // But a hand's, not a machine's: the pen still swells and the line drifts a little, which Wash's does not.
+    expect(swing(SHADE_PALETTE)).toBeGreaterThan(0.2);
+    expect(SHADE_PALETTE.pen.wobble).toBeGreaterThan(0);
+    expect(SHADE_PALETTE.pen.wobble).toBeLessThanOrEqual(1.5);
+    expect(WASH_PALETTE.pen.wobble).toBeGreaterThan(0);
+    expect(WASH_PALETTE.pen.wobble).toBeLessThan(SHADE_PALETTE.pen.wobble);
+  });
+
+  it("gives Drawing - Wash a gentler version of the same: warm poché, lighter highlights, full pigment, no sheet", () => {
+    expect(WASH_PALETTE.poche).not.toBeNull();
+    expect(luma(WASH_PALETTE.poche!.colour)).toBeGreaterThan(luma(SHADE_PALETTE.poche!.colour));
+    expect(luma(WASH_PALETTE.poche!.colour)).toBeLessThan(luma(WASH_PALETTE.fills.roof.colour));
+    expect(WASH_PALETTE.cutWeight).toBeGreaterThan(1);
+    expect(WASH_PALETTE.cutWeight).toBeLessThan(SHADE_PALETTE.cutWeight);
+    expect(WASH_PALETTE.highlight!.lift).toBeLessThanOrEqual(SHADE_PALETTE.highlight!.lift);
+    expect(WASH_PALETTE.wash).toBe(1);
+    expect(WASH_PALETTE.sheet).toBe(false);
+  });
+
+  it("adds no colour to the pigment and fills a covering in its own grey", () => {
+    expect(SHADE_PALETTE.washRicher).toBe(0);
+    expect(SHADE_PALETTE.monochrome).toBe(true);
+    expect(WASH_PALETTE.monochrome).toBe(false);
+    expect(SHADE_PALETTE.id).not.toBe(WASH_PALETTE.id);
+  });
+});
+
+describe("the measured pen", () => {
   it("orders the pen's weights from heavy to fine, and its easings so each runs the right way", () => {
     // Silhouette and outside corner are the heavy weights, then class changes, then creases.
     expect(LINE_WIDTH.silhouette).toBeGreaterThan(LINE_WIDTH.classChange);
@@ -147,8 +296,10 @@ describe("the measured palette", () => {
   it("gives Diff's three states colours of their own", () => {
     const { added, changed, removed } = MEASURED_DIFF;
     expect(new Set([added, changed, removed]).size).toBe(3);
-    const fills = new Set(kinds.map((kind) => MEASURED_FILLS[kind].colour));
-    for (const colour of [added, changed, removed]) expect(fills.has(colour)).toBe(false);
+    for (const palette of [WASH_PALETTE, SHADE_PALETTE]) {
+      const fills = new Set(Object.values(palette.fills).map((f) => f.colour));
+      for (const colour of [added, changed, removed]) expect(fills.has(colour)).toBe(false);
+    }
   });
 });
 
@@ -851,7 +1002,7 @@ describe("wall coverings in the viewer", () => {
     expect(styleOfColour(m.color)).toBeUndefined();
   });
 
-  it("draws a covering in the ifc and measured styles, and leaves it out of the others and with exterior off", async () => {
+  it("draws a covering in the ifc and Drawing styles, and leaves it out of the others and with exterior off", async () => {
     const covered = await coveredModel();
     const f = fakeContext();
     const style = createStyle(f.ctx, new THREE.Object3D(), "ifc");
@@ -863,7 +1014,8 @@ describe("wall coverings in the viewer", () => {
       return m.visible;
     };
     expect(shown("ifc")).toBe(true);
-    expect(shown("measured")).toBe(true);
+    expect(shown("drawing-wash")).toBe(true);
+    expect(shown("drawing-shade")).toBe(true);
     expect(shown("plan")).toBe(false);
     expect(shown("blueprint")).toBe(false);
     expect(shown("sketch")).toBe(false);
