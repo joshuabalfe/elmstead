@@ -499,6 +499,25 @@ export default revise(base, [
     "wall-party-extension-attic-half-landing",
   ].map((id) => update(id, (w: Wall) => ({ ...w, covering: exteriorCovering }))),
 
+  // ── The house's rear wall, where the wider extension now encloses it ──
+  // From the extension's new side wall on, the core's rear wall faces into the extension, so that
+  // stretch is a wall of its own with no outside covering; the rest keeps its covering and openings.
+  ...(
+    [
+      ["wall-rear-basement", "storey-basement"],
+      ["wall-rear", "storey-ground"],
+      ["wall-rear-first", "storey-first-floor"],
+      ["wall-rear-attic", "storey-attic"],
+    ] as const
+  ).flatMap(([id, storey]) => {
+    const w = wallOf(base, id);
+    const { covering: _covering, ...bare } = w;
+    return [
+      update(id, (x: Wall) => ({ ...x, end: pt(x.end.x, newRightY) })),
+      addTo(storey, { walls: [{ ...bare, id: `${id}-inside-extension`, start: pt(w.start.x, newRightY) }] }),
+    ];
+  }),
+
   // ── The stair spine walls go (user) ──
   // The main stair's spine, on the ground floor and its rear part on the main half landing, and the
   // attic stair's above it, with the first floor's band of slab that only closed the slot between
