@@ -61,7 +61,7 @@ Nothing existing can say it without misdescribing the building. A furnishing is
 `IfcFurniture` from a fixed catalogue of indoor kinds, and a tree is not furniture. A beam,
 downpipe or column is a building or distribution element. A slab `material` describes a surface,
 not a thing standing on it. A new element is the only option, and `IfcGeographicElement`
-`VEGETATION` is the IFC4 class meant for it.
+is the IFC4 class meant for it.
 
 ### 2. The shape: four lengths and a point
 
@@ -89,7 +89,10 @@ as the canopy, which the checks allow. Running the trunk to the centre costs not
 solids overlap, but the round trip sums meshes per `Tag`, so the expected volume is the trunk's
 plus the canopy's with no union to compute.
 
-### 4. IFC: `IfcGeographicElement` `VEGETATION`, in the storey
+### 4. IFC: `IfcGeographicElement` `USERDEFINED` ("Tree"), in the storey
+
+IFC4's `IfcGeographicElementTypeEnum` has only `TERRAIN`, `USERDEFINED` and `NOTDEFINED`; `VEGETATION` arrived
+in IFC4X3, which the writer does not target. A tree is therefore `USERDEFINED` with `ObjectType` `Tree`.
 
 Contained in the storey it stands on, like every other storey element, rather than in the site
 like the derived ground. The viewer's storey ownership, hiding and framing all key on containment,

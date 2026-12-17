@@ -8,7 +8,7 @@ The schema SHALL describe a building as one project, one site, one building, opt
 window components, and at least one storey. Each storey SHALL hold only walls, openings (doors,
 windows and roof windows), slabs, rooms, optional stairs, optional railings, optional furnishings,
 optional roofs, optional dormers, optional beams, optional trusses, optional gutters, optional
-downpipes, optional recesses and optional trees. The schema SHALL carry `schemaVersion: 1`.
+downpipes, optional chimneys, optional recesses and optional trees. The schema SHALL carry `schemaVersion: 1`.
 
 #### Scenario: Model with no storeys
 
@@ -17,7 +17,7 @@ downpipes, optional recesses and optional trees. The schema SHALL carry `schemaV
 
 #### Scenario: Unsupported element
 
-- **WHEN** a storey contains a field such as `chimneys` that the schema does not define
+- **WHEN** a storey contains a field such as `balconies` that the schema does not define
 - **THEN** schema validation fails
 
 #### Scenario: Storey with a stair
@@ -110,6 +110,16 @@ downpipes, optional recesses and optional trees. The schema SHALL carry `schemaV
 - **WHEN** a storey omits `downpipes`
 - **THEN** schema validation passes
 
+#### Scenario: Storey with chimneys
+
+- **WHEN** a storey has a valid `chimneys` array
+- **THEN** schema validation passes
+
+#### Scenario: Storey without chimneys
+
+- **WHEN** a storey omits `chimneys`
+- **THEN** schema validation passes
+
 #### Scenario: Storey with recesses
 
 - **WHEN** a storey has a valid `recesses` array
@@ -139,8 +149,9 @@ last. A roof's planes SHALL be walked as its children, directly after it, as a s
 are. A dormer SHALL be walked as one element of kind `dormer`; its derived parts SHALL NOT be
 walked. A beam and a truss SHALL each be walked as one element, of kind `beam` and `truss`
 respectively; a truss's derived chords and collar SHALL NOT be walked. A gutter and a downpipe
-SHALL each be walked as one element, of kind `gutter` and `downpipe` respectively. A tree SHALL be
-walked as one element of kind `tree`; its trunk and canopy SHALL NOT be walked.
+SHALL each be walked as one element, of kind `gutter` and `downpipe` respectively. A chimney SHALL
+be walked as one element, of kind `chimney`. A tree SHALL be walked as one element of kind `tree`;
+its trunk and canopy SHALL NOT be walked.
 
 #### Scenario: Untabled collection
 
@@ -150,7 +161,7 @@ walked as one element of kind `tree`; its trunk and canopy SHALL NOT be walked.
 #### Scenario: Every kind walked
 
 - **WHEN** a model carries walls, openings, slabs, rooms, stairs with segments, railings, roofs with
-  planes, dormers, beams, trusses, gutters, downpipes, trees and components
+  planes, dormers, beams, trusses, gutters, downpipes, chimneys, trees and components
 - **THEN** the id walk names each element once with its kind, storey and place, in model order,
   components last
 
@@ -174,6 +185,11 @@ walked as one element of kind `tree`; its trunk and canopy SHALL NOT be walked.
 
 - **WHEN** a storey has a gutter and a downpipe
 - **THEN** the id walk yields one `gutter` node and one `downpipe` node, each carrying the storey
+
+#### Scenario: Chimneys are walked once
+
+- **WHEN** a storey has two chimneys
+- **THEN** the id walk yields one `chimney` node per chimney, each carrying the storey
 
 #### Scenario: Trees are walked once
 

@@ -8,15 +8,16 @@ a beam, a downpipe or a furnishing would be written as the wrong IFC class (`Ifc
 `IfcPipeSegment`, `IfcFurniture`) and drawn with the wrong treatment, which the schema rules say
 not to do. A tree matters to a building model: it shades the garden and the windows, it can sit
 beside the extension, and a plan with no trees is not a plan of the garden. IFC4 has the right
-class already, `IfcGeographicElement` `VEGETATION`, which is the class the writer uses today for
-the derived ground (`TERRAIN`).
+class already, `IfcGeographicElement`, which the writer uses today for the derived ground
+(`TERRAIN`). IFC4 has no `VEGETATION` type (that is IFC4X3), so a tree is `USERDEFINED` with
+`ObjectType` `Tree`.
 
 ## What Changes
 
 - Add an optional `trees` array to a storey. A tree is one tree standing on its storey: a plan
   point (`at`, the centre of the trunk), an optional `elevationOffset`, a `trunkDiameter`, a
   `trunkHeight` (the clear stem), a `height` and a `canopyDiameter`. It exports as one
-  `IfcGeographicElement` `VEGETATION` with a trunk and a canopy.
+  `IfcGeographicElement` (`USERDEFINED`, `ObjectType` `Tree`) with a trunk and a canopy.
 - Add shared geometry for the tree (a cylinder trunk and a faceted ellipsoid canopy, with exact
   volumes), model checks, round-trip volume checks, plan drawing, viewer presentation, a `tree`
   authoring helper, the regenerated JSON Schema, tests and docs.
@@ -30,8 +31,8 @@ the derived ground (`TERRAIN`).
   and Elmstead are not changed.
 
 Out of scope: shrubs, hedges, climbers, lawns and beds as plants (soil and grass are already slab
-materials); species, planting dates and other botanical data; conifer and other canopy shapes
-(canopies are ellipsoids); trunks that lean or fork; tree protection zones and root areas;
+materials); species, planting dates and other botanical data; canopy shapes beyond the proof of concept's four `form`s (`round`, `conical`, `palm`,
+`cordyline`; see the proof of concept in `src/shared/geometry/tree.ts`); trunks that lean or fork; tree protection zones and root areas;
 distinguishing a tree from a shrub by size; checks that a tree stands clear of the building or of
 another tree; and putting trees in Elmstead, which needs measured positions the owner has not
 given yet and goes in a follow-up.
@@ -45,7 +46,7 @@ None. The work extends the existing pipeline capabilities.
 ### Modified Capabilities
 
 - `building-schema`: the fixed element set and element-kind table gain trees; a new tree shape.
-- `ifc-export`: a tree is an `IfcGeographicElement` `VEGETATION`, its containment, identity and
+- `ifc-export`: a tree is an `IfcGeographicElement` (`USERDEFINED`, `ObjectType` `Tree`), its containment, identity and
   colours, its exclusion from a storey's `AboveGround`, and its place in the derived ground.
 - `ifc-verification`: the expected volume of a tree, trunk and canopy together.
 - `ifc-viewer`: trees show with their storey, keep their colours in plan style, cast shadows, count

@@ -20,9 +20,9 @@
 ## 3. IFC
 
 - [ ] 3.1 Add the `bark` and `foliage` colours to `STYLES` in `src/shared/ifc/styles.ts` and their fills to `FILLS` in `src/frontend/scene/effects/blueprint-palette.ts`; verify a colour-distance test shows each at least 0.02 in RGB from every other entry, `foliage` clear of `stair`, `grass` and `soil`, and `npm run typecheck` passes.
-- [ ] 3.2 Add `trees` to `STOREY_WRITES` and write a tree as one `IfcGeographicElement` `VEGETATION` contained in its storey, with `Tag`, `Name`, a derived `GlobalId`, the trunk and the canopy and their two styles; verify the IFC tests and IfcOpenShell validation pass and that a model without trees writes the same IFC as before.
+- [ ] 3.2 Add `trees` to `STOREY_WRITES` and write a tree as one `IfcGeographicElement` (`USERDEFINED`, `ObjectType` `Tree`; IFC4 has no `VEGETATION`) contained in its storey, with `Tag`, `Name`, a derived `GlobalId`, the trunk and the canopy and their two styles; verify the IFC tests and IfcOpenShell validation pass and that a model without trees writes the same IFC as before.
 - [ ] 3.3 Add `trees` to `EXPECTED_VOLUMES` and `tree` to `IFC_TREATMENT` in `src/backend/ifc/roundtrip.ts`, with one summed volume and the allowance from task 1.1; verify the round-trip tests cover a tree, a wrong canopy, a wrong trunk and a missing tree.
-- [ ] 3.4 Update `docs/ifc.md` and `docs/ifc-coverage.md`: the entity, the containment, the tag, the two colours, the bodies, the `AboveGround` exclusion, and that `VEGETATION` is now written; verify the entity diagram in `docs/ifc.md` lists it.
+- [ ] 3.4 Update `docs/ifc.md` and `docs/ifc-coverage.md`: the entity, the containment, the tag, the two colours, the bodies, the `AboveGround` exclusion, and that a tree is written as `USERDEFINED` with `ObjectType` `Tree`; verify the entity diagram in `docs/ifc.md` lists it.
 
 ## 4. Plan
 

@@ -65,7 +65,7 @@ the id. A dormer's derived parts SHALL carry the dormer's id as `Tag`, and their
 derived part name such as `dormer-attic front`, so every part names one model element. A truss's
 derived members SHALL carry the truss's id as `Tag`, and their `Name` SHALL be a derived member name
 such as `truss-attic start chord`. A gutter and a downpipe SHALL each be one `IfcPipeSegment`
-carrying its id as `Tag`. A tree SHALL be one `IfcGeographicElement` carrying its id as `Tag`, and its `GlobalId` SHALL be derived from its id.
+carrying its id as `Tag`. A chimney SHALL be one `IfcChimney` carrying its id as `Tag`. A tree SHALL be one `IfcGeographicElement` carrying its id as `Tag`, and its `GlobalId` SHALL be derived from its id.
 
 #### Scenario: Unnamed wall
 
@@ -89,6 +89,11 @@ carrying its id as `Tag`. A tree SHALL be one `IfcGeographicElement` carrying it
 - **WHEN** a gutter has id `gutter-front` and no name
 - **THEN** its `IfcPipeSegment` has `Tag` `gutter-front` and `Name` `gutter-front`
 
+#### Scenario: Chimney identity
+
+- **WHEN** a chimney has id `chimney-end` and no name
+- **THEN** its `IfcChimney` has `Tag` `chimney-end` and `Name` `chimney-end`
+
 #### Scenario: Tree identity
 
 - **WHEN** a tree has id `tree-oak` and no name
@@ -103,11 +108,12 @@ carrying its id as `Tag`. A tree SHALL be one `IfcGeographicElement` carrying it
 
 Walls, slabs, doors, glazing, frames and bars, window sills, stair flights and stair landings,
 ground slabs, paving slabs, grass slabs, soil slabs, railings, roof planes, beams, truss members,
-gutters, downpipes and tree trunks and canopies SHALL carry `IfcStyledItem` surface colours. The colours only help tell
-elements apart and have no building meaning. The sill, stair, ground, paving, grass, soil, railing,
-roof, structure, drainage, bark, foliage, doorPvc and doorPvcPanel colours SHALL each be at least 0.02 away in RGB
-distance from every other entry in `STYLES`, so the viewer's `styleOf` recognises them as themselves
-rather than as a wall, a slab or a stair and applies the right presentation for their entry.
+gutters, downpipes, chimneys and tree trunks and canopies SHALL carry `IfcStyledItem` surface colours. The colours only help
+tell elements apart and have no building meaning. The sill, stair, ground, paving, grass, soil,
+railing, roof, structure, drainage, chimney, bark, foliage, doorPvc and doorPvcPanel colours SHALL each be at
+least 0.02 away in RGB distance from every other entry in `STYLES`, so the viewer's `styleOf`
+recognises them as themselves rather than as a wall or a slab and applies the right presentation
+for their entry.
 
 #### Scenario: Viewer colours
 
@@ -211,6 +217,17 @@ rather than as a wall, a slab or a stair and applies the right presentation for 
   downpipe's material
 - **THEN** it finds neither, so the classifier leaves the drainage material alone
 
+#### Scenario: Chimney colour
+
+- **WHEN** the IFC is opened in any viewer
+- **THEN** chimneys appear in a chimney colour distinct from walls, slabs, doors, glazing, stairs,
+  ground, railings, roof planes, beams, trusses, gutters and downpipes
+
+#### Scenario: Chimney material is not recognised as a wall or slab
+
+- **WHEN** the viewer's plan style looks for the wall and slab colours among a chimney's material
+- **THEN** it finds neither, so the classifier leaves the chimney material alone
+
 #### Scenario: PVC door colour
 
 - **WHEN** the IFC is opened in any viewer
@@ -279,8 +296,8 @@ be `UNKNOWN`, meaning partly above ground.
 
 ### Requirement: Tree export
 
-A tree SHALL be written as one `IfcGeographicElement` with `PredefinedType` `VEGETATION`,
-contained in the storey it stands on and placed at the foot of its trunk. It SHALL NOT be written
+A tree SHALL be written as one `IfcGeographicElement` with `PredefinedType` `USERDEFINED` and
+`ObjectType` `Tree` (IFC4 has no `VEGETATION`), contained in the storey it stands on and placed at the foot of its trunk. It SHALL NOT be written
 as any other class, such as `IfcFurniture` or `IfcBuildingElementProxy`.
 
 #### Scenario: Trunk and canopy
@@ -294,7 +311,7 @@ as any other class, such as `IfcFurniture` or `IfcBuildingElementProxy`.
 #### Scenario: Tree on the garden storey
 
 - **WHEN** a storey has a tree
-- **THEN** the IFC holds one `IfcGeographicElement` `VEGETATION` in that storey, with a trunk and a
+- **THEN** the IFC holds one `IfcGeographicElement` (`USERDEFINED`, `ObjectType` `Tree`) in that storey, with a trunk and a
   canopy, and IfcOpenShell validation passes
 
 #### Scenario: Foot of the trunk

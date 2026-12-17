@@ -800,6 +800,19 @@ export function checkDownpipes(model: BuildingModel): Issue[] {
   return issues;
 }
 
+/** A tree's crown must start above the ground and sit over a trunk: `height` clears `trunkHeight`, and the crown is wider than the trunk. */
+export function checkTrees(model: BuildingModel): Issue[] {
+  const issues: Issue[] = [];
+  for (const storey of model.storeys)
+    for (const t of storey.trees ?? []) {
+      if (t.height <= t.trunkHeight)
+        issues.push({ level: "ERROR", id: t.id, message: "tree has no crown: height is not above trunkHeight" });
+      if (t.canopyDiameter <= t.trunkDiameter)
+        issues.push({ level: "ERROR", id: t.id, message: "tree's crown is no wider than its trunk" });
+    }
+  return issues;
+}
+
 /** A chimney must have a plan run and rise from its bottom to its top. */
 export function checkChimneys(model: BuildingModel): Issue[] {
   const issues: Issue[] = [];
@@ -956,6 +969,7 @@ export const MODEL_CHECKS: readonly ModelCheck[] = [
   checkDownpipes,
   checkChimneys,
   checkFurnishings,
+  checkTrees,
   checkRoofs,
   checkRoofWindows,
   checkDormers,
@@ -986,7 +1000,7 @@ export const CHECKS_BY_COLLECTION = {
   downpipes: [checkDownpipes, checkOutlets],
   chimneys: [checkChimneys],
   furnishings: [checkFurnishings],
-  trees: "none: proof of concept; no cross-element rules yet",
+  trees: [checkTrees],
   roofs: [checkRoofs, checkOutlines],
   dormers: [checkDormers, checkComponents],
 } satisfies Record<StoreyCollection, readonly ModelCheck[] | `none: ${string}`>;

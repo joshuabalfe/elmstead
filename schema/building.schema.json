@@ -361,6 +361,12 @@
             "$ref": "#/$defs/Furnishing"
           }
         },
+        "trees": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Tree"
+          }
+        },
         "roofs": {
           "type": "array",
           "items": {
@@ -1429,6 +1435,65 @@
         "id",
         "kind",
         "at"
+      ],
+      "additionalProperties": false
+    },
+    "Tree": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "name": {
+          "type": "string"
+        },
+        "form": {
+          "type": "string",
+          "enum": [
+            "round",
+            "conical",
+            "palm",
+            "cordyline"
+          ]
+        },
+        "at": {
+          "$ref": "#/$defs/Point"
+        },
+        "elevationOffset": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "trunkDiameter": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "trunkHeight": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "height": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "canopyDiameter": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "id",
+        "form",
+        "at",
+        "trunkDiameter",
+        "trunkHeight",
+        "height",
+        "canopyDiameter"
       ],
       "additionalProperties": false
     },
