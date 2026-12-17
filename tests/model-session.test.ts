@@ -373,6 +373,7 @@ describe("the stack of checked revisions", () => {
       "forgetDiff alpha@w",
       "exitWalk",
       "pause",
+      "clearGhost",
       "dispose alpha@w",
       "publish",
       "param alpha",
@@ -460,10 +461,10 @@ describe("reloadModel", () => {
     ]);
   });
 
-  it("reloads a nested revision when its parent is rebuilt with Diff on", async () => {
+  it("reloads a nested revision when its model is rebuilt with Diff on, which compares it with Existing", async () => {
     const t = await started("alpha@v1@v2");
     t.setDiff(true);
-    await t.session.reloadModel("alpha@v1");
+    await t.session.reloadModel("alpha");
     expect(t.log).toContain("load alpha@v1@v2 keepView");
   });
 

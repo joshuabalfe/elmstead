@@ -211,6 +211,25 @@ describe("Diff of a nested revision", () => {
   }, 180_000);
 });
 
+describe("Diff of a stack of revisions", () => {
+  it("fills what a lower layer adds, not only outlines it", async () => {
+    // The lean-to is drawn from rear-extension, beneath the last revision, which only removes a window.
+    const alone = `model=${COTTAGE}&revisions=no-kitchen-window&view=se&diff=1`;
+    await open(alone);
+    expect(count(await pixels(), greenish).n).toBe(0);
+    await open(`model=${COTTAGE}&revisions=rear-extension,no-kitchen-window&view=se&diff=1`);
+    expect(await page.evaluate(() => window.__elmsteadDiff?.added)).toContain("wall-lean-to-north");
+    // An outline alone is a few hundred pixels; the lean-to's walls and slab are filled green.
+    expect(count(await pixels(), greenish).n).toBeGreaterThan(2000);
+  }, 180_000);
+
+  it("draws what the stack removed as whole ghosts, from a second copy of Existing", async () => {
+    await open(`model=${COTTAGE}&revisions=rear-extension,no-kitchen-window&view=se&diff=1`);
+    const ghosts = await page.evaluate(() => window.__elmsteadGhosts);
+    expect(ghosts).toEqual(expect.arrayContaining(["window-kitchen", "wall-living-kitchen"]));
+  }, 120_000);
+});
+
 describe("Furniture and Diff", () => {
   it("leaves a hidden furnishing out of the outlines and ghosts", async () => {
     const cottage = await model("models/examples/example-cottage");

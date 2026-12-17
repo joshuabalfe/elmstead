@@ -194,6 +194,27 @@ describe("rebuilt IFCs", () => {
     expect(after).toContain("wall-hot-base");
   }, 120_000);
 
+  it("loads a stack's ghosts from the rebuilt base, not a copy of the old one", async () => {
+    await resetCottage();
+    const fetched: string[] = [];
+    page.on("request", (r) => {
+      if (new URL(r.url()).pathname === `/out/${COTTAGE}.ifc`) fetched.push(r.url());
+    });
+    await open(`model=${COTTAGE}&revisions=rear-extension,no-kitchen-window&view=se&diff=1`);
+    // Existing is one of the stack's layers and the ghosts are drawn from a second copy: two fetches.
+    expect(fetched).toHaveLength(2);
+    expect(await page.evaluate(() => window.__elmsteadGhosts ?? [])).toContain("window-kitchen");
+
+    const beforeReloads = await reloads();
+    await publishAtomic(COTTAGE, await cottage());
+    await settled(beforeReloads);
+
+    // Both copies are fetched again; a stale ghost copy would leave the count at three.
+    expect(fetched).toHaveLength(4);
+    expect(await page.evaluate(() => window.__elmsteadGhosts ?? [])).toContain("window-kitchen");
+    page.removeAllListeners("request");
+  }, 120_000);
+
   it("uses a rebuilt base when Diff is turned on later", async () => {
     await resetCottage();
     await open(`${REV}&view=se&diff=1`);

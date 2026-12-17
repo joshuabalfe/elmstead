@@ -1044,7 +1044,8 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     loadingGroup = group;
     for (const r of resident.values()) world.scene.three.remove(r.model.object);
     stairMeshes = [];
-    for (const n of [...resident.keys()]) if (splitName(n).model !== group) await disposeResident(n);
+    for (const n of [...resident.keys()])
+      if (splitName(n.replace(GHOST_COPY, "")).model !== group) await disposeResident(n);
     if (epoch !== loadEpoch) return;
     const res = await fetch(`/out/${name}.building.json`);
     const ownJson = res.ok ? ((await res.json()) as BuildingModel) : null;
