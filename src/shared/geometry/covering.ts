@@ -117,15 +117,19 @@ const boxVolume = (b: CoveringBox): number =>
 
 /** The longest an end face is carried over by a covering, mm. */
 const MAX_FLUSH_REACH = 800;
+/** Below this sine of the angle between two walls, they count as parallel. */
+const PARALLEL_TOLERANCE = 1e-6;
 
 /**
  * How far wall `o` reaches beyond wall `w`'s end, along `w`, when `o`'s end face lies in the plane of
  * `w`'s covered face (`plane`, an offset across `w`): the stretch of the facade `o` shows. 0 if it
- * does not reach that plane.
+ * does not reach that plane, or if `o` runs parallel to `w`: then it is a side face of `o` that lies
+ * in the plane, a bare wall carrying the facade on in line, not an end face to carry the covering over.
  */
 function flushReach(w: Wall, o: Wall, plane: number, end: 0 | 1): number {
   const dir = wallDirection(w);
   const left = perpLeft(dir);
+  if (Math.abs(dot(wallDirection(o), left)) < PARALLEL_TOLERANCE) return 0;
   const start = toVec(w.start);
   const points = wallSegmentFootprint(o, 0, wallLength(o)).map((p) => {
     const d = vsub(p, start);

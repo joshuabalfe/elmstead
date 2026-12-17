@@ -4,10 +4,10 @@
  */
 import { describe, expect, it } from "vitest";
 import cottage from "../models/examples/example-cottage/index.js";
-import { mm, pt, rectWalls, wall } from "../src/backend/model/index.js";
+import { mm, pt, rectWalls, wall, wallLength } from "../src/backend/model/index.js";
 import { roundTripChecks } from "../src/backend/ifc/roundtrip.js";
 import { writeIfc } from "../src/backend/ifc/writer.js";
-import { BuildingModelSchema, COVERING_THICKNESS, type BuildingModel } from "../src/shared/schema/schema.js";
+import { BuildingModelSchema, COVERING_THICKNESS, type BuildingModel, type Wall } from "../src/shared/schema/schema.js";
 import { coveringArea, coveringBoxes, coveringDrop, coveringTag, ownerOfTag } from "../src/shared/geometry/covering.js";
 import { isWallOpening } from "../src/shared/schema/openings.js";
 import { splayedCottage } from "./support/reveal.js";
@@ -124,6 +124,34 @@ describe("covering geometry", () => {
     // between the south and north walls), so it wraps; the east wall's ends meet the south and north walls.
     expect(coveringBoxes(rect.south, [], all).length).toBe(2);
     expect(coveringBoxes(rect.east, [], all).length).toBe(0);
+  });
+
+  it("carries a covering over a bare wall's end face flush with it, not along a bare wall in line", () => {
+    const covering = { face: "right" as const, colour: "#7b8c4c" };
+    // Covered on its right (south) face, at y = 0; it ends at x = 3000.
+    const w = wall("w", pt(mm(0), mm(200)), pt(mm(3000), mm(200)), {
+      thickness: mm(200),
+      height: mm(2400),
+      justification: "left",
+      covering,
+    });
+    const carried = (o: Wall) => coveringBoxes(w, [], [w, o]).filter((b) => b.along[0] >= wallLength(w));
+    // A bare wall butting w's end, running back from the covered face, its end face flush with it:
+    // the facade runs on across that end face, 300 mm wide.
+    const across = wall("across", pt(mm(3000), mm(200)), pt(mm(3000), mm(5000)), {
+      thickness: mm(300),
+      height: mm(2400),
+      justification: "right", // body east, beyond w's end
+    });
+    expect(carried(across).map((b) => b.along)).toEqual([[3000, 3300]]);
+    // A bare wall carrying on in line from w's end: its side face is in the covered plane, and it
+    // stays bare, with no wrap at that end either.
+    const inLine = wall("in-line", pt(mm(3000), mm(200)), pt(mm(6000), mm(200)), {
+      thickness: mm(200),
+      height: mm(2400),
+      justification: "left",
+    });
+    expect(carried(inLine)).toEqual([]);
   });
 
   it("lines a window's jambs, head and sill", () => {
