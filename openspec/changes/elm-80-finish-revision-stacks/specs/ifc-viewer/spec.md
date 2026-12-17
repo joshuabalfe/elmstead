@@ -2,9 +2,9 @@
 
 ### Requirement: Tools follow the stack
 
-Hover identification, the measure tool, storey motion, the sun's shadow casters and the constraint
-labels SHALL use every applied layer, so each agrees with what is drawn. The constraint labels SHALL
-be those of the last applied revision, or of Existing at step 0.
+Hover identification, the measure tool, storey motion and the sun's shadow casters SHALL use every
+applied layer, so each agrees with what is drawn. The constraint labels SHALL be those of the last
+applied revision, or of Existing at step 0.
 
 #### Scenario: Hover on a layered element
 
@@ -15,6 +15,11 @@ be those of the last applied revision, or of Existing at step 0.
 
 - **WHEN** two revisions are applied and the user measures from an element of one to an element of the other
 - **THEN** the distance is between those elements as drawn
+
+#### Scenario: Constraints of the last revision
+
+- **WHEN** two revisions are applied and the last has no constraints of its own
+- **THEN** no constraint labels are drawn
 
 #### Scenario: Sun on a stack
 

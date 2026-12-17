@@ -215,8 +215,11 @@ export function createModelSession(deps: {
   }
 
   async function checkRevision(rev: string): Promise<void> {
-    const next = check(stack, groupOf(currentBaseModel), rev);
-    if (next !== stack) await setStack(next);
+    const group = groupOf(currentBaseModel);
+    // Without Existing there is nothing to stack on: a revision replaces the one shown, as a radio row does.
+    const next = check(group.base ? stack : emptyStack, group, rev);
+    if (!group.base && next === emptyStack) return; // not built: nothing to replace the shown revision with
+    if (next !== stack && next.checked.join() !== stack.checked.join()) await setStack(next);
   }
 
   async function uncheckRevision(rev: string): Promise<void> {
@@ -225,7 +228,7 @@ export function createModelSession(deps: {
   }
 
   async function stepRevision(direction: 1 | -1): Promise<void> {
-    if (snapshot || ports.isWalking() || switching) return;
+    if (snapshot || ports.isWalking() || switching || !groupOf(currentBaseModel).base) return;
     const next = stepStack(stack, direction);
     if (next === undefined) return;
     switching = true;
@@ -331,7 +334,10 @@ export function createModelSession(deps: {
     const parsed = parseStack(group, { model: requested, revisions: urlStack.revisions, step: urlStack.step });
     if (urlStack.revisions === null && asked !== null && parsed.dropped.length) return show(requested);
     currentBaseModel = model;
-    stack = parsed.stack.checked.length ? parsed.stack : defaultStack(group);
+    const last = parsed.stack.checked.at(-1);
+    // Without Existing a link's stack is cut to its last revision, the one shown whole.
+    stack = !group.base && last !== undefined ? check(emptyStack, group, last) : parsed.stack;
+    if (!stack.checked.length) stack = defaultStack(group);
     await showStack({ dropped: parsed.dropped });
   }
 

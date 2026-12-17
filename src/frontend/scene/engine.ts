@@ -985,6 +985,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     dropped: readonly string[],
   ): string {
     const notBuilt = dropped.length ? ` · not built: ${dropped.join(", ")}` : "";
+    if (session.groups().get(group)?.base === false) return ` · build ${group} to stack revisions${notBuilt}`;
     if (!stacked) return notBuilt;
     if (!plan) return ` · stacking needs ${group} built; showing the last revision alone${notBuilt}`;
     const clashes = plan.clashes.length
@@ -1105,7 +1106,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     await fragments.core.update(true);
     if (epoch !== loadEpoch) return;
     style.refreshHorizon(); // the slab's material is here now: draw the field with it, not after the load
-    await identify.labelsFor(model);
+    for (const m of [model, ...layerModelList]) await identify.labelsFor(m);
     if (epoch !== loadEpoch) return;
     await loadLabels(name, json, epoch);
     if (epoch !== loadEpoch) return;
@@ -1134,7 +1135,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     // ground draws.
     sunRig?.setGround(json ? groundSurface(json) : null);
     sunRig?.fit(sunBox);
-    sunRig?.attach(model);
+    sunRig?.attach(model, layerModelList);
     await sunRig?.apply();
     if (keepView) {
       updateCompass();

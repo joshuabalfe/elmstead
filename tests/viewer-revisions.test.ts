@@ -21,6 +21,7 @@ import { launchChromium } from "./support/chromium.js";
 const COTTAGE = "test-rev-cottage";
 const TWO = "test-rev-two";
 const ORPHAN = "test-rev-orphan";
+const NOBASE = "test-rev-nobase";
 const PLAIN = "test-rev-plain";
 const NESTED = "test-rev-nested";
 const UNBUILT = "test-rev-unbuilt";
@@ -165,6 +166,9 @@ beforeAll(async () => {
   const shift = (p: Wall["start"]) => ({ x: mm(p.x + 1000), y: p.y });
   await publish(`${TWO}@moved`, revise(two, [replace({ ...moved, start: shift(moved.start), end: shift(moved.end) })]));
   await publish(`${ORPHAN}@only`, cottage);
+  // Two revisions and no base: they cannot be stacked, so they behave as radio rows.
+  await publish(`${NOBASE}@a`, revise(cottage, [remove("window-kitchen")]));
+  await publish(`${NOBASE}@b`, revise(cottage, [remove("window-living")]));
   await publish(PLAIN, cottage);
   // Nested revisions: extension, with terrace nested in it, and porch; and one under an unbuilt parent.
   const extension = revise(cottage, [remove("window-kitchen")]);
@@ -181,6 +185,12 @@ beforeAll(async () => {
   const widenWindow = (id: string) => revise(cottage, [update(id, (w: Window) => ({ ...w, width: mm(1300) }))]);
   await publish(`${STACK}@bedroom`, widenWindow("window-bedroom"));
   await publish(`${STACK}@bath`, widenWindow("window-bathroom"));
+  // Only `bedroom` has constraints; they are drawn when it is the last applied revision, and not otherwise.
+  const span = { from: { x: 1000, y: 1000 }, to: { x: 3000, y: 1000 } };
+  writeFileSync(
+    join(outDir, `${STACK}@bedroom.constraints.json`),
+    formatJson([{ id: "c", scope: "storey-ground", storey: "storey-ground", ...span, span, distance: 2000 }]),
+  );
   // Two revisions that change the same window differently.
   const widened = (width: number) =>
     revise(cottage, [update("window-living", (w: Window) => ({ ...w, width: mm(width) }))]);
@@ -211,7 +221,7 @@ describe("revision tree", () => {
   it("keeps the model picker and lists the shown model's states as a tree", async () => {
     await open(`model=${COTTAGE}&view=top&labels=0`);
     const models = await page.$$eval("#model option", (os) => os.map((o) => o.textContent));
-    expect(models).toEqual([CLASH, COTTAGE, NESTED, ORPHAN, PLAIN, STACK, TWO, UNBUILT]);
+    expect(models).toEqual([CLASH, COTTAGE, NESTED, NOBASE, ORPHAN, PLAIN, STACK, TWO, UNBUILT]);
     expect(await page.inputValue("#model")).toBe(COTTAGE);
     expect(await page.locator("#revision").count()).toBe(0);
     expect(await page.textContent(EXISTING)).toBe("Existing");
@@ -697,6 +707,30 @@ describe("stacked revisions", () => {
     expect(await labels()).not.toContain("Lean-to");
   }, 180_000);
 
+  it("names the element under the pointer from whichever layer draws it", async () => {
+    await open(`model=${STACK}&revisions=bedroom,bath&view=top&labels=0&storeys=storey-ground&style=plan&ids=1`);
+    // The ground slab is drawn by Existing alone: neither revision changes it.
+    const { from } = await drawnFrom();
+    expect(from.get("slab-ground")).toEqual([STACK]);
+    const centre = { x: VIEWPORT.width / 2, y: VIEWPORT.height / 2 };
+    await page.mouse.move(4, VIEWPORT.height - 4);
+    await page.mouse.move(centre.x, centre.y);
+    await page.waitForFunction(() => window.__elmsteadHover !== null, null, { timeout: 15_000 });
+    expect(await page.evaluate(() => window.__elmsteadHover)).toMatchObject({ id: "slab-ground" });
+  }, 120_000);
+
+  it("draws the constraints of the last applied revision", async () => {
+    const withConstraints = async (revisions: string, on: 0 | 1) => {
+      await open(`model=${STACK}&revisions=${revisions}&view=top&labels=0&storeys=storey-ground&constraints=${on}`);
+      return canvasPixels();
+    };
+    const [one, none] = [await withConstraints("bedroom", 1), await withConstraints("bedroom", 0)];
+    expect(samePixels(one, none)).toBe(false);
+    // `bath` is applied last and has no constraints of its own, so none are drawn.
+    const stacked = [await withConstraints("bedroom,bath", 1), await withConstraints("bedroom,bath", 0)];
+    expect(samePixels(stacked[0]!, stacked[1]!)).toBe(true);
+  }, 240_000);
+
   it("colours the changes of every applied revision in Diff, not only the last", async () => {
     const outlinedChanges = () => page.evaluate(() => window.__elmsteadOutlines?.changed ?? 0);
     const query = "diff=1&view=top&labels=0&storeys=storey-ground";
@@ -713,6 +747,20 @@ describe("stacked revisions", () => {
     await toggle("bath");
     expect((await page.evaluate(() => window.__elmsteadDiff))?.changed).toEqual(["window-bedroom"]);
   }, 240_000);
+
+  it("shows one revision at a time while Existing is not built, and says to build it", async () => {
+    await open(`model=${NOBASE}&view=top&labels=0`);
+    expect(param("revisions")).toBe("a");
+    await toggle("b");
+    expect(param("revisions")).toBe("b");
+    expect(await isChecked("a")).toBe(false);
+    expect(await isChecked("b")).toBe(true);
+    expect(await status()).toContain(`build ${NOBASE} to stack revisions`);
+    // A link that asks for both is cut to the last.
+    await open(`model=${NOBASE}&revisions=a,b&view=top&labels=0`);
+    expect(param("revisions")).toBe("b");
+    expect(await isChecked("a")).toBe(false);
+  }, 120_000);
 
   it("leaves out the revisions a link names that are not built, and says so", async () => {
     await open(`model=${COTTAGE}&revisions=rear-extension,ghost&view=top&labels=0`);
