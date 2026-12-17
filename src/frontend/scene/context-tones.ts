@@ -7,7 +7,9 @@ export const GREY = 0xd6d7d9;
 export const TONES: Record<string, number> = {
   IFCROOF: 0xc7c9cc,
   IFCCHIMNEY: 0xccced0,
-  IFCSLAB: 0xd0d1d4,
+  // The wall's own grey: a floor slab's edge shows on the facade between the storeys, and a different grey would be a
+  // different class, so the drawing styles would rule it as an edge there.
+  IFCSLAB: GREY,
   IFCWINDOW: 0xbfc2c7,
   IFCDOOR: 0xc3c5c9,
   IFCRAILING: 0xcacccf,
