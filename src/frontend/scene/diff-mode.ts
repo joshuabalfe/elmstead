@@ -8,7 +8,7 @@ import { diffModels } from "../../shared/diff/index.js";
 import type { BuildingModel } from "../../shared/schema/schema.js";
 import { changesState } from "../lib/changes.js";
 import { statusById, type StatusById } from "../lib/diff.js";
-import { parentName, splitName } from "../lib/revisions.js";
+import { splitName } from "../lib/revisions.js";
 import type { SceneContext } from "./context.js";
 
 export interface ShownDiff {
@@ -26,7 +26,10 @@ export interface DiffMode {
   /** The status-line note for what Diff could not draw. */
   note(): string;
   setNote(note: string): void;
-  /** Work out the diff of `name` against its base and publish the changes panel. */
+  /**
+   * Work out the diff of `name` against its model, Existing, and publish the changes panel. A nested
+   * revision, and a stack of revisions (`json` is then the composed building), are compared with Existing too.
+   */
   refresh(name: string, json: BuildingModel | null): Promise<void>;
   /** Republish the changes panel from the current diff and storey selection. */
   publish(): void;
@@ -66,13 +69,13 @@ export function createDiffMode(ctx: SceneContext): DiffMode {
   }
 
   /**
-   * The diff of revision `name` against its base (the model, or a nested revision's parent), while
+   * The diff of revision `name` against its model (Existing, whatever its depth), while
    * Diff mode is on: fetched and computed, with each listed id's status for the categories the panel
    * shows. Null on a base model or with Diff off.
    */
   async function refresh(name: string, json: BuildingModel | null) {
     const { revision: rev } = splitName(name);
-    const baseName = parentName(name) ?? name;
+    const baseName = splitName(name).model;
     note = "";
     if (!ctx.viewState().diff || rev === null || !json) {
       shown = null;

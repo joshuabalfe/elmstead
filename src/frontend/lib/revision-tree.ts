@@ -10,12 +10,6 @@ export const EXISTING_ROW = "revision:existing";
 /** The tree row id of a revision (`a@b` → `revision:a@b`). */
 export const rowId = (revision: string): string => `revision:${revision}`;
 
-/** What the shown revision is diffed against: its parent revision's own name, or Existing. */
-export function diffBase(chain: string | null): string {
-  const segments = chain?.split("@") ?? [];
-  return segments.length > 1 ? segments.at(-2)! : "Existing";
-}
-
 /** The rows above revision `chain` (`a@b` → Existing and `a`), which must be open to show it. */
 export function ancestorIds(chain: string | null): string[] {
   if (chain === null) return [];

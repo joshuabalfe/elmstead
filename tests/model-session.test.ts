@@ -4,7 +4,12 @@
  * (viewer-revisions, viewer-hot-reload) check that the real scene follows.
  */
 import { describe, expect, it } from "vitest";
-import { createModelSession, type RevisionState, type SessionPorts } from "../src/frontend/lib/model-session.js";
+import {
+  createModelSession,
+  type LoadOptions,
+  type RevisionState,
+  type SessionPorts,
+} from "../src/frontend/lib/model-session.js";
 import { createFrameHold, createTaskQueue } from "../src/frontend/lib/sequencing.js";
 
 const later = <T = void>() => {
@@ -18,6 +23,7 @@ const NAMES = ["alpha", "alpha@v1", "alpha@v1@v2", "alpha@w", "beta", "gamma@onl
 function setup(options: { names?: string[]; snapshot?: boolean } = {}) {
   const log: string[] = [];
   const published: RevisionState[] = [];
+  const loads: LoadOptions[] = [];
   let names = options.names ?? NAMES;
   let walking = false;
   let diff = false;
@@ -30,6 +36,7 @@ function setup(options: { names?: string[]; snapshot?: boolean } = {}) {
     },
     load: async (name, opts) => {
       log.push(`load ${name}${opts.keepView ? " keepView" : ""}`);
+      loads.push(opts);
       await hooks.load?.(name as never);
     },
     disposeResident: async (name) => {
@@ -50,6 +57,7 @@ function setup(options: { names?: string[]; snapshot?: boolean } = {}) {
       published.push(state);
     },
     setModelParam: (name) => log.push(`param ${name}`),
+    setStackParams: ({ revisions, step }) => log.push(`stack ${revisions ?? "-"} ${step ?? "-"}`),
     setStatus: (status) => log.push(`status ${status}`),
     announce: (kind) => log.push(`announce ${kind}`),
     logError: (message) => log.push(`error ${message}`),
@@ -61,6 +69,7 @@ function setup(options: { names?: string[]; snapshot?: boolean } = {}) {
     session,
     log,
     published,
+    loads,
     hooks,
     setNames: (next: string[]) => (names = next),
     setWalking: (on: boolean) => (walking = on),
@@ -119,7 +128,7 @@ describe("show", () => {
   it("publishes the picker and tree, writes ?model=, then loads, in that order", async () => {
     const t = setup();
     await t.session.open(NAMES, "alpha@v1");
-    expect(t.log).toEqual(["publish", "param alpha@v1", "load alpha@v1"]);
+    expect(t.log).toEqual(["publish", "param alpha", "stack v1 -", "load alpha@v1"]);
     expect(t.published[0]).toMatchObject({ model: "alpha", revision: "v1", revisionDisabled: false });
     expect(t.published[0]!.models).toEqual(["alpha", "beta", "gamma"]);
   });
@@ -152,7 +161,7 @@ describe("chooseModel", () => {
   it("leaves walk mode, then shows the model's default name", async () => {
     const t = await started();
     await t.session.chooseModel("gamma");
-    expect(t.since()).toEqual(["exitWalk", "publish", "param gamma@only", "load gamma@only"]);
+    expect(t.since()).toEqual(["exitWalk", "publish", "param gamma", "stack only -", "load gamma@only"]);
   });
 
   it("leaves walk mode but shows nothing for an unknown model", async () => {
@@ -171,7 +180,8 @@ describe("applyRevisionChoice", () => {
       "finishStoreyMotion",
       "pause",
       "publish",
-      "param alpha@v1",
+      "param alpha",
+      "stack v1 -",
       "load alpha@v1 keepView",
       "draw",
       "announce revision",
@@ -196,68 +206,190 @@ describe("applyRevisionChoice", () => {
 });
 
 describe("stepRevision", () => {
-  it("steps through Existing and the revisions in tree order, depth first", async () => {
+  /** Alpha with `w` then `v1` checked, so the stack is [w, v1] and both are applied. */
+  async function stacked() {
     const t = await started();
+    await t.session.checkRevision("w");
+    await t.session.checkRevision("v1");
+    t.since();
+    return t;
+  }
+
+  it("lifts and applies the checked revisions in the order they were checked", async () => {
+    const t = await stacked();
     const shown: string[] = [];
-    for (let i = 0; i < 4; i++) {
-      await t.session.stepRevision(1);
+    for (const direction of [-1, -1, 1, 1] as const) {
+      await t.session.stepRevision(direction);
       shown.push(t.session.currentName());
     }
-    expect(shown).toEqual(["alpha@v1", "alpha@v1@v2", "alpha@w", "alpha@w"]);
-    await t.session.stepRevision(-1);
-    expect(t.session.currentName()).toBe("alpha@v1@v2");
+    expect(shown).toEqual(["alpha@w", "alpha", "alpha@w", "alpha@v1"]);
   });
 
   it("stops at both ends rather than wrapping", async () => {
-    const t = await started();
+    const t = await stacked();
+    await t.session.stepRevision(1);
+    expect(t.since()).toEqual([]);
+    await t.session.stepRevision(-1);
+    await t.session.stepRevision(-1);
+    t.since();
     await t.session.stepRevision(-1);
     expect(t.session.currentName()).toBe("alpha");
     expect(t.since()).toEqual([]);
   });
 
-  it("does nothing in a snapshot, in walk mode, or for a model with no revisions", async () => {
-    const snap = await started("alpha", { snapshot: true });
-    await snap.session.stepRevision(1);
-    expect(snap.since()).toEqual([]);
-
-    const walking = await started();
-    walking.setWalking(true);
-    await walking.session.stepRevision(1);
-    expect(walking.since()).toEqual([]);
-
-    const single = await started("beta");
-    await single.session.stepRevision(1);
-    expect(single.since()).toEqual([]);
+  it("does nothing when no revision is checked", async () => {
+    const t = await started();
+    await t.session.stepRevision(1);
+    expect(t.since()).toEqual([]);
   });
 
-  it("skips an unbuilt Existing", async () => {
-    const t = await started("gamma@only");
+  it("does nothing in a snapshot or in walk mode", async () => {
+    const snap = await started("alpha@v1", { snapshot: true });
+    await snap.session.stepRevision(-1);
+    expect(snap.since()).toEqual([]);
+
+    const walking = await stacked();
+    walking.setWalking(true);
+    await walking.session.stepRevision(-1);
+    expect(walking.since()).toEqual([]);
+  });
+
+  it("keeps the step in the URL while it is not every checked revision", async () => {
+    const t = await stacked();
     await t.session.stepRevision(-1);
-    expect(t.session.currentName()).toBe("gamma@only");
+    expect(t.since()).toContain("stack w,v1 1");
+    await t.session.stepRevision(1);
+    expect(t.since()).toContain("stack w,v1 -");
   });
 
   it("drops a key press while a step is loading, rather than queueing it", async () => {
-    const t = await started();
+    const t = await stacked();
     const loading = later();
     t.hooks.load = () => loading.promise;
-    const first = t.session.stepRevision(1);
+    const first = t.session.stepRevision(-1);
     await Promise.resolve();
-    await t.session.stepRevision(1);
+    await t.session.stepRevision(-1);
     loading.resolve();
     await first;
-    expect(t.session.currentName()).toBe("alpha@v1");
-    expect(t.since().filter((l) => l.startsWith("load "))).toEqual(["load alpha@v1 keepView"]);
+    expect(t.session.currentName()).toBe("alpha@w");
+    expect(t.since().filter((l) => l.startsWith("load "))).toEqual(["load alpha@w keepView"]);
   });
 
   it("takes key presses again after a step that failed", async () => {
-    const t = await started();
+    const t = await stacked();
     t.hooks.load = async () => {
       throw new Error("no ifc");
     };
-    await expect(t.session.stepRevision(1)).rejects.toThrow("no ifc");
+    await expect(t.session.stepRevision(-1)).rejects.toThrow("no ifc");
     t.hooks.load = undefined;
-    await t.session.stepRevision(1);
+    await t.session.stepRevision(-1);
     expect(t.since().filter((l) => l.startsWith("load "))).toHaveLength(2);
+  });
+});
+
+describe("the stack of checked revisions", () => {
+  it("draws the last applied revision whole and passes the layers beneath it", async () => {
+    const t = await started();
+    await t.session.checkRevision("w");
+    await t.session.checkRevision("v1");
+    expect(t.session.currentName()).toBe("alpha@v1");
+    expect(t.loads.at(-1)).toMatchObject({ keepView: true, layers: ["alpha@w", "alpha@v1"] });
+    expect(t.published.at(-1)).toMatchObject({ checked: ["w", "v1"], step: 2, revision: "v1" });
+  });
+
+  it("checks the revisions above a nested one first, and draws only the nested revision's IFC", async () => {
+    const t = await started();
+    await t.session.checkRevision("v1@v2");
+    expect(t.published.at(-1)!.checked).toEqual(["v1", "v1@v2"]);
+    expect(t.session.currentName()).toBe("alpha@v1@v2");
+    expect(t.loads.at(-1)!.layers).toEqual(["alpha@v1@v2"]);
+  });
+
+  it("unchecks the revisions nested beneath one, and lowers the step by those that were applied", async () => {
+    const t = await started();
+    await t.session.checkRevision("w");
+    await t.session.checkRevision("v1@v2");
+    await t.session.uncheckRevision("v1");
+    expect(t.published.at(-1)).toMatchObject({ checked: ["w"], step: 1, revision: "w" });
+    expect(t.log).toContain("stack w -");
+  });
+
+  it("does nothing for a revision that is already checked, not checked, or not built", async () => {
+    const t = await started("alpha@v1");
+    t.since();
+    await t.session.checkRevision("v1");
+    await t.session.uncheckRevision("w");
+    await t.session.checkRevision("nowhere");
+    expect(t.since()).toEqual([]);
+  });
+
+  it("returns to Existing, clearing the stack, from applyRevisionChoice(null)", async () => {
+    const t = await started();
+    await t.session.checkRevision("w");
+    await t.session.checkRevision("v1");
+    await t.session.applyRevisionChoice(null);
+    expect(t.published.at(-1)).toMatchObject({ checked: [], step: 0, revision: null, revisionDisabled: true });
+    expect(t.session.currentName()).toBe("alpha");
+  });
+
+  it("opens the stack ?revisions= and ?step= ask for", async () => {
+    const t = setup();
+    await t.session.open(NAMES, "alpha", { revisions: "w,v1", step: "1" });
+    expect(t.session.currentName()).toBe("alpha@w");
+    expect(t.log).toContain("stack w,v1 1");
+    expect(t.loads[0]!.layers).toEqual(["alpha@w"]);
+  });
+
+  it("opens the old ?model=alpha@v1@v2 form as that revision with its parent checked, and writes the new form", async () => {
+    const t = setup();
+    await t.session.open(NAMES, "alpha@v1@v2");
+    expect(t.log).toContain("param alpha");
+    expect(t.log).toContain("stack v1,v1@v2 -");
+  });
+
+  it("leaves out revisions that are not built, and reports them", async () => {
+    const t = setup();
+    await t.session.open(NAMES, "alpha", { revisions: "w,ghost", step: null });
+    expect(t.session.currentName()).toBe("alpha@w");
+    expect(t.loads[0]!.dropped).toEqual(["ghost"]);
+  });
+
+  it("loads an old link to a revision that is not built as asked, so it fails loudly", async () => {
+    const t = setup();
+    await t.session.open(NAMES, "alpha@ghost");
+    expect(t.log).toContain("load alpha@ghost");
+  });
+
+  it("reloads the whole picture when a layer beneath the shown revision is rebuilt", async () => {
+    const t = await started();
+    await t.session.checkRevision("w");
+    await t.session.checkRevision("v1");
+    t.since();
+    await t.session.reloadModel("alpha@w");
+    expect(t.since()).toEqual([
+      "finishStoreyMotion",
+      "listModels",
+      "publish",
+      "forgetDiff alpha@w",
+      "exitWalk",
+      "pause",
+      "dispose alpha@w",
+      "publish",
+      "param alpha",
+      "stack w,v1 -",
+      "load alpha@v1 keepView",
+      "draw",
+      "announce reload",
+    ]);
+  });
+
+  it("reloads the whole picture when the base beneath a stack is rebuilt", async () => {
+    const t = await started();
+    await t.session.checkRevision("w");
+    await t.session.checkRevision("v1");
+    t.since();
+    await t.session.reloadModel("alpha");
+    expect(t.since()).toContain("load alpha@v1 keepView");
   });
 });
 
@@ -274,7 +406,8 @@ describe("reloadModel", () => {
       "pause",
       "dispose alpha@v1",
       "publish",
-      "param alpha@v1",
+      "param alpha",
+      "stack v1 -",
       "load alpha@v1 keepView",
       "draw",
       "announce reload",
@@ -319,7 +452,8 @@ describe("reloadModel", () => {
       "clearGhost",
       "dispose alpha",
       "publish",
-      "param alpha@v1",
+      "param alpha",
+      "stack v1 -",
       "load alpha@v1 keepView",
       "draw",
       "announce reload",

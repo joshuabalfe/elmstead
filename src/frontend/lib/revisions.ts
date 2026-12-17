@@ -106,3 +106,6 @@ export function stepRevision(group: ModelGroup, current: string | null, directio
   const next = i + direction;
   return i < 0 || next < 0 || next >= entries.length ? undefined : entries[next];
 }
+
+/** What names the second copy of an IFC kept for a stack's ghosts: `<name>#ghosts`. */
+export const GHOST_COPY = "#ghosts";

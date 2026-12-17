@@ -200,17 +200,14 @@ describe("Changes panel", () => {
 });
 
 describe("Diff of a nested revision", () => {
-  it("compares it with its parent, so only its own step is coloured, and the tooltip says so", async () => {
+  it("compares it with Existing, so everything it and its parent change is coloured", async () => {
     await open(`model=${encodeURIComponent(`${NESTED}@extension@no-slab`)}&view=se&diff=1`);
-    expect(await page.evaluate(() => window.__elmsteadDiff)).toEqual({
-      added: [],
-      changed: [],
-      removed: ["slab-lean-to"],
-    });
-    // Nothing the extension added is coloured green: the parent is the base.
-    expect(count(await pixels(), greenish).n).toBe(0);
-    // The tooltip names the base by diffBase, tested in revision-tree.test.ts, including Existing.
-    expect(await page.getAttribute("label:has(#diff) .nav-switch-label", "title")).toContain("against extension");
+    const diff = await page.evaluate(() => window.__elmsteadDiff);
+    // The parent's lean-to is added against Existing; its slab, removed again by this revision, is not there.
+    expect(diff?.added).toContain("wall-lean-to-north");
+    expect(diff?.added).not.toContain("slab-lean-to");
+    expect(count(await pixels(), greenish).n).toBeGreaterThan(0);
+    expect(await page.getAttribute("label:has(#diff) .nav-switch-label", "title")).toContain("against Existing");
   }, 180_000);
 });
 

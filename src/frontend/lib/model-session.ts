@@ -7,25 +7,51 @@ import type { RevisionOption, ViewerState } from "../state/store.js";
 import type { FrameHold, TaskQueue } from "./sequencing.js";
 import {
   builtRevisions,
-  defaultName,
   groupModels,
   joinName,
   parentName,
   splitName,
-  stepRevision as nextRevision,
   type ModelGroup,
   type RevisionNode,
 } from "./revisions.js";
+import {
+  applied,
+  check,
+  effectiveLayers,
+  emptyStack,
+  parseStack,
+  primaryOf,
+  stackParams,
+  stepStack,
+  uncheck,
+  type Stack,
+} from "./revision-stack.js";
 
 /** What the model picker and revision tree show. */
-export type RevisionState = Pick<ViewerState, "models" | "model" | "revisions" | "revision" | "revisionDisabled">;
+export type RevisionState = Pick<
+  ViewerState,
+  "models" | "model" | "revisions" | "revision" | "revisionDisabled" | "checked" | "step"
+>;
+
+/** What a load needs besides the name of the revision it draws whole. */
+export interface LoadOptions {
+  /** Keep the camera and projection. */
+  keepView?: boolean;
+  /**
+   * The full names of the applied revisions that are drawn as layers, in order, when there are more than
+   * one. Empty or one: the named IFC is the whole picture.
+   */
+  layers?: string[];
+  /** Revisions the URL asked for that are not built, for the status line. */
+  dropped?: string[];
+}
 
 /** What the session needs from the viewer. */
 export interface SessionPorts {
   /** The names of every IFC in out/. */
   listModels(): Promise<string[]>;
-  /** Load and draw `name`; `keepView` keeps the camera and projection. */
-  load(name: string, opts: { keepView?: boolean }): Promise<void>;
+  /** Load and draw `name`, the last applied revision, with the layers beneath it. */
+  load(name: string, opts: LoadOptions): Promise<void>;
   /** Release a loaded model, so the next view of it fetches it again. */
   disposeResident(name: string): Promise<void>;
   exitWalk(): Promise<void>;
@@ -39,8 +65,10 @@ export interface SessionPorts {
   /** Whether Diff is on. */
   diffOn(): boolean;
   publish(state: RevisionState): void;
-  /** Write the shown name to `?model=`. */
+  /** Write the shown model, without its revisions, to `?model=`. */
   setModelParam(name: string): void;
+  /** Write the stack to `?revisions=` and `?step=`; a null removes the parameter. */
+  setStackParams(params: { revisions: string | null; step: string | null }): void;
   setStatus(status: string): void;
   /** Tell tests a revision choice or a rebuilt model has been drawn. */
   announce(kind: "revision" | "reload"): void;
@@ -49,19 +77,29 @@ export interface SessionPorts {
 }
 
 export interface ModelSession {
-  /** The full shown name: `model` or `model@revision`. */
+  /** The full name of the IFC drawn whole: `model`, or `model@revision` for the last applied revision. */
   currentName(): string;
   /** Every model in out/, with its revisions. */
   groups(): ReadonlyMap<string, ModelGroup>;
-  /** Show `name`, a model or one of its revisions, setting the model picker and revision tree and `?model=`. */
+  /** Show `name`, a model or one of its revisions alone, setting the model picker, revision tree and URL. */
   show(name: string, opts?: { keepView?: boolean }): Promise<void>;
   chooseModel(model: string): Promise<void>;
+  /** Show one revision alone, or Existing for null: clears the stack, then checks it. */
   applyRevisionChoice(rev: string | null): Promise<void>;
+  /** Check a revision and apply it, with the revisions above it. */
+  checkRevision(rev: string): Promise<void>;
+  /** Uncheck a revision and the revisions nested beneath it. */
+  uncheckRevision(rev: string): Promise<void>;
+  /** Apply the next checked revision (1) or lift the last applied (-1). */
   stepRevision(direction: 1 | -1): Promise<void>;
   /** A rebuilt IFC: held until startup has shown the first model, then carried out in turn. */
   reloadModel(name: string): Promise<void>;
-  /** Show the model `?model=` asks for, or the first one built. */
-  open(names: string[], requested: string | null): Promise<void>;
+  /** Show the model `?model=` asks for, or the first one built, with the stack `?revisions=` and `?step=` ask for. */
+  open(
+    names: string[],
+    requested: string | null,
+    stack?: { revisions: string | null; step: string | null },
+  ): Promise<void>;
   /** Carry out the rebuilds announced during startup, and wait for them and any announced meanwhile. */
   settleStartup(): Promise<void>;
   /** Start taking rebuild notices as they come, and carry out the ones held. */
@@ -76,9 +114,11 @@ export function createModelSession(deps: {
 }): ModelSession {
   const { snapshot, queue, frames, ports } = deps;
   let groups = new Map<string, ModelGroup>();
-  /** The revision shown, or null for the existing building (the base). */
+  /** The checked revisions and how many are applied. */
+  let stack: Stack = emptyStack;
+  /** The last applied revision, drawn whole, or null for the existing building (the base). */
   let revision: string | null = null;
-  /** The full shown name: `model` or `model@revision`. */
+  /** The full name drawn whole: `model` or `model@revision`. */
   let currentName = "";
   /** The shown base model, without a revision. */
   let currentBaseModel = "";
@@ -89,8 +129,13 @@ export function createModelSession(deps: {
   let switching = false;
 
   const groupOf = (model: string): ModelGroup => groups.get(model) ?? { base: true, revisions: [] };
-  /** Whether a model has no built revision to step to: the revision shortcut's disabled state. */
-  const nothingToStep = (group: ModelGroup) => builtRevisions(group).length === 0;
+  /** The applied revisions drawn as layers of their own, by full name: what a load needs besides its own IFC. */
+  const layerNames = () => effectiveLayers(applied(stack)).map((r) => joinName(currentBaseModel, r));
+  /** Every IFC the picture is made of: the one drawn whole, and the layers and base beneath it when stacked. */
+  const pictureNames = () => {
+    const layers = layerNames();
+    return layers.length > 1 ? [currentName, ...layers, currentBaseModel] : [currentName];
+  };
 
   /**
    * Reflect the shown model's states in the store: one Existing row with the revisions nested
@@ -108,24 +153,55 @@ export function createModelSession(deps: {
       model: modelName,
       revisions: [{ value: "", text: "Existing", disabled: !group.base, children: group.revisions.map(row) }],
       revision,
-      revisionDisabled: nothingToStep(group),
+      revisionDisabled: stack.checked.length === 0,
+      checked: [...stack.checked],
+      step: stack.step,
     });
+  }
+
+  /** Draw the model with the current stack: its last applied revision whole, and the layers beneath it. */
+  async function showStack(opts: LoadOptions = {}) {
+    revision = primaryOf(stack);
+    currentName = joinName(currentBaseModel, revision);
+    publishRevisionState(currentBaseModel, groupOf(currentBaseModel));
+    ports.setModelParam(currentBaseModel);
+    ports.setStackParams(stackParams(stack));
+    await ports.load(currentName, { ...opts, layers: layerNames() });
+  }
+
+  /** A model's stack when nothing is checked and Existing is not built: its first built revision, alone. */
+  function defaultStack(group: ModelGroup): Stack {
+    const first = builtRevisions(group)[0];
+    return group.base || first === undefined ? emptyStack : check(emptyStack, group, first);
   }
 
   async function show(name: string, opts: { keepView?: boolean } = {}) {
     const { model, revision: rev } = splitName(name);
-    revision = rev;
-    currentName = name;
     currentBaseModel = model;
-    publishRevisionState(model, groupOf(model));
-    ports.setModelParam(name);
-    await ports.load(name, opts);
+    const group = groupOf(model);
+    const next = rev === null ? emptyStack : check(emptyStack, group, rev);
+    if (rev !== null && next === emptyStack) {
+      // Not built: load it as asked, so it fails loudly rather than showing another model.
+      stack = emptyStack;
+      revision = rev;
+      currentName = name;
+      publishRevisionState(model, group);
+      ports.setModelParam(model);
+      ports.setStackParams({ revisions: rev, step: null });
+      await ports.load(name, opts);
+      return;
+    }
+    stack = next;
+    await showStack(opts);
   }
 
   async function chooseModel(model: string): Promise<void> {
     await ports.exitWalk();
     const group = groups.get(model);
-    if (group) await show(defaultName(model, group));
+    if (!group) return;
+    currentBaseModel = model;
+    stack = defaultStack(group);
+    await showStack();
   }
 
   /**
@@ -134,21 +210,35 @@ export function createModelSession(deps: {
    * (the drawing buffer is preserved) until the new one is complete: no blank frames while it
    * converts, and no half-styled ones while its plan style, storeys and overlays are applied.
    */
-  async function applyRevisionChoice(rev: string | null): Promise<void> {
+  async function setStack(next: Stack): Promise<void> {
     await ports.exitWalk(); // as a model change does; the view it restores is the one kept
     await ports.finishStoreyMotion();
-    await frames.during(() => show(joinName(currentBaseModel, rev), { keepView: true }));
+    stack = next;
+    await frames.during(() => showStack({ keepView: true }));
     ports.announce("revision");
   }
 
+  async function applyRevisionChoice(rev: string | null): Promise<void> {
+    await setStack(rev === null ? emptyStack : check(emptyStack, groupOf(currentBaseModel), rev));
+  }
+
+  async function checkRevision(rev: string): Promise<void> {
+    const next = check(stack, groupOf(currentBaseModel), rev);
+    if (next !== stack) await setStack(next);
+  }
+
+  async function uncheckRevision(rev: string): Promise<void> {
+    const next = uncheck(stack, rev);
+    if (next.checked.length !== stack.checked.length) await setStack(next);
+  }
+
   async function stepRevision(direction: 1 | -1): Promise<void> {
-    const group = groups.get(currentBaseModel);
-    if (snapshot || ports.isWalking() || !group || nothingToStep(group) || switching) return;
-    const next = nextRevision(group, revision, direction);
+    if (snapshot || ports.isWalking() || switching) return;
+    const next = stepStack(stack, direction);
     if (next === undefined) return;
     switching = true;
     try {
-      await applyRevisionChoice(next);
+      await setStack(next);
     } finally {
       switching = false;
     }
@@ -182,13 +272,28 @@ export function createModelSession(deps: {
         }
         ports.forgetDiff(name);
         const shown = currentName;
+        // A layered picture is made of several IFCs: a rebuilt one anywhere in it redraws the whole.
+        const inPicture = pictureNames().includes(name);
+        if (name !== shown && inPicture) {
+          await ports.exitWalk();
+          if (currentName !== shown) {
+            await ports.disposeResident(name);
+            return;
+          }
+          await frames.during(async () => {
+            await ports.disposeResident(name);
+            if (currentName === shown) await showStack({ keepView: true });
+          });
+          if (currentName === shown) ports.announce("reload");
+          return;
+        }
         if (name !== shown) {
           // The shown revision's base: the model, or a nested revision's parent.
           if (ports.diffOn() && revision !== null && name === parentName(shown)) {
             await frames.during(async () => {
               await ports.clearGhost();
               await ports.disposeResident(name);
-              if (currentName === shown) await show(shown, { keepView: true });
+              if (currentName === shown) await showStack({ keepView: true });
             });
             if (currentName === shown) ports.announce("reload");
           } else {
@@ -203,7 +308,7 @@ export function createModelSession(deps: {
         }
         await frames.during(async () => {
           await ports.disposeResident(name);
-          if (currentName === name) await show(name, { keepView: true });
+          if (currentName === name) await showStack({ keepView: true });
         });
         if (currentName === name) ports.announce("reload");
       },
@@ -215,15 +320,25 @@ export function createModelSession(deps: {
     );
   }
 
-  async function open(names: string[], requestedParam: string | null): Promise<void> {
+  async function open(
+    names: string[],
+    requestedParam: string | null,
+    urlStack: { revisions: string | null; step: string | null } = { revisions: null, step: null },
+  ): Promise<void> {
     if (!names.length) throw new Error("no IFC files in out/ — run npm run build <model> first");
     groups = groupModels(names);
     // No ?model= opens the first model. A model asked for by its base name opens its first revision
     // when only revisions are built. Any other name is loaded as asked, so a missing one fails loudly
     // rather than showing (or snapshotting) some other model.
-    const requested = requestedParam ?? defaultName(...[...groups][0]!);
-    const group = groups.get(requested);
-    await show(group && !names.includes(requested) ? defaultName(requested, group) : requested);
+    const requested = requestedParam ?? [...groups][0]![0];
+    const { model, revision: asked } = splitName(requested);
+    const group = groups.get(model);
+    if (!group) return show(requested);
+    const parsed = parseStack(group, { model: requested, revisions: urlStack.revisions, step: urlStack.step });
+    if (urlStack.revisions === null && asked !== null && parsed.dropped.length) return show(requested);
+    currentBaseModel = model;
+    stack = parsed.stack.checked.length ? parsed.stack : defaultStack(group);
+    await showStack({ dropped: parsed.dropped });
   }
 
   async function settleStartup(): Promise<void> {
@@ -239,6 +354,8 @@ export function createModelSession(deps: {
     show,
     chooseModel,
     applyRevisionChoice,
+    checkRevision,
+    uncheckRevision,
     stepRevision,
     reloadModel,
     open,
