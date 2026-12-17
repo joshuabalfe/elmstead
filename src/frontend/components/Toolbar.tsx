@@ -3,15 +3,7 @@ import type { IconName, TreeNodeInfo } from "@blueprintjs/core";
 import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent, CSSProperties, HTMLAttributes } from "react";
 import { CARDINAL_NAMES, CARDINALS, ELEVATION_NAMES, ELEVATIONS, type CameraView } from "../../shared/render/views.js";
-import {
-  diffBase,
-  EXISTING_ROW,
-  existingTitle,
-  reopenAbove,
-  revisionTitle,
-  rowId,
-  toggled,
-} from "../lib/revision-tree.js";
+import { EXISTING_ROW, existingTitle, reopenAbove, revisionTitle, rowId, toggled } from "../lib/revision-tree.js";
 import { drawsGround, isStyleId, STYLE_INFO } from "../lib/view-style.js";
 import { SUN_DEFAULT, sunLabel } from "../lib/sun.js";
 import type { ViewerApi } from "../scene/engine.js";
@@ -440,7 +432,7 @@ export function Toolbar({ state, engine }: { state: ViewerState; engine: ViewerA
           id="diff"
           icon="comparison"
           label="Revision Diff"
-          title={`Colour what this revision adds, changes and removes, against ${diffBase(state.revision)} (D)`}
+          title={`Colour what this revision adds, changes and removes, against Existing (D)`}
           checked={state.diff}
           disabled={!state.diffAvailable}
           innerLabel="Off"

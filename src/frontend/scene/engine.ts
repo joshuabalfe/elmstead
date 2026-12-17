@@ -1069,8 +1069,8 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
       }
     }
     // The diff decides how the plan layers below are drawn, so it is worked out first. A revision shown
-    // alone is compared with its own base; a stack, as the composed building, with Existing.
-    await diffMode.refresh(name, json, plan ? group : undefined);
+    // is compared with Existing, whether alone, nested or stacked.
+    await diffMode.refresh(name, json);
     if (epoch !== loadEpoch) return;
     const { model } = entry;
     world.scene.three.add(model.object);
@@ -1247,11 +1247,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
           if (model && modelJson) {
             const epoch = loadEpoch;
             if (restageStoreys) await storeyMotion.apply(model);
-            await diffMode.refresh(
-              model.modelId,
-              modelJson,
-              layerModelList.length ? splitName(model.modelId).model : undefined,
-            );
+            await diffMode.refresh(model.modelId, modelJson);
             await loadLabels(model.modelId, modelJson, epoch);
             if (epoch !== loadEpoch) return;
             style.apply();

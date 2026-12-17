@@ -246,9 +246,9 @@ last applied revision, or of Existing at step 0.
 
 In Diff mode, with more than one revision applied as layers, the viewer SHALL colour the changes of every
 applied revision, as _Diff colours_ says, each drawn by the layer that owns the element, and the changes
-panel SHALL list them all, compared with Existing. A single revision, and a nested revision with its
-parent, SHALL be compared as when it is shown alone. Removed-element ghosts are drawn from Existing, so
-they SHALL NOT be drawn on a stack, and the status line SHALL say so.
+panel SHALL list them all, compared with Existing. A nested revision SHALL be compared with Existing too,
+not with its parent, shown alone or not, so what its parents change is coloured with its own changes.
+Removed-element ghosts are drawn from Existing, as a second copy of it.
 
 #### Scenario: One revision
 
@@ -268,7 +268,7 @@ they SHALL NOT be drawn on a stack, and the status line SHALL say so.
 #### Scenario: Nested revision alone
 
 - **WHEN** Diff mode is on and only `rear-extension@roof-terrace` is applied, with its parent
-- **THEN** only its own step is coloured, against `rear-extension`
+- **THEN** what `rear-extension` and `roof-terrace` change are both coloured, against Existing
 
 #### Scenario: Removed on a stack
 
