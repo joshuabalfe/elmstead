@@ -215,6 +215,12 @@ export function createDresser(ctx: SceneContext): Dresser {
    */
   async function dress(model: FragmentsModel, name: string) {
     await undress(model);
+    // The models beneath a stack's last revision start clean too, before anything is coloured: resetting
+    // their opacity afterwards would take the fill out of the highlights they were just given.
+    for (const layer of ctx.layerModels()) {
+      await layer.resetHighlight();
+      await layer.resetOpacity(undefined);
+    }
     const isRevision = splitName(name).revision !== null;
     const view = ctx.viewState();
     ctx.store.set({ diffAvailable: isRevision, diff: view.diff && isRevision, xray: view.xray });
@@ -274,7 +280,6 @@ export function createDresser(ctx: SceneContext): Dresser {
     }
     // The models beneath a stack's last revision fade with it.
     for (const layer of ctx.layerModels()) {
-      await layer.resetOpacity(undefined);
       const all = view.xray ? [...(await layer.getItems()).keys()].filter((id) => !coloured.get(layer)?.has(id)) : [];
       if (all.length) await layer.setOpacity(all, FADE);
     }
