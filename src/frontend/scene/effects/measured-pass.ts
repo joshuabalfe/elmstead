@@ -346,7 +346,8 @@ ${penCommon}
     // The G-buffer leaves out lines, points and the ground: the colour pass already draws the ground
     // and the paper there, so its pixel is taken and the paper's grain laid over it.
     vec3 col = g.b > 0.0 ? texture2D(tDiffuse, vUv).rgb : grained(texture2D(tDiffuse, vUv).rgb, px);
-    if (g.b > 0.0 && uWashAmt > 0.0 && clsOf(g) != uUnwashed) col = mix(col, wash(col, g.b), uWashAmt);
+    // Glazing takes no pigment, and nor does class 0, which is what Diff paints: its colour is the message.
+    if (g.b > 0.0 && uWashAmt > 0.0 && clsOf(g) != uUnwashed && clsOf(g) > 0.5) col = mix(col, wash(col, g.b), uWashAmt);
     if (uXray > 0.5) {
       // Transparency: the edges of what is behind the shell, as dashed hidden lines under the visible ones.
       vec4 h = edgesAA(tH, c, gs, px, 1.0);

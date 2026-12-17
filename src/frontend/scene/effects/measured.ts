@@ -65,13 +65,16 @@ const speckGlsl = (p: DrawingPalette) => /* glsl */ `
   }
 `;
 
+/** How far the sun shades a Diff colour, at most: the colour is the message, so the light may not turn it near black. */
+const DIFF_SUN_SHADE = 0.25;
+
 /**
  * What follows the fill's lighting. With the sun off the tints stay flat, as a drawing's; with it on the sun's
  * light shades them softly (by `sunShade` of the way). A sheet with highlights then lays them over the fill, where the light falls.
  */
-const lightingGlsl = (palette: DrawingPalette, highlighted: boolean): string => /* glsl */ `
+const lightingGlsl = (palette: DrawingPalette, highlighted: boolean, sunShade: number): string => /* glsl */ `
   if (uMeasuredSun < 0.5) outgoingLight = measuredFill;
-  else outgoingLight = mix(measuredFill, outgoingLight, ${palette.sunShade.toFixed(2)});
+  else outgoingLight = mix(measuredFill, outgoingLight, ${sunShade.toFixed(2)});
 ${
   palette.highlight && highlighted
     ? `  {
@@ -237,7 +240,7 @@ function fillPatch(
       // With the sun off the tints stay flat, as a drawing's; with it on the sun's light shades them.
       .replace(
         "#include <opaque_fragment>",
-        `${lightingGlsl(palette, !(kind && palette.highlight?.skip.includes(kind)))}${poche !== null ? `if (${pocheTest(poche, "(normal * mat3(viewMatrix)).y")}) outgoingLight = measuredFill;\n` : ""}#include <opaque_fragment>`,
+        `${lightingGlsl(palette, !(kind && palette.highlight?.skip.includes(kind)), fill ? palette.sunShade : Math.min(palette.sunShade, DIFF_SUN_SHADE))}${poche !== null ? `if (${pocheTest(poche, "(normal * mat3(viewMatrix)).y")}) outgoingLight = measuredFill;\n` : ""}#include <opaque_fragment>`,
       );
   };
 }
