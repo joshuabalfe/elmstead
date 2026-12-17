@@ -16,7 +16,7 @@ treated as a patch that is switched on and off.
   revision). The viewer draws each element from the last applied layer that adds, changes or removes
   it, and from Existing otherwise, by matching IFC `Tag`s. No IFC is rebuilt. The patch also names the
   host of every changed opening, so a door's wall is drawn with its cut-out. A stack needs Existing
-  built; without it one revision is shown whole, as today.
+  built.
 - Two revisions in the stack that both touch an id are a **clash**. The later one wins, and the tree and
   status line say which ids clash. Checking a nested revision checks its parent; unchecking a
   parent unchecks its nested revisions.
@@ -28,7 +28,7 @@ treated as a patch that is switched on and off.
 - Plan drawing and labels follow the composed stack. Diff colours the changes of every applied revision
   (the composed stack against Existing) when revisions are stacked, and is unchanged for one revision.
 
-Out of scope: building combined IFCs, 3D snapshots and plan PNGs of a stack from the CLI, a combined
+Out of scope (follow-up: ELM-80): storey motion, sun casters, measure, hover and constraint labels following the last applied revision, and showing one revision whole when Existing is unbuilt. Also out of scope: building combined IFCs, 3D snapshots and plan PNGs of a stack from the CLI, a combined
 Diff against Existing as a separate mode, and any change to how revisions are written.
 
 ## Capabilities

@@ -161,16 +161,6 @@ revision whose parent is not built SHALL be disabled.
 - **WHEN** `out/` holds `elmstead@rear-extension@roof-terrace` but not `elmstead@rear-extension`
 - **THEN** the `roof-terrace` row is disabled
 
-### Requirement: A stack needs Existing built
-
-When Existing is not built the viewer SHALL show one revision whole, as it did before stacking: the
-revision rows act as radio buttons, nothing is stepped, and the status line says to build the base.
-
-#### Scenario: Only revisions built
-
-- **WHEN** `out/` holds `elmstead@a` and `elmstead@b` but no `elmstead.ifc`, and `a` is shown
-- **THEN** checking `b` shows `b` alone and unchecks `a`, and the status line says to build `elmstead`
-
 ### Requirement: Stepping through the stack
 
 Arrow Right SHALL apply the next revision of the stack, in checked order, and Arrow Left SHALL lift
@@ -227,10 +217,10 @@ revisions included.
 
 ### Requirement: The composed stack drives the drawing
 
-The plan drawing, labels, hover identification, Diff and the changes panel SHALL read the stack's
+The plan drawing, labels, Diff and the changes panel SHALL read the stack's
 composed building (Existing with the applied revisions' diffs applied, see _A revision's diff is a
-patch_), not any one revision's. The ground level and the constraint labels SHALL be those of the
-last applied revision, or of Existing at step 0.
+patch_), not any one revision's. The ground level SHALL be that of the last applied revision, or of
+Existing at step 0.
 
 #### Scenario: Plan follows the stack
 

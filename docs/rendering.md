@@ -713,25 +713,35 @@ routes.
 - The **model picker** chooses a model in `out/`. A revision's outputs are named
   `<model>@<revision>` (see [Revisions](modelling.md#revisions)) and are not listed as models of
   their own. Beneath it, the **revision tree** shows the shown model's states: an **Existing** row
-  with its built revisions as child rows. Choosing Existing opens the base model; choosing a
-  revision switches to it in place. A model with no revisions shows Existing alone. When only
-  revisions have been built, Existing is disabled and the model opens on its first revision. The
-  tree expands when the selection changes.
-  - The choice is written to `?model=`, as `<model>@<revision>` or just `<model>` for Existing, so
-    `?model=elmstead@rear-extension` opens a revision directly with the tree expanded and the
-    revision row selected.
-  - Switching revision loads it in place and keeps the view: the camera, projection, shown storeys
-    and Ids toggle stay as they are, so you can flick between versions from one viewpoint. `?view=`
-    and `?camera=` apply only when a model is first opened. The view buttons frame the revision's
-    own extent. The previous revision stays on screen while the next one loads (the renderer
-    pauses), so the switch shows no blank or half-styled frames. Each revision stays loaded once
-    shown, so flicking back to one is close to instant; choosing another model releases them. Measurements are cleared and walk
-    mode ends, as for a model change.
-  - **Arrow Right** and **Arrow Left** step Existing and the model's built revisions, stopping at
-    either end. They work while a row of the revision tree has focus, and are ignored where the
-    storey shortcut is, for a model with no revisions, and while a form control such as the model
-    picker has focus.
-- **Revision Diff** (always shown, disabled until a revision is shown; `D`, or `?diff=1`) colours what the revision changes against
+  with its built revisions as child rows, each with a checkbox. The checked revisions form a
+  **stack**, in the order they were checked, and the viewer draws Existing with each of them
+  applied on top, as layers. A model with no revisions shows Existing alone. Choosing Existing
+  clears the stack.
+  - Each element is drawn once, from the last applied revision that adds, changes or removes it,
+    and from Existing otherwise. A wall is drawn from the last revision that changes any door or
+    window in it. When two applied revisions change the same id, the later one wins and the tree
+    marks both rows, with the ids in the status line. Checking a nested revision checks its
+    parents first, and unchecking a parent unchecks its nested revisions.
+  - The stack is written to the URL: `?revisions=a,b,c`, in checked order, and `?step=<n>` for how
+    many of them are applied (omitted when all are). `?model=` names the model alone.
+    `?model=elmstead@rear-extension` still opens that one revision, and is rewritten to
+    `?model=elmstead&revisions=rear-extension`.
+  - **Arrow Right** and **Arrow Left** step through the stack in checked order, applying or lifting
+    one revision at a time, stopping at either end. Step 0 is Existing. They work while a row of
+    the revision tree has focus, and are ignored where the storey shortcut is, with no revision
+    checked, and while a form control such as the model picker has focus.
+  - Checking and unchecking keep the view: the camera, projection, shown storeys and Ids toggle
+    stay as they are, so you can compare stacks from one viewpoint. `?view=` and `?camera=` apply
+    only when a model is first opened. The previous picture stays on screen while the next one
+    loads, so no frame shows a half-applied stack. Each revision stays loaded once shown, so
+    flicking back to one is close to instant; choosing another model releases them. Measurements
+    are cleared and walk mode ends, as for a model change.
+  - The plan drawing, room labels and the changes panel follow the composed stack. Storey motion,
+    sun shadows, hover identification, stair-edge lines and the constraint labels come only from
+    the last applied revision.
+  - A stack needs Existing built. With only revisions built, Existing is disabled and the model
+    opens on its first revision; build the base before stacking.
+- **Revision Diff** (always shown, disabled until a revision is shown; `D`, or `?diff=1`) colours what the shown revisions change against
   Existing, in GitHub's diff colours, a pale fill with a dark outline of the same hue:
 
   |         | Fill      | Outline   | Floor     |
@@ -758,7 +768,12 @@ routes.
   - **Missing base:** if the base model's IFC hasn't been built, there are no ghosts, and the status
     line says so. Without its JSON there is no diff at all.
 
-  Diff stays on across revisions of a model, is inactive on Existing, and never moves the camera.
+  On a stack, Diff colours the changes of every applied revision against Existing, each on the
+  layer that draws it, and the changes panel lists them all. A nested revision is compared with
+  Existing too, not with its parent, so what its parents change is coloured with its own. Removed
+  elements are ghosts drawn from a second copy of Existing's IFC.
+
+  Diff stays on across revisions of a model, is inactive on Existing and at step 0, and never moves the camera.
   What counts as a change is in [the diff](modelling.md#what-a-revision-changes-the-diff).
 
 - **Transparency** (`?xray=1`) draws elements see-through, on any model, Existing included: an X-ray
