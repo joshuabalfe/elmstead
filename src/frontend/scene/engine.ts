@@ -1134,7 +1134,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     // ground draws.
     sunRig?.setGround(json ? groundSurface(json) : null);
     sunRig?.fit(sunBox);
-    sunRig?.attach(model);
+    sunRig?.attach(model, layerModelList);
     await sunRig?.apply();
     if (keepView) {
       updateCompass();

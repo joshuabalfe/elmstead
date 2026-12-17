@@ -17,6 +17,7 @@ import {
   useViewer,
   viewOf,
 } from "./support/viewer-page.js";
+import { remove, revise } from "../src/backend/model/index.js";
 import { publishedSunken } from "./support/sunken.js";
 
 useViewer();
@@ -33,6 +34,7 @@ const nextFrame = () =>
 beforeAll(async () => {
   await publish(NAME, await model("models/examples/example-cottage"));
   await publish(`${NAME}@rear-extension`, await model("models/examples/example-cottage/revisions/rear-extension"));
+  await publish(`${NAME}@no-window`, revise(await model("models/examples/example-cottage"), [remove("window-kitchen")]));
 }, TIMEOUT);
 
 describe("the sun's URL value", () => {
@@ -102,6 +104,19 @@ describe("the sun in the ifc style", () => {
       expect(info.receivers).toBeGreaterThan(0);
       expect(info.overlays).toBe(0);
       expect(info.bounds!.radius).toBeGreaterThan(5); // the model plus the ground margin is wider than 10 m
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "makes the layers of a stack cast and receive shadows too, not only the last revision",
+    async () => {
+      await loadViewer(NAME, "style=ifc&sun=0.5&labels=0");
+      const alone = (await page.evaluate(() => window.__elmsteadSun!())).casters;
+      await loadViewer(NAME, "style=ifc&sun=0.5&labels=0&revisions=rear-extension,no-window");
+      const info = await page.evaluate(() => window.__elmsteadSun!());
+      expect(info.casters).toBeGreaterThan(alone);
+      expect(info.overlays).toBe(0);
     },
     TIMEOUT,
   );
