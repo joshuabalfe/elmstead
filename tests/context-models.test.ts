@@ -1,0 +1,118 @@
+/**
+ * Context models (openspec change elm-79-add-context-models): a reference to another model, where it
+ * stands, the ground's hole for it, and resolving it by name.
+ */
+import { describe, expect, it } from "vitest";
+import neighbour from "../models/elmstead-neighbour/index.js";
+import cottage from "../models/examples/example-cottage/index.js";
+import { findModel, modelFolders, referencedModels } from "../src/backend/cli/context.js";
+import { checkModel } from "../src/backend/checks/model.js";
+import { contextModel, deg, mm, pt, remove, revise, RevisionError } from "../src/backend/model/index.js";
+import { groundSurface } from "../src/shared/geometry/ground.js";
+import { placedGround, placePoint } from "../src/shared/geometry/placement.js";
+import { pointInPolygon } from "../src/shared/geometry/polygon.js";
+import { v } from "../src/shared/geometry/vec.js";
+import { BuildingModelSchema, idNodes, type BuildingModel } from "../src/shared/schema/index.js";
+
+const parse = (source: unknown): BuildingModel => BuildingModelSchema.parse(JSON.parse(JSON.stringify(source)));
+const host = (): BuildingModel => {
+  const m = parse(cottage);
+  m.context = [contextModel("context-neighbour", "Neighbour", "elmstead-neighbour", { at: pt(mm(0), mm(8425)) })];
+  return m;
+};
+
+describe("the context model reference", () => {
+  it("is optional, takes a name, a placement and a rotation, and refuses unknown fields", () => {
+    expect(BuildingModelSchema.safeParse(JSON.parse(JSON.stringify(host()))).success).toBe(true);
+    expect(BuildingModelSchema.safeParse(JSON.parse(JSON.stringify(cottage))).success).toBe(true);
+    const extra = JSON.parse(JSON.stringify(host()));
+    extra.context[0].walls = [];
+    expect(BuildingModelSchema.safeParse(extra).success).toBe(false);
+  });
+
+  it("is built with a rotation of 0 and no elevation unless given", () => {
+    const [reference] = host().context!;
+    expect(reference).toMatchObject({ model: "elmstead-neighbour", rotation: 0, at: { x: 0, y: 8425 } });
+    expect(reference).not.toHaveProperty("elevation");
+  });
+
+  it("is walked after the components with no storey and no place, and its id must be unique", () => {
+    const nodes = idNodes(host());
+    const last = nodes[nodes.length - 1]!;
+    expect(last).toMatchObject({ kind: "context model" });
+    expect("storey" in last).toBe(false);
+    expect("place" in last).toBe(false);
+    const clash = host();
+    clash.context![0]!.id = clash.storeys[0]!.walls[0]!.id;
+    expect(checkModel(clash).some((i) => i.message.includes("context model"))).toBe(true);
+  });
+
+  it("cannot be edited by a revision, which says so", () => {
+    expect(() => revise(host(), [remove("context-neighbour")])).toThrow(RevisionError);
+    expect(() => revise(host(), [remove("context-neighbour")])).toThrow("context is not edited by revisions");
+    expect(revise(host(), []).context).toEqual(host().context);
+  });
+});
+
+describe("placement", () => {
+  it("offsets a point by `at`", () => {
+    const p = placePoint({ at: { x: mm(0), y: mm(8425) }, rotation: deg(0) }, { x: 1000, y: 500 });
+    expect([p.x, p.y]).toEqual([1000, 8925]);
+  });
+
+  it("turns a point counter-clockwise about the origin, so +x points along +y at 90°", () => {
+    const p = placePoint({ at: { x: mm(0), y: mm(0) }, rotation: deg(90) }, { x: 1000, y: 0 });
+    expect(p.x).toBeCloseTo(0, 6);
+    expect(p.y).toBeCloseTo(1000, 6);
+  });
+});
+
+describe("the ground and a context model", () => {
+  const reference = host().context![0]!;
+  const placed = placedGround(reference, parse(neighbour));
+
+  it("places the neighbour's footprint and extent beside the host", () => {
+    // The party chimney and return straddle the line, so they reach over Elmstead's side of it (the cap, 75 mm
+    // proud of a stack 345 mm each way, furthest).
+    expect(placed.extent!.minY).toBeGreaterThanOrEqual(8425 - 345 - 75 - 1);
+    // The far wall, plus the parapet coping's 20 mm overhang past it.
+    expect(placed.extent!.maxY).toBeCloseTo(8425 + 7425 + 20, 0);
+  });
+
+  it("covers the neighbour and has a hole where it stands", () => {
+    const surface = groundSurface(host(), [placed])!;
+    const plain = groundSurface(host())!;
+    expect(surface.maxY).toBeGreaterThan(plain.maxY);
+    // The neighbour's floor is in a hole, and the street in front of it is ground.
+    const holes = surface.polygons
+      .flatMap((polygon) => polygon.slice(1))
+      .map((ring) => ring.map(([x, y]) => v(x!, y!)));
+    const inHole = (x: number, y: number) => holes.some((ring) => pointInPolygon(v(x, y), ring));
+    expect(inHole(4000, 8425 + 4000)).toBe(true);
+    expect(inHole(-4000, 8425 + 4000)).toBe(false);
+  });
+
+  it("leaves the ground as it was without context", () => {
+    expect(groundSurface(host(), [])).toEqual(groundSurface(host()));
+  });
+});
+
+describe("finding a context model by name", () => {
+  it("finds the one model with that output name", () => {
+    expect(findModel({ id: "r", model: "elmstead-neighbour" })).toEqual({ path: "models/elmstead-neighbour" });
+    expect(modelFolders()).toContain("models/elmstead");
+  });
+
+  it("reports a name no model has, and a revision, which is not supported yet", () => {
+    expect(findModel({ id: "r", model: "nobody-lives-here" })).toMatchObject({
+      issue: { level: "ERROR", id: "r", message: "no model under models/ is named nobody-lives-here" },
+    });
+    expect(findModel({ id: "r", model: "elmstead-neighbour@lightwell" })).toHaveProperty("issue");
+  });
+
+  it("lists a model's references with where each is", () => {
+    expect(referencedModels(host())).toEqual([
+      { id: "context-neighbour", name: "elmstead-neighbour", found: { path: "models/elmstead-neighbour" } },
+    ]);
+  });
+});

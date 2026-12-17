@@ -1,0 +1,748 @@
+/**
+ * No 2 - Sevenoaks: the house attached to Elmstead on its party-wall side, as a model of its own that Elmstead refers to
+ * as grey context (openspec change elm-79-add-context-models).
+ *
+ * INDICATIVE, NOT MEASURED, except that the owner says this house is about 1 m narrower along the street
+ * than Elmstead (so its frontage is about 7.4 m, not 8.4 m). Nothing else here is a measurement. The plan is
+ * Elmstead's core mirrored across the party wall, with that narrower frontage, on Elmstead's own levels,
+ * under a roof with Elmstead's ridge, eaves and pitches; the dormers are flat-roofed boxes (owner), 6 m wide with their
+ * tops 2.8 m above the attic floor; their places along the slope are a guess. Replace each with a measurement as it is known.
+ *
+ * Plan axes are Elmstead's: x is plan east (the street is at x = 0, on the west), y is plan north. The
+ * origin is this house's outside south-west corner, which stands on Elmstead's party wall's outer face,
+ * so Elmstead places it at (0, 8425). This house's south wall therefore touches Elmstead's party wall.
+ *
+ * Levels, as Elmstead's: street 0.6 m below the ground floor, a basement 2.55 m below it, the first floor
+ * at 3.1 m and the attic at 6.0 m.
+ *
+ * The front is Elmstead's, not mirrored (owner): the door is at the far end of the front, away from the
+ * party wall, with the same fanlight, the same four steps up to it, the same railings up the steps, and the
+ * same railing along the front of the house, which stops 900 mm short of the party wall and has no return
+ * there (owner). The basement is
+ * reached as Elmstead's is: a 900 mm sunken strip along the front, and six steps with a top landing at the
+ * party-wall corner, leaving a 900 mm gap in the railing onto the pavement.
+ */
+import {
+  add,
+  chimney,
+  defineBuilding,
+  div,
+  divRound,
+  doorway,
+  door,
+  deg,
+  dormer,
+  m,
+  mm,
+  pitchFrom,
+  pt,
+  railing,
+  rectWalls,
+  wallLength,
+  roof,
+  roofPlane,
+  roofWindow,
+  runFor,
+  slab,
+  stair,
+  stairFlight,
+  stairLanding,
+  sub,
+  wall,
+  window,
+  type Mm,
+  type Storey,
+  windowComponent,
+} from "../../src/backend/model/index.js";
+import { endWallT } from "../elmstead/basement/patio.js";
+import { gardenOuterX } from "../elmstead/garden.js";
+import {
+  bayWindow,
+  crossBarWindow,
+  crossWindow,
+  fanlight,
+  frontDoor,
+  frontWindow,
+  roofWindow as roofWindowType,
+} from "../elmstead/components/index.js";
+import { bayFrontLeftY, bayFrontRightY, bayLeftY, bayOutX, bayRightY } from "../elmstead/first/walls.js";
+import { bayRoof } from "../elmstead/first/roof.js";
+import {
+  frontRailingEdgeInset,
+  frontRailingEndInset,
+  frontRailingHeight,
+  frontStepGoing,
+  frontStepRiser,
+  frontStepRisers,
+  frontStepWidth,
+  gardenTop,
+  studT,
+} from "../elmstead/shared.js";
+
+// ── Outline and levels (Elmstead's, mirrored) ────────────────────────────────
+const W = mm(9025);
+// About 1 m narrower along the street than Elmstead's 8425 mm (owner, approximate).
+const D = mm(8425 - 1000);
+const wallT = mm(350);
+const frontT = mm(450); // the front parapet's inner face, where the front roof slope starts
+const footprint = [pt(mm(0), mm(0)), pt(W, mm(0)), pt(W, D), pt(mm(0), D)];
+
+// Elmstead's front windows sit 1 m clear of the party wall's inner face here (owner); see the first floor.
+const partyClear = mm(1000);
+const frontWindowSize = { width: m(2.5), height: sub(m(2.6), mm(500)), sillHeight: mm(500) };
+const bayWindowSize = { height: mm(2100), sillHeight: mm(450) };
+
+const basementFloor = mm(-2550);
+const streetLevel = mm(-600);
+const firstFloor = mm(3100);
+const atticFloor = mm(6000);
+
+// The rear extension (owner, indicative): 3.5 m deep, 3 m high overall, a 150 mm flat roof on 2.85 m walls.
+const extensionDepth = mm(3500);
+const extensionRoofT = mm(150);
+const extensionWallHeight = mm(2850);
+
+const basement: Storey = {
+  id: "storey-neighbour-basement",
+  name: "Basement",
+  elevation: basementFloor,
+  walls: [
+    ...Object.values(
+      rectWalls("wall-neighbour-basement", pt(mm(0), mm(0)), W, D, { thickness: wallT, height: m(2.4) }),
+    ),
+    // The rear extension (owner): the full width of the house, 3.5 m deep and 3 m high with its flat roof. Its walls are
+    // outside the house's, so its west side is the house's own rear wall.
+    wall("wall-neighbour-extension-south", pt(W, mm(0)), pt(add(W, extensionDepth), mm(0)), {
+      thickness: wallT,
+      height: extensionWallHeight,
+      justification: "left",
+    }),
+    wall("wall-neighbour-extension-east", pt(add(W, extensionDepth), mm(0)), pt(add(W, extensionDepth), D), {
+      thickness: wallT,
+      height: extensionWallHeight,
+      justification: "left",
+    }),
+    wall("wall-neighbour-extension-north", pt(add(W, extensionDepth), D), pt(W, D), {
+      thickness: wallT,
+      height: extensionWallHeight,
+      justification: "left",
+    }),
+  ],
+  openings: [],
+  slabs: [
+    // Out to the pavement edge, 900 mm beyond the front wall, as Elmstead's: below the ground, so the ground has
+    // a hole over this strip and the basement's front is open to the sky.
+    slab("slab-neighbour-basement", [pt(mm(-900), mm(0)), pt(W, mm(0)), pt(W, D), pt(mm(-900), D)], {
+      thickness: mm(150),
+      name: "Basement slab",
+    }),
+  ],
+  rooms: [],
+};
+basement.slabs.push(
+  slab(
+    "slab-neighbour-extension-floor",
+    [pt(W, mm(0)), pt(add(W, extensionDepth), mm(0)), pt(add(W, extensionDepth), D), pt(W, D)],
+    { thickness: mm(150), name: "Extension floor" },
+  ),
+  slab(
+    "slab-neighbour-extension-roof",
+    [pt(W, mm(0)), pt(add(W, extensionDepth), mm(0)), pt(add(W, extensionDepth), D), pt(W, D)],
+    { thickness: extensionRoofT, elevationOffset: add(extensionWallHeight, extensionRoofT), name: "Extension roof" },
+  ),
+);
+
+// ── The sunken patio (owner): behind the extension, about 3.5 m deep, the full width, at the basement floor's level ──
+// Retaining walls on the three open sides rise to Elmstead's garden level (owner), 1.35 m up; the ground has a hole over the floor.
+const patioDepth = mm(3500);
+const patioStartX = add(W, extensionDepth);
+const patioEndX = add(patioStartX, patioDepth);
+const patioWallHeight = sub(gardenTop, basementFloor);
+const patioEastWall = wall("wall-neighbour-patio-east", pt(patioEndX, mm(0)), pt(patioEndX, D), {
+  thickness: wallT,
+  height: patioWallHeight,
+  justification: "left",
+});
+basement.walls.push(
+  wall("wall-neighbour-patio-south", pt(patioStartX, mm(0)), pt(patioEndX, mm(0)), {
+    thickness: wallT,
+    height: patioWallHeight,
+    justification: "left",
+  }),
+  patioEastWall,
+  wall("wall-neighbour-patio-north", pt(patioEndX, D), pt(patioStartX, D), {
+    thickness: wallT,
+    height: patioWallHeight,
+    justification: "left",
+  }),
+);
+basement.slabs.push(
+  slab("slab-neighbour-patio", [pt(patioStartX, mm(0)), pt(patioEndX, mm(0)), pt(patioEndX, D), pt(patioStartX, D)], {
+    thickness: mm(150),
+    name: "Patio floor",
+  }),
+);
+
+// ── The garden behind the patio (owner): at Elmstead's garden level, out to the line of Elmstead's rear wall ──
+// Lawn, flat, the full width of the house, as a storey of its own (as Elmstead's) so the patio steps have one to climb to.
+// The boundary taper, borders, sheds and paving are Elmstead's own and not copied.
+const gardenStorey: Storey = {
+  id: "storey-neighbour-garden",
+  name: "Rear garden",
+  elevation: gardenTop,
+  walls: [],
+  openings: [],
+  slabs: [],
+  rooms: [],
+};
+
+// ── Steps up from the patio's south end (owner): one straight flight through a gap in the patio's garden-side wall ──
+// Five risers share the 1350 mm rise as Elmstead's, but 1.5 times as wide and twice as deep (owner), so 1.8 m by 3.35 m. The garden's lawn is cut around the flight, and a cheek wall on
+// each side holds the lawn back, its top at the garden's level.
+const stepsWidth = mm(1800);
+const stepsRun = mm(3350);
+// At the patio's south end (owner), the end away from Elmstead: the plan's high-y side, beside that side's wall.
+const stepsNorthY = sub(D, wallT);
+const stepsSouthY = sub(stepsNorthY, stepsWidth);
+const stepsStartX = sub(patioEndX, wallT); // the retaining wall's patio face
+const stepsTopX = add(stepsStartX, stepsRun);
+basement.openings.push(
+  doorway("gap-neighbour-patio-steps", patioEastWall, stepsSouthY, { width: stepsWidth, height: patioWallHeight }),
+);
+basement.walls.push(
+  wall("wall-neighbour-patio-steps-south", pt(patioEndX, stepsSouthY), pt(stepsTopX, stepsSouthY), {
+    thickness: wallT,
+    height: patioWallHeight,
+    justification: "right",
+  }),
+  wall("wall-neighbour-patio-steps-north", pt(patioEndX, stepsNorthY), pt(stepsTopX, stepsNorthY), {
+    thickness: wallT,
+    height: patioWallHeight,
+    justification: "left",
+  }),
+);
+basement.stairs = [
+  ...(basement.stairs ?? []),
+  stair(
+    "stair-neighbour-patio-garden",
+    gardenStorey,
+    [
+      stairFlight(
+        "stair-flight-neighbour-patio-garden",
+        pt(stepsStartX, div(add(stepsSouthY, stepsNorthY), 2)),
+        pt(stepsTopX, div(add(stepsSouthY, stepsNorthY), 2)),
+        { width: stepsWidth, risers: 5 },
+      ),
+    ],
+    { name: "Garden steps" },
+  ),
+];
+gardenStorey.slabs.push(
+  slab(
+    "slab-neighbour-garden",
+    [
+      pt(patioEndX, mm(0)),
+      pt(gardenOuterX, mm(0)),
+      pt(gardenOuterX, D),
+      pt(patioEndX, D),
+      pt(patioEndX, stepsNorthY),
+      pt(stepsTopX, stepsNorthY),
+      pt(stepsTopX, stepsSouthY),
+      pt(patioEndX, stepsSouthY),
+    ],
+    { thickness: mm(100), material: "grass", name: "Rear garden" },
+  ),
+);
+
+// The rear boundary wall (owner): about 3.5 m above the garden, much taller than Elmstead's. It stands on the garden's far
+// edge, its body inside the plot like Elmstead's, and stands on the garden's level.
+gardenStorey.walls.push(
+  wall("wall-neighbour-garden-rear-boundary", pt(gardenOuterX, mm(0)), pt(gardenOuterX, D), {
+    thickness: endWallT,
+    height: mm(3500),
+    justification: "left",
+    name: "Rear boundary wall",
+  }),
+);
+
+// ── The extension's roof lantern (owner): about 2 m (front to back) by 4 m, centred on the roof ──────────
+// A 300 mm solid kerb carries two glazed slopes meeting at a ridge along the long axis. There is no lantern element, so
+// this is the kerb slab, two roof planes and a roof window in each; the roof slab under it is not cut away.
+const lanternX = add(W, mm(750));
+const lanternHalfDepth = mm(1000);
+const lanternY0 = mm(1713);
+const lanternY1 = mm(5713);
+const lanternKerb = mm(300);
+const lanternRoofTop = add(extensionWallHeight, extensionRoofT);
+const lanternPitch = pitchFrom(mm(364), mm(1000)); // about 20 degrees
+const lanternMidX = add(lanternX, lanternHalfDepth);
+const lanternEndX = add(lanternMidX, lanternHalfDepth);
+const lanternEaves = add(lanternRoofTop, lanternKerb);
+const lanternWest = roofPlane(
+  "roof-neighbour-lantern-west",
+  [pt(lanternX, lanternY0), pt(lanternMidX, lanternY0), pt(lanternMidX, lanternY1), pt(lanternX, lanternY1)],
+  {
+    eaves: { start: pt(lanternX, lanternY1), end: pt(lanternX, lanternY0) },
+    eavesHeight: lanternEaves,
+    pitch: lanternPitch,
+    thickness: mm(60),
+  },
+);
+const lanternEast = roofPlane(
+  "roof-neighbour-lantern-east",
+  [pt(lanternMidX, lanternY0), pt(lanternEndX, lanternY0), pt(lanternEndX, lanternY1), pt(lanternMidX, lanternY1)],
+  {
+    eaves: { start: pt(lanternEndX, lanternY0), end: pt(lanternEndX, lanternY1) },
+    eavesHeight: lanternEaves,
+    pitch: lanternPitch,
+    thickness: mm(60),
+  },
+);
+basement.slabs.push(
+  slab(
+    "slab-neighbour-lantern-kerb",
+    [pt(lanternX, lanternY0), pt(lanternEndX, lanternY0), pt(lanternEndX, lanternY1), pt(lanternX, lanternY1)],
+    { thickness: lanternKerb, elevationOffset: add(lanternRoofTop, lanternKerb), name: "Lantern kerb" },
+  ),
+);
+basement.roofs = [roof("roof-neighbour-lantern", [lanternWest, lanternEast], { name: "Roof lantern" })];
+basement.openings.push(
+  roofWindow(
+    "roof-window-neighbour-lantern-west",
+    lanternWest,
+    { alongEaves: mm(200), upSlope: mm(100) },
+    roofWindowType,
+    {
+      width: mm(3600),
+      height: mm(800),
+    },
+  ),
+  roofWindow(
+    "roof-window-neighbour-lantern-east",
+    lanternEast,
+    { alongEaves: mm(200), upSlope: mm(100) },
+    roofWindowType,
+    {
+      width: mm(3600),
+      height: mm(800),
+    },
+  ),
+);
+
+// ── The front: door, fanlight, steps and railings, Elmstead's, at the far end of the front ──
+const groundWalls = rectWalls("wall-neighbour-ground", pt(mm(0), mm(0)), W, D, { thickness: wallT, height: m(2.9) });
+const doorWidth = mm(1000);
+const doorOffset = mm(150); // from the far end of the front wall, as Elmstead's is from its party-wall end
+const doorHeight = m(2.1);
+const doorFrame = mm(50);
+/** The front wall runs from its far (north) end, so the door is measured along from there. */
+const doorAlong = doorOffset;
+/** Plan y of the door's centre: down from the far wall's outer face, past its thickness, the offset and half the door. */
+const doorY = mm(D - wallT - doorOffset - doorWidth / 2);
+const frontHead = m(2.6);
+const fanlightSill = mm(doorHeight + 100);
+
+// The rear's four windows (owner's photo): two on the ground floor and two above them, the first floor's, each a cross
+// window like the one over the front door. The photo gives their layout, not their sizes: 1.1 x 2 m (owner) with a 450 mm sill,
+// their centres at 27% and 73% of the clear width. The rear wall runs from its south end, so they are measured along from there.
+const rearWindowSize = { width: mm(1100), height: mm(2000), sillHeight: mm(450) };
+const rearWindowAlong = (fraction: number) => mm(Math.round((D - 2 * wallT) * fraction - rearWindowSize.width / 2));
+const rearWindows = (idPrefix: string, rearWall: ReturnType<typeof wall>, lift = mm(0)) =>
+  [0.27, 0.73].map((fraction, i) =>
+    window(`${idPrefix}-${i + 1}`, rearWall, rearWindowAlong(fraction), crossWindow, {
+      ...rearWindowSize,
+      sillHeight: add(rearWindowSize.sillHeight, lift),
+    }),
+  );
+
+const ground: Storey = {
+  id: "storey-neighbour-ground",
+  name: "Ground floor",
+  elevation: mm(0),
+  walls: Object.values(groundWalls),
+  openings: [
+    // The ground floor's pair stand 200 mm higher (owner), clear of the extension roof they back onto.
+    ...rearWindows("window-neighbour-rear-ground", groundWalls.east, mm(200)),
+    door(
+      "door-neighbour-front",
+      groundWalls.west,
+      doorAlong,
+      frontDoor,
+      { width: doorWidth, height: doorHeight },
+      {
+        opensInto: "east",
+        hingeAt: "north",
+      },
+    ),
+    // Elmstead's large front-room window: 2.5 m wide, 500 mm sill, its near edge 1 m from the party wall. The wall runs from
+    // the far end, so it is measured along from there.
+    window(
+      "window-neighbour-living",
+      groundWalls.west,
+      sub(sub(D, wallT), add(add(wallT, partyClear), frontWindowSize.width)),
+      frontWindow,
+      frontWindowSize,
+      { face: "east", angle: deg(45) },
+    ),
+    window("window-neighbour-fanlight", groundWalls.west, mm(doorAlong + doorFrame), fanlight, {
+      width: mm(doorWidth - 2 * doorFrame),
+      height: mm(frontHead - fanlightSill),
+      sillHeight: fanlightSill,
+      externalSill: false,
+    }),
+  ],
+  slabs: [slab("slab-neighbour-ground", footprint, { thickness: mm(150) })],
+  rooms: [],
+};
+
+// Four risers from the street to the threshold, as Elmstead's, climbing towards the front wall.
+const stepOut = mm(frontStepGoing * (frontStepRisers - 1));
+const railY = mm(frontStepWidth / 2 - frontRailingEdgeInset);
+const railBottomX = mm(-stepOut + frontRailingEndInset);
+const railTopBase = mm(frontStepRiser * frontStepRisers);
+const frontGap = mm(900); // the facade railing stands this far clear of the front wall
+const cornerGap = mm(900);
+
+const stepRailing = (id: string, y: number) =>
+  railing(id, pt(railBottomX, mm(y)), pt(mm(0), mm(y)), {
+    height: frontRailingHeight,
+    startBase: frontStepRiser,
+    endBase: railTopBase,
+  });
+
+/** Street level: the steps, the railings beside them, and the railing along the front of the house. */
+const street: Storey = {
+  id: "storey-neighbour-street",
+  name: "Street level",
+  elevation: streetLevel,
+  walls: [],
+  openings: [],
+  slabs: [],
+  rooms: [],
+  stairs: [
+    stair("stair-neighbour-front", ground, [
+      stairFlight("stair-flight-neighbour-front", pt(mm(-stepOut), doorY), pt(mm(0), doorY), {
+        width: frontStepWidth,
+        risers: frontStepRisers,
+      }),
+    ]),
+  ],
+  railings: [
+    stepRailing("railing-neighbour-front-far", doorY + railY),
+    stepRailing("railing-neighbour-front-party", doorY - railY),
+    // Along the front from the party-side step railing towards the party-wall corner, stopping short of it.
+    railing("railing-neighbour-facade", pt(mm(-frontGap), mm(doorY - railY)), pt(mm(-frontGap), cornerGap), {
+      height: frontRailingHeight,
+    }),
+  ],
+};
+
+// ── Elmstead's front windows (owner): its canted bay and its large front-room window, exactly, the near edge of each
+// 1 m from the party wall's inner face. The bay is Elmstead's dining-room bay, shifted along the front; it is symmetrical, so
+// it needs no mirroring. The first floor's front wall is split around it, as Elmstead's is.
+const bayShift = sub(bayRightY, add(wallT, partyClear)); // Elmstead's y of the bay's near edge, less this house's
+const bayY = (y: Mm) => sub(y, bayShift);
+const firstWalls = rectWalls("wall-neighbour-first", pt(mm(0), mm(0)), W, D, { thickness: wallT, height: m(2.7) });
+const firstWallH = m(2.7);
+const bayH = sub(firstWallH, mm(150));
+const bayNear = bayY(bayRightY);
+const bayFar = bayY(bayLeftY);
+const bayWalls = [
+  wall("wall-neighbour-bay-left-first", pt(mm(0), bayFar), pt(bayOutX, bayY(bayFrontLeftY)), {
+    thickness: studT,
+    height: bayH,
+    justification: "centre",
+  }),
+  wall("wall-neighbour-bay-front-first", pt(bayOutX, bayY(bayFrontLeftY)), pt(bayOutX, bayY(bayFrontRightY)), {
+    thickness: studT,
+    height: bayH,
+    justification: "centre",
+  }),
+  wall("wall-neighbour-bay-right-first", pt(bayOutX, bayY(bayFrontRightY)), pt(mm(0), bayNear), {
+    thickness: studT,
+    height: bayH,
+    justification: "centre",
+  }),
+];
+const bayRoofShifted = roof(
+  "roof-neighbour-bay",
+  bayRoof.planes.map((pl) => ({
+    ...pl,
+    id: pl.id.replace("roof-bay", "roof-neighbour-bay"),
+    outline: pl.outline.map((q) => pt(q.x, bayY(q.y))),
+    eaves: { start: pt(pl.eaves.start.x, bayY(pl.eaves.start.y)), end: pt(pl.eaves.end.x, bayY(pl.eaves.end.y)) },
+  })),
+  { name: "Bay roof" },
+);
+const firstFrontFar = wall("wall-neighbour-first-west-far", pt(mm(0), sub(D, wallT)), pt(mm(0), bayFar), {
+  thickness: wallT,
+  height: firstWallH,
+  justification: "left",
+});
+const first: Storey = {
+  id: "storey-neighbour-first",
+  name: "First floor",
+  elevation: firstFloor,
+  walls: [
+    firstWalls.south,
+    firstWalls.east,
+    firstWalls.north,
+    firstFrontFar,
+    wall("wall-neighbour-first-west-near", pt(mm(0), bayNear), pt(mm(0), wallT), {
+      thickness: wallT,
+      height: firstWallH,
+      justification: "left",
+    }),
+    ...bayWalls,
+  ],
+  openings: [
+    ...rearWindows("window-neighbour-rear-first", firstWalls.east),
+    // Elmstead's kitchen window (owner): 1.21 x 2.1 m with a 450 mm sill, centred over the front door and so close to the
+    // far corner. The front wall here runs from that corner, so it is measured along from there.
+    window(
+      "window-neighbour-front-first",
+      firstFrontFar,
+      add(doorOffset, divRound(sub(doorWidth, mm(1210)), 2)),
+      crossWindow,
+      { width: mm(1210), height: mm(2100), sillHeight: mm(450) },
+    ),
+    window("window-neighbour-bay-front-first", bayWalls[1]!, mm(0), bayWindow, {
+      width: wallLength(bayWalls[1]!),
+      ...bayWindowSize,
+    }),
+    window("window-neighbour-bay-left-first", bayWalls[0]!, mm(0), crossBarWindow, {
+      ...bayWindowSize,
+      width: wallLength(bayWalls[0]!),
+    }),
+    window("window-neighbour-bay-right-first", bayWalls[2]!, mm(0), crossBarWindow, {
+      ...bayWindowSize,
+      width: wallLength(bayWalls[2]!),
+    }),
+  ],
+  roofs: [bayRoofShifted],
+  slabs: [slab("slab-neighbour-first", footprint, { thickness: mm(200) })],
+  rooms: [],
+};
+
+// ── Attic: Elmstead's roof, one party wall further along ─────────────────────
+const ridgeX = mm(4512);
+const frontEaves = mm(319);
+const rearEaves = mm(200);
+const ridgeHeight = m(3.7);
+const pitch = {
+  front: pitchFrom(ridgeHeight - frontEaves, ridgeX - frontT),
+  rear: pitchFrom(ridgeHeight - rearEaves, W - ridgeX),
+};
+const thickness = mm(200);
+const verge = mm(25);
+
+const frontPlane = roofPlane(
+  "roof-neighbour-front",
+  [pt(frontT, verge), pt(ridgeX, verge), pt(ridgeX, mm(D - verge)), pt(frontT, mm(D - verge))],
+  {
+    eaves: { start: pt(frontT, D), end: pt(frontT, mm(0)) },
+    eavesHeight: frontEaves,
+    pitch: pitch.front,
+    thickness,
+  },
+);
+const rearPlane = roofPlane(
+  "roof-neighbour-rear",
+  [pt(ridgeX, verge), pt(W, verge), pt(W, mm(D - verge)), pt(ridgeX, mm(D - verge))],
+  {
+    eaves: { start: pt(W, mm(0)), end: pt(W, D) },
+    eavesHeight: rearEaves,
+    pitch: pitch.rear,
+    thickness,
+  },
+);
+
+/**
+ * A flat-roofed box dormer (owner): 6 m wide, centred along the house, whose flat roof's top stands 2.8 m above
+ * the attic floor. It is a shed roof at pitch 0, and its depth is where the host roof rises to meet it.
+ * Its front wall stands upSlope up the roof; the wall's height is what remains to reach the top.
+ */
+const dormerWidth = 6000;
+const dormerTop = 2800;
+const dormerUpSlope = 800;
+const dormerRoofThickness = 150;
+// One dormer, two windows (owner): the window design has two equal panes either side of a 600 mm bar, and a divider wall
+// of that width (below) stands in the bar's place, proud of the front face, so the dividing wall reads from outside.
+const dormerWindowType = windowComponent("window-type-neighbour-dormer", "Twin dormer window", {
+  frame: { width: mm(100) },
+  glazing: { columns: [1, 1], rows: [1], barWidth: mm(600) },
+});
+const boxDormer = (id: string, plane: typeof frontPlane, planePitch: number, eavesHeight: number) => {
+  const slope = (planePitch * Math.PI) / 180;
+  // The host's top surface at the front face, above the attic floor (see dormerHeights in the geometry).
+  const surface = eavesHeight + dormerUpSlope * Math.sin(slope) + thickness * Math.cos(slope);
+  const frontHeight = Math.round(dormerTop - dormerRoofThickness - surface);
+  return dormer(
+    id,
+    plane,
+    { alongEaves: mm(Math.round((D - dormerWidth) / 2)), upSlope: mm(dormerUpSlope) },
+    {
+      width: mm(dormerWidth),
+      depth: mm(Math.round(frontHeight / Math.sin(slope))),
+      frontHeight: mm(frontHeight),
+      wallThickness: mm(100),
+      roofThickness: mm(dormerRoofThickness),
+    },
+    { kind: "shed", pitch: deg(0) },
+    { width: mm(5400), height: mm(frontHeight - 300), sillHeight: mm(100), component: dormerWindowType },
+  );
+};
+
+/**
+ * The dormers' dividing wall: a 600 mm solid panel in the middle of each dormer's front, from the attic floor to the dormer
+ * roof, 20 mm proud of the front wall's outer face and 100 mm into it. A dormer has one window, so this is a wall of the attic's.
+ */
+const dividerWidth = 600;
+const dividerHeight = dormerTop - dormerRoofThickness;
+const divider = (id: string, faceX: number, towardsRidge: 1 | -1) =>
+  wall(
+    id,
+    pt(mm(Math.round(faceX + towardsRidge * 40)), mm(Math.round(D / 2 - dividerWidth / 2))),
+    pt(mm(Math.round(faceX + towardsRidge * 40)), mm(Math.round(D / 2 + dividerWidth / 2))),
+    { thickness: mm(120), height: mm(dividerHeight), justification: "centre", name: "Dormer divider" },
+  );
+// The front faces' plan x: the host plane's eaves, run up the slope from there to the dormer's front face.
+const frontDormerFaceX = frontT + dormerUpSlope * Math.cos((pitch.front * Math.PI) / 180);
+const rearDormerFaceX = W - dormerUpSlope * Math.cos((pitch.rear * Math.PI) / 180);
+
+// The front parapet is Elmstead's: a 1000 mm wall at the front edge across the whole front, with a stone
+// coping on it. The far end has no return (owner). On the party line the return is this model's alone (below).
+const parapetHeight = mm(1000);
+// The party line's parapet return (owner) and chimney both belong to this model, not Elmstead's. The return is
+// 400 mm thick (owner), centred on the line and on the chimney, so it stands 200 mm over Elmstead's side too.
+// That covers the inner 25 mm of the front gutter's outlet hole there (its edge is 175 mm in from the line).
+const partyReturnHalf = 200;
+const returnLength = Math.floor(frontT + runFor(parapetHeight - frontEaves, pitch.front));
+
+/** A gable's top edge in (along from the front, up). */
+const gableProfile = [
+  { along: mm(0), up: frontEaves },
+  { along: frontT, up: frontEaves },
+  { along: ridgeX, up: ridgeHeight },
+  { along: W, up: rearEaves },
+];
+
+const capOverhang = 20;
+const parapetCap = slab(
+  "slab-neighbour-parapet-cap",
+  [
+    pt(mm(-capOverhang), mm(D + capOverhang)),
+    pt(mm(frontT + capOverhang), mm(D + capOverhang)),
+    pt(mm(frontT + capOverhang), mm(partyReturnHalf + capOverhang)),
+    pt(mm(returnLength), mm(partyReturnHalf + capOverhang)),
+    pt(mm(returnLength), mm(-partyReturnHalf - capOverhang)),
+    pt(mm(-capOverhang), mm(-partyReturnHalf - capOverhang)),
+  ],
+  // A slab hangs down from its top: the top is the parapet's top plus the 50 mm.
+  { thickness: mm(50), elevationOffset: mm(parapetHeight + 50), material: "paving", name: "Parapet coping" },
+);
+
+const attic: Storey = {
+  id: "storey-neighbour-attic",
+  name: "Attic",
+  elevation: atticFloor,
+  // The gable ends: the party wall (this house's south wall) and its far end wall.
+  walls: [
+    divider("wall-neighbour-dormer-divider-front", frontDormerFaceX, 1),
+    divider("wall-neighbour-dormer-divider-rear", rearDormerFaceX, -1),
+    wall("wall-neighbour-attic-south", pt(mm(0), mm(0)), pt(W, mm(0)), {
+      thickness: wallT,
+      justification: "left",
+      profile: gableProfile,
+    }),
+    wall("wall-neighbour-attic-north", pt(W, D), pt(mm(0), D), {
+      thickness: wallT,
+      justification: "left",
+      profile: gableProfile.map((p) => ({ ...p, along: mm(W - p.along) })).reverse(),
+    }),
+    wall("wall-neighbour-attic-front", pt(mm(0), D), pt(mm(0), mm(0)), {
+      thickness: frontT,
+      height: parapetHeight,
+      justification: "left",
+    }),
+    wall(
+      "wall-neighbour-attic-return-party",
+      pt(mm(0), mm(-partyReturnHalf)),
+      pt(mm(returnLength), mm(-partyReturnHalf)),
+      {
+        thickness: mm(2 * partyReturnHalf),
+        height: parapetHeight,
+        justification: "left",
+      },
+    ),
+  ],
+  openings: [],
+  slabs: [slab("slab-neighbour-attic", footprint, { thickness: mm(200) }), parapetCap],
+  rooms: [],
+  roofs: [roof("roof-neighbour", [frontPlane, rearPlane], { name: "Main roof" })],
+  // The party wall's chimney, shared with Elmstead and so straddling the line (owner): 2000 mm wide front to back
+  // and 690 mm deep (each wall's 350 mm, less 5 mm inset on both outer faces), on the ridge's line. Its height, cap and
+  // pots are the end stack's at Elmstead, again provisional.
+  chimneys: [
+    chimney("chimney-neighbour-party", pt(sub(ridgeX, mm(1000)), mm(-345)), pt(add(ridgeX, mm(1000)), mm(-345)), {
+      thickness: mm(690),
+      bottom: mm(-200),
+      top: mm(4460),
+      justification: "left",
+      cap: { projection: mm(75), thickness: mm(150) },
+      pots: { count: 4, diameter: mm(250), height: mm(300) },
+      name: "Party chimney",
+    }),
+  ],
+  dormers: [
+    boxDormer("dormer-neighbour-front", frontPlane, pitch.front, frontEaves),
+    boxDormer("dormer-neighbour-rear", rearPlane, pitch.rear, rearEaves),
+  ],
+};
+
+// ── Steps down to the basement, Elmstead's, at the party-wall corner ──────────────────────────────
+// Six steps climb from the basement's front strip to a 900 mm square top landing at the corner, one riser
+// below the street, and a final rise steps out through the railing gap onto the pavement.
+const basementStairWidth = mm(900);
+// The stair is solid, as Elmstead's is: the flight is filled under its treads, and the landing is a block as deep
+// as its top is high above the basement floor (six of the seven risers from the basement to the street).
+const basementStairRiser = (streetLevel - basementFloor) / 7;
+const basementStairCentreX = mm(-450);
+const basementStairBottomY = mm(basementStairWidth + frontStepGoing * 5);
+basement.stairs = [
+  ...(basement.stairs ?? []),
+  stair("stair-neighbour-basement", street, [
+    stairFlight(
+      "stair-flight-neighbour-basement",
+      pt(basementStairCentreX, basementStairBottomY),
+      pt(basementStairCentreX, basementStairWidth),
+      { width: basementStairWidth, risers: 6, solid: true },
+    ),
+    stairLanding(
+      "stair-landing-neighbour-basement",
+      [
+        pt(mm(-basementStairWidth), mm(0)),
+        pt(mm(0), mm(0)),
+        pt(mm(0), basementStairWidth),
+        pt(mm(-basementStairWidth), basementStairWidth),
+      ],
+      { thickness: mm(Math.ceil(basementStairRiser * 6)) },
+    ),
+  ]),
+];
+
+export default defineBuilding({
+  project: { id: "project-elmstead-neighbour", name: "No 2 - Sevenoaks" },
+  site: { id: "site-elmstead-neighbour", name: "No 2 - Sevenoaks site" },
+  building: {
+    id: "building-elmstead-neighbour",
+    name: "No 2 - Sevenoaks",
+    // The street is the ground, as at Elmstead.
+    groundLevel: streetLevel,
+  },
+  components: {
+    doors: [frontDoor],
+    windows: [fanlight, roofWindowType, frontWindow, bayWindow, crossBarWindow, crossWindow, dormerWindowType],
+  },
+  storeys: [basement, gardenStorey, street, ground, first, attic],
+});
