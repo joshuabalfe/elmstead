@@ -1105,7 +1105,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     await fragments.core.update(true);
     if (epoch !== loadEpoch) return;
     style.refreshHorizon(); // the slab's material is here now: draw the field with it, not after the load
-    await identify.labelsFor(model);
+    for (const m of [model, ...layerModelList]) await identify.labelsFor(m);
     if (epoch !== loadEpoch) return;
     await loadLabels(name, json, epoch);
     if (epoch !== loadEpoch) return;

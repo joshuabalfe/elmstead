@@ -12,12 +12,14 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { formatJson } from "../src/backend/cli/json-format.js";
 import { loadModel } from "../src/backend/cli/load.js";
 import { writeIfc } from "../src/backend/ifc/writer.js";
-import type { BuildingModel } from "../src/shared/schema/schema.js";
+import { mm, revise, update } from "../src/backend/model/index.js";
+import type { BuildingModel, Window } from "../src/shared/schema/schema.js";
 import { newViewerPage, VIEWPORT, withoutAntialiasing } from "./support/cheap-rendering.js";
 import { launchChromium } from "./support/chromium.js";
 
 const MODEL_A = "test-measure-a";
 const MODEL_B = "test-measure-b";
+const MODEL_STACK = "test-measure-stack";
 
 let outDir: string;
 let server: ViteDevServer | undefined;
@@ -62,6 +64,11 @@ beforeAll(async () => {
   const m = await cottage();
   await publish(MODEL_A, m);
   await publish(MODEL_B, m);
+  // Two revisions that each widen a different window, so a stack has two layers above Existing.
+  const widen = (id: string) => revise(m, [update(id, (w: Window) => ({ ...w, width: mm(1300) }))]);
+  await publish(MODEL_STACK, m);
+  await publish(`${MODEL_STACK}@bedroom`, widen("window-bedroom"));
+  await publish(`${MODEL_STACK}@bath`, widen("window-bathroom"));
   server = await createServer({
     configFile: "src/frontend/vite/vite.config.ts",
     server: { port: 0 },
@@ -98,6 +105,14 @@ describe("viewer measurement", () => {
     expect(m!.values.straightMm).toBeCloseTo(Math.abs(deltas[0]!) * 1000, 3);
     expect(await page.locator("#measure-list").isVisible()).toBe(true);
     expect(await page.locator("#measure-list li").textContent()).toMatch(/^M1 \d+ mm · plan \d+ mm · rise \d+ mm$/);
+  }, 120_000);
+
+  it("measures between points of Existing under a stack of revisions", async () => {
+    await openMeasure(page, MODEL_STACK, "&revisions=bedroom,bath&storeys=storey-ground");
+    // The ground slab under the centre is drawn by Existing alone, not by the last revision.
+    await clickPoints(page);
+    const [m] = await page.evaluate(() => window.__elmsteadMeasurements!);
+    expect(m!.values.straightMm).toBeGreaterThan(0);
   }, 120_000);
 
   it("does not measure a drag", async () => {

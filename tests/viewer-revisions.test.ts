@@ -697,6 +697,18 @@ describe("stacked revisions", () => {
     expect(await labels()).not.toContain("Lean-to");
   }, 180_000);
 
+  it("names the element under the pointer from whichever layer draws it", async () => {
+    await open(`model=${STACK}&revisions=bedroom,bath&view=top&labels=0&storeys=storey-ground&style=plan&ids=1`);
+    // The ground slab is drawn by Existing alone: neither revision changes it.
+    const { from } = await drawnFrom();
+    expect(from.get("slab-ground")).toEqual([STACK]);
+    const centre = { x: VIEWPORT.width / 2, y: VIEWPORT.height / 2 };
+    await page.mouse.move(4, VIEWPORT.height - 4);
+    await page.mouse.move(centre.x, centre.y);
+    await page.waitForFunction(() => window.__elmsteadHover !== null, null, { timeout: 15_000 });
+    expect(await page.evaluate(() => window.__elmsteadHover)).toMatchObject({ id: "slab-ground" });
+  }, 120_000);
+
   it("colours the changes of every applied revision in Diff, not only the last", async () => {
     const outlinedChanges = () => page.evaluate(() => window.__elmsteadOutlines?.changed ?? 0);
     const query = "diff=1&view=top&labels=0&storeys=storey-ground";
