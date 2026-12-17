@@ -66,8 +66,8 @@ export const drawsGround = (id: StyleId): boolean => id !== "blueprint";
 export const isPostProcessed = (id: StyleId): boolean => POST_PROCESSED.has(id);
 
 /**
- * Whether a style draws the sheet's furniture (title block and north arrow): Drawing - Shade.
- * See `DrawingPalette.sheet`. Every interactive view but a camera the URL gives is orthographic already.
+ * Whether a style always shows the north arrow, as a drawn sheet does: Drawing - Shade.
+ * See `DrawingPalette.sheet`.
  */
 export const drawsSheet = (id: StyleId): boolean => id === "drawing-shade";
 

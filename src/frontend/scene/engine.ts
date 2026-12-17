@@ -119,8 +119,6 @@ export interface ViewerApi {
   setChangeCategory(status: DiffStatus, on: boolean): Promise<void>;
   flyToChange(id: string, status: DiffStatus, storey: string): Promise<void>;
   onCompass(listener: (state: { visible: boolean; turn: number } | null) => void): () => void;
-  /** Called as the camera moves with what the sheet's title block says: whether the view is orthographic. */
-  onSheet(listener: (state: { orthographic: boolean }) => void): () => void;
   /**
    * Tear the viewer down: remove its listeners, stop its timers and frame loops, let queued work
    * finish, and dispose its models, renderer and Fragments worker. React calls it when the effect
@@ -540,13 +538,6 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
   }
   onControlsUpdate(updateCompass);
 
-  const sheetListeners = new Set<(state: { orthographic: boolean }) => void>();
-  function updateSheet() {
-    if (!sheetListeners.size) return;
-    const state = { orthographic: world.camera.projection.current === "Orthographic" };
-    for (const listener of sheetListeners) listener(state);
-  }
-  onControlsUpdate(updateSheet);
   // A moving camera leaves any hover label naming the wrong element. Hide while it moves, then
   // re-pick once the updates settle: a trailing update would otherwise hide a pick made at load end.
   let hoverRepickTimer = 0;
@@ -1180,7 +1171,6 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
           writeParam("style", id === defaultStyle(snapshot) ? null : id);
           style.setStyle(id);
           updateCompass();
-          updateSheet();
           await sunRig?.apply(); // the sun is drawn in every style: re-place its light and shadows for this one
         } finally {
           release();
@@ -1434,12 +1424,6 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     });
   }
 
-  function onSheet(listener: (state: { orthographic: boolean }) => void): () => void {
-    sheetListeners.add(listener);
-    updateSheet();
-    return () => sheetListeners.delete(listener);
-  }
-
   function onCompass(listener: (state: { visible: boolean; turn: number } | null) => void): () => void {
     compassListeners.add(listener);
     return () => compassListeners.delete(listener);
@@ -1489,7 +1473,6 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     clearTimeout(hoverRepickTimer);
     walk.dispose();
     compassListeners.clear();
-    sheetListeners.clear();
     // Let queued view changes and reloads, loads off the queue (each stops at its next epoch check)
     // and a running floor sweep finish before the scene goes.
     await queue.idle().catch(() => {});
@@ -1537,14 +1520,13 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     setChangeCategory,
     flyToChange,
     onCompass,
-    onSheet,
     dispose,
   };
   // A call into the viewer changes the picture, at once or once its work finishes: keep the renderer
   // drawing through it and a moment after, whatever the call did to the scene.
   const wrapped = {} as Record<string, unknown>;
   for (const [name, fn] of Object.entries(api)) {
-    if (typeof fn !== "function" || name === "dispose" || name === "onCompass" || name === "onSheet") {
+    if (typeof fn !== "function" || name === "dispose" || name === "onCompass") {
       wrapped[name] = fn;
       continue;
     }
