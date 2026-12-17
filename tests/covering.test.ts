@@ -128,7 +128,7 @@ describe("covering geometry", () => {
 
   it("carries a covering over a bare wall's end face flush with it, not along a bare wall in line", () => {
     const covering = { face: "right" as const, colour: "#7b8c4c" };
-    // Covered on its right (south) face, at y = 0; it ends at x = 3000.
+    // Covered on its right (south) face, at y = 200; it ends at x = 3000.
     const w = wall("w", pt(mm(0), mm(200)), pt(mm(3000), mm(200)), {
       thickness: mm(200),
       height: mm(2400),
@@ -152,6 +152,14 @@ describe("covering geometry", () => {
       justification: "left",
     });
     expect(carried(inLine)).toEqual([]);
+    // A wall standing in front of that end face, on the covered side, hides it: nothing is carried
+    // over it, or the strip would sit inside that wall.
+    const inFront = wall("in-front", pt(mm(3000), mm(-2000)), pt(mm(3000), mm(200)), {
+      thickness: mm(300),
+      height: mm(2400),
+      justification: "right",
+    });
+    expect(coveringBoxes(w, [], [w, across, inFront]).filter((b) => b.along[0] >= wallLength(w))).toEqual([]);
   });
 
   it("lines a window's jambs, head and sill", () => {
