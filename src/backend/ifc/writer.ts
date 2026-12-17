@@ -13,6 +13,7 @@ import { doorDivision, INSET_PANEL_THICKNESS, isInternalDoor } from "../../share
 import { dormerCheeks, dormerFrontWall, dormerOpeningRect, dormerRoof } from "../../shared/geometry/dormer.js";
 import type { PrismSolid } from "../../shared/geometry/prism.js";
 import { trussMembers } from "../../shared/geometry/truss.js";
+import { treeGeometry, type TreePart } from "../../shared/geometry/tree.js";
 import { FURNISHING_IFC, furnishingAngle, furnishingGeometry } from "../../shared/geometry/furnishing.js";
 import {
   GROUND_ELEMENT_ID,
@@ -64,6 +65,7 @@ import type {
   Dormer,
   Downpipe,
   Furnishing,
+  Tree,
   FurnishingKind,
   Gutter,
   WallOpening,
@@ -247,6 +249,7 @@ export const STOREY_WRITES = {
   gutters: "written",
   downpipes: "written",
   furnishings: "written",
+  trees: "written",
   roofs: "written before what they host: roof windows and dormers",
   dormers: "written after the roofs",
 } as const satisfies Record<StoreyCollection, string>;
@@ -637,6 +640,7 @@ class Writer {
     for (const gutter of s.gutters ?? []) contained.push(this.gutter(gutter, placement));
     for (const pipe of s.downpipes ?? []) contained.push(this.downpipe(pipe, placement));
     for (const furnishing of s.furnishings ?? []) contained.push(this.furnishing(furnishing, placement));
+    for (const tree of s.trees ?? []) contained.push(this.tree(tree, placement));
     const planes = new Map<string, WrittenPlane>();
     for (const roof of s.roofs ?? []) contained.push(this.roof(roof, placement, planes));
     for (const w of s.openings.filter(isRoofWindow)) {
@@ -1344,6 +1348,43 @@ class Writer {
     const key = furnishingTypeKey(f.kind);
     this.instances.set(key, [...(this.instances.get(key) ?? []), element]);
     return element;
+  }
+
+  /**
+   * A tree (proof of concept): an IfcGeographicElement (VEGETATION) in the storey, placed at the
+   * trunk's centre. The body is one extruded solid per part: bark for the trunk, foliage for the rest.
+   */
+  private tree(t: Tree, parent: InstanceType<typeof IFC4.IfcLocalPlacement>) {
+    const g = treeGeometry(t);
+    const placement = this.placement(parent, round9(t.at.x), round9(t.at.y), round9(g.base));
+    const solids = g.parts.map((p: TreePart) => {
+      const profile =
+        p.profile.kind === "circle"
+          ? new IFC4.IfcCircleProfileDef(IFC4.IfcProfileTypeEnum.AREA, null, null, posLen(round9(p.profile.radius)))
+          : this.rectangle(0, 0, round9(p.profile.width), round9(p.profile.thick));
+      const position = new IFC4.IfcAxis2Placement3D(
+        this.pt3(round9(p.origin.x), round9(p.origin.y), round9(p.origin.z)),
+        new IFC4.IfcDirection([real(round9(p.axis.x)), real(round9(p.axis.y)), real(round9(p.axis.z))]),
+        new IFC4.IfcDirection([real(round9(p.ref.x)), real(round9(p.ref.y)), real(round9(p.ref.z))]),
+      );
+      const solid = new IFC4.IfcExtrudedAreaSolid(profile, position, this.zAxis, posLen(round9(p.length)));
+      this.write(new IFC4.IfcStyledItem(solid, [this.surfaceStyle(p.role === "trunk" ? "bark" : "foliage")], null));
+      return solid;
+    });
+    const body = new IFC4.IfcShapeRepresentation(this.bodyCtx, label("Body"), label("SweptSolid"), solids);
+    return this.write(
+      new IFC4.IfcGeographicElement(
+        guid(t.id),
+        null,
+        label(t.name ?? t.id),
+        null,
+        label("Tree"), // ObjectType: IFC4 has no VEGETATION, so USERDEFINED names it here
+        placement,
+        new IFC4.IfcProductDefinitionShape(null, null, [body]),
+        ident(t.id),
+        IFC4.IfcGeographicElementTypeEnum.USERDEFINED,
+      ),
+    );
   }
 
   /**

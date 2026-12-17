@@ -958,6 +958,7 @@ export const CHECKS_BY_COLLECTION = {
   gutters: [checkGutters, checkOutlets],
   downpipes: [checkDownpipes, checkOutlets],
   furnishings: [checkFurnishings],
+  trees: "none: proof of concept; no cross-element rules yet",
   roofs: [checkRoofs, checkOutlines],
   dormers: [checkDormers, checkComponents],
 } satisfies Record<StoreyCollection, readonly ModelCheck[] | `none: ${string}`>;

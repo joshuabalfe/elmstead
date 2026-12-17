@@ -410,6 +410,27 @@ export const FurnishingSchema = z
   })
   .meta({ id: "Furnishing" });
 
+export const TREE_FORMS = ["round", "conical", "palm", "cordyline"] as const;
+export const TreeFormSchema = z.enum(TREE_FORMS);
+
+/**
+ * A tree: a trunk and a crown, stood on the storey's floor at `at`. Proof of concept: `form`
+ * picks the crown (src/shared/geometry/tree.ts); the four lengths size it.
+ */
+export const TreeSchema = z
+  .strictObject({
+    id: IdSchema,
+    name: z.string().optional(),
+    form: TreeFormSchema,
+    at: PointSchema,
+    elevationOffset: NonNegativeMmSchema.optional(),
+    trunkDiameter: PositiveMmSchema,
+    trunkHeight: PositiveMmSchema,
+    height: PositiveMmSchema,
+    canopyDiameter: PositiveMmSchema,
+  })
+  .meta({ id: "Tree" });
+
 /**
  * One flat, sloping surface of a roof. Its underside is the datum: it is at `eavesHeight` (above the
  * storey floor) along the `eaves` line and rises at `pitch` to the left of it, looking from `eaves.start`
@@ -523,6 +544,8 @@ export const StoreySchema = z
     downpipes: z.array(DownpipeSchema).optional(),
     /** Furniture and sanitary fittings standing on this storey. */
     furnishings: z.array(FurnishingSchema).optional(),
+    /** Trees standing on this storey. */
+    trees: z.array(TreeSchema).optional(),
     /** Roofs over this storey, their heights relative to its floor. */
     roofs: z.array(RoofSchema).optional(),
     /** Dormers projecting from this storey's roof planes. */
@@ -672,6 +695,8 @@ export type Gutter = z.infer<typeof GutterSchema>;
 export type Downpipe = z.infer<typeof DownpipeSchema>;
 export type FurnishingKind = (typeof FURNISHING_KINDS)[number];
 export type Furnishing = z.infer<typeof FurnishingSchema>;
+export type TreeForm = (typeof TREE_FORMS)[number];
+export type Tree = z.infer<typeof TreeSchema>;
 export type RoofPlane = z.infer<typeof RoofPlaneSchema>;
 export type Roof = z.infer<typeof RoofSchema>;
 export type DormerRoof = z.infer<typeof DormerRoofSchema>;

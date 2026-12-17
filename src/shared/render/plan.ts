@@ -101,6 +101,7 @@ export const PLAN_COLLECTIONS = {
   gutters: { draws: "drawn", sheet: "widens, with its flag" },
   downpipes: { draws: "drawn", sheet: "widens, with its flag" },
   furnishings: { draws: "drawn", sheet: "widens, with its flag" },
+  trees: { draws: "none: proof of concept; not drawn on the plan yet", sheet: "none: proof of concept" },
   roofs: { draws: "none: the plan is cut below the roof", sheet: "none: the plan is cut below the roof" },
   dormers: { draws: "drawn where it cuts its roof", sheet: "none: within the roof" },
 } as const satisfies Record<StoreyCollection, { draws: string; sheet: string }>;

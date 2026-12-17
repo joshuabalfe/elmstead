@@ -53,5 +53,7 @@ export const FILLS: Record<MaterialKind | "other", Fill> = {
   sill: { colour: 0xa9d0f2 },
   structure: { colour: 0x7db0e4 },
   drainage: { colour: 0x86c3e6 },
+  bark: { colour: 0x4a8bd2 },
+  foliage: { colour: 0x6ca4e2 },
   other: { colour: 0x4a8bd2 },
 };

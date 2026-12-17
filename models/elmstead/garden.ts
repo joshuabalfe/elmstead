@@ -69,6 +69,7 @@ import {
   slab,
   slopeLength,
   sub,
+  tree,
   wall,
   wallLength,
   type Opening,
@@ -457,4 +458,46 @@ export const garden: Storey = {
   slabs: [gardenSlab, gardenBorder, gardenBorderSouth, gardenPaving],
   rooms: [],
   roofs: [smallShedRoof, largeShedRoof],
+  // Proof of concept: one of each crown form, in the lawn.
+  trees: [
+    tree(
+      "tree-palm",
+      "palm",
+      pt(add(patioOuterX, m(6)), div(add(plotBoundaryY(add(patioOuterX, m(6)), gardenOuterX), coreD), 2)),
+      {
+        trunkDiameter: mm(350),
+        trunkHeight: m(5),
+        height: m(6.5),
+        canopyDiameter: m(4.5),
+      },
+    ),
+    tree(
+      "tree-cordyline",
+      "cordyline",
+      pt(add(patioOuterX, m(2.5)), mid(plotBoundaryY(add(patioOuterX, m(2.5)), gardenOuterX), coreD)),
+      {
+        trunkDiameter: mm(500),
+        trunkHeight: m(7),
+        height: m(9),
+        canopyDiameter: m(7.5),
+      },
+    ),
+    tree("tree-round", "round", pt(add(patioOuterX, m(3.5)), sub(coreD, m(2.2))), {
+      trunkDiameter: mm(300),
+      trunkHeight: m(2),
+      height: m(5),
+      canopyDiameter: m(3.5),
+    }),
+    tree(
+      "tree-conical",
+      "conical",
+      pt(add(patioOuterX, m(3.5)), add(plotBoundaryY(add(patioOuterX, m(3.5)), gardenOuterX), m(2.2))),
+      {
+        trunkDiameter: mm(250),
+        trunkHeight: m(1),
+        height: m(4.5),
+        canopyDiameter: m(2.5),
+      },
+    ),
+  ],
 };
