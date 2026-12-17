@@ -429,6 +429,8 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
   let contextModels: ReturnType<typeof createContextModels>;
   /** What the shown model's context models add to its ground: holes where they stand. */
   let contextGround: GroundContext[] = [];
+  /** The ground's holes for the context models drawn now: none while Context is off, so the ground and its line are whole. */
+  const activeContext = () => (viewState.context ? contextGround : []);
   let storeyMotion: StoreyMotion;
   let diffMode: DiffMode;
   /** Which model and revision is shown, and what a rebuild does to it (see lib/model-session.ts). */
@@ -1077,7 +1079,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     populateStoreySelector(json);
     contextGround = await fetchContextGround(json);
     if (epoch !== loadEpoch) return;
-    style.setModel(json, contextGround);
+    style.setModel(json, activeContext());
     const loaded = await loadResident(name, group);
     if (!loaded) throw new Error(`out/${name}.ifc not found`);
     const { entry, fresh } = loaded;
@@ -1155,7 +1157,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     // ground draws.
     // The neighbours cast shadows over this model, so the shadow camera covers them too.
     for (const placed of contextModels.boxes()) sunBox.union(placed);
-    sunRig?.setGround(json ? groundSurface(json, contextGround) : null);
+    sunRig?.setGround(json ? groundSurface(json, activeContext()) : null);
     sunRig?.fit(sunBox);
     sunRig?.attach(model, layerModelList);
     sunRig?.attachContext(contextModels.models().map((m) => m.model));
@@ -1428,7 +1430,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     const shown = currentModel;
     const json = modelJson;
     if (!shown || !json || !drawsGround(viewState.style) || !(await storeyMotion.groundDrawn(shown))) return null;
-    const g = groundSurface(json, contextGround);
+    const g = groundSurface(json, activeContext());
     return g
       ? {
           level: g.level,
@@ -1483,6 +1485,8 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
       contextModels.setOn(on);
       // With the neighbours gone, the holes they cut in the ground are filled.
       if (currentModel) await storeyMotion.applyGround(currentModel);
+      style.setContext(modelJson, activeContext());
+      sunRig?.setGround(modelJson ? groundSurface(modelJson, activeContext()) : null);
       sunRig?.invalidate(); // the neighbours cast shadows only while they are drawn
       store.set({ context: on });
       writeParam("context", on ? null : "0");

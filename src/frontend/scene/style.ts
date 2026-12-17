@@ -80,6 +80,8 @@ export interface Style {
    * edge, and the ground level the grid lies at.
    */
   setModel(model: BuildingModel | null, context?: readonly GroundContext[]): void;
+  /** The holes the ground has for the shown context models, which the ground line follows: none while Context is off. */
+  setContext(model: BuildingModel | null, context: readonly GroundContext[]): void;
   /** Draw wall coverings, or leave them out; they show only in the `ifc` and Drawing styles. */
   setExterior(on: boolean): void;
   /** The height of the ground's top face in scene metres: where every style's grid lies. */
@@ -578,12 +580,7 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
     for (const s of meshes) s.edges.visible = true;
   }
 
-  function setModel(model: BuildingModel | null, context: readonly GroundContext[] = []) {
-    setCoveringColours(model);
-    stairRiser = stairBandRiser(model);
-    groundY = groundPlaneY(model);
-    grid.position.y = groundY;
-    horizon.position.y = groundY;
+  function setGroundHoles(model: BuildingModel | null, context: readonly GroundContext[]) {
     const surface = model ? groundSurface(model, context) : null;
     horizonSurface = surface;
     // The holes in the ground are the building's footprint and any sunken slab: the line follows them.
@@ -591,6 +588,15 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
       (surface?.polygons ?? []).flatMap((polygon) => polygon.slice(1).map((ring) => ring.map(([x, y]) => ({ x, y })))),
       groundY,
     );
+  }
+
+  function setModel(model: BuildingModel | null, context: readonly GroundContext[] = []) {
+    setCoveringColours(model);
+    stairRiser = stairBandRiser(model);
+    groundY = groundPlaneY(model);
+    grid.position.y = groundY;
+    horizon.position.y = groundY;
+    setGroundHoles(model, context);
     horizonBuild = null;
     horizonFarM = CAMERA_DEPTH_M;
     horizon.visible = false; // apply() shows it once the model's terrain material is found
@@ -617,6 +623,11 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
     current: () => current,
     setStyle,
     setModel,
+    setContext(model, context) {
+      setGroundHoles(model, context);
+      horizonBuild = null; // the horizon is cut round the same holes
+      apply();
+    },
     setExterior(on) {
       exterior = on;
       apply();
