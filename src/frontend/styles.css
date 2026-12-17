@@ -371,44 +371,7 @@ body.snapshot #changes {
   display: none;
 }
 
-/* Drawing - Shade's sheet: an ink title block, and the compass as a plain north arrow. */
-#sheet {
-  position: absolute;
-  right: 116px;
-  bottom: 16px;
-  display: flex;
-  align-items: flex-end;
-  gap: 18px;
-  color: #2b2722;
-  background: rgba(251, 248, 238, 0.9);
-  padding: 10px 16px 8px;
-  pointer-events: none;
-  /* Lettered by hand where the system has a hand to offer, and an italic serif where it has not. */
-  font-family: "Bradley Hand", "Segoe Print", "Noteworthy", "Marker Felt", "Iowan Old Style", Georgia, serif;
-  font-style: italic;
-}
-#sheet .sheet-border {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-}
-#sheet > :not(.sheet-border) {
-  position: relative;
-}
-#sheet .sheet-name {
-  font-size: 17px;
-  font-weight: 700;
-  font-style: normal;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-#sheet .sheet-sub {
-  font-size: 13px;
-  letter-spacing: 0.04em;
-  margin-top: 2px;
-}
+/* Drawing - Shade's sheet: the compass as a plain ink north arrow. */
 body[data-style="drawing-shade"] #compass circle {
   fill: rgba(251, 248, 238, 0.9);
   stroke: #2b2722;
