@@ -490,6 +490,15 @@ export default revise(base, [
   // The stair's roof window, in the main slope over the extension, goes (user).
   remove("roof-window-stair-attic"),
 
+  // ── The extension's party wall takes the house's green covering on its outside face, as the
+  // extension's other outside walls do; the core's party wall stays as it is (user) ──
+  ...[
+    "wall-party-extension-basement",
+    "wall-party-extension",
+    "wall-party-extension-main-half-landing",
+    "wall-party-extension-attic-half-landing",
+  ].map((id) => update(id, (w: Wall) => ({ ...w, covering: exteriorCovering }))),
+
   // ── The stair spine walls go (user) ──
   // The main stair's spine, on the ground floor and its rear part on the main half landing, and the
   // attic stair's above it, with the first floor's band of slab that only closed the slot between
