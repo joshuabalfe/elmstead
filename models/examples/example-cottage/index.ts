@@ -34,6 +34,7 @@ import {
   roofPlane,
   slab,
   sub,
+  tree,
   truss,
   wall,
   window,
@@ -323,6 +324,33 @@ export default defineBuilding({
       ],
       rooms: [living, hall, kitchen, bedroom, bathroom],
       downpipes: eavePipes,
+      // Proof of concept: one of each crown form in the garden, clear of the house and the rear extension.
+      trees: [
+        tree("tree-cordyline", "cordyline", pt(m(12), m(3)), {
+          trunkDiameter: mm(500),
+          trunkHeight: m(7),
+          height: m(9),
+          canopyDiameter: m(7.5),
+        }),
+        tree("tree-palm", "palm", pt(m(7), m(11)), {
+          trunkDiameter: mm(350),
+          trunkHeight: m(5),
+          height: m(6.5),
+          canopyDiameter: m(4.5),
+        }),
+        tree("tree-round", "round", pt(m(-4), m(3)), {
+          trunkDiameter: mm(300),
+          trunkHeight: m(2),
+          height: m(5),
+          canopyDiameter: m(3.5),
+        }),
+        tree("tree-conical", "conical", pt(m(-3), m(-3.5)), {
+          trunkDiameter: mm(250),
+          trunkHeight: m(1),
+          height: m(4.5),
+          canopyDiameter: m(2.5),
+        }),
+      ],
     },
     {
       id: "storey-attic",

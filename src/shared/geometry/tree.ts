@@ -110,26 +110,25 @@ function cordyline(t: Pick<Tree, "trunkDiameter" | "trunkHeight" | "canopyDiamet
   const rise = t.trunkHeight - fork;
   const parts: TreePart[] = [];
   for (let i = 0; i < 2; i++) parts.push(disc("trunk", r * (1 - 0.1 * i), (i * fork) / 2, fork / 2));
+  // Three limbs of one height, spread round the trunk, and a fourth, nearly upright, a little taller.
   const limbs = [
-    { az: 15, lean: 1.0 },
-    { az: 95, lean: 0.85 },
-    { az: 165, lean: 1.0 },
-    { az: 245, lean: 0.9 },
-    { az: 320, lean: 1.0 },
-    { az: 0, lean: 0.0 },
+    { az: 20, lean: 1.0, taller: 1 },
+    { az: 140, lean: 1.0, taller: 1 },
+    { az: 260, lean: 1.0, taller: 1 },
+    { az: 80, lean: 0.15, taller: 1.3 },
   ];
   const outward = Math.atan((R - bladeLen) / rise);
   const bladeRings: { angles: number[]; count: number; scale: number }[] = [
-    { angles: [78, 68, 58], count: 14, scale: 1 },
-    { angles: [58, 42, 26], count: 22, scale: 1.1 },
-    { angles: [32, 12, -10], count: 20, scale: 1 },
+    { angles: [40, 12, -22, -55], count: 14, scale: 1 },
+    { angles: [15, -18, -52, -78], count: 22, scale: 1.1 },
+    { angles: [-5, -42, -70, -85], count: 20, scale: 1 },
   ];
   limbs.forEach((limb, k) => {
     const az = rad(limb.az);
     const tilt = outward * limb.lean;
     const axis: Vec3 = { x: Math.sin(tilt) * Math.cos(az), y: Math.sin(tilt) * Math.sin(az), z: Math.cos(tilt) };
     const ref: Vec3 = { x: -Math.sin(az), y: Math.cos(az), z: 0 };
-    const length = rise / Math.cos(tilt);
+    const length = (rise * limb.taller) / Math.cos(tilt);
     let at: Vec3 = { x: 0, y: 0, z: fork };
     for (let s = 0; s < 2; s++) {
       parts.push({
