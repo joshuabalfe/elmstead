@@ -1446,16 +1446,17 @@ A nested revision's base is its parent, not the model:
   silently undo anything the parent changed on it. Import the base's modules only for named
   dimensions and helpers;
 - it keeps its parent's storeys;
-- `diff.json`, the diff summary line, the viewer's Diff mode and the Diff snapshots compare it with
-  the parent, so they show only this step's changes;
+- `diff.json` and the diff summary line compare it with the parent, so they show only this step's
+  changes. The viewer's Diff mode and the Diff snapshots compare it with the model (Existing), so
+  they also colour what its parents change;
 - without a constraints file of its own, it is checked against its nearest ancestor's (the parent's,
   or the parent's parent's, up to the model's). Its own constraints file revises that ancestor's
   groups, imported from wherever that file is.
 
 Building the parent leaves the nested revision's outputs alone, and `npm run watch` doesn't rebuild
-it when the parent changes. Rebuild the parent before you look at the nested revision's Diff,
-because the viewer compares it with the parent's last build. In the viewer, a nested revision is a
-row beneath its parent, and Arrow Left and Right step through the tree from top to bottom.
+it when the parent changes. Rebuild the nested revision after you change its parent. In the viewer,
+a nested revision is a row beneath its parent; checking it checks its parent first, and Arrow Left
+and Right step through the checked revisions in the order they were checked.
 
 ### When to make the base parametric instead
 

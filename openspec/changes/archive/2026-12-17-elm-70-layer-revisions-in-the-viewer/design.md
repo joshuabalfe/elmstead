@@ -44,7 +44,7 @@ Existing, which keeps the old ground cut-out under an extension.
 
 **3. A composed JSON drives everything that is not geometry.** A pure `composeRevisions(base, layers)` in
 `src/shared/diff/` applies each layer's patch to a clone of the base JSON (replace, add, remove by id,
-in place within a storey). Plan overlays, labels, hover, Diff and the changes panel read it, so they
+in place within a storey). Plan overlays, labels, Diff and the changes panel read it, so they
 need not know about layers. Its test is the round trip in the `model-diff` spec: applying a revision's
 diff to its base gives the revision.
 
@@ -69,7 +69,7 @@ Step 0 is Existing alone. With nothing checked the keys do nothing. The tree's d
 dropped; checking is how a revision is chosen. Unchecking removes the revision and its nested
 revisions, and lowers `step` by how many of them were applied.
 
-**6a. A stack needs Existing built.** Layers hide and show items of Existing and diff against its JSON.
+**6a. A stack needs Existing built (not built here; see ELM-80).** Layers hide and show items of Existing and diff against its JSON.
 When Existing is not built, the viewer shows one revision whole, as today; the rows act as radio
 buttons, step is not offered, and the status line says to build the base. Alternative: layer
 revisions over each other without a base, which has nothing to draw for unlisted items.
