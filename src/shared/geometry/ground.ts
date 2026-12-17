@@ -109,6 +109,11 @@ export const GROUND_STATUS_TEXT: Record<GroundStatus, string> = {
  * authored, and written to the IFC as one `IfcGeographicElement` (`TERRAIN`) with this id as its Tag.
  */
 export const GROUND_ELEMENT_ID = "ground-level";
+/**
+ * The ground a context model's hole leaves, as an IfcGeographicElement of its own: the ground has a hole where each context
+ * model stands (so a lightwell or basement shows), and with the context switched off the viewer shows this piece to fill it.
+ */
+export const GROUND_INFILL_ELEMENT_ID = "ground-context-infill";
 /** How far the ground reaches past the building's plan extent on every side (mm). */
 export const GROUND_MARGIN = 5000;
 /** The ground slab's thickness (mm); its top face is at the ground level and it extends down from there. */
@@ -165,6 +170,14 @@ export function groundFootprint(model: Pick<BuildingModel, "storeys" | "building
   if (!polygons.length) return [];
   const [first, ...rest] = polygons;
   return polygonClipping.union(first!, ...rest);
+}
+
+/** The ground at the context models' footprints, less this model's own: what the context holes cut out of the ground. */
+export function groundInfill(model: BuildingModel, context: readonly GroundContext[]): MultiPolygon {
+  if (!context.length) return [];
+  const ownFootprint = groundFootprint(model);
+  const holes = polygonClipping.union(context[0]!.footprint, ...context.slice(1).map((c) => c.footprint));
+  return ownFootprint.length ? polygonClipping.difference(holes, ...ownFootprint) : holes;
 }
 
 /**

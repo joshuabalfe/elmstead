@@ -17,7 +17,7 @@ import {
   sweepUnits,
   targetUnits,
 } from "../lib/sweep.js";
-import { GROUND_ELEMENT_ID } from "../../shared/geometry/ground.js";
+import { GROUND_ELEMENT_ID, GROUND_INFILL_ELEMENT_ID } from "../../shared/geometry/ground.js";
 import { furnishingIds, roofPartIds } from "../lib/storeys.js";
 import { FADE, type SceneContext } from "./context.js";
 import { LABEL_LIFT } from "./lifts.js";
@@ -32,6 +32,8 @@ export interface StoreyMotion {
   reset(): void;
   /** Whether the IFC's ground element is in the model and shown now. */
   groundDrawn(model: FragmentsModel): Promise<boolean>;
+  /** Set the ground and its context infill visible or not, as the Ground and Context switches say. */
+  applyGround(model: FragmentsModel): Promise<void>;
 }
 
 /** How long a floor change takes to ease to its new floor level, in milliseconds. */
@@ -117,6 +119,8 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
     furnishings: Set<number>;
     /** The IFC's ground element, which no storey owns and the **Ground** switch hides. */
     ground: Set<number>;
+    /** The ground the context models' holes cut out: shown only while Context is off, to fill them. */
+    infill: Set<number>;
   };
 
   /** The storeys last fully shown; null until the first model's storeys have been applied. */
@@ -203,6 +207,14 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
     );
   }
 
+  /** The ground's visibility: the switch decides, and its infill shows only while Context is off. */
+  async function applyGround(model: FragmentsModel) {
+    const { ground, infill } = await itemsOf(model);
+    const { ground: groundOn, context } = ctx.viewState();
+    if (ground.size) await model.setVisible([...ground], groundOn);
+    if (infill.size) await model.setVisible([...infill], groundOn && !context);
+  }
+
   async function itemsOf(model: FragmentsModel) {
     const cached = itemCaches.get(model.modelId);
     if (cached) return cached;
@@ -213,6 +225,7 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
         roofsByStorey: new Map<string, number[]>(),
         furnishings: new Set<number>(),
         ground: new Set<number>(),
+        infill: new Set<number>(),
       };
     // Fragments' spatial tree does not surface every storey, so map items by their Tag (elements) or
     // Name (spaces, whose Tag the writer leaves empty) instead of walking it.
@@ -236,6 +249,7 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
       modelId: model.modelId,
       ...assignItems(keyed, ctx.storeyIndex(json), roofParts, furnishingIds(json), roofItemIds),
       ground: new Set(keyed.filter(([, key]) => key === GROUND_ELEMENT_ID).map(([localId]) => localId)),
+      infill: new Set(keyed.filter(([, key]) => key === GROUND_INFILL_ELEMENT_ID).map(([localId]) => localId)),
     };
     itemCaches.set(model.modelId, items);
     return items;
@@ -470,8 +484,7 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
         if (furnishings.size) await model.setVisible([...furnishings], false);
       }
       // The ground belongs to no storey, so a floor change leaves it be; the switch decides.
-      const { ground } = await itemsOf(model);
-      if (ground.size) await model.setVisible([...ground], ctx.viewState().ground);
+      await applyGround(model);
       for (const [id, groups] of ctx.storeyLayers()) for (const g of groups) g.visible = ctx.isShown(id);
       // Only the topmost shown storey keeps its annotations: a lower floor's plan lies under the
       // floor above it, and a wall raised to carry a roof can lift that plan clear of it.
@@ -504,6 +517,7 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
       // Which items a model keeps changes with the stack, so what was read of each is read again.
       itemCaches.clear();
     },
+    applyGround,
     groundDrawn: async (model) => {
       const { ground } = await itemsOf(model);
       return ground.size > 0 && (await model.getVisible([...ground])).some(Boolean);

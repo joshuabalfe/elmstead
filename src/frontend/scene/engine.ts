@@ -1478,9 +1478,11 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
 
   /** Show or hide the context models, keeping the URL as it was asked for: `?context=0` while they are off. */
   const toggleContext = () =>
-    applyViewChange(() => {
+    applyViewChange(async () => {
       const on = (viewState.context = !viewState.context);
       contextModels.setOn(on);
+      // With the neighbours gone, the holes they cut in the ground are filled.
+      if (currentModel) await storeyMotion.applyGround(currentModel);
       sunRig?.invalidate(); // the neighbours cast shadows only while they are drawn
       store.set({ context: on });
       writeParam("context", on ? null : "0");

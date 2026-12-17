@@ -51,7 +51,15 @@ export interface SceneContext {
   /** The shown model's JSON; null when it has none. */
   modelJson(): BuildingModel | null;
   /** The view toggles, Diff, Transparency and furniture, the sun's position, and whether the storey selector is on its Roof notch. */
-  viewState(): { diff: boolean; xray: boolean; furniture: boolean; ground: boolean; sun: number | null; roof: boolean };
+  viewState(): {
+    diff: boolean;
+    xray: boolean;
+    furniture: boolean;
+    ground: boolean;
+    context: boolean;
+    sun: number | null;
+    roof: boolean;
+  };
   /** Whether a storey is in the `?storeys=` selection (every storey when absent). */
   isShown(storey: string): boolean;
   /**

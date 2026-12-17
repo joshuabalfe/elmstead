@@ -18,6 +18,8 @@ import { trussMembers } from "../../shared/geometry/truss.js";
 import { FURNISHING_IFC, furnishingAngle, furnishingGeometry } from "../../shared/geometry/furnishing.js";
 import {
   GROUND_ELEMENT_ID,
+  GROUND_INFILL_ELEMENT_ID,
+  groundInfill,
   GROUND_THICKNESS,
   groundLevel,
   groundStatuses,
@@ -581,13 +583,37 @@ class Writer {
         IFC4.IfcGeographicElementTypeEnum.TERRAIN,
       ),
     );
+    const contained = [element];
+    // What the context models' holes cut out, as a piece of its own, so the viewer can fill them when Context is off.
+    const infill = groundInfill(model, this.context).map(([outline, ...holes]) => ({
+      profile: holes.length
+        ? new IFC4.IfcArbitraryProfileDefWithVoids(IFC4.IfcProfileTypeEnum.AREA, null, ring(outline!), holes.map(ring))
+        : new IFC4.IfcArbitraryClosedProfileDef(IFC4.IfcProfileTypeEnum.AREA, null, ring(outline!)),
+      depth: GROUND_THICKNESS,
+    }));
+    if (infill.length)
+      contained.push(
+        this.write(
+          new IFC4.IfcGeographicElement(
+            guid(`${model.building.id}#ground-infill`),
+            null,
+            label("Ground at context"),
+            null,
+            null,
+            this.placement(sitePlacement, 0, 0, surface.level - GROUND_THICKNESS),
+            new IFC4.IfcProductDefinitionShape(null, null, [this.bodyOf(infill, "terrain")]),
+            ident(GROUND_INFILL_ELEMENT_ID),
+            IFC4.IfcGeographicElementTypeEnum.TERRAIN,
+          ),
+        ),
+      );
     this.write(
       new IFC4.IfcRelContainedInSpatialStructure(
         guid(`${model.building.id}#ground-contains`),
         null,
         null,
         null,
-        [element],
+        contained,
         site,
       ),
     );

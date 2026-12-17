@@ -8,7 +8,7 @@ import cottage from "../models/examples/example-cottage/index.js";
 import { findModel, modelFolders, referencedModels } from "../src/backend/cli/context.js";
 import { checkModel } from "../src/backend/checks/model.js";
 import { contextModel, deg, mm, pt, remove, revise, RevisionError } from "../src/backend/model/index.js";
-import { groundSurface } from "../src/shared/geometry/ground.js";
+import { groundInfill, groundSurface } from "../src/shared/geometry/ground.js";
 import { placedGround, placePoint } from "../src/shared/geometry/placement.js";
 import { pointInPolygon } from "../src/shared/geometry/polygon.js";
 import { v } from "../src/shared/geometry/vec.js";
@@ -90,6 +90,21 @@ describe("the ground and a context model", () => {
     const inHole = (x: number, y: number) => holes.some((ring) => pointInPolygon(v(x, y), ring));
     expect(inHole(4000, 8425 + 4000)).toBe(true);
     expect(inHole(-4000, 8425 + 4000)).toBe(false);
+  });
+
+  it("keeps what the holes cut out as an infill, which the viewer shows while Context is off", () => {
+    const infill = groundInfill(host(), [placed]);
+    const inInfill = (x: number, y: number) =>
+      infill.some(([outline]) =>
+        pointInPolygon(
+          v(x, y),
+          outline!.map(([px, py]) => v(px!, py!)),
+        ),
+      );
+    // Where the neighbour stands is infill, and the street in front of it is not.
+    expect(inInfill(4000, 8425 + 4000)).toBe(true);
+    expect(inInfill(-4000, 8425 + 4000)).toBe(false);
+    expect(groundInfill(host(), [])).toEqual([]);
   });
 
   it("leaves the ground as it was without context", () => {
