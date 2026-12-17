@@ -9,7 +9,7 @@
 
 ## 2. No built base
 
-- [ ] 2.1 With Existing unbuilt, show one revision whole with radio rows and a status note; a component test covers it
+- [x] 2.1 With Existing unbuilt, show one revision whole with radio rows and a status note; a component test covers it
 
 ## 3. Finish
 

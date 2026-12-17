@@ -323,6 +323,28 @@ describe("the stack of checked revisions", () => {
     expect(t.since()).toEqual([]);
   });
 
+  it("shows one revision at a time while Existing is not built", async () => {
+    const t = setup({ names: ["delta@a", "delta@b", "delta@b@c"] });
+    await t.session.open(["delta@a", "delta@b", "delta@b@c"], "delta");
+    expect(t.published.at(-1)!.checked).toEqual(["a"]);
+    await t.session.checkRevision("b");
+    expect(t.published.at(-1)).toMatchObject({ checked: ["b"], step: 1 });
+    expect(t.loads.at(-1)!.layers).toEqual(["delta@b"]);
+    // A nested revision still brings its parent, as one chain.
+    await t.session.checkRevision("b@c");
+    expect(t.published.at(-1)!.checked).toEqual(["b", "b@c"]);
+    // Nothing is stepped: Existing cannot be drawn alone.
+    t.since();
+    await t.session.stepRevision(-1);
+    expect(t.since()).toEqual([]);
+  });
+
+  it("cuts a link's stack to its last revision while Existing is not built", async () => {
+    const t = setup({ names: ["delta@a", "delta@b"] });
+    await t.session.open(["delta@a", "delta@b"], "delta", { revisions: "a,b", step: null });
+    expect(t.published.at(-1)!.checked).toEqual(["b"]);
+  });
+
   it("returns to Existing, clearing the stack, from applyRevisionChoice(null)", async () => {
     const t = await started();
     await t.session.checkRevision("w");

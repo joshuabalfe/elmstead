@@ -21,6 +21,7 @@ import { launchChromium } from "./support/chromium.js";
 const COTTAGE = "test-rev-cottage";
 const TWO = "test-rev-two";
 const ORPHAN = "test-rev-orphan";
+const NOBASE = "test-rev-nobase";
 const PLAIN = "test-rev-plain";
 const NESTED = "test-rev-nested";
 const UNBUILT = "test-rev-unbuilt";
@@ -165,6 +166,9 @@ beforeAll(async () => {
   const shift = (p: Wall["start"]) => ({ x: mm(p.x + 1000), y: p.y });
   await publish(`${TWO}@moved`, revise(two, [replace({ ...moved, start: shift(moved.start), end: shift(moved.end) })]));
   await publish(`${ORPHAN}@only`, cottage);
+  // Two revisions and no base: they cannot be stacked, so they behave as radio rows.
+  await publish(`${NOBASE}@a`, revise(cottage, [remove("window-kitchen")]));
+  await publish(`${NOBASE}@b`, revise(cottage, [remove("window-living")]));
   await publish(PLAIN, cottage);
   // Nested revisions: extension, with terrace nested in it, and porch; and one under an unbuilt parent.
   const extension = revise(cottage, [remove("window-kitchen")]);
@@ -217,7 +221,7 @@ describe("revision tree", () => {
   it("keeps the model picker and lists the shown model's states as a tree", async () => {
     await open(`model=${COTTAGE}&view=top&labels=0`);
     const models = await page.$$eval("#model option", (os) => os.map((o) => o.textContent));
-    expect(models).toEqual([CLASH, COTTAGE, NESTED, ORPHAN, PLAIN, STACK, TWO, UNBUILT]);
+    expect(models).toEqual([CLASH, COTTAGE, NESTED, NOBASE, ORPHAN, PLAIN, STACK, TWO, UNBUILT]);
     expect(await page.inputValue("#model")).toBe(COTTAGE);
     expect(await page.locator("#revision").count()).toBe(0);
     expect(await page.textContent(EXISTING)).toBe("Existing");
@@ -743,6 +747,20 @@ describe("stacked revisions", () => {
     await toggle("bath");
     expect((await page.evaluate(() => window.__elmsteadDiff))?.changed).toEqual(["window-bedroom"]);
   }, 240_000);
+
+  it("shows one revision at a time while Existing is not built, and says to build it", async () => {
+    await open(`model=${NOBASE}&view=top&labels=0`);
+    expect(param("revisions")).toBe("a");
+    await toggle("b");
+    expect(param("revisions")).toBe("b");
+    expect(await isChecked("a")).toBe(false);
+    expect(await isChecked("b")).toBe(true);
+    expect(await status()).toContain(`build ${NOBASE} to stack revisions`);
+    // A link that asks for both is cut to the last.
+    await open(`model=${NOBASE}&revisions=a,b&view=top&labels=0`);
+    expect(param("revisions")).toBe("b");
+    expect(await isChecked("a")).toBe(false);
+  }, 120_000);
 
   it("leaves out the revisions a link names that are not built, and says so", async () => {
     await open(`model=${COTTAGE}&revisions=rear-extension,ghost&view=top&labels=0`);

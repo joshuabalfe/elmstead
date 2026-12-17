@@ -985,6 +985,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     dropped: readonly string[],
   ): string {
     const notBuilt = dropped.length ? ` · not built: ${dropped.join(", ")}` : "";
+    if (session.groups().get(group)?.base === false) return ` · build ${group} to stack revisions${notBuilt}`;
     if (!stacked) return notBuilt;
     if (!plan) return ` · stacking needs ${group} built; showing the last revision alone${notBuilt}`;
     const clashes = plan.clashes.length
