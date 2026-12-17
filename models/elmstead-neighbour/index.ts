@@ -102,6 +102,17 @@ const extensionDepth = mm(3500);
 const extensionRoofT = mm(150);
 const extensionWallHeight = mm(2850);
 
+const extensionEastWall = wall(
+  "wall-neighbour-extension-east",
+  pt(add(W, extensionDepth), mm(0)),
+  pt(add(W, extensionDepth), D),
+  { thickness: wallT, height: extensionWallHeight, justification: "left" },
+);
+const bifoldWindowType = windowComponent("window-type-neighbour-bifold", "Bifold glazing", {
+  frame: { width: mm(60) },
+  glazing: { columns: [1, 1, 1, 1], rows: [1], barWidth: mm(40) },
+});
+
 const basement: Storey = {
   id: "storey-neighbour-basement",
   name: "Basement",
@@ -117,18 +128,23 @@ const basement: Storey = {
       height: extensionWallHeight,
       justification: "left",
     }),
-    wall("wall-neighbour-extension-east", pt(add(W, extensionDepth), mm(0)), pt(add(W, extensionDepth), D), {
-      thickness: wallT,
-      height: extensionWallHeight,
-      justification: "left",
-    }),
+    extensionEastWall,
     wall("wall-neighbour-extension-north", pt(add(W, extensionDepth), D), pt(W, D), {
       thickness: wallT,
       height: extensionWallHeight,
       justification: "left",
     }),
   ],
-  openings: [],
+  openings: [
+    // The extension's large bifold glass door (owner), represented as a window 5 m wide and 2 m high on its rear wall, at
+    // floor level, centred across the house. Four equal panels stand in for the folding leaves.
+    window("window-neighbour-extension-bifold", extensionEastWall, mm(Math.round((D - 5000) / 2)), bifoldWindowType, {
+      width: mm(5000),
+      height: mm(2000),
+      sillHeight: mm(0),
+      externalSill: false,
+    }),
+  ],
   slabs: [
     // Out to the pavement edge, 900 mm beyond the front wall, as Elmstead's: below the ground, so the ground has
     // a hole over this strip and the basement's front is open to the sky.
@@ -262,6 +278,15 @@ gardenStorey.walls.push(
     height: mm(3500),
     justification: "left",
     name: "Rear boundary wall",
+  }),
+  // The boundary fence along the garden's compass-south side (owner), the plan's high-y side: Elmstead's party fence, a
+  // thin wall 1.8 m high (the model has no fence type), with its face on the boundary and its body inside the plot. It
+  // runs from the extension's rear wall, along the top of the patio's wall, to the rear boundary wall's inner face.
+  wall("wall-neighbour-garden-fence-south", pt(patioStartX, D), pt(sub(gardenOuterX, endWallT), D), {
+    thickness: mm(50),
+    height: m(1.8),
+    justification: "right",
+    name: "Garden fence (south)",
   }),
 );
 
@@ -749,7 +774,16 @@ export default defineBuilding({
   },
   components: {
     doors: [frontDoor],
-    windows: [fanlight, roofWindowType, frontWindow, bayWindow, crossBarWindow, crossWindow, dormerWindowType],
+    windows: [
+      fanlight,
+      roofWindowType,
+      frontWindow,
+      bayWindow,
+      crossBarWindow,
+      crossWindow,
+      dormerWindowType,
+      bifoldWindowType,
+    ],
   },
   storeys: [basement, gardenStorey, street, ground, first, attic],
 });
