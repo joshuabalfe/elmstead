@@ -237,6 +237,15 @@ basement.walls.push(
     justification: "left",
   }),
 );
+// The last riser: the flight's top tread is one riser below the garden and the lawn slab is thin, so a wall under its edge
+// closes the riser, as Elmstead's does (a 100 mm wall to the slab's underside).
+basement.walls.push(
+  wall("wall-neighbour-patio-steps-riser", pt(stepsTopX, stepsSouthY), pt(stepsTopX, stepsNorthY), {
+    thickness: mm(100),
+    height: sub(patioWallHeight, mm(100)),
+    justification: "right",
+  }),
+);
 basement.stairs = [
   ...(basement.stairs ?? []),
   stair(
