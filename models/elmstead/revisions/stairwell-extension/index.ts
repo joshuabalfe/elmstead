@@ -47,6 +47,7 @@ import {
   addTo,
   div,
   door,
+  face,
   remove,
   stair,
   stairFlight,
@@ -302,6 +303,18 @@ const landingExtensionWall = wall("wall-main-half-landing-extension", pt(coreW, 
   justification: "right", // body towards the rear, in the extension
 });
 
+/** The room behind it, the office (user): from the wall's rear face to the extension's inner faces. */
+const office: Room = {
+  id: "room-office",
+  name: "Office",
+  outline: [
+    pt(face(landingExtensionWall, "east"), newRightIn),
+    pt(newRearIn, newRightIn),
+    pt(newRearIn, partyIn),
+    pt(face(landingExtensionWall, "east"), partyIn),
+  ],
+};
+
 /** A door through it into the room, centred under the ridge, as the attic half landing's is (user). */
 const landingExtensionDoor = door(
   "door-main-half-landing-extension",
@@ -466,7 +479,11 @@ export default revise(base, [
   // its doorway, so the landing opens straight into the extension (user).
   remove("wall-main-half-landing-rear", "doorway-main-half-landing-rear"),
   // In their place, a wall that separates the extension from the landing (user).
-  addTo("storey-main-half-landing", { walls: [landingExtensionWall], openings: [landingExtensionDoor] }),
+  addTo("storey-main-half-landing", {
+    walls: [landingExtensionWall],
+    openings: [landingExtensionDoor],
+    rooms: [office],
+  }),
 
   // ── The lobby screen goes (user) ──
   // The diagonal stud screen between the hallway and the lobby, with the doorway in it. The two
