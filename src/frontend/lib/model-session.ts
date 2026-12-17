@@ -5,15 +5,7 @@
  */
 import type { RevisionOption, ViewerState } from "../state/store.js";
 import type { FrameHold, TaskQueue } from "./sequencing.js";
-import {
-  builtRevisions,
-  groupModels,
-  joinName,
-  parentName,
-  splitName,
-  type ModelGroup,
-  type RevisionNode,
-} from "./revisions.js";
+import { builtRevisions, groupModels, joinName, splitName, type ModelGroup, type RevisionNode } from "./revisions.js";
 import {
   applied,
   check,
@@ -281,6 +273,8 @@ export function createModelSession(deps: {
             return;
           }
           await frames.during(async () => {
+            // The ghosts are drawn from a copy of Existing that is about to go.
+            await ports.clearGhost();
             await ports.disposeResident(name);
             if (currentName === shown) await showStack({ keepView: true });
           });
@@ -288,8 +282,8 @@ export function createModelSession(deps: {
           return;
         }
         if (name !== shown) {
-          // The shown revision's base: the model, or a nested revision's parent.
-          if (ports.diffOn() && revision !== null && name === parentName(shown)) {
+          // The shown revision's base: Diff compares every revision with its model.
+          if (ports.diffOn() && revision !== null && name === currentBaseModel) {
             await frames.during(async () => {
               await ports.clearGhost();
               await ports.disposeResident(name);
