@@ -874,6 +874,7 @@ describe("Drawing - Shade's sheet", () => {
     expect(await page.locator("#sheet").textContent(), "says it is orthographic").toContain("Axonometric");
     expect(await page.isChecked("#orthographic")).toBe(true);
     expect(await page.locator("#compass").isVisible(), "the north arrow, with the labels off").toBe(true);
+    expect(await page.locator("#compass text").isVisible(), "no N beside it").toBe(false);
     await page.waitForFunction(() => document.body.dataset.style === "drawing-shade");
 
     await loadViewer(WALL, "style=drawing-wash&view=sw&labels=0&ground=0");

@@ -416,7 +416,7 @@ body[data-style="drawing-shade"] #compass circle {
 body[data-style="drawing-shade"] #compass polygon {
   fill: #2b2722;
 }
+/* The arrow alone: the "N" the plan's compass letters beyond its tip would sit loose beside it on the sheet. */
 body[data-style="drawing-shade"] #compass text {
-  fill: #2b2722;
-  stroke: rgba(251, 248, 238, 0.9);
+  display: none;
 }
