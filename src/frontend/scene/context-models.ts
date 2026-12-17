@@ -49,7 +49,7 @@ export function placementMatrix(reference: ContextModel): THREE.Matrix4 {
 }
 
 /** How opaque a context item is drawn: solid: the pale greys do the sitting back, and a fade shows the floors and the grid through it. */
-const CONTEXT_OPACITY = 1;
+const CONTEXT_OPACITY = 0.6;
 
 export function createContextModels(ctx: SceneContext): ContextModels {
   let loaded: { model: FragmentsModel; reference: ContextModel }[] = [];
