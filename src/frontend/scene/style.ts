@@ -23,13 +23,15 @@ import { CAMERA_DEPTH_M } from "../lib/camera-range.js";
 import type { BuildingModel } from "../../shared/schema/schema.js";
 import type { Point3 } from "../../shared/viewer-hooks.js";
 import { groundPlaneY } from "../lib/ground-plane.js";
-import { drawsGround, isPostProcessed, type StyleId } from "../lib/view-style.js";
+import { drawsGround, isDrawing, isPostProcessed, type StyleId } from "../lib/view-style.js";
 import { FADE } from "./context.js";
 import { createEffect } from "./effects/index.js";
 import { FRAGMENTS_BIAS, setDepthBias, TERRAIN_BIAS } from "./grid-depth.js";
 import type { MaterialKind, StyleEffect } from "./effects/types.js";
 import { stairBandRiser } from "./stair-bands.js";
-import { styleOfColour } from "./style-of.js";
+import { hasCoverings, setCoveringColours, styleOfColour } from "./style-of.js";
+import { createGroundLine } from "./ground-line.js";
+import { GROUND_LINE, LINE, OVERSHOOT } from "./effects/measured-palette.js";
 
 /**
  * What the style reads of the viewer's scene context (scene/context.ts), spelled out so the style can
@@ -55,6 +57,8 @@ export interface StyleHost {
   currentModel(): FragmentsModel | null;
   /** The active camera's position in scene metres: the field follows it, so it surrounds the eye. */
   cameraPose(): Point3;
+  /** How many scene metres one CSS pixel spans at the camera's target, so a line can keep its width on the screen. */
+  metresPerPixel?(): number;
 }
 
 export interface StairMesh {
@@ -75,6 +79,8 @@ export interface Style {
    * edge, and the ground level the grid lies at.
    */
   setModel(model: BuildingModel | null): void;
+  /** Draw wall coverings, or leave them out; they show only in the `ifc` and Drawing styles. */
+  setExterior(on: boolean): void;
   /** The height of the ground's top face in scene metres: where every style's grid lies. */
   groundY(): number;
   /**
@@ -144,10 +150,11 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
   let groundY = 0;
   /** The effect of the current style, which the renderer owns and disposes; null for `plan` and `ifc`. */
   let effect: StyleEffect | null = null;
+  /** Whether a wall's covering is drawn (`?exterior=0` turns it off). */
+  let exterior = true;
 
   /** Which of the IFC's presentation colours (src/shared/ifc/styles.ts) a material carries, if any. */
-  const styleOf = (material: THREE.MeshLambertMaterial): keyof typeof STYLES | undefined =>
-    styleOfColour(material.color);
+  const styleOf = (material: THREE.MeshLambertMaterial): MaterialKind | undefined => styleOfColour(material.color);
 
   const wallTop = new THREE.Color(C.wall); // linear, as the shader works in linear
 
@@ -344,6 +351,9 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
   horizon.add(horizonUp, horizonDown);
   horizon.visible = false;
   ctx.scene.add(horizon);
+  /** The heavy line round the building at ground level, in the Drawing styles. */
+  const groundLine = createGroundLine(LINE.silhouette, OVERSHOOT);
+  ctx.scene.add(groundLine.object);
   /** The ground surface the ring is built from, kept so it can be rebuilt around the eye. */
   let horizonSurface: GroundSurface | null = null;
   /** The building's plan extent in mm, for the fade's centre: solid from the slab to the eye. */
@@ -393,6 +403,9 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
    * Returns the perspective far plane the field now needs.
    */
   function followCamera(): number {
+    // As wide on the screen at any zoom: half the width in pixels, in metres.
+    const pixel = ctx.metresPerPixel?.() ?? 0.02;
+    groundLine.setScale(Math.min(2, Math.max(0.004, (GROUND_LINE.px / 2) * pixel)), pixel);
     if (!horizonSurface) return horizonFarM;
     const surface = horizonSurface;
     const pose = ctx.cameraPose();
@@ -481,14 +494,24 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
    * makes the next draw build it afresh; the program itself is still shared by key, so nothing is
    * recompiled that was compiled before.
    */
+  const sides = new WeakMap<THREE.Material, THREE.Side>();
   function patchMaterial(m: THREE.MeshLambertMaterial) {
     const name = styleOf(m);
+    // Set on every call, before the unchanged-patch shortcut below: a switch of style or of the
+    // exterior changes what shows without changing the patch.
+    const coveringsShown = exterior && hasCoverings() && (current === "ifc" || isDrawing(current));
+    // A covering is drawn only where coverings show.
+    if (name === "covering") m.visible = coveringsShown;
     const base = patchFor(name);
     const signature = `${base?.key ?? "-"}|${effect?.patchMaterial ? effect.id : "-"}`;
     const last = patched.get(m);
     if (last?.signature === signature) return;
     Reflect.deleteProperty(m, "onBeforeCompile");
     Reflect.deleteProperty(m, "customProgramCacheKey");
+    // An effect may draw both faces of a material (a section's poché is the inside of a cut solid): the
+    // side the material came with is what every other style gets back.
+    if (!sides.has(m)) sides.set(m, m.side);
+    m.side = sides.get(m)!;
     if (base) {
       base.prepare?.(m);
       m.onBeforeCompile = base.compile;
@@ -518,6 +541,7 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
       current === "plan" ? C.paper : effect?.background !== undefined ? effect.background : 0xf4f4f2,
     );
     grid.visible = sceneGrid();
+    groundLine.object.visible = isDrawing(current);
     ctx.setPlanVisible(current === "plan");
     updateHorizon();
   }
@@ -554,12 +578,18 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
   }
 
   function setModel(model: BuildingModel | null) {
+    setCoveringColours(model);
     stairRiser = stairBandRiser(model);
     groundY = groundPlaneY(model);
     grid.position.y = groundY;
     horizon.position.y = groundY;
     const surface = model ? groundSurface(model) : null;
     horizonSurface = surface;
+    // The holes in the ground are the building's footprint and any sunken slab: the line follows them.
+    groundLine.setRings(
+      (surface?.polygons ?? []).flatMap((polygon) => polygon.slice(1).map((ring) => ring.map(([x, y]) => ({ x, y })))),
+      groundY,
+    );
     horizonBuild = null;
     horizonFarM = CAMERA_DEPTH_M;
     horizon.visible = false; // apply() shows it once the model's terrain material is found
@@ -586,6 +616,10 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
     current: () => current,
     setStyle,
     setModel,
+    setExterior(on) {
+      exterior = on;
+      apply();
+    },
     groundY: () => groundY,
     gridY,
     apply,
@@ -607,6 +641,8 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
     },
     /** Drop the field's meshes and their GPU buffers; the terrain materials belong to the model. */
     dispose() {
+      ctx.scene.remove(groundLine.object);
+      groundLine.dispose();
       ctx.scene.remove(horizon);
       horizonUp.geometry.dispose();
       horizonDown.geometry.dispose();

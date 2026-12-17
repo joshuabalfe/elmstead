@@ -1,6 +1,6 @@
 /**
  * The contract between the viewer and a style's screen-space effect. A style that is more than
- * recolouring materials (`blueprint`, `sketch`) is one `StyleEffect` in its own file in
+ * recolouring materials (`blueprint`, `sketch`, `drawing-wash`, `drawing-shade`) is one `StyleEffect` in its own file in
  * this folder, registered in `./index.ts`. The viewer owns everything else: the selector, the URL,
  * the render loop, the composer, resizing and drawing the labels over the result.
  *
@@ -12,8 +12,11 @@ import type { Pass } from "three/addons/postprocessing/Pass.js";
 import type { STYLES } from "../../../shared/ifc/styles.js";
 import type { StyleId } from "../../lib/view-style.js";
 
-/** Which of the IFC's presentation colours a material carries (src/shared/ifc/styles.ts). */
-export type MaterialKind = keyof typeof STYLES;
+/**
+ * Which of the IFC's presentation colours a material carries (src/shared/ifc/styles.ts), or `covering`:
+ * the free colour of a wall's covering, which the model's JSON names (see style-of.ts).
+ */
+export type MaterialKind = keyof typeof STYLES | "covering";
 
 /**
  * What an effect may read. One object lives as long as the effect is active, and the viewer updates
@@ -36,6 +39,11 @@ export interface EffectContext {
   readonly xray: boolean;
   /** Whether the sun is on: the renderer composites its ground shadow after the effect. */
   readonly sunActive: boolean;
+  /**
+   * The point the camera is looking at, in scene metres: the model's middle, in practice. Effects
+   * that keep a size in proportion as the camera zooms measure it here.
+   */
+  readonly target?: THREE.Vector3;
   /**
    * The height of the ground's top face in scene metres: the model's ground level, whatever storeys are
    * shown (`groundPlaneY` in lib/ground-plane.ts). An effect that draws a grid on the ground draws it here.

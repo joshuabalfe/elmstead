@@ -1,6 +1,7 @@
 import { GROUND_STATUS_TEXT, groundLevel, groundStatus } from "../geometry/ground.js";
 import { faceOffsets, wallDirection, wallLength, wallPoint, wallSegmentFootprint } from "../geometry/wall.js";
 import { beamGeometry, beamSpec, type BeamGeometry } from "../geometry/beam.js";
+import { chimneyBottom, chimneyFootprint } from "../geometry/chimney.js";
 import { downpipeBottom, downpipeFootprint } from "../geometry/downpipe.js";
 import { gutterBottom, gutterFootprint } from "../geometry/gutter.js";
 import { jambEdges, openingOutline, openingProfile } from "../geometry/opening.js";
@@ -24,6 +25,7 @@ import { GLAZING_BAR_DEPTH, windowDivision } from "../geometry/window.js";
 import { dot, perpLeft, toVec, unit, v, vadd, vscale, vsub, type Vec } from "../geometry/vec.js";
 import type {
   BuildingModel,
+  Chimney,
   Components,
   Door,
   Dormer,
@@ -100,6 +102,7 @@ export const PLAN_COLLECTIONS = {
   trusses: { draws: "drawn", sheet: "widens, with its flag" },
   gutters: { draws: "drawn", sheet: "widens, with its flag" },
   downpipes: { draws: "drawn", sheet: "widens, with its flag" },
+  chimneys: { draws: "drawn", sheet: "widens, with its flag" },
   furnishings: { draws: "drawn", sheet: "widens, with its flag" },
   trees: { draws: "none: proof of concept; not drawn on the plan yet", sheet: "none: proof of concept" },
   roofs: { draws: "none: the plan is cut below the roof", sheet: "none: the plan is cut below the roof" },
@@ -127,6 +130,8 @@ function makeView(
     // an outlying one.
     ...(structure ? (storey.beams ?? []).flatMap((b) => beamGeometry(beamSpec(b)).footprint) : []),
     ...(structure ? (storey.trusses ?? []).flatMap((t) => trussGeometry(t).footprint) : []),
+    // Chimneys widen the sheet like structure; the viewer's overlay keeps its extent.
+    ...(structure ? (storey.chimneys ?? []).flatMap(chimneyFootprint) : []),
     // And gutters and downpipes, for the same reason.
     ...(drainage ? (storey.gutters ?? []).flatMap(gutterFootprint) : []),
     ...(drainage ? (storey.downpipes ?? []).flatMap(downpipeFootprint) : []),
@@ -948,6 +953,16 @@ const drawDrainage = (storey: Storey, view: View, opts: PlanOptions): Node[] => 
   ...(storey.downpipes ?? []).map((d) => drawDownpipe(d, view, opts)),
 ];
 
+function drawChimney(c: Chimney, view: View, opts: PlanOptions): Node {
+  const parts = [polygon(chimneyFootprint(c).map(view.toPx), atCutAttrs(C.chimney, chimneyBottom(c) <= CUT_HEIGHT))];
+  if (opts.ids) parts.push(idLabel(view.toPx(midpoint(c.start, c.end)), c.id));
+  return group({ class: "chimney", "data-id": c.id }, parts);
+}
+
+/** Chimney stacks: their plan footprint, drawn after drainage and before the dormers. */
+const drawChimneys = (storey: Storey, view: View, opts: PlanOptions): Node[] =>
+  (storey.chimneys ?? []).map((c) => drawChimney(c, view, opts));
+
 /**
  * Railings: a line from start to end with a tick at each derived post. A wall-mounted railing has no
  * posts, so it is the line alone. Drawn after the walls and before the stairs, so the stairs remain
@@ -1115,6 +1130,8 @@ export function renderPlan(model: BuildingModel, storey: Storey, opts: PlanOptio
   out.push(...drawStructure(storey, view, opts));
 
   out.push(...drawDrainage(storey, view, opts));
+
+  out.push(...drawChimneys(storey, view, opts));
 
   // Dormers sit above the cut, but an attic plan still shows where they are, as a wall plan shows
   // its windows.

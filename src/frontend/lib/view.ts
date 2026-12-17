@@ -105,12 +105,47 @@ export function fitFactor(view: CameraView, snapshot: boolean, turned: number): 
   return snapshot ? 0.92 : 1.1;
 }
 
-/** `?camera=px,py,pz,tx,ty,tz`: a position and a target in scene metres. Throws unless it is six numbers. */
-export function parseCameraSpec(spec: string): [number, number, number, number, number, number] {
-  const v = spec.split(",").map(Number);
-  if (v.length !== 6 || v.some((n) => !Number.isFinite(n))) throw new Error(`?camera needs six numbers, got "${spec}"`);
-  return v as [number, number, number, number, number, number];
+export type Vec3 = readonly [number, number, number];
+
+/** A parsed `?camera=`: where the camera is, what it looks at, and its zoom when the URL gave one. */
+export interface CameraSpec {
+  position: Vec3;
+  target: Vec3;
+  zoom: number | undefined;
 }
+
+/**
+ * `?camera=px,py,pz,tx,ty,tz[,zoom]`: a position and a target in scene metres, and optionally the
+ * zoom. Throws unless it is six finite numbers, or seven with a positive zoom.
+ */
+export function parseCameraSpec(spec: string): CameraSpec {
+  const parts = spec.split(",");
+  const v = parts.map(Number);
+  // Number("") is 0, so a truncated "1,2,3,,5,6" or a trailing comma would read as a zero.
+  if ((v.length !== 6 && v.length !== 7) || parts.some((p) => p.trim() === "") || v.some((n) => !Number.isFinite(n)))
+    throw new Error(`?camera needs six or seven numbers, got "${spec}"`);
+  if (v.length === 7 && v[6]! <= 0) throw new Error(`?camera needs a positive zoom, got "${spec}"`);
+  return { position: [v[0]!, v[1]!, v[2]!], target: [v[3]!, v[4]!, v[5]!], zoom: v[6] };
+}
+
+/**
+ * The `?camera=` value for a pose: metres to the micrometre, zoom to six significant figures, so a
+ * camera that has not moved formats the same string every time. The micrometre is deliberate: the
+ * Top view's heading lives in a horizontal offset of the eye from its target of only a few
+ * millimetres (see `cameraForView`), and rounding the two to a millimetre each would turn the plan.
+ * The zoom is left out when it is `undefined`, which is the perspective camera's.
+ */
+export function formatCameraSpec(position: Vec3, target: Vec3, zoom?: number): string {
+  // + 0 turns −0 into 0; a number too large to scale (a URL can ask for 1e306) is written as it is.
+  const round = (n: number) => `${(Number.isFinite(n * 1e6) ? Math.round(n * 1e6) / 1e6 : n) + 0}`;
+  const values = [...position, ...target].map(round);
+  if (zoom !== undefined) values.push(`${Number(zoom.toPrecision(6))}`);
+  return values.join(",");
+}
+
+/** `?proj=ortho` asks for the orthographic camera; anything else, or nothing, is perspective. */
+export const parseProjection = (value: string | null): "Orthographic" | "Perspective" =>
+  value === "ortho" ? "Orthographic" : "Perspective";
 
 /** The camera bar's buttons, in their order: the cardinal snaps, the flat elevations, then Top. */
 export function viewLabels(): { view: CameraView; label: string; title: string }[] {

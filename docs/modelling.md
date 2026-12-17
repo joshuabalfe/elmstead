@@ -147,7 +147,7 @@ After every change, run `npm run build` and `npm run render`, and look at the pl
 
 | Element                     | Key fields                                                                                                                              | Notes                                                                                                                                                                                                                                                                                 |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Wall**                    | `start`, `end`, `thickness`, `height`, `justification`                                                                                  | straight; `justification` is `centre`, `left` or `right`                                                                                                                                                                                                                              |
+| **Wall**                    | `start`, `end`, `thickness`, `height`, `justification`, `covering?`                                                                     | straight; `justification` is `centre`, `left` or `right`                                                                                                                                                                                                                              |
 | **Door**                    | `wallId`, `offsetAlongWall`, `width`, `height`, `sillHeight`, `swing?`, `doorway?`                                                      | `kind: "door"`; a doorway has no leaf, component or swing                                                                                                                                                                                                                             |
 | **Window**                  | `wallId`, `offsetAlongWall`, `width`, `height`, `sillHeight`, `reveal?`, `externalSill?`                                                | `kind: "window"`; has an [external sill](#external-sills) unless `externalSill: false`                                                                                                                                                                                                |
 | **Recess**                  | `wallId`, `face`, `offsetAlongWall`, `width`, `depth`, `sillHeight`, `height`                                                           | a blind pocket cut into one face of a wall, such as an alcove, with no filling; see [Recesses](#recesses)                                                                                                                                                                             |
@@ -163,6 +163,7 @@ After every change, run `npm run build` and `npm run render`, and look at the pl
 | **Truss**                   | `start`, `end`, `apex`, `baseTop`, `apexTop`, `collarTop`, `width`, `depth`                                                             | an A-shaped collar truss: two top chords from the feet to the apex and a horizontal collar; see [Trusses](#trusses)                                                                                                                                                                   |
 | **Gutter**                  | `start`, `end`, `startBase`, `endBase`, `width`, `depth`, `thickness`, `outletId?`                                                      | a straight open channel with a fall, draining to `end`; see [Gutters and downpipes](#gutters-and-downpipes)                                                                                                                                                                           |
 | **Downpipe**                | `at`, `top`, `bottom`, `diameter`, `thickness`, `outletId?`                                                                             | a vertical round tube that may reach other storeys; see [Gutters and downpipes](#gutters-and-downpipes)                                                                                                                                                                               |
+| **Chimney**                 | `start`, `end`, `thickness`, `bottom`, `top`, `justification`, optional `cap`, `pots`                                                   | a rectangular masonry stack on the justified side of its run, from `bottom` to `top` above the storey floor, with an optional cap and pots; may reach other storeys; see [Chimneys](#chimneys)                                                                                        |
 | **Furnishing**              | `kind`, `at`, `rotation?`, `elevationOffset?`, `width?`, `depth?`, `height?`                                                            | a piece of furniture or a sanitary fitting from a fixed catalogue of twelve kinds; `at` is the centre of its footprint; an omitted size is the kind's default; see [Furnishings](#furnishings)                                                                                        |
 | **Roof**                    | `name?`, `planes`                                                                                                                       | a roof of one or more planes over its storey; ridges and hips are where planes share an outline edge                                                                                                                                                                                  |
 | **Roof plane**              | `outline`, `eaves`, `eavesHeight`, `pitch`, `thickness`                                                                                 | one flat, sloping surface; its underside is at `eavesHeight` along the `eaves` line and rises at `pitch` to the line's left; `thickness` is square to the slope                                                                                                                       |
@@ -187,6 +188,38 @@ from `start` towards `end`:
 `rectWalls` draws its walls counter-clockwise with `left` justification, so the rectangle you
 give it is the **outside** of the building. The south and north walls run the full width, and the
 east and west walls fit between them, so the corners neither overlap nor leave gaps.
+
+### Wall coverings
+
+A wall can carry a `covering`: a finish on one face, such as paint, render or cladding. It is
+written to the IFC as an `IfcCovering` (cladding) lying against that face, and the viewer draws it in
+its colour.
+
+```ts
+wall("wall-front", start, end, {
+  thickness,
+  height,
+  justification: "left",
+  covering: { face: "right", colour: "#7b8c4c", thickness: 15 },
+});
+```
+
+- `face` is the **outward** side, `left` or `right`, looking from the wall's start towards its end.
+  Walls drawn counter-clockwise with `left` justification (the helpers' convention) have their
+  outside on the `right`.
+- `colour` is `#rrggbb`. `thickness` is optional and defaults to 15 mm.
+- The covering is open wherever the wall has an opening or a recess through that face. Windows and
+  doors are lined (returns) on their jambs, head and sill, and a covered wall that ends free at a
+  corner wraps its end face, so the corner is not left bare. A covering also runs down over the
+  storey's concrete floor slab, so its edge does not show as a band between storeys.
+- Where a covered wall meets a bare wall whose end face is flush with the covered face (a party wall
+  at the street front), the covering carries on over that end face. The bare wall itself stays bare.
+- It is presentation only: the wall's volume, openings and checks are unchanged. The IFC's coverings
+  have their own Tag, `<wallId>#covering`.
+- `rectWalls` takes an optional `covering: { colour, thickness? }` and covers all four outer
+  faces; `wall` takes a `covering` option.
+- In the viewer, coverings show in the `ifc` and the two Drawing styles and are left out of `plan`,
+  `blueprint` and `sketch`. `?exterior=0` leaves them out everywhere ([Rendering](rendering.md)).
 
 ### Openings
 
@@ -667,6 +700,45 @@ Not modelled yet: fittings (bends, offsets, hoppers, shoes), pipes that are not 
 gutter sections other than a rectangular channel, ports and a drainage system, and any check that a
 gutter sits inside a parapet or meets a roof plane (its heights are explicit).
 
+## Chimneys
+
+A chimney is one rectangular masonry stack in the storey's optional `chimneys` array. It stores a
+plan `start` and `end`, a `thickness` across that run, which side of the run the body sits on
+(`justification`, as for a wall), and `bottom` and `top` heights above the storey floor. The
+footprint is the run by `thickness`; the body is that footprint extruded from `bottom` to `top`.
+
+A stack may carry a `cap` and `pots`. The `cap` is a crown `projection` proud of the body on every
+side and `thickness` deep, its upper face at `top`. `pots` is a whole `count` of plain cylinders of
+`diameter` and `height`, evenly spaced along the run and standing on the cap (or on `top` when
+there is no cap). Both are optional, and they are part of the one element: one id, one
+`IfcChimney`, one colour.
+
+Either height may be above or below the storey, so one stack can start inside the building and
+finish above its roof. Put it on the storey that owns its top (usually the attic), so it shows and
+hides with the roof; a stack that passes through other storeys is still one element on one storey.
+
+```ts
+const stack = chimney("chimney-end", pt(mm(1950), mm(0)), pt(mm(3150), mm(0)), {
+  thickness: mm(600),
+  bottom: mm(-200),
+  top: mm(4460),
+  justification: "left",
+  cap: { projection: mm(75), thickness: mm(150) },
+  pots: { count: 2, diameter: mm(200), height: mm(400) },
+});
+```
+
+The checks report a stack with no plan run, a `top` at or below its `bottom`, a cap as deep as the
+stack, or pots that do not fit along its run, as an ERROR against it. A chimney exports as
+`IfcChimney`. The plan draws its footprint, solid when any part is at or below the 1200 mm cut and
+dashed when wholly above it; the cap and pots are above the cut, so the plan leaves them out.
+
+The stack and its top are plain solids: there is no corbel, plinth, flaunching or flue, and it does
+not cut a hole in a roof plane. It also does not have to sit in a wall or pass through a roof; its
+heights are explicit, as a gutter's and a beam's are. Elmstead's `chimney-end` on the attic storey
+is provisional (its size, cap, pots and heights come from a photo), and becomes a constraint when
+the owner measures it.
+
 ## Furnishings
 
 A furnishing is a piece of furniture or a sanitary fitting standing on a storey, in the storey's
@@ -976,7 +1048,7 @@ is a change to the pipeline, not to the model.
 | `defineBuilding(b)`                                                                                                                | fills in `schemaVersion` and type-checks the whole model                                                                                          |
 | `pt(x, y)`                                                                                                                         | a plan point                                                                                                                                      |
 | `wall(id, start, end, { thickness, height, justification?, name? })`                                                               | a wall, `centre`-justified by default                                                                                                             |
-| `rectWalls(prefix, origin, width, depth, { thickness, height })`                                                                   | four external walls `<prefix>-south/east/north/west` whose outer faces form the rectangle                                                         |
+| `rectWalls(prefix, origin, width, depth, { thickness, height, covering? })`                                                        | four external walls `<prefix>-south/east/north/west` whose outer faces form the rectangle                                                         |
 | `face(wall, "north" \| "south" \| "east" \| "west")`                                                                               | the coordinate of one face of an axis-aligned wall                                                                                                |
 | `rectRoom(id, name, { west, east, south, north })`                                                                                 | a rectangular room outline                                                                                                                        |
 | `centredOn(wall, at, width)`                                                                                                       | the `offsetAlongWall` that centres an opening of `width` on plan coordinate `at`                                                                  |
@@ -1000,6 +1072,7 @@ is a change to the pipeline, not to the model.
 | `truss(id, start, end, apex, { baseTop, apexTop, collarTop, width, depth, name? })`                                                | an A-shaped collar truss; its two chords and collar are derived                                                                                   |
 | `gutter(id, start, end, { startBase, endBase, width, depth, thickness, outletId?, name? })`                                        | an open gutter draining to `end`; `outletId` names the doorway it drains through                                                                  |
 | `downpipe(id, at, { top, bottom, diameter, thickness, outletId?, name? })`                                                         | a vertical downpipe; either height may lie beyond its storey; `outletId` names the doorway it collects from                                       |
+| `chimney(id, start, end, { thickness, bottom, top, justification, name?, cap?, pots? })`                                           | a rectangular stack from `bottom` to `top` above the storey floor, on the justified side of its run, with an optional cap and pots                |
 | `roofPlane(id, outline, { eaves, eavesHeight, pitch, thickness })`                                                                 | one sloping plane of a roof; its underside is the datum, rising to the eaves line's left; computes no heights                                     |
 | `roof(id, planes, { name? })`                                                                                                      | a roof of one or more planes                                                                                                                      |
 | `roofWindow(id, plane, { alongEaves, upSlope }, component \| undefined, { width, height }, { name? })`                             | a roof window in `plane`, placed and sized on the slope; computes no heights                                                                      |
@@ -1201,13 +1274,13 @@ export default revise(base, [
 ]);
 ```
 
-| Edit                                                                                                                         | Does                                                                                  |
-| ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| `remove(...ids)`                                                                                                             | removes elements or components, by id or by the element itself                        |
-| `replace(...elements)`                                                                                                       | puts each element or component in the place of the one with its id                    |
-| `update(id, (current) => next)`                                                                                              | changes an element or component from its current value, keeping its place in its list |
-| `addTo(storey, { walls, openings, slabs, rooms, stairs, railings, beams, trusses, gutters, downpipes, furnishings, roofs })` | adds elements to a storey, by collection                                              |
-| `addComponents({ doors, windows })`                                                                                          | adds door and window designs                                                          |
+| Edit                                                                                                                                   | Does                                                                                  |
+| -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `remove(...ids)`                                                                                                                       | removes elements or components, by id or by the element itself                        |
+| `replace(...elements)`                                                                                                                 | puts each element or component in the place of the one with its id                    |
+| `update(id, (current) => next)`                                                                                                        | changes an element or component from its current value, keeping its place in its list |
+| `addTo(storey, { walls, openings, slabs, rooms, stairs, railings, beams, trusses, gutters, downpipes, chimneys, furnishings, roofs })` | adds elements to a storey, by collection                                              |
+| `addComponents({ doors, windows })`                                                                                                    | adds door and window designs                                                          |
 
 `update` is the edit for changing part of an element: its function gets a copy of the element as it
 is at that point in the edit list, with every earlier edit applied, and returns the new value, which

@@ -4,11 +4,13 @@
  */
 import { describe, expect, it } from "vitest";
 import cottage from "../models/examples/example-cottage/index.js";
+import everyKind from "./fixtures/every-kind.js";
 import { z } from "zod";
 import { checkComponents } from "../src/backend/checks/components.js";
 import { schemaIssue } from "../src/backend/checks/issue.js";
 import {
   CHECKS_BY_COLLECTION,
+  checkChimneys,
   checkDormers,
   checkFurnishings,
   checkIds,
@@ -956,6 +958,31 @@ describe("checkOutlines", () => {
     expect(checkOutlines(m)).toEqual([
       { level: "ERROR", id: "slab-ground", message: "outline repeats its first point at the end" },
     ]);
+  });
+});
+
+describe("checkChimneys", () => {
+  const chimneyOf = (m: BuildingModel) => m.storeys[0]!.chimneys![0]!;
+
+  it("accepts the every-kind fixture and a stack reaching below its storey", () => {
+    expect(checkChimneys(model(everyKind))).toEqual([]);
+    const m = model(everyKind);
+    chimneyOf(m).bottom = mm(-2400);
+    expect(checkChimneys(m)).toEqual([]);
+  });
+
+  it("reports a chimney with no plan run", () => {
+    const m = model(everyKind);
+    chimneyOf(m).end = { ...chimneyOf(m).start };
+    expect(checkChimneys(m).map((i) => i.message)).toContain(
+      "chimney has no plan run, so its thickness has no direction",
+    );
+  });
+
+  it("reports a chimney whose top is not above its bottom", () => {
+    const m = model(everyKind);
+    chimneyOf(m).top = chimneyOf(m).bottom;
+    expect(checkChimneys(m).map((i) => i.message)).toContain("chimney has no height: top is not above bottom");
   });
 });
 

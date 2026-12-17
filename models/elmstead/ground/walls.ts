@@ -7,10 +7,12 @@
  */
 import { add, face, faceCrossing, mm, pt, sub, wall } from "../../../src/backend/model/index.js";
 import {
+  basementStairFootX,
   coreD,
   coreW,
   breastProjection,
   rearT,
+  exteriorCovering,
   externalRuns,
   externalWall,
   groundFloor,
@@ -61,6 +63,7 @@ export const rear = wall("wall-rear", externalRuns.rear.start, pt(coreW, face(ba
   thickness: rearT,
   height: wallH,
   justification: "left",
+  covering: exteriorCovering,
 });
 export const rearIn = face(rear, "west");
 
@@ -101,10 +104,11 @@ export const lobbyBathroom = wall(
   pt(bathFrontX, face(bathLeft, "north")),
   { thickness: lobbyBathT, height: wallH, justification: "right" },
 );
-// Front end 175 mm short of its traced position, to leave room by the lobby door. Rear end runs to
-// its traced length (spineEastX); the half landing wraps around that end rather than cutting it
-// short.
-export const spine = wall("wall-stair-spine", pt(mm(5450), spineY), pt(spineRearX, spineY), {
+// Front end 175 mm short of its traced position, to leave room by the lobby door. On this floor its
+// rear end stops at the basement stair's foot, where the ground floor's slab stops, leaving the way
+// down clear (owner); from the main half landing up it runs on to its traced length (spineRearX),
+// as wall-stair-spine-landing (./stair.ts).
+export const spine = wall("wall-stair-spine", pt(mm(5450), spineY), pt(basementStairFootX, spineY), {
   ...inner,
   justification: "left",
 });

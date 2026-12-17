@@ -36,7 +36,9 @@ north angle draws with plan +y up. The plan is drawn in this order:
 6. gutters and downpipes: a gutter's footprint (a band as wide as the channel) and a downpipe's circle
    (its outside diameter), in the drainage colour, solid when any part is at or below the cut and dashed
    when wholly above it. A downpipe draws on its own storey's plan only
-7. furnishings: the outline of the footprint of each of the furnishing's parts, in the furniture
+7. chimneys: each stack's plan footprint, in the chimney colour, solid when any part is at or below
+   the cut and dashed when wholly above it
+8. furnishings: the outline of the footprint of each of the furnishing's parts, in the furniture
    or sanitary colour, leaving out any part wholly under a higher one, so what shows is what is seen
    from above: a table is its top alone, a chair its seat and back, a bath its base outline and
    the four strips of its rim. The parts are the ones that make the IFC body
@@ -45,21 +47,21 @@ north angle draws with plan +y up. The plan is drawn in this order:
    then its overall width × depth × height in mm. The label stays upright whatever the rotation and
    has no halo, so the plan-versus-3D comparison skips it; a label wider than a small or narrow
    furnishing runs past its outline, and past a wall the furnishing stands against
-8. railings: a line from start to end, with a tick at each derived post for a free-standing railing
+9. railings: a line from start to end, with a tick at each derived post for a free-standing railing
    and no ticks for a wall-mounted one, in the railing colour
-9. stairs, drawn in full rather than cut: each flight's footprint, a tread line per tread and a
-   walking-direction arrow, each landing's outline, and each winder's outline with a line on every
-   interior fan line and a walking arrow that curves round the pivot to where the next flight starts,
-   or to the middle of the winder's exit edge when it ends the stair.
-   The cut height only decides which openings are cut, so a half landing above it is drawn like any
-   other geometry
-10. room labels (name and area in m²) and room dimensions: the longest clear wall-to-wall span
+10. stairs, drawn in full rather than cut: each flight's footprint, a tread line per tread and a
+    walking-direction arrow, each landing's outline, and each winder's outline with a line on every
+    interior fan line and a walking arrow that curves round the pivot to where the next flight starts,
+    or to the middle of the winder's exit edge when it ends the stair.
+    The cut height only decides which openings are cut, so a half landing above it is drawn like any
+    other geometry
+11. room labels (name and area in m²) and room dimensions: the longest clear wall-to-wall span
     along plan x and along plan y of the room's `dimensionOutline` when it has one (otherwise its
     `outline`), in mm, drawn as dimension lines inside the room and kept clear of the label where
     the room is wide enough
-11. element ids in red, only with `--ids`
-12. overall dimensions, along plan x and plan y
-13. title, north arrow and a 5 m scale bar. Under the title are two grey lines: the storey's
+12. element ids in red, only with `--ids`
+13. overall dimensions, along plan x and plan y
+14. title, north arrow and a 5 m scale bar. Under the title are two grey lines: the storey's
     elevation and the scale, and the building's ground level with whether the storey is above it,
     `Ground level -600 mm · Partly above ground`. The status is one of `Above ground`,
     `Partly above ground` and `Below ground`, by the rule that sets the IFC's `AboveGround`
@@ -67,16 +69,16 @@ north angle draws with plan +y up. The plan is drawn in this order:
     It is text only, so it never changes the drawing.
 
 Every element is an SVG group with `class` (`wall`, `door`, `window`, `room`, `room-dimensions`,
-`slab`, `dormer`, `dormer-opening`, `dormer-wall`, `furnishing`, `railing`, `beam`, `truss`, `gutter`, `downpipe`, `stair`, `stair-flight`, `stair-landing`, `stair-winder`) and `data-id` set to its
+`slab`, `dormer`, `dormer-opening`, `dormer-wall`, `furnishing`, `railing`, `beam`, `truss`, `gutter`, `downpipe`, `chimney`, `stair`, `stair-flight`, `stair-landing`, `stair-winder`) and `data-id` set to its
 model id, so the SVG can be inspected or queried. A stair's flights, landings and winders are groups
 nested inside the stair's, and a truss's three member footprints are drawn inside the truss's group.
 
 Roofs and roof windows are not drawn: they lie above the cut, so a storey's plan is the same with
 or without its roof. A dormer is the exception: the plan draws its opening in the host roof, its
 front wall and its window as an indication, so an attic plan shows where its dormers are. Furnishings,
-railings, stairs, beams and trusses are drawn by `renderPlan` alone. `renderFloor` and
+railings, stairs, beams, trusses and chimneys are drawn by `renderPlan` alone. `renderFloor` and
 `renderWallTops`, which the viewer composites into its plan-style overlay, draw none of them, and
-their drawing extent stays clear of outlying furnishings, railings and structural members, while
+their drawing extent stays clear of outlying furnishings, railings, structural members and chimneys, while
 the plan sheet's grows to hold them, including each member's width. The plan
 sheet draws the dormer indication; in the viewer the dormer's walls and window show with the storey.
 For readability the viewer recolours the
@@ -105,13 +107,15 @@ style, so they have three jobs, and a new one must be chosen for all three:
 
 - **The plan-versus-3D comparison.** `tests/support/plan-vs-3d.ts` classifies each pixel as wall,
   room or paper, within 5 per channel of `C.wall`, `C.room` or `C.paper`, and compares only those
-  pixels. A colour that matches none of the three is ignored, as stair, ground, paving, grass, soil, railing and structural pixels
+  pixels. A colour that matches none of the three is ignored, as stair, ground, paving, grass, soil, railing, structural and chimney pixels
   are, and furniture and sanitary fittings (`isIgnoredColour`). So a new element's plan colour is either one of those three, because it
   should be compared, or clear of all three. Never near one by accident: a pixel that is nearly
   wall colour is wrongly compared. Storeys with pitched walls, or walls under 2 m across, are
   skipped altogether (`comparable` in `tests/support/plan-compare.ts`).
-- **The viewer's own recolouring.** A stair, a railing and a furnishing keep their IFC colours for the viewer to
+- **The viewer's own recolouring.** A stair, a railing, a chimney and a furnishing keep their IFC colours for the viewer to
   recognise ([IFC output](ifc.md#colours)), and only the stair is recoloured on top of it.
+- **The plan's own additions.** `C.structure`, `C.drainage` and `C.chimney` are clear of wall,
+  room and paper, so the comparison skips structural members, drainage and chimneys.
 - **Diff mode.** Added, changed and removed elements take the diff's greens, yellows and reds (see
   the table under [The viewer](#the-viewer)), so a colour near those reads as a change that is not
   one.
@@ -187,8 +191,26 @@ routes.
     aligns walls with pixel rows and columns.
     Model and revision names in the model picker and revision tree are rendered as text, so a file
     name containing markup is shown literally.
-  - `?camera=px,py,pz,tx,ty,tz` places a perspective camera at p looking at t, in the scene's
-    metres (Y up, IFC +Y along −Z), for close-ups such as one window.
+  - `?camera=px,py,pz,tx,ty,tz[,zoom]` places a camera at p looking at t, in the scene's metres
+    (Y up, IFC +Y along −Z), for close-ups such as one window. It is perspective unless the URL also
+    has `?proj=ortho`, when the optional seventh number is the orthographic zoom (1 if left out; a
+    perspective camera has no zoom, so the number is ignored). `?proj=` alone does nothing and is
+    removed.
+  - **The URL follows the camera.** Once the camera has been still for a quarter of a second, the
+    viewer writes `camera` and `proj=ortho` while orthographic, and drops `view`, which the camera
+    now supersedes. Metres go to the micrometre, since a turned Top view's heading is a few
+    millimetres of eye offset, and the zoom to six figures, measured so that it does not depend on
+    how the window was resized. So the address bar always reproduces the picture: paste it to someone, or to an LLM with the
+    [inspect-the-rendered-output](../.agents/skills/inspect-the-rendered-output/SKILL.md) skill, and
+    they get the same view of the same model, style, storeys and switches. A reopened URL fixes the
+    picture's height at the target, so a window of another shape shows more or less to the side.
+    Nothing is written in snapshot mode, whose URL is a recipe, or in first-person mode. The URL
+    opens the model it names with that camera; choosing another model frames that model as usual.
+  - The **Orthographic** switch in the Camera section converts the current view to perspective and
+    back, keeping its direction, its target and the height of the view at the target. It is a
+    conversion, not a preference: the camera snaps still choose their own projection (corners,
+    elevations and Top are orthographic), and the switch follows whatever the camera is in. It is
+    disabled, and Off, in first-person mode.
   - With `?snapshot=1` in the URL it hides the navigation and sets `window.__elmsteadReady` once the
     first camera's frame is drawn. A rebuild announced while the first model is loading is carried
     out first (the engine holds the notice in `reloadModel` until `start()` has shown the model), so
@@ -213,6 +235,13 @@ routes.
   with the one it is authored on), not with its roof. They keep the IFC `drainage` colour in 3D and in
   plan style, and the plan overlay does not draw them. Their tops and lowest points count towards the
   storey's framing, and their footprints widen the shown bounds.
+- Chimneys show and hide with their storey (a stack that reaches other storeys goes with the one it
+  is authored on). They keep the IFC `chimney` colour in 3D and in plan style, and the plan overlay
+  does not draw them. Their tops (pots included) and lowest points count towards the storey's
+  framing, and their widest footprint (the cap's, when it projects) widens the shown bounds. The
+  viewer's section plane leaves them out of a lower storey's top, as it leaves out downpipes, so a
+  stack does not lift the plane clear of the floors above; on the topmost storey there is nothing
+  above to hide, so the plane clears the stack and its cap and pots show.
 - Window sills are part of their `IfcWindow`, so they show and hide with its storey and take its Diff
   status (pale and see-through, like its glazing). Their IFC `sill` colour is white, like the
   window frames, and in plan style every face of a sill is the plan's charcoal, unlit, like the wall's tops, so the
@@ -297,21 +326,25 @@ routes.
   texels at most.
 
 - **Styles** (`?style=`, and the **Style** selector in the toolbar): the viewer draws the model in one
-  of four styles, and the selector changes it at any time without reloading the model. Choosing a
+  of five styles, and the selector changes it at any time without reloading the model. Choosing a
   style keeps the camera, the shown storeys, the revision, Diff, Transparency and every switch, and
   `?style=<id>` follows the choice (it is dropped from the URL when the mode's default is chosen).
   The ids, labels and one-line descriptions are in `src/frontend/lib/view-style.ts`, which the
   toolbar and the engine both read.
 
-  | `?style=`   | Look                                                                           | How it is drawn           |
-  | ----------- | ------------------------------------------------------------------------------ | ------------------------- |
-  | `plan`      | the plan's colours, wall tops, room fills and labels (the interactive default) | material patches          |
-  | `ifc`       | the IFC's own colours, as other viewers show them (the snapshot default)       | the materials as loaded   |
-  | `blueprint` | blue paper, white line-work                                                    | material patches + effect |
-  | `sketch`    | hand-drawn ink outlines on grained paper, with hatched shading                 | ground patch + effect     |
+  | `?style=`       | Look                                                                           | How it is drawn           |
+  | --------------- | ------------------------------------------------------------------------------ | ------------------------- |
+  | `plan`          | the plan's colours, wall tops, room fills and labels (the interactive default) | material patches          |
+  | `ifc`           | the IFC's own colours, as other viewers show them (the snapshot default)       | the materials as loaded   |
+  | `blueprint`     | blue paper, white line-work                                                    | material patches + effect |
+  | `sketch`        | hand-drawn ink outlines on grained paper, with hatched shading                 | ground patch + effect     |
+  | `drawing-wash`  | ruled line-work and pale coloured washes on cream paper (the old `measured`)   | material patches + effect |
+  | `drawing-shade` | the same drawing in one warm grey, told apart by tone and texture              | material patches + effect |
 
-  The ground (the IFC's terrain) follows the style: `plan`, `ifc` and `sketch` draw it (in the sketch
-  as a ragged wash), and `blueprint` does not
+  The labels are Drawing - Wash and Drawing - Shade. `?style=measured` still opens Drawing - Wash.
+
+  The ground (the IFC's terrain) follows the style: `plan`, `ifc`, `sketch` and the two Drawing styles draw it
+  (in the sketch as a ragged wash, in the Drawing styles as a pale stone tint), and `blueprint` does not
   draw it, because the drafting grid stands in for it, so the **Ground** switch is disabled there, shown off
   and followed by a note that says why.
 
@@ -324,7 +357,7 @@ routes.
   (the building, the ground, the labels) are unchanged; the plan style draws the same grid as `ifc`
   (below). The selector is not drawn in snapshots, where the UI is hidden.
   - The grids: `ifc` and `plan` draw the viewer's grey grid and `blueprint` draws its own drafting
-    grid (below); `sketch` draws none. Both lie at the model's **ground level**, `building.groundLevel`
+    grid (below); `sketch` and `measured` draw none. Both lie at the model's **ground level**, `building.groundLevel`
     (mm on the storey-elevation datum, 0 when omitted; [Ground level](ifc.md#ground-level)), which is
     the level of the IFC's ground slab, whichever storeys are shown. It used to lie at the lowest
     point of the model (`ifc`, from the model's bounding box) or of the meshes shown (`blueprint`,
@@ -350,7 +383,7 @@ routes.
     applied to every material Fragments has made and to each it makes later (Transparency's faded
     copies, the stair materials), and switching back restores the old shaders exactly
     (`createStyle` in `scene/style.ts`).
-  - `blueprint` and `sketch` are a `StyleEffect` each, in `scene/effects/<id>.ts`
+  - `blueprint`, `sketch` and the two Drawing styles are a `StyleEffect` each, in `scene/effects/<id>.ts` (the two Drawing styles share `measured.ts`, which builds one effect from a palette)
     (the contract is `scene/effects/types.ts`, the registry `scene/effects/index.ts`): optionally a
     background colour and grid, a per-material shader patch, and screen-space passes. The renderer
     (`StyledRenderer` in `scene/post.ts`, a `SimpleRenderer` subclass) draws such a frame in two stages. The building, with
@@ -504,6 +537,96 @@ routes.
       is sparser than it was.
       The tone thresholds for the hatching were tuned to the viewer's lights, so a change to them moves
       where the hatching starts.
+  - The Drawing styles, `drawing-wash` and `drawing-shade` (`scene/effects/measured.ts`, `measured-pass.ts`, `measured-palette.ts`) is a ruled
+    architectural drawing on cream paper: flat pale tints per element class, ruled line-work in three
+    weights (heavy silhouettes, medium class changes, fine creases), roof tile courses and paving
+    joints, and no grid. The scene background is the paper
+    (`PAPER` 0xfbf8ee in `measured-palette.ts`), so faded and anti-aliased edges blend into it; the
+    paper's grain is laid over every pixel with no building, the ground included.
+    - Palettes: the two styles differ only in `DrawingPalette` (`WASH_PALETTE`, `SHADE_PALETTE`): the fills, how far a covering is pushed toward its colour, and how much richer the pigment is where it pools (zero in Shade). Shade is one hue in steps of lightness, and separates classes by texture drawn in the fill, not tint: hatching on grass (`diagonal`) and bare earth (`dense`), a slanting glint across glass (`glass`), level courses on a covering (`clad`) and, finer, on walls and chimneys (`courses`), timber grain on doors, beams and furniture (`grain`), stipple on slabs and the ground (`speck`), plus the roof courses and paving joints. Shade draws its lines bolder (`textureDarken`) and keeps them from fading until they are finer on the screen (`textureFade`); a covering takes the grey of its own lightness (`monochrome`). The palette's id is part of each shader program's key, so the two never share a compiled program. Paper, ink, weights, overshoots and the ground line are the same.
+    - Wash's textures: fine courses on walls and chimneys, grain on doors and beams, and a glass glint (all in the fills, as in Shade, but not Shade's hatching and stipple on the ground, which would fight the washes). A covering stays clean.
+    - What the palettes set besides colours. Shade is an architect's sheet, and Wash takes a gentler version of the same (the values below are Shade's, with Wash's in brackets):
+      - `poche`: what a section cuts is solid ink (near black in Shade, a warm brown in Wash). A solid the storey sweep's plane opens shows its inside, a back face (the materials of the `kinds` are drawn two-sided, and a material gets back the side it came with when the style changes, in `style.ts`), and the up-facing faces of walls (`tops`), which end at the top shown storey, are the cut of its walls. Under the sun they stay flat ink.
+      - `cutWeight`: the G-buffer carries a back-face bit (`class * 4 + back * 2 + flip`), and where one side of a silhouette probe is a back face and the other is not, the pen is that much heavier (1.5; Wash 1.3).
+      - Shade under the sun is soft tone, as in Wash, taken only 65% of the way from the flat tint (`sunShade`; Wash 0.8) so the sheet stays light. An earlier version ruled the shade as hatching, and it read as busy. The highlights below are laid over that tone.
+      - `wash: 0`: no pigment pooling, so flat tone with a clean ruled edge (the composite skips the wash's loop).
+      - `pen`: steadier than Wash's but a hand's. Pressure swells 0.82 to 1.18 (Wash 0.72 to 1.28), the ink's density falls to 0.86 (Wash 0.78), and a line is found up to 0.9 CSS px off true (`wobble`; Wash 0.6), by an amount that drifts along the model's own surfaces (found from the pixel's depth, as the pigment's wobble is), so a line stays with its surface as the camera moves. The overshoots are as in Wash.
+      - `highlight` (Wash lift 0.1 and stroke 0.55, and grass and soil kept clear as well as the ground): contrast comes from highlights laid over the fills, not from changing them. Faces turned to the light (the sun's, when it is on; otherwise a notional light from above and the left) are lifted toward the paper's white, and the upright ones are crossed by loose white strokes, ruled a little off and broken here and there (laid on the screen, so they do not follow the surface when the camera moves; none on a floor or a roof, where they read as rain); glass is glinted white, not darker; the poché has a few paper-coloured flecks. The ground is left out of the lift too.
+      - The marks of a hand: the poché's ink pools and thins in patches, with the faint strokes that filled it; and the sheet's lettering is a hand where the system has one (Bradley Hand, Segoe Print, Noteworthy), with a border of four lines each ruled to run a little past its corner.
+      - `sheet`: the title block (model, revision and projection), drawn by `components/Sheet.tsx` over the picture; the north arrow is the viewer's compass, shown whatever the labels do, and restyled for the sheet with `body[data-style]`.
+    - Fills: `patchMaterial` makes each IFC material class one flat, pale tint (the palette's `fills`), unlit, with a
+      flat step lighter on up-facing faces and darker on down-facing ones. Roof planes carry tile
+      courses in world Y at any pitch, and paving carries joints in world X and Z, each drawn in the
+      fill darkened by `TEXTURE_DARKEN` (0.78) and fading once its spacing nears a pixel; walls carry no
+      texture. Stairs alternate two tints by the tread bands the viewer's stair patch already sets;
+      wood doors are a pale plan-style brown, PVC doors off-white, their panels a shade deeper.
+      Glazing keeps the model's own transparency, so the drawing looks through the windows as the
+      `ifc` style does. Diff's green, yellow and red are told by hue, as in the blueprint, and
+      become `DIFF`.
+    - Paper and line-work: `MeasuredPass` draws the scene a second time into a half-float G-buffer of
+      face normal, view depth and element class, as the blueprint does, with the same two-texel budget
+      and four sub-pixel line tests. Silhouettes are 3.8 CSS px in `LINE.silhouette` (0x2b2722); class
+      changes 1.7 CSS px and creases 0.9 CSS px in `LINE.crease` (0x3d372f); railings and downpipes
+      use the thin line on a silhouette. No line wobbles. The pen's pressure and the ink's density
+      vary across the sheet, never with time. A line is heavier the nearer it is (`DEPTH_WEIGHT`), eased
+      so the weight never steps, and an outside corner is drawn at `LINE_WIDTH.corner`, easing in as the
+      faces turn from `CREASE_COS` to `CORNER_COS`.
+    - Pigment (`WASH`): the flat tints are deeper and richer in a band just inside the edge of each
+      face, as watercolour pools where the brush stops. The edges are drawn once into a small mask (one
+      texel per `MASK_CSS` CSS px, half the picture's resolution), and the band is made from the mask's mip
+      levels summed, so it falls off smoothly; glazing takes none. Its edge wanders by `WASH.wobblePx`,
+      from noise laid in the model's own space so it stays on its surface as the camera moves. The
+      mip blocks lie on the screen's grid, so the band can shift slightly as the camera pans; a Gaussian
+      blur held it still but changed the look too much and was dropped.
+    - Speed: the pen's edge probes (several dependent G-buffer reads a pixel) run only where the mask,
+      blurred to 16 CSS px, says a break in a surface is near, which is a small part of the picture and
+      leaves the lines unchanged. The G-buffer is a second drawing of the scene.
+    - Ground line (`scene/ground-line.ts`, `GROUND_LINE`): a heavy ink line round the building where it
+      meets the ground, along the edges of the hole the ground has for it. It is a flat ribbon lying on
+      the ground, kept `GROUND_LINE.px` CSS px wide across the ground whatever the zoom (it reads about
+      half of that from a high angle), part of the scene so the walls hide what is behind them, and left
+      out of the pen's edge detection (`userData.noInk`). Each edge runs on past an outside corner by
+      the pen's overshoot, tapering and fading to its tip; at a corner that turns in it only meets its
+      neighbour. It stays drawn when the ground is switched off, and does not fade under Transparency.
+    - Overshoots (`measured-stubs.ts`): where a line ends at a corner, the pen runs on past it along
+      the line's own direction by a fraction of the line's length in the model (`OVERSHOOT`: 8%, at
+      most 0.3 m, so a stub keeps its proportion as the camera zooms, and never more than 120 CSS px
+      on screen), as a pen does along a straightedge. The stubs come from the model's own edges, not
+      from the picture. Only when the drawn geometry changes, every mesh the style patched is turned
+      into its edges (`THREE.EdgesGeometry` at the composite's 44° crease angle) in world space; the
+      positions of Fragments tiles, which keep no CPU copy, are read back from their GPU buffers in
+      one float atlas. Collinear pieces are merged into maximal lines, and each end of a line gets a
+      stub unless another line carries on from it at a turn under 40° (a faceted curve is one
+      bending line) or it stops on the middle of another line (a T-joint, such as a mullion meeting
+      its frame's head). Every frame, before the composite, a fragment pass with one texel per stub
+      runs the composite's own line test on the G-buffer just inside each line's end, so a stub
+      draws only where its line is drawn, at each weight that line has; then each stub is an
+      instanced screen-space quad over the composite, faded along its length, hidden where the
+      G-buffer holds something nearer, and blended with a minimum so the darker ink wins where it
+      crosses a line. A stub is at least 4 CSS px long for a silhouette (a little less for the finer
+      weights) and at most 120. A line whose far end is behind the camera is cut at the near plane
+      first, so a long wall seen from close by still runs on past its corner. Transparency's hidden
+      lines and the cut a storey section makes have no stubs.
+      There is no grid. The terrain is left out of the G-buffer, as it is in `sketch`, so its soft
+      edge is not a silhouette: where the G-buffer has no building, the composite takes the colour
+      pass's own pixel — paper or tinted ground — and lays the paper's grain over it, so the ground
+      fades into the paper with no ruled boundary.
+    - Sun: the fills are lit by the sun while it is on and stay flat when it is off (the pass keeps
+      the flat tint when the sun is not active). The renderer composites the sun's ground shadow
+      after the effect, as for the other effect styles.
+    - Transparency: a second G-buffer holds the classes in `BEHIND`, and their edges are dashed (7 CSS
+      px period, 55% strength) under the visible line-work, as in the blueprint. Materials below
+      `GONE_OPACITY` are hidden storeys and are left out of both buffers.
+    - Limits and cost: the blueprint's — hidden lines for the nearest hidden object only, a fixed line
+      width in CSS px, double-sided G-buffer lines. Two scene draws per frame, three under Transparency,
+      plus the stubs' classify pass (a fragment per stub) and their quads. Rebuilding the stubs, when
+      the drawn geometry changes, takes about 40 ms for elmstead (6,600 stubs), and the first build
+      waits once on the GPU for the tiles' positions (about 1.5 s in software GL). The overshoots'
+      known gaps: no stub on a view-dependent silhouette, the outline of a curved surface such as a
+      downpipe's side, which is no edge of the mesh; a stub can run on below the ground, which is not
+      in the G-buffer to hide it; Transparency's hidden lines and the cut a storey section makes have
+      none; and the T-joint rule can drop a stub at an inside corner where one line's end lies on
+      another's middle. The **Ground** switch is enabled, and the style draws the model's own ground.
   - The viewer draws only when the picture can have changed, in every style. `StyledRenderer.update()` runs
     every animation frame and skips the tick unless: the frame's fingerprint (`scene/frame-signature.ts`:
     camera, scene graph, canvas size, clipping and GPU resource counts, and a few numbers from the caller)
@@ -553,12 +676,13 @@ routes.
   warm ground — lifts every lit surface a little, most visibly where the sun's shadow covers it, so
   a shaded interior stays readable; it is on only while the sun is on. `plan` and `ifc` lay the
   shadow on the ground with an in-scene decal shaped by the ground surface, holes included;
-  `blueprint` and `sketch` draw it as a screen-space overlay after their effect, sampling a
+  `blueprint`, `sketch` and the Drawing styles draw it as a screen-space overlay after their effect, sampling a
   coverage mask of the same surface, so their colour washes are untouched. Either way the drawn
   shadow stops at a cut over a sunken area and where the longest shadow ends — the ground's
   margin is wide enough to carry it at the ends of the arc — and the surfaces of the
   excavation take the shadow map's shadow directly wherever the style lights them (`ifc`, `plan`,
-  `sketch`); `blueprint` stays flat and unlit. `plan` floors keep their flat
+  the Drawing styles, `sketch`); `blueprint` stays flat and unlit. The Drawing styles light its pale tints while
+  the sun is on and keeps them flat when it is off. `plan` floors keep their flat
   no-sun fills and darken only where the building shadows them; the terrain's fade keeps the colour
   it has without the sun; the
   sketch drops its old faked ground shade while the sun is on. `?sun=` does not change the style:
@@ -666,6 +790,11 @@ routes.
   its own state and takes effect again when furniture is shown. **Furniture Labels** is drawn
   as its child, indented beneath it and disabled while furniture is hidden. Under Diff, a hidden furnishing gets
   no outline or ghost either. The separate `?furniture=0|1` controls furnishing labels only.
+- **Exterior** (`?exterior=0|1`, on by default) shows or hides the walls' coverings
+  ([Wall coverings](modelling.md#wall-coverings)). They are drawn in the `ifc` style, in its own colour, and in
+  the Drawing styles, as the wall's tint pushed toward it (`coveringToward` in the palette: 0.7 in Wash; in Shade it is the wall's grey pushed 0.4 toward the grey of its own lightness, with courses); the `plan`, `blueprint`
+  and `sketch` styles leave them out. The viewer knows a covering by the colours the model names, which are
+  free, not in the table of presentation colours.
 - **Ground** (`?ground=0|1`, on by default, snapshots and every style but `blueprint` included) shows or hides the
   IFC's ground ([Ground level](ifc.md#ground-level)): a slab at the building's ground level
   (`building.groundLevel`, 0 when omitted), in the `terrain` colour, reaching the ground's derived
@@ -729,7 +858,7 @@ routes.
     as usual, with no prompt and no walk input, so the 3D PNGs stay deterministic.
 - Snapshots (`?snapshot=1`) show the IFC's own colours apart from the stair readability presentation,
   so the 3D PNGs still check what other viewers will show for everything but the stair recolour.
-  `?style=` with any of the four ids (`plan`, `ifc`, `blueprint`, `sketch`) forces a
+  `?style=` with any of the six ids (`plan`, `ifc`, `blueprint`, `sketch`, `drawing-wash`, `drawing-shade`) forces a
   style in either mode.
 - `npm run view` runs the same app for interactive use. It updates the changed model in place,
   keeping the camera and the page; a rebuild of a model that is not on screen only refreshes the

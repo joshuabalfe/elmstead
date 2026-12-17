@@ -5,7 +5,7 @@
  */
 import { face, pt, type Room } from "../../../src/backend/model/index.js";
 import { bathLeft, spine, spineEndX } from "../ground/walls.js";
-import { stairBandSouthY, stepsBottomX } from "./layout.js";
+import { stairBandSouthY, stairBottomX, stepsBottomX } from "./layout.js";
 import { extRearIn, extRightNorth } from "./walls.js";
 
 const hallSouthY = face(bathLeft, "north"); // the bathroom's left wall, the straight hall's south edge
@@ -18,8 +18,9 @@ export const rearHallOutline = [
   pt(spineEndX, extRightNorth),
   pt(extRearIn, extRightNorth),
   pt(extRearIn, stairBandSouthY),
-  pt(spineEndX, stairBandSouthY),
-  pt(spineEndX, hallNorthY),
+  // Under the spine's old line, from the basement stair's foot: the spine stops there on the floor above.
+  pt(stairBottomX, stairBandSouthY),
+  pt(stairBottomX, hallNorthY),
   pt(stepsBottomX, hallNorthY),
 ];
 

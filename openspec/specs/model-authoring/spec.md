@@ -566,3 +566,50 @@ whole mm, rounded down. A test SHALL fail when a file under `models/` imports an
 
 - **WHEN** a model asks the model API for the length of a wall from (0, 0) to (3000, 4000)
 - **THEN** it gets 5000 mm
+
+### Requirement: The wall helpers can set a covering
+
+`wall` SHALL accept an optional `covering` and set it on the wall, and without it the wall SHALL be exactly as before.
+
+#### Scenario: A covering is passed through
+
+- **WHEN** `wall` is given a covering
+- **THEN** the wall has that covering
+
+### Requirement: rectWalls can cover its outer faces
+
+`rectWalls` SHALL accept an optional `covering` (a colour, and optionally a thickness) and, when
+given, set it on each of its four walls with `face` on the outward side. Without it the walls SHALL
+be exactly as before.
+
+#### Scenario: All four outer faces are covered
+
+- **WHEN** `rectWalls` is called with a covering colour
+- **THEN** each wall's covering face is the one whose side looks out of the rectangle
+
+#### Scenario: Not given, nothing changes
+
+- **WHEN** `rectWalls` is called without a covering
+- **THEN** the walls have no covering
+
+### Requirement: Chimney helper
+
+`chimney(id, start, end, { thickness, bottom, top, justification, name?, cap?, pots? })` SHALL make
+a chimney with those points and values. It SHALL record no derived geometry, SHALL omit `name`
+when it is not given, and SHALL omit `cap` and `pots` when they are not.
+
+#### Scenario: Chimney over a breast
+
+- **WHEN** `chimney("chimney-end", pt(0, 0), pt(1200, 0), { thickness: mm(600), bottom: mm(-2400), top: mm(5500), justification: "left" })` is called
+- **THEN** it returns a chimney with that run, thickness, heights and side
+
+#### Scenario: Capped chimney with pots
+
+- **WHEN** `chimney` is called with `cap: { projection: mm(75), thickness: mm(150) }` and
+  `pots: { count: 2, diameter: mm(200), height: mm(400) }`
+- **THEN** the returned chimney carries both, and neither field when they are left out
+
+#### Scenario: Without a name
+
+- **WHEN** `chimney` is called without a name
+- **THEN** the returned chimney has no `name` field

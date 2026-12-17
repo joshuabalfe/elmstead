@@ -69,22 +69,31 @@ try {
 Write the picture to your scratch directory, not the repo. The first argument is the query string;
 `@` in a revision name is `%40`. Then Read the PNG.
 
-| Parameter                  | What it does                                                                     | Use it to check                                                |
-| -------------------------- | -------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| `model=<name>`             | the model, or `<model>%40<revision>`                                             | which output to open (required)                                |
-| `view=sw\|se\|ne\|nw\|top` | camera; any other value is `top`                                                 | a corner or the plan view                                      |
-| `camera=px,py,pz,tx,ty,tz` | a perspective camera at p looking at t, in scene metres (Y up, plan north is −Z) | a close-up of one window, door or joint                        |
-| `storeys=a,b`              | show only those storey ids                                                       | one storey alone; floors hiding each other                     |
-| `style=<id>`               | `plan`, `ifc`, `blueprint` or `sketch`                                           | `ifc` is what other IFC viewers show; the rest are looks       |
-| `sun=0..1`                 | the opt-in sun; 0 is east, 0.5 south, 1 west                                     | the sun and its shadows                                        |
-| `diff=1`                   | Diff mode (revisions only)                                                       | what a revision changes, with the changes panel                |
-| `xray=1`                   | Transparency                                                                     | what is behind or inside something                             |
-| `constraints=1`            | the model's constraints as red labels and spans                                  | whether a measurement holds                                    |
-| `labels=0\|1`              | room labels, on by default                                                       | clear labels out of the way                                    |
-| `ids=1`                    | hover shows an element's id                                                      | the id of a thing to edit; needs a pointer, see below          |
-| `measure=1`, `walk=1`      | measurement tool, first-person mode                                              | interactive only; the tests show how to drive them             |
-| `orient=project`           | views on plan axes, ignoring `site.northAngle`                                   | comparing against the plan pixel for pixel                     |
-| `snapshot=1`               | hides the UI, IFC colours, ignores `ids`, `measure` and `walk`                   | what `render` uses; leave it off to see the toolbar and panels |
+**A viewer URL pasted by the user** is a bug report. The viewer keeps `camera`, `proj` and every
+switch in its address bar, so the query string after `?` is the whole view: pass it as the first
+argument as it is (keep `model`, `camera`, `proj`, `style`, `storeys` and the rest) and you see what
+they saw. Their host and port mean nothing here; the recipe serves the same viewer itself. Add
+`snapshot=1` only when you want the toolbar gone: it also switches to IFC colours and ignores
+`ids`, `measure` and `walk`, so leave it off to see the picture as they did. If their model is not
+in `out/`, build it first.
+
+| Parameter                         | What it does                                                                                                                          | Use it to check                                                   |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `model=<name>`                    | the model, or `<model>%40<revision>`                                                                                                  | which output to open (required)                                   |
+| `view=sw\|se\|ne\|nw\|top`        | camera; any other value is `top`                                                                                                      | a corner or the plan view                                         |
+| `camera=px,py,pz,tx,ty,tz[,zoom]` | a camera at p looking at t, in scene metres (Y up, plan north is −Z); perspective unless `proj=ortho`, when the optional zoom applies | a close-up of one window, door or joint; the view in a pasted URL |
+| `proj=ortho`                      | makes `camera` orthographic; needs `camera`, and perspective is the default                                                           | an orthographic view from a pasted URL, or a flat close-up        |
+| `storeys=a,b`                     | show only those storey ids                                                                                                            | one storey alone; floors hiding each other                        |
+| `style=<id>`                      | `plan`, `ifc`, `blueprint` or `sketch`                                                                                                | `ifc` is what other IFC viewers show; the rest are looks          |
+| `sun=0..1`                        | the opt-in sun; 0 is east, 0.5 south, 1 west                                                                                          | the sun and its shadows                                           |
+| `diff=1`                          | Diff mode (revisions only)                                                                                                            | what a revision changes, with the changes panel                   |
+| `xray=1`                          | Transparency                                                                                                                          | what is behind or inside something                                |
+| `constraints=1`                   | the model's constraints as red labels and spans                                                                                       | whether a measurement holds                                       |
+| `labels=0\|1`                     | room labels, on by default                                                                                                            | clear labels out of the way                                       |
+| `ids=1`                           | hover shows an element's id                                                                                                           | the id of a thing to edit; needs a pointer, see below             |
+| `measure=1`, `walk=1`             | measurement tool, first-person mode                                                                                                   | interactive only; the tests show how to drive them                |
+| `orient=project`                  | views on plan axes, ignoring `site.northAngle`                                                                                        | comparing against the plan pixel for pixel                        |
+| `snapshot=1`                      | hides the UI, IFC colours, ignores `ids`, `measure` and `walk`                                                                        | what `render` uses; leave it off to see the toolbar and panels    |
 
 `blueprint` and `sketch` draw through screen-space effects, which are slow in the
 headless browser's software GL (a sketch picture takes several seconds, so wait for it). The

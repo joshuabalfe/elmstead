@@ -7,6 +7,7 @@ import type { z } from "zod";
 import type { IdNode } from "./ids.js";
 import {
   BeamSchema,
+  ChimneySchema,
   DoorComponentSchema,
   DormerSchema,
   DownpipeSchema,
@@ -80,6 +81,7 @@ export const STOREY_KINDS = {
   trusses: { schema: TrussSchema, kind: () => "truss" },
   gutters: { schema: GutterSchema, kind: () => "gutter" },
   downpipes: { schema: DownpipeSchema, kind: () => "downpipe" },
+  chimneys: { schema: ChimneySchema, kind: () => "chimney" },
   furnishings: { schema: FurnishingSchema, kind: () => "furnishing" },
   trees: { schema: TreeSchema, kind: () => "tree" },
   roofs: {

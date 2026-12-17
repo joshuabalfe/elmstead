@@ -16,6 +16,7 @@ import {
   VIEWPORT,
 } from "./support/viewer-page.js";
 import { furnishing, m, mm, pt } from "../src/backend/model/index.js";
+import chimneyFixture from "./fixtures/chimney.js";
 import { newViewerPage } from "./support/cheap-rendering.js";
 
 useViewer();
@@ -352,5 +353,33 @@ describe("overlay textures", () => {
     } finally {
       await p.close();
     }
+  }, 120_000);
+});
+
+describe("chimney presentation", () => {
+  // STYLES.chimney, the IFC colour, as sRGB bytes.
+  const chimney: [number, number, number] = [145, 92, 82];
+  const strip = (src: typeof chimneyFixture) => {
+    const bare = structuredClone(src);
+    for (const s of bare.storeys) s.chimneys = [];
+    return bare;
+  };
+
+  it("shows chimneys in 3D and plan style, and hides them with their storey", async () => {
+    const m = structuredClone(chimneyFixture);
+    await publish("test-chimney-view", m);
+    await publish("test-chimney-none", strip(m));
+    // A fixed camera keeps both pictures at the same scale.
+    const q = "view=sw&labels=0&camera=-8,8,8,3,4,-2";
+    for (const style of ["plan", "ifc"]) {
+      const withChimney = await viewOf("test-chimney-view", `${q}&snapshot=1&style=${style}`);
+      const without = await viewOf("test-chimney-none", `${q}&snapshot=1&style=${style}`);
+      expect(near(withChimney, chimney, 70), style).toBeGreaterThan(near(without, chimney, 70) + 500);
+    }
+    // Hiding the upper storey hides the stack with it: the same model shows far fewer chimney pixels.
+    const groundOnly = `${q}&snapshot=1&style=ifc&storeys=storey-ground`;
+    const shown = near(await viewOf("test-chimney-view", `${q}&snapshot=1&style=ifc`), chimney, 70);
+    const hidden = near(await viewOf("test-chimney-view", groundOnly), chimney, 70);
+    expect(hidden).toBeLessThan(shown - 500);
   }, 120_000);
 });

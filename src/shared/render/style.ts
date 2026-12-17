@@ -30,6 +30,9 @@ export const C = {
   // Gutters and downpipes, the same colour as STYLES.drainage. Clear of wall, room and paper so the
   // comparison skips them.
   drainage: "#26808c",
+  // Chimney stacks, the same colour as STYLES.chimney. Clear of wall, room, paper, structure,
+  // drainage and railing so the comparison skips them.
+  chimney: "#915c52",
   // Furnishing outlines, the same colours as STYLES.furniture and STYLES.sanitary. Clear of wall, room
   // and paper so the comparison skips them.
   furniture: "#c29e6b",

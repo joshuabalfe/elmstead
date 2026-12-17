@@ -28,25 +28,29 @@
  */
 import { face, mm, pt, slab, type Storey } from "../../../src/backend/model/index.js";
 import { extensionDownpipe, frontDownpipe, rearDownpipe } from "../attic/rainwater.js";
-import { stepsTopX } from "../rear-hall/layout.js";
+import { stairBottomX, stepsTopX } from "../rear-hall/layout.js";
 import { coreD, coreW, groundFloor, groundSlabT } from "../shared.js";
 import { openings } from "./openings.js";
 import { recesses } from "./recesses.js";
 import { rooms } from "./rooms.js";
 import { stairs, groundStairRailings } from "./stair.js";
-import { bathLeft, partyIn, spine, spineEndX, spineRearX, walls } from "./walls.js";
+import { bathLeft, partyIn, spine, walls } from "./walls.js";
 
-/** The slab's outline, with the rear-hall and stairwell opening cut in from its rear-east corner. */
+/**
+ * The slab's outline, with the rear-hall and stairwell opening cut in from its rear-east corner. It
+ * is open over the whole basement stair and the spine's line beside it, from the stair's foot to the
+ * rear wall.
+ */
 const groundSlabOutline = [
   pt(mm(0), mm(0)),
   pt(coreW, mm(0)),
   pt(coreW, face(bathLeft, "north")),
   pt(stepsTopX, face(bathLeft, "north")),
   pt(stepsTopX, face(spine, "south")),
-  pt(spineEndX, face(spine, "south")),
-  pt(spineEndX, face(spine, "north")),
-  pt(spineRearX, face(spine, "north")),
-  pt(spineRearX, partyIn),
+  // Open over the basement stair from its foot, where the wall below carries the slab's edge (owner),
+  // and across the spine's line there too: the spine stops at the same point on this floor.
+  pt(stairBottomX, face(spine, "south")),
+  pt(stairBottomX, partyIn),
   pt(coreW, partyIn),
   pt(coreW, coreD),
   pt(mm(0), coreD),
