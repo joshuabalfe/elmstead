@@ -69,6 +69,7 @@ import {
   update,
   wall,
   openingOf,
+  slabOf,
   wallOf,
   type Downpipe,
   type Gutter,
@@ -314,6 +315,18 @@ const landingExtensionWall = wall("wall-main-half-landing-extension", pt(coreW, 
   justification: "right", // body towards the rear, in the extension
 });
 
+/**
+ * The two half landings' floors, as rooms: from the flights' tops (the half landing's front edge) to
+ * the wall into the extension, across the stair's width. They make each door into the extension an
+ * internal one, with a room either side, which is what draws it as a panelled door (user).
+ */
+const halfLandingFront = slabOf(base, "slab-attic-half-landing").outline[0]!.x; // 8010
+const landingRoom = (id: string): Room => ({
+  id,
+  name: "Landing",
+  outline: [pt(halfLandingFront, oldRightIn), pt(coreW, oldRightIn), pt(coreW, partyIn), pt(halfLandingFront, partyIn)],
+});
+
 /** The room behind it, the office (user): from the wall's rear face to the extension's inner faces. */
 const office: Room = {
   id: "room-office",
@@ -432,7 +445,10 @@ export default revise(base, [
   // The wall at the back of the landing rises to the gable's underside and runs the room's full
   // width (user), with a door through its middle from the landing into the room behind.
   replace(backWall),
-  addTo("storey-attic-half-landing", { openings: [backDoor, gableWindow], rooms: [familyBathroom] }),
+  addTo("storey-attic-half-landing", {
+    openings: [backDoor, gableWindow],
+    rooms: [landingRoom("room-attic-half-landing"), familyBathroom],
+  }),
   moveSlab("slab-attic-half-landing-behind"),
   replace(extensionRoof),
   replace(
@@ -493,7 +509,7 @@ export default revise(base, [
   addTo("storey-main-half-landing", {
     walls: [landingExtensionWall],
     openings: [landingExtensionDoor],
-    rooms: [office],
+    rooms: [landingRoom("room-main-half-landing"), office],
   }),
 
   // ── The lobby screen goes (user) ──
