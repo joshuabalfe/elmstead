@@ -17,9 +17,15 @@
  * from 5.9 m to 4.925 m), at every level it has: the
  * basement, the rear hall, the main half landing and the attic half landing. The party side cannot
  * move. The core's rear walls already close every level behind it, so nothing inside the house
- * changes; the stairs, the half landings' stair edges and the basement stair's well stay where they
- * are, and the extension's floors (rear hall, main half landing, the attic half landing's void
- * behind its back wall) fill the larger footprint.
+ * moves; the stairs, the half landings' stair edges and the basement stair's well stay where they
+ * are, and the extension's floors (rear hall, main half landing, the attic half landing's floor
+ * behind its back wall) fill the larger footprint. The stretch of the core's rear walls the wider
+ * extension now encloses loses its outside covering.
+ *
+ * Above the rear hall, each half landing gains a room behind a wall on the core's rear wall line,
+ * with a centred door from the landing (user): an Office on the main half landing and a Family
+ * Bathroom on the attic half landing. The landings themselves are rooms too, so each door has a room
+ * either side.
  *
  * The roof is a gable, its ridge running out from the house into the garden, its eaves along the
  * party wall and the right wall. Its walls rise to the attic floor's level (user), in line with the
@@ -34,9 +40,11 @@
  * Outside, the basement patio and the garden's wing pull back to the new walls; the patio keeps its
  * 5 m depth from the Garden Room (owner).
  *
- * Inside, the stair spine walls between both stairs' flights are taken out (user), and the main
- * stair's two flight widths, measured from its spine, with them (./constraints.ts). So is the lobby
- * screen between the hallway and the lobby (user).
+ * Inside, the stair spine walls between both stairs' flights are taken out (user), the main stair's
+ * on the ground floor and its rear part on the main half landing included, and the main stair's two
+ * flight widths, measured from its spine, with them (./constraints.ts). So are the lobby screen
+ * between the hallway and the lobby, and the partition across the main half landing's party side
+ * (user). The extension's party wall takes the house's outside covering, as its other walls do.
  *
  * Provisional, for the user to iterate on: the pitch and the ridge's height, the gutter on the
  * right eaves and its downpipe at the rear corner, and the windows, centred under the ridge on the rear
