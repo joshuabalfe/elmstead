@@ -9,7 +9,7 @@ import type { FragmentsManager, OrthoPerspectiveCamera } from "@thatopen/compone
 import type { FragmentsModel } from "@thatopen/fragments";
 import type * as THREE from "three";
 import type { DiffStatus } from "../../shared/diff/index.js";
-import type { BuildingModel } from "../../shared/schema/schema.js";
+import type { BuildingModel, ContextModel } from "../../shared/schema/schema.js";
 import type { Point3 } from "../../shared/viewer-hooks.js";
 import type { StatusById } from "../lib/diff.js";
 import type { ViewerStore } from "../state/store.js";
@@ -65,6 +65,8 @@ export interface SceneContext {
   lowestElevation(): number | null;
   /** The base model drawn as removed-element ghosts while Diff is on; null otherwise. */
   ghostModel(): FragmentsModel | null;
+  /** The context models loaded beside the shown one, with their references, for hover. */
+  contextModels(): { model: FragmentsModel; reference: ContextModel }[];
   /** The model id and name of a ghost item, for hover. */
   ghostLabel(localId: number): ElementLabel | undefined;
   /** The shown diff's status for an element id, while Diff is on. */
