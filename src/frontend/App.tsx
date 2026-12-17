@@ -54,6 +54,10 @@ export function App({ store }: AppProps) {
   }, [store]);
 
   useEffect(() => {
+    document.body.dataset.style = state.style; // the stylesheet restyles the compass for the sheet
+  }, [state.style]);
+
+  useEffect(() => {
     document.body.classList.toggle("measuring", state.measuring);
   }, [state.measuring]);
 

@@ -66,6 +66,11 @@ export const brickT = mm(175); // extension walls
 export const partT = mm(175); //  internal partitions
 export const studT = mm(100); //  light partitions
 
+/** The basement stair's plan run from the owner, from its bottom winder to the extension rear wall. */
+export const basementStairRun = m(2.65);
+/** Plan x of the basement stair's foot: one run in from the extension rear wall's inner face. */
+export const basementStairFootX = sub(sub(extRearX, brickT), basementStairRun); // 7600
+
 // ── External wall runs ───────────────────────────────────────────────────────
 /** One external wall's plan geometry, shared by every storey that stacks it. */
 export interface WallRun {

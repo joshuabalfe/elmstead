@@ -218,7 +218,7 @@ wall("wall-front", start, end, {
   have their own Tag, `<wallId>#covering`.
 - `rectWalls` takes an optional `covering: { colour, thickness? }` and covers all four outer
   faces; `wall` takes a `covering` option.
-- In the viewer, coverings show in the `ifc` and `measured` styles and are left out of `plan`,
+- In the viewer, coverings show in the `ifc` and the two Drawing styles and are left out of `plan`,
   `blueprint` and `sketch`. `?exterior=0` leaves them out everywhere ([Rendering](rendering.md)).
 
 ### Openings
