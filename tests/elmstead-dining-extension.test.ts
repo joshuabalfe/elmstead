@@ -96,3 +96,40 @@ describe("the dining extension's massing", () => {
     expect(checkModel(rev)).toEqual([]);
   });
 });
+
+describe("the dining extension's glazing and doors", () => {
+  it("centres 2.8 m glazing with ~800 mm returns on both floors", () => {
+    const northInner = add(plotBoundaryY(face(wallOf(rev, "wall-dining-rear-ground"), "west"), gardenOuterX), mm(350));
+    for (const [id, sill, head] of [
+      ["door-patio-room-garden", 0, 2100],
+      ["window-dining-garden", 450, 2200],
+    ] as const) {
+      const o = openingOf(rev, id);
+      expect(o.width).toBe(mm(2800));
+      expect(o.sillHeight).toBe(mm(sill));
+      expect(o.height).toBe(mm(head));
+      const w = wallOf(rev, o.wallId); // both rear walls run +y, so plan y = start.y + offset
+      const y0 = add(w.start.y, o.offsetAlongWall);
+      for (const ret of [sub(y0, northInner), sub(rightY, add(y0, mm(2800)))]) {
+        expect(ret).toBeGreaterThanOrEqual(mm(750));
+        expect(ret).toBeLessThanOrEqual(mm(850));
+      }
+    }
+    expect(rev.components.doors.some((d) => d.id === "door-type-patio-slider")).toBe(true);
+    expect(rev.components.windows.some((w) => w.id === "window-type-dining-picture")).toBe(true);
+  });
+
+  it("leaves every measured opening exactly where the parent put it", () => {
+    for (const id of [
+      "window-bedroom",
+      "door-garden-right-basement",
+      "door-garden-left-basement",
+      "door-back-basement",
+    ])
+      expect(openingOf(rev, id)).toEqual(openingOf(parent, id));
+    const d = openingOf(rev, "door-bedroom-dining");
+    expect(d.width).toBe(mm(768));
+    expect(d.height).toBe(mm(2100));
+    expect(d.wallId).toBe("wall-rear");
+  });
+});

@@ -28,17 +28,17 @@
 - [x] 1.4 Verify: the vitest file passes; `npm run check models/elmstead/revisions/stairwell-extension/revisions/dining-extension`
       shows all constraints passing and prints the diff line; `npm run build` on the same
       path passes round-trip and IfcOpenShell checks.
-- [ ] 1.5 Commit: `ELM-83: Add the dining extension's massing as a nested revision`.
+- [x] 1.5 Commit: `ELM-83: Add the dining extension's massing as a nested revision`.
 
 ## 2. Glazing, patio doors and the bedroom door
 
-- [ ] 2.1 Append failing tests: `door-patio-room-garden` width 2800, sill 0, height 2100;
+- [x] 2.1 Append failing tests: `door-patio-room-garden` width 2800, sill 0, height 2100;
       `window-dining-garden` width 2800, sill 450, height 2200; both centred so each return
       (jamb to clear end y 500 / y 4925) is within 750–850; `window-bedroom`,
       `door-garden-right-basement`, `door-garden-left-basement`, `door-back-basement` deep-equal
       the parent's; `door-bedroom-dining` width 768.
-- [ ] 2.2 Run the vitest file — expect FAIL (missing ids).
-- [ ] 2.3 Implement in `index.ts`: `addComponents` with `door-type-patio-slider` and
+- [x] 2.2 Run the vitest file — expect FAIL (missing ids).
+- [x] 2.3 Implement in `index.ts`: `addComponents` with `door-type-patio-slider` and
       `window-type-dining-picture` (frame 60, glazing columns [1,1,1,1], rows [1], bar 40);
       `addTo` basement openings: `door("door-patio-room-garden", rearBasement,
       centredOn(rearBasement, mm(2713), mm(2800)), slider, {width: mm(2800), height: mm(2100)})`
@@ -47,7 +47,7 @@
       sillHeight: mm(450)})` and `door("door-bedroom-dining", wallOf(parent,"wall-rear"),
       centredOn(..., mm(1500), mm(768)), internalDoor, {width: mm(768), height: mm(2100)},
       {opensInto: "east", hingeAt: "south"})`.
-- [ ] 2.4 Verify: vitest passes; `npm run check` shows `patio-depth`, `patio-door-pair-width`,
+- [x] 2.4 Verify: vitest passes; `npm run check` shows `patio-depth`, `patio-door-pair-width`,
       `bedroom-window-width` passing; `npm run build` passes.
 - [ ] 2.5 Commit: `ELM-83: Glaze the dining extension and door it from the bedroom`.
 

@@ -18,7 +18,11 @@
 import parent from "../../index.js";
 import {
   add,
+  addComponents,
   addTo,
+  centredOn,
+  door,
+  doorComponent,
   face,
   m,
   mm,
@@ -30,11 +34,14 @@ import {
   update,
   wall,
   wallOf,
+  window,
+  windowComponent,
   type Door,
   type Slab,
 } from "../../../../../../src/backend/model/index.js";
 import { coreW, exteriorCovering, partyT, plotBoundaryY } from "../../../../shared.js";
 import { gardenOuterX } from "../../../../garden.js";
+import { internalDoor } from "../../../../components/index.js";
 
 // The parent's grown outline, read off its own walls (elmstead@stairwell-extension).
 const rearX = face(wallOf(parent, "wall-extension-rear"), "east"); // 12175 outside
@@ -93,7 +100,22 @@ const roomOutline = [
 // so its offset comes back by this much in the same revision.
 const boundaryShift = mm(Math.round(Math.hypot(rearX - coreW, taperY))); // 3154
 
+// The garden glazing (user): mostly the room's width, ~800 mm of return wall each side. Four
+// equal panels stand in for the sliding leaves at basement and the picture window's panes above.
+const glazing = { columns: [1, 1, 1, 1], rows: [1], barWidth: mm(40) };
+const slider = doorComponent("door-type-patio-slider", "Sliding patio doors", {
+  glazing,
+  material: "pvc",
+});
+const picture = windowComponent("window-type-dining-picture", "Dining room glazing", {
+  frame: { width: mm(60) },
+  glazing,
+});
+const glazeW = mm(2800);
+const glazeCentre = mm(2713); // centre of the rear wall's clear span, y 500-4925
+
 export default revise(parent, [
+  addComponents({ doors: [slider], windows: [picture] }),
   // The basement floor grows under the new block, its north edge following the taper.
   update("slab-basement", (s: Slab) => ({
     ...s,
@@ -114,6 +136,13 @@ export default revise(parent, [
   addTo("storey-basement", {
     walls: [northBasement, rearBasement],
     rooms: [{ id: "room-patio-room", name: "Patio Room", outline: roomOutline }],
+    // Sliding patio set: no swing, the leaves slide rather than open.
+    openings: [
+      door("door-patio-room-garden", rearBasement, centredOn(rearBasement, glazeCentre, glazeW), slider, {
+        width: glazeW,
+        height: mm(2100),
+      }),
+    ],
   }),
   addTo("storey-ground", {
     walls: [northGround, rearGround],
@@ -126,5 +155,21 @@ export default revise(parent, [
       }),
     ],
     rooms: [{ id: "room-dining", name: "Dining Room", outline: roomOutline }],
+    openings: [
+      window("window-dining-garden", rearGround, centredOn(rearGround, glazeCentre, glazeW), picture, {
+        width: glazeW,
+        height: mm(2200),
+        sillHeight: mm(450),
+      }),
+      // The dining room's door from the bedroom, beside the kept bedroom window.
+      door(
+        "door-bedroom-dining",
+        wallOf(parent, "wall-rear"),
+        centredOn(wallOf(parent, "wall-rear"), mm(1500), mm(768)),
+        internalDoor,
+        { width: mm(768), height: mm(2100) },
+        { opensInto: "east", hingeAt: "south" },
+      ),
+    ],
   }),
 ]);
