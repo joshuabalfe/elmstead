@@ -42,17 +42,22 @@ close the west side and carry the measured openings that must stay put.
   self-contained four-wall box butting them — rejected: a 700 mm double wall, and the
   parent's basement back door would open into solid wall.
 - **North wall follows the taper**, `wall(id, pt(9025,0), pt(12175,168), t350, justification
-  "right")` (body inside the plot), per storey. Alternative: straight at y = 450 — rejected
+"right")` (body inside the plot), per storey. Alternative: straight at y = 450 — rejected
   by the user: leaves a 300–450 mm dead sliver of patio outside it. Diagonal wall: `face()`
   throws on it, so rooms/openings use explicit coordinates, not `face`.
 - **Rear wall** `wall(id, pt(12175,168), pt(12175,4925), t350, justification "left")` (body
-  west, outer face east = 12175), h2400 basement / h3350 ground. Both new outside walls take
-  the parent's green covering `#7b8c4c`.
+  west, outer face east = 12175), h2400 basement / h3350 ground. **No covering on any new
+  wall** (user, 18 Dec 2026): the infill reads as bare masonry against the parent's green.
+  Known limitation accepted: the plan's overall dimension along the tapered north wall's
+  inner face prints unrounded (8774.5032…); the pipeline does not round diagonal face
+  offsets, and no pipeline change is in scope.
 - **Slabs:** update `slab-basement` outline to include the block (north edge along the
-  taper); new `slab-ground-dining` (top 0, t150) and `slab-dining-roof` (t150,
-  elevationOffset 3500) over outline `[(9025,0),(12175,168),(12175,4925),(9025,4925)]`;
-  trim `slab-basement-patio` to `[(12175,168),(14200,277),(14200,5225),(12175,5225)]`
-  (points read off the parent slab).
+  taper); new `slab-ground-dining` (top 0, t150); trim `slab-basement-patio` to
+  `[(12175,168),(14200,277),(14200,5225),(12175,5225)]` (points read off the parent slab).
+  The flat roof is a **roof element** (`roof-dining`, one pitch-0 plane, underside 3350 =
+  wall tops, t150, top 3500), not a slab: the viewer draws a storey's roofs only once the
+  Roof notch or a storey above is shown, so the ground floor alone sees into the room
+  (user, 18 Dec 2026).
 - **Boundary splits:** replace `wall-patio-retaining-end` and `wall-garden-boundary` as
   their parent selves with start moved to (12175,168); the west segments disappear into the
   new north wall. `gate-garden` moves with its wall, so re-place it:

@@ -51,15 +51,13 @@ describe("the dining extension's massing", () => {
   });
 
   it("keeps the flat roof 100 mm below the first-floor sill, outline matching its floor", () => {
-    const roof = slabOf(rev, "slab-dining-roof");
-    const sill = add(
-      storeyOf(rev, "storey-first-floor").elevation,
-      windowOf(rev, "window-bedroom-first").sillHeight,
-    );
-    expect(add(storeyOf(rev, "storey-ground").elevation, roof.elevationOffset!)).toBe(
-      sub(sill, mm(100)),
-    );
-    expect(roof.outline).toEqual(slabOf(rev, "slab-ground-dining").outline);
+    const plane = storeyOf(rev, "storey-ground").roofs!.find((r) => r.id === "roof-dining")!.planes[0]!;
+    const sill = add(storeyOf(rev, "storey-first-floor").elevation, windowOf(rev, "window-bedroom-first").sillHeight);
+    // pitch 0: top = underside + thickness
+    const top = add(storeyOf(rev, "storey-ground").elevation, add(plane.eavesHeight, plane.thickness));
+    expect(top).toBe(sub(sill, mm(100)));
+    expect(plane.pitch).toBe(0);
+    expect(plane.outline).toEqual(slabOf(rev, "slab-ground-dining").outline);
     expect(slabOf(rev, "slab-ground-dining").thickness).toBe(mm(150));
   });
 
@@ -68,30 +66,20 @@ describe("the dining extension's massing", () => {
     expect(wallOf(rev, "wall-garden-boundary").start).toEqual({ x: rearX, y: taperY });
     expect(wallOf(rev, "wall-patio-retaining-end").start).toEqual({ x: rearX, y: taperY });
     const gateAt = (m: typeof parent) =>
-      wallPoint(
-        wallOf(m, "wall-garden-boundary"),
-        openingOf(m, "gate-garden").offsetAlongWall,
-        0,
-      );
+      wallPoint(wallOf(m, "wall-garden-boundary"), openingOf(m, "gate-garden").offsetAlongWall, 0);
     // Offsets are whole mm, so re-placing along the tapered wall leaves < 1 mm of residual.
     const a = gateAt(rev);
     const b = gateAt(parent);
     expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeLessThan(1);
     const basement = storeyOf(rev, "storey-basement");
     expect(basement.stairs?.some((s) => s.id === "stair-patio-garden")).toBe(true);
-    for (const id of [
-      "wall-patio-retaining-steps-south",
-      "wall-patio-retaining-steps-north",
-      "wall-patio-steps-riser",
-    ])
+    for (const id of ["wall-patio-retaining-steps-south", "wall-patio-retaining-steps-north", "wall-patio-steps-riser"])
       expect(basement.walls.some((w) => w.id === id)).toBe(true);
     expect(() => openingOf(rev, "door-back-basement")).not.toThrow();
   });
 
   it("adds no second wall at the south junction and passes every check", () => {
-    const atJunction = storeyOf(rev, "storey-basement").walls.filter(
-      (w) => w.start.y === rightY && w.end.y === rightY,
-    );
+    const atJunction = storeyOf(rev, "storey-basement").walls.filter((w) => w.start.y === rightY && w.end.y === rightY);
     expect(atJunction.map((w) => w.id)).toEqual(["wall-extension-right-basement"]);
     expect(checkModel(rev)).toEqual([]);
   });

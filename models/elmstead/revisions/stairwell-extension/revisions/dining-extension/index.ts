@@ -21,6 +21,7 @@ import {
   addComponents,
   addTo,
   centredOn,
+  deg,
   door,
   downpipe,
   face,
@@ -30,6 +31,8 @@ import {
   pt,
   replace,
   revise,
+  roof,
+  roofPlane,
   slab,
   sub,
   update,
@@ -41,7 +44,7 @@ import {
   type Downpipe,
   type Slab,
 } from "../../../../../../src/backend/model/index.js";
-import { coreW, exteriorCovering, partyT, plotBoundaryY } from "../../../../shared.js";
+import { coreW, partyT, plotBoundaryY } from "../../../../shared.js";
 import { gardenOuterX } from "../../../../garden.js";
 import { internalDoor } from "../../../../components/index.js";
 
@@ -60,15 +63,16 @@ const groundWallH = mm(3350);
 const roofTop = mm(3500);
 const roofT = mm(150);
 
+// The new walls carry no covering (user, 18 Dec 2026): the infill reads as bare masonry against
+// the parent extension's green. The pipeline also does not render coverings on diagonal walls,
+// so the tapered north wall could not take one anyway.
 const northOpts = {
   thickness: partyT,
   justification: "right", // body inside the plot, south-east of the boundary line
-  covering: { ...exteriorCovering, face: "left" as const },
 };
 const rearOpts = {
   thickness: partyT,
   justification: "left", // body west, inside the block; outside face east at rearX
-  covering: exteriorCovering,
 };
 
 const northBasement = wall("wall-dining-north-basement", pt(coreW, mm(0)), pt(rearX, taperY), {
@@ -91,12 +95,7 @@ const rearGround = wall("wall-dining-rear-ground", pt(rearX, taperY), pt(rearX, 
 /** The block's footprint, north edge along the plot boundary's taper. */
 const blockOutline = [pt(coreW, mm(0)), pt(rearX, taperY), pt(rearX, rightY), pt(coreW, rightY)];
 /** The rooms' clear outline, inside the new walls and against the core's rear wall face. */
-const roomOutline = [
-  pt(coreW, endIn),
-  pt(rearIn, roomNorthEast),
-  pt(rearIn, rightY),
-  pt(coreW, rightY),
-];
+const roomOutline = [pt(coreW, endIn), pt(rearIn, roomNorthEast), pt(rearIn, rightY), pt(coreW, rightY)];
 
 // How far the boundary walls' starts move along their own line: the gate moves with its wall,
 // so its offset comes back by this much in the same revision.
@@ -143,24 +142,33 @@ export default revise(parent, [
     rooms: [{ id: "room-patio-room", name: "Patio Room", outline: roomOutline }],
     // Sliding patio set: a window at sill 0 (the neighbour's bifold precedent), no swing.
     openings: [
-      window(
-        "window-patio-room-garden",
-        rearBasement,
-        centredOn(rearBasement, glazeCentre, glazeW),
-        slider,
-        { width: glazeW, height: mm(2100), sillHeight: mm(0), externalSill: false },
-      ),
+      window("window-patio-room-garden", rearBasement, centredOn(rearBasement, glazeCentre, glazeW), slider, {
+        width: glazeW,
+        height: mm(2100),
+        sillHeight: mm(0),
+        externalSill: false,
+      }),
     ],
   }),
   addTo("storey-ground", {
     walls: [northGround, rearGround],
-    slabs: [
-      slab("slab-ground-dining", blockOutline, { thickness: roofT, name: "Dining floor" }),
-      slab("slab-dining-roof", blockOutline, {
-        thickness: roofT,
-        elevationOffset: roofTop,
-        name: "Dining flat roof",
-      }),
+    slabs: [slab("slab-ground-dining", blockOutline, { thickness: roofT, name: "Dining floor" })],
+    // The flat roof is a roof, not a slab: the viewer draws a storey's roofs only once the Roof
+    // notch or a storey above is shown, so looking at the ground floor alone sees into the room.
+    // Underside at the wall tops (3350), 150 thick, top at 3500 — 100 below the first-floor sill.
+    roofs: [
+      roof(
+        "roof-dining",
+        [
+          roofPlane("roof-dining-plane", blockOutline, {
+            eaves: { start: pt(coreW, rightY), end: pt(rearX, rightY) },
+            eavesHeight: groundWallH,
+            pitch: deg(0),
+            thickness: roofT,
+          }),
+        ],
+        { name: "Dining flat roof" },
+      ),
     ],
     // The main roof's rear downpipe used to drop to the basement through what is now the dining
     // room (user, 18 Dec 2026): it stops at the flat roof and discharges onto it. The flat roof
