@@ -73,6 +73,14 @@ close the west side and carry the measured openings that must stay put.
 - **Dining entry:** new `door-bedroom-dining` in `wall-rear`'s free stretch, centred y 1500,
   768 × 2100, `internalDoor`, opensInto east, hingeAt south. `window-bedroom` stays beside
   it as an internal window. The bathroom's rear stretch (675 mm) is too narrow for a door.
+- **Flush finished faces (user report, 18 Dec 2026):** the house and parent carry a 15 mm
+  covering outside their bare faces, so a bare new wall at the bare line left the painted
+  end wall standing 15 mm proud at the junction. The new outside faces therefore sit
+  `COVERING_THICKNESS` (15) out: north face from (9025,−15) along the taper to (12190,154),
+  rear face x = 12190; rooms' south limit = the parent's finished face 4910; the rear wall
+  runs to the parent's bare line 4925 to fill the corner behind its covering. The boundary
+  walls and patio trim stay on the plot line at x = 12190 (y 169); the gate offset comes
+  back 3165.
 - **Drainage (user, 18 Dec 2026):** `downpipe-rear` bottom moved from −2550 to +3500 so the
   main roof's rear gutter discharges onto the flat roof instead of through the dining room;
   the flat roof falls to `gutter-dining-rear` on its rear edge (x = 12235, base 3445) and

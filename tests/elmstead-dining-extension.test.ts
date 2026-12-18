@@ -24,9 +24,11 @@ import {
   windowOf,
 } from "../src/backend/model/index.js";
 
-const rearX = face(wallOf(parent, "wall-extension-rear"), "east"); // 12175
-const rightY = face(wallOf(parent, "wall-extension-right"), "south"); // 4925
-const taperY = plotBoundaryY(rearX, gardenOuterX); // 168
+// The new bare faces sit 15 mm (the covering thickness) out, flush with the neighbours' finished faces.
+const rearX = add(face(wallOf(parent, "wall-extension-rear"), "east"), mm(15)); // 12190
+const rightY = face(wallOf(parent, "wall-extension-right"), "south"); // 4925 bare
+const finishedRightY = sub(rightY, mm(15)); // 4910
+const taperY = sub(plotBoundaryY(rearX, gardenOuterX), mm(15)); // 154
 
 describe("the dining extension's massing", () => {
   it("fills the gap with two storeys flush at the parent's rear face", () => {
@@ -39,7 +41,7 @@ describe("the dining extension's massing", () => {
       expect(rear.start).toEqual({ x: rearX, y: taperY });
       expect(rear.end).toEqual({ x: rearX, y: rightY });
       const north = wallOf(rev, `wall-dining-north-${suffix}`);
-      expect(north.start).toEqual({ x: coreW, y: 0 });
+      expect(north.start).toEqual({ x: coreW, y: -15 });
       expect(north.end).toEqual({ x: rearX, y: taperY });
       expect(north.thickness).toBe(mm(350));
       expect(storeyOf(rev, storey).walls.some((w) => w.id === north.id)).toBe(true);
@@ -63,8 +65,8 @@ describe("the dining extension's massing", () => {
 
   it("trims the patio and boundary without moving the gate or losing the steps", () => {
     expect(Math.min(...slabOf(rev, "slab-basement-patio").outline.map((p) => p.x))).toBe(rearX);
-    expect(wallOf(rev, "wall-garden-boundary").start).toEqual({ x: rearX, y: taperY });
-    expect(wallOf(rev, "wall-patio-retaining-end").start).toEqual({ x: rearX, y: taperY });
+    expect(wallOf(rev, "wall-garden-boundary").start).toEqual({ x: rearX, y: plotBoundaryY(rearX, gardenOuterX) });
+    expect(wallOf(rev, "wall-patio-retaining-end").start).toEqual({ x: rearX, y: plotBoundaryY(rearX, gardenOuterX) });
     const gateAt = (m: typeof parent) =>
       wallPoint(wallOf(m, "wall-garden-boundary"), openingOf(m, "gate-garden").offsetAlongWall, 0);
     // Offsets are whole mm, so re-placing along the tapered wall leaves < 1 mm of residual.
@@ -102,7 +104,10 @@ describe("the dining extension's massing", () => {
 
 describe("the dining extension's glazing and doors", () => {
   it("centres 2.8 m glazing with ~800 mm returns on both floors", () => {
-    const northInner = add(plotBoundaryY(face(wallOf(rev, "wall-dining-rear-ground"), "west"), gardenOuterX), mm(350));
+    const northInner = sub(
+      add(plotBoundaryY(face(wallOf(rev, "wall-dining-rear-ground"), "west"), gardenOuterX), mm(350)),
+      mm(15),
+    );
     for (const [id, sill, head] of [
       ["window-patio-room-garden", 0, 2100],
       ["window-dining-garden", 450, 2200],
@@ -113,7 +118,7 @@ describe("the dining extension's glazing and doors", () => {
       expect(o.height).toBe(mm(head));
       const w = wallOf(rev, o.wallId); // both rear walls run +y, so plan y = start.y + offset
       const y0 = add(w.start.y, o.offsetAlongWall);
-      for (const ret of [sub(y0, northInner), sub(rightY, add(y0, mm(2800)))]) {
+      for (const ret of [sub(y0, northInner), sub(finishedRightY, add(y0, mm(2800)))]) {
         expect(ret).toBeGreaterThanOrEqual(mm(750));
         expect(ret).toBeLessThanOrEqual(mm(850));
       }

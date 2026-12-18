@@ -40,13 +40,13 @@
 - [x] 2.3 Implement in `index.ts`: `addComponents` with `window-type-patio-slider` and
       `window-type-dining-picture` (frame 60, glazing columns [1,1,1,1], rows [1], bar 40);
       `addTo` basement openings: `window("window-patio-room-garden", rearBasement,
-  centredOn(rearBasement, mm(2713), mm(2800)), slider, {width: mm(2800), height: mm(2100),
-  sillHeight: mm(0), externalSill: false})` — a window, not a door: the plan draws a default
+centredOn(rearBasement, mm(2713), mm(2800)), slider, {width: mm(2800), height: mm(2100),
+sillHeight: mm(0), externalSill: false})` — a window, not a door: the plan draws a default
       swing arc for door elements and sliding leaves have none (neighbour bifold precedent); `addTo` ground openings: `window("window-dining-garden", rearGround,
-  centredOn(rearGround, mm(2713), mm(2800)), picture, {width: mm(2800), height: mm(2200),
-  sillHeight: mm(450)})` and `door("door-bedroom-dining", wallOf(parent,"wall-rear"),
-  centredOn(..., mm(1500), mm(768)), internalDoor, {width: mm(768), height: mm(2100)},
-  {opensInto: "east", hingeAt: "south"})`.
+centredOn(rearGround, mm(2713), mm(2800)), picture, {width: mm(2800), height: mm(2200),
+sillHeight: mm(450)})` and `door("door-bedroom-dining", wallOf(parent,"wall-rear"),
+centredOn(..., mm(1500), mm(768)), internalDoor, {width: mm(768), height: mm(2100)},
+{opensInto: "east", hingeAt: "south"})`.
 - [x] 2.4 Verify: vitest passes; `npm run check` shows `patio-depth`, `patio-door-pair-width`,
       `bedroom-window-width` passing; `npm run build` passes.
 - [x] 2.5 Commit: `ELM-83: Glaze the dining extension and door it from the bedroom`.
@@ -59,6 +59,11 @@
 - [x] 2.8 Make the flat roof a roof element, not a slab (user, 18 Dec 2026): `roof-dining`,
       one pitch-0 plane on storey-ground, underside 3350, t150; the viewer then hides it
       until the Roof notch or a storey above is shown. Test pins top = sill − 100.
+- [x] 2.9 Flush finished faces (user report, 18 Dec 2026): offset the new outside faces by
+      `COVERING_THICKNESS` (15) so bare meets the neighbours' painted faces flush; rooms'
+      south limit 4910; rear wall to 4925; boundary/patio on the plot line at 12190; gate
+      offset −3165. Tests pin the flush faces; check, build, render and both pasted viewer
+      states re-inspected.
 
 ## 3. Render, look, and verify the whole step
 

@@ -21,7 +21,9 @@ import {
   addComponents,
   addTo,
   centredOn,
+  COVERING_THICKNESS,
   deg,
+  divRound,
   door,
   downpipe,
   face,
@@ -48,14 +50,21 @@ import { coreW, partyT, plotBoundaryY } from "../../../../shared.js";
 import { gardenOuterX } from "../../../../garden.js";
 import { internalDoor } from "../../../../components/index.js";
 
-// The parent's grown outline, read off its own walls (elmstead@stairwell-extension).
-const rearX = face(wallOf(parent, "wall-extension-rear"), "east"); // 12175 outside
-const rearIn = face(wallOf(parent, "wall-extension-rear"), "west"); // 11825 inside
-const rightY = face(wallOf(parent, "wall-extension-right"), "south"); // 4925 outside
+// The parent's grown outline, read off its own walls (elmstead@stairwell-extension). The house
+// and the parent carry a 15 mm covering OUTSIDE their bare faces, so their finished faces stand
+// 15 mm proud of the bare line. The new walls are bare (user): to meet those finished faces flush
+// — no lip at the end-wall or rear junctions — the new outside faces sit 15 mm out themselves.
+const coverT = mm(COVERING_THICKNESS); // 15
+const rearX = add(face(wallOf(parent, "wall-extension-rear"), "east"), coverT); // 12190, flush finished
+const rearIn = sub(rearX, partyT); // 11840 inside
+const parentRightY = face(wallOf(parent, "wall-extension-right"), "south"); // 4925 bare
+const rightY = sub(parentRightY, coverT); // 4910, the parent's finished face: the rooms' south limit
 const endIn = face(wallOf(parent, "wall-end-basement"), "north"); // 450, the end wall's inner face
-const taperY = plotBoundaryY(rearX, gardenOuterX); // 168, the plot boundary at the rear face
+const northStartY = sub(mm(0), coverT); // -15, the house end wall's finished face
+const boundaryY = plotBoundaryY(rearX, gardenOuterX); // 169, the plot boundary at the rear face
+const taperY = sub(boundaryY, coverT); // 154, the new north wall's outside face
 // The new north wall's inner face at the rear wall: the taper plus the wall's thickness.
-const roomNorthEast = add(plotBoundaryY(rearIn, gardenOuterX), partyT); // 500
+const roomNorthEast = add(plotBoundaryY(rearIn, gardenOuterX), sub(partyT, coverT)); // 485
 
 // The dining room's clear height: the flat roof's top 100 mm below the first-floor sill, less
 // the 150 mm roof slab. 3350 mm of clear height, deliberately taller than the house's 2900.
@@ -75,31 +84,34 @@ const rearOpts = {
   justification: "left", // body west, inside the block; outside face east at rearX
 };
 
-const northBasement = wall("wall-dining-north-basement", pt(coreW, mm(0)), pt(rearX, taperY), {
+const northBasement = wall("wall-dining-north-basement", pt(coreW, northStartY), pt(rearX, taperY), {
   ...northOpts,
   height: m(2.4),
 });
-const northGround = wall("wall-dining-north-ground", pt(coreW, mm(0)), pt(rearX, taperY), {
+const northGround = wall("wall-dining-north-ground", pt(coreW, northStartY), pt(rearX, taperY), {
   ...northOpts,
   height: groundWallH,
 });
-const rearBasement = wall("wall-dining-rear-basement", pt(rearX, taperY), pt(rearX, rightY), {
+// The rear wall runs to the parent's bare right-wall line so the corner behind the parent's
+// covering is filled and the rear elevation reads continuous.
+const rearBasement = wall("wall-dining-rear-basement", pt(rearX, taperY), pt(rearX, parentRightY), {
   ...rearOpts,
   height: m(2.4),
 });
-const rearGround = wall("wall-dining-rear-ground", pt(rearX, taperY), pt(rearX, rightY), {
+const rearGround = wall("wall-dining-rear-ground", pt(rearX, taperY), pt(rearX, parentRightY), {
   ...rearOpts,
   height: groundWallH,
 });
 
-/** The block's footprint, north edge along the plot boundary's taper. */
-const blockOutline = [pt(coreW, mm(0)), pt(rearX, taperY), pt(rearX, rightY), pt(coreW, rightY)];
-/** The rooms' clear outline, inside the new walls and against the core's rear wall face. */
+/** The block's footprint, north edge along the plot boundary's taper, 15 mm out for flush faces. */
+const blockOutline = [pt(coreW, northStartY), pt(rearX, taperY), pt(rearX, parentRightY), pt(coreW, parentRightY)];
+/** The rooms' clear outline, inside the new walls and against the neighbours' finished faces. */
 const roomOutline = [pt(coreW, endIn), pt(rearIn, roomNorthEast), pt(rearIn, rightY), pt(coreW, rightY)];
 
 // How far the boundary walls' starts move along their own line: the gate moves with its wall,
-// so its offset comes back by this much in the same revision.
-const boundaryShift = mm(Math.round(Math.hypot(rearX - coreW, taperY))); // 3154
+// so its offset comes back by this much in the same revision. They stay on the plot line itself.
+const boundaryStart = pt(rearX, boundaryY);
+const boundaryShift = mm(Math.round(Math.hypot(rearX - coreW, boundaryY))); // 3165
 
 // The garden glazing (user): mostly the room's width, ~800 mm of return wall each side. Four
 // equal panels stand in for the sliding leaves at basement and the picture window's panes above.
@@ -115,7 +127,7 @@ const picture = windowComponent("window-type-dining-picture", "Dining room glazi
   glazing,
 });
 const glazeW = mm(2800);
-const glazeCentre = mm(2713); // centre of the rear wall's clear span, y 500-4925
+const glazeCentre = divRound(add(roomNorthEast, rightY), 2); // centre of the clear span, y 485-4910
 
 export default revise(parent, [
   addComponents({ windows: [slider, picture] }),
@@ -127,11 +139,11 @@ export default revise(parent, [
   // The patio keeps only what is east of the new rear wall: the strip with the garden steps.
   update("slab-basement-patio", (s: Slab) => ({
     ...s,
-    outline: [pt(rearX, taperY), s.outline[1]!, s.outline[2]!, s.outline[3]!],
+    outline: [boundaryStart, s.outline[1]!, s.outline[2]!, pt(rearX, s.outline[3]!.y)],
   })),
   // The boundary's west segments become the new north wall, full height; the east stays.
-  replace({ ...wallOf(parent, "wall-patio-retaining-end"), start: pt(rearX, taperY) }),
-  replace({ ...wallOf(parent, "wall-garden-boundary"), start: pt(rearX, taperY) }),
+  replace({ ...wallOf(parent, "wall-patio-retaining-end"), start: boundaryStart }),
+  replace({ ...wallOf(parent, "wall-garden-boundary"), start: boundaryStart }),
   update("gate-garden", (o: Door) => ({
     ...o,
     offsetAlongWall: sub(o.offsetAlongWall, boundaryShift),
@@ -161,7 +173,7 @@ export default revise(parent, [
         "roof-dining",
         [
           roofPlane("roof-dining-plane", blockOutline, {
-            eaves: { start: pt(coreW, rightY), end: pt(rearX, rightY) },
+            eaves: { start: pt(coreW, parentRightY), end: pt(rearX, parentRightY) },
             eavesHeight: groundWallH,
             pitch: deg(0),
             thickness: roofT,
