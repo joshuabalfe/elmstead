@@ -61,6 +61,7 @@ describe("STOREY_EXTENTS, collection by collection", () => {
       "downpipes",
       "chimneys",
       "furnishings",
+      "trees",
       "roofs",
     ]);
     expect(measured("top")).toEqual([
@@ -75,6 +76,7 @@ describe("STOREY_EXTENTS, collection by collection", () => {
       "downpipes",
       "chimneys",
       "furnishings",
+      "trees",
       "dormers",
     ]);
     expect(measured("bottom")).toEqual(["slabs", "beams", "trusses", "gutters", "downpipes", "chimneys"]);
@@ -256,6 +258,18 @@ describe("STOREY_EXTENTS, collection by collection", () => {
           "tops": [
             3700,
             3700,
+          ],
+        },
+        "trees": {
+          "bottoms": null,
+          "box": {
+            "maxX": -1250,
+            "maxY": 4750,
+            "minX": -4750,
+            "minY": 1250,
+          },
+          "tops": [
+            6000,
           ],
         },
         "trusses": {

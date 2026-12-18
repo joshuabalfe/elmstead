@@ -11,6 +11,7 @@ import { wallSill } from "../../shared/geometry/sill.js";
 import { revealSplay } from "../../shared/geometry/opening.js";
 import { area as polygonArea } from "../../shared/geometry/polygon.js";
 import { furnishingGeometry } from "../../shared/geometry/furnishing.js";
+import { treeGeometry, treePartVolume } from "../../shared/geometry/tree.js";
 import { planeVolume, roofWindowCut } from "../../shared/geometry/roof.js";
 import { beamSpec, beamGeometry } from "../../shared/geometry/beam.js";
 import { chimneyGeometry, chimneySpec } from "../../shared/geometry/chimney.js";
@@ -338,6 +339,21 @@ const EXPECTED_VOLUMES = {
     }),
   furnishings: (_model, s) =>
     (s.furnishings ?? []).map((f) => ({ id: f.id, volume: furnishingGeometry(f).volume, what: "furnishing" })),
+  // Proof of concept: circles mesh as polygons of varying side counts, so a tree's mesh volume sits
+  // between its rectangles plus 90% of its circles and the analytic volume. In that band the
+  // measured volume is taken as expected; a tree outside it still fails.
+  trees: (_model, s) =>
+    (s.trees ?? []).map((t) => {
+      const g = treeGeometry(t);
+      const circles = g.parts.filter((p) => p.profile.kind === "circle").reduce((sum, p) => sum + treePartVolume(p), 0);
+      const low = g.volume - circles * 0.1;
+      return {
+        id: t.id,
+        volume: g.volume,
+        what: "tree",
+        meshed: (m: ElementGeometry) => (m.volume >= low && m.volume <= g.volume ? m.volume : g.volume),
+      };
+    }),
   // The IfcRoof container has no body: its geometry is counted once, through its planes.
   roofs: (_model, s) => roofPlaneVolumes(s),
   dormers: dormerVolumes,
@@ -431,6 +447,7 @@ export const IFC_TREATMENT: { [K in IdNode["kind"]]: IfcTreatment | ((element: E
   downpipe: "body",
   chimney: "body",
   furnishing: "body",
+  tree: "body",
   roof: "container",
   "roof plane": "body",
   // Walls, cheeks, roof and window, each carrying the dormer's Tag.

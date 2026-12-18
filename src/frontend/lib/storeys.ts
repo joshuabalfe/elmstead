@@ -119,6 +119,7 @@ export const ROOF_PARTS = {
   downpipes: "none: goes with its storey",
   chimneys: "none: goes with its storey",
   furnishings: "none: goes with its storey",
+  trees: "none: goes with its storey",
   roofs: (s) => (s.roofs ?? []).flatMap((r) => r.planes.map((p) => p.id)),
   // Base visibility splits a dormer by part: its walls and window go with the storey and its roof
   // slab with the roof (see `storey-motion.ts`).

@@ -72,6 +72,7 @@ describe("idNodes places", () => {
       "room",
       "slab",
       "stair",
+      "tree",
       "truss",
       "wall",
       "window",
@@ -214,7 +215,7 @@ describe("furnishings in the id walk", () => {
     });
     const all = idNodes(furnished());
     const lastOfStorey = all.findLastIndex(
-      (n) => "storey" in n && n.storey === "storey-ground" && n.kind !== "furnishing",
+      (n) => "storey" in n && n.storey === "storey-ground" && n.kind !== "furnishing" && n.kind !== "tree",
     );
     expect(all.findIndex((n) => n.kind === "furnishing")).toBeGreaterThan(lastOfStorey);
   });

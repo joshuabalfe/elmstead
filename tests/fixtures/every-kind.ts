@@ -34,6 +34,7 @@ import {
   downpipe,
   face,
   furnishing,
+  tree,
   gutter,
   m,
   mid,
@@ -258,6 +259,14 @@ const ground: Storey = {
     }),
   ],
   furnishings: [furnishing("sofa-ground", "sofa", pt(mm(1500), mm(4500)))],
+  trees: [
+    tree("tree-ground", "round", pt(mm(-3000), mm(3000)), {
+      trunkDiameter: mm(300),
+      trunkHeight: mm(2000),
+      height: mm(5000),
+      canopyDiameter: mm(3500),
+    }),
+  ],
 };
 
 export default defineBuilding({

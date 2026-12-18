@@ -14,6 +14,7 @@ import { dormerWallTop } from "./dormer.js";
 import { downpipeBottom, downpipeFootprint, downpipeTop } from "./downpipe.js";
 import { furnishingFootprint, furnishingGeometry } from "./furnishing.js";
 import { gutterBottom, gutterFootprint, gutterTop } from "./gutter.js";
+import { treeBase, treeFootprint } from "./tree.js";
 import { trussBottom, trussFootprint, trussTop } from "./truss.js";
 import { wallHeight } from "./wall.js";
 
@@ -110,6 +111,11 @@ export const STOREY_EXTENTS = {
         return s.elevation + g.base + g.size.height;
       }),
     bottom: "none: furnishings stand on the storey's floor or a base above it",
+  },
+  trees: {
+    footprint: (s) => (s.trees ?? []).flatMap(treeFootprint),
+    top: (s) => (s.trees ?? []).map((t) => s.elevation + treeBase(t) + t.height),
+    bottom: "none: trees stand on the storey's floor or a base above it",
   },
   roofs: {
     footprint: (s) => roofPlanes(s).flatMap((p) => p.outline),

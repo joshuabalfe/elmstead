@@ -168,6 +168,8 @@ const WASH_FILLS: Record<MaterialKind | "other", Fill> = {
   roof: { colour: 0xb4bcc4, top: 0.08, hatch: "roof" },
   structure: { colour: 0xb09676, top: 0.06, hatch: "grain" },
   drainage: { colour: 0xc3d3d0 },
+  bark: { colour: 0x8a7b6c },
+  foliage: { colour: 0x9bb38a },
   // Brick, a step warmer than the structure's timber and clearly deeper than the soil.
   chimney: { colour: 0xb8735f, top: 0.06, hatch: "courses" },
   // A covering's own fill is the wall's tint pushed toward its colour (see COVERING); this is its fallback.
@@ -206,6 +208,8 @@ const SHADE_FILLS: Record<MaterialKind | "other", Fill> = {
   roof: { colour: warm(0x9c), top: 0.06, hatch: "roof" },
   structure: { colour: warm(0x84), top: 0.05, hatch: "grain" },
   drainage: { colour: warm(0xc8) },
+  bark: { colour: warm(0x98) },
+  foliage: { colour: warm(0xbc) },
   chimney: { colour: warm(0xa8), top: 0.05, hatch: "courses" },
   covering: { colour: warm(0xe8), top: 0.1, shade: 0.05, hatch: "clad" },
   other: { colour: warm(0xe0) },

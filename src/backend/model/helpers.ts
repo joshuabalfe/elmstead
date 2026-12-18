@@ -15,6 +15,8 @@ import {
   type Downpipe,
   type Furnishing,
   type FurnishingKind,
+  type Tree,
+  type TreeForm,
   type Gutter,
   type Point,
   type Polygon,
@@ -620,6 +622,23 @@ export const furnishing = (id: string, kind: FurnishingKind, at: Point, opts: Fu
   id,
   kind,
   at,
+  ...Object.fromEntries(Object.entries(opts).filter(([, value]) => value !== undefined)),
+});
+
+export type TreeOpts = Pick<Tree, "name" | "elevationOffset">;
+
+/** A tree (proof of concept): its crown `form`, centre `at`, and the trunk's and crown's sizes. */
+export const tree = (
+  id: string,
+  form: TreeForm,
+  at: Point,
+  size: Pick<Tree, "trunkDiameter" | "trunkHeight" | "height" | "canopyDiameter">,
+  opts: TreeOpts = {},
+): Tree => ({
+  id,
+  form,
+  at,
+  ...size,
   ...Object.fromEntries(Object.entries(opts).filter(([, value]) => value !== undefined)),
 });
 

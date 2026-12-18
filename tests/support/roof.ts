@@ -30,8 +30,9 @@ export const roofedCottage = (): BuildingModel => {
   // These roof models are one-storey test harnesses: drop the cottage's attic (and its roof and
   // dormers) so the extra roofs below are the only ones in the model.
   base.storeys = [base.storeys[0]!];
-  // The extent and heights these models frame are the walls' and roofs', not the demo downpipes'.
+  // The extent and heights these models frame are the walls' and roofs', not the demo downpipes' or trees'.
   delete base.storeys[0]!.downpipes;
+  delete base.storeys[0]!.trees;
   const pitch = deg(35);
   base.storeys[0]!.roofs = [
     roof("roof-gable", [

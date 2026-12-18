@@ -65,5 +65,9 @@ export const STYLES = {
   // linear RGB) so styleOf recognises soil as itself and never as a wall, a door or a concrete
   // slab. Appended last because the blueprint style numbers material classes by index.
   soil: { rgb: [0.48, 0.38, 0.29], transparency: 0 },
+  // Trees (proof of concept). Bark: a cool brown-grey; foliage: a deep leaf green, darker than `stair`
+  // and `grass`. Appended last because the blueprint style numbers material classes by index.
+  bark: { rgb: [0.4, 0.37, 0.34], transparency: 0 },
+  foliage: { rgb: [0.15, 0.4, 0.17], transparency: 0 },
 } as const;
 export type StyleName = keyof typeof STYLES;

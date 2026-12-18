@@ -12,6 +12,7 @@ import {
   DormerSchema,
   DownpipeSchema,
   FurnishingSchema,
+  TreeSchema,
   GutterSchema,
   OpeningSchema,
   RailingSchema,
@@ -82,6 +83,7 @@ export const STOREY_KINDS = {
   downpipes: { schema: DownpipeSchema, kind: () => "downpipe" },
   chimneys: { schema: ChimneySchema, kind: () => "chimney" },
   furnishings: { schema: FurnishingSchema, kind: () => "furnishing" },
+  trees: { schema: TreeSchema, kind: () => "tree" },
   roofs: {
     schema: RoofSchema,
     kind: () => "roof",
