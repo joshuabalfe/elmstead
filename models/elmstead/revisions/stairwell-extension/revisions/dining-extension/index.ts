@@ -1,0 +1,130 @@
+/**
+ * The dining extension (elm-83): a two-storey infill filling the rear gap between the stairwell
+ * extension's compass-north face and the house's end wall — one room behind the basement Garden
+ * Room ("Patio Room", provisional name) and one above it that will eventually be the dining room.
+ *
+ * Only two walls per storey are new: the north wall follows the tapered plot boundary, and the
+ * rear wall stands flush with the parent extension's rear face so the rear elevation reads as one
+ * continuous addition. The parent's extension right walls already close the south side at every
+ * level (its basement back door opens into the new basement room), and the core's rear walls close
+ * the west side, keeping their measured openings as internal openings into the new rooms.
+ *
+ * The flat roof's top stands 100 mm below the first-floor rear window's sill (user). The roof
+ * lantern is a later revision of this one; furnishings and rainwater goods are not here yet.
+ *
+ * Everything existing is read from the parent via lookups: the parent's outline constants are
+ * module-private, so its faces are the source of truth.
+ */
+import parent from "../../index.js";
+import {
+  add,
+  addTo,
+  face,
+  m,
+  mm,
+  pt,
+  replace,
+  revise,
+  slab,
+  sub,
+  update,
+  wall,
+  wallOf,
+  type Door,
+  type Slab,
+} from "../../../../../../src/backend/model/index.js";
+import { coreW, exteriorCovering, partyT, plotBoundaryY } from "../../../../shared.js";
+import { gardenOuterX } from "../../../../garden.js";
+
+// The parent's grown outline, read off its own walls (elmstead@stairwell-extension).
+const rearX = face(wallOf(parent, "wall-extension-rear"), "east"); // 12175 outside
+const rearIn = face(wallOf(parent, "wall-extension-rear"), "west"); // 11825 inside
+const rightY = face(wallOf(parent, "wall-extension-right"), "south"); // 4925 outside
+const endIn = face(wallOf(parent, "wall-end-basement"), "north"); // 450, the end wall's inner face
+const taperY = plotBoundaryY(rearX, gardenOuterX); // 168, the plot boundary at the rear face
+// The new north wall's inner face at the rear wall: the taper plus the wall's thickness.
+const roomNorthEast = add(plotBoundaryY(rearIn, gardenOuterX), partyT); // 500
+
+// The dining room's clear height: the flat roof's top 100 mm below the first-floor sill, less
+// the 150 mm roof slab. 3350 mm of clear height, deliberately taller than the house's 2900.
+const groundWallH = mm(3350);
+const roofTop = mm(3500);
+const roofT = mm(150);
+
+const northOpts = {
+  thickness: partyT,
+  justification: "right", // body inside the plot, south-east of the boundary line
+  covering: { ...exteriorCovering, face: "left" as const },
+};
+const rearOpts = {
+  thickness: partyT,
+  justification: "left", // body west, inside the block; outside face east at rearX
+  covering: exteriorCovering,
+};
+
+const northBasement = wall("wall-dining-north-basement", pt(coreW, mm(0)), pt(rearX, taperY), {
+  ...northOpts,
+  height: m(2.4),
+});
+const northGround = wall("wall-dining-north-ground", pt(coreW, mm(0)), pt(rearX, taperY), {
+  ...northOpts,
+  height: groundWallH,
+});
+const rearBasement = wall("wall-dining-rear-basement", pt(rearX, taperY), pt(rearX, rightY), {
+  ...rearOpts,
+  height: m(2.4),
+});
+const rearGround = wall("wall-dining-rear-ground", pt(rearX, taperY), pt(rearX, rightY), {
+  ...rearOpts,
+  height: groundWallH,
+});
+
+/** The block's footprint, north edge along the plot boundary's taper. */
+const blockOutline = [pt(coreW, mm(0)), pt(rearX, taperY), pt(rearX, rightY), pt(coreW, rightY)];
+/** The rooms' clear outline, inside the new walls and against the core's rear wall face. */
+const roomOutline = [
+  pt(coreW, endIn),
+  pt(rearIn, roomNorthEast),
+  pt(rearIn, rightY),
+  pt(coreW, rightY),
+];
+
+// How far the boundary walls' starts move along their own line: the gate moves with its wall,
+// so its offset comes back by this much in the same revision.
+const boundaryShift = mm(Math.round(Math.hypot(rearX - coreW, taperY))); // 3154
+
+export default revise(parent, [
+  // The basement floor grows under the new block, its north edge following the taper.
+  update("slab-basement", (s: Slab) => ({
+    ...s,
+    outline: [s.outline[0]!, s.outline[1]!, pt(rearX, taperY), s.outline[4]!, s.outline[5]!],
+  })),
+  // The patio keeps only what is east of the new rear wall: the strip with the garden steps.
+  update("slab-basement-patio", (s: Slab) => ({
+    ...s,
+    outline: [pt(rearX, taperY), s.outline[1]!, s.outline[2]!, s.outline[3]!],
+  })),
+  // The boundary's west segments become the new north wall, full height; the east stays.
+  replace({ ...wallOf(parent, "wall-patio-retaining-end"), start: pt(rearX, taperY) }),
+  replace({ ...wallOf(parent, "wall-garden-boundary"), start: pt(rearX, taperY) }),
+  update("gate-garden", (o: Door) => ({
+    ...o,
+    offsetAlongWall: sub(o.offsetAlongWall, boundaryShift),
+  })),
+  addTo("storey-basement", {
+    walls: [northBasement, rearBasement],
+    rooms: [{ id: "room-patio-room", name: "Patio Room", outline: roomOutline }],
+  }),
+  addTo("storey-ground", {
+    walls: [northGround, rearGround],
+    slabs: [
+      slab("slab-ground-dining", blockOutline, { thickness: roofT, name: "Dining floor" }),
+      slab("slab-dining-roof", blockOutline, {
+        thickness: roofT,
+        elevationOffset: roofTop,
+        name: "Dining flat roof",
+      }),
+    ],
+    rooms: [{ id: "room-dining", name: "Dining Room", outline: roomOutline }],
+  }),
+]);

@@ -1,0 +1,98 @@
+/**
+ * The dining extension (elm-83): a two-storey infill behind the house, between the stairwell
+ * extension's compass-north face and the end wall. Pins the massing against the parent's own
+ * faces, the flat roof's clearance under the first-floor sill, the trimmed patio and boundary
+ * (gate included), and that nothing measured moved.
+ */
+import { describe, expect, it } from "vitest";
+import parent from "../models/elmstead/revisions/stairwell-extension/index.js";
+import rev from "../models/elmstead/revisions/stairwell-extension/revisions/dining-extension/index.js";
+import { coreW, plotBoundaryY } from "../models/elmstead/shared.js";
+import { gardenOuterX } from "../models/elmstead/garden.js";
+import { checkModel } from "../src/backend/checks/model.js";
+import { wallPoint } from "../src/shared/geometry/wall.js";
+import {
+  add,
+  face,
+  mm,
+  openingOf,
+  roomOf,
+  slabOf,
+  storeyOf,
+  sub,
+  wallOf,
+  windowOf,
+} from "../src/backend/model/index.js";
+
+const rearX = face(wallOf(parent, "wall-extension-rear"), "east"); // 12175
+const rightY = face(wallOf(parent, "wall-extension-right"), "south"); // 4925
+const taperY = plotBoundaryY(rearX, gardenOuterX); // 168
+
+describe("the dining extension's massing", () => {
+  it("fills the gap with two storeys flush at the parent's rear face", () => {
+    for (const [suffix, storey] of [
+      ["basement", "storey-basement"],
+      ["ground", "storey-ground"],
+    ] as const) {
+      const rear = wallOf(rev, `wall-dining-rear-${suffix}`);
+      expect(face(rear, "east")).toBe(rearX);
+      expect(rear.start).toEqual({ x: rearX, y: taperY });
+      expect(rear.end).toEqual({ x: rearX, y: rightY });
+      const north = wallOf(rev, `wall-dining-north-${suffix}`);
+      expect(north.start).toEqual({ x: coreW, y: 0 });
+      expect(north.end).toEqual({ x: rearX, y: taperY });
+      expect(north.thickness).toBe(mm(350));
+      expect(storeyOf(rev, storey).walls.some((w) => w.id === north.id)).toBe(true);
+    }
+    expect(wallOf(rev, "wall-dining-north-basement").height).toBe(mm(2400));
+    expect(wallOf(rev, "wall-dining-north-ground").height).toBe(mm(3350));
+    expect(roomOf(rev, "room-patio-room").name).toBe("Patio Room");
+    expect(roomOf(rev, "room-dining").name).toBe("Dining Room");
+  });
+
+  it("keeps the flat roof 100 mm below the first-floor sill, outline matching its floor", () => {
+    const roof = slabOf(rev, "slab-dining-roof");
+    const sill = add(
+      storeyOf(rev, "storey-first-floor").elevation,
+      windowOf(rev, "window-bedroom-first").sillHeight,
+    );
+    expect(add(storeyOf(rev, "storey-ground").elevation, roof.elevationOffset!)).toBe(
+      sub(sill, mm(100)),
+    );
+    expect(roof.outline).toEqual(slabOf(rev, "slab-ground-dining").outline);
+    expect(slabOf(rev, "slab-ground-dining").thickness).toBe(mm(150));
+  });
+
+  it("trims the patio and boundary without moving the gate or losing the steps", () => {
+    expect(Math.min(...slabOf(rev, "slab-basement-patio").outline.map((p) => p.x))).toBe(rearX);
+    expect(wallOf(rev, "wall-garden-boundary").start).toEqual({ x: rearX, y: taperY });
+    expect(wallOf(rev, "wall-patio-retaining-end").start).toEqual({ x: rearX, y: taperY });
+    const gateAt = (m: typeof parent) =>
+      wallPoint(
+        wallOf(m, "wall-garden-boundary"),
+        openingOf(m, "gate-garden").offsetAlongWall,
+        0,
+      );
+    // Offsets are whole mm, so re-placing along the tapered wall leaves < 1 mm of residual.
+    const a = gateAt(rev);
+    const b = gateAt(parent);
+    expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeLessThan(1);
+    const basement = storeyOf(rev, "storey-basement");
+    expect(basement.stairs?.some((s) => s.id === "stair-patio-garden")).toBe(true);
+    for (const id of [
+      "wall-patio-retaining-steps-south",
+      "wall-patio-retaining-steps-north",
+      "wall-patio-steps-riser",
+    ])
+      expect(basement.walls.some((w) => w.id === id)).toBe(true);
+    expect(() => openingOf(rev, "door-back-basement")).not.toThrow();
+  });
+
+  it("adds no second wall at the south junction and passes every check", () => {
+    const atJunction = storeyOf(rev, "storey-basement").walls.filter(
+      (w) => w.start.y === rightY && w.end.y === rightY,
+    );
+    expect(atJunction.map((w) => w.id)).toEqual(["wall-extension-right-basement"]);
+    expect(checkModel(rev)).toEqual([]);
+  });
+});

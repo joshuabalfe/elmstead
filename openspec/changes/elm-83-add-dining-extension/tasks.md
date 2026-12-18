@@ -2,19 +2,19 @@
 
 ## 1. Massing: walls, slabs, rooms, patio and boundary trims
 
-- [ ] 1.1 Write `tests/elmstead-dining-extension.test.ts` (failing): import the revision and
+- [x] 1.1 Write `tests/elmstead-dining-extension.test.ts` (failing): import the revision and
       parent defaults; assert both new rear walls' east face = 12175 and both north walls run
       (9025,0) → (12175, plotBoundaryY(12175)); rooms `room-patio-room` "Patio Room" and
       `room-dining` "Dining Room" exist; `slab-dining-roof` top = first-floor sill − 100
       (= 3500) and its outline equals `slab-ground-dining`'s; `slab-basement-patio` min x =
       12175; `wall-garden-boundary` start = (12175,168) and `gate-garden`'s plan position
-      (via `wallPoint`) equals the parent's; `stair-patio-garden`, both step cheek walls,
+      (via `wallPoint`) is within 1 mm of the parent's (offsets are whole mm); `stair-patio-garden`, both step cheek walls,
       `wall-patio-steps-riser` and `door-back-basement` still present; exactly one basement
       wall with south face 4925 (`wall-extension-right-basement`); `checkModel` reports no
       issues (match its return shape to `tests/elmstead.test.ts`).
-- [ ] 1.2 Run `npx vitest run tests/elmstead-dining-extension.test.ts` — expect FAIL (revision
+- [x] 1.2 Run `npx vitest run tests/elmstead-dining-extension.test.ts` — expect FAIL (revision
       module does not exist).
-- [ ] 1.3 Create `models/elmstead/revisions/stairwell-extension/revisions/dining-extension/index.ts`:
+- [x] 1.3 Create `models/elmstead/revisions/stairwell-extension/revisions/dining-extension/index.ts`:
       module consts for the four walls (`northBasement`, `northGround`, `rearBasement`,
       `rearGround`) per design.md Decisions (t350, h2400/h3350, justifications right/left,
       green covering `#7b8c4c`); `export default revise(parent, [...])` in order: update
@@ -25,7 +25,7 @@
       ground walls + `slab-ground-dining` (t150 top 0) + `slab-dining-roof` (t150 offset 3500)
       + `room-dining`. Room outlines per design.md. Read every existing value via lookups on
       `parent`, never from base modules.
-- [ ] 1.4 Verify: the vitest file passes; `npm run check models/elmstead/revisions/stairwell-extension/revisions/dining-extension`
+- [x] 1.4 Verify: the vitest file passes; `npm run check models/elmstead/revisions/stairwell-extension/revisions/dining-extension`
       shows all constraints passing and prints the diff line; `npm run build` on the same
       path passes round-trip and IfcOpenShell checks.
 - [ ] 1.5 Commit: `ELM-83: Add the dining extension's massing as a nested revision`.
