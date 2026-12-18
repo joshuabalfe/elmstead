@@ -51,15 +51,53 @@ function compared(model: BuildingModel): Map<string, IdNode> {
 
 type Compared = ReturnType<typeof compared>;
 
+/** Each roof plane's JSON by plane id, over every roof of a model. */
+function planeJson(nodes: Compared): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const n of nodes.values())
+    if (n.kind === "roof") for (const p of n.element.planes) out.set(p.id, JSON.stringify(p));
+  return out;
+}
+
+/**
+ * The walls whose only change is their end sliding along their own line. An opening or recess is placed
+ * by `offsetAlongWall` from the wall's start, so a wall that keeps its start, its direction and every
+ * other field does not move them. Any other change to the wall, a turned end included, does.
+ */
+function slidWalls(before: Compared, after: Compared, changedIds: ReadonlySet<string>): Set<string> {
+  const out = new Set<string>();
+  for (const id of changedIds) {
+    const was = before.get(id);
+    const now = after.get(id);
+    if (was?.kind !== "wall" || now?.kind !== "wall") continue;
+    const { end: wasEnd, ...wasRest } = was.element;
+    const { end: nowEnd, ...nowRest } = now.element;
+    if (JSON.stringify(wasRest) !== JSON.stringify(nowRest)) continue;
+    const start = now.element.start;
+    const [ax, ay, bx, by] = [wasEnd.x - start.x, wasEnd.y - start.y, nowEnd.x - start.x, nowEnd.y - start.y];
+    if (ax * by - ay * bx === 0 && ax * bx + ay * by > 0) out.add(id);
+  }
+  return out;
+}
+
 /**
  * An opening, roof window or dormer is changed when its host or its component is, though its own JSON is
- * identical: either moves or reshapes it. Planes are compared within their roof, so a roof window's host
- * change is its roof's.
+ * identical: either moves or reshapes it. A wall moves its openings unless it only slid its end along its
+ * line. A roof window or dormer is placed on its plane, so only that plane's change, or a plane the base
+ * lacks, moves it: another plane of the same roof does not.
  */
-function propagateToOpenings(after: Compared, addedIds: ReadonlySet<string>, changedIds: Set<string>): void {
-  const roofOfPlane = new Map<string, string>();
+function propagateToOpenings(
+  before: Compared,
+  after: Compared,
+  addedIds: ReadonlySet<string>,
+  changedIds: Set<string>,
+  slid: ReadonlySet<string>,
+): void {
+  const wasPlanes = planeJson(before);
+  const planeMoved = new Set<string>();
   for (const n of after.values())
-    if (n.kind === "roof") for (const p of n.element.planes) roofOfPlane.set(p.id, n.element.id);
+    if (n.kind === "roof")
+      for (const p of n.element.planes) if (wasPlanes.get(p.id) !== JSON.stringify(p)) planeMoved.add(p.id);
   for (const [id, n] of after) {
     if (
       (n.kind !== "door" && n.kind !== "window" && n.kind !== "roof window" && n.kind !== "dormer") ||
@@ -68,12 +106,11 @@ function propagateToOpenings(after: Compared, addedIds: ReadonlySet<string>, cha
     )
       continue;
     const component = n.kind === "dormer" ? n.element.window.componentId : n.element.componentId;
-    const host =
-      n.kind === "roof window" || n.kind === "dormer" ? roofOfPlane.get(n.element.roofPlaneId) : n.element.wallId;
-    if (
-      (host !== undefined && changedIds.has(host)) ||
-      (component !== undefined && (changedIds.has(component) || addedIds.has(component)))
-    )
+    const hostMoved =
+      n.kind === "roof window" || n.kind === "dormer"
+        ? planeMoved.has(n.element.roofPlaneId)
+        : changedIds.has(n.element.wallId) && !slid.has(n.element.wallId);
+    if (hostMoved || (component !== undefined && (changedIds.has(component) || addedIds.has(component))))
       changedIds.add(id);
   }
 }
@@ -89,9 +126,11 @@ function propagateRecesses(
   after: Compared,
   addedIds: ReadonlySet<string>,
   changedIds: Set<string>,
+  slid: ReadonlySet<string>,
 ): void {
   for (const [id, n] of after)
-    if (n.kind === "recess" && !addedIds.has(id) && changedIds.has(n.element.wallId)) changedIds.add(id);
+    if (n.kind === "recess" && !addedIds.has(id) && changedIds.has(n.element.wallId) && !slid.has(n.element.wallId))
+      changedIds.add(id);
   const markWallChanged = (wallId: string) => {
     if (after.has(wallId) && !addedIds.has(wallId)) changedIds.add(wallId);
   };
@@ -122,8 +161,9 @@ export function diffModels(base: BuildingModel, revision: BuildingModel): ModelD
     if (moved || signature(n) !== signature(was)) changedIds.add(id);
   }
   const addedIds = new Set([...after.keys()].filter((id) => !before.has(id)));
-  propagateToOpenings(after, addedIds, changedIds);
-  propagateRecesses(before, after, addedIds, changedIds);
+  const slid = slidWalls(before, after, changedIds);
+  propagateToOpenings(before, after, addedIds, changedIds, slid);
+  propagateRecesses(before, after, addedIds, changedIds, slid);
   return {
     added: [...after.values()].filter((n) => addedIds.has(n.element.id)).map(entry),
     removed: [...before.values()].filter((n) => !after.has(n.element.id)).map(entry),

@@ -1432,7 +1432,9 @@ which the viewer's Diff mode draws:
   is changed only when its own fields, such as its elevation, change. Editing what's on it doesn't
   count.
 - **An opening is also changed** when its host wall or its component changes, since either moves or
-  reshapes it without touching its own JSON.
+  reshapes it without touching its own JSON. A wall whose only change is its end sliding further
+  along its own line moves nothing on it, as openings are measured from the wall's start. A roof
+  window or dormer follows its own plane, not the other planes of its roof.
 - **A recess** follows its host wall as an opening does, and its wall is also changed when a recess
   on it is added, removed or changed: the viewer paints meshes, and an unfilled void has none.
 - **A stair** is compared as a whole, its flights, landings and winders included.
