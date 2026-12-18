@@ -141,7 +141,8 @@ export function flightTreads(f: StairFlight, going: number): { from: Vec; to: Ve
 /**
  * The flight's side profile in (along, up) millimetres from its base: the stepped top the treads
  * make, then a flat tapered soffit back to the base at the near end, so the flight is a hollow waist
- * rather than a solid block. `waist` is the soffit's vertical depth below the top at the far end. The
+ * rather than a solid block. `waist` is the soffit's vertical depth below the top at the far end. A `solid`
+ * flight has no soffit: it is filled under the treads, straight down to the base, as masonry steps are. The
  * final riser is a vertical face rather than a step, because the segment above it — a landing or the
  * storey — provides the surface you step onto. Counter-clockwise, like every other profile.
  */
@@ -151,8 +152,8 @@ export function flightProfile(f: StairFlight, going: number, riser: number, wais
     pts.push(v((k - 1) * going, k * riser));
     pts.push(v(k * going, k * riser));
   }
-  // Never let the soffit sink below the flight's base on a short rise.
-  const w = Math.min(waist, (f.risers - 1) * riser);
+  // A solid flight is filled straight down to its base. Otherwise the soffit never sinks below the base on a short rise.
+  const w = f.solid ? (f.risers - 1) * riser : Math.min(waist, (f.risers - 1) * riser);
   pts.push(v((f.risers - 1) * going, (f.risers - 1) * riser - w));
   return pts.reverse();
 }

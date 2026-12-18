@@ -473,6 +473,11 @@ A stair normally ends with a flight. It may instead end with a **top landing** o
 storey above: the last, implicit riser is the storey edge you step onto. The landing then has no
 flight after it, so only the flight before it has to meet its outline.
 
+A flight is a hollow waist by default: the stepped top over a tapered soffit. Set `solid: true` on a flight
+for masonry steps filled straight down to its base, as the basement's external steps are. A top landing is
+only as thick as its `thickness`, so give a landing over a solid flight the depth of its top above the
+floor it stands on, or a void shows under it.
+
 Nothing vertical is stored. The rise comes from the two storeys and the rest follows:
 
 ```text

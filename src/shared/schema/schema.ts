@@ -212,6 +212,8 @@ export const StairFlightSchema = z
     width: PositiveMmSchema,
     /** Risers climbed. The top one lands on the next landing or storey, so treads are risers - 1. */
     risers: z.number().int().min(2),
+    /** Fill under the treads down to the flight's base, as masonry steps are. Omitted, a flight is a hollow waist. */
+    solid: z.boolean().optional(),
   })
   .meta({ id: "StairFlight" });
 

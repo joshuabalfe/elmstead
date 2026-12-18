@@ -397,7 +397,7 @@ export const stairFlight = (
   id: string,
   start: Point,
   end: Point,
-  opts: Pick<StairFlight, "width" | "risers">,
+  opts: Pick<StairFlight, "width" | "risers"> & Partial<Pick<StairFlight, "solid">>,
 ): StairFlight => ({
   kind: "flight",
   id,
@@ -405,6 +405,7 @@ export const stairFlight = (
   end,
   width: opts.width,
   risers: opts.risers,
+  ...(opts.solid === undefined ? {} : { solid: opts.solid }),
 });
 
 /** A flat platform between flights, or a stair's top landing, for `stair()`. Its level follows from the flights below it. */
