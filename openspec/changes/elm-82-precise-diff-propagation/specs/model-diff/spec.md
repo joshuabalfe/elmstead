@@ -116,3 +116,50 @@ SHALL be listed as changed, as other openings are.
 
 - **WHEN** a revision points a dormer's window at another component
 - **THEN** the diff lists the dormer as changed
+
+## ADDED Requirements
+
+### Requirement: A changed element's gained and lost parts
+
+For each changed wall, slab, room and roof plane whose only change is its footprint (a wall's start and
+end, with its thickness and every other field equal) or its outline, the diff SHALL give the plan region
+the revision's element covers and the base's does not (gained), and the region the base's covers and the
+revision's does not (lost), as polygons in plan millimetres. An element changed in any other field, or
+whose footprint is the same, SHALL have no parts, so it is treated whole. Parts SHALL NOT change the
+diff's added, changed and removed lists, its summary or its counts.
+
+#### Scenario: Wall ends sooner
+
+- **WHEN** a revision replaces `wall-rear` with the same wall ending 1 m sooner along its own line
+- **THEN** its parts have no gained region and a 1 m long lost region the width of the wall
+
+#### Scenario: Wall extended
+
+- **WHEN** a revision extends a wall 600 mm along its own line
+- **THEN** its parts have a 600 mm long gained region and no lost region
+
+#### Scenario: Notch cut from a roof plane
+
+- **WHEN** a revision keeps a roof plane's pitch, eaves and thickness and cuts a notch from its outline
+- **THEN** the plane's parts have the notch as a lost region and no gained region
+
+#### Scenario: Another field changed too
+
+- **WHEN** a revision both moves a wall's end and thickens the wall
+- **THEN** the wall has no parts
+
+#### Scenario: Moved to another storey or unchanged footprint
+
+- **WHEN** a revision changes only a wall's covering
+- **THEN** the wall has no parts
+
+### Requirement: The diff file gives the parts
+
+`out/<model>@<revision>.diff.json` SHALL give each element's parts by id, in the diff's own order,
+under `parts`, with the same determinism as the rest of the file. An element without parts SHALL NOT be
+listed.
+
+#### Scenario: Revision build
+
+- **WHEN** `npm run build` succeeds on a revision that shortens a wall
+- **THEN** the diff file's `parts` lists the wall's id with its lost region

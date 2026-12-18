@@ -13,14 +13,17 @@ See proposal.md for the Elmstead case.
 
 **Goals:**
 
+- Colour only the part of a changed element that changed, with a red ghost for the part it lost.
+
 - Stop listing and colouring elements whose own geometry cannot have changed, using only the rules the
   specs now state.
 - Keep the diff a pure function of the two models, shared by the CLI and the viewer.
 
 **Non-Goals:**
 
-- Highlighting only the changed part of a wall, slab or plane. That needs geometry-level diffing in 3D
-  (the plan already does it for floors, `floorChange`) and is a later change.
+- Parts for element kinds other than walls, slabs, rooms and roof planes, and for changes to height,
+  profile, elevation, thickness or pitch (those elements stay whole, see Decisions).
+- Parts in a stack of revisions: a stack keeps whole-element colouring.
 - Changing `geometryChanged`'s hosts rule: a host of a changed opening is still redrawn.
 
 ## Decisions
@@ -40,7 +43,28 @@ See proposal.md for the Elmstead case.
 - **Recesses follow the same wall rule** as openings, in `propagateRecesses`. A recess that is itself
   added, removed or changed still makes its wall changed.
 
+- **Parts: a plan region per element, from the outline difference.** `changedParts` (shared, pure, like
+  `floorChange`) takes the element's footprint in each model (a wall's body from its start, end and
+  thickness; a slab's, room's or roof plane's outline) and clips one against the other with
+  `polygon-clipping`: revision minus base is gained, base minus revision is lost. It gives parts only when
+  every other field is equal, so a change it cannot place in plan stays whole. Alternatives: mesh CSG in
+  the viewer (coplanar faces, a new dependency) and overlay prisms built from the JSON (they ignore
+  openings). Rejected.
+- **Viewer: clipped copies of the real meshes.** For an element with parts, the viewer leaves the
+  original plain and adds a copy of its `getItemsGeometry` mesh in the changed colour (the revision's) or
+  the removed colour (the base ghost's), each with `clippingPlanes` set from the region. A region is
+  triangulated into convex pieces, and a piece's vertical edge planes clip one copy. Proved on a wall
+  stretch gained and lost in a spike. The ghost copy of the base is loaded when an element lost a part,
+  not only when something was removed.
+- **Parts are not in `ModelDiff`.** `diffModels` is unchanged, so the lists, counts and its tests are
+  too. `diff.json` gains `parts`.
+
 ## Risks / Trade-offs
+
+- [Many triangles make many clipped copies] → merge a region's convex pieces by triangulating once per
+  region, and keep the POC to what Elmstead needs; measure before optimising.
+- [A neighbouring element's face shows through the clip seam] → the original is left plain and the copy is
+  polygon-offset toward the camera, as in the spike.
 
 - [A plane's drawn geometry depends on a neighbouring plane, so an unchanged plane could change on screen]
   → `sharedEdges` in `src/shared/geometry/roof.ts` is the only cross-plane dependency and is used by

@@ -43,3 +43,37 @@ Roof notch first when the selection does not draw it.
 - **WHEN** the selection is on the attic's notch and the user clicks the changed roof in the changes
   panel
 - **THEN** the Roof notch is chosen and the camera frames the roof's planes
+
+## ADDED Requirements
+
+### Requirement: Diff mode draws only the changed part of an element
+
+In Diff mode, a changed element with parts (see _A changed element's gained and lost parts_) SHALL be
+drawn plain, with its gained part in the changed colour and its lost part as a removed ghost, clipped
+from the element's own IFC meshes (the revision's, and the base's). An element without parts SHALL be
+drawn whole. Parts SHALL follow their storey's visibility and stay solid under Transparency.
+
+#### Scenario: Wall ends sooner
+
+- **WHEN** a revision shortens a wall and Diff mode is on
+- **THEN** the wall is plain and the stretch it lost is drawn as a red ghost where it was
+
+#### Scenario: Wall extended
+
+- **WHEN** a revision extends a wall 600 mm and Diff mode is on
+- **THEN** only the new 600 mm of the wall is in the changed colour
+
+#### Scenario: Roof plane with a notch
+
+- **WHEN** a revision cuts a notch out of a roof plane and Diff mode is on
+- **THEN** the plane is plain and the notch is drawn as a red ghost
+
+#### Scenario: No parts
+
+- **WHEN** a changed element has no parts, such as a wall whose covering changed
+- **THEN** it is drawn whole in the changed colour
+
+#### Scenario: Hidden storey
+
+- **WHEN** a part's storey is hidden
+- **THEN** the part is hidden with it
