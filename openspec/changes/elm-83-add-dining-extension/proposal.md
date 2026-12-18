@@ -14,21 +14,26 @@ Sevenoaks neighbour's, sitting right below the first-floor rear window's sill.
 - Add a nested revision `models/elmstead/revisions/stairwell-extension/revisions/dining-extension/`
   (output `elmstead@stairwell-extension@dining-extension`), a child of the stairwell
   extension: two new walls per storey (a north wall following the tapered plot boundary and
-  a rear wall flush with the parent extension's rear face at x = 12175), a ground slab and a
-  flat roof slab (top +3500), two rooms ("Patio Room" provisional, "Dining Room"), a 2.8 m
-  centred glazed opening per floor (sliding patio doors at basement, a 450 mm-sill window at
-  ground), and a new internal door from the bedroom into the dining room.
+  a rear wall flush with the parent extension's finished rear face at x = 12190), a ground
+  slab and a flat roof as a roof element (top +3500), two rooms ("Patio Room" provisional,
+  "Dining Room"), a 2.8 m centred glazed opening per floor (sliding patio doors at basement,
+  a 450 mm-sill window at ground), and a new internal door from the bedroom into the dining
+  room.
 - The parent extension's right walls close the new block's south side at every level; its
   basement back door becomes a second entry into the new basement room. No new south wall.
-- Trim `slab-basement-patio` to x ≥ 12175 (the patio keeps its garden steps and a ~1.9 m
-  strip); extend `slab-basement` under the new block; split `wall-patio-retaining-end` and
-  `wall-garden-boundary` at x = 12175, re-placing `gate-garden` so it does not drift.
+- Trim `slab-basement-patio` to x ≥ 12190 (the patio keeps its garden steps and a ~1.9 m
+  strip); extend `slab-basement` under the new block's full bare footprint; split
+  `wall-patio-retaining-end` and `wall-garden-boundary` at (12190,169), re-placing
+  `gate-garden` (offset −3170) so it does not drift.
+- Drain the flat roof: the parent's rear downpipe stops at +3500 and discharges onto it; a
+  new gutter on the rear edge (x = 12220, channel lip under the roof edge) and a downpipe at
+  (12220,600), clear of the boundary wall's body, drop to the patio at −2550.
 - Keep every measured opening in place as an internal opening (`patio-door-pair-width`,
   `bedroom-window-width` survive); **no constraint is added, removed, replaced or loosened**.
 - Add `tests/elmstead-dining-extension.test.ts` pinning the geometry, the roof-to-sill
   clearance, the glazing returns and the untouched measured openings.
-- Deferred to later revisions: the roof lantern (its own nested revision), furnishings,
-  rainwater goods, and any dining-room knock-through beyond the one new door.
+- Deferred to later revisions: the roof lantern (its own nested revision), furnishings, and
+  any dining-room knock-through beyond the one new door.
 
 ## Capabilities
 

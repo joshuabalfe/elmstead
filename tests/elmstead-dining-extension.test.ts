@@ -13,10 +13,12 @@ import { checkModel } from "../src/backend/checks/model.js";
 import { faceOffsets, wallLength, wallPoint, wallSegmentFootprint } from "../src/shared/geometry/wall.js";
 import {
   add,
+  divRound,
   doorOf,
   face,
   mm,
   openingOf,
+  pt,
   roomOf,
   slabOf,
   storeyOf,
@@ -49,6 +51,15 @@ describe("the dining extension's massing", () => {
     }
     expect(wallOf(rev, "wall-dining-north-basement").height).toBe(mm(2400));
     expect(wallOf(rev, "wall-dining-north-ground").height).toBe(mm(3350));
+    expect(wallOf(rev, "wall-dining-rear-basement").height).toBe(mm(2400));
+    expect(wallOf(rev, "wall-dining-rear-ground").height).toBe(mm(3350));
+    for (const id of [
+      "wall-dining-north-basement",
+      "wall-dining-north-ground",
+      "wall-dining-rear-basement",
+      "wall-dining-rear-ground",
+    ])
+      expect(wallOf(rev, id).thickness).toBe(mm(350));
     expect(roomOf(rev, "room-patio-room").name).toBe("Patio Room");
     expect(roomOf(rev, "room-dining").name).toBe("Dining Room");
   });
@@ -61,6 +72,39 @@ describe("the dining extension's massing", () => {
       const fp = wallSegmentFootprint(w, 0, wallLength(w));
       expect(Math.min(...fp.map((p) => p.y))).toBe(-15); // outer face at the end wall's finished face
       expect(Math.max(...fp.map((p) => p.y))).toBeGreaterThan(mm(450)); // body reaches into the plot
+    }
+  });
+
+  it("grows the basement slab under both new walls' full footprint", () => {
+    const p = slabOf(parent, "slab-basement");
+    expect(slabOf(rev, "slab-basement").outline).toEqual([
+      p.outline[0]!,
+      p.outline[1]!,
+      pt(coreW, mm(-15)),
+      pt(rearX, taperY),
+      pt(rearX, rightY),
+      p.outline[3]!,
+      p.outline[4]!,
+      p.outline[5]!,
+    ]);
+  });
+
+  it("keeps the rooms' north edge on the tapered wall's inner face, in the clear", () => {
+    const w = wallOf(rev, "wall-dining-north-ground");
+    const fp = wallSegmentFootprint(w, 0, wallLength(w));
+    const a = fp[3]!; // inner face at the start end
+    const b = fp[2]!; // inner face at the rear end
+    const yAt = (x: number) => a.y + ((x - a.x) * (b.y - a.y)) / (b.x - a.x);
+    for (const id of ["room-patio-room", "room-dining"]) {
+      const o = roomOf(rev, id).outline;
+      for (const [i, x] of [
+        [0, coreW],
+        [1, sub(rearX, mm(350))],
+      ] as const) {
+        expect(o[i]!.x).toBe(x);
+        expect(o[i]!.y).toBeLessThanOrEqual(yAt(x));
+        expect(o[i]!.y).toBeGreaterThanOrEqual(yAt(x) - 1);
+      }
     }
   });
 
@@ -107,10 +151,27 @@ describe("the dining extension's massing", () => {
     expect(nw.bottom).toBe(mm(-2550));
     expect(nw.at.x).toBeGreaterThan(rearX); // outside the room, on the rear face
     const g = storeyOf(rev, "storey-ground").gutters!.find((x) => x.id === "gutter-dining-rear")!;
+    expect(g.start.x).toBe(add(rearX, mm(30)));
+    expect(sub(g.start.x, divRound(g.width, 2))).toBeLessThan(rearX); // channel lip under the roof edge
     expect(nw.at.x).toBe(g.start.x); // the pipe stands on the gutter's line
+    expect(nw.at.y).toBe(mm(600));
     expect(nw.at.y).toBeGreaterThanOrEqual(g.start.y);
     expect(nw.at.y).toBeLessThanOrEqual(g.end.y);
     expect(nw.top).toBe(g.startBase);
+    // Clear of the boundary wall's body: inner face + radius + 30, not cast into masonry.
+    const bw = wallOf(rev, "wall-garden-boundary");
+    const bfp = wallSegmentFootprint(bw, 0, wallLength(bw));
+    const ba = bfp[3]!;
+    const bb = bfp[2]!;
+    const innerAt = ba.y + ((nw.at.x - ba.x) * (bb.y - ba.y)) / (bb.x - ba.x);
+    expect(nw.at.y).toBeGreaterThan(innerAt + 25 + 30);
+    // The discharge lands on the open patio paving, between its taper and its south edge.
+    const patio = slabOf(rev, "slab-basement-patio").outline;
+    const n0 = patio[0]!;
+    const n1 = patio[1]!;
+    const northAt = n0.y + ((nw.at.x - n0.x) * (n1.y - n0.y)) / (n1.x - n0.x);
+    expect(nw.at.y).toBeGreaterThan(northAt);
+    expect(nw.at.y).toBeLessThan(patio[2]!.y);
   });
 });
 
@@ -151,5 +212,7 @@ describe("the dining extension's glazing and doors", () => {
     expect(d.width).toBe(mm(768));
     expect(d.height).toBe(mm(2100));
     expect(d.wallId).toBe("wall-rear");
+    const wr = wallOf(rev, "wall-rear");
+    expect(add(wr.start.y, add(d.offsetAlongWall, divRound(d.width, 2)))).toBe(mm(1500));
   });
 });

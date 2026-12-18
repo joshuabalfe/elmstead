@@ -10,7 +10,7 @@
  * the west side, keeping their measured openings as internal openings into the new rooms.
  *
  * The flat roof's top stands 100 mm below the first-floor rear window's sill (user). The roof
- * lantern is a later revision of this one; furnishings and rainwater goods are not here yet.
+ * lantern and furnishings are later revisions; the flat roof's rainwater goods are here.
  *
  * Everything existing is read from the parent via lookups: the parent's outline constants are
  * module-private, so its faces are the source of truth.
@@ -59,12 +59,20 @@ const rearX = add(face(wallOf(parent, "wall-extension-rear"), "east"), coverT); 
 const rearIn = sub(rearX, partyT); // 11840 inside
 const parentRightY = face(wallOf(parent, "wall-extension-right"), "south"); // 4925 bare
 const rightY = sub(parentRightY, coverT); // 4910, the parent's finished face: the rooms' south limit
-const endIn = face(wallOf(parent, "wall-end-basement"), "north"); // 450, the end wall's inner face
 const northStartY = sub(mm(0), coverT); // -15, the house end wall's finished face
 const boundaryY = plotBoundaryY(rearX, gardenOuterX); // 169, the plot boundary at the rear face
 const taperY = sub(boundaryY, coverT); // 154, the new north wall's outside face
-// The new north wall's inner face at the rear wall: the taper plus the wall's thickness.
-const roomNorthEast = add(plotBoundaryY(rearIn, gardenOuterX), sub(partyT, coverT)); // 485
+// The new north wall's inner face: its outside line shifted partyT along perpLeft (south).
+// face() throws on diagonal walls, so derive the inner line from the wall's own run.
+const northRun = Math.hypot(rearX - coreW, taperY - northStartY);
+const perpX = (-(taperY - northStartY) * partyT) / northRun; // -18.7
+const perpY = ((rearX - coreW) * partyT) / northRun; // 349.5
+const northSlope = (taperY - northStartY) / (rearX - coreW);
+const innerYAt = (x: number) => northStartY + perpY + (x - coreW - perpX) * northSlope;
+// Floor, so the rooms' north edge stays in the clear, never inside the wall body. The house
+// end wall's inner face (450) bounds the rooms only at x = coreW, not along the taper.
+const roomNorthWest = mm(Math.floor(innerYAt(coreW))); // 335
+const roomNorthEast = mm(Math.floor(innerYAt(rearIn))); // 485
 
 // The dining room's clear height: the flat roof's top 100 mm below the first-floor sill, less
 // the 150 mm roof slab. 3350 mm of clear height, deliberately taller than the house's 2900.
@@ -108,12 +116,12 @@ const rearGround = wall("wall-dining-rear-ground", pt(rearX, taperY), pt(rearX, 
 /** The block's footprint, north edge along the plot boundary's taper, 15 mm out for flush faces. */
 const blockOutline = [pt(coreW, northStartY), pt(rearX, taperY), pt(rearX, parentRightY), pt(coreW, parentRightY)];
 /** The rooms' clear outline, inside the new walls and against the neighbours' finished faces. */
-const roomOutline = [pt(coreW, endIn), pt(rearIn, roomNorthEast), pt(rearIn, rightY), pt(coreW, rightY)];
+const roomOutline = [pt(coreW, roomNorthWest), pt(rearIn, roomNorthEast), pt(rearIn, rightY), pt(coreW, rightY)];
 
 // How far the boundary walls' starts move along their own line: the gate moves with its wall,
 // so its offset comes back by this much in the same revision. They stay on the plot line itself.
 const boundaryStart = pt(rearX, boundaryY);
-const boundaryShift = mm(Math.round(Math.hypot(rearX - coreW, boundaryY))); // 3165
+const boundaryShift = mm(Math.round(Math.hypot(rearX - coreW, boundaryY))); // 3170
 
 // The garden glazing (user): mostly the room's width, ~800 mm of return wall each side. Four
 // equal panels stand in for the sliding leaves at basement and the picture window's panes above.
@@ -136,7 +144,18 @@ export default revise(parent, [
   // The basement floor grows under the new block, its north edge following the taper.
   update("slab-basement", (s: Slab) => ({
     ...s,
-    outline: [s.outline[0]!, s.outline[1]!, pt(rearX, taperY), s.outline[4]!, s.outline[5]!],
+    // Reach both new bare outer faces: step out 15 at the end-wall junction, follow the taper
+    // north, stand at rearX east down to the parent's line, then keep the parent's own corners.
+    outline: [
+      s.outline[0]!,
+      s.outline[1]!,
+      pt(coreW, northStartY),
+      pt(rearX, taperY),
+      pt(rearX, parentRightY),
+      s.outline[3]!,
+      s.outline[4]!,
+      s.outline[5]!,
+    ],
   })),
   // The patio keeps only what is east of the new rear wall: the strip with the garden steps.
   update("slab-basement-patio", (s: Slab) => ({
@@ -186,9 +205,10 @@ export default revise(parent, [
     ],
     // The main roof's rear downpipe used to drop to the basement through what is now the dining
     // room (user, 18 Dec 2026): it stops at the flat roof and discharges onto it. The flat roof
-    // falls to its own gutter on the rear edge, down a pipe at the rear-north corner.
+    // falls to its own gutter on the rear edge: centred 30 out, so its 100-wide channel's inner
+    // lip stands 20 mm UNDER the roof edge (x 12190) and catches the water leaving it.
     gutters: [
-      gutter("gutter-dining-rear", pt(add(rearX, mm(60)), mm(200)), pt(add(rearX, mm(60)), rightY), {
+      gutter("gutter-dining-rear", pt(add(rearX, mm(30)), mm(200)), pt(add(rearX, mm(30)), rightY), {
         startBase: sub(roofTop, mm(55)),
         endBase: sub(roofTop, mm(55)),
         width: mm(100),
@@ -198,7 +218,10 @@ export default revise(parent, [
       }),
     ],
     downpipes: [
-      downpipe("downpipe-dining-rear", pt(add(rearX, mm(60)), mm(250)), {
+      // On the gutter's line, but south of the boundary/retaining walls' bodies (inner face
+      // ~522 here): a pipe at the rear-north corner would be cast into 4 m of solid masonry.
+      // y 600 clears them by radius + 30 and discharges onto the open patio paving.
+      downpipe("downpipe-dining-rear", pt(add(rearX, mm(30)), mm(600)), {
         top: sub(roofTop, mm(55)),
         bottom: mm(-2550),
         diameter: mm(50),

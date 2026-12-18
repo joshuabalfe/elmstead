@@ -54,27 +54,32 @@ close the west side and carry the measured openings that must stay put.
   perpLeft, which for an east-running wall is NORTH — outside the plot, standing the wall
   350 mm proud of the painted end wall. "left" (+t, south) is the inside. A test pins
   `faceOffsets` and the footprint's min y so the side cannot invert again.
-- **Rear wall** `wall(id, pt(12175,168), pt(12175,4925), t350, justification "left")` (body
-  west, outer face east = 12175), h2400 basement / h3350 ground. **No covering on any new
+- **Rear wall** `wall(id, pt(12190,154), pt(12190,4925), t350, justification "left")` (body
+  west, outer face east = 12190), h2400 basement / h3350 ground. **No covering on any new
   wall** (user, 18 Dec 2026): the infill reads as bare masonry against the parent's green.
   Known limitation accepted: the plan's overall dimension along the tapered north wall's
   inner face prints unrounded (8774.5032…); the pipeline does not round diagonal face
   offsets, and no pipeline change is in scope.
-- **Slabs:** update `slab-basement` outline to include the block (north edge along the
-  taper); new `slab-ground-dining` (top 0, t150); trim `slab-basement-patio` to
-  `[(12175,168),(14200,277),(14200,5225),(12175,5225)]` (points read off the parent slab).
+- **Slabs:** update `slab-basement` to reach both new bare outer faces — step out 15 at the
+  end-wall junction, taper north, x = 12190 east down to y = 4925, then the parent's own
+  corners (review fix, 18 Dec 2026: the first edit left a 15 mm north strip and a diagonal
+  east edge unsupported); new `slab-ground-dining` (top 0, t150); trim `slab-basement-patio`
+  to `[(12190,169),(14200,277),(14200,5225),(12190,5225)]` (points read off the parent slab).
+  The 15 mm strip x 12175–12190, y 4925–5225 stays uncovered: it lies under the parent rear
+  wall's covering, the same overhang convention as the house end wall's covering.
   The flat roof is a **roof element** (`roof-dining`, one pitch-0 plane, underside 3350 =
   wall tops, t150, top 3500), not a slab: the viewer draws a storey's roofs only once the
   Roof notch or a storey above is shown, so the ground floor alone sees into the room
   (user, 18 Dec 2026).
 - **Boundary splits:** replace `wall-patio-retaining-end` and `wall-garden-boundary` as
-  their parent selves with start moved to (12175,168); the west segments disappear into the
+  their parent selves with start moved to (12190,169); the west segments disappear into the
   new north wall. `gate-garden` moves with its wall, so re-place it:
-  `offsetAlongWall -= round(hypot(3150,168))` = 3154.
-- **Rooms:** outlines `[(9025,450),(11825,500),(11825,4925),(9025,4925)]` (north inner face
-  ≈ taper + 350 vertical; 500 = round(plotBoundaryY(11825) + 350)). Names "Patio Room"
-  (provisional) and "Dining Room".
-- **Glazing centred** on the rear wall's clear span (y 500–4925): centre y 2713, width 2800
+  `offsetAlongWall -= round(hypot(3165,169))` = 3170.
+- **Rooms:** outlines `[(9025,335),(11840,485),(11840,4910),(9025,4910)]`: the north edge lies
+  on the tapered wall's inner face (its outside line shifted 350 along perpLeft, floored to
+  stay in the clear), not on the house end wall's inner face 450, which bounds the rooms only
+  at x = 9025 (review fix, 18 Dec 2026). Names "Patio Room" (provisional) and "Dining Room".
+- **Glazing centred** on the rear wall's clear span (y 485–4910): centre y 2698, width 2800
   → returns 813/812. Basement: sliding patio set as a **window at sill 0** (component
   `window-type-patio-slider`, 4 glazed columns), following the neighbour's bifold precedent —
   a door element would draw a default swing arc on the plan and sliding leaves have none.
@@ -89,11 +94,15 @@ close the west side and carry the measured openings that must stay put.
   rear face x = 12190; rooms' south limit = the parent's finished face 4910; the rear wall
   runs to the parent's bare line 4925 to fill the corner behind its covering. The boundary
   walls and patio trim stay on the plot line at x = 12190 (y 169); the gate offset comes
-  back 3165.
+  back 3170.
 - **Drainage (user, 18 Dec 2026):** `downpipe-rear` bottom moved from −2550 to +3500 so the
   main roof's rear gutter discharges onto the flat roof instead of through the dining room;
-  the flat roof falls to `gutter-dining-rear` on its rear edge (x = 12235, base 3445) and
-  `downpipe-dining-rear` at the rear-north corner (12235, 250), down to −2550.
+  the flat roof falls to `gutter-dining-rear` on its rear edge, centred x = 12220 (base 3445)
+  so its 100-wide channel's inner lip at 12170 stands 20 mm under the roof edge 12190 and
+  catches the water (review fix: at +60 the lip missed the roof by 10 mm).
+  `downpipe-dining-rear` stands on the gutter's line at (12220, 600) — south of the boundary
+  and retaining walls' bodies (inner face ~522 there), clear by radius + 30, discharging onto
+  the open patio at −2550 (review fix: at y 250 it was cast into 4 m of solid masonry).
 - **Measured openings stay** as internal openings: the Garden Room's patio pair now opens
   into the Patio Room, which borrows the Garden Room's daylight onward through its own
   glazing. Constraints survive unchanged; nothing is removed to pass a check.
@@ -106,8 +115,9 @@ close the west side and carry the measured openings that must stay put.
   walls stay, so it passes; the steps and cheek walls are kept. Owner accepted the trade.
 - [Gate drifts when the boundary wall's start moves] → re-place its offset in the same
   revision; a test pins its plan position against the parent.
-- [Tapered wall junctions gap or overlap] → tests pin exact endpoints at (9025,0),
-  (12175,168) and the room outline inside the walls; look at the plan and se 3D view.
+- [Tapered wall junctions gap or overlap] → tests pin exact endpoints at (9025,−15),
+  (12190,154), the wall body side, the basement slab under both bare faces and the room
+  outline on the inner face; look at the plan and se 3D view.
 - [Roof blocks the first-floor window] → top +3500 pinned 100 mm below the +3600 sill by a
   test; roof outline equals the ground slab outline so no slit at the walls.
 - [Dining clear 3.35 m reads odd against the house's 2.9 m] → the owner's explicit roof-height
