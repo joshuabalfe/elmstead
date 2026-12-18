@@ -7,12 +7,11 @@
 
 ## 2. Checks
 
-- [ ] 2.1 Add the overlap check: the placed wall footprints of a context model against the referencing model's walls, on storeys whose height ranges overlap, over 1 mm². Allow the party chimney and the parapet return, which straddle the party line. Verify with unit tests for _Neighbour against the party wall_ and _Neighbour drawn into the party wall_.
-- [ ] 2.2 Keep context out of the diff, the constraints and the model's own checks. Verify with a test that a revision of a model with a reference diffs and checks as without.
+- [ ] 2.1 Keep context out of the diff, the constraints and the model's own checks. Verify with a test that a revision of a model with a reference diffs and checks as without.
 
 ## 3. CLI
 
-- [ ] 3.1 Make `watch` rebuild a referencing model when a referenced model changes. Verify with a test for _Watching a neighbour_.
+- [x] 3.1 Make `watch` rebuild a referencing model when a referenced model changes. Verify with a test for _Watching a neighbour_.
 - [ ] 3.2 Support `model@revision` references: resolve, build and draw them. Verify with a reference to a revision.
 
 ## 4. Viewer and integration

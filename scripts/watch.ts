@@ -1,9 +1,11 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, watch, type FSWatcher } from "node:fs";
 import { join, relative, resolve } from "node:path";
-import { PROJECT_ROOT } from "../src/backend/root.js";
+import { modelFolders } from "../src/backend/cli/context.js";
+import { modelName } from "../src/backend/paths.js";
+import { outDir, PROJECT_ROOT } from "../src/backend/root.js";
 import { createBuildQueue } from "./watch-queue.js";
-import { scopeFor, targetFor, type WatchScope } from "./watch-targets.js";
+import { contextOf, referrersOf, scopeFor, targetFor, type WatchScope } from "./watch-targets.js";
 
 const MODELS = join(PROJECT_ROOT, "models");
 const CLI = join(PROJECT_ROOT, "src/backend/cli/index.ts");
@@ -50,6 +52,17 @@ function main(): void {
       else if (current === null) continue;
       else if (scope.targets === null) plans.set(root, null);
       else for (const target of scope.targets) current.add(target);
+    }
+  }
+
+  // A model refers to others as context, so a change to one of them is a change to it: watch their folders too.
+  const folderOf = (name: string): string | undefined =>
+    modelFolders(MODELS).find((folder) => modelName(folder) === name);
+  for (const root of [...plans.keys()]) {
+    if (!existsSync(join(root, "index.ts"))) continue;
+    for (const context of contextOf(outDir(), modelName(root))) {
+      const folder = folderOf(context);
+      if (folder && !plans.has(folder)) plans.set(folder, null);
     }
   }
 
@@ -107,7 +120,11 @@ function main(): void {
     if (!existsSync(file)) return;
     const target = targetFor(MODELS, file);
     if (target) {
-      if (allowed(root, target)) queue.add(target);
+      if (allowed(root, target)) {
+        // The models that refer to this one rebuild instead: building one builds the models it refers to first.
+        const referrers = referrersOf(outDir(), modelName(target)).flatMap((name) => folderOf(name) ?? []);
+        for (const next of referrers.length ? referrers : [target]) queue.add(next);
+      }
     } else if (file.endsWith(".ts") && !ignored.has(file)) {
       ignored.add(file);
       console.log(`watch   ${shown(file)} is not a model or revision; no build`);
