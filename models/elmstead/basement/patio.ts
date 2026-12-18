@@ -161,6 +161,19 @@ export const patioRetainingWingWall: Wall = wall(
   { thickness: retainingT, height: retainingH, justification: "right" },
 );
 
+/**
+ * The steps' last riser: the flight's top tread stands one riser below the garden, and the lawn's slab is only 100 mm thick,
+ * so without a wall under its edge the riser is open below the slab. This fills it: a 100 mm wall across the flight at its
+ * top edge, its body under the lawn, from the basement floor up to the lawn slab's underside, so the 170 mm below it and the
+ * slab's 100 mm edge make one riser face.
+ */
+export const gardenStepsRiserWall: Wall = wall(
+  "wall-patio-steps-riser",
+  pt(gardenStepsTopX, gardenStepsSouthY),
+  pt(gardenStepsTopX, gardenStepsNorthY),
+  { thickness: mm(100), height: sub(retainingH, mm(100)), justification: "right" },
+);
+
 export const patioRetainingWalls: Wall[] = [
   patioRetainingEndWall,
   patioRetainingGardenSouthWall,
@@ -168,6 +181,7 @@ export const patioRetainingWalls: Wall[] = [
   patioRetainingStepsNorthWall,
   patioRetainingGardenWall,
   patioRetainingWingWall,
+  gardenStepsRiserWall,
 ];
 
 /**
