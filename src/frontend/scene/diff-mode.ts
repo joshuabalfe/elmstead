@@ -5,6 +5,7 @@
  */
 import type { DiffStatus, ModelDiff } from "../../shared/diff/index.js";
 import { diffModels } from "../../shared/diff/index.js";
+import { changedParts, type Parts } from "../../shared/diff/parts.js";
 import type { BuildingModel } from "../../shared/schema/schema.js";
 import { changesState } from "../lib/changes.js";
 import { statusById, type StatusById } from "../lib/diff.js";
@@ -16,6 +17,8 @@ export interface ShownDiff {
   base: BuildingModel;
   diff: ModelDiff;
   status: StatusById;
+  /** Each changed element's gained and lost plan regions, drawn instead of the whole element. */
+  parts: Parts;
 }
 
 export interface DiffMode {
@@ -90,7 +93,13 @@ export function createDiffMode(ctx: SceneContext): DiffMode {
         note = ` · Diff needs ${baseName} built`;
       } else {
         const diff = diffModels(base, json);
-        shown = { baseName, base, diff, status: statusById(diff, categories, { base, revision: json }) };
+        shown = {
+          baseName,
+          base,
+          diff,
+          status: statusById(diff, categories, { base, revision: json }),
+          parts: changedParts(base, json),
+        };
       }
     }
     window.__elmsteadDiff = shown

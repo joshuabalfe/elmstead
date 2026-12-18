@@ -20,7 +20,7 @@ export const GROUPS = {
   "browser-revisions": ["tests/viewer-revisions.test.ts"],
   "browser-hot-reload": ["tests/viewer-hot-reload.test.ts"],
   "browser-diff-mode": ["tests/viewer-diff-mode.test.ts"],
-  "browser-diff-ghosts": ["tests/viewer-diff-ghosts.test.ts"],
+  "browser-diff-ghosts": ["tests/viewer-diff-ghosts.test.ts", "tests/viewer-diff-parts.test.ts"],
   "browser-identify": ["tests/viewer-identify.test.ts", "tests/viewer-measure.test.ts"],
   "browser-sun": ["tests/viewer-sun.test.ts"],
   "browser-camera-url": ["tests/viewer-camera-url.test.ts"],

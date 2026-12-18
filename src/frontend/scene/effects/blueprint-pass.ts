@@ -295,7 +295,10 @@ export class BlueprintPass extends Pass {
       const u = this.override.uniforms;
       const cls = own ? classOf(own) : 0;
       const unwanted =
-        (object as THREE.Line).isLine || (object as THREE.Points).isPoints || (own && own.opacity < GONE_OPACITY);
+        (object as THREE.Line).isLine ||
+        (object as THREE.Points).isPoints ||
+        (own && own.opacity < GONE_OPACITY) ||
+        object.userData.noInk === true;
       u.uSkip!.value = unwanted || (this.only && !this.only.has(cls)) ? 1 : 0;
       u.uClass!.value = cls;
       this.override.uniformsNeedUpdate = true;

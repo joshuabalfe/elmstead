@@ -80,6 +80,8 @@ declare global {
     __elmsteadOutlines?: Record<DiffStatus, number>;
     /** The base elements drawn as ghosts, by id, for tests. */
     __elmsteadGhosts?: string[];
+    /** The ids whose gained and lost parts Diff mode drew instead of the whole element. */
+    __elmsteadParts?: { gained: string[]; lost: string[] };
     __elmsteadMeasurements?: { id: number; from: Point3; to: Point3; values: MeasurementValues }[];
     __elmsteadHover?: { id: string; name: string | null; status?: DiffStatus } | null;
     /** The text lines of each room label, in storey order; tests read it. */

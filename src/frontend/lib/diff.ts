@@ -20,14 +20,18 @@ export const DIFF_COLOURS: Record<DiffStatus, { fill: string; accent: string; fl
   removed: { fill: "#ffcecb", accent: "#cf222e", floor: "#ffebe9" },
 };
 
+/** The planes of the roof with this id in a model; none when it has no such roof. */
+const planesOf = (m: BuildingModel, roofId: string) =>
+  m.storeys.flatMap((s) => s.roofs ?? []).find((r) => r.id === roofId)?.planes ?? [];
+
 /** Each listed element's status, for the categories shown (the changes panel can hide each). */
 export type StatusById = Map<string, DiffStatus>;
 
 /**
  * Each listed element's status by id, which the viewer matches against IFC Tags. A roof is compared
  * as a whole, but its IfcRoof has no geometry, so with `models` given each of its planes takes the
- * roof's status too: the revision's planes for an added or changed roof, the base's for a removed one
- * (drawn as ghosts). A plane a changed roof lost in the revision is removed, so it is drawn as a ghost
+ * roof's status too: the revision's planes for an added roof, the base's for a removed one (drawn as
+ * ghosts), and for a changed roof only its added or changed planes, as its other planes are as they were. A plane a changed roof lost in the revision is removed, so it is drawn as a ghost
  * too, while the removed category is shown. A stair's segments have the same gap; giving them their
  * stair's status is a follow-up.
  */
@@ -44,17 +48,20 @@ export function statusById(
       out.set(e.id, status);
       if (e.kind !== "roof" || !from) continue;
       const roof = from.storeys.flatMap((s) => s.roofs ?? []).find((r) => r.id === e.id);
-      for (const plane of roof?.planes ?? []) out.set(plane.id, status);
+      // A changed roof colours only the planes that differ from the base's: its other planes are as they were.
+      const was = status === "changed" ? planesOf(models!.base, e.id) : undefined;
+      for (const plane of roof?.planes ?? []) {
+        const before = was?.find((p) => p.id === plane.id);
+        if (!was || !before || JSON.stringify(before) !== JSON.stringify(plane)) out.set(plane.id, status);
+      }
     }
   }
   // A changed roof's planes that only the base has: removed, drawn as ghosts.
   if (models && shown.removed)
     for (const e of diff.changed) {
       if (e.kind !== "roof") continue;
-      const planesOf = (m: BuildingModel) =>
-        m.storeys.flatMap((s) => s.roofs ?? []).find((r) => r.id === e.id)?.planes ?? [];
-      const kept = new Set(planesOf(models.revision).map((p) => p.id));
-      for (const plane of planesOf(models.base)) if (!kept.has(plane.id)) out.set(plane.id, "removed");
+      const kept = new Set(planesOf(models.revision, e.id).map((p) => p.id));
+      for (const plane of planesOf(models.base, e.id)) if (!kept.has(plane.id)) out.set(plane.id, "removed");
     }
   return out;
 }
