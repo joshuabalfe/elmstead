@@ -40,11 +40,20 @@ close the west side and carry the measured openings that must stay put.
 
 - **South closure: reuse the parent's right walls** (no new south wall). Alternative: a
   self-contained four-wall box butting them — rejected: a 700 mm double wall, and the
-  parent's basement back door would open into solid wall.
-- **North wall follows the taper**, `wall(id, pt(9025,0), pt(12175,168), t350, justification
-"right")` (body inside the plot), per storey. Alternative: straight at y = 450 — rejected
+  parent's basement back door would open into solid wall. At basement and first the parent's
+  right walls (body y 4925–5275, covering on the 4925 face → finished 4910) close the south
+  side. At ground the parent has no wall east of x 9025: its stair well is open north, so the
+  dining's south edge opens onto the stair — the dining's circulation from the hall; the
+  bedroom door is a second route. Left open as my call, flagged to the owner: a wall there
+  would leave the dining reachable only through the bedroom.
+- **North wall follows the taper**, `wall(id, pt(9025,-15), pt(12190,154), t350, justification
+"left")` (body inside the plot), per storey. Alternative: straight at y = 450 — rejected
   by the user: leaves a 300–450 mm dead sliver of patio outside it. Diagonal wall: `face()`
-  throws on it, so rooms/openings use explicit coordinates, not `face`.
+  throws on it, so rooms/openings use explicit coordinates, not `face`. **Justification is
+  "left", not "right"** (user report, 18 Dec 2026): `faceOffsets` puts "right" at −t along
+  perpLeft, which for an east-running wall is NORTH — outside the plot, standing the wall
+  350 mm proud of the painted end wall. "left" (+t, south) is the inside. A test pins
+  `faceOffsets` and the footprint's min y so the side cannot invert again.
 - **Rear wall** `wall(id, pt(12175,168), pt(12175,4925), t350, justification "left")` (body
   west, outer face east = 12175), h2400 basement / h3350 ground. **No covering on any new
   wall** (user, 18 Dec 2026): the infill reads as bare masonry against the parent's green.

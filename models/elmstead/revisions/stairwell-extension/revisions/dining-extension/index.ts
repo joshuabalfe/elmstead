@@ -77,11 +77,13 @@ const roofT = mm(150);
 // so the tapered north wall could not take one anyway.
 const northOpts = {
   thickness: partyT,
-  justification: "right", // body inside the plot, south-east of the boundary line
+  // Body SOUTH of the start→end line: "left" is +t along perpLeft, which for an east-running
+  // wall is +y. "right" would stand the wall 350 mm proud of the end wall, outside the plot.
+  justification: "left" as const,
 };
 const rearOpts = {
   thickness: partyT,
-  justification: "left", // body west, inside the block; outside face east at rearX
+  justification: "left" as const, // body west, inside the block; outside face east at rearX
 };
 
 const northBasement = wall("wall-dining-north-basement", pt(coreW, northStartY), pt(rearX, taperY), {

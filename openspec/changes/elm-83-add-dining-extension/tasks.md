@@ -64,6 +64,11 @@ centredOn(..., mm(1500), mm(768)), internalDoor, {width: mm(768), height: mm(210
       south limit 4910; rear wall to 4925; boundary/patio on the plot line at 12190; gate
       offset −3165. Tests pin the flush faces; check, build, render and both pasted viewer
       states re-inspected.
+- [x] 2.10 Fix the inverted north-wall justification (user report, 18 Dec 2026): "right" put
+      the body 350 mm NORTH of the flush line, outside the plot — the lip at the end wall.
+      Now "left" (body south, inside). Regression test pins `faceOffsets` = {left: 350,
+      right: 0} and the footprint's min y = −15; verified red on "right", green on "left".
+      Check, build, render and the pasted viewer state re-inspected flush.
 
 ## 3. Render, look, and verify the whole step
 

@@ -10,9 +10,10 @@ import rev from "../models/elmstead/revisions/stairwell-extension/revisions/dini
 import { coreW, plotBoundaryY } from "../models/elmstead/shared.js";
 import { gardenOuterX } from "../models/elmstead/garden.js";
 import { checkModel } from "../src/backend/checks/model.js";
-import { wallPoint } from "../src/shared/geometry/wall.js";
+import { faceOffsets, wallLength, wallPoint, wallSegmentFootprint } from "../src/shared/geometry/wall.js";
 import {
   add,
+  doorOf,
   face,
   mm,
   openingOf,
@@ -52,6 +53,17 @@ describe("the dining extension's massing", () => {
     expect(roomOf(rev, "room-dining").name).toBe("Dining Room");
   });
 
+  it("stands the tapered north walls inside the plot, flush with the painted end wall", () => {
+    for (const id of ["wall-dining-north-basement", "wall-dining-north-ground"]) {
+      const w = wallOf(rev, id);
+      // Body south of the start→end line: "right" would stand it 350 proud, outside the plot.
+      expect(faceOffsets(w)).toEqual({ left: mm(350), right: 0 });
+      const fp = wallSegmentFootprint(w, 0, wallLength(w));
+      expect(Math.min(...fp.map((p) => p.y))).toBe(-15); // outer face at the end wall's finished face
+      expect(Math.max(...fp.map((p) => p.y))).toBeGreaterThan(mm(450)); // body reaches into the plot
+    }
+  });
+
   it("keeps the flat roof 100 mm below the first-floor sill, outline matching its floor", () => {
     const plane = storeyOf(rev, "storey-ground").roofs!.find((r) => r.id === "roof-dining")!.planes[0]!;
     const sill = add(storeyOf(rev, "storey-first-floor").elevation, windowOf(rev, "window-bedroom-first").sillHeight);
@@ -68,7 +80,7 @@ describe("the dining extension's massing", () => {
     expect(wallOf(rev, "wall-garden-boundary").start).toEqual({ x: rearX, y: plotBoundaryY(rearX, gardenOuterX) });
     expect(wallOf(rev, "wall-patio-retaining-end").start).toEqual({ x: rearX, y: plotBoundaryY(rearX, gardenOuterX) });
     const gateAt = (m: typeof parent) =>
-      wallPoint(wallOf(m, "wall-garden-boundary"), openingOf(m, "gate-garden").offsetAlongWall, 0);
+      wallPoint(wallOf(m, "wall-garden-boundary"), doorOf(m, "gate-garden").offsetAlongWall, 0);
     // Offsets are whole mm, so re-placing along the tapered wall leaves < 1 mm of residual.
     const a = gateAt(rev);
     const b = gateAt(parent);
@@ -112,7 +124,7 @@ describe("the dining extension's glazing and doors", () => {
       ["window-patio-room-garden", 0, 2100],
       ["window-dining-garden", 450, 2200],
     ] as const) {
-      const o = openingOf(rev, id);
+      const o = windowOf(rev, id);
       expect(o.width).toBe(mm(2800));
       expect(o.sillHeight).toBe(mm(sill));
       expect(o.height).toBe(mm(head));
@@ -123,8 +135,8 @@ describe("the dining extension's glazing and doors", () => {
         expect(ret).toBeLessThanOrEqual(mm(850));
       }
     }
-    expect(rev.components.windows.some((d) => d.id === "window-type-patio-slider")).toBe(true);
-    expect(rev.components.windows.some((w) => w.id === "window-type-dining-picture")).toBe(true);
+    expect(rev.components!.windows.some((d) => d.id === "window-type-patio-slider")).toBe(true);
+    expect(rev.components!.windows.some((w) => w.id === "window-type-dining-picture")).toBe(true);
   });
 
   it("leaves every measured opening exactly where the parent put it", () => {
@@ -135,7 +147,7 @@ describe("the dining extension's glazing and doors", () => {
       "door-back-basement",
     ])
       expect(openingOf(rev, id)).toEqual(openingOf(parent, id));
-    const d = openingOf(rev, "door-bedroom-dining");
+    const d = doorOf(rev, "door-bedroom-dining");
     expect(d.width).toBe(mm(768));
     expect(d.height).toBe(mm(2100));
     expect(d.wallId).toBe("wall-rear");
