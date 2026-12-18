@@ -22,7 +22,6 @@ import {
   addTo,
   centredOn,
   door,
-  doorComponent,
   face,
   m,
   mm,
@@ -102,10 +101,12 @@ const boundaryShift = mm(Math.round(Math.hypot(rearX - coreW, taperY))); // 3154
 
 // The garden glazing (user): mostly the room's width, ~800 mm of return wall each side. Four
 // equal panels stand in for the sliding leaves at basement and the picture window's panes above.
+// The sliding set is a window at sill 0, as the neighbour's bifold glass door is: a door element
+// would draw a default swing arc on the plan, and sliding leaves have none.
 const glazing = { columns: [1, 1, 1, 1], rows: [1], barWidth: mm(40) };
-const slider = doorComponent("door-type-patio-slider", "Sliding patio doors", {
+const slider = windowComponent("window-type-patio-slider", "Sliding patio doors", {
+  frame: { width: mm(60) },
   glazing,
-  material: "pvc",
 });
 const picture = windowComponent("window-type-dining-picture", "Dining room glazing", {
   frame: { width: mm(60) },
@@ -115,7 +116,7 @@ const glazeW = mm(2800);
 const glazeCentre = mm(2713); // centre of the rear wall's clear span, y 500-4925
 
 export default revise(parent, [
-  addComponents({ doors: [slider], windows: [picture] }),
+  addComponents({ windows: [slider, picture] }),
   // The basement floor grows under the new block, its north edge following the taper.
   update("slab-basement", (s: Slab) => ({
     ...s,
@@ -136,12 +137,15 @@ export default revise(parent, [
   addTo("storey-basement", {
     walls: [northBasement, rearBasement],
     rooms: [{ id: "room-patio-room", name: "Patio Room", outline: roomOutline }],
-    // Sliding patio set: no swing, the leaves slide rather than open.
+    // Sliding patio set: a window at sill 0 (the neighbour's bifold precedent), no swing.
     openings: [
-      door("door-patio-room-garden", rearBasement, centredOn(rearBasement, glazeCentre, glazeW), slider, {
-        width: glazeW,
-        height: mm(2100),
-      }),
+      window(
+        "window-patio-room-garden",
+        rearBasement,
+        centredOn(rearBasement, glazeCentre, glazeW),
+        slider,
+        { width: glazeW, height: mm(2100), sillHeight: mm(0), externalSill: false },
+      ),
     ],
   }),
   addTo("storey-ground", {

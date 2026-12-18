@@ -60,9 +60,10 @@ close the west side and carry the measured openings that must stay put.
   ≈ taper + 350 vertical; 500 = round(plotBoundaryY(11825) + 350)). Names "Patio Room"
   (provisional) and "Dining Room".
 - **Glazing centred** on the rear wall's clear span (y 500–4925): centre y 2713, width 2800
-  → returns 813/812. Basement: one door element, component `door-type-patio-slider`
-  (4 glazed columns, frame 60, bar 40), **no swing** (sliding). Ground: window component
-  `window-type-dining-picture`, same glazing, sill 450.
+  → returns 813/812. Basement: sliding patio set as a **window at sill 0** (component
+  `window-type-patio-slider`, 4 glazed columns), following the neighbour's bifold precedent —
+  a door element would draw a default swing arc on the plan and sliding leaves have none.
+  Ground: window component `window-type-dining-picture`, same glazing, sill 450.
 - **Dining entry:** new `door-bedroom-dining` in `wall-rear`'s free stretch, centred y 1500,
   768 × 2100, `internalDoor`, opensInto east, hingeAt south. `window-bedroom` stays beside
   it as an internal window. The bathroom's rear stretch (675 mm) is too narrow for a door.

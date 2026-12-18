@@ -101,7 +101,7 @@ describe("the dining extension's glazing and doors", () => {
   it("centres 2.8 m glazing with ~800 mm returns on both floors", () => {
     const northInner = add(plotBoundaryY(face(wallOf(rev, "wall-dining-rear-ground"), "west"), gardenOuterX), mm(350));
     for (const [id, sill, head] of [
-      ["door-patio-room-garden", 0, 2100],
+      ["window-patio-room-garden", 0, 2100],
       ["window-dining-garden", 450, 2200],
     ] as const) {
       const o = openingOf(rev, id);
@@ -115,7 +115,7 @@ describe("the dining extension's glazing and doors", () => {
         expect(ret).toBeLessThanOrEqual(mm(850));
       }
     }
-    expect(rev.components.doors.some((d) => d.id === "door-type-patio-slider")).toBe(true);
+    expect(rev.components.windows.some((d) => d.id === "window-type-patio-slider")).toBe(true);
     expect(rev.components.windows.some((w) => w.id === "window-type-dining-picture")).toBe(true);
   });
 

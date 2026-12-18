@@ -32,17 +32,18 @@
 
 ## 2. Glazing, patio doors and the bedroom door
 
-- [x] 2.1 Append failing tests: `door-patio-room-garden` width 2800, sill 0, height 2100;
+- [x] 2.1 Append failing tests: `window-patio-room-garden` width 2800, sill 0, height 2100;
       `window-dining-garden` width 2800, sill 450, height 2200; both centred so each return
       (jamb to clear end y 500 / y 4925) is within 750–850; `window-bedroom`,
       `door-garden-right-basement`, `door-garden-left-basement`, `door-back-basement` deep-equal
       the parent's; `door-bedroom-dining` width 768.
 - [x] 2.2 Run the vitest file — expect FAIL (missing ids).
-- [x] 2.3 Implement in `index.ts`: `addComponents` with `door-type-patio-slider` and
+- [x] 2.3 Implement in `index.ts`: `addComponents` with `window-type-patio-slider` and
       `window-type-dining-picture` (frame 60, glazing columns [1,1,1,1], rows [1], bar 40);
-      `addTo` basement openings: `door("door-patio-room-garden", rearBasement,
-      centredOn(rearBasement, mm(2713), mm(2800)), slider, {width: mm(2800), height: mm(2100)})`
-      with no swing; `addTo` ground openings: `window("window-dining-garden", rearGround,
+      `addTo` basement openings: `window("window-patio-room-garden", rearBasement,
+      centredOn(rearBasement, mm(2713), mm(2800)), slider, {width: mm(2800), height: mm(2100),
+      sillHeight: mm(0), externalSill: false})` — a window, not a door: the plan draws a default
+      swing arc for door elements and sliding leaves have none (neighbour bifold precedent); `addTo` ground openings: `window("window-dining-garden", rearGround,
       centredOn(rearGround, mm(2713), mm(2800)), picture, {width: mm(2800), height: mm(2200),
       sillHeight: mm(450)})` and `door("door-bedroom-dining", wallOf(parent,"wall-rear"),
       centredOn(..., mm(1500), mm(768)), internalDoor, {width: mm(768), height: mm(2100)},
@@ -53,9 +54,9 @@
 
 ## 3. Render, look, and verify the whole step
 
-- [ ] 3.1 `npm run all models/elmstead/revisions/stairwell-extension/revisions/dining-extension`
+- [x] 3.1 `npm run all models/elmstead/revisions/stairwell-extension/revisions/dining-extension`
       (base and parent already built).
-- [ ] 3.2 Look per `inspect-the-rendered-output`: basement and ground plan PNGs (rooms,
+- [x] 3.2 Look per `inspect-the-rendered-output`: basement and ground plan PNGs (rooms,
       glazing, returns, door swing), 3d-se/sw/top (taper, massing, flat roof against the
       first-floor window), `.3d-diff-*`; confirm `out/elmstead@stairwell-extension@dining-extension.diff.json`
       (parent-relative) lists only this step's additions/changes.
