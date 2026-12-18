@@ -32,8 +32,9 @@ close the west side and carry the measured openings that must stay put.
 
 **Non-Goals:**
 
-- Roof lantern (later nested revision), furnishings, rainwater goods (the neighbour's flat
-  roof models none), base or parent edits, new storeys, constraint changes.
+- Roof lantern (later nested revision), furnishings, base or parent edits, new storeys,
+  constraint changes. Rainwater for the flat roof IS in scope (user, 18 Dec 2026): the
+  parent's rear downpipe would otherwise fall through the dining room.
 
 ## Decisions
 
@@ -67,6 +68,10 @@ close the west side and carry the measured openings that must stay put.
 - **Dining entry:** new `door-bedroom-dining` in `wall-rear`'s free stretch, centred y 1500,
   768 × 2100, `internalDoor`, opensInto east, hingeAt south. `window-bedroom` stays beside
   it as an internal window. The bathroom's rear stretch (675 mm) is too narrow for a door.
+- **Drainage (user, 18 Dec 2026):** `downpipe-rear` bottom moved from −2550 to +3500 so the
+  main roof's rear gutter discharges onto the flat roof instead of through the dining room;
+  the flat roof falls to `gutter-dining-rear` on its rear edge (x = 12235, base 3445) and
+  `downpipe-dining-rear` at the rear-north corner (12235, 250), down to −2550.
 - **Measured openings stay** as internal openings: the Garden Room's patio pair now opens
   into the Patio Room, which borrows the Garden Room's daylight onward through its own
   glazing. Constraints survive unchanged; nothing is removed to pass a check.

@@ -50,7 +50,11 @@
       {opensInto: "east", hingeAt: "south"})`.
 - [x] 2.4 Verify: vitest passes; `npm run check` shows `patio-depth`, `patio-door-pair-width`,
       `bedroom-window-width` passing; `npm run build` passes.
-- [ ] 2.5 Commit: `ELM-83: Glaze the dining extension and door it from the bedroom`.
+- [x] 2.5 Commit: `ELM-83: Glaze the dining extension and door it from the bedroom`.
+- [x] 2.6 Reroute drainage (user, 18 Dec 2026): `downpipe-rear` bottom = 3500; add
+      `gutter-dining-rear` (x 12235, base 3445; the pipe stands on its line) and
+      `downpipe-dining-rear` (12235, 250; top 3445, bottom −2550) on storey-ground; test pins
+      all three; check, build and render pass.
 
 ## 3. Render, look, and verify the whole step
 

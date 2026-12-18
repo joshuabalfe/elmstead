@@ -22,7 +22,9 @@ import {
   addTo,
   centredOn,
   door,
+  downpipe,
   face,
+  gutter,
   m,
   mm,
   pt,
@@ -36,6 +38,7 @@ import {
   window,
   windowComponent,
   type Door,
+  type Downpipe,
   type Slab,
 } from "../../../../../../src/backend/model/index.js";
 import { coreW, exteriorCovering, partyT, plotBoundaryY } from "../../../../shared.js";
@@ -134,6 +137,7 @@ export default revise(parent, [
     ...o,
     offsetAlongWall: sub(o.offsetAlongWall, boundaryShift),
   })),
+  update("downpipe-rear", (d: Downpipe) => ({ ...d, bottom: roofTop })),
   addTo("storey-basement", {
     walls: [northBasement, rearBasement],
     rooms: [{ id: "room-patio-room", name: "Patio Room", outline: roomOutline }],
@@ -156,6 +160,28 @@ export default revise(parent, [
         thickness: roofT,
         elevationOffset: roofTop,
         name: "Dining flat roof",
+      }),
+    ],
+    // The main roof's rear downpipe used to drop to the basement through what is now the dining
+    // room (user, 18 Dec 2026): it stops at the flat roof and discharges onto it. The flat roof
+    // falls to its own gutter on the rear edge, down a pipe at the rear-north corner.
+    gutters: [
+      gutter("gutter-dining-rear", pt(add(rearX, mm(60)), mm(200)), pt(add(rearX, mm(60)), rightY), {
+        startBase: sub(roofTop, mm(55)),
+        endBase: sub(roofTop, mm(55)),
+        width: mm(100),
+        depth: mm(55),
+        thickness: mm(3),
+        name: "Dining roof gutter",
+      }),
+    ],
+    downpipes: [
+      downpipe("downpipe-dining-rear", pt(add(rearX, mm(60)), mm(250)), {
+        top: sub(roofTop, mm(55)),
+        bottom: mm(-2550),
+        diameter: mm(50),
+        thickness: mm(3),
+        name: "Dining roof downpipe",
       }),
     ],
     rooms: [{ id: "room-dining", name: "Dining Room", outline: roomOutline }],

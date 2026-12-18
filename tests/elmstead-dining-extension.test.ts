@@ -95,6 +95,21 @@ describe("the dining extension's massing", () => {
     expect(atJunction.map((w) => w.id)).toEqual(["wall-extension-right-basement"]);
     expect(checkModel(rev)).toEqual([]);
   });
+
+  it("drains the flat roof without a pipe through the dining room", () => {
+    const pipes = storeyOf(rev, "storey-ground").downpipes!;
+    const old = pipes.find((d) => d.id === "downpipe-rear")!;
+    expect(old.bottom).toBe(mm(3500)); // stops at the flat roof, discharges onto it
+    const nw = pipes.find((d) => d.id === "downpipe-dining-rear")!;
+    expect(nw.top).toBe(mm(3445));
+    expect(nw.bottom).toBe(mm(-2550));
+    expect(nw.at.x).toBeGreaterThan(rearX); // outside the room, on the rear face
+    const g = storeyOf(rev, "storey-ground").gutters!.find((x) => x.id === "gutter-dining-rear")!;
+    expect(nw.at.x).toBe(g.start.x); // the pipe stands on the gutter's line
+    expect(nw.at.y).toBeGreaterThanOrEqual(g.start.y);
+    expect(nw.at.y).toBeLessThanOrEqual(g.end.y);
+    expect(nw.top).toBe(g.startBase);
+  });
 });
 
 describe("the dining extension's glazing and doors", () => {
