@@ -94,6 +94,7 @@ describe("CLI diff", () => {
       added: { id: string }[];
       removed: { id: string }[];
       changed: { id: string }[];
+      parts: Record<string, { gained: unknown[]; lost: unknown[] }>;
     };
     expect(diff.base).toBe("example-cottage");
     expect(diff.revision).toBe("example-cottage@rear-extension");
@@ -107,6 +108,10 @@ describe("CLI diff", () => {
       "room-bedroom",
       "room-bathroom",
     ]);
+    // The bedroom/bathroom wall moves 400 mm south: the strip it left is lost, the strip it entered gained.
+    expect(Object.keys(diff.parts)).toContain("wall-bedroom-bathroom");
+    expect(diff.parts["wall-bedroom-bathroom"]!.gained).not.toEqual([]);
+    expect(diff.parts["wall-bedroom-bathroom"]!.lost).not.toEqual([]);
     const folder = await runHere(["build", `${revised}/revisions/lean-to`]);
     expect(folder.files).toContain("revised@lean-to.diff.json");
     const base = await runHere(["build", cottage]);
