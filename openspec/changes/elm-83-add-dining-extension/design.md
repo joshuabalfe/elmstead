@@ -1,0 +1,92 @@
+# Design
+
+## Context
+
+See proposal.md — Why. The starting point is `elmstead@stairwell-extension` (the parent
+revision). Plan axes: +x rear/garden, +y party wall (compass south); the end wall (compass
+north) is at y = 0, inner face 450. Levels: basement −2550 (2400 clear), ground 0, first
++3100; the first-floor rear window (`window-bedroom-first`) has a 500 sill → +3600 absolute.
+
+After the parent revision the gap is y 0–4925 (4475 clear from the end wall's inner face to
+the extension right wall's outer face), x > 9025: the sunken patio at basement level, open
+air above. Parent constants (module-private, so read them off parent elements): rear outer
+face x = 12175 (`face(wallOf(parent,"wall-extension-rear"),"east")`), right wall outer face
+y = 4925 (`face(wallOf(parent,"wall-extension-right"),"south")`), rear inner 11825, right
+inner 5275, outside walls t350. The plot boundary tapers: `plotBoundaryY(x)` from
+`shared.ts`, = 168 at x = 12175. The parent's `wall-extension-right-*` walls already close
+the gap's south side continuously from −2550 to +4550, and `door-back-basement` in the
+basement one opens into the gap. The core's rear walls (`wall-rear-basement`, `wall-rear`)
+close the west side and carry the measured openings that must stay put.
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- Two rooms, one per storey, ~2.8 m deep × ~4.4 m wide clear, flush with the parent's rear
+  face so the rear elevation reads as one continuous addition.
+- 2.8 m centred glazing per floor with ~800 mm return walls: basement sliding patio doors
+  (sill 0, head 2100), ground window (sill 450, head 2650, 2200 high), four-panel glazing.
+- Flat roof top +3500, 100 mm below the first-floor sill; 150 mm slab on 3350 mm walls
+  (dining clear 3.35 m — deliberately taller than the house's 2.9 m ground rooms).
+- Patio keeps its steps and a ~1.9 m strip; every measured constraint passes untouched.
+
+**Non-Goals:**
+
+- Roof lantern (later nested revision), furnishings, rainwater goods (the neighbour's flat
+  roof models none), base or parent edits, new storeys, constraint changes.
+
+## Decisions
+
+- **South closure: reuse the parent's right walls** (no new south wall). Alternative: a
+  self-contained four-wall box butting them — rejected: a 700 mm double wall, and the
+  parent's basement back door would open into solid wall.
+- **North wall follows the taper**, `wall(id, pt(9025,0), pt(12175,168), t350, justification
+  "right")` (body inside the plot), per storey. Alternative: straight at y = 450 — rejected
+  by the user: leaves a 300–450 mm dead sliver of patio outside it. Diagonal wall: `face()`
+  throws on it, so rooms/openings use explicit coordinates, not `face`.
+- **Rear wall** `wall(id, pt(12175,168), pt(12175,4925), t350, justification "left")` (body
+  west, outer face east = 12175), h2400 basement / h3350 ground. Both new outside walls take
+  the parent's green covering `#7b8c4c`.
+- **Slabs:** update `slab-basement` outline to include the block (north edge along the
+  taper); new `slab-ground-dining` (top 0, t150) and `slab-dining-roof` (t150,
+  elevationOffset 3500) over outline `[(9025,0),(12175,168),(12175,4925),(9025,4925)]`;
+  trim `slab-basement-patio` to `[(12175,168),(14200,277),(14200,5225),(12175,5225)]`
+  (points read off the parent slab).
+- **Boundary splits:** replace `wall-patio-retaining-end` and `wall-garden-boundary` as
+  their parent selves with start moved to (12175,168); the west segments disappear into the
+  new north wall. `gate-garden` moves with its wall, so re-place it:
+  `offsetAlongWall -= round(hypot(3150,168))` = 3154.
+- **Rooms:** outlines `[(9025,450),(11825,500),(11825,4925),(9025,4925)]` (north inner face
+  ≈ taper + 350 vertical; 500 = round(plotBoundaryY(11825) + 350)). Names "Patio Room"
+  (provisional) and "Dining Room".
+- **Glazing centred** on the rear wall's clear span (y 500–4925): centre y 2713, width 2800
+  → returns 813/812. Basement: one door element, component `door-type-patio-slider`
+  (4 glazed columns, frame 60, bar 40), **no swing** (sliding). Ground: window component
+  `window-type-dining-picture`, same glazing, sill 450.
+- **Dining entry:** new `door-bedroom-dining` in `wall-rear`'s free stretch, centred y 1500,
+  768 × 2100, `internalDoor`, opensInto east, hingeAt south. `window-bedroom` stays beside
+  it as an internal window. The bathroom's rear stretch (675 mm) is too narrow for a door.
+- **Measured openings stay** as internal openings: the Garden Room's patio pair now opens
+  into the Patio Room, which borrows the Garden Room's daylight onward through its own
+  glazing. Constraints survive unchanged; nothing is removed to pass a check.
+
+## Risks / Trade-offs
+
+- [Garden Room loses direct outdoor access and light] → its glazed patio pair stays as
+  internal doors into the fully glazed Patio Room; flag to the owner in the viewer review.
+- [Patio shrinks from 5 m to a ~1.9 m strip] → `patio-depth` measures wall-to-wall and both
+  walls stay, so it passes; the steps and cheek walls are kept. Owner accepted the trade.
+- [Gate drifts when the boundary wall's start moves] → re-place its offset in the same
+  revision; a test pins its plan position against the parent.
+- [Tapered wall junctions gap or overlap] → tests pin exact endpoints at (9025,0),
+  (12175,168) and the room outline inside the walls; look at the plan and se 3D view.
+- [Roof blocks the first-floor window] → top +3500 pinned 100 mm below the +3600 sill by a
+  test; roof outline equals the ground slab outline so no slit at the walls.
+- [Dining clear 3.35 m reads odd against the house's 2.9 m] → the owner's explicit roof-height
+  call; visible in the se view for correction.
+
+## Open Questions
+
+- The basement room's purpose and final name ("Patio Room" is a placeholder label only).
+- The lantern's size, position and kerb detail — its own later revision, copying the
+  neighbour's kerb-slab + two-glazed-planes + roof-windows construction.
