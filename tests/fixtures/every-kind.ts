@@ -24,6 +24,7 @@ import {
   add,
   centredOn,
   chimney,
+  contextModel,
   defineBuilding,
   deg,
   door,
@@ -274,4 +275,6 @@ export default defineBuilding({
   building: { id: "building-every-kind", name: "Every kind fixture" },
   components: { doors: [externalDoor], windows: [sash] },
   storeys: [ground, attic],
+  // A neighbour model stands against the west wall; the fixture only needs the reference.
+  context: [contextModel("context-neighbour", "Neighbour", "neighbour", { at: pt(mm(-8000), mm(0)) })],
 });

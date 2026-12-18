@@ -63,8 +63,12 @@ export const SIL_FULL = 0.2;
  */
 export const OVERSHOOT = { fraction: 0.08, metres: 0.3, maxCss: 120 } as const;
 
-/** What Diff's added, changed and removed colours become on the paper: the same hues, dark enough to read on cream. */
-export const DIFF = { added: 0x3f7d4e, changed: 0xa8781f, removed: 0xb33b32 } as const;
+/**
+ * What Diff's added, changed and removed colours become on the paper: the same hues, light and clear enough to
+ * read as washes, and still clear of the fills. They pass through the lighting and the pigment's darkening like any
+ * fill, so a dark colour here would come out near black under the sun.
+ */
+export const DIFF = { added: 0x8fd8a6, changed: 0xf0c75a, removed: 0xec8a80 } as const;
 
 /** How a kind of element is filled, before the line-work: a flat pale tint and an optional texture. */
 export interface Fill {
@@ -121,7 +125,7 @@ export interface DrawingPalette {
    * `lift` and crossed by loose white strokes of up to `stroke` (all but the `skip` kinds); glass is glinted white, not darker. Null for none.
    */
   highlight: { lift: number; stroke: number; skip: readonly (MaterialKind | "covering")[] } | null;
-  /** Draws the sheet's furniture: a title block and the north arrow. */
+  /** Shows the north arrow, whatever the labels do, as a drawn sheet always has one. */
   sheet: boolean;
   /** How much richer (a fraction more colour) the pigment is where it pools: near 0 where the fills are nearly grey. */
   washRicher: number;

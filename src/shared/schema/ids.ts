@@ -12,6 +12,7 @@ import type {
   Beam,
   BuildingModel,
   Chimney,
+  ContextModel,
   Door,
   DoorComponent,
   Dormer,
@@ -89,7 +90,9 @@ export type IdNode =
   | (OnStorey<"tree", Tree> & Placed)
   | (OnStorey<"roof", Roof> & Placed)
   | OnStorey<"roof plane", RoofPlane>
-  | (OnStorey<"dormer", Dormer> & Placed);
+  | (OnStorey<"dormer", Dormer> & Placed)
+  // A reference to another model lives outside every storey and is not edited on its own.
+  | { kind: "context model"; element: ContextModel };
 
 /** The kinds of node that live on a storey. */
 export type StoreyKind = Extract<IdNode, { storey: string }>["kind"];
@@ -125,6 +128,7 @@ export function idNodes(model: BuildingModel): IdNode[] {
       nodes.push({ kind: entry.kind(element), element, place: { collection, index } } as IdNode),
     );
   }
+  for (const element of model.context ?? []) nodes.push({ kind: "context model", element });
   return nodes;
 }
 

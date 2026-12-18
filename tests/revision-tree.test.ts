@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   ancestorIds,
-  diffBase,
   EXISTING_ROW,
   existingTitle,
   firstBuilt,
@@ -17,15 +16,6 @@ const row = (value: string, children: RevisionOption[] = [], disabled = false): 
   text: value.split("@").at(-1)!,
   disabled,
   children,
-});
-
-describe("diffBase", () => {
-  it("is Existing for Existing and a top-level revision, and the parent for a nested one", () => {
-    expect(diffBase(null)).toBe("Existing");
-    expect(diffBase("extension")).toBe("Existing");
-    expect(diffBase("extension@terrace")).toBe("extension");
-    expect(diffBase("a@b@c")).toBe("b");
-  });
 });
 
 describe("ancestorIds", () => {

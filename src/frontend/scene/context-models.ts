@@ -1,0 +1,129 @@
+/**
+ * Context models in the viewer (openspec change elm-79-add-context-models): the models a model refers
+ * to, loaded beside it and drawn as pale grey, opaque, lit massing.
+ *
+ * Each is a model of its own, so it is loaded as Diff loads its ghost of the base: through the engine's
+ * resident models, by output name. The reference then places it: its plan origin stands at `at`, turned
+ * by `rotation`, with its datum `elevation` above the shown model's. Its ground is left out (the shown
+ * model's has holes for it), and one grey is put over every item with `highlight`, so steps and railings
+ * read as shapes without showing every wall layer.
+ *
+ * It belongs to no storey and takes no part in framing, the storey selector, Diff or Transparency: the
+ * viewer reads the shown model's JSON and units for those. The section sweep's planes are global, so
+ * they cut it with everything else.
+ */
+import type { FragmentsModel } from "@thatopen/fragments";
+import * as THREE from "three";
+import { GROUND_ELEMENT_ID } from "../../shared/geometry/ground.js";
+import type { BuildingModel, ContextModel } from "../../shared/schema/schema.js";
+import { splitName } from "../lib/revisions.js";
+import type { SceneContext } from "./context.js";
+import { GREY, TONES } from "./context-tones.js";
+
+export interface ContextModels {
+  /** Load and place the shown model's context models; models not built are left out and noted. */
+  attach(json: BuildingModel | null): Promise<void>;
+  /** Take the context models out of the scene (they stay loaded while the shown model's group does). */
+  detach(): void;
+  /** Draw them or not: the **Context** switch. */
+  setOn(on: boolean): void;
+  /** Whether the shown model refers to any context model that is loaded. */
+  available(): boolean;
+  /** The loaded context models with their references, for hover. */
+  models(): { model: FragmentsModel; reference: ContextModel }[];
+  /** The placed bounds of each loaded context model's items (its ground left out), in scene metres. */
+  boxes(): THREE.Box3[];
+  /** The output names of the context models drawn now, for tests. */
+  drawn(): string[];
+}
+
+/** A reference's placement as the matrix that stands a model's own scene frame at it. */
+export function placementMatrix(reference: ContextModel): THREE.Matrix4 {
+  // Scene metres: x is plan x, z is minus plan y, y is up. A counter-clockwise plan turn is a turn
+  // about +y, which carries +x towards −z.
+  return new THREE.Matrix4().compose(
+    new THREE.Vector3(reference.at.x / 1000, (reference.elevation ?? 0) / 1000, -reference.at.y / 1000),
+    new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), (reference.rotation * Math.PI) / 180),
+    new THREE.Vector3(1, 1, 1),
+  );
+}
+
+/** How opaque a context item is drawn: solid: the pale greys do the sitting back, and a fade shows the floors and the grid through it. */
+const CONTEXT_OPACITY = 0.6;
+
+export function createContextModels(ctx: SceneContext): ContextModels {
+  let loaded: { model: FragmentsModel; reference: ContextModel }[] = [];
+  let placed: THREE.Box3[] = [];
+  let on = true;
+
+  function detach() {
+    for (const { model } of loaded) model.object.removeFromParent();
+    loaded = [];
+    placed = [];
+  }
+
+  async function attach(json: BuildingModel | null) {
+    detach();
+    const references = json?.context ?? [];
+    if (!references.length) return;
+    const group = splitName(ctx.currentName()).model;
+    const missing: string[] = [];
+    for (const reference of references) {
+      const model = await ctx.loadResident(reference.model, group);
+      if (!model) {
+        missing.push(reference.model);
+        continue;
+      }
+      await model.resetHighlight();
+      const ids: number[] = [];
+      const ground: number[] = [];
+      const byTone = new Map<number, number[]>();
+      for (const [localId, item] of await model.getItems()) {
+        const tag = item.data.Tag?.value as string | undefined;
+        if (tag === GROUND_ELEMENT_ID) {
+          ground.push(localId);
+          continue;
+        }
+        ids.push(localId);
+        const tone = TONES[String((item as { category?: string }).category).toUpperCase()] ?? GREY;
+        byTone.set(tone, [...(byTone.get(tone) ?? []), localId]);
+      }
+      // The shown model's ground has the hole for it; this model's own would cover its basement.
+      if (ground.length) await model.setVisible(ground, false);
+      for (const [tone, toneIds] of byTone)
+        await model.highlight(toneIds, {
+          color: new THREE.Color(tone),
+          renderedFaces: 1,
+          opacity: CONTEXT_OPACITY,
+          transparent: CONTEXT_OPACITY < 1,
+          customId: `context-model-${tone.toString(16)}`,
+        });
+      const matrix = placementMatrix(reference);
+      const itemBoxes = ids.length ? await model.getBoxes(ids) : [];
+      const box = new THREE.Box3();
+      for (const b of itemBoxes) box.union(b);
+      placed.push(box.applyMatrix4(matrix));
+      model.object.matrixAutoUpdate = false;
+      model.object.matrix.copy(matrix);
+      model.object.matrixWorldNeedsUpdate = true;
+      model.object.visible = on;
+      ctx.scene.add(model.object);
+      loaded.push({ model, reference });
+    }
+    if (missing.length) ctx.setDiffNote(` · context models need building: ${missing.join(", ")}`);
+    await ctx.fragments.core.update(true);
+  }
+
+  return {
+    attach,
+    detach,
+    setOn(value) {
+      on = value;
+      for (const { model } of loaded) model.object.visible = on;
+    },
+    available: () => loaded.length > 0,
+    boxes: () => placed.filter((b) => !b.isEmpty()),
+    models: () => loaded,
+    drawn: () => (on ? loaded.map((l) => l.reference.model) : []),
+  };
+}

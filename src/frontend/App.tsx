@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ChangesPanel } from "./components/ChangesPanel.js";
 import { Compass } from "./components/Compass.js";
-import { Sheet } from "./components/Sheet.js";
 import { Hints } from "./components/Hints.js";
 import { MeasurementList } from "./components/MeasurementList.js";
 import { Toolbar } from "./components/Toolbar.js";
@@ -70,7 +69,6 @@ export function App({ store }: AppProps) {
       <MeasurementList state={state} />
       <ChangesPanel changes={state.changes} engine={engine} />
       <Compass engine={engine} />
-      <Sheet engine={engine} state={state} />
     </>
   );
 }

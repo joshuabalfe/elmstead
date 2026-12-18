@@ -70,8 +70,14 @@ export interface ViewerState {
   revisions: RevisionOption[];
   /** The shown revision, or null for Existing. */
   revision: string | null;
-  /** True when the model has no revisions, so the revision shortcut is ignored. */
+  /** True when no revision is checked, so the revision shortcut is ignored. */
   revisionDisabled: boolean;
+  /** The checked revisions in the order they were checked, by their names below the model. */
+  checked: string[];
+  /** How many of the checked revisions are applied. */
+  step: number;
+  /** The ids two applied revisions both redraw, differently, with the revisions' names in order. */
+  clashes: { id: string; layers: string[] }[];
   /** The model's storeys, lowest first. */
   storeys: StoreyOption[];
   /** True for a single-storey model, where the storey selector is disabled. */
@@ -89,6 +95,10 @@ export interface ViewerState {
   furniture: boolean;
   /** Whether the ground mesh, the translucent slab at the building's ground level, is drawn. */
   ground: boolean;
+  /** Whether the context models, the neighbours drawn as grey massing, are drawn. */
+  context: boolean;
+  /** Whether the shown model has a context model loaded, so the Context switch has something to switch. */
+  contextAvailable: boolean;
   /** The sun's position on its south-east to south-west arc, 0..1; null when the sun is off. */
   sun: number | null;
   /** The viewer's style: plan, ifc, blueprint, sketch, drawing-wash or drawing-shade. */
@@ -125,6 +135,9 @@ export const initialState: ViewerState = {
   revisions: [],
   revision: null,
   revisionDisabled: true,
+  checked: [],
+  step: 0,
+  clashes: [],
   storeys: [],
   storeyDisabled: true,
   storeyIndex: 0,
@@ -134,6 +147,8 @@ export const initialState: ViewerState = {
   furnishingLabels: true,
   furniture: true,
   ground: true,
+  context: true,
+  contextAvailable: false,
   sun: null,
   style: "plan",
   constraints: false,

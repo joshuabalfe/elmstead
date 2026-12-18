@@ -200,18 +200,34 @@ describe("Changes panel", () => {
 });
 
 describe("Diff of a nested revision", () => {
-  it("compares it with its parent, so only its own step is coloured, and the tooltip says so", async () => {
+  it("compares it with Existing, so everything it and its parent change is coloured", async () => {
     await open(`model=${encodeURIComponent(`${NESTED}@extension@no-slab`)}&view=se&diff=1`);
-    expect(await page.evaluate(() => window.__elmsteadDiff)).toEqual({
-      added: [],
-      changed: [],
-      removed: ["slab-lean-to"],
-    });
-    // Nothing the extension added is coloured green: the parent is the base.
-    expect(count(await pixels(), greenish).n).toBe(0);
-    // The tooltip names the base by diffBase, tested in revision-tree.test.ts, including Existing.
-    expect(await page.getAttribute("label:has(#diff) .nav-switch-label", "title")).toContain("against extension");
+    const diff = await page.evaluate(() => window.__elmsteadDiff);
+    // The parent's lean-to is added against Existing; its slab, removed again by this revision, is not there.
+    expect(diff?.added).toContain("wall-lean-to-north");
+    expect(diff?.added).not.toContain("slab-lean-to");
+    expect(count(await pixels(), greenish).n).toBeGreaterThan(0);
+    expect(await page.getAttribute("label:has(#diff) .nav-switch-label", "title")).toContain("against Existing");
   }, 180_000);
+});
+
+describe("Diff of a stack of revisions", () => {
+  it("fills what a lower layer adds, not only outlines it", async () => {
+    // The lean-to is drawn from rear-extension, beneath the last revision, which only removes a window.
+    const alone = `model=${COTTAGE}&revisions=no-kitchen-window&view=se&diff=1`;
+    await open(alone);
+    expect(count(await pixels(), greenish).n).toBe(0);
+    await open(`model=${COTTAGE}&revisions=rear-extension,no-kitchen-window&view=se&diff=1`);
+    expect(await page.evaluate(() => window.__elmsteadDiff?.added)).toContain("wall-lean-to-north");
+    // An outline alone is a few hundred pixels; the lean-to's walls and slab are filled green.
+    expect(count(await pixels(), greenish).n).toBeGreaterThan(2000);
+  }, 180_000);
+
+  it("draws what the stack removed as whole ghosts, from a second copy of Existing", async () => {
+    await open(`model=${COTTAGE}&revisions=rear-extension,no-kitchen-window&view=se&diff=1`);
+    const ghosts = await page.evaluate(() => window.__elmsteadGhosts);
+    expect(ghosts).toEqual(expect.arrayContaining(["window-kitchen", "wall-living-kitchen"]));
+  }, 120_000);
 });
 
 describe("Furniture and Diff", () => {

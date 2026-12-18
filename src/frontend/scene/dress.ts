@@ -7,7 +7,7 @@ import type { FragmentsModel } from "@thatopen/fragments";
 import * as THREE from "three";
 import type { DiffStatus } from "../../shared/diff/index.js";
 import { DIFF_COLOURS, type StatusById } from "../lib/diff.js";
-import { splitName } from "../lib/revisions.js";
+import { GHOST_COPY, splitName } from "../lib/revisions.js";
 import { furnishingIds, unitIndex, unitShown } from "../lib/storeys.js";
 import { FADE, type SceneContext } from "./context.js";
 import { disposeTree } from "./dispose.js";
@@ -121,10 +121,13 @@ export function createDresser(ctx: SceneContext): Dresser {
     status: StatusById,
     storeyOf: (id: string) => string | undefined,
     skip?: ReadonlySet<string>,
+    /** Items to leave out altogether: what a stack draws from another model. */
+    elsewhere?: ReadonlySet<number>,
   ) {
     const out: Record<DiffStatus, Map<string, number[]>> = { added: new Map(), changed: new Map(), removed: new Map() };
     const plain: number[] = [];
     for (const [localId, item] of await model.getItems()) {
+      if (elsewhere?.has(localId)) continue;
       // A wall's covering is the wall for Diff: it is highlighted, ghosted and shown with it.
       const key = ownerOfTag((item.data.Tag?.value ?? item.data.Name?.value) as string | undefined);
       if (!key) continue;
@@ -145,7 +148,12 @@ export function createDresser(ctx: SceneContext): Dresser {
     if (!diff) return;
     const removed = new Map([...diff.status].filter(([, s]) => s === "removed"));
     if (!removed.size) return;
-    const ghost = await ctx.loadResident(diff.baseName, splitName(diff.baseName).model);
+    const group = splitName(diff.baseName).model;
+    let ghost = await ctx.loadResident(diff.baseName, group);
+    // Existing is one of a stack's layers, drawn for what it still owns: the ghosts of what the stack
+    // removed come from a second copy of it, drawn whole.
+    if (ghost && ctx.layerModels().includes(ghost))
+      ghost = await ctx.loadResident(diff.baseName, group, `${diff.baseName}${GHOST_COPY}`);
     if (!ghost) {
       ctx.setDiffNote(` · removed elements need ${diff.baseName} built`);
       return;
@@ -207,50 +215,73 @@ export function createDresser(ctx: SceneContext): Dresser {
    */
   async function dress(model: FragmentsModel, name: string) {
     await undress(model);
+    // The models beneath a stack's last revision start clean too, before anything is coloured: resetting
+    // their opacity afterwards would take the fill out of the highlights they were just given.
+    for (const layer of ctx.layerModels()) {
+      await layer.resetHighlight();
+      await layer.resetOpacity(undefined);
+    }
     const isRevision = splitName(name).revision !== null;
     const view = ctx.viewState();
     ctx.store.set({ diffAvailable: isRevision, diff: view.diff && isRevision, xray: view.xray });
-    const coloured = new Set<number>();
+    /** What each model of the stack has coloured, so Transparency leaves it solid. */
+    const coloured = new Map<FragmentsModel, Set<number>>();
     const diff = ctx.shownDiff();
     const json = ctx.modelJson();
     if (diff && json) {
       const here = unitIndex(json, ctx.storeyIndex(json));
       const skipped = view.furniture ? undefined : furnishingIds(json);
-      const { byStatus } = await itemsByStatus(model, diff.status, (id) => here.get(id), skipped);
-      // Glazing keeps its transparency: windows are highlighted apart, see-through.
-      const windows = new Set<number>();
-      for (const [localId, item] of await model.getItems())
-        if (String((item as { category?: string }).category) === "IFCWINDOW") windows.add(localId);
-      for (const status of ["added", "changed"] as const) {
-        const ids = [...byStatus[status].values()].flat();
-        if (!ids.length) continue;
-        const solid = ids.filter((id) => !windows.has(id));
-        const glazed = ids.filter((id) => windows.has(id));
-        if (solid.length)
-          await model.highlight(solid, {
-            color: new THREE.Color(DIFF_COLOURS[status].fill),
-            renderedFaces: 1,
-            opacity: 1,
-            transparent: false,
-            customId: `diff-${status}`,
-          });
-        if (glazed.length)
-          await model.highlight(glazed, {
-            color: new THREE.Color(DIFF_COLOURS[status].fill),
-            renderedFaces: 1,
-            opacity: 0.5,
-            transparent: true,
-            customId: `diff-${status}-glazing`,
-          });
-        for (const id of ids) coloured.add(id);
-        await outline(model, byStatus[status], status);
+      // A stack's changes are drawn by the model that owns each element, so every model is dressed.
+      for (const target of [model, ...ctx.layerModels()]) {
+        const mine = new Set<number>();
+        coloured.set(target, mine);
+        const { byStatus } = await itemsByStatus(
+          target,
+          diff.status,
+          (id) => here.get(id),
+          skipped,
+          ctx.layerHidden(target),
+        );
+        // Glazing keeps its transparency: windows are highlighted apart, see-through.
+        const windows = new Set<number>();
+        for (const [localId, item] of await target.getItems())
+          if (String((item as { category?: string }).category) === "IFCWINDOW") windows.add(localId);
+        for (const status of ["added", "changed"] as const) {
+          const ids = [...byStatus[status].values()].flat();
+          if (!ids.length) continue;
+          const solid = ids.filter((id) => !windows.has(id));
+          const glazed = ids.filter((id) => windows.has(id));
+          if (solid.length)
+            await target.highlight(solid, {
+              color: new THREE.Color(DIFF_COLOURS[status].fill),
+              renderedFaces: 1,
+              opacity: 1,
+              transparent: false,
+              customId: `diff-${status}`,
+            });
+          if (glazed.length)
+            await target.highlight(glazed, {
+              color: new THREE.Color(DIFF_COLOURS[status].fill),
+              renderedFaces: 1,
+              opacity: 0.5,
+              transparent: true,
+              customId: `diff-${status}-glazing`,
+            });
+          for (const id of ids) mine.add(id);
+          await outline(target, byStatus[status], status);
+        }
       }
       await dressGhosts(model);
     }
     if (view.xray) {
       const all = [...(await model.getItems()).keys()];
-      const faded = all.filter((id) => !coloured.has(id));
+      const faded = all.filter((id) => !coloured.get(model)?.has(id));
       if (faded.length) await model.setOpacity(faded, FADE);
+    }
+    // The models beneath a stack's last revision fade with it.
+    for (const layer of ctx.layerModels()) {
+      const all = view.xray ? [...(await layer.getItems()).keys()].filter((id) => !coloured.get(layer)?.has(id)) : [];
+      if (all.length) await layer.setOpacity(all, FADE);
     }
     fadePlan(view.xray);
     await ctx.fragments.core.update(true);
