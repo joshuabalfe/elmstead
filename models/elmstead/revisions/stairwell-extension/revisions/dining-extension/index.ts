@@ -225,7 +225,9 @@ export default revise(parent, [
     openings: [
       window("window-dining-garden", rearGround, centredOn(rearGround, glazeCentre, glazeW), picture, {
         width: glazeW,
-        height: mm(2200),
+        // A little taller (user, 18 Dec 2026): head 2900, a 200 mm ring beam below the 3100
+        // underside of the 400 mm insulated roof.
+        height: mm(2450),
         sillHeight: mm(450),
       }),
       // The dining room's door from the bedroom, beside the kept bedroom window.

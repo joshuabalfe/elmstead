@@ -91,6 +91,9 @@ centredOn(..., mm(1500), mm(768)), internalDoor, {width: mm(768), height: mm(210
       keeps 150. The taller-glazing experiment (2700 high) was undone uncommitted first:
       its head 3150 would clash with the thicker roof's underside. Tests pin thickness,
       underside and wall heights; check, build, render inspected.
+- [x] 2.15 A little taller dining glazing (user, 18 Dec 2026): height 2200 → 2450, sill stays
+      450, head 2900 with a 200 mm ring beam under the 3100 underside. Test pins the head
+      clearance; check, build, render and a rear-elevation close-up inspected.
 
 ## 3. Render, look, and verify the whole step
 

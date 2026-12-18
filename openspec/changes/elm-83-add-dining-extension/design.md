@@ -25,7 +25,8 @@ close the west side and carry the measured openings that must stay put.
 - Two rooms, one per storey, ~2.8 m deep × ~4.4 m wide clear, flush with the parent's rear
   face so the rear elevation reads as one continuous addition.
 - 2.8 m centred glazing per floor with ~800 mm return walls: basement sliding patio doors
-  (sill 0, head 2100), ground window (sill 450, head 2650, 2200 high), four-panel glazing.
+  (sill 0, head 2100), ground window (sill 450, head 2900, 2450 high — a little taller per
+  user, 18 Dec 2026, once the 400 mm roof set the underside), four-panel glazing.
 - Flat roof top +3500, 100 mm below the first-floor sill; a 400 mm insulated warm roof on
   3100 mm walls (dining clear 3.10 m — still taller than the house's 2.9 m ground rooms;
   thickness chosen by the owner, 18 Dec 2026).
@@ -84,7 +85,8 @@ close the west side and carry the measured openings that must stay put.
   → returns 813/812. Basement: sliding patio set as a **window at sill 0** (component
   `window-type-patio-slider`, 4 glazed columns), following the neighbour's bifold precedent —
   a door element would draw a default swing arc on the plan and sliding leaves have none.
-  Ground: window component `window-type-dining-picture`, same glazing, sill 450.
+  Ground: window component `window-type-dining-picture`, same glazing, sill 450, 2450 high
+  (head 2900, a 200 mm ring beam below the 3100 underside; user, 18 Dec 2026).
 - **Dining entry:** new `door-bedroom-dining` in `wall-rear`'s free stretch, centred y 1500,
   768 × 2100, `internalDoor`, opensInto east, hingeAt south. `window-bedroom` stays beside
   it as an internal window. The bathroom's rear stretch (675 mm) is too narrow for a door.

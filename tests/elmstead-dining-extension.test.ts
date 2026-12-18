@@ -165,7 +165,7 @@ describe("the dining extension's glazing and doors", () => {
     );
     for (const [id, sill, head] of [
       ["window-patio-room-garden", 0, 2100],
-      ["window-dining-garden", 450, 2200],
+      ["window-dining-garden", 450, 2450],
     ] as const) {
       const o = windowOf(rev, id);
       expect(o.width).toBe(mm(2800));
@@ -180,6 +180,9 @@ describe("the dining extension's glazing and doors", () => {
     }
     expect(rev.components!.windows.some((d) => d.id === "window-type-patio-slider")).toBe(true);
     expect(rev.components!.windows.some((w) => w.id === "window-type-dining-picture")).toBe(true);
+    // The dining glazing keeps a 200 mm ring beam under the insulated roof's underside.
+    const dining = windowOf(rev, "window-dining-garden");
+    expect(add(dining.sillHeight, dining.height)).toBe(sub(wallOf(rev, "wall-dining-rear-ground").height!, mm(200)));
   });
 
   it("leaves every measured opening exactly where the parent put it", () => {
