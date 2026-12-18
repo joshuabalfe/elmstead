@@ -805,6 +805,18 @@ routes.
   its own state and takes effect again when furniture is shown. **Furniture Labels** is drawn
   as its child, indented beneath it and disabled while furniture is hidden. Under Diff, a hidden furnishing gets
   no outline or ghost either. The separate `?furniture=0|1` controls furnishing labels only.
+- **Context** (`?context=0|1`, on by default) draws the models this model refers to
+  ([Context models](modelling.md#context-models)) beside it, from their own IFCs, placed by the reference. They are
+  pale grey, drawn at 60% opacity, and lit: each kind of element has its own grey (`scene/context-tones.ts`), walls the
+  palest and glazing, doors and railings darker, so surfaces read apart; a floor slab has the wall's grey, so
+  its edge on the facade is not drawn as a line. They cast and receive the sun's shadows, are picked on hover
+  ("<name> (context)"), and are cut by the section sweep, but take no part in framing, the storey selector,
+  Diff or Transparency (they stay as they are under it). The context's own ground is left out: this model's has
+  the hole. With Context off the hole is filled with the ground infill (`ground-context-infill`), and the ground
+  line, the horizon and the sun's ground drop the neighbour's holes. In the Drawing styles a context item is
+  filled in the sheet's paper tone with its grain, a face turned from the viewer a little darker, and its own
+  class for the pen, so an edge is ruled where a wall meets glazing, a roof or a door; it takes no pigment pooling
+  and no highlights, and in Wash and Shade it has faint courses on walls and tile lines on roofs.
 - **Exterior** (`?exterior=0|1`, on by default) shows or hides the walls' coverings
   ([Wall coverings](modelling.md#wall-coverings)). They are drawn in the `ifc` style, in its own colour, and in
   the Drawing styles, as the wall's tint pushed toward it (`coveringToward` in the palette: 0.7 in Wash; in Shade it is the wall's grey pushed 0.4 toward the grey of its own lightness, with courses); the `plan`, `blueprint`

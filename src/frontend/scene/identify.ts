@@ -79,13 +79,30 @@ export function createIdentify(ctx: SceneContext): Identify {
         const ghost = ctx.ghostModel();
         // A stack draws items from several models, so each is picked, and the nearest drawn hit wins.
         // In Diff mode the removed elements' ghosts are picked too.
-        const [nearest, removed] = await Promise.all([
+        const [nearest, removed, contexts] = await Promise.all([
           nearestDrawnHit(drawnModels(ctx), ray),
           ghost ? ghost.raycast(ray) : Promise.resolve(null),
+          // The models this one refers to are picked as well, and the nearest of every hit wins.
+          Promise.all(
+            ctx.contextModels().map(async ({ model: m, reference }) => ({ hit: await m.raycast(ray), reference })),
+          ),
         ]);
         if (epoch !== hoverEpoch || ctx.currentModel() !== model || !identifying || ctx.isWalking()) continue;
         const ownHit = nearest?.hit ?? null;
         const ownModel = nearest?.model ?? model;
+        const context = contexts.filter((c) => c.hit).sort((a, b) => a.hit!.distance - b.hit!.distance)[0];
+        if (context && (!ownHit || context.hit!.distance < ownHit.distance)) {
+          const name = `${context.reference.name} (context)`;
+          window.__elmsteadHover = { id: context.reference.id, name };
+          if (!hoverSprite || hoverSprite.userData.id !== `context:${name}`) {
+            disposeHoverSprite();
+            hoverSprite = billboard([{ text: name, size: 11, bold: true, dy: 0 }], C.constraint, 11, false);
+            hoverSprite.userData.id = `context:${name}`;
+            ctx.scene.add(hoverSprite);
+          }
+          hoverSprite.position.copy(context.hit!.point);
+          continue;
+        }
         const ghostHit =
           removed && ctx.ghostLabel(removed.localId) !== undefined && (!ownHit || removed.distance < ownHit.distance);
         const hit = ghostHit ? removed : ownHit;

@@ -10,6 +10,7 @@
  *   ground/       ground floor: walls, openings, rooms, traced from the owner's plan image
  *   first/        first floor: traced from the owner's first-floor plan, with the stair well open
  *   extension.ts  the split-level rear extension's walls, on the half-landing storeys
+ *   (../elmstead-neighbour is the attached neighbour, a model of its own that this one refers to as context)
  *   attic/        attic (top storey): traced from the owner's attic plan, with two dormers and the stair well open
  *
  * The main stair (ground/stair.ts) climbs to the first floor, and the attic stair (first/stair.ts)
@@ -22,7 +23,7 @@
  * right); shared.ts maps one to the other. True north is 153° counter-clockwise from plan +y, so
  * the front faces about 063° (east-north-east).
  */
-import { defineBuilding, deg } from "../../src/backend/model/index.js";
+import { contextModel, defineBuilding, deg, mm, pt } from "../../src/backend/model/index.js";
 import { attic } from "./attic/index.js";
 import { basement } from "./basement/index.js";
 import { components } from "./components/index.js";
@@ -32,7 +33,7 @@ import { garden } from "./garden.js";
 import { ground } from "./ground/index.js";
 import { mainHalfLandingStorey } from "./ground/stair.js";
 import { rearHall } from "./rear-hall/index.js";
-import { streetFloor } from "./shared.js";
+import { coreD, streetFloor } from "./shared.js";
 import { street } from "./street.js";
 
 export default defineBuilding({
@@ -50,4 +51,12 @@ export default defineBuilding({
   },
   components,
   storeys: [basement, garden, rearHall, street, ground, mainHalfLandingStorey, first, atticHalfLandingStorey, attic],
+  // The house attached to the party wall: a model of its own, drawn beside this one as grey context. Its
+  // origin is its outside south-west corner, which stands on this house's party wall's outer face.
+  context: [
+    contextModel("context-neighbour", "No 2 - Sevenoaks", "elmstead-neighbour", {
+      at: pt(mm(0), coreD),
+      rotation: deg(0),
+    }),
+  ],
 });

@@ -419,6 +419,21 @@ export function Toolbar({ state, engine }: { state: ViewerState; engine: ViewerA
           </span>
         )}
         <ToolSwitch
+          id="context"
+          icon="layers"
+          label="Context"
+          title={
+            state.contextAvailable
+              ? "The models this one stands beside, as grey massing"
+              : "This model has no context model loaded"
+          }
+          checked={state.context && state.contextAvailable}
+          disabled={!state.contextAvailable}
+          innerLabel="Off"
+          innerLabelChecked="On"
+          onChange={() => void engine?.toggleContext()}
+        />
+        <ToolSwitch
           id="xray"
           icon={state.xray ? "eye-open" : "eye-off"}
           label="Transparency"

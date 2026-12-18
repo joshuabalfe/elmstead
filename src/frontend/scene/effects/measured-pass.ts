@@ -277,6 +277,7 @@ ${penCommon}
   uniform float uWashPx;
   uniform float uMaskCss;
   uniform float uUnwashed;
+  uniform float uUnwashedFrom; // classes from this one up take no pigment either
   uniform float uWashRich;
   uniform float uWashAmt;
   uniform float uWobble;
@@ -347,7 +348,13 @@ ${penCommon}
     // and the paper there, so its pixel is taken and the paper's grain laid over it.
     vec3 col = g.b > 0.0 ? texture2D(tDiffuse, vUv).rgb : grained(texture2D(tDiffuse, vUv).rgb, px);
     // Glazing takes no pigment, and nor does class 0, which is what Diff paints: its colour is the message.
-    if (g.b > 0.0 && uWashAmt > 0.0 && clsOf(g) != uUnwashed && clsOf(g) > 0.5) col = mix(col, wash(col, g.b), uWashAmt);
+    if (g.b > 0.0 && uWashAmt > 0.0 && clsOf(g) != uUnwashed && clsOf(g) < uUnwashedFrom && clsOf(g) > 0.5) col = mix(col, wash(col, g.b), uWashAmt);
+    // A context model's greys are paper too: warmed to the sheet's tone, with its grain, and a face turned from the viewer a
+    // little darker (g.xy is the normal's x and y toward the viewer), so the neighbour has body without the pigment's stains.
+    if (g.b > 0.0 && clsOf(g) >= uUnwashedFrom) {
+      float turn = 1.0 - sqrt(max(1.0 - dot(g.xy, g.xy), 0.0));
+      col = grained(col * vec3(1.0, 0.977, 0.925) * (1.0 - 0.18 * turn), px);
+    }
     if (uXray > 0.5) {
       // Transparency: the edges of what is behind the shell, as dashed hidden lines under the visible ones.
       vec4 h = edgesAA(tH, c, gs, px, 1.0);
@@ -446,6 +453,8 @@ export class MeasuredPass extends Pass {
     private readonly noInk: ReadonlySet<number>,
     /** The class left unwashed: glazing, whose clear pane takes no pigment. */
     private readonly unwashed: number,
+    /** The first class that takes no pigment, with every class above it: the context models' greys, drawn flat. */
+    private readonly unwashedFrom: number,
     /** The palette's own look: how its pigment pools, how heavy a cut is drawn and how even its pen runs. */
     private readonly look: PassLook,
   ) {
@@ -500,6 +509,7 @@ export class MeasuredPass extends Pass {
         uWashPx: { value: WASH.edgePx },
         uMaskCss: { value: 1 },
         uUnwashed: { value: this.unwashed },
+        uUnwashedFrom: { value: this.unwashedFrom },
         uWashRich: { value: this.look.washRicher },
         uWashAmt: { value: this.look.wash },
         uWobble: { value: this.look.pen.wobble },

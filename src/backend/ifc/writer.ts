@@ -6,6 +6,7 @@
  * IFC X/Y, Z is up. Every IfcRoot gets a GlobalId from ifcGuid(key); see guid.ts for the key scheme.
  */
 import * as WebIFC from "web-ifc";
+import type { GroundContext } from "../../shared/geometry/placement.js";
 import { beamGeometry, beamSpec, type BeamSpec } from "../../shared/geometry/beam.js";
 import { chimneyGeometry, chimneySpec } from "../../shared/geometry/chimney.js";
 import { downpipeGeometry, downpipeSpec } from "../../shared/geometry/downpipe.js";
@@ -17,6 +18,8 @@ import { trussMembers } from "../../shared/geometry/truss.js";
 import { FURNISHING_IFC, furnishingAngle, furnishingGeometry } from "../../shared/geometry/furnishing.js";
 import {
   GROUND_ELEMENT_ID,
+  GROUND_INFILL_ELEMENT_ID,
+  groundInfill,
   GROUND_THICKNESS,
   groundLevel,
   groundStatuses,
@@ -146,6 +149,8 @@ function windowPartitioning(design?: Pick<WindowComponent, "glazing">): { value:
 export interface WriteOptions {
   /** Used for FILE_NAME in the header. */
   fileName: string;
+  /** What the model's context models add to its ground: a hole where each stands. */
+  context?: readonly GroundContext[];
 }
 
 /**
@@ -210,7 +215,7 @@ export async function writeIfc(model: BuildingModel, opts: WriteOptions): Promis
     organizations: [""],
   });
   try {
-    new Writer(api, id).building(model);
+    new Writer(api, id, opts.context ?? []).building(model);
     return fixHeader(api.SaveModel(id));
   } finally {
     api.CloseModel(id);
@@ -288,6 +293,7 @@ class Writer {
   constructor(
     private readonly api: WebIFC.IfcAPI,
     private readonly modelID: number,
+    private readonly context: readonly GroundContext[] = [],
   ) {}
 
   private write<T extends Line>(line: T): T {
@@ -554,7 +560,7 @@ class Writer {
     site: InstanceType<typeof IFC4.IfcSite>,
     sitePlacement: InstanceType<typeof IFC4.IfcLocalPlacement>,
   ) {
-    const surface = groundSurface(model);
+    const surface = groundSurface(model, this.context);
     if (!surface) return;
     // polygon-clipping closes its rings; closedPolyline closes them itself.
     const ring = (r: readonly [number, number][]) => this.closedPolyline(r.slice(0, -1).map(([x, y]) => v(x, y)));
@@ -577,13 +583,37 @@ class Writer {
         IFC4.IfcGeographicElementTypeEnum.TERRAIN,
       ),
     );
+    const contained = [element];
+    // What the context models' holes cut out, as a piece of its own, so the viewer can fill them when Context is off.
+    const infill = groundInfill(model, this.context).map(([outline, ...holes]) => ({
+      profile: holes.length
+        ? new IFC4.IfcArbitraryProfileDefWithVoids(IFC4.IfcProfileTypeEnum.AREA, null, ring(outline!), holes.map(ring))
+        : new IFC4.IfcArbitraryClosedProfileDef(IFC4.IfcProfileTypeEnum.AREA, null, ring(outline!)),
+      depth: GROUND_THICKNESS,
+    }));
+    if (infill.length)
+      contained.push(
+        this.write(
+          new IFC4.IfcGeographicElement(
+            guid(`${model.building.id}#ground-infill`),
+            null,
+            label("Ground at context"),
+            null,
+            null,
+            this.placement(sitePlacement, 0, 0, surface.level - GROUND_THICKNESS),
+            new IFC4.IfcProductDefinitionShape(null, null, [this.bodyOf(infill, "terrain")]),
+            ident(GROUND_INFILL_ELEMENT_ID),
+            IFC4.IfcGeographicElementTypeEnum.TERRAIN,
+          ),
+        ),
+      );
     this.write(
       new IFC4.IfcRelContainedInSpatialStructure(
         guid(`${model.building.id}#ground-contains`),
         null,
         null,
         null,
-        [element],
+        contained,
         site,
       ),
     );

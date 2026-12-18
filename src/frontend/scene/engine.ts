@@ -9,7 +9,7 @@
  * (`?model=<model>@<revision>`) without moving the camera. The default style uses the plan's colours,
  * with the plan's walls, doors and windows laid on the wall tops, so the Top view reads like the plan.
  * Query params:
- * ?model=<name>&view=<sw|se|ne|nw|top (default)>&snapshot=1&labels=0|1&furniture=0|1&furnishings=0|1&ground=0|1&exterior=0|1&constraints=0|1&storeys=a,b
+ * ?model=<name>&view=<sw|se|ne|nw|top (default)>&snapshot=1&labels=0|1&furniture=0|1&furnishings=0|1&ground=0|1&context=0|1&exterior=0|1&constraints=0|1&storeys=a,b
  * &measure=1&style=plan|ifc|blueprint|sketch|drawing-wash|drawing-shade&sun=0..1&perf=1&camera=px,py,pz,tx,ty,tz[,zoom]&proj=ortho&walk=1&ids=0|1 (snapshot
  * hides the UI and sets window.__elmsteadReady once the first frame is drawn; labels, furnishing labels
  * (furniture), the furniture itself (furnishings) and the plan style are on by default and constraints
@@ -41,6 +41,9 @@ import type { CameraView } from "../../shared/render/views.js";
 import { idNodes } from "../../shared/schema/ids.js";
 import type { BuildingModel } from "../../shared/schema/schema.js";
 import type { SceneContext } from "./context.js";
+import { fetchContextGround } from "../lib/context-ground.js";
+import type { GroundContext } from "../../shared/geometry/placement.js";
+import { createContextModels } from "./context-models.js";
 import { createDresser, type Dresser } from "./dress.js";
 import { createMeasureTool, type MeasureTool } from "./measure.js";
 import { createStoreyMotion, type StoreyMotion } from "./storey-motion.js";
@@ -106,6 +109,8 @@ export interface ViewerApi {
   toggleFurnishingLabels(): void;
   toggleFurniture(): Promise<void>;
   toggleGround(): Promise<void>;
+  /** Show or hide the context models: `?context=0` while they are off. */
+  toggleContext(): Promise<void>;
   toggleConstraints(): void;
   toggleIds(): void;
   /** Show or hide the renderer's debug panel: frames a second, and why it draws. */
@@ -395,6 +400,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     xray: params.get("xray") === "1",
     furniture: onUnlessOff(params, "furnishings"),
     ground: onUnlessOff(params, "ground"),
+    context: onUnlessOff(params, "context"),
     sun,
     roof: roofNotchRequested(params, snapshot),
     style: parseStyle(params, snapshot),
@@ -419,6 +425,12 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
   let walk: WalkMode;
   let identify: Identify;
   let dresser: Dresser;
+  /** The models this one refers to, drawn beside it as grey context (see scene/context-models.ts). */
+  let contextModels: ReturnType<typeof createContextModels>;
+  /** What the shown model's context models add to its ground: holes where they stand. */
+  let contextGround: GroundContext[] = [];
+  /** The ground's holes for the context models drawn now: none while Context is off, so the ground and its line are whole. */
+  const activeContext = () => (viewState.context ? contextGround : []);
   let storeyMotion: StoreyMotion;
   let diffMode: DiffMode;
   /** Which model and revision is shown, and what a rebuild does to it (see lib/model-session.ts). */
@@ -474,6 +486,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     updateStoreyShadows: (model, hidden) => sunRig?.setHiddenUnits(model, hidden) ?? Promise.resolve(),
     shownBox,
     lowestElevation: () => lowestElevation,
+    contextModels: () => contextModels.models(),
     ghostModel: () => dresser.ghostModel(),
     ghostLabel: (localId) => dresser.ghostLabel(localId),
     diffStatusOf: (id) => diffMode.statusOf(id),
@@ -507,6 +520,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     furnishingLabels: labels.furnishingLabelsVisible(),
     furniture: viewState.furniture,
     ground: viewState.ground,
+    context: viewState.context,
     sun: viewState.sun,
     constraints: labels.constraintsVisible(),
     diff: viewState.diff,
@@ -1031,6 +1045,9 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     await releaseLayers();
     await sunRig?.setHiddenUnits(null, []); // the old model's proxy casters cannot outlive it
     currentModel = null;
+    sunRig?.attachContext([]);
+    contextModels.detach();
+    store.set({ contextAvailable: false });
     // The horizon field is the model's, not the scene's: hide it with the model it belongs to,
     // before the scene loses that model, so a model change never shows the old field alone.
     style.setModel(null);
@@ -1060,7 +1077,9 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     store.set({ clashes: plan?.clashes ?? [] });
     readStoreysParam(json);
     populateStoreySelector(json);
-    style.setModel(json);
+    contextGround = await fetchContextGround(json);
+    if (epoch !== loadEpoch) return;
+    style.setModel(json, activeContext());
     const loaded = await loadResident(name, group);
     if (!loaded) throw new Error(`out/${name}.ifc not found`);
     const { entry, fresh } = loaded;
@@ -1112,6 +1131,9 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     if (epoch !== loadEpoch) return;
     await storeyMotion.apply(model);
     if (epoch !== loadEpoch) return;
+    await contextModels.attach(json);
+    if (epoch !== loadEpoch) return;
+    store.set({ contextAvailable: contextModels.available() });
     // Flush the storey selection into the tiles before the first shadow map is drawn. The hidden
     // units' shadows come from the sun rig's own proxies, not from Fragments' removed tiles.
     await fragments.core.update(true);
@@ -1133,9 +1155,12 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     // The sun's shadow camera covers this model's building and ground: refit it, hook its tiles, and
     // light it if the setting and style ask for that. The ground surface shapes the shadow the
     // ground draws.
-    sunRig?.setGround(json ? groundSurface(json) : null);
+    // The neighbours cast shadows over this model, so the shadow camera covers them too.
+    for (const placed of contextModels.boxes()) sunBox.union(placed);
+    sunRig?.setGround(json ? groundSurface(json, activeContext()) : null);
     sunRig?.fit(sunBox);
     sunRig?.attach(model, layerModelList);
+    sunRig?.attachContext(contextModels.models().map((m) => m.model));
     await sunRig?.apply();
     if (keepView) {
       updateCompass();
@@ -1182,6 +1207,9 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     new Map(idNodes(m).flatMap((n) => ("storey" in n ? [[n.element.id, n.storey] as const] : [])));
 
   dresser = createDresser(ctx);
+  contextModels = createContextModels(ctx);
+  contextModels.setOn(viewState.context);
+  window.__elmsteadContext = () => contextModels.drawn();
 
   /** View changes and rebuilds run one after another, so two quick clicks can't interleave their dressing. */
   const queue = createTaskQueue();
@@ -1325,6 +1353,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
       value: viewState.sun,
       bounds: null,
       casters: 0,
+      contextCasters: 0,
       receivers: 0,
       overlays: 0,
       glazing: 0,
@@ -1401,7 +1430,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     const shown = currentModel;
     const json = modelJson;
     if (!shown || !json || !drawsGround(viewState.style) || !(await storeyMotion.groundDrawn(shown))) return null;
-    const g = groundSurface(json);
+    const g = groundSurface(json, activeContext());
     return g
       ? {
           level: g.level,
@@ -1448,6 +1477,20 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
 
   /** Show or hide the IFC's ground, keeping the URL as it was asked for: `?ground=0` while it is off. */
   const toggleGround = () => toggleRestaged("ground", "ground", (on) => (on ? null : "0"));
+
+  /** Show or hide the context models, keeping the URL as it was asked for: `?context=0` while they are off. */
+  const toggleContext = () =>
+    applyViewChange(async () => {
+      const on = (viewState.context = !viewState.context);
+      contextModels.setOn(on);
+      // With the neighbours gone, the holes they cut in the ground are filled.
+      if (currentModel) await storeyMotion.applyGround(currentModel);
+      style.setContext(modelJson, activeContext());
+      sunRig?.setGround(modelJson ? groundSurface(modelJson, activeContext()) : null);
+      sunRig?.invalidate(); // the neighbours cast shadows only while they are drawn
+      store.set({ context: on });
+      writeParam("context", on ? null : "0");
+    });
 
   function toggleConstraints() {
     const on = !labels.constraintsVisible();
@@ -1644,6 +1687,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     toggleFurnishingLabels,
     toggleFurniture,
     toggleGround,
+    toggleContext,
     toggleConstraints,
     toggleIds: () => identify.setIdentifying(!identify.isIdentifying()),
     togglePerf,

@@ -40,6 +40,7 @@ const EVERY_KIND = {
   roof: true,
   "roof plane": true,
   dormer: true,
+  "context model": true,
   "door component": true,
   "window component": true,
 } satisfies Record<IdNode["kind"], true>;
@@ -104,6 +105,7 @@ const PLAN_DRAWS = {
   roof: "not drawn: the plan is cut below the roof",
   "roof plane": "not drawn: the plan is cut below the roof",
   dormer: "drawn",
+  "context model": "not drawn: not on a storey",
   "door component": "not drawn: not on a storey",
   "window component": "not drawn: not on a storey",
 } satisfies Record<IdNode["kind"], "drawn" | `not drawn: ${string}`>;

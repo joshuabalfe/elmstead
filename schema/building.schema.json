@@ -39,6 +39,12 @@
       "items": {
         "$ref": "#/$defs/Storey"
       }
+    },
+    "context": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ContextModel"
+      }
     }
   },
   "required": [
@@ -1658,6 +1664,42 @@
         "width",
         "height",
         "sillHeight"
+      ],
+      "additionalProperties": false
+    },
+    "ContextModel": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1
+        },
+        "at": {
+          "$ref": "#/$defs/Point"
+        },
+        "rotation": {
+          "type": "number"
+        },
+        "elevation": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "model",
+        "at",
+        "rotation"
       ],
       "additionalProperties": false
     }

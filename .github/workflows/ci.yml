@@ -101,6 +101,7 @@ jobs:
           - group: browser-identify
           - group: browser-sun
           - group: browser-camera-url
+          - group: browser-context
           - group: subprocess-cli
           - group: ifc-validation
     steps:

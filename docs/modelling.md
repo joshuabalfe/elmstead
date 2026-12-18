@@ -982,6 +982,32 @@ storey's floor, so the wall base needs a basement storey (as elmstead has) or a 
 face below it. Snapshots frame on everything shown, and a site-wide slab shrinks the house in the
 picture.
 
+## Context models
+
+A model can stand beside another, such as an end terrace beside the house it is attached to. The
+neighbour is a model of its own, in its own folder (Elmstead's is `models/elmstead-neighbour`, "No 2 -
+Sevenoaks"), and the model that has it as a neighbour refers to it by output name in `context`:
+
+```ts
+context: [contextModel("context-neighbour", "No 2 - Sevenoaks", "elmstead-neighbour", { at: pt(mm(0), coreD), rotation: deg(0) })],
+```
+
+`at` is where the neighbour's own plan origin stands in this model's plan, `rotation` turns it
+counter-clockwise about that point, and `elevation` (0 when omitted) raises its datum. The reference
+is context only: it is outside every storey, no check, measure or constraint reads it, and a
+[revision](#revisions) cannot edit it, because it is not this model's.
+
+`build` and `all` build the referenced models first, and report a missing model, a revision (`model@rev`
+is not supported yet) or a reference back to a model already being built as an ERROR. The neighbour
+builds to an IFC of its own; this model's IFC only gains a hole in its [ground](ifc.md#ground-level) where the
+neighbour stands, so a basement or a sunken patio is seen from above, and a second piece of ground that
+fills the hole, which the viewer shows only while **Context** is off.
+
+A neighbour is as detailed as the model needs: it can have the same elements as any model. Take its
+measurements from the owner, and until then mark what is a guess in its header comment, as
+`elmstead-neighbour` does. Where it shares something with this model, such as a party chimney or a
+parapet return, it may stand over the line; the model that owns the thing draws it.
+
 ## Half-landing storeys
 
 A half landing is normally a landing segment inside one stair, as in the worked half-turn stair

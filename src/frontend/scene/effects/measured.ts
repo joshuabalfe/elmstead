@@ -17,6 +17,7 @@ import { chainShaderPatch } from "./patch.js";
 import { DIFF, PAPER, SHADE_PALETTE, WASH_PALETTE, type DrawingPalette, type Fill } from "./measured-palette.js";
 import { MeasuredPass, type FrameState } from "./measured-pass.js";
 import type { MaterialKind, StyleEffect } from "./types.js";
+import { contextToneIndex } from "../context-tones.js";
 import { STYLES } from "../../../shared/ifc/styles.js";
 
 /** Class numbers in the G-buffer: 0 for anything unrecognised, then one per presentation colour. */
@@ -122,7 +123,21 @@ function fillGlsl(fill: Fill | null, palette: DrawingPalette, poche: Poche | nul
         if (mD.g > mD.r * 1.08) measuredFill = ${glslColour(DIFF.added)};
         else if (mD.g > mD.r * 0.72) measuredFill = ${glslColour(DIFF.changed)};
         else measuredFill = ${glslColour(DIFF.removed)};
-      } else measuredFill = ${glslColour(palette.fills.other.colour)};
+      } else {
+        // The context models' greys (scene/context-models.ts): the sheet's one fill, kept in the grey's own step of lightness
+        // so walls, roofs and glazing still differ. 0.686 is the wall grey, the lightest, as the shader sees it (linear: 0xd8 as sRGB), and the steps below it are stretched.
+        float mStep = mSat < 0.06 ? clamp(1.0 - (0.686 - mD.r) * 2.5, 0.6, 1.05) : 1.0;
+        // In the ground's own tone (the terrain fill), so the neighbour reads as the same earthy stone as what it stands on.
+        measuredFill = ${glslColour(palette.fills.terrain.colour)} * mStep;
+        if (mSat < 0.06) measuredFill = mix(measuredFill, vec3(0.97, 0.955, 0.92), 0.5);
+        // Texture, as Elmstead's own surfaces have it but fainter: courses across the walls (the lightest greys, 0.66 and up)
+        // and tile lines up the roofs (the roof grey, 0.571), so a face head-on is not one blank plane.
+        vec3 mN = normal * mat3(viewMatrix);
+        if (mSat < 0.06 && mD.r > 0.66 && abs(mN.y) < 0.3)
+          measuredFill = mix(measuredFill, measuredFill * ${palette.textureDarken.toFixed(2)}, 0.3 * measuredStripe(vMeasuredWorld.y, 0.075, uMeasuredPr * 0.7));
+        if (mSat < 0.06 && abs(mD.r - 0.571) < 0.012 && mN.y > 0.3)
+          measuredFill = mix(measuredFill, measuredFill * ${palette.textureDarken.toFixed(2)}, 0.4 * measuredStripe(vMeasuredWorld.y, 0.3, uMeasuredPr * 0.9));
+      }
       diffuseColor.rgb = measuredFill;`;
   const lines: string[] = [`vec3 mN = normal * mat3(viewMatrix);`, `vec3 mFill = ${glslColour(fill.colour)};`];
   if (fill.top) lines.push(`mFill = mix(mFill, vec3(1.0), ${fill.top.toFixed(3)} * step(0.7, mN.y));`);
@@ -216,6 +231,7 @@ function fillPatch(
   poche: Poche | null,
   pixelRatio: { value: number },
   sun: { value: number },
+  context = false,
 ) {
   return (shader: { uniforms: Record<string, THREE.IUniform>; vertexShader: string; fragmentShader: string }) => {
     shader.uniforms.uMeasuredPr = pixelRatio;
@@ -240,7 +256,7 @@ function fillPatch(
       // With the sun off the tints stay flat, as a drawing's; with it on the sun's light shades them.
       .replace(
         "#include <opaque_fragment>",
-        `${lightingGlsl(palette, !(kind && palette.highlight?.skip.includes(kind)), fill ? palette.sunShade : Math.min(palette.sunShade, DIFF_SUN_SHADE))}${poche !== null ? `if (${pocheTest(poche, "(normal * mat3(viewMatrix)).y")}) outgoingLight = measuredFill;\n` : ""}#include <opaque_fragment>`,
+        `${lightingGlsl(palette, !context && !(kind && palette.highlight?.skip.includes(kind)), fill ? palette.sunShade : Math.min(palette.sunShade, DIFF_SUN_SHADE))}${poche !== null ? `if (${pocheTest(poche, "(normal * mat3(viewMatrix)).y")}) outgoingLight = measuredFill;\n` : ""}#include <opaque_fragment>`,
       );
   };
 }
@@ -261,14 +277,17 @@ function createDrawingEffect(palette: DrawingPalette): StyleEffect {
     // No grid: the paper is blank, and the model's own ground is drawn as a tinted surface.
     grid: false,
     patchMaterial(m, kind) {
-      classes.set(m, classNumber(kind));
+      // A context model's grey has no kind: each of its greys is a class of its own, after the kinds, so an edge is
+      // drawn where a wall meets a window, a roof or a slab.
+      const toneClass = kind ? 0 : contextToneIndex(m.color.getHex());
+      classes.set(m, toneClass ? KINDS.length + toneClass : classNumber(kind));
       const fill = kind === "covering" ? coveringFill(m.color, palette) : kind ? palette.fills[kind] : null;
       // A covering's tint is its own, so each colour is a program of its own; the palette's id keeps the
       // two styles' programs apart, as three.js reuses a compiled program by key.
       const key =
         kind === "covering"
           ? `${palette.id}-covering-${fill?.colour.toString(16)}`
-          : `${palette.id}-${kind ?? "other"}`;
+          : `${palette.id}-${toneClass ? "context" : (kind ?? "other")}`;
       const back = !!kind && !!palette.poche?.kinds.includes(kind);
       const top = !!kind && !!palette.poche?.tops.includes(kind);
       const poche: Poche | null = palette.poche && (back || top) ? { colour: palette.poche.colour, back, top } : null;
@@ -277,7 +296,7 @@ function createDrawingEffect(palette: DrawingPalette): StyleEffect {
       chainShaderPatch(
         m,
         key + (poche ? `-poche${poche.back ? "b" : ""}${poche.top ? "t" : ""}` : ""),
-        fillPatch(fill, palette, kind, poche, pixelRatio, sun),
+        fillPatch(fill, palette, kind, poche, pixelRatio, sun, toneClass > 0),
       );
     },
     createPasses(ctx): Pass[] {
@@ -288,6 +307,7 @@ function createDrawingEffect(palette: DrawingPalette): StyleEffect {
         new Set(BEHIND.map(classNumber)),
         new Set([classNumber("terrain")]),
         classNumber("glazing"),
+        KINDS.length + 1,
         { washRicher: palette.washRicher, wash: palette.wash, cutWeight: palette.cutWeight, pen: palette.pen },
       );
       return [pass];
