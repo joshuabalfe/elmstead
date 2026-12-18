@@ -26,8 +26,9 @@ Sevenoaks neighbour's, sitting right below the first-floor rear window's sill.
   `wall-patio-retaining-end` and `wall-garden-boundary` at (12190,169), re-placing
   `gate-garden` (offset −3170) so it does not drift.
 - Drain the flat roof: the parent's rear downpipe stops at +3500 and discharges onto it; a
-  new gutter on the rear edge (x = 12220, channel lip under the roof edge) and a downpipe at
-  (12220,600), clear of the boundary wall's body, drop to the patio at −2550.
+  new gutter on the rear edge (x = 12220, channel lip under the roof edge) catches the water.
+  Its downpipe on the outside corner was removed at the owner's request; the gutter's outlet
+  is a later decision.
 - Keep every measured opening in place as an internal opening (`patio-door-pair-width`,
   `bedroom-window-width` survive); **no constraint is added, removed, replaced or loosened**.
 - Add `tests/elmstead-dining-extension.test.ts` pinning the geometry, the roof-to-sill

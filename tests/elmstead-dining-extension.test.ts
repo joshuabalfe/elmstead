@@ -142,36 +142,16 @@ describe("the dining extension's massing", () => {
     expect(checkModel(rev)).toEqual([]);
   });
 
-  it("drains the flat roof without a pipe through the dining room", () => {
+  it("drains the flat roof to its gutter, with no pipe on the rear face (user)", () => {
     const pipes = storeyOf(rev, "storey-ground").downpipes!;
     const old = pipes.find((d) => d.id === "downpipe-rear")!;
     expect(old.bottom).toBe(mm(3500)); // stops at the flat roof, discharges onto it
-    const nw = pipes.find((d) => d.id === "downpipe-dining-rear")!;
-    expect(nw.top).toBe(mm(3445));
-    expect(nw.bottom).toBe(mm(-2550));
-    expect(nw.at.x).toBeGreaterThan(rearX); // outside the room, on the rear face
+    expect(pipes.some((d) => d.id === "downpipe-dining-rear")).toBe(false); // removed (user)
     const g = storeyOf(rev, "storey-ground").gutters!.find((x) => x.id === "gutter-dining-rear")!;
     expect(g.start.x).toBe(add(rearX, mm(30)));
     expect(sub(g.start.x, divRound(g.width, 2))).toBeLessThan(rearX); // channel lip under the roof edge
-    expect(nw.at.x).toBe(g.start.x); // the pipe stands on the gutter's line
-    expect(nw.at.y).toBe(mm(600));
-    expect(nw.at.y).toBeGreaterThanOrEqual(g.start.y);
-    expect(nw.at.y).toBeLessThanOrEqual(g.end.y);
-    expect(nw.top).toBe(g.startBase);
-    // Clear of the boundary wall's body: inner face + radius + 30, not cast into masonry.
-    const bw = wallOf(rev, "wall-garden-boundary");
-    const bfp = wallSegmentFootprint(bw, 0, wallLength(bw));
-    const ba = bfp[3]!;
-    const bb = bfp[2]!;
-    const innerAt = ba.y + ((nw.at.x - ba.x) * (bb.y - ba.y)) / (bb.x - ba.x);
-    expect(nw.at.y).toBeGreaterThan(innerAt + 25 + 30);
-    // The discharge lands on the open patio paving, between its taper and its south edge.
-    const patio = slabOf(rev, "slab-basement-patio").outline;
-    const n0 = patio[0]!;
-    const n1 = patio[1]!;
-    const northAt = n0.y + ((nw.at.x - n0.x) * (n1.y - n0.y)) / (n1.x - n0.x);
-    expect(nw.at.y).toBeGreaterThan(northAt);
-    expect(nw.at.y).toBeLessThan(patio[2]!.y);
+    expect(g.startBase).toBe(sub(mm(3500), mm(55)));
+    expect(g.endBase).toBe(g.startBase); // level, awaiting whichever outlet comes later
   });
 });
 

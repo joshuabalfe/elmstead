@@ -100,9 +100,10 @@ close the west side and carry the measured openings that must stay put.
   the flat roof falls to `gutter-dining-rear` on its rear edge, centred x = 12220 (base 3445)
   so its 100-wide channel's inner lip at 12170 stands 20 mm under the roof edge 12190 and
   catches the water (review fix: at +60 the lip missed the roof by 10 mm).
-  `downpipe-dining-rear` stands on the gutter's line at (12220, 600) — south of the boundary
-  and retaining walls' bodies (inner face ~522 there), clear by radius + 30, discharging onto
-  the open patio at −2550 (review fix: at y 250 it was cast into 4 m of solid masonry).
+  `downpipe-dining-rear` stood on the gutter's line at (12220, 600), clear of the boundary
+  and retaining walls' bodies — **removed (user, 18 Dec 2026)**: no pipe on the outside
+  corner. The gutter remains, level, with no outlet yet; its discharge is a later decision
+  (a scupper, a carrier to the parent's rear downpipe, or a pipe elsewhere).
 - **Measured openings stay** as internal openings: the Garden Room's patio pair now opens
   into the Patio Room, which borrows the Garden Room's daylight onward through its own
   glazing. Constraints survive unchanged; nothing is removed to pass a check.

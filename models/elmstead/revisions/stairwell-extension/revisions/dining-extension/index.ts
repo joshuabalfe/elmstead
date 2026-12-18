@@ -25,7 +25,6 @@ import {
   deg,
   divRound,
   door,
-  downpipe,
   face,
   gutter,
   m,
@@ -217,18 +216,8 @@ export default revise(parent, [
         name: "Dining roof gutter",
       }),
     ],
-    downpipes: [
-      // On the gutter's line, but south of the boundary/retaining walls' bodies (inner face
-      // ~522 here): a pipe at the rear-north corner would be cast into 4 m of solid masonry.
-      // y 600 clears them by radius + 30 and discharges onto the open patio paving.
-      downpipe("downpipe-dining-rear", pt(add(rearX, mm(30)), mm(600)), {
-        top: sub(roofTop, mm(55)),
-        bottom: mm(-2550),
-        diameter: mm(50),
-        thickness: mm(3),
-        name: "Dining roof downpipe",
-      }),
-    ],
+    // No downpipe on the rear face (user, 18 Dec 2026): the corner pipe was removed. The
+    // gutter still catches the flat roof's water; its outlet is a later decision.
     rooms: [{ id: "room-dining", name: "Dining Room", outline: roomOutline }],
     openings: [
       window("window-dining-garden", rearGround, centredOn(rearGround, glazeCentre, glazeW), picture, {

@@ -2,8 +2,8 @@
 
 > Numbers in 1.x and 2.1–2.8 are the first iteration's. 2.9–2.11 record the as-built values:
 > flush bare faces 12190 / −15 / 154, gate −3170, flat roof as a roof element (no roof slab),
-> no covering, gutter x 12220, downpipe (12220, 600), rooms' north edge 335 / 485, basement
-> slab under the full new bare footprint, glazing centre 2698.
+> no covering, gutter x 12220 (its downpipe removed in 2.12), rooms' north edge 335 / 485,
+> basement slab under the full new bare footprint, glazing centre 2698.
 
 ## 1. Massing: walls, slabs, rooms, patio and boundary trims
 
@@ -82,6 +82,10 @@ centredOn(..., mm(1500), mm(768)), internalDoor, {width: mm(768), height: mm(210
       plus rear-wall heights/thickness and the bedroom door's centre y 1500; probes confirm
       0 pipe/wall clashes and full slab coverage. Stale proposal/design/tasks numbers and
       two stale code comments corrected to as-built.
+- [x] 2.12 Remove the corner downpipe (user, 18 Dec 2026, pasted viewer URL + hover id
+      `downpipe-dining-rear`): no pipe on the rear face; the gutter stays, level, outlet a
+      later decision. Test pins its absence and the gutter's attachment; check, build,
+      render and the pasted view re-inspected.
 
 ## 3. Render, look, and verify the whole step
 
