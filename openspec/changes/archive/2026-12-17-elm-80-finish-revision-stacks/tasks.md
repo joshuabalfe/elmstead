@@ -14,4 +14,4 @@
 ## 3. Finish
 
 - [ ] 3.1 Update `docs/rendering.md` where it lists what comes only from the last applied revision
-- [ ] 3.2 `npm run test:changed`, `npm run typecheck`, `npm run format`; open the pull request
+- [x] 3.2 `npm run test:changed`, `npm run typecheck`, `npm run format`; open the pull request

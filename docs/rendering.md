@@ -736,11 +736,12 @@ routes.
     loads, so no frame shows a half-applied stack. Each revision stays loaded once shown, so
     flicking back to one is close to instant; choosing another model releases them. Measurements
     are cleared and walk mode ends, as for a model change.
-  - The plan drawing, room labels and the changes panel follow the composed stack. Storey motion,
-    sun shadows, hover identification, stair-edge lines and the constraint labels come only from
-    the last applied revision.
-  - A stack needs Existing built. With only revisions built, Existing is disabled and the model
-    opens on its first revision; build the base before stacking.
+  - The plan drawing, room labels and the changes panel follow the composed stack. Hover
+    identification, measurement, storey changes and the sun's shadows use every layer. The shadows
+    from a hidden storey, and the constraint labels, come only from the last applied revision.
+  - A stack needs Existing built. With only revisions built, Existing is disabled, the rows act as
+    radio buttons that show one revision whole, nothing is stepped, and the status line says to
+    build the base.
 - **Revision Diff** (always shown, disabled until a revision is shown; `D`, or `?diff=1`) colours what the shown revisions change against
   Existing, in GitHub's diff colours, a pale fill with a dark outline of the same hue:
 
