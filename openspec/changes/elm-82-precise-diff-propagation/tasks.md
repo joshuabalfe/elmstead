@@ -5,9 +5,9 @@
 - [x] 1.1 Add failing tests in `tests/diff.test.ts` for the new "Other plane of the roof changed" scenarios (roof window and dormer on an unchanged plane are not listed), and verify they fail with `npm run test:unit -- tests/diff.test.ts`
 - [x] 1.2 Make `propagateToOpenings` compare by plane id, so an opening is changed only when its plane is added or changed; verify the new tests and the existing "Pitch changed" and "Other roof changed" scenarios pass
 
-## 2. Wall lengthening does not reach openings or recesses
+## 2. A wall's end sliding along its line does not reach openings or recesses
 
-- [x] 2.1 Add failing tests in `tests/diff.test.ts` for "Wall lengthened", "Wall end turned", "Wall lengthened and thickened" (openings) and "Wall lengthened" (recess); verify they fail
+- [x] 2.1 Add failing tests in `tests/diff.test.ts` for "Wall lengthened", "Wall shortened", "Wall end turned", "Wall lengthened and thickened" (openings) and "Wall lengthened" (recess); verify they fail
 - [x] 2.2 In `propagateToOpenings` and `propagateRecesses`, skip a host wall whose only change is its end moving along its own line; verify the new tests and the existing "Wall start moved" and "Wall thickened" scenarios pass
 
 ## 3. A changed roof colours only its changed planes

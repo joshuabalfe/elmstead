@@ -24,6 +24,11 @@ measured from the wall's start and does not move.
 - **WHEN** a revision replaces `wall-rear` with the same wall extended 1 m further along its own line, and leaves `window-bedroom` on it alone
 - **THEN** the diff lists `wall-rear` as changed and does not list `window-bedroom`
 
+#### Scenario: Wall shortened
+
+- **WHEN** a revision replaces `wall-rear` with the same wall ending 1 m sooner along its own line, and leaves `window-bedroom` on it alone
+- **THEN** the diff lists `wall-rear` as changed and does not list `window-bedroom`
+
 #### Scenario: Wall end turned
 
 - **WHEN** a revision moves a wall's end off the wall's line, and leaves its window alone

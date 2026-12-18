@@ -38,7 +38,7 @@ const base = () => model(cottage);
 const ground = (m: BuildingModel) => m.storeys[0]!;
 const wallOf = (m: BuildingModel, id: string) => ground(m).walls.find((w) => w.id === id)!;
 const openingOf = (m: BuildingModel, id: string) => ground(m).openings.find((o) => o.id === id)!;
-/** `w` with its end moved `by` mm further along its own (axis-aligned) line. */
+/** `w` with its end moved `by` mm further along its own (axis-aligned) line, or sooner when `by` is negative. */
 const lengthened = (w: Wall, by: number): Wall => ({
   ...w,
   end: {
@@ -185,6 +185,14 @@ describe("diffModels: openings follow their wall and component", () => {
     const b = base();
     const north = wallOf(b, "wall-north") as Wall;
     const d = diffModels(b, model(revise(b, [replace(lengthened(north, 500))])));
+    expect(ids(d).changed).toEqual(["wall-north"]);
+  });
+
+  it("leaves the openings in a wall alone when only its end moved sooner along its own line", () => {
+    const b = base();
+    const north = wallOf(b, "wall-north") as Wall;
+    // wall-north has no opening within its last 500 mm, so it can end sooner.
+    const d = diffModels(b, model(revise(b, [replace(lengthened(north, -500))])));
     expect(ids(d).changed).toEqual(["wall-north"]);
   });
 
@@ -530,13 +538,13 @@ describe("diffModels coverage", () => {
 });
 
 describe("diffModels: Elmstead stairwell extension", () => {
-  it("leaves out what the extension only sits beside: openings on a lengthened wall, and on the roof's untouched plane", async () => {
+  it("leaves out what the extension only sits beside: openings on a wall that only ends sooner, and on the roof's untouched plane", async () => {
     const [{ default: elmstead }, { default: extension }] = await Promise.all([
       import("../models/elmstead/index.js"),
       import("../models/elmstead/revisions/stairwell-extension/index.js"),
     ]);
     const changed = diffModels(model(elmstead), model(extension)).changed.map((e) => e.id);
-    // Their walls only lengthened, or their plane was not touched, so nothing moved them.
+    // Their walls only had an end slide along their line, or their plane was not touched: nothing moved them.
     for (const id of [
       "window-bedroom",
       "window-bedroom-first",
