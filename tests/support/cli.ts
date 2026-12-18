@@ -9,6 +9,8 @@ import { runCli, type CliDeps } from "../../src/backend/cli/run.js";
 
 export const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 export const CLI = join(ROOT, "src/backend/cli/index.ts");
+/** tsx by absolute URL, so a run in another working directory (a temporary project) finds it too. */
+const TSX = import.meta.resolve("tsx");
 /** Temp directories to remove after each test. */
 export const dirs: string[] = [];
 
@@ -20,11 +22,11 @@ export interface Result {
   files: string[];
 }
 
-export function run(args: string[], env: Record<string, string> = {}): Result {
+export function run(args: string[], env: Record<string, string> = {}, cwd: string = ROOT): Result {
   const out = mkdtempSync(join(tmpdir(), "elmstead-cli-"));
   dirs.push(out);
-  const r = spawnSync(process.execPath, ["--import", "tsx", CLI, ...args], {
-    cwd: ROOT,
+  const r = spawnSync(process.execPath, ["--import", TSX, CLI, ...args], {
+    cwd,
     encoding: "utf8",
     timeout: 120_000,
     env: { ...process.env, ELMSTEAD_OUT_DIR: out, ...env },

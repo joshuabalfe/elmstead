@@ -136,3 +136,14 @@ beside it.
 
 - **WHEN** a context model is drawn beside the referencing model
 - **THEN** only the referencing model's ground is drawn, with the context model's holes in it
+
+### Requirement: The ground with Context off
+
+The ground those holes cut out SHALL be written as a piece of its own (`ground-context-infill`), which the
+viewer SHALL show only while Context is off. The ground line, the horizon and the sun's ground SHALL follow the
+holes only while context is drawn.
+
+#### Scenario: Context off
+
+- **WHEN** Context is switched off
+- **THEN** the ground has no hole where the neighbour stood, and no ground line is drawn round it

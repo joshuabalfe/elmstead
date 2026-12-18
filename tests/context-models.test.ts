@@ -8,6 +8,7 @@ import cottage from "../models/examples/example-cottage/index.js";
 import { findModel, modelFolders, referencedModels } from "../src/backend/cli/context.js";
 import { checkModel } from "../src/backend/checks/model.js";
 import { contextModel, deg, mm, pt, remove, revise, RevisionError } from "../src/backend/model/index.js";
+import { contextToneIndex, GREY, TONES } from "../src/frontend/scene/context-tones.js";
 import { groundInfill, groundSurface } from "../src/shared/geometry/ground.js";
 import { placedGround, placePoint } from "../src/shared/geometry/placement.js";
 import { pointInPolygon } from "../src/shared/geometry/polygon.js";
@@ -129,5 +130,25 @@ describe("finding a context model by name", () => {
     expect(referencedModels(host())).toEqual([
       { id: "context-neighbour", name: "elmstead-neighbour", found: { path: "models/elmstead-neighbour" } },
     ]);
+  });
+});
+
+describe("the context greys", () => {
+  it("numbers each grey as a class of its own, after the wall's, and no other colour", () => {
+    expect(contextToneIndex(GREY)).toBe(1);
+    expect(contextToneIndex(0x123456)).toBe(0);
+    const classes = Object.values(TONES).map(contextToneIndex);
+    expect(classes.every((c) => c >= 1)).toBe(true);
+  });
+
+  it("draws a floor slab in the wall's grey, so its edge on the facade is no class change", () => {
+    expect(TONES.IFCSLAB).toBe(GREY);
+  });
+
+  it("keeps windows and doors darker than walls and roofs, and every grey pale", () => {
+    const light = (hex: number) => ((hex >> 16) & 255) + ((hex >> 8) & 255) + (hex & 255);
+    expect(light(TONES.IFCWINDOW!)).toBeLessThan(light(TONES.IFCROOF!));
+    expect(light(TONES.IFCROOF!)).toBeLessThan(light(GREY));
+    expect(Math.min(...Object.values(TONES).map(light))).toBeGreaterThan(3 * 0xb0);
   });
 });
