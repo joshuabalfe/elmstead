@@ -868,28 +868,24 @@ describe("Drawing - Shade's sheet", () => {
     await publishModels();
   }, 120_000);
 
-  it("draws a title block and north arrow, and Drawing - Wash does not", async () => {
+  it("shows the north arrow with the labels off, and draws no title block", async () => {
     await loadViewer(WALL, "style=drawing-shade&view=sw&labels=0&ground=0");
-    expect(await page.locator("#sheet").count(), "the title block").toBe(1);
-    expect(await page.locator("#sheet").textContent(), "says it is orthographic").toContain("Axonometric");
-    expect(await page.isChecked("#orthographic")).toBe(true);
     expect(await page.locator("#compass").isVisible(), "the north arrow, with the labels off").toBe(true);
+    expect(await page.locator("#compass text").isVisible(), "with its N").toBe(true);
+    expect(await page.locator("#sheet").count(), "no title block").toBe(0);
     await page.waitForFunction(() => document.body.dataset.style === "drawing-shade");
 
+    // Drawing - Wash shows the compass only while the labels are on, as the other styles do.
     await loadViewer(WALL, "style=drawing-wash&view=sw&labels=0&ground=0");
-    expect(await page.locator("#sheet").count()).toBe(0);
+    expect(await page.locator("#compass").isVisible()).toBe(false);
   }, 120_000);
 
-  it("keeps a camera the URL gives, and draws the sheet when chosen at runtime without moving the camera", async () => {
-    await loadViewer(WALL, "style=drawing-shade&labels=0&ground=0&camera=2.8,3.0,2.6,4,2.4,0.1");
-    expect(await page.isChecked("#orthographic"), "the URL's camera is perspective").toBe(false);
-    expect(await page.locator("#sheet").textContent(), "says it is perspective").toContain("Perspective");
-    expect(await page.locator("#sheet").count()).toBe(1);
-
+  it("shows the north arrow when Drawing - Shade is chosen at runtime, without moving the camera", async () => {
     await loadViewer(WALL, "style=ifc&labels=0&ground=0");
+    expect(await page.locator("#compass").isVisible()).toBe(false);
     const before = await page.evaluate(() => window.__elmsteadRenderInfo!().camera);
     await choose("drawing-shade", page);
-    expect(await page.locator("#sheet").count()).toBe(1);
+    await page.waitForFunction(() => document.querySelector("#compass:not([hidden])") !== null);
     expect(await page.evaluate(() => window.__elmsteadRenderInfo!().camera)).toEqual(before);
   }, 120_000);
 });

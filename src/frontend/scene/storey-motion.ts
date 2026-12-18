@@ -17,7 +17,7 @@ import {
   sweepUnits,
   targetUnits,
 } from "../lib/sweep.js";
-import { GROUND_ELEMENT_ID } from "../../shared/geometry/ground.js";
+import { GROUND_ELEMENT_ID, GROUND_INFILL_ELEMENT_ID } from "../../shared/geometry/ground.js";
 import { furnishingIds, roofPartIds } from "../lib/storeys.js";
 import { FADE, type SceneContext } from "./context.js";
 import { LABEL_LIFT } from "./lifts.js";
@@ -32,6 +32,8 @@ export interface StoreyMotion {
   reset(): void;
   /** Whether the IFC's ground element is in the model and shown now. */
   groundDrawn(model: FragmentsModel): Promise<boolean>;
+  /** Set the ground and its context infill visible or not, as the Ground and Context switches say. */
+  applyGround(model: FragmentsModel): Promise<void>;
 }
 
 /** How long a floor change takes to ease to its new floor level, in milliseconds. */
@@ -109,14 +111,17 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
    * roof planes' and roof windows' items apart (a storey's roofs are drawn by their own rule, see
    * `drawnRoofs`), and its furnishings' items apart, which the **Furniture** switch hides.
    */
-  let itemCache: {
+  const itemCaches = new Map<string, ItemCache>();
+  type ItemCache = {
     modelId: string;
     byStorey: Map<string, number[]>;
     roofsByStorey: Map<string, number[]>;
     furnishings: Set<number>;
     /** The IFC's ground element, which no storey owns and the **Ground** switch hides. */
     ground: Set<number>;
-  } | null = null;
+    /** The ground the context models' holes cut out: shown only while Context is off, to fill them. */
+    infill: Set<number>;
+  };
 
   /** The storeys last fully shown; null until the first model's storeys have been applied. */
   let settledStoreys: Set<string> | null = null;
@@ -202,8 +207,17 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
     );
   }
 
+  /** The ground's visibility: the switch decides, and its infill shows only while Context is off. */
+  async function applyGround(model: FragmentsModel) {
+    const { ground, infill } = await itemsOf(model);
+    const { ground: groundOn, context } = ctx.viewState();
+    if (ground.size) await model.setVisible([...ground], groundOn);
+    if (infill.size) await model.setVisible([...infill], groundOn && !context);
+  }
+
   async function itemsOf(model: FragmentsModel) {
-    if (itemCache?.modelId === model.modelId) return itemCache;
+    const cached = itemCaches.get(model.modelId);
+    if (cached) return cached;
     const json = ctx.modelJson();
     if (!json)
       return {
@@ -211,6 +225,7 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
         roofsByStorey: new Map<string, number[]>(),
         furnishings: new Set<number>(),
         ground: new Set<number>(),
+        infill: new Set<number>(),
       };
     // Fragments' spatial tree does not surface every storey, so map items by their Tag (elements) or
     // Name (spaces, whose Tag the writer leaves empty) instead of walking it.
@@ -218,20 +233,41 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
     // A dormer's roof slab is the one part that belongs to the roof unit; its walls and window are
     // storey elements, so they stay with the storey.
     const roofItemIds = new Set<number>();
-    const keyed = [...(await model.getItems())].map(([localId, item]) => {
-      // A wall's covering has a Tag of its own and goes with its wall's storey.
-      const tag = ownerOfTag((item.data.Tag?.value ?? item.data.Name?.value) as string | undefined);
-      if (tag && dormerIds.has(tag) && item.data.Name?.value?.endsWith(" roof")) roofItemIds.add(localId);
-      return [localId, tag] as const;
-    });
+    // What a stack of revisions draws from another model is never the sweep's to show.
+    const elsewhere = ctx.layerHidden(model);
+    const keyed = [...(await model.getItems())]
+      .filter(([localId]) => !elsewhere.has(localId))
+      .map(([localId, item]) => {
+        // A wall's covering has a Tag of its own and goes with its wall's storey.
+        const tag = ownerOfTag((item.data.Tag?.value ?? item.data.Name?.value) as string | undefined);
+        if (tag && dormerIds.has(tag) && item.data.Name?.value?.endsWith(" roof")) roofItemIds.add(localId);
+        return [localId, tag] as const;
+      });
     // Every other roof part follows its roof; a dormer id itself is split by the item above.
     const roofParts = new Set([...roofPartIds(json)].filter((id) => !dormerIds.has(id)));
-    itemCache = {
+    const items: ItemCache = {
       modelId: model.modelId,
       ...assignItems(keyed, ctx.storeyIndex(json), roofParts, furnishingIds(json), roofItemIds),
       ground: new Set(keyed.filter(([, key]) => key === GROUND_ELEMENT_ID).map(([localId]) => localId)),
+      infill: new Set(keyed.filter(([, key]) => key === GROUND_INFILL_ELEMENT_ID).map(([localId]) => localId)),
     };
-    return itemCache;
+    itemCaches.set(model.modelId, items);
+    return items;
+  }
+
+  /**
+   * The storey selection for the models beneath a stack's last revision, which show their own items: at
+   * once, without the sweep's fade (the section plane still cuts them as it cuts the shown model).
+   */
+  async function applyLayers(target: ReadonlySet<string>): Promise<void> {
+    for (const layer of ctx.layerModels()) {
+      for (const unit of await unitsOf(layer))
+        if (unit.items.length) await layer.setVisible(unit.items, target.has(unit.id));
+      if (!ctx.viewState().furniture) {
+        const { furnishings } = await itemsOf(layer);
+        if (furnishings.size) await layer.setVisible([...furnishings], false);
+      }
+    }
   }
 
   /** Finish a floor change at once: every transitioning storey at its target, the plane at the target's top. */
@@ -430,6 +466,7 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
     const json = ctx.modelJson();
     if (!json) return;
     const target = targetUnits(json, ctx.isShown, ctx.viewState().roof);
+    await applyLayers(target);
     const sweepNow = shouldSweep({
       animate,
       snapshot: ctx.snapshot,
@@ -447,8 +484,7 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
         if (furnishings.size) await model.setVisible([...furnishings], false);
       }
       // The ground belongs to no storey, so a floor change leaves it be; the switch decides.
-      const { ground } = await itemsOf(model);
-      if (ground.size) await model.setVisible([...ground], ctx.viewState().ground);
+      await applyGround(model);
       for (const [id, groups] of ctx.storeyLayers()) for (const g of groups) g.visible = ctx.isShown(id);
       // Only the topmost shown storey keeps its annotations: a lower floor's plan lies under the
       // floor above it, and a wall raised to carry a roof can lift that plan clear of it.
@@ -478,7 +514,10 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
     finish,
     reset: () => {
       settledStoreys = null;
+      // Which items a model keeps changes with the stack, so what was read of each is read again.
+      itemCaches.clear();
     },
+    applyGround,
     groundDrawn: async (model) => {
       const { ground } = await itemsOf(model);
       return ground.size > 0 && (await model.getVisible([...ground])).some(Boolean);

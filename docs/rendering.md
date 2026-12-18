@@ -552,8 +552,8 @@ routes.
       - `wash: 0`: no pigment pooling, so flat tone with a clean ruled edge (the composite skips the wash's loop).
       - `pen`: steadier than Wash's but a hand's. Pressure swells 0.82 to 1.18 (Wash 0.72 to 1.28), the ink's density falls to 0.86 (Wash 0.78), and a line is found up to 0.9 CSS px off true (`wobble`; Wash 0.6), by an amount that drifts along the model's own surfaces (found from the pixel's depth, as the pigment's wobble is), so a line stays with its surface as the camera moves. The overshoots are as in Wash.
       - `highlight` (Wash lift 0.1 and stroke 0.55, and grass and soil kept clear as well as the ground): contrast comes from highlights laid over the fills, not from changing them. Faces turned to the light (the sun's, when it is on; otherwise a notional light from above and the left) are lifted toward the paper's white, and the upright ones are crossed by loose white strokes, ruled a little off and broken here and there (laid on the screen, so they do not follow the surface when the camera moves; none on a floor or a roof, where they read as rain); glass is glinted white, not darker; the poché has a few paper-coloured flecks. The ground is left out of the lift too.
-      - The marks of a hand: the poché's ink pools and thins in patches, with the faint strokes that filled it; and the sheet's lettering is a hand where the system has one (Bradley Hand, Segoe Print, Noteworthy), with a border of four lines each ruled to run a little past its corner.
-      - `sheet`: the title block (model, revision and projection), drawn by `components/Sheet.tsx` over the picture; the north arrow is the viewer's compass, shown whatever the labels do, and restyled for the sheet with `body[data-style]`.
+      - The marks of a hand: the poché's ink pools and thins in patches, with the faint strokes that filled it.
+      - `sheet`: the north arrow, which is the viewer's compass, shown whatever the labels do and restyled in ink with `body[data-style]`. There is no title block (an earlier version drew one).
     - Fills: `patchMaterial` makes each IFC material class one flat, pale tint (the palette's `fills`), unlit, with a
       flat step lighter on up-facing faces and darker on down-facing ones. Roof planes carry tile
       courses in world Y at any pitch, and paving carries joints in world X and Z, each drawn in the
@@ -713,25 +713,35 @@ routes.
 - The **model picker** chooses a model in `out/`. A revision's outputs are named
   `<model>@<revision>` (see [Revisions](modelling.md#revisions)) and are not listed as models of
   their own. Beneath it, the **revision tree** shows the shown model's states: an **Existing** row
-  with its built revisions as child rows. Choosing Existing opens the base model; choosing a
-  revision switches to it in place. A model with no revisions shows Existing alone. When only
-  revisions have been built, Existing is disabled and the model opens on its first revision. The
-  tree expands when the selection changes.
-  - The choice is written to `?model=`, as `<model>@<revision>` or just `<model>` for Existing, so
-    `?model=elmstead@rear-extension` opens a revision directly with the tree expanded and the
-    revision row selected.
-  - Switching revision loads it in place and keeps the view: the camera, projection, shown storeys
-    and Ids toggle stay as they are, so you can flick between versions from one viewpoint. `?view=`
-    and `?camera=` apply only when a model is first opened. The view buttons frame the revision's
-    own extent. The previous revision stays on screen while the next one loads (the renderer
-    pauses), so the switch shows no blank or half-styled frames. Each revision stays loaded once
-    shown, so flicking back to one is close to instant; choosing another model releases them. Measurements are cleared and walk
-    mode ends, as for a model change.
-  - **Arrow Right** and **Arrow Left** step Existing and the model's built revisions, stopping at
-    either end. They work while a row of the revision tree has focus, and are ignored where the
-    storey shortcut is, for a model with no revisions, and while a form control such as the model
-    picker has focus.
-- **Revision Diff** (always shown, disabled until a revision is shown; `D`, or `?diff=1`) colours what the revision changes against
+  with its built revisions as child rows, each with a checkbox. The checked revisions form a
+  **stack**, in the order they were checked, and the viewer draws Existing with each of them
+  applied on top, as layers. A model with no revisions shows Existing alone. Choosing Existing
+  clears the stack.
+  - Each element is drawn once, from the last applied revision that adds, changes or removes it,
+    and from Existing otherwise. A wall is drawn from the last revision that changes any door or
+    window in it. When two applied revisions change the same id, the later one wins and the tree
+    marks both rows, with the ids in the status line. Checking a nested revision checks its
+    parents first, and unchecking a parent unchecks its nested revisions.
+  - The stack is written to the URL: `?revisions=a,b,c`, in checked order, and `?step=<n>` for how
+    many of them are applied (omitted when all are). `?model=` names the model alone.
+    `?model=elmstead@rear-extension` still opens that one revision, and is rewritten to
+    `?model=elmstead&revisions=rear-extension`.
+  - **Arrow Right** and **Arrow Left** step through the stack in checked order, applying or lifting
+    one revision at a time, stopping at either end. Step 0 is Existing. They work while a row of
+    the revision tree has focus, and are ignored where the storey shortcut is, with no revision
+    checked, and while a form control such as the model picker has focus.
+  - Checking and unchecking keep the view: the camera, projection, shown storeys and Ids toggle
+    stay as they are, so you can compare stacks from one viewpoint. `?view=` and `?camera=` apply
+    only when a model is first opened. The previous picture stays on screen while the next one
+    loads, so no frame shows a half-applied stack. Each revision stays loaded once shown, so
+    flicking back to one is close to instant; choosing another model releases them. Measurements
+    are cleared and walk mode ends, as for a model change.
+  - The plan drawing, room labels and the changes panel follow the composed stack. Storey motion,
+    sun shadows, hover identification, stair-edge lines and the constraint labels come only from
+    the last applied revision.
+  - A stack needs Existing built. With only revisions built, Existing is disabled and the model
+    opens on its first revision; build the base before stacking.
+- **Revision Diff** (always shown, disabled until a revision is shown; `D`, or `?diff=1`) colours what the shown revisions change against
   Existing, in GitHub's diff colours, a pale fill with a dark outline of the same hue:
 
   |         | Fill      | Outline   | Floor     |
@@ -758,7 +768,12 @@ routes.
   - **Missing base:** if the base model's IFC hasn't been built, there are no ghosts, and the status
     line says so. Without its JSON there is no diff at all.
 
-  Diff stays on across revisions of a model, is inactive on Existing, and never moves the camera.
+  On a stack, Diff colours the changes of every applied revision against Existing, each on the
+  layer that draws it, and the changes panel lists them all. A nested revision is compared with
+  Existing too, not with its parent, so what its parents change is coloured with its own. Removed
+  elements are ghosts drawn from a second copy of Existing's IFC.
+
+  Diff stays on across revisions of a model, is inactive on Existing and at step 0, and never moves the camera.
   What counts as a change is in [the diff](modelling.md#what-a-revision-changes-the-diff).
 
 - **Transparency** (`?xray=1`) draws elements see-through, on any model, Existing included: an X-ray
@@ -790,6 +805,18 @@ routes.
   its own state and takes effect again when furniture is shown. **Furniture Labels** is drawn
   as its child, indented beneath it and disabled while furniture is hidden. Under Diff, a hidden furnishing gets
   no outline or ghost either. The separate `?furniture=0|1` controls furnishing labels only.
+- **Context** (`?context=0|1`, on by default) draws the models this model refers to
+  ([Context models](modelling.md#context-models)) beside it, from their own IFCs, placed by the reference. They are
+  pale grey, drawn at 60% opacity, and lit: each kind of element has its own grey (`scene/context-tones.ts`), walls the
+  palest and glazing, doors and railings darker, so surfaces read apart; a floor slab has the wall's grey, so
+  its edge on the facade is not drawn as a line. They cast and receive the sun's shadows, are picked on hover
+  ("<name> (context)"), and are cut by the section sweep, but take no part in framing, the storey selector,
+  Diff or Transparency (they stay as they are under it). The context's own ground is left out: this model's has
+  the hole. With Context off the hole is filled with the ground infill (`ground-context-infill`), and the ground
+  line, the horizon and the sun's ground drop the neighbour's holes. In the Drawing styles a context item is
+  filled in the sheet's paper tone with its grain, a face turned from the viewer a little darker, and its own
+  class for the pen, so an edge is ruled where a wall meets glazing, a roof or a door; it takes no pigment pooling
+  and no highlights, and in Wash and Shade it has faint courses on walls and tile lines on roofs.
 - **Exterior** (`?exterior=0|1`, on by default) shows or hides the walls' coverings
   ([Wall coverings](modelling.md#wall-coverings)). They are drawn in the `ifc` style, in its own colour, and in
   the Drawing styles, as the wall's tint pushed toward it (`coveringToward` in the palette: 0.7 in Wash; in Shade it is the wall's grey pushed 0.4 toward the grey of its own lightness, with courses); the `plan`, `blueprint`

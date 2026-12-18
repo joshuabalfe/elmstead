@@ -3,11 +3,11 @@
  * the missing-Chromium warning, and a revision's 3D and Diff snapshots, each a real render. What the
  * CLI decides is tested in this process, in cli-run.test.ts and cli-run-revisions.test.ts.
  */
-import { mkdtempSync, readdirSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { dirs, output, run, tempOut, useCli } from "./support/cli.js";
+import { dirs, output, ROOT, run, tempOut, useCli } from "./support/cli.js";
 
 useCli();
 
@@ -22,6 +22,32 @@ describe("CLI", () => {
     ]);
     expect(r.stdout).toContain("geom    ");
     expect(r.stdout).toMatch(/valid   .*example-cottage\.ifc: 0 errors/);
+  }, 120_000);
+
+  it("reports two models that refer to each other as a cycle, and builds neither", () => {
+    // A project of two models, each the cottage with the other as context, so building one builds the other first.
+    const project = mkdtempSync(join(tmpdir(), "elmstead-cycle-"));
+    dirs.push(project);
+    const cottage = join(ROOT, "models/examples/example-cottage/index.js");
+    const helpers = join(ROOT, "src/backend/model/index.js");
+    for (const [name, other] of [
+      ["cycle-a", "cycle-b"],
+      ["cycle-b", "cycle-a"],
+    ] as const) {
+      mkdirSync(join(project, "models", name), { recursive: true });
+      writeFileSync(
+        join(project, "models", name, "index.ts"),
+        `import cottage from ${JSON.stringify(cottage)};
+import { contextModel, mm, pt } from ${JSON.stringify(helpers)};
+export default { ...cottage, building: { ...cottage.building, id: "building-${name}", name: "${name}" },
+  context: [contextModel("context-${other}", "${other}", "${other}", { at: pt(mm(0), mm(9000)) })] };
+`,
+      );
+    }
+    const r = run(["build", "models/cycle-a"], {}, project);
+    expect(r.status).toBe(1);
+    expect(output(r)).toContain("context models refer to each other in a cycle: cycle-a → cycle-b → cycle-a");
+    expect(readdirSync(r.out)).toEqual([]);
   }, 120_000);
 
   it("warns and keeps the plans when Chromium is missing", () => {

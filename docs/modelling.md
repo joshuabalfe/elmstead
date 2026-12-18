@@ -473,6 +473,11 @@ A stair normally ends with a flight. It may instead end with a **top landing** o
 storey above: the last, implicit riser is the storey edge you step onto. The landing then has no
 flight after it, so only the flight before it has to meet its outline.
 
+A flight is a hollow waist by default: the stepped top over a tapered soffit. Set `solid: true` on a flight
+for masonry steps filled straight down to its base, as the basement's external steps are. A top landing is
+only as thick as its `thickness`, so give a landing over a solid flight the depth of its top above the
+floor it stands on, or a void shows under it.
+
 Nothing vertical is stored. The rise comes from the two storeys and the rest follows:
 
 ```text
@@ -977,6 +982,32 @@ storey's floor, so the wall base needs a basement storey (as elmstead has) or a 
 face below it. Snapshots frame on everything shown, and a site-wide slab shrinks the house in the
 picture.
 
+## Context models
+
+A model can stand beside another, such as an end terrace beside the house it is attached to. The
+neighbour is a model of its own, in its own folder (Elmstead's is `models/elmstead-neighbour`, "No 2 -
+Sevenoaks"), and the model that has it as a neighbour refers to it by output name in `context`:
+
+```ts
+context: [contextModel("context-neighbour", "No 2 - Sevenoaks", "elmstead-neighbour", { at: pt(mm(0), coreD), rotation: deg(0) })],
+```
+
+`at` is where the neighbour's own plan origin stands in this model's plan, `rotation` turns it
+counter-clockwise about that point, and `elevation` (0 when omitted) raises its datum. The reference
+is context only: it is outside every storey, no check, measure or constraint reads it, and a
+[revision](#revisions) cannot edit it, because it is not this model's.
+
+`build` and `all` build the referenced models first, and report a missing model, a revision (`model@rev`
+is not supported yet) or a reference back to a model already being built as an ERROR. The neighbour
+builds to an IFC of its own; this model's IFC only gains a hole in its [ground](ifc.md#ground-level) where the
+neighbour stands, so a basement or a sunken patio is seen from above, and a second piece of ground that
+fills the hole, which the viewer shows only while **Context** is off.
+
+A neighbour is as detailed as the model needs: it can have the same elements as any model. Take its
+measurements from the owner, and until then mark what is a guess in its header comment, as
+`elmstead-neighbour` does. Where it shares something with this model, such as a party chimney or a
+parapet return, it may stand over the line; the model that owns the thing draws it.
+
 ## Half-landing storeys
 
 A half landing is normally a landing segment inside one stair, as in the worked half-turn stair
@@ -1446,16 +1477,17 @@ A nested revision's base is its parent, not the model:
   silently undo anything the parent changed on it. Import the base's modules only for named
   dimensions and helpers;
 - it keeps its parent's storeys;
-- `diff.json`, the diff summary line, the viewer's Diff mode and the Diff snapshots compare it with
-  the parent, so they show only this step's changes;
+- `diff.json` and the diff summary line compare it with the parent, so they show only this step's
+  changes. The viewer's Diff mode and the Diff snapshots compare it with the model (Existing), so
+  they also colour what its parents change;
 - without a constraints file of its own, it is checked against its nearest ancestor's (the parent's,
   or the parent's parent's, up to the model's). Its own constraints file revises that ancestor's
   groups, imported from wherever that file is.
 
 Building the parent leaves the nested revision's outputs alone, and `npm run watch` doesn't rebuild
-it when the parent changes. Rebuild the parent before you look at the nested revision's Diff,
-because the viewer compares it with the parent's last build. In the viewer, a nested revision is a
-row beneath its parent, and Arrow Left and Right step through the tree from top to bottom.
+it when the parent changes. Rebuild the nested revision after you change its parent. In the viewer,
+a nested revision is a row beneath its parent; checking it checks its parent first, and Arrow Left
+and Right step through the checked revisions in the order they were checked.
 
 ### When to make the base parametric instead
 

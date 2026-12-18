@@ -208,7 +208,7 @@ export async function selectStorey(id: string, target: Page = page) {
 export async function topView(name: string, storeyId?: string): Promise<Raster> {
   const storeys = storeyId ? `&storeys=${encodeURIComponent(storeyId)}` : "";
   // Without the ground mesh: the comparison classifies pixels as wall, room fill or paper.
-  return viewOf(name, `view=top&snapshot=1&labels=0&style=plan&orient=project&ground=0${storeys}`);
+  return viewOf(name, `view=top&snapshot=1&labels=0&style=plan&orient=project&ground=0&context=0${storeys}`);
 }
 
 /** How many pixels are within `tol` of `rgb` on every channel. */

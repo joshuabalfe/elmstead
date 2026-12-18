@@ -9,7 +9,7 @@ import type { FragmentsManager, OrthoPerspectiveCamera } from "@thatopen/compone
 import type { FragmentsModel } from "@thatopen/fragments";
 import type * as THREE from "three";
 import type { DiffStatus } from "../../shared/diff/index.js";
-import type { BuildingModel } from "../../shared/schema/schema.js";
+import type { BuildingModel, ContextModel } from "../../shared/schema/schema.js";
 import type { Point3 } from "../../shared/viewer-hooks.js";
 import type { StatusById } from "../lib/diff.js";
 import type { ViewerStore } from "../state/store.js";
@@ -51,7 +51,15 @@ export interface SceneContext {
   /** The shown model's JSON; null when it has none. */
   modelJson(): BuildingModel | null;
   /** The view toggles, Diff, Transparency and furniture, the sun's position, and whether the storey selector is on its Roof notch. */
-  viewState(): { diff: boolean; xray: boolean; furniture: boolean; ground: boolean; sun: number | null; roof: boolean };
+  viewState(): {
+    diff: boolean;
+    xray: boolean;
+    furniture: boolean;
+    ground: boolean;
+    context: boolean;
+    sun: number | null;
+    roof: boolean;
+  };
   /** Whether a storey is in the `?storeys=` selection (every storey when absent). */
   isShown(storey: string): boolean;
   /**
@@ -65,6 +73,15 @@ export interface SceneContext {
   lowestElevation(): number | null;
   /** The base model drawn as removed-element ghosts while Diff is on; null otherwise. */
   ghostModel(): FragmentsModel | null;
+  /** The context models loaded beside the shown one, with their references, for hover. */
+  contextModels(): { model: FragmentsModel; reference: ContextModel }[];
+  /**
+   * The items of a model that a stack of revisions draws from another model, so the storey sweep must never
+   * show them; empty when revisions are not stacked.
+   */
+  layerHidden(model: FragmentsModel): ReadonlySet<number>;
+  /** The models beneath the shown one when revisions are stacked, Existing last; empty otherwise. */
+  layerModels(): readonly FragmentsModel[];
   /** The model id and name of a ghost item, for hover. */
   ghostLabel(localId: number): ElementLabel | undefined;
   /** The shown diff's status for an element id, while Diff is on. */
@@ -74,7 +91,7 @@ export interface SceneContext {
   /** Each element id's storey in a model, from its JSON. */
   storeyIndex(model: BuildingModel): Map<string, string>;
   /** Load a model for dressing, keeping it resident; null when its IFC is not built. */
-  loadResident(name: string, group: string): Promise<FragmentsModel | null>;
+  loadResident(name: string, group: string, as?: string): Promise<FragmentsModel | null>;
   /** The plan's floor-fill and wall-top layers, which Transparency fades. */
   planLayers(): THREE.Group;
   /** Set the status line's note for what Diff could not draw. */

@@ -984,7 +984,8 @@ describe("Elmstead's basement external stair", () => {
       { x: mm(0), y: mm(900) },
       { x: mm(-900), y: mm(900) },
     ]);
-    expect(landing.thickness).toBe(mm(150));
+    // The stair is solid (masonry), so the landing is a block down to the ground, not a 150 mm slab.
+    expect(landing.thickness).toBeGreaterThan(mm(150));
   });
 
   it("derives seven risers and leaves the last rise from the landing to the street", () => {

@@ -117,15 +117,19 @@ const boxVolume = (b: CoveringBox): number =>
 
 /** The longest an end face is carried over by a covering, mm. */
 const MAX_FLUSH_REACH = 800;
+/** Below this sine of the angle between two walls, they count as parallel. */
+const PARALLEL_TOLERANCE = 1e-6;
 
 /**
  * How far wall `o` reaches beyond wall `w`'s end, along `w`, when `o`'s end face lies in the plane of
  * `w`'s covered face (`plane`, an offset across `w`): the stretch of the facade `o` shows. 0 if it
- * does not reach that plane.
+ * does not reach that plane, or if `o` runs parallel to `w`: then it is a side face of `o` that lies
+ * in the plane, a bare wall carrying the facade on in line, not an end face to carry the covering over.
  */
 function flushReach(w: Wall, o: Wall, plane: number, end: 0 | 1): number {
   const dir = wallDirection(w);
   const left = perpLeft(dir);
+  if (Math.abs(dot(wallDirection(o), left)) < PARALLEL_TOLERANCE) return 0;
   const start = toVec(w.start);
   const points = wallSegmentFootprint(o, 0, wallLength(o)).map((p) => {
     const d = vsub(p, start);
@@ -149,6 +153,8 @@ export const returnDepth = (w: Wall): number => Math.max(20, w.thickness / 2 - 4
  * covered face inward, as thick as the covering (a splayed opening on the covered face has none: its
  * jambs slant). A wrap covers the end face of a wall that ends free at a corner, as thick as the
  * covering, so the corner is not left bare; it is left out where another wall of the storey stands.
+ * Where the end meets a bare wall whose end face is flush with the covered face, the covering runs on
+ * across that face, unless a third wall stands in front of it.
  */
 export function coveringBoxes(
   w: Wall,
@@ -197,11 +203,23 @@ export function coveringBoxes(
     // A covered wall covers its own face, so only a bare one is carried over.
     const reach = Math.max(0, ...blocking.filter((o) => !o.covering).map((o) => flushReach(w, o, plane, end)));
     if (reach <= 1) continue;
-    boxes.push({
+    const carried: CoveringBox = {
       along: end === 0 ? [-reach, 0] : [length, length + reach],
       across: cover.face === "right" ? [right - t, right] : [left, left + t],
       up: [-drop, height],
-    });
+    };
+    // A wall standing in front of that end face hides it, so there is no facade to carry on across;
+    // the strip would only sit inside that wall.
+    const strip = [
+      wallPoint(w, carried.along[0], carried.across[0]),
+      wallPoint(w, carried.along[1], carried.across[0]),
+      wallPoint(w, carried.along[1], carried.across[1]),
+      wallPoint(w, carried.along[0], carried.across[1]),
+    ];
+    const hidden = others.some(
+      (o) => o.id !== w.id && convexOverlap(strip, wallSegmentFootprint(o, 0, wallLength(o)), 1),
+    );
+    if (!hidden) boxes.push(carried);
   }
   return boxes;
 }

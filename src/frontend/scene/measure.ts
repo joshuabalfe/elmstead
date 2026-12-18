@@ -23,6 +23,7 @@ import {
 import { billboard } from "./billboard.js";
 import { markOverlay } from "./overlay-mark.js";
 import type { SceneContext } from "./context.js";
+import { drawnModels, nearestDrawnHit } from "./layer-pick.js";
 import { disposeTree } from "./dispose.js";
 import { askedFor } from "../lib/switches.js";
 
@@ -220,32 +221,41 @@ export function createMeasureTool(ctx: SceneContext): MeasureTool {
 
   /** The snapped or face point under a client-space position, in scene metres. */
   async function pickAt(x: number, y: number): Promise<THREE.Vector3 | null> {
-    const model = ctx.currentModel();
-    if (!model) return null;
+    const models = drawnModels(ctx);
+    if (!models.length) return null;
     const camera = ctx.camera.three;
     const mouse = new THREE.Vector2(x, y);
-    const results = await model.raycastWithSnapping({
-      camera,
-      mouse,
-      dom: ctx.canvas,
-      snappingClasses: [SnappingClass.POINT, SnappingClass.LINE],
-    });
     const rect = ctx.canvas.getBoundingClientRect();
     const candidates: SnapCandidate<THREE.Vector3>[] = [];
-    for (const result of results ?? []) {
-      if (result.snappingClass !== SnappingClass.POINT && result.snappingClass !== SnappingClass.LINE) continue;
-      const projected = result.point.clone().project(camera);
-      candidates.push({
-        x: rect.left + ((projected.x + 1) / 2) * rect.width,
-        y: rect.top + ((1 - projected.y) / 2) * rect.height,
-        point: result.snappingClass === SnappingClass.POINT,
-        at: result.point,
-      });
-    }
+    // Every layer is snapped to, keeping the points of items it draws and not those a later layer hides.
+    await Promise.all(
+      models.map(async (model) => {
+        const results = await model.raycastWithSnapping({
+          camera,
+          mouse,
+          dom: ctx.canvas,
+          snappingClasses: [SnappingClass.POINT, SnappingClass.LINE],
+        });
+        const usable = (results ?? []).filter(
+          (r) => r.snappingClass === SnappingClass.POINT || r.snappingClass === SnappingClass.LINE,
+        );
+        const shown = usable.length ? await model.getVisible(usable.map((r) => r.localId)) : [];
+        for (const [i, result] of usable.entries()) {
+          if (!shown[i]) continue;
+          const projected = result.point.clone().project(camera);
+          candidates.push({
+            x: rect.left + ((projected.x + 1) / 2) * rect.width,
+            y: rect.top + ((1 - projected.y) / 2) * rect.height,
+            point: result.snappingClass === SnappingClass.POINT,
+            at: result.point,
+          });
+        }
+      }),
+    );
     const snap = nearestSnap(candidates, { x, y }, SNAP_MAX_PX);
     if (snap) return snap.at.clone();
-    const face = await model.raycast({ camera, mouse: new THREE.Vector2(x, y), dom: ctx.canvas });
-    return face ? face.point.clone() : null;
+    const face = await nearestDrawnHit(models, { camera, mouse: new THREE.Vector2(x, y), dom: ctx.canvas });
+    return face ? face.hit.point.clone() : null;
   }
 
   /** Resolve queued clicks one at a time; a click during a pick waits for it. */

@@ -215,6 +215,25 @@ describe("derived stair geometry", () => {
     ]);
   });
 
+  it("fills a solid flight straight down to its base, with no soffit", () => {
+    const f = stairFlight("f", pt(mm(0), mm(0)), pt(mm(20), mm(0)), { width: mm(800), risers: 3, solid: true });
+    expect(f.solid).toBe(true);
+    expect(flightProfile(f, 10, 5, 2)).toEqual([
+      { x: 20, y: 0 },
+      { x: 20, y: 10 },
+      { x: 10, y: 10 },
+      { x: 10, y: 5 },
+      { x: 0, y: 5 },
+      { x: 0, y: 0 },
+    ]);
+    // Steps of 5 over 10 and 10 over 10, all the way down: 50 + 100.
+    expect(flightProfileArea(f, 10, 5)).toBe(150);
+    // The hollow flight of the same size is smaller, and a flight without the flag is hollow as before.
+    const hollow = stairFlight("g", pt(mm(0), mm(0)), pt(mm(20), mm(0)), { width: mm(800), risers: 3 });
+    expect(hollow).not.toHaveProperty("solid");
+    expect(flightProfileArea(hollow, 10, 5, 2)).toBeLessThan(150);
+  });
+
   it("centres a footprint on the start-to-end line, whichever way the flight runs", () => {
     const east = stairFlight("a", pt(mm(0), mm(0)), pt(m(2), mm(0)), { width: mm(800), risers: 4 });
     expect(flightFootprint(east).map((p) => [p.x, p.y])).toEqual([

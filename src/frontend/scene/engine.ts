@@ -9,7 +9,7 @@
  * (`?model=<model>@<revision>`) without moving the camera. The default style uses the plan's colours,
  * with the plan's walls, doors and windows laid on the wall tops, so the Top view reads like the plan.
  * Query params:
- * ?model=<name>&view=<sw|se|ne|nw|top (default)>&snapshot=1&labels=0|1&furniture=0|1&furnishings=0|1&ground=0|1&exterior=0|1&constraints=0|1&storeys=a,b
+ * ?model=<name>&view=<sw|se|ne|nw|top (default)>&snapshot=1&labels=0|1&furniture=0|1&furnishings=0|1&ground=0|1&context=0|1&exterior=0|1&constraints=0|1&storeys=a,b
  * &measure=1&style=plan|ifc|blueprint|sketch|drawing-wash|drawing-shade&sun=0..1&perf=1&camera=px,py,pz,tx,ty,tz[,zoom]&proj=ortho&walk=1&ids=0|1 (snapshot
  * hides the UI and sets window.__elmsteadReady once the first frame is drawn; labels, furnishing labels
  * (furniture), the furniture itself (furnishings) and the plan style are on by default and constraints
@@ -41,6 +41,9 @@ import type { CameraView } from "../../shared/render/views.js";
 import { idNodes } from "../../shared/schema/ids.js";
 import type { BuildingModel } from "../../shared/schema/schema.js";
 import type { SceneContext } from "./context.js";
+import { fetchContextGround } from "../lib/context-ground.js";
+import type { GroundContext } from "../../shared/geometry/placement.js";
+import { createContextModels } from "./context-models.js";
 import { createDresser, type Dresser } from "./dress.js";
 import { createMeasureTool, type MeasureTool } from "./measure.js";
 import { createStoreyMotion, type StoreyMotion } from "./storey-motion.js";
@@ -54,8 +57,9 @@ import { createIdentify, type Identify } from "./identify.js";
 import { createDiffMode, type DiffMode } from "./diff-mode.js";
 import { createLabels } from "./labels.js";
 import type { DiffStatus } from "../../shared/diff/index.js";
-import { createModelSession, type ModelSession } from "../lib/model-session.js";
-import { splitName } from "../lib/revisions.js";
+import { planLayers, type LayerPlan } from "../lib/layer-plan.js";
+import { createModelSession, type LoadOptions, type ModelSession } from "../lib/model-session.js";
+import { GHOST_COPY, splitName } from "../lib/revisions.js";
 import { createFrameHold, createTaskQueue } from "../lib/sequencing.js";
 import { shownHeightRange, shownPlanExtent } from "../lib/framing.js";
 import {
@@ -91,6 +95,10 @@ export interface ViewerApi {
   reloadModel(name: string): Promise<void>;
   chooseModel(model: string): Promise<void>;
   applyRevisionChoice(rev: string | null): Promise<void>;
+  /** Check a revision, with those above it, and apply it. */
+  checkRevision(rev: string): Promise<void>;
+  /** Uncheck a revision and those nested beneath it. */
+  uncheckRevision(rev: string): Promise<void>;
   applyStoreyChoice(topId: string): Promise<void>;
   stepStorey(direction: 1 | -1): Promise<void>;
   stepRevision(direction: 1 | -1): Promise<void>;
@@ -101,6 +109,8 @@ export interface ViewerApi {
   toggleFurnishingLabels(): void;
   toggleFurniture(): Promise<void>;
   toggleGround(): Promise<void>;
+  /** Show or hide the context models: `?context=0` while they are off. */
+  toggleContext(): Promise<void>;
   toggleConstraints(): void;
   toggleIds(): void;
   /** Show or hide the renderer's debug panel: frames a second, and why it draws. */
@@ -119,8 +129,6 @@ export interface ViewerApi {
   setChangeCategory(status: DiffStatus, on: boolean): Promise<void>;
   flyToChange(id: string, status: DiffStatus, storey: string): Promise<void>;
   onCompass(listener: (state: { visible: boolean; turn: number } | null) => void): () => void;
-  /** Called as the camera moves with what the sheet's title block says: whether the view is orthographic. */
-  onSheet(listener: (state: { orthographic: boolean }) => void): () => void;
   /**
    * Tear the viewer down: remove its listeners, stop its timers and frame loops, let queued work
    * finish, and dispose its models, renderer and Fragments worker. React calls it when the effect
@@ -392,6 +400,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     xray: params.get("xray") === "1",
     furniture: onUnlessOff(params, "furnishings"),
     ground: onUnlessOff(params, "ground"),
+    context: onUnlessOff(params, "context"),
     sun,
     roof: roofNotchRequested(params, snapshot),
     style: parseStyle(params, snapshot),
@@ -416,6 +425,12 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
   let walk: WalkMode;
   let identify: Identify;
   let dresser: Dresser;
+  /** The models this one refers to, drawn beside it as grey context (see scene/context-models.ts). */
+  let contextModels: ReturnType<typeof createContextModels>;
+  /** What the shown model's context models add to its ground: holes where they stand. */
+  let contextGround: GroundContext[] = [];
+  /** The ground's holes for the context models drawn now: none while Context is off, so the ground and its line are whole. */
+  const activeContext = () => (viewState.context ? contextGround : []);
   let storeyMotion: StoreyMotion;
   let diffMode: DiffMode;
   /** Which model and revision is shown, and what a rebuild does to it (see lib/model-session.ts). */
@@ -427,8 +442,18 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
   let frontAngle = 180;
   /** The lowest storey's elevation in scene metres, from the model JSON; null when there is none. */
   let lowestElevation: number | null = null;
-  /** The model JSON beside the IFC; null when there is none. */
+  /**
+   * The building the plan, labels and storeys read: the shown revision's JSON beside its IFC, or, when
+   * revisions are stacked, Existing with every layer applied. Null when there is none.
+   */
   let modelJson: BuildingModel | null = null;
+  /** The models beneath the shown one when stacked, Existing last. */
+  let layerModelList: FragmentsModel[] = [];
+  /** The items each stacked model hides because another draws them, by model id. */
+  const hiddenByLayer = new Map<string, Set<number>>();
+  const NO_ITEMS: ReadonlySet<number> = new Set();
+  /** What the status line says of a stack: its layers, clashes and anything that could not be stacked. */
+  let layerNote = "";
   /** The storey ids `?storeys=` asked for, in the model's order; null means every storey. */
   let shownStoreys: string[] | null = null;
   /** Whether a storey is shown: the `?storeys=` selection, or every storey when it is absent. */
@@ -452,6 +477,8 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     setPlanVisible: (on) => labels.setPlanVisible(on),
     constraintLineMaterial: () => labels.constraintLineMaterial(),
     currentModel: () => currentModel,
+    layerHidden: (model) => hiddenByLayer.get(model.modelId) ?? NO_ITEMS,
+    layerModels: () => layerModelList,
     currentName: () => session.currentName(),
     modelJson: () => modelJson,
     viewState: () => viewState,
@@ -459,12 +486,13 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     updateStoreyShadows: (model, hidden) => sunRig?.setHiddenUnits(model, hidden) ?? Promise.resolve(),
     shownBox,
     lowestElevation: () => lowestElevation,
+    contextModels: () => contextModels.models(),
     ghostModel: () => dresser.ghostModel(),
     ghostLabel: (localId) => dresser.ghostLabel(localId),
     diffStatusOf: (id) => diffMode.statusOf(id),
     shownDiff: () => diffMode.shown(),
     storeyIndex: (model) => storeyIndex(model),
-    loadResident: async (name, group) => (await loadResident(name, group))?.entry.model ?? null,
+    loadResident: async (name, group, as) => (await loadResident(name, group, as))?.entry.model ?? null,
     planLayers: () => labels.planLayers(),
     setDiffNote: (note) => diffMode.setNote(note),
     setDressingStoreyVisibility: () => dresser.setStoreyVisibility(),
@@ -492,6 +520,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     furnishingLabels: labels.furnishingLabelsVisible(),
     furniture: viewState.furniture,
     ground: viewState.ground,
+    context: viewState.context,
     sun: viewState.sun,
     constraints: labels.constraintsVisible(),
     diff: viewState.diff,
@@ -540,13 +569,6 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
   }
   onControlsUpdate(updateCompass);
 
-  const sheetListeners = new Set<(state: { orthographic: boolean }) => void>();
-  function updateSheet() {
-    if (!sheetListeners.size) return;
-    const state = { orthographic: world.camera.projection.current === "Orthographic" };
-    for (const listener of sheetListeners) listener(state);
-  }
-  onControlsUpdate(updateSheet);
   // A moving camera leaves any hover label naming the wrong element. Hide while it moves, then
   // re-pick once the updates settle: a trailing update would otherwise hide a pick made at load end.
   let hoverRepickTimer = 0;
@@ -595,7 +617,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
    * and the Diff note. The snapshot note (__elmsteadNote) gets the Diff note too, so the two agree.
    */
   function publishStatus(name: string) {
-    setStatus(`${name}.ifc${storeysNote}${diffMode.note()}`);
+    setStatus(`${name}.ifc${storeysNote}${layerNote}${diffMode.note()}`);
     if (!disposed) window.__elmsteadNote = diffMode.note();
   }
 
@@ -899,12 +921,17 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
    * A model of this group, loaded once and kept (see `resident`), not added to the scene; null when its
    * IFC is not in out/. `fresh` says it was loaded now, so its stair outlines are still to add.
    */
-  async function loadResident(name: string, group: string): Promise<{ entry: Resident; fresh: boolean } | null> {
-    const kept = resident.get(name);
+  async function loadResident(
+    name: string,
+    group: string,
+    /** The key and model id, when a second copy of `name`'s IFC is wanted beside the first (a stack's ghosts). */
+    as = name,
+  ): Promise<{ entry: Resident; fresh: boolean } | null> {
+    const kept = resident.get(as);
     if (kept) return { entry: kept, fresh: false };
     const res = await fetch(`/out/${name}.ifc`);
     if (!res.ok) return null;
-    const model = await ifcLoader.load(new Uint8Array(await res.arrayBuffer()), true, name);
+    const model = await ifcLoader.load(new Uint8Array(await res.arrayBuffer()), true, as);
     model.useCamera(world.camera.three);
     // The model's own changes (an item shown or hidden, tiles streamed in) reach the scene through
     // buffers the renderer's fingerprint of the frame does not see: draw when a view update has landed.
@@ -914,13 +941,17 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     // could see through. Our models are small enough not to need it.
     await model.setLodMode(LodMode.ALL_VISIBLE);
     const entry = { model, stairs: [] };
-    resident.set(name, entry);
+    resident.set(as, entry);
     // Overtaken by a change to another model: this one will not be shown, so let it go.
-    if (loadingGroup !== group) await disposeResident(name);
+    if (loadingGroup !== group) await disposeResident(as);
     return { entry, fresh: true };
   }
 
   async function disposeResident(name: string) {
+    jsonCache.delete(name);
+    hiddenByLayer.delete(name);
+    // The second copy kept for a stack's ghosts is of the same IFC: a rebuilt IFC makes it stale too.
+    if (!name.endsWith(GHOST_COPY)) await disposeResident(`${name}${GHOST_COPY}`);
     const r = resident.get(name);
     if (!r) return;
     resident.delete(name);
@@ -935,17 +966,88 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     }
   }
 
+  /** Each built model's JSON, read once, for planning a stack; a rebuilt model's is dropped with its IFC. */
+  const jsonCache = new Map<string, Promise<BuildingModel | null>>();
+  function jsonOf(name: string): Promise<BuildingModel | null> {
+    let json = jsonCache.get(name);
+    if (!json) {
+      json = fetch(`/out/${name}.building.json`).then(async (res) =>
+        res.ok ? ((await res.json()) as BuildingModel) : null,
+      );
+      jsonCache.set(name, json);
+    }
+    return json;
+  }
+
+  /** The stack of `layers` (full names, in order) on `group`'s Existing, or null when a building is missing. */
+  async function planStack(group: string, layers: readonly string[]): Promise<LayerPlan | null> {
+    const [base, ...own] = await Promise.all([jsonOf(group), ...layers.map(jsonOf)]);
+    if (!base || own.some((j) => !j)) return null;
+    return planLayers(
+      base,
+      group,
+      layers.map((name, i) => ({ name, json: own[i]! })),
+    );
+  }
+
+  /** What the status line says of a stack: its layers, its clashes, and what the URL asked for that is not built. */
+  function layerNoteFor(
+    group: string,
+    layers: readonly string[],
+    plan: LayerPlan | null,
+    stacked: boolean,
+    dropped: readonly string[],
+  ): string {
+    const notBuilt = dropped.length ? ` · not built: ${dropped.join(", ")}` : "";
+    if (session.groups().get(group)?.base === false) return ` · build ${group} to stack revisions${notBuilt}`;
+    if (!stacked) return notBuilt;
+    if (!plan) return ` · stacking needs ${group} built; showing the last revision alone${notBuilt}`;
+    const clashes = plan.clashes.length
+      ? ` · clash: ${plan.clashes.map((c) => `${c.id} (${c.layers.join(", ")}: ${c.layers.at(-1)} wins)`).join("; ")}`
+      : "";
+    return ` · stacked on ${group}: ${layers.map((n) => splitName(n).revision ?? n).join(", ")}${clashes}${notBuilt}`;
+  }
+
+  /** Show again what the last stack hid, so a model shown on its own or in another stack starts whole. */
+  async function releaseLayers(): Promise<void> {
+    const hidden = [...hiddenByLayer];
+    hiddenByLayer.clear();
+    layerModelList = [];
+    for (const [modelId, items] of hidden) {
+      const kept = resident.get(modelId);
+      if (kept && items.size) await kept.model.setVisible([...items], true).catch(() => {});
+    }
+  }
+
+  /**
+   * Hide in a model every item another model of the stack draws. `shown` is the model that owns what
+   * it has no name for (the last revision, which is drawn whole): beneath it, such an item is hidden.
+   */
+  async function hideOtherLayers(plan: LayerPlan, model: FragmentsModel, shown: boolean): Promise<void> {
+    const hidden = new Set<number>();
+    for (const [localId, item] of await model.getItems()) {
+      const key = ownerOfTag((item.data.Tag?.value ?? item.data.Name?.value) as string | undefined);
+      if (key ? plan.ownerOf(key) !== model.modelId : !shown) hidden.add(localId);
+    }
+    hiddenByLayer.set(model.modelId, hidden);
+    if (hidden.size) await model.setVisible([...hidden], false);
+  }
+
   /**
    * Load `out/<name>.ifc` and its JSON. A revision switch keeps the view: the camera, projection and
    * framing stay as they are (`?view=` and `?camera=` only apply when a model is first opened), while
    * the ground level the grids lie at and the extent the view buttons use follow the new model.
    */
-  async function load(name: string, { keepView = false }: { keepView?: boolean } = {}) {
+  async function load(name: string, { keepView = false, layers = [], dropped = [] }: LoadOptions = {}) {
     const epoch = ++loadEpoch;
     await storeyMotion.finish();
     storeyMotion.reset();
+    await releaseLayers();
     await sunRig?.setHiddenUnits(null, []); // the old model's proxy casters cannot outlive it
     currentModel = null;
+    sunRig?.attachContext([]);
+    contextModels.detach();
+    store.set({ contextAvailable: false });
     // The horizon field is the model's, not the scene's: hide it with the model it belongs to,
     // before the scene loses that model, so a model change never shows the old field alone.
     style.setModel(null);
@@ -960,34 +1062,78 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     loadingGroup = group;
     for (const r of resident.values()) world.scene.three.remove(r.model.object);
     stairMeshes = [];
-    for (const n of [...resident.keys()]) if (splitName(n).model !== group) await disposeResident(n);
+    for (const n of [...resident.keys()])
+      if (splitName(n.replace(GHOST_COPY, "")).model !== group) await disposeResident(n);
     if (epoch !== loadEpoch) return;
     const res = await fetch(`/out/${name}.building.json`);
-    const json = res.ok ? ((await res.json()) as BuildingModel) : null;
+    const ownJson = res.ok ? ((await res.json()) as BuildingModel) : null;
     if (epoch !== loadEpoch) return;
+    // Revisions that are stacked are drawn from several IFCs, with Existing beneath them, and read as one building.
+    const stacked = layers.length > 1;
+    const plan = stacked && ownJson && session.groups().get(group)?.base ? await planStack(group, layers) : null;
+    if (epoch !== loadEpoch) return;
+    const json = plan?.model ?? ownJson;
+    layerNote = layerNoteFor(group, layers, plan, stacked, dropped);
+    store.set({ clashes: plan?.clashes ?? [] });
     readStoreysParam(json);
     populateStoreySelector(json);
-    style.setModel(json);
+    contextGround = await fetchContextGround(json);
+    if (epoch !== loadEpoch) return;
+    style.setModel(json, activeContext());
     const loaded = await loadResident(name, group);
     if (!loaded) throw new Error(`out/${name}.ifc not found`);
     const { entry, fresh } = loaded;
     if (epoch !== loadEpoch) return; // a newer load owns the scene; this model stays loaded, out of it
-    // The diff decides how the plan layers below are drawn, so it is worked out first.
+    const beneath: Resident[] = [];
+    if (plan) {
+      for (const layer of [...layers.filter((n) => n !== name).reverse(), group]) {
+        const under = await loadResident(layer, group);
+        if (!under) throw new Error(`out/${layer}.ifc not found`);
+        beneath.push(under.entry);
+        if (epoch !== loadEpoch) return;
+      }
+    }
+    // The diff decides how the plan layers below are drawn, so it is worked out first. A revision shown
+    // is compared with Existing, whether alone, nested or stacked.
     await diffMode.refresh(name, json);
     if (epoch !== loadEpoch) return;
     const { model } = entry;
     world.scene.three.add(model.object);
     currentModel = model;
+    delete window.__elmsteadLayerKeys;
+    if (plan) {
+      layerModelList = beneath.map((r) => r.model);
+      for (const r of beneath) world.scene.three.add(r.model.object);
+      await hideOtherLayers(plan, model, true);
+      for (const r of beneath) await hideOtherLayers(plan, r.model, false);
+      const stack = [model, ...layerModelList];
+      window.__elmsteadLayerKeys = async () => {
+        const drawn: Record<string, string[]> = {};
+        for (const m of stack) {
+          const items = [...(await m.getItems())];
+          const visible = items.length ? await m.getVisible(items.map(([localId]) => localId)) : [];
+          const keys = items.flatMap(([, item], i) => {
+            const key = ownerOfTag((item.data.Tag?.value ?? item.data.Name?.value) as string | undefined);
+            return visible[i] && key ? [key] : [];
+          });
+          drawn[m.modelId] = [...new Set(keys)];
+        }
+        return { order: stack.map((m) => m.modelId), drawn };
+      };
+    }
     stairMeshes = entry.stairs;
     await fragments.core.update(true);
     if (epoch !== loadEpoch) return;
     style.refreshHorizon(); // the slab's material is here now: draw the field with it, not after the load
-    await identify.labelsFor(model);
+    for (const m of [model, ...layerModelList]) await identify.labelsFor(m);
     if (epoch !== loadEpoch) return;
     await loadLabels(name, json, epoch);
     if (epoch !== loadEpoch) return;
     await storeyMotion.apply(model);
     if (epoch !== loadEpoch) return;
+    await contextModels.attach(json);
+    if (epoch !== loadEpoch) return;
+    store.set({ contextAvailable: contextModels.available() });
     // Flush the storey selection into the tiles before the first shadow map is drawn. The hidden
     // units' shadows come from the sun rig's own proxies, not from Fragments' removed tiles.
     await fragments.core.update(true);
@@ -996,6 +1142,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     if (fresh) style.addStairEdges(model, stairMeshes);
     style.applyStairPresentation(stairMeshes);
     box = model.box.clone();
+    for (const r of beneath) box.union(r.model.box);
     // The sun shadows the building, not the ground it stands on: the ground slab grows with the
     // building's height, and fitting the shadow camera to it would spend the map on empty terrain.
     const sunExtent = json ? buildingPlanExtent(json) : null;
@@ -1008,9 +1155,12 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     // The sun's shadow camera covers this model's building and ground: refit it, hook its tiles, and
     // light it if the setting and style ask for that. The ground surface shapes the shadow the
     // ground draws.
-    sunRig?.setGround(json ? groundSurface(json) : null);
+    // The neighbours cast shadows over this model, so the shadow camera covers them too.
+    for (const placed of contextModels.boxes()) sunBox.union(placed);
+    sunRig?.setGround(json ? groundSurface(json, activeContext()) : null);
     sunRig?.fit(sunBox);
-    sunRig?.attach(model);
+    sunRig?.attach(model, layerModelList);
+    sunRig?.attachContext(contextModels.models().map((m) => m.model));
     await sunRig?.apply();
     if (keepView) {
       updateCompass();
@@ -1057,6 +1207,9 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     new Map(idNodes(m).flatMap((n) => ("storey" in n ? [[n.element.id, n.storey] as const] : [])));
 
   dresser = createDresser(ctx);
+  contextModels = createContextModels(ctx);
+  contextModels.setOn(viewState.context);
+  window.__elmsteadContext = () => contextModels.drawn();
 
   /** View changes and rebuilds run one after another, so two quick clicks can't interleave their dressing. */
   const queue = createTaskQueue();
@@ -1180,7 +1333,6 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
           writeParam("style", id === defaultStyle(snapshot) ? null : id);
           style.setStyle(id);
           updateCompass();
-          updateSheet();
           await sunRig?.apply(); // the sun is drawn in every style: re-place its light and shadows for this one
         } finally {
           release();
@@ -1201,6 +1353,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
       value: viewState.sun,
       bounds: null,
       casters: 0,
+      contextCasters: 0,
       receivers: 0,
       overlays: 0,
       glazing: 0,
@@ -1277,7 +1430,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     const shown = currentModel;
     const json = modelJson;
     if (!shown || !json || !drawsGround(viewState.style) || !(await storeyMotion.groundDrawn(shown))) return null;
-    const g = groundSurface(json);
+    const g = groundSurface(json, activeContext());
     return g
       ? {
           level: g.level,
@@ -1324,6 +1477,20 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
 
   /** Show or hide the IFC's ground, keeping the URL as it was asked for: `?ground=0` while it is off. */
   const toggleGround = () => toggleRestaged("ground", "ground", (on) => (on ? null : "0"));
+
+  /** Show or hide the context models, keeping the URL as it was asked for: `?context=0` while they are off. */
+  const toggleContext = () =>
+    applyViewChange(async () => {
+      const on = (viewState.context = !viewState.context);
+      contextModels.setOn(on);
+      // With the neighbours gone, the holes they cut in the ground are filled.
+      if (currentModel) await storeyMotion.applyGround(currentModel);
+      style.setContext(modelJson, activeContext());
+      sunRig?.setGround(modelJson ? groundSurface(modelJson, activeContext()) : null);
+      sunRig?.invalidate(); // the neighbours cast shadows only while they are drawn
+      store.set({ context: on });
+      writeParam("context", on ? null : "0");
+    });
 
   function toggleConstraints() {
     const on = !labels.constraintsVisible();
@@ -1381,6 +1548,10 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
       diffOn: () => viewState.diff,
       publish: (state) => store.set(state),
       setModelParam: (name) => writeParam("model", name),
+      setStackParams: ({ revisions, step }) => {
+        writeParam("revisions", revisions);
+        writeParam("step", step);
+      },
       setStatus,
       announce: (kind) => {
         const counter = kind === "revision" ? "__elmsteadRevisionChanges" : "__elmsteadReloads";
@@ -1434,12 +1605,6 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     });
   }
 
-  function onSheet(listener: (state: { orthographic: boolean }) => void): () => void {
-    sheetListeners.add(listener);
-    updateSheet();
-    return () => sheetListeners.delete(listener);
-  }
-
   function onCompass(listener: (state: { visible: boolean; turn: number } | null) => void): () => void {
     compassListeners.add(listener);
     return () => compassListeners.delete(listener);
@@ -1447,7 +1612,10 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
 
   async function start(): Promise<void> {
     try {
-      await session.open(await listModels(), params.get("model"));
+      await session.open(await listModels(), params.get("model"), {
+        revisions: params.get("revisions"),
+        step: params.get("step"),
+      });
       if (disposed) return; // torn down mid-start: the next viewer reports ready
       if (identify.requested()) identify.setIdentifying(true);
       await session.settleStartup();
@@ -1489,7 +1657,6 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     clearTimeout(hoverRepickTimer);
     walk.dispose();
     compassListeners.clear();
-    sheetListeners.clear();
     // Let queued view changes and reloads, loads off the queue (each stops at its next epoch check)
     // and a running floor sweep finish before the scene goes.
     await queue.idle().catch(() => {});
@@ -1509,6 +1676,8 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     reloadModel: session.reloadModel,
     chooseModel: session.chooseModel,
     applyRevisionChoice: session.applyRevisionChoice,
+    checkRevision: session.checkRevision,
+    uncheckRevision: session.uncheckRevision,
     applyStoreyChoice,
     stepStorey,
     stepRevision: session.stepRevision,
@@ -1518,6 +1687,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     toggleFurnishingLabels,
     toggleFurniture,
     toggleGround,
+    toggleContext,
     toggleConstraints,
     toggleIds: () => identify.setIdentifying(!identify.isIdentifying()),
     togglePerf,
@@ -1537,14 +1707,13 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     setChangeCategory,
     flyToChange,
     onCompass,
-    onSheet,
     dispose,
   };
   // A call into the viewer changes the picture, at once or once its work finishes: keep the renderer
   // drawing through it and a moment after, whatever the call did to the scene.
   const wrapped = {} as Record<string, unknown>;
   for (const [name, fn] of Object.entries(api)) {
-    if (typeof fn !== "function" || name === "dispose" || name === "onCompass" || name === "onSheet") {
+    if (typeof fn !== "function" || name === "dispose" || name === "onCompass") {
       wrapped[name] = fn;
       continue;
     }
