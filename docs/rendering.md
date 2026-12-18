@@ -753,6 +753,11 @@ routes.
   - **In 3D:** added and changed elements take the fill, with outlines along their edges. Glazing
     stays see-through. Removed elements are drawn from the base model as see-through ghosts where
     they stood. Unchanged elements keep their normal colours.
+  - **Parts:** a changed wall, slab, room or roof plane whose only change is its footprint or outline
+    (see `parts` in the diff file) is drawn plain. Only the part it gained is in the changed colour, and
+    the part it lost is a ghost, both clipped copies of the element's own IFC mesh (the revision's and the
+    base's), so openings and sloped tops stay as the IFC has them. They hide with their storey and stay
+    solid under Transparency. A stack of revisions keeps whole-element colouring.
   - **In the plan drawing**, so the diff shows from the top too:
     - added and changed wall pieces are in the dark colour, and window symbols and door gaps in the
       fill;

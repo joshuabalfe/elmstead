@@ -13,6 +13,7 @@ import { FADE, type SceneContext } from "./context.js";
 import { disposeTree } from "./dispose.js";
 import { elementLabel, type ElementLabel } from "./element-label.js";
 import { ownerOfTag } from "../../shared/geometry/covering.js";
+import { drawParts } from "./part-overlay.js";
 
 export interface Dresser {
   /** Reset the shown model and draw the current Diff and Transparency state. */
@@ -34,6 +35,11 @@ export function createDresser(ctx: SceneContext): Dresser {
    * (`roof:<storey>`), which the Roof notch shows apart from their storey.
    */
   const diffOutlines = new Map<string, THREE.Group>();
+  /**
+   * The clipped copies that draw an element's gained and lost parts, by unit, so they hide with it. Each
+   * group is a child of the model that owns it (the shown model, or the base's ghost copy).
+   */
+  const partGroups = new Map<string, THREE.Group[]>();
   /** The base model drawn as removed-element ghosts, while it is. */
   let ghostModel: FragmentsModel | null = null;
   /** Ghost item ids by unit (storey, or a storey's roofs), so the ghosts hide with it. */
@@ -42,6 +48,7 @@ export function createDresser(ctx: SceneContext): Dresser {
   const ghostLabels = new Map<number, ElementLabel>();
   window.__elmsteadOutlines = { added: 0, changed: 0, removed: 0 };
   window.__elmsteadGhosts = [];
+  window.__elmsteadParts = { gained: [], lost: [] };
 
   /**
    * Whether a unit's dressing is drawn: with its storey, or for a storey's roofs by the Roof notch's
@@ -72,6 +79,13 @@ export function createDresser(ctx: SceneContext): Dresser {
       disposeTree(g, new Set(Object.values(outlineMaterials)));
     }
     diffOutlines.clear();
+    for (const groups of partGroups.values())
+      for (const g of groups) {
+        g.removeFromParent();
+        disposeTree(g);
+      }
+    partGroups.clear();
+    window.__elmsteadParts = { gained: [], lost: [] };
     window.__elmsteadOutlines = { added: 0, changed: 0, removed: 0 };
     window.__elmsteadGhosts = [];
     if (ghostModel && ghostModel !== model) ctx.scene.remove(ghostModel.object);
@@ -112,6 +126,46 @@ export function createDresser(ctx: SceneContext): Dresser {
   }
 
   /**
+   * The elements whose gained and lost parts are drawn instead of the whole element: the changed ones
+   * with a part, on the shown model alone. A stack keeps whole-element colouring.
+   */
+  function partKeys(): Set<string> {
+    const diff = ctx.shownDiff();
+    if (!diff || ctx.layerModels().length) return new Set();
+    return new Set(Object.keys(diff.parts).filter((id) => diff.status.get(id) === "changed"));
+  }
+
+  /** The Fragments items of the elements `keys` in a model, by element id (a wall's covering is the wall). */
+  async function itemsOf(model: FragmentsModel, keys: ReadonlySet<string>): Promise<Map<string, number[]>> {
+    const out = new Map<string, number[]>();
+    for (const [localId, item] of await model.getItems()) {
+      const key = ownerOfTag((item.data.Tag?.value ?? item.data.Name?.value) as string | undefined);
+      if (key && keys.has(key)) out.set(key, [...(out.get(key) ?? []), localId]);
+    }
+    return out;
+  }
+
+  /** Draw each element's region of one kind, clipped from `model`, with its unit's visibility. */
+  async function dressParts(
+    model: FragmentsModel,
+    items: Map<string, number[]>,
+    which: "gained" | "lost",
+    unitOf: (id: string) => string | undefined,
+  ) {
+    const diff = ctx.shownDiff();
+    if (!diff) return;
+    for (const [key, ids] of items) {
+      const regions = diff.parts[key]?.[which] ?? [];
+      const unit = unitOf(key);
+      if (!regions.length || !unit) continue;
+      const { group } = await drawParts(model, ids, regions, which === "gained" ? "changed" : "removed", model.object);
+      group.visible = shown(unit);
+      partGroups.set(unit, [...(partGroups.get(unit) ?? []), group]);
+      window.__elmsteadParts![which] = [...window.__elmsteadParts![which], key].sort();
+    }
+  }
+
+  /**
    * Fragments items by status and storey, from their Tag (Name for spaces), for the ids in `status`.
    * An id in `skip` takes no part in the dressing: it is left with the plain items, which the ghost
    * model hides, so a hidden furnishing shows neither a highlight, an outline nor a ghost.
@@ -147,7 +201,9 @@ export function createDresser(ctx: SceneContext): Dresser {
     const diff = ctx.shownDiff();
     if (!diff) return;
     const removed = new Map([...diff.status].filter(([, s]) => s === "removed"));
-    if (!removed.size) return;
+    const lost = partKeys();
+    for (const id of [...lost]) if (!diff.parts[id]?.lost.length) lost.delete(id);
+    if (!removed.size && !lost.size) return;
     const group = splitName(diff.baseName).model;
     let ghost = await ctx.loadResident(diff.baseName, group);
     // Existing is one of a stack's layers, drawn for what it still owns: the ghosts of what the stack
@@ -184,6 +240,7 @@ export function createDresser(ctx: SceneContext): Dresser {
     ctx.scene.add(ghost.object);
     ghostModel = ghost;
     await outline(ghost, ghostItems, "removed");
+    if (lost.size) await dressParts(ghost, await itemsOf(ghost, lost), "lost", (id) => there.get(id));
   }
 
   /**
@@ -242,6 +299,16 @@ export function createDresser(ctx: SceneContext): Dresser {
           skipped,
           ctx.layerHidden(target),
         );
+        // An element with parts stays plain: its gained part is drawn over it below, its lost part from the base.
+        const wholes = target === model ? partKeys() : new Set<string>();
+        const parted = wholes.size ? await itemsOf(target, wholes) : new Map<string, number[]>();
+        const partedIds = new Set([...parted.values()].flat());
+        if (partedIds.size)
+          for (const [storey, ids] of byStatus.changed)
+            byStatus.changed.set(
+              storey,
+              ids.filter((i) => !partedIds.has(i)),
+            );
         // Glazing keeps its transparency: windows are highlighted apart, see-through.
         const windows = new Set<number>();
         for (const [localId, item] of await target.getItems())
@@ -270,6 +337,7 @@ export function createDresser(ctx: SceneContext): Dresser {
           for (const id of ids) mine.add(id);
           await outline(target, byStatus[status], status);
         }
+        if (parted.size) await dressParts(target, parted, "gained", (id) => here.get(id));
       }
       await dressGhosts(model);
     }
@@ -300,6 +368,7 @@ export function createDresser(ctx: SceneContext): Dresser {
 
   async function setStoreyVisibility() {
     for (const [unit, group] of diffOutlines) group.visible = shown(unit);
+    for (const [unit, groups] of partGroups) for (const g of groups) g.visible = shown(unit);
     const ghost = ghostModel;
     if (ghost) for (const [unit, ids] of ghostItems) await ghost.setVisible(ids, shown(unit));
   }
