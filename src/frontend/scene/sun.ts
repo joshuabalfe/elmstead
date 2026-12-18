@@ -287,8 +287,10 @@ export function createSunRig(host: SunHost): SunRig {
   const proxyStructure = new Map<string, number>();
   /** Triangles left out of each proxy because they lie outside their item's bounds. */
   const proxyOutside = new Map<string, number>();
-  let hiddenModel: FragmentsModel | null = null;
-  let hiddenUnits: readonly HiddenUnit[] = [];
+  /** The units each model of the shown stack hides, which is each model's own storey selection. */
+  const hidden = new Map<FragmentsModel, readonly HiddenUnit[]>();
+  /** A proxy's key: unit ids repeat across the models of a stack. */
+  const proxyKey = (model: FragmentsModel, id: string) => `${model.modelId}|${id}`;
   /** The newest proxy build; a build whose number is stale is dropped rather than added. */
   let proxyBuild = 0;
   // The shadow camera tests objects against its own layers, so enabling layer 1 includes the
@@ -385,21 +387,33 @@ export function createSunRig(host: SunHost): SunRig {
    * or the sun going off) supersedes a build still in flight.
    */
   async function buildProxies(): Promise<void> {
-    const model = hiddenModel;
     const build = ++proxyBuild;
-    if (!active || !model) return;
-    const wanted = hiddenUnits.filter((u) => u.items.length > 0);
-    const wantedIds = new Set(wanted.map((u) => u.id));
+    if (!active) return;
+    const wanted = new Map<string, { model: FragmentsModel; unit: HiddenUnit }>();
+    for (const [model, units] of hidden)
+      for (const unit of units) if (unit.items.length > 0) wanted.set(proxyKey(model, unit.id), { model, unit });
     let changed = false;
-    for (const id of [...proxies.keys()]) {
-      if (wantedIds.has(id)) continue;
-      disposeProxy(id);
+    for (const key of [...proxies.keys()]) {
+      if (wanted.has(key)) continue;
+      disposeProxy(key);
       changed = true;
     }
     if (changed) invalidate(); // a proxy that became shown must leave the shadow map
-    const missing = wanted.filter((u) => !proxies.has(u.id));
-    if (missing.length === 0) return;
-    const localIds = missing.flatMap((u) => [...u.items]);
+    const missing = [...wanted].filter(([key]) => !proxies.has(key));
+    for (const model of new Set(missing.map(([, w]) => w.model))) {
+      const mine = missing.filter(([, w]) => w.model === model).map(([key, w]) => ({ key, unit: w.unit }));
+      await buildModelProxies(model, build, mine);
+    }
+    if (proxies.size) invalidate();
+  }
+
+  /** The proxies for the hidden units of one model, as one build's part. */
+  async function buildModelProxies(
+    model: FragmentsModel,
+    build: number,
+    missing: { key: string; unit: HiddenUnit }[],
+  ): Promise<void> {
+    const localIds = missing.flatMap(({ unit }) => [...unit.items]);
     let data: MeshData[][];
     let skipped: { glazing: Set<number>; structure: Set<number> };
     let boxes: THREE.Box3[];
@@ -412,7 +426,7 @@ export function createSunRig(host: SunHost): SunRig {
     } catch {
       return; // a model that cannot hand over its geometry simply casts nothing extra
     }
-    if (build !== proxyBuild || !active || model !== hiddenModel) return;
+    if (build !== proxyBuild || !active || !hidden.has(model)) return;
     const byItem = new Map<number, MeshData[]>();
     localIds.forEach((id, i) => byItem.set(id, data[i] ?? []));
     const boxOf = new Map<number, THREE.Box3>();
@@ -420,7 +434,7 @@ export function createSunRig(host: SunHost): SunRig {
       const box = boxes[i];
       if (box) boxOf.set(id, box.clone().expandByScalar(0.5));
     });
-    for (const unit of missing) {
+    for (const { key, unit } of missing) {
       const parts: THREE.BufferGeometry[] = [];
       let skippedGlazing = 0;
       let skippedStructure = 0;
@@ -467,12 +481,11 @@ export function createSunRig(host: SunHost): SunRig {
       mesh.raycast = () => {}; // never picked, even by a scene-wide raycast
       mesh.userData.elmsteadSunProxy = true;
       host.scene.add(mesh);
-      proxies.set(unit.id, { mesh, geometry: merged });
-      proxyGlazing.set(unit.id, skippedGlazing);
-      proxyStructure.set(unit.id, skippedStructure);
-      proxyOutside.set(unit.id, skippedOutside);
+      proxies.set(key, { mesh, geometry: merged });
+      proxyGlazing.set(key, skippedGlazing);
+      proxyStructure.set(key, skippedStructure);
+      proxyOutside.set(key, skippedOutside);
     }
-    if (proxies.size) invalidate();
   }
 
   /** What the shadow camera and the ground decal must cover. */
@@ -695,12 +708,12 @@ export function createSunRig(host: SunHost): SunRig {
     onTiles.clear();
     attached = model;
     attachedLayers = [...layers];
-    if (model !== hiddenModel) {
-      // The proxies' local ids belong to the previous model, so they cannot outlive it.
+    // The proxies' local ids belong to their model, so they cannot outlive it.
+    for (const m of [...hidden.keys()]) {
+      if (next.includes(m)) continue;
+      hidden.delete(m);
       proxyBuild++;
-      disposeProxies();
-      hiddenModel = model;
-      hiddenUnits = [];
+      for (const key of [...proxies.keys()]) if (key.startsWith(`${m.modelId}|`)) disposeProxy(key);
     }
     for (const m of next) {
       for (const [, mesh] of m.tiles) mark(mesh); // tiles made before the rig attached
@@ -737,12 +750,13 @@ export function createSunRig(host: SunHost): SunRig {
   }
 
   function setHiddenUnits(model: FragmentsModel | null, units: readonly HiddenUnit[]): Promise<void> {
-    if (model !== hiddenModel) {
+    if (model === null) {
+      hidden.clear();
       proxyBuild++;
       disposeProxies();
-      hiddenModel = model;
+      return Promise.resolve();
     }
-    hiddenUnits = units;
+    hidden.set(model, units);
     return buildProxies();
   }
 

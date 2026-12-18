@@ -200,11 +200,14 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
   async function updateSunShadows(model: FragmentsModel): Promise<void> {
     const target = settledStoreys;
     if (!target || !ctx.modelJson()) return;
-    const units = await unitsOf(model);
-    await ctx.updateStoreyShadows(
-      model,
-      units.filter((u) => !target.has(u.id) && u.items.length > 0).map((u) => ({ id: u.id, items: u.items })),
-    );
+    // Every layer of a stack hides its own storeys, and each hidden one keeps its shadow.
+    for (const m of [model, ...ctx.layerModels()]) {
+      const units = await unitsOf(m);
+      await ctx.updateStoreyShadows(
+        m,
+        units.filter((u) => !target.has(u.id) && u.items.length > 0).map((u) => ({ id: u.id, items: u.items })),
+      );
+    }
   }
 
   /** The ground's visibility: the switch decides, and its infill shows only while Context is off. */

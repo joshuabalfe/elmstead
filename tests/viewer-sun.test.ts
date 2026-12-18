@@ -17,7 +17,8 @@ import {
   useViewer,
   viewOf,
 } from "./support/viewer-page.js";
-import { remove, revise } from "../src/backend/model/index.js";
+import { mm, remove, revise, update } from "../src/backend/model/index.js";
+import type { Slab } from "../src/shared/schema/schema.js";
 import { publishedSunken } from "./support/sunken.js";
 
 useViewer();
@@ -34,6 +35,13 @@ const nextFrame = () =>
 beforeAll(async () => {
   await publish(NAME, await model("models/examples/example-cottage"));
   await publish(`${NAME}@rear-extension`, await model("models/examples/example-cottage/revisions/rear-extension"));
+  // Changes the attic floor, which is on a storey that a ground-floor selection hides.
+  await publish(
+    `${NAME}@thick-attic`,
+    revise(await model("models/examples/example-cottage"), [
+      update("slab-attic", (slab: Slab) => ({ ...slab, thickness: mm(250) })),
+    ]),
+  );
   await publish(
     `${NAME}@no-window`,
     revise(await model("models/examples/example-cottage"), [remove("window-kitchen")]),
@@ -395,6 +403,22 @@ describe("the sun's shadow map follows the model", () => {
     },
     TIMEOUT,
   );
+  it(
+    "keeps the silhouette of a hidden storey that a lower layer of a stack draws",
+    async () => {
+      const hiddenCasters = async (query: string) => {
+        await loadViewer(NAME, `style=ifc&sun=0.5&labels=0&storeys=storey-ground&${query}`);
+        await page.waitForFunction(() => (window.__elmsteadSun!().hiddenCasters ?? 0) > 0, null, { timeout: 60_000 });
+        await page.waitForTimeout(500); // the layers' proxies are built one model after another
+        return (await page.evaluate(() => window.__elmsteadSun!())).hiddenCasters ?? 0;
+      };
+      const alone = await hiddenCasters("revisions=no-window");
+      // `thick-attic` draws the attic floor, a storey that is hidden, and is a layer beneath `no-window`.
+      expect(await hiddenCasters("revisions=thick-attic,no-window")).toBeGreaterThan(alone);
+    },
+    TIMEOUT,
+  );
+
   it(
     "keeps a hidden storey's silhouette in the shadow map",
     async () => {
