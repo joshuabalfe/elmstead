@@ -50,9 +50,9 @@ describe("the dining extension's massing", () => {
       expect(storeyOf(rev, storey).walls.some((w) => w.id === north.id)).toBe(true);
     }
     expect(wallOf(rev, "wall-dining-north-basement").height).toBe(mm(2400));
-    expect(wallOf(rev, "wall-dining-north-ground").height).toBe(mm(3350));
+    expect(wallOf(rev, "wall-dining-north-ground").height).toBe(mm(3100));
     expect(wallOf(rev, "wall-dining-rear-basement").height).toBe(mm(2400));
-    expect(wallOf(rev, "wall-dining-rear-ground").height).toBe(mm(3350));
+    expect(wallOf(rev, "wall-dining-rear-ground").height).toBe(mm(3100));
     for (const id of [
       "wall-dining-north-basement",
       "wall-dining-north-ground",
@@ -115,6 +115,8 @@ describe("the dining extension's massing", () => {
     const top = add(storeyOf(rev, "storey-ground").elevation, add(plane.eavesHeight, plane.thickness));
     expect(top).toBe(sub(sill, mm(100)));
     expect(plane.pitch).toBe(0);
+    expect(plane.thickness).toBe(mm(400)); // insulated warm roof (user)
+    expect(plane.eavesHeight).toBe(mm(3100)); // underside = wall tops
     expect(plane.outline).toEqual(slabOf(rev, "slab-ground-dining").outline);
     expect(slabOf(rev, "slab-ground-dining").thickness).toBe(mm(150));
   });

@@ -74,10 +74,12 @@ const roomNorthWest = mm(Math.floor(innerYAt(coreW))); // 335
 const roomNorthEast = mm(Math.floor(innerYAt(rearIn))); // 485
 
 // The dining room's clear height: the flat roof's top 100 mm below the first-floor sill, less
-// the 150 mm roof slab. 3350 mm of clear height, deliberately taller than the house's 2900.
-const groundWallH = mm(3350);
+// the 400 mm insulated warm roof (user, 18 Dec 2026). 3100 mm of clear height, still taller
+// than the house's 2900. The underside is the wall top; the floor slab keeps its own 150.
 const roofTop = mm(3500);
-const roofT = mm(150);
+const roofT = mm(400);
+const floorT = mm(150);
+const groundWallH = sub(roofTop, roofT); // 3100
 
 // The new walls carry no covering (user, 18 Dec 2026): the infill reads as bare masonry against
 // the parent extension's green. The pipeline also does not render coverings on diagonal walls,
@@ -184,10 +186,11 @@ export default revise(parent, [
   }),
   addTo("storey-ground", {
     walls: [northGround, rearGround],
-    slabs: [slab("slab-ground-dining", blockOutline, { thickness: roofT, name: "Dining floor" })],
+    slabs: [slab("slab-ground-dining", blockOutline, { thickness: floorT, name: "Dining floor" })],
     // The flat roof is a roof, not a slab: the viewer draws a storey's roofs only once the Roof
     // notch or a storey above is shown, so looking at the ground floor alone sees into the room.
-    // Underside at the wall tops (3350), 150 thick, top at 3500 — 100 below the first-floor sill.
+    // Underside at the wall tops (3100), 400 thick insulated warm roof, top at 3500 — 100 below
+    // the first-floor sill.
     roofs: [
       roof(
         "roof-dining",

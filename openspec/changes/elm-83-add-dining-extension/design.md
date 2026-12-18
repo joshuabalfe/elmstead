@@ -26,8 +26,9 @@ close the west side and carry the measured openings that must stay put.
   face so the rear elevation reads as one continuous addition.
 - 2.8 m centred glazing per floor with ~800 mm return walls: basement sliding patio doors
   (sill 0, head 2100), ground window (sill 450, head 2650, 2200 high), four-panel glazing.
-- Flat roof top +3500, 100 mm below the first-floor sill; 150 mm slab on 3350 mm walls
-  (dining clear 3.35 m — deliberately taller than the house's 2.9 m ground rooms).
+- Flat roof top +3500, 100 mm below the first-floor sill; a 400 mm insulated warm roof on
+  3100 mm walls (dining clear 3.10 m — still taller than the house's 2.9 m ground rooms;
+  thickness chosen by the owner, 18 Dec 2026).
 - Patio keeps its steps and a ~1.9 m strip; every measured constraint passes untouched.
 
 **Non-Goals:**
@@ -67,10 +68,10 @@ close the west side and carry the measured openings that must stay put.
   to `[(12190,169),(14200,277),(14200,5225),(12190,5225)]` (points read off the parent slab).
   The 15 mm strip x 12175–12190, y 4925–5225 stays uncovered: it lies under the parent rear
   wall's covering, the same overhang convention as the house end wall's covering.
-  The flat roof is a **roof element** (`roof-dining`, one pitch-0 plane, underside 3350 =
-  wall tops, t150, top 3500), not a slab: the viewer draws a storey's roofs only once the
-  Roof notch or a storey above is shown, so the ground floor alone sees into the room
-  (user, 18 Dec 2026).
+  The flat roof is a **roof element** (`roof-dining`, one pitch-0 plane, underside 3100 =
+  wall tops, t400 insulated, top 3500), not a slab: the viewer draws a storey's roofs only
+  once the Roof notch or a storey above is shown, so the ground floor alone sees into the
+  room (user, 18 Dec 2026). The ground floor slab keeps its own 150 thickness.
 - **Boundary splits:** replace `wall-patio-retaining-end` and `wall-garden-boundary` as
   their parent selves with start moved to (12190,169); the west segments disappear into the
   new north wall. `gate-garden` moves with its wall, so re-place it:
@@ -121,8 +122,8 @@ close the west side and carry the measured openings that must stay put.
   outline on the inner face; look at the plan and se 3D view.
 - [Roof blocks the first-floor window] → top +3500 pinned 100 mm below the +3600 sill by a
   test; roof outline equals the ground slab outline so no slit at the walls.
-- [Dining clear 3.35 m reads odd against the house's 2.9 m] → the owner's explicit roof-height
-  call; visible in the se view for correction.
+- [Dining clear 3.10 m reads odd against the house's 2.9 m] → the owner's explicit roof-height
+  and insulation-thickness calls; visible in the se view for correction.
 
 ## Open Questions
 

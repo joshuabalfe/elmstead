@@ -15,7 +15,7 @@ Sevenoaks neighbour's, sitting right below the first-floor rear window's sill.
   (output `elmstead@stairwell-extension@dining-extension`), a child of the stairwell
   extension: two new walls per storey (a north wall following the tapered plot boundary and
   a rear wall flush with the parent extension's finished rear face at x = 12190), a ground
-  slab and a flat roof as a roof element (top +3500), two rooms ("Patio Room" provisional,
+  slab and a flat roof as a roof element (400 mm insulated, top +3500), two rooms ("Patio Room" provisional,
   "Dining Room"), a 2.8 m centred glazed opening per floor (sliding patio doors at basement,
   a 450 mm-sill window at ground), and a new internal door from the bedroom into the dining
   room.

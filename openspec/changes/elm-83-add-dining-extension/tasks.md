@@ -86,6 +86,11 @@ centredOn(..., mm(1500), mm(768)), internalDoor, {width: mm(768), height: mm(210
       `downpipe-dining-rear`): no pipe on the rear face; the gutter stays, level, outlet a
       later decision. Test pins its absence and the gutter's attachment; check, build,
       render and the pasted view re-inspected.
+- [x] 2.14 Insulated flat roof (user, 18 Dec 2026): thickness 150 → 400, top stays +3500,
+      underside and ground walls 3350 → 3100 (dining clear 3.10 m); the ground floor slab
+      keeps 150. The taller-glazing experiment (2700 high) was undone uncommitted first:
+      its head 3150 would clash with the thicker roof's underside. Tests pin thickness,
+      underside and wall heights; check, build, render inspected.
 
 ## 3. Render, look, and verify the whole step
 
