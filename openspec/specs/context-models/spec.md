@@ -1,4 +1,4 @@
-# Spec Delta
+# context-models Specification
 
 ## Purpose
 
@@ -6,7 +6,7 @@ Lets a model show the buildings round it, such as the neighbour an end terrace i
 referring to other full models that are drawn beside it as grey context, and that nothing which
 measures, checks, compares or edits the model counts.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: Context models
 
@@ -103,23 +103,6 @@ or revisions' edits. A storey choice SHALL NOT hide it.
 
 - **WHEN** a model is framed with a context model and the same model without it
 - **THEN** the framing is identical
-
-### Requirement: Context does not run into the building
-
-A context model's walls SHALL NOT overlap the referencing model's walls. Where a placed wall
-footprint overlaps one of the building's wall footprints by more than 1 mm² on storeys whose height
-ranges overlap, the checks SHALL report an ERROR against the reference naming the walls. Walls that
-only touch SHALL NOT be reported.
-
-#### Scenario: Neighbour against the party wall
-
-- **WHEN** a context model's wall stands against Elmstead's party wall's outer face
-- **THEN** the checks report no overlap
-
-#### Scenario: Neighbour drawn into the party wall
-
-- **WHEN** a context model's wall runs 100 mm into the party wall
-- **THEN** the checks report an ERROR against the reference naming both walls
 
 ### Requirement: Context and the ground
 
