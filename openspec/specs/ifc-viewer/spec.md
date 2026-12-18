@@ -3797,8 +3797,8 @@ SHALL open Drawing - Wash.
 #### Scenario: Shade draws the sheet's furniture
 
 - **WHEN** Drawing - Shade is shown
-- **THEN** a title block, which says whether the view is orthographic, and the north arrow are drawn
-  over the picture; no such furniture is drawn in the other styles
+- **THEN** the north arrow is drawn over the picture, whether the labels are on or off, as a plain ink
+  arrow with its N; no title block is drawn, and no other style shows the arrow with the labels off
 
 #### Scenario: Wash takes a gentler version
 
