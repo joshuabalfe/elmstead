@@ -737,8 +737,8 @@ routes.
     flicking back to one is close to instant; choosing another model releases them. Measurements
     are cleared and walk mode ends, as for a model change.
   - The plan drawing, room labels and the changes panel follow the composed stack. Hover
-    identification, measurement, storey changes and the sun's shadows use every layer. The shadows
-    from a hidden storey, and the constraint labels, come only from the last applied revision.
+    identification, measurement, storey changes and the sun's shadows, including those of hidden
+    storeys, use every layer. The constraint labels come only from the last applied revision.
   - A stack needs Existing built. With only revisions built, Existing is disabled, the rows act as
     radio buttons that show one revision whole, nothing is stepped, and the status line says to
     build the base.
