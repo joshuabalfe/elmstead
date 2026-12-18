@@ -1,4 +1,4 @@
-import { existsSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 const MODULE_EXT = /\.[cm]?[jt]s$/;
@@ -106,4 +106,34 @@ export function scopeFor(modelsRoot: string, path: string): WatchScope | undefin
     return undefined;
   }
   return { roots: [dirname(target)], targets: new Set([target]) };
+}
+
+/** The context models a built model refers to, by output name, from its built JSON; none when it is not built. */
+export function contextOf(outDir: string, name: string): string[] {
+  try {
+    const built = JSON.parse(readFileSync(join(outDir, `${name}.building.json`), "utf8")) as {
+      context?: { model: string }[];
+    };
+    return (built.context ?? []).map((c) => c.model);
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * The built models that refer to `name` as context, by output name, from their built JSON. A revision is
+ * left out: it carries its base's context, and is built only when asked.
+ */
+export function referrersOf(outDir: string, name: string): string[] {
+  let files: string[];
+  try {
+    files = readdirSync(outDir);
+  } catch {
+    return [];
+  }
+  return files
+    .filter((f) => f.endsWith(".building.json") && !f.includes("@"))
+    .map((f) => f.slice(0, -".building.json".length))
+    .filter((referrer) => referrer !== name && contextOf(outDir, referrer).includes(name))
+    .sort();
 }
