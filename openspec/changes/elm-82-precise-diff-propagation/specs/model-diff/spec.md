@@ -69,9 +69,10 @@ body is what changes and the viewer can paint only that.
 
 ### Requirement: Roof changes reach their roof windows
 
-A roof window whose host plane is added or changed SHALL be listed as changed, even when the roof
-window's own JSON is identical, because its position in space is measured on that plane. A change to
-another plane of the same roof SHALL NOT make it changed. A roof window whose component changed SHALL
+A roof window whose host plane is added, or changed in any field but its outline, SHALL be listed as
+changed, even when the roof window's own JSON is identical, because its position in space is measured
+in that plane's frame. A change to another plane of the same roof, or to the plane's outline, SHALL NOT
+make it changed. A roof window whose component changed SHALL
 be listed as changed, as other openings are.
 
 #### Scenario: Pitch changed
@@ -85,6 +86,11 @@ be listed as changed, as other openings are.
 - **WHEN** a revision changes one plane of a roof and leaves a roof window on another of its planes alone
 - **THEN** the diff lists the roof as changed and does not list the roof window
 
+#### Scenario: Plane outline changed
+
+- **WHEN** a revision cuts a corner off the plane a roof window sits on, and leaves the roof window alone
+- **THEN** the diff lists the roof as changed and does not list the roof window
+
 #### Scenario: Other roof changed
 
 - **WHEN** a revision changes a roof on another storey
@@ -92,9 +98,9 @@ be listed as changed, as other openings are.
 
 ### Requirement: Roof changes reach their dormers
 
-A dormer whose host plane is added or changed SHALL be listed as changed, even when the dormer's own
-JSON is identical, because it is placed on that plane. A change to another plane of the same roof
-SHALL NOT make it changed. A dormer whose window component changed
+A dormer whose host plane is added, or changed in any field but its outline, SHALL be listed as changed,
+even when the dormer's own JSON is identical, because it is placed in that plane's frame. A change to
+another plane of the same roof, or to the plane's outline, SHALL NOT make it changed. A dormer whose window component changed
 SHALL be listed as changed, as other openings are.
 
 #### Scenario: Pitch changed
@@ -105,6 +111,11 @@ SHALL be listed as changed, as other openings are.
 #### Scenario: Other plane of the roof changed
 
 - **WHEN** a revision cuts back the rear plane of a roof and leaves a dormer on its front plane alone
+- **THEN** the diff lists the roof as changed and does not list the dormer
+
+#### Scenario: Plane outline changed
+
+- **WHEN** a revision cuts a notch from the outline of the plane a dormer sits on, and leaves the dormer alone
 - **THEN** the diff lists the roof as changed and does not list the dormer
 
 #### Scenario: Other roof changed

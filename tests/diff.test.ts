@@ -275,6 +275,19 @@ describe("diffModels: roof windows follow their roof", () => {
     expect(ids(diffModels(b, model(revise(b, [replace(cut)])))).changed).toEqual(["roof-gable"]);
   });
 
+  it("leaves a roof window alone when only its plane's outline changed", () => {
+    const b = roofWindowCottage();
+    const gable = roofOf(b, "roof-gable");
+    // Cut a corner off the plane the roof window is on (plane 1), well clear of the window: its frame is as it was.
+    const cut = {
+      ...gable,
+      planes: gable.planes.map((p, i) =>
+        i === 1 ? { ...p, outline: p.outline.map((q, j) => (j === 2 ? { ...q, y: mm(q.y - 500) } : q)) } : p,
+      ),
+    };
+    expect(ids(diffModels(b, model(revise(b, [replace(cut)])))).changed).toEqual(["roof-gable"]);
+  });
+
   it("leaves a roof window alone when another roof changes", () => {
     const b = roofWindowCottage();
     const mono = roofOf(b, "roof-mono");
@@ -315,6 +328,18 @@ describe("diffModels: dormers follow their roof", () => {
     const cut = {
       ...gable,
       planes: gable.planes.map((p, i) => (i === 0 ? { ...p, pitch: 40 as typeof p.pitch } : p)),
+    };
+    expect(ids(diffModels(b, model(revise(b, [replace(cut)])))).changed).toEqual(["roof-gable"]);
+  });
+
+  it("leaves a dormer alone when only its plane's outline changed", () => {
+    const b = dormerCottage();
+    const gable = roofOf(b, "roof-gable");
+    const cut = {
+      ...gable,
+      planes: gable.planes.map((p, i) =>
+        i === 1 ? { ...p, outline: p.outline.map((q, j) => (j === 2 ? { ...q, y: mm(q.y - 500) } : q)) } : p,
+      ),
     };
     expect(ids(diffModels(b, model(revise(b, [replace(cut)])))).changed).toEqual(["roof-gable"]);
   });
@@ -551,10 +576,12 @@ describe("diffModels: Elmstead stairwell extension", () => {
       "door-garden-left-basement",
       "door-garden-right-basement",
       "dormer-front-attic",
+      "dormer-rear-attic",
       "roof-window-shower-attic",
     ])
       expect(changed, id).not.toContain(id);
-    // The rear plane was cut back, so its dormer is still changed, with the roof.
-    expect(changed).toEqual(expect.arrayContaining(["roof-attic", "dormer-rear-attic", "wall-rear"]));
+    // The rear plane's outline was cut back, but its frame is as it was, so its dormer did not move.
+    expect(changed).not.toContain("dormer-rear-attic");
+    expect(changed).toEqual(expect.arrayContaining(["roof-attic", "wall-rear"]));
   });
 });

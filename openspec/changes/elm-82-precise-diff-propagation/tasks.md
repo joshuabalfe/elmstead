@@ -2,7 +2,7 @@
 
 ## 1. Roof windows and dormers follow their plane
 
-- [x] 1.1 Add failing tests in `tests/diff.test.ts` for the new "Other plane of the roof changed" scenarios (roof window and dormer on an unchanged plane are not listed), and verify they fail with `npm run test:unit -- tests/diff.test.ts`
+- [x] 1.1 Add failing tests in `tests/diff.test.ts` for the new "Other plane of the roof changed" and "Plane outline changed" scenarios (a roof window or dormer on an unchanged plane, or on one whose outline alone changed, is not listed), and verify they fail with `npm run test:unit -- tests/diff.test.ts`
 - [x] 1.2 Make `propagateToOpenings` compare by plane id, so an opening is changed only when its plane is added or changed; verify the new tests and the existing "Pitch changed" and "Other roof changed" scenarios pass
 
 ## 2. A wall's end sliding along its line does not reach openings or recesses

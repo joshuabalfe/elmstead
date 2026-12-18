@@ -28,9 +28,10 @@ See proposal.md for the Elmstead case.
 
 ## Decisions
 
-- **Roofs: compare by plane id.** Index each roof's planes by id in both models. A plane is changed
+- **Roofs: compare by plane id, outline apart.** Index each roof's planes by id in both models. A plane is changed
   when its JSON differs and added when only the revision has it. A roof window or dormer is changed when
-  its plane is. Alternative: keep comparing by roof and special-case Elmstead. Rejected: the same false
+  its plane's frame is: every field but `outline`, which cuts or grows the plane without moving what is
+  placed in its frame. Alternative: keep comparing by roof and special-case Elmstead. Rejected: the same false
   positive would hit any multi-plane roof.
 - **Walls: an end that slides along the line is not a move.** An opening is placed by
   `offsetAlongWall` from the wall's start along its direction. So a wall change reaches its openings

@@ -51,11 +51,16 @@ function compared(model: BuildingModel): Map<string, IdNode> {
 
 type Compared = ReturnType<typeof compared>;
 
-/** Each roof plane's JSON by plane id, over every roof of a model. */
-function planeJson(nodes: Compared): Map<string, string> {
+/**
+ * What places things on a roof plane, by plane id, over every roof of a model: its JSON without its
+ * outline. A roof window or dormer is placed in the plane's frame (eaves, eaves height, pitch and
+ * thickness), which the outline does not enter: cutting or growing the outline moves nothing on it.
+ */
+function planeFrameJson(nodes: Compared): Map<string, string> {
   const out = new Map<string, string>();
   for (const n of nodes.values())
-    if (n.kind === "roof") for (const p of n.element.planes) out.set(p.id, JSON.stringify(p));
+    if (n.kind === "roof")
+      for (const { outline: _outline, ...frame } of n.element.planes) out.set(frame.id, JSON.stringify(frame));
   return out;
 }
 
@@ -83,8 +88,8 @@ function slidWalls(before: Compared, after: Compared, changedIds: ReadonlySet<st
 /**
  * An opening, roof window or dormer is changed when its host or its component is, though its own JSON is
  * identical: either moves or reshapes it. A wall moves its openings unless it only slid its end along its
- * line. A roof window or dormer is placed on its plane, so only that plane's change, or a plane the base
- * lacks, moves it: another plane of the same roof does not.
+ * line. A roof window or dormer is placed on its plane's frame, so only a change to that, or a plane the base
+ * lacks, moves it: another plane of the same roof, or the plane's outline, does not.
  */
 function propagateToOpenings(
   before: Compared,
@@ -93,11 +98,9 @@ function propagateToOpenings(
   changedIds: Set<string>,
   slid: ReadonlySet<string>,
 ): void {
-  const wasPlanes = planeJson(before);
+  const wasFrames = planeFrameJson(before);
   const planeMoved = new Set<string>();
-  for (const n of after.values())
-    if (n.kind === "roof")
-      for (const p of n.element.planes) if (wasPlanes.get(p.id) !== JSON.stringify(p)) planeMoved.add(p.id);
+  for (const [id, frame] of planeFrameJson(after)) if (wasFrames.get(id) !== frame) planeMoved.add(id);
   for (const [id, n] of after) {
     if (
       (n.kind !== "door" && n.kind !== "window" && n.kind !== "roof window" && n.kind !== "dormer") ||
