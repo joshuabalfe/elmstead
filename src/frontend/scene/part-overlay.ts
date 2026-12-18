@@ -60,6 +60,9 @@ export async function drawParts(
           }),
         );
         mesh.applyMatrix4(m.transform);
+        // The ink passes draw the scene again with an override material that ignores this mesh's clipping
+        // planes, so an unclipped copy would z-fight the element it sits on. The element has the line-work.
+        mesh.userData.noInk = true;
         const outline = new THREE.LineSegments(
           edges,
           new THREE.LineBasicMaterial({ color: colours.accent, clippingPlanes: planes }),
