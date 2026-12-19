@@ -10,9 +10,10 @@ top +3500 — 100 below the first-floor rear window's sill (+3600). The parent's
 `gutter-dining-rear` on its rear edge (x 12220, base 3445).
 
 The neighbour's lantern (`models/elmstead-neighbour/index.ts:302-364`) is the construction
-the owner chose to copy: there is no lantern element, so it is a 300 mm solid kerb slab on
-the roof, two 60 mm roof planes pitched ~20° meeting at a ridge along the long axis, and a
-roof window in each slope. The roof under it is not cut away.
+the owner chose to start from: there is no lantern element, so it is a 300 mm solid kerb
+slab on the roof, two 60 mm roof planes pitched ~20° meeting at a ridge along the long
+axis, and a roof window in each slope; the roof under it is not cut away. Both of those
+simplifications are dropped here at the owner's request (real glass, true lightwell).
 
 **Real glass (owner, 19 Dec 2026).** The context viewer paints every context element a flat
 tone at one opacity (`src/frontend/scene/context-models.ts`), so the neighbour's lantern
@@ -32,17 +33,18 @@ opaque — rather than the neighbour's small window in an otherwise solid slope.
   slopes facing the house (west) and the garden (east).
 - **Real glass on both slopes** (owner, 19 Dec 2026): the slopes read as glazed lantern
   lights, semi-transparent in the viewer and IFC, not solid roof shapes.
-- Purely additive: no existing element changes, one new window component, no constraint
-  touched.
+- **A true lightwell** (owner, 19 Dec 2026): looking through the lantern shows the dining
+  room below, from above and from inside — no solid lid, no uncut roof under the glass.
+- Additive plus one change: one new window component and the flat roof's plane ring; no
+  constraint touched.
 - The neighbour's proportions scaled to the smaller footprint: 300 kerb, ~20° pitch,
   60 mm planes; the glazing fills each slope save for a 50 mm border.
 
 **Non-Goals:**
 
-- Cutting a true lightwell through the 400 mm insulated roof (pipeline work; the neighbour's
-  uncut-roof simplification is accepted and was flagged to the owner).
 - A lantern gutter or downpipe (the neighbour has none; the slopes shed onto the flat roof).
-- Furnishings, any change to the dining extension itself, new storeys, constraint changes.
+- Furnishings, any change to the dining extension's walls or openings, new storeys,
+  constraint changes, pipeline changes.
 
 ## Decisions
 
@@ -51,9 +53,21 @@ opaque — rather than the neighbour's small window in an otherwise solid slope.
   The north edge tapers, so centre y between the north edge's y at midX (≈70, interpolated
   on the plane's own north edge, rounded) and the south edge 4925: centreY 2498,
   y 998–3998, margins 928/927. Half-length 1500.
-- **Kerb:** `slab("slab-lantern-kerb", rect, {thickness: 300, elevationOffset: 3800})` on
-  storey-ground — elevationOffset is the slab's top, so it extends down to 3500 and seats
-  exactly on the flat roof's top (read as eavesHeight + thickness, not hardcoded).
+- **Kerb ring, not a lid (owner, 19 Dec 2026):** four slabs 100 mm wide around the lantern
+  rectangle's perimeter (`slab-lantern-kerb-{west,east,north,south}`), thickness 300, open
+  in the middle so the glass looks into the room. They hang off **storey-first-floor** with
+  elevationOffset 700 (3100 + 700 = 3800 top, bottom 3500 = the roof's top, read as
+  eavesHeight + thickness): slabs draw with their storey, so the kerb appears exactly when
+  the roofs do and never floats over the open room at ground-only view — the quirk the
+  neighbour's solid slab on the ground storey has.
+- **The lightwell hole:** `update("roof-dining")` replaces its one plane with four pitch-0
+  planes (`roof-dining-plane-{west,east,north,south}`) tiling the parent outline minus the
+  1.3 × 2.8 m hole at the kerb's inner face (x 9958–11258, y 1098–3898). Same eaves line,
+  eavesHeight 3100 and thickness 400 on all four: the roof's top, pitch and insulation are
+  unchanged. The schema's polygons are single rings, so a ring of planes is how an opening
+  is expressed without pipeline work. The tapered north corners round to whole mm
+  (35 / 104), a kink ≤ 0.25 mm; a test pins the four planes' summed area to the parent
+  outline's minus the hole's, within 1000 mm².
 - **Planes:** `roof("roof-lantern", [west, east])` on storey-ground, each thickness 60,
   eavesHeight 3800 (kerb top), pitch `pitchFrom(mm(273), mm(750))` ≈ 20° — the neighbour's
   364/1000 slope scaled to the 750 half-depth. Ridge at midX, +4073. Eaves directions copy
@@ -75,28 +89,27 @@ opaque — rather than the neighbour's small window in an otherwise solid slope.
   discharge at (9195, 4751) and of the rear gutter. The lantern's slopes shed onto the flat
   roof at their eaves, which still falls to `gutter-dining-rear`; the gutter's outlet
   remains elm-83's open decision.
-- **Viewer behaviour:** the lantern's planes are storey-ground roofs, so they draw only at
-  the Roof notch or with a storey above — exactly when the flat roof draws. The kerb is a
-  slab and draws whenever the ground storey does: at ground-only view it stands at 3800
-  with the roof hidden, the same quirk the neighbour's construction has. Inspect it; no
-  pipeline change is in scope.
+- **Viewer behaviour:** the lantern's planes and roof windows are storey-ground roof parts,
+  so they draw only at the Roof notch or with a storey above — exactly when the flat roof
+  draws; the kerb ring, on the first floor, draws with them. At ground-only view the room
+  stands open with nothing floating above it (verified in a screenshot).
 
 ## Risks / Trade-offs
 
-- [Kerb reads as floating at ground-only view] → inherited from the neighbour's
-  slab-as-kerb construction; look at it in the viewer and flag to the owner if it reads
-  broken rather than accept it silently.
+- [Ring planes gap or overlap at the hole] → a test pins each plane's outline and the
+  summed area against the parent outline minus the hole (tolerance 1000 mm² for the
+  whole-mm taper rounding), and that the hole's centre lies in no plane and no kerb slab.
 - [Roof window overruns the slope] → the slope is only ~798 long; a test pins
   upSlope + height ≤ slope length and the along-eaves insets.
 - [Glass reads solid in some viewer style] → the glazing style is semi-transparent in the
-  IFC style; check the drawing-wash style too in the screenshots, and flag it to the owner
-  if a style paints it opaque rather than change the pipeline.
+  IFC style; checked in drawing-wash too (screenshots from above, at an angle and from
+  inside the room show the room through the panes).
 - [Lantern drifts off centre or off the roof] → tests pin the footprint against the
   parent plane's own outline and the margins on all four sides.
-- [Something measured moves] → the revision only uses `addTo`; a test deep-equals
-  `roof-dining` and the drainage against the parent and runs `checkModel`.
+- [Something measured moves] → the only changed element is `roof-dining`'s plane ring; a
+  test deep-equals the drainage against the parent and runs `checkModel`, and the
+  constraints all pass (38/38).
 
 ## Open Questions
 
-- None blocking. The true lightwell (cutting the roof) and the flat-roof gutter's outlet
-  are later decisions, the latter elm-83's.
+- None blocking. The flat-roof gutter's outlet remains elm-83's open decision.

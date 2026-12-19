@@ -31,6 +31,16 @@ roofs: [roof-lantern], openings: [west, east roof windows]})])`. The lantern com
       (19 Dec 2026: a15bbef, local only — the push was denied by the permission classifier
       under AGENTS.md "push only when asked"; push and the draft PR await the owner's
       go-ahead, with elm-83's.)
+- [x] 1.6 True lightwell (owner, 19 Dec 2026: "ideally there would be no slab since we
+      should be able to see through the roof lantern into the room below"): the solid kerb
+      lid becomes a 100 mm ring of four slabs on storey-first-floor (offset 700, so it draws
+      with the roofs and the ground-only floating-kerb quirk goes); `roof-dining`'s one
+      plane becomes four pitch-0 planes around a 1.3 × 2.8 m hole at the ring's inner face.
+      Tests rewritten: ring outlines and seat, open middle, roof ring tiling parent minus
+      hole (area within 1000 mm²), ridge and glazing unchanged, drainage deep-equal.
+      5/5 tests, 38/38 constraints, diff 8 added / 1 changed / 0 removed; IFC 0 errors;
+      screenshots from above, at an angle and from inside the room show the room through
+      the glass, and the ground-only view is clean.
 
 ## 2. Render, look, and verify the whole step
 
