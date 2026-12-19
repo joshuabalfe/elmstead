@@ -79,14 +79,17 @@ roofs: [roof-lantern], openings: [west, east roof windows]})])`. The lantern com
       read the test summary for which groups ran. (19 Dec 2026: 102 files / 2082 tests
       green, typecheck clean, prettier clean; re-run after the kerb removal (1.8):
       102 files / 2083 tests green.)
-- [ ] 2.4 Commit any iteration fixes.
+- [x] 2.4 Commit any iteration fixes. (19 Dec 2026: 9bdd202, the kerb-less iteration; its
+      independent review returned no findings, so no further fixes were needed.)
 
 ## Workflow follow-up
 
 - Draft PR stacked on elm-83: NOT yet opened — the branch push was denied by the permission
   classifier (AGENTS.md "push only when asked"); it opens with elm-83's push on the owner's
   go-ahead.
-- Independent multi-reviewer review of the branch before finishing (ultracode): running
-  19 Dec 2026, run wf_11a5c9d8-1ba.
+- Independent multi-reviewer review of the branch before finishing (ultracode): first run
+  wf_48e068f3-1ae (8 agents) confirmed 3 findings, fixed in 16cdc14; the kerb-less iteration
+  re-reviewed in wf_fde85809-87c (2 reviewers: geometry/visibility, test/artifact honesty) —
+  no findings.
 - After merge: archive with `openspec-archive-change`; record the revision and the owner's
   decisions in project memory.
