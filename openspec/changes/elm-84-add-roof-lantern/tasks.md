@@ -2,7 +2,7 @@
 
 ## 1. The lantern revision
 
-- [ ] 1.1 Write `tests/elmstead-roof-lantern.test.ts` (failing): import the revision and
+- [x] 1.1 Write `tests/elmstead-roof-lantern.test.ts` (failing): import the revision and
       its parent (dining-extension); assert `slab-lantern-kerb` outline = the lantern
       rectangle (x 9858–11358, y 998–3998), thickness 300, top 3800 and bottom = the
       parent flat roof's top (eavesHeight + thickness); the footprint centred on the roof
@@ -14,9 +14,9 @@
       glazing bars (columns [1,1,1,1], rows [1], bar 40); `roof-dining`,
       `downpipe-rear` and `gutter-dining-rear` deep-equal the parent's; `checkModel(rev)`
       reports no issues.
-- [ ] 1.2 Run `npx vitest run tests/elmstead-roof-lantern.test.ts` — expect FAIL (revision
+- [x] 1.2 Run `npx vitest run tests/elmstead-roof-lantern.test.ts` — expect FAIL (revision
       module does not exist).
-- [ ] 1.3 Create
+- [x] 1.3 Create
       `models/elmstead/revisions/stairwell-extension/revisions/dining-extension/revisions/roof-lantern/index.ts`:
       read the flat roof's outline and top off the parent via lookups; derive midX,
       centreY, the rectangle, kerb top and ridge per design.md; `export default
@@ -24,28 +24,37 @@ revise(parent, [addComponents({windows: [lantern]}), addTo("storey-ground", {sla
 roofs: [roof-lantern], openings: [west, east roof windows]})])`. The lantern component is
       defined here (`windowComponent`, frame 60, four columns, bar 40); the roof windows
       fill each slope save a 50 mm border so the slopes are real glass (owner).
-- [ ] 1.4 Verify: the vitest file passes; `npm run check` on the new path shows all
+- [x] 1.4 Verify: the vitest file passes; `npm run check` on the new path shows all
       constraints passing and the diff line (5 added / 0 changed / 0 removed);
       `npm run build` passes round-trip and IfcOpenShell checks.
-- [ ] 1.5 Commit: `ELM-84: Add the dining roof's lantern as a nested revision`.
+- [x] 1.5 Commit: `ELM-84: Add the dining roof's lantern as a nested revision`.
+      (19 Dec 2026: a15bbef, local only — the push was denied by the permission classifier
+      under AGENTS.md "push only when asked"; push and the draft PR await the owner's
+      go-ahead, with elm-83's.)
 
 ## 2. Render, look, and verify the whole step
 
-- [ ] 2.1 `npm run all` on the new path; look per `inspect-the-rendered-output`: ground
+- [x] 2.1 `npm run all` on the new path; look per `inspect-the-rendered-output`: ground
       plan (lantern outline on the roof), 3d-se/top with the roof shown (kerb, slopes,
       ridge against the first-floor window), `.3d-diff-*`; confirm the diff JSON lists
-      only the component, the slab, the roof and the two roof windows.
+      only the component, the slab, the roof and the two roof windows. (19 Dec 2026:
+      looked at 3d-se, 3d-top, 3d-diff-se and viewer close-ups in both styles; the IFC
+      close-up shows the red flat roof through the panes — real transparency.)
 - [ ] 2.2 Viewer: give the owner the URLs (`revisions=stairwell-extension,stairwell-extension@dining-extension,stairwell-extension@dining-extension@roof-lantern&roof=1`),
       take headless screenshots per the skill recipe including the ground-only view
       (the kerb-slab quirk) and both the drawing-wash and ifc styles (the glass must read
       as glass, owner), and iterate on their feedback.
-- [ ] 2.3 Full verification: `npm run test:changed`, `npm run typecheck`, `npm run format`;
-      read the test summary for which groups ran.
+- [x] 2.3 Full verification: `npm run test:changed`, `npm run typecheck`, `npm run format`;
+      read the test summary for which groups ran. (19 Dec 2026: 102 files / 2082 tests
+      green, typecheck clean, prettier clean.)
 - [ ] 2.4 Commit any iteration fixes.
 
 ## Workflow follow-up
 
-- Draft PR opened when the number was taken (ELM-84), per AGENTS.md, stacked on elm-83.
-- Independent multi-reviewer review of the branch before finishing (ultracode).
+- Draft PR stacked on elm-83: NOT yet opened — the branch push was denied by the permission
+  classifier (AGENTS.md "push only when asked"); it opens with elm-83's push on the owner's
+  go-ahead.
+- Independent multi-reviewer review of the branch before finishing (ultracode): running
+  19 Dec 2026, run wf_11a5c9d8-1ba.
 - After merge: archive with `openspec-archive-change`; record the revision and the owner's
   decisions in project memory.
