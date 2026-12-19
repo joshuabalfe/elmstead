@@ -49,6 +49,17 @@ roofs: [roof-lantern], openings: [west, east roof windows]})])`. The lantern com
       corrected; (b) the last test now deep-equals every wall opening on every storey
       against the parent (checkModel runs no constraints and knows no parent); (c) the
       ridge test pins both eaves lines, so an inverted rise (valley) can no longer pass.
+- [x] 1.8 No kerb (owner, 19 Dec 2026: pasted the ground-only viewer URL — "Although the slab
+      is gone I still see this floating upstand" — and chose removal over keeping the
+      neighbour's quirk or a pipeline visibility change): the four kerb slabs are deleted;
+      the slopes' eavesHeight is the roof top itself (3500), ridge 3773; the lightwell hole
+      is the lantern's whole 1.5 × 3 m footprint. Every lantern part is now a roof part, so
+      the lantern draws exactly when the flat roof does, in every view. Tests rewritten:
+      every storey's slabs deep-equal the parent's, hole outlines and tiling at the
+      footprint, ridge 3773; glass, drainage and wall-opening pins unchanged. 5/5 tests,
+      38/38 constraints, diff 4 added / 1 changed / 0 removed; IFC build and render clean;
+      screenshots: the owner's exact ground-only URL (clean open room), roof-on close-ups
+      in ifc and drawing-wash, and top.
 
 ## 2. Render, look, and verify the whole step
 
@@ -61,10 +72,13 @@ roofs: [roof-lantern], openings: [west, east roof windows]})])`. The lantern com
 - [ ] 2.2 Viewer: give the owner the URLs (`revisions=stairwell-extension,stairwell-extension@dining-extension,stairwell-extension@dining-extension@roof-lantern&roof=1`),
       take headless screenshots per the skill recipe including the ground-only view
       (the kerb-slab quirk) and both the drawing-wash and ifc styles (the glass must read
-      as glass, owner), and iterate on their feedback.
+      as glass, owner), and iterate on their feedback. (19 Dec 2026: the owner's ground-only
+      URL reported the floating kerb ring → 1.8 removed the kerb; the clean ground-only view
+      and the new roof-on looks were sent back for their reaction.)
 - [x] 2.3 Full verification: `npm run test:changed`, `npm run typecheck`, `npm run format`;
       read the test summary for which groups ran. (19 Dec 2026: 102 files / 2082 tests
-      green, typecheck clean, prettier clean.)
+      green, typecheck clean, prettier clean; re-run after the kerb removal (1.8):
+      102 files / 2083 tests green.)
 - [ ] 2.4 Commit any iteration fixes.
 
 ## Workflow follow-up

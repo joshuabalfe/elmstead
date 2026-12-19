@@ -1,16 +1,17 @@
 /**
  * The dining roof's lantern (elm-84): a 1.5 × 3 m lantern centred on the dining flat roof,
  * its slopes glazed almost edge-to-edge with real glass (owner) — roof windows filling each
- * slope save a 50 mm border — over a TRUE LIGHTWELL (owner): a 100 mm kerb ring, not a solid
- * lid, and the flat roof cut open around it so the glass looks into the dining room. Pins
- * the ring's seat, the hole, the centring, the ridge, the glazing's fit and that the
- * drainage and measured openings never moved.
+ * slope save a 50 mm border — over a TRUE LIGHTWELL (owner): the flat roof cut open over the
+ * lantern's whole footprint so the glass looks into the dining room, and NO KERB (owner,
+ * after seeing the ground-only view): the slopes rise straight from the roof top, so every
+ * lantern part is a roof part and nothing floats when the roofs hide. Pins the hole, the
+ * centring, the ridge, the glazing's fit and that no slab, drainage or measured opening moved.
  */
 import { describe, expect, it } from "vitest";
 import parent from "../models/elmstead/revisions/stairwell-extension/revisions/dining-extension/index.js";
 import rev from "../models/elmstead/revisions/stairwell-extension/revisions/dining-extension/revisions/roof-lantern/index.js";
 import { checkModel } from "../src/backend/checks/model.js";
-import { add, divRound, mm, pitchFrom, pt, slabOf, storeyOf, sub } from "../src/backend/model/index.js";
+import { add, divRound, mm, pitchFrom, pt, storeyOf, sub } from "../src/backend/model/index.js";
 import type { Point } from "../src/shared/schema/schema.js";
 
 // Everything derives from the parent's own flat roof plane, never from hardcoded constants.
@@ -24,13 +25,7 @@ const x0 = sub(midX, mm(750)); // 9858
 const x1 = add(midX, mm(750)); // 11358
 const y0 = sub(centreY, mm(1500)); // 998
 const y1 = add(centreY, mm(1500)); // 3998
-const kerbTop = add(roofTop, mm(300)); // 3800
 const slopeLen = Math.hypot(750, 273); // ~798, the slope's length on the rake
-// The lightwell hole at the kerb ring's inner face (100 mm ring).
-const hx0 = add(x0, mm(100)); // 9958
-const hx1 = sub(x1, mm(100)); // 11258
-const hy0 = add(y0, mm(100)); // 1098
-const hy1 = sub(y1, mm(100)); // 3898
 const taperAt = (x: number) => mm(Math.round(nw!.y + ((x - nw!.x) * (ne!.y - nw!.y)) / (ne!.x - nw!.x)));
 
 const bbox = (o: Point[]) => ({
@@ -52,25 +47,10 @@ const area = (o: Point[]) =>
   ) / 2;
 
 describe("the lantern's massing and lightwell", () => {
-  it("seats a 300 mm kerb RING on the roof, open in the middle, centred with wide margins", () => {
-    const ring = ["west", "east", "north", "south"].map((s) => slabOf(rev, `slab-lantern-kerb-${s}`));
-    const outlines = [
-      [pt(x0, y0), pt(hx0, y0), pt(hx0, y1), pt(x0, y1)],
-      [pt(hx1, y0), pt(x1, y0), pt(x1, y1), pt(hx1, y1)],
-      [pt(hx0, y0), pt(hx1, y0), pt(hx1, hy0), pt(hx0, hy0)],
-      [pt(hx0, hy1), pt(hx1, hy1), pt(hx1, y1), pt(hx0, y1)],
-    ];
-    ring.forEach((k, i) => {
-      expect(k.outline).toEqual(outlines[i]);
-      expect(k.thickness).toBe(mm(300));
-      // On the ground storey with the roofs it carries (review: no storey tracks the roofs'
-      // two-condition visibility exactly; ground's single desync is the neighbour's quirk).
-      expect(k.elevationOffset).toBe(kerbTop); // top; the slab extends down from it
-      expect(sub(k.elevationOffset, k.thickness)).toBe(roofTop); // seats on the roof
-      expect(storeyOf(rev, "storey-ground").slabs.some((s) => s.id === k.id)).toBe(true);
-      expect(covers(k.outline, pt(midX, centreY))).toBe(false); // no lid over the lightwell
-    });
-    expect(() => slabOf(rev, "slab-lantern-kerb")).toThrow(); // the solid lid is gone
+  it("adds no slab at all: the lightwell is the full footprint, centred with wide margins", () => {
+    // No kerb, no lid (owner): a slab draws with its storey while roofs draw at the Roof
+    // notch or with a storey above, so any kerb slab floats when the ground shows alone.
+    expect(rev.storeys.map((s) => s.slabs)).toEqual(parent.storeys.map((s) => s.slabs));
     expect([x0, x1, y0, y1]).toEqual([mm(9858), mm(11358), mm(998), mm(3998)]);
     expect(sub(x0, nw!.x)).toBeGreaterThanOrEqual(mm(800)); // 833
     expect(sub(ne!.x, x1)).toBeGreaterThanOrEqual(mm(800)); // 832
@@ -78,7 +58,7 @@ describe("the lantern's massing and lightwell", () => {
     expect(sub(se!.y, y1)).toBeGreaterThanOrEqual(mm(900)); // 927
   });
 
-  it("cuts the flat roof open at the kerb's inner face, keeping its top, pitch and thickness", () => {
+  it("cuts the flat roof open at the lantern's footprint, keeping its top, pitch and thickness", () => {
     const roofDining = storeyOf(rev, "storey-ground").roofs!.find((r) => r.id === "roof-dining")!;
     expect(roofDining.planes.map((p) => p.id)).toEqual([
       "roof-dining-plane-west",
@@ -87,10 +67,10 @@ describe("the lantern's massing and lightwell", () => {
       "roof-dining-plane-south",
     ]);
     const outlines = [
-      [nw!, pt(hx0, taperAt(hx0)), pt(hx0, se!.y), pt(nw!.x, se!.y)],
-      [pt(hx1, taperAt(hx1)), ne!, se!, pt(hx1, se!.y)],
-      [pt(hx0, taperAt(hx0)), pt(hx1, taperAt(hx1)), pt(hx1, hy0), pt(hx0, hy0)],
-      [pt(hx0, hy1), pt(hx1, hy1), pt(hx1, se!.y), pt(hx0, se!.y)],
+      [nw!, pt(x0, taperAt(x0)), pt(x0, se!.y), pt(nw!.x, se!.y)],
+      [pt(x1, taperAt(x1)), ne!, se!, pt(x1, se!.y)],
+      [pt(x0, taperAt(x0)), pt(x1, taperAt(x1)), pt(x1, y0), pt(x0, y0)],
+      [pt(x0, y1), pt(x1, y1), pt(x1, se!.y), pt(x0, se!.y)],
     ];
     roofDining.planes.forEach((p, i) => {
       expect(p.outline).toEqual(outlines[i]);
@@ -100,18 +80,18 @@ describe("the lantern's massing and lightwell", () => {
       expect(covers(p.outline, pt(midX, centreY))).toBe(false); // the hole is open
     });
     // Four planes tile the parent outline minus the hole: no gap, no overlap (bar the
-    // whole-mm rounding of the tapered north corners, under 0.25 mm of kink).
+    // whole-mm rounding of the tapered north corners, under 0.5 mm of kink).
     const tiled = roofDining.planes.reduce((s, p) => s + area(p.outline), 0);
-    expect(Math.abs(tiled - (area(plane.outline) - (hx1 - hx0) * (hy1 - hy0)))).toBeLessThan(1000);
+    expect(Math.abs(tiled - (area(plane.outline) - (x1 - x0) * (y1 - y0)))).toBeLessThan(1000);
     expect(add(plane.eavesHeight, plane.thickness)).toBe(roofTop);
   });
 
-  it("raises two ~20° planes from the kerb top to a ridge at 4073", () => {
+  it("raises two ~20° planes from the roof top to a ridge at 3773", () => {
     const lantern = storeyOf(rev, "storey-ground").roofs!.find((r) => r.id === "roof-lantern")!;
     expect(lantern.planes.map((p) => p.id)).toEqual(["roof-lantern-west", "roof-lantern-east"]);
     for (const p of lantern.planes) {
       expect(p.pitch).toBe(pitchFrom(mm(273), mm(750)));
-      expect(p.eavesHeight).toBe(kerbTop);
+      expect(p.eavesHeight).toBe(roofTop); // seats on the roof itself, no kerb
       expect(p.thickness).toBe(mm(60));
     }
     const [west, east] = lantern.planes;
@@ -122,7 +102,7 @@ describe("the lantern's massing and lightwell", () => {
     expect(west!.eaves).toEqual({ start: pt(x0, y1), end: pt(x0, y0) });
     expect(east!.eaves).toEqual({ start: pt(x1, y0), end: pt(x1, y1) });
     const rise = Math.round(750 * Math.tan((west!.pitch * Math.PI) / 180));
-    expect(add(kerbTop, mm(rise))).toBe(mm(4073));
+    expect(add(roofTop, mm(rise))).toBe(mm(3773));
   });
 });
 
