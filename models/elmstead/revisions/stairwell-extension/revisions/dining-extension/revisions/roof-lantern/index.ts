@@ -10,9 +10,14 @@
  * into the room below"): the kerb is a 100 mm-wide RING, not the neighbour's solid slab lid,
  * and the flat roof under it is cut open — its one plane becomes four pitch-0 planes around
  * a 1.3 × 2.8 m hole at the kerb's inner face. No pipeline change: a ring of planes expresses
- * the opening the schema's single-ring polygons cannot. The kerb ring hangs off the first
- * floor (elevationOffset 700) so it draws exactly when the roofs draw, never floating alone
- * at ground-only view.
+ * the opening the schema's single-ring polygons cannot.
+ *
+ * The kerb ring sits on storey-ground with the lantern roofs. Slabs draw with their storey
+ * while roofs draw at the Roof notch or with a storey above, so no storey choice tracks the
+ * roofs exactly (review, 19 Dec 2026): on the ground storey the single desync is the
+ * neighbour's own quirk — the ring stands over the open room at ground-only view. On the
+ * first floor it was worse: an intermediate notch drew the lantern with open sides, and
+ * first-only drew the ring alone. Ground storey it is; the quirk is accepted and flagged.
  *
  * Everything existing is read from the parent (dining-extension) via lookups.
  */
@@ -85,13 +90,11 @@ const roofSouth = flat("roof-dining-plane-south", [pt(hx0, hy1), pt(hx1, hy1), p
 // The neighbour's proportions scaled to the smaller footprint: a 300 mm kerb seats on the
 // roof (the slab's elevationOffset is its top, so it extends down to the roof's top), and
 // two 60 mm planes rise ~20° — the neighbour's 364/1000 slope over the 750 half-depth.
-// The kerb is a ring of four slabs, open in the middle; it hangs off the first floor so the
-// viewer shows it with the roofs, not floating over the open room at ground-only view.
+// The kerb is a ring of four slabs, open in the middle, on the ground storey with the roofs
+// it carries; at ground-only view it stands over the open room (the neighbour's quirk).
 const kerbT = mm(300);
 const kerbTop = add(roofTop, kerbT); // 3800
-const firstElev = storeyOf(parent, "storey-first-floor").elevation; // 3100
-const kerbOffset = sub(kerbTop, firstElev); // 700
-const kerbOpts = { thickness: kerbT, elevationOffset: kerbOffset, name: "Lantern kerb" };
+const kerbOpts = { thickness: kerbT, elevationOffset: kerbTop, name: "Lantern kerb" };
 const kerbWest = slab("slab-lantern-kerb-west", [pt(x0, y0), pt(hx0, y0), pt(hx0, y1), pt(x0, y1)], kerbOpts);
 const kerbEast = slab("slab-lantern-kerb-east", [pt(hx1, y0), pt(x1, y0), pt(x1, y1), pt(hx1, y1)], kerbOpts);
 const kerbNorth = slab("slab-lantern-kerb-north", [pt(hx0, y0), pt(hx1, y0), pt(hx1, hy0), pt(hx0, hy0)], kerbOpts);
@@ -126,8 +129,8 @@ export default revise(parent, [
   addComponents({ windows: [lantern] }),
   // Cut the lightwell: the flat roof's one plane becomes four around the kerb's inner face.
   update("roof-dining", (r: Roof) => ({ ...r, planes: [roofWest, roofEast, roofNorth, roofSouth] })),
-  addTo("storey-first-floor", { slabs: [kerbWest, kerbEast, kerbNorth, kerbSouth] }),
   addTo("storey-ground", {
+    slabs: [kerbWest, kerbEast, kerbNorth, kerbSouth],
     // The lantern's planes are storey-ground roofs, so the viewer draws them exactly when it
     // draws the flat roof: at the Roof notch or with a storey above.
     roofs: [roof("roof-lantern", [west, east], { name: "Roof lantern" })],

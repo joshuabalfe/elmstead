@@ -55,11 +55,13 @@ opaque — rather than the neighbour's small window in an otherwise solid slope.
   y 998–3998, margins 928/927. Half-length 1500.
 - **Kerb ring, not a lid (owner, 19 Dec 2026):** four slabs 100 mm wide around the lantern
   rectangle's perimeter (`slab-lantern-kerb-{west,east,north,south}`), thickness 300, open
-  in the middle so the glass looks into the room. They hang off **storey-first-floor** with
-  elevationOffset 700 (3100 + 700 = 3800 top, bottom 3500 = the roof's top, read as
-  eavesHeight + thickness): slabs draw with their storey, so the kerb appears exactly when
-  the roofs do and never floats over the open room at ground-only view — the quirk the
-  neighbour's solid slab on the ground storey has.
+  in the middle so the glass looks into the room. On **storey-ground**, elevationOffset
+  3800 (top; bottom 3500 = the roof's top, read as eavesHeight + thickness), with the roofs
+  it carries. Storey choice is a trade-off (review, 19 Dec 2026): slabs draw with their
+  storey, roofs at the Roof notch or with a storey above, so no storey tracks the roofs
+  exactly. Ground's single desync is the neighbour's quirk — the ring over the open room at
+  ground-only view. The first floor was worse: an intermediate notch (e.g. Main half
+  landing) drew the lantern with open sides, and first-only drew the ring alone.
 - **The lightwell hole:** `update("roof-dining")` replaces its one plane with four pitch-0
   planes (`roof-dining-plane-{west,east,north,south}`) tiling the parent outline minus the
   1.3 × 2.8 m hole at the kerb's inner face (x 9958–11258, y 1098–3898). Same eaves line,
@@ -91,11 +93,18 @@ opaque — rather than the neighbour's small window in an otherwise solid slope.
   remains elm-83's open decision.
 - **Viewer behaviour:** the lantern's planes and roof windows are storey-ground roof parts,
   so they draw only at the Roof notch or with a storey above — exactly when the flat roof
-  draws; the kerb ring, on the first floor, draws with them. At ground-only view the room
-  stands open with nothing floating above it (verified in a screenshot).
+  draws. The kerb ring, a ground-storey slab, draws whenever the ground storey does: at
+  ground-only view it stands over the open room (the neighbour's quirk, accepted and
+  flagged to the owner); at every notch where the roofs draw, the ground storey is shown
+  too, so ring and lantern appear together. Verified in screenshots at ground-only, an
+  intermediate notch, first-only and Roof.
 
 ## Risks / Trade-offs
 
+- [Kerb visibility desyncs from the roofs at some Levels selection] → inherent: slabs follow
+  their storey, roofs a two-condition rule. Ground storey leaves exactly one desync, the
+  neighbour's ground-only floating quirk; accepted and flagged, with the no-kerb alternative
+  offered to the owner. A test pins the ring to the ground storey so the choice is deliberate.
 - [Ring planes gap or overlap at the hole] → a test pins each plane's outline and the
   summed area against the parent outline minus the hole (tolerance 1000 mm² for the
   whole-mm taper rounding), and that the hole's centre lies in no plane and no kerb slab.

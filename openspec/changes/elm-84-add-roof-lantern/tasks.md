@@ -40,7 +40,15 @@ roofs: [roof-lantern], openings: [west, east roof windows]})])`. The lantern com
       hole (area within 1000 mm²), ridge and glazing unchanged, drainage deep-equal.
       5/5 tests, 38/38 constraints, diff 8 added / 1 changed / 0 removed; IFC 0 errors;
       screenshots from above, at an angle and from inside the room show the room through
-      the glass, and the ground-only view is clean.
+      the glass. (The kerb's storey and the ground-only quirk were revised again in 1.7.)
+- [x] 1.7 Independent review fixes (19 Dec 2026, run wf_48e068f3-1ae, 3 confirmed):
+      (a) the kerb ring moves back to storey-ground — on the first floor it desynced from
+      the roofs' two-condition visibility at reachable notches (lantern with open sides at
+      Main half landing; ring alone at first-only); ground's single desync is the
+      neighbour's ground-only floating quirk, accepted and flagged, comments and artifacts
+      corrected; (b) the last test now deep-equals every wall opening on every storey
+      against the parent (checkModel runs no constraints and knows no parent); (c) the
+      ridge test pins both eaves lines, so an inverted rise (valley) can no longer pass.
 
 ## 2. Render, look, and verify the whole step
 

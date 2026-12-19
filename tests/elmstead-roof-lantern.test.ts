@@ -32,7 +32,6 @@ const hx1 = sub(x1, mm(100)); // 11258
 const hy0 = add(y0, mm(100)); // 1098
 const hy1 = sub(y1, mm(100)); // 3898
 const taperAt = (x: number) => mm(Math.round(nw!.y + ((x - nw!.x) * (ne!.y - nw!.y)) / (ne!.x - nw!.x)));
-const firstElev = storeyOf(parent, "storey-first-floor").elevation; // 3100
 
 const bbox = (o: Point[]) => ({
   x0: Math.min(...o.map((p) => p.x)),
@@ -64,10 +63,11 @@ describe("the lantern's massing and lightwell", () => {
     ring.forEach((k, i) => {
       expect(k.outline).toEqual(outlines[i]);
       expect(k.thickness).toBe(mm(300));
-      // Hangs off the first floor so it draws with the roofs; its top is still 3800 absolute.
-      expect(add(firstElev, k.elevationOffset)).toBe(kerbTop);
-      expect(sub(add(firstElev, k.elevationOffset), k.thickness)).toBe(roofTop); // seats on the roof
-      expect(storeyOf(rev, "storey-first-floor").slabs.some((s) => s.id === k.id)).toBe(true);
+      // On the ground storey with the roofs it carries (review: no storey tracks the roofs'
+      // two-condition visibility exactly; ground's single desync is the neighbour's quirk).
+      expect(k.elevationOffset).toBe(kerbTop); // top; the slab extends down from it
+      expect(sub(k.elevationOffset, k.thickness)).toBe(roofTop); // seats on the roof
+      expect(storeyOf(rev, "storey-ground").slabs.some((s) => s.id === k.id)).toBe(true);
       expect(covers(k.outline, pt(midX, centreY))).toBe(false); // no lid over the lightwell
     });
     expect(() => slabOf(rev, "slab-lantern-kerb")).toThrow(); // the solid lid is gone
@@ -117,6 +117,10 @@ describe("the lantern's massing and lightwell", () => {
     const [west, east] = lantern.planes;
     expect(west!.outline).toEqual([pt(x0, y0), pt(midX, y0), pt(midX, y1), pt(x0, y1)]);
     expect(east!.outline).toEqual([pt(midX, y0), pt(x1, y0), pt(x1, y1), pt(midX, y1)]);
+    // The eaves lines pin the rise direction: on the OUTER edges, so the slope rises to the
+    // ridge at midX. Without these, eaves on the shared edge would build a valley undetected.
+    expect(west!.eaves).toEqual({ start: pt(x0, y1), end: pt(x0, y0) });
+    expect(east!.eaves).toEqual({ start: pt(x1, y0), end: pt(x1, y1) });
     const rise = Math.round(750 * Math.tan((west!.pitch * Math.PI) / 180));
     expect(add(kerbTop, mm(rise))).toBe(mm(4073));
   });
@@ -143,6 +147,10 @@ describe("the lantern's real glass (owner)", () => {
   it("leaves the drainage and every measured opening exactly as the parent built them", () => {
     expect(storeyOf(rev, "storey-ground").downpipes).toEqual(storeyOf(parent, "storey-ground").downpipes);
     expect(storeyOf(rev, "storey-ground").gutters).toEqual(storeyOf(parent, "storey-ground").gutters);
+    // checkModel runs no constraints and knows no parent, so pin the wall openings here:
+    // every door and window on every storey, deep-equal, not one moved or resized.
+    const wallOpenings = (m: typeof parent) => m.storeys.map((s) => s.openings.filter((o) => o.kind !== "roofWindow"));
+    expect(wallOpenings(rev)).toEqual(wallOpenings(parent));
     expect(checkModel(rev)).toEqual([]);
   });
 });

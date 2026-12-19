@@ -24,8 +24,9 @@ top +3500, 2450-high glazing).
   neighbour's solid slab lid, and the flat roof under it is cut open — its single plane
   becomes four pitch-0 planes around a 1.3 × 2.8 m hole at the kerb's inner face. No
   pipeline change: a ring of planes expresses an opening the schema's single-ring polygons
-  cannot. The kerb ring hangs off the first floor so it draws with the roofs, never
-  floating alone at ground-only view.
+  cannot. The kerb ring sits on the ground storey with the roofs it carries; at ground-only
+  view it stands over the open room — the neighbour's own quirk, accepted and flagged
+  (slabs follow their storey, roofs a two-condition rule, so no storey tracks them exactly).
 - Add one window component, `window-type-lantern` (frame and glazing bars, four panes per
   slope); no new wall, room or storey. Additive plus one change: 1 component, 4 kerb slabs,
   1 roof with 2 planes and 2 roof windows added; `roof-dining`'s planes replaced by the ring
