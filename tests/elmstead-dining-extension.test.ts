@@ -11,6 +11,7 @@ import { coreW, plotBoundaryY } from "../models/elmstead/shared.js";
 import { gardenOuterX } from "../models/elmstead/garden.js";
 import { checkModel } from "../src/backend/checks/model.js";
 import { faceOffsets, wallLength, wallPoint, wallSegmentFootprint } from "../src/shared/geometry/wall.js";
+import { windowDivision } from "../src/shared/geometry/window.js";
 import {
   add,
   divRound,
@@ -165,7 +166,7 @@ describe("the dining extension's glazing and doors", () => {
     );
     for (const [id, sill, head] of [
       ["window-patio-room-garden", 0, 2100],
-      ["window-dining-garden", 450, 2450],
+      ["window-dining-garden", 700, 2200],
     ] as const) {
       const o = windowOf(rev, id);
       expect(o.width).toBe(mm(2800));
@@ -178,8 +179,23 @@ describe("the dining extension's glazing and doors", () => {
         expect(ret).toBeLessThanOrEqual(mm(850));
       }
     }
-    expect(rev.components!.windows.some((d) => d.id === "window-type-patio-slider")).toBe(true);
-    expect(rev.components!.windows.some((w) => w.id === "window-type-dining-picture")).toBe(true);
+    const sliderComp = rev.components!.windows.find((d) => d.id === "window-type-patio-slider")!;
+    expect(sliderComp.glazing).toEqual({ columns: [1, 1, 1, 1], rows: [1], barWidth: mm(40) }); // no transom
+    const pictureComp = rev.components!.windows.find((w) => w.id === "window-type-dining-picture")!;
+    expect(pictureComp.frame).toEqual({ width: mm(60) });
+    // A horizontal bar 400 mm from the top (owner, 22 Dec 2026): rows are ratios bottom to top
+    // over the pane space inside frame and bars (2200 − 120 − 40 = 2040), so [1640, 400].
+    expect(pictureComp.glazing).toEqual({ columns: [1, 1, 1, 1], rows: [1640, 400], barWidth: mm(40) });
+    // Pin the built geometry, not just the ratios: four 400-high top panes under the frame head,
+    // and the horizontal bar's top edge exactly 400 below the glass head, in four segments.
+    const div = windowDivision({ width: mm(2800), height: mm(2200) }, pictureComp);
+    const glassHead = sub(mm(2200), mm(60));
+    const topPanes = div.panes.filter((p) => p.z + p.h === glassHead);
+    expect(topPanes.map((p) => p.h)).toEqual([mm(400), mm(400), mm(400), mm(400)]);
+    const hBars = div.bars.filter((b) => b.h === mm(40));
+    expect(hBars.length).toBe(4);
+    for (const b of hBars) expect(b.z + b.h).toBe(sub(glassHead, mm(400)));
+    expect(div.bars.filter((b) => b.h === sub(mm(2200), mm(120))).length).toBe(3); // verticals untouched
     // The dining glazing keeps a 200 mm ring beam under the insulated roof's underside.
     const dining = windowOf(rev, "window-dining-garden");
     expect(add(dining.sillHeight, dining.height)).toBe(sub(wallOf(rev, "wall-dining-rear-ground").height!, mm(200)));

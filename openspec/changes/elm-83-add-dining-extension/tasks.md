@@ -94,6 +94,13 @@ centredOn(..., mm(1500), mm(768)), internalDoor, {width: mm(768), height: mm(210
 - [x] 2.15 A little taller dining glazing (user, 18 Dec 2026): height 2200 → 2450, sill stays
       450, head 2900 with a 200 mm ring beam under the 3100 underside. Test pins the head
       clearance; check, build, render and a rear-elevation close-up inspected.
+- [x] 2.16 Sill 700 and a transom (owner, 22 Dec 2026): `window-dining-garden` sill 450 → 700,
+      height 2450 → 2200 (head 2900 kept under the insulated roof); `window-type-dining-picture`
+      glazing rows [1] → [1640, 400] — a horizontal bar 400 mm from the top, four 400 mm top
+      panes; the basement slider keeps rows [1]. Tests pin sill/height and the built division
+      via `windowDivision` (top panes 400, bar top 400 below the glass head, three verticals).
+      10/10 tests, 38/38 constraints, diff 14 added / 6 changed / 0 removed; rear-elevation
+      close-ups in ifc and drawing-wash plus an interior view inspected.
 
 ## 3. Render, look, and verify the whole step
 

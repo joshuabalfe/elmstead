@@ -125,17 +125,26 @@ const boundaryStart = pt(rearX, boundaryY);
 const boundaryShift = mm(Math.round(Math.hypot(rearX - coreW, boundaryY))); // 3170
 
 // The garden glazing (user): mostly the room's width, ~800 mm of return wall each side. Four
-// equal panels stand in for the sliding leaves at basement and the picture window's panes above.
-// The sliding set is a window at sill 0, as the neighbour's bifold glass door is: a door element
-// would draw a default swing arc on the plan, and sliding leaves have none.
+// equal panels stand in for the sliding leaves at basement and the picture window's columns
+// above. The sliding set is a window at sill 0, as the neighbour's bifold glass door is: a door
+// element would draw a default swing arc on the plan, and sliding leaves have none.
 const glazing = { columns: [1, 1, 1, 1], rows: [1], barWidth: mm(40) };
 const slider = windowComponent("window-type-patio-slider", "Sliding patio doors", {
   frame: { width: mm(60) },
   glazing,
 });
+// The picture window (owner, 22 Dec 2026): sill raised to 700 with the head kept at 2900 under
+// the insulated roof, so 2200 of glass, and a horizontal bar 400 mm from the top. Rows are
+// ratios bottom to top sharing what is left inside the frame and the bars: 2200 − 2×60 − 40 =
+// 2040 of pane, so [1640, 400] makes the top pane exactly 400.
+const frameW = mm(60);
+const barW = mm(40);
+const glazeH = mm(2200);
+const topPane = mm(400);
+const paneSpace = sub(sub(glazeH, add(frameW, frameW)), barW); // 2040
 const picture = windowComponent("window-type-dining-picture", "Dining room glazing", {
-  frame: { width: mm(60) },
-  glazing,
+  frame: { width: frameW },
+  glazing: { columns: [1, 1, 1, 1], rows: [sub(paneSpace, topPane), topPane], barWidth: barW },
 });
 const glazeW = mm(2800);
 const glazeCentre = divRound(add(roomNorthEast, rightY), 2); // centre of the clear span, y 485-4910
@@ -225,10 +234,10 @@ export default revise(parent, [
     openings: [
       window("window-dining-garden", rearGround, centredOn(rearGround, glazeCentre, glazeW), picture, {
         width: glazeW,
-        // A little taller (user, 18 Dec 2026): head 2900, a 200 mm ring beam below the 3100
-        // underside of the 400 mm insulated roof.
-        height: mm(2450),
-        sillHeight: mm(450),
+        // Sill 700 (owner, 22 Dec 2026), head kept at 2900 — a 200 mm ring beam below the 3100
+        // underside of the 400 mm insulated roof — so 2200 of glass with a 400 mm top pane.
+        height: glazeH,
+        sillHeight: mm(700),
       }),
       // The dining room's door from the bedroom, beside the kept bedroom window.
       door(

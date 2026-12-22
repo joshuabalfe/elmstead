@@ -17,7 +17,8 @@ Sevenoaks neighbour's, sitting right below the first-floor rear window's sill.
   a rear wall flush with the parent extension's finished rear face at x = 12190), a ground
   slab and a flat roof as a roof element (400 mm insulated, top +3500), two rooms ("Patio Room" provisional,
   "Dining Room"), a 2.8 m centred glazed opening per floor (sliding patio doors at basement,
-  a 450 mm-sill window at ground), and a new internal door from the bedroom into the dining
+  a 700 mm-sill window at ground, 2200 high with a horizontal bar 400 mm from the top), and a
+  new internal door from the bedroom into the dining
   room.
 - The parent extension's right walls close the new block's south side at every level; its
   basement back door becomes a second entry into the new basement room. No new south wall.
