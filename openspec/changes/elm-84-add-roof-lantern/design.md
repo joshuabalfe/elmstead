@@ -89,7 +89,8 @@ opaque — rather than the neighbour's small window in an otherwise solid slope.
   50 + 2900 + 50 = 3000 fills the length. The remaining 50 mm plane borders read as the
   rafter edges, and the two top borders together as a ~100 mm ridge beam. Component:
   `window-type-lantern`, added with `addComponents` — frame 60, glazing columns [1,1,1,1],
-  rows [1], barWidth 40 (the dining glazing's pattern): four panes per slope with bars
+  rows [1], barWidth 40 (the dining glazing's column pattern, without its transom): four
+  panes per slope with bars
   running up it, ~665 × 570 of glass each. Its panes carry the `glazing` style
   (transparency 0.5) in the IFC and the viewer; the frame and bars `frame` white.
 - **Ridge above the sill, accepted:** +3773 stands 173 above the first-floor sill (+3600).
