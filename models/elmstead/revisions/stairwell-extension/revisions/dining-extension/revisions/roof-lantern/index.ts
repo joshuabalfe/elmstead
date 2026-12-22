@@ -94,7 +94,7 @@ const east = roofPlane("roof-lantern-east", [pt(midX, y0), pt(x1, y0), pt(x1, y1
 
 // Real glass (owner): one roof window per slope, filling it save a 50 mm border — the panes
 // carry the glazing style (semi-transparent) in the IFC and the viewer, the frame and bars
-// frame white. Four panes per slope with bars running up it, the dining glazing's pattern.
+// frame white. Four panes per slope with bars running up it, the dining glazing's column pattern.
 const lantern = windowComponent("window-type-lantern", "Lantern light", {
   frame: { width: mm(60) },
   glazing: { columns: [1, 1, 1, 1], rows: [1], barWidth: mm(40) },

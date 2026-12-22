@@ -60,6 +60,10 @@ roofs: [roof-lantern], openings: [west, east roof windows]})])`. The lantern com
       38/38 constraints, diff 4 added / 1 changed / 0 removed; IFC build and render clean;
       screenshots: the owner's exact ground-only URL (clean open room), roof-on close-ups
       in ifc and drawing-wash, and top.
+- [x] 1.9 Parent iteration (22 Dec 2026): elm-83 raised the dining sill to 700 and added a
+      transom 400 from the top (0d16b7d); this branch rebased onto it (lantern commits
+      replayed clean). The lantern reads only the parent's flat roof, so it is unchanged;
+      its tests and the diff (4 added / 1 changed / 0 removed) re-verified on the new parent.
 
 ## 2. Render, look, and verify the whole step
 

@@ -6,7 +6,7 @@ The dining extension (elm-83) carries a flat roof like the Sevenoaks neighbour's
 owner always intended the neighbour's roof lantern to follow as its own revision: daylight
 over the dining room from above, matching the neighbour's construction. The lantern was
 deferred out of elm-83 so the massing could settle first; it has (400 mm insulated roof,
-top +3500, 2450-high glazing).
+top +3500, sill-700 glazing 2200 high with a transom 400 from the top).
 
 ## What Changes
 
