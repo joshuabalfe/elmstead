@@ -30,9 +30,10 @@ opaque — rather than the neighbour's small window in an otherwise solid slope.
 
 **Goals:**
 
-- A 1.5 × 3 m lantern centred on the dining flat roof (owner, 19 Dec 2026, chosen over a
-  2 × 4 m copy of the neighbour and a 2.4 × 4 m maximum), ridge along the long (y) axis,
-  slopes facing the house (west) and the garden (east).
+- A lantern 1.5 m front-to-back and as wide as the dining room window (2.8 m), aligned
+  directly above it (owner, 22 Dec 2026; first 1.5 × 3 m centred on the roof, 19 Dec 2026,
+  chosen over a 2 × 4 m copy of the neighbour and a 2.4 × 4 m maximum), ridge along the long
+  (y) axis, slopes facing the house (west) and the garden (east).
 - **Real glass on both slopes** (owner, 19 Dec 2026): the slopes read as glazed lantern
   lights, semi-transparent in the viewer and IFC, not solid roof shapes.
 - **A true lightwell** (owner, 19 Dec 2026): looking through the lantern shows the dining
@@ -55,11 +56,12 @@ opaque — rather than the neighbour's small window in an otherwise solid slope.
 
 ## Decisions
 
-- **Footprint, read off the parent's roof plane** (its outline constants are module-private):
+- **Footprint, read off the parent** (its outline constants are module-private):
   midX = divRound(9025 + 12190, 2) = 10608; half-depth 750 → x 9858–11358, margins 833/832.
-  The north edge tapers, so centre y between the north edge's y at midX (≈70, interpolated
-  on the plane's own north edge, rounded) and the south edge 4925: centreY 2498,
-  y 998–3998, margins 928/927. Half-length 1500.
+  The length and centre come from the dining window (owner, 22 Dec 2026): half-length is half
+  its 2800 width (1400) and centreY is its wall's start.y + offsetAlongWall + 1400 = 2698, so
+  y 1298–4098 — exactly the window's own span in plan, directly above it. Margins 1228 to the
+  tapered north edge and 827 to the south edge.
 - **No kerb (owner, 19 Dec 2026):** the neighbour's 300 mm kerb was first a solid lid, then
   a 100 mm ring of four ground-storey slabs. Slabs draw with their storey while roofs draw
   at the Roof notch or with a storey above, so no storey choice tracks the roofs exactly
@@ -72,7 +74,7 @@ opaque — rather than the neighbour's small window in an otherwise solid slope.
   every storey's slabs against the parent's, so no slab can creep back.
 - **The lightwell hole:** `update("roof-dining")` replaces its one plane with four pitch-0
   planes (`roof-dining-plane-{west,east,north,south}`) tiling the parent outline minus the
-  lantern's whole 1.5 × 3 m footprint (x 9858–11358, y 998–3998). Same eaves line,
+  lantern's whole 1.5 × 2.8 m footprint (x 9858–11358, y 1298–4098). Same eaves line,
   eavesHeight 3100 and thickness 400 on all four: the roof's top, pitch and insulation are
   unchanged. The schema's polygons are single rings, so a ring of planes is how an opening
   is expressed without pipeline work. The tapered north corners round to whole mm
@@ -84,20 +86,20 @@ opaque — rather than the neighbour's small window in an otherwise solid slope.
   directions copy the neighbour's (west: start (x0,y1) → end (x0,y0); east: start (x1,y0) →
   end (x1,y1)), on the outer edges so the slopes rise to the ridge, not into a valley.
 - **Roof windows fill the slopes:** one per slope, `roofWindow(id, plane,
-{alongEaves: 50, upSlope: 50}, lantern, {width: 2900, height: 690})`. The slope is
+{alongEaves: 50, upSlope: 50}, lantern, {width: 2700, height: 690})`. The slope is
   hypot(750,273) ≈ 798 long, so 50 + 690 = 740 leaves 58 mm short of the ridge;
-  50 + 2900 + 50 = 3000 fills the length. The remaining 50 mm plane borders read as the
+  50 + 2700 + 50 = 2800 fills the length. The remaining 50 mm plane borders read as the
   rafter edges, and the two top borders together as a ~100 mm ridge beam. Component:
   `window-type-lantern`, added with `addComponents` — frame 60, glazing columns [1,1,1,1],
   rows [1], barWidth 40 (the dining glazing's column pattern, without its transom): four
   panes per slope with bars
-  running up it, ~665 × 570 of glass each. Its panes carry the `glazing` style
+  running up it, ~615 × 570 of glass each. Its panes carry the `glazing` style
   (transparency 0.5) in the IFC and the viewer; the frame and bars `frame` white.
 - **Ridge above the sill, accepted:** +3773 stands 173 above the first-floor sill (+3600).
   Any lantern rises above the flat roof the owner pinned below the sill; the lantern's west
   edge is 833 mm east of the house face, so it does not block the window — its west slope
   is visible from the bedroom. The owner chose the size seeing the ridge number.
-- **Drainage untouched:** the lantern (x ≥ 9858, y ≤ 3998) is clear of `downpipe-rear`'s
+- **Drainage untouched:** the lantern (x ≥ 9858, y ≤ 4098) is clear of `downpipe-rear`'s
   discharge at (9195, 4751) and of the rear gutter. The lantern's slopes shed onto the flat
   roof at their eaves, which still falls to `gutter-dining-rear`; the gutter's outlet
   remains elm-83's open decision.

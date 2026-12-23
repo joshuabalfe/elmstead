@@ -64,6 +64,13 @@ roofs: [roof-lantern], openings: [west, east roof windows]})])`. The lantern com
       transom 400 from the top (0d16b7d); this branch rebased onto it (lantern commits
       replayed clean). The lantern reads only the parent's flat roof, so it is unchanged;
       its tests and the diff (4 added / 1 changed / 0 removed) re-verified on the new parent.
+- [x] 1.10 As wide as the dining window and directly above it (owner, 22 Dec 2026): the
+      lantern's length becomes the window's 2800 (half-length 1400) and its centre the
+      window's centre (y 2698), both read off the parent's `window-dining-garden` and its
+      wall — footprint y 1298–4098, x unchanged 9858–11358; the roof windows shrink to
+      2700 × 690 with the 50 mm borders kept. Tests pin the footprint to the window's own
+      plan span (y0/y1 equal its edges) and the 2700 glass; margins 1228 north / 827 south.
+      Check, build, render, and elevation + roof looks in both styles.
 
 ## 2. Render, look, and verify the whole step
 

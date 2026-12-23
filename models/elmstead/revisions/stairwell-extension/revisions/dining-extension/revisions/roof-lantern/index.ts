@@ -1,13 +1,14 @@
 /**
- * The dining roof's lantern (elm-84): a 1.5 × 3 m lantern centred on the dining extension's
- * flat roof, with REAL GLASS (owner, 19 Dec 2026): each slope is a roof window filling it
+ * The dining roof's lantern (elm-84): 1.5 m front-to-back and as wide as the dining room
+ * window (2.8 m), aligned directly above it (owner, 22 Dec 2026), with REAL GLASS (owner,
+ * 19 Dec 2026): each slope is a roof window filling it
  * save a 50 mm border, so the panes carry the pipeline's semi-transparent glazing style
  * instead of reading as the solid shape the context model's flat-toned rendering shows.
  * The remaining plane borders read as rafter edges and, at the top, a ridge beam.
  *
  * A true lightwell (owner, 19 Dec 2026: "we should be able to see through the roof lantern
  * into the room below"): the flat roof is cut open over the lantern's whole footprint — its
- * one plane becomes four pitch-0 planes around a 1.5 × 3 m hole. No pipeline change: a ring
+ * one plane becomes four pitch-0 planes around a 1.5 × 2.8 m hole. No pipeline change: a ring
  * of planes expresses the opening the schema's single-ring polygons cannot.
  *
  * No kerb (owner, 19 Dec 2026, after seeing the ground-only view): the neighbour's 300 mm
@@ -35,7 +36,9 @@ import {
   storeyOf,
   sub,
   update,
+  wallOf,
   windowComponent,
+  windowOf,
   type Roof,
 } from "../../../../../../../../src/backend/model/index.js";
 
@@ -44,17 +47,20 @@ import {
 const host = storeyOf(parent, "storey-ground").roofs!.find((r) => r.id === "roof-dining")!.planes[0]!;
 const roofTop = add(host.eavesHeight, host.thickness); // 3500
 const [nw, ne, se] = host.outline;
-// Centred on the roof: midX between the west and east edges; centreY between the tapered
-// north edge's y at midX and the south edge, so the margins match on the taper too.
+// midX between the roof's west and east edges. The length and the centre come from the dining
+// window below (owner, 22 Dec 2026): the lantern is exactly as wide and sits directly above it
+// in the garden elevation, so the lightwell pours onto the window's own bay.
 const midX = divRound(add(nw!.x, ne!.x), 2); // 10608
-const northAtMid = mm(Math.round(nw!.y + ((midX - nw!.x) * (ne!.y - nw!.y)) / (ne!.x - nw!.x))); // 70
-const centreY = divRound(add(northAtMid, se!.y), 2); // 2498
+const gardenWin = windowOf(parent, "window-dining-garden");
+const gardenWall = wallOf(parent, gardenWin.wallId);
+// The rear wall runs +y, so plan y = start.y + offset; the window's centre is half its width on.
+const centreY = add(gardenWall.start.y, add(gardenWin.offsetAlongWall, divRound(gardenWin.width, 2))); // 2698
 const halfDepth = mm(750); // 1.5 m front-to-back (owner)
-const halfLength = mm(1500); // 3 m along the ridge (owner)
+const halfLength = divRound(gardenWin.width, 2); // 1400: half the window's 2800 width
 const x0 = sub(midX, halfDepth); // 9858
 const x1 = add(midX, halfDepth); // 11358
-const y0 = sub(centreY, halfLength); // 998
-const y1 = add(centreY, halfLength); // 3998
+const y0 = sub(centreY, halfLength); // 1298
+const y1 = add(centreY, halfLength); // 4098
 
 // The lightwell: the flat roof opens over the lantern's whole footprint, so the glass looks
 // straight down into the dining room. The roof's north edge tapers, so the ring planes'
@@ -100,7 +106,7 @@ const lantern = windowComponent("window-type-lantern", "Lantern light", {
   glazing: { columns: [1, 1, 1, 1], rows: [1], barWidth: mm(40) },
 });
 const border = mm(50);
-const glazeW = mm(2900); // 3000 − 2×50, the full length bar the borders
+const glazeW = sub(add(halfLength, halfLength), add(border, border)); // 2700: 2800 − 2×50
 const glazeH = mm(690); // the slope is hypot(750,273) ≈ 798; 50 + 690 leaves 58 at the ridge
 
 export default revise(parent, [

@@ -1,6 +1,6 @@
 /**
- * The dining roof's lantern (elm-84): a 1.5 × 3 m lantern centred on the dining flat roof,
- * its slopes glazed almost edge-to-edge with real glass (owner) — roof windows filling each
+ * The dining roof's lantern (elm-84): 1.5 m deep, as wide as the dining window and directly
+ * above it (owner), its slopes glazed almost edge-to-edge with real glass (owner) — roof windows filling each
  * slope save a 50 mm border — over a TRUE LIGHTWELL (owner): the flat roof cut open over the
  * lantern's whole footprint so the glass looks into the dining room, and NO KERB (owner,
  * after seeing the ground-only view): the slopes rise straight from the roof top, so every
@@ -11,7 +11,7 @@ import { describe, expect, it } from "vitest";
 import parent from "../models/elmstead/revisions/stairwell-extension/revisions/dining-extension/index.js";
 import rev from "../models/elmstead/revisions/stairwell-extension/revisions/dining-extension/revisions/roof-lantern/index.js";
 import { checkModel } from "../src/backend/checks/model.js";
-import { add, divRound, mm, pitchFrom, pt, storeyOf, sub } from "../src/backend/model/index.js";
+import { add, divRound, mm, pitchFrom, pt, storeyOf, sub, wallOf, windowOf } from "../src/backend/model/index.js";
 import type { Point } from "../src/shared/schema/schema.js";
 
 // Everything derives from the parent's own flat roof plane, never from hardcoded constants.
@@ -20,11 +20,15 @@ const roofTop = add(plane.eavesHeight, plane.thickness); // 3500
 const [nw, ne, se] = plane.outline; // (9025,-15), (12190,154), (12190,4925)
 const midX = divRound(add(nw!.x, ne!.x), 2); // 10608
 const northAtMid = mm(Math.round(nw!.y + ((midX - nw!.x) * (ne!.y - nw!.y)) / (ne!.x - nw!.x))); // 70
-const centreY = divRound(add(northAtMid, se!.y), 2); // 2498
+// The lantern's length and centre come from the dining window, not the roof's own midpoint.
+const win = windowOf(parent, "window-dining-garden");
+const winWall = wallOf(parent, win.wallId);
+const winY0 = add(winWall.start.y, win.offsetAlongWall);
+const centreY = add(winY0, divRound(win.width, 2)); // 2698, the window's centre
 const x0 = sub(midX, mm(750)); // 9858
 const x1 = add(midX, mm(750)); // 11358
-const y0 = sub(centreY, mm(1500)); // 998
-const y1 = add(centreY, mm(1500)); // 3998
+const y0 = sub(centreY, divRound(win.width, 2)); // 1298
+const y1 = add(centreY, divRound(win.width, 2)); // 4098
 const slopeLen = Math.hypot(750, 273); // ~798, the slope's length on the rake
 const taperAt = (x: number) => mm(Math.round(nw!.y + ((x - nw!.x) * (ne!.y - nw!.y)) / (ne!.x - nw!.x)));
 
@@ -51,11 +55,14 @@ describe("the lantern's massing and lightwell", () => {
     // No kerb, no lid (owner): a slab draws with its storey while roofs draw at the Roof
     // notch or with a storey above, so any kerb slab floats when the ground shows alone.
     expect(rev.storeys.map((s) => s.slabs)).toEqual(parent.storeys.map((s) => s.slabs));
-    expect([x0, x1, y0, y1]).toEqual([mm(9858), mm(11358), mm(998), mm(3998)]);
+    expect([x0, x1, y0, y1]).toEqual([mm(9858), mm(11358), mm(1298), mm(4098)]);
+    // Exactly the window's own span in plan: same width, directly above it (owner).
+    expect(y0).toBe(winY0);
+    expect(y1).toBe(add(winY0, win.width));
     expect(sub(x0, nw!.x)).toBeGreaterThanOrEqual(mm(800)); // 833
     expect(sub(ne!.x, x1)).toBeGreaterThanOrEqual(mm(800)); // 832
-    expect(sub(y0, northAtMid)).toBeGreaterThanOrEqual(mm(900)); // 928 to the tapered edge
-    expect(sub(se!.y, y1)).toBeGreaterThanOrEqual(mm(900)); // 927
+    expect(sub(y0, northAtMid)).toBeGreaterThanOrEqual(mm(900)); // 1228 to the tapered edge
+    expect(sub(se!.y, y1)).toBeGreaterThanOrEqual(mm(800)); // 827
   });
 
   it("cuts the flat roof open at the lantern's footprint, keeping its top, pitch and thickness", () => {
@@ -112,7 +119,7 @@ describe("the lantern's real glass (owner)", () => {
     expect(wins.map((w) => w.id)).toEqual(["roof-window-lantern-west", "roof-window-lantern-east"]);
     expect(new Set(wins.map((w) => w.roofPlaneId)).size).toBe(2); // one per slope
     for (const w of wins) {
-      expect(w.width).toBe(mm(2900)); // 50 + 2900 + 50 = the 3000 length
+      expect(w.width).toBe(mm(2700)); // 50 + 2700 + 50 = the 2800 length
       expect(w.height).toBe(mm(690));
       expect(w.offsetAlongEaves).toBe(mm(50));
       expect(w.offsetUpSlope).toBe(mm(50));

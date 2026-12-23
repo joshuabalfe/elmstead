@@ -13,15 +13,16 @@ top +3500, sill-700 glazing 2200 high with a transom 400 from the top).
 - Add a nested revision
   `models/elmstead/revisions/stairwell-extension/revisions/dining-extension/revisions/roof-lantern/`
   (output `elmstead@stairwell-extension@dining-extension@roof-lantern`), a child of the
-  dining extension: a **1.5 × 3 m lantern centred on the dining flat roof** (owner,
-  19 Dec 2026), on the neighbour's construction (`models/elmstead-neighbour/index.ts`):
+  dining extension: a **lantern 1.5 m deep and as wide as the dining window (2.8 m), directly
+  above it** (owner, 22 Dec 2026; first 1.5 × 3 m centred on the roof, 19 Dec 2026), on the
+  neighbour's construction (`models/elmstead-neighbour/index.ts`):
   two 60 mm roof planes pitched ~20° meeting at a ridge along the long (north–south) axis,
   rising straight from the flat roof's top — but **each slope glazed almost edge-to-edge by
   a roof window: real glass** (owner, 19 Dec 2026), the pipeline's semi-transparent glazing
   material, not the solid shape the context model's flat-toned rendering shows.
 - **A true lightwell** (owner, 19 Dec 2026: "we should be able to see through the roof
   lantern into the room below"): the flat roof under the lantern is cut open over its whole
-  footprint — its single plane becomes four pitch-0 planes around a 1.5 × 3 m hole. No
+  footprint — its single plane becomes four pitch-0 planes around a 1.5 × 2.8 m hole. No
   pipeline change: a ring of planes expresses an opening the schema's single-ring polygons
   cannot.
 - **No kerb** (owner, 19 Dec 2026, after seeing the ground-only view): the neighbour's
