@@ -1,0 +1,33 @@
+# Tasks
+
+## 1. The schema and the division
+
+- [x] 1.1 Delta spec written (`specs/building-schema/spec.md`); `npx openspec validate
+    elm-85-per-row-glazing-columns` passes. Shape approved by the owner before code.
+- [x] 1.2 Failing unit tests: `windowDivision` with `rowColumns` (per-row pane counts and
+      sizes, verticals spanning their own row, boundary bars segmented by the lower row,
+      pieces tiling the inner rect); the same window with equal-column `rowColumns` divides
+      rect-for-rect as without the field; schema rejects a `rowColumns` length mismatch and
+      an empty entry; `glassIssues` counts the widest row across.
+- [x] 1.3 Implement: `GlazingSchema.rowColumns` (+ refine), `windowDivision` per-row path
+      with the legacy path untouched, `glassIssues` widest-row count; `npm run schema`.
+- [x] 1.4 The dining picture window: rows [1400, 300, 300], `rowColumns` [[1,1,1,1], 8×1,
+      8×1]; update `tests/elmstead-dining-extension.test.ts` pins (16 top panes exactly
+      300 × 300, first bar top at glass head − 640, second at − 300, bottom four panes
+      640 × 1400, slider and lantern glazing untouched).
+
+## 2. Verify, look, commit
+
+- [x] 2.1 `npx vitest run` on the new unit file and the dining file; `npm run check` on both
+      revision paths (38/38, diffs 14/6/0 and 4/1/0); `npm run all` on both (round-trip and
+      IfcOpenShell volume checks).
+- [x] 2.2 Look per `inspect-the-rendered-output`: ground plan (16 transom panes), rear
+      elevation close-ups in ifc and drawing-wash, interior view; the lantern views
+      unchanged.
+- [ ] 2.3 `npm run test:changed`, `npm run typecheck`, `npm run format`; read the summary.
+- [ ] 2.4 Commit on `elm-85-per-row-glazing-columns`; note in elm-83's tasks that the
+      transom squares land here. Draft PR held with the stack until the owner says push.
+- [ ] 2.5 Independent multi-reviewer review (ultracode) of the pipeline change and the
+      dining use; fix confirmed findings.
+- [ ] 2.6 After merge: `openspec-sync-specs` then `openspec-archive-change`; record the
+      owner's decisions in project memory.

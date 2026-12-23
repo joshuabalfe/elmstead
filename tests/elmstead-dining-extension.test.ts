@@ -211,19 +211,38 @@ describe("the dining extension's glazing and doors", () => {
     expect(sliderComp.glazing).toEqual({ columns: [1, 1, 1, 1], rows: [1], barWidth: mm(40) }); // no transom
     const pictureComp = rev.components!.windows.find((w) => w.id === "window-type-dining-picture")!;
     expect(pictureComp.frame).toEqual({ width: mm(60) });
-    // A horizontal bar 400 mm from the top (owner, 22 Dec 2026): rows are ratios bottom to top
-    // over the pane space inside frame and bars (2200 − 120 − 40 = 2040), so [1640, 400].
-    expect(pictureComp.glazing).toEqual({ columns: [1, 1, 1, 1], rows: [1640, 400], barWidth: mm(40) });
-    // Pin the built geometry, not just the ratios: four 400-high top panes under the frame head,
-    // and the horizontal bar's top edge exactly 400 below the glass head, in four segments.
+    // A leaded top section of 300 mm squares (owner, elm-85, replacing the 400 mm transom of
+    // 22 Dec 2026): rows are ratios bottom to top over the pane space inside frame and bars
+    // (2200 − 120 − 80 = 2000), so [1400, 300, 300] makes the top section 300 + 40 + 300 = 640.
+    const leaded = Array.from({ length: 8 }, () => 1);
+    expect(pictureComp.glazing).toEqual({
+      columns: [1, 1, 1, 1],
+      rows: [1400, 300, 300],
+      barWidth: mm(40),
+      rowColumns: [[1, 1, 1, 1], leaded, leaded],
+    });
+    // Pin the built geometry, not just the ratios: 16 exact 300 × 300 panes in two rows over
+    // four 640 × 1400 panes, the first bar's top edge 640 below the glass head, the second 300.
     const div = windowDivision({ width: mm(2800), height: mm(2200) }, pictureComp);
     const glassHead = sub(mm(2200), mm(60));
+    expect(div.panes.length).toBe(20); // 4 + 8 + 8
     const topPanes = div.panes.filter((p) => p.z + p.h === glassHead);
-    expect(topPanes.map((p) => p.h)).toEqual([mm(400), mm(400), mm(400), mm(400)]);
-    const hBars = div.bars.filter((b) => b.h === mm(40));
-    expect(hBars.length).toBe(4);
-    for (const b of hBars) expect(b.z + b.h).toBe(sub(glassHead, mm(400)));
-    expect(div.bars.filter((b) => b.h === sub(mm(2200), mm(120))).length).toBe(3); // verticals untouched
+    expect(topPanes.length).toBe(8);
+    for (const p of topPanes) {
+      expect(p.h).toBe(mm(300));
+      expect(p.w).toBe(mm(300));
+    }
+    expect(div.panes.filter((p) => p.z + p.h === sub(glassHead, mm(340))).length).toBe(8);
+    expect(div.panes.filter((p) => p.h === mm(1400)).map((p) => p.w)).toEqual([640, 640, 640, 640]);
+    const bands = div.bars.filter((b) => b.h === mm(40));
+    expect([...new Set(bands.map((b) => b.z + b.h))].sort((a, b) => a - b)).toEqual([
+      sub(glassHead, mm(640)),
+      sub(glassHead, mm(300)),
+    ]);
+    expect(bands.length).toBe(12); // 4 segments by the bottom row's columns + 8 by the middle row's
+    expect(div.bars.filter((b) => b.h === mm(1400)).length).toBe(3); // the bottom row's verticals
+    expect(div.bars.filter((b) => b.h === mm(300) && b.w === mm(40)).length).toBe(14); // the top rows'
+    expect([...div.frame, ...div.panes, ...div.bars].reduce((a, r) => a + r.w * r.h, 0)).toBe(2800 * 2200);
     // The dining glazing keeps a 200 mm ring beam under the insulated roof's underside.
     const dining = windowOf(rev, "window-dining-garden");
     expect(add(dining.sillHeight, dining.height)).toBe(sub(wallOf(rev, "wall-dining-rear-ground").height!, mm(200)));

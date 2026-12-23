@@ -670,6 +670,16 @@ export const GlazingSchema = z
     rows: ratios,
     /** Width of the bars between panes. The ratios share out what is left inside the frame. */
     barWidth: PositiveMmSchema,
+    /**
+     * Optional column ratios per row, bottom to top like `rows`: one entry per row, so a row can
+     * carry its own split (a leaded transom of small panes over big plate panes). Row i divides by
+     * `rowColumns[i]`; without the field every row divides by `columns`.
+     */
+    rowColumns: z.array(ratios).optional(),
+  })
+  .refine((g) => !g.rowColumns || g.rowColumns.length === g.rows.length, {
+    message: "rowColumns must have one entry per row",
+    path: ["rowColumns"],
   })
   .meta({ id: "Glazing" });
 
