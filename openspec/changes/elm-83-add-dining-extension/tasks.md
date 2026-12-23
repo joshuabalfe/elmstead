@@ -101,6 +101,11 @@ centredOn(..., mm(1500), mm(768)), internalDoor, {width: mm(768), height: mm(210
       via `windowDivision` (top panes 400, bar top 400 below the glass head, three verticals).
       10/10 tests, 38/38 constraints, diff 14 added / 6 changed / 0 removed; rear-elevation
       close-ups in ifc and drawing-wash plus an interior view inspected.
+- [x] 2.17 The transom's leaded squares land in elm-85 (owner, 22 Dec 2026): the top section
+      becomes 16 panes of exactly 300 × 300 through the new optional `rowColumns`, its first
+      bar moving down to 640 mm below the glass head. The schema extension and the component
+      edit live in `elm-85-per-row-glazing-columns` (stacked on elm-84) because the use needs
+      the new schema; this change's rows [1640, 400] remain its own milestone.
 
 ## 3. Render, look, and verify the whole step
 
