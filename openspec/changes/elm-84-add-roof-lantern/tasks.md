@@ -71,6 +71,10 @@ roofs: [roof-lantern], openings: [west, east roof windows]})])`. The lantern com
       2700 × 690 with the 50 mm borders kept. Tests pin the footprint to the window's own
       plan span (y0/y1 equal its edges) and the 2700 glass; margins 1228 north / 827 south.
       Check, build, render, and elevation + roof looks in both styles.
+- [x] 1.11 Review fixes (wf_807d61dc-d46, 22 Dec 2026): the window-span pins now read the
+      built lantern slopes' y edges against the window's own (the first form was an
+      algebraic identity on test constants), and the proposal's parent parenthetical names
+      both transom states (400 at elm-83, leaded 300 squares from elm-85).
 
 ## 2. Render, look, and verify the whole step
 

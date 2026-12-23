@@ -56,9 +56,13 @@ describe("the lantern's massing and lightwell", () => {
     // notch or with a storey above, so any kerb slab floats when the ground shows alone.
     expect(rev.storeys.map((s) => s.slabs)).toEqual(parent.storeys.map((s) => s.slabs));
     expect([x0, x1, y0, y1]).toEqual([mm(9858), mm(11358), mm(1298), mm(4098)]);
-    // Exactly the window's own span in plan: same width, directly above it (owner).
-    expect(y0).toBe(winY0);
-    expect(y1).toBe(add(winY0, win.width));
+    // Exactly the window's own span in plan: same width, directly above it (owner) — read
+    // off the built lantern slopes, not the constants above.
+    const slopeYs = storeyOf(rev, "storey-ground")
+      .roofs!.find((r) => r.id === "roof-lantern")!
+      .planes.flatMap((p) => p.outline.map((q) => q.y));
+    expect(Math.min(...slopeYs)).toBe(winY0);
+    expect(Math.max(...slopeYs)).toBe(add(winY0, win.width));
     expect(sub(x0, nw!.x)).toBeGreaterThanOrEqual(mm(800)); // 833
     expect(sub(ne!.x, x1)).toBeGreaterThanOrEqual(mm(800)); // 832
     expect(sub(y0, northAtMid)).toBeGreaterThanOrEqual(mm(900)); // 1228 to the tapered edge
