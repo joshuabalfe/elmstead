@@ -20,8 +20,11 @@ path that changes nothing else.
   row, and the horizontal bar between two rows is segmented by the lower row's columns.
   Without `rowColumns` the division is rect-for-rect identical to today, so no existing
   model, IFC volume, plan pixel or test moves.
-- The model check that frame and bars must leave glass across counts the widest row's
-  columns, not just `columns`.
+- The model check that frame and bars must leave glass across counts the rows' own columns
+  when `rowColumns` is present (its widest entry), else `columns` — narrower rows invent no bars.
+- The IFC `PartitioningType` follows the rows: the enum names and an `NxM grid` label when
+  every row shares one column count, else `USERDEFINED` listing the rows' pane counts bottom
+  to top ("4/8/8 panes per row" for the dining transom).
 - Regenerate `schema/building.schema.json`.
 - First use, in the dining picture window (`window-type-dining-picture`): rows
   [1400, 300, 300] with `rowColumns` [[1,1,1,1], eight 1s, eight 1s] — 16 panes of exactly
@@ -30,7 +33,8 @@ path that changes nothing else.
   unchanged. The edit lives in this change rather than elm-83
   because it needs the new schema; elm-83's tasks point here. The basement slider and the
   roof lantern keep their glazing.
-- Delta spec: `building-schema` (the window-glazing requirement and its scenarios).
+- Delta specs: `building-schema` (the window-glazing requirement), `model-checks` (the
+  glass-across count) and `ifc-export` (the partitioning label), each with its scenarios.
 
 ## Capabilities
 
@@ -42,11 +46,14 @@ None.
 
 - `building-schema`: window glazing gains optional per-row column ratios, with the length
   rule and the fallback to `columns`.
+- `model-checks`: the glass-across count uses the rows' own columns when `rowColumns` is present.
+- `ifc-export`: the partitioning label lists the rows' pane counts when they differ.
 
 ## Impact
 
 - `src/shared/schema/schema.ts`, `src/shared/geometry/window.ts`,
-  `src/backend/checks/components.ts` (pipeline, asked for by the owner's choice).
+  `src/backend/checks/components.ts`, `src/backend/ifc/writer.ts` (pipeline, asked for by the
+  owner's choice).
 - `schema/building.schema.json` regenerated, never hand-edited.
 - `models/elmstead/revisions/stairwell-extension/revisions/dining-extension/index.ts`
   (the picture component's glazing) and `tests/elmstead-dining-extension.test.ts`.

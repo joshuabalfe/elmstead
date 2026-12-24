@@ -142,8 +142,12 @@ const wallStyle = (w: Wall): StyleName => (w.material ? WALL_STYLES[w.material] 
  * stacked (matching TRIPLE_PANEL_TOP's "two panels vertically and the third horizontally at the top").
  */
 function windowPartitioning(design?: Pick<WindowComponent, "glazing">): { value: any; userDefined: string | null } {
-  const columns = design?.glazing?.columns.length ?? 1;
-  const rows = design?.glazing?.rows.length ?? 1;
+  const g = design?.glazing;
+  const rows = g?.rows.length ?? 1;
+  // With rowColumns each row carries its own split: the single-grid enum names only fit when
+  // every row agrees, otherwise the label lists the rows' pane counts bottom to top.
+  const perRow = g?.rowColumns?.map((r) => r.length) ?? Array.from({ length: rows }, () => g?.columns.length ?? 1);
+  const columns = perRow.every((n) => n === perRow[0]) ? perRow[0]! : 0;
   if (columns === 1 && rows === 1) return { value: IFC4.IfcWindowTypePartitioningEnum.SINGLE_PANEL, userDefined: null };
   if (rows === 1 && columns === 2)
     return { value: IFC4.IfcWindowTypePartitioningEnum.DOUBLE_PANEL_VERTICAL, userDefined: null };
@@ -153,7 +157,10 @@ function windowPartitioning(design?: Pick<WindowComponent, "glazing">): { value:
     return { value: IFC4.IfcWindowTypePartitioningEnum.TRIPLE_PANEL_VERTICAL, userDefined: null };
   if (columns === 1 && rows === 3)
     return { value: IFC4.IfcWindowTypePartitioningEnum.TRIPLE_PANEL_HORIZONTAL, userDefined: null };
-  return { value: IFC4.IfcWindowTypePartitioningEnum.USERDEFINED, userDefined: `${columns}x${rows} grid` };
+  return {
+    value: IFC4.IfcWindowTypePartitioningEnum.USERDEFINED,
+    userDefined: columns ? `${columns}x${rows} grid` : `${perRow.join("/")} panes per row`,
+  };
 }
 
 export interface WriteOptions {

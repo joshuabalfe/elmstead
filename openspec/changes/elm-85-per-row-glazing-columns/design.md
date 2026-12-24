@@ -47,8 +47,12 @@ The dining picture window (elm-83, 22 Dec 2026) is sill 700, head 2900, 2200 of 
   the horizontal band above row j is segmented by row j's columns (the lower row), each
   segment but the last widened by `b` to cover the crossing squares the lower row's
   verticals no longer run through. The pieces still tile the inner rect exactly.
-- **Check:** `glassIssues`' across count becomes the maximum of `columns.length` and the
-  `rowColumns` lengths (the widest row's bars are what must leave glass).
+- **Check:** `glassIssues`' across count is the widest `rowColumns` entry when present, else
+  `columns.length`: with `rowColumns` every row divides by its own entry, so counting
+  `columns` too would invent bars and false-positive on narrower rows (review, 22 Dec 2026).
+- **IFC label:** `windowPartitioning` keeps the enum names and the `NxM grid` label when every
+  row's pane count agrees (always so without `rowColumns`); otherwise `USERDEFINED` with the
+  rows' counts bottom to top — "4/8/8 panes per row" for the dining transom (review).
 - **Dining numbers:** inner 2680 × 2080. Rows [1400, 300, 300] share 2000 of pane space
   (2080 − 2 × 40): bottom 1400, then 300 + 40 + 300 = a 640 mm top section, so the first bar's
   top edge sits at glass head − 640 (the owner's "the horizontal bar will need to move down").

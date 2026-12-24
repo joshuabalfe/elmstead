@@ -4,12 +4,12 @@ import { windowFrameWidth } from "../../shared/geometry/window.js";
 import type { Issue } from "./issue.js";
 
 /** Twice the frame and the bars between panes must leave glass across and up. Across counts the
- * widest row's columns, since a row may carry its own (`rowColumns`). */
+ * rows' own columns when `rowColumns` is present (its widest entry), else `columns`. */
 function glassIssues(id: string, width: number, height: number, design?: WindowComponent): Issue[] {
   const issues: Issue[] = [];
   const frame = 2 * windowFrameWidth(design);
   const g = design?.glazing;
-  const across = g ? Math.max(g.columns.length, ...(g.rowColumns ?? []).map((r) => r.length)) : 1;
+  const across = g ? (g.rowColumns ? Math.max(...g.rowColumns.map((r) => r.length)) : g.columns.length) : 1;
   for (const [along, length, n] of [
     ["across", width, across],
     ["up", height, g?.rows.length ?? 1],

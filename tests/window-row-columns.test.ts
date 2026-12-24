@@ -6,6 +6,7 @@
 import { describe, expect, it } from "vitest";
 import cottage from "../models/examples/example-cottage/index.js";
 import { checkComponents } from "../src/backend/checks/components.js";
+import { writeIfc } from "../src/backend/ifc/writer.js";
 import { windowDivision } from "../src/shared/geometry/window.js";
 import { mm } from "../src/backend/model/index.js";
 import { BuildingModelSchema, GlazingSchema, type Glazing } from "../src/shared/schema/schema.js";
@@ -154,5 +155,34 @@ describe("rowColumns", () => {
         }),
       ),
     ).toEqual([]);
+  });
+
+  it("does not invent bars from columns when every row overrides with fewer", () => {
+    // Three columns of 600 mm bars would leave no glass on a 1200 window, but both rows
+    // override to a single pane: the check counts the rows, not `columns` (review).
+    const m = glazed({ columns: [1, 1, 1], rows: [1, 1], barWidth: mm(600), rowColumns: [[1], [1]] });
+    expect(checkComponents(m)).toEqual([]);
+  });
+
+  it("labels the IFC partitioning by the rows' own counts (review)", async () => {
+    const text = async (g: Glazing) => new TextDecoder().decode(await writeIfc(glazed(g), { fileName: "t.ifc" }));
+    expect(
+      await text({
+        ...base,
+        rowColumns: [
+          [1, 2, 1],
+          [1, 2, 1],
+        ],
+      }),
+    ).toContain("3x2 grid");
+    expect(
+      await text({
+        ...base,
+        rowColumns: [
+          [1, 2, 1],
+          [1, 1, 1, 1],
+        ],
+      }),
+    ).toContain("3/4 panes per row");
   });
 });
