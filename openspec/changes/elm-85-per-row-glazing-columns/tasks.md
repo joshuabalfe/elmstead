@@ -28,9 +28,13 @@ elm-85-per-row-glazing-columns` passes. Shape approved by the owner before code.
 - [x] 2.2 Look per `inspect-the-rendered-output`: ground plan (16 transom panes), rear
       elevation close-ups in ifc and drawing-wash, interior view; the lantern views
       unchanged.
-- [ ] 2.3 `npm run test:changed`, `npm run typecheck`, `npm run format`; read the summary.
-- [ ] 2.4 Commit on `elm-85-per-row-glazing-columns`; note in elm-83's tasks that the
+- [x] 2.3 `npm run test:changed`, `npm run typecheck`, `npm run format`; read the summary.
+      (22 Dec 2026: 2214 tests passed across every group the diff can affect; typecheck 0
+      errors; prettier clean.)
+- [x] 2.4 Commit on `elm-85-per-row-glazing-columns`; note in elm-83's tasks that the
       transom squares land here. Draft PR held with the stack until the owner says push.
+      (22 Dec 2026: efd701f the schema and the transom, 74837cb the review fixes, e1bc853
+      prettier; elm-83's task 2.17 carries the pointer.)
 - [x] 2.5 Independent multi-reviewer review (ultracode) of the pipeline change and the
       dining use; fix confirmed findings. (22 Dec 2026: wf_807d61dc-d46, 3 reviewers +
       4 verifiers, 4 findings all confirmed and fixed — the check's false positive, the IFC
