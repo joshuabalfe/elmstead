@@ -16,17 +16,38 @@
       solidHeight 450); update `tests/elmstead-dining-extension.test.ts` pins (door kind,
       sliding, the 450 panel and the built leaf division; the picture window and lantern
       untouched).
+- [x] 1.5 Real leaves (owner, 24 Dec 2026: the one-leaf-with-bars build read as a monolith; four
+      distinct columns, no horizontal cross bar). Failing tests: `doorDivision` with
+      `sliding: true` gives each column its own stiles, head rail, 450 panel and glass (four
+      470 × 1490 panes at x 160 + 670i, 200 mm of double stile between neighbours, pieces tile
+      2680 × 2040); rows still work within a leaf; a non-sliding door's glazed leaf is unchanged;
+      a leaf too small for its stiles leaves the door plain and `checkComponents` errors on the
+      narrowest leaf. Dining pins updated to rows [1] and the four-leaf division.
+- [x] 1.6 Implement: `doorDivision`'s `slidingLeaves` (spans with no bars between leaves, each a
+      single-column `glazedLeaf`, all-or-nothing plain fallback), `glazedDoorIssues`' narrowest
+      leaf, the writer's doc comment; the patio component's rows [1,1] → [1]. New `model-checks`
+      delta and the `ifc-export` per-leaf scenario; `npx openspec validate` passes.
 
 ## 2. Verify, look, commit
 
-- [ ] 2.1 `npx vitest run` on the new unit file and the dining file; `npm run check` on both
+- [x] 2.1 `npx vitest run` on the new unit file and the dining file; `npm run check` on both
       revision paths (38/38); `npm run all` on both (round-trip and IfcOpenShell volume checks).
-- [ ] 2.2 Look per `inspect-the-rendered-output`: basement plan (four leaf lines, no arc),
+      (24 Dec 2026, both builds: 51/51 on sliding + dining + door files; 38/38 constraints; diffs
+      14/6/0 and 4/1/0 unchanged; every element meshes, opening cuts verified by volume — the
+      per-leaf pieces tile; IfcOpenShell 0 errors, 0 warnings.)
+- [x] 2.2 Look per `inspect-the-rendered-output`: basement plan (four leaf lines, no arc),
       basement elevation close-ups in ifc and drawing-wash (450 panel, glass above), interior;
-      the ground plan and lantern views unchanged.
-- [ ] 2.3 `npm run test:changed`, `npm run typecheck`, `npm run format`; read the summary.
-- [ ] 2.4 Commit on `elm-86-sliding-patio-doors`; note in elm-83's tasks that the patio doors
-      land here. Draft PR held with the stack until the owner says push.
+      the ground plan and lantern views unchanged. (24 Dec 2026: the elevation now reads as four
+      distinct leaves with double stiles at the meetings and one pane each, no cross bar; an
+      interior view at panel height shows the 450 band under every pane; the basement plan's
+      sliding symbol is unchanged; the lantern revision's diff and builds are unchanged.)
+- [x] 2.3 `npm run test:changed`, `npm run typecheck`, `npm run format`; read the summary.
+      (24 Dec 2026: 115 files / 2223 tests passed — every group the diff can affect; typecheck
+      0 errors; prettier clean.)
+- [x] 2.4 Commit on `elm-86-sliding-patio-doors`; note in elm-83's tasks that the patio doors
+      land here. Draft PR held with the stack until the owner says push. (24 Dec 2026: the
+      sliding commit 829434c and the review fix 11c96b8; elm-83's task 2.18 carries the pointer;
+      the real-leaves iteration commits on top.)
 - [x] 2.5 Independent multi-reviewer review (ultracode) of the pipeline change and the patio
       use; fix confirmed findings. (24 Dec 2026: wf_857971e8-89a, 3 reviewers + 3 verifiers,
       3 findings all confirmed and fixed — the leaf end ticks now clamp to the track's margin
@@ -35,3 +56,5 @@
       header; IFC4 has no bare SLIDING.)
 - [ ] 2.6 After merge: `openspec-sync-specs` then `openspec-archive-change`; record the
       owner's decisions in project memory.
+- [ ] 2.7 Independent multi-reviewer review (ultracode) of the real-leaves iteration (1.5–1.6);
+      fix confirmed findings.

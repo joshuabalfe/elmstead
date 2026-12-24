@@ -5,6 +5,8 @@
 import { describe, expect, it } from "vitest";
 import cottage from "../models/examples/example-cottage/index.js";
 import { writeIfc } from "../src/backend/ifc/writer.js";
+import { checkComponents } from "../src/backend/checks/components.js";
+import { doorDivision } from "../src/shared/geometry/door.js";
 import { renderPlan, renderWallTops } from "../src/shared/render/plan.js";
 import { mm } from "../src/backend/model/index.js";
 import { BuildingModelSchema, DoorSchema, type BuildingModel } from "../src/shared/schema/schema.js";
@@ -99,5 +101,66 @@ describe("sliding doors", () => {
     const swung = new TextDecoder().decode(await writeIfc(m, { fileName: "t.ifc" }));
     expect(swung).not.toContain("SLIDING");
     expect(swung).toContain("SINGLE_SWING_LEFT");
+  });
+});
+
+/** The patio design: four equal leaves, a 450 panel, one pane above (owner, 24 Dec 2026). */
+const patioDesign = {
+  frame: { width: mm(60) },
+  glazing: { columns: [1, 1, 1, 1], rows: [1], barWidth: mm(40), solidHeight: mm(450) },
+};
+
+describe("a sliding door's leaves are real leaves (owner, 24 Dec 2026)", () => {
+  it("gives each column its own stiles, head rail, panel and glass, abutting stile to stile", () => {
+    const div = doorDivision({ ...doorBase, sliding: true }, patioDesign);
+    expect(div.glazing).toHaveLength(4); // one pane per leaf, no horizontal bar
+    expect(div.members).toHaveLength(16); // per leaf: two stiles, a head rail, the panel
+    div.glazing.forEach((p, i) => {
+      expect(p).toEqual({ x: mm(160 + 670 * i), z: mm(450), w: mm(470), h: mm(1490) });
+    });
+    const panels = div.members.filter((m) => m.h === mm(450));
+    expect(panels).toHaveLength(4);
+    panels.forEach((p, i) => expect(p).toEqual({ x: mm(160 + 670 * i), z: mm(0), w: mm(470), h: mm(450) }));
+    // Adjacent leaves meet stile to stile: 200 mm of frame between neighbouring panes.
+    expect(div.glazing[1]!.x - (div.glazing[0]!.x + div.glazing[0]!.w)).toBe(mm(200));
+    // The pieces still tile the leaf space (the IFC volume check sums their areas).
+    const area = [...div.members, ...div.glazing].reduce((a, r) => a + r.w * r.h, 0);
+    expect(area).toBe(2680 * 2040);
+  });
+
+  it("keeps rows working within each leaf", () => {
+    const two = { ...patioDesign, glazing: { ...patioDesign.glazing, rows: [1, 1] } };
+    const div = doorDivision({ ...doorBase, sliding: true }, two);
+    expect(div.glazing).toHaveLength(8);
+    for (const p of div.glazing) {
+      expect(p.w).toBe(mm(470));
+      expect(p.h).toBe(mm(725));
+    }
+    // A horizontal bar inside each leaf, none between leaves.
+    const hBars = div.members.filter((m) => m.h === mm(40));
+    expect(hBars).toHaveLength(4);
+    for (const b of hBars) expect(b.w).toBe(mm(470));
+  });
+
+  it("leaves a non-sliding door's glazed leaf exactly as before", () => {
+    const div = doorDivision(doorBase, patioDesign);
+    expect(div.glazing).toHaveLength(4); // one leaf, four panes across
+    for (const p of div.glazing) {
+      expect(p.w).toBe(mm(590)); // (2480 − 3×40) / 4
+      expect(p.h).toBe(mm(1490));
+    }
+    expect(div.members.find((m) => m.h === mm(450))).toEqual({ x: mm(160), z: mm(0), w: mm(2480), h: mm(450) });
+  });
+
+  it("stays plain when a leaf is too small for its stiles, and the check says so", () => {
+    const narrow = { ...doorBase, width: mm(900), sliding: true };
+    const div = doorDivision(narrow, patioDesign);
+    expect(div.members).toHaveLength(0);
+    expect(div.glazing).toHaveLength(0);
+    const m = sliding(true);
+    const d = m.storeys[0]!.openings.find((o) => o.kind === "door")!;
+    d.width = mm(900);
+    const issues = checkComponents(m).filter((i) => i.id === d.id);
+    expect(issues.some((i) => i.level === "ERROR" && i.message.includes("narrowest leaf"))).toBe(true);
   });
 });

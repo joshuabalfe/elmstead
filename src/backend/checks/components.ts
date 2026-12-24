@@ -31,15 +31,24 @@ function glassIssues(id: string, width: number, height: number, design?: WindowC
 /**
  * A glazed door's stiles, head rail, solid lower leaf and bars must leave glass across and up. The
  * leaf is what the opening leaves after its design's frame; `solidHeight` defaults to the 100 mm
- * bottom rail.
+ * bottom rail. A sliding door's columns are its leaves, so the stiles must fit the NARROWEST leaf
+ * (no bars between leaves); rows and their bars apply within each leaf.
  */
-function glazedDoorIssues(id: string, leafWidth: number, leafHeight: number, glazing: DoorGlazing): Issue[] {
+function glazedDoorIssues(
+  id: string,
+  leafWidth: number,
+  leafHeight: number,
+  glazing: DoorGlazing,
+  sliding = false,
+): Issue[] {
   const issues: Issue[] = [];
-  const across = 2 * RAIL_WIDTH + (glazing.columns.length - 1) * glazing.barWidth;
-  if (across >= leafWidth) {
+  const ratioSum = glazing.columns.reduce((a, b) => a + b, 0);
+  const narrowest = sliding ? Math.min(...glazing.columns.map((r) => (leafWidth * r) / ratioSum)) : leafWidth;
+  const across = sliding ? 2 * RAIL_WIDTH : 2 * RAIL_WIDTH + (glazing.columns.length - 1) * glazing.barWidth;
+  if (across >= narrowest) {
     const parts = [
       `${2 * RAIL_WIDTH} mm of stiles`,
-      glazing.columns.length > 1
+      !sliding && glazing.columns.length > 1
         ? `${(glazing.columns.length - 1) * glazing.barWidth} mm of bars between ${glazing.columns.length} panes`
         : "",
     ]
@@ -48,7 +57,7 @@ function glazedDoorIssues(id: string, leafWidth: number, leafHeight: number, gla
     issues.push({
       level: "ERROR",
       id,
-      message: `${parts} leave no glass across: the door's leaf is only ${leafWidth} mm wide`,
+      message: `${parts} leave no glass across: ${sliding ? "the door's narrowest leaf" : "the door's leaf"} is only ${narrowest} mm wide`,
     });
   }
   const solid = glazing.solidHeight ?? RAIL_WIDTH;
@@ -118,7 +127,9 @@ export function checkComponents(model: BuildingModel): Issue[] {
           });
         }
         if (frameFits && design?.glazing) {
-          issues.push(...glazedDoorIssues(o.id, o.width - 2 * frame, o.height - frame, design.glazing));
+          issues.push(
+            ...glazedDoorIssues(o.id, o.width - 2 * frame, o.height - frame, design.glazing, o.sliding ?? false),
+          );
         }
         continue;
       }

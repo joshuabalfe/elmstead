@@ -9,7 +9,9 @@ has `solidHeight`. What it cannot express is a sliding leaf: every door that is 
 draws a swing arc on the plan and writes a single-swing operation in the IFC, and sliding leaves
 have neither. Shown the two ways (a hinged pair, which needs no pipeline change, or sliding
 leaves with the panel), the owner chose sliding (23 Dec 2026): the set stays a slider, so the
-pipeline must learn to say "this door slides".
+pipeline must learn to say "this door slides". Shown the first build, the owner asked for four
+distinct leaves rather than one monolith, and no horizontal cross bar (24 Dec 2026): a sliding
+door's glazing columns must be real leaves, each with its own framing and panel.
 
 ## What Changes
 
@@ -25,13 +27,20 @@ pipeline must learn to say "this door slides".
 - IFC: a sliding door's `IfcDoor` `OperationType` is `DOUBLE_DOOR_SLIDING` (a set of leaves) or `SLIDING_TO_LEFT`
   (one leaf); a door component used only by sliding doors gets the same on its `IfcDoorType`,
   else `NOTDEFINED` as today. IFC4 has no bare `SLIDING`.
+- Geometry: a sliding door's glazing columns are its leaves in `doorDivision` — the ratios share
+  the leaf space with no bars between, each leaf with its own stiles, head rail, solid panel and
+  glass rows, abutting stile to stile (owner, 24 Dec 2026: the one-leaf-with-bars build read as a
+  monolith). Any leaf too small for its glass leaves the whole door plain; the glass check tests
+  the narrowest leaf.
 - First use, in the dining extension's basement patio set: `window-patio-room-garden` (a window
   at sill 0) becomes `door-patio-room-garden`, a sliding door 2800 × 2100 at sill 0, component
-  `door-type-patio-slider` with frame 60 and glazing columns [1,1,1,1], rows [1,1], barWidth 40,
-  `solidHeight` 450 — four leaves, each a 450 mm solid panel with two panes of glass above.
+  `door-type-patio-slider` with frame 60 and glazing columns [1,1,1,1], rows [1], barWidth 40,
+  `solidHeight` 450 — four real leaves of 670, each a 450 mm solid panel with ONE pane of glass
+  above (rows [1,1] with a cross bar was the first build; the owner dropped the bar, 24 Dec 2026).
   The edit lives here because it needs the new field; elm-83's tasks point here.
 - Delta specs: `building-schema` (the opening's sliding flag), `plan-rendering` (the sliding
-  symbol), `ifc-export` (the door and door-type operations), `ifc-viewer` (the wall-top gap).
+  symbol), `ifc-export` (the door and door-type operations, the per-leaf division), `model-checks`
+  (the narrowest-leaf glass check), `ifc-viewer` (the wall-top gap).
 
 ## Capabilities
 
@@ -43,13 +52,17 @@ None.
 
 - `building-schema`: a door MAY say `sliding: true`, incompatible with `swing` and `doorway`.
 - `plan-rendering`: a sliding door draws leaf lines in tracks, no swing arc.
-- `ifc-export`: sliding doors write a sliding operation; a wholly sliding component's type says so.
+- `ifc-export`: sliding doors write a sliding operation; a wholly sliding component's type says so;
+  a sliding door's glazing columns are real leaves in the division.
+- `model-checks`: a sliding door's stiles must fit its narrowest leaf.
 - `ifc-viewer`: the wall-top gap of a sliding door carries its leaf lines in plan style.
 
 ## Impact
 
 - `src/shared/schema/schema.ts` (DoorSchema + refine), `src/shared/render/plan.ts` (drawDoor's
-  sliding branch), `src/backend/ifc/writer.ts` (door and door-type operation).
+  sliding branch), `src/shared/geometry/door.ts` (the per-leaf sliding division),
+  `src/backend/checks/components.ts` (the narrowest-leaf check), `src/backend/ifc/writer.ts`
+  (door and door-type operation).
 - `schema/building.schema.json` regenerated, never hand-edited.
 - `models/elmstead/revisions/stairwell-extension/revisions/dining-extension/index.ts` (the
   patio set becomes a sliding door) and `tests/elmstead-dining-extension.test.ts` (its pins).

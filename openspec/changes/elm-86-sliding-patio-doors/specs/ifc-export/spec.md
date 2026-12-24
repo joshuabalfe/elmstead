@@ -7,7 +7,11 @@ glazing SHALL have a glazed leaf: 100 mm stiles, a 100 mm head rail and bars `ba
 50 mm deep and in the design's framing colour (`door` for a wood door, `doorPvc` for a pvc one); a
 solid lower leaf up to the glazing's `solidHeight` (default 100 mm); and glass panes 20 mm deep,
 centred in the leaf and glazing-coloured, in the grid the design's columns, rows and bar width
-give. The framing and panes SHALL tile the leaf. Every other internal door SHALL have a four-panel
+give. The framing and panes SHALL tile the leaf. A sliding door whose design has glazing SHALL
+have one leaf per glazing column: the columns' ratios share the leaf space with no bars between
+leaves, and each leaf carries its own stiles, head rail, solid lower leaf and glass rows, so
+adjacent leaves meet stile to stile; if any leaf is too small for its glass the whole door SHALL
+be one 50 mm panel in the design's framing colour. Every other internal door SHALL have a four-panel
 leaf: a framework of stiles, rails and muntins 100 mm wide and 50 mm deep, and one 20 mm deep panel
 in each of two columns by two rows, centred in the framework's depth. The framework of a four-panel
 leaf SHALL use the design's framing colour and its panels the design's panel colour (`doorPanel`
@@ -70,6 +74,12 @@ door that is not a doorway and has no `swing` SHALL use `{ hinge: start, side: l
 
 - **WHEN** a door's design omits `material` or has `material: "wood"`
 - **THEN** its leaf carries the existing `door` and `doorPanel` colours
+
+#### Scenario: Sliding door's leaves
+
+- **WHEN** a sliding door's design has four equal glazing columns and one row
+- **THEN** the `IfcDoor` has four leaves abutting stile to stile, each with its own stiles, head
+  rail, solid lower leaf and one glass pane, and the pieces tile the leaf space
 
 #### Scenario: Sliding door operation
 

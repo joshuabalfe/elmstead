@@ -65,9 +65,14 @@ export function isInternalDoor(
  * A design with `glazing` takes precedence over `panelled`: the leaf has 100 mm stiles and a head
  * rail, a solid lower leaf to `solidHeight` (default 100 mm, the bottom rail), and glass panes
  * between bars. Members and glazing tile the leaf; a leaf too small for that stays plain.
+ *
+ * A `sliding` door's glazing columns are its leaves: the columns' ratios share the leaf space
+ * with no bars between (leaves abut, stile to stile), and each leaf carries its own stiles, head
+ * rail, solid lower leaf and glass rows. If any leaf is too small for its glass the whole door
+ * stays plain.
  */
 export function doorDivision(
-  d: Pick<Door, "width" | "height">,
+  d: Pick<Door, "width" | "height" | "sliding">,
   design?: Pick<DoorComponent, "frame" | "glazing">,
   panelled = false,
 ): DoorDivision {
@@ -80,8 +85,32 @@ export function doorDivision(
       ]
     : [];
   const leaf = { x: f, z: 0, w: d.width - 2 * f, h: d.height - f };
-  if (design?.glazing) return { leaf, frame, ...glazedLeaf(leaf, design.glazing), panels: [] };
+  if (design?.glazing) {
+    const glazed = d.sliding ? slidingLeaves(leaf, design.glazing) : glazedLeaf(leaf, design.glazing);
+    return { leaf, frame, ...glazed, panels: [] };
+  }
   return { leaf, frame, ...(panelled ? fourPanels(leaf) : { members: [], panels: [] }), glazing: [] };
+}
+
+/**
+ * A sliding door's leaves: one per glazing column, each a glazed leaf of its own (single column
+ * within), abutting with no bar between so neighbouring leaves meet stile to stile. Any leaf too
+ * small for its glass leaves the whole door plain, as a single leaf too small does.
+ */
+function slidingLeaves(leaf: Rect, g: DoorGlazing): Pick<DoorDivision, "members" | "glazing"> {
+  const widths = spans(leaf.w, g.columns, 0);
+  // Snap the last leaf to the edge, as glazedLeaf snaps its last pane: ratio arithmetic drifts.
+  const last = widths[widths.length - 1];
+  if (last) last[1] = leaf.w - last[0];
+  const members: Rect[] = [];
+  const glazing: Rect[] = [];
+  for (const [x, w] of widths) {
+    const part = glazedLeaf({ x: leaf.x + x, z: leaf.z, w, h: leaf.h }, { ...g, columns: [1] });
+    if (!part.glazing.length) return { members: [], glazing: [] };
+    members.push(...part.members);
+    glazing.push(...part.glazing);
+  }
+  return { members, glazing };
 }
 
 /** A glazed leaf's stiles, head rail, solid lower leaf and bars, and the panes between them. */

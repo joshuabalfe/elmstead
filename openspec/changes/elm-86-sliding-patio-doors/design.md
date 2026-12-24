@@ -23,13 +23,15 @@ measures the existing garden door pair, untouched).
 - A door can say it slides: no swing arc on the plan, a sliding operation in the IFC, leaves
   drawn in their tracks.
 - The basement patio set becomes that door, with the owner's ~450 mm solid bottom panel and
-  barred glass above, keeping its 2800 × 2100 opening at sill 0.
+  glass above — four distinct leaves, one pane each, no horizontal cross bar (owner, 24 Dec 2026)
+  — keeping its 2800 × 2100 opening at sill 0.
 - Nothing else moves: a door without `sliding` draws and writes exactly as today.
 
 **Non-Goals:**
 
-- Bifold or pivot operations, per-leaf ids or separate leaf bodies (the four glazing columns
-  stand in for the four leaves, as the window's did), tracks as geometry, thresholds.
+- Bifold or pivot operations, per-leaf ids or separate `IfcDoor` entities (one `IfcDoor` still
+  carries the set, but its division builds each leaf's own framing), tracks as geometry,
+  thresholds.
 - Any change to the garden door pair, the dining picture window, the lantern or constraints.
 - Viewer code: it renders the IFC and the plan SVG the pipeline produces.
 
@@ -53,10 +55,20 @@ measures the existing garden door pair, untouched).
   claim one operation).
 - **Checks:** the schema refine carries the incompatibilities; `glazedDoorIssues` already
   checks a glazed leaf's stiles, rails, solid panel and bars leave glass, unchanged.
-- **Patio numbers (owner, 23 Dec 2026):** opening 2800 × 2100 at sill 0, frame 60. Leaf
-  2680 × 2040; stiles and head rail 100; solid panel 450; glass 2480 × 1490 in four columns of
-  (2480 − 3×40)/4 = 590 and two rows of (1490 − 40)/2 = 725, bar 40 — each leaf a 450 panel
-  with two panes above, the photograph's arrangement. Four leaves of 700 in the plan symbol.
+- **Real leaves (owner, 24 Dec 2026):** the first build glazed the whole opening as ONE leaf with
+  40 mm bars between the panes, which read as a monolith, and its horizontal cross bar was not
+  wanted. A sliding door's glazing columns are now its leaves in `doorDivision` (`slidingLeaves`):
+  the ratios share the leaf space with no bars between (`spans(leaf.w, columns, 0)`, last leaf
+  snapped to the edge), each leaf a `glazedLeaf` of a single column — own stiles, head rail, solid
+  panel and rows within — abutting stile to stile, so neighbours show a double stile like the
+  photograph. Any leaf too small for its glass leaves the WHOLE door plain (the single-leaf
+  fallback rule, applied set-wide); `glazedDoorIssues` tests the narrowest leaf across, rows
+  unchanged. A sliding door without a glazing design keeps today's plain leaf.
+- **Patio numbers (owner, 23 Dec 2026; leaves and rows 24 Dec 2026):** opening 2800 × 2100 at sill
+  0, frame 60. Leaf space 2680 × 2040; four leaves of 670. Per leaf: stiles and head rail 100;
+  solid panel 450; glass 470 × 1490 in ONE pane (rows [1] — the owner dropped the cross bar), so
+  200 mm of double stile between neighbouring panes. `barWidth` 40 stays for rows within a leaf.
+  Four leaves of 700 in the plan symbol.
 - **First use lives here:** the conversion needs the new field, so it lands in elm-86 (stacked
   on elm-85); elm-83's tasks record the pointer. The opening's id becomes
   `door-patio-room-garden` and the component `door-type-patio-slider`; the dining test's pins
