@@ -5,7 +5,7 @@
  * post-processing path; an effect follows the window and the pixel ratio, builds one composer per
  * switch and frees the last, and draws straight (without errors) while its container is hidden; the
  * ifc, plan and blueprint grids lie at the ground level; room and furnishing labels stay crisp over an
- * effect; blueprint, sketch and measured each still draw their paper; measured runs a line on past
+ * effect; blueprint and measured each still draw their paper; measured runs a line on past
  * the corner where it ends and not beside it, draws dashed hidden lines under Transparency, and gives
  * its textures back when it goes; and on a GPU with no float render targets
  * the effect is skipped and said to be, and a viewer disposed mid-switch leaves the next one's URL
@@ -263,14 +263,7 @@ describe("one page, through the styles", () => {
       os.map((o) => ({ value: (o as HTMLOptionElement).value, text: o.textContent })),
     );
     expect(options.map((o) => o.value)).toEqual([...STYLE_IDS]);
-    expect(options.map((o) => o.text)).toEqual([
-      "Plan",
-      "IFC",
-      "Blueprint",
-      "Sketch",
-      "Drawing - Wash",
-      "Drawing - Shade",
-    ]);
+    expect(options.map((o) => o.text)).toEqual(["Plan", "IFC", "Blueprint", "Drawing - Wash", "Drawing - Shade"]);
     expect(await dense.inputValue("#style")).toBe("plan");
     expect(await dense.textContent('label[for="style"]')).toBe("Style");
     expect(await dense.getAttribute("#style", "aria-describedby")).toBe("style-description");
@@ -475,39 +468,6 @@ describe("one page, through the styles", () => {
     }
     await composerFitsCanvas(dense, DENSE.width * DENSITY);
     expect(await viewChanges(dense)).toBeGreaterThan(0);
-  }, 120_000);
-
-  it("draws sketch paper: warm and grained, with ink outlines and no grid, switching from blueprint to sketch without leaking a composer", async () => {
-    await choose("blueprint", dense);
-    const before = await renderInfo(dense);
-    await choose("sketch", dense);
-    const after = await renderInfo(dense);
-    expect(after.style).toBe("sketch");
-    expect(after.postProcessing).toBe(true);
-    // One composer was made for sketch and blueprint's was freed: one alive, as there was.
-    expect(after.composersCreated).toBe(before.composersCreated + 1);
-    expect(after.composersDisposed).toBe(before.composersDisposed + 1);
-    expect(await gridY(dense), "sketch has no grid").toBeNull();
-    const r = await canvasPixels(dense);
-    // The composer is at the page's pixel ratio, as the canvas is, after the window went small and back.
-    expect(r.width).toBe(DENSE.width * DENSITY);
-    expect(after.composer).toEqual({ width: r.width, height: r.height });
-    const paper = block(r, r.width - 90, 12, 70, 70);
-    const [reds, blues] = [0, 2].map((k) => paper.map((c) => c[k]!));
-    expect(mean(reds!), "cream: light").toBeGreaterThan(215);
-    expect(mean(reds!) - mean(blues!), "cream: warmer than grey").toBeGreaterThan(12);
-    expect(new Set(paper.map((c) => c.join(","))).size, "grain, not a flat colour").toBeGreaterThan(20);
-    const ink = inkFraction(r);
-    expect(ink).toBeGreaterThan(0.005);
-    expect(ink).toBeLessThan(0.25);
-    // a drawing, not a tint of the ifc picture
-    await choose("ifc", dense);
-    const ifc = await canvasPixels(dense);
-    expect(differingPixels(r, ifc)).toBeGreaterThan(r.width * r.height * 0.5);
-    expect(inkFraction(ifc)).toBeLessThan(ink);
-    const last = await renderInfo(dense);
-    expect(last.composer).toBeNull();
-    expect(last.composersDisposed, "sketch's composer was freed too").toBe(last.composersCreated);
   }, 120_000);
 
   it("draws measured paper: cream and grained, ruled ink, no grid, and the model's own ground", async () => {
@@ -848,7 +808,7 @@ describe("a GPU with no float render targets, and a viewer disposed mid-switch",
       // The next viewer's address, written after this one was made.
       history.replaceState(null, "", ${JSON.stringify(next)});
       const [changes, fades] = [window.__elmsteadViewChanges ?? 0, window.__elmsteadViewFades ?? 0];
-      void viewer.chooseStyle("sketch");
+      void viewer.chooseStyle("blueprint");
       await viewer.dispose();
       // Long enough for a queued switch to have run and its fade to have played, were it to run.
       await new Promise((resolve) => setTimeout(resolve, 600));

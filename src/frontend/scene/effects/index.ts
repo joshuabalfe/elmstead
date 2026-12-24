@@ -6,12 +6,10 @@
 import type { StyleId } from "../../lib/view-style.js";
 import { createBlueprintEffect } from "./blueprint.js";
 import { createDrawingShadeEffect, createDrawingWashEffect } from "./measured.js";
-import { createSketchEffect } from "./sketch.js";
 import type { StyleEffect, StyleEffectFactory } from "./types.js";
 
 export const EFFECTS: Partial<Record<StyleId, StyleEffectFactory>> = {
   blueprint: createBlueprintEffect,
-  sketch: createSketchEffect,
   "drawing-wash": createDrawingWashEffect,
   "drawing-shade": createDrawingShadeEffect,
 };
