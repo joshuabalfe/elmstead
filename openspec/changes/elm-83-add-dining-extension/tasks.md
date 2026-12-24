@@ -106,6 +106,11 @@ centredOn(..., mm(1500), mm(768)), internalDoor, {width: mm(768), height: mm(210
       bar moving down to 640 mm below the glass head. The schema extension and the component
       edit live in `elm-85-per-row-glazing-columns` (stacked on elm-84) because the use needs
       the new schema; this change's rows [1640, 400] remain its own milestone.
+- [x] 2.18 The basement patio set becomes sliding doors in elm-86 (owner, 23 Dec 2026):
+      `door-patio-room-garden` with a 450 mm solid bottom panel and barred glass above, through
+      the new optional `sliding` flag (no swing arc, sliding IFC operation). The flag and the
+      conversion live in `elm-86-sliding-patio-doors` (stacked on elm-85) because the use needs
+      the new field; this change's window-at-sill-0 stand-in remains its own milestone.
 
 ## 3. Render, look, and verify the whole step
 
