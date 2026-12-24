@@ -42,11 +42,12 @@ describe("roofs in Diff mode", () => {
 
   it("flies to a changed roof's planes, choosing the Roof notch to show them", async () => {
     await elmsteadPair();
-    await revise("thicker", (m) => {
-      const plane = m.storeys.find((s) => s.id === "storey-attic")!.roofs![0]!.planes[1]!;
-      (plane as { thickness: number }).thickness = 300;
+    // Both planes change, so the changed colour fills the view whichever plane the camera favours.
+    await revise("thicker-both", (m) => {
+      for (const plane of m.storeys.find((s) => s.id === "storey-attic")!.roofs![0]!.planes)
+        (plane as { thickness: number }).thickness = 300;
     });
-    await viewOf(`${ROOFED}@thicker`, `${Q}&style=ifc&diff=1`);
+    await viewOf(`${ROOFED}@thicker-both`, `${Q}&style=ifc&diff=1`);
     // Wait for the Diff dressing to finish (its outlines are built, though hidden on this notch), so
     // the click does not race it.
     await page.waitForFunction(() => (window.__elmsteadOutlines?.changed ?? 0) > 0, null, { timeout: 60_000 });
@@ -94,8 +95,9 @@ describe("roofs in Diff mode", () => {
     await viewOf(`${ROOFED}@thicker`, q);
     await page.waitForFunction(() => (window.__elmsteadOutlines?.changed ?? 0) > 0, null, { timeout: 60_000 });
     expect(await page.evaluate(() => window.__elmsteadDiff?.changed)).toEqual(["roof-attic"]);
-    // One outline per plane: the IfcRoof that carries the roof's id has no geometry of its own.
-    expect(await page.evaluate(() => window.__elmsteadOutlines!.changed)).toBe(2);
+    // One outline per changed plane: the IfcRoof that carries the roof's id has no geometry of its own,
+    // and the front plane, which the revision leaves alone, is not outlined.
+    expect(await page.evaluate(() => window.__elmsteadOutlines!.changed)).toBe(1);
 
     await viewOf(`${ROOFED}@gone`, q);
     await page.waitForFunction(() => (window.__elmsteadGhosts?.length ?? 0) > 0, null, { timeout: 60_000 });

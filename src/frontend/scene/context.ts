@@ -9,6 +9,7 @@ import type { FragmentsManager, OrthoPerspectiveCamera } from "@thatopen/compone
 import type { FragmentsModel } from "@thatopen/fragments";
 import type * as THREE from "three";
 import type { DiffStatus } from "../../shared/diff/index.js";
+import type { Parts } from "../../shared/diff/parts.js";
 import type { BuildingModel, ContextModel } from "../../shared/schema/schema.js";
 import type { Point3 } from "../../shared/viewer-hooks.js";
 import type { StatusById } from "../lib/diff.js";
@@ -87,7 +88,7 @@ export interface SceneContext {
   /** The shown diff's status for an element id, while Diff is on. */
   diffStatusOf(id: string): DiffStatus | undefined;
   /** The revision's diff and base while Diff is on; null otherwise. */
-  shownDiff(): { baseName: string; base: BuildingModel; status: StatusById } | null;
+  shownDiff(): { baseName: string; base: BuildingModel; status: StatusById; parts: Parts } | null;
   /** Each element id's storey in a model, from its JSON. */
   storeyIndex(model: BuildingModel): Map<string, string>;
   /** Load a model for dressing, keeping it resident; null when its IFC is not built. */
