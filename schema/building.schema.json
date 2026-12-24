@@ -580,6 +580,9 @@
         },
         "doorway": {
           "type": "boolean"
+        },
+        "sliding": {
+          "type": "boolean"
         }
       },
       "required": [

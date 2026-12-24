@@ -1,0 +1,80 @@
+# Design
+
+## Context
+
+See proposal.md — Why. Today `DoorSchema` (src/shared/schema/schema.ts) has `swing` (optional,
+defaulting to `{ hinge: start, side: left }` in the plan and the IFC) and `doorway` (a bare
+opening). `drawDoor` (src/shared/render/plan.ts) draws the open leaf plus a quarter arc from
+`doorGeometry`; `drawDoorGap` is the 3D wall-top symbol and stays. The IFC writer gives every
+`IfcDoor` `SINGLE_SWING_LEFT/RIGHT` from its handing and every `IfcDoorType` `NOTDEFINED`.
+`doorDivision` (src/shared/geometry/door.ts) already builds a glazed leaf with a solid lower
+panel to `solidHeight`, so the photograph's bottom panel needs no geometry work.
+
+The basement patio set (elm-83) is `window-patio-room-garden`, a window at sill 0, 2800 × 2100,
+component `window-type-patio-slider` (frame 60, glazing columns [1,1,1,1], rows [1], bar 40):
+four equal panels standing in for sliding leaves, chosen then because a door would draw a
+swing arc sliding leaves do not have. No constraint references it (`patio-door-pair-width`
+measures the existing garden door pair, untouched).
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- A door can say it slides: no swing arc on the plan, `SLIDING` in the IFC, leaves drawn in
+  their tracks.
+- The basement patio set becomes that door, with the owner's ~450 mm solid bottom panel and
+  barred glass above, keeping its 2800 × 2100 opening at sill 0.
+- Nothing else moves: a door without `sliding` draws and writes exactly as today.
+
+**Non-Goals:**
+
+- Bifold or pivot operations, per-leaf ids or separate leaf bodies (the four glazing columns
+  stand in for the four leaves, as the window's did), tracks as geometry, thresholds.
+- Any change to the garden door pair, the dining picture window, the lantern or constraints.
+- Viewer code: it renders the IFC and the plan SVG the pipeline produces.
+
+## Decisions
+
+- **Shape:** `Door.sliding: z.boolean().optional()`, refined so `sliding` excludes `swing` and
+  `doorway`. A flag, not an operation enum: swing handing already lives in `swing`, and sliding
+  is the only other operation any model needs today. Absent → today's behaviour, byte-identical.
+- **Plan symbol (my call):** one leaf line per column of the design's glazing (two without a
+  design), leaf i spanning its share of the opening extended by a 100 mm overlap at each end
+  (clipped to the opening), drawn parallel to the wall at track depth (i+1)/(n+1) across the
+  wall's thickness, with a short tick at each end for the leaf's thickness. No open leaf, no
+  arc. Same `door` class and `data-id`, so ids, the diff and the viewer overlay keep working.
+  The wall-top gap overlay (`renderWallTops`, doors: "gap") draws the same lines over its paper
+  gap: a sliding door's leaves lie inside the opening, which that gap covers from above, so
+  without them the viewer's top view reads a bare hole (found by looking, 24 Dec 2026).
+- **IFC:** IFC4's enum has no bare `SLIDING`: `IfcDoor.OperationType` = `DOUBLE_DOOR_SLIDING`
+  when `sliding` with more than one leaf (the design's columns), `SLIDING_TO_LEFT` for one,
+  else the existing handing; `IfcDoorType` operation = the same sliding value when every door
+  using the component slides, else `NOTDEFINED` (a type shared with swinging doors cannot
+  claim one operation).
+- **Checks:** the schema refine carries the incompatibilities; `glazedDoorIssues` already
+  checks a glazed leaf's stiles, rails, solid panel and bars leave glass, unchanged.
+- **Patio numbers (owner, 23 Dec 2026):** opening 2800 × 2100 at sill 0, frame 60. Leaf
+  2680 × 2040; stiles and head rail 100; solid panel 450; glass 2480 × 1490 in four columns of
+  (2480 − 3×40)/4 = 590 and two rows of (1490 − 40)/2 = 725, bar 40 — each leaf a 450 panel
+  with two panes above, the photograph's arrangement. Four leaves of 700 in the plan symbol.
+- **First use lives here:** the conversion needs the new field, so it lands in elm-86 (stacked
+  on elm-85); elm-83's tasks record the pointer. The opening's id becomes
+  `door-patio-room-garden` and the component `door-type-patio-slider`; the dining test's pins
+  for the old window id are updated here.
+
+## Risks / Trade-offs
+
+- [Existing doors drift] → the sliding branch is guarded by the flag; a unit case pins a
+  swinging door's plan symbol and IFC operation rect-for-rect / string-for-string as before,
+  and the whole suite plus both revisions' builds run.
+- [The symbol reads as a window] → leaf lines sit in tracks across the wall thickness with end
+  ticks, unlike a window's two glass lines at mid-depth; looked at in the plan PNG and the
+  viewer's plan overlay before sign-off.
+- [One IfcDoor for four leaves] → the same stand-in the window used, now truthful about
+  operation; per-leaf bodies would be a further change.
+- [Schema drift] → `npm run schema` regenerates; the schema tests and `format:check` run.
+
+## Open Questions
+
+- None. The owner chose sliding leaves with the panel on 23 Dec 2026, knowing it needs the
+  pipeline addition; the symbol and track depths above are my call, recorded here.

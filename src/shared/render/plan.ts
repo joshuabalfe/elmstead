@@ -384,7 +384,37 @@ export function doorGeometry(w: Wall, d: Door, frameWidth = 0): { hinge: Vec; op
   return { hinge, open: vadd(hinge, vscale(outward, leaf)), closed: wallPoint(w, closedAlong, faceAcross), leaf };
 }
 
-function drawDoor(w: Wall, d: Door, view: View, frameWidth = 0): Node {
+/** A sliding door's leaves: one line per leaf in its own track across the wall, overlapping its
+ * neighbours, a tick at each end for the leaf's thickness. No open leaf, no arc. */
+function drawSlidingDoor(w: Wall, d: Door, view: View, leaves: number): Node {
+  const { left, right } = faceOffsets(w);
+  const n = Math.max(1, leaves);
+  const a = d.offsetAlongWall;
+  const overlap = Math.min(100, d.width / (2 * n));
+  const nodes: Node[] = [];
+  for (let i = 0; i < n; i++) {
+    const depth = right + ((left - right) * (i + 1)) / (n + 1);
+    const from = Math.max(a, a + (i * d.width) / n - overlap);
+    const to = Math.min(a + d.width, a + ((i + 1) * d.width) / n + overlap);
+    nodes.push(
+      line(view.toPx(wallPoint(w, from, depth)), view.toPx(wallPoint(w, to, depth)), {
+        stroke: C.opening,
+        "stroke-width": 1.6,
+      }),
+    );
+    for (const e of [from, to])
+      nodes.push(
+        line(view.toPx(wallPoint(w, e, depth - 20)), view.toPx(wallPoint(w, e, depth + 20)), {
+          stroke: C.opening,
+          "stroke-width": 1.6,
+        }),
+      );
+  }
+  return group({ class: "door", "data-id": d.id, "data-sliding": "true" }, nodes);
+}
+
+function drawDoor(w: Wall, d: Door, view: View, frameWidth = 0, leaves = 2): Node {
+  if (d.sliding) return drawSlidingDoor(w, d, view, leaves);
   const { hinge, open, closed, leaf } = doorGeometry(w, d, frameWidth);
   // Quarter arc from the open leaf tip back to the closed position, as a polyline (no sweep-flag ambiguity).
   const a0 = Math.atan2(open.y - hinge.y, open.x - hinge.x);
@@ -847,6 +877,7 @@ function wallsAndOpenings(
   const windowDesigns = new Map((components?.windows ?? []).map((c) => [c.id, c]));
   const doorDesigns = new Map((components?.doors ?? []).map((c) => [c.id, c]));
   const frameWidth = (o: Door) => (o.componentId ? (doorDesigns.get(o.componentId)?.frame?.width ?? 0) : 0);
+  const leavesOf = (o: Door) => (o.componentId ? (doorDesigns.get(o.componentId)?.glazing?.columns.length ?? 2) : 2);
   const walls = storey.walls.filter((w) => wallLength(w) > 0);
   const wallById = new Map(walls.map((w) => [w.id, w]));
   const out: Node[] = [];
@@ -872,7 +903,12 @@ function wallsAndOpenings(
       out.push(drawWindow(w, o, view, o.componentId ? windowDesigns.get(o.componentId) : undefined));
     else if (o.doorway) {
       if (doors === "gap") out.push(drawDoorGap(w, o, view));
-    } else out.push(doors === "swing" ? drawDoor(w, o, view, frameWidth(o)) : drawDoorGap(w, o, view));
+    } else if (doors === "gap") {
+      out.push(drawDoorGap(w, o, view));
+      // A sliding door's leaves lie inside the opening, so the gap laid above the wall tops must
+      // carry them or the top view reads as a bare hole.
+      if (o.sliding) out.push(drawSlidingDoor(w, o, view, leavesOf(o)));
+    } else out.push(drawDoor(w, o, view, frameWidth(o), leavesOf(o)));
   }
   return out;
 }
@@ -884,7 +920,17 @@ function doorSwings(storey: Storey, view: View, components: Components | undefin
   return storey.openings.filter(isWallOpening).flatMap((o) => {
     const w = wallById.get(o.wallId);
     const frame = o.kind === "door" && o.componentId ? (doorDesigns.get(o.componentId)?.frame?.width ?? 0) : 0;
-    return w && o.kind === "door" && !o.doorway && isCut(o) && wallLength(w) > 0 ? [drawDoor(w, o, view, frame)] : [];
+    return w && o.kind === "door" && !o.doorway && isCut(o) && wallLength(w) > 0
+      ? [
+          drawDoor(
+            w,
+            o,
+            view,
+            frame,
+            o.componentId ? (doorDesigns.get(o.componentId)?.glazing?.columns.length ?? 2) : 2,
+          ),
+        ]
+      : [];
   });
 }
 
