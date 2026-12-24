@@ -3,7 +3,7 @@
 ## 1. The schema and the division
 
 - [x] 1.1 Delta spec written (`specs/building-schema/spec.md`); `npx openspec validate
-  elm-85-per-row-glazing-columns` passes. Shape approved by the owner before code.
+elm-85-per-row-glazing-columns` passes. Shape approved by the owner before code.
 - [x] 1.2 Failing unit tests: `windowDivision` with `rowColumns` (per-row pane counts and
       sizes, verticals spanning their own row, boundary bars segmented by the lower row,
       pieces tiling the inner rect); the same window with equal-column `rowColumns` divides
