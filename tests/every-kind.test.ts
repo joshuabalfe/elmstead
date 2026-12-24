@@ -107,7 +107,7 @@ const PLAN_DRAWS = {
   roof: "not drawn: the plan is cut below the roof",
   "roof plane": "not drawn: the plan is cut below the roof",
   dormer: "drawn",
-  "context model": "not drawn: not on a storey",
+  "context model": "not drawn: not on a storey (the CLI draws it when it supplies the loaded models)",
   "door component": "not drawn: not on a storey",
   "window component": "not drawn: not on a storey",
 } satisfies Record<IdNode["kind"], "drawn" | `not drawn: ${string}`>;

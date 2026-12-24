@@ -21,6 +21,14 @@ north angle draws with plan +y up. The plan is drawn in this order:
    `material: "paving"`, the grass colour for `material: "grass"`, the soil colour for
    `material: "soil"`) with a dashed outline
 2. room fills (the same cream, on top of the slab)
+   Between these and the walls the CLI draws the models this one refers to as
+   [context](modelling.md#context-models), when it supplies them: each one's walls and slabs the 1200 mm cut
+   passes through (a wall whose base is under the cut and whose top is over it, a slab whose body holds it),
+   placed by the reference, as a pale grey fill with one lighter outline round the union of them, in a group
+   whose `data-id` is the reference's id, and the model's name once in the middle. Nothing the cut misses is
+   drawn. A footprint beyond the drawing extent grows the sheet on that side by what it needs, at most 2000 mm
+   (the context band), and is clipped there with a dash-dot break line; the extent, the overall dimensions
+   and the scale stay the building's. The viewer's overlay and the plan-versus-3D comparison draw none.
 3. walls at their true thickness, split around the openings. Beside a window with a splayed
    reveal the wall ends square from one face to the middle, then at the reveal's angle to the
    splayed face (`src/shared/geometry/opening.ts`). A recess the 1200 mm cut passes through steps

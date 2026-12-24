@@ -3,11 +3,12 @@
  * elm-79-add-context-models): its own plan origin at `at`, turned counter-clockwise by `rotation`, its
  * datum `elevation` higher. The ground, the plan and the viewer all place it with these, so they agree.
  */
-import type { MultiPolygon } from "polygon-clipping";
+import polygonClipping, { type MultiPolygon, type Polygon } from "polygon-clipping";
 import type { BuildingModel, ContextModel } from "../schema/schema.js";
 import { buildingPlanExtent, groundFootprint } from "./ground.js";
 import type { Bounds } from "./polygon.js";
-import { v, type Vec } from "./vec.js";
+import { toVec, v, type Vec } from "./vec.js";
+import { wallHeight, wallLength, wallSegmentFootprint } from "./wall.js";
 
 /** A plan point of the referenced model, as it stands in the referencing model's plan (mm). */
 export function placePoint(reference: Pick<ContextModel, "at" | "rotation">, p: { x: number; y: number }): Vec {
@@ -50,4 +51,124 @@ export function placedGround(reference: ContextModel, model: BuildingModel): Gro
         }
       : null,
   };
+}
+
+/** A context model as the plan draws it: the reference and the model it names, loaded. */
+export interface PlanContext {
+  reference: ContextModel;
+  model: BuildingModel;
+}
+
+/** What one context model shows at a plan's cut: its pieces, placed in the referencing model's plan (mm). */
+export interface ContextPieces {
+  id: string;
+  name: string;
+  /** One closed footprint for each wall and slab the cut passes through; none when it misses them all. */
+  pieces: Vec[][];
+}
+
+/**
+ * The walls and slabs of each context model that the plan's cut, at height `cutZ` on the referencing model's datum,
+ * passes through: a wall whose base is below the cut and whose top is above it, and a slab whose body holds it.
+ * Each is a footprint placed by its reference. A context model the cut misses entirely comes back with no pieces.
+ */
+export function contextPieces(contexts: readonly PlanContext[], cutZ: number): ContextPieces[] {
+  return contexts.map(({ reference, model }) => {
+    const raise = reference.elevation ?? 0;
+    const place = (p: Vec) => placePoint(reference, p);
+    const pieces: Vec[][] = [];
+    for (const storey of model.storeys) {
+      const base = storey.elevation + raise;
+      for (const w of storey.walls)
+        if (wallLength(w) > 0 && base < cutZ && cutZ < base + wallHeight(w))
+          pieces.push(wallSegmentFootprint(w, 0, wallLength(w)).map(place));
+      for (const sl of storey.slabs) {
+        const top = base + sl.elevationOffset;
+        if (top - sl.thickness < cutZ && cutZ < top) pieces.push(sl.outline.map((p) => place(toVec(p))));
+      }
+    }
+    return { id: reference.id, name: reference.name, pieces };
+  });
+}
+
+/** How far the plan sheet grows to hold a context model's footprint that lies beyond the drawing extent (mm). */
+export const CONTEXT_BAND = 2000;
+
+/** What the plan draws of a context model: footprints clipped to the extent plus the band, and the edges they were cut at. */
+export interface ContextDrawn extends ContextPieces {
+  /** The union of the pieces, as closed rings (outer rings and holes), for the outline. */
+  rings: Vec[][];
+  /** The sides of the band a piece was cut at, each with the span along it that the clipped pieces cover. */
+  breaks: { from: Vec; to: Vec }[];
+}
+
+/**
+ * Clip each context model's pieces to the drawing extent grown by at most `CONTEXT_BAND` on each side, and work out
+ * the outline and the break lines. The extent itself, which the overall dimensions run along, is not changed: the
+ * caller grows the sheet to hold what comes back.
+ */
+export function clipContext(pieces: readonly ContextPieces[], extent: Bounds): ContextDrawn[] {
+  const all = pieces.flatMap((c) => c.pieces.flat());
+  const grow = (limit: number, beyond: number) => Math.min(CONTEXT_BAND, Math.max(0, beyond - limit));
+  const band: Bounds = {
+    minX: extent.minX - (all.length ? grow(0, extent.minX - Math.min(...all.map((p) => p.x))) : 0),
+    maxX: extent.maxX + (all.length ? grow(0, Math.max(...all.map((p) => p.x)) - extent.maxX) : 0),
+    minY: extent.minY - (all.length ? grow(0, extent.minY - Math.min(...all.map((p) => p.y))) : 0),
+    maxY: extent.maxY + (all.length ? grow(0, Math.max(...all.map((p) => p.y)) - extent.maxY) : 0),
+  };
+  const rect: [number, number][] = [
+    [band.minX, band.minY],
+    [band.maxX, band.minY],
+    [band.maxX, band.maxY],
+    [band.minX, band.maxY],
+    [band.minX, band.minY],
+  ];
+  const eps = 1e-6;
+  return pieces.map((c) => {
+    const clipped = c.pieces.flatMap((piece) => {
+      const ring = [...piece.map((p): [number, number] => [p.x, p.y]), [piece[0]!.x, piece[0]!.y] as [number, number]];
+      return polygonClipping
+        .intersection([ring], [rect])
+        .map((polygon) => polygon[0]!.slice(0, -1).map(([x, y]) => v(x!, y!)));
+    });
+    const closed = (ring: readonly Vec[]): [number, number][] => [
+      ...ring.map((p): [number, number] => [p.x, p.y]),
+      [ring[0]!.x, ring[0]!.y],
+    ];
+    const [first, ...rest] = clipped.map((ring): Polygon => [closed(ring)]);
+    const union = first ? polygonClipping.union(first, ...rest) : [];
+    const rings = union.flatMap((polygon) => polygon.map((ring) => ring.slice(0, -1).map(([x, y]) => v(x!, y!))));
+    // A side was cut where something reached past it: the clipped pieces then lie on that side of the rectangle.
+    const breaks: { from: Vec; to: Vec }[] = [];
+    const along = (onSide: (p: Vec) => boolean, axis: (p: Vec) => number, at: (a: number) => Vec) => {
+      const on = clipped.flat().filter(onSide);
+      if (on.length) breaks.push({ from: at(Math.min(...on.map(axis))), to: at(Math.max(...on.map(axis))) });
+    };
+    const beyond = (pred: (p: Vec) => boolean) => c.pieces.some((piece) => piece.some(pred));
+    if (beyond((p) => p.x < band.minX - eps))
+      along(
+        (p) => Math.abs(p.x - band.minX) < eps,
+        (p) => p.y,
+        (a) => v(band.minX, a),
+      );
+    if (beyond((p) => p.x > band.maxX + eps))
+      along(
+        (p) => Math.abs(p.x - band.maxX) < eps,
+        (p) => p.y,
+        (a) => v(band.maxX, a),
+      );
+    if (beyond((p) => p.y < band.minY - eps))
+      along(
+        (p) => Math.abs(p.y - band.minY) < eps,
+        (p) => p.x,
+        (a) => v(a, band.minY),
+      );
+    if (beyond((p) => p.y > band.maxY + eps))
+      along(
+        (p) => Math.abs(p.y - band.maxY) < eps,
+        (p) => p.x,
+        (a) => v(a, band.maxY),
+      );
+    return { ...c, pieces: clipped, rings, breaks };
+  });
 }
