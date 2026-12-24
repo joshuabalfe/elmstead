@@ -9,6 +9,7 @@ import { area, bounds, centroid, spans, type Bounds } from "../geometry/polygon.
 import { dormerHeights } from "../geometry/dormer.js";
 import { framePoint, planeFrame } from "../geometry/roof.js";
 import { trussGeometry } from "../geometry/truss.js";
+import { clipContext, contextPieces, type ContextDrawn, type PlanContext } from "../geometry/placement.js";
 import {
   FURNISHING_IFC,
   furnishingBase,
@@ -56,6 +57,12 @@ export interface PlanOptions {
    * site location plan; `project` keeps plan +y up, for comparisons that align on pixel rows.
    */
   orientation?: "north" | "project";
+  /**
+   * The context models to draw, loaded: their walls and slabs the cut passes through, as a grey fill with a
+   * lighter outline under the building's walls. Left out, nothing is drawn, as in the viewer's overlay and the
+   * plan-versus-3D comparison.
+   */
+  context?: readonly PlanContext[];
 }
 
 /** A slab's plan fill: ground, paving, grass and soil are external surfaces with their own colour; other slabs read as floor. */
@@ -70,6 +77,39 @@ const slabFill = (material: Slab["material"]) =>
           ? C.soil
           : C.room;
 
+/**
+ * The context models the cut passes through, under the building's walls: each wall and slab piece filled, one
+ * outline round the union of them, a break line where the context band cut them off, and the model's name once.
+ */
+function drawContext(view: View): Node[] {
+  return view.context
+    .filter((c) => c.pieces.length)
+    .map((c) => {
+      const px = (p: Vec) => view.toPx(p);
+      const label = bounds(c.pieces.flat());
+      return group({ class: "context", "data-id": c.id }, [
+        ...c.pieces.map((piece) => polygon(piece.map(px), { class: "context-fill", fill: C.context, stroke: "none" })),
+        ...c.rings.map((ring) =>
+          polygon(ring.map(px), { class: "context-outline", fill: "none", stroke: C.contextLine, "stroke-width": 1.2 }),
+        ),
+        ...c.breaks.map((b) =>
+          line(px(b.from), px(b.to), {
+            class: "context-break",
+            stroke: C.ink,
+            "stroke-width": 1,
+            "stroke-dasharray": "8 3 2 3",
+          }),
+        ),
+        text(px(v((label.minX + label.maxX) / 2, (label.minY + label.maxY) / 2)), c.name, {
+          class: "context-name",
+          "font-size": 11,
+          "text-anchor": "middle",
+          fill: C.dim,
+        }),
+      ]);
+    });
+}
+
 /** Plan (mm, y north) → SVG (px, y down), turned clockwise by `turn` degrees. */
 interface View {
   toPx(p: Vec): Vec;
@@ -80,6 +120,8 @@ interface View {
   turn: number;
   width: number;
   height: number;
+  /** What the plan draws of each context model, clipped to the extent and the context band (see `clipContext`). */
+  context: ContextDrawn[];
 }
 
 /**
@@ -117,7 +159,15 @@ function makeView(
     structure = false,
     drainage = false,
     turn = 0,
-  }: { railings?: boolean; furnishings?: boolean; structure?: boolean; drainage?: boolean; turn?: number } = {},
+    context = [],
+  }: {
+    railings?: boolean;
+    furnishings?: boolean;
+    structure?: boolean;
+    drainage?: boolean;
+    turn?: number;
+    context?: readonly PlanContext[];
+  } = {},
 ): View {
   const pts: Vec[] = [
     ...storey.walls.flatMap((w) => (wallLength(w) > 0 ? wallSegmentFootprint(w, 0, wallLength(w)) : [toVec(w.start)])),
@@ -138,6 +188,9 @@ function makeView(
     ...(furnishings ? (storey.furnishings ?? []).flatMap(furnishingFootprint) : []),
   ];
   const extent = pts.length ? bounds(pts) : { minX: 0, minY: 0, maxX: 1000, maxY: 1000 };
+  // The context models the cut passes through, clipped to the extent and the band. The extent itself, which the
+  // overall dimensions run along, stays the building's: only the sheet grows to hold them.
+  const drawn = clipContext(contextPieces(context, storey.elevation + CUT_HEIGHT), extent);
   // Turn plan mm clockwise about the origin, so a north angle of `turn` points up the sheet.
   const a = (turn * Math.PI) / 180;
   const [cos, sin] = [Math.cos(a), Math.sin(a)];
@@ -145,8 +198,16 @@ function makeView(
   const unrot = (p: Vec) => (turn === 0 ? p : v(p.x * cos - p.y * sin, p.x * sin + p.y * cos));
   // The sheet holds the turned drawing and the corners of its plan extent, where the overall dimensions run.
   const { minX, minY, maxX, maxY } = extent;
-  const sheet =
-    turn === 0 ? extent : bounds([...pts, v(minX, minY), v(maxX, minY), v(maxX, maxY), v(minX, maxY)].map(rot));
+  const sheet = bounds(
+    [
+      ...(turn === 0 ? [] : pts),
+      v(minX, minY),
+      v(maxX, minY),
+      v(maxX, maxY),
+      v(minX, maxY),
+      ...drawn.flatMap((c) => c.pieces.flat()),
+    ].map(rot),
+  );
   const toPx = (p: Vec) => {
     const q = rot(p);
     return v(MARGIN.left + (q.x - sheet.minX) * PX_PER_MM, MARGIN.top + (sheet.maxY - q.y) * PX_PER_MM);
@@ -158,6 +219,7 @@ function makeView(
     toMm,
     extent,
     turn,
+    context: drawn,
     width: Math.ceil(MARGIN.left + MARGIN.right + (sheet.maxX - sheet.minX) * PX_PER_MM),
     height: Math.ceil(MARGIN.top + MARGIN.bottom + (sheet.maxY - sheet.minY) * PX_PER_MM),
   };
@@ -1086,6 +1148,7 @@ export function renderPlan(model: BuildingModel, storey: Storey, opts: PlanOptio
     structure: true,
     drainage: true,
     turn: opts.orientation === "project" ? 0 : northAngle,
+    ...(opts.context ? { context: opts.context } : {}),
   });
   const walls = storey.walls.filter((w) => wallLength(w) > 0);
   const wallById = new Map(walls.map((w) => [w.id, w]));
@@ -1124,6 +1187,9 @@ export function renderPlan(model: BuildingModel, storey: Storey, opts: PlanOptio
       ),
     );
   }
+
+  // Context models sit under the building's walls and over its floor fills.
+  out.push(...drawContext(view));
 
   out.push(...wallsAndOpenings(storey, view, model.components));
 
