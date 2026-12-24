@@ -1,5 +1,5 @@
 import type { BuildingModel, DoorGlazing, WindowComponent } from "../../shared/schema/schema.js";
-import { RAIL_WIDTH } from "../../shared/geometry/door.js";
+import { RAIL_WIDTH, slidingLeafSpans } from "../../shared/geometry/door.js";
 import { windowFrameWidth } from "../../shared/geometry/window.js";
 import type { Issue } from "./issue.js";
 
@@ -32,7 +32,8 @@ function glassIssues(id: string, width: number, height: number, design?: WindowC
  * A glazed door's stiles, head rail, solid lower leaf and bars must leave glass across and up. The
  * leaf is what the opening leaves after its design's frame; `solidHeight` defaults to the 100 mm
  * bottom rail. A sliding door's columns are its leaves, so the stiles must fit the NARROWEST leaf
- * (no bars between leaves); rows and their bars apply within each leaf.
+ * (no bars between leaves), measured with the division's own `slidingLeafSpans`; rows and their
+ * bars apply within each leaf. The width in the message rounds to whole mm, as elsewhere.
  */
 function glazedDoorIssues(
   id: string,
@@ -42,8 +43,9 @@ function glazedDoorIssues(
   sliding = false,
 ): Issue[] {
   const issues: Issue[] = [];
-  const ratioSum = glazing.columns.reduce((a, b) => a + b, 0);
-  const narrowest = sliding ? Math.min(...glazing.columns.map((r) => (leafWidth * r) / ratioSum)) : leafWidth;
+  // The same snapped leaf spans the division builds, so check and geometry agree on the plain
+  // fallback even where fractional ratios land a leaf exactly on the no-glass boundary.
+  const narrowest = sliding ? Math.min(...slidingLeafSpans(leafWidth, glazing.columns).map(([, w]) => w)) : leafWidth;
   const across = sliding ? 2 * RAIL_WIDTH : 2 * RAIL_WIDTH + (glazing.columns.length - 1) * glazing.barWidth;
   if (across >= narrowest) {
     const parts = [
@@ -57,7 +59,7 @@ function glazedDoorIssues(
     issues.push({
       level: "ERROR",
       id,
-      message: `${parts} leave no glass across: ${sliding ? "the door's narrowest leaf" : "the door's leaf"} is only ${narrowest} mm wide`,
+      message: `${parts} leave no glass across: ${sliding ? "the door's narrowest leaf" : "the door's leaf"} is only ${Math.round(narrowest)} mm wide`,
     });
   }
   const solid = glazing.solidHeight ?? RAIL_WIDTH;

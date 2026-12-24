@@ -56,5 +56,9 @@
       header; IFC4 has no bare SLIDING.)
 - [ ] 2.6 After merge: `openspec-sync-specs` then `openspec-archive-change`; record the
       owner's decisions in project memory.
-- [ ] 2.7 Independent multi-reviewer review (ultracode) of the real-leaves iteration (1.5–1.6);
-      fix confirmed findings.
+- [x] 2.7 Independent multi-reviewer review (ultracode) of the real-leaves iteration (1.5–1.6);
+      fix confirmed findings. (24 Dec 2026: wf_d2bcb526-7c9, 3 reviewers + 4 verifiers, 2 findings
+      both confirmed and fixed — the narrowest-leaf ERROR now rounds its width to whole mm, and
+      the check measures the division's own snapped `slidingLeafSpans` so the two agree at the
+      no-glass boundary with fractional ratios; unit pins for both. One wording claim refuted:
+      the Checks decision bullet is a dated log entry, now pointing at the Real leaves bullet.)

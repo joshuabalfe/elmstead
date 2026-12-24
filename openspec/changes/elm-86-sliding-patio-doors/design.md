@@ -54,7 +54,8 @@ measures the existing garden door pair, untouched).
   using the component slides, else `NOTDEFINED` (a type shared with swinging doors cannot
   claim one operation).
 - **Checks:** the schema refine carries the incompatibilities; `glazedDoorIssues` already
-  checks a glazed leaf's stiles, rails, solid panel and bars leave glass, unchanged.
+  checks a glazed leaf's stiles, rails, solid panel and bars leave glass, unchanged for a
+  non-sliding door; the sliding narrowest-leaf branch is the Real leaves bullet below.
 - **Real leaves (owner, 24 Dec 2026):** the first build glazed the whole opening as ONE leaf with
   40 mm bars between the panes, which read as a monolith, and its horizontal cross bar was not
   wanted. A sliding door's glazing columns are now its leaves in `doorDivision` (`slidingLeaves`):
@@ -63,7 +64,10 @@ measures the existing garden door pair, untouched).
   panel and rows within — abutting stile to stile, so neighbours show a double stile like the
   photograph. Any leaf too small for its glass leaves the WHOLE door plain (the single-leaf
   fallback rule, applied set-wide); `glazedDoorIssues` tests the narrowest leaf across, rows
-  unchanged. A sliding door without a glazing design keeps today's plain leaf.
+  unchanged. A sliding door without a glazing design keeps today's plain leaf. Review fix
+  (24 Dec 2026): the check and the division share `slidingLeafSpans` (the snapped ratio widths),
+  so they cannot disagree at the no-glass boundary with fractional ratios, and the message's
+  width rounds to whole mm like every other check message.
 - **Patio numbers (owner, 23 Dec 2026; leaves and rows 24 Dec 2026):** opening 2800 × 2100 at sill
   0, frame 60. Leaf space 2680 × 2040; four leaves of 670. Per leaf: stiles and head rail 100;
   solid panel 450; glass 470 × 1490 in ONE pane (rows [1] — the owner dropped the cross bar), so

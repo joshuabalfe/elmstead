@@ -6,9 +6,10 @@ For each door whose design has glazing, its two 100 mm stiles plus the glazing b
 than the leaf's width, and its solid lower leaf (`solidHeight`, 100 mm when omitted) plus the head
 rail plus the bars SHALL be less than the leaf's height. Bars count as (panes − 1) × bar width in
 each direction. The leaf is the opening after its design's frame. A sliding door's glazing columns
-are its leaves, so across SHALL be tested against the NARROWEST leaf (the columns' ratios share the
-leaf width, with no bars between leaves); up is unchanged, rows and their bars applying within each
-leaf.
+are its leaves, so across SHALL be tested against the NARROWEST leaf, measured with the same
+snapped leaf widths the division builds (the columns' ratios share the leaf width, with no bars
+between leaves, the last leaf snapped to the edge); up is unchanged, rows and their bars applying
+within each leaf. The width in the across message SHALL round to whole mm.
 
 #### Scenario: Glazed door too narrow
 
@@ -30,3 +31,10 @@ leaf.
 - **WHEN** a sliding door 900 mm wide uses a design with four equal columns and a 60 mm frame
 - **THEN** an ERROR against the door says the stiles leave no glass across in its narrowest leaf
   (195 mm, less than the 200 mm of stiles)
+
+#### Scenario: Sliding check and division agree at the no-glass boundary
+
+- **WHEN** a sliding door's fractional column ratios place its narrowest leaf at the stiles' width
+  up to float drift
+- **THEN** the check errors exactly when the division leaves the door plain, and the message's
+  width is whole mm

@@ -93,18 +93,26 @@ export function doorDivision(
 }
 
 /**
+ * A sliding door's leaf spans: the columns' ratios share the leaf width with no bars between,
+ * the last leaf snapped to the edge (ratio arithmetic drifts). The glass check tests these same
+ * widths, so check and geometry agree on the plain fallback even at the no-glass boundary.
+ */
+export function slidingLeafSpans(leafWidth: number, columns: readonly number[]): [number, number][] {
+  const widths = spans(leafWidth, columns, 0);
+  const last = widths[widths.length - 1];
+  if (last) last[1] = leafWidth - last[0];
+  return widths;
+}
+
+/**
  * A sliding door's leaves: one per glazing column, each a glazed leaf of its own (single column
  * within), abutting with no bar between so neighbouring leaves meet stile to stile. Any leaf too
  * small for its glass leaves the whole door plain, as a single leaf too small does.
  */
 function slidingLeaves(leaf: Rect, g: DoorGlazing): Pick<DoorDivision, "members" | "glazing"> {
-  const widths = spans(leaf.w, g.columns, 0);
-  // Snap the last leaf to the edge, as glazedLeaf snaps its last pane: ratio arithmetic drifts.
-  const last = widths[widths.length - 1];
-  if (last) last[1] = leaf.w - last[0];
   const members: Rect[] = [];
   const glazing: Rect[] = [];
-  for (const [x, w] of widths) {
+  for (const [x, w] of slidingLeafSpans(leaf.w, g.columns)) {
     const part = glazedLeaf({ x: leaf.x + x, z: leaf.z, w, h: leaf.h }, { ...g, columns: [1] });
     if (!part.glazing.length) return { members: [], glazing: [] };
     members.push(...part.members);

@@ -163,4 +163,24 @@ describe("a sliding door's leaves are real leaves (owner, 24 Dec 2026)", () => {
     const issues = checkComponents(m).filter((i) => i.id === d.id);
     expect(issues.some((i) => i.level === "ERROR" && i.message.includes("narrowest leaf"))).toBe(true);
   });
+
+  it("reports the narrowest leaf in whole mm and agrees with the geometry (review)", () => {
+    const m = sliding(true);
+    const d = m.storeys[0]!.openings.find((o) => o.kind === "door")!;
+    const comp = m.components!.doors.find((c) => c.id === "door-type-slider")!;
+    // Unequal ratios: 580 / 3 is not whole mm, but the message rounds like every other check's.
+    d.width = mm(700);
+    comp.glazing = { columns: [1, 2], rows: [1], barWidth: mm(40), solidHeight: mm(450) };
+    const msg = checkComponents(m).find((i) => i.id === d.id && i.level === "ERROR")!.message;
+    expect(msg).toContain("193 mm");
+    expect(msg).not.toContain(".3333");
+    // Fractional ratios exactly at the no-glass boundary: the check and the division share the
+    // snapped leaf spans, so they cannot sit on opposite sides of the plain fallback.
+    d.width = mm(1000);
+    comp.frame = undefined;
+    comp.glazing = { columns: [4 / 3, 4 / 3, 4 / 3, 1], rows: [1], barWidth: mm(40), solidHeight: mm(450) };
+    const errors = checkComponents(m).filter((i) => i.id === d.id && i.level === "ERROR");
+    const div = doorDivision({ width: mm(1000), height: mm(2100), sliding: true }, comp);
+    expect(errors.length > 0).toBe(div.glazing.length === 0);
+  });
 });
