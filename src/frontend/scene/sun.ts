@@ -4,7 +4,7 @@
  * three.js light, the shadow camera and the per-tile flags.
  *
  * The light is applied in every style; each style then draws what it can with it (the ifc style has
- * full Lambert lighting and shadows; plan, blueprint, sketch and the Drawing styles were built around their own looks).
+ * full Lambert lighting and shadows; plan, blueprint and the Drawing styles were built around their own looks).
  *
  * The scene is Y up with plan +y along −Z. OBC's `SimpleScene` already has one directional light and
  * one ambient light; the rig hides the directional while it is active and restores both exactly when
@@ -18,7 +18,6 @@ import { SHADOW_FADE_MARGIN_MM } from "../../shared/geometry/sun.js";
 import { groundCoverageMask, groundDecalGeometry, groundMaskSize, groundMaskTexture } from "../lib/ground-shape.js";
 import { sunDirection, sunElevation, sunLighting, SUN_DEFAULT } from "../lib/sun.js";
 import { isPostProcessed, type StyleId } from "../lib/view-style.js";
-import { NO_INK } from "./effects/sketch-pass.js";
 import type { StyledRenderer } from "./post.js";
 import { styleOfColour } from "./style-of.js";
 
@@ -89,7 +88,6 @@ export interface SunHost {
   readonly canvas: HTMLCanvasElement;
   /** The sun's position on the arc, or null when it is off. */
   sun(): number | null;
-  /** The style in use: the shadow decal is left out of the sketch, whose ground wash it would disturb. */
   style(): StyleId;
   /** True north, counter-clockwise from plan +y, degrees; 0 when the model has none. */
   northAngle(): number;
@@ -268,7 +266,6 @@ export function createSunRig(host: SunHost): SunRig {
   decal.castShadow = false;
   decal.visible = false;
   decal.userData.elmsteadShadowReceiver = true; // intended, not a stray overlay in info()
-  decal.userData[NO_INK] = true; // the sketch draws the ground wash, not an ink outline
   host.scene.add(decal);
   /** The model's ground: the decal's shape and the screen-space pass's coverage. */
   let ground: GroundSurface | null = null;

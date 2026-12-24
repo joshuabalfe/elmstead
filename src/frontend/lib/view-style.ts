@@ -5,7 +5,7 @@
  */
 
 /** Every style the viewer can draw, in the order the selector lists them. */
-export const STYLE_IDS = ["plan", "ifc", "blueprint", "sketch", "drawing-wash", "drawing-shade"] as const;
+export const STYLE_IDS = ["plan", "ifc", "blueprint", "drawing-wash", "drawing-shade"] as const;
 
 export type StyleId = (typeof STYLE_IDS)[number];
 
@@ -21,7 +21,6 @@ export const STYLE_INFO: readonly StyleInfo[] = [
   { id: "plan", label: "Plan", description: "The plan's colours and labels" },
   { id: "ifc", label: "IFC", description: "The IFC's own colours" },
   { id: "blueprint", label: "Blueprint", description: "Blue paper with white line-work" },
-  { id: "sketch", label: "Sketch", description: "Hand-drawn ink and hatching" },
   {
     id: "drawing-wash",
     label: "Drawing - Wash",
@@ -38,7 +37,7 @@ export const STYLE_INFO: readonly StyleInfo[] = [
  * The styles whose picture goes through a screen-space effect. Every other style draws straight to
  * the canvas, exactly as the viewer did before effects existed.
  */
-const POST_PROCESSED: ReadonlySet<StyleId> = new Set<StyleId>(["blueprint", "sketch", "drawing-wash", "drawing-shade"]);
+const POST_PROCESSED: ReadonlySet<StyleId> = new Set<StyleId>(["blueprint", "drawing-wash", "drawing-shade"]);
 
 /** Style ids the viewer used before they were renamed, which `?style=` still accepts. */
 const RENAMED: Readonly<Record<string, StyleId>> = { measured: "drawing-wash" };

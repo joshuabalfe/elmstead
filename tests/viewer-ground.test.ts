@@ -85,7 +85,7 @@ async function clickGround() {
 describe("the horizon ground", () => {
   it("joins the IFC ground's outer edge and reaches past it in every style that draws it", async () => {
     await published();
-    for (const style of ["plan", "ifc", "sketch"]) {
+    for (const style of ["plan", "ifc", "drawing-wash"]) {
       await viewOf("test-ground-default", `view=top&labels=0&style=${style}`);
       const g = (await ground())!;
       const h = (await horizon())!;

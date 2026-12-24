@@ -220,14 +220,15 @@ describe("the sun's shadow rules", () => {
       const copied = "test-viewer-sun-hidden-copies";
       await publish(copied, await model("models/elmstead"));
       await withViewport({ width: 1200, height: 900 }, async () => {
-        await loadViewer(copied, "style=sketch&view=top&labels=0&storeys=storey-ground&sun=0");
+        await loadViewer(copied, "style=drawing-wash&view=top&labels=0&storeys=storey-ground&sun=0");
         await page.waitForFunction(() => (window.__elmsteadSun!().hiddenOutside ?? 0) > 0, null, {
           timeout: 60_000,
         });
         const picture = await canvasPixels();
-        // Open ground above the building's shadow: a stray instance copy used to put a bar here.
+        // Open ground above the building and its shadow: a stray instance copy used to put a bar
+        // here. Stop short of the building's far corner, whose cut wall enters the strip lower down.
         let dark = 0;
-        for (let y = 25; y < 106; y++)
+        for (let y = 25; y < 72; y++)
           for (let x = 300; x < 1050; x++) {
             const i = (y * picture.width + x) * 4;
             const grey = (picture.data[i]! + picture.data[i + 1]! + picture.data[i + 2]!) / 3;
@@ -336,7 +337,7 @@ describe("the sun's shadow rules", () => {
   it(
     "keeps the ground's colour stable when the sun is on",
     async () => {
-      for (const look of ["ifc", "plan", "sketch"]) {
+      for (const look of ["ifc", "plan"]) {
         const off = await viewOf(NAME, `style=${look}&view=top&labels=0`);
         const on = await viewOf(NAME, `style=${look}&view=top&labels=0&sun=0.5`);
         const ground = (r: typeof off) => {
@@ -352,9 +353,9 @@ describe("the sun's shadow rules", () => {
   );
 
   it(
-    "draws the sketch's first sunlit frame with the real shadow only",
+    "draws an effect style's first sunlit frame with the real shadow only",
     async () => {
-      await loadViewer(NAME, "style=sketch&sun=0.5&labels=0");
+      await loadViewer(NAME, "style=drawing-wash&sun=0.5&labels=0");
       await nextFrame();
       const first = await canvasPixels();
       await redrawNow(); // a redraw sees the shadow map, so a wrong first frame would differ here
@@ -521,7 +522,7 @@ describe("the Sun control", () => {
     "stays on across styles",
     async () => {
       await loadViewer(NAME, "style=ifc&sun=0.5&labels=0");
-      for (const look of ["plan", "blueprint", "sketch", "drawing-wash", "drawing-shade", "ifc"]) {
+      for (const look of ["plan", "blueprint", "drawing-wash", "drawing-shade", "ifc"]) {
         await page.selectOption("#style", look);
         await page.waitForFunction((s) => window.__elmsteadRenderInfo!().style === s, look, { timeout: 60_000 });
         const info = await page.evaluate(() => window.__elmsteadSun!());
@@ -606,7 +607,7 @@ describe("the ground shadow over a sunken area", () => {
     async () => {
       const { centre, storeys } = await publishedSunken();
       const only = `&storeys=${storeys}`; // the cottage's own storeys: the sunken slab stays hidden
-      for (const look of ["ifc", "plan", "sketch", "blueprint"]) {
+      for (const look of ["ifc", "plan", "blueprint"]) {
         // Over the sunken slab the ground is cut away, so the sun changes no pixel there.
         expect(middle(await shot(centre, look, "0.5", only)), look).toEqual(
           middle(await shot(centre, look, null, only)),

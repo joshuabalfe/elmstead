@@ -71,8 +71,8 @@ export const HEARTBEAT_MS = Number.POSITIVE_INFINITY;
  * The ground shadow the effect styles get after their picture: a screen-space overlay that
  * reconstructs the ground plane from the camera and the scene depth, rejects ground hidden behind
  * the building, and darkens it where the sun's shadow map says it is shadowed. It is drawn after the
- * style has finished, so it never enters the style's colour target: a style whose ground is a
- * post-processed wash (the sketch) keeps that wash.
+ * style has finished, so it never enters the style's colour target: a style that draws its own
+ * ground keeps it.
  */
 const GROUND_SHADOW_SHADER = {
   uniforms: {
