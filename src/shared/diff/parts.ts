@@ -24,6 +24,8 @@ export type Parts = Record<string, ElementParts>;
 interface Footprint {
   ring: { x: number; y: number }[];
   rest: string;
+  /** The kind and storey the footprint is on, so a replacement is matched only with its like. */
+  where: string;
 }
 
 const without = (o: object, keys: string[]): string =>
@@ -32,19 +34,29 @@ const without = (o: object, keys: string[]): string =>
 /** The footprint of a node the diff can place in plan, or undefined for any other. */
 function footprints(n: IdNode): Map<string, Footprint> {
   const out = new Map<string, Footprint>();
+  const where = "storey" in n ? n.storey : "";
   switch (n.kind) {
     case "wall": {
       const w = n.element;
       if (wallLength(w) > 0)
-        out.set(w.id, { ring: wallSegmentFootprint(w, 0, wallLength(w)), rest: without(w, ["start", "end"]) });
+        out.set(w.id, {
+          ring: wallSegmentFootprint(w, 0, wallLength(w)),
+          rest: without(w, ["start", "end"]),
+          where: `wall ${where}`,
+        });
       break;
     }
     case "slab":
     case "room":
-      out.set(n.element.id, { ring: n.element.outline, rest: without(n.element, ["outline"]) });
+      out.set(n.element.id, {
+        ring: n.element.outline,
+        rest: without(n.element, ["outline"]),
+        where: `${n.kind} ${where}`,
+      });
       break;
     case "roof":
-      for (const p of n.element.planes) out.set(p.id, { ring: p.outline, rest: without(p, ["outline"]) });
+      for (const p of n.element.planes)
+        out.set(p.id, { ring: p.outline, rest: without(p, ["outline"]), where: `plane ${where}` });
       break;
   }
   return out;
@@ -68,13 +80,31 @@ const toRegions = (m: MultiPolygon): Region[] =>
  */
 export function changedParts(base: BuildingModel, revision: BuildingModel): Parts {
   const before = allFootprints(base);
+  const after = allFootprints(revision);
   const out: Parts = {};
-  for (const [id, now] of allFootprints(revision)) {
+  for (const [id, now] of after) {
     const was = before.get(id);
     if (!was || was.rest !== now.rest) continue;
-    const gained = toRegions(polygonClipping.difference(toPolygon(now.ring), toPolygon(was.ring)));
-    const lost = toRegions(polygonClipping.difference(toPolygon(was.ring), toPolygon(now.ring)));
-    if (gained.length || lost.length) out[id] = { gained, lost };
+    const gained = polygonClipping.difference(toPolygon(now.ring), toPolygon(was.ring));
+    const lost = polygonClipping.difference(toPolygon(was.ring), toPolygon(now.ring));
+    if (!gained.length && !lost.length) continue;
+    // What an added element of the same kind and storey covers was not lost but replaced (a wall split in
+    // two), and what a removed one covered was not gained: that element carries the colour, so the two
+    // would draw one over the other.
+    const minus = (m: MultiPolygon, others: Footprint[]): Region[] => {
+      const covers = others.filter((o) => o.where === now.where).map((o) => toPolygon(o.ring));
+      return toRegions(covers.length && m.length ? polygonClipping.difference(m, ...covers) : m);
+    };
+    out[id] = {
+      gained: minus(
+        gained,
+        [...before].filter(([i]) => !after.has(i)).map(([, f]) => f),
+      ),
+      lost: minus(
+        lost,
+        [...after].filter(([i]) => !before.has(i)).map(([, f]) => f),
+      ),
+    };
   }
   return out;
 }

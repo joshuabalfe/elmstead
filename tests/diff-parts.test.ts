@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import cottage from "../models/examples/example-cottage/index.js";
-import { mm, pt, replace, revise } from "../src/backend/model/index.js";
+import { addTo, mm, pt, replace, revise } from "../src/backend/model/index.js";
 import { changedParts, type Region } from "../src/shared/diff/parts.js";
 import {
   BuildingModelSchema,
@@ -131,6 +131,16 @@ describe("changedParts", () => {
     expect(area(p.lost)).toBe(1000 * 2000);
     expect(parts["roof-gable"]).toBeUndefined();
     expect(parts[roof.planes[1]!.id]).toBeUndefined();
+  });
+
+  it("leaves out of a lost region what an added wall covers, since the wall was split, not shortened", () => {
+    const b = base();
+    const w = wallOf(b, "wall-living-kitchen");
+    const tail = { ...w, id: "wall-living-kitchen-tail", start: slid(w, -1000).end, end: w.end };
+    const r = model(revise(b, [replace(slid(w, -1000)), addTo("storey-ground", { walls: [tail] })]));
+    const p = changedParts(b, r)["wall-living-kitchen"]!;
+    // The wall is still recorded as changed in footprint, but nothing of it is lost: the tail carries it.
+    expect(p).toEqual({ gained: [], lost: [] });
   });
 
   it("leaves a wall whole when another field changed too", () => {
