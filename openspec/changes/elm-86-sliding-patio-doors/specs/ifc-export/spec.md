@@ -74,7 +74,8 @@ door that is not a doorway and has no `swing` SHALL use `{ hinge: start, side: l
 #### Scenario: Sliding door operation
 
 - **WHEN** a door has `sliding: true`
-- **THEN** its `IfcDoor` `OperationType` is `SLIDING`, whatever its wall's rooms
+- **THEN** its `IfcDoor` `OperationType` is `DOUBLE_DOOR_SLIDING` (a set of leaves) or
+  `SLIDING_TO_LEFT` (one leaf), whatever its wall's rooms
 
 ### Requirement: Components as types
 
@@ -147,4 +148,5 @@ their openings.
 #### Scenario: Wholly sliding component
 
 - **WHEN** every door naming a door component has `sliding: true`
-- **THEN** its `IfcDoorType` operation is `SLIDING`
+- **THEN** its `IfcDoorType` operation is `DOUBLE_DOOR_SLIDING` (a set of leaves) or
+  `SLIDING_TO_LEFT` (one leaf)

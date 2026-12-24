@@ -20,8 +20,8 @@ measures the existing garden door pair, untouched).
 
 **Goals:**
 
-- A door can say it slides: no swing arc on the plan, `SLIDING` in the IFC, leaves drawn in
-  their tracks.
+- A door can say it slides: no swing arc on the plan, a sliding operation in the IFC, leaves
+  drawn in their tracks.
 - The basement patio set becomes that door, with the owner's ~450 mm solid bottom panel and
   barred glass above, keeping its 2800 × 2100 opening at sill 0.
 - Nothing else moves: a door without `sliding` draws and writes exactly as today.

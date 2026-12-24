@@ -1064,7 +1064,7 @@ class Writer {
 
   /**
    * Door and window components become IfcDoorType / IfcWindowType, declared in the project and
-   * linked to the doors and windows that use them. A door type's operation is SLIDING when every
+   * linked to the doors and windows that use them. A door type's operation is the sliding value when every
    * door using it slides, else NOTDEFINED: handing (left or right) varies door by door, and each
    * IfcDoor keeps its own.
    */

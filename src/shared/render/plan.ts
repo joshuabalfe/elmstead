@@ -402,13 +402,17 @@ function drawSlidingDoor(w: Wall, d: Door, view: View, leaves: number): Node {
         "stroke-width": 1.6,
       }),
     );
-    for (const e of [from, to])
+    for (const e of [from, to]) {
+      // The tick stays inside the wall: on a thin wall the outermost tracks sit closer to the
+      // faces than a full 20 mm tick would reach.
+      const half = Math.min(20, depth - right, left - depth);
       nodes.push(
-        line(view.toPx(wallPoint(w, e, depth - 20)), view.toPx(wallPoint(w, e, depth + 20)), {
+        line(view.toPx(wallPoint(w, e, depth - half)), view.toPx(wallPoint(w, e, depth + half)), {
           stroke: C.opening,
           "stroke-width": 1.6,
         }),
       );
+    }
   }
   return group({ class: "door", "data-id": d.id, "data-sliding": "true" }, nodes);
 }

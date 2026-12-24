@@ -1,6 +1,6 @@
 /**
  * Sliding doors (elm-86): a door may say `sliding: true` — leaves in tracks on the plan with no
- * swing arc, SLIDING in the IFC. Without the flag every door draws and writes exactly as before.
+ * swing arc, a sliding IFC operation. Without the flag every door draws and writes exactly as before.
  */
 import { describe, expect, it } from "vitest";
 import cottage from "../models/examples/example-cottage/index.js";
@@ -69,6 +69,25 @@ describe("sliding doors", () => {
     expect(g.match(/<line /g)).toHaveLength(12);
     delete d.sliding;
     expect(doorGroup(renderWallTops(m.storeys[0]!, m.components).svg, d.id)).toBe(""); // a swinging door: gap only
+  });
+
+  it("keeps the end ticks inside a thin wall (review)", () => {
+    const m = sliding(true);
+    const d = m.storeys[0]!.openings.find((o) => o.kind === "door")!;
+    const w = m.storeys[0]!.walls.find((x) => x.id === d.wallId)!;
+    w.thickness = mm(90); // outermost tracks 18 mm from each face: a full 20 mm tick would overshoot
+    const g = doorGroup(renderPlan(m, m.storeys[0]!, { ids: false }), d.id);
+    const lengths = [...g.matchAll(/<line x1="([\d.-]+)" y1="([\d.-]+)" x2="([\d.-]+)" y2="([\d.-]+)"/g)].map((m2) =>
+      Math.hypot(Number(m2[3]) - Number(m2[1]), Number(m2[4]) - Number(m2[2])),
+    );
+    const ticks = lengths.filter((l) => l < 10); // the leaf lines are ~90 px at 1 px = 10 mm
+    expect(ticks).toHaveLength(8);
+    // The two outer tracks sit 18 mm from a face, so their four ticks clamp to 36 mm; the middle
+    // tracks keep the full 40 mm. Unclamped, none would be under 39 mm.
+    const clamped = ticks.filter((l) => l < 3.9);
+    expect(clamped).toHaveLength(4);
+    for (const t of clamped) expect(t).toBeGreaterThan(3.4);
+    for (const t of ticks) expect(t).toBeLessThanOrEqual(4.1);
   });
 
   it("write the sliding operation on the door and on a wholly sliding component's type", async () => {

@@ -103,7 +103,7 @@ export const DoorSchema = z
     swing: SwingSchema.optional(),
     /** A doorway: the opening only, with no door leaf, frame or swing. */
     doorway: z.boolean().optional(),
-    /** A sliding leaf: tracks, no swing arc on the plan, SLIDING in the IFC. No swing, not a doorway. */
+    /** A sliding leaf: tracks, no swing arc on the plan, a sliding IFC operation. No swing, not a doorway. */
     sliding: z.boolean().optional(),
   })
   .refine((d) => !d.sliding || (!d.swing && !d.doorway), {
