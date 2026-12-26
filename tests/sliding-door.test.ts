@@ -224,6 +224,27 @@ describe("a sliding door's leaves are real leaves (owner, 24 Dec 2026)", () => {
     expect(area).toBe(2680 * 2040);
   });
 
+  it("widens the band by the lower row's columns, all but the last segment (review)", () => {
+    const design = {
+      frame: { width: mm(60) },
+      glazing: {
+        columns: [1],
+        rows: [1, 1],
+        rowColumns: [[1, 1], [1]],
+        barWidth: mm(40),
+        solidHeight: mm(450),
+      },
+    };
+    const div = doorDivision(doorBase, design);
+    expect(div.glazing).toHaveLength(3); // two below, one plate above
+    // The band above the two-pane row: first segment takes the crossing square, last does not.
+    const bands = div.members.filter((m) => m.h === mm(40));
+    expect(bands.map((b) => b.w)).toEqual([mm(1260), mm(1220)]);
+    expect(bands.map((b) => b.x)).toEqual([mm(160), mm(1420)]);
+    const area = [...div.members, ...div.glazing].reduce((a, r) => a + r.w * r.h, 0);
+    expect(area).toBe(2680 * 2040);
+  });
+
   it("rejects a door rowColumns whose length is not the rows'", () => {
     const g = { columns: [1], rows: [1, 1], barWidth: mm(40) };
     expect(DoorGlazingSchema.parse({ ...g, rowColumns: [[1], [1, 1]] })).toMatchObject({ rows: [1, 1] });

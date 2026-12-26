@@ -23,8 +23,8 @@ measures the existing garden door pair, untouched).
 - A door can say it slides: no swing arc on the plan, a sliding operation in the IFC, leaves
   drawn in their tracks.
 - The basement patio set becomes that door, with the owner's ~450 mm solid bottom panel and
-  glass above — four distinct leaves, one pane each, no horizontal cross bar (owner, 24 Dec 2026)
-  — keeping its 2800 × 2100 opening at sill 0.
+  glass above — four distinct leaves, each with a bar each way (four panes of 215 × 725, owner
+  26 Dec 2026) — keeping its 2800 × 2100 opening at sill 0, in white PVC (owner, 26 Dec 2026).
 - Nothing else moves: a door without `sliding` draws and writes exactly as today.
 
 **Non-Goals:**
