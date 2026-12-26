@@ -61,6 +61,14 @@ import {
   type Storey,
   windowComponent,
 } from "../../src/backend/model/index.js";
+import {
+  dormerCheekT,
+  dormerWidth as gableDormerWidth,
+  dormerWindowWidth,
+  frontDormerCentreY,
+  frontDormerFromEaves,
+  rearDormerFromEaves,
+} from "../elmstead/attic/layout.js";
 import { endWallT } from "../elmstead/basement/patio.js";
 import { gardenOuterX } from "../elmstead/garden.js";
 import {
@@ -70,6 +78,8 @@ import {
   fanlight,
   frontDoor,
   frontWindow,
+  dormerWindow as dormerWindowGableType,
+  frontDormerWindow as frontDormerWindowType,
   roofWindow as roofWindowType,
 } from "../elmstead/components/index.js";
 import { bayFrontLeftY, bayFrontRightY, bayLeftY, bayOutX, bayRightY } from "../elmstead/first/walls.js";
@@ -96,11 +106,17 @@ export interface HouseOptions {
   name: string;
   /** Whether the rear extension (with its lantern, patio and garden steps) is built. */
   basementExtension: boolean;
+  /**
+   * The dormers: `box` is Sevenoaks's, one flat-roofed box 6 m wide in each slope with a twin window (owner); `gable` is
+   * Elmstead's, a 2 m window under a 32 degree gable in each slope, centred over the first-floor bay.
+   */
+  dormers: "box" | "gable";
 }
 
 export function terraceHouse(o: HouseOptions) {
   const n = o.slug;
   const ext = o.basementExtension;
+  const gable = o.dormers === "gable";
   // ── Outline and levels (Elmstead's, mirrored) ────────────────────────────────
   const W = mm(9025);
   // About 1 m narrower along the street than Elmstead's 8425 mm (owner, approximate).
@@ -689,6 +705,40 @@ export function terraceHouse(o: HouseOptions) {
   const frontDormerFaceX = frontT + dormerUpSlope * Math.cos((pitch.front * Math.PI) / 180);
   const rearDormerFaceX = W - dormerUpSlope * Math.cos((pitch.rear * Math.PI) / 180);
 
+  /**
+   * Elmstead's gabled dormer (../elmstead/attic/dormers.ts): a 2 m window between 100 mm cheeks under a 32 degree gable, its
+   * front face in line with the knee wall, 1.2 m high from a 100 mm sill. The depth runs the gable's level eaves back to the
+   * host roof. The dormers stand over the first-floor bay, the rear one in line with the front one, as at Elmstead.
+   */
+  const gabledDormer = (
+    id: string,
+    plane: typeof frontPlane,
+    planePitch: number,
+    fromEaves: number,
+    alongEaves: Mm,
+    windowType: typeof frontDormerWindowType,
+  ) => {
+    const p = (planePitch * Math.PI) / 180;
+    const frontHeight = mm(100 + 1200 + 100);
+    return dormer(
+      id,
+      plane,
+      { alongEaves, upSlope: mm(Math.round((fromEaves + thickness * Math.sin(p)) / Math.cos(p))) },
+      {
+        width: gableDormerWidth,
+        frontHeight,
+        depth: mm(Math.round(frontHeight / Math.sin(p))),
+        wallThickness: dormerCheekT,
+        roofThickness: mm(150),
+      },
+      { kind: "gabled", pitch: deg(32) },
+      { width: dormerWindowWidth, height: mm(1200), sillHeight: mm(100), externalSill: false, component: windowType },
+      { name: planePitch === pitch.front ? "Front dormer" : "Rear dormer" },
+    );
+  };
+  // Elmstead's centre line over its bay, moved along the front as the bay is.
+  const gableCentreY = bayY(frontDormerCentreY);
+
   // The front parapet is Elmstead's: a 1000 mm wall at the front edge across the whole front, with a stone
   // coping on it. The far end has no return (owner). On the party line the return is this model's alone (below).
   const parapetHeight = mm(1000);
@@ -727,8 +777,12 @@ export function terraceHouse(o: HouseOptions) {
     elevation: atticFloor,
     // The gable ends: the party wall (this house's south wall) and its far end wall.
     walls: [
-      divider(`wall-${n}-dormer-divider-front`, frontDormerFaceX, 1),
-      divider(`wall-${n}-dormer-divider-rear`, rearDormerFaceX, -1),
+      ...(gable
+        ? []
+        : [
+            divider(`wall-${n}-dormer-divider-front`, frontDormerFaceX, 1),
+            divider(`wall-${n}-dormer-divider-rear`, rearDormerFaceX, -1),
+          ]),
       // The short wall the rear slope's underside meets, Elmstead's: the rear wall carried up through the attic floor to the
       // roof's eaves height, between the two gables. Without it the slab and the roof leave a 200 mm slit along the rear.
       wall(`wall-${n}-attic-rear`, pt(W, wallT), pt(W, sub(D, wallT)), {
@@ -780,10 +834,30 @@ export function terraceHouse(o: HouseOptions) {
         name: "Party chimney",
       }),
     ],
-    dormers: [
-      boxDormer(`dormer-${n}-front`, frontPlane, pitch.front, frontEaves),
-      boxDormer(`dormer-${n}-rear`, rearPlane, pitch.rear, rearEaves),
-    ],
+    dormers: gable
+      ? [
+          // The front plane's eaves run from the high-y end, the rear's from the low-y end, as at Elmstead.
+          gabledDormer(
+            `dormer-${n}-front`,
+            frontPlane,
+            pitch.front,
+            frontDormerFromEaves,
+            sub(D, add(gableCentreY, divRound(gableDormerWidth, 2))),
+            frontDormerWindowType,
+          ),
+          gabledDormer(
+            `dormer-${n}-rear`,
+            rearPlane,
+            pitch.rear,
+            rearDormerFromEaves,
+            sub(gableCentreY, divRound(gableDormerWidth, 2)),
+            dormerWindowGableType,
+          ),
+        ]
+      : [
+          boxDormer(`dormer-${n}-front`, frontPlane, pitch.front, frontEaves),
+          boxDormer(`dormer-${n}-rear`, rearPlane, pitch.rear, rearEaves),
+        ],
   };
 
   // ── Steps down to the basement, Elmstead's, at the party-wall corner ──────────────────────────────
@@ -836,7 +910,7 @@ export function terraceHouse(o: HouseOptions) {
         bayWindow,
         crossBarWindow,
         crossWindow,
-        dormerWindowType,
+        ...(gable ? [frontDormerWindowType, dormerWindowGableType] : [dormerWindowType]),
         ...(ext ? [bifoldWindowType] : []),
       ],
     },
