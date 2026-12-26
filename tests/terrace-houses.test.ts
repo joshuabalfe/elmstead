@@ -181,11 +181,18 @@ describe("No 4 is Sutherlands with a rear extension like Elmstead's", () => {
     expect(roof.planes[0]!.pitch).toBeCloseTo(main.pitch, 3);
   });
 
-  it("has Elmstead's two windows in its rear wall, the main half landing's over the rear hall's", () => {
+  it("has a door in its rear wall, where Elmstead has a window, and the main half landing's window above it, both centred", () => {
     const rear = street.openings.filter(onWall).filter((o) => o.id.includes("split-extension"));
-    expect(rear.map((o) => o.width).sort((a, b) => a - b)).toEqual([950, 1200]);
-    const [hall, landing] = [rear.find((o) => o.width === 950)!, rear.find((o) => o.width === 1200)!];
-    expect((landing as { sillHeight: number }).sillHeight).toBeGreaterThan((hall as { sillHeight: number }).sillHeight);
+    const door = rear.find((o) => o.kind === "door")!;
+    const landing = rear.find((o) => o.kind === "window")!;
+    expect(rear).toHaveLength(2);
+    expect(door.width).toBe(1000);
+    const w = part("rear");
+    const middle = (o: { offsetAlongWall: number; width: number }) => w.start.y + o.offsetAlongWall + o.width / 2;
+    expect(middle(door)).toBe(middle(landing));
+    // The wall's inside runs from the right wall's inner face to the party wall's: the middle is within a millimetre of its centre.
+    expect(Math.abs(middle(door) - (houseDepth - 3500 + 175 + houseDepth - 350) / 2)).toBeLessThanOrEqual(1);
+    expect((landing as { sillHeight: number }).sillHeight).toBeGreaterThan(2100);
   });
 
   it("has none of Sevenoaks's basement extension, and leaves out the rear windows it stands in front of", () => {

@@ -2,7 +2,7 @@
  * No 4: the house after No 3 - Sutherlands on Elmstead's terrace, as a model of its own that Elmstead refers to as grey
  * context. It has a number and no name (owner). It is Sutherlands again, built by `terraceHouse` (../house.ts), except that it
  * also has a rear extension like Elmstead's (owner): Elmstead's kind of split-level one, but bigger: about 2.5 m deep by 3.5 m wide (owner), against Elmstead's 1.4 x 2.5 m, from the basement
- * up to a roof that continues the main rear slope, with its rear window. It does not have Sevenoaks's, the full-width one at
+ * up to a roof that continues the main rear slope, with a door in its rear wall. It does not have Sevenoaks's, the full-width one at
  * basement level, so no lantern, bifold glazing or garden steps. Everything else is Sutherlands's: gabled dormers like
  * Elmstead's, a 2 m patio and a 3.5 x 2.5 m shed in the garden.
  *

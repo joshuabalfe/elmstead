@@ -84,7 +84,6 @@ import {
   fanlight,
   frontDoor,
   frontWindow,
-  framedWindow,
   dormerWindow as dormerWindowGableType,
   frontDormerWindow as frontDormerWindowType,
   roofWindow as roofWindowType,
@@ -305,6 +304,8 @@ export function terraceHouse(o: HouseOptions) {
   const splitBelowWalls = [splitParty, splitRear, splitRight].map((make, i) =>
     make(`${["party", "rear", "right"][i]}-basement`, { height: splitBelow }),
   );
+  /** Plan y of the middle of the extension's inside, which its rear wall's door and window are centred on. */
+  const extMiddleY = divRound(add(add(extRightY_, brickT), sub(D, partyT)), 2);
   // Elmstead's landing window is 2.1 m tall, 450 mm off the landing; where the rear eaves are lower (a deeper extension) it stops 150 mm short of them.
   const landingWindowSill = add(sub(mainHalfLanding.elevation, streetLevel), mm(450));
   const landingWindowHeight = mm(Math.min(2100, splitTop(extRearX) - landingWindowSill - 150));
@@ -690,21 +691,24 @@ export function terraceHouse(o: HouseOptions) {
     name: "Street level",
     elevation: streetLevel,
     walls: split ? splitWalls : [],
-    // Elmstead's two windows in the extension's rear wall: the rear hall's, and the main half landing's above it, centred on the landing.
+    // Its rear wall's two openings: a door (owner), where Elmstead has the rear-hall window, and Elmstead's main half landing window above it, both centred.
     openings: o.splitExtension
       ? [
           window(
             `window-${n}-split-extension-landing`,
             splitRearWall,
-            centredOn(splitRearWall, divRound(add(add(extRightY_, brickT), sub(D, partyT)), 2), m(1.2)),
+            centredOn(splitRearWall, extMiddleY, m(1.2)),
             crossBarWindow,
             { width: m(1.2), height: landingWindowHeight, sillHeight: landingWindowSill },
           ),
-          window(`window-${n}-split-extension-rear`, splitRearWall, mm(700), framedWindow, {
-            height: m(1.2),
-            sillHeight: mm(800),
-            width: mm(950),
-          }),
+          // Where Elmstead's rear-hall window is, a door (owner) instead, centred on the wall, opening into the extension.
+          door(
+            `door-${n}-split-extension-rear`,
+            splitRearWall,
+            centredOn(splitRearWall, extMiddleY, mm(1000)),
+            { width: mm(1000), height: mm(2100) },
+            { opensInto: "west", hingeAt: "south" },
+          ),
         ]
       : [],
     // The extension's roof: one plane from its rear eaves up to the main rear slope's eaves line, out past the eaves by the gutter overhang.
@@ -1129,7 +1133,6 @@ export function terraceHouse(o: HouseOptions) {
         fanlight,
         // The lantern's and the bifold's types are the extension's: no other element of the house uses them.
         ...(ext ? [roofWindowType] : []),
-        ...(o.splitExtension ? [framedWindow] : []),
         frontWindow,
         bayWindow,
         crossBarWindow,
