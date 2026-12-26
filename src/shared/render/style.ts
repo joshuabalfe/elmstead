@@ -37,6 +37,10 @@ export const C = {
   // and paper so the comparison skips them.
   furniture: "#c29e6b",
   sanitary: "#9ec7db",
+  // Context models' walls and slabs where the cut passes through them, and their outline. Clear of wall, room and
+  // paper so the comparison would skip them, though it draws plans without context.
+  context: "#c4c6ca",
+  contextLine: "#e0e1e4",
   constraint: "#c0392b",
   measure: "#00897b",
 };

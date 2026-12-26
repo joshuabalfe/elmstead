@@ -12,7 +12,7 @@ import { validateIfc } from "../ifc/validate.js";
 import { writeFileAtomic } from "../io.js";
 import { render3d, renderAll } from "../render/index.js";
 import type { BuildingModel } from "../../shared/schema/schema.js";
-import { contextGround, referencedModels } from "./context.js";
+import { contextGround, loadedContext, referencedModels } from "./context.js";
 import { formatJson } from "./json-format.js";
 import { loadModel, type LoadedModel } from "./load.js";
 
@@ -141,7 +141,8 @@ async function runRender(
   issues: Issue[],
 ): Promise<void> {
   if (!runChecks(loaded, constraints, issues, log).ok) return; // nothing written: fix the model first
-  for (const p of renderAll(loaded.name, loaded.model, out, { ids: flags.has("--ids") })) log(`render  ${p}`);
+  const context = await loadedContext(loaded.model);
+  for (const p of renderAll(loaded.name, loaded.model, out, { ids: flags.has("--ids"), context })) log(`render  ${p}`);
   if (flags.has("--no-3d")) return;
   if (!existsSync(join(out, `${loaded.name}.ifc`))) {
     issues.push({ level: "WARNING", id: loaded.name, message: "3D snapshots skipped: no IFC yet — run build first" });

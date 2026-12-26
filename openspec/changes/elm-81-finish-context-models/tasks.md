@@ -2,8 +2,8 @@
 
 ## 1. Plan
 
-- [ ] 1.1 Add the context option to `renderPlan` and its band, clipping and break line, with the CLI supplying the loaded models and the viewer's overlay and the plan-versus-3D comparison supplying none. Verify with plan unit tests for _Neighbour cut on the ground floor_, _Neighbour's basement_ and _A long terrace_.
-- [ ] 1.2 Verify _Comparison unchanged_: the plan-versus-3D test draws the plan without context and the top view with `?context=0`.
+- [x] 1.1 Add the context option to `renderPlan` and its band, clipping and break line, with the CLI supplying the loaded models and the viewer's overlay and the plan-versus-3D comparison supplying none. Verify with plan unit tests for _Neighbour cut on the ground floor_, _Neighbour's basement_ and _A long terrace_.
+- [x] 1.2 Verify _Comparison unchanged_: the plan-versus-3D test draws the plan without context and the top view with `?context=0`.
 
 ## 2. Checks
 
@@ -20,7 +20,7 @@
 - [ ] 4.2 Spike notes: record in the ELM-79 design what needed a fallback when loading a second IFC beside the shown one in every style.
 - [ ] 4.3 Add the build order for referenced models to `docs/development.md`.
 - [ ] 4.4 Run `npm test`, `npm run typecheck`, `npm run format:check` and `npx openspec validate elm-81-finish-context-models --strict`, and verify all pass.
-- [ ] 4.5 Put the plan with its context band and a sun view in the PR description, published on the `pr-evidence` branch.
+- [ ] 4.5 Put the plan with its context band and a sun view in the PR description, published on the `pr-evidence` branch. (The plan band's own PR has its plans.)
 
 ## 5. Owner
 
