@@ -56,10 +56,16 @@ opaque — rather than the neighbour's small window in an otherwise solid slope.
 
 ## Decisions
 
-- **Footprint, read off the parent** (its outline constants are module-private):
+- **Into the dining revision (owner, 26 Dec 2026):** the lantern ops append to the dining
+  module's own `revise` list; the nested `roof-lantern` revision is deleted. Alignment now
+  derives from the dining module's consts — `glazeCentre` and `glazeW` — instead of parent
+  lookups, the same values by construction; the host plane is the module's `diningRoofPlane`.
+  `beforeLantern` (the ops without the lantern) is exported so the lantern test's
+  nothing-else-moved pins keep their meaning.
+- **Footprint** (the dining roof's outline, module-private before the merge):
   midX = divRound(9025 + 12190, 2) = 10608; half-depth 750 → x 9858–11358, margins 833/832.
   The length and centre come from the dining window (owner, 22 Dec 2026): half-length is half
-  its 2800 width (1400) and centreY is its wall's start.y + offsetAlongWall + 1400 = 2698, so
+  its 2800 width (1400) and centreY is its centre 2698, so
   y 1298–4098 — exactly the window's own span in plan, directly above it. Margins 1228 to the
   tapered north edge and 827 to the south edge.
 - **No kerb (owner, 19 Dec 2026):** the neighbour's 300 mm kerb was first a solid lid, then

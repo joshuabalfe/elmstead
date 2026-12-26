@@ -97,6 +97,27 @@ roofs: [roof-lantern], openings: [west, east roof windows]})])`. The lantern com
 - [x] 2.4 Commit any iteration fixes. (19 Dec 2026: 9bdd202, the kerb-less iteration; its
       independent review returned no findings, so no further fixes were needed.)
 
+## 3. Into the dining revision (owner, 26 Dec 2026)
+
+- [x] 3.1 Retarget the tests first (failing): `tests/elmstead-roof-lantern.test.ts` imports the
+      dining revision as `rev` and its new `beforeLantern` export as `parent`, so every pin
+      (slabs, drainage, wall openings, host plane) keeps its meaning; the dining test's
+      flat-roof pin reads the ring's outer boundary instead of `planes[0].outline`.
+- [x] 3.2 Move the lantern ops into `dining-extension/index.ts` (consts from the module's own
+      `diningRoofPlane`, `glazeCentre`, `glazeW`; ops appended after the ground `addTo`);
+      export `beforeLantern`; delete `revisions/roof-lantern/`; remove its stale `out/` files.
+- [x] 3.3 Verify and look: `npm run all` on the dining path (38/38, diff 18/6/0, volumes,
+      IfcOpenShell); elevation and roof looks show the lantern in the dining revision;
+      `npm run test:changed`, `npm run typecheck`, `npm run format`. (26 Dec 2026: build and
+      render clean, 38/38, diff 18 added / 6 changed / 0 removed, volumes and IfcOpenShell
+      clean; the revision tree shows two levels; the top view shows the lantern's footprint
+      over the window bay and an se view with the roofs shown shows its glazed slopes;
+      2081 tests passed at this branch, typecheck 0, prettier and the format gate clean.)
+- [ ] 3.4 Commit on `elm-84-add-roof-lantern`; rebase elm-85 and elm-86 (their dining edits
+      replay); elm-83's proposal pointer and the stack's viewer queries updated; PR bodies
+      and evidence re-shot at two revision levels.
+- [ ] 3.5 Independent multi-reviewer review (ultracode) of the merge; fix confirmed findings.
+
 ## Workflow follow-up
 
 - Draft PR stacked on elm-83: NOT yet opened — the branch push was denied by the permission

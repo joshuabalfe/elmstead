@@ -8,8 +8,9 @@
  * centring, the ridge, the glazing's fit and that no slab, drainage or measured opening moved.
  */
 import { describe, expect, it } from "vitest";
-import parent from "../models/elmstead/revisions/stairwell-extension/revisions/dining-extension/index.js";
-import rev from "../models/elmstead/revisions/stairwell-extension/revisions/dining-extension/revisions/roof-lantern/index.js";
+import rev, {
+  beforeLantern as parent,
+} from "../models/elmstead/revisions/stairwell-extension/revisions/dining-extension/index.js";
 import { checkModel } from "../src/backend/checks/model.js";
 import { add, divRound, mm, pitchFrom, pt, storeyOf, sub, wallOf, windowOf } from "../src/backend/model/index.js";
 import type { Point } from "../src/shared/schema/schema.js";

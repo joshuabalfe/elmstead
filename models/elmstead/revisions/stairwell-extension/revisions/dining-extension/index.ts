@@ -29,11 +29,13 @@ import {
   gutter,
   m,
   mm,
+  pitchFrom,
   pt,
   replace,
   revise,
   roof,
   roofPlane,
+  roofWindow,
   slab,
   sub,
   update,
@@ -43,6 +45,7 @@ import {
   windowComponent,
   type Door,
   type Downpipe,
+  type Roof,
   type Slab,
 } from "../../../../../../src/backend/model/index.js";
 import { coreW, partyT, plotBoundaryY } from "../../../../shared.js";
@@ -154,7 +157,72 @@ const picture = windowComponent("window-type-dining-picture", "Dining room glazi
 const glazeW = mm(2800);
 const glazeCentre = divRound(add(roomNorthEast, rightY), 2); // centre of the clear span, y 485-4910
 
-export default revise(parent, [
+// The dining flat roof's one plane, before the lantern cuts its lightwell: outline
+// [(9025,-15),(12190,154),(12190,4925),(9025,4925)], underside 3100, 400 thick, top 3500.
+const diningRoofPlane = roofPlane("roof-dining-plane", blockOutline, {
+  eaves: { start: pt(coreW, parentRightY), end: pt(rearX, parentRightY) },
+  eavesHeight: groundWallH,
+  pitch: deg(0),
+  thickness: roofT,
+});
+
+// The roof lantern (elm-84): part of THIS revision (owner, 26 Dec 2026), not a nested one.
+// 1.5 m front-to-back and as wide as the dining window, centred directly above it (owner,
+// 22 Dec 2026), with REAL GLASS (owner, 19 Dec 2026): each slope is a roof window filling it
+// save a 50 mm border, so the panes carry the pipeline's semi-transparent glazing style.
+// A true lightwell: the flat roof is cut open over the lantern's whole footprint — its one
+// plane becomes four pitch-0 planes around a 1.5 × 2.8 m hole. No kerb (owner, 19 Dec 2026):
+// the slopes rise straight from the flat roof's top (ridge +3773), so every lantern part is a
+// roof part and draws exactly when the flat roof does, in every view.
+const host = diningRoofPlane;
+const [nw, ne, se] = host.outline;
+const midX = divRound(add(nw!.x, ne!.x), 2); // 10608
+const centreY = glazeCentre; // the window's own centre: the lantern sits directly above it
+const halfDepth = mm(750); // 1.5 m front-to-back (owner)
+const halfLength = divRound(glazeW, 2); // 1400: half the window's 2800 width
+const x0 = sub(midX, halfDepth); // 9858
+const x1 = add(midX, halfDepth); // 11358
+const y0 = sub(centreY, halfLength); // 1298
+const y1 = add(centreY, halfLength); // 4098
+// The roof's north edge tapers: the ring planes' north corners sit on it rounded to whole mm.
+const taperAt = (x: number) => mm(Math.round(nw!.y + ((x - nw!.x) * (ne!.y - nw!.y)) / (ne!.x - nw!.x)));
+const flat = (id: string, outline: ReturnType<typeof pt>[]) =>
+  roofPlane(id, outline, {
+    eaves: host.eaves,
+    eavesHeight: host.eavesHeight,
+    pitch: host.pitch,
+    thickness: host.thickness,
+  });
+const roofWest = flat("roof-dining-plane-west", [nw!, pt(x0, taperAt(x0)), pt(x0, se!.y), pt(nw!.x, se!.y)]);
+const roofEast = flat("roof-dining-plane-east", [pt(x1, taperAt(x1)), ne!, se!, pt(x1, se!.y)]);
+const roofNorth = flat("roof-dining-plane-north", [pt(x0, taperAt(x0)), pt(x1, taperAt(x1)), pt(x1, y0), pt(x0, y0)]);
+const roofSouth = flat("roof-dining-plane-south", [pt(x0, y1), pt(x1, y1), pt(x1, se!.y), pt(x0, se!.y)]);
+// Two 60 mm planes rise ~20° — the neighbour's 364/1000 slope over the 750 half-depth —
+// straight from the flat roof's top, meeting at a ridge along the long axis (+3773).
+const rise = mm(273); // ridge at 3773
+const lanternPitch = pitchFrom(rise, halfDepth);
+const lanternWest = roofPlane("roof-lantern-west", [pt(x0, y0), pt(midX, y0), pt(midX, y1), pt(x0, y1)], {
+  eaves: { start: pt(x0, y1), end: pt(x0, y0) },
+  eavesHeight: roofTop,
+  pitch: lanternPitch,
+  thickness: mm(60),
+});
+const lanternEast = roofPlane("roof-lantern-east", [pt(midX, y0), pt(x1, y0), pt(x1, y1), pt(midX, y1)], {
+  eaves: { start: pt(x1, y0), end: pt(x1, y1) },
+  eavesHeight: roofTop,
+  pitch: lanternPitch,
+  thickness: mm(60),
+});
+// One roof window per slope, filling it save a 50 mm border; four panes with bars up the slope.
+const lantern = windowComponent("window-type-lantern", "Lantern light", {
+  frame: { width: mm(60) },
+  glazing: { columns: [1, 1, 1, 1], rows: [1], barWidth: mm(40) },
+});
+const border = mm(50);
+const lanternGlazeW = sub(add(halfLength, halfLength), add(border, border)); // 2700: 2800 − 2×50
+const lanternGlazeH = mm(690); // the slope is hypot(750,273) ≈ 798; 50 + 690 leaves 58 at the ridge
+
+const ops = [
   addComponents({ windows: [slider, picture] }),
   // The basement floor grows under the new block, its north edge following the taper.
   update("slab-basement", (s: Slab) => ({
@@ -205,20 +273,7 @@ export default revise(parent, [
     // notch or a storey above is shown, so looking at the ground floor alone sees into the room.
     // Underside at the wall tops (3100), 400 thick insulated warm roof, top at 3500 — 100 below
     // the first-floor sill.
-    roofs: [
-      roof(
-        "roof-dining",
-        [
-          roofPlane("roof-dining-plane", blockOutline, {
-            eaves: { start: pt(coreW, parentRightY), end: pt(rearX, parentRightY) },
-            eavesHeight: groundWallH,
-            pitch: deg(0),
-            thickness: roofT,
-          }),
-        ],
-        { name: "Dining flat roof" },
-      ),
-    ],
+    roofs: [roof("roof-dining", [diningRoofPlane], { name: "Dining flat roof" })],
     // The main roof's rear downpipe used to drop to the basement through what is now the dining
     // room (user, 18 Dec 2026): it stops at the flat roof and discharges onto it. The flat roof
     // falls to its own gutter on the rear edge: centred 30 out, so its 100-wide channel's inner
@@ -255,4 +310,33 @@ export default revise(parent, [
       ),
     ],
   }),
-]);
+];
+
+const lanternOps = [
+  addComponents({ windows: [lantern] }),
+  // Cut the lightwell: the flat roof's one plane becomes four around the lantern footprint.
+  update("roof-dining", (r: Roof) => ({ ...r, planes: [roofWest, roofEast, roofNorth, roofSouth] })),
+  addTo("storey-ground", {
+    // Every lantern part is a storey-ground roof part, so the viewer draws the whole
+    // lantern exactly when it draws the flat roof: at the Roof notch or with a storey above.
+    roofs: [roof("roof-lantern", [lanternWest, lanternEast], { name: "Roof lantern" })],
+    openings: [
+      roofWindow("roof-window-lantern-west", lanternWest, { alongEaves: border, upSlope: border }, lantern, {
+        width: lanternGlazeW,
+        height: lanternGlazeH,
+      }),
+      roofWindow("roof-window-lantern-east", lanternEast, { alongEaves: border, upSlope: border }, lantern, {
+        width: lanternGlazeW,
+        height: lanternGlazeH,
+      }),
+    ],
+  }),
+];
+
+/**
+ * The dining revision as elm-83 left it, before the lantern step: the lantern test's
+ * "nothing else moved" pins compare against this, not against the stairwell extension.
+ */
+export const beforeLantern = revise(parent, ops);
+
+export default revise(parent, [...ops, ...lanternOps]);

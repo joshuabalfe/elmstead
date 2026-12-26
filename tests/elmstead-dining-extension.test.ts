@@ -126,7 +126,10 @@ describe("the dining extension's massing", () => {
   });
 
   it("keeps the flat roof 100 mm below the first-floor sill, outline matching its floor", () => {
-    const plane = storeyOf(rev, "storey-ground").roofs!.find((r) => r.id === "roof-dining")!.planes[0]!;
+    // From elm-84 the flat roof is a ring of planes around the lantern's lightwell; its outer
+    // boundary still matches the floor, and every plane keeps the roof's top, pitch and thickness.
+    const ring = storeyOf(rev, "storey-ground").roofs!.find((r) => r.id === "roof-dining")!.planes;
+    const plane = ring[0]!;
     const sill = add(storeyOf(rev, "storey-first-floor").elevation, windowOf(rev, "window-bedroom-first").sillHeight);
     // pitch 0: top = underside + thickness
     const top = add(storeyOf(rev, "storey-ground").elevation, add(plane.eavesHeight, plane.thickness));
@@ -134,7 +137,13 @@ describe("the dining extension's massing", () => {
     expect(plane.pitch).toBe(0);
     expect(plane.thickness).toBe(mm(400)); // insulated warm roof (user)
     expect(plane.eavesHeight).toBe(mm(3100)); // underside = wall tops
-    expect(plane.outline).toEqual(slabOf(rev, "slab-ground-dining").outline);
+    const box = (ps: { x: number; y: number }[]) => [
+      Math.min(...ps.map((p) => p.x)),
+      Math.max(...ps.map((p) => p.x)),
+      Math.min(...ps.map((p) => p.y)),
+      Math.max(...ps.map((p) => p.y)),
+    ];
+    expect(box(ring.flatMap((p) => p.outline))).toEqual(box(slabOf(rev, "slab-ground-dining").outline));
     expect(slabOf(rev, "slab-ground-dining").thickness).toBe(mm(150));
   });
 
