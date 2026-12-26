@@ -5,7 +5,7 @@
  * as Sevenoaks's is. Everything else is Sutherlands's: gabled dormers like Elmstead's, and a 3.5 x 2.5 m shed in the garden.
  *
  * INDICATIVE, NOT MEASURED: "the same as Sutherlands" is all the owner has said, so these are guesses to replace as they are known:
- * - the patio past the extension is 2 m deep, Sutherlands's, with no garden steps (Sevenoaks's, with its extension, is 3.5 m);
+ * - the patio past the extension is 2 m deep, Sutherlands's (Sevenoaks's, with its extension, is 3.5 m), with the garden steps down from it that the builder gives a house with an extension, whose size and place are Sevenoaks's guess;
  * - there is no door and window in the basement's rear wall, since the extension's bifold glazing is there instead;
  * - the shed is where Sutherlands's is, 2 m from the rear wall and 1 m towards the previous house.
  *
