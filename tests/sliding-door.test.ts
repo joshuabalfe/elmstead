@@ -120,7 +120,8 @@ const plainDesign = {
   frame: { width: mm(60) },
   glazing: { columns: [1, 1, 1, 1], rows: [1], barWidth: mm(40), solidHeight: mm(450) },
 };
-/** The patio design now (owner, 26 Dec 2026): a bar each way inside every leaf, four panes each. */
+/** The patio design now (owner, 26 Dec 2026): a bar each way inside every leaf, four panes each,
+ * and a 50 mm framework (stileWidth asked, railWidth chosen: head rail too). */
 const patioDesign = {
   frame: { width: mm(60) },
   glazing: {
@@ -132,6 +133,7 @@ const patioDesign = {
     ],
     barWidth: mm(40),
     solidHeight: mm(450),
+    railWidth: mm(50),
   },
 };
 
@@ -157,24 +159,39 @@ describe("a sliding door's leaves are real leaves (owner, 24 Dec 2026)", () => {
     const div = doorDivision({ ...doorBase, sliding: true }, patioDesign);
     expect(div.glazing).toHaveLength(16); // four leaves × four panes
     for (const p of div.glazing) {
-      expect(p.w).toBe(mm(215)); // (470 − 40) / 2
-      expect(p.h).toBe(mm(725)); // (1490 − 40) / 2
+      expect(p.w).toBe(mm(265)); // (570 − 40) / 2, the 50 mm stiles
+      expect(p.h).toBe(mm(750)); // (1540 − 40) / 2, the 50 mm head rail
     }
     // Pane corners: two columns and two rows inside each leaf of 670.
     const xs = [...new Set(div.glazing.map((p) => p.x % 670))].sort((a, b) => a - b);
     const zs = [...new Set(div.glazing.map((p) => p.z))].sort((a, b) => a - b);
-    expect(xs).toEqual([mm(160), mm(415)]);
-    expect(zs).toEqual([mm(450), mm(1215)]);
+    expect(xs).toEqual([mm(110), mm(415)]);
+    expect(zs).toEqual([mm(450), mm(1240)]);
     expect(div.members).toHaveLength(28); // per leaf: 2 stiles, head, panel, 1 vertical, 2 horizontals
-    const verticals = div.members.filter((m) => m.w === mm(40) && m.h === mm(1490));
+    const verticals = div.members.filter((m) => m.w === mm(40) && m.h === mm(1540));
     expect(verticals).toHaveLength(4); // one per leaf, the full glass height
     const horizontals = div.members.filter((m) => m.h === mm(40));
     expect(horizontals).toHaveLength(8); // one per leaf per column
-    for (const b of horizontals) expect(b.w).toBe(mm(215));
-    // Leaves still meet stile to stile: leaf 0's right pane to leaf 1's left pane.
-    expect(div.glazing[4]!.x - (div.glazing[2]!.x + div.glazing[2]!.w)).toBe(mm(200));
+    for (const b of horizontals) expect(b.w).toBe(mm(265));
+    // Leaves still meet stile to stile, now 100 mm of it: leaf 0's right pane to leaf 1's left.
+    expect(div.glazing[4]!.x - (div.glazing[2]!.x + div.glazing[2]!.w)).toBe(mm(100));
     const area = [...div.members, ...div.glazing].reduce((a, r) => a + r.w * r.h, 0);
     expect(area).toBe(2680 * 2040);
+  });
+
+  it("takes railWidth for the whole framework, and the default bottom rail follows it", () => {
+    const design = {
+      frame: { width: mm(60) },
+      glazing: { columns: [1], rows: [1], barWidth: mm(40), railWidth: mm(50) },
+    };
+    const div = doorDivision(doorBase, design);
+    expect(div.glazing).toEqual([{ x: mm(110), z: mm(50), w: mm(2580), h: mm(1940) }]);
+    expect(div.members.filter((m) => m.h === mm(50) && m.w === mm(2580))).toHaveLength(2); // head + bottom
+    expect(div.members.filter((m) => m.w === mm(50) && m.h === mm(2040))).toHaveLength(2); // stiles
+    expect(DoorGlazingSchema.parse({ columns: [1], rows: [1], barWidth: mm(40), railWidth: mm(50) })).toMatchObject({
+      railWidth: mm(50),
+    });
+    expect(() => DoorGlazingSchema.parse({ columns: [1], rows: [1], barWidth: mm(40), railWidth: mm(0) })).toThrow();
   });
 
   it("keeps rows working within each leaf without rowColumns", () => {
@@ -254,13 +271,14 @@ describe("a sliding door's leaves are real leaves (owner, 24 Dec 2026)", () => {
   it("counts the leaf's own bars in the glass check, per its widest row", () => {
     const m = sliding(true);
     const d = m.storeys[0]!.openings.find((o) => o.kind === "door")!;
-    d.width = mm(900); // leaves of 195: stiles 200 plus a 40 bar cannot fit
+    d.width = mm(600); // leaves of 120: stiles 100 plus a 40 bar cannot fit
     const comp = m.components!.doors.find((c) => c.id === "door-type-slider")!;
     comp.glazing = patioDesign.glazing;
     const msg = checkComponents(m).find((i) => i.id === d.id && i.level === "ERROR")!.message;
+    expect(msg).toContain("100 mm of stiles");
     expect(msg).toContain("40 mm of bars between 2 panes");
     expect(msg).toContain("narrowest leaf");
-    expect(doorDivision({ ...doorBase, width: mm(900), sliding: true }, patioDesign).glazing).toHaveLength(0);
+    expect(doorDivision({ ...doorBase, width: mm(600), sliding: true }, patioDesign).glazing).toHaveLength(0);
   });
 
   it("stays plain when a leaf is too small for its stiles, and the check says so", () => {

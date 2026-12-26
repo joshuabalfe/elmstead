@@ -705,6 +705,11 @@ export const DoorGlazingSchema = z
     /** Solid leaf below the glass, from the leaf's bottom edge. Defaults to the 100 mm bottom rail. */
     solidHeight: NonNegativeMmSchema.optional(),
     /**
+     * Width of the leaf's framework: the two side stiles and the head rail, and the default
+     * bottom rail when `solidHeight` is omitted. Defaults to 100 mm; bars keep `barWidth`.
+     */
+    railWidth: PositiveMmSchema.optional(),
+    /**
      * Optional column ratios per row, bottom to top like `rows`, as on a window: one entry per
      * row, so a row can carry its own split. Within a sliding door's leaf, where `columns` names
      * the leaves, a row without an entry here is a single pane.

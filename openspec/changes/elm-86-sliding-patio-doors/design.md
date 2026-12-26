@@ -23,8 +23,9 @@ measures the existing garden door pair, untouched).
 - A door can say it slides: no swing arc on the plan, a sliding operation in the IFC, leaves
   drawn in their tracks.
 - The basement patio set becomes that door, with the owner's ~450 mm solid bottom panel and
-  glass above — four distinct leaves, each with a bar each way (four panes of 215 × 725, owner
-  26 Dec 2026) — keeping its 2800 × 2100 opening at sill 0, in white PVC (owner, 26 Dec 2026).
+  glass above — four distinct leaves, each with a bar each way (four panes of 265 × 750 in a
+  50 mm framework, owner 26 Dec 2026) — keeping its 2800 × 2100 opening at sill 0, in white PVC
+  (owner, 26 Dec 2026).
 - Nothing else moves: a door without `sliding` draws and writes exactly as today.
 
 **Non-Goals:**
@@ -76,11 +77,18 @@ measures the existing garden door pair, untouched).
   legacy rect-for-rect; else per-row verticals and bands segmented by the lower row, last segment
   unwidened); a sliding leaf's row without a `rowColumns` entry is a single pane, since its
   `columns` name the leaves. `glazedDoorIssues` counts the bars of the leaf's widest row across.
-- **Patio numbers (owner, 23 Dec 2026; leaves 24 Dec; grid 26 Dec 2026):** opening 2800 × 2100 at
-  sill 0, frame 60. Leaf space 2680 × 2040; four leaves of 670. Per leaf: stiles and head rail 100;
-  solid panel 450; glass 470 × 1490 in two columns of (470 − 40)/2 = 215 and two rows of
-  (1490 − 40)/2 = 725, bar 40 each way — four panes per leaf, sixteen across the set, so 200 mm of
-  double stile between neighbouring leaves. Four leaves of 700 in the plan symbol.
+- **Patio numbers (owner, 23 Dec 2026; leaves 24 Dec; grid and framework 26 Dec 2026):** opening
+  2800 × 2100 at sill 0, frame 60. Leaf space 2680 × 2040; four leaves of 670. Per leaf: stiles and
+  head rail 50 (`railWidth`); solid panel 450; glass 570 × 1540 in two columns of (570 − 40)/2 =
+  265 and two rows of (1540 − 40)/2 = 750, bar 40 each way — four panes per leaf, sixteen across
+  the set, so 100 mm of double stile between neighbouring leaves. Four leaves of 700 in the plan
+  symbol.
+- **Slim framework (owner, 26 Dec 2026):** the side verticals go 100 → 50. Shown two shapes, the
+  owner chose `railWidth` on `DoorGlazing` for the WHOLE leaf framework (stiles, head rail, and
+  the default bottom rail when `solidHeight` is omitted) over a sides-only `stileWidth`: the head
+  rail slims to match. Optional positive mm, default `RAIL_WIDTH` 100, so every other door —
+  glazed or four-panel — is untouched; `glazedLeaf` and `glazedDoorIssues` read it, `fourPanels`
+  does not. The patio's explicit `solidHeight` 450 keeps the panel.
 - **PVC, not wood (owner, 26 Dec 2026):** the patio component carries `material: "pvc"`, so its
   framing and panels take the viewer's white PVC colours (`doorPvc` / `doorPvcPanel`) like the
   photograph's, instead of wood brown. Presentation only — the material requirement already

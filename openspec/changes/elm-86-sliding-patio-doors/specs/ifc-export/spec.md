@@ -3,9 +3,10 @@
 ### Requirement: Doors
 
 A door that is not a doorway SHALL fill its opening with an `IfcDoor`. A door whose design has
-glazing SHALL have a glazed leaf: 100 mm stiles, a 100 mm head rail and bars `barWidth` wide, all
+glazing SHALL have a glazed leaf: stiles and a head rail `railWidth` wide (100 mm without it) and
+bars `barWidth` wide, all
 50 mm deep and in the design's framing colour (`door` for a wood door, `doorPvc` for a pvc one); a
-solid lower leaf up to the glazing's `solidHeight` (default 100 mm); and glass panes 20 mm deep,
+solid lower leaf up to the glazing's `solidHeight` (default the rail width); and glass panes 20 mm deep,
 centred in the leaf and glazing-coloured, in the grid the design's columns, rows and bar width
 give. The framing and panes SHALL tile the leaf. A sliding door whose design has glazing SHALL
 have one leaf per glazing column: the columns' ratios share the leaf space with no bars between
@@ -61,6 +62,11 @@ door that is not a doorway and has no `swing` SHALL use `{ hinge: start, side: l
 
 - **WHEN** a glazed door's leaf is 250 mm wide
 - **THEN** the `IfcDoor`'s leaf is one 50 mm panel in the design's framing colour
+
+#### Scenario: Slim framework
+
+- **WHEN** a glazed door's design has `railWidth: 50`
+- **THEN** its stiles and head rail are 50 mm wide and the panes fill what is left, tiling the leaf
 
 #### Scenario: Door without glazing
 

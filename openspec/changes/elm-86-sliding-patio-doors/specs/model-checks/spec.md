@@ -2,9 +2,10 @@
 
 ### Requirement: Glazed doors leave room for glass
 
-For each door whose design has glazing, its two 100 mm stiles plus the glazing bars SHALL be less
-than the leaf's width, and its solid lower leaf (`solidHeight`, 100 mm when omitted) plus the head
-rail plus the bars SHALL be less than the leaf's height. Bars count as (panes − 1) × bar width in
+For each door whose design has glazing, its two stiles (`railWidth`, 100 mm when omitted) plus the
+glazing bars SHALL be less than the leaf's width, and its solid lower leaf (`solidHeight`, the
+rail width when omitted) plus the head rail (`railWidth`) plus the bars SHALL be less than the
+leaf's height. Bars count as (panes − 1) × bar width in
 each direction. The leaf is the opening after its design's frame. A sliding door's glazing columns
 are its leaves, so across SHALL be tested against the NARROWEST leaf, measured with the same
 snapped leaf widths the division builds (the columns' ratios share the leaf width, with no bars

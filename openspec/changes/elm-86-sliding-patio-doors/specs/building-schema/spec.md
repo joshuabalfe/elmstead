@@ -62,8 +62,10 @@ default external sill.
 
 Door components SHALL have an id, a name, an optional `frame` (`width`) and optional `glazing`:
 `columns` and `rows` as positive ratios (at least one each), a `barWidth`, an optional
-`solidHeight`, and an optional `rowColumns`: one column-ratio array per row, the same length as
-`rows`, each entry positive ratios (at least one). Window components SHALL have an id, a name, an
+`solidHeight`, an optional `railWidth` (the width of the leaf's two side stiles and head rail,
+and of the default bottom rail when `solidHeight` is omitted; 100 mm without it), and an optional
+`rowColumns`: one column-ratio array per row, the same length as `rows`, each entry positive
+ratios (at least one). Window components SHALL have an id, a name, an
 optional `frame` (`width`) and optional `glazing`: `columns` and `rows` as positive ratios (at
 least one each), a `barWidth`, and an optional `rowColumns`: one column-ratio array per row, the
 same length as `rows`, each entry positive ratios (at least one). When `rowColumns` is present,
@@ -121,3 +123,18 @@ each leaf. Sizes SHALL belong to the openings, not the components.
 
 - **WHEN** a door component's glazing has two `rows` but one `rowColumns` entry
 - **THEN** schema validation fails
+
+#### Scenario: Door glazing railWidth
+
+- **WHEN** a door component's glazing has `railWidth: 50`
+- **THEN** schema validation passes and the leaf's stiles and head rail are 50 mm wide
+
+#### Scenario: Door glazing without railWidth
+
+- **WHEN** a door component's glazing omits `railWidth`
+- **THEN** schema validation passes and the leaf's framework is 100 mm wide, as before
+
+#### Scenario: Default bottom rail follows railWidth
+
+- **WHEN** a door component's glazing has `railWidth: 50` and omits `solidHeight`
+- **THEN** the solid lower leaf is 50 mm high, the rail width

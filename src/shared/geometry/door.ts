@@ -62,8 +62,9 @@ export function isInternalDoor(
  * panels in what is left. Members and panels tile the leaf. A leaf too small to leave a panel
  * stays plain.
  *
- * A design with `glazing` takes precedence over `panelled`: the leaf has 100 mm stiles and a head
- * rail, a solid lower leaf to `solidHeight` (default 100 mm, the bottom rail), and glass panes
+ * A design with `glazing` takes precedence over `panelled`: the leaf has stiles and a head rail
+ * `railWidth` wide (100 mm without it), a solid lower leaf to `solidHeight` (default the rail
+ * width, the bottom rail), and glass panes
  * between bars. Members and glazing tile the leaf; a leaf too small for that stays plain.
  *
  * A `sliding` door's glazing columns are its leaves: the columns' ratios share the leaf space
@@ -122,14 +123,16 @@ function slidingLeaves(leaf: Rect, g: DoorGlazing): Pick<DoorDivision, "members"
 }
 
 /**
- * A glazed leaf's stiles, head rail, solid lower leaf and bars, and the panes between them. With
+ * A glazed leaf's stiles, head rail, solid lower leaf and bars, and the panes between them. The
+ * stiles and head rail are `railWidth` wide (100 mm without it), the solid lower leaf
+ * `solidHeight` (the rail width without it). With
  * one column grid (no `rowColumns`, or a uniform one) the verticals run the full glass height;
  * with per-row columns each row's verticals span only that row and the band between two rows is
  * segmented by the lower row's columns, each segment but the last widened by the bar width to
  * cover the crossings — the window's rule (src/shared/geometry/window.ts), so areas add up.
  */
 function glazedLeaf(leaf: Rect, g: DoorGlazing): Pick<DoorDivision, "members" | "glazing"> {
-  const r = RAIL_WIDTH;
+  const r = g.railWidth ?? RAIL_WIDTH;
   const b = g.barWidth;
   const solid = g.solidHeight ?? r;
   const glassX = leaf.x + r;

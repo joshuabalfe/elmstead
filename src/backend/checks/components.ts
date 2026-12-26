@@ -30,8 +30,9 @@ function glassIssues(id: string, width: number, height: number, design?: WindowC
 
 /**
  * A glazed door's stiles, head rail, solid lower leaf and bars must leave glass across and up. The
- * leaf is what the opening leaves after its design's frame; `solidHeight` defaults to the 100 mm
- * bottom rail. A sliding door's columns are its leaves, so the stiles must fit the NARROWEST leaf
+ * leaf is what the opening leaves after its design's frame; the framework is `railWidth` wide
+ * (100 mm without it) and `solidHeight` defaults to it. A sliding door's columns are its leaves,
+ * so the stiles must fit the NARROWEST leaf
  * (no bars between leaves), measured with the division's own `slidingLeafSpans`; rows and their
  * bars apply within each leaf. The width in the message rounds to whole mm, as elsewhere.
  */
@@ -43,6 +44,7 @@ function glazedDoorIssues(
   sliding = false,
 ): Issue[] {
   const issues: Issue[] = [];
+  const r = glazing.railWidth ?? RAIL_WIDTH;
   // The same snapped leaf spans the division builds, so check and geometry agree on the plain
   // fallback even where fractional ratios land a leaf exactly on the no-glass boundary.
   const narrowest = sliding ? Math.min(...slidingLeafSpans(leafWidth, glazing.columns).map(([, w]) => w)) : leafWidth;
@@ -51,10 +53,10 @@ function glazedDoorIssues(
   const acrossCount = Math.max(
     ...glazing.rows.map((_, j) => (glazing.rowColumns?.[j] ?? (sliding ? [1] : glazing.columns)).length),
   );
-  const across = 2 * RAIL_WIDTH + (acrossCount - 1) * glazing.barWidth;
+  const across = 2 * r + (acrossCount - 1) * glazing.barWidth;
   if (across >= narrowest) {
     const parts = [
-      `${2 * RAIL_WIDTH} mm of stiles`,
+      `${2 * r} mm of stiles`,
       acrossCount > 1 ? `${(acrossCount - 1) * glazing.barWidth} mm of bars between ${acrossCount} panes` : "",
     ]
       .filter(Boolean)
@@ -65,12 +67,12 @@ function glazedDoorIssues(
       message: `${parts} leave no glass across: ${sliding ? "the door's narrowest leaf" : "the door's leaf"} is only ${Math.round(narrowest)} mm wide`,
     });
   }
-  const solid = glazing.solidHeight ?? RAIL_WIDTH;
-  const up = solid + RAIL_WIDTH + (glazing.rows.length - 1) * glazing.barWidth;
+  const solid = glazing.solidHeight ?? r;
+  const up = solid + r + (glazing.rows.length - 1) * glazing.barWidth;
   if (up >= leafHeight) {
     const parts = [
       solid ? `${solid} mm of solid leaf` : "",
-      `${RAIL_WIDTH} mm head rail`,
+      `${r} mm head rail`,
       glazing.rows.length > 1
         ? `${(glazing.rows.length - 1) * glazing.barWidth} mm of bars between ${glazing.rows.length} panes`
         : "",

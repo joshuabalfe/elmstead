@@ -140,6 +140,8 @@ const boundaryShift = mm(Math.round(Math.hypot(rearX - coreW, boundaryY))); // 3
 // above it — four panes of 215 × 725 (owner, 26 Dec 2026), like the reference photograph's divided
 // leaves. The sliding flag keeps the plan free of the swing arc sliding leaves do not have.
 // PVC, not wood (owner, 26 Dec 2026): white framing in the viewer, like the photograph's.
+// The framework is 50 mm, not the default 100 (owner, 26 Dec 2026): slimmer side stiles, head
+// rail to match, so the leaves read as glass with thin edges.
 const slider = doorComponent("door-type-patio-slider", "Sliding patio doors", {
   material: "pvc",
   frame: { width: mm(60) },
@@ -152,6 +154,7 @@ const slider = doorComponent("door-type-patio-slider", "Sliding patio doors", {
     ],
     barWidth: mm(40),
     solidHeight: mm(450),
+    railWidth: mm(50),
   },
 });
 // The picture window (owner, 22 Dec 2026): sill raised to 700 with the head kept at 2900 under

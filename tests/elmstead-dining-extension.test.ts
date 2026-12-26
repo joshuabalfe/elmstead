@@ -210,8 +210,8 @@ describe("the dining extension's glazing and doors", () => {
       }
     }
     // The patio set is sliding doors with the owner's 450 mm bottom panel (elm-86): four real
-    // leaves, each with a bar each way above the panel — four panes of 215 × 725 (owner,
-    // 26 Dec 2026), and no swing on the plan.
+    // leaves, each with a bar each way above the panel — four panes of 265 × 750 in a 50 mm
+    // framework (owner, 26 Dec 2026), and no swing on the plan.
     const patio = openingOf(rev, "door-patio-room-garden");
     expect(patio).toMatchObject({ kind: "door", sliding: true });
     const sliderComp = rev.components!.doors.find((d) => d.id === "door-type-patio-slider")!;
@@ -226,16 +226,18 @@ describe("the dining extension's glazing and doors", () => {
       ],
       barWidth: mm(40),
       solidHeight: mm(450),
+      railWidth: mm(50),
     });
     const leafDiv = doorDivision({ width: mm(2800), height: mm(2100), sliding: true }, sliderComp);
-    // Four leaves of 670 abutting stile to stile: each its own 450 panel and 2 × 2 panes.
+    // Four leaves of 670 abutting stile to stile (100 mm of it): each its own 450 panel and
+    // 2 × 2 panes of 265 × 750 inside the 50 mm framework.
     const panels = leafDiv.members.filter((m) => m.h === mm(450));
-    expect(panels.map((p) => p.x)).toEqual([mm(160), mm(830), mm(1500), mm(2170)]);
-    for (const p of panels) expect(p).toMatchObject({ z: mm(0), w: mm(470) });
+    expect(panels.map((p) => p.x)).toEqual([mm(110), mm(780), mm(1450), mm(2120)]);
+    for (const p of panels) expect(p).toMatchObject({ z: mm(0), w: mm(570) });
     expect(leafDiv.glazing).toHaveLength(16);
     for (const p of leafDiv.glazing) {
-      expect(p.w).toBe(mm(215));
-      expect(p.h).toBe(mm(725));
+      expect(p.w).toBe(mm(265));
+      expect(p.h).toBe(mm(750));
     }
     expect([...leafDiv.members, ...leafDiv.glazing].reduce((a, r) => a + r.w * r.h, 0)).toBe(2680 * 2040);
     const pictureComp = rev.components!.windows.find((w) => w.id === "window-type-dining-picture")!;

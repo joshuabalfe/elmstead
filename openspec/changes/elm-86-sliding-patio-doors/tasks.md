@@ -101,3 +101,26 @@
       carries `doorPvc` with it and not without. Both revisions rebuilt (38/38, volumes,
       IfcOpenShell 0 errors, diffs unchanged); ifc and wash elevations show white framing with
       the 2 × 2 grid intact; checks run and committed.
+
+## 4. The 50 mm framework (owner, 26 Dec 2026)
+
+- [x] 4.1 Failing tests: `railWidth` 50 on the patio design gives 265 × 750 panes (16), 50 mm
+      stiles and head rail, 100 mm meeting verticals, pieces tiling 2680 × 2040; a design without
+      `solidHeight` takes the rail width as its bottom rail; the schema accepts a positive
+      `railWidth` and rejects 0; the glass check's stiles clause follows `railWidth` (a 600 mm
+      sliding door with the patio design errors on its 120 mm leaves). Dining pins updated.
+- [x] 4.2 Implement: `DoorGlazingSchema.railWidth` (optional positive mm, the owner's chosen
+      whole-leaf shape over sides-only `stileWidth`), `glazedLeaf`'s `r = railWidth ?? RAIL_WIDTH`
+      (stiles, head rail, default bottom rail), `glazedDoorIssues`' across/up and messages, the
+      patio component `railWidth` 50; `npm run schema`. Deltas: building-schema, model-checks,
+      ifc-export. `fourPanels` and every door without the field untouched.
+- [x] 4.3 Verify and look: `npm run all` on both revisions; elevation close-ups show the slim
+      white framework; `npm run test:changed`, `npm run typecheck`, `npm run format` and
+      `format:check`. (26 Dec 2026: both builds clean, 38/38, diffs 14/6/0 and 4/1/0 unchanged,
+      volumes verify the slimmer pieces tile, IfcOpenShell 0 errors; an ifc elevation and a
+      close-up show 50 mm white stiles and head rail, 100 mm meeting verticals, 265 × 750 panes;
+      2231 tests passed, typecheck 0, prettier and the repo format gate clean.)
+- [x] 4.4 Commit on `elm-86-sliding-patio-doors`. Draft PR held with the stack until the owner
+      says push. (26 Dec 2026: the framework commit lands on top of 7b3eb98.)
+- [ ] 4.5 Independent multi-reviewer review (ultracode) of the framework iteration; fix
+      confirmed findings.
