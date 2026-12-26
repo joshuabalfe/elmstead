@@ -41,3 +41,8 @@ elm-85-per-row-glazing-columns` passes. Shape approved by the owner before code.
       partitioning label, elm-84's tautological span pins and its stale transom prose.)
 - [ ] 2.6 After merge: `openspec-sync-specs` then `openspec-archive-change`; record the
       owner's decisions in project memory.
+
+> Note (26 Dec 2026): elm-84 merged the lantern into the dining revision (owner), so the "both
+> revision paths" and diffs 14/6/0 + 4/1/0 above are the two-path state at writing time. Now one
+> path, `elmstead@stairwell-extension@dining-extension`, diff 18/6/0; viewer queries drop
+> `@roof-lantern`.
