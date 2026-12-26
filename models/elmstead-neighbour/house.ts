@@ -109,6 +109,8 @@ export interface HouseOptions {
   basementExtension: boolean;
   /** How deep the sunken patio is, from the rear wall or the extension's (mm); 0 for none. */
   patioDepth: number;
+  /** Whether the rear basement wall has a door and a window onto the patio, in line with the windows above (owner). */
+  basementRearOpenings: boolean;
   /**
    * The dormers: `box` is Sevenoaks's, one flat-roofed box 6 m wide in each slope with a twin window (owner); `gable` is
    * Elmstead's, a 2 m window under a 32 degree gable in each slope, centred over the first-floor bay.
@@ -154,12 +156,32 @@ export function terraceHouse(o: HouseOptions) {
     glazing: { columns: [1, 1, 1, 1], rows: [1], barWidth: mm(40) },
   });
 
+  const basementWalls = rectWalls(`wall-${n}-basement`, pt(mm(0), mm(0)), W, D, { thickness: wallT, height: m(2.4) });
+  // The rear wall's door and window (owner), in line with the two windows above (27% and 73% across the clear width, as
+  // theirs), opening onto the patio. The rear wall runs from its south end, so each is measured along from there.
+  const basementRearAlong = (fraction: number, width: number) => mm(Math.round((D - 2 * wallT) * fraction - width / 2));
+  const basementRear: Storey["openings"] = o.basementRearOpenings
+    ? [
+        door(
+          `door-${n}-rear-basement`,
+          basementWalls.east,
+          basementRearAlong(0.27, 1000),
+          { width: mm(1000), height: mm(2100) },
+          { opensInto: "west", hingeAt: "south" },
+        ),
+        window(`window-${n}-rear-basement`, basementWalls.east, basementRearAlong(0.73, 1100), crossWindow, {
+          width: mm(1100),
+          height: mm(1500),
+          sillHeight: mm(450),
+        }),
+      ]
+    : [];
   const basement: Storey = {
     id: `storey-${n}-basement`,
     name: "Basement",
     elevation: basementFloor,
     walls: [
-      ...Object.values(rectWalls(`wall-${n}-basement`, pt(mm(0), mm(0)), W, D, { thickness: wallT, height: m(2.4) })),
+      ...Object.values(basementWalls),
       // The rear extension (owner): the full width of the house, 3.5 m deep and 3 m high with its flat roof. Its walls are
       // outside the house's, so its west side is the house's own rear wall.
       ...(ext
@@ -178,18 +200,27 @@ export function terraceHouse(o: HouseOptions) {
           ]
         : []),
     ],
-    openings: ext
-      ? [
-          // The extension's large bifold glass door (owner), represented as a window 5 m wide and 2 m high on its rear wall, at
-          // floor level, centred across the house. Four equal panels stand in for the folding leaves.
-          window(`window-${n}-extension-bifold`, extensionEastWall, mm(Math.round((D - 5000) / 2)), bifoldWindowType, {
-            width: mm(5000),
-            height: mm(2000),
-            sillHeight: mm(0),
-            externalSill: false,
-          }),
-        ]
-      : [],
+    openings: [
+      ...basementRear,
+      ...(ext
+        ? [
+            // The extension's large bifold glass door (owner), represented as a window 5 m wide and 2 m high on its rear wall, at
+            // floor level, centred across the house. Four equal panels stand in for the folding leaves.
+            window(
+              `window-${n}-extension-bifold`,
+              extensionEastWall,
+              mm(Math.round((D - 5000) / 2)),
+              bifoldWindowType,
+              {
+                width: mm(5000),
+                height: mm(2000),
+                sillHeight: mm(0),
+                externalSill: false,
+              },
+            ),
+          ]
+        : []),
+    ],
     slabs: [
       // Out to the pavement edge, 900 mm beyond the front wall, as Elmstead's: below the ground, so the ground has
       // a hole over this strip and the basement's front is open to the sky.

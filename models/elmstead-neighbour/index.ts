@@ -11,5 +11,6 @@ export default terraceHouse({
   name: "No 2 - Sevenoaks",
   basementExtension: true,
   patioDepth: 3500,
+  basementRearOpenings: false,
   dormers: "box",
 });
