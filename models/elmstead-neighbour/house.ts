@@ -26,8 +26,9 @@
  * party-wall corner, leaving a 900 mm gap in the railing onto the pavement.
  *
  * `basementExtension` is the rear extension at basement level with everything that goes with it: the roof lantern, the
- * bifold glazing, the sunken patio behind it and the steps up from that to the garden. A house without one has its rear wall on
- * the garden, which is a plain lawn out to the rear boundary.
+ * bifold glazing and the steps up from the patio to the garden. `patioDepth` is the sunken patio behind the house (or behind
+ * its extension), at the basement floor with retaining walls up to the garden; none when 0. Past either, the garden is a plain
+ * lawn out to the rear boundary.
  */
 import {
   add,
@@ -104,8 +105,10 @@ export interface HouseOptions {
   slug: string;
   /** The house's name, as the plan and the viewer show it. */
   name: string;
-  /** Whether the rear extension (with its lantern, patio and garden steps) is built. */
+  /** Whether the rear extension (with its lantern, bifold glazing and garden steps) is built. */
   basementExtension: boolean;
+  /** How deep the sunken patio is, from the rear wall or the extension's (mm); 0 for none. */
+  patioDepth: number;
   /**
    * The dormers: `box` is Sevenoaks's, one flat-roofed box 6 m wide in each slope with a twin window (owner); `gable` is
    * Elmstead's, a 2 m window under a 32 degree gable in each slope, centred over the first-floor bay.
@@ -217,17 +220,17 @@ export function terraceHouse(o: HouseOptions) {
 
   // ── The sunken patio (owner): behind the extension, about 3.5 m deep, the full width, at the basement floor's level ──
   // Retaining walls on the three open sides rise to Elmstead's garden level (owner), 1.35 m up; the ground has a hole over the floor.
-  const patioDepth = mm(3500);
+  const patioDepth = mm(o.patioDepth);
   // Without the extension the garden starts at the rear wall.
   const patioStartX = ext ? add(W, extensionDepth) : W;
-  const patioEndX = ext ? add(patioStartX, patioDepth) : W;
+  const patioEndX = add(patioStartX, patioDepth);
   const patioWallHeight = sub(gardenTop, basementFloor);
   const patioEastWall = wall(`wall-${n}-patio-east`, pt(patioEndX, mm(0)), pt(patioEndX, D), {
     thickness: wallT,
     height: patioWallHeight,
     justification: "left",
   });
-  if (ext)
+  if (o.patioDepth > 0)
     basement.walls.push(
       wall(`wall-${n}-patio-south`, pt(patioStartX, mm(0)), pt(patioEndX, mm(0)), {
         thickness: wallT,
@@ -241,7 +244,7 @@ export function terraceHouse(o: HouseOptions) {
         justification: "left",
       }),
     );
-  if (ext)
+  if (o.patioDepth > 0)
     basement.slabs.push(
       slab(`slab-${n}-patio`, [pt(patioStartX, mm(0)), pt(patioEndX, mm(0)), pt(patioEndX, D), pt(patioStartX, D)], {
         thickness: mm(150),

@@ -6,4 +6,10 @@
  */
 import { terraceHouse } from "./house.js";
 
-export default terraceHouse({ slug: "neighbour", name: "No 2 - Sevenoaks", basementExtension: true, dormers: "box" });
+export default terraceHouse({
+  slug: "neighbour",
+  name: "No 2 - Sevenoaks",
+  basementExtension: true,
+  patioDepth: 3500,
+  dormers: "box",
+});

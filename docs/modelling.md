@@ -1000,7 +1000,7 @@ is context only: it is outside every storey, no check, measure or constraint rea
 A terrace has more than one: Elmstead also refers to `models/elmstead-neighbour-3`, "No 3 - Sutherlands", placed one
 frontage further along. The houses on a terrace are alike, so they share one builder,
 `terraceHouse` in `models/elmstead-neighbour/house.ts`, and each house's folder only says what is its own (a name, an id slug,
-and whether it has the basement extension). Its `houseDepth` is the frontage a house takes along the street, so a house is
+whether it has the basement extension, how deep its sunken patio is, and its dormers). Its `houseDepth` is the frontage a house takes along the street, so a house is
 placed at the sum of the frontages before it.
 
 `build` and `all` build the referenced models first, and report a missing model, a revision (`model@rev`
