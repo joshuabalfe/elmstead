@@ -16,7 +16,7 @@ const query = (q: string) => new URLSearchParams(q);
 
 describe("the style list", () => {
   it("has the five styles, plan and ifc first, in the selector's order", () => {
-    expect([...STYLE_IDS]).toEqual(["plan", "ifc", "blueprint", "sketch", "drawing-wash", "drawing-shade"]);
+    expect([...STYLE_IDS]).toEqual(["plan", "ifc", "blueprint", "drawing-wash", "drawing-shade"]);
     expect(STYLE_INFO.map((s) => s.id)).toEqual([...STYLE_IDS]);
   });
 
@@ -29,7 +29,7 @@ describe("the style list", () => {
     }
   });
 
-  it("recognises exactly the six ids", () => {
+  it("recognises exactly the five ids", () => {
     for (const id of STYLE_IDS) expect(isStyleId(id)).toBe(true);
     for (const bad of ["", "Plan", "watercolour", "plan ", null, undefined, 3]) expect(isStyleId(bad)).toBe(false);
   });
@@ -83,8 +83,8 @@ describe("drawsSheet", () => {
 });
 
 describe("isPostProcessed", () => {
-  it("is true for the four effect styles and false for plan and ifc", () => {
-    expect(STYLE_IDS.filter(isPostProcessed)).toEqual(["blueprint", "sketch", "drawing-wash", "drawing-shade"]);
+  it("is true for the three effect styles and false for plan and ifc", () => {
+    expect(STYLE_IDS.filter(isPostProcessed)).toEqual(["blueprint", "drawing-wash", "drawing-shade"]);
   });
 });
 
