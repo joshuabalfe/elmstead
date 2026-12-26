@@ -210,27 +210,31 @@ describe("the dining extension's glazing and doors", () => {
       }
     }
     // The patio set is sliding doors with the owner's 450 mm bottom panel (elm-86): four real
-    // leaves, each a solid panel with ONE pane of glass above (owner, 24 Dec 2026: distinct
-    // columns, no horizontal cross bar), and no swing on the plan.
+    // leaves, each with a bar each way above the panel — four panes of 215 × 725 (owner,
+    // 26 Dec 2026), and no swing on the plan.
     const patio = openingOf(rev, "door-patio-room-garden");
     expect(patio).toMatchObject({ kind: "door", sliding: true });
     const sliderComp = rev.components!.doors.find((d) => d.id === "door-type-patio-slider")!;
     expect(sliderComp.frame).toEqual({ width: mm(60) });
     expect(sliderComp.glazing).toEqual({
       columns: [1, 1, 1, 1],
-      rows: [1],
+      rows: [1, 1],
+      rowColumns: [
+        [1, 1],
+        [1, 1],
+      ],
       barWidth: mm(40),
       solidHeight: mm(450),
     });
     const leafDiv = doorDivision({ width: mm(2800), height: mm(2100), sliding: true }, sliderComp);
-    // Four leaves of 670 abutting stile to stile: each its own 450 panel and 470 × 1490 pane.
+    // Four leaves of 670 abutting stile to stile: each its own 450 panel and 2 × 2 panes.
     const panels = leafDiv.members.filter((m) => m.h === mm(450));
     expect(panels.map((p) => p.x)).toEqual([mm(160), mm(830), mm(1500), mm(2170)]);
     for (const p of panels) expect(p).toMatchObject({ z: mm(0), w: mm(470) });
-    expect(leafDiv.glazing).toHaveLength(4);
+    expect(leafDiv.glazing).toHaveLength(16);
     for (const p of leafDiv.glazing) {
-      expect(p.w).toBe(mm(470));
-      expect(p.h).toBe(mm(1490));
+      expect(p.w).toBe(mm(215));
+      expect(p.h).toBe(mm(725));
     }
     expect([...leafDiv.members, ...leafDiv.glazing].reduce((a, r) => a + r.w * r.h, 0)).toBe(2680 * 2040);
     const pictureComp = rev.components!.windows.find((w) => w.id === "window-type-dining-picture")!;

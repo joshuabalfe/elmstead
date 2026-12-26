@@ -121,25 +121,37 @@ function slidingLeaves(leaf: Rect, g: DoorGlazing): Pick<DoorDivision, "members"
   return { members, glazing };
 }
 
-/** A glazed leaf's stiles, head rail, solid lower leaf and bars, and the panes between them. */
+/**
+ * A glazed leaf's stiles, head rail, solid lower leaf and bars, and the panes between them. With
+ * one column grid (no `rowColumns`, or a uniform one) the verticals run the full glass height;
+ * with per-row columns each row's verticals span only that row and the band between two rows is
+ * segmented by the lower row's columns, each segment but the last widened by the bar width to
+ * cover the crossings — the window's rule (src/shared/geometry/window.ts), so areas add up.
+ */
 function glazedLeaf(leaf: Rect, g: DoorGlazing): Pick<DoorDivision, "members" | "glazing"> {
   const r = RAIL_WIDTH;
+  const b = g.barWidth;
   const solid = g.solidHeight ?? r;
   const glassX = leaf.x + r;
   const glassW = leaf.w - 2 * r;
   const glassZ = leaf.z + solid;
   const glassH = leaf.h - solid - r;
   if (glassW <= 0 || glassH <= 0) return { members: [], glazing: [] };
-  const cols = spans(glassW, g.columns, g.barWidth);
-  const rows = spans(glassH, g.rows, g.barWidth);
+  const rows = spans(glassH, g.rows, b);
   // Snap the last pane in each direction to the glass edge: ratio arithmetic accumulates a float
   // error that would otherwise run it a hair under the stile or head rail.
-  const lastCol = cols[cols.length - 1];
-  if (lastCol) lastCol[1] = glassW - lastCol[0];
   const lastRow = rows[rows.length - 1];
   if (lastRow) lastRow[1] = glassH - lastRow[0];
+  const colsPerRow = rows.map((_, j) => {
+    const cols = spans(glassW, g.rowColumns?.[j] ?? g.columns, b);
+    const lastCol = cols[cols.length - 1];
+    if (lastCol) lastCol[1] = glassW - lastCol[0];
+    return cols;
+  });
   // Bars that leave no glass make the leaf plain, as a leaf too small for its panels does.
-  if (cols.some(([, w]) => w <= 0) || rows.some(([, h]) => h <= 0)) return { members: [], glazing: [] };
+  if (rows.some(([, h]) => h <= 0) || colsPerRow.some((c) => c.some(([, w]) => w <= 0))) {
+    return { members: [], glazing: [] };
+  }
   const members: Rect[] = [
     { x: leaf.x, z: leaf.z, w: r, h: leaf.h },
     { x: leaf.x + leaf.w - r, z: leaf.z, w: r, h: leaf.h },
@@ -147,12 +159,34 @@ function glazedLeaf(leaf: Rect, g: DoorGlazing): Pick<DoorDivision, "members" | 
   ];
   if (solid > 0) members.push({ x: glassX, z: leaf.z, w: glassW, h: solid });
   const glazing: Rect[] = [];
-  cols.forEach(([x, w], i) => {
-    if (i > 0) members.push({ x: glassX + x - g.barWidth, z: glassZ, w: g.barWidth, h: glassH });
-    rows.forEach(([z, h], j) => {
-      glazing.push({ x: glassX + x, z: glassZ + z, w, h });
-      if (j > 0) members.push({ x: glassX + x, z: glassZ + z - g.barWidth, w, h: g.barWidth });
+  const sameSpans = (a: [number, number][], c: [number, number][]) =>
+    a.length === c.length && a.every(([x, w], i) => x === c[i]![0] && w === c[i]![1]);
+  if (colsPerRow.every((c) => sameSpans(c, colsPerRow[0]!))) {
+    // One grid for every row: the legacy division, rect-for-rect.
+    const cols = colsPerRow[0]!;
+    cols.forEach(([x, w], i) => {
+      if (i > 0) members.push({ x: glassX + x - b, z: glassZ, w: b, h: glassH });
+      rows.forEach(([z, h], j) => {
+        glazing.push({ x: glassX + x, z: glassZ + z, w, h });
+        if (j > 0) members.push({ x: glassX + x, z: glassZ + z - b, w, h: b });
+      });
     });
+    return { members, glazing };
+  }
+  rows.forEach(([z, h], j) => {
+    const cols = colsPerRow[j]!;
+    cols.forEach(([x, w], i) => {
+      glazing.push({ x: glassX + x, z: glassZ + z, w, h });
+      if (i > 0) members.push({ x: glassX + x - b, z: glassZ + z, w: b, h });
+    });
+    if (j > 0) {
+      // The band above the lower row, segmented by its columns; all but the last segment take the
+      // crossing square too, so the band is covered exactly.
+      const lower = colsPerRow[j - 1]!;
+      lower.forEach(([x, w], i) => {
+        members.push({ x: glassX + x, z: glassZ + z - b, w: i < lower.length - 1 ? w + b : w, h: b });
+      });
+    }
   });
   return { members, glazing };
 }

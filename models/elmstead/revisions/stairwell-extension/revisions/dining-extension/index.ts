@@ -136,12 +136,21 @@ const boundaryShift = mm(Math.round(Math.hypot(rearX - coreW, boundaryY))); // 3
 
 // The garden glazing (user): mostly the room's width, ~800 mm of return wall each side. The
 // picture window's four columns stand in for its panes; the basement patio set is sliding DOORS
-// (owner, 23 Dec 2026, elm-86): four real leaves, each a 450 mm solid panel with ONE pane of glass
-// above (owner, 24 Dec 2026: distinct columns, no horizontal cross bar), like the reference
-// photograph. The sliding flag keeps the plan free of the swing arc sliding leaves do not have.
+// (owner, 23 Dec 2026, elm-86): four real leaves, each a 450 mm solid panel with a bar each way
+// above it — four panes of 215 × 725 (owner, 26 Dec 2026), like the reference photograph's divided
+// leaves. The sliding flag keeps the plan free of the swing arc sliding leaves do not have.
 const slider = doorComponent("door-type-patio-slider", "Sliding patio doors", {
   frame: { width: mm(60) },
-  glazing: { columns: [1, 1, 1, 1], rows: [1], barWidth: mm(40), solidHeight: mm(450) },
+  glazing: {
+    columns: [1, 1, 1, 1],
+    rows: [1, 1],
+    rowColumns: [
+      [1, 1],
+      [1, 1],
+    ],
+    barWidth: mm(40),
+    solidHeight: mm(450),
+  },
 });
 // The picture window (owner, 22 Dec 2026): sill raised to 700 with the head kept at 2900 under
 // the insulated roof, so 2200 of glass, and a horizontal bar below a leaded top section. The

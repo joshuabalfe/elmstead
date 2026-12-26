@@ -9,7 +9,9 @@ each direction. The leaf is the opening after its design's frame. A sliding door
 are its leaves, so across SHALL be tested against the NARROWEST leaf, measured with the same
 snapped leaf widths the division builds (the columns' ratios share the leaf width, with no bars
 between leaves, the last leaf snapped to the edge); up is unchanged, rows and their bars applying
-within each leaf. The width in the across message SHALL round to whole mm.
+within each leaf. Across SHALL also count the bars of the leaf's own widest row: each row divides
+by its `rowColumns` entry where present, else by `columns` on a non-sliding door or a single pane
+on a sliding leaf. The width in the across message SHALL round to whole mm.
 
 #### Scenario: Glazed door too narrow
 

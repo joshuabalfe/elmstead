@@ -68,11 +68,19 @@ measures the existing garden door pair, untouched).
   (24 Dec 2026): the check and the division share `slidingLeafSpans` (the snapped ratio widths),
   so they cannot disagree at the no-glass boundary with fractional ratios, and the message's
   width rounds to whole mm like every other check message.
-- **Patio numbers (owner, 23 Dec 2026; leaves and rows 24 Dec 2026):** opening 2800 × 2100 at sill
-  0, frame 60. Leaf space 2680 × 2040; four leaves of 670. Per leaf: stiles and head rail 100;
-  solid panel 450; glass 470 × 1490 in ONE pane (rows [1] — the owner dropped the cross bar), so
-  200 mm of double stile between neighbouring panes. `barWidth` 40 stays for rows within a leaf.
-  Four leaves of 700 in the plan symbol.
+- **The leaf's own grid (owner, 26 Dec 2026):** each leaf gets one horizontal and one vertical
+  bar — four panes. Shown two shapes for the missing within-leaf columns, the owner chose
+  `rowColumns` on `DoorGlazing`, mirroring the window field (over a sliding-only `leafColumns`):
+  one ratios entry per row, refined to the row count, working on non-sliding doors too with no
+  misuse rule. `glazedLeaf` gains the window's per-row path verbatim in rule (uniform grid →
+  legacy rect-for-rect; else per-row verticals and bands segmented by the lower row, last segment
+  unwidened); a sliding leaf's row without a `rowColumns` entry is a single pane, since its
+  `columns` name the leaves. `glazedDoorIssues` counts the bars of the leaf's widest row across.
+- **Patio numbers (owner, 23 Dec 2026; leaves 24 Dec; grid 26 Dec 2026):** opening 2800 × 2100 at
+  sill 0, frame 60. Leaf space 2680 × 2040; four leaves of 670. Per leaf: stiles and head rail 100;
+  solid panel 450; glass 470 × 1490 in two columns of (470 − 40)/2 = 215 and two rows of
+  (1490 − 40)/2 = 725, bar 40 each way — four panes per leaf, sixteen across the set, so 200 mm of
+  double stile between neighbouring leaves. Four leaves of 700 in the plan symbol.
 - **First use lives here:** the conversion needs the new field, so it lands in elm-86 (stacked
   on elm-85); elm-83's tasks record the pointer. The opening's id becomes
   `door-patio-room-garden` and the component `door-type-patio-slider`; the dining test's pins

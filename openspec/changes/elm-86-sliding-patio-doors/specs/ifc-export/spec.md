@@ -9,9 +9,11 @@ solid lower leaf up to the glazing's `solidHeight` (default 100 mm); and glass p
 centred in the leaf and glazing-coloured, in the grid the design's columns, rows and bar width
 give. The framing and panes SHALL tile the leaf. A sliding door whose design has glazing SHALL
 have one leaf per glazing column: the columns' ratios share the leaf space with no bars between
-leaves, and each leaf carries its own stiles, head rail, solid lower leaf and glass rows, so
-adjacent leaves meet stile to stile; if any leaf is too small for its glass the whole door SHALL
-be one 50 mm panel in the design's framing colour. Every other internal door SHALL have a four-panel
+leaves, and each leaf carries its own stiles, head rail, solid lower leaf and glass grid — the
+rows, each row dividing by its `rowColumns` entry where present, else by `columns` on a
+non-sliding door or a single pane on a sliding leaf — so adjacent leaves meet stile to stile; if
+any leaf is too small for its glass the whole door SHALL be one 50 mm panel in the design's
+framing colour. Every other internal door SHALL have a four-panel
 leaf: a framework of stiles, rails and muntins 100 mm wide and 50 mm deep, and one 20 mm deep panel
 in each of two columns by two rows, centred in the framework's depth. The framework of a four-panel
 leaf SHALL use the design's framing colour and its panels the design's panel colour (`doorPanel`
@@ -80,6 +82,13 @@ door that is not a doorway and has no `swing` SHALL use `{ hinge: start, side: l
 - **WHEN** a sliding door's design has four equal glazing columns and one row
 - **THEN** the `IfcDoor` has four leaves abutting stile to stile, each with its own stiles, head
   rail, solid lower leaf and one glass pane, and the pieces tile the leaf space
+
+#### Scenario: Sliding leaf's own grid
+
+- **WHEN** a sliding door's design has four equal columns, `rows: [1, 1]` and
+  `rowColumns: [[1, 1], [1, 1]]`
+- **THEN** each leaf has four panes in two columns and two rows with a vertical and a horizontal
+  bar of `barWidth`, and the pieces tile the leaf space
 
 #### Scenario: Sliding door operation
 

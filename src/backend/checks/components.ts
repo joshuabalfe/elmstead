@@ -46,13 +46,16 @@ function glazedDoorIssues(
   // The same snapped leaf spans the division builds, so check and geometry agree on the plain
   // fallback even where fractional ratios land a leaf exactly on the no-glass boundary.
   const narrowest = sliding ? Math.min(...slidingLeafSpans(leafWidth, glazing.columns).map(([, w]) => w)) : leafWidth;
-  const across = sliding ? 2 * RAIL_WIDTH : 2 * RAIL_WIDTH + (glazing.columns.length - 1) * glazing.barWidth;
+  // The leaf's own grid: a sliding leaf's rows divide by rowColumns, else one pane; a non-sliding
+  // leaf's by rowColumns, else columns. The widest row sets the bars across, as on a window.
+  const acrossCount = Math.max(
+    ...glazing.rows.map((_, j) => (glazing.rowColumns?.[j] ?? (sliding ? [1] : glazing.columns)).length),
+  );
+  const across = 2 * RAIL_WIDTH + (acrossCount - 1) * glazing.barWidth;
   if (across >= narrowest) {
     const parts = [
       `${2 * RAIL_WIDTH} mm of stiles`,
-      !sliding && glazing.columns.length > 1
-        ? `${(glazing.columns.length - 1) * glazing.barWidth} mm of bars between ${glazing.columns.length} panes`
-        : "",
+      acrossCount > 1 ? `${(acrossCount - 1) * glazing.barWidth} mm of bars between ${acrossCount} panes` : "",
     ]
       .filter(Boolean)
       .join(" and ");

@@ -975,8 +975,8 @@ class Writer {
    * the plain leaf, with thinner panels between. All pieces are centred in the leaf's depth, so the
    * panels are recessed on both faces. A door whose design has glazing instead has 50 mm deep
    * framing and 20 mm deep glazing-coloured panes, centred the same way; a sliding door's glazing
-   * columns are its leaves, each with its own stiles, head rail and solid panel, abutting stile to
-   * stile. The framing and panels use
+   * columns are its leaves, each with its own stiles, head rail, solid panel and pane grid (rows
+   * and rowColumns within the leaf), abutting stile to stile. The framing and panels use
    * the design's material colour: `door` and `doorPanel` for wood (the default), `doorPvc` and
    * `doorPvcPanel` for pvc.
    */

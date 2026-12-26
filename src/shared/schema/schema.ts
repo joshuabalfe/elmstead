@@ -692,6 +692,7 @@ export const GlazingSchema = z
 /**
  * Glazing in a door's leaf: panes divided by bars, above a solid lower leaf. The leaf keeps 100 mm
  * stiles and a head rail; `solidHeight` is the solid leaf below the glass, from its bottom edge.
+ * On a sliding door `columns` are the leaves and the grid applies within each leaf.
  */
 export const DoorGlazingSchema = z
   .strictObject({
@@ -703,6 +704,16 @@ export const DoorGlazingSchema = z
     barWidth: PositiveMmSchema,
     /** Solid leaf below the glass, from the leaf's bottom edge. Defaults to the 100 mm bottom rail. */
     solidHeight: NonNegativeMmSchema.optional(),
+    /**
+     * Optional column ratios per row, bottom to top like `rows`, as on a window: one entry per
+     * row, so a row can carry its own split. Within a sliding door's leaf, where `columns` names
+     * the leaves, a row without an entry here is a single pane.
+     */
+    rowColumns: z.array(ratios).optional(),
+  })
+  .refine((g) => !g.rowColumns || g.rowColumns.length === g.rows.length, {
+    message: "rowColumns must have one entry per row",
+    path: ["rowColumns"],
   })
   .meta({ id: "DoorGlazing" });
 
