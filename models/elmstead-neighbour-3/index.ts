@@ -6,6 +6,9 @@
  * INDICATIVE, NOT MEASURED: "almost identical to Sevenoaks" is all the owner has said, so its frontage, levels, front, windows
  * and roof are Sevenoaks's, which are themselves indicative (see house.ts). Replace each with a measurement as it is known.
  *
+ * Its garden has a 3.5 x 2.5 m shed (owner), lengthways along the garden with its short side towards the rear wall. Where it
+ * stands across the garden (centred), its 400 mm clearance from the rear wall and its 2.2 m height are estimates.
+ *
  * Its dormers are not Sevenoaks's flat-roofed boxes (owner): they are gabled, the same as Elmstead's (2 m windows under 32 degree gables,
  * centred over the first-floor bay).
  *
@@ -20,5 +23,6 @@ export default terraceHouse({
   basementExtension: false,
   patioDepth: 2000,
   basementRearOpenings: true,
+  shed: { length: 3500, width: 2500 },
   dormers: "gable",
 });

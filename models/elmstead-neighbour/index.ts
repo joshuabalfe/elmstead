@@ -12,5 +12,6 @@ export default terraceHouse({
   basementExtension: true,
   patioDepth: 3500,
   basementRearOpenings: false,
+  shed: null,
   dormers: "box",
 });

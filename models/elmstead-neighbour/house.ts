@@ -111,6 +111,8 @@ export interface HouseOptions {
   patioDepth: number;
   /** Whether the rear basement wall has a door and a window onto the patio, in line with the windows above (owner). */
   basementRearOpenings: boolean;
+  /** A garden shed (owner), `length` along the garden by `width` across it (mm), or null for none. */
+  shed: { length: number; width: number } | null;
   /**
    * The dormers: `box` is Sevenoaks's, one flat-roofed box 6 m wide in each slope with a twin window (owner); `gable` is
    * Elmstead's, a 2 m window under a 32 degree gable in each slope, centred over the first-floor bay.
@@ -391,6 +393,48 @@ export function terraceHouse(o: HouseOptions) {
       name: "Garden fence (south)",
     }),
   );
+
+  // ── A garden shed (owner): `length` along the garden, its `width` end towards the rear boundary wall, centred across the garden ──
+  // As Elmstead's sheds: thin 50 mm walls on the lawn under a flat 50 mm roof that overhangs them by 50 mm, with no door
+  // modelled. Its height, its 400 mm clearance from the rear boundary wall (Elmstead's large shed's) and its place across
+  // the garden are estimates.
+  if (o.shed) {
+    const shedWallT = mm(50);
+    const shedHeight = m(2.2);
+    const overhang = mm(50);
+    const backX = sub(sub(gardenOuterX, endWallT), mm(400));
+    const frontX = sub(backX, mm(o.shed.length));
+    const y0 = mm(Math.round(D / 2 - o.shed.width / 2));
+    const y1 = add(y0, mm(o.shed.width));
+    const shedWall = (id: string, from: ReturnType<typeof pt>, to: ReturnType<typeof pt>, name: string) =>
+      wall(`wall-${n}-garden-shed-${id}`, from, to, {
+        thickness: shedWallT,
+        height: shedHeight,
+        justification: "left",
+        name,
+      });
+    gardenStorey.walls.push(
+      shedWall("south", pt(frontX, y0), pt(backX, y0), "Garden shed wall"),
+      shedWall("back", pt(backX, add(y0, shedWallT)), pt(backX, sub(y1, shedWallT)), "Garden shed wall"),
+      shedWall("north", pt(backX, y1), pt(frontX, y1), "Garden shed wall"),
+      shedWall("front", pt(frontX, sub(y1, shedWallT)), pt(frontX, add(y0, shedWallT)), "Garden shed wall"),
+    );
+    const [rx0, rx1, ry0, ry1] = [sub(frontX, overhang), add(backX, overhang), sub(y0, overhang), add(y1, overhang)];
+    gardenStorey.roofs = [
+      roof(
+        `roof-${n}-garden-shed`,
+        [
+          roofPlane(`roof-${n}-garden-shed-plane`, [pt(rx0, ry0), pt(rx1, ry0), pt(rx1, ry1), pt(rx0, ry1)], {
+            eaves: { start: pt(rx0, ry1), end: pt(rx0, ry0) },
+            eavesHeight: shedHeight,
+            pitch: deg(0),
+            thickness: mm(50),
+          }),
+        ],
+        { name: "Garden shed roof" },
+      ),
+    ];
+  }
 
   // ── The extension's roof lantern (owner): about 2 m (front to back) by 4 m, centred on the roof ──────────
   // A 300 mm solid kerb carries two glazed slopes meeting at a ridge along the long axis. There is no lantern element, so
