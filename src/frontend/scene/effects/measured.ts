@@ -185,6 +185,27 @@ function fillGlsl(fill: Fill | null, palette: DrawingPalette, poche: Poche | nul
         `if (abs(mN.y) < 0.3) mFill = mix(mFill, mFill * ${palette.textureDarken.toFixed(2)}, 0.4 * measuredStripe(vMeasuredWorld.y, 0.075, uMeasuredPr * 0.7));`,
       );
       break;
+    case "rubble": // irregular dry-stone rubble — wandering courses and joints, larger stones
+      lines.push(
+        `if (abs(mN.y) < 0.3) {`,
+        `  float mH = vMeasuredWorld.x + vMeasuredWorld.z;`,
+        `  float mCH = 0.34;`,
+        `  float mY = vMeasuredWorld.y + (mHandNoise(vec2(mH * 1.3, 7.0)) - 0.5) * 0.10;`,
+        `  float mRow = floor(mY / mCH);`,
+        `  float mW = 0.50 + 0.25 * mHandHash(mRow * 3.7 + 1.3);`,
+        `  float mOff = mHandHash(mRow * 9.1 + 4.7) * mW;`,
+        `  float mX = mH + (mHandNoise(vec2(vMeasuredWorld.y * 2.2, mRow * 1.7)) - 0.5) * 0.12;`,
+        `  float mRubble = max(measuredStripe(mY, mCH, uMeasuredPr * 1.1), measuredStripe(mX + mOff, mW, uMeasuredPr * 1.1));`,
+        `  mFill = mix(mFill, mFill * ${palette.textureDarken.toFixed(2)}, 0.85 * mRubble);`,
+        `}`,
+      );
+      break;
+    case "pales": // the vertical boards of a fence, bold upright lines; fine grain across a top
+      lines.push(
+        `float mPale = abs(mN.y) < 0.5 ? measuredStripe(vMeasuredWorld.x + vMeasuredWorld.z, 0.12, uMeasuredPr * 1.2) : measuredStripe(vMeasuredWorld.x, 0.12, uMeasuredPr * 1.0);`,
+        `mFill = mix(mFill, mFill * ${palette.textureDarken.toFixed(2)}, 0.8 * mPale);`,
+      );
+      break;
     case "grain": // the grain of timber: fine lines along a vertical face, across a top
       lines.push(
         `float mGrain = abs(mN.y) < 0.5 ? measuredStripe(vMeasuredWorld.x + vMeasuredWorld.z, 0.06, uMeasuredPr * 0.7) : measuredStripe(vMeasuredWorld.x, 0.06, uMeasuredPr * 0.7);`,

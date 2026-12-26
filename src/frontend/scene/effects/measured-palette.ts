@@ -3,7 +3,7 @@
  * the effect converts to linear where it builds uniforms and shader constants. A measured drawing is
  * a ruled drawing on cream paper: pale hand-colourist tints darker than the paper and lighter than
  * the ink, line-work in three weights, and texture only where the drawing office would show it (roof
- * courses, paving joints). No wall texture is invented: the schema records no wall material.
+ * courses, paving joints) and on a wall whose material the model names (rubble, courses, pales).
  */
 import type { MaterialKind } from "./types.js";
 
@@ -79,7 +79,19 @@ export interface Fill {
   /** Faces that point down are darkened by this fraction (a flat step, not shading). */
   shade?: number;
   /** Texture drawn in the fill, in world space, on near-horizontal faces. */
-  hatch?: "roof" | "paving" | "bands" | "diagonal" | "dense" | "clad" | "glass" | "courses" | "grain" | "speck";
+  hatch?:
+    | "roof"
+    | "paving"
+    | "bands"
+    | "diagonal"
+    | "dense"
+    | "clad"
+    | "glass"
+    | "courses"
+    | "grain"
+    | "speck"
+    | "rubble"
+    | "pales";
 }
 
 /**
@@ -172,6 +184,10 @@ const WASH_FILLS: Record<MaterialKind | "other", Fill> = {
   foliage: { colour: 0x9bb38a },
   // Brick, a step warmer than the structure's timber and clearly deeper than the soil.
   chimney: { colour: 0xb8735f, top: 0.06, hatch: "courses" },
+  // Wall materials: stone cooler than wall, brick warmer, timber pales like a fence.
+  stone: { colour: 0xd6d6d0, top: 0.1, shade: 0.05, hatch: "rubble" },
+  brick: { colour: 0xc08a72, top: 0.06, hatch: "courses" },
+  timber: { colour: 0xb7a284, hatch: "pales" },
   // A covering's own fill is the wall's tint pushed toward its colour (see COVERING); this is its fallback.
   covering: { colour: 0xede6d9, top: 0.12, shade: 0.05 },
   other: { colour: 0xe9e6dd },
@@ -211,6 +227,10 @@ const SHADE_FILLS: Record<MaterialKind | "other", Fill> = {
   bark: { colour: warm(0x98) },
   foliage: { colour: warm(0xbc) },
   chimney: { colour: warm(0xa8), top: 0.05, hatch: "courses" },
+  // Wall materials, told apart by step and texture as every class is.
+  stone: { colour: warm(0xd4), top: 0.1, shade: 0.05, hatch: "rubble" },
+  brick: { colour: warm(0xac), top: 0.05, hatch: "courses" },
+  timber: { colour: warm(0x94), hatch: "pales" },
   covering: { colour: warm(0xe8), top: 0.1, shade: 0.05, hatch: "clad" },
   other: { colour: warm(0xe0) },
 };
@@ -230,8 +250,8 @@ export const WASH_PALETTE: DrawingPalette = {
   // What a section cuts is a deep warm brown, not Shade's near black, to stay with the colours.
   poche: {
     colour: 0x3b3029,
-    kinds: ["wall", "slab", "covering", "roof", "chimney"],
-    tops: ["wall", "covering"],
+    kinds: ["wall", "slab", "covering", "roof", "chimney", "stone", "brick", "timber"],
+    tops: ["wall", "covering", "stone", "brick", "timber"],
   },
   highlight: { lift: 0.1, stroke: 0.55, skip: ["terrain", "ground", "grass", "soil"] },
   sheet: false,
@@ -254,7 +274,11 @@ export const SHADE_PALETTE: DrawingPalette = {
   // under a pixel off true, along the model's own coordinates so that it stays with its surface as the camera moves.
   pen: { pressMin: 0.82, pressMax: 1.18, densityMin: 0.86, wobble: 0.9 },
   cutWeight: 1.5,
-  poche: { colour: 0x2e2a25, kinds: ["wall", "slab", "covering", "roof", "chimney"], tops: ["wall", "covering"] },
+  poche: {
+    colour: 0x2e2a25,
+    kinds: ["wall", "slab", "covering", "roof", "chimney", "stone", "brick", "timber"],
+    tops: ["wall", "covering", "stone", "brick", "timber"],
+  },
   // Not on the ground, which is a flat plane of the whole sheet's width: strokes there read as rain.
   highlight: { lift: 0.12, stroke: 0.7, skip: ["terrain", "ground"] },
   sheet: true,

@@ -58,5 +58,9 @@ export const FILLS: Record<MaterialKind | "other", Fill> = {
   bark: { colour: 0x4a8bd2 },
   foliage: { colour: 0x6ca4e2 },
   chimney: { colour: 0x5b93cf, top: 0.14 },
+  // Wall materials: blue steps around the wall's own, told apart by lightness, with no pattern.
+  stone: { colour: 0x5a98d8, top: 0.18 },
+  brick: { colour: 0x3d7bc4, top: 0.18 },
+  timber: { colour: 0x6ca4e2, top: 0.18 },
   other: { colour: 0x4a8bd2 },
 };

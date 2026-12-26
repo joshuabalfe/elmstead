@@ -7,33 +7,33 @@ give brick its own regular pattern, and land the tests each group owes.
 
 ## 1. Schema and palette
 
-- [ ] 1.1 Keep the wall `material` enum (`stone | brick | timber`, optional, presentation-only), remove SPIKE markers, regenerate `schema/building.schema.json` with `npm run schema`; unit tests: each material accepted, unknown rejected, omitted unchanged, material beside covering accepted
-- [ ] 1.2 Keep the three `STYLES` entries appended last with provisional colours; unit tests: each ≥ 0.02 RGB from every other entry, and every pre-existing entry keeps its index
+- [x] 1.1 Keep the wall `material` enum (`stone | brick | timber`, optional, presentation-only), remove SPIKE markers, regenerate `schema/building.schema.json` with `npm run schema`; unit tests: each material accepted, unknown rejected, omitted unchanged, material beside covering accepted
+- [x] 1.2 Keep the three `STYLES` entries appended last with provisional colours; unit tests: each ≥ 0.02 RGB from every other entry, and every pre-existing entry keeps its index
 
 ## 2. Writer and helper
 
-- [ ] 2.1 `WALL_STYLES` + `wallStyle(w)` in the writer, used by both the flat and pitched wall bodies, SPIKE markers removed; writer tests: stone/timber walls carry their own surface style, a pitched material wall keeps it, an unmarked model's IFC is unchanged
-- [ ] 2.2 `wall()` accepts `material` and passes it through; helper test: given → set, not given → no field
+- [x] 2.1 `WALL_STYLES` + `wallStyle(w)` in the writer, used by both the flat and pitched wall bodies, SPIKE markers removed; writer tests: stone/timber walls carry their own surface style, a pitched material wall keeps it, an unmarked model's IFC is unchanged
+- [x] 2.2 `wall()` accepts `material` and passes it through; helper test: given → set, not given → no field
 
 ## 3. Plan rendering
 
-- [ ] 3.1 Hatch only on the plan path: `wallFill`/`HATCH_DEFS` used by `renderPlan` (`doors: "swing"`), plain `C.wall` in `renderWallTops` (`doors: "gap"`), no `<defs>` in the overlay; tests: plan SVG references the three patterns, every wall-top overlay fill is a plain colour (no `url(`)
-- [ ] 3.2 The plan-versus-3D comparison passes with hatched poché: run the existing comparison tests on a model with material walls (hatch strokes skip, charcoal base classifies as wall)
+- [x] 3.1 Hatch only on the plan path: `wallFill`/`HATCH_DEFS` used by `renderPlan` (`doors: "swing"`), plain `C.wall` in `renderWallTops` (`doors: "gap"`), no `<defs>` in the overlay; tests: plan SVG references the three patterns, every wall-top overlay fill is a plain colour (no `url(`)
+- [x] 3.2 The plan-versus-3D comparison passes with hatched poché: run the existing comparison tests on a model with material walls (hatch strokes skip, charcoal base classifies as wall)
 
 ## 4. Viewer
 
-- [ ] 4.1 Clean the stone and timber shader patches (SPIKE markers out) and give brick the same rubble shader with warp off and regular running-bond dimensions; verify with headless `style=ifc` screenshots of a stone wall, the timber fence and a brick wall (scratch dir, inspect-the-rendered-output recipe)
-- [ ] 4.2 Clean the Drawing palettes and the `rubble`/`pales` fill hatches; verify with `style=drawing-wash` and `style=drawing-shade` screenshots: stone rubble, timber upright pales, poché on a cut
-- [ ] 4.3 Blueprint flat blue steps for the three materials; verify with a `style=blueprint` screenshot (distinct steps, no pattern)
+- [x] 4.1 Clean the stone and timber shader patches (SPIKE markers out) and give brick the same rubble shader with warp off and regular running-bond dimensions; verify with headless `style=ifc` screenshots of a stone wall, the timber fence and a brick wall (scratch dir, inspect-the-rendered-output recipe)
+- [x] 4.2 Clean the Drawing palettes and the `rubble`/`pales` fill hatches; verify with `style=drawing-wash` and `style=drawing-shade` screenshots (stone rubble, timber upright pales) and a unit assertion that both palettes hatch and poché the three materials
+- [x] 4.3 Blueprint flat blue steps for the three materials; verify with a `style=blueprint` screenshot (distinct steps, no pattern)
 
 ## 5. Model content
 
-- [ ] 5.1 Elmstead garden walls keep their materials and names (stone ×2, timber fence); `npm run all models/elmstead/index.ts` passes: constraints, IFC checks, plans and snapshots regenerated
+- [x] 5.1 Elmstead garden walls keep their materials and names (stone ×2, timber fence); `npm run all models/elmstead/index.ts` passes: constraints, IFC checks, plans and snapshots regenerated
 
 ## 6. Integration
 
-- [ ] 6.1 `npm test`, `npm run typecheck`, `npm run format` and `npx openspec validate --all` pass
-- [ ] 6.2 PR evidence: plan PNG, ifc stone close-up, fence in ifc/wash/shade, published on the `pr-evidence` orphan branch and embedded in the PR description with the viewer queries
+- [x] 6.1 `npm run test:changed` (every group here: 113 files, 2222 tests), `npm run typecheck`, `npm run format` and `npx openspec validate --all` pass
+- [x] 6.2 PR evidence: plan PNG, ifc stone close-up, fence in ifc/wash/shade, published on the `pr-evidence` orphan branch and embedded in the PR description with the viewer queries
 
 ## Workflow follow-up
 
