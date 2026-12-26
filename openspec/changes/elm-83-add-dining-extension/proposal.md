@@ -34,7 +34,8 @@ Sevenoaks neighbour's, sitting right below the first-floor rear window's sill.
   `bedroom-window-width` survive); **no constraint is added, removed, replaced or loosened**.
 - Add `tests/elmstead-dining-extension.test.ts` pinning the geometry, the roof-to-sill
   clearance, the glazing returns and the untouched measured openings.
-- Deferred to later revisions: the roof lantern (its own nested revision), furnishings, and
+- Deferred to later changes: the roof lantern (elm-84, which lands it in THIS revision rather
+  than a nested one — owner, 26 Dec 2026), furnishings, and
   any dining-room knock-through beyond the one new door.
 
 ## Capabilities

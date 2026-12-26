@@ -111,6 +111,10 @@ centredOn(..., mm(1500), mm(768)), internalDoor, {width: mm(768), height: mm(210
       the new optional `sliding` flag (no swing arc, sliding IFC operation). The flag and the
       conversion live in `elm-86-sliding-patio-doors` (stacked on elm-85) because the use needs
       the new field; this change's window-at-sill-0 stand-in remains its own milestone.
+- [x] 2.19 The roof lantern lands in THIS revision (owner, 26 Dec 2026): elm-84 first built it
+      as a nested `roof-lantern` revision, then merged its ops into `dining-extension/index.ts`
+      and deleted the nested one; the pointer lives in `elm-84-add-roof-lantern` (stacked here).
+      This change's own milestone remains the lantern-less dining extension.
 
 ## 3. Render, look, and verify the whole step
 
