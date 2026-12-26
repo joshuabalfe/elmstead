@@ -6,6 +6,7 @@
 import { describe, expect, it } from "vitest";
 import sevenoaksSource from "../models/elmstead/context/sevenoaks/index.js";
 import sutherlandsSource from "../models/elmstead/context/sutherlands/index.js";
+import no4Source from "../models/elmstead/context/no4/index.js";
 import elmsteadSource from "../models/elmstead/index.js";
 import { houseDepth } from "../models/elmstead/context/house.js";
 import { BuildingModelSchema, type BuildingModel, type Storey } from "../src/shared/schema/schema.js";
@@ -13,6 +14,7 @@ import { BuildingModelSchema, type BuildingModel, type Storey } from "../src/sha
 const parse = (source: unknown): BuildingModel => BuildingModelSchema.parse(JSON.parse(JSON.stringify(source)));
 const sevenoaks = parse(sevenoaksSource);
 const sutherlands = parse(sutherlandsSource);
+const no4 = parse(no4Source);
 const elmstead = parse(elmsteadSource);
 
 const storey = (m: BuildingModel, suffix: string): Storey => m.storeys.find((s) => s.id.endsWith(suffix))!;
@@ -26,6 +28,7 @@ describe("Elmstead's houses", () => {
     const refs = Object.fromEntries((elmstead.context ?? []).map((c) => [c.model, c]));
     expect(refs.sevenoaks).toMatchObject({ name: "No 2 - Sevenoaks", at: { x: 0, y: 8425 }, rotation: 0 });
     expect(refs.sutherlands).toMatchObject({ name: "No 3 - Sutherlands", at: { x: 0, y: 8425 + houseDepth } });
+    expect(refs.no4).toMatchObject({ name: "No 4", at: { x: 0, y: 8425 + 2 * houseDepth } });
   });
 
   it("names every element for its house, so no two share an id", () => {
@@ -144,5 +147,32 @@ describe("the dormers", () => {
     expect(d.map((x) => x.roof.kind)).toEqual(["shed", "shed"]);
     expect(d.every((x) => x.width === 6000)).toBe(true);
     expect(wallIds(sevenoaks).filter((id) => id.includes("dormer-divider"))).toHaveLength(2);
+  });
+});
+
+describe("No 4 is Sutherlands with a rear extension like Elmstead's", () => {
+  const basement = storey(no4, "basement");
+  const south = (m: BuildingModel, house: string, part: string) => wall(m, `wall-${house}-${part}-south`);
+
+  it("has Sevenoaks's 3.5 m extension with its lantern and bifold glazing, which Sutherlands lacks", () => {
+    const e = south(no4, "no4", "extension");
+    expect(Math.abs(e.end.x - e.start.x)).toBe(3500);
+    expect(basement.openings.some((o) => o.id === "window-no4-extension-bifold")).toBe(true);
+    expect(basement.slabs.some((s) => /lantern/.test(s.id))).toBe(true);
+    expect(wallIds(sutherlands).some((id) => /extension/.test(id))).toBe(false);
+  });
+
+  it("keeps Sutherlands's 2 m patio, now past the extension, and has no basement door or window in the rear wall", () => {
+    const p = south(no4, "no4", "patio");
+    expect(Math.abs(p.end.x - p.start.x)).toBe(2000);
+    expect(p.start.x).toBe(south(no4, "no4", "extension").end.x);
+    expect(basement.openings.some((o) => /rear-basement/.test(o.id))).toBe(false);
+  });
+
+  it("keeps Sutherlands's shed and gabled dormers", () => {
+    const shed = storey(no4, "garden").walls.filter((w) => w.id.includes("garden-shed"));
+    expect(shed).toHaveLength(4);
+    expect(storey(no4, "attic").dormers?.map((d) => d.roof.kind)).toEqual(["gabled", "gabled"]);
+    expect(wallIds(no4).every((id) => id.includes("no4"))).toBe(true);
   });
 });
