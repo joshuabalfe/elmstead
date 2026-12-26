@@ -152,26 +152,57 @@ describe("the dormers", () => {
 
 describe("No 4 is Sutherlands with a rear extension like Elmstead's", () => {
   const basement = storey(no4, "basement");
-  const south = (m: BuildingModel, house: string, part: string) => wall(m, `wall-${house}-${part}-south`);
+  const street = storey(no4, "street");
+  const part = (id: string) => wall(no4, `wall-no4-split-extension-${id}`);
 
-  it("has Sevenoaks's 3.5 m extension with its lantern and bifold glazing, which Sutherlands lacks", () => {
-    const e = south(no4, "no4", "extension");
-    expect(Math.abs(e.end.x - e.start.x)).toBe(3500);
-    expect(basement.openings.some((o) => o.id === "window-no4-extension-bifold")).toBe(true);
-    expect(basement.slabs.some((s) => /lantern/.test(s.id))).toBe(true);
-    expect(wallIds(sutherlands).some((id) => /extension/.test(id))).toBe(false);
+  it("has Elmstead's split-level extension: 1.4 m deep and 2.5 m wide on the party wall with the next house", () => {
+    const rear = part("rear");
+    const right = part("right");
+    expect(rear.start.x).toBe(9025 + 1400);
+    expect(Math.abs(rear.start.x - right.start.x)).toBe(1400);
+    // Its party side is the house's, at y = the frontage; its other side is 2525 mm along, as Elmstead's 8425 - 5900.
+    expect(part("party").start.y).toBe(houseDepth);
+    expect(houseDepth - right.start.y).toBe(2525);
+    expect(rear.thickness).toBe(175);
+    expect(part("party").thickness).toBe(350);
   });
 
-  it("keeps Sutherlands's 2 m patio, now past the extension, and has no basement door or window in the rear wall", () => {
-    const p = south(no4, "no4", "patio");
+  it("stands from the basement floor to a roof that continues the main rear slope, tapering down to its rear eaves", () => {
+    for (const id of ["party", "rear", "right"])
+      expect(basement.walls.some((w) => w.id === `wall-no4-split-extension-${id}-basement`)).toBe(true);
+    const profile = part("party").profile!;
+    expect(profile).toHaveLength(2);
+    expect(profile[0]!.up).toBeLessThan(profile[1]!.up); // lower at the rear, up to the main rear wall
+    const roof = street.roofs!.find((r) => r.id === "roof-no4-split-extension")!;
+    expect(roof.planes).toHaveLength(1);
+    const main = storey(no4, "attic")
+      .roofs!.flatMap((r) => r.planes)
+      .find((p) => p.id === "roof-no4-rear")!;
+    expect(roof.planes[0]!.pitch).toBeCloseTo(main.pitch, 3);
+  });
+
+  it("has Elmstead's two windows in its rear wall, the main half landing's over the rear hall's", () => {
+    const rear = street.openings.filter(onWall).filter((o) => o.id.includes("split-extension"));
+    expect(rear.map((o) => o.width).sort((a, b) => a - b)).toEqual([950, 1200]);
+    const [hall, landing] = [rear.find((o) => o.width === 950)!, rear.find((o) => o.width === 1200)!];
+    expect((landing as { sillHeight: number }).sillHeight).toBeGreaterThan((hall as { sillHeight: number }).sillHeight);
+  });
+
+  it("has none of Sevenoaks's basement extension, and leaves out the rear windows it stands in front of", () => {
+    expect(wallIds(no4).filter((id) => /-extension-(south|north|east)/.test(id))).toEqual([]);
+    const rearWindows = (m: BuildingModel, level: string) =>
+      storey(m, level).openings.filter((o) => /window-.*-rear-(ground|first)-/.test(o.id)).length;
+    expect(rearWindows(sutherlands, "ground")).toBe(2);
+    expect(rearWindows(no4, "ground")).toBe(1);
+    expect(rearWindows(no4, "first")).toBe(1);
+    expect(basement.openings.some((o) => o.id === "window-no4-rear-basement")).toBe(false);
+    expect(basement.openings.some((o) => o.id === "door-no4-rear-basement")).toBe(true);
+  });
+
+  it("keeps Sutherlands's 2 m patio, round the extension, and its shed and gabled dormers", () => {
+    const p = wall(no4, "wall-no4-patio-south");
     expect(Math.abs(p.end.x - p.start.x)).toBe(2000);
-    expect(p.start.x).toBe(south(no4, "no4", "extension").end.x);
-    expect(basement.openings.some((o) => /rear-basement/.test(o.id))).toBe(false);
-  });
-
-  it("keeps Sutherlands's shed and gabled dormers", () => {
-    const shed = storey(no4, "garden").walls.filter((w) => w.id.includes("garden-shed"));
-    expect(shed).toHaveLength(4);
+    expect(storey(no4, "garden").walls.filter((w) => w.id.includes("garden-shed"))).toHaveLength(4);
     expect(storey(no4, "attic").dormers?.map((d) => d.roof.kind)).toEqual(["gabled", "gabled"]);
     expect(wallIds(no4).every((id) => id.includes("no4"))).toBe(true);
   });

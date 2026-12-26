@@ -21,6 +21,7 @@ export default terraceHouse({
   slug: "sutherlands",
   name: "No 3 - Sutherlands",
   basementExtension: false,
+  splitExtension: false,
   patioDepth: 2000,
   basementRearOpenings: true,
   shed: { length: 3500, width: 2500, clearance: 2000, towardsPrevious: 1000 },
