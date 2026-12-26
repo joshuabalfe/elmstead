@@ -337,19 +337,18 @@ routes.
   | `plan`          | the plan's colours, wall tops, room fills and labels (the interactive default) | material patches          |
   | `ifc`           | the IFC's own colours, as other viewers show them (the snapshot default)       | the materials as loaded   |
   | `blueprint`     | blue paper, white line-work                                                    | material patches + effect |
-  | `sketch`        | hand-drawn ink outlines on grained paper, with hatched shading                 | ground patch + effect     |
   | `drawing-wash`  | ruled line-work and pale coloured washes on cream paper (the old `measured`)   | material patches + effect |
   | `drawing-shade` | the same drawing in one warm grey, told apart by tone and texture              | material patches + effect |
 
   The labels are Drawing - Wash and Drawing - Shade. `?style=measured` still opens Drawing - Wash.
 
-  The ground (the IFC's terrain) follows the style: `plan`, `ifc`, `sketch` and the two Drawing styles draw it
-  (in the sketch as a ragged wash, in the Drawing styles as a pale stone tint), and `blueprint` does not
+  The ground (the IFC's terrain) follows the style: `plan`, `ifc` and the two Drawing styles draw it
+  (in the Drawing styles as a pale stone tint), and `blueprint` does not
   draw it, because the drafting grid stands in for it, so the **Ground** switch is disabled there, shown off
   and followed by a note that says why.
 
   An unknown value is the mode's default, as if `style` were omitted. `?style=` works in a snapshot
-  as well, so `?snapshot=1&style=sketch` is a sketch picture; `npm run render` takes its 3D PNGs
+  as well, so `?snapshot=1&style=drawing-wash` is a Drawing - Wash picture; `npm run render` takes its 3D PNGs
   with no `?style=`, in `ifc`, and they are what they were before the other styles existed except
   for where the grid plane lies (below): every `ifc` 3D PNG draws its grid lines in other places, and
   now also on the ground, where they used to be hidden under it, even for a model whose ground level
@@ -357,7 +356,7 @@ routes.
   (the building, the ground, the labels) are unchanged; the plan style draws the same grid as `ifc`
   (below). The selector is not drawn in snapshots, where the UI is hidden.
   - The grids: `ifc` and `plan` draw the viewer's grey grid and `blueprint` draws its own drafting
-    grid (below); `sketch` and `measured` draw none. Both lie at the model's **ground level**, `building.groundLevel`
+    grid (below); the Drawing styles draw none. Both lie at the model's **ground level**, `building.groundLevel`
     (mm on the storey-elevation datum, 0 when omitted; [Ground level](ifc.md#ground-level)), which is
     the level of the IFC's ground slab, whichever storeys are shown. It used to lie at the lowest
     point of the model (`ifc`, from the model's bounding box) or of the meshes shown (`blueprint`,
@@ -383,7 +382,7 @@ routes.
     applied to every material Fragments has made and to each it makes later (Transparency's faded
     copies, the stair materials), and switching back restores the old shaders exactly
     (`createStyle` in `scene/style.ts`).
-  - `blueprint`, `sketch` and the two Drawing styles are a `StyleEffect` each, in `scene/effects/<id>.ts` (the two Drawing styles share `measured.ts`, which builds one effect from a palette)
+  - `blueprint` and the two Drawing styles are a `StyleEffect` each, in `scene/effects/<id>.ts` (the two Drawing styles share `measured.ts`, which builds one effect from a palette)
     (the contract is `scene/effects/types.ts`, the registry `scene/effects/index.ts`): optionally a
     background colour and grid, a per-material shader patch, and screen-space passes. The renderer
     (`StyledRenderer` in `scene/post.ts`, a `SimpleRenderer` subclass) draws such a frame in two stages. The building, with
@@ -469,7 +468,7 @@ routes.
       edges are drawn as dashes (a 7 CSS px period, at 60% strength, measured along the edge whatever
       its direction on the screen) under the visible lines. It exists only while Transparency is on and
       is given back when it goes off. A material with
-      opacity below `GONE_OPACITY` (0.1 in `types.ts`, shared with sketch) is a hidden storey and is left
+      opacity below `GONE_OPACITY` (0.1 in `types.ts`, shared by the effect styles) is a hidden storey and is left
       out of both buffers.
     - Overlays are not recoloured: room labels and dimension lines keep the plan's dark ink and white
       halo, so on the blue paper they read as pale chips and dark lines. They are crisp, as in every
@@ -484,59 +483,6 @@ routes.
       also runs twice), and the line pass makes about 17 texel fetches per sample, so 68 per pixel at a
       pixel ratio of 1 and 17 at 2. That is cheap on a GPU and slow in software GL, where a large canvas
       can take many seconds to draw.
-  - `sketch` (`scene/effects/sketch.ts`, `sketch-pass.ts`, `sketch-shaders.ts`) is an architect's
-    pen-and-wash drawing on warm, grained paper: flat mottled washes slightly off the ink, wobbly
-    pen outlines, hatching in the shade and paper grain. The scene background is white and the grid
-    is off; the paper (`PAPER` 0xf6efdc and the pen `INK` 0x2a2623 in `sketch-pass.ts`) and the washes
-    are put on in the pass, so an empty pixel is exactly the paper.
-    - Buffers: `SketchPass` draws the scene a second time with a material that writes each surface's
-      view-space normal (x and y) and its distance into a half-float buffer, one buffer for solid
-      surfaces and one for faded ones (a `transparent` material with opacity below `GHOST_OPACITY`, 0.97,
-      which is Transparency and glazing), the second only while something is faded. Both are cut by the storey sweep's clipping
-      plane. Lines, points, sprites and the ground, which has no ink, are left out, and so is a material
-      with opacity below `GONE_OPACITY` (0.1), a hidden storey, as in the blueprint.
-    - Specks: before ink is found, each buffer is halved (`downFragment`, one texel of each 2 x 2 block)
-      and opened and closed there (eight morphological passes, a quarter of the pixels each) at a
-      radius of `round(2 * pixelRatio)` device px, 2 to 8, halved. A despeck pass at full size keeps the
-      result only where the original differs by more than a slope-aware tolerance and also differs from
-      the opening a pixel away (`despeckFragment`; the half-size opening can be a pixel out at a
-      silhouette, which the second test forgives). A hairline crack or a speck of geometry therefore
-      does not become ink.
-    - The picture, in the composite shader: washes are the scene's colours, desaturated and quantised
-      into six loose tones (`WASH_LOW` 0.56 is the darkest), offset about 1.5 px from the ink, with
-      pooling at the edge of darker washes. Ink is a silhouette from a distance second-difference test
-      (pen radius 1.0 CSS px, tolerance 0.004 of the distance) and a crease from a normal-dot test with a
-      wide-tap consistency check (0.85 CSS px), both sampled through wobble noise, with a second, lighter
-      stroke about 1 px off and, for faded surfaces, their own lighter ink (40%) wherever nothing solid
-      is in front. Hatching follows the tone and the surface (steep on walls, along the fall on
-      roofs, 45 degrees on floors), starting at tone 0.7 on walls (0.58 on roofs) and reaching full
-      strength at 0.46 (0.34), at most 68% opaque on walls (56% on roofs), with a crossing layer in deep
-      shade; a floor is held pale and takes only a light hatch. Paper grain is multiplied in last. Line widths, wobble and hatch spacing are in CSS px times
-      the pixel ratio.
-    - Ground: `patchMaterial` makes the terrain a flat mid grey and marks its material `NO_INK`
-      (`elmsteadSketchNoInk`), so the pass leaves it out of the buffers and it has no outline; the
-      shader turns its soft-edge opacity into a ragged-edged sage wash (`GROUND_WASH`) that fades into
-      the paper. It is hatched only where a solid stands up and to the right of it on the screen
-      (`shadeOnGround`), a fixed screen direction, not the scene's light. The style relies on
-      `patchMaterial` being called for every terrain material, which the viewer does for the ones
-      Fragments makes and for Transparency's copies.
-    - Limits and cost: features under about 4 CSS px wide with little depth relief, such as thin
-      glazing bars, railing gaps and some downpipe edges, can lose their silhouette ink (their colour
-      and crease lines stay). Windowsill and bay-window edges can be slightly sawtoothed, which is the
-      speck filter's tolerance trading against zigzags at slanted creases. A near-coplanar roof seam
-      can leave a faint row of dashes at pixel ratio 2. Under Transparency the ground wash turns
-      blotchy, because the ground's opacity then sits near the ragged-edge threshold. Near a Diff wash
-      the ink is tinted only where the wash is pale and chromatic; the plan style's heavier outline for
-      an added element is not reproduced. It is the most expensive style: a second scene draw, then
-      a halving, eight morphological passes at half size and a despeck pass at full size for each
-      buffer, then the composite. That is fine on a GPU and slow in software GL, where a snapshot takes
-      several seconds. Measured there (elmstead, 600 x 400, the GPU process's CPU time per frame, which
-      does not move with machine load): about 925 ms per frame before the ELM-54 changes, 550 at rest
-      after, and 400 while the camera moves (blueprint: 265 at rest, 200 moving); at a pixel ratio of 2
-      the moving frame is about a third of the resting one. The ridge row of dashes on a thin roof edge
-      is sparser than it was.
-      The tone thresholds for the hatching were tuned to the viewer's lights, so a change to them moves
-      where the hatching starts.
   - The Drawing styles, `drawing-wash` and `drawing-shade` (`scene/effects/measured.ts`, `measured-pass.ts`, `measured-palette.ts`) is a ruled
     architectural drawing on cream paper: flat pale tints per element class, ruled line-work in three
     weights (heavy silhouettes, medium class changes, fine creases), roof tile courses and paving
@@ -607,7 +553,7 @@ routes.
       weights) and at most 120. A line whose far end is behind the camera is cut at the near plane
       first, so a long wall seen from close by still runs on past its corner. Transparency's hidden
       lines and the cut a storey section makes have no stubs.
-      There is no grid. The terrain is left out of the G-buffer, as it is in `sketch`, so its soft
+      There is no grid. The terrain is left out of the G-buffer, so its soft
       edge is not a silhouette: where the G-buffer has no building, the composite takes the colour
       pass's own pixel — paper or tinted ground — and lays the paper's grain over it, so the ground
       fades into the paper with no ruled boundary.
@@ -676,16 +622,15 @@ routes.
   warm ground — lifts every lit surface a little, most visibly where the sun's shadow covers it, so
   a shaded interior stays readable; it is on only while the sun is on. `plan` and `ifc` lay the
   shadow on the ground with an in-scene decal shaped by the ground surface, holes included;
-  `blueprint`, `sketch` and the Drawing styles draw it as a screen-space overlay after their effect, sampling a
+  `blueprint` and the Drawing styles draw it as a screen-space overlay after their effect, sampling a
   coverage mask of the same surface, so their colour washes are untouched. Either way the drawn
   shadow stops at a cut over a sunken area and where the longest shadow ends — the ground's
   margin is wide enough to carry it at the ends of the arc — and the surfaces of the
   excavation take the shadow map's shadow directly wherever the style lights them (`ifc`, `plan`,
-  the Drawing styles, `sketch`); `blueprint` stays flat and unlit. The Drawing styles light its pale tints while
+  the Drawing styles); `blueprint` stays flat and unlit. The Drawing styles light its pale tints while
   the sun is on and keeps them flat when it is off. `plan` floors keep their flat
   no-sun fills and darken only where the building shadows them; the terrain's fade keeps the colour
-  it has without the sun; the
-  sketch drops its old faked ground shade while the sun is on. `?sun=` does not change the style:
+  it has without the sun. `?sun=` does not change the style:
   a link that shows the sun carries whatever `?style=` it wants, and without one it opens in the
   normal default style with the sun on. `0` is east, not off; with no `?sun=` the light and picture
   are as they were before the sun existed. A lost WebGL context is a known pre-existing limit
@@ -820,8 +765,8 @@ routes.
   and no highlights, and in Wash and Shade it has faint courses on walls and tile lines on roofs.
 - **Exterior** (`?exterior=0|1`, on by default) shows or hides the walls' coverings
   ([Wall coverings](modelling.md#wall-coverings)). They are drawn in the `ifc` style, in its own colour, and in
-  the Drawing styles, as the wall's tint pushed toward it (`coveringToward` in the palette: 0.7 in Wash; in Shade it is the wall's grey pushed 0.4 toward the grey of its own lightness, with courses); the `plan`, `blueprint`
-  and `sketch` styles leave them out. The viewer knows a covering by the colours the model names, which are
+  the Drawing styles, as the wall's tint pushed toward it (`coveringToward` in the palette: 0.7 in Wash; in Shade it is the wall's grey pushed 0.4 toward the grey of its own lightness, with courses); the `plan` and
+  `blueprint` styles leave them out. The viewer knows a covering by the colours the model names, which are
   free, not in the table of presentation colours.
 - **Ground** (`?ground=0|1`, on by default, snapshots and every style but `blueprint` included) shows or hides the
   IFC's ground ([Ground level](ifc.md#ground-level)): a slab at the building's ground level
@@ -842,7 +787,7 @@ routes.
   plane is 0.1 m (first-person mode uses 0.05 m), so an eye a fraction of a metre above the ground
   still sees the foreground ground rather than a band of backdrop. In the 3D views that is ground
   where the page or paper used to show: the plan
-  style's page and the sketch's paper below the horizon are ground. The field is derived from the
+  style's page and the Drawing styles' paper below the horizon are ground. The field is derived from the
   model JSON, like the ground's derived margin and the sun's decal; a viewer with no JSON beside the
   IFC draws the IFC's slab alone, with a hard edge. The field is drawn from below as well, as its
   underside, so the ground plane runs to the horizon from every angle. The field is
@@ -886,7 +831,7 @@ routes.
     as usual, with no prompt and no walk input, so the 3D PNGs stay deterministic.
 - Snapshots (`?snapshot=1`) show the IFC's own colours apart from the stair readability presentation,
   so the 3D PNGs still check what other viewers will show for everything but the stair recolour.
-  `?style=` with any of the six ids (`plan`, `ifc`, `blueprint`, `sketch`, `drawing-wash`, `drawing-shade`) forces a
+  `?style=` with any of the five ids (`plan`, `ifc`, `blueprint`, `drawing-wash`, `drawing-shade`) forces a
   style in either mode.
 - `npm run view` runs the same app for interactive use. It updates the changed model in place,
   keeping the camera and the page; a rebuild of a model that is not on screen only refreshes the

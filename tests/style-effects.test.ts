@@ -15,7 +15,7 @@ import { loadModel } from "../src/backend/cli/load.js";
 import { STYLES } from "../src/shared/ifc/styles.js";
 import { isPostProcessed, STYLE_IDS, type StyleId } from "../src/frontend/lib/view-style.js";
 import { chainShaderPatch, createEffect, EFFECTS } from "../src/frontend/scene/effects/index.js";
-import { GONE_OPACITY, type StyleEffect } from "../src/frontend/scene/effects/types.js";
+import type { StyleEffect } from "../src/frontend/scene/effects/types.js";
 import { createStyle, type StyleHost } from "../src/frontend/scene/style.js";
 import { styleOfColour } from "../src/frontend/scene/style-of.js";
 import { groundPlaneY } from "../src/frontend/lib/ground-plane.js";
@@ -30,8 +30,6 @@ import {
   BlueprintPass,
   compositeFragment as blueprintComposite,
 } from "../src/frontend/scene/effects/blueprint-pass.js";
-import { SketchPass } from "../src/frontend/scene/effects/sketch-pass.js";
-import { geometryFragment, geometryVertex } from "../src/frontend/scene/effects/sketch-shaders.js";
 import { FILLS } from "../src/frontend/scene/effects/blueprint-palette.js";
 import { BEHIND } from "../src/frontend/scene/effects/blueprint.js";
 import {
@@ -559,12 +557,12 @@ describe("runtime style switching", () => {
   it("hands the renderer a fresh effect for a post-processed style, and none for the others", () => {
     const s = setup("plan");
     expect(s.effects).toEqual([null]);
-    s.style.setStyle("sketch");
-    expect(s.effects.at(-1)?.id).toBe("sketch");
+    s.style.setStyle("blueprint");
+    expect(s.effects.at(-1)?.id).toBe("blueprint");
     const first = s.effects.at(-1);
     s.style.setStyle("ifc");
     expect(s.effects.at(-1)).toBeNull();
-    s.style.setStyle("sketch");
+    s.style.setStyle("blueprint");
     expect(s.effects.at(-1)).not.toBe(first);
   });
 
@@ -642,11 +640,6 @@ describe("the effects' own geometry passes", () => {
     expect(override.vertexShader).toContain("clipping_planes_vertex");
     expect(override.fragmentShader).toContain("clipping_planes_fragment");
     blueprint.dispose();
-    const sketch = new SketchPass(ctx);
-    expect((sketch as unknown as { geometryMaterial: THREE.ShaderMaterial }).geometryMaterial.clipping).toBe(true);
-    sketch.dispose();
-    expect(geometryVertex).toContain("clipping_planes_vertex");
-    expect(geometryFragment).toContain("clipping_planes_fragment");
   });
 
   it("never call smoothstep with its edges reversed, in any effect's shaders", () => {
@@ -671,7 +664,7 @@ describe("the effects' own geometry passes", () => {
         expect(lo.at, `${file}: ${call}...`).toBeLessThan(hi.at);
       }
     }
-    expect(judged, "the scan found the shaders' smoothsteps").toBeGreaterThan(10);
+    expect(judged, "the scan found the shaders' smoothsteps").toBeGreaterThan(0);
   });
 
   // A deliberate lint against one known mistake, not a test of behaviour (that needs a GPU, and the
@@ -681,46 +674,6 @@ describe("the effects' own geometry passes", () => {
   // along the edge still passes.
   it("does not measure the blueprint's hidden-line dashes on a screen diagonal", () => {
     expect(blueprintComposite).not.toMatch(/px\.x\s*\+\s*px\.y/);
-  });
-});
-
-describe("the sketch's ink for faded surfaces", () => {
-  const ctx = {
-    renderer: {} as THREE.WebGLRenderer,
-    scene: new THREE.Scene(),
-    camera: new THREE.PerspectiveCamera(),
-    width: 64,
-    height: 48,
-    pixelRatio: 1,
-    xray: false,
-    sunActive: false,
-    groundY: 0,
-  };
-  const meshOf = (opacity: number, transparent = true) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshLambertMaterial({ opacity, transparent }));
-    return m;
-  };
-  const select = (pass: SketchPass, mode: "solid" | "ghost", mesh: THREE.Mesh) => {
-    const inner = pass as unknown as { mode: string; select(o: THREE.Object3D): void; hidden: THREE.Object3D[] };
-    inner.mode = mode;
-    inner.hidden.length = 0;
-    mesh.visible = true;
-    inner.select(mesh);
-    return mesh.visible;
-  };
-
-  it("draws a faded surface as a ghost, and leaves out one that has faded nearly away", () => {
-    const pass = new SketchPass(ctx);
-    expect(select(pass, "solid", meshOf(1, false))).toBe(true);
-    expect(select(pass, "ghost", meshOf(1, false))).toBe(false);
-    expect(select(pass, "ghost", meshOf(0.5))).toBe(true);
-    expect(select(pass, "solid", meshOf(0.5))).toBe(false);
-    // A hidden storey rests at 4 percent (Fragments) and a storey fading is out of the drawing for its faintest tenth.
-    expect(select(pass, "ghost", meshOf(0.0408))).toBe(false);
-    expect(select(pass, "solid", meshOf(0.0408))).toBe(false);
-    expect(select(pass, "ghost", meshOf(GONE_OPACITY - 0.01))).toBe(false);
-    expect(select(pass, "ghost", meshOf(GONE_OPACITY + 0.01))).toBe(true);
-    pass.dispose();
   });
 });
 
@@ -765,8 +718,8 @@ describe("where the grids lie", () => {
     expect(style.gridY(), "plan draws the viewer's grid").toBeCloseTo(-0.6, 12);
     style.setStyle("ifc");
     expect(style.gridY()).toBeCloseTo(-0.6, 12);
-    style.setStyle("sketch");
-    expect(style.gridY(), "sketch has no grid").toBeNull();
+    style.setStyle("drawing-wash");
+    expect(style.gridY(), "drawing-wash has no grid").toBeNull();
     style.setStyle("blueprint");
     const effect = f.effects.at(-1)!;
     expect(effect.id).toBe("blueprint");
@@ -840,7 +793,7 @@ describe("where the grids lie", () => {
     expect([terrain.polygonOffsetFactor, terrain.polygonOffsetUnits]).toEqual([TERRAIN_BIAS, TERRAIN_BIAS]);
     // The plan style has the same grid as the ifc style, so its ground is pushed back too: the others keep
     // Fragments' own.
-    for (const id of ["plan", "sketch", "blueprint", "ifc", "plan"] as const) {
+    for (const id of ["plan", "blueprint", "ifc", "plan"] as const) {
       style.setStyle(id);
       const want = id === "ifc" || id === "plan" ? TERRAIN_BIAS : FRAGMENTS_BIAS;
       expect([id, terrain.polygonOffsetFactor, terrain.polygonOffsetUnits]).toEqual([id, want, want]);
@@ -1018,7 +971,6 @@ describe("wall coverings in the viewer", () => {
     expect(shown("drawing-shade")).toBe(true);
     expect(shown("plan")).toBe(false);
     expect(shown("blueprint")).toBe(false);
-    expect(shown("sketch")).toBe(false);
     expect(shown("ifc"), "back again: nothing sticks").toBe(true);
     style.setExterior(false);
     expect(m.visible, "exterior off").toBe(false);
