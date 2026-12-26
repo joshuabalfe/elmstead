@@ -10,7 +10,7 @@
  *   ground/       ground floor: walls, openings, rooms, traced from the owner's plan image
  *   first/        first floor: traced from the owner's first-floor plan, with the stair well open
  *   extension.ts  the split-level rear extension's walls, on the half-landing storeys
- *   context/      the houses beside it, Sevenoaks (No 2), Sutherlands (No 3) and No 4: each a model of its own, built first,
+ *   context/      the houses beside it, Sevenoaks (No 2), Sutherlands (No 3), No 4 and Bay House (No 5): each a model of its own, built first,
  *                 that this one refers to as grey context
  *   attic/        attic (top storey): traced from the owner's attic plan, with two dormers and the stair well open
  *
@@ -68,6 +68,11 @@ export default defineBuilding({
     // And the one after: Sutherlands again, with a rear basement extension like this house's (owner).
     contextModel("context-neighbour-4", "No 4", "no4", {
       at: pt(mm(0), add(coreD, add(houseDepth, houseDepth))),
+      rotation: deg(0),
+    }),
+    // And the one after that: for now a copy of No 4 (owner).
+    contextModel("context-neighbour-5", "No 5 - Bay House", "bay-house", {
+      at: pt(mm(0), add(coreD, add(houseDepth, add(houseDepth, houseDepth)))),
       rotation: deg(0),
     }),
   ],

@@ -986,7 +986,7 @@ picture.
 
 A model can stand beside another, such as an end terrace beside the house it is attached to. The
 neighbour is a model of its own, in its own folder (Elmstead's are in `models/elmstead/context/`: `sevenoaks`, "No 2 -
-Sevenoaks", `sutherlands` and `no4`), and the model that has it as a neighbour refers to it by output name in `context`:
+Sevenoaks", `sutherlands`, `no4` and `bay-house`), and the model that has it as a neighbour refers to it by output name in `context`:
 
 ```ts
 context: [contextModel("context-neighbour", "No 2 - Sevenoaks", "sevenoaks", { at: pt(mm(0), coreD), rotation: deg(0) })],
@@ -998,7 +998,7 @@ is context only: it is outside every storey, no check, measure or constraint rea
 [revision](#revisions) cannot edit it, because it is not this model's.
 
 A terrace has more than one: Elmstead also refers to `sutherlands`, "No 3 - Sutherlands", placed one frontage further
-along, and `no4`, "No 4", one further again. A model that only one other model uses can live in that model's folder, as these do: a folder with an `index.ts`
+along, `no4`, "No 4", one further again, and `bay-house`, "No 5 - Bay House", one more. A model that only one other model uses can live in that model's folder, as these do: a folder with an `index.ts`
 under `models/` is a model whatever its depth, named by its folder, and `build models/elmstead/context/sevenoaks` builds it
 alone. The houses on a terrace are alike, so they share one builder, `terraceHouse` in
 `models/elmstead/context/house.ts` (a file, so not a model), and each house's folder only says what is its own (a name,

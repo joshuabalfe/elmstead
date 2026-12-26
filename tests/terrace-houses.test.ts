@@ -6,6 +6,7 @@
 import { describe, expect, it } from "vitest";
 import sevenoaksSource from "../models/elmstead/context/sevenoaks/index.js";
 import sutherlandsSource from "../models/elmstead/context/sutherlands/index.js";
+import bayHouseSource from "../models/elmstead/context/bay-house/index.js";
 import no4Source from "../models/elmstead/context/no4/index.js";
 import elmsteadSource from "../models/elmstead/index.js";
 import { houseDepth, terraceHouse } from "../models/elmstead/context/house.js";
@@ -15,6 +16,7 @@ const parse = (source: unknown): BuildingModel => BuildingModelSchema.parse(JSON
 const sevenoaks = parse(sevenoaksSource);
 const sutherlands = parse(sutherlandsSource);
 const no4 = parse(no4Source);
+const bayHouse = parse(bayHouseSource);
 const elmstead = parse(elmsteadSource);
 
 const storey = (m: BuildingModel, suffix: string): Storey => m.storeys.find((s) => s.id.endsWith(suffix))!;
@@ -29,6 +31,7 @@ describe("Elmstead's houses", () => {
     expect(refs.sevenoaks).toMatchObject({ name: "No 2 - Sevenoaks", at: { x: 0, y: 8425 }, rotation: 0 });
     expect(refs.sutherlands).toMatchObject({ name: "No 3 - Sutherlands", at: { x: 0, y: 8425 + houseDepth } });
     expect(refs.no4).toMatchObject({ name: "No 4", at: { x: 0, y: 8425 + 2 * houseDepth } });
+    expect(refs["bay-house"]).toMatchObject({ name: "No 5 - Bay House", at: { x: 0, y: 8425 + 3 * houseDepth } });
   });
 
   it("names every element for its house, so no two share an id", () => {
@@ -266,5 +269,26 @@ describe("a split extension that does not fit the rest of the house is refused",
     expect(build({ basementExtension: true })).toThrow(/not both/);
     expect(build({ patioDepth: 0 })).toThrow(/patioDepth/);
     expect(build({ patioDepth: 2000 })).toThrow(/patioDepth/);
+  });
+});
+
+describe("No 5 - Bay House starts as a copy of No 4", () => {
+  const ids = (m: BuildingModel) => m.storeys.flatMap((s) => [...s.walls, ...s.openings, ...s.slabs].map((e) => e.id));
+  const shape = (m: BuildingModel, slug: string) =>
+    JSON.parse(
+      JSON.stringify(m)
+        .replaceAll(slug, "X")
+        .replace(/"name":"No [^"]*"/g, '"name":"N"'),
+    );
+
+  it("is No 4's geometry under its own ids", () => {
+    const { id: _a, name: _b, ...a } = shape(no4, "no4");
+    const { id: _c, name: _d, ...b } = shape(bayHouse, "bay-house");
+    expect(b).toEqual(a);
+  });
+
+  it("names every element for its house, so none shares an id with another", () => {
+    expect(ids(bayHouse).every((id) => id.includes("bay-house"))).toBe(true);
+    expect(new Set(ids(bayHouse)).size).toBe(ids(bayHouse).length);
   });
 });
