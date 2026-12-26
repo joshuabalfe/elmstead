@@ -33,7 +33,7 @@
 
 - [x] 6.1 Update `docs/` wherever it describes which elements a diff lists (grep for "host wall" and "roof window" under `docs/`), and verify no page still says an opening follows any change to its roof or wall
 - [x] 6.2 Run `npx openspec validate --all`, `npm run typecheck` and `npm run format`, and verify they pass
-- [ ] 6.3 Take the Elmstead stairwell extension's Diff picture before and after with the `inspect-the-rendered-output` skill, and verify the front slope and the front dormer are no longer yellow
+- [x] 6.3 Take the Elmstead stairwell extension's Diff picture before and after with the `inspect-the-rendered-output` skill, and verify the front slope and the front dormer are no longer yellow
 
 ## Workflow follow-up
 

@@ -62,6 +62,21 @@ function footprints(n: IdNode): Map<string, Footprint> {
   return out;
 }
 
+/** The ids of the walls (in either model) with a recess that was added, removed or changed. */
+function wallsWithRecessChanges(base: BuildingModel, revision: BuildingModel): Set<string> {
+  const recesses = (m: BuildingModel) =>
+    new Map(idNodes(m).flatMap((n) => (n.kind === "recess" ? [[n.element.id, n.element] as const] : [])));
+  const [was, now] = [recesses(base), recesses(revision)];
+  const out = new Set<string>();
+  for (const id of new Set([...was.keys(), ...now.keys()])) {
+    const [a, b] = [was.get(id), now.get(id)];
+    if (JSON.stringify(a) === JSON.stringify(b)) continue;
+    if (a) out.add(a.wallId);
+    if (b) out.add(b.wallId);
+  }
+  return out;
+}
+
 function allFootprints(model: BuildingModel): Map<string, Footprint> {
   const out = new Map<string, Footprint>();
   for (const n of idNodes(model)) for (const [id, f] of footprints(n)) if (!out.has(id)) out.set(id, f);
@@ -81,10 +96,12 @@ const toRegions = (m: MultiPolygon): Region[] =>
 export function changedParts(base: BuildingModel, revision: BuildingModel): Parts {
   const before = allFootprints(base);
   const after = allFootprints(revision);
+  const recessed = wallsWithRecessChanges(base, revision);
   const out: Parts = {};
   for (const [id, now] of after) {
     const was = before.get(id);
-    if (!was || was.rest !== now.rest) continue;
+    // Moved to another storey, or a recess on it changed (which only its body can show): drawn whole.
+    if (!was || was.rest !== now.rest || was.where !== now.where || recessed.has(id)) continue;
     const gained = polygonClipping.difference(toPolygon(now.ring), toPolygon(was.ring));
     const lost = polygonClipping.difference(toPolygon(was.ring), toPolygon(now.ring));
     if (!gained.length && !lost.length) continue;

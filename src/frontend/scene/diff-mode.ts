@@ -19,6 +19,8 @@ export interface ShownDiff {
   status: StatusById;
   /** Each changed element's gained and lost plan regions, drawn instead of the whole element. */
   parts: Parts;
+  /** Whether the changes panel shows the removed category: a lost part is drawn as a removed ghost. */
+  removedShown: boolean;
 }
 
 export interface DiffMode {
@@ -99,6 +101,7 @@ export function createDiffMode(ctx: SceneContext): DiffMode {
           diff,
           status: statusById(diff, categories, { base, revision: json }),
           parts: changedParts(base, json),
+          removedShown: categories.removed,
         };
       }
     }

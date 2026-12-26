@@ -225,8 +225,8 @@ routes.
   roofs fade and sweep as a unit of their own (`storey-motion.ts`), and the framing counts a roof
   only while it is drawn, so a hidden roof's overhang never widens the frame. The viewer opens on the
   topmost storey interactively and on the Roof notch in a snapshot without `?storeys=`; `?roof=0|1`
-  overrides either. In Diff mode a roof's status colours its planes, and a removed roof's planes are
-  drawn as ghosts. Roof windows belong to their roof's unit (`roofPartIds`) and dormers split: their
+  overrides either. In Diff mode an added or removed roof's status colours all its planes, a changed roof's only its
+  added or changed planes, and a removed roof's planes are drawn as ghosts. Roof windows belong to their roof's unit (`roofPartIds`) and dormers split: their
   walls and window show with their storey, their roof slab with the roof. They keep their window,
   wall and roof colours and carry their own Diff status. A dormer's walls and roof get the plan
   style's usual wall and roof treatment; the walls count towards the storey's framing and the roof

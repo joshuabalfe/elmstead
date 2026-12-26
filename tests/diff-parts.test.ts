@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import cottage from "../models/examples/example-cottage/index.js";
-import { addTo, mm, pt, replace, revise } from "../src/backend/model/index.js";
+import { addTo, mm, pt, recess, remove, replace, revise } from "../src/backend/model/index.js";
 import { changedParts, type Region } from "../src/shared/diff/parts.js";
 import {
   BuildingModelSchema,
@@ -141,6 +141,22 @@ describe("changedParts", () => {
     const p = changedParts(b, r)["wall-living-kitchen"]!;
     // The wall is still recorded as changed in footprint, but nothing of it is lost: the tail carries it.
     expect(p).toEqual({ gained: [], lost: [] });
+  });
+
+  it("leaves a wall whole when it also moved to another storey", () => {
+    const b = base();
+    const w = wallOf(b, "wall-living-kitchen");
+    const upstairs = model(b).storeys[1]!.id;
+    const r = model(revise(b, [remove("wall-living-kitchen"), addTo(upstairs, { walls: [slid(w, -1000)] })]));
+    expect(changedParts(b, r)["wall-living-kitchen"]).toBeUndefined();
+  });
+
+  it("leaves a wall whole when a recess on it was added", () => {
+    const b = base();
+    const w = wallOf(b, "wall-south");
+    const alcove = recess("recess-alcove", w, "north", mm(2800), { width: mm(700), depth: mm(100), height: mm(2000) });
+    const r = model(revise(b, [replace(slid(w, -300)), addTo("storey-ground", { recesses: [alcove] })]));
+    expect(changedParts(b, r)["wall-south"]).toBeUndefined();
   });
 
   it("leaves a wall whole when another field changed too", () => {

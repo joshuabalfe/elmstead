@@ -88,7 +88,13 @@ export interface SceneContext {
   /** The shown diff's status for an element id, while Diff is on. */
   diffStatusOf(id: string): DiffStatus | undefined;
   /** The revision's diff and base while Diff is on; null otherwise. */
-  shownDiff(): { baseName: string; base: BuildingModel; status: StatusById; parts: Parts } | null;
+  shownDiff(): {
+    baseName: string;
+    base: BuildingModel;
+    status: StatusById;
+    parts: Parts;
+    removedShown: boolean;
+  } | null;
   /** Each element id's storey in a model, from its JSON. */
   storeyIndex(model: BuildingModel): Map<string, string>;
   /** Load a model for dressing, keeping it resident; null when its IFC is not built. */

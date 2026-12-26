@@ -201,7 +201,8 @@ export function createDresser(ctx: SceneContext): Dresser {
     const diff = ctx.shownDiff();
     if (!diff) return;
     const removed = new Map([...diff.status].filter(([, s]) => s === "removed"));
-    const lost = partKeys();
+    // A lost part is a removed ghost, so it follows the removed category.
+    const lost = diff.removedShown ? partKeys() : new Set<string>();
     for (const id of [...lost]) if (!diff.parts[id]?.lost.length) lost.delete(id);
     if (!removed.size && !lost.size) return;
     const group = splitName(diff.baseName).model;

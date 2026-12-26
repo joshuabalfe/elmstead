@@ -136,7 +136,7 @@ For each changed wall, slab, room and roof plane whose only change is its footpr
 end, with its thickness and every other field equal) or its outline, the diff SHALL give the plan region
 the revision's element covers and the base's does not (gained), and the region the base's covers and the
 revision's does not (lost), as polygons in plan millimetres. An element changed in any other field, or
-whose footprint is the same, SHALL have no parts, so it is treated whole. A lost region SHALL exclude what an added element of the same kind on the same storey covers, and a gained region what a removed one covered, as a split or replacement is not a loss. Parts SHALL NOT change the
+whose footprint is the same, or that moved to another storey or has a recess added, removed or changed, SHALL have no parts, so it is treated whole. A lost region SHALL exclude what an added element of the same kind on the same storey covers, and a gained region what a removed one covered, as a split or replacement is not a loss. Parts SHALL NOT change the
 diff's added, changed and removed lists, its summary or its counts.
 
 #### Scenario: Wall ends sooner
@@ -153,6 +153,16 @@ diff's added, changed and removed lists, its summary or its counts.
 
 - **WHEN** a revision keeps a roof plane's pitch, eaves and thickness and cuts a notch from its outline
 - **THEN** the plane's parts have the notch as a lost region and no gained region
+
+#### Scenario: Moved to another storey
+
+- **WHEN** a revision moves a wall to another storey and also slides its end
+- **THEN** the wall has no parts
+
+#### Scenario: Recess changed on the wall
+
+- **WHEN** a revision slides a wall's end and also adds a recess to it
+- **THEN** the wall has no parts, so its body is drawn whole
 
 #### Scenario: Wall split in two
 
@@ -173,7 +183,8 @@ diff's added, changed and removed lists, its summary or its counts.
 
 `out/<model>@<revision>.diff.json` SHALL give each element's parts by id, in the diff's own order,
 under `parts`, with the same determinism as the rest of the file. An element without parts SHALL NOT be
-listed.
+listed. An element whose regions both end up empty because another element replaces what it gained or
+lost SHALL be listed with empty regions, so it is drawn plain and its replacement carries the colour.
 
 #### Scenario: Revision build
 
