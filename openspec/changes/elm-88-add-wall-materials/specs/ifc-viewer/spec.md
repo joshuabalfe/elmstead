@@ -81,10 +81,10 @@ generic base.
 
 ### Requirement: Blueprint steps the materials by lightness
 
-In the `blueprint` style a material wall SHALL be filled in a flat blue step of its own, told apart
-by lightness as every class is, with no material pattern.
+In the `blueprint` style a material wall SHALL be filled in a flat blue step of its own, a colour no
+other class's fill uses, told apart by lightness as every class is, with no material pattern.
 
 #### Scenario: Materials are blue steps
 
 - **WHEN** stone, brick and timber walls are viewed with `style=blueprint`
-- **THEN** each is a flat blue distinct from the wall's blue and from each other, with no pattern
+- **THEN** each is a flat blue distinct from every other class's fill, with no pattern

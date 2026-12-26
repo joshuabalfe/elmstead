@@ -197,6 +197,18 @@ describe("a covering on a material wall in the Drawing styles", () => {
   });
 });
 
+describe("wall materials in blueprint", () => {
+  it("gives each material a blue no other class uses", async () => {
+    const { FILLS } = await import("../src/frontend/scene/effects/blueprint-palette.js");
+    for (const mine of ["stone", "brick", "timber"] as const) {
+      for (const [name, fill] of Object.entries(FILLS)) {
+        if (name === mine) continue;
+        expect(FILLS[mine].colour, `${mine} against ${name}`).not.toBe(fill.colour);
+      }
+    }
+  });
+});
+
 describe("wall materials on the plan", () => {
   const marked = () => {
     const m = clone();

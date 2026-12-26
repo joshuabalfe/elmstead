@@ -72,7 +72,9 @@ bug.
    (`|normal.y| < 0.5` picks the face's horizontal axis).
 
 7. **Blueprint: flat blue steps, no pattern.** Blueprint tells every class apart by lightness;
-   three blue steps around the wall's own keep that language. No hatch union change there.
+   three blue steps in the lightness gaps around the wall's own keep that language, each a colour no
+   other class's fill uses (the first pass reused stair/roof/furniture blues; review asked for unique
+   steps). No hatch union change there.
 
 8. **Plan-versus-3D classifier needs no change.** Hatch stroke colours are neither the wall, room
    nor paper colour, so those pixels are skipped by the comparison; the pattern's charcoal base

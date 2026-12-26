@@ -40,6 +40,11 @@ give brick its own regular pattern, and land the tests each group owes.
 - [x] 7.1 `setCoveringColours` records each covering colour's hosts' shared material; `coveringFill` bases on it (generic wall tint when hosts disagree or name none); failing test first, then green, in `tests/wall-material.test.ts`
 - [x] 7.2 Before/after evidence in Wash and Shade on a throwaway covered-stone cottage clone (built, pictured, deleted), published on `pr-evidence/pr-271/` and in the PR description
 
+## 8. Review follow-up: the two nits
+
+- [x] 8.1 Blueprint material steps are colours no other class's fill uses (lightness gaps around the wall's blue); unit assertion against every other entry; blueprint screenshot refreshed on `pr-evidence`
+- [x] 8.2 `wallsAndOpenings` takes an explicit `hatched` flag (default false, the overlay's safe side); `renderPlan` passes true; behaviour unchanged, existing plan tests green
+
 ## Workflow follow-up
 
 - After merge: `openspec-sync-specs` to fold the deltas into `openspec/specs/`, then `openspec-archive-change`.

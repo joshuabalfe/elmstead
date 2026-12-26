@@ -780,6 +780,7 @@ function wallsAndOpenings(
   view: View,
   components: Components | undefined,
   doors: "swing" | "gap" = "swing",
+  hatched = false,
 ): Node[] {
   const windowDesigns = new Map((components?.windows ?? []).map((c) => [c.id, c]));
   const doorDesigns = new Map((components?.doors ?? []).map((c) => [c.id, c]));
@@ -788,10 +789,10 @@ function wallsAndOpenings(
   const wallById = new Map(walls.map((w) => [w.id, w]));
   const out: Node[] = [];
   // Walls: filled pieces with no outline, so butt joints look continuous. The plan hatches a
-  // material wall's poché; the wall-top overlay ("gap") stays flat charcoal, because the viewer
-  // composites it as flat geometry, which cannot carry an SVG pattern reference.
+  // material wall's poché; the wall-top overlay stays flat charcoal, because the viewer composites
+  // it as flat geometry, which cannot carry an SVG pattern reference.
   for (const w of walls) {
-    const fill = doors === "swing" ? wallFill(w) : C.wall;
+    const fill = hatched ? wallFill(w) : C.wall;
     for (const piece of wallPieces(w, storey.openings, storey.recesses)) {
       out.push(polygon(piece.map(view.toPx), { class: "wall", "data-id": w.id, fill, stroke: "none" }));
     }
@@ -1160,7 +1161,7 @@ export function renderPlan(model: BuildingModel, storey: Storey, opts: PlanOptio
     );
   }
 
-  out.push(...wallsAndOpenings(storey, view, model.components));
+  out.push(...wallsAndOpenings(storey, view, model.components, "swing", true));
 
   out.push(...drawStructure(storey, view, opts));
 
