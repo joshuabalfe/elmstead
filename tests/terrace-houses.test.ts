@@ -206,11 +206,15 @@ describe("No 4 is Sutherlands with a rear extension like Elmstead's", () => {
     expect(basement.openings.some((o) => o.id === "door-no4-rear-basement")).toBe(true);
   });
 
-  it("has Sutherlands's 2 m patio, measured from the extension's rear face and round it, and its shed and gabled dormers", () => {
-    // 2 m deep past the extension's rear face, running on beside the extension as Elmstead's does.
-    const p = wall(no4, "wall-no4-patio-south");
-    expect(p.end.x - part("rear").start.x).toBe(2000);
-    expect(p.start.x).toBe(9025);
+  it("has a smaller patio, only beside the extension, so the garden's level joins the extension's rear face", () => {
+    const rearX = part("rear").start.x;
+    const south = wall(no4, "wall-no4-patio-south");
+    expect(south.start.x).toBe(9025);
+    expect(south.end.x).toBe(rearX);
+    expect(wallIds(no4).some((id) => id === "wall-no4-patio-north")).toBe(false);
+    const garden = storey(no4, "garden").slabs.find((s) => s.id === "slab-no4-garden")!;
+    expect(Math.min(...garden.outline.map((p) => p.x))).toBe(rearX);
+    expect(Math.max(...garden.outline.map((p) => p.y))).toBe(houseDepth);
     expect(storey(no4, "garden").walls.filter((w) => w.id.includes("garden-shed"))).toHaveLength(4);
     expect(storey(no4, "attic").dormers?.map((d) => d.roof.kind)).toEqual(["gabled", "gabled"]);
     expect(wallIds(no4).every((id) => id.includes("no4"))).toBe(true);

@@ -126,7 +126,7 @@ export interface HouseOptions {
    * Not `basementExtension`, which is Sevenoaks's, the full-width one at basement level.
    */
   splitExtension: { depth: number; width: number } | null;
-  /** How deep the sunken patio is, from the rear wall or the extension's (mm); 0 for none. */
+  /** How deep the sunken patio is, from the rear wall or the basement extension's (mm); 0 for none. With a split extension it runs to that extension's rear face, so this only says whether there is one. */
   patioDepth: number;
   /** Whether the rear basement wall has a door and a window onto the patio, in line with the windows above (owner). */
   basementRearOpenings: boolean;
@@ -330,40 +330,41 @@ export function terraceHouse(o: HouseOptions) {
   // ── The sunken patio (owner): behind the extension, about 3.5 m deep, the full width, at the basement floor's level ──
   // Retaining walls on the three open sides rise to Elmstead's garden level (owner), 1.35 m up; the ground has a hole over the floor.
   const patioDepth = mm(o.patioDepth);
-  // Without an extension the garden starts at the rear wall; round the split one, the patio is measured from its rear face.
-  const patioStartX = ext ? add(W, extensionDepth) : split ? extRearX : W;
-  const patioEndX = add(patioStartX, patioDepth);
+  // Without an extension the garden starts at the rear wall. Beside a split extension the patio runs to its rear face (owner), so the
+  // garden's level joins the extension there and `patioDepth` only says whether there is one.
+  const patioStartX = ext ? add(W, extensionDepth) : W;
+  const patioEndX = split ? extRearX : add(patioStartX, patioDepth);
+  // Its north side: the party wall's, or the split extension's right wall.
+  const patioNorthY = split ? extRightY_ : D;
   const patioWallHeight = sub(gardenTop, basementFloor);
-  const patioEastWall = wall(`wall-${n}-patio-east`, pt(patioEndX, mm(0)), pt(patioEndX, D), {
+  const patioEastWall = wall(`wall-${n}-patio-east`, pt(patioEndX, mm(0)), pt(patioEndX, patioNorthY), {
     thickness: wallT,
     height: patioWallHeight,
     justification: "left",
   });
   if (o.patioDepth > 0)
     basement.walls.push(
-      wall(`wall-${n}-patio-south`, pt(split ? W : patioStartX, mm(0)), pt(patioEndX, mm(0)), {
+      wall(`wall-${n}-patio-south`, pt(patioStartX, mm(0)), pt(patioEndX, mm(0)), {
         thickness: wallT,
         height: patioWallHeight,
         justification: "left",
       }),
       patioEastWall,
-      wall(`wall-${n}-patio-north`, pt(patioEndX, D), pt(patioStartX, D), {
-        thickness: wallT,
-        height: patioWallHeight,
-        justification: "left",
-      }),
+      ...(split
+        ? []
+        : [
+            wall(`wall-${n}-patio-north`, pt(patioEndX, D), pt(patioStartX, D), {
+              thickness: wallT,
+              height: patioWallHeight,
+              justification: "left",
+            }),
+          ]),
     );
   if (o.patioDepth > 0)
     basement.slabs.push(
       slab(
         `slab-${n}-patio`,
-        [
-          pt(split ? W : patioStartX, mm(0)),
-          pt(patioEndX, mm(0)),
-          pt(patioEndX, D),
-          // Round the split extension, which stands in the patio's north-west corner.
-          ...(split ? [pt(extRearX, D), pt(extRearX, extRightY_), pt(W, extRightY_)] : [pt(patioStartX, D)]),
-        ],
+        [pt(patioStartX, mm(0)), pt(patioEndX, mm(0)), pt(patioEndX, patioNorthY), pt(patioStartX, patioNorthY)],
         { thickness: mm(150), name: "Patio floor" },
       ),
     );

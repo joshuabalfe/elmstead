@@ -4,14 +4,14 @@
  * also has a rear extension like Elmstead's (owner): Elmstead's kind of split-level one, but bigger: about 2.5 m deep by 3.5 m wide (owner), against Elmstead's 1.4 x 2.5 m, from the basement
  * up to a roof that continues the main rear slope, with a door in its rear wall. It does not have Sevenoaks's, the full-width one at
  * basement level, so no lantern, bifold glazing or garden steps. Everything else is Sutherlands's: gabled dormers like
- * Elmstead's, a 2 m patio and a 3.5 x 2.5 m shed in the garden.
+ * Elmstead's, a patio (smaller, see below) and a 3.5 x 2.5 m shed in the garden.
  *
  * INDICATIVE, NOT MEASURED: "the same as Sutherlands" and "like Elmstead's" are all the owner has said, so these are guesses to replace
  * as they are known:
  * - the extension is against the party wall with the next house (the high-y side), as Elmstead's is against Sevenoaks;
  * - the rear windows the extension stands in front of, the second on the ground and first floors and the basement's, are left out;
  * - the 2.5 x 3.5 m is the extension's outside, from the rear wall's outer face and along the party wall's outer face;
- * - the patio is 2 m deep as Sutherlands's, but measured from the extension's rear face, and it runs beside the extension too (Elmstead's does);
+ * - the patio is smaller than Sutherlands's 2 m (owner): it runs only from the rear wall to the extension's rear face, beside the extension, so the garden's level joins the extension there;
  * - the main rear wall is left whole across the extension, and its floors, stair and glazing are not modelled.
  *
  * Its origin is its outside south-west corner, on the party wall's outer face with Sutherlands, so Elmstead places it one
@@ -24,7 +24,7 @@ export default terraceHouse({
   name: "No 4",
   basementExtension: false,
   splitExtension: { depth: 2500, width: 3500 },
-  patioDepth: 2000,
+  patioDepth: 2500,
   basementRearOpenings: true,
   shed: { length: 3500, width: 2500, clearance: 2000, towardsPrevious: 1000 },
   dormers: "gable",
