@@ -985,11 +985,11 @@ picture.
 ## Context models
 
 A model can stand beside another, such as an end terrace beside the house it is attached to. The
-neighbour is a model of its own, in its own folder (Elmstead's is `models/elmstead-neighbour`, "No 2 -
-Sevenoaks"), and the model that has it as a neighbour refers to it by output name in `context`:
+neighbour is a model of its own, in its own folder (Elmstead's are in `models/elmstead/context/`: `sevenoaks`, "No 2 -
+Sevenoaks", and `sutherlands`), and the model that has it as a neighbour refers to it by output name in `context`:
 
 ```ts
-context: [contextModel("context-neighbour", "No 2 - Sevenoaks", "elmstead-neighbour", { at: pt(mm(0), coreD), rotation: deg(0) })],
+context: [contextModel("context-neighbour", "No 2 - Sevenoaks", "sevenoaks", { at: pt(mm(0), coreD), rotation: deg(0) })],
 ```
 
 `at` is where the neighbour's own plan origin stands in this model's plan, `rotation` turns it
@@ -997,11 +997,13 @@ counter-clockwise about that point, and `elevation` (0 when omitted) raises its 
 is context only: it is outside every storey, no check, measure or constraint reads it, and a
 [revision](#revisions) cannot edit it, because it is not this model's.
 
-A terrace has more than one: Elmstead also refers to `models/elmstead-neighbour-3`, "No 3 - Sutherlands", placed one
-frontage further along. The houses on a terrace are alike, so they share one builder,
-`terraceHouse` in `models/elmstead-neighbour/house.ts`, and each house's folder only says what is its own (a name, an id slug,
-whether it has the basement extension, how deep its sunken patio is, and its dormers). Its `houseDepth` is the frontage a house takes along the street, so a house is
-placed at the sum of the frontages before it.
+A terrace has more than one: Elmstead also refers to `sutherlands`, "No 3 - Sutherlands", placed one frontage further
+along. A model that only one other model uses can live in that model's folder, as these do: a folder with an `index.ts`
+under `models/` is a model whatever its depth, named by its folder, and `build models/elmstead/context/sevenoaks` builds it
+alone. The houses on a terrace are alike, so they share one builder, `terraceHouse` in
+`models/elmstead/context/house.ts` (a file, so not a model), and each house's folder only says what is its own (a name,
+an id slug, whether it has the basement extension, how deep its sunken patio is, its dormers, a shed). Its `houseDepth`
+is the frontage a house takes along the street, so a house is placed at the sum of the frontages before it.
 
 `build` and `all` build the referenced models first, and report a missing model, a revision (`model@rev`
 is not supported yet) or a reference back to a model already being built as an ERROR. The neighbour
@@ -1011,7 +1013,7 @@ fills the hole, which the viewer shows only while **Context** is off.
 
 A neighbour is as detailed as the model needs: it can have the same elements as any model. Take its
 measurements from the owner, and until then mark what is a guess in its header comment, as
-`elmstead-neighbour` does. Where it shares something with this model, such as a party chimney or a
+`sevenoaks` does. Where it shares something with this model, such as a party chimney or a
 parapet return, it may stand over the line; the model that owns the thing draws it.
 
 ## Half-landing storeys

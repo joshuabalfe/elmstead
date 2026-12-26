@@ -1,6 +1,6 @@
 /**
  * No 3 - Sutherlands: the next house along Elmstead's terrace, past No 2 - Sevenoaks, as a model of its own that Elmstead
- * refers to as grey context. It is Sevenoaks again, built by `terraceHouse` (../elmstead-neighbour/house.ts), except that it has
+ * refers to as grey context. It is Sevenoaks again, built by `terraceHouse` (../house.ts), except that it has
  * no basement extension (owner): no rear extension, lantern or bifold glazing. It has a sunken patio, but a much smaller one, 2 m deep (owner), against Sevenoaks's 3.5 m, with no garden steps from it (none are known), so its rear wall stands on the patio. That wall has a door and a window at basement level, in line with the windows above (owner); which of the two is on the left is a guess, the door being the one nearer Sevenoaks.
  *
  * INDICATIVE, NOT MEASURED: "almost identical to Sevenoaks" is all the owner has said, so its frontage, levels, front, windows
@@ -15,7 +15,7 @@
  * Its origin is its outside south-west corner, which stands on the party wall's outer face with Sevenoaks, so Elmstead places
  * it one Sevenoaks frontage past Sevenoaks's own origin: (0, 8425 + 7425).
  */
-import { terraceHouse } from "../elmstead-neighbour/house.js";
+import { terraceHouse } from "../house.js";
 
 export default terraceHouse({
   slug: "sutherlands",

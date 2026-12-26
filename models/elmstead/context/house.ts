@@ -1,7 +1,7 @@
 /**
  * A house on Elmstead's terrace, other than Elmstead itself, as a model of its own that Elmstead refers to as grey context
  * (openspec change elm-79-add-context-models). `terraceHouse` builds one; each house is a folder of its own that calls it.
- * See ../elmstead-neighbour (No 2 - Sevenoaks) and ../elmstead-neighbour-3 (No 3 - Sutherlands).
+ * See ./sevenoaks (No 2) and ./sutherlands (No 3).
  *
  * INDICATIVE, NOT MEASURED, except that the owner says No 2 is about 1 m narrower along the street
  * than Elmstead (so its frontage is about 7.4 m, not 8.4 m). Nothing else here is a measurement. The plan is
@@ -61,7 +61,7 @@ import {
   type Mm,
   type Storey,
   windowComponent,
-} from "../../src/backend/model/index.js";
+} from "../../../src/backend/model/index.js";
 import {
   dormerCheekT,
   dormerWidth as gableDormerWidth,
@@ -69,9 +69,9 @@ import {
   frontDormerCentreY,
   frontDormerFromEaves,
   rearDormerFromEaves,
-} from "../elmstead/attic/layout.js";
-import { endWallT } from "../elmstead/basement/patio.js";
-import { gardenOuterX } from "../elmstead/garden.js";
+} from "../attic/layout.js";
+import { endWallT } from "../basement/patio.js";
+import { gardenOuterX } from "../garden.js";
 import {
   bayWindow,
   crossBarWindow,
@@ -82,9 +82,9 @@ import {
   dormerWindow as dormerWindowGableType,
   frontDormerWindow as frontDormerWindowType,
   roofWindow as roofWindowType,
-} from "../elmstead/components/index.js";
-import { bayFrontLeftY, bayFrontRightY, bayLeftY, bayOutX, bayRightY } from "../elmstead/first/walls.js";
-import { bayRoof } from "../elmstead/first/roof.js";
+} from "../components/index.js";
+import { bayFrontLeftY, bayFrontRightY, bayLeftY, bayOutX, bayRightY } from "../first/walls.js";
+import { bayRoof } from "../first/roof.js";
 import {
   frontRailingEdgeInset,
   frontRailingEndInset,
@@ -95,7 +95,7 @@ import {
   frontStepWidth,
   gardenTop,
   studT,
-} from "../elmstead/shared.js";
+} from "../shared.js";
 
 /** The frontage, plan y, of a house along the street (owner, approximate): 1 m less than Elmstead's 8425 mm. */
 export const houseDepth = mm(8425 - 1000);

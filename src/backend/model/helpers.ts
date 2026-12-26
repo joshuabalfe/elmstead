@@ -53,7 +53,7 @@ export const pt = (x: Mm, y: Mm): Point => ({ x, y });
 
 /**
  * Another model standing beside this one as grey context. `model` is its output name, such as
- * `elmstead-neighbour`; its own plan origin stands at `at`, turned counter-clockwise by `rotation`
+ * `sevenoaks`; its own plan origin stands at `at`, turned counter-clockwise by `rotation`
  * degrees, with its datum `elevation` above this model's.
  */
 export const contextModel = (

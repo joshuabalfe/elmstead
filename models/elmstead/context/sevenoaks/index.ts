@@ -4,10 +4,10 @@
  * measured and what is indicative are said. Its origin is its outside south-west corner, which stands on Elmstead's
  * party wall's outer face, so Elmstead places it at (0, 8425).
  */
-import { terraceHouse } from "./house.js";
+import { terraceHouse } from "../house.js";
 
 export default terraceHouse({
-  slug: "neighbour",
+  slug: "sevenoaks",
   name: "No 2 - Sevenoaks",
   basementExtension: true,
   patioDepth: 3500,

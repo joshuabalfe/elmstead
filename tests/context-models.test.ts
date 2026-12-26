@@ -3,7 +3,7 @@
  * stands, the ground's hole for it, and resolving it by name.
  */
 import { describe, expect, it } from "vitest";
-import neighbour from "../models/elmstead-neighbour/index.js";
+import neighbour from "../models/elmstead/context/sevenoaks/index.js";
 import cottage from "../models/examples/example-cottage/index.js";
 import { findModel, modelFolders, referencedModels } from "../src/backend/cli/context.js";
 import { checkModel } from "../src/backend/checks/model.js";
@@ -18,7 +18,7 @@ import { BuildingModelSchema, idNodes, type BuildingModel } from "../src/shared/
 const parse = (source: unknown): BuildingModel => BuildingModelSchema.parse(JSON.parse(JSON.stringify(source)));
 const host = (): BuildingModel => {
   const m = parse(cottage);
-  m.context = [contextModel("context-neighbour", "Neighbour", "elmstead-neighbour", { at: pt(mm(0), mm(8425)) })];
+  m.context = [contextModel("context-neighbour", "Neighbour", "sevenoaks", { at: pt(mm(0), mm(8425)) })];
   return m;
 };
 
@@ -33,7 +33,7 @@ describe("the context model reference", () => {
 
   it("is built with a rotation of 0 and no elevation unless given", () => {
     const [reference] = host().context!;
-    expect(reference).toMatchObject({ model: "elmstead-neighbour", rotation: 0, at: { x: 0, y: 8425 } });
+    expect(reference).toMatchObject({ model: "sevenoaks", rotation: 0, at: { x: 0, y: 8425 } });
     expect(reference).not.toHaveProperty("elevation");
   });
 
@@ -115,7 +115,7 @@ describe("the ground and a context model", () => {
 
 describe("finding a context model by name", () => {
   it("finds the one model with that output name", () => {
-    expect(findModel({ id: "r", model: "elmstead-neighbour" })).toEqual({ path: "models/elmstead-neighbour" });
+    expect(findModel({ id: "r", model: "sevenoaks" })).toEqual({ path: "models/elmstead/context/sevenoaks" });
     expect(modelFolders()).toContain("models/elmstead");
   });
 
@@ -123,12 +123,12 @@ describe("finding a context model by name", () => {
     expect(findModel({ id: "r", model: "nobody-lives-here" })).toMatchObject({
       issue: { level: "ERROR", id: "r", message: "no model under models/ is named nobody-lives-here" },
     });
-    expect(findModel({ id: "r", model: "elmstead-neighbour@lightwell" })).toHaveProperty("issue");
+    expect(findModel({ id: "r", model: "sevenoaks@lightwell" })).toHaveProperty("issue");
   });
 
   it("lists a model's references with where each is", () => {
     expect(referencedModels(host())).toEqual([
-      { id: "context-neighbour", name: "elmstead-neighbour", found: { path: "models/elmstead-neighbour" } },
+      { id: "context-neighbour", name: "sevenoaks", found: { path: "models/elmstead/context/sevenoaks" } },
     ]);
   });
 });
