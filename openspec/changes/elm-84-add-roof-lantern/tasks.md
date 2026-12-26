@@ -113,10 +113,21 @@ roofs: [roof-lantern], openings: [west, east roof windows]})])`. The lantern com
       clean; the revision tree shows two levels; the top view shows the lantern's footprint
       over the window bay and an se view with the roofs shown shows its glazed slopes;
       2081 tests passed at this branch, typecheck 0, prettier and the format gate clean.)
-- [ ] 3.4 Commit on `elm-84-add-roof-lantern`; rebase elm-85 and elm-86 (their dining edits
+- [x] 3.4 Commit on `elm-84-add-roof-lantern`; rebase elm-85 and elm-86 (their dining edits
       replay); elm-83's proposal pointer and the stack's viewer queries updated; PR bodies
-      and evidence re-shot at two revision levels.
-- [ ] 3.5 Independent multi-reviewer review (ultracode) of the merge; fix confirmed findings.
+      and evidence re-shot at two revision levels. (26 Dec 2026: b70811f0; one hand-resolved
+      conflict at the sliding commit's `revise(` vs `const ops = [`; chain pushed, #274/275/276
+      bodies and pr-evidence refreshed, URLs verified.)
+- [x] 3.5 Independent multi-reviewer review (ultracode) of the merge; fix confirmed findings.
+      (26 Dec 2026: wf_ccce78d6-8c0, 3 reviewers + 4 verifiers, 2 confirmed, both fixed.
+      (a) important: the flat-roof pin's rewrite to a bounding box lost vertex-exact strength —
+      a mutation moving the roof's NE taper corner by the 15 mm covering offset passed the whole
+      suite; now the ring's four outer corners are pinned vertex-for-vertex against the floor
+      AND `beforeLantern`'s single plane outline exactly, and the mutation fails the pin
+      (re-run: 1 failed mutated, 15/15 reverted). (b) the module header still called the lantern
+      a later revision; corrected. Two claims about task 2.2's old three-level URL refuted: the
+      viewer reports dropped names and renders the surviving two-level stack, and the query
+      cleanup was tracked in 3.4.)
 
 ## Workflow follow-up
 

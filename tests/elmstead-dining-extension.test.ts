@@ -6,7 +6,9 @@
  */
 import { describe, expect, it } from "vitest";
 import parent from "../models/elmstead/revisions/stairwell-extension/index.js";
-import rev from "../models/elmstead/revisions/stairwell-extension/revisions/dining-extension/index.js";
+import rev, {
+  beforeLantern,
+} from "../models/elmstead/revisions/stairwell-extension/revisions/dining-extension/index.js";
 import { coreW, plotBoundaryY } from "../models/elmstead/shared.js";
 import { gardenOuterX } from "../models/elmstead/garden.js";
 import { checkModel } from "../src/backend/checks/model.js";
@@ -137,13 +139,14 @@ describe("the dining extension's massing", () => {
     expect(plane.pitch).toBe(0);
     expect(plane.thickness).toBe(mm(400)); // insulated warm roof (user)
     expect(plane.eavesHeight).toBe(mm(3100)); // underside = wall tops
-    const box = (ps: { x: number; y: number }[]) => [
-      Math.min(...ps.map((p) => p.x)),
-      Math.max(...ps.map((p) => p.x)),
-      Math.min(...ps.map((p) => p.y)),
-      Math.max(...ps.map((p) => p.y)),
-    ];
-    expect(box(ring.flatMap((p) => p.outline))).toEqual(box(slabOf(rev, "slab-ground-dining").outline));
+    // Exact outer corners against the floor, vertex for vertex (review: a bounding box would
+    // miss a divergence at a non-extreme vertex, e.g. the 15 mm covering offset on the taper).
+    const floor = slabOf(rev, "slab-ground-dining").outline;
+    expect([ring[0]!.outline[0], ring[1]!.outline[1], ring[1]!.outline[2], ring[0]!.outline[3]]).toEqual(floor);
+    // And the pre-lantern roof, one plane, exactly the floor outline as elm-83 pinned it.
+    const pre = storeyOf(beforeLantern, "storey-ground").roofs!.find((r) => r.id === "roof-dining")!.planes;
+    expect(pre).toHaveLength(1);
+    expect(pre[0]!.outline).toEqual(floor);
     expect(slabOf(rev, "slab-ground-dining").thickness).toBe(mm(150));
   });
 

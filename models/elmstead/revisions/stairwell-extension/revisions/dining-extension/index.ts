@@ -10,7 +10,8 @@
  * the west side, keeping their measured openings as internal openings into the new rooms.
  *
  * The flat roof's top stands 100 mm below the first-floor rear window's sill (user). The roof
- * lantern and furnishings are later revisions; the flat roof's rainwater goods are here.
+ * lantern is part of this revision (elm-84, owner 26 Dec 2026); furnishings are a later change;
+ * the flat roof's rainwater goods are here.
  *
  * Everything existing is read from the parent via lookups: the parent's outline constants are
  * module-private, so its faces are the source of truth.
