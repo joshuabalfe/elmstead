@@ -100,6 +100,7 @@ export interface HouseOptions {
 
 export function terraceHouse(o: HouseOptions) {
   const n = o.slug;
+  const ext = o.basementExtension;
   // ── Outline and levels (Elmstead's, mirrored) ────────────────────────────────
   const W = mm(9025);
   // About 1 m narrower along the street than Elmstead's 8425 mm (owner, approximate).
@@ -142,28 +143,34 @@ export function terraceHouse(o: HouseOptions) {
       ...Object.values(rectWalls(`wall-${n}-basement`, pt(mm(0), mm(0)), W, D, { thickness: wallT, height: m(2.4) })),
       // The rear extension (owner): the full width of the house, 3.5 m deep and 3 m high with its flat roof. Its walls are
       // outside the house's, so its west side is the house's own rear wall.
-      wall(`wall-${n}-extension-south`, pt(W, mm(0)), pt(add(W, extensionDepth), mm(0)), {
-        thickness: wallT,
-        height: extensionWallHeight,
-        justification: "left",
-      }),
-      extensionEastWall,
-      wall(`wall-${n}-extension-north`, pt(add(W, extensionDepth), D), pt(W, D), {
-        thickness: wallT,
-        height: extensionWallHeight,
-        justification: "left",
-      }),
+      ...(ext
+        ? [
+            wall(`wall-${n}-extension-south`, pt(W, mm(0)), pt(add(W, extensionDepth), mm(0)), {
+              thickness: wallT,
+              height: extensionWallHeight,
+              justification: "left" as const,
+            }),
+            extensionEastWall,
+            wall(`wall-${n}-extension-north`, pt(add(W, extensionDepth), D), pt(W, D), {
+              thickness: wallT,
+              height: extensionWallHeight,
+              justification: "left" as const,
+            }),
+          ]
+        : []),
     ],
-    openings: [
-      // The extension's large bifold glass door (owner), represented as a window 5 m wide and 2 m high on its rear wall, at
-      // floor level, centred across the house. Four equal panels stand in for the folding leaves.
-      window(`window-${n}-extension-bifold`, extensionEastWall, mm(Math.round((D - 5000) / 2)), bifoldWindowType, {
-        width: mm(5000),
-        height: mm(2000),
-        sillHeight: mm(0),
-        externalSill: false,
-      }),
-    ],
+    openings: ext
+      ? [
+          // The extension's large bifold glass door (owner), represented as a window 5 m wide and 2 m high on its rear wall, at
+          // floor level, centred across the house. Four equal panels stand in for the folding leaves.
+          window(`window-${n}-extension-bifold`, extensionEastWall, mm(Math.round((D - 5000) / 2)), bifoldWindowType, {
+            width: mm(5000),
+            height: mm(2000),
+            sillHeight: mm(0),
+            externalSill: false,
+          }),
+        ]
+      : [],
     slabs: [
       // Out to the pavement edge, 900 mm beyond the front wall, as Elmstead's: below the ground, so the ground has
       // a hole over this strip and the basement's front is open to the sky.
@@ -174,49 +181,57 @@ export function terraceHouse(o: HouseOptions) {
     ],
     rooms: [],
   };
-  basement.slabs.push(
-    slab(
-      `slab-${n}-extension-floor`,
-      [pt(W, mm(0)), pt(add(W, extensionDepth), mm(0)), pt(add(W, extensionDepth), D), pt(W, D)],
-      { thickness: mm(150), name: "Extension floor" },
-    ),
-    slab(
-      `slab-${n}-extension-roof`,
-      [pt(W, mm(0)), pt(add(W, extensionDepth), mm(0)), pt(add(W, extensionDepth), D), pt(W, D)],
-      { thickness: extensionRoofT, elevationOffset: add(extensionWallHeight, extensionRoofT), name: "Extension roof" },
-    ),
-  );
+  if (ext)
+    basement.slabs.push(
+      slab(
+        `slab-${n}-extension-floor`,
+        [pt(W, mm(0)), pt(add(W, extensionDepth), mm(0)), pt(add(W, extensionDepth), D), pt(W, D)],
+        { thickness: mm(150), name: "Extension floor" },
+      ),
+      slab(
+        `slab-${n}-extension-roof`,
+        [pt(W, mm(0)), pt(add(W, extensionDepth), mm(0)), pt(add(W, extensionDepth), D), pt(W, D)],
+        {
+          thickness: extensionRoofT,
+          elevationOffset: add(extensionWallHeight, extensionRoofT),
+          name: "Extension roof",
+        },
+      ),
+    );
 
   // ── The sunken patio (owner): behind the extension, about 3.5 m deep, the full width, at the basement floor's level ──
   // Retaining walls on the three open sides rise to Elmstead's garden level (owner), 1.35 m up; the ground has a hole over the floor.
   const patioDepth = mm(3500);
-  const patioStartX = add(W, extensionDepth);
-  const patioEndX = add(patioStartX, patioDepth);
+  // Without the extension the garden starts at the rear wall.
+  const patioStartX = ext ? add(W, extensionDepth) : W;
+  const patioEndX = ext ? add(patioStartX, patioDepth) : W;
   const patioWallHeight = sub(gardenTop, basementFloor);
   const patioEastWall = wall(`wall-${n}-patio-east`, pt(patioEndX, mm(0)), pt(patioEndX, D), {
     thickness: wallT,
     height: patioWallHeight,
     justification: "left",
   });
-  basement.walls.push(
-    wall(`wall-${n}-patio-south`, pt(patioStartX, mm(0)), pt(patioEndX, mm(0)), {
-      thickness: wallT,
-      height: patioWallHeight,
-      justification: "left",
-    }),
-    patioEastWall,
-    wall(`wall-${n}-patio-north`, pt(patioEndX, D), pt(patioStartX, D), {
-      thickness: wallT,
-      height: patioWallHeight,
-      justification: "left",
-    }),
-  );
-  basement.slabs.push(
-    slab(`slab-${n}-patio`, [pt(patioStartX, mm(0)), pt(patioEndX, mm(0)), pt(patioEndX, D), pt(patioStartX, D)], {
-      thickness: mm(150),
-      name: "Patio floor",
-    }),
-  );
+  if (ext)
+    basement.walls.push(
+      wall(`wall-${n}-patio-south`, pt(patioStartX, mm(0)), pt(patioEndX, mm(0)), {
+        thickness: wallT,
+        height: patioWallHeight,
+        justification: "left",
+      }),
+      patioEastWall,
+      wall(`wall-${n}-patio-north`, pt(patioEndX, D), pt(patioStartX, D), {
+        thickness: wallT,
+        height: patioWallHeight,
+        justification: "left",
+      }),
+    );
+  if (ext)
+    basement.slabs.push(
+      slab(`slab-${n}-patio`, [pt(patioStartX, mm(0)), pt(patioEndX, mm(0)), pt(patioEndX, D), pt(patioStartX, D)], {
+        thickness: mm(150),
+        name: "Patio floor",
+      }),
+    );
 
   // ── The garden behind the patio (owner): at Elmstead's garden level, out to the line of Elmstead's rear wall ──
   // Lawn, flat, the full width of the house, as a storey of its own (as Elmstead's) so the patio steps have one to climb to.
@@ -241,46 +256,50 @@ export function terraceHouse(o: HouseOptions) {
   const stepsSouthY = sub(stepsNorthY, stepsWidth);
   const stepsStartX = sub(patioEndX, wallT); // the retaining wall's patio face
   const stepsTopX = add(stepsStartX, stepsRun);
-  basement.openings.push(
-    doorway(`gap-${n}-patio-steps`, patioEastWall, stepsSouthY, { width: stepsWidth, height: patioWallHeight }),
-  );
-  basement.walls.push(
-    wall(`wall-${n}-patio-steps-south`, pt(patioEndX, stepsSouthY), pt(stepsTopX, stepsSouthY), {
-      thickness: wallT,
-      height: patioWallHeight,
-      justification: "right",
-    }),
-    wall(`wall-${n}-patio-steps-north`, pt(patioEndX, stepsNorthY), pt(stepsTopX, stepsNorthY), {
-      thickness: wallT,
-      height: patioWallHeight,
-      justification: "left",
-    }),
-  );
+  if (ext)
+    basement.openings.push(
+      doorway(`gap-${n}-patio-steps`, patioEastWall, stepsSouthY, { width: stepsWidth, height: patioWallHeight }),
+    );
+  if (ext)
+    basement.walls.push(
+      wall(`wall-${n}-patio-steps-south`, pt(patioEndX, stepsSouthY), pt(stepsTopX, stepsSouthY), {
+        thickness: wallT,
+        height: patioWallHeight,
+        justification: "right",
+      }),
+      wall(`wall-${n}-patio-steps-north`, pt(patioEndX, stepsNorthY), pt(stepsTopX, stepsNorthY), {
+        thickness: wallT,
+        height: patioWallHeight,
+        justification: "left",
+      }),
+    );
   // The last riser: the flight's top tread is one riser below the garden and the lawn slab is thin, so a wall under its edge
   // closes the riser, as Elmstead's does (a 100 mm wall to the slab's underside).
-  basement.walls.push(
-    wall(`wall-${n}-patio-steps-riser`, pt(stepsTopX, stepsSouthY), pt(stepsTopX, stepsNorthY), {
-      thickness: mm(100),
-      height: sub(patioWallHeight, mm(100)),
-      justification: "right",
-    }),
-  );
-  basement.stairs = [
-    ...(basement.stairs ?? []),
-    stair(
-      `stair-${n}-patio-garden`,
-      gardenStorey,
-      [
-        stairFlight(
-          `stair-flight-${n}-patio-garden`,
-          pt(stepsStartX, div(add(stepsSouthY, stepsNorthY), 2)),
-          pt(stepsTopX, div(add(stepsSouthY, stepsNorthY), 2)),
-          { width: stepsWidth, risers: 5 },
-        ),
-      ],
-      { name: "Garden steps" },
-    ),
-  ];
+  if (ext)
+    basement.walls.push(
+      wall(`wall-${n}-patio-steps-riser`, pt(stepsTopX, stepsSouthY), pt(stepsTopX, stepsNorthY), {
+        thickness: mm(100),
+        height: sub(patioWallHeight, mm(100)),
+        justification: "right",
+      }),
+    );
+  if (ext)
+    basement.stairs = [
+      ...(basement.stairs ?? []),
+      stair(
+        `stair-${n}-patio-garden`,
+        gardenStorey,
+        [
+          stairFlight(
+            `stair-flight-${n}-patio-garden`,
+            pt(stepsStartX, div(add(stepsSouthY, stepsNorthY), 2)),
+            pt(stepsTopX, div(add(stepsSouthY, stepsNorthY), 2)),
+            { width: stepsWidth, risers: 5 },
+          ),
+        ],
+        { name: "Garden steps" },
+      ),
+    ];
   gardenStorey.slabs.push(
     slab(
       `slab-${n}-garden`,
@@ -289,10 +308,15 @@ export function terraceHouse(o: HouseOptions) {
         pt(gardenOuterX, mm(0)),
         pt(gardenOuterX, D),
         pt(patioEndX, D),
-        pt(patioEndX, stepsNorthY),
-        pt(stepsTopX, stepsNorthY),
-        pt(stepsTopX, stepsSouthY),
-        pt(patioEndX, stepsSouthY),
+        // The lawn is cut around the steps' flight, where there is one.
+        ...(ext
+          ? [
+              pt(patioEndX, stepsNorthY),
+              pt(stepsTopX, stepsNorthY),
+              pt(stepsTopX, stepsSouthY),
+              pt(patioEndX, stepsSouthY),
+            ]
+          : []),
       ],
       { thickness: mm(100), material: "grass", name: "Rear garden" },
     ),
@@ -309,7 +333,7 @@ export function terraceHouse(o: HouseOptions) {
     }),
     // The boundary fence along the garden's compass-south side (owner), the plan's high-y side: Elmstead's party fence, a
     // thin wall 1.8 m high (the model has no fence type), with its face on the boundary and its body inside the plot. It
-    // runs from the extension's rear wall, along the top of the patio's wall, to the rear boundary wall's inner face.
+    // runs from the extension's rear wall (the house's own, with none), along the top of the patio's wall, to the rear boundary wall's inner face.
     wall(`wall-${n}-garden-fence-south`, pt(patioStartX, D), pt(sub(gardenOuterX, endWallT), D), {
       thickness: mm(50),
       height: m(1.8),
@@ -351,36 +375,38 @@ export function terraceHouse(o: HouseOptions) {
       thickness: mm(60),
     },
   );
-  basement.slabs.push(
-    slab(
-      `slab-${n}-lantern-kerb`,
-      [pt(lanternX, lanternY0), pt(lanternEndX, lanternY0), pt(lanternEndX, lanternY1), pt(lanternX, lanternY1)],
-      { thickness: lanternKerb, elevationOffset: add(lanternRoofTop, lanternKerb), name: "Lantern kerb" },
-    ),
-  );
-  basement.roofs = [roof(`roof-${n}-lantern`, [lanternWest, lanternEast], { name: "Roof lantern" })];
-  basement.openings.push(
-    roofWindow(
-      `roof-window-${n}-lantern-west`,
-      lanternWest,
-      { alongEaves: mm(200), upSlope: mm(100) },
-      roofWindowType,
-      {
-        width: mm(3600),
-        height: mm(800),
-      },
-    ),
-    roofWindow(
-      `roof-window-${n}-lantern-east`,
-      lanternEast,
-      { alongEaves: mm(200), upSlope: mm(100) },
-      roofWindowType,
-      {
-        width: mm(3600),
-        height: mm(800),
-      },
-    ),
-  );
+  if (ext)
+    basement.slabs.push(
+      slab(
+        `slab-${n}-lantern-kerb`,
+        [pt(lanternX, lanternY0), pt(lanternEndX, lanternY0), pt(lanternEndX, lanternY1), pt(lanternX, lanternY1)],
+        { thickness: lanternKerb, elevationOffset: add(lanternRoofTop, lanternKerb), name: "Lantern kerb" },
+      ),
+    );
+  if (ext) basement.roofs = [roof(`roof-${n}-lantern`, [lanternWest, lanternEast], { name: "Roof lantern" })];
+  if (ext)
+    basement.openings.push(
+      roofWindow(
+        `roof-window-${n}-lantern-west`,
+        lanternWest,
+        { alongEaves: mm(200), upSlope: mm(100) },
+        roofWindowType,
+        {
+          width: mm(3600),
+          height: mm(800),
+        },
+      ),
+      roofWindow(
+        `roof-window-${n}-lantern-east`,
+        lanternEast,
+        { alongEaves: mm(200), upSlope: mm(100) },
+        roofWindowType,
+        {
+          width: mm(3600),
+          height: mm(800),
+        },
+      ),
+    );
 
   // ── The front: door, fanlight, steps and railings, Elmstead's, at the far end of the front ──
   const groundWalls = rectWalls(`wall-${n}-ground`, pt(mm(0), mm(0)), W, D, { thickness: wallT, height: m(2.9) });
@@ -414,8 +440,8 @@ export function terraceHouse(o: HouseOptions) {
     elevation: mm(0),
     walls: Object.values(groundWalls),
     openings: [
-      // The ground floor's pair stand 200 mm higher (owner), clear of the extension roof they back onto.
-      ...rearWindows(`window-${n}-rear-ground`, groundWalls.east, mm(200)),
+      // The ground floor's pair stand 200 mm higher (owner), clear of the extension roof they back onto; with no extension they stand as the first floor's.
+      ...rearWindows(`window-${n}-rear-ground`, groundWalls.east, ext ? mm(200) : mm(0)),
       door(
         `door-${n}-front`,
         groundWalls.west,
@@ -804,13 +830,14 @@ export function terraceHouse(o: HouseOptions) {
       doors: [frontDoor],
       windows: [
         fanlight,
-        roofWindowType,
+        // The lantern's and the bifold's types are the extension's: no other element of the house uses them.
+        ...(ext ? [roofWindowType] : []),
         frontWindow,
         bayWindow,
         crossBarWindow,
         crossWindow,
         dormerWindowType,
-        bifoldWindowType,
+        ...(ext ? [bifoldWindowType] : []),
       ],
     },
     storeys: [basement, gardenStorey, street, ground, first, attic],

@@ -997,6 +997,12 @@ counter-clockwise about that point, and `elevation` (0 when omitted) raises its 
 is context only: it is outside every storey, no check, measure or constraint reads it, and a
 [revision](#revisions) cannot edit it, because it is not this model's.
 
+A terrace has more than one: Elmstead also refers to `models/elmstead-neighbour-3`, "No 3 - Sutherlands", placed one
+frontage further along. The houses on a terrace are alike, so they share one builder,
+`terraceHouse` in `models/elmstead-neighbour/house.ts`, and each house's folder only says what is its own (a name, an id slug,
+and whether it has the basement extension). Its `houseDepth` is the frontage a house takes along the street, so a house is
+placed at the sum of the frontages before it.
+
 `build` and `all` build the referenced models first, and report a missing model, a revision (`model@rev`
 is not supported yet) or a reference back to a model already being built as an ERROR. The neighbour
 builds to an IFC of its own; this model's IFC only gains a hole in its [ground](ifc.md#ground-level) where the
