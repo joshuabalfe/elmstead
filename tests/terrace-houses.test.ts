@@ -155,14 +155,14 @@ describe("No 4 is Sutherlands with a rear extension like Elmstead's", () => {
   const street = storey(no4, "street");
   const part = (id: string) => wall(no4, `wall-no4-split-extension-${id}`);
 
-  it("has an extension of Elmstead's split-level kind, 3 m deep and 3 m wide, on the party wall with the next house, not Elmstead's 1.4 by 2.5 m", () => {
+  it("has an extension of Elmstead's split-level kind, 2.5 m deep and 3.5 m wide, on the party wall with the next house, not Elmstead's 1.4 by 2.5 m", () => {
     const rear = part("rear");
     const right = part("right");
-    expect(rear.start.x).toBe(9025 + 3000);
-    expect(Math.abs(rear.start.x - right.start.x)).toBe(3000);
-    // Its party side is the house's, at y = the frontage; its other side is 3 m along.
+    expect(rear.start.x).toBe(9025 + 2500);
+    expect(Math.abs(rear.start.x - right.start.x)).toBe(2500);
+    // Its party side is the house's, at y = the frontage; its other side is 3.5 m along.
     expect(part("party").start.y).toBe(houseDepth);
-    expect(houseDepth - right.start.y).toBe(3000);
+    expect(houseDepth - right.start.y).toBe(3500);
     expect(rear.thickness).toBe(175);
     expect(part("party").thickness).toBe(350);
   });

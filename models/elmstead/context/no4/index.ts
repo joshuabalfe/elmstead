@@ -1,7 +1,7 @@
 /**
  * No 4: the house after No 3 - Sutherlands on Elmstead's terrace, as a model of its own that Elmstead refers to as grey
  * context. It has a number and no name (owner). It is Sutherlands again, built by `terraceHouse` (../house.ts), except that it
- * also has a rear extension like Elmstead's (owner): Elmstead's kind of split-level one, but bigger: about 3 x 3 m (owner), against Elmstead's 1.4 x 2.5 m, from the basement
+ * also has a rear extension like Elmstead's (owner): Elmstead's kind of split-level one, but bigger: about 2.5 m deep by 3.5 m wide (owner), against Elmstead's 1.4 x 2.5 m, from the basement
  * up to a roof that continues the main rear slope, with its rear window. It does not have Sevenoaks's, the full-width one at
  * basement level, so no lantern, bifold glazing or garden steps. Everything else is Sutherlands's: gabled dormers like
  * Elmstead's, a 2 m patio and a 3.5 x 2.5 m shed in the garden.
@@ -10,7 +10,7 @@
  * as they are known:
  * - the extension is against the party wall with the next house (the high-y side), as Elmstead's is against Sevenoaks;
  * - the rear windows the extension stands in front of, the second on the ground and first floors and the basement's, are left out;
- * - the 3 x 3 m is the extension's outside, from the rear wall's outer face and along the party wall's outer face;
+ * - the 2.5 x 3.5 m is the extension's outside, from the rear wall's outer face and along the party wall's outer face;
  * - the patio is 2 m deep as Sutherlands's, but measured from the extension's rear face, and it runs beside the extension too (Elmstead's does);
  * - the main rear wall is left whole across the extension, and its floors, stair and glazing are not modelled.
  *
@@ -23,7 +23,7 @@ export default terraceHouse({
   slug: "no4",
   name: "No 4",
   basementExtension: false,
-  splitExtension: { depth: 3000, width: 3000 },
+  splitExtension: { depth: 2500, width: 3500 },
   patioDepth: 2000,
   basementRearOpenings: true,
   shed: { length: 3500, width: 2500, clearance: 2000, towardsPrevious: 1000 },
