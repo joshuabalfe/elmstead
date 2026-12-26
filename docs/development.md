@@ -42,8 +42,9 @@ saving it alone builds nothing. A path that does not resolve to a model or revis
 and exits 2. The viewer reloads the rebuilt model in place. Stop the watcher with Ctrl-C.
 
 A model that refers to others as [context](modelling.md#context-models) is watched with them: watching
-`models/elmstead` also watches `models/elmstead-neighbour`, once Elmstead has been built (the watcher reads
-which models it refers to from its built JSON). A save in the neighbour rebuilds Elmstead instead of the
+`models/elmstead` also watches the models it refers to, once Elmstead has been built (the watcher reads
+which models it refers to from its built JSON). Elmstead's own, in `models/elmstead/context/`, are inside
+its folder, so a save in one is a save in Elmstead. A save in a neighbour elsewhere rebuilds Elmstead instead of the
 neighbour alone, because building a model builds the models it refers to first; a neighbour that nothing
 built refers to rebuilds by itself. A revision is left out: build it when you want it.
 
