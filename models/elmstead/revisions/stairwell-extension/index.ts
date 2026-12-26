@@ -40,11 +40,10 @@
  * Outside, the basement patio and the garden's wing pull back to the new walls; the patio keeps its
  * 5 m depth from the Garden Room (owner).
  *
- * Inside, the stair spine walls between both stairs' flights are taken out (user), the main stair's
- * on the ground floor and its rear part on the main half landing included, and the main stair's two
- * flight widths, measured from its spine, with them (./constraints.ts). So are the lobby screen
- * between the hallway and the lobby, and the partition across the main half landing's party side
- * (user). The extension's party wall takes the house's outside covering, as its other walls do.
+ * Inside, a wall with a door separates the extension from the landing. The stair spine walls, the
+ * lobby screen and the partition across the main half landing's party side stay; removing them is
+ * its own revision (`../remove-stair-separation.ts`). The extension's party wall takes the house's
+ * outside covering, as its other walls do.
  *
  * Provisional, for the user to iterate on: the pitch and the ridge's height, the gutter on the
  * right eaves and its downpipe at the rear corner, and the windows, centred under the ridge on the rear
@@ -526,32 +525,15 @@ export default revise(base, [
     ];
   }),
 
-  // ── The stair spine walls go (user) ──
-  // The main stair's spine, on the ground floor and its rear part on the main half landing, and the
-  // attic stair's above it, with the first floor's band of slab that only closed the slot between
-  // them. Both stairs keep their free-standing handrails 100 mm in from the spine line on each side,
-  // which now guard the open flight edges.
-  remove(
-    "wall-stair-spine",
-    "wall-stair-spine-landing",
-    "wall-attic-stair-spine",
-    "wall-attic-stair-spine-landing",
-    "slab-first-spine-band",
-  ),
-  // With the spine, the wall across the landing's party side from it to the party wall goes too, with
-  // its doorway, so the landing opens straight into the extension (user).
-  remove("wall-main-half-landing-rear", "doorway-main-half-landing-rear"),
-  // In their place, a wall that separates the extension from the landing (user).
+  // ── The wall that separates the extension from the landing (user) ──
+  // The partition across the landing's party side, with its doorway, is removed in the stair
+  // separation revision (../remove-stair-separation.ts).
   addTo("storey-main-half-landing", {
     walls: [landingExtensionWall],
     openings: [landingExtensionDoor],
     rooms: [landingRoom("room-main-half-landing"), office],
   }),
 
-  // ── The lobby screen goes (user) ──
-  // The diagonal stud screen between the hallway and the lobby, with the doorway in it. The two
-  // rooms keep their outlines, open to each other along the screen's old line.
-  remove("wall-lobby-screen", "door-lobby"),
   update("gutter-rear", (g: Gutter) => ({ ...g, end: pt(g.end.x, add(mainPipeY, mainPipeRadius)) })),
 
   // ── The main half landing's window: centred under the ridge on the longer rear wall, which starts
