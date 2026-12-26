@@ -88,7 +88,7 @@ export interface Style {
   groundY(): number;
   /**
    * The height (scene metres) of the grid the current style draws, or null when it draws none
-   * (`sketch`). The `ifc` and `plan` styles' grid mesh and the blueprint's drafting grid are all at
+   * (a Drawing style). The `ifc` and `plan` styles' grid mesh and the blueprint's drafting grid are all at
    * `groundY()`; this reads each one's own height, which tests compare with the ground level.
    */
   gridY(): number | null;

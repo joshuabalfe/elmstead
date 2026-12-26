@@ -2689,7 +2689,7 @@ where the tops of floor slabs are not.
 
 #### Scenario: Ground in another style
 
-- **WHEN** the viewer is opened with `?style=sketch`
+- **WHEN** the viewer is opened with `?style=drawing-wash`
 - **THEN** the ground is drawn, in that style's look
 
 #### Scenario: Ground in blueprint
@@ -2923,7 +2923,7 @@ downpipe SHALL carry its own added, changed or removed status.
 
 ### Requirement: Effect styles stay responsive
 
-A style that draws through an effect (`blueprint`, `sketch`, `drawing-wash`, `drawing-shade`) SHALL be able to draw its effect, while the
+A style that draws through an effect (`blueprint`, `drawing-wash`, `drawing-shade`) SHALL be able to draw its effect, while the
 camera is moving, at a pixel ratio no higher than the one the URL gives (`?moving=<ratio>`), and SHALL
 return to the display's pixel ratio once the camera has been still for 150 ms. With no `moving` the limit
 is 2, the most the display's ratio can be, so nothing is reduced. Labels, dimensions and measure markers
@@ -2932,7 +2932,7 @@ unaffected. A snapshot SHALL always be drawn at the full pixel ratio.
 
 #### Scenario: Moving the camera
 
-- **WHEN** the viewer is opened with `?moving=1` and the camera moves in an effect style (`blueprint`, `sketch`, `drawing-wash` or `drawing-shade`) on a display at a pixel ratio of 1.5
+- **WHEN** the viewer is opened with `?moving=1` and the camera moves in an effect style (`blueprint`, `drawing-wash` or `drawing-shade`) on a display at a pixel ratio of 1.5
 - **THEN** the effect's render targets are at most 1 device pixel per CSS pixel while it moves
 
 #### Scenario: No `moving`
@@ -2972,14 +2972,14 @@ picture has happened, and the canvas SHALL show the scene as it is once the view
 
 #### Scenario: The sharp frame after motion
 
-- **WHEN** the camera stops after moving in an effect style (`blueprint`, `sketch`, `drawing-wash` or `drawing-shade`)
+- **WHEN** the camera stops after moving in an effect style (`blueprint`, `drawing-wash` or `drawing-shade`)
 - **THEN** a frame is drawn at the display's pixel ratio without any other change or input
 
 ### Requirement: Viewer styles
 
-The viewer SHALL have six styles, identified by `plan`, `ifc`, `blueprint`, `sketch`, `drawing-wash` and `drawing-shade`. `plan` SHALL be the default in the interactive viewer and `ifc` the default in
+The viewer SHALL have five styles, identified by `plan`, `ifc`, `blueprint`, `drawing-wash` and `drawing-shade`. `plan` SHALL be the default in the interactive viewer and `ifc` the default in
 snapshots (`?snapshot=1`). `?style=<id>` SHALL choose the style at startup in either mode, and a
-`style` value that is none of the six SHALL be ignored, giving the default, except that `?style=measured`, the old id of
+`style` value that is none of the five SHALL be ignored, giving the default, except that `?style=measured`, the old id of
 `drawing-wash`, SHALL choose `drawing-wash`. The `plan` style SHALL
 keep the look it had without this requirement, with the ground grid added (see _Grids lie at the
 ground level_): every pixel of a `plan` picture that the grid does not touch SHALL be as it was. So
@@ -2998,7 +2998,7 @@ does not touch SHALL be as it was.
 
 #### Scenario: A style is forced
 
-- **WHEN** the viewer is opened with `?style=blueprint`, `?style=sketch`, `?style=drawing-wash` or `?style=drawing-shade`, with or without `snapshot=1`
+- **WHEN** the viewer is opened with `?style=blueprint`, `?style=drawing-wash` or `?style=drawing-shade`, with or without `snapshot=1`
 - **THEN** the viewer is in that style
 
 #### Scenario: Unknown style
@@ -3018,12 +3018,12 @@ does not touch SHALL be as it was.
 
 #### Scenario: Sketch has no grid, and does not depend on one
 
-- **WHEN** a model is shown in `sketch` style, which draws no grid
+- **WHEN** a model is shown in `drawing-wash` style, which draws no grid
 - **THEN** the picture does not depend on where the grid plane lies, so moving it to the ground level changes no pixel of it
 
 ### Requirement: Style selector
 
-The viewer SHALL provide a **Style** selector listing the six styles by name, showing the current
+The viewer SHALL provide a **Style** selector listing the five styles by name, showing the current
 style. Choosing a style SHALL change the viewer to it at once
 without reloading the model, and SHALL NOT change the camera, the shown storeys, the shown revision,
 Diff, Transparency, or the value of any switch, except that the **Ground** switch reads off, and is
@@ -3039,7 +3039,7 @@ shortcuts work. The selector SHALL NOT be drawn in snapshots, where the UI is hi
 #### Scenario: Selector present
 
 - **WHEN** the viewer shows its controls
-- **THEN** the **Style** selector lists `plan`, `ifc`, `blueprint`, `sketch`, `drawing-wash` and `drawing-shade` and shows the current style
+- **THEN** the **Style** selector lists `plan`, `ifc`, `blueprint`, `drawing-wash` and `drawing-shade` and shows the current style
 
 #### Scenario: Selector position
 
@@ -3063,8 +3063,8 @@ shortcuts work. The selector SHALL NOT be drawn in snapshots, where the UI is hi
 
 #### Scenario: The URL follows
 
-- **WHEN** the user chooses **Sketch**
-- **THEN** the URL says `style=sketch`, and reloading that URL opens in sketch style
+- **WHEN** the user chooses **Blueprint**
+- **THEN** the URL says `style=blueprint`, and reloading that URL opens in blueprint style
 
 #### Scenario: The URL follows the measured choice
 
@@ -3194,7 +3194,7 @@ the lowest point of the model or of what is shown, and SHALL NOT move when store
 when the Ground switch changes, when Transparency or Diff changes, or when the style is switched; both
 SHALL use the same height. Choosing another model or revision SHALL move them to its ground level. The
 `plan` style SHALL draw the same grid as `ifc`, at the same height and with the same behaviour. The
-`sketch` and the Drawing styles draw no grid. The viewer's grid SHALL read as lines on the ground: with the
+Drawing styles draw no grid. The viewer's grid SHALL read as lines on the ground: with the
 ground drawn it SHALL be seen over the ground, and with the ground off it SHALL be seen where the ground
 would be. It SHALL NOT flicker or fight with the ground or with a floor slab at the same level, SHALL NOT
 be drawn over a floor inside the building, and SHALL be seen from above only, so that from below the
@@ -3262,47 +3262,6 @@ each level SHALL fade as its cells, in that direction of the screen, approach th
 - **WHEN** a model is shown in `blueprint` style from below its ground level
 - **THEN** no drafting grid is drawn
 
-### Requirement: Sketch style
-
-The `sketch` style SHALL draw the model as a pen-and-wash drawing on warm, grained paper with no
-grid: flat, desaturated washes in a few tones, ink outlines that waver, and hatching in the shade
-in place of smooth shading, so a lit wall is washed and a wall in shade is hatched. The ink SHALL
-be a clean drawing: no speckle of ink in a wall in shade or on a roof. A roof SHALL be a muted tile
-colour and a floor pale. The ground SHALL be a pale wash on the paper. A surface
-faded nearly away, as a hidden storey is, SHALL leave no ink, while a surface that Transparency or
-glazing fades SHALL be inked as a lighter ghost. The wobble, grain and hatching SHALL depend only on position, never on time, and line weights SHALL be
-in CSS pixels, so a 2x display draws the same weight of ink per CSS pixel.
-
-#### Scenario: Sketch picture
-
-- **WHEN** a model is shown in `sketch` style
-- **THEN** the background is warm grained paper with no grid, the edges are ink lines that are not straight, and most of the building is washes
-
-#### Scenario: Hatched shade
-
-- **WHEN** a model is shown in `sketch` style
-- **THEN** a wall in shade is hatched and a lit wall is washed
-
-#### Scenario: Transparency in sketch
-
-- **WHEN** Transparency is on in `sketch` style
-- **THEN** the picture differs from the solid one and still has its ink
-
-#### Scenario: A hidden storey leaves no ink
-
-- **WHEN** a surface's material is faded to an opacity below 0.1 in `sketch` style, as a hidden storey's is
-- **THEN** it is left out of the ink, while a surface faded only as far as Transparency fades it is kept, as a ghost
-
-#### Scenario: Diff in sketch
-
-- **WHEN** Diff is on in `sketch` style
-- **THEN** added elements are green and changed elements are yellow, and with Diff off neither colour is drawn
-
-#### Scenario: Deterministic
-
-- **WHEN** the same view is drawn twice in `sketch` style
-- **THEN** the two pictures are identical, and the lines do not move between frames
-
 ### Requirement: Overlays stay crisp in every style
 
 Room labels, furnishing labels, dimensions, the compass, constraint labels and lines, measure
@@ -3311,8 +3270,8 @@ building, and SHALL NOT be blurred, tinted, hatched or otherwise changed by it.
 
 #### Scenario: Labels in sketch
 
-- **WHEN** room labels are on and the viewer is in `sketch` style
-- **THEN** the labels are as sharp and as coloured as in `ifc` style, not hatched or inked
+- **WHEN** room labels are on and the viewer is in `drawing-wash` style
+- **THEN** the labels are as sharp and as coloured as in `ifc` style
 
 #### Scenario: Labels in blueprint
 
@@ -3321,12 +3280,12 @@ building, and SHALL NOT be blurred, tinted, hatched or otherwise changed by it.
 
 #### Scenario: Constraints in an effect style
 
-- **WHEN** constraint labels and spans are on in `blueprint` or `sketch` style
+- **WHEN** constraint labels and spans are on in `blueprint` or `drawing-wash` style
 - **THEN** they are drawn as they are in `ifc` style
 
 #### Scenario: Measurement in another style
 
-- **WHEN** a measurement is shown in `sketch` style
+- **WHEN** a measurement is shown in `drawing-wash` style
 - **THEN** its markers, line and readout are drawn plainly over the picture
 
 ### Requirement: Effects follow the viewport
@@ -3342,8 +3301,8 @@ no effect SHALL draw exactly as it did before effects existed.
 
 #### Scenario: Leaving an effect style
 
-- **WHEN** the user chooses `plan` after `sketch`
-- **THEN** the picture is identical to one that had never used `sketch`
+- **WHEN** the user chooses `plan` after `drawing-wash`
+- **THEN** the picture is identical to one that had never used `drawing-wash`
 
 ### Requirement: Sun control
 
@@ -3446,10 +3405,9 @@ unlit ground SHALL be measurably distinct. The light SHALL warm and dim toward t
 The sun SHALL also bring a shadowless bounce fill, a cool sky above and a warm ground below, so a
 surface the sun's shadow covers stays readable instead of falling to ambient alone. Each style
 SHALL draw the sun in its own look: `ifc` with full lighting, `plan` and `blueprint`
-with their flat fills, the Drawing styles with their tints lit by the sun, and `sketch` with its washes
-over a real ground shadow. Where the ground is cut away over a sunken area, the ground's drawn
+with their flat fills, and the Drawing styles with their tints lit by the sun. Where the ground is cut away over a sunken area, the ground's drawn
 shadow SHALL stop at the cut edge in every style that draws one, and in the styles that light their
-surfaces (`ifc`, `plan`, the Drawing styles, `sketch`) the surfaces of the excavation SHALL take the sun's
+surfaces (`ifc`, `plan`, the Drawing styles) the surfaces of the excavation SHALL take the sun's
 shadow directly rather than a shadow drawn at the ground level; `blueprint` SHALL stay flat and
 draw no shadow over the excavation. With the sun off, every style SHALL draw the picture it draws
 today.
@@ -3471,16 +3429,16 @@ today.
 
 #### Scenario: Every style lit
 
-- **WHEN** the user switches between `ifc`, `plan`, `blueprint`, `sketch`, `drawing-wash` and `drawing-shade` with the sun on
+- **WHEN** the user switches between `ifc`, `plan`, `blueprint`, `drawing-wash` and `drawing-shade` with the sun on
 - **THEN** each style draws its own look lit by the sun and a ground shadow where the building
   blocks it; the bounce fill reaches every style, but lifts only the styles that keep their
-  lighting (`ifc`, `plan`, the Drawing styles, `sketch`), so `blueprint`'s flat fills stay unchanged
+  lighting (`ifc`, `plan`, the Drawing styles), so `blueprint`'s flat fills stay unchanged
 
 #### Scenario: Ground cut over a sunken area
 
 - **WHEN** the ground is cut away over a sunken slab and the sun's shadow falls across it
-- **THEN** the ground's drawn shadow ends at the cut edge; in `ifc`, `plan`, the Drawing styles and
-  `sketch` the sunken floor and walls are shadowed by the sun itself, and `blueprint`'s flat fills
+- **THEN** the ground's drawn shadow ends at the cut edge; in `ifc`, `plan` and the Drawing styles
+  the sunken floor and walls are shadowed by the sun itself, and `blueprint`'s flat fills
   stay unchanged
 
 #### Scenario: Turning the sun off
@@ -3774,7 +3732,7 @@ While Transparency is on in a Drawing style, the edges of what stands behind the
 ### Requirement: Two drawing styles
 
 The viewer SHALL have two drawing styles, Drawing - Wash (`drawing-wash`) and Drawing - Shade
-(`drawing-shade`), in place of the single `measured` style, six styles in all. Both SHALL draw the
+(`drawing-shade`), in place of the single `measured` style, five styles in all. Both SHALL draw the
 same ruled drawing on the same paper, with the same line-work, overshoots, pigment pooling,
 ground line, sun, Transparency and Diff behaviour, and differ only in their fills. Drawing - Wash
 SHALL tint each class its own hue. Drawing - Shade SHALL fill every class in one warm grey, in steps of
@@ -3797,8 +3755,8 @@ SHALL open Drawing - Wash.
 #### Scenario: Shade draws the sheet's furniture
 
 - **WHEN** Drawing - Shade is shown
-- **THEN** a title block, which says whether the view is orthographic, and the north arrow are drawn
-  over the picture; no such furniture is drawn in the other styles
+- **THEN** the north arrow is drawn over the picture, whether the labels are on or off, as a plain ink
+  arrow with its N; no title block is drawn, and no other style shows the arrow with the labels off
 
 #### Scenario: Wash takes a gentler version
 
@@ -3837,7 +3795,7 @@ as its wall does.
 In the Drawing styles a covering SHALL be filled in the wall tint, pushed toward its own colour in
 Drawing - Wash and toward the grey of its own lightness in Drawing - Shade, with the style's lines
 and pigment treatment. The `ifc` style SHALL show the covering's
-own colour. The `plan`, `blueprint` and `sketch` styles SHALL hide coverings and draw the wall as
+own colour. The `plan` and `blueprint` styles SHALL hide coverings and draw the wall as
 they do now. The `exterior=0` URL switch SHALL remove coverings from every style, and
 `exterior=1` (the default) show them.
 
@@ -3858,7 +3816,7 @@ they do now. The `exterior=0` URL switch SHALL remove coverings from every style
 
 #### Scenario: Other styles are unchanged
 
-- **WHEN** the model is viewed with `style=plan`, `blueprint` or `sketch`
+- **WHEN** the model is viewed with `style=plan` or `blueprint`
 - **THEN** no covering is drawn and the picture is the same as without it
 
 #### Scenario: The sun treats a covering as its wall

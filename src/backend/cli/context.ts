@@ -6,7 +6,7 @@ import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { Issue } from "../checks/issue.js";
 import { modelName } from "../paths.js";
-import { placedGround, type GroundContext } from "../../shared/geometry/placement.js";
+import { placedGround, type GroundContext, type PlanContext } from "../../shared/geometry/placement.js";
 import type { BuildingModel } from "../../shared/schema/schema.js";
 import { loadModel } from "./load.js";
 
@@ -58,18 +58,23 @@ export function referencedModels(
   return (model.context ?? []).map((c) => ({ id: c.id, name: c.model, found: findModel(c, folders) }));
 }
 
-/**
- * What a model's context models add to its ground, from each one's own loaded model, placed by its
- * reference. A model that cannot be found or loaded adds nothing: building it is `buildContext`'s job.
- */
-export async function contextGround(model: BuildingModel): Promise<GroundContext[]> {
-  const out: GroundContext[] = [];
+/** Each context model a model refers to that can be found and loaded; one that cannot adds nothing (`buildContext` reports it). */
+export async function loadedContext(model: BuildingModel): Promise<PlanContext[]> {
+  const out: PlanContext[] = [];
   const folders = modelFolders();
   for (const reference of model.context ?? []) {
     const found = findModel(reference, folders);
     if ("issue" in found) continue;
     const loaded = await loadModel(found.path);
-    if (loaded.ok) out.push(placedGround(reference, loaded.value.model));
+    if (loaded.ok) out.push({ reference, model: loaded.value.model });
   }
   return out;
+}
+
+/**
+ * What a model's context models add to its ground, from each one's own loaded model, placed by its
+ * reference. A model that cannot be found or loaded adds nothing: building it is `buildContext`'s job.
+ */
+export async function contextGround(model: BuildingModel): Promise<GroundContext[]> {
+  return (await loadedContext(model)).map(({ reference, model: loaded }) => placedGround(reference, loaded));
 }
