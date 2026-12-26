@@ -10,10 +10,17 @@ import type { Region } from "../../shared/diff/parts.js";
 import { convexPieces, insidePlanes } from "../lib/clip-pieces.js";
 import { DIFF_COLOURS } from "../lib/diff.js";
 
-/** How a part is drawn: a lost part is a see-through ghost, as a removed element is. */
-const LOOK: Record<"changed" | "removed", { opacity: number; transparent: boolean }> = {
-  changed: { opacity: 1, transparent: false },
-  removed: { opacity: 0.6, transparent: true },
+/**
+ * How a part is drawn. A lost part is a see-through ghost and sits behind a gained one where the two
+ * coincide (a floor that moved from one storey's slab to another's), so they never z-fight; a gained
+ * part sits in front of the element it is cut from.
+ */
+const LOOK: Record<
+  "changed" | "removed",
+  { opacity: number; transparent: boolean; depthWrite: boolean; offset: number }
+> = {
+  changed: { opacity: 1, transparent: false, depthWrite: true, offset: -2 },
+  removed: { opacity: 0.6, transparent: true, depthWrite: false, offset: 2 },
 };
 
 /**
@@ -52,11 +59,12 @@ export async function drawParts(
             color: new THREE.Color(colours.fill),
             clippingPlanes: planes,
             side: THREE.DoubleSide,
-            ...look,
-            // Over the element's own faces, which it shares.
+            opacity: look.opacity,
+            transparent: look.transparent,
+            depthWrite: look.depthWrite,
             polygonOffset: true,
-            polygonOffsetFactor: -2,
-            polygonOffsetUnits: -2,
+            polygonOffsetFactor: look.offset,
+            polygonOffsetUnits: look.offset,
           }),
         );
         mesh.applyMatrix4(m.transform);

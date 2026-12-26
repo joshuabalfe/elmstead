@@ -62,8 +62,12 @@ describe("changedParts", () => {
     const parts = changedParts(b, model(revise(b, [replace(slid(w, 600))])));
     const p = parts["wall-west"]!;
     expect(p.lost).toEqual([]);
-    expect(area(p.gained)).toBeCloseTo(600 * w.thickness, 0);
-    expect(bounds(p.gained).y).toEqual([w.end.y - 600, w.end.y]);
+    // The end may run into a wall it meets, which already covers that corner.
+    expect(area(p.gained)).toBeGreaterThan(0.5 * 600 * w.thickness);
+    expect(area(p.gained)).toBeLessThanOrEqual(600 * w.thickness);
+    // Its far end may run into the wall it meets, which already covers that corner.
+    expect(bounds(p.gained).y[0]).toBe(w.end.y - 600);
+    expect(bounds(p.gained).y[1]).toBeLessThanOrEqual(w.end.y);
   });
 
   it("gives a slab with a corner added that corner as its gained region", () => {
@@ -141,6 +145,33 @@ describe("changedParts", () => {
     const p = changedParts(b, r)["wall-living-kitchen"]!;
     // The wall is still recorded as changed in footprint, but nothing of it is lost: the tail carries it.
     expect(p).toEqual({ gained: [], lost: [] });
+  });
+
+  it("leaves out of a slab's lost region what a neighbouring slab grew into", () => {
+    const b = base();
+    const [left, right] = [ground(b).slabs[0]!, ground(b).slabs[0]!];
+    const xs = left.outline.map((p) => p.x);
+    const mid = (Math.min(...xs) + Math.max(...xs)) / 2;
+    const ys = left.outline.map((p) => p.y);
+    const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    const rect = (a: number, c: number) => [pt(mm(a), mm(y0)), pt(mm(c), mm(y0)), pt(mm(c), mm(y1)), pt(mm(a), mm(y1))];
+    const two = model(
+      revise(b, [
+        replace({ ...left, outline: rect(x0, mid) }),
+        addTo("storey-ground", { slabs: [{ ...right, id: "slab-right", outline: rect(mid, x1) }] }),
+      ]),
+    );
+    // Then the right slab grows 1 m left into the left one, which shrinks by the same strip.
+    const grown = model(
+      revise(two, [
+        replace({ ...left, outline: rect(x0, mid - 1000) }),
+        replace({ ...right, id: "slab-right", outline: rect(mid - 1000, x1) }),
+      ]),
+    );
+    const parts = changedParts(two, grown);
+    // The strip is the left slab's loss and the right slab's gain, but the floor is still there.
+    expect(parts[left.id]!.lost).toEqual([]);
+    expect(parts["slab-right"]!.gained).toEqual([]);
   });
 
   it("leaves a wall whole when it also moved to another storey", () => {

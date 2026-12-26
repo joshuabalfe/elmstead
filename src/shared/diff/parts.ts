@@ -105,23 +105,16 @@ export function changedParts(base: BuildingModel, revision: BuildingModel): Part
     const gained = polygonClipping.difference(toPolygon(now.ring), toPolygon(was.ring));
     const lost = polygonClipping.difference(toPolygon(was.ring), toPolygon(now.ring));
     if (!gained.length && !lost.length) continue;
-    // What an added element of the same kind and storey covers was not lost but replaced (a wall split in
-    // two), and what a removed one covered was not gained: that element carries the colour, so the two
-    // would draw one over the other.
-    const minus = (m: MultiPolygon, others: Footprint[]): Region[] => {
-      const covers = others.filter((o) => o.where === now.where).map((o) => toPolygon(o.ring));
+    // What a different element of the same kind and storey covers in the other model was not lost or
+    // gained but handed over (a wall split in two, a floor that grew into its neighbour): that element
+    // carries the colour, and the two would draw one over the other.
+    const minus = (m: MultiPolygon, others: Map<string, Footprint>): Region[] => {
+      const covers = [...others]
+        .filter(([i, o]) => i !== id && o.where === now.where)
+        .map(([, o]) => toPolygon(o.ring));
       return toRegions(covers.length && m.length ? polygonClipping.difference(m, ...covers) : m);
     };
-    out[id] = {
-      gained: minus(
-        gained,
-        [...before].filter(([i]) => !after.has(i)).map(([, f]) => f),
-      ),
-      lost: minus(
-        lost,
-        [...after].filter(([i]) => !before.has(i)).map(([, f]) => f),
-      ),
-    };
+    out[id] = { gained: minus(gained, before), lost: minus(lost, after) };
   }
   return out;
 }

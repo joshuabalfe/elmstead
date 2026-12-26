@@ -136,7 +136,7 @@ For each changed wall, slab, room and roof plane whose only change is its footpr
 end, with its thickness and every other field equal) or its outline, the diff SHALL give the plan region
 the revision's element covers and the base's does not (gained), and the region the base's covers and the
 revision's does not (lost), as polygons in plan millimetres. An element changed in any other field, or
-whose footprint is the same, or that moved to another storey or has a recess added, removed or changed, SHALL have no parts, so it is treated whole. A lost region SHALL exclude what an added element of the same kind on the same storey covers, and a gained region what a removed one covered, as a split or replacement is not a loss. Parts SHALL NOT change the
+whose footprint is the same, or that moved to another storey or has a recess added, removed or changed, SHALL have no parts, so it is treated whole. A lost region SHALL exclude what any other element of the same kind on the same storey covers in the revision, and a gained region what any other covered in the base, as a split, replacement or floor that grew into its neighbour is not a loss or a gain. Parts SHALL NOT change the
 diff's added, changed and removed lists, its summary or its counts.
 
 #### Scenario: Wall ends sooner
