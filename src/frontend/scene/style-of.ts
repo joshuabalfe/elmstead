@@ -1,10 +1,15 @@
 /** Recognising the IFC's presentation colours on the viewer's materials, apart so it can be tested. */
 import * as THREE from "three";
 import { STYLES } from "../../shared/ifc/styles.js";
-import type { BuildingModel } from "../../shared/schema/schema.js";
+import type { BuildingModel, Wall } from "../../shared/schema/schema.js";
+
+/** The tint a covering's fill is pushed from: its host wall's material, or the generic wall. */
+export type CoveringBase = NonNullable<Wall["material"]> | "wall";
 
 /** The colours of the model's wall coverings, as the viewer's materials carry them. */
 let coverings: THREE.Color[] = [];
+/** Each covering colour's base: its hosts' material when every wall carrying it names the same one. */
+let coveringBases: { colour: THREE.Color; base: CoveringBase }[] = [];
 
 /**
  * Name the colours of the model's wall coverings. A covering's colour is free, so it is not in the
@@ -12,16 +17,31 @@ let coverings: THREE.Color[] = [];
  * of one of them is a covering. Set before the model's materials are patched.
  */
 export function setCoveringColours(model: Pick<BuildingModel, "storeys"> | null): void {
-  const hexes = new Set(
-    (model?.storeys ?? []).flatMap((s) =>
-      s.walls.flatMap((w) => (w.covering ? [w.covering.colour.toLowerCase()] : [])),
-    ),
-  );
-  coverings = [...hexes].map((h) => new THREE.Color().setStyle(h, THREE.SRGBColorSpace));
+  const hosts = new Map<string, Set<CoveringBase>>();
+  for (const s of model?.storeys ?? [])
+    for (const w of s.walls)
+      if (w.covering) {
+        const hex = w.covering.colour.toLowerCase();
+        if (!hosts.has(hex)) hosts.set(hex, new Set());
+        hosts.get(hex)!.add(w.material ?? "wall");
+      }
+  coverings = [...hosts.keys()].map((h) => new THREE.Color().setStyle(h, THREE.SRGBColorSpace));
+  // One material serves every covering of a colour, so its base can only follow the hosts when they
+  // agree; hosts of different materials (or none) keep the generic wall tint.
+  coveringBases = [...hosts.entries()].map(([hex, bases]) => ({
+    colour: new THREE.Color().setStyle(hex, THREE.SRGBColorSpace),
+    base: bases.size === 1 ? [...bases][0]! : "wall",
+  }));
 }
 
 /** Whether the model has any wall covering. */
 export const hasCoverings = (): boolean => coverings.length > 0;
+
+/** The base a covering colour's fill is pushed from: its hosts' shared material, else the wall. */
+export function coveringBaseKind(c: THREE.Color): CoveringBase {
+  const hit = coveringBases.find((k) => Math.hypot(k.colour.r - c.r, k.colour.g - c.g, k.colour.b - c.b) < 0.02);
+  return hit?.base ?? "wall";
+}
 
 /** Which of the IFC's presentation colours (src/shared/ifc/styles.ts) a colour is, or a covering's, if any. */
 export function styleOfColour(c: THREE.Color): keyof typeof STYLES | "covering" | undefined {

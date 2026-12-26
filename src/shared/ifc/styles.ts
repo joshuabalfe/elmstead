@@ -69,5 +69,11 @@ export const STYLES = {
   // and `grass`. Appended last because the blueprint style numbers material classes by index.
   bark: { rgb: [0.4, 0.37, 0.34], transparency: 0 },
   foliage: { rgb: [0.15, 0.4, 0.17], transparency: 0 },
+  // Wall materials: stone a cool grey, brick a warm terracotta, timber a tan. Each clear of every
+  // other entry (the nearest, brick against door, is about 0.07 in linear RGB). Appended last
+  // because the blueprint style numbers material classes by index.
+  stone: { rgb: [0.58, 0.6, 0.62], transparency: 0 },
+  brick: { rgb: [0.66, 0.4, 0.3], transparency: 0 },
+  timber: { rgb: [0.6, 0.52, 0.4], transparency: 0 },
 } as const;
 export type StyleName = keyof typeof STYLES;
