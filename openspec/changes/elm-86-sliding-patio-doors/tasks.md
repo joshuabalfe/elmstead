@@ -131,3 +131,8 @@
       docs/ifc.md and docs/rendering.md had never mentioned sliding doors, the per-leaf division,
       door `rowColumns` or `railWidth` and still described a fixed 100 mm framework; all three
       now document them.)
+
+> Note (26 Dec 2026): elm-84 merged the lantern into the dining revision (owner), so the "both
+> revision paths" and diffs 14/6/0 + 4/1/0 above are the two-path state at writing time. Now one
+> path, `elmstead@stairwell-extension@dining-extension`, diff 18/6/0; viewer queries drop
+> `@roof-lantern`.
