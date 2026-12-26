@@ -8,7 +8,7 @@ import sevenoaksSource from "../models/elmstead/context/sevenoaks/index.js";
 import sutherlandsSource from "../models/elmstead/context/sutherlands/index.js";
 import no4Source from "../models/elmstead/context/no4/index.js";
 import elmsteadSource from "../models/elmstead/index.js";
-import { houseDepth } from "../models/elmstead/context/house.js";
+import { houseDepth, terraceHouse } from "../models/elmstead/context/house.js";
 import { BuildingModelSchema, type BuildingModel, type Storey } from "../src/shared/schema/schema.js";
 
 const parse = (source: unknown): BuildingModel => BuildingModelSchema.parse(JSON.parse(JSON.stringify(source)));
@@ -218,5 +218,32 @@ describe("No 4 is Sutherlands with a rear extension like Elmstead's", () => {
     expect(storey(no4, "garden").walls.filter((w) => w.id.includes("garden-shed"))).toHaveLength(4);
     expect(storey(no4, "attic").dormers?.map((d) => d.roof.kind)).toEqual(["gabled", "gabled"]);
     expect(wallIds(no4).every((id) => id.includes("no4"))).toBe(true);
+  });
+});
+
+describe("a split extension that does not fit the rest of the house is refused", () => {
+  const base = {
+    slug: "x",
+    name: "X",
+    basementExtension: false,
+    basementRearOpenings: false,
+    shed: null,
+    dormers: "gable" as const,
+  };
+  const split = { depth: 2500, width: 3500 };
+  const build = (o: object) => () => terraceHouse({ ...base, splitExtension: split, patioDepth: 2500, ...o });
+
+  it("builds with a width that covers the second rear window and not the first", () => {
+    expect(build({})).not.toThrow();
+    expect(build({ splitExtension: { depth: 2500, width: 3100 } })).not.toThrow();
+  });
+  it("refuses one so narrow that it leaves the second window half covered, or so wide that it covers the first", () => {
+    expect(build({ splitExtension: { depth: 2500, width: 2500 } })).toThrow(/second rear window/);
+    expect(build({ splitExtension: { depth: 2500, width: 5500 } })).toThrow(/first/);
+  });
+  it("refuses a basement extension as well, and a patio that does not run to its rear face", () => {
+    expect(build({ basementExtension: true })).toThrow(/not both/);
+    expect(build({ patioDepth: 0 })).toThrow(/patioDepth/);
+    expect(build({ patioDepth: 2000 })).toThrow(/patioDepth/);
   });
 });

@@ -1002,7 +1002,8 @@ along, and `no4`, "No 4", one further again. A model that only one other model u
 under `models/` is a model whatever its depth, named by its folder, and `build models/elmstead/context/sevenoaks` builds it
 alone. The houses on a terrace are alike, so they share one builder, `terraceHouse` in
 `models/elmstead/context/house.ts` (a file, so not a model), and each house's folder only says what is its own (a name,
-an id slug, whether it has the basement extension, how deep its sunken patio is, its dormers, a shed). Its `houseDepth`
+an id slug, whether it has the full-width basement extension (Sevenoaks's) or a split-level one of Elmstead's kind, which
+it sizes (No 4's, and which sets where its patio ends), how deep its sunken patio is, its dormers, a shed). Its `houseDepth`
 is the frontage a house takes along the street, so a house is placed at the sum of the frontages before it.
 
 `build` and `all` build the referenced models first, and report a missing model, a revision (`model@rev`

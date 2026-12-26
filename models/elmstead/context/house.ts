@@ -126,7 +126,7 @@ export interface HouseOptions {
    * Not `basementExtension`, which is Sevenoaks's, the full-width one at basement level.
    */
   splitExtension: { depth: number; width: number } | null;
-  /** How deep the sunken patio is, from the rear wall or the basement extension's (mm); 0 for none. With a split extension it runs to that extension's rear face, so this only says whether there is one. */
+  /** How deep the sunken patio is, from the rear wall or the basement extension's (mm); 0 for none. With a split extension it runs to that extension's rear face, so this must equal its depth. */
   patioDepth: number;
   /** Whether the rear basement wall has a door and a window onto the patio, in line with the windows above (owner). */
   basementRearOpenings: boolean;
@@ -331,7 +331,7 @@ export function terraceHouse(o: HouseOptions) {
   // Retaining walls on the three open sides rise to Elmstead's garden level (owner), 1.35 m up; the ground has a hole over the floor.
   const patioDepth = mm(o.patioDepth);
   // Without an extension the garden starts at the rear wall. Beside a split extension the patio runs to its rear face (owner), so the
-  // garden's level joins the extension there and `patioDepth` only says whether there is one.
+  // garden's level joins the extension there (`patioDepth` must say so, which the check above enforces).
   const patioStartX = ext ? add(W, extensionDepth) : W;
   const patioEndX = split ? extRearX : add(patioStartX, patioDepth);
   // Its north side: the party wall's, or the split extension's right wall.
@@ -620,6 +620,21 @@ export function terraceHouse(o: HouseOptions) {
   // their centres at 27% and 73% of the clear width. The rear wall runs from its south end, so they are measured along from there.
   const rearWindowSize = { width: mm(1100), height: mm(2000), sillHeight: mm(450) };
   const rearWindowAlong = (fraction: number) => mm(Math.round((D - 2 * wallT) * fraction - rearWindowSize.width / 2));
+  // A split extension must stand in front of exactly the second rear window (the one it leaves out), and not the first, which the
+  // basement's door lines up with too; and it has its own patio and no basement extension beside it.
+  if (split) {
+    const [first, second] = [0.27, 0.73].map((f) => Number(rearWindowAlong(f)));
+    const sideY = D - split.width;
+    if (sideY <= first! + rearWindowSize.width || sideY > second!)
+      throw new RangeError(
+        `${o.slug}: a split extension ${split.width} mm wide must cover the second rear window (from y ${second}) and stop short of the first (to y ${first! + rearWindowSize.width})`,
+      );
+    if (ext) throw new RangeError(`${o.slug}: a house has a basement extension or a split one, not both`);
+    if (o.patioDepth !== split.depth)
+      throw new RangeError(
+        `${o.slug}: with a split extension the patio runs to its rear face, so patioDepth must be its depth, ${split.depth} mm`,
+      );
+  }
   const rearWindows = (idPrefix: string, rearWall: ReturnType<typeof wall>, lift = mm(0)) =>
     [0.27, 0.73]
       // Elmstead's extension covers the second, when there is one.
