@@ -195,6 +195,27 @@ describe("No 4 is Sutherlands with a rear extension like Elmstead's", () => {
     expect((landing as { sillHeight: number }).sillHeight).toBeGreaterThan(2100);
   });
 
+  it("has Sutherlands's shed turned 90 degrees: its long side across the garden facing the rear wall, ridge across too", () => {
+    const garden = storey(no4, "garden");
+    const shed = garden.walls.filter((w) => w.id.includes("garden-shed"));
+    const xs = shed.flatMap((w) => [w.start.x, w.end.x]);
+    const ys = shed.flatMap((w) => [w.start.y, w.end.y]);
+    expect(Math.max(...xs) - Math.min(...xs)).toBe(2500); // along the garden: the short side
+    expect(Math.max(...ys) - Math.min(...ys)).toBe(3500); // across it: the long side
+    const rear = wall(no4, "wall-no4-garden-rear-boundary");
+    expect(rear.start.x - rear.thickness - Math.max(...xs)).toBe(2000); // the clearance is as it was
+    // The middle is still 1 m towards the previous house, to the millimetre.
+    expect(Math.abs((Math.min(...ys) + Math.max(...ys)) / 2 - (houseDepth / 2 - 1000))).toBeLessThanOrEqual(1);
+    // The gables are on the short walls, which now run along x.
+    expect(
+      shed
+        .filter((w) => (w.profile?.length ?? 0) === 3)
+        .map((w) => w.id)
+        .sort(),
+    ).toEqual(["wall-no4-garden-shed-north", "wall-no4-garden-shed-south"]);
+    expect(garden.roofs!.find((r) => r.id === "roof-no4-garden-shed")!.planes).toHaveLength(2);
+  });
+
   it("has none of Sevenoaks's basement extension, and leaves out the rear windows it stands in front of", () => {
     expect(wallIds(no4).filter((id) => /-extension-(south|north|east)/.test(id))).toEqual([]);
     const rearWindows = (m: BuildingModel, level: string) =>

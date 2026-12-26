@@ -130,8 +130,8 @@ export interface HouseOptions {
   patioDepth: number;
   /** Whether the rear basement wall has a door and a window onto the patio, in line with the windows above (owner). */
   basementRearOpenings: boolean;
-  /** A garden shed (owner), `length` along the garden by `width` across it, `clearance` from the rear boundary wall's inner face, moved `towardsPrevious` from the middle of the garden towards the house before it (mm), or null for none. */
-  shed: { length: number; width: number; clearance: number; towardsPrevious: number } | null;
+  /** A garden shed (owner), `length` along the garden by `width` across it, `clearance` from the rear boundary wall's inner face, moved `towardsPrevious` from the middle of the garden towards the house before it (mm), or null for none. `rotated` turns it 90 degrees (owner): its long side is then across the garden, facing the rear wall, with the ridge across the garden too. */
+  shed: { length: number; width: number; clearance: number; towardsPrevious: number; rotated?: boolean } | null;
   /**
    * The dormers: `box` is Sevenoaks's, one flat-roofed box 6 m wide in each slope with a twin window (owner); `gable` is
    * Elmstead's, a 2 m window under a 32 degree gable in each slope, centred over the first-floor bay.
@@ -486,13 +486,18 @@ export function terraceHouse(o: HouseOptions) {
     const shedHeight = m(2.2);
     const overhang = mm(50);
     const backX = sub(sub(gardenOuterX, endWallT), mm(o.shed.clearance));
-    const frontX = sub(backX, mm(o.shed.length));
-    const y0 = mm(Math.round(D / 2 - o.shed.width / 2 - o.shed.towardsPrevious));
-    const y1 = add(y0, mm(o.shed.width));
+    // Rotated, the long side runs across the garden (y) and the short side along it (x); the clearance and the middle stay as they were.
+    const rotated = o.shed.rotated === true;
+    const spanX = mm(rotated ? o.shed.width : o.shed.length);
+    const spanY = mm(rotated ? o.shed.length : o.shed.width);
+    const frontX = sub(backX, spanX);
+    const y0 = mm(Math.round(D / 2 - spanY / 2 - o.shed.towardsPrevious));
+    const y1 = add(y0, spanY);
     // The roof is a shedGable, as Elmstead's large shed's: the long walls stand at the eaves and the two short walls rise to the
     // ridge, which runs the length of the shed along its middle. The rise gives Elmstead's slope (about 17 degrees); provisional.
     const rise = mm(375);
     const halfWidth = mm(o.shed.width / 2);
+    const yMid = add(y0, halfWidth);
     const shedGable = [
       { along: mm(0), up: shedHeight },
       { along: halfWidth, up: add(shedHeight, rise) },
@@ -505,19 +510,26 @@ export function terraceHouse(o: HouseOptions) {
         justification: "left",
         name: "Garden shed wall",
       });
-    gardenStorey.walls.push(
-      shedWall("south", pt(add(frontX, shedWallT), y0), pt(sub(backX, shedWallT), y0)),
-      shedWall("back", pt(backX, y0), pt(backX, y1), shedGable),
-      shedWall("north", pt(sub(backX, shedWallT), y1), pt(add(frontX, shedWallT), y1)),
-      shedWall("front", pt(frontX, y1), pt(frontX, y0), shedGable),
-    );
-    const yMid = add(y0, halfWidth);
+    const xMid = add(frontX, halfWidth);
     const [rx0, rx1, ry0, ry1] = [sub(frontX, overhang), add(backX, overhang), sub(y0, overhang), add(y1, overhang)];
     const shedPitch = pitchFrom(rise, halfWidth);
-    gardenStorey.roofs = [
-      roof(
-        `roof-${n}-garden-shed`,
-        [
+    const roofPlanes = rotated
+      ? [
+          // The ridge runs along y, at the middle of the short side: the slopes fall towards the front and back walls.
+          roofPlane(`roof-${n}-garden-shed-front`, [pt(rx0, ry0), pt(xMid, ry0), pt(xMid, ry1), pt(rx0, ry1)], {
+            eaves: { start: pt(frontX, y1), end: pt(frontX, y0) },
+            eavesHeight: shedHeight,
+            pitch: shedPitch,
+            thickness: mm(50),
+          }),
+          roofPlane(`roof-${n}-garden-shed-back`, [pt(xMid, ry0), pt(rx1, ry0), pt(rx1, ry1), pt(xMid, ry1)], {
+            eaves: { start: pt(backX, y0), end: pt(backX, y1) },
+            eavesHeight: shedHeight,
+            pitch: shedPitch,
+            thickness: mm(50),
+          }),
+        ]
+      : [
           roofPlane(`roof-${n}-garden-shed-south`, [pt(rx0, ry0), pt(rx1, ry0), pt(rx1, yMid), pt(rx0, yMid)], {
             eaves: { start: pt(frontX, y0), end: pt(backX, y0) },
             eavesHeight: shedHeight,
@@ -530,10 +542,24 @@ export function terraceHouse(o: HouseOptions) {
             pitch: shedPitch,
             thickness: mm(50),
           }),
-        ],
-        { name: "Garden shed roof" },
-      ),
-    ];
+        ];
+    gardenStorey.walls.push(
+      ...(rotated
+        ? [
+            // The short walls, along x, carry the gables; the long ones, along y, stand at the eaves and run between them.
+            shedWall("south", pt(frontX, y0), pt(backX, y0), shedGable),
+            shedWall("back", pt(backX, add(y0, shedWallT)), pt(backX, sub(y1, shedWallT))),
+            shedWall("north", pt(backX, y1), pt(frontX, y1), shedGable),
+            shedWall("front", pt(frontX, sub(y1, shedWallT)), pt(frontX, add(y0, shedWallT))),
+          ]
+        : [
+            shedWall("south", pt(add(frontX, shedWallT), y0), pt(sub(backX, shedWallT), y0)),
+            shedWall("back", pt(backX, y0), pt(backX, y1), shedGable),
+            shedWall("north", pt(sub(backX, shedWallT), y1), pt(add(frontX, shedWallT), y1)),
+            shedWall("front", pt(frontX, y1), pt(frontX, y0), shedGable),
+          ]),
+    );
+    gardenStorey.roofs = [roof(`roof-${n}-garden-shed`, roofPlanes, { name: "Garden shed roof" })];
   }
 
   // ── The extension's roof lantern (owner): about 2 m (front to back) by 4 m, centred on the roof ──────────
