@@ -122,5 +122,12 @@
       2231 tests passed, typecheck 0, prettier and the repo format gate clean.)
 - [x] 4.4 Commit on `elm-86-sliding-patio-doors`. Draft PR held with the stack until the owner
       says push. (26 Dec 2026: the framework commit lands on top of 7b3eb98.)
-- [ ] 4.5 Independent multi-reviewer review (ultracode) of the framework iteration; fix
-      confirmed findings.
+- [x] 4.5 Independent multi-reviewer review (ultracode) of the framework iteration; fix
+      confirmed findings. (26 Dec 2026: wf_690ff8f5-8f2, 3 reviewers + 9 verifiers, 9 confirmations
+      = 5 unique findings, all fixed. (a) The delta's "Door glazing without a solid height"
+      scenario promised the 100 mm bottom rail for ANY omission, contradicting the new default;
+      its WHEN now omits `railWidth` too. (b) The patio comment's pane size is 265 × 750.
+      (c, d) The schema's block and `solidHeight` docs follow `railWidth`. (e) docs/modelling.md,
+      docs/ifc.md and docs/rendering.md had never mentioned sliding doors, the per-leaf division,
+      door `rowColumns` or `railWidth` and still described a fixed 100 mm framework; all three
+      now document them.)

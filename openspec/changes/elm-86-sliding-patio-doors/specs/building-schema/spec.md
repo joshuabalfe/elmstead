@@ -85,7 +85,7 @@ each leaf. Sizes SHALL belong to the openings, not the components.
 
 #### Scenario: Door glazing without a solid height
 
-- **WHEN** a door component's glazing omits `solidHeight`
+- **WHEN** a door component's glazing omits `solidHeight` and `railWidth`
 - **THEN** schema validation passes and consumers use the 100 mm bottom rail as the solid height
   below the glass
 

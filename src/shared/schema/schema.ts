@@ -690,8 +690,9 @@ export const GlazingSchema = z
   .meta({ id: "Glazing" });
 
 /**
- * Glazing in a door's leaf: panes divided by bars, above a solid lower leaf. The leaf keeps 100 mm
- * stiles and a head rail; `solidHeight` is the solid leaf below the glass, from its bottom edge.
+ * Glazing in a door's leaf: panes divided by bars, above a solid lower leaf. The leaf keeps stiles
+ * and a head rail `railWidth` wide (100 mm without it); `solidHeight` is the solid leaf below the
+ * glass, from its bottom edge.
  * On a sliding door `columns` are the leaves and the grid applies within each leaf.
  */
 export const DoorGlazingSchema = z
@@ -702,7 +703,7 @@ export const DoorGlazingSchema = z
     rows: ratios,
     /** Width of the bars between panes. The ratios share out what is left inside the stiles. */
     barWidth: PositiveMmSchema,
-    /** Solid leaf below the glass, from the leaf's bottom edge. Defaults to the 100 mm bottom rail. */
+    /** Solid leaf below the glass, from the leaf's bottom edge. Defaults to the rail width. */
     solidHeight: NonNegativeMmSchema.optional(),
     /**
      * Width of the leaf's framework: the two side stiles and the head rail, and the default

@@ -137,7 +137,7 @@ const boundaryShift = mm(Math.round(Math.hypot(rearX - coreW, boundaryY))); // 3
 // The garden glazing (user): mostly the room's width, ~800 mm of return wall each side. The
 // picture window's four columns stand in for its panes; the basement patio set is sliding DOORS
 // (owner, 23 Dec 2026, elm-86): four real leaves, each a 450 mm solid panel with a bar each way
-// above it — four panes of 215 × 725 (owner, 26 Dec 2026), like the reference photograph's divided
+// above it — four panes of 265 × 750 (owner, 26 Dec 2026), like the reference photograph's divided
 // leaves. The sliding flag keeps the plan free of the swing arc sliding leaves do not have.
 // PVC, not wood (owner, 26 Dec 2026): white framing in the viewer, like the photograph's.
 // The framework is 50 mm, not the default 100 (owner, 26 Dec 2026): slimmer side stiles, head
