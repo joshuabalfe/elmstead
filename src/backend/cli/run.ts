@@ -5,6 +5,7 @@ import { checkModel } from "../checks/model.js";
 import { checkConstraints } from "../constraints/check.js";
 import type { ResolvedConstraint } from "../../shared/constraints/types.js";
 import { diffModels, type ModelDiff } from "../../shared/diff/index.js";
+import { changedParts } from "../../shared/diff/parts.js";
 import { loadConstraints, type LoadedConstraints } from "../constraints/load.js";
 import { writeIfc } from "../ifc/writer.js";
 import { roundTripChecks } from "../ifc/roundtrip.js";
@@ -111,7 +112,8 @@ async function runBuild(
   const json = formatJson(loaded.model);
   const resolvedJson = constraints ? formatJson(checked.resolved) : undefined;
   const base = loaded.base?.name;
-  const diffJson = diff && base ? formatJson({ base, revision: loaded.name, ...diff }) : undefined;
+  const parts = diff && loaded.base ? changedParts(loaded.base.model, loaded.model) : undefined;
+  const diffJson = diff && base ? formatJson({ base, revision: loaded.name, ...diff, parts }) : undefined;
   const ifc = await writeIfc(loaded.model, {
     fileName: `${loaded.name}.ifc`,
     context: await contextGround(loaded.model),

@@ -38,6 +38,14 @@ const base = () => model(cottage);
 const ground = (m: BuildingModel) => m.storeys[0]!;
 const wallOf = (m: BuildingModel, id: string) => ground(m).walls.find((w) => w.id === id)!;
 const openingOf = (m: BuildingModel, id: string) => ground(m).openings.find((o) => o.id === id)!;
+/** `w` with its end moved `by` mm further along its own (axis-aligned) line, or sooner when `by` is negative. */
+const lengthened = (w: Wall, by: number): Wall => ({
+  ...w,
+  end: {
+    x: mm(w.end.x + Math.sign(w.end.x - w.start.x) * by),
+    y: mm(w.end.y + Math.sign(w.end.y - w.start.y) * by),
+  },
+});
 const ids = (d: ModelDiff) => ({
   added: d.added.map((e) => e.id),
   removed: d.removed.map((e) => e.id),
@@ -173,6 +181,43 @@ describe("diffModels: openings follow their wall and component", () => {
     expect(ids(d).changed).toEqual(["wall-north", "door-back", "window-kitchen"]);
   });
 
+  it("leaves the openings in a wall alone when only its end moved along its own line", () => {
+    const b = base();
+    const north = wallOf(b, "wall-north") as Wall;
+    const d = diffModels(b, model(revise(b, [replace(lengthened(north, 500))])));
+    expect(ids(d).changed).toEqual(["wall-north"]);
+  });
+
+  it("leaves the openings in a wall alone when only its end moved sooner along its own line", () => {
+    const b = base();
+    const north = wallOf(b, "wall-north") as Wall;
+    // wall-north has no opening within its last 500 mm, so it can end sooner.
+    const d = diffModels(b, model(revise(b, [replace(lengthened(north, -500))])));
+    expect(ids(d).changed).toEqual(["wall-north"]);
+  });
+
+  it("counts the openings in a wall whose end turned off its line as changed", () => {
+    const b = base();
+    const north = wallOf(b, "wall-north") as Wall;
+    const turned = { ...north, end: { x: north.end.x, y: mm(north.end.y + 500) } };
+    expect(ids(diffModels(b, model(revise(b, [replace(turned)])))).changed).toEqual([
+      "wall-north",
+      "door-back",
+      "window-kitchen",
+    ]);
+  });
+
+  it("counts the openings in a wall as changed when it was lengthened and thickened", () => {
+    const b = base();
+    const north = wallOf(b, "wall-north") as Wall;
+    const both = { ...lengthened(north, 500), thickness: mm(north.thickness + 50) };
+    expect(ids(diffModels(b, model(revise(b, [replace(both)])))).changed).toEqual([
+      "wall-north",
+      "door-back",
+      "window-kitchen",
+    ]);
+  });
+
   it("counts a door re-hosted on a new wall as changed, the old wall removed and the new one added", () => {
     const b = base();
     const old = wallOf(b, "wall-north");
@@ -219,6 +264,30 @@ describe("diffModels: roof windows follow their roof", () => {
     ]);
   });
 
+  it("leaves a roof window alone when another plane of its roof changes", () => {
+    const b = roofWindowCottage();
+    const gable = roofOf(b, "roof-gable");
+    // The roof window is on plane 1; plane 0 is the one cut back.
+    const cut = {
+      ...gable,
+      planes: gable.planes.map((p, i) => (i === 0 ? { ...p, pitch: 40 as typeof p.pitch } : p)),
+    };
+    expect(ids(diffModels(b, model(revise(b, [replace(cut)])))).changed).toEqual(["roof-gable"]);
+  });
+
+  it("leaves a roof window alone when only its plane's outline changed", () => {
+    const b = roofWindowCottage();
+    const gable = roofOf(b, "roof-gable");
+    // Cut a corner off the plane the roof window is on (plane 1), well clear of the window: its frame is as it was.
+    const cut = {
+      ...gable,
+      planes: gable.planes.map((p, i) =>
+        i === 1 ? { ...p, outline: p.outline.map((q, j) => (j === 2 ? { ...q, y: mm(q.y - 500) } : q)) } : p,
+      ),
+    };
+    expect(ids(diffModels(b, model(revise(b, [replace(cut)])))).changed).toEqual(["roof-gable"]);
+  });
+
   it("leaves a roof window alone when another roof changes", () => {
     const b = roofWindowCottage();
     const mono = roofOf(b, "roof-mono");
@@ -250,6 +319,29 @@ describe("diffModels: dormers follow their roof", () => {
       "roof-gable",
       "dormer-gable",
     ]);
+  });
+
+  it("leaves a dormer alone when another plane of its roof changes", () => {
+    const b = dormerCottage();
+    const gable = roofOf(b, "roof-gable");
+    // The dormer is on plane 1; plane 0 is the one cut back.
+    const cut = {
+      ...gable,
+      planes: gable.planes.map((p, i) => (i === 0 ? { ...p, pitch: 40 as typeof p.pitch } : p)),
+    };
+    expect(ids(diffModels(b, model(revise(b, [replace(cut)])))).changed).toEqual(["roof-gable"]);
+  });
+
+  it("leaves a dormer alone when only its plane's outline changed", () => {
+    const b = dormerCottage();
+    const gable = roofOf(b, "roof-gable");
+    const cut = {
+      ...gable,
+      planes: gable.planes.map((p, i) =>
+        i === 1 ? { ...p, outline: p.outline.map((q, j) => (j === 2 ? { ...q, y: mm(q.y - 500) } : q)) } : p,
+      ),
+    };
+    expect(ids(diffModels(b, model(revise(b, [replace(cut)])))).changed).toEqual(["roof-gable"]);
   });
 
   it("leaves a dormer alone when another roof changes", () => {
@@ -432,6 +524,12 @@ describe("diffModels coverage", () => {
       ]);
     });
 
+    it("leaves a recess alone when its wall's end only moved along the wall's line", () => {
+      const was = withAlcove();
+      const d = diffModels(was, revise(was, [replace(lengthened(south(was), 500))]));
+      expect(d.changed.map((e) => e.id)).toEqual(["wall-south"]);
+    });
+
     it("does not list a sibling recess when only another one changed", () => {
       const was = revise(base(), [
         addTo("storey-ground", {
@@ -461,5 +559,29 @@ describe("diffModels coverage", () => {
       // Both walls change, the old one for losing the recess and the new one for gaining it; no opening moves.
       expect(ids(d).changed).toEqual(["wall-south", "wall-north", "recess-alcove"]);
     });
+  });
+});
+
+describe("diffModels: Elmstead stairwell extension", () => {
+  it("leaves out what the extension only sits beside: openings on a wall that only ends sooner, and on the roof's untouched plane", async () => {
+    const [{ default: elmstead }, { default: extension }] = await Promise.all([
+      import("../models/elmstead/index.js"),
+      import("../models/elmstead/revisions/stairwell-extension/index.js"),
+    ]);
+    const changed = diffModels(model(elmstead), model(extension)).changed.map((e) => e.id);
+    // Their walls only had an end slide along their line, or their plane was not touched: nothing moved them.
+    for (const id of [
+      "window-bedroom",
+      "window-bedroom-first",
+      "door-garden-left-basement",
+      "door-garden-right-basement",
+      "dormer-front-attic",
+      "dormer-rear-attic",
+      "roof-window-shower-attic",
+    ])
+      expect(changed, id).not.toContain(id);
+    // The rear plane's outline was cut back, but its frame is as it was, so its dormer did not move.
+    expect(changed).not.toContain("dormer-rear-attic");
+    expect(changed).toEqual(expect.arrayContaining(["roof-attic", "wall-rear"]));
   });
 });

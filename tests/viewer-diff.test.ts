@@ -72,12 +72,25 @@ describe("statusById with roofs", () => {
     return BuildingModelSchema.parse(m);
   };
 
-  it("gives a changed roof's planes its status, from the revision", () => {
+  it("gives a changed roof's status only to the planes that changed, from the revision", () => {
     const before = roofed();
     const after = roofed();
     (after.storeys[0]!.roofs![0]!.planes[1]! as { pitch: number }).pitch = 30;
     const s = statusById(diffModels(before, after), undefined, { base: before, revision: after });
-    expect([s.get("roof-a"), s.get("roof-a-front"), s.get("roof-a-rear")]).toEqual(["changed", "changed", "changed"]);
+    expect([s.get("roof-a"), s.get("roof-a-front"), s.get("roof-a-rear")]).toEqual(["changed", undefined, "changed"]);
+  });
+
+  it("colours a plane a changed roof gained as changed", () => {
+    const before = roofed();
+    const after = roofed();
+    const extra = structuredClone(after.storeys[0]!.roofs![0]!.planes[0]!);
+    after.storeys[0]!.roofs![0]!.planes.push({ ...extra, id: "roof-a-extra" });
+    const s = statusById(diffModels(before, after), undefined, { base: before, revision: after });
+    expect([s.get("roof-a-front"), s.get("roof-a-rear"), s.get("roof-a-extra")]).toEqual([
+      undefined,
+      undefined,
+      "changed",
+    ]);
   });
 
   it("gives a removed roof's planes its status, from the base, and an added roof's from the revision", () => {
@@ -94,7 +107,7 @@ describe("statusById with roofs", () => {
     const after = roofed();
     after.storeys[0]!.roofs![0]!.planes.pop();
     const s = statusById(diffModels(before, after), undefined, { base: before, revision: after });
-    expect([s.get("roof-a"), s.get("roof-a-front"), s.get("roof-a-rear")]).toEqual(["changed", "changed", "removed"]);
+    expect([s.get("roof-a"), s.get("roof-a-front"), s.get("roof-a-rear")]).toEqual(["changed", undefined, "removed"]);
     const noRemoved = statusById(
       diffModels(before, after),
       { added: true, changed: true, removed: false },

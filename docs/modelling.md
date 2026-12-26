@@ -1432,14 +1432,19 @@ which the viewer's Diff mode draws:
   is changed only when its own fields, such as its elevation, change. Editing what's on it doesn't
   count.
 - **An opening is also changed** when its host wall or its component changes, since either moves or
-  reshapes it without touching its own JSON.
+  reshapes it without touching its own JSON. A wall whose only change is its end sliding along
+  its own line, further or sooner, moves nothing on it, as openings are measured from the wall's start. A roof
+  window or dormer follows its own plane's frame (eaves, pitch, thickness), not the plane's outline or the
+  other planes of its roof.
 - **A recess** follows its host wall as an opening does, and its wall is also changed when a recess
   on it is added, removed or changed: the viewer paints meshes, and an unfilled void has none.
 - **A stair** is compared as a whole, its flights, landings and winders included.
 - **A furnishing** is compared like any other element, so a moved or resized one is changed.
 
-The diff is per element. A lengthened wall is changed as a whole, with no record of which part is
-new; the JSON files can be compared by hand for that. The diff never reports a problem and never
+The diff lists elements whole, but `diff.json` also gives `parts`: for a changed wall, slab, room or roof
+plane whose only change is its footprint (a wall's start and end) or outline, the plan region it gained
+and the region it lost. Diff mode draws just those. An element changed in any other field, such as its
+thickness, height or pitch, has no parts and is drawn whole. The diff never reports a problem and never
 changes the exit status: adding and removing things is what a revision is for.
 
 ### Nested revisions: a revision of a revision
