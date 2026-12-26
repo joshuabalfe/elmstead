@@ -81,6 +81,10 @@ measures the existing garden door pair, untouched).
   solid panel 450; glass 470 × 1490 in two columns of (470 − 40)/2 = 215 and two rows of
   (1490 − 40)/2 = 725, bar 40 each way — four panes per leaf, sixteen across the set, so 200 mm of
   double stile between neighbouring leaves. Four leaves of 700 in the plan symbol.
+- **PVC, not wood (owner, 26 Dec 2026):** the patio component carries `material: "pvc"`, so its
+  framing and panels take the viewer's white PVC colours (`doorPvc` / `doorPvcPanel`) like the
+  photograph's, instead of wood brown. Presentation only — the material requirement already
+  says it SHALL NOT change geometry, frame, glazing or panels.
 - **First use lives here:** the conversion needs the new field, so it lands in elm-86 (stacked
   on elm-85); elm-83's tasks record the pointer. The opening's id becomes
   `door-patio-room-garden` and the component `door-type-patio-slider`; the dining test's pins

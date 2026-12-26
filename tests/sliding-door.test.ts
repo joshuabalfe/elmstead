@@ -102,6 +102,17 @@ describe("sliding doors", () => {
     expect(swung).not.toContain("SLIDING");
     expect(swung).toContain("SINGLE_SWING_LEFT");
   });
+
+  it("carry the PVC colour on a sliding door's framing when its design says pvc", async () => {
+    const m = sliding(true);
+    const comp = m.components!.doors.find((c) => c.id === "door-type-slider")!;
+    comp.material = "pvc";
+    const pvc = new TextDecoder().decode(await writeIfc(m, { fileName: "t.ifc" }));
+    expect(pvc).toMatch(/IFCSURFACESTYLE\('doorPvc'/);
+    comp.material = undefined;
+    const wood = new TextDecoder().decode(await writeIfc(m, { fileName: "t.ifc" }));
+    expect(wood).not.toMatch(/IFCSURFACESTYLE\('doorPvc'/);
+  });
 });
 
 /** The patio design as first built (owner, 24 Dec 2026): four leaves, a 450 panel, one pane above. */

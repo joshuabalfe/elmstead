@@ -139,7 +139,9 @@ const boundaryShift = mm(Math.round(Math.hypot(rearX - coreW, boundaryY))); // 3
 // (owner, 23 Dec 2026, elm-86): four real leaves, each a 450 mm solid panel with a bar each way
 // above it — four panes of 215 × 725 (owner, 26 Dec 2026), like the reference photograph's divided
 // leaves. The sliding flag keeps the plan free of the swing arc sliding leaves do not have.
+// PVC, not wood (owner, 26 Dec 2026): white framing in the viewer, like the photograph's.
 const slider = doorComponent("door-type-patio-slider", "Sliding patio doors", {
+  material: "pvc",
   frame: { width: mm(60) },
   glazing: {
     columns: [1, 1, 1, 1],

@@ -216,6 +216,7 @@ describe("the dining extension's glazing and doors", () => {
     expect(patio).toMatchObject({ kind: "door", sliding: true });
     const sliderComp = rev.components!.doors.find((d) => d.id === "door-type-patio-slider")!;
     expect(sliderComp.frame).toEqual({ width: mm(60) });
+    expect(sliderComp.material).toBe("pvc"); // white in the viewer, not wood brown (owner, 26 Dec)
     expect(sliderComp.glazing).toEqual({
       columns: [1, 1, 1, 1],
       rows: [1, 1],

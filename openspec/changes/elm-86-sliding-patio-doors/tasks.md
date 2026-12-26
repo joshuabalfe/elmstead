@@ -66,16 +66,16 @@
 ## 3. The leaf's own 2 × 2 grid (owner, 26 Dec 2026)
 
 - [x] 3.1 Failing tests: a sliding leaf with `rowColumns` [[1,1],[1,1]] and rows [1,1] gives four
-            215 × 725 panes (16 across the set), one full-height vertical and two horizontals per leaf,
-            pieces tiling 2680 × 2040; rows without rowColumns unchanged; a non-sliding door takes
-            rowColumns per row like a window (plate pane below, two above, band one segment); the
-            schema refine rejects a door rowColumns/rows length mismatch; the check counts the leaf's
-            widest-row bars across. Dining pins updated to the 2 × 2 design.
+                  215 × 725 panes (16 across the set), one full-height vertical and two horizontals per leaf,
+                  pieces tiling 2680 × 2040; rows without rowColumns unchanged; a non-sliding door takes
+                  rowColumns per row like a window (plate pane below, two above, band one segment); the
+                  schema refine rejects a door rowColumns/rows length mismatch; the check counts the leaf's
+                  widest-row bars across. Dining pins updated to the 2 × 2 design.
 - [x] 3.2 Implement: `DoorGlazingSchema.rowColumns` (+ refine, mirroring the window field — the
-            owner's chosen shape), `glazedLeaf`'s per-row path (the window's rule, legacy order kept),
+                  owner's chosen shape), `glazedLeaf`'s per-row path (the window's rule, legacy order kept),
       `glazedDoorIssues`' widest-row across count, the patio component rows [1,1] + rowColumns
-            [[1,1],[1,1]]; `npm run schema`. Deltas: building-schema (restating elm-85's window text so
-            the stacked sync keeps it), model-checks, ifc-export.
+                  [[1,1],[1,1]]; `npm run schema`. Deltas: building-schema (restating elm-85's window text so
+                  the stacked sync keeps it), model-checks, ifc-export.
 - [x] 3.3 Verify and look: `npm run all` on both revisions (38/38, volumes, IfcOpenShell);
       elevation close-ups in ifc and drawing-wash plus an interior view show the cross in every
       leaf; `npm run test:changed`, `npm run typecheck`, `npm run format`. (26 Dec 2026: both
@@ -87,3 +87,8 @@
       says push. (26 Dec 2026: the grid commit lands on top of 165b13a.)
 - [ ] 3.5 Independent multi-reviewer review (ultracode) of the grid iteration; fix confirmed
       findings.
+- [x] 3.6 PVC material (owner, 26 Dec 2026): `material: "pvc"` on `door-type-patio-slider` so the
+      set renders white, not wood brown. Pins: the component's material; a sliding door's IFC
+      carries `doorPvc` with it and not without. Both revisions rebuilt (38/38, volumes,
+      IfcOpenShell 0 errors, diffs unchanged); ifc and wash elevations show white framing with
+      the 2 × 2 grid intact; checks run and committed.
