@@ -111,8 +111,8 @@ export interface HouseOptions {
   patioDepth: number;
   /** Whether the rear basement wall has a door and a window onto the patio, in line with the windows above (owner). */
   basementRearOpenings: boolean;
-  /** A garden shed (owner), `length` along the garden by `width` across it, `clearance` from the rear boundary wall's inner face (mm), or null for none. */
-  shed: { length: number; width: number; clearance: number } | null;
+  /** A garden shed (owner), `length` along the garden by `width` across it, `clearance` from the rear boundary wall's inner face, moved `towardsPrevious` from the middle of the garden towards the house before it (mm), or null for none. */
+  shed: { length: number; width: number; clearance: number; towardsPrevious: number } | null;
   /**
    * The dormers: `box` is Sevenoaks's, one flat-roofed box 6 m wide in each slope with a twin window (owner); `gable` is
    * Elmstead's, a 2 m window under a 32 degree gable in each slope, centred over the first-floor bay.
@@ -394,16 +394,16 @@ export function terraceHouse(o: HouseOptions) {
     }),
   );
 
-  // ── A garden shed (owner): `length` along the garden, its `width` end towards the rear boundary wall, `clearance` from it, centred across the garden ──
+  // ── A garden shed (owner): `length` along the garden, its `width` end towards the rear boundary wall, `clearance` from it, across the garden ──
   // As Elmstead's sheds: thin 50 mm walls on the lawn under a 50 mm gable roof that overhangs them by 50 mm, with no door
-  // modelled. Its height and its place across the garden are estimates.
+  // modelled. Its height is an estimate.
   if (o.shed) {
     const shedWallT = mm(50);
     const shedHeight = m(2.2);
     const overhang = mm(50);
     const backX = sub(sub(gardenOuterX, endWallT), mm(o.shed.clearance));
     const frontX = sub(backX, mm(o.shed.length));
-    const y0 = mm(Math.round(D / 2 - o.shed.width / 2));
+    const y0 = mm(Math.round(D / 2 - o.shed.width / 2 - o.shed.towardsPrevious));
     const y1 = add(y0, mm(o.shed.width));
     // The roof is a shedGable, as Elmstead's large shed's: the long walls stand at the eaves and the two short walls rise to the
     // ridge, which runs the length of the shed along its middle. The rise gives Elmstead's slope (about 17 degrees); provisional.
