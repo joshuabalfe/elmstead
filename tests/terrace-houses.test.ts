@@ -6,13 +6,15 @@
 import { describe, expect, it } from "vitest";
 import sevenoaksSource from "../models/elmstead/context/sevenoaks/index.js";
 import sutherlandsSource from "../models/elmstead/context/sutherlands/index.js";
+import no4Source from "../models/elmstead/context/no4/index.js";
 import elmsteadSource from "../models/elmstead/index.js";
-import { houseDepth } from "../models/elmstead/context/house.js";
+import { houseDepth, terraceHouse } from "../models/elmstead/context/house.js";
 import { BuildingModelSchema, type BuildingModel, type Storey } from "../src/shared/schema/schema.js";
 
 const parse = (source: unknown): BuildingModel => BuildingModelSchema.parse(JSON.parse(JSON.stringify(source)));
 const sevenoaks = parse(sevenoaksSource);
 const sutherlands = parse(sutherlandsSource);
+const no4 = parse(no4Source);
 const elmstead = parse(elmsteadSource);
 
 const storey = (m: BuildingModel, suffix: string): Storey => m.storeys.find((s) => s.id.endsWith(suffix))!;
@@ -26,6 +28,7 @@ describe("Elmstead's houses", () => {
     const refs = Object.fromEntries((elmstead.context ?? []).map((c) => [c.model, c]));
     expect(refs.sevenoaks).toMatchObject({ name: "No 2 - Sevenoaks", at: { x: 0, y: 8425 }, rotation: 0 });
     expect(refs.sutherlands).toMatchObject({ name: "No 3 - Sutherlands", at: { x: 0, y: 8425 + houseDepth } });
+    expect(refs.no4).toMatchObject({ name: "No 4", at: { x: 0, y: 8425 + 2 * houseDepth } });
   });
 
   it("names every element for its house, so no two share an id", () => {
@@ -144,5 +147,124 @@ describe("the dormers", () => {
     expect(d.map((x) => x.roof.kind)).toEqual(["shed", "shed"]);
     expect(d.every((x) => x.width === 6000)).toBe(true);
     expect(wallIds(sevenoaks).filter((id) => id.includes("dormer-divider"))).toHaveLength(2);
+  });
+});
+
+describe("No 4 is Sutherlands with a rear extension like Elmstead's", () => {
+  const basement = storey(no4, "basement");
+  const street = storey(no4, "street");
+  const part = (id: string) => wall(no4, `wall-no4-split-extension-${id}`);
+
+  it("has an extension of Elmstead's split-level kind, 2.5 m deep and 3.5 m wide, on the party wall with the next house, not Elmstead's 1.4 by 2.5 m", () => {
+    const rear = part("rear");
+    const right = part("right");
+    expect(rear.start.x).toBe(9025 + 2500);
+    expect(Math.abs(rear.start.x - right.start.x)).toBe(2500);
+    // Its party side is the house's, at y = the frontage; its other side is 3.5 m along.
+    expect(part("party").start.y).toBe(houseDepth);
+    expect(houseDepth - right.start.y).toBe(3500);
+    expect(rear.thickness).toBe(175);
+    expect(part("party").thickness).toBe(350);
+  });
+
+  it("stands from the basement floor to a roof that continues the main rear slope, tapering down to its rear eaves", () => {
+    for (const id of ["party", "rear", "right"])
+      expect(basement.walls.some((w) => w.id === `wall-no4-split-extension-${id}-basement`)).toBe(true);
+    const profile = part("party").profile!;
+    expect(profile).toHaveLength(2);
+    expect(profile[0]!.up).toBeLessThan(profile[1]!.up); // lower at the rear, up to the main rear wall
+    const roof = street.roofs!.find((r) => r.id === "roof-no4-split-extension")!;
+    expect(roof.planes).toHaveLength(1);
+    const main = storey(no4, "attic")
+      .roofs!.flatMap((r) => r.planes)
+      .find((p) => p.id === "roof-no4-rear")!;
+    expect(roof.planes[0]!.pitch).toBeCloseTo(main.pitch, 3);
+  });
+
+  it("has a door in its rear wall, where Elmstead has a window, and the main half landing's window above it, both centred", () => {
+    const rear = street.openings.filter(onWall).filter((o) => o.id.includes("split-extension"));
+    const door = rear.find((o) => o.kind === "door")!;
+    const landing = rear.find((o) => o.kind === "window")!;
+    expect(rear).toHaveLength(2);
+    expect(door.width).toBe(1000);
+    const w = part("rear");
+    const middle = (o: { offsetAlongWall: number; width: number }) => w.start.y + o.offsetAlongWall + o.width / 2;
+    expect(middle(door)).toBe(middle(landing));
+    // The wall's inside runs from the right wall's inner face to the party wall's: the middle is within a millimetre of its centre.
+    expect(Math.abs(middle(door) - (houseDepth - 3500 + 175 + houseDepth - 350) / 2)).toBeLessThanOrEqual(1);
+    expect((landing as { sillHeight: number }).sillHeight).toBeGreaterThan(2100);
+  });
+
+  it("has Sutherlands's shed turned 90 degrees: its long side across the garden facing the rear wall, ridge across too", () => {
+    const garden = storey(no4, "garden");
+    const shed = garden.walls.filter((w) => w.id.includes("garden-shed"));
+    const xs = shed.flatMap((w) => [w.start.x, w.end.x]);
+    const ys = shed.flatMap((w) => [w.start.y, w.end.y]);
+    expect(Math.max(...xs) - Math.min(...xs)).toBe(2500); // along the garden: the short side
+    expect(Math.max(...ys) - Math.min(...ys)).toBe(3500); // across it: the long side
+    const rear = wall(no4, "wall-no4-garden-rear-boundary");
+    expect(rear.start.x - rear.thickness - Math.max(...xs)).toBe(2000); // the clearance is as it was
+    // The middle is still 1 m towards the previous house, to the millimetre.
+    expect(Math.abs((Math.min(...ys) + Math.max(...ys)) / 2 - (houseDepth / 2 - 1000))).toBeLessThanOrEqual(1);
+    // The gables are on the short walls, which now run along x.
+    expect(
+      shed
+        .filter((w) => (w.profile?.length ?? 0) === 3)
+        .map((w) => w.id)
+        .sort(),
+    ).toEqual(["wall-no4-garden-shed-north", "wall-no4-garden-shed-south"]);
+    expect(garden.roofs!.find((r) => r.id === "roof-no4-garden-shed")!.planes).toHaveLength(2);
+  });
+
+  it("has none of Sevenoaks's basement extension, and leaves out the rear windows it stands in front of", () => {
+    expect(wallIds(no4).filter((id) => /-extension-(south|north|east)/.test(id))).toEqual([]);
+    const rearWindows = (m: BuildingModel, level: string) =>
+      storey(m, level).openings.filter((o) => /window-.*-rear-(ground|first)-/.test(o.id)).length;
+    expect(rearWindows(sutherlands, "ground")).toBe(2);
+    expect(rearWindows(no4, "ground")).toBe(1);
+    expect(rearWindows(no4, "first")).toBe(1);
+    expect(basement.openings.some((o) => o.id === "window-no4-rear-basement")).toBe(false);
+    expect(basement.openings.some((o) => o.id === "door-no4-rear-basement")).toBe(true);
+  });
+
+  it("has a smaller patio, only beside the extension, so the garden's level joins the extension's rear face", () => {
+    const rearX = part("rear").start.x;
+    const south = wall(no4, "wall-no4-patio-south");
+    expect(south.start.x).toBe(9025);
+    expect(south.end.x).toBe(rearX);
+    expect(wallIds(no4).some((id) => id === "wall-no4-patio-north")).toBe(false);
+    const garden = storey(no4, "garden").slabs.find((s) => s.id === "slab-no4-garden")!;
+    expect(Math.min(...garden.outline.map((p) => p.x))).toBe(rearX);
+    expect(Math.max(...garden.outline.map((p) => p.y))).toBe(houseDepth);
+    expect(storey(no4, "garden").walls.filter((w) => w.id.includes("garden-shed"))).toHaveLength(4);
+    expect(storey(no4, "attic").dormers?.map((d) => d.roof.kind)).toEqual(["gabled", "gabled"]);
+    expect(wallIds(no4).every((id) => id.includes("no4"))).toBe(true);
+  });
+});
+
+describe("a split extension that does not fit the rest of the house is refused", () => {
+  const base = {
+    slug: "x",
+    name: "X",
+    basementExtension: false,
+    basementRearOpenings: false,
+    shed: null,
+    dormers: "gable" as const,
+  };
+  const split = { depth: 2500, width: 3500 };
+  const build = (o: object) => () => terraceHouse({ ...base, splitExtension: split, patioDepth: 2500, ...o });
+
+  it("builds with a width that covers the second rear window and not the first", () => {
+    expect(build({})).not.toThrow();
+    expect(build({ splitExtension: { depth: 2500, width: 3100 } })).not.toThrow();
+  });
+  it("refuses one so narrow that it leaves the second window half covered, or so wide that it covers the first", () => {
+    expect(build({ splitExtension: { depth: 2500, width: 2500 } })).toThrow(/second rear window/);
+    expect(build({ splitExtension: { depth: 2500, width: 5500 } })).toThrow(/first/);
+  });
+  it("refuses a basement extension as well, and a patio that does not run to its rear face", () => {
+    expect(build({ basementExtension: true })).toThrow(/not both/);
+    expect(build({ patioDepth: 0 })).toThrow(/patioDepth/);
+    expect(build({ patioDepth: 2000 })).toThrow(/patioDepth/);
   });
 });
