@@ -25,8 +25,8 @@
  * reached as Elmstead's is: a 900 mm sunken strip along the front, and six steps with a top landing at the
  * party-wall corner, leaving a 900 mm gap in the railing onto the pavement.
  *
- * `splitExtension` is Elmstead's own rear extension, built from Elmstead's own numbers (extension.ts): narrow, tall and against the
- * party wall with the next house, with the rear windows it would cover left out.
+ * `splitExtension` is a rear extension of Elmstead's kind (extension.ts): tall and against the party wall with the next house, in
+ * Elmstead's walls and roof, with the rear windows it would cover left out.
  *
  * `basementExtension` is the rear extension at basement level with everything that goes with it: the roof lantern, the
  * bifold glazing and the steps up from the patio to the garden. `patioDepth` is the sunken patio behind the house (or behind
@@ -98,10 +98,6 @@ import {
   atticRoofThickness,
   gutterOverhang,
   brickT,
-  coreD,
-  coreW,
-  extRearX,
-  extRightY,
   partyT,
   frontRailingEdgeInset,
   frontRailingEndInset,
@@ -125,11 +121,12 @@ export interface HouseOptions {
   /** Whether the rear extension (with its lantern, bifold glazing and garden steps) is built. */
   basementExtension: boolean;
   /**
-   * Whether it has Elmstead's own rear extension (owner): the split-level one, 1.4 m deep and 2.5 m wide against the party wall
-   * with the next house (as Elmstead's is against Sevenoaks), from the basement up to a roof that continues the main rear slope.
+   * Its rear extension of Elmstead's kind (owner), or null: the split-level one, `depth` out from the rear wall by `width` along the
+   * party wall with the next house (as Elmstead's is against Sevenoaks, where it is 1.4 by 2.5 m), from the basement up to a roof
+   * that continues the main rear slope.
    * Not `basementExtension`, which is Sevenoaks's, the full-width one at basement level.
    */
-  splitExtension: boolean;
+  splitExtension: { depth: number; width: number } | null;
   /** How deep the sunken patio is, from the rear wall or the extension's (mm); 0 for none. */
   patioDepth: number;
   /** Whether the rear basement wall has a door and a window onto the patio, in line with the windows above (owner). */
@@ -285,9 +282,11 @@ export function terraceHouse(o: HouseOptions) {
   // the part below the street is on the basement and the rest on the street storey, which has the rear hall's level. The roof continues the
   // main rear slope from its eaves line at the rear wall, down to the extension's rear eaves (`roofAt`), as Elmstead's does. The floors,
   // the stair and the opening in the main rear wall are not modelled, only what is seen from outside.
-  const extY = (y: Mm) => add(y, sub(D, coreD));
-  const extRightY_ = extY(extRightY);
-  const extLength = sub(extRearX, coreW);
+  const split = o.splitExtension;
+  const coreW = W;
+  const extLength = mm(split?.depth ?? 0);
+  const extRearX = add(W, extLength);
+  const extRightY_ = sub(D, mm(split?.width ?? 0));
   const splitBelow = sub(streetLevel, basementFloor);
   /** Height above the street storey's floor of the roof's underside at plan x: Elmstead's `roofAt` is above its attic half landing. */
   const splitTop = (x: Mm) => add(sub(atticHalfLanding.elevation, streetLevel), roofAt(x));
@@ -306,6 +305,9 @@ export function terraceHouse(o: HouseOptions) {
   const splitBelowWalls = [splitParty, splitRear, splitRight].map((make, i) =>
     make(`${["party", "rear", "right"][i]}-basement`, { height: splitBelow }),
   );
+  // Elmstead's landing window is 2.1 m tall, 450 mm off the landing; where the rear eaves are lower (a deeper extension) it stops 150 mm short of them.
+  const landingWindowSill = add(sub(mainHalfLanding.elevation, streetLevel), mm(450));
+  const landingWindowHeight = mm(Math.min(2100, splitTop(extRearX) - landingWindowSill - 150));
   const splitRearWall = splitRear("rear", { height: splitTop(extRearX) });
   const splitWalls = [
     splitParty("party", {
@@ -322,13 +324,13 @@ export function terraceHouse(o: HouseOptions) {
       ],
     }),
   ];
-  if (o.splitExtension) basement.walls.push(...splitBelowWalls);
+  if (split) basement.walls.push(...splitBelowWalls);
 
   // ── The sunken patio (owner): behind the extension, about 3.5 m deep, the full width, at the basement floor's level ──
   // Retaining walls on the three open sides rise to Elmstead's garden level (owner), 1.35 m up; the ground has a hole over the floor.
   const patioDepth = mm(o.patioDepth);
-  // Without the extension the garden starts at the rear wall.
-  const patioStartX = ext ? add(W, extensionDepth) : W;
+  // Without an extension the garden starts at the rear wall; round the split one, the patio is measured from its rear face.
+  const patioStartX = ext ? add(W, extensionDepth) : split ? extRearX : W;
   const patioEndX = add(patioStartX, patioDepth);
   const patioWallHeight = sub(gardenTop, basementFloor);
   const patioEastWall = wall(`wall-${n}-patio-east`, pt(patioEndX, mm(0)), pt(patioEndX, D), {
@@ -338,13 +340,13 @@ export function terraceHouse(o: HouseOptions) {
   });
   if (o.patioDepth > 0)
     basement.walls.push(
-      wall(`wall-${n}-patio-south`, pt(patioStartX, mm(0)), pt(patioEndX, mm(0)), {
+      wall(`wall-${n}-patio-south`, pt(split ? W : patioStartX, mm(0)), pt(patioEndX, mm(0)), {
         thickness: wallT,
         height: patioWallHeight,
         justification: "left",
       }),
       patioEastWall,
-      wall(`wall-${n}-patio-north`, pt(patioEndX, D), pt(o.splitExtension ? extRearX : patioStartX, D), {
+      wall(`wall-${n}-patio-north`, pt(patioEndX, D), pt(patioStartX, D), {
         thickness: wallT,
         height: patioWallHeight,
         justification: "left",
@@ -355,13 +357,11 @@ export function terraceHouse(o: HouseOptions) {
       slab(
         `slab-${n}-patio`,
         [
-          pt(patioStartX, mm(0)),
+          pt(split ? W : patioStartX, mm(0)),
           pt(patioEndX, mm(0)),
           pt(patioEndX, D),
-          // Round the split extension, which stands in the patio's north end.
-          ...(o.splitExtension
-            ? [pt(extRearX, D), pt(extRearX, extRightY_), pt(patioStartX, extRightY_)]
-            : [pt(patioStartX, D)]),
+          // Round the split extension, which stands in the patio's north-west corner.
+          ...(split ? [pt(extRearX, D), pt(extRearX, extRightY_), pt(W, extRightY_)] : [pt(patioStartX, D)]),
         ],
         { thickness: mm(150), name: "Patio floor" },
       ),
@@ -689,16 +689,16 @@ export function terraceHouse(o: HouseOptions) {
     id: `storey-${n}-street`,
     name: "Street level",
     elevation: streetLevel,
-    walls: o.splitExtension ? splitWalls : [],
+    walls: split ? splitWalls : [],
     // Elmstead's two windows in the extension's rear wall: the rear hall's, and the main half landing's above it, centred on the landing.
     openings: o.splitExtension
       ? [
           window(
             `window-${n}-split-extension-landing`,
             splitRearWall,
-            centredOn(splitRearWall, div(add(add(extRightY_, brickT), sub(D, partyT)), 2), m(1.2)),
+            centredOn(splitRearWall, divRound(add(add(extRightY_, brickT), sub(D, partyT)), 2), m(1.2)),
             crossBarWindow,
-            { width: m(1.2), height: m(2.1), sillHeight: add(sub(mainHalfLanding.elevation, streetLevel), mm(450)) },
+            { width: m(1.2), height: landingWindowHeight, sillHeight: landingWindowSill },
           ),
           window(`window-${n}-split-extension-rear`, splitRearWall, mm(700), framedWindow, {
             height: m(1.2),

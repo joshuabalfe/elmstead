@@ -10,7 +10,7 @@ export default terraceHouse({
   slug: "sevenoaks",
   name: "No 2 - Sevenoaks",
   basementExtension: true,
-  splitExtension: false,
+  splitExtension: null,
   patioDepth: 3500,
   basementRearOpenings: false,
   shed: null,
