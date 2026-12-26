@@ -35,6 +35,11 @@ give brick its own regular pattern, and land the tests each group owes.
 - [x] 6.1 `npm run test:changed` (every group here: 113 files, 2222 tests), `npm run typecheck`, `npm run format` and `npx openspec validate --all` pass
 - [x] 6.2 PR evidence: plan PNG, ifc stone close-up, fence in ifc/wash/shade, published on the `pr-evidence` orphan branch and embedded in the PR description with the viewer queries
 
+## 7. Review follow-up: a covering's base on a material wall
+
+- [x] 7.1 `setCoveringColours` records each covering colour's hosts' shared material; `coveringFill` bases on it (generic wall tint when hosts disagree or name none); failing test first, then green, in `tests/wall-material.test.ts`
+- [x] 7.2 Before/after evidence in Wash and Shade on a throwaway covered-stone cottage clone (built, pictured, deleted), published on `pr-evidence/pr-271/` and in the PR description
+
 ## Workflow follow-up
 
 - After merge: `openspec-sync-specs` to fold the deltas into `openspec/specs/`, then `openspec-archive-change`.

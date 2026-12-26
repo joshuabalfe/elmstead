@@ -18,6 +18,7 @@ import { DIFF, PAPER, SHADE_PALETTE, WASH_PALETTE, type DrawingPalette, type Fil
 import { MeasuredPass, type FrameState } from "./measured-pass.js";
 import type { MaterialKind, StyleEffect } from "./types.js";
 import { contextToneIndex } from "../context-tones.js";
+import { coveringBaseKind, type CoveringBase } from "../style-of.js";
 import { STYLES } from "../../../shared/ifc/styles.js";
 
 /** Class numbers in the G-buffer: 0 for anything unrecognised, then one per presentation colour. */
@@ -233,9 +234,13 @@ function fillGlsl(fill: Fill | null, palette: DrawingPalette, poche: Poche | nul
   return lines.join("\n");
 }
 
-/** A wall covering's fill: the wall's tint pushed toward the covering's colour, so it stays in the drawing's palette. */
-function coveringFill(colour: THREE.Color, palette: DrawingPalette): Fill {
-  const wall = new THREE.Color(palette.fills.wall.colour);
+/**
+ * A wall covering's fill: its host wall's tint pushed toward the covering's colour, so it stays in
+ * the drawing's palette. The base is the host's material tint when every wall carrying this colour
+ * names the same material, else the generic wall's (one material serves all hosts of a colour).
+ */
+function coveringFill(colour: THREE.Color, palette: DrawingPalette, base: CoveringBase): Fill {
+  const wall = new THREE.Color(palette.fills[base].colour);
   if (palette.monochrome) {
     // Its own lightness, in the palette's grey: the wall's step pushed toward how light the covering is.
     const l = colour.r * 0.2126 + colour.g * 0.7152 + colour.b * 0.0722;
@@ -302,7 +307,12 @@ function createDrawingEffect(palette: DrawingPalette): StyleEffect {
       // drawn where a wall meets a window, a roof or a slab.
       const toneClass = kind ? 0 : contextToneIndex(m.color.getHex());
       classes.set(m, toneClass ? KINDS.length + toneClass : classNumber(kind));
-      const fill = kind === "covering" ? coveringFill(m.color, palette) : kind ? palette.fills[kind] : null;
+      const fill =
+        kind === "covering"
+          ? coveringFill(m.color, palette, coveringBaseKind(m.color))
+          : kind
+            ? palette.fills[kind]
+            : null;
       // A covering's tint is its own, so each colour is a program of its own; the palette's id keeps the
       // two styles' programs apart, as three.js reuses a compiled program by key.
       const key =

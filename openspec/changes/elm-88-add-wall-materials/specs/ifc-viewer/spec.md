@@ -57,6 +57,28 @@ upright faces.
 - **WHEN** a section plane opens a material wall in a Drawing style
 - **THEN** the cut is drawn in the style's poché ink, as a wall's cut is
 
+### Requirement: A covering on a material wall keeps its host's base
+
+In the Drawing styles a covering's fill SHALL be pushed from the tint of the material its host walls
+name, when every wall carrying that covering colour names the same material; otherwise from the
+generic wall tint. One material serves every covering of a colour, so hosts that disagree keep the
+generic base.
+
+#### Scenario: Hosts sharing a material
+
+- **WHEN** every wall carrying a green covering names `stone`
+- **THEN** the covered face's fill is pushed from the stone tint in both Drawing styles
+
+#### Scenario: Hosts that disagree
+
+- **WHEN** one wall carrying a green covering names `stone` and another names no material
+- **THEN** the covering's fill is pushed from the generic wall tint, as before
+
+#### Scenario: Unmarked hosts are unchanged
+
+- **WHEN** no wall carrying a covering names a material
+- **THEN** the covering's fill is exactly as before
+
 ### Requirement: Blueprint steps the materials by lightness
 
 In the `blueprint` style a material wall SHALL be filled in a flat blue step of its own, told apart

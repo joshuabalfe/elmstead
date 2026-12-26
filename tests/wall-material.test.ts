@@ -2,7 +2,7 @@
  * A wall's material: the schema field, the helper that sets it, its IFC surface style, the plan's
  * hatch (and the flat wall-top overlay), and the viewer's recognition of the three colours.
  */
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import * as THREE from "three";
 import cottage from "../models/examples/example-cottage/index.js";
 import { mm, pt, wall } from "../src/backend/model/index.js";
@@ -12,7 +12,9 @@ import { STYLES } from "../src/shared/ifc/styles.js";
 import { styleOfColour } from "../src/frontend/scene/style-of.js";
 import { renderPlan, renderWallTops } from "../src/shared/render/plan.js";
 import { C } from "../src/shared/render/style.js";
-import { SHADE_PALETTE, WASH_PALETTE } from "../src/frontend/scene/effects/measured-palette.js";
+import { SHADE_PALETTE, WASH_PALETTE, type DrawingPalette } from "../src/frontend/scene/effects/measured-palette.js";
+import { createEffect } from "../src/frontend/scene/effects/index.js";
+import { setCoveringColours } from "../src/frontend/scene/style-of.js";
 
 const clone = (): BuildingModel => BuildingModelSchema.parse(JSON.parse(JSON.stringify(cottage)));
 const text = async (m: BuildingModel) => new TextDecoder().decode(await writeIfc(m, { fileName: "t.ifc" }));
@@ -130,6 +132,67 @@ describe("wall materials in the Drawing styles", () => {
         expect(p.poche!.kinds, `${p.id} ${k}`).toContain(k);
         expect(p.poche!.tops, `${p.id} ${k}`).toContain(k);
       }
+    }
+  });
+});
+
+describe("a covering on a material wall in the Drawing styles", () => {
+  const GREEN = "#7b8c4c";
+  type Base = "wall" | "stone" | "brick" | "timber";
+  /** The cottage with the same covering on two walls, whose materials the caller sets. */
+  const covered = (a: Base | undefined, b: Base | undefined) => {
+    const m = clone();
+    for (const [i, mat] of [a, b].entries()) {
+      const w = m.storeys[0]!.walls[i]!;
+      w.covering = { face: "right", colour: GREEN };
+      if (mat && mat !== "wall") w.material = mat;
+    }
+    return m;
+  };
+  const green = () => new THREE.MeshLambertMaterial({ color: new THREE.Color().setStyle(GREEN, THREE.SRGBColorSpace) });
+  const glsl = (hex: number) => {
+    const c = new THREE.Color(hex);
+    return `vec3(${c.r.toFixed(5)}, ${c.g.toFixed(5)}, ${c.b.toFixed(5)})`;
+  };
+  /** The tint a covering gets from a base fill, as the fill shader carries it. */
+  const tint = (palette: DrawingPalette, base: Base, m: THREE.MeshLambertMaterial) => {
+    let colour = m.color;
+    if (palette.monochrome) {
+      const l = colour.r * 0.2126 + colour.g * 0.7152 + colour.b * 0.0722;
+      colour = new THREE.Color(l, l * 0.98, l * 0.95);
+    }
+    return glsl(new THREE.Color(palette.fills[base].colour).lerp(colour, palette.coveringToward).getHex());
+  };
+  /** The fill shader a covering material gets, with the model's covering colours named. */
+  const source = (id: "drawing-wash" | "drawing-shade", model: BuildingModel) => {
+    setCoveringColours(model);
+    const m = green();
+    createEffect(id)!.patchMaterial!(m, "covering");
+    const shader = {
+      uniforms: {} as Record<string, THREE.IUniform>,
+      vertexShader: "void main() {\n#include <begin_vertex>\n}",
+      fragmentShader: "void main() {\n#include <normal_fragment_begin>\n#include <opaque_fragment>\n}",
+    };
+    m.onBeforeCompile(shader as unknown as THREE.WebGLProgramParametersWithUniforms, {} as THREE.WebGLRenderer);
+    return shader.fragmentShader;
+  };
+  afterEach(() => setCoveringColours(null));
+
+  it("pushes the covering from its host material's tint, not the generic wall's", () => {
+    for (const [id, palette] of [
+      ["drawing-wash", WASH_PALETTE],
+      ["drawing-shade", SHADE_PALETTE],
+    ] as const) {
+      const src = source(id, covered("stone", "stone"));
+      expect(src, id).toContain(tint(palette, "stone", green()));
+      expect(src, id).not.toContain(tint(palette, "wall", green()));
+    }
+  });
+
+  it("falls back to the wall tint when the colour's hosts disagree or name no material", () => {
+    for (const model of [covered("stone", undefined), covered(undefined, undefined)]) {
+      const src = source("drawing-wash", model);
+      expect(src).toContain(tint(WASH_PALETTE, "wall", green()));
     }
   });
 });

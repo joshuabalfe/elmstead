@@ -20,7 +20,8 @@ a masonry wall, without opening the model source.
 - The viewer's `ifc` style draws procedural patterns in world space: irregular rubble courses for
   stone, regular running-bond courses for brick, vertical pales for timber.
 - The Drawing styles fill each material its own tint (Wash) or grey step (Shade) with a matching
-  hatch (`rubble`, `courses`, `pales`), and count material walls as cut solids for poché.
+  hatch (`rubble`, `courses`, `pales`), and count material walls as cut solids for poché. A covering
+  on a material wall is pushed from its hosts' shared material tint, not the generic wall's.
 - Blueprint tells the materials apart by lightness steps of blue, with no pattern, as it tells every
   class apart. Sketch needs no work: ELM-87 removes it.
 - The `wall` helper accepts `material`. Elmstead's three garden boundary walls name their materials

@@ -79,6 +79,15 @@ bug.
    still classifies as wall. The existing comparison tests must pass unchanged — a task verifies
    this rather than assuming it.
 
+9. **A covering's base follows its hosts' shared material.** Review of the first implementation
+   found `coveringFill` basing every covering on the generic wall tint, so a covering on a material
+   wall sat on a different base than the wall's uncovered faces. The model knows each covering
+   colour's hosts, so `setCoveringColours` records the base and `coveringFill` takes it. One
+   material serves every covering of a colour (Fragments groups by colour), so per-host bases are
+   impossible without splitting materials per item; hosts that disagree keep the generic wall tint.
+   Splitting covering materials per host was considered and rejected as out of proportion to a
+   latent, subtle tint mismatch.
+
 ## Risks / Trade-offs
 
 - [Provisional colours may not sit well beside every palette] → single `STYLES` table plus the two
