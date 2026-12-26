@@ -77,6 +77,38 @@ const slabFill = (material: Slab["material"]) =>
           ? C.soil
           : C.room;
 
+/** A wall's plan fill — a material hatch pattern, or the generic charcoal poché when unset. */
+const wallFill = (w: Storey["walls"][number]) =>
+  w.material === "stone"
+    ? "url(#hatch-stone)"
+    : w.material === "brick"
+      ? "url(#hatch-brick)"
+      : w.material === "timber"
+        ? "url(#hatch-timber)"
+        : C.wall;
+
+/**
+ * Material hatch patterns for the plan drawing. 1 px = 10 mm; charcoal poché with lighter lines.
+ * Only `renderPlan` carries these: the wall-top overlay is flat geometry (see `wallsAndOpenings`).
+ */
+const HATCH_DEFS = [
+  "<defs>",
+  '<pattern id="hatch-stone" width="8" height="8" patternUnits="userSpaceOnUse">',
+  `<rect width="8" height="8" fill="${C.wall}"/>`,
+  '<path d="M0,8 l8,-8 M-2,2 l4,-4 M6,10 l4,-4" stroke="#707070" stroke-width="0.8"/>',
+  '<path d="M0,0 l8,8 M-2,6 l4,4 M6,-2 l4,4" stroke="#707070" stroke-width="0.8"/>',
+  "</pattern>",
+  '<pattern id="hatch-brick" width="6" height="6" patternUnits="userSpaceOnUse">',
+  `<rect width="6" height="6" fill="${C.wall}"/>`,
+  '<path d="M0,6 l6,-6 M-1,1 l2,-2 M5,7 l2,-2" stroke="#9a6a5a" stroke-width="0.8"/>',
+  "</pattern>",
+  '<pattern id="hatch-timber" width="5" height="5" patternUnits="userSpaceOnUse">',
+  `<rect width="5" height="5" fill="${C.wall}"/>`,
+  '<path d="M2.5,0 v5" stroke="#8a7a60" stroke-width="0.8"/>',
+  "</pattern>",
+  "</defs>",
+].join("\n");
+
 /**
  * The context models the cut passes through, under the building's walls: each wall and slab piece filled, one
  * outline round the union of them, a break line where the context band cut them off, and the model's name once.
@@ -810,6 +842,7 @@ function wallsAndOpenings(
   view: View,
   components: Components | undefined,
   doors: "swing" | "gap" = "swing",
+  hatched = false,
 ): Node[] {
   const windowDesigns = new Map((components?.windows ?? []).map((c) => [c.id, c]));
   const doorDesigns = new Map((components?.doors ?? []).map((c) => [c.id, c]));
@@ -817,10 +850,13 @@ function wallsAndOpenings(
   const walls = storey.walls.filter((w) => wallLength(w) > 0);
   const wallById = new Map(walls.map((w) => [w.id, w]));
   const out: Node[] = [];
-  // Walls: filled pieces with no outline, so butt joints look continuous.
+  // Walls: filled pieces with no outline, so butt joints look continuous. The plan hatches a
+  // material wall's poché; the wall-top overlay stays flat charcoal, because the viewer composites
+  // it as flat geometry, which cannot carry an SVG pattern reference.
   for (const w of walls) {
+    const fill = hatched ? wallFill(w) : C.wall;
     for (const piece of wallPieces(w, storey.openings, storey.recesses)) {
-      out.push(polygon(piece.map(view.toPx), { class: "wall", "data-id": w.id, fill: C.wall, stroke: "none" }));
+      out.push(polygon(piece.map(view.toPx), { class: "wall", "data-id": w.id, fill, stroke: "none" }));
     }
   }
   for (const r of storey.recesses ?? []) {
@@ -1191,7 +1227,7 @@ export function renderPlan(model: BuildingModel, storey: Storey, opts: PlanOptio
   // Context models sit under the building's walls and over its floor fills.
   out.push(...drawContext(view));
 
-  out.push(...wallsAndOpenings(storey, view, model.components));
+  out.push(...wallsAndOpenings(storey, view, model.components, "swing", true));
 
   out.push(...drawStructure(storey, view, opts));
 
@@ -1254,6 +1290,8 @@ export function renderPlan(model: BuildingModel, storey: Storey, opts: PlanOptio
 
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${view.width}" height="${view.height}" viewBox="0 0 ${view.width} ${view.height}" font-family="${FONT}">`,
+    // Only a storey with a material wall carries the patterns, so an unmarked plan is byte-identical.
+    ...(storey.walls.some((w) => w.material) ? [HATCH_DEFS] : []),
     serialise(el("rect", { x: 0, y: 0, width: view.width, height: view.height, fill: C.paper })),
     ...out.map(serialise),
     "</svg>",

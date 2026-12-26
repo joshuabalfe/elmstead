@@ -214,6 +214,8 @@ export const gardenBoundaryWall: Wall = wall("wall-garden-boundary", pt(coreW, m
   thickness: endWallT,
   height: boundaryWallHeight,
   justification: "left",
+  material: "stone",
+  name: "Dry stone boundary wall",
 });
 
 /**
@@ -226,7 +228,13 @@ export const gardenRearBoundaryWall: Wall = wall(
   "wall-garden-rear-boundary",
   pt(gardenOuterX, gardenTaper),
   pt(gardenOuterX, coreD),
-  { thickness: endWallT, height: boundaryWallHeight, justification: "left" },
+  {
+    thickness: endWallT,
+    height: boundaryWallHeight,
+    justification: "left",
+    material: "stone",
+    name: "Dry stone rear boundary wall",
+  },
 );
 
 /** The party garden fence's thickness and height; provisional, not measured. */
@@ -244,6 +252,8 @@ export const gardenPartyFence: Wall = wall("wall-garden-party-fence", pt(extRear
   thickness: partyFenceT,
   height: partyFenceHeight,
   justification: "right",
+  material: "timber",
+  name: "Party boundary fence",
 });
 
 /** The garden gate's width; provisional, not measured. */

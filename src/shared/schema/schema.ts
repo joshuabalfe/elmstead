@@ -63,6 +63,8 @@ export const WallSchema = z
     profile: WallProfileSchema.optional(),
     /** Where the body sits relative to the start→end line, looking from start towards end. */
     justification: z.enum(["centre", "left", "right"]),
+    /** The wall's substance, shown as its own colour and pattern. Unset stays the generic wall colour. */
+    material: z.enum(["stone", "brick", "timber"]).optional(),
     /** A finish on one face of the wall, drawn as a covering outside it. */
     covering: CoveringSchema.optional(),
   })
