@@ -86,7 +86,7 @@ export const defineBuilding = (b: Omit<BuildingModel, "schemaVersion">): Buildin
 });
 
 type WallOpts = Pick<Wall, "thickness"> &
-  Partial<Pick<Wall, "height" | "profile" | "justification" | "name" | "covering">>;
+  Partial<Pick<Wall, "height" | "profile" | "justification" | "name" | "covering" | "material">>;
 
 export function wall(id: string, start: Point, end: Point, opts: WallOpts): Wall {
   return {
@@ -98,6 +98,7 @@ export function wall(id: string, start: Point, end: Point, opts: WallOpts): Wall
     ...(opts.height === undefined ? {} : { height: opts.height }),
     ...(opts.profile === undefined ? {} : { profile: opts.profile }),
     justification: opts.justification ?? "centre",
+    ...(opts.material === undefined ? {} : { material: opts.material }),
     ...(opts.covering === undefined ? {} : { covering: opts.covering }),
   };
 }

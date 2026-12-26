@@ -84,7 +84,7 @@ in `out/`, build it first.
 | `camera=px,py,pz,tx,ty,tz[,zoom]` | a camera at p looking at t, in scene metres (Y up, plan north is −Z); perspective unless `proj=ortho`, when the optional zoom applies | a close-up of one window, door or joint; the view in a pasted URL |
 | `proj=ortho`                      | makes `camera` orthographic; needs `camera`, and perspective is the default                                                           | an orthographic view from a pasted URL, or a flat close-up        |
 | `storeys=a,b`                     | show only those storey ids                                                                                                            | one storey alone; floors hiding each other                        |
-| `style=<id>`                      | `plan`, `ifc`, `blueprint` or `sketch`                                                                                                | `ifc` is what other IFC viewers show; the rest are looks          |
+| `style=<id>`                      | `plan`, `ifc`, `blueprint`, `drawing-wash` or `drawing-shade`                                                                         | `ifc` is what other IFC viewers show; the rest are looks          |
 | `sun=0..1`                        | the opt-in sun; 0 is east, 0.5 south, 1 west                                                                                          | the sun and its shadows                                           |
 | `revisions=a,b,c`                 | the revisions to stack on Existing, in checked order; `model=` names the model alone                                                  | two or more revisions together, and which of them clash           |
 | `step=<n>`                        | how many of the stacked revisions are applied; 0 is Existing, omitted when all are                                                    | the stack one revision at a time                                  |
@@ -97,8 +97,8 @@ in `out/`, build it first.
 | `orient=project`                  | views on plan axes, ignoring `site.northAngle`                                                                                        | comparing against the plan pixel for pixel                        |
 | `snapshot=1`                      | hides the UI, IFC colours, ignores `ids`, `measure` and `walk`                                                                        | what `render` uses; leave it off to see the toolbar and panels    |
 
-`blueprint` and `sketch` draw through screen-space effects, which are slow in the
-headless browser's software GL (a sketch picture takes several seconds, so wait for it). The
+`blueprint`, `drawing-wash` and `drawing-shade` draw through screen-space effects, which are slow in the
+headless browser's software GL (a drawing picture takes several seconds, so wait for it). The
 blueprint draws no ground, so `ground=` changes nothing there. Their labels and measurements are drawn
 over the effect, as in `ifc`. What each look draws and its limits are in
 [Rendering](../../../docs/rendering.md#the-viewer).

@@ -3,7 +3,7 @@
  * folder, SIGTERM exits cleanly, and an unknown path exits 2. The source-to-target mapping and the
  * debounce queue are unit-tested separately.
  */
-import { spawn, type ChildProcess } from "node:child_process";
+import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -77,6 +77,39 @@ describe("watch command", () => {
     const { code } = await run.exited;
     expect(code).toBe(0);
   }, 300_000);
+
+  it("rebuilds the model that refers to a model it watches when that model changes", async () => {
+    const neighbour = join(PROJECT_ROOT, "models/elmstead-neighbour/index.ts");
+    const neighbourSource = readFileSync(neighbour, "utf8");
+    // Elmstead is built first, so the watcher can read from its JSON that it refers to the neighbour.
+    const first = spawnSync(
+      process.execPath,
+      ["--import", "tsx", join(PROJECT_ROOT, "src/backend/cli/index.ts"), "build", "models/elmstead"],
+      {
+        cwd: PROJECT_ROOT,
+        env: { ...process.env, ELMSTEAD_OUT_DIR: out },
+        encoding: "utf8",
+      },
+    );
+    expect(first.status).toBe(0);
+    const run = start(["models/elmstead"]);
+    try {
+      await waitFor(() => run.output().includes("watch   watching"), "the watcher to start");
+      // The neighbour's folder is watched too, because Elmstead refers to it.
+      expect(run.output()).toContain("elmstead-neighbour");
+      const tmp = `${neighbour}.watch-test`;
+      writeFileSync(tmp, neighbourSource);
+      renameSync(tmp, neighbour);
+      await waitFor(() => run.output().includes("watch   built models/elmstead\n"), "the referring model to rebuild");
+      expect(run.output()).toContain("watch   building models/elmstead\n");
+      expect(run.output()).not.toContain("watch   building models/elmstead-neighbour");
+    } finally {
+      run.child.kill("SIGTERM");
+      writeFileSync(`${neighbour}.restore`, neighbourSource);
+      renameSync(`${neighbour}.restore`, neighbour);
+    }
+    expect((await run.exited).code).toBe(0);
+  }, 400_000);
 
   it("prints the usage and exits 2 for a path that is not a model", async () => {
     const run = start(["models/does-not-exist"]);

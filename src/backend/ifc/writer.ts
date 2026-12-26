@@ -128,6 +128,14 @@ const DOOR_MATERIAL_STYLES: Record<NonNullable<DoorComponent["material"]>, { fra
   pvc: { framing: "doorPvc", panel: "doorPvcPanel" },
 };
 
+/** A wall's IFC surface style, by its material. Unset stays the generic wall colour. */
+const WALL_STYLES: Record<NonNullable<Wall["material"]>, StyleName> = {
+  stone: "stone",
+  brick: "brick",
+  timber: "timber",
+};
+const wallStyle = (w: Wall): StyleName => (w.material ? WALL_STYLES[w.material] : "wall");
+
 /**
  * IFC4 partitions its window types into one, two or three panels; larger grids are USERDEFINED.
  * The enum names describe the arrangement of the panels: VERTICAL is side by side, HORIZONTAL is
@@ -749,7 +757,7 @@ class Writer {
     ]);
     const body = w.profile
       ? this.pitchedWallBody(w, left)
-      : this.body(this.rectangle(L / 2, (left + right) / 2, L, w.thickness), wallHeight(w), "wall");
+      : this.body(this.rectangle(L / 2, (left + right) / 2, L, w.thickness), wallHeight(w), wallStyle(w));
     const wall = this.write(
       new IFC4.IfcWall(
         guid(w.id),
@@ -848,7 +856,7 @@ class Writer {
       new IFC4.IfcDirection([real(1), real(0), real(0)]),
     );
     const solid = new IFC4.IfcExtrudedAreaSolid(profile, position, this.zAxis, posLen(w.thickness));
-    this.write(new IFC4.IfcStyledItem(solid, [this.surfaceStyle("wall")], null));
+    this.write(new IFC4.IfcStyledItem(solid, [this.surfaceStyle(wallStyle(w))], null));
     return new IFC4.IfcShapeRepresentation(this.bodyCtx, label("Body"), label("SweptSolid"), [solid]);
   }
 

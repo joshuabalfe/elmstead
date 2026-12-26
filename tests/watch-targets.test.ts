@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { scopeFor, targetFor } from "../scripts/watch-targets.js";
+import { contextOf, referrersOf, scopeFor, targetFor } from "../scripts/watch-targets.js";
 
 let root: string;
 const at = (...parts: string[]) => join(root, ...parts);
@@ -173,5 +173,32 @@ describe("scopeFor", () => {
     expect(scopeFor(root, at("elmstead", "revisions", "shared"))).toBeUndefined();
     expect(scopeFor(root, at("does-not-exist"))).toBeUndefined();
     expect(scopeFor(root, at("notes.md"))).toBeUndefined();
+  });
+});
+
+describe("context models", () => {
+  let out: string;
+  const built = (name: string, context: string[] = []) =>
+    writeFileSync(join(out, `${name}.building.json`), JSON.stringify({ context: context.map((model) => ({ model })) }));
+
+  beforeAll(() => {
+    out = mkdtempSync(join(tmpdir(), "elmstead-watch-context-"));
+    built("house", ["neighbour"]);
+    built("house@extension", ["neighbour"]);
+    built("neighbour");
+    built("other", ["somewhere-else"]);
+  });
+  afterAll(() => rmSync(out, { recursive: true, force: true }));
+
+  it("lists the context models a built model refers to, none when it is not built", () => {
+    expect(contextOf(out, "house")).toEqual(["neighbour"]);
+    expect(contextOf(out, "neighbour")).toEqual([]);
+    expect(contextOf(out, "never-built")).toEqual([]);
+  });
+
+  it("finds the built models that refer to a model, leaving out its revisions", () => {
+    expect(referrersOf(out, "neighbour")).toEqual(["house"]);
+    expect(referrersOf(out, "house")).toEqual([]);
+    expect(referrersOf(join(out, "missing"), "neighbour")).toEqual([]);
   });
 });

@@ -88,7 +88,7 @@ export interface Style {
   groundY(): number;
   /**
    * The height (scene metres) of the grid the current style draws, or null when it draws none
-   * (`sketch`). The `ifc` and `plan` styles' grid mesh and the blueprint's drafting grid are all at
+   * (a Drawing style). The `ifc` and `plan` styles' grid mesh and the blueprint's drafting grid are all at
    * `groundY()`; this reads each one's own height, which tests compare with the ground level.
    */
   gridY(): number | null;
@@ -251,6 +251,101 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
         );
     },
   };
+
+  /**
+   * Procedural wall material patterns, drawn in the `ifc` style. World-space coordinates so the
+   * coursing and pales scale with the building, not the screen, and stay fixed as the camera moves.
+   * Stone is irregular rubble, brick regular running-bond courses, timber vertical pales. The stair
+   * bands above are the precedent.
+   */
+  const mortarColour = new THREE.Color(0.15, 0.15, 0.16);
+  const gapColour = new THREE.Color(0.28, 0.22, 0.16);
+  /** A patch drawing `body` over the fill colour, with a world-position varying and the given helpers. */
+  const worldPattern = (
+    key: string,
+    uniforms: Record<string, THREE.IUniform>,
+    helpers: string,
+    body: string,
+  ): ShaderPatch => ({
+    key,
+    compile: (shader) => {
+      Object.assign(shader.uniforms, uniforms);
+      shader.vertexShader = shader.vertexShader
+        .replace("void main() {", "varying vec3 vWorldPos;\nvoid main() {")
+        .replace(
+          "#include <begin_vertex>",
+          "#include <begin_vertex>\nvWorldPos = (modelMatrix * vec4(position, 1.0)).xyz;",
+        );
+      shader.fragmentShader = shader.fragmentShader
+        .replace("void main() {", `${helpers}varying vec3 vWorldPos;\nvoid main() {`)
+        .replace("#include <color_fragment>", `#include <color_fragment>\n${body}`);
+    },
+  });
+  const hashGlsl = `float hash21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }`;
+  const noiseGlsl = `${hashGlsl}
+float vnoise(vec2 p){
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  float a = hash21(i), b = hash21(i + vec2(1.0, 0.0)), c = hash21(i + vec2(0.0, 1.0)), d = hash21(i + vec2(1.0, 1.0));
+  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+`;
+  const stonePatternPatch = worldPattern(
+    "elmstead-stone-rubble",
+    { uMortar: { value: mortarColour } },
+    `uniform vec3 uMortar;\n${noiseGlsl}`,
+    `float h = vWorldPos.x + vWorldPos.z;
+          float courseH = 0.34;
+          // Wandering horizontal courses: the mortar line drifts up and down along the wall.
+          float yy = vWorldPos.y + (vnoise(vec2(h * 1.3, 7.0)) - 0.5) * 0.10;
+          float row = floor(yy / courseH);
+          float course = mod(yy, courseH);
+          // Larger stones, a different width each course.
+          float stoneW = 0.50 + 0.25 * hash21(vec2(row, 3.7));
+          float off = hash21(vec2(row, 9.1)) * stoneW;
+          // Wandering vertical joints: each joint drifts as it climbs.
+          float hh = h + (vnoise(vec2(vWorldPos.y * 2.2, row * 1.7)) - 0.5) * 0.12;
+          float joint = mod(hh + off, stoneW);
+          float lineH = 1.0 - smoothstep(0.0, 0.03, min(course, courseH - course));
+          float lineV = 1.0 - smoothstep(0.0, 0.03, min(joint, stoneW - joint));
+          float line = max(lineH, lineV);
+          float col = floor((hh + off) / stoneW);
+          float tone = hash21(vec2(row, col));
+          diffuseColor.rgb *= 0.82 + 0.34 * tone;
+          diffuseColor.rgb = mix(diffuseColor.rgb, uMortar, line * 0.9);`,
+  );
+  // Brick: the same coursing with the wander off and a regular half-brick bond, so it reads as
+  // coursed masonry rather than rubble. Course sizes are for legibility at garden scale.
+  const brickPatternPatch = worldPattern(
+    "elmstead-brick-courses",
+    { uMortar: { value: mortarColour } },
+    `uniform vec3 uMortar;\n${hashGlsl}`,
+    `float h = vWorldPos.x + vWorldPos.z;
+          float courseH = 0.15;
+          float row = floor(vWorldPos.y / courseH);
+          float course = mod(vWorldPos.y, courseH);
+          float stoneW = 0.30;
+          float off = mod(row, 2.0) * stoneW * 0.5;
+          float joint = mod(h + off, stoneW);
+          float lineH = 1.0 - smoothstep(0.0, 0.02, min(course, courseH - course));
+          float lineV = 1.0 - smoothstep(0.0, 0.02, min(joint, stoneW - joint));
+          float line = max(lineH, lineV);
+          float tone = hash21(vec2(row, floor((h + off) / stoneW)));
+          diffuseColor.rgb *= 0.92 + 0.12 * tone;
+          diffuseColor.rgb = mix(diffuseColor.rgb, uMortar, line * 0.9);`,
+  );
+  const timberPatternPatch = worldPattern(
+    "elmstead-timber-pales",
+    { uGap: { value: gapColour } },
+    `uniform vec3 uGap;\n`,
+    `float h = vWorldPos.x + vWorldPos.z;
+          float pale = mod(h, 0.12);
+          float gap = 1.0 - smoothstep(0.0, 0.012, min(pale, 0.12 - pale));
+          // Vertical grain streaks only: no horizontal or diagonal component, so the boards read upright.
+          float grain = 0.04 * sin(h * 70.0);
+          diffuseColor.rgb = mix(diffuseColor.rgb, uGap, gap * 0.85);
+          diffuseColor.rgb += grain;`,
+  );
 
   /**
    * The ground's soft edge, in the viewer only (the IFC's ground is one flat slab). The viewer draws
@@ -475,6 +570,10 @@ export function createStyle(ctx: StyleHost, grid: THREE.Object3D, initial: Style
   function patchFor(name: MaterialKind | undefined): ShaderPatch | null {
     if (name === "stair") return stairBandsPatch;
     if (name === "terrain") return sceneGrid() ? terrainBehindGridPatch : terrainPatch;
+    // Material patterns show in the ifc style; the plan style still paints tops charcoal.
+    if (current === "ifc" && name === "stone") return stonePatternPatch;
+    if (current === "ifc" && name === "brick") return brickPatternPatch;
+    if (current === "ifc" && name === "timber") return timberPatternPatch;
     // PLAN_TOPS is the list of kinds with a plan-style patch; look the kind up in it.
     if (current === "plan" && name) return PLAN_TOPS[name] ?? null;
     return null;

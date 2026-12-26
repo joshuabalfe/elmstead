@@ -455,6 +455,14 @@
             "right"
           ]
         },
+        "material": {
+          "type": "string",
+          "enum": [
+            "stone",
+            "brick",
+            "timber"
+          ]
+        },
         "covering": {
           "$ref": "#/$defs/Covering"
         }
