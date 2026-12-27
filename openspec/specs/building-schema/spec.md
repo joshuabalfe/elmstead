@@ -226,7 +226,10 @@ by `kind`, and MAY name its design by `componentId`. A door or window SHALL name
 `wallId` and have an `offsetAlongWall`, `width`, `height` and `sillHeight`. A door MAY have a
 `swing` of `{ hinge: start|end, side: left|right }`, or `doorway: true` for an opening with no leaf,
 component or swing, or `sliding: true` for a leaf that slides in tracks: no swing arc on the plan
-and a sliding operation in the IFC (`DOUBLE_DOOR_SLIDING` for a set of leaves, `SLIDING_TO_LEFT` for one). `sliding` SHALL exclude `swing` and `doorway`. A window MAY
+and a sliding operation in the IFC (`DOUBLE_DOOR_SLIDING` for a set of leaves, `SLIDING_TO_LEFT` for one). `sliding` SHALL exclude `swing` and `doorway`. A door MAY have `rolling: true` for a roller
+shutter: a slatted curtain that rolls up into the head, drawn as a curtain line with no swing arc
+on the plan and written with the `ROLLINGUP` operation in the IFC. `rolling` SHALL exclude
+`swing`, `doorway` and `sliding`. A window MAY
 have a `reveal` of `{ face: left|right, angle }` and MAY have `externalSill: false` to turn off its
 default external sill.
 
@@ -276,6 +279,32 @@ default external sill.
 
 - **WHEN** a door has `sliding: true` and `doorway: true`
 - **THEN** schema validation fails, because a doorway has no leaf to slide
+
+#### Scenario: Rolling door
+
+- **WHEN** a door has `rolling: true`
+- **THEN** schema validation passes; the plan draws a curtain line without a swing arc and the IFC
+  operation is `ROLLINGUP`
+
+#### Scenario: Rolling door with a swing
+
+- **WHEN** a door has `rolling: true` and a `swing`
+- **THEN** schema validation fails, because a rolling curtain has no handing
+
+#### Scenario: Rolling doorway
+
+- **WHEN** a door has `rolling: true` and `doorway: true`
+- **THEN** schema validation fails, because a doorway has no curtain to roll
+
+#### Scenario: Rolling and sliding
+
+- **WHEN** a door has `rolling: true` and `sliding: true`
+- **THEN** schema validation fails, because a door has one operation
+
+#### Scenario: Door without rolling
+
+- **WHEN** a door omits `rolling`
+- **THEN** schema validation, the plan and the IFC are exactly as before
 
 ### Requirement: Slabs and rooms
 

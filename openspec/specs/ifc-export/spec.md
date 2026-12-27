@@ -168,7 +168,13 @@ the leaf's. The panels SHALL be clear of every other style colour. A door is int
 with the middle of the door, a room of its storey contains the point 100 mm beyond each face of
 its wall. A door whose leaf is less than three rail widths wide or high SHALL NOT be panelled. A
 glazed leaf too small for its stiles and bars SHALL be one 50 mm panel in the design's framing
-colour. A door's `OperationType` SHALL be `DOUBLE_DOOR_SLIDING` when it slides with more than one leaf, `SLIDING_TO_LEFT` when a single leaf slides, else `SINGLE_SWING_LEFT` or
+colour. A rolling door's leaf SHALL be a slatted curtain: horizontal slats 50 mm deep in the design's
+framing colour on a 100 mm pitch, bottom to top: the leaf holds floor(height / 100) slats, each
+but the top one 90 mm high with a 10 mm groove 20 mm deep in the design's panel colour above it,
+and the top slat taking what is left (100 mm up to just under 200 mm) with no groove above it — a leaf under one pitch high is a single slat, and a leaf its frame
+fills has none; the slats and grooves SHALL
+tile the leaf, and a design's frame is the curtain's guides and head. A door's `OperationType`
+SHALL be `ROLLINGUP` when it rolls, `DOUBLE_DOOR_SLIDING` when it slides with more than one leaf, `SLIDING_TO_LEFT` when a single leaf slides, else `SINGLE_SWING_LEFT` or
 `SINGLE_SWING_RIGHT`, following the IFC4 convention of looking from the side it opens towards. A
 door that is not a doorway and has no `swing` SHALL use `{ hinge: start, side: left }`.
 
@@ -246,6 +252,19 @@ door that is not a doorway and has no `swing` SHALL use `{ hinge: start, side: l
 - **THEN** its `IfcDoor` `OperationType` is `DOUBLE_DOOR_SLIDING` (a set of leaves) or
   `SLIDING_TO_LEFT` (one leaf), whatever its wall's rooms
 
+#### Scenario: Rolling door's curtain
+
+- **WHEN** a door 3000 × 2200 with `rolling: true` uses a design with a 60 mm frame
+- **THEN** its `IfcDoor` leaf is 2880 × 2140: 21 slats and 20 grooves, bottom to top, twenty
+  slats 90 mm high each with a 10 mm groove above, then a 140 mm top slat; the slats are 50 mm
+  deep in the framing colour, the grooves 20 mm deep in the panel colour, the pieces tile the leaf
+  and there is no glass
+
+#### Scenario: Rolling door operation
+
+- **WHEN** a door has `rolling: true`
+- **THEN** its `IfcDoor` `OperationType` is `ROLLINGUP`, whatever its wall's rooms
+
 ### Requirement: Doorways
 
 A doorway (`doorway: true`) SHALL NOT have a filling: only the `IfcOpeningElement` and
@@ -304,8 +323,8 @@ no height yet. Its `Name` SHALL be the room id and its `LongName` the room name.
 
 ### Requirement: Components as types
 
-Each door component SHALL be an `IfcDoorType` (`DOOR`, operation `DOUBLE_DOOR_SLIDING` or `SLIDING_TO_LEFT` when every door using
-it slides, by its leaf count, else `NOTDEFINED`). Each window
+Each door component SHALL be an `IfcDoorType` (`DOOR`, operation `ROLLINGUP` when every door using it rolls, `DOUBLE_DOOR_SLIDING` or
+`SLIDING_TO_LEFT` when every door using it slides, by its leaf count, else `NOTDEFINED`). Each window
 component SHALL be an `IfcWindowType` whose `PartitioningType` follows its glazing grid: the
 single-grid enum names and an `NxM grid` label when every row shares one column count (always
 so without `rowColumns`), else `USERDEFINED` listing the rows' pane counts bottom to top; its
@@ -375,6 +394,16 @@ their openings.
 - **WHEN** every door naming a door component has `sliding: true`
 - **THEN** its `IfcDoorType` operation is `DOUBLE_DOOR_SLIDING` (a set of leaves) or
   `SLIDING_TO_LEFT` (one leaf)
+
+#### Scenario: Wholly rolling component
+
+- **WHEN** every door naming a door component has `rolling: true`
+- **THEN** its `IfcDoorType` operation is `ROLLINGUP`
+
+#### Scenario: Component shared by a rolling and a hinged door
+
+- **WHEN** a door component is used by a rolling door and a hinged one
+- **THEN** its `IfcDoorType` operation is `NOTDEFINED`, and each `IfcDoor` keeps its own
 
 ### Requirement: Deterministic GlobalIds
 
