@@ -55,7 +55,7 @@
   - The viewer with `model=elmstead%40garage-flat-roof&diff=1`.
 - [x] 3.3 Run `npm run test:changed`, `npm run typecheck` and `npm run format`. Verify that all
       pass, and read the summary.
-- [ ] 3.4 Commit on `elm-90-add-garage-roller-door`. Put the plan, 3D and Diff pictures in the PR
+- [x] 3.4 Commit on `elm-90-add-garage-roller-door`. Put the plan, 3D and Diff pictures in the PR
       description, from the `pr-evidence` branch. Verify that the PR shows them.
 
 ## Workflow follow-up
