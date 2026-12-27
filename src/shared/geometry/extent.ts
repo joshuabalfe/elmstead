@@ -9,6 +9,7 @@ import type { StoreyCollection } from "../schema/kinds.js";
 import { isWallOpening } from "../schema/openings.js";
 import type { Storey } from "../schema/schema.js";
 import { beamBottom, beamFootprint, beamTop } from "./beam.js";
+import { canopyBottom, canopyFootprint, canopyTop } from "./canopy.js";
 import { chimneyBottom, chimneyBounds, chimneyTop } from "./chimney.js";
 import { dormerWallTop } from "./dormer.js";
 import { downpipeBottom, downpipeFootprint, downpipeTop } from "./downpipe.js";
@@ -102,6 +103,15 @@ export const STOREY_EXTENTS = {
     footprint: (s) => (s.chimneys ?? []).flatMap(chimneyBounds),
     top: (s) => (s.chimneys ?? []).map((c) => s.elevation + chimneyTop(c)),
     bottom: (s) => (s.chimneys ?? []).map((c) => s.elevation + chimneyBottom(c)),
+  },
+  canopies: {
+    footprint: (s) =>
+      (s.canopies ?? []).flatMap((c) => {
+        const wall = s.walls.find((w) => w.id === c.wallId);
+        return wall ? canopyFootprint(wall, c) : []; // a missing host is a check error
+      }),
+    top: (s) => (s.canopies ?? []).map((c) => s.elevation + canopyTop(c)),
+    bottom: (s) => (s.canopies ?? []).map((c) => s.elevation + canopyBottom(c)),
   },
   furnishings: {
     footprint: (s) => (s.furnishings ?? []).flatMap(furnishingFootprint),

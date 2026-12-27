@@ -1,5 +1,5 @@
 import { openingExtent } from "../../shared/geometry/opening.js";
-import { doorBodyDepth, isFramed } from "../../shared/geometry/door.js";
+import { doorBodyDepth, isFramed, roomSides } from "../../shared/geometry/door.js";
 import { ARCH_SEGMENTS, archGeometry, archTopAt } from "../../shared/geometry/arch.js";
 import { pieceArea, windowDivision, windowFrameWidth } from "../../shared/geometry/window.js";
 import { CUT_HEIGHT } from "../../shared/render/style.js";
@@ -40,6 +40,7 @@ import { idNodes, type StoreyCollection } from "../../shared/schema/ids.js";
 import { isRoofWindow, isWallOpening } from "../../shared/schema/openings.js";
 import type {
   BuildingModel,
+  Canopy,
   Recess,
   Downpipe,
   Gutter,
@@ -561,6 +562,156 @@ export function checkRecesses(model: BuildingModel): Issue[] {
   return issues;
 }
 
+/** A canopy's corbel runs along its wall: one inset from each end of the board. */
+function corbelRuns(c: Canopy): [number, number][] {
+  if (!c.corbels) return [];
+  const { width, inset } = c.corbels;
+  const x0 = c.offsetAlongWall;
+  const x1 = c.offsetAlongWall + c.width;
+  return [
+    [x0 + inset, x0 + inset + width],
+    [x1 - inset - width, x1 - inset],
+  ];
+}
+
+/**
+ * A canopy fits its wall: its run within the wall's length, its board top below the wall's top edge
+ * over that run, its face an outside one, and its silhouette — the board's band and each corbel's
+ * rectangle — clear of every opening and recess on that face. The facade continues across storeys,
+ * so the silhouette is also tested against the openings and recesses of every storey whose wall
+ * lies on the same plan line and face: a hood hanging below its own floor stands over them.
+ */
+function canopyFit(c: Canopy, wall: Wall, storey: Storey, storeys: readonly Storey[]): Issue[] {
+  const issues: Issue[] = [];
+  const end = c.offsetAlongWall + c.width;
+  const pastEnd = end - wallLength(wall);
+  if (pastEnd > GEOMETRY_TOLERANCE)
+    issues.push({ level: "ERROR", id: c.id, message: `canopy is ${Math.round(pastEnd)} mm past the wall end` });
+  const belowTop = wallTopMin(wall, c.offsetAlongWall, end) - (c.bottom + c.depth);
+  if (belowTop <= GEOMETRY_TOLERANCE)
+    issues.push({
+      level: "ERROR",
+      id: c.id,
+      message: `canopy top is not below the wall top over its run (${Math.round(belowTop)} mm of wall above it)`,
+    });
+  // roomSides reads one point; sample the run at its ends and middle so a room beside only part
+  // of it is still caught.
+  const probes = [c.offsetAlongWall + 1, c.offsetAlongWall + c.width / 2, end - 1];
+  if (probes.some((along) => roomSides(wall, { offsetAlongWall: along, width: 0 }, storey.rooms)[c.face]))
+    issues.push({ level: "ERROR", id: c.id, message: `canopy face is not an outside face: a room lies beside it` });
+  const runs: { what: string; from: number; to: number; bottom: number; top: number }[] = [
+    { what: "canopy", from: c.offsetAlongWall, to: end, bottom: c.bottom, top: c.bottom + c.depth },
+    ...corbelRuns(c).map(([from, to]) => ({
+      what: "canopy corbel",
+      from,
+      to,
+      bottom: c.bottom - c.corbels!.drop,
+      top: c.bottom,
+    })),
+  ];
+  for (const opening of storey.openings.filter(isWallOpening)) {
+    if (opening.wallId !== wall.id) continue;
+    const [from, to] = openingExtent(wall, opening, c.face);
+    for (const run of runs)
+      if (
+        rangesOverlap(run.from, run.to, from, to) &&
+        rangesOverlap(run.bottom, run.top, opening.sillHeight, opening.sillHeight + opening.height)
+      )
+        issues.push({ level: "ERROR", id: c.id, message: `${run.what} overlaps opening ${opening.id}` });
+  }
+  for (const recess of storey.recesses ?? []) {
+    if (recess.wallId !== wall.id || recess.face !== c.face) continue;
+    for (const run of runs)
+      if (
+        rangesOverlap(run.from, run.to, recess.offsetAlongWall, recess.offsetAlongWall + recess.width) &&
+        rangesOverlap(run.bottom, run.top, recess.sillHeight, recess.sillHeight + recess.height)
+      )
+        issues.push({ level: "ERROR", id: c.id, message: `${run.what} overlaps recess ${recess.id}` });
+  }
+  // The same face on another storey: walls collinear with this one carry the facade on, so their
+  // openings and recesses come into this wall's frame (along by the start's shift, up by the
+  // elevation difference) and meet the same silhouette.
+  const dir = wallDirection(wall);
+  for (const other of storeys) {
+    const rise = other.elevation - storey.elevation;
+    for (const w2 of other.walls) {
+      if (w2 === wall) continue;
+      const dir2 = wallDirection(w2);
+      if (Math.abs(cross(dir, dir2)) > 1e-6) continue;
+      const d0 = vsub(w2.start, wall.start);
+      const d1 = vsub(w2.end, wall.start);
+      if (Math.abs(cross(dir, d0)) > GEOMETRY_TOLERANCE || Math.abs(cross(dir, d1)) > GEOMETRY_TOLERANCE) continue;
+      const shift = dot(d0, dir);
+      const face2 = dot(dir, dir2) > 0 ? c.face : c.face === "left" ? "right" : "left";
+      for (const opening of other.openings.filter(isWallOpening)) {
+        if (opening.wallId !== w2.id) continue;
+        const [from, to] = openingExtent(w2, opening, face2);
+        const sill = opening.sillHeight + rise;
+        for (const run of runs)
+          if (
+            rangesOverlap(run.from, run.to, from + shift, to + shift) &&
+            rangesOverlap(run.bottom, run.top, sill, sill + opening.height)
+          )
+            issues.push({ level: "ERROR", id: c.id, message: `${run.what} overlaps opening ${opening.id}` });
+      }
+      for (const recess of other.recesses ?? []) {
+        if (recess.wallId !== w2.id || recess.face !== face2) continue;
+        const sill = recess.sillHeight + rise;
+        for (const run of runs)
+          if (
+            rangesOverlap(
+              run.from,
+              run.to,
+              recess.offsetAlongWall + shift,
+              recess.offsetAlongWall + recess.width + shift,
+            ) &&
+            rangesOverlap(run.bottom, run.top, sill, sill + recess.height)
+          )
+            issues.push({ level: "ERROR", id: c.id, message: `${run.what} overlaps recess ${recess.id}` });
+      }
+    }
+  }
+  return issues;
+}
+
+/** A canopy's corbels fit under its board and do not project past it. */
+function canopyCorbelsFit(c: Canopy): Issue[] {
+  const issues: Issue[] = [];
+  if (!c.corbels) return issues;
+  const { width, inset, projection } = c.corbels;
+  if (2 * inset + 2 * width > c.width + GEOMETRY_TOLERANCE)
+    issues.push({
+      level: "ERROR",
+      id: c.id,
+      message: `canopy corbels do not fit: two insets and two corbels are wider than the board`,
+    });
+  if (projection > c.projection + GEOMETRY_TOLERANCE)
+    issues.push({
+      level: "ERROR",
+      id: c.id,
+      message: `canopy corbels project ${Math.round(projection - c.projection)} mm past the board`,
+    });
+  return issues;
+}
+
+export function checkCanopies(model: BuildingModel): Issue[] {
+  const issues: Issue[] = [];
+  for (const storey of model.storeys) {
+    const walls = new Map(storey.walls.map((w) => [w.id, w]));
+    for (const canopy of storey.canopies ?? []) {
+      const wall = walls.get(canopy.wallId);
+      if (!wall) {
+        issues.push({ level: "ERROR", id: canopy.id, message: `wallId ${canopy.wallId} is not a wall on this storey` });
+        continue;
+      }
+      if (wallLength(wall) === 0) continue; // reported by checkWalls
+      issues.push(...canopyFit(canopy, wall, storey, model.storeys));
+      issues.push(...canopyCorbelsFit(canopy));
+    }
+  }
+  return issues;
+}
+
 /** Every outline-bearing element on a storey: rooms, slabs, stair landings, stair winders and roof planes. */
 function outlined(storey: Storey): { id: string; outline: Polygon }[] {
   return [
@@ -1042,6 +1193,7 @@ export const MODEL_CHECKS: readonly ModelCheck[] = [
   checkDormers,
   checkOpenings,
   checkRecesses,
+  checkCanopies,
   checkOutlets,
   checkOutlines,
   checkStairs,
@@ -1066,6 +1218,7 @@ export const CHECKS_BY_COLLECTION = {
   gutters: [checkGutters, checkOutlets],
   downpipes: [checkDownpipes, checkOutlets],
   chimneys: [checkChimneys],
+  canopies: [checkCanopies],
   furnishings: [checkFurnishings],
   trees: [checkTrees],
   roofs: [checkRoofs, checkOutlines],

@@ -107,7 +107,10 @@ describe("Transparency", () => {
 
   it("keeps a faded stair's tread bands rather than the IFC's safe green", async () => {
     // Fading gives every material a new copy; the stair's must get the stair presentation too.
-    await open(`model=${ELM}&view=nw&storeys=storey-basement,storey-street,storey-ground&xray=1`);
+    // The ground storey is left out: its door hood (ELM-89) is painted green, and faded green
+    // satisfies the same hue predicate as a faded stair's safe green. The basement and street
+    // stairs exercise the guard without it.
+    await open(`model=${ELM}&view=nw&storeys=storey-basement,storey-street&xray=1`);
     expect(count(await pixels(), faintGreen).n).toBe(0);
   }, 120_000);
 

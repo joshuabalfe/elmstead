@@ -5,11 +5,13 @@
 import { describe, expect, it } from "vitest";
 import cottage from "../models/examples/example-cottage/index.js";
 import everyKind from "./fixtures/every-kind.js";
+import canopyFixture from "./fixtures/canopy.js";
 import { z } from "zod";
 import { checkComponents } from "../src/backend/checks/components.js";
 import { schemaIssue } from "../src/backend/checks/issue.js";
 import {
   CHECKS_BY_COLLECTION,
+  checkCanopies,
   checkChimneys,
   checkDormers,
   checkFurnishings,
@@ -983,6 +985,144 @@ describe("checkChimneys", () => {
     const m = model(everyKind);
     chimneyOf(m).top = chimneyOf(m).bottom;
     expect(checkChimneys(m).map((i) => i.message)).toContain("chimney has no height: top is not above bottom");
+  });
+});
+
+describe("checkCanopies", () => {
+  const canopyOf = (m: BuildingModel) => m.storeys[0]!.canopies!.find((c) => c.id === "canopy-front")!;
+
+  it("accepts the canopy fixture", () => {
+    expect(checkCanopies(model(canopyFixture))).toEqual([]);
+  });
+
+  it("reports a canopy whose wall is not on its storey", () => {
+    const m = model(canopyFixture);
+    canopyOf(m).wallId = "wall-nowhere";
+    expect(checkCanopies(m).map((i) => i.message)).toContain("wallId wall-nowhere is not a wall on this storey");
+  });
+
+  it("reports a canopy past the wall end", () => {
+    const m = model(canopyFixture);
+    canopyOf(m).offsetAlongWall = mm(5000);
+    expect(checkCanopies(m).map((i) => i.message)).toContain("canopy is 500 mm past the wall end");
+  });
+
+  it("allows the board to overrun its wall's start onto an adjoining face", () => {
+    // The porch screen carries no openings, so an overrun board clashes with nothing.
+    const m = model(canopyFixture);
+    const porch = m.storeys[0]!.canopies!.find((c) => c.id === "canopy-porch")!;
+    porch.offsetAlongWall = mm(-100);
+    expect(checkCanopies(m)).toEqual([]);
+  });
+
+  it("reports a canopy on an internal face", () => {
+    const m = model(canopyFixture);
+    canopyOf(m).face = "left";
+    expect(checkCanopies(m).map((i) => i.message)).toContain(
+      "canopy face is not an outside face: a room lies beside it",
+    );
+  });
+
+  it("reports a room beside only part of the run", () => {
+    // The room lies beside the run's far end only; the midpoint probe alone would miss it.
+    const m = model(canopyFixture);
+    m.storeys[0]!.rooms = [
+      {
+        id: "room-part",
+        name: "Part room",
+        outline: [pt(mm(2000), mm(-500)), pt(mm(3000), mm(-500)), pt(mm(3000), mm(0)), pt(mm(2000), mm(0))],
+      },
+    ];
+    expect(checkCanopies(m).map((i) => i.message)).toContain(
+      "canopy face is not an outside face: a room lies beside it",
+    );
+  });
+
+  it("reports a board over an opening's head", () => {
+    const m = model(canopyFixture);
+    canopyOf(m).bottom = mm(1800);
+    expect(checkCanopies(m).map((i) => i.message)).toContain("canopy overlaps opening door-front");
+  });
+
+  it("reports a corbel over glass", () => {
+    const m = model(canopyFixture);
+    canopyOf(m).corbels!.inset = mm(100);
+    expect(checkCanopies(m).map((i) => i.message)).toContain("canopy corbel overlaps opening door-front");
+  });
+
+  it("reports a corbel over a lower storey's glass", () => {
+    // The hood hangs on a first-floor wall stacked on the south wall, its corbels dropping past
+    // the ground floor's door head: the opening is on another storey, on the same facade.
+    const m = model(canopyFixture);
+    const ground = m.storeys[0]!;
+    const c = canopyOf(m);
+    ground.canopies = ground.canopies!.filter((x) => x.id !== c.id);
+    m.storeys.push({
+      id: "storey-first",
+      name: "First floor",
+      elevation: mm(2400),
+      walls: [
+        makeWall("wall-south-first", pt(mm(0), mm(0)), pt(metres(6), mm(0)), {
+          thickness: mm(200),
+          height: metres(2.4),
+        }),
+      ],
+      openings: [],
+      slabs: [],
+      rooms: [],
+      canopies: [{ ...c, wallId: "wall-south-first", bottom: mm(-400), corbels: { ...c.corbels!, inset: mm(100) } }],
+    });
+    expect(checkCanopies(m).map((i) => i.message)).toContain("canopy corbel overlaps opening door-front");
+  });
+
+  it("reports a board top at the wall top", () => {
+    const m = model(canopyFixture);
+    canopyOf(m).bottom = mm(2200);
+    expect(checkCanopies(m).map((i) => i.message)).toContain(
+      "canopy top is not below the wall top over its run (0 mm of wall above it)",
+    );
+  });
+
+  it("reports a canopy over a recess on its face", () => {
+    const m = model(canopyFixture);
+    m.storeys[0]!.recesses = [
+      {
+        id: "recess-x",
+        wallId: "wall-south",
+        face: "right",
+        offsetAlongWall: mm(900),
+        width: mm(200),
+        depth: mm(100),
+        sillHeight: mm(2050),
+        height: mm(100),
+      },
+    ];
+    expect(checkCanopies(m).map((i) => i.message)).toContain("canopy overlaps recess recess-x");
+  });
+
+  it("reports corbels wider than the board", () => {
+    const m = model(canopyFixture);
+    canopyOf(m).corbels!.width = mm(1500);
+    expect(checkCanopies(m).map((i) => i.message)).toContain(
+      "canopy corbels do not fit: two insets and two corbels are wider than the board",
+    );
+  });
+
+  it("reports corbels that overlap each other", () => {
+    // Two insets and ONE corbel fit (650 of 1000), but the two consoles overlap by 100 mm.
+    const m = model(canopyFixture);
+    const west = m.storeys[0]!.canopies!.find((c) => c.id === "canopy-west")!;
+    west.width = mm(1000);
+    west.corbels = { width: mm(450), drop: mm(450), projection: mm(200), inset: mm(100) };
+    expect(checkCanopies(m).map((i) => i.message)).toContain(
+      "canopy corbels do not fit: two insets and two corbels are wider than the board",
+    );
+  });
+
+  it("reports corbels projecting past the board", () => {
+    const m = model(canopyFixture);
+    canopyOf(m).corbels!.projection = mm(300);
+    expect(checkCanopies(m).map((i) => i.message)).toContain("canopy corbels project 50 mm past the board");
   });
 });
 

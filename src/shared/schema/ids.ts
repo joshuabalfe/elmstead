@@ -12,6 +12,7 @@ import type {
   Beam,
   BuildingModel,
   Chimney,
+  Canopy,
   ContextModel,
   Door,
   DoorComponent,
@@ -86,6 +87,7 @@ export type IdNode =
   | (OnStorey<"gutter", Gutter> & Placed)
   | (OnStorey<"downpipe", Downpipe> & Placed)
   | (OnStorey<"chimney", Chimney> & Placed)
+  | (OnStorey<"canopy", Canopy> & Placed)
   | (OnStorey<"furnishing", Furnishing> & Placed)
   | (OnStorey<"tree", Tree> & Placed)
   | (OnStorey<"roof", Roof> & Placed)

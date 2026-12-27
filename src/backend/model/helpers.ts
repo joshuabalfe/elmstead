@@ -7,6 +7,7 @@ import {
   SCHEMA_VERSION,
   type Beam,
   type BuildingModel,
+  type Canopy,
   type Chimney,
   type Door,
   type DoorComponent,
@@ -249,6 +250,37 @@ export function recess(
     depth: size.depth,
     sillHeight: size.sillHeight ?? mm(0),
     height: size.height,
+  };
+}
+
+/**
+ * A flat hood on a wall's compass face, over a door or window: the board's run from
+ * `offsetAlongWall`, its underside at `bottom`, standing `projection` out and `depth` deep. Optional
+ * `corbels` carry it on two consoles. Works out the schema's left or right from the wall's
+ * direction, as `recess()` does; stores no geometry (see src/shared/geometry/canopy.ts).
+ */
+export function canopy(
+  id: string,
+  w: Wall,
+  side: Compass,
+  offsetAlongWall: Mm,
+  size: Pick<Canopy, "width" | "bottom" | "projection" | "depth"> & Partial<Pick<Canopy, "name" | "corbels">>,
+): Canopy {
+  const faceSide = compassSide(w, side);
+  if (faceSide === "diagonal")
+    throw new Error(`canopy(${id}): wall ${w.id} is not axis-aligned, so it has no ${side} face`);
+  if (faceSide === "none") throw new Error(`canopy(${id}): wall ${w.id} has no ${side} face`);
+  return {
+    id,
+    ...(size.name === undefined ? {} : { name: size.name }),
+    wallId: w.id,
+    face: faceSide,
+    offsetAlongWall,
+    width: size.width,
+    bottom: size.bottom,
+    projection: size.projection,
+    depth: size.depth,
+    ...(size.corbels === undefined ? {} : { corbels: size.corbels }),
   };
 }
 

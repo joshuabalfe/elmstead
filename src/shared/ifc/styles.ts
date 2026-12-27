@@ -75,5 +75,10 @@ export const STYLES = {
   stone: { rgb: [0.58, 0.6, 0.62], transparency: 0 },
   brick: { rgb: [0.66, 0.4, 0.3], transparency: 0 },
   timber: { rgb: [0.6, 0.52, 0.4], transparency: 0 },
+  // Door canopies: the dark painted green of a Victorian hood, clear of every other entry (the
+  // nearest, `foliage`, is about 0.08 in linear RGB) so styleOf recognises a canopy as itself and
+  // plan style leaves it alone. Appended last because the blueprint style numbers material classes
+  // by index.
+  canopy: { rgb: [0.16, 0.25, 0.19], transparency: 0 },
 } as const;
 export type StyleName = keyof typeof STYLES;

@@ -14,6 +14,7 @@ import { furnishingGeometry } from "../../shared/geometry/furnishing.js";
 import { treeGeometry, treePartVolume } from "../../shared/geometry/tree.js";
 import { planeVolume, roofWindowCut } from "../../shared/geometry/roof.js";
 import { beamSpec, beamGeometry } from "../../shared/geometry/beam.js";
+import { canopyGeometry } from "../../shared/geometry/canopy.js";
 import { chimneyGeometry, chimneySpec } from "../../shared/geometry/chimney.js";
 import { downpipeGeometry, downpipeSpec } from "../../shared/geometry/downpipe.js";
 import { gutterGeometry, gutterSpec } from "../../shared/geometry/gutter.js";
@@ -357,6 +358,12 @@ const EXPECTED_VOLUMES = {
             }),
       };
     }),
+  canopies: (_model, s) =>
+    (s.canopies ?? []).flatMap((c) => {
+      const wall = s.walls.find((w) => w.id === c.wallId);
+      if (!wall) return []; // reported by the checks
+      return [{ id: c.id, volume: canopyGeometry(wall, c).volume, what: "canopy" }];
+    }),
   furnishings: (_model, s) =>
     (s.furnishings ?? []).map((f) => ({ id: f.id, volume: furnishingGeometry(f).volume, what: "furnishing" })),
   // Proof of concept: circles mesh as polygons of varying side counts, so a tree's mesh volume sits
@@ -466,6 +473,7 @@ export const IFC_TREATMENT: { [K in IdNode["kind"]]: IfcTreatment | ((element: E
   gutter: "body",
   downpipe: "body",
   chimney: "body",
+  canopy: "body",
   furnishing: "body",
   tree: "body",
   roof: "container",

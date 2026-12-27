@@ -19,6 +19,7 @@ IfcProject  project.id
          ├─ IfcBeam … IfcRailing … IfcFurniture … IfcSanitaryTerminal   contained in the storey
          ├─ IfcPipeSegment (GUTTER, RIGIDSEGMENT)   gutters and downpipes, contained in the storey
          ├─ IfcChimney  chimney.id             chimney stacks, contained in the storey
+         ├─ IfcCovering (ROOFING)  canopy.id   door canopies, contained in the storey, covering their wall
          ├─ IfcElementAssembly (TRUSS)  truss.id  contained in the storey
          │  └─ IfcMember (RAFTER, RAFTER, COLLAR)   aggregated under the truss
          ├─ IfcStair  stair.id               contained in the storey it climbs from
@@ -43,7 +44,7 @@ levels, never authored:
 | `FALSE`       | otherwise, and nothing on the storey reaches higher than the ground level |
 | `UNKNOWN`     | anything else: the storey is partly above ground                          |
 
-"Reaches" is the highest top of the storey's walls, openings, slabs, railings, beams, trusses, gutters, downpipes, chimneys, furnishings, a
+"Reaches" is the highest top of the storey's walls, openings, slabs, railings, beams, trusses, gutters, downpipes, chimneys, canopies, furnishings, a
 dormer's walls and window, and the storey a stair climbs to; roofs are left out. The rule is `groundStatus` in
 `src/shared/geometry/ground.ts`, shared with the plan drawings, so the two agree. A basement whose
 walls rise above the ground, such as elmstead's against its street, is `UNKNOWN`, not `FALSE`.
@@ -109,6 +110,7 @@ level.
 | Gutter                       | `IfcPipeSegment` (`GUTTER`), contained in the storey                                                                                                | the U section from `src/shared/geometry/gutter.ts`, extruded along the run: local Z is the run's 3D direction (falling towards `end`), X is horizontal across it, Y is up within the run's vertical plane. The ends are square to the run, not plumb; the volume is unaffected. `drainage` colour. `outletId` writes nothing                                                                                                                                                                                                                                                                |
 | Downpipe                     | `IfcPipeSegment` (`RIGIDSEGMENT`), contained in the storey it is authored on, even where it reaches other storeys                                   | an `IfcCircleHollowProfileDef` (outside radius, wall thickness) extruded up from `bottom`; `drainage` colour. `outletId` writes nothing                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | Chimney                      | `IfcChimney` (`NOTDEFINED`), contained in the storey it is authored on, even where it reaches other storeys                                         | the body from `src/shared/geometry/chimney.ts`, extruded vertically from `bottom` to `top` less the cap: local X runs along the run, local Y across it, local Z up. The cap is a second solid, `projection` proud on every side, reaching `top`; each pot is a solid circle (`IfcCircleProfileDef`) rising from `top`, evenly spaced along the run. All in one `IfcShapeRepresentation`. `chimney` colour                                                                                                                                                                                   |
+| Canopy                       | `IfcCovering` (`ROOFING`), contained in its storey and related to its host wall by `IfcRelCoversBldgElements`                                       | the board's plan rectangle from `src/shared/geometry/canopy.ts`, extruded up from `bottom` by `depth`, plus one console per corbel: its side elevation (across, up) extruded along the wall. The board and corbels embed 20 mm into the wall so no face is coincident with it. All in one `IfcShapeRepresentation`, `canopy` colour, the canopy's own `Tag`                                                                                                                                                                                                                                 |
 | Truss member                 | `IfcMember` (`RAFTER` or `COLLAR`), aggregated under its truss                                                                                      | a beam-like prism from `src/shared/geometry/beam.ts`. The chords run from a foot's `baseTop` to the apex's `apexTop`; the collar is horizontal with its top face at `collarTop` and spans between the chord top lines. The members may overlap at their joints; the round-trip sums their volumes                                                                                                                                                                                                                                                                                           |
 | Stair                        | `IfcStair`, `PredefinedType` from its flights' turn, or its winder's                                                                                | none. A container only, so its geometry is counted once, through its flights, winders and landings, which are aggregated under it by one `IfcRelAggregates`                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | Stair flight                 | `IfcStairFlight` (`STRAIGHT`), aggregated under its stair                                                                                           | the stepped side profile with a flat tapered soffit (a hollow waist, not a solid block; a flight with `solid` is filled straight down to its base instead) extruded across the flight's `width`. Local X runs along the flight and local Y is up, so the extrusion goes across. `NumberOfRisers`, `NumberOfTreads` (risers − 1), `RiserHeight` and `TreadLength` are the derived values                                                                                                                                                                                                     |
@@ -131,7 +133,7 @@ level.
   **instance** is `USERDEFINED` `"ARCHED"` (its grid fans into the curve, which no panel count names);
   its shared **type** keeps the design-based value, since the arch is the instance's, not the component's.
 - Walls, slabs, doors, glazing, frames and glazing bars, stair flights, winders and landings, railings,
-  beams, truss members, gutters, downpipes, chimneys, furnishings and roof planes carry `IfcStyledItem` surface colours (see [Colours](#colours)). They are only so the elements can
+  beams, truss members, gutters, downpipes, chimneys, canopies, furnishings and roof planes carry `IfcStyledItem` surface colours (see [Colours](#colours)). They are only so the elements can
   be told apart in any viewer; they have no building meaning.
 - A stair's `PredefinedType` comes from the turning angle between its flights: one flight is
   `STRAIGHT_RUN_STAIR`, two flights at 0°, 90° or 180° are `TWO_STRAIGHT_RUN_STAIR`,
@@ -283,7 +285,7 @@ the plan section stays in the rectangular body and the plan symbol is unchanged.
 ## Colours
 
 The surface colours are the `STYLES` table in `src/shared/ifc/styles.ts`: `wall`, `slab`, `ground`, `terrain`, `door`, `doorPanel`,
-`glazing`, `frame`, `sill`, `stair`, `railing`, `furniture`, `sanitary`, `roof`, `structure`, `drainage`, `chimney`, `paving`, `grass`, `soil`,
+`glazing`, `frame`, `sill`, `stair`, `railing`, `furniture`, `sanitary`, `roof`, `structure`, `drainage`, `chimney`, `canopy`, `paving`, `grass`, `soil`,
 `doorPvc` and `doorPvcPanel`. They are presentation only, but the viewer depends on them:
 
 - `styleOfColour` in `src/frontend/scene/style-of.ts` matches each material's colour to the nearest `STYLES`
@@ -294,7 +296,7 @@ The surface colours are the `STYLES` table in `src/shared/ifc/styles.ts`: `wall`
   `ground`. A colour too close to `wall` has its upward faces painted charcoal; too close to `slab`
   and they vanish. An element the viewer should leave alone needs a colour no entry is near.
 - `tests/ifc.test.ts` checks the `ground`, `paving`, `grass`, `soil`, `doorPvc`, `doorPvcPanel`, `furniture`, `sanitary` and `roof` distances in linear RGB,
-  `tests/sill-ifc.test.ts` the `sill`, `tests/structural.test.ts` `structure`, `tests/rainwater.test.ts` `drainage` and `tests/chimney.test.ts` `chimney`. The others are not tested. When adding an entry,
+  `tests/sill-ifc.test.ts` the `sill`, `tests/structural.test.ts` `structure`, `tests/rainwater.test.ts` `drainage`, `tests/chimney.test.ts` `chimney` and `tests/canopy.test.ts` `canopy`. The others are not tested. When adding an entry,
   compute it against each existing one and check the element in the viewer in plan style and with
   `?style=ifc`.
 - The plan has its own colour table ([Rendering](rendering.md#colours)). The two tables are
@@ -379,6 +381,9 @@ the model:
   a 40-triangle polygon at a measured 0.94650 of the analytic area — a ten-segment polygon that is
   not a regular decagon, so the round-trip uses that measured ratio, not the inscribed-polygon
   formula a hollow circle takes. A pot mesh of any other triangle count fails the check.
+- **Canopy:** the board's run × (`projection` + the 20 mm embed) × `depth`, plus twice the console
+  profile's area × its `width` when it carries corbels. All exact prisms, summed under the canopy's
+  own Tag.
 
 The tolerance is 0.1% relative. A mismatch is an ERROR against the element id.
 
