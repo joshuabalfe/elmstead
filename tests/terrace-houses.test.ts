@@ -270,6 +270,10 @@ describe("a feature that does not fit the rest of the house is refused", () => {
       build({ extension: { kind: "basement" }, garden: { shed: null, patioDepth: 3500 }, basementRear: {} }),
     ).toThrow(/basement extension/);
   });
+  it("refuses a negative patio, and the door at the high-y end beside a split extension", () => {
+    expect(build({ extension: undefined, garden: { shed: null, patioDepth: -500 } })).toThrow(/patioDepth/);
+    expect(build({ basementRear: { doorAtHighY: true } })).toThrow(/doorAtHighY/);
+  });
   it("refuses a flush rear box dormer without a flat extension to stand above", () => {
     expect(build({ dormers: { kind: "box", rearFlush: true } })).toThrow(/flat split extension/);
   });

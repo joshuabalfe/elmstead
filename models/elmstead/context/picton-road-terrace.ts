@@ -8,7 +8,8 @@
  *   sloped or flat-roofed;
  * - `dormers` (./terrace/dormers.ts): flat-roofed boxes or Elmstead's gables, with a Velux in the rear slope;
  * - `garden` (./terrace/garden.ts): the sunken patio, the lawn, the rear boundary wall and a shed.
- * Each takes only the options that apply to it, so an option cannot be set on a house whose feature does not have it.
+ * Each takes only the options that apply to it, so most options cannot be set on a house whose feature does not have them; the rest
+ * (a flush rear box dormer needs a flat extension, the rear basement door needs a clear patio) are refused when the house is built.
  * ./terrace/shell.ts holds what they share: the outline, the levels and the main roof.
  *
  * INDICATIVE, NOT MEASURED, except that the owner says No 2 is about 1 m narrower along the street
@@ -122,6 +123,8 @@ export function terraceHouse(o: HouseOptions) {
     throw new RangeError(
       `${o.slug}: the rear basement door and window open onto the patio, which a basement extension covers`,
     );
+  if (o.basementRear?.doorAtHighY && split)
+    throw new RangeError(`${o.slug}: a split extension stands where the door would be with doorAtHighY`);
   const basementRearAlong = (fraction: number, width: number) => mm(Math.round((D - 2 * wallT) * fraction - width / 2));
   const doorAtHigh = o.basementRear?.doorAtHighY === true;
   const basementRear: Storey["openings"] = o.basementRear

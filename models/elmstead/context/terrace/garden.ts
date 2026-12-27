@@ -48,6 +48,9 @@ export function garden(s: Shell, ext: Extension, g: GardenOptions, basement: Sto
   if (ext.splitDepth === undefined && g.patioDepth === undefined)
     throw new RangeError(`${slug}: patioDepth is needed without a split extension (0 for no patio)`);
 
+  if (g.patioDepth !== undefined && !(g.patioDepth >= 0))
+    throw new RangeError(`${slug}: patioDepth must be 0 or more, not ${g.patioDepth}`);
+
   // ── The sunken patio (owner): behind the extension, the full width, at the basement floor's level ──
   // Retaining walls on the open sides rise to Elmstead's garden level (owner), 1.35 m up; the ground has a hole over the floor.
   const hasPatio = ext.splitDepth !== undefined || (g.patioDepth ?? 0) > 0;
