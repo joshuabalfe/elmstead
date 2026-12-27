@@ -20,12 +20,11 @@ import { terraceHouse } from "../picton-road-terrace.js";
 export default terraceHouse({
   slug: "bay-house",
   name: "No 5 - Bay House",
-  basementExtension: false,
-  splitExtension: { depth: 6000, width: 3500, flat: true, sideWindows: true },
-  patioDepth: 6000,
-  basementRearOpenings: true,
-  shed: { length: 3500, width: 2500, clearance: 2000, towardsPrevious: 1000, rotated: true },
-  rearWallHeight: 4500,
-  dormers: "box",
-  rearDormerFlush: true,
+  extension: { kind: "split", roof: "flat", depth: 6000, width: 3500, sideWindows: true },
+  dormers: { kind: "box", rearFlush: true },
+  garden: {
+    rearWallHeight: 4500,
+    shed: { length: 3500, width: 2500, clearance: 2000, towardsPrevious: 1000, rotated: true },
+  },
+  basementRear: {},
 });

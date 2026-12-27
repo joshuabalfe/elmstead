@@ -9,10 +9,7 @@ import { terraceHouse } from "../picton-road-terrace.js";
 export default terraceHouse({
   slug: "sevenoaks",
   name: "No 2 - Sevenoaks",
-  basementExtension: true,
-  splitExtension: null,
-  patioDepth: 3500,
-  basementRearOpenings: false,
-  shed: null,
-  dormers: "box",
+  extension: { kind: "basement" },
+  dormers: { kind: "box" },
+  garden: { patioDepth: 3500, shed: null },
 });

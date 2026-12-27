@@ -247,30 +247,26 @@ describe("No 4 is Sutherlands with a rear extension like Elmstead's", () => {
   });
 });
 
-describe("a split extension that does not fit the rest of the house is refused", () => {
-  const base = {
-    slug: "x",
-    name: "X",
-    basementExtension: false,
-    basementRearOpenings: false,
-    shed: null,
-    dormers: "gable" as const,
-  };
-  const split = { depth: 2500, width: 3500 };
-  const build = (o: object) => () => terraceHouse({ ...base, splitExtension: split, patioDepth: 2500, ...o });
+describe("a feature that does not fit the rest of the house is refused", () => {
+  const base = { slug: "x", name: "X", dormers: { kind: "gable" as const }, garden: { shed: null } };
+  const split = { kind: "split" as const, roof: "sloped" as const, depth: 2500, width: 3500 };
+  const build = (o: object) => () => terraceHouse({ ...base, extension: split, ...o });
 
   it("builds with a width that covers the second rear window and not the first", () => {
     expect(build({})).not.toThrow();
-    expect(build({ splitExtension: { depth: 2500, width: 3100 } })).not.toThrow();
+    expect(build({ extension: { ...split, width: 3100 } })).not.toThrow();
   });
   it("refuses one so narrow that it leaves the second window half covered, or so wide that it covers the first", () => {
-    expect(build({ splitExtension: { depth: 2500, width: 2500 } })).toThrow(/second rear window/);
-    expect(build({ splitExtension: { depth: 2500, width: 5500 } })).toThrow(/first/);
+    expect(build({ extension: { ...split, width: 2500 } })).toThrow(/second rear window/);
+    expect(build({ extension: { ...split, width: 5500 } })).toThrow(/first/);
   });
-  it("refuses a basement extension as well, and a patio that does not run to its rear face", () => {
-    expect(build({ basementExtension: true })).toThrow(/not both/);
-    expect(build({ patioDepth: 0 })).toThrow(/patioDepth/);
-    expect(build({ patioDepth: 2000 })).toThrow(/patioDepth/);
+  it("sets the patio itself beside a split extension, and needs a depth without one", () => {
+    expect(build({ garden: { shed: null, patioDepth: 2500 } })).toThrow(/patioDepth/);
+    expect(build({ extension: undefined })).toThrow(/patioDepth/);
+    expect(build({ extension: undefined, garden: { shed: null, patioDepth: 0 } })).not.toThrow();
+  });
+  it("refuses a flush rear box dormer without a flat extension to stand above", () => {
+    expect(build({ dormers: { kind: "box", rearFlush: true } })).toThrow(/flat split extension/);
   });
 });
 

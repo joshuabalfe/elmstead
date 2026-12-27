@@ -22,14 +22,11 @@ import { terraceHouse } from "../picton-road-terrace.js";
 export default terraceHouse({
   slug: "sutherlands",
   name: "No 3 - Sutherlands",
-  basementExtension: false,
-  splitExtension: null,
-  patioDepth: 2000,
-  basementRearOpenings: true,
-  basementDoorAtHighY: true,
-  shed: { length: 3500, width: 2500, clearance: 2000, towardsPrevious: 1000 },
-  rearWallHeight: 4500,
-  dormers: "gable",
-  rearRoofWindow: true,
-  rearRoofWindowTowardsNext: 300,
+  dormers: { kind: "gable", rearRoofWindow: { towardsNext: 300 } },
+  garden: {
+    patioDepth: 2000,
+    rearWallHeight: 4500,
+    shed: { length: 3500, width: 2500, clearance: 2000, towardsPrevious: 1000 },
+  },
+  basementRear: { doorAtHighY: true },
 });

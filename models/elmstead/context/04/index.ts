@@ -22,15 +22,16 @@ import { terraceHouse } from "../picton-road-terrace.js";
 export default terraceHouse({
   slug: "no4",
   name: "No 4",
-  basementExtension: false,
-  splitExtension: { depth: 2500, width: 3500 },
-  patioDepth: 2500,
-  basementRearOpenings: true,
-  shed: { length: 3500, width: 2500, clearance: 2000, towardsPrevious: 1000, rotated: true },
-  rearWallHeight: 4500,
-  dormers: "gable",
-  rearGableWindowWidth: 1000,
-  rearRoofWindow: true,
-  rearDormerTowardsPrevious: 300,
-  rearRoofWindowTowardsNext: 300,
+  extension: { kind: "split", roof: "sloped", depth: 2500, width: 3500 },
+  dormers: {
+    kind: "gable",
+    rearWindowWidth: 1000,
+    rearTowardsPrevious: 300,
+    rearRoofWindow: { towardsNext: 300 },
+  },
+  garden: {
+    rearWallHeight: 4500,
+    shed: { length: 3500, width: 2500, clearance: 2000, towardsPrevious: 1000, rotated: true },
+  },
+  basementRear: {},
 });
