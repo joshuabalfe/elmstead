@@ -274,11 +274,36 @@ describe("a split extension that does not fit the rest of the house is refused",
 
 const ids = (m: BuildingModel) => m.storeys.flatMap((s) => [...s.walls, ...s.openings, ...s.slabs].map((e) => e.id));
 
-describe("No 5 - Bay House is No 4 with box dormers", () => {
+describe("No 5 - Bay House is No 4 with box dormers and a flat 3 x 6 m extension", () => {
   it("has Sevenoaks's box dormers, not No 4's gabled ones", () => {
     const kinds = (m: BuildingModel) => storey(m, "attic").dormers?.map((d) => d.roof.kind);
     expect(kinds(bayHouse)).toEqual(kinds(sevenoaks));
     expect(kinds(bayHouse)).not.toEqual(kinds(no4));
+  });
+
+  it("has a flat-roofed extension 3 m wide and 6 m deep, with straight walls up to a roof slab", () => {
+    const street = storey(bayHouse, "street");
+    const party = wall(bayHouse, "wall-bay-house-split-extension-party");
+    const right = wall(bayHouse, "wall-bay-house-split-extension-right");
+    const rear = wall(bayHouse, "wall-bay-house-split-extension-rear");
+    expect(party.start.x).toBe(9025 + 6000);
+    expect(right.start.y).toBe(houseDepth - 3000);
+    expect(party.profile).toBeUndefined();
+    expect(right.profile).toBeUndefined();
+    expect(new Set([party.height, right.height, rear.height]).size).toBe(1);
+    expect(street.roofs ?? []).toEqual([]);
+    const roof = street.slabs.find((s) => s.id === "slab-bay-house-split-extension-roof")!;
+    expect(roof.elevationOffset).toBe(party.height! + 150);
+    expect(street.openings.map((o) => o.id)).toEqual(
+      expect.arrayContaining(["door-bay-house-split-extension-rear", "window-bay-house-split-extension-landing"]),
+    );
+  });
+
+  it("tops out where the rear box dormer starts: above the main eaves, below its roof", () => {
+    const top = wall(bayHouse, "wall-bay-house-split-extension-party").height! + 150;
+    // Street storey is at -600 and the attic floor at 6000, so the rear eaves (200 above it) are 6800 above the street floor.
+    expect(top).toBeGreaterThan(6800);
+    expect(top).toBeLessThan(6800 + 1000);
   });
 
   it("names every element for its house, so none shares an id with another", () => {
