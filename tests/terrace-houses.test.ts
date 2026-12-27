@@ -288,6 +288,20 @@ describe("No 4's rear dormer", () => {
   });
 });
 
+describe("No 4's roof window", () => {
+  const windows = (m: BuildingModel) => storey(m, "attic").openings.filter((o) => o.kind === "roofWindow");
+  it("is one Velux on the rear slope, between the rear dormer and the high-y party wall, and nobody else has one", () => {
+    const [w] = windows(no4);
+    expect(windows(no4)).toHaveLength(1);
+    expect(w!.roofPlaneId).toBe("roof-no4-rear");
+    const dormer = storey(no4, "attic").dormers!.find((d) => d.id === "dormer-no4-rear")!;
+    expect(w!.offsetAlongEaves).toBeGreaterThan(dormer.offsetAlongEaves + dormer.width);
+    expect(w!.offsetAlongEaves + w!.width).toBeLessThan(houseDepth - 350);
+    expect(windows(sutherlands)).toHaveLength(0);
+    expect(windows(bayHouse)).toHaveLength(0);
+  });
+});
+
 describe("the rear garden wall", () => {
   const height = (m: BuildingModel, slug: string) => wall(m, `wall-${slug}-garden-rear-boundary`).height;
   it("is 4.5 m high on Nos 3, 4 and 5, and still 3.5 m on Sevenoaks", () => {

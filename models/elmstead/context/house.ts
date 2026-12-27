@@ -148,6 +148,8 @@ export interface HouseOptions {
   rearWallHeight?: number;
   /** Gabled dormers only: the rear dormer's window width in mm (owner), Elmstead's 2000 when omitted; the dormer's cheeks stay, so the dormer narrows with it, about the same centre line. */
   rearGableWindowWidth?: number;
+  /** A Velux roof window on the rear slope (owner), between the rear dormer and the next house (the high-y side). Gabled dormers only: it is placed beside the dormer. */
+  rearRoofWindow?: boolean;
 }
 
 export function terraceHouse(o: HouseOptions) {
@@ -1071,6 +1073,8 @@ export function terraceHouse(o: HouseOptions) {
   const rearWindowWidth = mm(o.rearGableWindowWidth ?? dormerWindowWidth);
   // Elmstead's centre line over its bay, moved along the front as the bay is.
   const gableCentreY = bayY(frontDormerCentreY);
+  /** Plan y of the rear dormer's high-y side. */
+  const rearDormerHighY = gableCentreY + (Number(rearWindowWidth) + 2 * Number(dormerCheekT)) / 2;
 
   // The front parapet is Elmstead's: a 1000 mm wall at the front edge across the whole front, with a stone
   // coping on it. The far end has no return (owner). On the party line the return is this model's alone (below).
@@ -1149,7 +1153,23 @@ export function terraceHouse(o: HouseOptions) {
         },
       ),
     ],
-    openings: [],
+    // The roof window: Elmstead's Velux size (780 x 980), centred between the rear dormer's high-y cheek and the party wall's inner face, on the
+    // rear plane, whose eaves run from the low-y end. Where it stands up the slope is a guess.
+    openings: o.rearRoofWindow
+      ? [
+          roofWindow(
+            `roof-window-${n}-rear`,
+            rearPlane,
+            {
+              alongEaves: mm(Math.round((rearDormerHighY + (D - wallT)) / 2 - 390)),
+              upSlope: mm(1800),
+            },
+            roofWindowType,
+            { width: mm(780), height: mm(980) },
+            { name: "Rear roof window" },
+          ),
+        ]
+      : [],
     slabs: [slab(`slab-${n}-attic`, footprint, { thickness: mm(200) }), parapetCap],
     rooms: [],
     roofs: [roof(`roof-${n}`, [frontPlane, rearPlane], { name: "Main roof" })],
@@ -1239,7 +1259,7 @@ export function terraceHouse(o: HouseOptions) {
       windows: [
         fanlight,
         // The lantern's and the bifold's types are the extension's: no other element of the house uses them.
-        ...(ext ? [roofWindowType] : []),
+        ...(ext || o.rearRoofWindow ? [roofWindowType] : []),
         frontWindow,
         bayWindow,
         crossBarWindow,
