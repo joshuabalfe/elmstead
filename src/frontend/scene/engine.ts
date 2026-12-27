@@ -59,7 +59,7 @@ import { createLabels } from "./labels.js";
 import type { DiffStatus } from "../../shared/diff/index.js";
 import { planLayers, type LayerPlan } from "../lib/layer-plan.js";
 import { createModelSession, type LoadOptions, type ModelSession } from "../lib/model-session.js";
-import { GHOST_COPY, splitName } from "../lib/revisions.js";
+import { GHOST_COPY, MERGED_REVISION, joinName, splitName } from "../lib/revisions.js";
 import { createFrameHold, createTaskQueue } from "../lib/sequencing.js";
 import { shownHeightRange, shownPlanExtent } from "../lib/framing.js";
 import {
@@ -926,12 +926,18 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     group: string,
     /** The key and model id, when a second copy of `name`'s IFC is wanted beside the first (a stack's ghosts). */
     as = name,
+    /** The IFC itself, when it is not `out/<name>.ifc`: a stack's composed model. */
+    bytes?: Uint8Array,
   ): Promise<{ entry: Resident; fresh: boolean } | null> {
     const kept = resident.get(as);
     if (kept) return { entry: kept, fresh: false };
-    const res = await fetch(`/out/${name}.ifc`);
-    if (!res.ok) return null;
-    const model = await ifcLoader.load(new Uint8Array(await res.arrayBuffer()), true, as);
+    let source = bytes;
+    if (!source) {
+      const res = await fetch(`/out/${name}.ifc`);
+      if (!res.ok) return null;
+      source = new Uint8Array(await res.arrayBuffer());
+    }
+    const model = await ifcLoader.load(source, true, as);
     model.useCamera(world.camera.three);
     // The model's own changes (an item shown or hidden, tiles streamed in) reach the scene through
     // buffers the renderer's fingerprint of the frame does not see: draw when a view update has landed.
@@ -979,6 +985,19 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     return json;
   }
 
+  /** The server's IFC of `layers` (full names, in order) stacked on `group`, or null where it cannot make one. */
+  async function fetchComposed(group: string, layers: readonly string[]): Promise<Uint8Array | null> {
+    const revisions = layers.map((n) => splitName(n).revision).filter((r): r is string => r !== null);
+    try {
+      const res = await fetch(
+        `/composed.ifc?model=${encodeURIComponent(group)}&revisions=${encodeURIComponent(revisions.join(","))}`,
+      );
+      return res.ok ? new Uint8Array(await res.arrayBuffer()) : null;
+    } catch {
+      return null;
+    }
+  }
+
   /** The stack of `layers` (full names, in order) on `group`'s Existing, or null when a building is missing. */
   async function planStack(group: string, layers: readonly string[]): Promise<LayerPlan | null> {
     const [base, ...own] = await Promise.all([jsonOf(group), ...layers.map(jsonOf)]);
@@ -997,15 +1016,26 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     plan: LayerPlan | null,
     stacked: boolean,
     dropped: readonly string[],
+    mergedDrawn = false,
   ): string {
     const notBuilt = dropped.length ? ` · not built: ${dropped.join(", ")}` : "";
     if (session.groups().get(group)?.base === false) return ` · build ${group} to stack revisions${notBuilt}`;
     if (!stacked) return notBuilt;
     if (!plan) return ` · stacking needs ${group} built; showing the last revision alone${notBuilt}`;
     const clashes = plan.clashes.length
-      ? ` · clash: ${plan.clashes.map((c) => `${c.id} (${c.layers.join(", ")}: ${c.layers.at(-1)} wins)`).join("; ")}`
+      ? ` · clash: ${plan.clashes
+          .map(
+            (c) =>
+              `${c.id}${c.fields.length ? `.${c.fields.join("+")}` : ""} (${c.layers.join(", ")}: ${c.layers.at(-1)} wins)`,
+          )
+          .join("; ")}`
       : "";
-    return ` · stacked on ${group}: ${layers.map((n) => splitName(n).revision ?? n).join(", ")}${clashes}${notBuilt}`;
+    const merged = !plan.merged.size
+      ? ""
+      : mergedDrawn
+        ? ` · merged: ${[...plan.merged].join(", ")}`
+        : ` · merged geometry not available: ${[...plan.merged].join(", ")} drawn whole from the later revision`;
+    return ` · stacked on ${group}: ${layers.map((n) => splitName(n).revision ?? n).join(", ")}${clashes}${merged}${notBuilt}`;
   }
 
   /** Show again what the last stack hid, so a model shown on its own or in another stack starts whole. */
@@ -1061,6 +1091,8 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     const group = splitName(name).model;
     loadingGroup = group;
     for (const r of resident.values()) world.scene.three.remove(r.model.object);
+    // The composed model belongs to one stack and is written afresh each time.
+    await disposeResident(joinName(group, MERGED_REVISION));
     stairMeshes = [];
     for (const n of [...resident.keys()])
       if (splitName(n.replace(GHOST_COPY, "")).model !== group) await disposeResident(n);
@@ -1072,8 +1104,11 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     const stacked = layers.length > 1;
     const plan = stacked && ownJson && session.groups().get(group)?.base ? await planStack(group, layers) : null;
     if (epoch !== loadEpoch) return;
+    // Elements two revisions changed in different fields are in neither IFC: the server composes one.
+    const mergedBytes = plan?.merged.size ? await fetchComposed(group, layers) : null;
+    if (epoch !== loadEpoch) return;
     const json = plan?.model ?? ownJson;
-    layerNote = layerNoteFor(group, layers, plan, stacked, dropped);
+    layerNote = layerNoteFor(group, layers, plan, stacked, dropped, mergedBytes !== null);
     store.set({ clashes: plan?.clashes ?? [] });
     readStoreysParam(json);
     populateStoreySelector(json);
@@ -1090,6 +1125,15 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
         const under = await loadResident(layer, group);
         if (!under) throw new Error(`out/${layer}.ifc not found`);
         beneath.push(under.entry);
+        if (epoch !== loadEpoch) return;
+      }
+      if (mergedBytes) {
+        const id = joinName(group, MERGED_REVISION);
+        const composed = await loadResident(id, group, id, mergedBytes);
+        if (composed) {
+          beneath.push(composed.entry);
+          plan.drawMergedFrom(id);
+        }
         if (epoch !== loadEpoch) return;
       }
     }
