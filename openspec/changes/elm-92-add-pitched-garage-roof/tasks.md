@@ -22,7 +22,7 @@
 
 ## 3. Ship
 
-- [ ] 3.1 `npm run test:changed`, `npm run typecheck`, `npm run format`.
-- [ ] 3.2 Draft PR `ELM-92: Add a pitched roof variant of the garage`, with screenshots on
+- [x] 3.1 `npm run test:changed`, `npm run typecheck`, `npm run format`.
+- [x] 3.2 Draft PR `ELM-92: Add a pitched roof variant of the garage`, with screenshots on
       `pr-evidence`.
 - [ ] 3.3 After merge: `openspec-archive-change`. There are no delta specs to sync.
