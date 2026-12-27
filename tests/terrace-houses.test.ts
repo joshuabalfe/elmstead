@@ -299,11 +299,23 @@ describe("No 5 - Bay House is No 4 with box dormers and a flat 3.5 x 6 m extensi
     );
   });
 
-  it("tops out where the rear box dormer starts: above the main eaves, below its roof", () => {
+  it("has a rear box dormer that starts at the rear of the house, with much smaller windows clear of the extension's roof", () => {
+    const attic = storey(bayHouse, "attic");
+    const rear = attic.dormers!.find((d) => d.id === "dormer-bay-house-rear")!;
+    const front = attic.dormers!.find((d) => d.id === "dormer-bay-house-front")!;
+    const sevenoaksRear = storey(sevenoaks, "attic").dormers!.find((d) => d.id === "dormer-sevenoaks-rear")!;
+    expect(rear.offsetUpSlope).toBeLessThan(200);
+    expect(sevenoaksRear.offsetUpSlope).toBe(800);
+    expect(front.offsetUpSlope).toBe(800);
+    expect(rear.window.width).toBeLessThan(sevenoaksRear.window.width / 1.5);
+    expect(rear.window.height).toBeLessThan(sevenoaksRear.window.height / 1.5);
+  });
+
+  it("tops out 200 mm above where a dormer set back 800 mm would start: above the main eaves, below the dormer's roof", () => {
     const top = wall(bayHouse, "wall-bay-house-split-extension-party").height! + 150;
     // Street storey is at -600 and the attic floor at 6000, so the rear eaves (200 above it) are 6800 above the street floor.
-    expect(top).toBeGreaterThan(6800);
-    expect(top).toBeLessThan(6800 + 1000);
+    expect(top).toBeGreaterThan(6800 + 800);
+    expect(top).toBeLessThan(6800 + 1300);
   });
 
   it("names every element for its house, so none shares an id with another", () => {

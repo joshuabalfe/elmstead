@@ -1,9 +1,10 @@
 /**
  * No 5 - Bay House: the house after No 4 on Elmstead's terrace, as a model of its own that Elmstead refers to as grey
  * context. It starts as a copy of No 4 (owner), with these differences, all the owner's:
- * - flat-roofed box dormers like Sevenoaks's, not No 4's gabled ones;
+ * - flat-roofed box dormers like Sevenoaks's, not No 4's gabled ones, except that the rear one starts at the rear of the house, not set back
+ *   up the slope, and has much smaller windows (owner);
  * - its rear extension is a flat-roofed room 3.5 m wide and 6 m deep, not No 4's sloped 3.5 x 2.5 m: straight walls from the basement
- *   up to a flat roof that starts at the bottom of the box dormer (owner's photo).
+ *   up to a flat roof 200 mm higher than the bottom of Sevenoaks's kind of dormer, which this house's smaller windows allow (owner's photo).
  *
  * INDICATIVE, NOT MEASURED: every guess listed for No 4 (../no4/index.ts) carries over, and also:
  * - the room's door and landing window are No 4's, and its walls are as thick as Elmstead's extension's; the side windows in the photo are not modelled;
@@ -24,4 +25,5 @@ export default terraceHouse({
   basementRearOpenings: true,
   shed: { length: 3500, width: 2500, clearance: 2000, towardsPrevious: 1000, rotated: true },
   dormers: "box",
+  rearDormerFlush: true,
 });

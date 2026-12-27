@@ -139,6 +139,11 @@ export interface HouseOptions {
    * Elmstead's, a 2 m window under a 32 degree gable in each slope, centred over the first-floor bay.
    */
   dormers: "box" | "gable";
+  /**
+   * Box dormers only (owner): the rear dormer starts at the rear of the house, its front face on the rear wall's line instead of set 800 mm up the slope,
+   * with much smaller windows that stand clear above a flat extension's roof, which is 200 mm higher.
+   */
+  rearDormerFlush?: boolean;
 }
 
 export function terraceHouse(o: HouseOptions) {
@@ -288,6 +293,8 @@ export function terraceHouse(o: HouseOptions) {
   };
   const thickness = mm(200);
   const dormerUpSlope = 800;
+  /** A flush dormer's front stands as near the eaves as its roof plane's top surface allows: the top surface starts 160 mm up the slope. */
+  const flushUpSlope = 160;
 
   // ── Elmstead's own rear extension (owner): the split-level one, 1.4 m deep by 2.5 m wide, against the party wall with the next house ──
   // Elmstead's numbers (extension.ts, shared.ts), moved to this house's frontage: its party wall is at y = D here, not Elmstead's coreD.
@@ -305,11 +312,9 @@ export function terraceHouse(o: HouseOptions) {
   const flat = split?.flat === true;
   const rearSlope = (pitch.rear * Math.PI) / 180;
   /** A flat extension's top, above the street storey's floor: the attic floor, plus the host roof's top surface at the dormer's front face. */
-  const flatTop = mm(
-    Math.round(
-      atticFloor - streetLevel + rearEaves + dormerUpSlope * Math.sin(rearSlope) + thickness * Math.cos(rearSlope),
-    ),
-  );
+  const flushRear = o.rearDormerFlush === true;
+  const rearSurface = (upSlope: number) => rearEaves + upSlope * Math.sin(rearSlope) + thickness * Math.cos(rearSlope);
+  const flatTop = mm(Math.round(atticFloor - streetLevel + rearSurface(dormerUpSlope) + (flushRear ? 200 : 0)));
   const flatRoofT = mm(150);
   const splitTop = (x: Mm) => (flat ? flatTop : add(sub(atticHalfLanding.elevation, streetLevel), roofAt(x)));
   const splitWall = (
@@ -965,15 +970,16 @@ export function terraceHouse(o: HouseOptions) {
     frame: { width: mm(100) },
     glazing: { columns: [1, 1], rows: [1], barWidth: mm(600) },
   });
-  const boxDormer = (id: string, plane: typeof frontPlane, planePitch: number, eavesHeight: number) => {
+  const boxDormer = (id: string, plane: typeof frontPlane, planePitch: number, eavesHeight: number, flush = false) => {
     const slope = (planePitch * Math.PI) / 180;
     // The host's top surface at the front face, above the attic floor (see dormerHeights in the geometry).
-    const surface = eavesHeight + dormerUpSlope * Math.sin(slope) + thickness * Math.cos(slope);
+    const upSlope = flush ? flushUpSlope : dormerUpSlope;
+    const surface = eavesHeight + upSlope * Math.sin(slope) + thickness * Math.cos(slope);
     const frontHeight = Math.round(dormerTop - dormerRoofThickness - surface);
     return dormer(
       id,
       plane,
-      { alongEaves: mm(Math.round((D - dormerWidth) / 2)), upSlope: mm(dormerUpSlope) },
+      { alongEaves: mm(Math.round((D - dormerWidth) / 2)), upSlope: mm(upSlope) },
       {
         width: mm(dormerWidth),
         depth: mm(Math.round(frontHeight / Math.sin(slope))),
@@ -982,7 +988,15 @@ export function terraceHouse(o: HouseOptions) {
         roofThickness: mm(dormerRoofThickness),
       },
       { kind: "shed", pitch: deg(0) },
-      { width: mm(5400), height: mm(frontHeight - 300), sillHeight: mm(100), component: dormerWindowType },
+      flush
+        ? // Much smaller windows (owner): two 1.2 m panes either side of the divider, 900 mm high, their sill 100 mm above the extension's flat roof.
+          {
+            width: mm(3000),
+            height: mm(900),
+            sillHeight: mm(Math.round(flatTop - (atticFloor - streetLevel) - surface + 100)),
+            component: dormerWindowType,
+          }
+        : { width: mm(5400), height: mm(frontHeight - 300), sillHeight: mm(100), component: dormerWindowType },
     );
   };
 
@@ -1001,7 +1015,7 @@ export function terraceHouse(o: HouseOptions) {
     );
   // The front faces' plan x: the host plane's eaves, run up the slope from there to the dormer's front face.
   const frontDormerFaceX = frontT + dormerUpSlope * Math.cos((pitch.front * Math.PI) / 180);
-  const rearDormerFaceX = W - dormerUpSlope * Math.cos((pitch.rear * Math.PI) / 180);
+  const rearDormerFaceX = W - (flushRear ? flushUpSlope : dormerUpSlope) * Math.cos((pitch.rear * Math.PI) / 180);
 
   /**
    * Elmstead's gabled dormer (../elmstead/attic/dormers.ts): a 2 m window between 100 mm cheeks under a 32 degree gable, its
@@ -1154,7 +1168,7 @@ export function terraceHouse(o: HouseOptions) {
         ]
       : [
           boxDormer(`dormer-${n}-front`, frontPlane, pitch.front, frontEaves),
-          boxDormer(`dormer-${n}-rear`, rearPlane, pitch.rear, rearEaves),
+          boxDormer(`dormer-${n}-rear`, rearPlane, pitch.rear, rearEaves, flushRear),
         ],
   };
 
