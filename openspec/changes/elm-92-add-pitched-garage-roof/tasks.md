@@ -13,7 +13,7 @@
 - [x] 2.2 Write `tests/elmstead-garage-pitched.test.ts` covering:
   - the checks;
   - the pitches and the ridge at 25%;
-  - the low edge against No 2;
+  - the low edge 2.2 m above the garage floor;
   - the 450 mm parapet over the door;
   - the gables under the roof;
   - nothing else changed.
@@ -21,6 +21,7 @@
 - [x] 2.4 Steep pitch from 45° to 30° (owner).
 - [x] 2.5 Street wall from 350 to 450 mm (owner), moving the room and floor's street edge to its
       inner face.
+- [x] 2.6 Low edge to 2.2 m clear above the garage floor (owner), no longer level with No 2.
 
 ## 3. Ship
 

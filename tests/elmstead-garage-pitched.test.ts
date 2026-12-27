@@ -1,13 +1,12 @@
 /**
  * The pitched-roof garage (elm-92), "Garage - Pitched Roof", nested on Garage - Simple: an
  * asymmetric roof, steep from a parapet over the roller door to a ridge a quarter of the way
- * across, then shallow to the party wall. Pins the owner's decisions and that nothing else of
+ * across, then shallow to the party wall, 2.2 m over the garage floor at its low edge. Pins the owner's decisions and that nothing else of
  * the parent changes.
  */
 import { describe, expect, it } from "vitest";
 import parent from "../models/elmstead/revisions/garage-simple/index.js";
 import rev from "../models/elmstead/revisions/garage-simple/revisions/pitched-roof.js";
-import sevenoaks from "../models/elmstead/context/02-Sevenoaks/index.js";
 import { checkModel } from "../src/backend/checks/model.js";
 import { topAt, undersideAt } from "../src/shared/geometry/roof.js";
 import { doorOf, storeyOf, wallOf } from "../src/backend/model/index.js";
@@ -42,11 +41,13 @@ describe("elmstead@garage-simple@pitched-roof", () => {
     ).toBeLessThan(1);
   });
 
-  it("keeps the roof's top at the party wall level with No 2's rear wall (owner), the wall under it", () => {
-    const no2 = wallOf(sevenoaks, "wall-sevenoaks-garden-rear-boundary").height!;
+  it("brings the roof's lowest point, at the party wall, to 2.2 m clear above the garage floor (owner)", () => {
+    const floor = storeyOf(rev, "storey-garden").slabs.find((s) => s.id === "slab-garage-floor")!;
     const party = wallOf(rev, "wall-garage-party");
-    expect(no2 - topAt(shallow, party.start)).toBeGreaterThanOrEqual(0);
-    expect(no2 - topAt(shallow, party.start)).toBeLessThan(1);
+    // The underside is lowest along the party line, the shallow slope's eaves.
+    for (const p of [...steep.outline, ...shallow.outline])
+      expect(underside(p.x, p.y)).toBeGreaterThanOrEqual(shallow.eavesHeight);
+    expect(shallow.eavesHeight - (floor.elevationOffset ?? 0)).toBe(2200);
     expect(party.height).toBe(shallow.eavesHeight); // the wall meets the underside
   });
 

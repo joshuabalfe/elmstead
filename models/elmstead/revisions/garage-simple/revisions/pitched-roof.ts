@@ -5,7 +5,7 @@
  *            parapet       ridge
  *              ┌┐            ╱‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾───___
  *              ││   30° ╱                        15°                  ‾‾‾───___
- *              ││    ╱                                                          ‾│ No 2's rear wall top
+ *              ││    ╱                                                          ‾│ 2.2 m over the garage floor
  *              ││ ╱                                                              │
  *              ├┤ gutter                                                         │
  *         street│←──── 25% ────→│←──────────────────── 75% ───────────────────────→│party
@@ -19,7 +19,8 @@
  *   - from the gutter the roof rises, at 30° (owner: 45° was too steep), to a ridge about a
  *     quarter of the way across;
  *   - from the ridge it falls gently, at 15°, the remaining three quarters to the party wall, where
- *     its top stays level with No 2's rear boundary wall, as Garage - Simple's flat roof's does.
+ *     its underside is 2.2 m above the garage floor (the owner lowered it from level with No 2's
+ *     rear boundary wall, which Garage - Simple's flat roof meets).
  *
  * Provisional, not the owner's: the ridge is a quarter of the way from the street wall's outer
  * face to the party line, measured at the middle of the garage. The steep slope's gutter runs
@@ -40,9 +41,9 @@ import {
   riseOver,
   roof,
   roofPlane,
+  slabOf,
   storeyOf,
   update,
-  wallOf,
   type Mm,
   type Point,
   type Room,
@@ -51,7 +52,6 @@ import {
   type Wall,
 } from "../../../../../src/backend/model/index.js";
 import parent from "../index.js";
-import sevenoaks from "../../../context/02-Sevenoaks/index.js";
 
 /** Rounds down to the mm, so a wall top set from an underside stays under the roof (float noise aside). */
 const floorMm = (v: number): Mm => mm(Math.floor(v + 1e-6));
@@ -79,16 +79,18 @@ const parapet = mm(450);
 
 // ── The shallow slope: from the ridge down to the party line ─────────────────
 /**
- * Its eaves run along the party line, as the flat roof's did, with its top there level with No 2's
- * rear boundary wall (owner). At 15° the 150 mm slab is deeper measured plumb than the flat roof
- * was, so the eaves, and the party wall's top under them, come down to keep that top level,
- * rounded down so it never stands above No 2's wall. Running west, it rises to its left: south,
- * towards the street.
+ * Its eaves run along the party line, as the flat roof's did: the roof's lowest point, its
+ * underside 2.2 m above the garage floor (owner, 27 December 2026), the headroom inside at the
+ * low side. That brings the roof below No 2's rear boundary wall, which it no longer meets. The
+ * party wall's top comes down with it. Running west, it rises to its left: south, towards the
+ * street.
  */
 const shallowEaves = { start: farParty, end: nearParty };
-const no2RearWallTop = wallOf(sevenoaks, "wall-sevenoaks-garden-rear-boundary").height!;
+/** The garage floor's top above the garden storey's floor: the parent's 600 mm build-up. */
+const garageFloorTop = slabOf(parent, "slab-garage-floor").elevationOffset ?? mm(0);
+const lowHeadroom = mm(2200);
+const partyEavesHeight: Mm = mm(garageFloorTop + lowHeadroom);
 const plumbDepth = (pitch: number): number => roofT / Math.cos((pitch * Math.PI) / 180);
-const partyEavesHeight: Mm = floorMm(no2RearWallTop - plumbDepth(shallowPitch));
 /** The shallow slope's underside at plan y: rising away from the party line. */
 const shallowUnderside = (y: number): number => partyEavesHeight + riseOver(nearParty.y - y, shallowPitch);
 

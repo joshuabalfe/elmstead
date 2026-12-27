@@ -12,8 +12,9 @@ The owner's decisions (27 December 2026):
 - **Street wall 450 mm thick.** The boundary's 350 mm was not thick enough to act as the
   parapet. The outer face stays on the boundary. The inner face, with the gutter, `room-garage` and
   `slab-garage-floor`, moves 100 mm into the garage.
-- **Low edge** as the parent's: the roof's top at the party line is level with No 2's rear
-  boundary wall.
+- **Low edge**: the underside at the party line is 2.2 m above the garage floor, giving 2.2 m of
+  headroom at the low side. This was first built level with No 2's rear boundary wall, as the
+  parent's is. The owner then lowered it, measuring from the garage floor to the underside.
 
 Provisional calls of mine:
 
@@ -27,9 +28,9 @@ Provisional calls of mine:
 - **Thickness.** Both planes are 150 mm thick, square to their slopes, as the flat roof was.
   - Their undersides meet at the ridge, which `checkRoofs` requires.
   - Their tops step by about 18 mm, which a ridge capping covers.
-  - At 15° the shallow plane is 155 mm deep measured plumb, so its eaves drop to 3344. That keeps
-    its top at 3499.3, within 1 mm of No 2's 3500 and never above it.
-  - The party wall comes down to 3344 with it.
+  - The shallow plane's eaves are the garage floor's 600 plus 2200, so 2800. Its top there is
+    about 2955 (155 mm plumb at 15°), about 545 mm below No 2's 3500.
+  - The party wall comes down to 2800 with it.
 - **The gables.** The front and rear walls' tops follow the lower of the two undersides at both
   faces.
   - The profile points are at each end and at the ridge over each face, rounded down.
@@ -40,10 +41,10 @@ Provisional calls of mine:
 
 ## As built
 
-- Gutter underside: 4032, with the roof top there at 4205.
-- Street wall: 450 thick and 4656 high.
-- Ridge: y 2684 at the lawn end and 2866 at the rear wall. Its underside is 4882 at the lawn end
-  and 4837 at the rear.
-- Shallow eaves: 3344.
+- Gutter underside: 3488, with the roof top there at 3661.
+- Street wall: 450 thick and 4112 high.
+- Ridge: y 2684 at the lawn end and 2866 at the rear wall. Its underside is 4338 at the lawn end
+  and 4289 at the rear.
+- Shallow eaves: 2800.
 
-The gutter clears the 2800 door head by about 1.2 m.
+The gutter clears the 2800 door head by about 0.7 m.
