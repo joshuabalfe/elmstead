@@ -7,6 +7,10 @@ import { spans, type Rect } from "./window.js";
 export const RAIL_WIDTH = 100;
 /** Depth (mm) of a four-panel door's panels; the framework is the leaf's full depth, so they are recessed. */
 export const INSET_PANEL_THICKNESS = 20;
+/** A rolling door's slat pitch (mm): a slat and the groove above it. */
+export const SLAT_PITCH = 100;
+/** The groove (mm) between a rolling door's slats. */
+export const SLAT_GROOVE = 10;
 /** How far (mm) beyond a wall's face to look for a room when deciding whether a door is internal. */
 const ROOM_PROBE = 100;
 /** The panel rows' heights, bottom to top, as ratios: the upper panels are taller. */
@@ -18,7 +22,7 @@ export interface DoorDivision {
   frame: Rect[];
   /** A glazed or four-panel leaf's stiles, rails and muntins or bars; empty for a plain leaf. They tile the leaf with `panels` and `glazing`. */
   members: Rect[];
-  /** A four-panel leaf's recessed panels; empty for a plain or glazed leaf. */
+  /** A four-panel leaf's recessed panels, or a rolling curtain's grooves; empty for a plain or glazed leaf. */
   panels: Rect[];
   /** A glazed leaf's recessed glass panes; empty for a plain or four-panel leaf. */
   glazing: Rect[];
@@ -71,9 +75,12 @@ export function isInternalDoor(
  * with no bars between (leaves abut, stile to stile), and each leaf carries its own stiles, head
  * rail, solid lower leaf and glass rows. If any leaf is too small for its glass the whole door
  * stays plain.
+ *
+ * A `rolling` door's leaf is a slatted curtain, whatever its design or `panelled`: `members` are
+ * its slats and `panels` the grooves between them (see `rollingCurtain`).
  */
 export function doorDivision(
-  d: Pick<Door, "width" | "height" | "sliding">,
+  d: Pick<Door, "width" | "height" | "sliding" | "rolling">,
   design?: Pick<DoorComponent, "frame" | "glazing">,
   panelled = false,
 ): DoorDivision {
@@ -86,11 +93,34 @@ export function doorDivision(
       ]
     : [];
   const leaf = { x: f, z: 0, w: d.width - 2 * f, h: d.height - f };
+  if (d.rolling) return { leaf, frame, ...rollingCurtain(leaf), glazing: [] };
   if (design?.glazing) {
     const glazed = d.sliding ? slidingLeaves(leaf, design.glazing) : glazedLeaf(leaf, design.glazing);
     return { leaf, frame, ...glazed, panels: [] };
   }
   return { leaf, frame, ...(panelled ? fourPanels(leaf) : { members: [], panels: [] }), glazing: [] };
+}
+
+/**
+ * A rolling door's curtain: floor(h / 100) slats from the bottom on a 100 mm pitch, each but the top
+ * one 90 mm high with a 10 mm groove above it, and the top slat taking what is left (100 mm up to
+ * just under 200 mm) with no groove, so the head never ends in a sliver. Slats and grooves span the
+ * leaf's width and tile it. A leaf under one pitch high is a single slat, and a leaf the frame
+ * fills (no height left) has none.
+ */
+function rollingCurtain(leaf: Rect): Pick<DoorDivision, "members" | "panels"> {
+  if (leaf.h <= 0) return { members: [], panels: [] };
+  const n = Math.max(1, Math.floor(leaf.h / SLAT_PITCH));
+  const members: Rect[] = [];
+  const panels: Rect[] = [];
+  for (let i = 0; i < n - 1; i++) {
+    const z = leaf.z + i * SLAT_PITCH;
+    members.push({ x: leaf.x, z, w: leaf.w, h: SLAT_PITCH - SLAT_GROOVE });
+    panels.push({ x: leaf.x, z: z + SLAT_PITCH - SLAT_GROOVE, w: leaf.w, h: SLAT_GROOVE });
+  }
+  const topZ = (n - 1) * SLAT_PITCH;
+  members.push({ x: leaf.x, z: leaf.z + topZ, w: leaf.w, h: leaf.h - topZ });
+  return { members, panels };
 }
 
 /**

@@ -152,6 +152,8 @@ export const streetFloor = { elevation: sub(groundFloor.elevation, scale(frontSt
  * the first tread, 600 at the threshold — and starts half a 40 mm post (20 mm) up the flight so
  * the bottom post sits wholly on the first tread.
  */
+/** How far the front railings stand clear of the front wall (owner); the pavement starts outside them. */
+export const frontRailingGap = mm(900);
 export const frontRailingHeight = mm(900);
 /** Railing centreline inset from the flight edge; the 50 mm rail's outer face is 75 mm in. */
 export const frontRailingEdgeInset = mm(100);
