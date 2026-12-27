@@ -18,7 +18,7 @@ import { GROUND_ELEMENT_ID } from "../../shared/geometry/ground.js";
 import type { BuildingModel, ContextModel } from "../../shared/schema/schema.js";
 import { splitName } from "../lib/revisions.js";
 import type { SceneContext } from "./context.js";
-import { GREY, TONES } from "./context-tones.js";
+import { CONTEXT_MATERIAL_PREFIX, GREY, TONES } from "./context-tones.js";
 
 export interface ContextModels {
   /** Load and place the shown model's context models; models not built are left out and noted. */
@@ -49,7 +49,7 @@ export function placementMatrix(reference: ContextModel): THREE.Matrix4 {
 }
 
 /** How opaque a context item is drawn: solid: the pale greys do the sitting back, and a fade shows the floors and the grid through it. */
-const CONTEXT_OPACITY = 0.6;
+export const CONTEXT_OPACITY = 0.6;
 
 export function createContextModels(ctx: SceneContext): ContextModels {
   let loaded: { model: FragmentsModel; reference: ContextModel }[] = [];
@@ -96,7 +96,7 @@ export function createContextModels(ctx: SceneContext): ContextModels {
           renderedFaces: 1,
           opacity: CONTEXT_OPACITY,
           transparent: CONTEXT_OPACITY < 1,
-          customId: `context-model-${tone.toString(16)}`,
+          customId: `${CONTEXT_MATERIAL_PREFIX}${tone.toString(16)}`,
         });
       const matrix = placementMatrix(reference);
       const itemBoxes = ids.length ? await model.getBoxes(ids) : [];

@@ -26,6 +26,9 @@ import type { Point3 } from "../../shared/viewer-hooks.js";
 import { groundPlaneY } from "../lib/ground-plane.js";
 import { drawsGround, isDrawing, isPostProcessed, type StyleId } from "../lib/view-style.js";
 import { FADE } from "./context.js";
+import { CONTEXT_OPACITY } from "./context-models.js";
+import { CONTEXT_MATERIAL_PREFIX } from "./context-tones.js";
+import { DECAL_OPACITY } from "./sun.js";
 import { createEffect } from "./effects/index.js";
 import { FRAGMENTS_BIAS, setDepthBias, TERRAIN_BIAS } from "./grid-depth.js";
 import type { MaterialKind, StyleEffect } from "./effects/types.js";
@@ -566,6 +569,61 @@ float vnoise(vec2 p){
    */
   const sceneGrid = () => effect?.grid ?? true;
 
+  /**
+   * How much a shadowed context material's colour is multiplied by, after colour correction, so the
+   * sun's shadow reads on a context model at the weight it has on the ground. The ground shadow is
+   * DECAL_OPACITY of black over the lit ground, a factor of G = 1 - DECAL_OPACITY on the encoded
+   * colour. A context item is translucent and two-sided, so a ray through it meets two faces at
+   * CONTEXT_OPACITY (the outer face and the inner face behind it, which is in shadow): coverage
+   * c = 1 - (1 - a)². A lit surface then reads as C · (c + (1 - c)·f) for lit colour C and factor f,
+   * and the same surface in shadow as C · f. Setting the shadowed pixel to G of the lit one gives
+   *   f = G·c / (1 - (1 - c)·G),
+   * the decal's own G for an opaque surface.
+   */
+  const CONTEXT_COVERAGE = 1 - (1 - CONTEXT_OPACITY) ** 2;
+  const CONTEXT_SHADOW_WEIGHT = 1 - DECAL_OPACITY;
+  const CONTEXT_SHADOW_FACTOR =
+    (CONTEXT_SHADOW_WEIGHT * CONTEXT_COVERAGE) / (1 - (1 - CONTEXT_COVERAGE) * CONTEXT_SHADOW_WEIGHT);
+
+  /**
+   * The sun's shadow on context models, drawn at the ground's weight: pale, translucent context
+   * shows the lighting's own shadow (the sun's direct light removed) only faintly, so this lights a
+   * context surface as if the sun were not blocked and darkens its shadowed colour below, like the
+   * ground's decal. Inert with the sun off, when there is no shadow map.
+   */
+  const contextShadowPatch: ShaderPatch = {
+    key: "elmstead-context-shadow",
+    compile: (shader) => {
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          "vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;",
+          `float contextShadow = 1.0;
+        vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;
+        #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0 && NUM_DIR_LIGHTS > 0
+        {
+          DirectionalLightShadow contextShadowLight = directionalLightShadows[ 0 ];
+          float contextSun = dot( normal, directionalLights[ 0 ].direction );
+          // A face turned away from the sun is in its own shade, already unlit by it: only a face
+          // that the sun reaches can be in a cast shadow.
+          contextShadow = contextSun > 0.0 && receiveShadow ? getShadow( directionalShadowMap[ 0 ], contextShadowLight.shadowMapSize, contextShadowLight.shadowIntensity, contextShadowLight.shadowBias, contextShadowLight.shadowRadius, vDirectionalShadowCoord[ 0 ] ) : 1.0;
+          // Light the surface as if the sun were not blocked; the darkening below gives the shadow its weight.
+          outgoingLight = reflectedLight.indirectDiffuse + totalEmissiveRadiance
+            + directionalLights[ 0 ].color * saturate( contextSun ) * diffuseColor.rgb * RECIPROCAL_PI;
+        }
+        #endif`,
+        )
+        .replace(
+          "#include <colorspace_fragment>",
+          `#include <colorspace_fragment>
+        gl_FragColor.rgb *= mix( ${CONTEXT_SHADOW_FACTOR.toFixed(4)}, 1.0, contextShadow );`,
+        );
+    },
+  };
+
+  /** Whether a material is one of the greys context models are highlighted in (scene/context-models.ts). */
+  const isContextMaterial = (m: THREE.Material): boolean =>
+    typeof m.userData?.customId === "string" && m.userData.customId.startsWith(CONTEXT_MATERIAL_PREFIX);
+
   /** The viewer's own patch for a material of this IFC colour in the current style, if any: plan-style tops, stair bands, the ground's soft edge. */
   function patchFor(name: MaterialKind | undefined): ShaderPatch | null {
     if (name === "stair") return stairBandsPatch;
@@ -604,7 +662,8 @@ float vnoise(vec2 p){
     const coveringsShown = exterior && hasCoverings() && (current === "ifc" || isDrawing(current));
     // A covering is drawn only where coverings show.
     if (name === "covering") m.visible = coveringsShown;
-    const base = patchFor(name);
+    // Context materials carry no IFC colour; blueprint keeps them flat and unlit.
+    const base = patchFor(name) ?? (isContextMaterial(m) && current !== "blueprint" ? contextShadowPatch : null);
     const signature = `${base?.key ?? "-"}|${effect?.patchMaterial ? effect.id : "-"}`;
     const last = patched.get(m);
     if (last?.signature === signature) return;
