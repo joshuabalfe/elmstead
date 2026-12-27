@@ -88,9 +88,9 @@ garden constraints pin the sheds.
 The owner's decisions (27 Dec 2026) and my provisional calls. None of these are measured.
 
 - **Footprint** (owner): the whole paving, from `gardenPavingX` (`gardenOuterX − 5 m`) to the rear
-  boundary, and from the tapered boundary to the party line. This needs the paving's x and y,
-  which garden.ts keeps private. The revision derives them the same way from the exported
-  `gardenOuterX` and `plotBoundaryY`, and does not edit the base.
+  boundary, and from the tapered boundary to the party line. garden.ts keeps the paving's x and
+  y private, so the revision reads its four corners from the base's paving slab
+  (`slabOf(base, "slab-rear-garden-paving")`) and does not edit the base.
 - **Walls:** all dry stone (`material: "stone"`, 350 mm), like the boundary they replace. Each
   stands on the garden storey and rises to the roof's underside (see **Roof**). The party wall
   is level at the eaves. The front and rear walls have straight sloped tops (`profile`) falling
@@ -106,7 +106,11 @@ The owner's decisions (27 Dec 2026) and my provisional calls. None of these are 
   - `wall-garden-party-fence` is replaced by a copy that ends at the paving line.
   - `wall-garage-party` runs along the party line, its face on the line and its body inside the
     plot, like the fence.
-  - `wall-garage-front` runs across the plot at the paving line, facing the lawn.
+  - `wall-garage-front` runs across the plot at the paving line, facing the lawn. Its square
+    street end starts where its inner face meets the tapered boundary, rounded up to a whole
+    millimetre, about 19 mm in from the paving's corner. Found in review: starting at the corner,
+    the end stood a sliver outside the plot and beyond the roof. The street wall's body fills the
+    corner behind it.
 - **Floor** (owner, street level): the paving slab is removed. The room `room-garage`, "Garage",
   runs between the walls' inner faces. `slab-garage-floor` has the room's outline, with
   `elevationOffset` 600 and thickness 600, so it is a solid build-up from the garden level to the
@@ -143,7 +147,8 @@ The owner's decisions (27 Dec 2026) and my provisional calls. None of these are 
 ## Risks / Trade-offs
 
 - **Existing doors drift.** Mitigation: the rolling branch is guarded by the flag. Unit cases pin
-  a hinged door's and a sliding door's plan symbol and operation as before, and the whole suite
+  a hinged door's and a sliding door's plan symbol and operation as before (the sliding case was
+  added in review), and the whole suite
   runs.
 - **The roof clashes with the wall faces.** Mitigation: the roof outline sits on the outer faces
   with no overhang, and `check` and IfcOpenShell report any overlap. Look at it in the 3D views.
@@ -156,5 +161,7 @@ The owner's decisions (27 Dec 2026) and my provisional calls. None of these are 
 
 ## Open Questions
 
-- None that change the build. The garden door, its steps, the 2.6 m wall height and the PVC
-  colour are my calls, recorded above for the owner to review in the viewer.
+- None that change the build. These are my calls, recorded above for the owner to review in the
+  viewer: the 350 mm stone walls, the roof's 150 mm thickness and 1:40 fall, the garden door's
+  size and its steps, and the PVC colour. The owner chose the fall's direction, the low edge's
+  height and the garden door's position.

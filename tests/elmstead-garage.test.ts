@@ -51,6 +51,17 @@ describe("elmstead@garage-simple", () => {
     ).toBe(500);
   });
 
+  it("keeps the front wall's body inside the plot, behind the tapered street boundary (review)", () => {
+    const front = wallOf(rev, "wall-garage-front");
+    const street = wallOf(rev, "wall-garage-street");
+    const slope = (street.end.y - street.start.y) / (street.end.x - street.start.x);
+    const boundaryY = (x: number) => street.start.y + slope * (x - street.start.x);
+    // The body runs from the line (x) to the inner face (x + thickness); its start end is square.
+    for (const x of [front.start.x, front.start.x + front.thickness]) {
+      expect(front.start.y).toBeGreaterThanOrEqual(boundaryY(x));
+    }
+  });
+
   it("lays the garage floor at street level, between the walls", () => {
     const floor = slabOf(rev, "slab-garage-floor");
     expect(gardenTop + (floor.elevationOffset ?? 0)).toBe(streetFloor.elevation);

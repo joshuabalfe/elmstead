@@ -116,6 +116,19 @@ describe("rolling doors", () => {
     expect(swung).not.toContain("data-rolling");
   });
 
+  it("leave a sliding door's plan symbol and IFC operation as before (review)", async () => {
+    const { m, d } = rolling();
+    d.rolling = undefined;
+    d.sliding = true;
+    const g = doorGroup(renderPlan(m, m.storeys[0]!, { ids: false }), d.id);
+    expect(g).toContain('data-sliding="true"');
+    expect(g).not.toContain("data-rolling");
+    expect(g).not.toContain("<polygon "); // ticks, not guide blocks
+    const text = await ifcText(m);
+    expect(text).not.toContain(".ROLLINGUP.");
+    expect(text).toContain(".DOUBLE_DOOR_SLIDING."); // two leaves without a glazing design
+  });
+
   it("carry the curtain in the wall-top gap, so the top view is not a bare hole", () => {
     const { m, d } = rolling();
     const g = doorGroup(renderWallTops(m.storeys[0]!, m.components).svg, d.id);

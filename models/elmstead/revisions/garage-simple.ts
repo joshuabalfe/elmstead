@@ -5,9 +5,9 @@
  *
  *              party line (plan north)
  *   ───fence──┬──────────────────────┐
- *             │                      │
- *    lawn  D  │       Garage         │ rear boundary
- *     steps ▶ │                      │
+ *  border     │                      │
+ *    steps ▶ D│                      │
+ *    lawn     │       Garage         │ rear boundary
  *             │                      │
  *   ──────────┴─────[ roller ]───────┘
  *          tapered boundary, onto the side street (plan south)
@@ -16,16 +16,20 @@
  *   - the garage fills the whole paved area, about 5 m deep and the plot's width; both sheds go;
  *   - the door is a roller shutter, 3.0 m wide and 2.2 m high, in the street-side boundary;
  *   - the garden gate goes: the garage door replaces it as the way out to the street;
- *   - the garage floor is at street level, 600 mm above the garden, so a car drives straight in.
+ *   - the garage floor is at street level, 600 mm above the garden, so a car drives straight in;
+ *   - the roof falls from the street side, highest, to the party side, where its top is level
+ *     with No 2's rear boundary wall;
+ *   - the garden door is at the party end of the front wall, its steps beside the soil border.
  *
  * Provisional, not the owner's (see openspec/changes/elm-90-add-garage-roller-door/design.md):
- * the dry stone 350 mm walls; the 150 mm flat roof, with no overhang because the street and the
- * party line are both boundaries, and its 1:40 fall; the 900 mm garden door
- * at the party end of the front wall (owner placed it there), with four steps up from the lawn to it; the white PVC shutter.
+ * the dry stone 350 mm walls; the 150 mm roof, with no overhang because the street and the party
+ * line are both boundaries; its 1:40 fall; the garden door's 900 × 2100 size and its four steps
+ * up from the lawn; the white PVC shutter.
  *
  * The garage is drawn on the garden storey, like the sheds it replaces. Its floor is a solid
  * 600 mm build-up from the garden's level between the walls, as the paving's was, and its doors
- * stand at its level with a 600 mm sill. The paving's outline is the garage's footprint, read from the base.
+ * stand at its level with a 600 mm sill. The paving's outline is the garage's footprint, read
+ * from the base.
  */
 import {
   add,
@@ -142,13 +146,19 @@ const partyWall = wall("wall-garage-party", nearParty, farParty, {
   justification: "right",
   name: "Garage party wall",
 });
-/** The front wall facing the lawn, its outer face on the paving's near edge and its body in the garage; it falls towards the party side. */
+/**
+ * The front wall facing the lawn, its outer face on the paving's near edge and its body in the
+ * garage; it falls towards the party side. Its square street end starts where its inner face meets
+ * the tapered boundary (rounded up), so no corner of it stands outside the plot: the street wall's
+ * body fills the corner behind it (review, 27 December 2026).
+ */
+const frontStart = pt(nearStreet.x, mm(Math.ceil(nearStreet.y + taperSlope * garageT)));
 const frontWall = slopedWall(
   "wall-garage-front",
-  nearStreet,
+  frontStart,
   nearParty,
   "right",
-  undersideAt(nearStreet.y),
+  undersideAt(frontStart.y),
   undersideAt(nearParty.y),
   "Garage front wall",
 );
@@ -222,7 +232,7 @@ const partyBorderEdgeY = mm(
  * centred on them. Its centre along the front wall follows.
  */
 const gardenDoorY = sub(partyBorderEdgeY, div(stepWidth, 2));
-const gardenDoorCentre = sub(gardenDoorY, nearStreet.y);
+const gardenDoorCentre = sub(gardenDoorY, frontStart.y);
 
 /** The garden door (provisional size): 900 × 2100, at the party end of the front wall, opening into the garage. */
 const gardenDoor = {
