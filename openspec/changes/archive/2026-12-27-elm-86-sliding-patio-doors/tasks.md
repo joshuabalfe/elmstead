@@ -54,8 +54,13 @@
       on thin walls (unit case), and the stale bare-`SLIDING` wording is gone from the two new
       ifc-export scenarios, tasks, design, the schema comment, the writer comment and the test
       header; IFC4 has no bare SLIDING.)
-- [ ] 2.6 After merge: `openspec-sync-specs` then `openspec-archive-change`; record the
+- [x] 2.6 After merge: `openspec-sync-specs` then `openspec-archive-change`; record the
       owner's decisions in project memory.
+      (27 Dec 2026: synced the sliding-door deltas into building-schema, ifc-export, ifc-viewer,
+      model-checks and plan-rendering — cumulative over elm-85's rowColumns; archived to
+      `archive/2026-12-27-elm-86-sliding-patio-doors`. The owner's patio decisions — sliding PVC
+      leaves, 50 mm railWidth, per-row columns, the 450 mm bottom panel — are recorded in project
+      memory with the merged dining stack.)
 - [x] 2.7 Independent multi-reviewer review (ultracode) of the real-leaves iteration (1.5–1.6);
       fix confirmed findings. (24 Dec 2026: wf_d2bcb526-7c9, 3 reviewers + 4 verifiers, 2 findings
       both confirmed and fixed — the narrowest-leaf ERROR now rounds its width to whole mm, and
