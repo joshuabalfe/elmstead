@@ -23,6 +23,7 @@ import { trussVolume } from "../../shared/geometry/truss.js";
 import { flightProfileArea, stairLevels, winderFan } from "../../shared/geometry/stair.js";
 import { wallSideArea } from "../../shared/geometry/wall.js";
 import { GLAZING_BAR_DEPTH, PANEL_THICKNESS, windowDivision, type Rect } from "../../shared/geometry/window.js";
+import { archClipRectOutline, archGeometry, archOpeningOutline, outlineArea } from "../../shared/geometry/arch.js";
 import { idNodes, type IdNode, type StoreyCollection } from "../../shared/schema/ids.js";
 import { isRoofWindow, isWallOpening } from "../../shared/schema/openings.js";
 import type { BuildingModel, Storey } from "../../shared/schema/schema.js";
@@ -176,7 +177,14 @@ function wallVolumes(s: Storey): ExpectedVolume[] {
     const cut = s.openings
       .filter(isWallOpening)
       .filter((o) => o.wallId === w.id)
-      .reduce((sum, o) => sum + (o.width + revealSplay(w, o) / 2) * w.thickness * o.height, 0);
+      .reduce(
+        (sum, o) =>
+          sum +
+          (o.kind === "window" && o.arch
+            ? outlineArea(archOpeningOutline(archGeometry(o.width, o.height, o.arch.rise))) * w.thickness
+            : (o.width + revealSplay(w, o) / 2) * w.thickness * o.height),
+        0,
+      );
     // Each recess takes its box out of the wall's body; it never goes through, so there is no splay.
     const recesses = (s.recesses ?? []).filter((r) => r.wallId === w.id);
     const pocketed = recesses.reduce((sum, r) => sum + r.width * r.depth * r.height, 0);
@@ -234,15 +242,25 @@ function openingVolumes(model: BuildingModel, s: Storey): ExpectedVolume[] {
       });
       continue;
     }
-    // Frame, panes and bars never overlap, so their volumes add up.
-    const { panes, bars, frame } = windowDivision(o, o.componentId ? windowDesigns.get(o.componentId) : undefined);
-    const solid = [...frame, ...bars];
+    // Frame, panes and bars never overlap, so their volumes add up. An arched head clips each piece to
+    // the arc; the writer extrudes the same clipped outline, so the meshed volume matches it exactly.
+    const division = windowDivision(o, o.componentId ? windowDesigns.get(o.componentId) : undefined);
+    const { panes, bars, frame } = division;
+    const clip = (rs: readonly Rect[], a: typeof division.arch) =>
+      a
+        ? rs.reduce((s, r) => s + outlineArea(archClipRectOutline(a, r.x, r.x + r.w, r.z, r.z + r.h)), 0)
+        : rectArea(rs);
+    const glazingArc = division.innerArch ?? division.arch;
+    const frameArea = clip(frame, division.arch) + (division.archHead ? outlineArea(division.archHead) : 0);
     const wall = o.kind === "window" ? s.walls.find((w) => w.id === o.wallId) : undefined;
     const sill = o.kind === "window" && wall ? wallSill(wall, o, s.rooms) : undefined;
     out.push({
       id: o.id,
-      volume: rectArea(panes) * PANEL_THICKNESS + rectArea(solid) * GLAZING_BAR_DEPTH + (sill?.volume ?? 0),
-      what: `${solid.length ? "window (frame, panes and bars)" : "window panel"}${sill ? " and sill" : ""}`,
+      volume:
+        clip(panes, glazingArc) * PANEL_THICKNESS +
+        (frameArea + clip(bars, glazingArc)) * GLAZING_BAR_DEPTH +
+        (sill?.volume ?? 0),
+      what: `${frame.length || bars.length ? "window (frame, panes and bars)" : "window panel"}${sill ? " and sill" : ""}`,
     });
   }
   return out;
