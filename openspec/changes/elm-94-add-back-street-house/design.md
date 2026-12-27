@@ -34,10 +34,13 @@ Elmstead's origin and drawn from Elmstead's own measurements. Elmstead's garden 
   is on the high-y side. The main roof's ridge runs along the street, so the gable shows at the end.
 - **Ground is paving (owner).** The plot's outline, from `gardenOuterX` to the street line and bounded by the party line and the
   taper line, is one paving slab, so the context has a surface between Elmstead's rear wall and the house and beside the extension.
-  The existing pavement model is not touched here; it will continue along the
-  back street's front and wrap around later, in a change of its own.
+  The pavement model is extended below.
 - **The house is at the front of the plot and the extension is on the end side (owner).** The front wall's outer face is on the street
   line, and the extension is on the end side beside the main house's end wall.
+- **The pavement wraps round (owner).** Its outline's rear edge at Elmstead's rear wall goes: the side strip carries on beside the
+  boundary, its outer edge the boundary's line moved out 800 mm at right angles (as before), to the street line plus 1300 mm, then turns
+  along the back street's front (x from the street line to that), up to the party line where house 1's frontage ends. The pavement imports
+  the plot's length from `back-street.ts`, so the two cannot disagree. The strip along the fronts of houses 2 to 5 extends when they are added.
 - **The house tapers with the plot (owner).** Its end wall, and the extension's, run right along the tapered boundary, so the main house
   is the plot's width where it stands (about 6 m at the front, wider behind) and its party wall stays straight. The extension keeps its
   3 m width measured from the boundary, so its eaves and ridge run parallel to it.

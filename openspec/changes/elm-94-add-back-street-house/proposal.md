@@ -19,9 +19,11 @@ builds the first, directly behind Elmstead, so the shape is settled before the o
   end of the terrace, and a rear extension about 3 m wide and 6.5 m deep, two storeys, its gable facing the rear (owner).
 - The ground outside the house, to the rear, is all patio (owner): a paving slab over the plot, with no lawn.
 - Everything not given by the owner is a guess, marked as one in the code (see design.md).
-- Not in this change: houses 2 to 5, the back street's road and pavement (the existing pavement model will later continue along its front and wrap
-  around, in its own change), interiors, and constraints (the owner has
-  given no measurements to pin).
+- The pavement carries on: its side strip continues past Elmstead's rear wall along the plot's tapered boundary, 800 mm wide as before, to
+  the back street's front, then wraps round the corner and runs along the front of the back street's houses, 1300 mm wide as along Picton
+  Road (both guesses; the owner has said only that it continues and wraps around).
+- Not in this change: houses 2 to 5 and the pavement along their fronts (it will extend as they are added), the back street's road,
+  interiors, and constraints (the owner has given no measurements to pin).
 
 ## Capabilities
 
@@ -36,6 +38,6 @@ and the change sets `skip_specs: true`.
 
 ## Impact
 
-- `models/elmstead/context/back-street.ts` and `models/elmstead/context/back-street-1/` (new), `models/elmstead/index.ts`,
+- `models/elmstead/context/pavement/index.ts`, `tests/pavement.test.ts`, `models/elmstead/context/back-street.ts` and `models/elmstead/context/back-street-1/` (new), `models/elmstead/index.ts`,
   `docs/modelling.md`, and a test in `tests/`.
 - No schema or `src/` change; no new element type, since walls, slabs and gabled roofs already express the houses.

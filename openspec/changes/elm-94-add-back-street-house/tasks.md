@@ -10,11 +10,19 @@
 - [x] 1.3 Add `tests/back-street.test.ts` pinning the plot (7.4 m at Elmstead's rear wall, about 6 m at the street, 25.5 m
       long), and that the paving covers the plot and the owner's house sizes. Verify with `npx vitest run tests/back-street.test.ts`.
 
-## 2. Docs and pictures
+## 2. The pavement wraps round
 
-- [x] 2.1 Name the back street in the "Context models" section of `docs/modelling.md` and the header of
+- [x] 2.1 Extend `models/elmstead/context/pavement/index.ts`: past Elmstead's rear wall along the boundary at the same 800 mm, round the
+      back street's corner and along house 1's front at 1300 mm, with a guard that the outline cannot fold. Verify with
+      `npm run all models/elmstead` (pavement IFC valid) and a look at the corner in the viewer.
+- [x] 2.2 Update `tests/pavement.test.ts` for the new outline: still 1300 mm along the front and 800 mm beside the boundary, now reaching
+      the back street's front and wrapping it. Verify with `npx vitest run tests/pavement.test.ts`.
+
+## 3. Docs and pictures
+
+- [x] 3.1 Name the back street in the "Context models" section of `docs/modelling.md` and the header of
       `models/elmstead/index.ts`. Verify by reading both.
-- [ ] 2.2 Look at the rear and a plan view in the viewer with the `inspect-the-rendered-output` skill: the house sits in
+- [ ] 3.2 Look at the rear and a plan view in the viewer with the `inspect-the-rendered-output` skill: the house sits in
       the plot, the gable shows at the end, the extension's gable faces Elmstead. Put the pictures on `pr-evidence` under
       `pr-<n>/`, not on the branch.
-- [x] 2.3 Run `npm run format`, `npm run test:changed` and `npm run typecheck`, all passing.
+- [x] 3.3 Run `npm run format`, `npm run test:changed` and `npm run typecheck`, all passing.
