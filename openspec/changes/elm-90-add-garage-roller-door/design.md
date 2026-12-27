@@ -33,7 +33,7 @@ garden constraints pin the sheds.
 
 - A door can say it is a roller shutter: a slatted curtain in 3D, a curtain symbol on the plan
   and `ROLLINGUP` in the IFC.
-- The garage revision is a single-file sibling revision, `elmstead@garage-flat-roof`, that
+- The garage revision is a single-file sibling revision, `elmstead@garage-simple`, that
   changes only the garden storey's far end.
 - A door without `rolling` draws and writes exactly as it does today.
 
@@ -83,7 +83,7 @@ garden constraints pin the sheds.
 - **Checks:** a new ERROR in `checkComponents`: a rolling door whose design has `glazing`.
   `glazedDoorIssues` is skipped for rolling doors, because the glazing is reported instead.
 
-### The revision (`models/elmstead/revisions/garage-flat-roof.ts`)
+### The revision (`models/elmstead/revisions/garage-simple.ts`)
 
 The owner's decisions (27 Dec 2026) and my provisional calls. None of these are measured.
 
@@ -116,11 +116,15 @@ The owner's decisions (27 Dec 2026) and my provisional calls. None of these are 
 - **Roller door** (owner, 3000 × 2200): `door-garage` is centred along `wall-garage-street`, at
   sill 600, so it stands on the garage floor and the street outside. It uses component
   `door-type-garage-roller` with `material: "pvc"` and frame 60.
-- **Garden door (my call):** the owner removed the gate, so the garage becomes the way from the
-  garden to the street. `door-garage-garden` is 900 × 2100, centred in `wall-garage-front`, at
-  sill 600, hinged and opening into the garage. `stair-garage-garden` climbs 4 risers of 150 from
-  the lawn to the street storey (−600), which shares the garage floor's level. It stands outside
-  the front wall, centred on the door. The lawn slab is left as it is, and the steps stand on it.
+- **Garden door (my call; position the owner's, 27 Dec 2026):** the owner removed the gate, so
+  the garage becomes the way from the garden to the street. `door-garage-garden` is 900 × 2100 at
+  sill 600, hinged and opening into the garage. The owner placed it at the party end of
+  `wall-garage-front`, next to the soil border along the party fence.
+  `stair-garage-garden` is 1 m wide and climbs 4 risers of 150 from the lawn to the street storey
+  (−600), which shares the garage floor's level. Its party-side edge sits on the border's edge,
+  read from `slab-rear-garden-border`, so the steps stand on the lawn beside the bed. The door is
+  centred on the steps, leaving a 500 mm pier to the party wall's inner face. The lawn slab is
+  left as it is.
 - **Roof** (owner, 27 Dec 2026, revised after the first build): `roof-garage` is one plane,
   150 mm thick, over the walls' outer faces. It has no overhang, because the street and the
   party line are both boundaries.

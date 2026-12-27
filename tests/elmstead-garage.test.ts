@@ -1,12 +1,12 @@
 /**
- * The garage revision (elm-90), "Garage - Flat Roof": a flat-roofed garage over the paving at the
+ * The garage revision (elm-90), "Garage - Simple": a flat-roofed garage over the paving at the
  * garden's far end, its roller shutter onto the side street. Pins the owner's decisions (the
  * shutter's size, centring and floor level, the sheds, gate and paving gone) and that the base is
  * otherwise untouched.
  */
 import { describe, expect, it } from "vitest";
 import base from "../models/elmstead/index.js";
-import rev from "../models/elmstead/revisions/garage-flat-roof.js";
+import rev from "../models/elmstead/revisions/garage-simple.js";
 import sevenoaks from "../models/elmstead/context/sevenoaks/index.js";
 import { gardenTop, streetFloor } from "../models/elmstead/shared.js";
 import { checkModel } from "../src/backend/checks/model.js";
@@ -18,7 +18,7 @@ const garden = storeyOf(rev, "storey-garden");
 const has = (id: string) =>
   [...garden.walls, ...garden.openings, ...garden.slabs, ...(garden.roofs ?? [])].some((e) => e.id === id);
 
-describe("elmstead@garage-flat-roof", () => {
+describe("elmstead@garage-simple", () => {
   it("passes the model checks", () => {
     expect(checkModel(rev).filter((i) => i.level === "ERROR")).toEqual([]);
   });
@@ -33,6 +33,22 @@ describe("elmstead@garage-flat-roof", () => {
     const design = rev.components!.doors.find((c) => c.id === d.componentId)!;
     expect(design.glazing).toBeUndefined();
     expect(doorDivision(d, design).members.length).toBe(21); // the slatted curtain
+  });
+
+  it("puts the garden door at the party end, its steps on the lawn right beside the party border (owner)", () => {
+    const border = slabOf(base, "slab-rear-garden-border");
+    const front = wallOf(rev, "wall-garage-front");
+    const edgeY = Math.min(...border.outline.filter((p) => p.x === front.start.x).map((p) => p.y));
+    const flight = garden.stairs!.find((s) => s.id === "stair-garage-garden")!.segments[0]!;
+    if (flight.kind !== "flight") throw new Error("expected a flight");
+    expect(flight.end.x).toBe(front.start.x); // the steps climb to the front wall
+    expect(flight.end.y + flight.width / 2).toBe(edgeY); // their party-side edge on the border's
+    const d = doorOf(rev, "door-garage-garden");
+    expect(front.start.y + d.offsetAlongWall + d.width / 2).toBe(flight.end.y); // the door centred on them
+    // A pier of wall is left between the door and the party wall's inner face.
+    expect(
+      front.end.y - wallOf(rev, "wall-garage-party").thickness - (front.start.y + d.offsetAlongWall + d.width),
+    ).toBe(500);
   });
 
   it("lays the garage floor at street level, between the walls", () => {

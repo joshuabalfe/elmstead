@@ -1,5 +1,5 @@
 /**
- * Elmstead, "Garage - Flat Roof": a proposal (owner, 27 December 2026) for a flat-roofed garage
+ * Elmstead, "Garage - Simple": a proposal (owner, 27 December 2026) for a flat-roofed garage
  * over the raised paving at the far end of the rear garden, its roller shutter opening onto the
  * side street through the end-wall-side boundary.
  *
@@ -19,9 +19,9 @@
  *   - the garage floor is at street level, 600 mm above the garden, so a car drives straight in.
  *
  * Provisional, not the owner's (see openspec/changes/elm-90-add-garage-roller-door/design.md):
- * the dry stone 350 mm walls, standing 2.6 m above the garage floor; the 150 mm flat roof, with
- * no overhang because the street and the party line are both boundaries; the 900 mm garden door
- * in the front wall, with four steps up from the lawn to it; the white PVC shutter.
+ * the dry stone 350 mm walls; the 150 mm flat roof, with no overhang because the street and the
+ * party line are both boundaries, and its 1:40 fall; the 900 mm garden door
+ * at the party end of the front wall (owner placed it there), with four steps up from the lawn to it; the white PVC shutter.
  *
  * The garage is drawn on the garden storey, like the sheds it replaces. Its floor is a solid
  * 600 mm build-up from the garden's level between the walls, as the paving's was, and its doors
@@ -203,11 +203,28 @@ const garageDoor = {
 };
 
 const gardenDoorWidth = mm(900);
-/** The garden door's centre along the front wall, and its plan y. */
-const gardenDoorCentre = divRound(wallLength(frontWall), 2);
-const gardenDoorY = add(nearStreet.y, gardenDoorCentre);
+/** The garden steps' width across the door. */
+const stepWidth = m(1);
+/**
+ * The soil border along the party fence: its edge in the lawn, where it meets the garage's front
+ * wall. Read from the base's border slab, the lowest of its corners on the paving's near edge.
+ */
+const partyBorderEdgeY = mm(
+  Math.min(
+    ...slabOf(base, "slab-rear-garden-border")
+      .outline.filter((p) => p.x === nearStreet.x)
+      .map((p) => p.y),
+  ),
+);
+/**
+ * The garden door's plan y (owner, 27 December 2026: at the party end, next to the border): the
+ * steps' party-side edge on the border's edge, so they stand on the lawn beside it, and the door
+ * centred on them. Its centre along the front wall follows.
+ */
+const gardenDoorY = sub(partyBorderEdgeY, div(stepWidth, 2));
+const gardenDoorCentre = sub(gardenDoorY, nearStreet.y);
 
-/** The garden door (provisional): 900 × 2100, centred in the front wall, opening into the garage. */
+/** The garden door (provisional size): 900 × 2100, at the party end of the front wall, opening into the garage. */
 const gardenDoor = {
   ...door(
     "door-garage-garden",
@@ -231,7 +248,7 @@ const gardenSteps = stair(
       "stair-flight-garage-garden",
       pt(sub(nearStreet.x, mm(stepGoing * (stepRisers - 1))), gardenDoorY),
       pt(nearStreet.x, gardenDoorY),
-      { width: m(1), risers: stepRisers },
+      { width: stepWidth, risers: stepRisers },
     ),
   ],
   { name: "Garage steps" },
