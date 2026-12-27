@@ -26,7 +26,8 @@
  * party-wall corner, leaving a 900 mm gap in the railing onto the pavement.
  *
  * `splitExtension` is a rear extension of Elmstead's kind (extension.ts): tall and against the party wall with the next house, in
- * Elmstead's walls and roof, with the rear windows it would cover left out.
+ * Elmstead's walls and roof, with the rear windows it would cover left out. With `flat` it is a flat-roofed block instead, any depth, its roof at the
+ * bottom of the rear box dormer.
  *
  * `basementExtension` is the rear extension at basement level with everything that goes with it: the roof lantern, the
  * bifold glazing and the steps up from the patio to the garden. `patioDepth` is the sunken patio behind the house (or behind
@@ -122,10 +123,11 @@ export interface HouseOptions {
   /**
    * Its rear extension of Elmstead's kind (owner), or null: the split-level one, `depth` out from the rear wall by `width` along the
    * party wall with the next house (as Elmstead's is against Sevenoaks, where it is 1.4 by 2.5 m), from the basement up to a roof
-   * that continues the main rear slope.
+   * that continues the main rear slope. `flat` (owner) makes it a flat-roofed block instead, with straight walls and a flat roof whose top is
+   * where the rear box dormer starts: the host's top surface at the dormer's front face. Then it may be any depth, and Elmstead's slope does not limit it.
    * Not `basementExtension`, which is Sevenoaks's, the full-width one at basement level.
    */
-  splitExtension: { depth: number; width: number } | null;
+  splitExtension: { depth: number; width: number; flat?: boolean } | null;
   /** How deep the sunken patio is, from the rear wall or the basement extension's (mm); 0 for none. With a split extension it runs to that extension's rear face, so this must equal its depth. */
   patioDepth: number;
   /** Whether the rear basement wall has a door and a window onto the patio, in line with the windows above (owner). */
@@ -137,6 +139,11 @@ export interface HouseOptions {
    * Elmstead's, a 2 m window under a 32 degree gable in each slope, centred over the first-floor bay.
    */
   dormers: "box" | "gable";
+  /**
+   * Box dormers only (owner): the rear dormer starts at the rear of the house, its front face on the rear wall's line instead of set 800 mm up the slope,
+   * with much smaller windows that stand clear above a flat extension's roof, which is 200 mm higher.
+   */
+  rearDormerFlush?: boolean;
 }
 
 export function terraceHouse(o: HouseOptions) {
@@ -275,6 +282,20 @@ export function terraceHouse(o: HouseOptions) {
       ),
     );
 
+  // The roof's numbers, here because a flat extension tops out where the rear box dormer starts.
+  const ridgeX = mm(4512);
+  const frontEaves = mm(319);
+  const rearEaves = mm(200);
+  const ridgeHeight = m(3.7);
+  const pitch = {
+    front: pitchFrom(ridgeHeight - frontEaves, ridgeX - frontT),
+    rear: pitchFrom(ridgeHeight - rearEaves, W - ridgeX),
+  };
+  const thickness = mm(200);
+  const dormerUpSlope = 800;
+  /** A flush dormer's front stands as near the eaves as its roof plane's top surface allows: the top surface starts 160 mm up the slope. */
+  const flushUpSlope = 160;
+
   // ── Elmstead's own rear extension (owner): the split-level one, 1.4 m deep by 2.5 m wide, against the party wall with the next house ──
   // Elmstead's numbers (extension.ts, shared.ts), moved to this house's frontage: its party wall is at y = D here, not Elmstead's coreD.
   // Its three walls stand from the basement floor to the roof, as Elmstead's do in three storeys (basement, rear hall, half landings); here
@@ -288,7 +309,14 @@ export function terraceHouse(o: HouseOptions) {
   const extRightY_ = sub(D, mm(split?.width ?? 0));
   const splitBelow = sub(streetLevel, basementFloor);
   /** Height above the street storey's floor of the roof's underside at plan x: Elmstead's `roofAt` is above its attic half landing. */
-  const splitTop = (x: Mm) => add(sub(atticHalfLanding.elevation, streetLevel), roofAt(x));
+  const flat = split?.flat === true;
+  const rearSlope = (pitch.rear * Math.PI) / 180;
+  /** A flat extension's top, above the street storey's floor: the attic floor, plus the host roof's top surface at the dormer's front face. */
+  const flushRear = o.rearDormerFlush === true;
+  const rearSurface = (upSlope: number) => rearEaves + upSlope * Math.sin(rearSlope) + thickness * Math.cos(rearSlope);
+  const flatTop = mm(Math.round(atticFloor - streetLevel + rearSurface(dormerUpSlope) + (flushRear ? 200 : 0)));
+  const flatRoofT = mm(150);
+  const splitTop = (x: Mm) => (flat ? flatTop : add(sub(atticHalfLanding.elevation, streetLevel), roofAt(x)));
   const splitWall = (
     id: string,
     start: ReturnType<typeof pt>,
@@ -309,22 +337,31 @@ export function terraceHouse(o: HouseOptions) {
   // Elmstead's landing window is 2.1 m tall, 450 mm off the landing; where the rear eaves are lower (a deeper extension) it stops 150 mm short of them.
   const landingWindowSill = add(sub(mainHalfLanding.elevation, streetLevel), mm(450));
   const landingWindowHeight = mm(Math.min(2100, splitTop(extRearX) - landingWindowSill - 150));
-  const splitRearWall = splitRear("rear", { height: splitTop(extRearX) });
-  const splitWalls = [
-    splitParty("party", {
-      profile: [
-        { along: mm(0), up: splitTop(extRearX) },
-        { along: extLength, up: splitTop(coreW) },
-      ],
-    }),
-    splitRearWall,
-    splitRight("right", {
-      profile: [
-        { along: mm(0), up: splitTop(coreW) },
-        { along: extLength, up: splitTop(extRearX) },
-      ],
-    }),
-  ];
+  const upperWindowSill = add(sub(atticHalfLanding.elevation, streetLevel), mm(450));
+  const upperWindowHeight = mm(Math.min(1500, splitTop(extRearX) - upperWindowSill - 150));
+  const splitRearWall = splitRear("rear", { height: sub(splitTop(extRearX), flat ? flatRoofT : mm(0)) });
+  const splitWalls = flat
+    ? [
+        // Flat: straight walls up to the roof slab's underside.
+        splitParty("party", { height: sub(flatTop, flatRoofT) }),
+        splitRearWall,
+        splitRight("right", { height: sub(flatTop, flatRoofT) }),
+      ]
+    : [
+        splitParty("party", {
+          profile: [
+            { along: mm(0), up: splitTop(extRearX) },
+            { along: extLength, up: splitTop(coreW) },
+          ],
+        }),
+        splitRearWall,
+        splitRight("right", {
+          profile: [
+            { along: mm(0), up: splitTop(coreW) },
+            { along: extLength, up: splitTop(extRearX) },
+          ],
+        }),
+      ];
   if (split) basement.walls.push(...splitBelowWalls);
 
   // ── The sunken patio (owner): behind the extension, about 3.5 m deep, the full width, at the basement floor's level ──
@@ -651,9 +688,9 @@ export function terraceHouse(o: HouseOptions) {
   if (split) {
     const [first, second] = [0.27, 0.73].map((f) => Number(rearWindowAlong(f)));
     const sideY = D - split.width;
-    if (sideY <= first! + rearWindowSize.width || sideY > second!)
+    if (sideY <= first! + rearWindowSize.width || sideY > second! + rearWindowSize.width / 2)
       throw new RangeError(
-        `${o.slug}: a split extension ${split.width} mm wide must cover the second rear window (from y ${second}) and stop short of the first (to y ${first! + rearWindowSize.width})`,
+        `${o.slug}: a split extension ${split.width} mm wide must cover the middle of the second rear window (from y ${second}) and stop short of the first (to y ${first! + rearWindowSize.width})`,
       );
     if (ext) throw new RangeError(`${o.slug}: a house has a basement extension or a split one, not both`);
     if (o.patioDepth !== split.depth)
@@ -743,6 +780,19 @@ export function terraceHouse(o: HouseOptions) {
             crossBarWindow,
             { width: m(1.2), height: landingWindowHeight, sillHeight: landingWindowSill },
           ),
+          // A flat extension's extra window (owner) on its rear wall, above the landing window: at the attic half landing's level, as Elmstead's
+          // attic half landing's would be, centred like the others.
+          ...(flat
+            ? [
+                window(
+                  `window-${n}-split-extension-upper`,
+                  splitRearWall,
+                  centredOn(splitRearWall, extMiddleY, m(1.2)),
+                  crossBarWindow,
+                  { width: m(1.2), height: upperWindowHeight, sillHeight: upperWindowSill },
+                ),
+              ]
+            : []),
           // Where Elmstead's rear-hall window is, a door (owner) instead, centred on the wall, opening into the extension.
           door(
             `door-${n}-split-extension-rear`,
@@ -754,7 +804,7 @@ export function terraceHouse(o: HouseOptions) {
         ]
       : [],
     // The extension's roof: one plane from its rear eaves up to the main rear slope's eaves line, out past the eaves by the gutter overhang.
-    ...(o.splitExtension
+    ...(o.splitExtension && !flat
       ? {
           roofs: [
             roof(
@@ -781,7 +831,16 @@ export function terraceHouse(o: HouseOptions) {
           ],
         }
       : {}),
-    slabs: [],
+    // A flat extension's roof is a slab on top of its walls, as Sevenoaks's extension's.
+    slabs: flat
+      ? [
+          slab(
+            `slab-${n}-split-extension-roof`,
+            [pt(coreW, extRightY_), pt(extRearX, extRightY_), pt(extRearX, D), pt(coreW, D)],
+            { thickness: flatRoofT, elevationOffset: flatTop, name: "Extension roof" },
+          ),
+        ]
+      : [],
     rooms: [],
     stairs: [
       stair(`stair-${n}-front`, ground, [
@@ -889,15 +948,6 @@ export function terraceHouse(o: HouseOptions) {
   };
 
   // ── Attic: Elmstead's roof, one party wall further along ─────────────────────
-  const ridgeX = mm(4512);
-  const frontEaves = mm(319);
-  const rearEaves = mm(200);
-  const ridgeHeight = m(3.7);
-  const pitch = {
-    front: pitchFrom(ridgeHeight - frontEaves, ridgeX - frontT),
-    rear: pitchFrom(ridgeHeight - rearEaves, W - ridgeX),
-  };
-  const thickness = mm(200);
   const verge = mm(25);
 
   const frontPlane = roofPlane(
@@ -928,7 +978,6 @@ export function terraceHouse(o: HouseOptions) {
    */
   const dormerWidth = 6000;
   const dormerTop = 2800;
-  const dormerUpSlope = 800;
   const dormerRoofThickness = 150;
   // One dormer, two windows (owner): the window design has two equal panes either side of a 600 mm bar, and a divider wall
   // of that width (below) stands in the bar's place, proud of the front face, so the dividing wall reads from outside.
@@ -936,15 +985,16 @@ export function terraceHouse(o: HouseOptions) {
     frame: { width: mm(100) },
     glazing: { columns: [1, 1], rows: [1], barWidth: mm(600) },
   });
-  const boxDormer = (id: string, plane: typeof frontPlane, planePitch: number, eavesHeight: number) => {
+  const boxDormer = (id: string, plane: typeof frontPlane, planePitch: number, eavesHeight: number, flush = false) => {
     const slope = (planePitch * Math.PI) / 180;
     // The host's top surface at the front face, above the attic floor (see dormerHeights in the geometry).
-    const surface = eavesHeight + dormerUpSlope * Math.sin(slope) + thickness * Math.cos(slope);
+    const upSlope = flush ? flushUpSlope : dormerUpSlope;
+    const surface = eavesHeight + upSlope * Math.sin(slope) + thickness * Math.cos(slope);
     const frontHeight = Math.round(dormerTop - dormerRoofThickness - surface);
     return dormer(
       id,
       plane,
-      { alongEaves: mm(Math.round((D - dormerWidth) / 2)), upSlope: mm(dormerUpSlope) },
+      { alongEaves: mm(Math.round((D - dormerWidth) / 2)), upSlope: mm(upSlope) },
       {
         width: mm(dormerWidth),
         depth: mm(Math.round(frontHeight / Math.sin(slope))),
@@ -953,7 +1003,15 @@ export function terraceHouse(o: HouseOptions) {
         roofThickness: mm(dormerRoofThickness),
       },
       { kind: "shed", pitch: deg(0) },
-      { width: mm(5400), height: mm(frontHeight - 300), sillHeight: mm(100), component: dormerWindowType },
+      flush
+        ? // Smaller windows (owner): two 1.8 m panes either side of the divider, 900 mm high, their sill 300 mm above the extension's flat roof.
+          {
+            width: mm(4200),
+            height: mm(900),
+            sillHeight: mm(Math.round(flatTop - (atticFloor - streetLevel) - surface + 300)),
+            component: dormerWindowType,
+          }
+        : { width: mm(5400), height: mm(frontHeight - 300), sillHeight: mm(100), component: dormerWindowType },
     );
   };
 
@@ -972,7 +1030,7 @@ export function terraceHouse(o: HouseOptions) {
     );
   // The front faces' plan x: the host plane's eaves, run up the slope from there to the dormer's front face.
   const frontDormerFaceX = frontT + dormerUpSlope * Math.cos((pitch.front * Math.PI) / 180);
-  const rearDormerFaceX = W - dormerUpSlope * Math.cos((pitch.rear * Math.PI) / 180);
+  const rearDormerFaceX = W - (flushRear ? flushUpSlope : dormerUpSlope) * Math.cos((pitch.rear * Math.PI) / 180);
 
   /**
    * Elmstead's gabled dormer (../elmstead/attic/dormers.ts): a 2 m window between 100 mm cheeks under a 32 degree gable, its
@@ -1125,7 +1183,7 @@ export function terraceHouse(o: HouseOptions) {
         ]
       : [
           boxDormer(`dormer-${n}-front`, frontPlane, pitch.front, frontEaves),
-          boxDormer(`dormer-${n}-rear`, rearPlane, pitch.rear, rearEaves),
+          boxDormer(`dormer-${n}-rear`, rearPlane, pitch.rear, rearEaves, flushRear),
         ],
   };
 

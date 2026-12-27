@@ -4,9 +4,10 @@
  * indicative and not tested here.
  */
 import { describe, expect, it } from "vitest";
-import sevenoaksSource from "../models/elmstead/context/sevenoaks/index.js";
-import sutherlandsSource from "../models/elmstead/context/sutherlands/index.js";
-import no4Source from "../models/elmstead/context/no4/index.js";
+import sevenoaksSource from "../models/elmstead/context/02-Sevenoaks/index.js";
+import sutherlandsSource from "../models/elmstead/context/03-Sutherlands/index.js";
+import bayHouseSource from "../models/elmstead/context/05-BayHouse/index.js";
+import no4Source from "../models/elmstead/context/04/index.js";
 import elmsteadSource from "../models/elmstead/index.js";
 import { houseDepth, terraceHouse } from "../models/elmstead/context/house.js";
 import { BuildingModelSchema, type BuildingModel, type Storey } from "../src/shared/schema/schema.js";
@@ -15,6 +16,7 @@ const parse = (source: unknown): BuildingModel => BuildingModelSchema.parse(JSON
 const sevenoaks = parse(sevenoaksSource);
 const sutherlands = parse(sutherlandsSource);
 const no4 = parse(no4Source);
+const bayHouse = parse(bayHouseSource);
 const elmstead = parse(elmsteadSource);
 
 const storey = (m: BuildingModel, suffix: string): Storey => m.storeys.find((s) => s.id.endsWith(suffix))!;
@@ -26,9 +28,10 @@ const wall = (m: BuildingModel, id: string) => m.storeys.flatMap((s) => s.walls)
 describe("Elmstead's houses", () => {
   it("places No 3 one frontage past No 2, which stands on Elmstead's party wall", () => {
     const refs = Object.fromEntries((elmstead.context ?? []).map((c) => [c.model, c]));
-    expect(refs.sevenoaks).toMatchObject({ name: "No 2 - Sevenoaks", at: { x: 0, y: 8425 }, rotation: 0 });
-    expect(refs.sutherlands).toMatchObject({ name: "No 3 - Sutherlands", at: { x: 0, y: 8425 + houseDepth } });
-    expect(refs.no4).toMatchObject({ name: "No 4", at: { x: 0, y: 8425 + 2 * houseDepth } });
+    expect(refs["02-Sevenoaks"]).toMatchObject({ name: "No 2 - Sevenoaks", at: { x: 0, y: 8425 }, rotation: 0 });
+    expect(refs["03-Sutherlands"]).toMatchObject({ name: "No 3 - Sutherlands", at: { x: 0, y: 8425 + houseDepth } });
+    expect(refs["04"]).toMatchObject({ name: "No 4", at: { x: 0, y: 8425 + 2 * houseDepth } });
+    expect(refs["05-BayHouse"]).toMatchObject({ name: "No 5 - Bay House", at: { x: 0, y: 8425 + 3 * houseDepth } });
   });
 
   it("names every element for its house, so no two share an id", () => {
@@ -266,5 +269,72 @@ describe("a split extension that does not fit the rest of the house is refused",
     expect(build({ basementExtension: true })).toThrow(/not both/);
     expect(build({ patioDepth: 0 })).toThrow(/patioDepth/);
     expect(build({ patioDepth: 2000 })).toThrow(/patioDepth/);
+  });
+});
+
+const ids = (m: BuildingModel) => m.storeys.flatMap((s) => [...s.walls, ...s.openings, ...s.slabs].map((e) => e.id));
+
+describe("No 5 - Bay House is No 4 with box dormers and a flat 3.5 x 6 m extension", () => {
+  it("has Sevenoaks's box dormers, not No 4's gabled ones", () => {
+    const kinds = (m: BuildingModel) => storey(m, "attic").dormers?.map((d) => d.roof.kind);
+    expect(kinds(bayHouse)).toEqual(kinds(sevenoaks));
+    expect(kinds(bayHouse)).not.toEqual(kinds(no4));
+  });
+
+  it("has a flat-roofed extension 3.5 m wide and 6 m deep, with straight walls up to a roof slab", () => {
+    const street = storey(bayHouse, "street");
+    const party = wall(bayHouse, "wall-bay-house-split-extension-party");
+    const right = wall(bayHouse, "wall-bay-house-split-extension-right");
+    const rear = wall(bayHouse, "wall-bay-house-split-extension-rear");
+    expect(party.start.x).toBe(9025 + 6000);
+    expect(right.start.y).toBe(houseDepth - 3500);
+    expect(party.profile).toBeUndefined();
+    expect(right.profile).toBeUndefined();
+    expect(new Set([party.height, right.height, rear.height]).size).toBe(1);
+    expect(street.roofs ?? []).toEqual([]);
+    const roof = street.slabs.find((s) => s.id === "slab-bay-house-split-extension-roof")!;
+    expect(roof.elevationOffset).toBe(party.height! + 150);
+    expect(street.openings.map((o) => o.id)).toEqual(
+      expect.arrayContaining(["door-bay-house-split-extension-rear", "window-bay-house-split-extension-landing"]),
+    );
+  });
+
+  it("has an extra window on the extension's rear wall, above the landing window and centred with it", () => {
+    const street = storey(bayHouse, "street");
+    const rear = wall(bayHouse, "wall-bay-house-split-extension-rear");
+    const upper = street.openings.find((o) => o.id === "window-bay-house-split-extension-upper")!;
+    const landing = street.openings.find((o) => o.id === "window-bay-house-split-extension-landing")!;
+    expect(onWall(upper) && onWall(landing)).toBe(true);
+    if (!onWall(upper) || !onWall(landing)) return;
+    expect(upper.offsetAlongWall).toBe(landing.offsetAlongWall);
+    expect(upper.sillHeight).toBeGreaterThan(landing.sillHeight + landing.height);
+    expect(upper.sillHeight + upper.height).toBeLessThan(rear.height!);
+    // No 4's extension has none.
+    expect(storey(no4, "street").openings.some((o) => o.id.includes("split-extension-upper"))).toBe(false);
+  });
+
+  it("has a rear box dormer that starts at the rear of the house, with a smaller window clear of the extension's roof", () => {
+    const attic = storey(bayHouse, "attic");
+    const rear = attic.dormers!.find((d) => d.id === "dormer-bay-house-rear")!;
+    const front = attic.dormers!.find((d) => d.id === "dormer-bay-house-front")!;
+    const sevenoaksRear = storey(sevenoaks, "attic").dormers!.find((d) => d.id === "dormer-sevenoaks-rear")!;
+    expect(rear.offsetUpSlope).toBeLessThan(200);
+    expect(sevenoaksRear.offsetUpSlope).toBe(800);
+    expect(front.offsetUpSlope).toBe(800);
+    expect(rear.window.width).toBeLessThan(sevenoaksRear.window.width);
+    expect(rear.window.width).toBeGreaterThan(3000);
+    expect(rear.window.height).toBeLessThan(sevenoaksRear.window.height / 1.5);
+  });
+
+  it("tops out 200 mm above where a dormer set back 800 mm would start: above the main eaves, below the dormer's roof", () => {
+    const top = wall(bayHouse, "wall-bay-house-split-extension-party").height! + 150;
+    // Street storey is at -600 and the attic floor at 6000, so the rear eaves (200 above it) are 6800 above the street floor.
+    expect(top).toBeGreaterThan(6800 + 800);
+    expect(top).toBeLessThan(6800 + 1300);
+  });
+
+  it("names every element for its house, so none shares an id with another", () => {
+    expect(ids(bayHouse).every((id) => id.includes("bay-house"))).toBe(true);
+    expect(new Set(ids(bayHouse)).size).toBe(ids(bayHouse).length);
   });
 });

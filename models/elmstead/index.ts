@@ -10,7 +10,7 @@
  *   ground/       ground floor: walls, openings, rooms, traced from the owner's plan image
  *   first/        first floor: traced from the owner's first-floor plan, with the stair well open
  *   extension.ts  the split-level rear extension's walls, on the half-landing storeys
- *   context/      the houses beside it, Sevenoaks (No 2), Sutherlands (No 3) and No 4: each a model of its own, built first,
+ *   context/      the houses beside it, Sevenoaks (No 2), Sutherlands (No 3), No 4 and Bay House (No 5): each a model of its own, built first,
  *                 that this one refers to as grey context
  *   attic/        attic (top storey): traced from the owner's attic plan, with two dormers and the stair well open
  *
@@ -56,18 +56,23 @@ export default defineBuilding({
   // The house attached to the party wall: a model of its own, drawn beside this one as grey context. Its
   // origin is its outside south-west corner, which stands on this house's party wall's outer face.
   context: [
-    contextModel("context-neighbour", "No 2 - Sevenoaks", "sevenoaks", {
+    contextModel("context-neighbour", "No 2 - Sevenoaks", "02-Sevenoaks", {
       at: pt(mm(0), coreD),
       rotation: deg(0),
     }),
     // The next house along, one Sevenoaks frontage further on: almost identical, with no basement extension (owner).
-    contextModel("context-neighbour-3", "No 3 - Sutherlands", "sutherlands", {
+    contextModel("context-neighbour-3", "No 3 - Sutherlands", "03-Sutherlands", {
       at: pt(mm(0), add(coreD, houseDepth)),
       rotation: deg(0),
     }),
     // And the one after: Sutherlands again, with a rear basement extension like this house's (owner).
-    contextModel("context-neighbour-4", "No 4", "no4", {
+    contextModel("context-neighbour-4", "No 4", "04", {
       at: pt(mm(0), add(coreD, add(houseDepth, houseDepth))),
+      rotation: deg(0),
+    }),
+    // And the one after that: for now a copy of No 4 (owner).
+    contextModel("context-neighbour-5", "No 5 - Bay House", "05-BayHouse", {
+      at: pt(mm(0), add(coreD, add(houseDepth, add(houseDepth, houseDepth)))),
       rotation: deg(0),
     }),
   ],
