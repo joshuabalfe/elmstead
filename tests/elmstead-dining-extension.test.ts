@@ -6,7 +6,9 @@
  */
 import { describe, expect, it } from "vitest";
 import parent from "../models/elmstead/revisions/stairwell-extension/index.js";
-import rev from "../models/elmstead/revisions/stairwell-extension/revisions/dining-extension/index.js";
+import rev, {
+  beforeLantern,
+} from "../models/elmstead/revisions/stairwell-extension/revisions/dining-extension/index.js";
 import { coreW, plotBoundaryY } from "../models/elmstead/shared.js";
 import { gardenOuterX } from "../models/elmstead/garden.js";
 import { checkModel } from "../src/backend/checks/model.js";
@@ -126,7 +128,10 @@ describe("the dining extension's massing", () => {
   });
 
   it("keeps the flat roof 100 mm below the first-floor sill, outline matching its floor", () => {
-    const plane = storeyOf(rev, "storey-ground").roofs!.find((r) => r.id === "roof-dining")!.planes[0]!;
+    // From elm-84 the flat roof is a ring of planes around the lantern's lightwell; its outer
+    // boundary still matches the floor, and every plane keeps the roof's top, pitch and thickness.
+    const ring = storeyOf(rev, "storey-ground").roofs!.find((r) => r.id === "roof-dining")!.planes;
+    const plane = ring[0]!;
     const sill = add(storeyOf(rev, "storey-first-floor").elevation, windowOf(rev, "window-bedroom-first").sillHeight);
     // pitch 0: top = underside + thickness
     const top = add(storeyOf(rev, "storey-ground").elevation, add(plane.eavesHeight, plane.thickness));
@@ -134,7 +139,14 @@ describe("the dining extension's massing", () => {
     expect(plane.pitch).toBe(0);
     expect(plane.thickness).toBe(mm(400)); // insulated warm roof (user)
     expect(plane.eavesHeight).toBe(mm(3100)); // underside = wall tops
-    expect(plane.outline).toEqual(slabOf(rev, "slab-ground-dining").outline);
+    // Exact outer corners against the floor, vertex for vertex (review: a bounding box would
+    // miss a divergence at a non-extreme vertex, e.g. the 15 mm covering offset on the taper).
+    const floor = slabOf(rev, "slab-ground-dining").outline;
+    expect([ring[0]!.outline[0], ring[1]!.outline[1], ring[1]!.outline[2], ring[0]!.outline[3]]).toEqual(floor);
+    // And the pre-lantern roof, one plane, exactly the floor outline as elm-83 pinned it.
+    const pre = storeyOf(beforeLantern, "storey-ground").roofs!.find((r) => r.id === "roof-dining")!.planes;
+    expect(pre).toHaveLength(1);
+    expect(pre[0]!.outline).toEqual(floor);
     expect(slabOf(rev, "slab-ground-dining").thickness).toBe(mm(150));
   });
 
