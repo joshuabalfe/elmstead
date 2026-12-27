@@ -6,7 +6,7 @@
  * - its rear extension is a flat-roofed room 3.5 m wide and 6 m deep, not No 4's sloped 3.5 x 2.5 m: straight walls from the basement
  *   up to a flat roof 200 mm higher than the bottom of Sevenoaks's kind of dormer, which this house's smaller windows allow (owner's photo).
  *
- * INDICATIVE, NOT MEASURED: every guess listed for No 4 (../no4/index.ts) carries over, and also:
+ * INDICATIVE, NOT MEASURED: every guess listed for No 4 (../04/index.ts) carries over, and also:
  * - the room's door and landing window are No 4's, and its walls are as thick as Elmstead's extension's; the side windows in the photo are not modelled;
  * - the 3.5 x 6 m is the extension's outside; it is against the party wall with the next house;
  * - the patio is only beside the extension, and the lawn joins the extension's rear face.

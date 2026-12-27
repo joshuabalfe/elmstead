@@ -3,7 +3,7 @@
  * is loaded beside it, placed, drawn as grey massing, and switched with Context and `?context=`.
  */
 import { beforeAll, describe, expect, it } from "vitest";
-import neighbour from "../models/elmstead/context/sevenoaks/index.js";
+import neighbour from "../models/elmstead/context/02-Sevenoaks/index.js";
 import cottage from "../models/examples/example-cottage/index.js";
 import { contextModel, mm, pt } from "../src/backend/model/index.js";
 import { BuildingModelSchema, type BuildingModel } from "../src/shared/schema/schema.js";

@@ -4,10 +4,10 @@
  * indicative and not tested here.
  */
 import { describe, expect, it } from "vitest";
-import sevenoaksSource from "../models/elmstead/context/sevenoaks/index.js";
-import sutherlandsSource from "../models/elmstead/context/sutherlands/index.js";
-import bayHouseSource from "../models/elmstead/context/bay-house/index.js";
-import no4Source from "../models/elmstead/context/no4/index.js";
+import sevenoaksSource from "../models/elmstead/context/02-Sevenoaks/index.js";
+import sutherlandsSource from "../models/elmstead/context/03-Sutherlands/index.js";
+import bayHouseSource from "../models/elmstead/context/05-BayHouse/index.js";
+import no4Source from "../models/elmstead/context/04/index.js";
 import elmsteadSource from "../models/elmstead/index.js";
 import { houseDepth, terraceHouse } from "../models/elmstead/context/house.js";
 import { BuildingModelSchema, type BuildingModel, type Storey } from "../src/shared/schema/schema.js";
@@ -28,10 +28,10 @@ const wall = (m: BuildingModel, id: string) => m.storeys.flatMap((s) => s.walls)
 describe("Elmstead's houses", () => {
   it("places No 3 one frontage past No 2, which stands on Elmstead's party wall", () => {
     const refs = Object.fromEntries((elmstead.context ?? []).map((c) => [c.model, c]));
-    expect(refs.sevenoaks).toMatchObject({ name: "No 2 - Sevenoaks", at: { x: 0, y: 8425 }, rotation: 0 });
-    expect(refs.sutherlands).toMatchObject({ name: "No 3 - Sutherlands", at: { x: 0, y: 8425 + houseDepth } });
-    expect(refs.no4).toMatchObject({ name: "No 4", at: { x: 0, y: 8425 + 2 * houseDepth } });
-    expect(refs["bay-house"]).toMatchObject({ name: "No 5 - Bay House", at: { x: 0, y: 8425 + 3 * houseDepth } });
+    expect(refs["02-Sevenoaks"]).toMatchObject({ name: "No 2 - Sevenoaks", at: { x: 0, y: 8425 }, rotation: 0 });
+    expect(refs["03-Sutherlands"]).toMatchObject({ name: "No 3 - Sutherlands", at: { x: 0, y: 8425 + houseDepth } });
+    expect(refs["04"]).toMatchObject({ name: "No 4", at: { x: 0, y: 8425 + 2 * houseDepth } });
+    expect(refs["05-BayHouse"]).toMatchObject({ name: "No 5 - Bay House", at: { x: 0, y: 8425 + 3 * houseDepth } });
   });
 
   it("names every element for its house, so no two share an id", () => {
