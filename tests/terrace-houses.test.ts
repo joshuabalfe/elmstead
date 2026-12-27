@@ -274,20 +274,20 @@ describe("a split extension that does not fit the rest of the house is refused",
 
 const ids = (m: BuildingModel) => m.storeys.flatMap((s) => [...s.walls, ...s.openings, ...s.slabs].map((e) => e.id));
 
-describe("No 5 - Bay House is No 4 with box dormers and a flat 3 x 6 m extension", () => {
+describe("No 5 - Bay House is No 4 with box dormers and a flat 3.5 x 6 m extension", () => {
   it("has Sevenoaks's box dormers, not No 4's gabled ones", () => {
     const kinds = (m: BuildingModel) => storey(m, "attic").dormers?.map((d) => d.roof.kind);
     expect(kinds(bayHouse)).toEqual(kinds(sevenoaks));
     expect(kinds(bayHouse)).not.toEqual(kinds(no4));
   });
 
-  it("has a flat-roofed extension 3 m wide and 6 m deep, with straight walls up to a roof slab", () => {
+  it("has a flat-roofed extension 3.5 m wide and 6 m deep, with straight walls up to a roof slab", () => {
     const street = storey(bayHouse, "street");
     const party = wall(bayHouse, "wall-bay-house-split-extension-party");
     const right = wall(bayHouse, "wall-bay-house-split-extension-right");
     const rear = wall(bayHouse, "wall-bay-house-split-extension-rear");
     expect(party.start.x).toBe(9025 + 6000);
-    expect(right.start.y).toBe(houseDepth - 3000);
+    expect(right.start.y).toBe(houseDepth - 3500);
     expect(party.profile).toBeUndefined();
     expect(right.profile).toBeUndefined();
     expect(new Set([party.height, right.height, rear.height]).size).toBe(1);
