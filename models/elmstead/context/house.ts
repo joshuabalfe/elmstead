@@ -989,11 +989,11 @@ export function terraceHouse(o: HouseOptions) {
       },
       { kind: "shed", pitch: deg(0) },
       flush
-        ? // Much smaller windows (owner): two 1.2 m panes either side of the divider, 900 mm high, their sill 100 mm above the extension's flat roof.
+        ? // Smaller windows (owner): two 1.8 m panes either side of the divider, 900 mm high, their sill 300 mm above the extension's flat roof.
           {
-            width: mm(3000),
+            width: mm(4200),
             height: mm(900),
-            sillHeight: mm(Math.round(flatTop - (atticFloor - streetLevel) - surface + 100)),
+            sillHeight: mm(Math.round(flatTop - (atticFloor - streetLevel) - surface + 300)),
             component: dormerWindowType,
           }
         : { width: mm(5400), height: mm(frontHeight - 300), sillHeight: mm(100), component: dormerWindowType },

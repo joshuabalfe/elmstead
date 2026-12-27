@@ -299,7 +299,7 @@ describe("No 5 - Bay House is No 4 with box dormers and a flat 3.5 x 6 m extensi
     );
   });
 
-  it("has a rear box dormer that starts at the rear of the house, with much smaller windows clear of the extension's roof", () => {
+  it("has a rear box dormer that starts at the rear of the house, with a smaller window clear of the extension's roof", () => {
     const attic = storey(bayHouse, "attic");
     const rear = attic.dormers!.find((d) => d.id === "dormer-bay-house-rear")!;
     const front = attic.dormers!.find((d) => d.id === "dormer-bay-house-front")!;
@@ -307,7 +307,8 @@ describe("No 5 - Bay House is No 4 with box dormers and a flat 3.5 x 6 m extensi
     expect(rear.offsetUpSlope).toBeLessThan(200);
     expect(sevenoaksRear.offsetUpSlope).toBe(800);
     expect(front.offsetUpSlope).toBe(800);
-    expect(rear.window.width).toBeLessThan(sevenoaksRear.window.width / 1.5);
+    expect(rear.window.width).toBeLessThan(sevenoaksRear.window.width);
+    expect(rear.window.width).toBeGreaterThan(3000);
     expect(rear.window.height).toBeLessThan(sevenoaksRear.window.height / 1.5);
   });
 
