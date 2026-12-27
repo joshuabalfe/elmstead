@@ -143,17 +143,25 @@ const slider = windowComponent("window-type-patio-slider", "Sliding patio doors"
   glazing,
 });
 // The picture window (owner, 22 Dec 2026): sill raised to 700 with the head kept at 2900 under
-// the insulated roof, so 2200 of glass, and a horizontal bar 400 mm from the top. Rows are
-// ratios bottom to top sharing what is left inside the frame and the bars: 2200 − 2×60 − 40 =
-// 2040 of pane, so [1640, 400] makes the top pane exactly 400.
+// the insulated roof, so 2200 of glass, and a horizontal bar below a leaded top section. The
+// owner asked for 300 mm squares (elm-85): rows [1400, 300, 300] share 2200 − 2×60 − 2×40 =
+// 2000 of pane, so the top section is 300 + 40 + 300 = 640 deep and the first bar's top edge
+// sits 640 below the glass head; rowColumns gives each top row eight columns of exactly
+// (2680 − 7×40) / 8 = 300, so 16 panes of 300 × 300 over four 640 × 1400 plate panes.
 const frameW = mm(60);
 const barW = mm(40);
 const glazeH = mm(2200);
-const topPane = mm(400);
-const paneSpace = sub(sub(glazeH, add(frameW, frameW)), barW); // 2040
+const smallPane = mm(300);
+const paneSpace = sub(sub(glazeH, add(frameW, frameW)), add(barW, barW)); // 2000
+const leaded = Array.from({ length: 8 }, () => 1);
 const picture = windowComponent("window-type-dining-picture", "Dining room glazing", {
   frame: { width: frameW },
-  glazing: { columns: [1, 1, 1, 1], rows: [sub(paneSpace, topPane), topPane], barWidth: barW },
+  glazing: {
+    columns: [1, 1, 1, 1],
+    rows: [sub(paneSpace, add(smallPane, smallPane)), smallPane, smallPane],
+    barWidth: barW,
+    rowColumns: [[1, 1, 1, 1], leaded, leaded],
+  },
 });
 const glazeW = mm(2800);
 const glazeCentre = divRound(add(roomNorthEast, rightY), 2); // centre of the clear span, y 485-4910

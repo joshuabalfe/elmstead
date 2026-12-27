@@ -32,8 +32,11 @@ export interface WindowDivision {
  * component (ratios and widths, so one design fits any size). Without a design's frame it has the default frame; without glazing it is one pane.
  *
  * The pieces never overlap: the frame's head and sill run the full width with the jambs between
- * them; inside it, vertical bars run the full height and horizontal bars only between them. So
- * their areas add up to the opening's, and volumes can be checked exactly.
+ * them. With one column grid (no `rowColumns`, or a uniform one) vertical bars run the full height
+ * and horizontal bars only between them; with per-row columns each row's verticals span only that
+ * row, and the band between two rows is segmented by the lower row's columns, each segment but the
+ * last widened by the bar width to cover the crossings. So their areas add up to the opening's,
+ * and volumes can be checked exactly.
  */
 export function windowDivision(
   win: Pick<Window, "width" | "height">,
@@ -51,17 +54,39 @@ export function windowDivision(
   const inner = { x: f, z: f, w: win.width - 2 * f, h: win.height - 2 * f };
   const glazing = design?.glazing;
   if (!glazing) return { panes: [inner], bars: [], frame };
-  const { columns, rows, barWidth: b } = glazing;
-  const cols = spans(inner.w, columns, b);
+  const { columns, rows, barWidth: b, rowColumns } = glazing;
   const levels = spans(inner.h, rows, b);
+  const colsPerRow = levels.map((_, j) => spans(inner.w, rowColumns?.[j] ?? columns, b));
   const panes: Rect[] = [];
   const bars: Rect[] = [];
-  cols.forEach(([x, w], i) => {
-    if (i > 0) bars.push({ x: inner.x + x - b, z: inner.z, w: b, h: inner.h });
-    levels.forEach(([z, h], j) => {
-      panes.push({ x: inner.x + x, z: inner.z + z, w, h });
-      if (j > 0) bars.push({ x: inner.x + x, z: inner.z + z - b, w, h: b });
+  const sameSpans = (a: [number, number][], c: [number, number][]) =>
+    a.length === c.length && a.every(([x, w], i) => x === c[i]![0] && w === c[i]![1]);
+  if (colsPerRow.every((c) => sameSpans(c, colsPerRow[0]!))) {
+    // One grid for every row: the legacy division, rect-for-rect.
+    const cols = colsPerRow[0]!;
+    cols.forEach(([x, w], i) => {
+      if (i > 0) bars.push({ x: inner.x + x - b, z: inner.z, w: b, h: inner.h });
+      levels.forEach(([z, h], j) => {
+        panes.push({ x: inner.x + x, z: inner.z + z, w, h });
+        if (j > 0) bars.push({ x: inner.x + x, z: inner.z + z - b, w, h: b });
+      });
     });
+    return { panes, bars, frame };
+  }
+  levels.forEach(([z, h], j) => {
+    const cols = colsPerRow[j]!;
+    cols.forEach(([x, w], i) => {
+      panes.push({ x: inner.x + x, z: inner.z + z, w, h });
+      if (i > 0) bars.push({ x: inner.x + x - b, z: inner.z + z, w: b, h });
+    });
+    if (j > 0) {
+      // The band above the lower row, segmented by its columns; all but the last segment take the
+      // crossing square too, so the band is covered exactly.
+      const lower = colsPerRow[j - 1]!;
+      lower.forEach(([x, w], i) => {
+        bars.push({ x: inner.x + x, z: inner.z + z - b, w: i < lower.length - 1 ? w + b : w, h: b });
+      });
+    }
   });
   return { panes, bars, frame };
 }
