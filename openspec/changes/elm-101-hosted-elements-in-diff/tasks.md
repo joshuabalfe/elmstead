@@ -1,0 +1,22 @@
+# Tasks
+
+## 1. Failing tests first
+
+- [ ] 1.1 In `tests/diff.test.ts`, add tests that moving a wall's start marks its canopy and surround changed, sliding its end does not, and a changed canopy does not mark its wall; see them fail on main (`npx vitest run tests/diff.test.ts`).
+- [ ] 1.2 In `tests/patch.test.ts`, add tests that a changed canopy puts no wall in `geometryChanged`, and that a recess from one layer and a door from a later one make the wall merged; see the second fail on main.
+
+## 2. The host table
+
+- [ ] 2.1 Add `Host` and a required `host` to `KindEntry` in `src/shared/schema/kinds.ts`, fill it for every storey and component kind, and add `hostOf(node)`; `npm run typecheck` passes.
+
+## 3. Derive the diff modules from it
+
+- [ ] 3.1 Replace `propagateToOpenings` and `propagateRecesses` in `src/shared/diff/index.ts` with one pass over hosted elements and one for `body` hosts, keeping the slid-wall exemption and the plane-frame rule; `tests/diff.test.ts` passes, old and new tests.
+- [ ] 3.2 Derive `hostOf` in `src/shared/diff/patch.ts` from the table (`cut` and `body`); `tests/patch.test.ts` passes.
+- [ ] 3.3 Derive the recess rule in `src/shared/diff/parts.ts` from `body` hosts; `tests/diff-parts.test.ts` passes.
+
+## 4. Docs and checks
+
+- [ ] 4.1 Update `docs/modelling.md` (what the diff counts as changed) and `docs/development.md` (the kind table's `host`).
+- [ ] 4.2 Rebuild the Elmstead revisions and compare their diff files with main's; take a before and after Diff picture of a wall with a canopy moved (from a revision or a test fixture) and attach it to the PR.
+- [ ] 4.3 `npx openspec validate --all`, `npm run test:changed`, `npm run typecheck` and `npm run format` pass.
