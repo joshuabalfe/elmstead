@@ -46,6 +46,8 @@ export interface SessionPorts {
   load(name: string, opts: LoadOptions): Promise<void>;
   /** Release a loaded model, so the next view of it fetches it again. */
   disposeResident(name: string): Promise<void>;
+  /** The output names of the context models the shown model refers to: part of its picture. */
+  contextNames(): string[];
   exitWalk(): Promise<void>;
   isWalking(): boolean;
   /** Let a floor change in flight finish. */
@@ -123,10 +125,14 @@ export function createModelSession(deps: {
   const groupOf = (model: string): ModelGroup => groups.get(model) ?? { base: true, revisions: [] };
   /** The applied revisions drawn as layers of their own, by full name: what a load needs besides its own IFC. */
   const layerNames = () => effectiveLayers(applied(stack)).map((r) => joinName(currentBaseModel, r));
-  /** Every IFC the picture is made of: the one drawn whole, and the layers and base beneath it when stacked. */
+  /**
+   * Every IFC the picture is made of: the one drawn whole, the layers and base beneath it when stacked,
+   * and the context models around it.
+   */
   const pictureNames = () => {
     const layers = layerNames();
-    return layers.length > 1 ? [currentName, ...layers, currentBaseModel] : [currentName];
+    const drawn = layers.length > 1 ? [currentName, ...layers, currentBaseModel] : [currentName];
+    return [...drawn, ...ports.contextNames()];
   };
 
   /**

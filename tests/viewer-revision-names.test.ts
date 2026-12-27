@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   builtRevisions,
+  contextCopy,
+  contextModelOf,
   defaultName,
   groupModels,
   joinName,
@@ -29,6 +31,16 @@ describe("viewer revision names", () => {
     expect(splitName("elmstead")).toEqual({ model: "elmstead", revision: null });
     expect(joinName("elmstead", "rear-extension")).toBe("elmstead@rear-extension");
     expect(joinName("elmstead", null)).toBe("elmstead");
+  });
+
+  it("keys a context model's copy under the group it was loaded for", () => {
+    const key = contextCopy("elmstead", "01-culver-park");
+    // The resident sweep keeps whatever splits to the shown group, so a revision step keeps the copy.
+    expect(splitName(key).model).toBe("elmstead");
+    expect(contextModelOf(key)).toBe("01-culver-park");
+    expect(contextModelOf(contextCopy("elmstead", "terrace@rebuilt"))).toBe("terrace@rebuilt");
+    expect(contextModelOf("elmstead@stairwell-extension")).toBeNull();
+    expect(contextModelOf("01-culver-park")).toBeNull();
   });
 
   it("splits a nested revision at its model and names its parent", () => {
