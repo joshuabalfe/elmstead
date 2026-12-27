@@ -9,7 +9,7 @@
 
 ## 3. Geometry
 
-- [ ] 3.1 Add the `/composed.ifc` route to the dev and preview routes, cached on the inputs' mtimes, with the model checks run on the composed model.
+- [ ] 3.1 Add the `/composed.ifc` route to the dev and preview routes, cached on the inputs' mtimes, without the model checks (see the design's risks).
 - [ ] 3.2 In `planLayers` and the engine, load the composed IFC when the composition has merged ids, and let it own only those ids; fall back to the later layer, with the status line saying so, when the route is missing.
 - [ ] 3.3 Route and layer-plan tests, and a viewer test of the two-ends-of-one-wall scenario.
 

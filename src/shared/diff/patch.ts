@@ -142,10 +142,12 @@ export function applyDiff(base: BuildingModel, revision: BuildingModel, diff: Mo
   return out;
 }
 
-/** An id two applied revisions both list, differently, with the layers' names in order. */
+/** An id two applied revisions both change in a way that cannot both stand, with the layers' names in order. */
 export interface Clash {
   id: string;
   layers: string[];
+  /** The fields they change differently; empty when one removes the element another changes or both add it differently. */
+  fields: string[];
 }
 
 /** One revision in a stack: its name and its built model. */
@@ -163,48 +165,157 @@ export interface Composition {
    * null. An id no layer redraws is not here, and is drawn from the base.
    */
   owners: Map<string, string | null>;
+  /**
+   * The ids whose composed geometry is in no single layer's model: elements two layers changed in different
+   * fields, and hosts whose own change and openings come from different layers. They need a model written
+   * from `model`; every other id is drawn from its owner's.
+   */
+  merged: Set<string>;
+}
+
+/** JSON with every object's keys in order, so two equal values compare equal however they were built. */
+const stable = (value: unknown): string =>
+  JSON.stringify(value, (_key, v: unknown) =>
+    v && typeof v === "object" && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+      : v,
+  );
+
+/** The compared fields of an element: all of them, but for a storey only its own (not its element arrays). */
+const fieldsOf = (n: IdNode): Record<string, unknown> =>
+  Object.fromEntries(Object.entries(n.element).filter(([key]) => n.kind !== "storey" || !STOREY_ARRAYS.has(key)));
+
+/**
+ * Merge two changes to one element against what it was: a field only one changed takes that change, a field
+ * both changed to the same value is kept, and a field both changed differently takes `later`'s value and is
+ * named in `fields`. Each field is one value, so a point or an outline is never merged inside.
+ */
+function mergeElement(was: IdNode, earlier: IdNode, later: IdNode): { node: IdNode; fields: string[] } {
+  const b = fieldsOf(was);
+  const e = fieldsOf(earlier);
+  const l = fieldsOf(later);
+  const out: Record<string, unknown> = {};
+  const fields: string[] = [];
+  for (const key of new Set([...Object.keys(l), ...Object.keys(e), ...Object.keys(b)])) {
+    const changedByEarlier = stable(e[key]) !== stable(b[key]);
+    const changedByLater = stable(l[key]) !== stable(b[key]);
+    if (changedByEarlier && changedByLater && stable(e[key]) !== stable(l[key])) fields.push(key);
+    const value = changedByLater ? l[key] : changedByEarlier ? e[key] : b[key];
+    if (value !== undefined) out[key] = structuredClone(value);
+  }
+  // A storey's arrays are not merged here: `put` leaves them to the element changes.
+  const rest =
+    later.kind === "storey"
+      ? Object.fromEntries(Object.entries(later.element).filter(([k]) => STOREY_ARRAYS.has(k)))
+      : {};
+  return { node: { ...later, element: { ...rest, ...out } } as IdNode, fields };
+}
+
+/** What the stack has done to one id so far. */
+interface Held {
+  /** The element as it stands, "removed", or undefined when only openings in it were changed. */
+  node: IdNode | "removed" | undefined;
+  /** Every opening of it that a layer changed. */
+  hosted: Set<string>;
+  /** The layers that changed the element itself. */
+  ownLayers: string[];
+  /** The last layer to touch it, whose own picture of it the result is compared with. */
+  last: Map<string, IdNode>;
+  touched: number;
 }
 
 /**
- * Stack `layers` on `base`, each as its diff against `base`, in order. A later layer wins an id. An id two
- * layers both redraw is a clash unless they redraw it the same way: the same value, and the same
- * openings changed in it.
+ * Stack `layers` on `base`, each as its diff against `base`, in order. Where two layers change an element,
+ * the changes are merged field by field against the base. A field two layers change differently, an element
+ * one changes and another removes (it goes), or an element both add differently, is a clash, and the later
+ * layer wins it.
  */
 export function composeRevisions(base: BuildingModel, layers: readonly Layer[]): Composition {
   let model = structuredClone(base);
   const owners = new Map<string, string | null>();
-  const seen = new Map<string, { layer: string; value: string }>();
+  const held = new Map<string, Held>();
   const clashes = new Map<string, Clash>();
+  const before = compared(base);
+  const clash = (id: string, layerNames: string[], fields: string[]) => {
+    const found = clashes.get(id) ?? { id, layers: [], fields: [] };
+    found.layers = [...new Set([...found.layers, ...layerNames])];
+    found.fields = [...new Set([...found.fields, ...fields])].sort();
+    clashes.set(id, found);
+  };
   for (const layer of layers) {
     const diff = diffModels(base, layer.model);
     const hosts = hostsOfListed(base, layer.model, diff);
-    const geometry = new Set([...listed(diff), ...hosts.keys()]);
-    const there = compared(layer.model);
-    const removed = new Set(diff.removed.map((e) => e.id));
     const own = new Set(listed(diff));
-    const valueOf = (id: string) => (removed.has(id) ? "removed" : JSON.stringify(there.get(id)?.element));
-    for (const id of geometry) {
-      // What this layer does to the id: its own value, if listed, and which openings in it it changes. The
-      // openings' own values clash on their own, and the host follows whichever layer wins them.
-      const value = JSON.stringify([own.has(id) ? valueOf(id) : null, [...(hosts.get(id) ?? [])].sort()]);
-      const prev = seen.get(id);
-      if (prev && prev.value !== value) {
-        const clash = clashes.get(id) ?? { id, layers: [prev.layer] };
-        clash.layers.push(layer.name);
-        clashes.set(id, clash);
+    const removed = new Set(diff.removed.map((e) => e.id));
+    const there = compared(layer.model);
+    for (const id of new Set([...own, ...hosts.keys()])) {
+      const now: IdNode | "removed" | undefined = removed.has(id) ? "removed" : own.has(id) ? there.get(id) : undefined;
+      const openings = [...(hosts.get(id) ?? [])].sort();
+      const prior = held.get(id);
+      if (!prior) {
+        held.set(id, {
+          node: now,
+          hosted: new Set(openings),
+          ownLayers: now ? [layer.name] : [],
+          last: there,
+          touched: 1,
+        });
+        owners.set(id, now === "removed" ? null : layer.name);
+        continue;
       }
-      seen.set(id, { layer: layer.name, value });
-      owners.set(id, removed.has(id) ? null : layer.name);
+      let result = now ?? prior.node;
+      if (now && prior.node) {
+        if (now === "removed" || prior.node === "removed") {
+          result = "removed";
+          if (now !== prior.node) clash(id, [...prior.ownLayers, layer.name], []);
+        } else {
+          const was = before.get(id);
+          if (!was) {
+            if (stable(prior.node.element) !== stable(now.element)) clash(id, [...prior.ownLayers, layer.name], []);
+            result = now;
+          } else {
+            const merged = mergeElement(was, prior.node, now);
+            if (merged.fields.length) clash(id, [...prior.ownLayers, layer.name], merged.fields);
+            result = merged.node;
+          }
+        }
+      }
+      prior.node = result;
+      for (const o of openings) prior.hosted.add(o);
+      if (now) prior.ownLayers.push(layer.name);
+      prior.last = there;
+      prior.touched++;
+      owners.set(id, result === "removed" ? null : layer.name);
     }
-    model = applyDiff(model, layer.model, diff);
+    // Apply what this layer listed, as it now stands after merging with the layers before it.
+    for (const id of removed) take(model, id);
+    for (const id of own) {
+      const result = held.get(id)?.node;
+      if (result === "removed" || !result) continue;
+      if (!removed.has(id)) put(model, result);
+    }
   }
+  // Drawn from the last layer's model unless the composed model differs from it in the element, or in an
+  // opening a layer changed in it: the picture of a wall includes the openings cut from it.
+  const merged = new Set<string>();
+  const composed = compared(model);
+  const picture = (nodes: Map<string, IdNode>, id: string, hosted: Set<string>) =>
+    stable([
+      [id, ...[...hosted].sort()].map((i) => {
+        const n = nodes.get(i);
+        return n ? fieldsOf(n) : null;
+      }),
+    ]);
+  for (const [id, h] of held)
+    if (h.touched > 1 && h.node !== "removed" && picture(composed, id, h.hosted) !== picture(h.last, id, h.hosted))
+      merged.add(id);
   const last = layers.at(-1)?.model;
   if (last) {
     model.project = structuredClone(last.project);
     model.site = structuredClone(last.site);
     model.building = structuredClone(last.building);
   }
-  return { model, clashes: [...clashes.values()], owners };
+  return { model, clashes: [...clashes.values()], owners, merged };
 }
 
 /**

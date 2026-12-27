@@ -6,6 +6,9 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import cottage from "../models/examples/example-cottage/index.js";
+import furnished from "../models/examples/example-cottage/revisions/furnished/index.js";
+import rearExtension from "../models/examples/example-cottage/revisions/rear-extension.js";
 import { IFC_EVENT } from "../src/frontend/lib/ifc-event.js";
 import { elmstead, ifcModelName, selectableModels, type ElmsteadPluginOptions } from "../src/frontend/vite/plugin.js";
 
@@ -99,6 +102,36 @@ describe("viewer plugin routes", () => {
     expect((await fetch(`${url}/out/missing.ifc`)).status).toBe(404);
     expect((await fetch(`${url}/out/..%2fsecret.ifc`)).status).toBe(404);
     expect(await (await fetch(`${url}/unknown`)).text()).toBe("next");
+  });
+});
+
+describe("the composed stack route", () => {
+  const json = (m: unknown) => JSON.stringify(m);
+  const built = () =>
+    tempDir({
+      "example-cottage.building.json": json(cottage),
+      "example-cottage@rear-extension.building.json": json(rearExtension),
+      "example-cottage@furnished.building.json": json(furnished),
+    });
+
+  it.each(["dev", "preview"] as const)(
+    "writes an IFC of the stacked revisions in %s",
+    async (mode) => {
+      const url = await listen(handlers({ out: built(), wasmDir: tempDir({}) })[mode]);
+      const res = await fetch(`${url}/composed.ifc?model=example-cottage&revisions=rear-extension,furnished`);
+      expect(res.status).toBe(200);
+      expect(res.headers.get("cache-control")).toBe("no-store");
+      expect((await res.text()).startsWith("ISO-10303-21;")).toBe(true);
+    },
+    60_000,
+  );
+
+  it("refuses a stack with nothing to compose, an unsafe name, or a revision that is not built", async () => {
+    const url = await listen(handlers({ out: built(), wasmDir: tempDir({}) }).dev);
+    const status = async (query: string) => (await fetch(`${url}/composed.ifc?${query}`)).status;
+    expect(await status("model=example-cottage")).toBe(400);
+    expect(await status("model=example-cottage&revisions=..%2Fsecret")).toBe(400);
+    expect(await status("model=example-cottage&revisions=rear-extension,missing")).toBe(404);
   });
 });
 

@@ -55,8 +55,9 @@ the Diff view.
   stack of three revisions was written in 248 ms from a dev server route. Whether the viewer then loads it
   cleanly is checked first when the geometry is wired in.
 - [A merge of independently valid edits can be invalid together (the boundary's new start and end crossing)]
-  → the composed model runs the model checks when it is served, and a failure is shown as a clash on that id
-  with the later layer drawn whole.
+  → the composed IFC is written without the model checks, as the viewer already draws stacks that fail them
+  (`example-cottage`'s `rear-extension` with `furnished` puts a bed in the moved wall); gating it would hide
+  merged elements for a conflict elsewhere.
 - [Per-field merging hides that two revisions touched one wall] → the tree keeps a quieter mark for a merged
   element, so it is visible without being an alarm.
 
