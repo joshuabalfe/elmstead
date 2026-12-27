@@ -25,8 +25,9 @@ with the middle of the door, a room of its storey contains the point 100 mm beyo
 its wall. A door whose leaf is less than three rail widths wide or high SHALL NOT be panelled. A
 glazed leaf too small for its stiles and bars SHALL be one 50 mm panel in the design's framing
 colour. A rolling door's leaf SHALL be a slatted curtain: horizontal slats 50 mm deep in the design's
-framing colour on a 100 mm pitch, bottom to top, each slat 90 mm high with a 10 mm groove 20 mm
-deep in the design's panel colour above it, the top slat taking what is left with no groove; the slats and grooves SHALL
+framing colour on a 100 mm pitch, bottom to top: the leaf holds floor(height / 100) slats, each
+but the top one 90 mm high with a 10 mm groove 20 mm deep in the design's panel colour above it,
+and the top slat taking what is left (90 mm up to just under 190 mm) with no groove above it; the slats and grooves SHALL
 tile the leaf, and a design's frame is the curtain's guides and head. A door's `OperationType`
 SHALL be `ROLLINGUP` when it rolls, `DOUBLE_DOOR_SLIDING` when it slides with more than one leaf, `SLIDING_TO_LEFT` when a single leaf slides, else `SINGLE_SWING_LEFT` or
 `SINGLE_SWING_RIGHT`, following the IFC4 convention of looking from the side it opens towards. A
@@ -109,8 +110,10 @@ door that is not a doorway and has no `swing` SHALL use `{ hinge: start, side: l
 #### Scenario: Rolling door's curtain
 
 - **WHEN** a door 3000 × 2200 with `rolling: true` uses a design with a 60 mm frame
-- **THEN** its `IfcDoor` leaf is 2880 × 2140 of slats 90 mm high and 10 mm grooves, bottom to top,
-  the top slat taking the remainder, the pieces tiling the leaf with no glass and no panels
+- **THEN** its `IfcDoor` leaf is 2880 × 2140: 21 slats and 20 grooves, bottom to top, twenty
+  slats 90 mm high each with a 10 mm groove above, then a 140 mm top slat; the slats are 50 mm
+  deep in the framing colour, the grooves 20 mm deep in the panel colour, the pieces tile the leaf
+  and there is no glass
 
 #### Scenario: Rolling door operation
 

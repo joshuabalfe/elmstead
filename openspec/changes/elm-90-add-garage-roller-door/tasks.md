@@ -2,11 +2,13 @@
 
 ## 1. The rolling flag
 
+- [ ] 1.0 Run `npm ci` in this worktree, which has no `node_modules`. Verify with
+      `npm run test:unit` passing on main's code before any change.
 - [ ] 1.1 Write the failing unit tests, in `tests/rolling-door.test.ts`. Verify by running it:
       each case below fails before 1.2.
   - Schema: `rolling: true` is accepted, and rejected with `swing`, `doorway` or `sliding`.
-  - Division: a 3000 × 2200 rolling door with frame 60 gives 90 mm slats and 10 mm grooves that
-    tile 2880 × 2140, with no glazing.
+  - Division: a 3000 × 2200 rolling door with frame 60 gives 21 slats and 20 grooves (90 mm
+    slats, a 140 mm top slat) that tile 2880 × 2140, with no glazing.
   - Plan: one curtain line with two guide blocks, `data-rolling="true"`, and no arc. A hinged
     and a sliding door are unchanged.
   - IFC: `ROLLINGUP` on the door and on a wholly rolling type, and `NOTDEFINED` on a mixed type.

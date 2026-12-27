@@ -8,7 +8,7 @@ Interactively, the viewer SHALL use a plan style by default:
 - wall tops, the wall's own sill faces and every face of an external sill board in the plan's
   charcoal, unlit;
 - the plan's wall pieces, door gaps — a sliding door's gap carrying its leaf lines and a rolling
-  door's its curtain line and guide blocks, which lie inside the opening — and window symbols 5 mm above the flat wall tops;
+  door's gap its curtain line and guide blocks, which lie inside the opening — and window symbols 5 mm above the flat wall tops;
 - the topmost shown storey's room names and areas as camera-facing labels, and its dimensions on a plane, at its ceiling, with no lower storey's labels drawn;
 - a white background and no grid.
 

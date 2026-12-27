@@ -59,9 +59,12 @@ garden constraints pin the sheds.
   Rejected alternative: replace `sliding` with `operation: "swing" | "sliding" | "rolling"`. It is
   cleaner, but it is a breaking schema change for one more variant.
 
-- **Slats:** `doorDivision` with `rolling` divides the leaf from the bottom on a 100 mm pitch,
-  into a 90 mm slat (`members`) and a 10 mm groove (`panels`). The top slat takes the remainder
-  and has no groove above it, so the pieces tile the leaf. The writer already gives `members`
+- **Slats:** `doorDivision` with `rolling` divides the leaf from the bottom on a 100 mm pitch.
+  It makes `n = floor(h / 100)` slats (`members`), each but the top one 90 mm high with a 10 mm
+  groove (`panels`) above it. The top slat takes what is left, from 90 mm up to just under
+  190 mm, and has no groove, so the pieces tile the leaf and no sliver slat is left at the head.
+  The garage door's 2140 mm leaf gives 21 slats and 20 grooves, with a 140 mm top slat. The
+  rolling branch is taken before the glazed and four-panel branches, whatever `panelled` says. The writer already gives `members`
   the framing depth (50 mm) and colour, and `panels` the inset depth (20 mm) and panel colour. So
   the curtain reads as ribbed in 3D with no new writer geometry or style. A design's `frame`
   remains the jambs and head: the guides and the head box face.
@@ -71,7 +74,9 @@ garden constraints pin the sheds.
   single sliding leaf, which has end ticks and overlaps its neighbours. The group keeps the
   `door` class and `data-id`, and adds `data-rolling="true"`. `renderWallTops` draws the same
   symbol over a rolling door's gap, as ELM-86 does for sliding doors, so the viewer's top view
-  does not show a bare hole.
+  does not show a bare hole. The plan-style floor layer (`doorSwings`)
+  also calls `drawDoor`, so it draws the curtain symbol on the floor as it already does for
+  sliding leaves. That is accepted, the same as today's sliding behaviour.
 - **IFC:** `IfcDoor.OperationType` is `ROLLINGUP` when the door rolls, checked before the sliding
   and swing branches. On the type, `IfcDoorType` gets `ROLLINGUP` when every door using the
   component rolls, else the sliding rule, else `NOTDEFINED`. `IfcDoorTypeEnum` stays `DOOR`.
@@ -128,7 +133,9 @@ The owner's decisions (27 Dec 2026) and my provisional calls. None of these are 
   with no overhang, and `check` and IfcOpenShell report any overlap. Look at it in the 3D views.
 - **The tapered street wall.** A door on a non-axis wall needs its offset measured along the
   wall. It uses `wallLength` of the new street wall, as the gate did.
-- **A revision diff with many removals.** About 20 removed, 8 added and 3 changed is expected.
+- **A revision diff with many removals.** About 12 removed (8 shed walls, 2 shed roofs, the gate and the paving), 10 added
+  and 3 changed (the boundary wall, the fence and the rear wall) is expected; read the real
+  counts from `check`.
   The Diff picture is checked so it shows only the far end.
 
 ## Open Questions
