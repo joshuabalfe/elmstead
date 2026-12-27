@@ -1,9 +1,9 @@
 /**
- * The street behind Elmstead, house 1 (models/elmstead/context/back-street-1): Elmstead's plot continued, a main house about 8 m deep tapering with the
+ * The street behind Elmstead, house 1 (models/elmstead/context/01-culver-park): Elmstead's plot continued, a main house about 8 m deep tapering with the
  * plot, with a gable at the end of the terrace, a 3 x 6.5 m two-storey extension with its gable to the rear, and patio over the rest of the plot (owner).
  */
 import { describe, expect, it } from "vitest";
-import houseSource from "../models/elmstead/context/back-street-1/index.js";
+import houseSource from "../models/elmstead/context/01-culver-park/index.js";
 import elmsteadSource from "../models/elmstead/index.js";
 import { gardenOuterX } from "../models/elmstead/garden.js";
 import { coreD } from "../models/elmstead/shared.js";
@@ -22,7 +22,7 @@ const wallExtent = (prefix: string) => {
 
 describe("the street behind, house 1", () => {
   it("is placed at Elmstead's origin", () => {
-    const ref = (parse(elmsteadSource).context ?? []).find((c) => c.model === "back-street-1");
+    const ref = (parse(elmsteadSource).context ?? []).find((c) => c.model === "01-culver-park");
     expect(ref).toMatchObject({ at: { x: 0, y: 0 }, rotation: 0 });
   });
 

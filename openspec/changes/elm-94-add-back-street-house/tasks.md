@@ -4,7 +4,7 @@
 
 - [x] 1.1 Add `models/elmstead/context/back-street.ts`: the plot from the taper and the owner's 25.5 m, the main house
       with its gabled roof, and the rear extension with its rear gable, and one paving slab over the plot (all patio, owner). Verify with `npm run check models/elmstead`.
-- [x] 1.2 Add `models/elmstead/context/back-street-1/index.ts`, refer to it from `models/elmstead/index.ts` with
+- [x] 1.2 Add `models/elmstead/context/01-culver-park/index.ts`, refer to it from `models/elmstead/index.ts` with
       `contextModel(...)`, and mark every guess in a comment. Verify with `npm run all models/elmstead`: constraints met and
       the IFC valid.
 - [x] 1.3 Add `tests/back-street.test.ts` pinning the plot (7.4 m at Elmstead's rear wall, about 6 m at the street, 25.5 m

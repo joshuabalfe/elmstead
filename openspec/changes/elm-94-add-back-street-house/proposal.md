@@ -11,7 +11,7 @@ builds the first, directly behind Elmstead, so the shape is settled before the o
 ## What Changes
 
 - Add a shared builder for the back street's plain terraced houses, `models/elmstead/context/back-street.ts`.
-- Add house 1 as a context model of its own, `models/elmstead/context/back-street-1/`, and refer to it from
+- Add house 1 as a context model of its own, `models/elmstead/context/01-culver-park/`, and refer to it from
   `models/elmstead/index.ts` with `contextModel(...)`, placed where Elmstead's rear garden ends.
 - Its plot is Elmstead's plot continued: the garden's taper carries on, so the plot is 7.4 m wide at Elmstead's rear
   wall and about 6 m wide at the street front, 25.5 m long front to back (owner).
@@ -41,6 +41,6 @@ and the change sets `skip_specs: true`.
 
 ## Impact
 
-- `models/elmstead/context/pavement/index.ts`, `tests/pavement.test.ts`, `models/elmstead/context/back-street.ts` and `models/elmstead/context/back-street-1/` (new), `models/elmstead/index.ts`,
+- `models/elmstead/context/pavement/index.ts`, `tests/pavement.test.ts`, `models/elmstead/context/back-street.ts` and `models/elmstead/context/01-culver-park/` (new), `models/elmstead/index.ts`,
   `docs/modelling.md`, and a test in `tests/`.
 - No schema or `src/` change; no new element type, since walls, slabs and gabled roofs already express the houses.

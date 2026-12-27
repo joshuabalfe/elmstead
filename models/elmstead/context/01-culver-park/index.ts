@@ -1,5 +1,5 @@
 /**
- * No 1 on the street behind: the house whose rear garden backs onto Elmstead's. It is the end of its terrace, a model of its own that
+ * No 1 Culver Park, the street behind: the house whose rear garden backs onto Elmstead's. It is the end of its terrace, a model of its own that
  * Elmstead refers to as grey context, built by `backStreetHouse` (../back-street.ts).
  *
  * Its plot is Elmstead's continued (owner): the party line stays straight and the other boundary keeps the garden's taper, so the plot
@@ -18,7 +18,7 @@ import { backStreetHouse, firstHouseSizes } from "../back-street.js";
 
 export default backStreetHouse({
   slug: "back-1",
-  name: "Back Street No 1",
+  name: "1 Culver Park",
   plot: {
     startX: gardenOuterX,
     length: firstHouseSizes.plotLength,
