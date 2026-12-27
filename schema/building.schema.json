@@ -388,6 +388,12 @@
             "$ref": "#/$defs/Chimney"
           }
         },
+        "canopies": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Canopy"
+          }
+        },
         "furnishings": {
           "type": "array",
           "items": {
@@ -1421,6 +1427,100 @@
         "count",
         "diameter",
         "height"
+      ],
+      "additionalProperties": false
+    },
+    "Canopy": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "name": {
+          "type": "string"
+        },
+        "wallId": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "face": {
+          "type": "string",
+          "enum": [
+            "left",
+            "right"
+          ]
+        },
+        "offsetAlongWall": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "width": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "bottom": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "projection": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "depth": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "corbels": {
+          "$ref": "#/$defs/CanopyCorbels"
+        }
+      },
+      "required": [
+        "id",
+        "wallId",
+        "face",
+        "offsetAlongWall",
+        "width",
+        "bottom",
+        "projection",
+        "depth"
+      ],
+      "additionalProperties": false
+    },
+    "CanopyCorbels": {
+      "type": "object",
+      "properties": {
+        "width": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "drop": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "projection": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "inset": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "width",
+        "drop",
+        "projection",
+        "inset"
       ],
       "additionalProperties": false
     },

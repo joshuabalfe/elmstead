@@ -414,6 +414,7 @@ describe("diffModels coverage", () => {
     const kinds = [...new Set(idNodes(b).map((n) => n.kind))].filter((k) => !NOT_COMPARED.includes(k));
     expect(kinds.sort()).toEqual([
       "beam",
+      "canopy",
       "chimney",
       "door",
       "door component",
@@ -455,6 +456,7 @@ describe("diffModels coverage", () => {
     // Pinned, so a filter that stops matching fails here instead of checking nothing.
     expect(firsts.map((n) => n.kind).sort()).toEqual([
       "beam",
+      "canopy",
       "chimney",
       "door",
       "dormer",

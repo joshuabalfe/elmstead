@@ -33,6 +33,9 @@ export const C = {
   // Chimney stacks, the same colour as STYLES.chimney. Clear of wall, room, paper, structure,
   // drainage and railing so the comparison skips them.
   chimney: "#915c52",
+  // Door canopies, a mid green clear of wall, room, paper, structure, drainage, railing and chimney
+  // so the comparison skips them: a dashed outline of overhead trim is not cut geometry.
+  canopy: "#3d6b4a",
   // Furnishing outlines, the same colours as STYLES.furniture and STYLES.sanitary. Clear of wall, room
   // and paper so the comparison skips them.
   furniture: "#c29e6b",

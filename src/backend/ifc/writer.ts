@@ -8,6 +8,7 @@
 import * as WebIFC from "web-ifc";
 import type { GroundContext } from "../../shared/geometry/placement.js";
 import { beamGeometry, beamSpec, type BeamSpec } from "../../shared/geometry/beam.js";
+import { canopyGeometry } from "../../shared/geometry/canopy.js";
 import { chimneyGeometry, chimneySpec } from "../../shared/geometry/chimney.js";
 import { downpipeGeometry, downpipeSpec } from "../../shared/geometry/downpipe.js";
 import { gutterGeometry, gutterSpec } from "../../shared/geometry/gutter.js";
@@ -71,6 +72,7 @@ import { isRoofWindow, isWallOpening } from "../../shared/schema/openings.js";
 import type {
   Beam,
   BuildingModel,
+  Canopy,
   Chimney,
   Door,
   DoorComponent,
@@ -284,6 +286,7 @@ export const STOREY_WRITES = {
   gutters: "written",
   downpipes: "written",
   chimneys: "written",
+  canopies: "written after their wall, which they cover",
   furnishings: "written",
   trees: "written",
   roofs: "written before what they host: roof windows and dormers",
@@ -714,6 +717,11 @@ class Writer {
       const recesses = (s.recesses ?? []).filter((r) => r.wallId === host.wall.id);
       contained.push(this.covering(host.wall, host.entity, host.placement, openings, recesses, s.walls, s.slabs));
     }
+    for (const c of s.canopies ?? []) {
+      const host = written.get(c.wallId);
+      if (!host) throw new Error(`${c.id}: wallId "${c.wallId}" is not a wall on ${s.id}`);
+      contained.push(this.canopy(c, host));
+    }
     for (const slab of s.slabs) contained.push(this.slab(slab, placement));
     for (const stair of s.stairs ?? []) {
       const to = elevations.get(stair.toStoreyId);
@@ -846,6 +854,75 @@ class Writer {
       ),
     );
     this.write(new IFC4.IfcRelCoversBldgElements(guid(`${w.id}#covers`), null, null, null, wallEntity, [covering]));
+    return covering;
+  }
+
+  /**
+   * A wall's canopy: an IfcCovering ROOFING standing on the wall's face, related to the wall by
+   * IfcRelCoversBldgElements. Its body is the board's plan rectangle swept up from its underside,
+   * plus one console per corbel — its side elevation (across, up) swept along the wall — all in the
+   * canopy colour and embedded into the wall (src/shared/geometry/canopy.ts). It carries its own
+   * Tag, so the round trip counts it apart from its wall.
+   */
+  private canopy(
+    c: Canopy,
+    host: {
+      wall: Wall;
+      entity: InstanceType<typeof IFC4.IfcWall>;
+      placement: InstanceType<typeof IFC4.IfcLocalPlacement>;
+    },
+  ) {
+    const g = canopyGeometry(host.wall, c);
+    const style = this.surfaceStyle("canopy");
+    const board = new IFC4.IfcExtrudedAreaSolid(
+      this.rectangle(
+        (g.board.along[0] + g.board.along[1]) / 2,
+        (g.board.across[0] + g.board.across[1]) / 2,
+        g.board.along[1] - g.board.along[0],
+        g.board.across[1] - g.board.across[0],
+      ),
+      new IFC4.IfcAxis2Placement3D(this.pt3(0, 0, round9(g.board.bottom)), null, null),
+      this.zAxis,
+      posLen(round9(c.depth)),
+    );
+    this.write(new IFC4.IfcStyledItem(board, [style], null));
+    const solids = [board];
+    for (const corbel of g.corbels) {
+      const profile = new IFC4.IfcArbitraryClosedProfileDef(
+        IFC4.IfcProfileTypeEnum.AREA,
+        null,
+        this.closedPolyline(corbel.profile.map((p) => v(round9(p.x), round9(p.y)))),
+      );
+      // The profile's plane is (across, up): extrude along the wall from the corbel's near end.
+      const position = new IFC4.IfcAxis2Placement3D(
+        this.pt3(round9(corbel.along[0]), 0, 0),
+        new IFC4.IfcDirection([real(1), real(0), real(0)]),
+        new IFC4.IfcDirection([real(0), real(1), real(0)]),
+      );
+      const solid = new IFC4.IfcExtrudedAreaSolid(
+        profile,
+        position,
+        this.zAxis,
+        posLen(round9(corbel.along[1] - corbel.along[0])),
+      );
+      this.write(new IFC4.IfcStyledItem(solid, [style], null));
+      solids.push(solid);
+    }
+    const body = new IFC4.IfcShapeRepresentation(this.bodyCtx, label("Body"), label("SweptSolid"), solids);
+    const covering = this.write(
+      new IFC4.IfcCovering(
+        guid(c.id),
+        null,
+        label(c.name ?? c.id),
+        null,
+        null,
+        host.placement,
+        new IFC4.IfcProductDefinitionShape(null, null, [body]),
+        ident(c.id),
+        IFC4.IfcCoveringTypeEnum.ROOFING,
+      ),
+    );
+    this.write(new IFC4.IfcRelCoversBldgElements(guid(`${c.id}#covers`), null, null, null, host.entity, [covering]));
     return covering;
   }
 

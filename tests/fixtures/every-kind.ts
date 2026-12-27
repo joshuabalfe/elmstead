@@ -22,6 +22,7 @@
  */
 import {
   add,
+  canopy,
   centredOn,
   chimney,
   contextModel,
@@ -219,6 +220,15 @@ const ground: Storey = {
     doorway("doorway-west", ext.west, centredOn(ext.west, mm(4500), mm(900)), { width: mm(900), height: m(2.1) }),
   ],
   recesses: [recess("recess-east", ext.east, "west", mm(600), { width: mm(700), depth: mm(100), height: mm(2000) })],
+  canopies: [
+    canopy("canopy-east", ext.east, "east", mm(1000), {
+      width: mm(1500),
+      bottom: mm(2000),
+      projection: mm(250),
+      depth: mm(200),
+      corbels: { width: mm(120), drop: mm(450), projection: mm(200), inset: mm(40) },
+    }),
+  ],
   slabs: [
     {
       id: "slab-ground",

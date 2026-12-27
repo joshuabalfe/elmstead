@@ -58,6 +58,7 @@ describe("idNodes places", () => {
     const unplaced = new Set(nodes.filter((n) => !("place" in n)).map((n) => n.kind));
     expect([...placed].sort()).toEqual([
       "beam",
+      "canopy",
       "chimney",
       "door",
       "door component",

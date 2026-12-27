@@ -3,6 +3,7 @@ import { faceOffsets, wallDirection, wallLength, wallPoint, wallSegmentFootprint
 import { beamGeometry, beamSpec, type BeamGeometry } from "../geometry/beam.js";
 import { chimneyBottom, chimneyFootprint } from "../geometry/chimney.js";
 import { downpipeBottom, downpipeFootprint } from "../geometry/downpipe.js";
+import { canopyBottom, canopyFootprint } from "../geometry/canopy.js";
 import { gutterBottom, gutterFootprint } from "../geometry/gutter.js";
 import { jambEdges, openingOutline, openingProfile } from "../geometry/opening.js";
 import { area, bounds, centroid, spans, type Bounds } from "../geometry/polygon.js";
@@ -27,6 +28,7 @@ import { dot, perpLeft, toVec, unit, v, vadd, vscale, vsub, type Vec } from "../
 import type {
   BuildingModel,
   Chimney,
+  Canopy,
   Components,
   Door,
   Dormer,
@@ -177,6 +179,7 @@ export const PLAN_COLLECTIONS = {
   gutters: { draws: "drawn", sheet: "widens, with its flag" },
   downpipes: { draws: "drawn", sheet: "widens, with its flag" },
   chimneys: { draws: "drawn", sheet: "widens, with its flag" },
+  canopies: { draws: "drawn", sheet: "widens, with its flag" },
   furnishings: { draws: "drawn", sheet: "widens, with its flag" },
   trees: { draws: "none: proof of concept; not drawn on the plan yet", sheet: "none: proof of concept" },
   roofs: { draws: "none: the plan is cut below the roof", sheet: "none: the plan is cut below the roof" },
@@ -190,6 +193,7 @@ function makeView(
     furnishings = false,
     structure = false,
     drainage = false,
+    canopies = false,
     turn = 0,
     context = [],
   }: {
@@ -197,6 +201,7 @@ function makeView(
     furnishings?: boolean;
     structure?: boolean;
     drainage?: boolean;
+    canopies?: boolean;
     turn?: number;
     context?: readonly PlanContext[];
   } = {},
@@ -217,6 +222,13 @@ function makeView(
     // And gutters and downpipes, for the same reason.
     ...(drainage ? (storey.gutters ?? []).flatMap(gutterFootprint) : []),
     ...(drainage ? (storey.downpipes ?? []).flatMap(downpipeFootprint) : []),
+    // And canopies, for the same reason: only the plan sheet is widened to hold an outlying hood.
+    ...(canopies
+      ? (storey.canopies ?? []).flatMap((c) => {
+          const wall = storey.walls.find((w) => w.id === c.wallId);
+          return wall ? canopyFootprint(wall, c) : [];
+        })
+      : []),
     ...(furnishings ? (storey.furnishings ?? []).flatMap(furnishingFootprint) : []),
   ];
   const extent = pts.length ? bounds(pts) : { minX: 0, minY: 0, maxX: 1000, maxY: 1000 };
@@ -1111,6 +1123,20 @@ function drawChimney(c: Chimney, view: View, opts: PlanOptions): Node {
 const drawChimneys = (storey: Storey, view: View, opts: PlanOptions): Node[] =>
   (storey.chimneys ?? []).map((c) => drawChimney(c, view, opts));
 
+function drawCanopy(c: Canopy, wall: Wall, view: View, opts: PlanOptions): Node {
+  const footprint = canopyFootprint(wall, c);
+  const parts = [polygon(footprint.map(view.toPx), atCutAttrs(C.canopy, canopyBottom(c) <= CUT_HEIGHT))];
+  if (opts.ids) parts.push(idLabel(view.toPx(midpoint(footprint[0]!, footprint[2]!)), c.id));
+  return group({ class: "canopy", "data-id": c.id }, parts);
+}
+
+/** Canopy hoods: their board's plan footprint, drawn after the chimneys and before the dormers. */
+const drawCanopies = (storey: Storey, view: View, opts: PlanOptions): Node[] =>
+  (storey.canopies ?? []).flatMap((c) => {
+    const wall = storey.walls.find((w) => w.id === c.wallId);
+    return wall ? [drawCanopy(c, wall, view, opts)] : []; // a missing host is a check error
+  });
+
 /**
  * Railings: a line from start to end with a tick at each derived post. A wall-mounted railing has no
  * posts, so it is the line alone. Drawn after the walls and before the stairs, so the stairs remain
@@ -1233,6 +1259,7 @@ export function renderPlan(model: BuildingModel, storey: Storey, opts: PlanOptio
     furnishings: true,
     structure: true,
     drainage: true,
+    canopies: true,
     turn: opts.orientation === "project" ? 0 : northAngle,
     ...(opts.context ? { context: opts.context } : {}),
   });
@@ -1284,6 +1311,8 @@ export function renderPlan(model: BuildingModel, storey: Storey, opts: PlanOptio
   out.push(...drawDrainage(storey, view, opts));
 
   out.push(...drawChimneys(storey, view, opts));
+
+  out.push(...drawCanopies(storey, view, opts));
 
   // Dormers sit above the cut, but an attic plan still shows where they are, as a wall plan shows
   // its windows.

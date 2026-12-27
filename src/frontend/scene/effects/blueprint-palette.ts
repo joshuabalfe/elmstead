@@ -58,6 +58,8 @@ export const FILLS: Record<MaterialKind | "other", Fill> = {
   bark: { colour: 0x4a8bd2 },
   foliage: { colour: 0x6ca4e2 },
   chimney: { colour: 0x5b93cf, top: 0.14 },
+  // A door hood: a blue step between the furniture's and the stair's, told apart by lightness.
+  canopy: { colour: 0x3f7ab8, top: 0.14 },
   // Wall materials: blue steps in the lightness gaps around the wall's own, each a colour no other
   // class uses, told apart by lightness with no pattern.
   stone: { colour: 0x5292d8, top: 0.18 },

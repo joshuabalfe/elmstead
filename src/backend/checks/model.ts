@@ -1,4 +1,5 @@
 import { openingExtent } from "../../shared/geometry/opening.js";
+import { roomSides } from "../../shared/geometry/door.js";
 import { beamRun } from "../../shared/geometry/beam.js";
 import { chimneyRun } from "../../shared/geometry/chimney.js";
 import { gutterRun } from "../../shared/geometry/gutter.js";
@@ -35,6 +36,7 @@ import { idNodes, type StoreyCollection } from "../../shared/schema/ids.js";
 import { isRoofWindow, isWallOpening } from "../../shared/schema/openings.js";
 import type {
   BuildingModel,
+  Canopy,
   Recess,
   Downpipe,
   Gutter,
@@ -490,6 +492,108 @@ export function checkRecesses(model: BuildingModel): Issue[] {
     }
     issues.push(...recessOverlaps(hosted.map(({ recess }) => recess)));
     issues.push(...recessOpeningClashes(hosted, storey.openings.filter(isWallOpening)));
+  }
+  return issues;
+}
+
+/** A canopy's corbel runs along its wall: one inset from each end of the board. */
+function corbelRuns(c: Canopy): [number, number][] {
+  if (!c.corbels) return [];
+  const { width, inset } = c.corbels;
+  const x0 = c.offsetAlongWall;
+  const x1 = c.offsetAlongWall + c.width;
+  return [
+    [x0 + inset, x0 + inset + width],
+    [x1 - inset - width, x1 - inset],
+  ];
+}
+
+/**
+ * A canopy fits its wall: its run within the wall's length, its board top below the wall's top edge
+ * over that run, its face an outside one, and its silhouette — the board's band and each corbel's
+ * rectangle — clear of every opening and recess on that face.
+ */
+function canopyFit(c: Canopy, wall: Wall, storey: Storey): Issue[] {
+  const issues: Issue[] = [];
+  const end = c.offsetAlongWall + c.width;
+  const pastEnd = end - wallLength(wall);
+  if (pastEnd > GEOMETRY_TOLERANCE)
+    issues.push({ level: "ERROR", id: c.id, message: `canopy is ${Math.round(pastEnd)} mm past the wall end` });
+  const belowTop = wallTopMin(wall, c.offsetAlongWall, end) - (c.bottom + c.depth);
+  if (belowTop <= GEOMETRY_TOLERANCE)
+    issues.push({
+      level: "ERROR",
+      id: c.id,
+      message: `canopy top is not below the wall top over its run (${Math.round(belowTop)} mm of wall above it)`,
+    });
+  if (roomSides(wall, c, storey.rooms)[c.face])
+    issues.push({ level: "ERROR", id: c.id, message: `canopy face is not an outside face: a room lies beside it` });
+  const runs: { what: string; from: number; to: number; bottom: number; top: number }[] = [
+    { what: "canopy", from: c.offsetAlongWall, to: end, bottom: c.bottom, top: c.bottom + c.depth },
+    ...corbelRuns(c).map(([from, to]) => ({
+      what: "canopy corbel",
+      from,
+      to,
+      bottom: c.bottom - c.corbels!.drop,
+      top: c.bottom,
+    })),
+  ];
+  for (const opening of storey.openings.filter(isWallOpening)) {
+    if (opening.wallId !== wall.id) continue;
+    const [from, to] = openingExtent(wall, opening, c.face);
+    for (const run of runs)
+      if (
+        rangesOverlap(run.from, run.to, from, to) &&
+        rangesOverlap(run.bottom, run.top, opening.sillHeight, opening.sillHeight + opening.height)
+      )
+        issues.push({ level: "ERROR", id: c.id, message: `${run.what} overlaps opening ${opening.id}` });
+  }
+  for (const recess of storey.recesses ?? []) {
+    if (recess.wallId !== wall.id || recess.face !== c.face) continue;
+    for (const run of runs)
+      if (
+        rangesOverlap(run.from, run.to, recess.offsetAlongWall, recess.offsetAlongWall + recess.width) &&
+        rangesOverlap(run.bottom, run.top, recess.sillHeight, recess.sillHeight + recess.height)
+      )
+        issues.push({ level: "ERROR", id: c.id, message: `${run.what} overlaps recess ${recess.id}` });
+  }
+  return issues;
+}
+
+/** A canopy's corbels fit under its board and do not project past it. */
+function canopyCorbelsFit(c: Canopy): Issue[] {
+  const issues: Issue[] = [];
+  if (!c.corbels) return issues;
+  const { width, inset, projection } = c.corbels;
+  if (2 * inset + width > c.width + GEOMETRY_TOLERANCE)
+    issues.push({
+      level: "ERROR",
+      id: c.id,
+      message: `canopy corbels do not fit: two insets and a corbel are wider than the board`,
+    });
+  if (projection > c.projection + GEOMETRY_TOLERANCE)
+    issues.push({
+      level: "ERROR",
+      id: c.id,
+      message: `canopy corbels project ${Math.round(projection - c.projection)} mm past the board`,
+    });
+  return issues;
+}
+
+export function checkCanopies(model: BuildingModel): Issue[] {
+  const issues: Issue[] = [];
+  for (const storey of model.storeys) {
+    const walls = new Map(storey.walls.map((w) => [w.id, w]));
+    for (const canopy of storey.canopies ?? []) {
+      const wall = walls.get(canopy.wallId);
+      if (!wall) {
+        issues.push({ level: "ERROR", id: canopy.id, message: `wallId ${canopy.wallId} is not a wall on this storey` });
+        continue;
+      }
+      if (wallLength(wall) === 0) continue; // reported by checkWalls
+      issues.push(...canopyFit(canopy, wall, storey));
+      issues.push(...canopyCorbelsFit(canopy));
+    }
   }
   return issues;
 }
@@ -975,6 +1079,7 @@ export const MODEL_CHECKS: readonly ModelCheck[] = [
   checkDormers,
   checkOpenings,
   checkRecesses,
+  checkCanopies,
   checkOutlets,
   checkOutlines,
   checkStairs,
@@ -999,6 +1104,7 @@ export const CHECKS_BY_COLLECTION = {
   gutters: [checkGutters, checkOutlets],
   downpipes: [checkDownpipes, checkOutlets],
   chimneys: [checkChimneys],
+  canopies: [checkCanopies],
   furnishings: [checkFurnishings],
   trees: [checkTrees],
   roofs: [checkRoofs, checkOutlines],

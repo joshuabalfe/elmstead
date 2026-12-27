@@ -499,6 +499,62 @@ describe("building schema", () => {
     });
   });
 
+  describe("canopies", () => {
+    const canopy = (over: Record<string, unknown> = {}) => ({
+      id: "canopy-a",
+      wallId: "wall-a",
+      face: "right",
+      offsetAlongWall: 0,
+      width: 1500,
+      bottom: 2650,
+      projection: 250,
+      depth: 200,
+      ...over,
+    });
+    const withCanopy = (o: unknown) => {
+      const d = minimal() as any;
+      d.storeys[0].canopies = [o];
+      return d;
+    };
+
+    it("accepts a canopy, with or without a name or corbels, and a storey with none", () => {
+      expect(issues(withCanopy(canopy()))).toEqual([]);
+      expect(issues(withCanopy(canopy({ name: "Front hood" })))).toEqual([]);
+      expect(issues(withCanopy(canopy({ corbels: { width: 120, drop: 450, projection: 200, inset: 40 } })))).toEqual(
+        [],
+      );
+      expect(issues(minimal())).toEqual([]);
+    });
+
+    it("needs a face, a positive projection and integer widths", () => {
+      expect(issues(withCanopy(canopy({ face: undefined }))).join()).toMatch(/canopies\.0\.face/);
+      expect(issues(withCanopy(canopy({ projection: 0 }))).join()).toMatch(/canopies\.0\.projection/);
+      expect(issues(withCanopy(canopy({ width: 1500.5 }))).join()).toMatch(/canopies\.0\.width/);
+      expect(issues(withCanopy(canopy({ depth: 0 }))).join()).toMatch(/canopies\.0\.depth/);
+    });
+
+    it("checks the corbels' numbers", () => {
+      const corbels = { width: 120, drop: 450, projection: 200, inset: 40 };
+      expect(issues(withCanopy(canopy({ corbels: { ...corbels, inset: 0 } })))).toEqual([]);
+      expect(issues(withCanopy(canopy({ corbels: { ...corbels, inset: -1 } }))).join()).toMatch(
+        /canopies\.0\.corbels\.inset/,
+      );
+      expect(issues(withCanopy(canopy({ corbels: { ...corbels, drop: 0 } }))).join()).toMatch(
+        /canopies\.0\.corbels\.drop/,
+      );
+      expect(issues(withCanopy(canopy({ corbels: { ...corbels, width: 120.5 } }))).join()).toMatch(
+        /canopies\.0\.corbels\.width/,
+      );
+      expect(issues(withCanopy(canopy({ corbels: { ...corbels, colour: "green" } }))).join()).toMatch(
+        /canopies\.0\.corbels: Unrecognized key/,
+      );
+    });
+
+    it("rejects an unknown field", () => {
+      expect(issues(withCanopy(canopy({ pitch: 10 }))).join()).toMatch(/canopies\.0: Unrecognized key.*pitch/);
+    });
+  });
+
   describe("dormers", () => {
     const dormer = (over: Record<string, unknown> = {}) => ({
       id: "dormer-a",
