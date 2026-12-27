@@ -118,11 +118,11 @@ export const first: Storey = {
     // sits there and the board top is 3010 — above the ground wall's 2900 top, so it hangs on this
     // floor's front wall, 290 mm below this floor. The
     // corbels are 150 mm wide and 100 mm proud (owner, 2026-12-27: 50 narrower and 100 shallower
-    // than the first 200 x 200 consoles), set 25 mm in from mid-rail toward the door's centre
-    // (owner, 2026-12-27): they sit at 0..150 and 1150..1300, outer faces flush with the door
-    // opening's sides, while the buffered jambs run -60..140 and 1160..1360. The
+    // than the first 200 x 200 consoles), centred on the surround's vertical rails (owner,
+    // 2026-12-27, moving them apart from the door-centred setting): the buffered jambs run
+    // -60..140 and 1160..1360, so the corbels sit at -35..115 and 1185..1335. The
     // board's overhang past the corbels was widened 40 mm at each end (owner, 2026-12-27): the
-    // board (-190..1490) carries them 190 mm in from each end and overhangs the surround 130 mm a
+    // board (-190..1490) carries them 155 mm in from each end and overhangs the surround 130 mm a
     // side. The board overruns the wall's start by 190 mm onto the party wall's end face, which is
     // coplanar with the facade.
     // Dimensions estimated from the photo against the owner's 1 m door, provisional; no measurements
@@ -132,7 +132,7 @@ export const first: Storey = {
       bottom: mm(-290),
       projection: mm(250),
       depth: mm(200),
-      corbels: { width: mm(150), drop: mm(450), projection: mm(100), inset: mm(190) },
+      corbels: { width: mm(150), drop: mm(450), projection: mm(100), inset: mm(155) },
       name: "Front door hood",
     }),
   ],
