@@ -25,7 +25,7 @@
 
 ## 2. The garage revision
 
-- [ ] 2.1 Write `models/elmstead/revisions/garage-flat-roof.ts` as design.md says. Verify with
+- [x] 2.1 Write `models/elmstead/revisions/garage-flat-roof.ts` as design.md says. Verify with
       `npm run check models/elmstead/revisions/garage-flat-roof.ts`: 0 errors and the expected
       diff counts.
   - Shorten the boundary wall and the fence.
@@ -35,17 +35,17 @@
   - Add the garden door and its steps.
   - Add the flat roof.
   - Remove the sheds, the gate and the paving.
-- [ ] 2.2 Write `garage-flat-roof.constraints.ts`, removing the six shed constraints with the
+- [x] 2.2 Write `garage-flat-roof.constraints.ts`, removing the six shed constraints with the
       owner's reason. Verify that `check` reports no constraint errors.
-- [ ] 2.3 Write `tests/elmstead-garage.test.ts`. Verify by running it: the door's rolling flag,
+- [x] 2.3 Write `tests/elmstead-garage.test.ts`. Verify by running it: the door's rolling flag,
       size, centring and sill, the floor at street level, the walls' height, and the removals.
 
 ## 3. Verify, look, commit
 
-- [ ] 3.1 Run `npm run all models/elmstead`, then
+- [x] 3.1 Run `npm run all models/elmstead`, then
       `npm run all models/elmstead/revisions/garage-flat-roof.ts`. Verify that both pass the
       round-trip and IfcOpenShell checks.
-- [ ] 3.2 Look, per `inspect-the-rendered-output`. Verify that the garden plan shows the curtain
+- [x] 3.2 Look, per `inspect-the-rendered-output`. Verify that the garden plan shows the curtain
       symbol, the 3D views show the slatted shutter from the street, and the Diff picture shows
       only the far end.
   - The garden storey's plan PNG.
@@ -53,7 +53,7 @@
   - The Diff picture.
   - A `camera=` close-up of the shutter.
   - The viewer with `model=elmstead%40garage-flat-roof&diff=1`.
-- [ ] 3.3 Run `npm run test:changed`, `npm run typecheck` and `npm run format`. Verify that all
+- [x] 3.3 Run `npm run test:changed`, `npm run typecheck` and `npm run format`. Verify that all
       pass, and read the summary.
 - [ ] 3.4 Commit on `elm-90-add-garage-roller-door`. Put the plan, 3D and Diff pictures in the PR
       description, from the `pr-evidence` branch. Verify that the PR shows them.

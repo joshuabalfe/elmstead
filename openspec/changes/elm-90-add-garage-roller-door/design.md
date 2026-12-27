@@ -104,10 +104,12 @@ The owner's decisions (27 Dec 2026) and my provisional calls. None of these are 
   - `wall-garage-party` runs along the party line, its face on the line and its body inside the
     plot, like the fence.
   - `wall-garage-front` runs across the plot at the paving line, facing the lawn.
-- **Floor** (owner, street level): the paving slab is removed. `slab-garage-floor` uses the same
-  outline, with `elevationOffset` 600 and thickness 600, so it is a solid build-up from the
-  garden level to the street level, like the paving was. Its material is `concrete`. The room
-  `room-garage`, "Garage", has the same outline.
+- **Floor** (owner, street level): the paving slab is removed. The room `room-garage`, "Garage",
+  runs between the walls' inner faces. `slab-garage-floor` has the room's outline, with
+  `elevationOffset` 600 and thickness 600, so it is a solid build-up from the garden level to the
+  street level, like the paving was. Its material is `concrete`. It lies between the walls, not
+  under them. Found by looking, 27 Dec 2026: laid on the paving's outline, its 600 mm edge shared
+  the walls' outer faces, and the viewer drew the concrete over the stone along the lawn.
 - **Roller door** (owner, 3000 × 2200): `door-garage` is centred along `wall-garage-street`, at
   sill 600, so it stands on the garage floor and the street outside. It uses component
   `door-type-garage-roller` with `material: "pvc"` and frame 60.
