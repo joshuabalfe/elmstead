@@ -11,7 +11,7 @@
  *   first/        first floor: traced from the owner's first-floor plan, with the stair well open
  *   extension.ts  the split-level rear extension's walls, on the half-landing storeys
  *   context/      the houses beside it, Sevenoaks (No 2), Sutherlands (No 3), No 4 and Bay House (No 5): each a model of its own, built first,
- *                 that this one refers to as grey context
+ *                 that this one refers to as grey context, and the pavement along the terrace's front and Elmstead's end wall
  *   attic/        attic (top storey): traced from the owner's attic plan, with two dormers and the stair well open
  *
  * The main stair (ground/stair.ts) climbs to the first floor, and the attic stair (first/stair.ts)
@@ -25,7 +25,7 @@
  * the front faces about 063° (east-north-east).
  */
 import { add, contextModel, defineBuilding, deg, mm, pt } from "../../src/backend/model/index.js";
-import { houseDepth } from "./context/house.js";
+import { houseDepth } from "./context/picton-road-terrace.js";
 import { attic } from "./attic/index.js";
 import { basement } from "./basement/index.js";
 import { components } from "./components/index.js";
@@ -75,5 +75,7 @@ export default defineBuilding({
       at: pt(mm(0), add(coreD, add(houseDepth, add(houseDepth, houseDepth)))),
       rotation: deg(0),
     }),
+    // The pavement along the front of the terrace, round Elmstead's corner and back along its end wall (guessed: no measurements yet).
+    contextModel("context-pavement", "Pavement", "pavement", { at: pt(mm(0), mm(0)), rotation: deg(0) }),
   ],
 });

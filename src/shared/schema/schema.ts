@@ -105,10 +105,19 @@ export const DoorSchema = z
     doorway: z.boolean().optional(),
     /** A sliding leaf: tracks, no swing arc on the plan, a sliding IFC operation. No swing, not a doorway. */
     sliding: z.boolean().optional(),
+    /**
+     * A roller shutter: a slatted curtain that rolls up into the head, a curtain line with no swing
+     * arc on the plan, the ROLLINGUP IFC operation. No swing, not a doorway, not sliding.
+     */
+    rolling: z.boolean().optional(),
   })
   .refine((d) => !d.sliding || (!d.swing && !d.doorway), {
     message: "a sliding door has no swing and is not a doorway",
     path: ["sliding"],
+  })
+  .refine((d) => !d.rolling || (!d.swing && !d.doorway && !d.sliding), {
+    message: "a rolling door has no swing, is not a doorway and does not slide",
+    path: ["rolling"],
   })
   .meta({ id: "Door" });
 

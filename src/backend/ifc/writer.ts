@@ -1069,7 +1069,8 @@ class Writer {
    * columns are its leaves, each with its own stiles, head rail, solid panel and pane grid (rows
    * and rowColumns within the leaf), abutting stile to stile. The framing and panels use
    * the design's material colour: `door` and `doorPanel` for wood (the default), `doorPvc` and
-   * `doorPvcPanel` for pvc.
+   * `doorPvcPanel` for pvc. A rolling door's leaf is a slatted curtain: its slats are the members, at
+   * the framing depth and colour, and the grooves between them panels, at the panel depth and colour.
    */
   private door(d: Door, mid: number, openingPlacement: InstanceType<typeof IFC4.IfcLocalPlacement>, internal: boolean) {
     const swing = d.swing ?? { hinge: "start", side: "left" };
@@ -1105,11 +1106,13 @@ class Writer {
         posLen(d.height),
         posLen(d.width),
         IFC4.IfcDoorTypeEnum.DOOR,
-        d.sliding
-          ? slidingOperation(design?.glazing?.columns.length ?? 2)
-          : hingeOnDoorLeft
-            ? IFC4.IfcDoorTypeOperationEnum.SINGLE_SWING_LEFT
-            : IFC4.IfcDoorTypeOperationEnum.SINGLE_SWING_RIGHT,
+        d.rolling
+          ? IFC4.IfcDoorTypeOperationEnum.ROLLINGUP
+          : d.sliding
+            ? slidingOperation(design?.glazing?.columns.length ?? 2)
+            : hingeOnDoorLeft
+              ? IFC4.IfcDoorTypeOperationEnum.SINGLE_SWING_LEFT
+              : IFC4.IfcDoorTypeOperationEnum.SINGLE_SWING_RIGHT,
         null,
       ),
     );
@@ -1163,8 +1166,8 @@ class Writer {
 
   /**
    * Door and window components become IfcDoorType / IfcWindowType, declared in the project and
-   * linked to the doors and windows that use them. A door type's operation is the sliding value when every
-   * door using it slides, else NOTDEFINED: handing (left or right) varies door by door, and each
+   * linked to the doors and windows that use them. A door type's operation is ROLLINGUP when every door
+   * using it rolls, the sliding value when every door using it slides, else NOTDEFINED: handing (left or right) varies door by door, and each
    * IfcDoor keeps its own.
    */
   private components(model: BuildingModel, project: InstanceType<typeof IFC4.IfcProject>) {
@@ -1178,10 +1181,13 @@ class Writer {
       const users = model.storeys
         .flatMap((s) => s.openings)
         .filter((o): o is Door => o.kind === "door" && o.componentId === c.id);
-      const operation =
-        users.length && users.every((o) => o.sliding)
-          ? slidingOperation(c.glazing?.columns.length ?? 2)
-          : IFC4.IfcDoorTypeOperationEnum.NOTDEFINED;
+      const operation = !users.length
+        ? IFC4.IfcDoorTypeOperationEnum.NOTDEFINED
+        : users.every((o) => o.rolling)
+          ? IFC4.IfcDoorTypeOperationEnum.ROLLINGUP
+          : users.every((o) => o.sliding)
+            ? slidingOperation(c.glazing?.columns.length ?? 2)
+            : IFC4.IfcDoorTypeOperationEnum.NOTDEFINED;
       define(
         c.id,
         new IFC4.IfcDoorType(
