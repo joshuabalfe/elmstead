@@ -42,41 +42,44 @@ north angle draws with plan +y up. The plan is drawn in this order:
    glazing (two without a design), each parallel to the wall in its own track across the wall's
    thickness, overlapping its neighbours, with a short tick at each end; the wall-top gap overlay
    carries the same lines so the top view is not a bare hole.
-5. beams and trusses: each member's plan footprint, filled in the structural colour when any part
+5. surrounds: each band's strips — two jambs, the head, and a bottom band when the inner rectangle
+   starts above the floor — in the surround colour, solid when any part is at or below the 1200 mm
+   cut and dashed when wholly above it: a door band's jambs are solid at the cut, its head dashed
+6. beams and trusses: each member's plan footprint, filled in the structural colour when any part
    is at or below the 1200 mm cut and a dashed outline when it is wholly overhead. A truss draws
    its two top chords and collar as three members inside one group
-6. gutters and downpipes: a gutter's footprint (a band as wide as the channel) and a downpipe's circle
+7. gutters and downpipes: a gutter's footprint (a band as wide as the channel) and a downpipe's circle
    (its outside diameter), in the drainage colour, solid when any part is at or below the cut and dashed
    when wholly above it. A downpipe draws on its own storey's plan only
-7. chimneys: each stack's plan footprint, in the chimney colour, solid when any part is at or below
+8. chimneys: each stack's plan footprint, in the chimney colour, solid when any part is at or below
    the cut and dashed when wholly above it
-8. canopies: each hood's board footprint (its run by its projection, standing out from its face), in
+9. canopies: each hood's board footprint (its run by its projection, standing out from its face), in
    the canopy colour, solid when any part is at or below the cut and dashed when wholly above it —
    a door hood is always above, so in practice a dashed outline, the symbol for overhead trim
-9. furnishings: the outline of the footprint of each of the furnishing's parts, in the furniture
-   or sanitary colour, leaving out any part wholly under a higher one, so what shows is what is seen
-   from above: a table is its top alone, a chair its seat and back, a bath its base outline and
-   the four strips of its rim. The parts are the ones that make the IFC body
-   (`src/shared/geometry/furnishing.ts`), turned by the furnishing's rotation like the rest of the
-   sheet. Each also carries a two-line label at its centre: its `name` (or its kind, `File cabinet`),
-   then its overall width × depth × height in mm. The label stays upright whatever the rotation and
-   has no halo, so the plan-versus-3D comparison skips it; a label wider than a small or narrow
-   furnishing runs past its outline, and past a wall the furnishing stands against
-10. railings: a line from start to end, with a tick at each derived post for a free-standing railing
+10. furnishings: the outline of the footprint of each of the furnishing's parts, in the furniture
+    or sanitary colour, leaving out any part wholly under a higher one, so what shows is what is seen
+    from above: a table is its top alone, a chair its seat and back, a bath its base outline and
+    the four strips of its rim. The parts are the ones that make the IFC body
+    (`src/shared/geometry/furnishing.ts`), turned by the furnishing's rotation like the rest of the
+    sheet. Each also carries a two-line label at its centre: its `name` (or its kind, `File cabinet`),
+    then its overall width × depth × height in mm. The label stays upright whatever the rotation and
+    has no halo, so the plan-versus-3D comparison skips it; a label wider than a small or narrow
+    furnishing runs past its outline, and past a wall the furnishing stands against
+11. railings: a line from start to end, with a tick at each derived post for a free-standing railing
     and no ticks for a wall-mounted one, in the railing colour
-11. stairs, drawn in full rather than cut: each flight's footprint, a tread line per tread and a
+12. stairs, drawn in full rather than cut: each flight's footprint, a tread line per tread and a
     walking-direction arrow, each landing's outline, and each winder's outline with a line on every
     interior fan line and a walking arrow that curves round the pivot to where the next flight starts,
     or to the middle of the winder's exit edge when it ends the stair.
     The cut height only decides which openings are cut, so a half landing above it is drawn like any
     other geometry
-12. room labels (name and area in m²) and room dimensions: the longest clear wall-to-wall span
+13. room labels (name and area in m²) and room dimensions: the longest clear wall-to-wall span
     along plan x and along plan y of the room's `dimensionOutline` when it has one (otherwise its
     `outline`), in mm, drawn as dimension lines inside the room and kept clear of the label where
     the room is wide enough
-13. element ids in red, only with `--ids`
-14. overall dimensions, along plan x and plan y
-15. title, north arrow and a 5 m scale bar. Under the title are two grey lines: the storey's
+14. element ids in red, only with `--ids`
+15. overall dimensions, along plan x and plan y
+16. title, north arrow and a 5 m scale bar. Under the title are two grey lines: the storey's
     elevation and the scale, and the building's ground level with whether the storey is above it,
     `Ground level -600 mm · Partly above ground`. The status is one of `Above ground`,
     `Partly above ground` and `Below ground`, by the rule that sets the IFC's `AboveGround`
@@ -84,16 +87,16 @@ north angle draws with plan +y up. The plan is drawn in this order:
     It is text only, so it never changes the drawing.
 
 Every element is an SVG group with `class` (`wall`, `door`, `window`, `room`, `room-dimensions`,
-`slab`, `dormer`, `dormer-opening`, `dormer-wall`, `furnishing`, `railing`, `beam`, `truss`, `gutter`, `downpipe`, `chimney`, `canopy`, `stair`, `stair-flight`, `stair-landing`, `stair-winder`) and `data-id` set to its
+`slab`, `dormer`, `dormer-opening`, `dormer-wall`, `furnishing`, `railing`, `beam`, `truss`, `gutter`, `downpipe`, `chimney`, `canopy`, `surround`, `stair`, `stair-flight`, `stair-landing`, `stair-winder`) and `data-id` set to its
 model id, so the SVG can be inspected or queried. A stair's flights, landings and winders are groups
 nested inside the stair's, and a truss's three member footprints are drawn inside the truss's group.
 
 Roofs and roof windows are not drawn: they lie above the cut, so a storey's plan is the same with
 or without its roof. A dormer is the exception: the plan draws its opening in the host roof, its
 front wall and its window as an indication, so an attic plan shows where its dormers are. Furnishings,
-railings, stairs, beams, trusses, chimneys and canopies are drawn by `renderPlan` alone. `renderFloor` and
+railings, stairs, beams, trusses, chimneys, canopies and surrounds are drawn by `renderPlan` alone. `renderFloor` and
 `renderWallTops`, which the viewer composites into its plan-style overlay, draw none of them, and
-their drawing extent stays clear of outlying furnishings, railings, structural members, chimneys and canopies, while
+their drawing extent stays clear of outlying furnishings, railings, structural members, chimneys, canopies and surrounds, while
 the plan sheet's grows to hold them, including each member's width. The plan
 sheet draws the dormer indication; in the viewer the dormer's walls and window show with the storey.
 For readability the viewer recolours the
@@ -122,15 +125,16 @@ style, so they have three jobs, and a new one must be chosen for all three:
 
 - **The plan-versus-3D comparison.** `tests/support/plan-vs-3d.ts` classifies each pixel as wall,
   room or paper, within 5 per channel of `C.wall`, `C.room` or `C.paper`, and compares only those
-  pixels. A colour that matches none of the three is ignored, as stair, ground, paving, grass, soil, railing, structural, chimney and canopy pixels
+  pixels. A colour that matches none of the three is ignored, as stair, ground, paving, grass, soil, railing, structural, chimney, canopy and surround pixels
   are, and furniture and sanitary fittings (`isIgnoredColour`). So a new element's plan colour is either one of those three, because it
   should be compared, or clear of all three. Never near one by accident: a pixel that is nearly
   wall colour is wrongly compared. Storeys with pitched walls, or walls under 2 m across, are
   skipped altogether (`comparable` in `tests/support/plan-compare.ts`).
-- **The viewer's own recolouring.** A stair, a railing, a chimney, a canopy and a furnishing keep their IFC colours for the viewer to
+- **The viewer's own recolouring.** A stair, a railing, a chimney, a canopy, a surround and a furnishing keep their IFC colours for the viewer to
   recognise ([IFC output](ifc.md#colours)), and only the stair is recoloured on top of it.
-- **The plan's own additions.** `C.structure`, `C.drainage`, `C.chimney` and `C.canopy` are clear of wall,
-  room and paper, so the comparison skips structural members, drainage, chimneys and canopies.
+- **The plan's own additions.** `C.structure`, `C.drainage`, `C.chimney`, `C.canopy` and `C.surround` are clear of wall,
+  room and paper, so the comparison skips structural members, drainage, chimneys, canopies and
+  surrounds.
 - **Diff mode.** Added, changed and removed elements take the diff's greens, yellows and reds (see
   the table under [The viewer](#the-viewer)), so a colour near those reads as a change that is not
   one.
@@ -257,6 +261,11 @@ routes.
   viewer's section plane leaves them out of a lower storey's top, as it leaves out downpipes, so a
   stack does not lift the plane clear of the floors above; on the topmost storey there is nothing
   above to hide, so the plane clears the stack and its cap and pots show.
+- Surrounds show and hide with their storey. They keep the IFC `surround` colour in 3D and in plan
+  style, and the plan overlay does not draw them. Their head tops and lowest points count towards
+  the storey's framing, and their outer footprints widen the shown bounds and the building's plan
+  extent. They are not roof parts, so roof selection neither draws nor hides them, and each carries
+  its own Diff status.
 - Canopies show and hide with their storey. They keep the IFC `canopy` colour in 3D and in plan
   style, and the plan overlay does not draw them. Their tops and lowest points (a corbel's
   underside) count towards the storey's framing, and their board footprints widen the shown bounds

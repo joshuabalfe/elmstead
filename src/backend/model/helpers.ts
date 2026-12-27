@@ -9,6 +9,7 @@ import {
   type BuildingModel,
   type Canopy,
   type Chimney,
+  type Surround,
   type Door,
   type DoorComponent,
   type Dormer,
@@ -281,6 +282,38 @@ export function canopy(
     projection: size.projection,
     depth: size.depth,
     ...(size.corbels === undefined ? {} : { corbels: size.corbels }),
+  };
+}
+
+/**
+ * A proud architrave band around a rectangle on a wall's compass face: the inner rectangle from
+ * `offsetAlongWall` for `width`, from `sillHeight` (0 by default) up by `height`, the band
+ * `bandWidth` wide standing `proud` out. A U at the floor, a ring above it. Works out the schema's
+ * left or right from the wall's direction, as `recess()` does; stores no geometry (see
+ * src/shared/geometry/surround.ts).
+ */
+export function surround(
+  id: string,
+  w: Wall,
+  side: Compass,
+  offsetAlongWall: Mm,
+  size: Pick<Surround, "width" | "height" | "proud" | "bandWidth"> & Partial<Pick<Surround, "sillHeight" | "name">>,
+): Surround {
+  const faceSide = compassSide(w, side);
+  if (faceSide === "diagonal")
+    throw new Error(`surround(${id}): wall ${w.id} is not axis-aligned, so it has no ${side} face`);
+  if (faceSide === "none") throw new Error(`surround(${id}): wall ${w.id} has no ${side} face`);
+  return {
+    id,
+    ...(size.name === undefined ? {} : { name: size.name }),
+    wallId: w.id,
+    face: faceSide,
+    offsetAlongWall,
+    width: size.width,
+    sillHeight: size.sillHeight ?? mm(0),
+    height: size.height,
+    proud: size.proud,
+    bandWidth: size.bandWidth,
   };
 }
 

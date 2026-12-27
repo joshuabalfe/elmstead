@@ -394,6 +394,12 @@
             "$ref": "#/$defs/Canopy"
           }
         },
+        "surrounds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Surround"
+          }
+        },
         "furnishings": {
           "type": "array",
           "items": {
@@ -1521,6 +1527,71 @@
         "drop",
         "projection",
         "inset"
+      ],
+      "additionalProperties": false
+    },
+    "Surround": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "name": {
+          "type": "string"
+        },
+        "wallId": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "face": {
+          "type": "string",
+          "enum": [
+            "left",
+            "right"
+          ]
+        },
+        "offsetAlongWall": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "width": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "sillHeight": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "height": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "proud": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "bandWidth": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "id",
+        "wallId",
+        "face",
+        "offsetAlongWall",
+        "width",
+        "sillHeight",
+        "height",
+        "proud",
+        "bandWidth"
       ],
       "additionalProperties": false
     },

@@ -38,6 +38,7 @@ import type {
   BuildingModel,
   Canopy,
   Recess,
+  Surround,
   Downpipe,
   Gutter,
   WallOpening,
@@ -580,6 +581,78 @@ function canopyCorbelsFit(c: Canopy): Issue[] {
   return issues;
 }
 
+/** A surround's strips: two jambs, the head, and a bottom band when the inner rectangle is above the floor. */
+function surroundStrips(s: Surround): { what: string; from: number; to: number; bottom: number; top: number }[] {
+  const x0 = s.offsetAlongWall - s.bandWidth;
+  const x1 = s.offsetAlongWall + s.width + s.bandWidth;
+  const head = s.sillHeight + s.height;
+  const strips = [
+    { what: "surround jamb", from: x0, to: s.offsetAlongWall, bottom: s.sillHeight, top: head },
+    { what: "surround jamb", from: s.offsetAlongWall + s.width, to: x1, bottom: s.sillHeight, top: head },
+    { what: "surround head", from: x0, to: x1, bottom: head, top: head + s.bandWidth },
+  ];
+  if (s.sillHeight > 0)
+    strips.push({ what: "surround bottom", from: x0, to: x1, bottom: s.sillHeight - s.bandWidth, top: s.sillHeight });
+  return strips;
+}
+
+/**
+ * A surround fits its wall: its inner rectangle within the wall's length (the band may run past the
+ * wall's ends into an adjoining wall), its face an outside one, and its strips clear of every
+ * opening and recess on that face — touching an opening's edge is the band framing it.
+ */
+function surroundFit(s: Surround, wall: Wall, storey: Storey): Issue[] {
+  const issues: Issue[] = [];
+  const end = s.offsetAlongWall + s.width;
+  const pastEnd = end - wallLength(wall);
+  if (pastEnd > GEOMETRY_TOLERANCE)
+    issues.push({ level: "ERROR", id: s.id, message: `surround is ${Math.round(pastEnd)} mm past the wall end` });
+  if (roomSides(wall, s, storey.rooms)[s.face])
+    issues.push({ level: "ERROR", id: s.id, message: `surround face is not an outside face: a room lies beside it` });
+  const strips = surroundStrips(s);
+  for (const opening of storey.openings.filter(isWallOpening)) {
+    if (opening.wallId !== wall.id) continue;
+    const [from, to] = openingExtent(wall, opening, s.face);
+    for (const strip of strips)
+      if (
+        rangesOverlap(strip.from, strip.to, from, to) &&
+        rangesOverlap(strip.bottom, strip.top, opening.sillHeight, opening.sillHeight + opening.height)
+      )
+        issues.push({ level: "ERROR", id: s.id, message: `${strip.what} overlaps opening ${opening.id}` });
+  }
+  for (const recess of storey.recesses ?? []) {
+    if (recess.wallId !== wall.id || recess.face !== s.face) continue;
+    for (const strip of strips)
+      if (
+        rangesOverlap(strip.from, strip.to, recess.offsetAlongWall, recess.offsetAlongWall + recess.width) &&
+        rangesOverlap(strip.bottom, strip.top, recess.sillHeight, recess.sillHeight + recess.height)
+      )
+        issues.push({ level: "ERROR", id: s.id, message: `${strip.what} overlaps recess ${recess.id}` });
+  }
+  return issues;
+}
+
+export function checkSurrounds(model: BuildingModel): Issue[] {
+  const issues: Issue[] = [];
+  for (const storey of model.storeys) {
+    const walls = new Map(storey.walls.map((w) => [w.id, w]));
+    for (const surround of storey.surrounds ?? []) {
+      const wall = walls.get(surround.wallId);
+      if (!wall) {
+        issues.push({
+          level: "ERROR",
+          id: surround.id,
+          message: `wallId ${surround.wallId} is not a wall on this storey`,
+        });
+        continue;
+      }
+      if (wallLength(wall) === 0) continue; // reported by checkWalls
+      issues.push(...surroundFit(surround, wall, storey));
+    }
+  }
+  return issues;
+}
+
 export function checkCanopies(model: BuildingModel): Issue[] {
   const issues: Issue[] = [];
   for (const storey of model.storeys) {
@@ -1080,6 +1153,7 @@ export const MODEL_CHECKS: readonly ModelCheck[] = [
   checkOpenings,
   checkRecesses,
   checkCanopies,
+  checkSurrounds,
   checkOutlets,
   checkOutlines,
   checkStairs,
@@ -1105,6 +1179,7 @@ export const CHECKS_BY_COLLECTION = {
   downpipes: [checkDownpipes, checkOutlets],
   chimneys: [checkChimneys],
   canopies: [checkCanopies],
+  surrounds: [checkSurrounds],
   furnishings: [checkFurnishings],
   trees: [checkTrees],
   roofs: [checkRoofs, checkOutlines],
