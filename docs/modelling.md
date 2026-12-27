@@ -149,7 +149,7 @@ After every change, run `npm run build` and `npm run render`, and look at the pl
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Wall**                    | `start`, `end`, `thickness`, `height`, `justification`, `covering?`                                                                     | straight; `justification` is `centre`, `left` or `right`                                                                                                                                                                                                                              |
 | **Door**                    | `wallId`, `offsetAlongWall`, `width`, `height`, `sillHeight`, `swing?`, `doorway?`, `sliding?`, `rolling?`, `leafAt?`                   | `kind: "door"`; a doorway has no leaf, component or swing; a sliding door has no swing and is not a doorway; a rolling door has no swing, is not a doorway and does not slide                                                                                                         |
-| **Window**                  | `wallId`, `offsetAlongWall`, `width`, `height`, `sillHeight`, `reveal?`, `externalSill?`                                                | `kind: "window"`; has an [external sill](#external-sills) unless `externalSill: false`                                                                                                                                                                                                |
+| **Window**                  | `wallId`, `offsetAlongWall`, `width`, `height`, `sillHeight`, `reveal?`, `externalSill?`, `arch?`                                       | `kind: "window"`; has an [external sill](#external-sills) unless `externalSill: false`                                                                                                                                                                                                |
 | **Recess**                  | `wallId`, `face`, `offsetAlongWall`, `width`, `depth`, `sillHeight`, `height`                                                           | a blind pocket cut into one face of a wall, such as an alcove, with no filling; see [Recesses](#recesses)                                                                                                                                                                             |
 | **Roof window**             | `roofPlaneId`, `offsetAlongEaves`, `offsetUpSlope`, `width`, `height`                                                                   | `kind: "roofWindow"`; a window in a roof plane, such as a Velux, placed and sized on the slope; see [Roof windows](#roof-windows)                                                                                                                                                     |
 | **Slab**                    | `outline`, `thickness`, `elevationOffset`, `material?`                                                                                  | top of slab is at storey elevation + `elevationOffset`; the slab extends downwards from there; `material: "ground"` renders an external ground slab, `material: "paving"` a paved surface, `material: "grass"` a grass surface and `material: "soil"` bare earth (default `concrete`) |
@@ -295,6 +295,30 @@ window("window-living", west, offset, frontWindow, size, { face: "east", angle: 
   at 45° is 1600 mm wide on the splayed face.
 - The head and sill stay square. Doors have no reveals.
 - The splayed face must still fit within the wall and clear the other openings on it.
+
+#### Arched heads
+
+A window's `arch` gives it a circular head over the top `rise` of its height — a segmental or
+semicircular arch, as over a Victorian opening:
+
+```ts
+window("window-gable", rear, offset, design, {
+  width: mm(1200),
+  height: mm(1600),
+  sillHeight: mm(450),
+  arch: { rise: mm(600) },
+});
+```
+
+- `rise` is the height of the arch above the springing line, more than 0 and at most half the
+  `width`. `rise = width / 2` is a full semicircle; a smaller `rise` is a shallower segmental arch.
+- `height` stays the total height to the apex; the arch springs from `height - rise`. The whole
+  glazing grid continues into the head, its panes and bars clipped to the arc.
+- `arch` excludes a `reveal`. Doors, roof windows and dormers have no arch.
+- The springing line must sit at or above the plan cut (1200 mm above the storey floor), so the plan
+  section stays rectangular. A low-sill window whose cut would fall in the head is not yet supported.
+- The `rise ≤ width/2` and `arch`-excludes-`reveal` rules are enforced by the zod schema on parse, not
+  by the exported JSON Schema.
 
 #### External sills
 
@@ -1133,7 +1157,7 @@ is a change to the pipeline, not to the model.
 | `recess(id, wall, "north" \| "south" \| "east" \| "west", offset, { width, depth, height, sillHeight?, name? })`                   | a blind recess in one face of an axis-aligned wall, with the sill on the floor by default                                                         |
 | `alongWall(wall, at)`                                                                                                              | the distance along an axis-aligned wall from its start to plan coordinate `at`, in either direction                                               |
 | `doorway(id, wall, offset, { width, height, sillHeight? })`                                                                        | a plain doorway: no leaf, frame or swing; a `sillHeight` raises it into a hole above the floor                                                    |
-| `window(id, wall, offset, component?, { width, height, sillHeight, externalSill? }, reveal?)`                                      | a window, linked to the component if given one, with splayed jambs if given a reveal (`face` a compass side)                                      |
+| `window(id, wall, offset, component?, { width, height, sillHeight, externalSill?, arch? }, reveal?)`                               | a window, linked to the component if given one, with splayed jambs if given a reveal (`face` a compass side)                                      |
 | `slab(id, outline, { thickness, elevationOffset?, name?, material? })`                                                             | a floor slab, its top on the storey floor unless `elevationOffset` is given                                                                       |
 | `faceCrossing(wall, "left" \| "right", "x" \| "y", at)`                                                                            | where a face of a wall at any angle crosses the line x = `at` or y = `at`: room corners against diagonal walls                                    |
 | `stairFlight(id, start, end, { width, risers })`                                                                                   | a straight flight of steps, for `stair()`                                                                                                         |

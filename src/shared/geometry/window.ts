@@ -1,4 +1,13 @@
 import type { Window, WindowComponent } from "../schema/schema.js";
+import {
+  archBandArea,
+  archClippedArea,
+  archGeometry,
+  archHeadBandOutline,
+  archInset,
+  type ArchGeometry,
+} from "./arch.js";
+import type { Vec } from "./vec.js";
 
 /** Depth (mm, across the wall) of frames and glazing bars; deeper than the glass so they stand proud of it. */
 export const GLAZING_BAR_DEPTH = 70;
@@ -25,6 +34,14 @@ export interface WindowDivision {
   panes: Rect[];
   bars: Rect[];
   frame: Rect[];
+  /** The arched head, when the window has one; the frame jambs clip to it (see pieceArea). */
+  arch?: ArchGeometry | undefined;
+  /** The arc less the frame width: the glazing's top boundary, so glass fills into the curve. */
+  innerArch?: ArchGeometry | undefined;
+  /** The curved head frame: a band of the frame's width under the arc, between the jambs. */
+  archHead?: Vec[] | undefined;
+  /** The head band's exact area (the tessellated outline is what the IFC meshes). */
+  archHeadArea?: number | undefined;
 }
 
 /**
@@ -39,21 +56,33 @@ export interface WindowDivision {
  * and volumes can be checked exactly.
  */
 export function windowDivision(
-  win: Pick<Window, "width" | "height">,
+  win: Pick<Window, "width" | "height" | "arch">,
   design?: Pick<WindowComponent, "glazing" | "frame">,
 ): WindowDivision {
   const f = windowFrameWidth(design);
+  const arch = win.arch ? archGeometry(win.width, win.height, win.arch.rise) : undefined;
+  // The head frame is a curved band under the arc; the glazing fills up to the arc less the frame, so
+  // the inner edge of the head follows the curve too. The jambs rise to the arc, not a flat head line.
+  const innerArch = arch ? archInset(arch, f) : undefined;
+  const archHead = arch && f ? archHeadBandOutline(arch, f, win.width - f, f) : undefined;
+  const archHeadArea = arch && f ? archBandArea(arch, f, win.width - f, f) : undefined;
   const frame: Rect[] = f
-    ? [
-        { x: 0, z: 0, w: win.width, h: f },
-        { x: 0, z: win.height - f, w: win.width, h: f },
-        { x: 0, z: f, w: f, h: win.height - 2 * f },
-        { x: win.width - f, z: f, w: f, h: win.height - 2 * f },
-      ]
+    ? arch
+      ? [
+          { x: 0, z: 0, w: win.width, h: f },
+          { x: 0, z: f, w: f, h: win.height - f },
+          { x: win.width - f, z: f, w: f, h: win.height - f },
+        ]
+      : [
+          { x: 0, z: 0, w: win.width, h: f },
+          { x: 0, z: win.height - f, w: win.width, h: f },
+          { x: 0, z: f, w: f, h: win.height - 2 * f },
+          { x: win.width - f, z: f, w: f, h: win.height - 2 * f },
+        ]
     : [];
   const inner = { x: f, z: f, w: win.width - 2 * f, h: win.height - 2 * f };
   const glazing = design?.glazing;
-  if (!glazing) return { panes: [inner], bars: [], frame };
+  if (!glazing) return { panes: [inner], bars: [], frame, arch, innerArch, archHead, archHeadArea };
   const { columns, rows, barWidth: b, rowColumns } = glazing;
   const levels = spans(inner.h, rows, b);
   const colsPerRow = levels.map((_, j) => spans(inner.w, rowColumns?.[j] ?? columns, b));
@@ -71,7 +100,7 @@ export function windowDivision(
         if (j > 0) bars.push({ x: inner.x + x, z: inner.z + z - b, w, h: b });
       });
     });
-    return { panes, bars, frame };
+    return { panes, bars, frame, arch, innerArch, archHead, archHeadArea };
   }
   levels.forEach(([z, h], j) => {
     const cols = colsPerRow[j]!;
@@ -88,7 +117,7 @@ export function windowDivision(
       });
     }
   });
-  return { panes, bars, frame };
+  return { panes, bars, frame, arch, innerArch, archHead, archHeadArea };
 }
 
 /** [start, size] of each pane along a length split by bars `b` wide, panes in the given ratios. */
@@ -102,4 +131,21 @@ export function spans(length: number, ratios: readonly number[], b: number): [nu
     at += size + b;
     return span;
   });
+}
+
+/** A division piece's area: its rect clipped to `arc` (the division's by default), else its rect area. */
+export function pieceArea(division: WindowDivision, r: Rect, arc: ArchGeometry | undefined = division.arch): number {
+  return arc ? archClippedArea(arc, r.x, r.x + r.w, r.z, r.z + r.h) : r.w * r.h;
+}
+
+/** The whole division's area: its pieces' clipped areas, which add up to the opening's. */
+export function divisionArea(division: WindowDivision): number {
+  const glazingArc = division.innerArch ?? division.arch;
+  const sum = (rs: Rect[], arc: ArchGeometry | undefined) => rs.reduce((a, r) => a + pieceArea(division, r, arc), 0);
+  return (
+    sum(division.panes, glazingArc) +
+    sum(division.bars, glazingArc) +
+    sum(division.frame, division.arch) +
+    (division.archHeadArea ?? 0)
+  );
 }

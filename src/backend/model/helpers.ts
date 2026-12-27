@@ -221,7 +221,7 @@ export function alongWall(w: Wall, at: Mm): Mm {
 }
 
 type OpeningSize = Pick<Door, "width" | "height">;
-type WindowSize = OpeningSize & Pick<Window, "sillHeight" | "externalSill">;
+type WindowSize = OpeningSize & Pick<Window, "sillHeight" | "externalSill" | "arch">;
 
 /**
  * A blind recess, such as an alcove, in one face of an axis-aligned wall: `side` is the compass face
@@ -426,6 +426,7 @@ export function window(
     height: size.height,
     sillHeight: size.sillHeight,
     ...(size.externalSill === undefined ? {} : { externalSill: size.externalSill }),
+    ...(size.arch === undefined ? {} : { arch: size.arch }),
     ...(reveal ? { reveal } : {}),
   };
 }

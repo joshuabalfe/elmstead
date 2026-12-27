@@ -127,7 +127,9 @@ level.
   `SINGLE_PANEL`; two side by side or stacked are `DOUBLE_PANEL_VERTICAL` or
   `DOUBLE_PANEL_HORIZONTAL`; three side by side or stacked are `TRIPLE_PANEL_VERTICAL` or
   `TRIPLE_PANEL_HORIZONTAL`. Any other grid, such as 3 × 2, is `USERDEFINED` with
-  `UserDefinedPartitioningType` `"3x2 grid"`. IFC4 has no `MULTIPLE_PANEL` value.
+  `UserDefinedPartitioningType` `"3x2 grid"`. IFC4 has no `MULTIPLE_PANEL` value. An [arched window](#arched-window-heads)'s
+  **instance** is `USERDEFINED` `"ARCHED"` (its grid fans into the curve, which no panel count names);
+  its shared **type** keeps the design-based value, since the arch is the instance's, not the component's.
 - Walls, slabs, doors, glazing, frames and glazing bars, stair flights, winders and landings, railings,
   beams, truss members, gutters, downpipes, chimneys, furnishings and roof planes carry `IfcStyledItem` surface colours (see [Colours](#colours)). They are only so the elements can
   be told apart in any viewer; they have no building meaning.
@@ -251,6 +253,32 @@ written, FALSE otherwise (switched off, or internal). There is one set per value
 windows with it through one `IfcRelDefinesByProperties`, and written only if some window uses it.
 Roof windows carry no property set.
 
+## Arched window heads
+
+A window with `arch: { rise }` ([modelling](modelling.md#arched-heads)) has a circular head over the top
+`rise` of its `height`: the arc springs at `height − rise` and reaches its apex at `height`. `rise =
+width/2` is a semicircle, less is segmental. The arc is exact (`src/shared/geometry/arch.ts`), but the
+IFC profiles **tessellate** it into 64 straight steps (`ARCH_SEGMENTS`) — an `IfcArbitraryClosedProfileDef`
+over a polyline, the same construction a covering's face uses, which web-ifc meshes exactly.
+
+- **Void:** the elevation outline (rectangle to the springing, arc to the apex, `archOpeningOutline`)
+  extruded **across** the wall, `thickness + 2·OPENING_CLEARANCE` deep from 10 mm outside a face — a
+  rotated `IfcAxis2Placement3D`, as a pitched wall's body. A square window keeps its rect void.
+- **Filling:** the glazing (panes and bars) clips to a **concentric inner arc** (same centre, radius less
+  the frame width) so glass fills into the curve; the head frame is a concentric band of constant
+  perpendicular width between the jambs (`archHeadBandOutline`), and the jambs rise to the outer arc.
+  Each piece extrudes across its depth; pieces below the springing stay rectangular. `OverallHeight` is
+  `height` (the apex). A piece wholly above the arc clips to nothing and is left out.
+- **Covering:** on a covered wall the hole's top follows the arc, the jambs rise only to the springing,
+  and a curved head return (the band of covering thickness under the arc, `archHeadBandOutline`) lines
+  the head reveal along the curve.
+
+Because the writer extrudes the _same_ polyline outlines the round-trip measures, the meshed volume
+equals the expected volume exactly — no measured tessellation deficit is needed (unlike a true IFC
+circle). The chord error against the true arc is under 0.01% at 64 steps. The exact integral areas still
+govern the geometry's semantics and the checks. v1 requires the springing at or above the plan cut, so
+the plan section stays in the rectangular body and the plan symbol is unchanged.
+
 ## Colours
 
 The surface colours are the `STYLES` table in `src/shared/ifc/styles.ts`: `wall`, `slab`, `ground`, `terrain`, `door`, `doorPanel`,
@@ -322,14 +350,17 @@ the model:
 - **Wall:** length × thickness × height, minus every opening in it and every recess (width × depth ×
   height). This only matches if the openings and recesses actually cut the wall. An opening cuts width × thickness × height, plus splay ×
   thickness / 2 × height for a splayed reveal (the two triangles at its jambs, splay being
-  thickness / 2 × tan(angle)). So a void that is square when the model says splayed fails here.
+  thickness / 2 × tan(angle)). So a void that is square when the model says splayed fails here. An
+  [arched window](#arched-window-heads) cuts its tessellated elevation outline's area × thickness, not
+  width × height × thickness — the same outline the void extrudes.
 - **Slab:** outline area × thickness.
 - **Furnishing:** the sum of its parts' volumes (`furnishingGeometry` in `src/shared/geometry/furnishing.ts`);
   rotation does not change it.
 - **Door or window panel:** width × height × 50 mm, except that a four-panel door is its framework at
   50 mm plus its panels at 20 mm, a glazed door its framing at 50 mm plus its panes at 20 mm, and a
   window its panes at 50 mm plus its frame and bars at 70 mm. A doorway has no fill, so it has no
-  panel volume; its opening still cuts the wall.
+  panel volume; its opening still cuts the wall. An [arched window](#arched-window-heads) sums its
+  pieces' arc-clipped polygon areas at those depths, the same outlines the filling extrudes.
 - **Window sill:** a window's expected volume adds its board, width at the outside face × 60 mm × 30 mm,
   and a dormer's includes its window's; both come from the same `sill.ts` result the writer draws, so
   they cannot drift. `externalSill: false` expects none.

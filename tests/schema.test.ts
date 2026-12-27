@@ -136,6 +136,28 @@ describe("building schema", () => {
     expect(issues(d).join()).toMatch(/reveal/);
   });
 
+  it("allows an arch on windows, with a rise up to half the width", () => {
+    const withArch = (arch: unknown) => {
+      const d = minimal() as any;
+      d.storeys[0].openings[1].arch = arch;
+      return issues(d);
+    };
+    expect(withArch({ rise: 600 })).toEqual([]); // a semicircle on the 1200 mm window
+    expect(withArch({ rise: 300 })).toEqual([]); // segmental
+    for (const rise of [0, -10, 700]) expect(withArch({ rise }).join()).toMatch(/openings\.1\.arch/);
+    expect(withArch({ rise: 600, extra: 1 }).join()).toMatch(/extra/);
+  });
+
+  it("allows an arch only on windows, and not together with a reveal", () => {
+    const door = minimal() as any;
+    door.storeys[0].openings[0].arch = { rise: 300 };
+    expect(issues(door).join()).toMatch(/arch/);
+    const both = minimal() as any;
+    both.storeys[0].openings[1].arch = { rise: 300 };
+    both.storeys[0].openings[1].reveal = { face: "left", angle: 45 };
+    expect(issues(both).join()).toMatch(/arch/);
+  });
+
   it("allows a boolean externalSill on windows and dormer windows, and not on roof windows", () => {
     const d = minimal() as any;
     d.storeys[0].openings[1].externalSill = false;

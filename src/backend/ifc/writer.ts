@@ -28,6 +28,7 @@ import {
   type GroundStatus,
 } from "../../shared/geometry/ground.js";
 import {
+  coveringArchHeads,
   coveringBoxes,
   coveringDrop,
   coveringProfile,
@@ -65,6 +66,12 @@ import {
 import { v, type Vec } from "../../shared/geometry/vec.js";
 import { faceOffsets, wallDirection, wallHeight, wallLength, wallSideProfile } from "../../shared/geometry/wall.js";
 import { GLAZING_BAR_DEPTH, PANEL_THICKNESS, windowDivision, type Rect } from "../../shared/geometry/window.js";
+import {
+  archClipRectOutline,
+  archGeometry,
+  archOpeningOutline,
+  type ArchGeometry,
+} from "../../shared/geometry/arch.js";
 import { FURNISHING_KINDS } from "../../shared/schema/schema.js";
 import type { StoreyCollection } from "../../shared/schema/kinds.js";
 import { isRoofWindow, isWallOpening } from "../../shared/schema/openings.js";
@@ -145,7 +152,13 @@ function slidingOperation(leaves: number) {
  * The enum names describe the arrangement of the panels: VERTICAL is side by side, HORIZONTAL is
  * stacked (matching TRIPLE_PANEL_TOP's "two panels vertically and the third horizontally at the top").
  */
-function windowPartitioning(design?: Pick<WindowComponent, "glazing">): { value: any; userDefined: string | null } {
+function windowPartitioning(
+  design?: Pick<WindowComponent, "glazing">,
+  arched = false,
+): { value: any; userDefined: string | null } {
+  // An arched instance fans its grid into the curve, which no single-grid enum names; its shared type
+  // keeps the design-based value (the arch is the instance's, not the component's).
+  if (arched) return { value: IFC4.IfcWindowTypePartitioningEnum.USERDEFINED, userDefined: "ARCHED" };
   const g = design?.glazing;
   const rows = g?.rows.length ?? 1;
   // With rowColumns each row carries its own split: the single-grid enum names only fit when
@@ -831,7 +844,27 @@ class Writer {
       this.write(new IFC4.IfcStyledItem(piece, [style], null));
       return piece;
     });
-    const body = new IFC4.IfcShapeRepresentation(this.bodyCtx, label("Body"), label("SweptSolid"), [solid, ...pieces]);
+    const heads = coveringArchHeads(w, openings, drop).map((h) => {
+      const profile = new IFC4.IfcArbitraryClosedProfileDef(IFC4.IfcProfileTypeEnum.AREA, null, ring(h.outline));
+      const position = new IFC4.IfcAxis2Placement3D(
+        this.pt3(0, round9(h.across[1]), 0),
+        new IFC4.IfcDirection([real(0), real(-1), real(0)]),
+        new IFC4.IfcDirection([real(1), real(0), real(0)]),
+      );
+      const piece = new IFC4.IfcExtrudedAreaSolid(
+        profile,
+        position,
+        this.zAxis,
+        posLen(round9(h.across[1] - h.across[0])),
+      );
+      this.write(new IFC4.IfcStyledItem(piece, [style], null));
+      return piece;
+    });
+    const body = new IFC4.IfcShapeRepresentation(this.bodyCtx, label("Body"), label("SweptSolid"), [
+      solid,
+      ...pieces,
+      ...heads,
+    ]);
     const covering = this.write(
       new IFC4.IfcCovering(
         guid(coveringTag(w.id)),
@@ -872,6 +905,61 @@ class Writer {
   }
 
   /**
+   * An arched window's void: its elevation outline (rectangle to the springing, arc to the apex)
+   * extruded across the wall, as pitchedWallBody extrudes a side elevation. It starts a clearance
+   * outside the left face and runs through the thickness plus a clearance each side, so the cut is clean.
+   */
+  private archedVoidBody(width: number, height: number, rise: number, w: Wall) {
+    const { left } = faceOffsets(w);
+    const a = archGeometry(width, height, rise);
+    const profile = new IFC4.IfcArbitraryClosedProfileDef(
+      IFC4.IfcProfileTypeEnum.AREA,
+      null,
+      this.closedPolyline(archOpeningOutline(a).map((p) => v(round9(p.x), round9(p.y)))),
+    );
+    const position = new IFC4.IfcAxis2Placement3D(
+      this.pt3(0, round9(left + OPENING_CLEARANCE), 0),
+      new IFC4.IfcDirection([real(0), real(-1), real(0)]),
+      new IFC4.IfcDirection([real(1), real(0), real(0)]),
+    );
+    const solid = new IFC4.IfcExtrudedAreaSolid(
+      profile,
+      position,
+      this.zAxis,
+      posLen(w.thickness + 2 * OPENING_CLEARANCE),
+    );
+    return new IFC4.IfcShapeRepresentation(this.bodyCtx, label("Body"), label("SweptSolid"), [solid]);
+  }
+
+  /**
+   * One arched filling piece: its rect clipped to the arc, extruded across its depth (centred in the
+   * wall like piece's boxes). A piece wholly above the arc clips to nothing and is left out. Local X
+   * runs from the window's centre, the outline's x from its left edge.
+   */
+  private archedPiece(r: Rect, depth: number, style: StyleName, width: number, a: ArchGeometry) {
+    const outline = archClipRectOutline(a, r.x, r.x + r.w, r.z, r.z + r.h);
+    if (!outline.length) return undefined;
+    return this.outlinePiece(outline, depth, style, width);
+  }
+
+  /** An elevation outline (x from the window's left edge, z up) extruded across its depth, centred in the wall. */
+  private outlinePiece(outline: readonly Vec[], depth: number, style: StyleName, width: number) {
+    const profile = new IFC4.IfcArbitraryClosedProfileDef(
+      IFC4.IfcProfileTypeEnum.AREA,
+      null,
+      this.closedPolyline(outline.map((p) => v(round9(p.x - width / 2), round9(p.y)))),
+    );
+    const position = new IFC4.IfcAxis2Placement3D(
+      this.pt3(0, round9(depth / 2), 0),
+      new IFC4.IfcDirection([real(0), real(-1), real(0)]),
+      new IFC4.IfcDirection([real(1), real(0), real(0)]),
+    );
+    const solid = new IFC4.IfcExtrudedAreaSolid(profile, position, this.zAxis, posLen(depth));
+    this.write(new IFC4.IfcStyledItem(solid, [this.surfaceStyle(style)], null));
+    return solid;
+  }
+
+  /**
    * An opening becomes IfcOpeningElement (voids the wall) + IfcDoor/IfcWindow (fills the opening).
    * The opening is placed in wall coordinates at (offsetAlongWall, 0, sillHeight). A box, or for a
    * window with a reveal its splayed plan outline (src/geometry/opening.ts) extruded up its height.
@@ -898,7 +986,10 @@ class Writer {
           ),
         )
       : this.rectangle(o.width / 2, mid, o.width, w.thickness + 2 * OPENING_CLEARANCE);
-    const body = this.body(profile, o.height);
+    const body =
+      o.kind === "window" && o.arch
+        ? this.archedVoidBody(o.width, o.height, o.arch.rise, w)
+        : this.body(profile, o.height);
     const doorway = o.kind === "door" && o.doorway === true;
     const opening = this.write(
       new IFC4.IfcOpeningElement(
@@ -1040,13 +1131,19 @@ class Writer {
   ) {
     const placement = this.placement(openingPlacement, win.width / 2, mid, 0);
     const design = win.componentId ? this.windowDesigns.get(win.componentId) : undefined;
-    const { panes, bars, frame } = windowDivision(win, design);
-    const partitioning = windowPartitioning(design);
+    const division = windowDivision(win, design);
+    const { panes, bars, frame } = division;
+    const arch = division.arch;
+    const glazingArc = division.innerArch ?? arch;
+    const partitioning = windowPartitioning(design, arch !== undefined);
+    const pieceOf = (r: Rect, depth: number, style: StyleName, a: ArchGeometry | undefined) =>
+      a ? this.archedPiece(r, depth, style, win.width, a) : this.piece(r, depth, style, win.width);
     const items = [
-      ...panes.map((p) => this.piece(p, PANEL_THICKNESS, "glazing", win.width)),
-      ...[...frame, ...bars].map((b) => this.piece(b, GLAZING_BAR_DEPTH, "frame", win.width)),
+      ...panes.map((p) => pieceOf(p, PANEL_THICKNESS, "glazing", glazingArc)),
+      ...[...frame, ...bars].map((b) => pieceOf(b, GLAZING_BAR_DEPTH, "frame", frame.includes(b) ? arch : glazingArc)),
+      ...(division.archHead ? [this.outlinePiece(division.archHead, GLAZING_BAR_DEPTH, "frame", win.width)] : []),
       ...(sill ? [this.sillBoard(sill)] : []),
-    ];
+    ].filter((s): s is NonNullable<typeof s> => s !== undefined);
     const body = new IFC4.IfcShapeRepresentation(this.bodyCtx, label("Body"), label("SweptSolid"), items);
     return this.write(
       new IFC4.IfcWindow(
