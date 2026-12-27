@@ -30,7 +30,7 @@
 
 - [x] 4.1 Name the back street in the "Context models" section of `docs/modelling.md` and the header of
       `models/elmstead/index.ts`. Verify by reading both.
-- [ ] 4.2 Look at the rear and a plan view in the viewer with the `inspect-the-rendered-output` skill: the house sits in
+- [x] 4.2 Look at the rear and a plan view in the viewer with the `inspect-the-rendered-output` skill: the house sits in
       the plot, the gable shows at the end, the extension's gable faces Elmstead. Put the pictures on `pr-evidence` under
       `pr-<n>/`, not on the branch.
 - [x] 4.3 Run `npm run format`, `npm run test:changed` and `npm run typecheck`, all passing.
