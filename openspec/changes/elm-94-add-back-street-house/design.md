@@ -34,15 +34,16 @@ Elmstead's origin and drawn from Elmstead's own measurements. Elmstead's garden 
   is on the high-y side. The main roof's ridge runs along the street, so the gable shows at the end.
 - **Ground is paving (owner).** The plot's outline, from `gardenOuterX` to the street line and bounded by the party line and the
   taper line, is one paving slab, so the context has a surface between Elmstead's rear wall and the house and beside the extension.
-  The 1 m front yard, a guess, is paved the same way. The existing pavement model is not touched here; it will continue along the
+  The existing pavement model is not touched here; it will continue along the
   back street's front and wrap around later, in a change of its own.
-- **Guesses, each a named constant with a comment saying so:** a 1 m front yard, a 35 degree pitch, eaves about 5 m above
-  ground, the extension against the party wall leaving 3 m of yard beside it on the end side, so about 10 m of garden between
-  the extension's gable and Elmstead's rear wall.
+- **The house is at the front of the plot and the extension is on the end side (owner).** The front wall's outer face is on the street
+  line, and the extension is flush with the main house's end wall, so the garden's yard is on the party side, beside the extension.
+- **Guesses, each a named constant with a comment saying so:** a 35 degree pitch, eaves about 5 m above ground, 220 mm walls, and
+  a plain door and windows.
 
 ## Risks / Trade-offs
 
-- **The extension's side and the front yard are guesses** that change what the viewer shows → they are constants in one
-  place, named, so correcting them is a one-line change, and the PR says which they are.
+- **The pitch, eaves and openings are guesses** that change what the viewer shows → they are constants in one place, named, so
+  correcting them is a one-line change, and the PR says which they are.
 - **The tapered end line is not square to the house** → the house is a rectangle against the straight party line, leaving a
   sliver of yard on the end side, which narrows towards the street.

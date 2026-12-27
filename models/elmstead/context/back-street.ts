@@ -4,7 +4,7 @@
  *
  * The plot is Elmstead's continued: the party line stays straight (y = `highY`) and the other boundary carries on at the garden's taper,
  * so the plot narrows from the rear wall to the street. The house stands at the street end of the plot with its front facing +x (away
- * from Elmstead), a rear extension behind it against the party wall, and the rest of the plot is patio (owner), one paving slab.
+ * from Elmstead), a rear extension behind it on the end side, and the rest of the plot is patio (owner), one paving slab.
  *
  * Everything the owner has not given is a guess, named below and marked as one. The owner has given: the plot's length, a 6 x 8 m
  * main house with a gabled roof whose gable shows at the end of the terrace, and a two-storey extension about 3 m wide and 6.5 m deep
@@ -56,7 +56,7 @@ export interface BackStreetHouse {
   /** The main house: across the plot (y) and deep (x), owner. */
   mainWidth: number;
   mainDepth: number;
-  /** The rear extension: across (y) and deep (x), against the party wall, owner. */
+  /** The rear extension: across (y) and deep (x), on the end side, owner. */
   extWidth: number;
   extDepth: number;
   /** The end of the terrace has windows in its end wall; a house between two others would not. */
@@ -64,8 +64,6 @@ export interface BackStreetHouse {
 }
 
 // ── Guesses (the owner has not given these) ──────────────────────────────────────────────────────────────────────
-/** GUESS: the front yard between the street line and the front wall, paved like the rest. */
-const frontYard = 1000;
 /** GUESS: a roof pitch of 35 degrees on both the main roof and the extension's. */
 const pitch = 35;
 /** GUESS: the eaves, two storeys of 2.5 m, above the ground floor. */
@@ -136,16 +134,17 @@ export function backStreetHouse(h: BackStreetHouse): BuildingModel {
   const { slug: n, plot } = h;
   const t = wallT;
   const endX = plot.startX + plot.length;
-  // The main house: its front wall's outer face a front yard back from the street line, its party wall on the party line.
-  const frontX = endX - frontYard;
+  // The main house (owner): its front wall's outer face on the street line, at the front of the plot, its party wall on the party line.
+  const frontX = endX;
   const rearX = frontX - h.mainDepth;
   const partyY = plot.highY;
   const endY = partyY - h.mainWidth;
   const main = box(`wall-${n}-main`, rearX, frontX, endY, partyY, "x");
-  // The extension: behind the main house, against the party wall, its gable facing the rear.
+  // The extension (owner): behind the main house, on the end side, flush with its end wall, its gable facing the rear.
   const extRearX = rearX - h.extDepth;
-  const extEndY = partyY - h.extWidth;
-  const ext = box(`wall-${n}-ext`, extRearX, rearX, extEndY, partyY, "y");
+  const extLowY = endY;
+  const extHighY = endY + h.extWidth;
+  const ext = box(`wall-${n}-ext`, extRearX, rearX, extLowY, extHighY, "y");
 
   // ── Roofs ────────────────────────────────────────────────────────────────────────────────────────────────────
   const slopeOf = (eaves: Parameters<typeof roofPlane>[2]["eaves"], outline: ReturnType<typeof pt>[], id: string) =>
@@ -171,27 +170,27 @@ export function backStreetHouse(h: BackStreetHouse): BuildingModel {
   // The extension's roof runs on under the main roof's rear slope until its ridge meets it: the main slope rises as fast as the
   // extension's does towards its ridge, so that is half the extension's width past the main rear wall.
   const extMeetX = rearX + h.extWidth / 2;
-  const extMidY = (extEndY + partyY) / 2;
+  const extMidY = (extLowY + extHighY) / 2;
   const extRoof = roof(
     `roof-${n}-ext`,
     [
       slopeOf(
-        { start: pt(rm(extRearX), rm(extEndY)), end: pt(rm(extMeetX), rm(extEndY)) },
+        { start: pt(rm(extRearX), rm(extLowY)), end: pt(rm(extMeetX), rm(extLowY)) },
         [
-          pt(rm(extRearX), rm(extEndY)),
-          pt(rm(extMeetX), rm(extEndY)),
+          pt(rm(extRearX), rm(extLowY)),
+          pt(rm(extMeetX), rm(extLowY)),
           pt(rm(extMeetX), rm(extMidY)),
           pt(rm(extRearX), rm(extMidY)),
         ],
         `roof-${n}-ext-low`,
       ),
       slopeOf(
-        { start: pt(rm(extMeetX), rm(partyY)), end: pt(rm(extRearX), rm(partyY)) },
+        { start: pt(rm(extMeetX), rm(extHighY)), end: pt(rm(extRearX), rm(extHighY)) },
         [
           pt(rm(extRearX), rm(extMidY)),
           pt(rm(extMeetX), rm(extMidY)),
-          pt(rm(extMeetX), rm(partyY)),
-          pt(rm(extRearX), rm(partyY)),
+          pt(rm(extMeetX), rm(extHighY)),
+          pt(rm(extRearX), rm(extHighY)),
         ],
         `roof-${n}-ext-high`,
       ),
@@ -221,7 +220,7 @@ export function backStreetHouse(h: BackStreetHouse): BuildingModel {
       : []),
   ];
 
-  // ── The ground: patio over the whole plot (owner), and the front yard paved to match ────────────────────────
+  // ── The ground: patio over the whole plot (owner) ────────────────────────
   const ground = slab(`slab-${n}-plot`, plotOutline(plot), {
     thickness: mm(pavingT),
     material: "paving",

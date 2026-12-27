@@ -41,7 +41,7 @@ describe("the street behind, house 1", () => {
     expect(Math.max(...paving.map((p) => p.y))).toBe(coreD);
   });
 
-  it("has a main house about 6 x 8 m and an extension about 3 x 6.5 m, against the party wall", () => {
+  it("has a main house about 6 x 8 m and an extension about 3 x 6.5 m, on the end side, with the house at the front of the plot", () => {
     const main = wallExtent("wall-back-1-main");
     // The walls' lines run along the outer faces for the long walls: 8 m deep (x), 6 m across (y).
     expect(main.maxX - main.minX).toBe(8000);
@@ -49,7 +49,8 @@ describe("the street behind, house 1", () => {
     const ext = wallExtent("wall-back-1-ext");
     expect(ext.maxX - ext.minX).toBe(6500);
     expect(ext.maxY - ext.minY).toBe(3000);
-    expect(ext.maxY).toBe(main.maxY);
+    expect(ext.minY).toBe(main.minY);
+    expect(main.maxX).toBe(Math.max(...paving.map((p) => p.x)));
   });
 
   it("has gable ends at the end of the terrace and a roof over the extension whose gable faces the rear", () => {
