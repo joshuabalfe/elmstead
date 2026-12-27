@@ -94,7 +94,10 @@ function archedOpeningIssues(o: Window, wall: Wall, design?: WindowComponent): I
   const division = windowDivision(o, design);
   const topZ = Math.max(...division.panes.map((p) => p.z + p.h));
   for (const p of division.panes)
-    if (Math.abs(p.z + p.h - topZ) < GEOMETRY_TOLERANCE && pieceArea(division, p) <= GEOMETRY_TOLERANCE)
+    if (
+      Math.abs(p.z + p.h - topZ) < GEOMETRY_TOLERANCE &&
+      pieceArea(division, p, division.innerArch ?? division.arch) <= GEOMETRY_TOLERANCE
+    )
       issues.push({ level: "ERROR", id: o.id, message: "arched head leaves no glass in a top-row pane" });
   const springing = o.sillHeight + o.height - rise;
   if (springing < CUT_HEIGHT - GEOMETRY_TOLERANCE)

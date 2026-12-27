@@ -150,15 +150,33 @@ export function archClipRectOutline(a: ArchGeometry, x0: number, x1: number, z0:
 }
 
 /**
- * The covering's curved head return between two jambs: the band of vertical thickness `t` under the
- * arc, from x0 to x1, as an elevation outline. Its area is (x1-x0)·t whatever the curve, but its shape
- * follows the arc so the reveal is lined along the curve rather than across a flat head.
+ * The arc inset radially by `inset`: the same centre, radius `R - inset`, so the gap between the two
+ * arcs is a constant *perpendicular* width (a concentric band), not a constant vertical one. Used for
+ * the head frame's inner edge and the glazing's top, so the frame reads as an even band round the curve.
+ */
+export function archInset(a: ArchGeometry, inset: number): ArchGeometry {
+  const R = a.R - inset;
+  const springing = a.cz + Math.sqrt(Math.max(0, R * R - a.cx * a.cx));
+  const height = a.cz + R;
+  return { width: a.width, height, rise: height - springing, springing, R, cx: a.cx, cz: a.cz };
+}
+
+/**
+ * A curved head band of constant perpendicular width `t` under the arc, from x0 to x1: the outer arc
+ * and the concentric inner arc (radius `R - t`). The covering's head return and the window's head
+ * frame both use it, so the band is even round the curve rather than thickening at the steep jambs.
  */
 export function archHeadBandOutline(a: ArchGeometry, x0: number, x1: number, t: number): Vec[] {
   const outer = archArcPoints(a, x0, x1);
-  const inner = outer.map((p) => v(p.x, p.y - t)).reverse();
+  const inner = archArcPoints(archInset(a, t), x0, x1).reverse();
   return [...outer, ...inner];
 }
 
 /** The area of an elevation outline (shoelace), the volume basis the IFC polyline meshes exactly. */
 export const outlineArea = (pts: readonly Vec[]): number => polygonArea(pts);
+
+/** The exact area of the concentric head band (outer arc less inset arc) over [x0, x1]. */
+export function archBandArea(a: ArchGeometry, x0: number, x1: number, t: number): number {
+  const inset = archInset(a, t);
+  return arcIntegral(a, x1) - arcIntegral(a, x0) - (arcIntegral(inset, x1) - arcIntegral(inset, x0));
+}

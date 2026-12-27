@@ -57,13 +57,19 @@ The arc spans the width with the given rise: radius `R = (rise² + (width/2)²)/
 centreline at `springing - (R - rise)`. The opening's elevation shape is the rectangle
 `width × springing` plus the circular-segment head under the arc.
 
-`windowDivision` keeps its rect partition of the bounding box (frame sill/head/jambs, grid panes/bars)
-and **clips every piece to that shape**. A piece wholly below the springing stays a `Rect`; a piece
-reaching into the head is clipped by the arc — a vertical pane/bar gets an arc top (one arc edge), a
-horizontal bar in the head gets arc-clipped ends (two arc edges). Clipping a disjoint partition keeps
-it disjoint, so the pieces still never overlap and their areas still add up — for **both** semicircular
-and segmental arches. The frame head clips to a curved band and the jambs clip at their tops; we do
-**not** redesign the head as a separate annular band (that overlaps the jambs on a segmental arch).
+`windowDivision` keeps its rect partition of the bounding box (grid panes/bars, frame sill/jambs) and
+clips each piece to the arc. A piece wholly below the springing stays a `Rect`; a piece reaching into
+the head is clipped by the arc — a vertical pane/bar gets an arc top, a horizontal bar in the head gets
+arc-clipped ends. Clipping a disjoint partition keeps it disjoint, so the pieces never overlap and their
+areas add up — for **both** semicircular and segmental arches.
+
+The head is decomposed so the **inner** edge of the frame follows the curve too (a rect head clipped only
+at its outer edge leaves a square inner line and glass that stops short of the curve): the glazing clips
+to a **concentric inner arc** (`archInset(arch, frame)`: same centre, radius `R − frame`), the head frame
+is a **concentric band** of constant _perpendicular_ width between the jambs (`archHeadBandOutline`), and
+the jambs rise to the outer arc. A constant _vertical_ width would thicken the band at the steep jambs;
+the radial inset keeps it even round the curve. Band between the jambs, jambs outside it: disjoint, no
+overlap on a segmental arch.
 
 A clipped piece's area is the integral of `min(top, arc(x)) - bottom` over its x-range (an `arcsin`
 expression), **not** "rect minus a circular segment" — that shortcut is only valid for a full-width

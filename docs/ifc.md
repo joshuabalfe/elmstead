@@ -242,9 +242,11 @@ over a polyline, the same construction a covering's face uses, which web-ifc mes
 - **Void:** the elevation outline (rectangle to the springing, arc to the apex, `archOpeningOutline`)
   extruded **across** the wall, `thickness + 2·OPENING_CLEARANCE` deep from 10 mm outside a face — a
   rotated `IfcAxis2Placement3D`, as a pitched wall's body. A square window keeps its rect void.
-- **Filling:** each head pane, bar and frame piece is its rect clipped to the arc (`archClipRectOutline`)
-  extruded across its depth; pieces below the springing stay rectangular. `OverallHeight` is `height`
-  (the apex). A piece wholly above the arc clips to nothing and is left out.
+- **Filling:** the glazing (panes and bars) clips to a **concentric inner arc** (same centre, radius less
+  the frame width) so glass fills into the curve; the head frame is a concentric band of constant
+  perpendicular width between the jambs (`archHeadBandOutline`), and the jambs rise to the outer arc.
+  Each piece extrudes across its depth; pieces below the springing stay rectangular. `OverallHeight` is
+  `height` (the apex). A piece wholly above the arc clips to nothing and is left out.
 - **Covering:** on a covered wall the hole's top follows the arc, the jambs rise only to the springing,
   and a curved head return (the band of covering thickness under the arc, `archHeadBandOutline`) lines
   the head reveal along the curve.

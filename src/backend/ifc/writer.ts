@@ -939,6 +939,11 @@ class Writer {
   private archedPiece(r: Rect, depth: number, style: StyleName, width: number, a: ArchGeometry) {
     const outline = archClipRectOutline(a, r.x, r.x + r.w, r.z, r.z + r.h);
     if (!outline.length) return undefined;
+    return this.outlinePiece(outline, depth, style, width);
+  }
+
+  /** An elevation outline (x from the window's left edge, z up) extruded across its depth, centred in the wall. */
+  private outlinePiece(outline: readonly Vec[], depth: number, style: StyleName, width: number) {
     const profile = new IFC4.IfcArbitraryClosedProfileDef(
       IFC4.IfcProfileTypeEnum.AREA,
       null,
@@ -1123,14 +1128,17 @@ class Writer {
   ) {
     const placement = this.placement(openingPlacement, win.width / 2, mid, 0);
     const design = win.componentId ? this.windowDesigns.get(win.componentId) : undefined;
-    const { panes, bars, frame } = windowDivision(win, design);
-    const arch = win.arch ? archGeometry(win.width, win.height, win.arch.rise) : undefined;
+    const division = windowDivision(win, design);
+    const { panes, bars, frame } = division;
+    const arch = division.arch;
+    const glazingArc = division.innerArch ?? arch;
     const partitioning = windowPartitioning(design, arch !== undefined);
-    const pieceOf = (r: Rect, depth: number, style: StyleName) =>
-      arch ? this.archedPiece(r, depth, style, win.width, arch) : this.piece(r, depth, style, win.width);
+    const pieceOf = (r: Rect, depth: number, style: StyleName, a: ArchGeometry | undefined) =>
+      a ? this.archedPiece(r, depth, style, win.width, a) : this.piece(r, depth, style, win.width);
     const items = [
-      ...panes.map((p) => pieceOf(p, PANEL_THICKNESS, "glazing")),
-      ...[...frame, ...bars].map((b) => pieceOf(b, GLAZING_BAR_DEPTH, "frame")),
+      ...panes.map((p) => pieceOf(p, PANEL_THICKNESS, "glazing", glazingArc)),
+      ...[...frame, ...bars].map((b) => pieceOf(b, GLAZING_BAR_DEPTH, "frame", frame.includes(b) ? arch : glazingArc)),
+      ...(division.archHead ? [this.outlinePiece(division.archHead, GLAZING_BAR_DEPTH, "frame", win.width)] : []),
       ...(sill ? [this.sillBoard(sill)] : []),
     ].filter((s): s is NonNullable<typeof s> => s !== undefined);
     const body = new IFC4.IfcShapeRepresentation(this.bodyCtx, label("Body"), label("SweptSolid"), items);

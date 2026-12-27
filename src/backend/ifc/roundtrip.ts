@@ -244,17 +244,21 @@ function openingVolumes(model: BuildingModel, s: Storey): ExpectedVolume[] {
     // the arc; the writer extrudes the same clipped outline, so the meshed volume matches it exactly.
     const division = windowDivision(o, o.componentId ? windowDesigns.get(o.componentId) : undefined);
     const { panes, bars, frame } = division;
-    const solid = [...frame, ...bars];
-    const areaOf = (rs: readonly Rect[]) =>
-      division.arch
-        ? rs.reduce((a, r) => a + outlineArea(archClipRectOutline(division.arch!, r.x, r.x + r.w, r.z, r.z + r.h)), 0)
+    const clip = (rs: readonly Rect[], a: typeof division.arch) =>
+      a
+        ? rs.reduce((s, r) => s + outlineArea(archClipRectOutline(a, r.x, r.x + r.w, r.z, r.z + r.h)), 0)
         : rectArea(rs);
+    const glazingArc = division.innerArch ?? division.arch;
+    const frameArea = clip(frame, division.arch) + (division.archHead ? outlineArea(division.archHead) : 0);
     const wall = o.kind === "window" ? s.walls.find((w) => w.id === o.wallId) : undefined;
     const sill = o.kind === "window" && wall ? wallSill(wall, o, s.rooms) : undefined;
     out.push({
       id: o.id,
-      volume: areaOf(panes) * PANEL_THICKNESS + areaOf(solid) * GLAZING_BAR_DEPTH + (sill?.volume ?? 0),
-      what: `${solid.length ? "window (frame, panes and bars)" : "window panel"}${sill ? " and sill" : ""}`,
+      volume:
+        clip(panes, glazingArc) * PANEL_THICKNESS +
+        (frameArea + clip(bars, glazingArc)) * GLAZING_BAR_DEPTH +
+        (sill?.volume ?? 0),
+      what: `${frame.length || bars.length ? "window (frame, panes and bars)" : "window panel"}${sill ? " and sill" : ""}`,
     });
   }
   return out;

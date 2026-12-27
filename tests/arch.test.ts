@@ -134,10 +134,10 @@ describe("arch elevation outlines", () => {
       const win = { width: mm(1000), height: mm(1000), arch: { rise: mm(rise) } };
       const d = windowDivision(win, { glazing: { columns: [1, 1, 1], rows: [1, 1], barWidth: mm(60) } });
       const a = d.arch!;
-      const sum = [...d.panes, ...d.bars, ...d.frame].reduce(
-        (s, r) => s + outlineArea(archClipRectOutline(a, r.x, r.x + r.w, r.z, r.z + r.h)),
-        0,
-      );
+      const clip = (rs: typeof d.panes, arc: typeof d.arch) =>
+        rs.reduce((s, r) => s + outlineArea(archClipRectOutline(arc!, r.x, r.x + r.w, r.z, r.z + r.h)), 0);
+      const sum =
+        clip([...d.panes, ...d.bars], d.innerArch) + clip(d.frame, a) + (d.archHead ? outlineArea(d.archHead) : 0);
       // Each piece tessellates its own stretch, so the sum agrees with the opening outline to within
       // the chord error (the exact integral areas add up precisely; see divisionArea above).
       const opening = outlineArea(archOpeningOutline(a));
@@ -145,10 +145,15 @@ describe("arch elevation outlines", () => {
     }
   });
 
-  it("the head return band has area width × thickness whatever the curve", () => {
+  it("the head return band is a concentric band of constant perpendicular width", () => {
     for (const rise of [500, 300]) {
       const a = archGeometry(1000, 1000, rise);
-      expect(outlineArea(archHeadBandOutline(a, 100, 900, 20))).toBeCloseTo(800 * 20);
+      const t = 20;
+      const band = archHeadBandOutline(a, 100, 900, t);
+      const half = band.length / 2;
+      const radius = (p: { x: number; y: number }) => Math.hypot(p.x - a.cx, p.y - a.cz);
+      for (const p of band.slice(0, half)) expect(radius(p)).toBeCloseTo(a.R, 6);
+      for (const p of band.slice(half)) expect(radius(p)).toBeCloseTo(a.R - t, 6);
     }
   });
 });
