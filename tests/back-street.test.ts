@@ -4,11 +4,17 @@
  */
 import { describe, expect, it } from "vitest";
 import houseSource from "../models/elmstead/context/01-culver-park/index.js";
+import house2 from "../models/elmstead/context/02-culver-park/index.js";
+import house3 from "../models/elmstead/context/03-culver-park/index.js";
+import house4 from "../models/elmstead/context/04-culver-park/index.js";
+import house5 from "../models/elmstead/context/05-culver-park/index.js";
 import elmsteadSource from "../models/elmstead/index.js";
 import { gardenOuterX } from "../models/elmstead/garden.js";
+import { houseDepth } from "../models/elmstead/context/picton-road-terrace.js";
 import { coreD } from "../models/elmstead/shared.js";
 import { BuildingModelSchema } from "../src/shared/schema/schema.js";
 
+const houses = [house2, house3, house4, house5];
 const parse = (source: unknown) => BuildingModelSchema.parse(JSON.parse(JSON.stringify(source)));
 const storey = parse(houseSource).storeys[0]!;
 const paving = storey.slabs.find((s) => s.material === "paving")!.outline;
@@ -114,5 +120,65 @@ describe("the stone boundary wall", () => {
     expect(pier.start.x - long.end.x).toBe(3000);
     // No opening: the gap is just the space between them.
     expect(storey.openings.filter((o) => "wallId" in o && walls.some((w) => w.id === o.wallId))).toEqual([]);
+  });
+});
+
+describe("the street behind, houses 2 to 5", () => {
+  const sources = [houseSource, ...houses] as const;
+  const models = sources.map((source) => parse(source).storeys[0]!);
+  const pavingOf = (s: (typeof models)[number]) => s.slabs.find((x) => x.material === "paving")!.outline;
+  const yRange = (s: (typeof models)[number]) => {
+    const ys = pavingOf(s).map((p) => p.y);
+    return [Math.min(...ys), Math.max(...ys)] as const;
+  };
+
+  it("are each placed at Elmstead's origin", () => {
+    const refs = parse(elmsteadSource).context ?? [];
+    for (const model of ["02-culver-park", "03-culver-park", "04-culver-park", "05-culver-park"])
+      expect(refs.find((c) => c.model === model)).toMatchObject({ at: { x: 0, y: 0 }, rotation: 0 });
+  });
+
+  it("have straight plots one Picton Road frontage wide, each beside the last from the party line, 25.5 m long", () => {
+    for (const [i, s] of models.slice(1).entries()) {
+      const [low, high] = yRange(s);
+      expect(low).toBe(coreD + i * houseDepth);
+      expect(high - low).toBe(houseDepth);
+      const xs = pavingOf(s).map((p) => p.x);
+      expect(Math.min(...xs)).toBe(gardenOuterX);
+      expect(Math.max(...xs) - Math.min(...xs)).toBe(25500);
+    }
+  });
+
+  it("are house 1 copied without its extension: an 8 m main house at the street under a gabled roof", () => {
+    for (const [i, s] of models.slice(1).entries()) {
+      const n = i + 2;
+      const get = (id: string) => s.walls.find((w) => w.id === `wall-back-${n}-${id}`)!;
+      const [low] = yRange(s);
+      expect(get("main-south").end.x - get("main-south").start.x).toBe(8000);
+      // No extension: no walls, roof or windows for one.
+      expect(s.walls.some((w) => w.id.includes("-ext"))).toBe(false);
+      expect(s.openings.some((o) => o.id.includes("ext-"))).toBe(false);
+      // The end wall is a party wall on the plot's low line.
+      expect(get("main-south").start.y).toBe(low);
+      expect(get("main-south").profile).toBeDefined();
+      expect(s.roofs?.map((r) => r.id)).toEqual([`roof-back-${n}-main`]);
+      // Between others: no end windows and no stone wall.
+      expect(s.walls.some((w) => w.material === "stone")).toBe(false);
+      expect(s.openings.some((o) => o.id.includes("end-"))).toBe(false);
+    }
+  });
+
+  it("have a party fence on the high-y line, from the plot's rear edge to the house's own rear wall", () => {
+    for (const [i, s] of models.entries()) {
+      const n = i + 1;
+      const fence = s.walls.find((w) => w.id === `wall-back-${n}-party-fence`)!;
+      const [, high] = yRange(s);
+      expect(fence).toMatchObject({ thickness: 50, height: 1800, justification: "right" });
+      expect(fence.start).toEqual({ x: gardenOuterX, y: high });
+      expect(fence.end.y).toBe(high);
+      // No house beyond has an extension on the line yet, so the fence runs to the main house's rear wall.
+      const main = s.walls.find((w) => w.id === `wall-back-${n}-main-west`)!;
+      expect(fence.end.x).toBe(main.start.x);
+    }
   });
 });

@@ -41,9 +41,10 @@ const taperStartX = mm(Math.round(Number(coreW) + (w - -w * outY) / outX));
 /** The boundary's line, and the pavement's edge moved out from it, at plan x. */
 const boundaryY = (x: number) => ((x - Number(coreW)) * wallDy) / wallDx;
 const edgeY = (x: number) => ((x - Number(coreW) - w * outX) * wallDy) / wallDx + w * outY;
-/** The back street's front: the street line of its first house's plot (back-street.ts), and the pavement along it. */
+/** The back street's front: the street line of its houses' plots (back-street.ts), and the pavement along it, as far as house 5's plot ends: level with No 5's. */
 const streetX = add(gardenOuterX, mm(firstHouseSizes.plotLength));
 const backKerbX = add(streetX, frontWidth);
+const backEndY = terraceEndY;
 // The offset line must meet the kerb line before the back street's front, and the corner's outer edge must stay below the party line, or the outline would fold.
 if (!(taperStartX < streetX && edgeY(backKerbX) > Number(kerbY) && edgeY(backKerbX) < Number(coreD)))
   throw new RangeError(
@@ -65,8 +66,8 @@ const pavement: Storey = {
         pt(kerbX, kerbY),
         pt(taperStartX, kerbY),
         pt(backKerbX, mm(Math.round(edgeY(Number(backKerbX))))),
-        pt(backKerbX, coreD),
-        pt(streetX, coreD),
+        pt(backKerbX, backEndY),
+        pt(streetX, backEndY),
         pt(streetX, mm(Math.round(boundaryY(Number(streetX))))),
         pt(coreW, mm(0)),
         pt(railingX, mm(0)),
