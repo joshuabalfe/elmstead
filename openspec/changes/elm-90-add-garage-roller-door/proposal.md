@@ -38,8 +38,8 @@ would write the wrong IFC operation, and a doorway would leave a hole in the 3D 
   - Its walls are dry stone, 350 mm thick: a new street wall in place of that stretch of the
     boundary wall, the rear boundary wall raised, a new party-side wall in place of that stretch
     of the fence, and a new front wall facing the lawn.
-  - Its floor is at street level (−600), its walls stand 2.6 m above the floor, and a flat roof
-    sits on them.
+  - Its floor is at street level (−600). A flat roof sits on the walls and falls 1:40 from the
+    street side to the party side, where its top is level with No 2's rear boundary wall.
   - The 3.0 × 2.2 m roller door is centred in the street wall.
   - A 900 mm garden door in the front wall has steps down to the lawn.
   - The revision removes both sheds, the gate and the paving slab, and the six shed constraints

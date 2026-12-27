@@ -31,12 +31,12 @@ import {
   add,
   addComponents,
   addTo,
-  deg,
   div,
   divRound,
   door,
   m,
   mm,
+  pitchFrom,
   pt,
   remove,
   replace,
@@ -54,9 +54,11 @@ import {
   wallOf,
   type DoorComponent,
   type Mm,
+  type Point,
   type Wall,
 } from "../../../src/backend/model/index.js";
 import base from "../index.js";
+import sevenoaks from "../context/sevenoaks/index.js";
 import { gardenTop, streetFloor } from "../shared.js";
 
 // ── Footprint: the paving ────────────────────────────────────────────────────
@@ -76,39 +78,82 @@ const fence = wallOf(base, "wall-garden-party-fence");
 const garageT = boundary.thickness;
 /** The garage floor: street level (owner), 600 mm above the garden. */
 const floorRise = sub(streetFloor.elevation, gardenTop);
-/** The walls' top, 2.6 m above the garage floor (provisional), measured from the garden storey's floor. */
-const wallHeight = add(floorRise, m(2.6));
-const stone = { thickness: garageT, height: wallHeight, material: "stone" as const };
-
-// ── Walls ────────────────────────────────────────────────────────────────────
+// ── The roof's fall ──────────────────────────────────────────────────────────
 /**
- * The street wall: the tapered boundary's stretch along the garage, on the same line and with its
- * body inside the plot, raised to the garage's height. The boundary itself now stops at the
- * garage's front, so nothing on it moves.
+ * The flat roof falls across the garage at 1:40 (provisional), from the street side down to the
+ * party side (owner, 27 December 2026). Its top at the party edge is level with the top of No 2's
+ * rear boundary wall, which meets the garage's back corner there (owner). Both gardens' storeys
+ * stand at the same level, so that wall's height above its garden is the height here. Every
+ * height below is measured from the garden storey's floor.
  */
-const streetWall = wall("wall-garage-street", nearStreet, farStreet, {
-  ...stone,
-  justification: "left",
-  name: "Garage street wall",
-});
-/** The party-side wall: on the party line, its body inside the plot, where the fence ran. */
-const partyWall = wall("wall-garage-party", nearParty, farParty, {
-  ...stone,
-  justification: "right",
-  name: "Garage party wall",
-});
-/** The front wall facing the lawn, its outer face on the paving's near edge and its body in the garage. */
-const frontWall = wall("wall-garage-front", nearStreet, nearParty, {
-  ...stone,
-  justification: "right",
-  name: "Garage front wall",
-});
+const roofT = mm(150);
+const fall = pitchFrom(1, 40);
+const no2RearWallTop = wallOf(sevenoaks, "wall-sevenoaks-garden-rear-boundary").height!;
+/** The roof's underside along the party line: its eaves. */
+const eavesHeight = sub(no2RearWallTop, roofT);
+/** The roof's underside at plan y, rising 1 in 40 away from the party line. */
+const undersideAt = (y: number): Mm => mm(Math.round(eavesHeight + (nearParty.y - y) / 40));
 
-// ── Floor and room ───────────────────────────────────────────────────────────
 /** The tapered boundary's plan y at `x`, and the same line moved `t` inside the plot, square to it. */
 const taperSlope = (farStreet.y - nearStreet.y) / (farStreet.x - nearStreet.x);
 const insideTaper = (x: Mm, t: Mm): Mm =>
   mm(Math.round(nearStreet.y + taperSlope * (x - nearStreet.x) + t * Math.hypot(1, taperSlope)));
+
+/** A wall's top edge along its length, under the roof: straight, since the roof is one plane. */
+const topEdge = (length: Mm, startUp: Mm, endUp: Mm) => [
+  { along: mm(0), up: startUp },
+  { along: length, up: endUp },
+];
+const stone = { thickness: garageT, material: "stone" as const };
+
+/** A stone wall from `start` to `end` whose top runs straight from `startUp` to `endUp`. */
+function slopedWall(
+  id: string,
+  start: Point,
+  end: Point,
+  justification: Wall["justification"],
+  startUp: Mm,
+  endUp: Mm,
+  name: string,
+): Wall {
+  const length = wallLength(wall(id, start, end, { ...stone, height: mm(1), justification }));
+  return wall(id, start, end, { ...stone, profile: topEdge(length, startUp, endUp), justification, name });
+}
+
+// ── Walls ────────────────────────────────────────────────────────────────────
+/**
+ * The street wall: the tapered boundary's stretch along the garage, on the same line and with its
+ * body inside the plot, raised to the roof. The boundary itself now stops at the garage's front,
+ * so nothing on it moves. It runs nearly parallel to the roof's eaves, so the roof's underside
+ * changes by only about 7 mm along it: its top is level, at the underside's lowest point over its
+ * inner face (the far end), so it stays under the roof everywhere. A sloped top cannot span it
+ * anyway: a profile's points are whole millimetres and the tapered wall's length is not.
+ */
+const streetWall = wall("wall-garage-street", nearStreet, farStreet, {
+  ...stone,
+  height: undersideAt(insideTaper(farStreet.x, garageT)),
+  justification: "left",
+  name: "Garage street wall",
+});
+/** The party-side wall: on the party line, its body inside the plot, where the fence ran; level, at the eaves. */
+const partyWall = wall("wall-garage-party", nearParty, farParty, {
+  ...stone,
+  height: eavesHeight,
+  justification: "right",
+  name: "Garage party wall",
+});
+/** The front wall facing the lawn, its outer face on the paving's near edge and its body in the garage; it falls towards the party side. */
+const frontWall = slopedWall(
+  "wall-garage-front",
+  nearStreet,
+  nearParty,
+  "right",
+  undersideAt(nearStreet.y),
+  undersideAt(nearParty.y),
+  "Garage front wall",
+);
+
+// ── Floor and room ───────────────────────────────────────────────────────────
 const inNearX = add(nearStreet.x, garageT);
 const inFarX = sub(farStreet.x, garageT);
 const inPartyY = sub(nearParty.y, garageT);
@@ -193,15 +238,19 @@ const gardenSteps = stair(
 );
 
 // ── Flat roof ────────────────────────────────────────────────────────────────
-/** One flat plane over the walls' outer faces, its underside on their tops; no overhang. */
+/**
+ * One plane over the walls' outer faces with no overhang, its eaves along the party line and
+ * rising 1 in 40 towards the street, its underside on the walls' tops.
+ */
 const garageRoof = roof(
   "roof-garage",
   [
     roofPlane("roof-garage-plane", paving.outline, {
-      eaves: { start: nearStreet, end: nearParty },
-      eavesHeight: wallHeight,
-      pitch: deg(0),
-      thickness: mm(150),
+      // Run west along the party line, so the plane rises to its left: south, towards the street.
+      eaves: { start: farParty, end: nearParty },
+      eavesHeight,
+      pitch: fall,
+      thickness: roofT,
     }),
   ],
   { name: "Garage flat roof" },
@@ -218,7 +267,14 @@ export default revise(base, [
   replace({ ...boundary, end: nearStreet } satisfies Wall),
   replace({ ...fence, end: nearParty } satisfies Wall),
   // The rear boundary becomes the garage's back wall, at the garage's height.
-  update("wall-garden-rear-boundary", (w: Wall) => ({ ...w, height: wallHeight, name: "Garage rear wall" })),
+  update("wall-garden-rear-boundary", (w: Wall): Wall => {
+    const { height: _flat, ...rest } = w;
+    return {
+      ...rest,
+      profile: topEdge(wallLength(w), undersideAt(w.start.y), undersideAt(w.end.y)),
+      name: "Garage rear wall",
+    };
+  }),
   addComponents({ doors: [roller] }),
   addTo("storey-garden", {
     walls: [streetWall, partyWall, frontWall],

@@ -92,9 +92,12 @@ The owner's decisions (27 Dec 2026) and my provisional calls. None of these are 
   which garden.ts keeps private. The revision derives them the same way from the exported
   `gardenOuterX` and `plotBoundaryY`, and does not edit the base.
 - **Walls:** all dry stone (`material: "stone"`, 350 mm), like the boundary they replace. Each
-  stands on the garden storey with height `wallTop − gardenTop`, where `wallTop` is the floor
-  plus 2.6 m (+2000). The door head is at +1600, so the walls stand 400 mm above it for the
-  lintel and roof build-up. The walls are:
+  stands on the garden storey and rises to the roof's underside (see **Roof**). The party wall
+  is level at the eaves. The front and rear walls have straight sloped tops (`profile`) falling
+  towards the party side. The street wall is level at the underside's lowest point over its
+  inner face. It runs within 7 mm of parallel to the eaves, and a tapered wall's non-integer
+  length cannot carry a whole-millimetre profile. Every wall stands well above the shutter's
+  +1600 head. The walls are:
   - `wall-garden-boundary` is replaced by a copy that ends at the paving line. Its start is
     unchanged, so nothing on it moves. Its only opening, the gate, is removed.
   - `wall-garage-street` continues the same line from the paving line to the far corner, at
@@ -118,9 +121,16 @@ The owner's decisions (27 Dec 2026) and my provisional calls. None of these are 
   sill 600, hinged and opening into the garage. `stair-garage-garden` climbs 4 risers of 150 from
   the lawn to the street storey (−600), which shares the garage floor's level. It stands outside
   the front wall, centred on the door. The lawn slab is left as it is, and the steps stand on it.
-- **Roof:** `roof-garage` is one flat plane (`pitch: deg(0)`, thickness 150), the dining roof's
-  pattern. Its outline is the walls' outer faces and its top is at `wallTop + 150`. It has no
-  overhang, because the street and the party line are both boundaries.
+- **Roof** (owner, 27 Dec 2026, revised after the first build): `roof-garage` is one plane,
+  150 mm thick, over the walls' outer faces. It has no overhang, because the street and the
+  party line are both boundaries.
+  - It is not dead flat. It falls across the garage from the street side, the highest, to the
+    party side, the lowest.
+  - Its eaves run along the party line, and its top there is level with the top of No 2's rear
+    boundary wall, `wall-sevenoaks-garden-rear-boundary`, read from the context model: 3.5 m
+    above the shared garden level, +2.3 m. That wall meets the garage's back corner.
+  - The fall is 1:40 (`pitchFrom(1, 40)`). The owner did not give a gradient, so I used the usual
+    design fall. The street side is about 190 mm higher.
 - **Removals** (owner): every shed wall and roof, `gate-garden` and `slab-rear-garden-paving`.
   The revision's constraints file removes the six shed constraints, `large-shed-*` and
   `small-shed-*`. The `removeConstraint` reason for each is "owner, 27 Dec 2026: the garage

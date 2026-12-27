@@ -7,6 +7,7 @@
 import { describe, expect, it } from "vitest";
 import base from "../models/elmstead/index.js";
 import rev from "../models/elmstead/revisions/garage-flat-roof.js";
+import sevenoaks from "../models/elmstead/context/sevenoaks/index.js";
 import { gardenTop, streetFloor } from "../models/elmstead/shared.js";
 import { checkModel } from "../src/backend/checks/model.js";
 import { doorDivision } from "../src/shared/geometry/door.js";
@@ -42,12 +43,26 @@ describe("elmstead@garage-flat-roof", () => {
     expect(floor.outline).toEqual(room.outline);
   });
 
-  it("stands the garage walls 2.6 m above its floor, with the roof on top", () => {
-    for (const id of ["wall-garage-street", "wall-garage-party", "wall-garage-front", "wall-garden-rear-boundary"]) {
-      expect(gardenTop + wallOf(rev, id).height!).toBe(streetFloor.elevation + 2600);
-    }
+  it("falls the roof 1:40 from the street side to the party edge, level there with No 2's rear wall top", () => {
     const plane = garden.roofs!.find((r) => r.id === "roof-garage")!.planes[0]!;
-    expect(plane.eavesHeight).toBe(wallOf(rev, "wall-garage-street").height);
+    const no2 = wallOf(sevenoaks, "wall-sevenoaks-garden-rear-boundary").height!;
+    expect(plane.eavesHeight + plane.thickness).toBe(no2); // the roof's top at its low edge
+    expect(Math.tan((plane.pitch * Math.PI) / 180)).toBeCloseTo(1 / 40, 6);
+    // The eaves run along the party line, so the plane rises towards the street.
+    expect(plane.eaves.start.y).toBe(8425);
+    expect(plane.eaves.end.y).toBe(8425);
+    expect(wallOf(rev, "wall-garage-party").height).toBe(plane.eavesHeight);
+    // Front and rear walls fall towards the party side under the roof.
+    for (const id of ["wall-garage-front", "wall-garden-rear-boundary"]) {
+      const [a, b] = wallOf(rev, id).profile!;
+      expect(a!.up).toBeGreaterThan(b!.up);
+      expect(b!.up).toBe(plane.eavesHeight);
+    }
+    // The street wall sits under the roof, above the shutter's head.
+    const street = wallOf(rev, "wall-garage-street").height!;
+    expect(street).toBeGreaterThan(plane.eavesHeight);
+    const d = doorOf(rev, "door-garage");
+    expect(street).toBeGreaterThan(d.sillHeight + d.height);
   });
 
   it("removes the sheds, the gate and the paving, and shortens the boundary and fence to the garage", () => {
