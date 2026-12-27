@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { IFC_EVENT } from "../src/frontend/lib/ifc-event.js";
-import { elmstead, ifcModelName, type ElmsteadPluginOptions } from "../src/frontend/vite/plugin.js";
+import { elmstead, ifcModelName, selectableModels, type ElmsteadPluginOptions } from "../src/frontend/vite/plugin.js";
 
 type Handler = (req: IncomingMessage, res: ServerResponse, next: () => void) => void;
 type WatcherCallback = (file: string) => void;
@@ -99,6 +99,33 @@ describe("viewer plugin routes", () => {
     expect((await fetch(`${url}/out/missing.ifc`)).status).toBe(404);
     expect((await fetch(`${url}/out/..%2fsecret.ifc`)).status).toBe(404);
     expect(await (await fetch(`${url}/unknown`)).text()).toBe("next");
+  });
+});
+
+describe("the model selector's list", () => {
+  it("leaves out models another built model lists as its context", () => {
+    const host = JSON.stringify({
+      context: [
+        { id: "n", model: "neighbour" },
+        { id: "p", model: "pavement" },
+      ],
+    });
+    const out = tempDir({
+      "host.ifc": "H",
+      "host.building.json": host,
+      "host@extension.ifc": "R",
+      "host@extension.building.json": host,
+      "neighbour.ifc": "N",
+      "neighbour.building.json": "{}",
+      "pavement.ifc": "P",
+      "alone.ifc": "A",
+      "alone.building.json": "not json",
+    });
+    expect(selectableModels(out)).toEqual(["alone", "host", "host@extension"]);
+  });
+
+  it("is empty for a missing directory", () => {
+    expect(selectableModels(join(tempDir({}), "missing"))).toEqual([]);
   });
 });
 

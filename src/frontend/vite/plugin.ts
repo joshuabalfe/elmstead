@@ -1,5 +1,5 @@
-import { createReadStream, existsSync, mkdirSync, readdirSync, statSync } from "node:fs";
-import { isAbsolute, relative, sep } from "node:path";
+import { createReadStream, existsSync, mkdirSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { isAbsolute, join, relative, sep } from "node:path";
 import type { Connect, Plugin, PreviewServer, ViteDevServer } from "vite";
 import { IFC_EVENT } from "../lib/ifc-event.js";
 import { confinedPath } from "./serve.js";
@@ -18,17 +18,35 @@ export function ifcModelName(file: string, out: string): string | undefined {
   return rel.endsWith(".ifc") ? rel.slice(0, -4) : undefined;
 }
 
+/**
+ * The models in out/ that the viewer's selector offers: every IFC except those another built model lists in its `context`.
+ * A context model (a neighbour, the pavement) is built into out/ because the viewer loads it by name for its host, and
+ * stays reachable by `?model=`, but it is not something to pick. A building JSON that cannot be read names nothing.
+ */
+export function selectableModels(out: string): string[] {
+  if (!existsSync(out)) return [];
+  const files = readdirSync(out);
+  const names = files.filter((f) => f.endsWith(".ifc")).map((f) => f.slice(0, -4));
+  const context = new Set<string>();
+  for (const name of names) {
+    const json = join(out, `${name}.building.json`);
+    if (!existsSync(json)) continue;
+    try {
+      const parsed = JSON.parse(readFileSync(json, "utf8")) as { context?: { model?: unknown }[] };
+      for (const c of parsed.context ?? []) if (typeof c.model === "string") context.add(c.model);
+    } catch {
+      // A half-written or foreign JSON: leave its references out rather than fail the list.
+    }
+  }
+  return names.filter((n) => !context.has(n)).sort();
+}
+
 /** The model list, IFCs and WASM the viewer loads, confined to their directories. */
 export function elmsteadRoutes({ out, wasmDir }: ElmsteadPluginOptions): Connect.NextHandleFunction {
   return (req, res, next) => {
     const url = new URL(req.url ?? "/", "http://x");
     if (url.pathname === "/models.json") {
-      const models = existsSync(out)
-        ? readdirSync(out)
-            .filter((f) => f.endsWith(".ifc"))
-            .map((f) => f.slice(0, -4))
-            .sort()
-        : [];
+      const models = selectableModels(out);
       res.setHeader("content-type", "application/json");
       res.setHeader("cache-control", "no-store");
       res.end(JSON.stringify(models));
