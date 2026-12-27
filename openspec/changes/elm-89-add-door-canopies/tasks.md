@@ -108,10 +108,10 @@
 
 ## 12. Verification
 
-- [ ] 12.1 Run `npm run test:changed`, `npm run typecheck`, `npm run format` and
+- [x] 12.1 Run `npm run test:changed`, `npm run typecheck`, `npm run format` and
       `npx openspec validate --all`; read the test:changed summary for skipped groups. Verify: all
       pass.
-- [ ] 12.2 Run the full `npm test`. Verify: every group passes.
+- [x] 12.2 Run the full `npm test`. Verify: every group passes.
 
 ## Workflow follow-up
 
