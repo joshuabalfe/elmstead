@@ -13,7 +13,8 @@ The schema SHALL describe a building as one project, one site, one building, opt
 window components, and at least one storey. Each storey SHALL hold only walls, openings (doors,
 windows and roof windows), slabs, rooms, optional stairs, optional railings, optional furnishings,
 optional roofs, optional dormers, optional beams, optional trusses, optional gutters, optional
-downpipes, optional chimneys and optional recesses. The schema SHALL carry `schemaVersion: 1`.
+downpipes, optional chimneys, optional canopies and optional recesses. The schema SHALL carry
+`schemaVersion: 1`.
 
 #### Scenario: Model with no storeys
 
@@ -123,6 +124,16 @@ downpipes, optional chimneys and optional recesses. The schema SHALL carry `sche
 #### Scenario: Storey without chimneys
 
 - **WHEN** a storey omits `chimneys`
+- **THEN** schema validation passes
+
+#### Scenario: Storey with canopies
+
+- **WHEN** a storey has a valid `canopies` array
+- **THEN** schema validation passes
+
+#### Scenario: Storey without canopies
+
+- **WHEN** a storey omits `canopies`
 - **THEN** schema validation passes
 
 #### Scenario: Storey with recesses
@@ -687,7 +698,8 @@ are. A dormer SHALL be walked as one element of kind `dormer`; its derived parts
 walked. A beam and a truss SHALL each be walked as one element, of kind `beam` and `truss`
 respectively; a truss's derived chords and collar SHALL NOT be walked. A gutter and a downpipe
 SHALL each be walked as one element, of kind `gutter` and `downpipe` respectively. A chimney SHALL
-be walked as one element, of kind `chimney`.
+be walked as one element, of kind `chimney`. A canopy SHALL be walked as one element, of kind
+`canopy`; its corbels SHALL NOT be walked.
 
 #### Scenario: Untabled collection
 
@@ -697,7 +709,7 @@ be walked as one element, of kind `chimney`.
 #### Scenario: Every kind walked
 
 - **WHEN** a model carries walls, openings, slabs, rooms, stairs with segments, railings, roofs with
-  planes, dormers, beams, trusses, gutters, downpipes, chimneys and components
+  planes, dormers, beams, trusses, gutters, downpipes, chimneys, canopies and components
 - **THEN** the id walk names each element once with its kind, storey and place, in model order,
   components last
 
@@ -726,6 +738,12 @@ be walked as one element, of kind `chimney`.
 
 - **WHEN** a storey has two chimneys
 - **THEN** the id walk yields one `chimney` node per chimney, each carrying the storey
+
+#### Scenario: Canopies are walked once
+
+- **WHEN** a storey has two canopies with corbels
+- **THEN** the id walk yields one `canopy` node per canopy, each carrying the storey, and no node
+  for a corbel
 
 ### Requirement: Winder treads are derived
 
@@ -1310,3 +1328,56 @@ geometry. A wall without `material` SHALL be unaffected. An unknown material SHA
 
 - **WHEN** a wall has both a `material` and a `covering`
 - **THEN** schema validation passes: the material is the wall's substance, the covering a finish on one face
+
+### Requirement: Canopy shape
+
+A canopy SHALL have an `id`, an optional `name`, a `wallId`, a `face` of `left` or `right` (looking
+from the wall's start towards its end), an `offsetAlongWall` (signed: negative where the board
+overruns the wall's start onto an adjoining coplanar face, as a surround's band may), a positive
+`width` along the wall, a `bottom` height relative to the storey floor (the board's underside), a positive
+`projection` out from the face and a positive `depth` (the fascia board's depth up from `bottom`).
+It MAY carry `corbels`: a positive `width` along the wall, a positive `drop` below `bottom`, a
+positive `projection` out from the face and a non-negative `inset` from each end of the board to
+the near corbel edge, describing two identical consoles, one at each end. It SHALL store no
+outline, derived part or predefined type.
+
+#### Scenario: Valid canopy
+
+- **WHEN** a canopy has integer-mm `offsetAlongWall`, `width`, `bottom`, `projection` and `depth`,
+  a `wallId` and a `face`
+- **THEN** schema validation passes
+
+#### Scenario: Canopy with corbels
+
+- **WHEN** a canopy has `corbels: { width: 120, drop: 450, projection: 200, inset: 40 }`
+- **THEN** schema validation passes
+
+#### Scenario: Canopy without corbels
+
+- **WHEN** a canopy omits `corbels`
+- **THEN** schema validation passes
+
+#### Scenario: Board overrunning the wall's start
+
+- **WHEN** a canopy has a negative `offsetAlongWall`
+- **THEN** schema validation passes
+
+#### Scenario: Zero projection
+
+- **WHEN** a canopy has `projection: 0`
+- **THEN** schema validation fails
+
+#### Scenario: Negative inset
+
+- **WHEN** a canopy's `corbels.inset` is below 0
+- **THEN** schema validation fails
+
+#### Scenario: Fractional width
+
+- **WHEN** a canopy has `width: 1500.5`
+- **THEN** schema validation fails
+
+#### Scenario: Missing face
+
+- **WHEN** a canopy omits `face`
+- **THEN** schema validation fails

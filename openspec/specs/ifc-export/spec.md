@@ -77,7 +77,8 @@ the id. A dormer's derived parts SHALL carry the dormer's id as `Tag`, and their
 derived part name such as `dormer-attic front`, so every part names one model element. A truss's
 derived members SHALL carry the truss's id as `Tag`, and their `Name` SHALL be a derived member name
 such as `truss-attic start chord`. A gutter and a downpipe SHALL each be one `IfcPipeSegment`
-carrying its id as `Tag`. A chimney SHALL be one `IfcChimney` carrying its id as `Tag`.
+carrying its id as `Tag`. A chimney SHALL be one `IfcChimney` carrying its id as `Tag`. A canopy
+SHALL be one `IfcCovering` carrying its id as `Tag`.
 
 #### Scenario: Unnamed wall
 
@@ -105,6 +106,11 @@ carrying its id as `Tag`. A chimney SHALL be one `IfcChimney` carrying its id as
 
 - **WHEN** a chimney has id `chimney-end` and no name
 - **THEN** its `IfcChimney` has `Tag` `chimney-end` and `Name` `chimney-end`
+
+#### Scenario: Canopy identity
+
+- **WHEN** a canopy has id `canopy-front` and no name
+- **THEN** its `IfcCovering` has `Tag` `canopy-front` and `Name` `canopy-front`
 
 ### Requirement: Walls and openings
 
@@ -402,12 +408,12 @@ The same model SHALL always give a byte-identical IFC file. The header timestamp
 
 Walls, slabs, doors, glazing, frames and bars, window sills, stair flights and stair landings,
 ground slabs, paving slabs, grass slabs, soil slabs, railings, roof planes, beams, truss members,
-gutters, downpipes and chimneys SHALL carry `IfcStyledItem` surface colours. The colours only help
-tell elements apart and have no building meaning. The sill, stair, ground, paving, grass, soil,
-railing, roof, structure, drainage, chimney, doorPvc and doorPvcPanel colours SHALL each be at
-least 0.02 away in RGB distance from every other entry in `STYLES`, so the viewer's `styleOf`
-recognises them as themselves rather than as a wall or a slab and applies the right presentation
-for their entry.
+gutters, downpipes, chimneys and canopies SHALL carry `IfcStyledItem` surface colours. The colours
+only help tell elements apart and have no building meaning. The sill, stair, ground, paving, grass,
+soil, railing, roof, structure, drainage, chimney, canopy, doorPvc and doorPvcPanel colours SHALL
+each be at least 0.02 away in RGB distance from every other entry in `STYLES`, so the viewer's
+`styleOf` recognises them as themselves rather than as a wall or a slab and applies the right
+presentation for their entry.
 
 #### Scenario: Viewer colours
 
@@ -521,6 +527,17 @@ for their entry.
 
 - **WHEN** the viewer's plan style looks for the wall and slab colours among a chimney's material
 - **THEN** it finds neither, so the classifier leaves the chimney material alone
+
+#### Scenario: Canopy colour
+
+- **WHEN** the IFC is opened in any viewer
+- **THEN** canopies appear in a canopy colour distinct from walls, slabs, doors, glazing, stairs,
+  ground, railings, roof planes, beams, trusses, gutters, downpipes and chimneys
+
+#### Scenario: Canopy material is not recognised as a wall or slab
+
+- **WHEN** the viewer's plan style looks for the wall and slab colours among a canopy's material
+- **THEN** it finds neither, so the classifier leaves the canopy material alone
 
 #### Scenario: PVC door colour
 
@@ -1528,3 +1545,43 @@ recognises them as themselves. A wall without a material SHALL keep the wall col
 
 - **WHEN** no wall has a `material`
 - **THEN** the IFC's wall colours are exactly as before
+
+### Requirement: Canopy export
+
+A canopy SHALL be an `IfcCovering` with `PredefinedType` ROOFING, contained in its storey, with
+`Tag` its id and `Name` its name or id, and related to its host wall by `IfcRelCoversBldgElements`.
+Its body SHALL be the board's plan rectangle — its run along the wall by its `projection`, standing
+out from its `face` — extruded up from `bottom` by `depth`, plus one console solid per corbel: its
+side elevation (a vertical back against the wall, a horizontal top at `bottom`, a short vertical
+front and a straight chamfer back to the wall at `bottom − drop`) extruded across its `width`, one
+inset from each end of the board. The board and the corbels SHALL embed 20 mm into the wall so no
+face is coincident with the wall's. Every solid SHALL carry the canopy colour, so the whole hood is
+one element.
+
+#### Scenario: Canopy body
+
+- **WHEN** a canopy 1500 mm wide, projecting 250 mm, 200 mm deep, with its underside at 2700 mm, is
+  exported
+- **THEN** its body is a rectangular prism of those dimensions standing out from its wall's face,
+  embedded 20 mm into it
+
+#### Scenario: Canopy with corbels
+
+- **WHEN** a canopy has `corbels: { width: 120, drop: 450, projection: 200, inset: 40 }`
+- **THEN** two console solids hang below the board, one 40 mm from each end, each 120 mm wide,
+  450 mm deep and standing out 200 mm, all in the same `IfcCovering`
+
+#### Scenario: Canopy without corbels
+
+- **WHEN** a canopy omits `corbels`
+- **THEN** its body is the board alone
+
+#### Scenario: Canopy covers its wall
+
+- **WHEN** a canopy on wall `wall-front` is exported
+- **THEN** an `IfcRelCoversBldgElements` relates `wall-front` to the canopy's `IfcCovering`
+
+#### Scenario: Canopy identity
+
+- **WHEN** a canopy has id `canopy-front` and no name
+- **THEN** its `IfcCovering` has `Tag` `canopy-front` and `Name` `canopy-front`
