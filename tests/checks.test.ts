@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import cottage from "../models/examples/example-cottage/index.js";
 import everyKind from "./fixtures/every-kind.js";
 import canopyFixture from "./fixtures/canopy.js";
+import surroundFixture from "./fixtures/surround.js";
 import { z } from "zod";
 import { checkComponents } from "../src/backend/checks/components.js";
 import { schemaIssue } from "../src/backend/checks/issue.js";
@@ -13,6 +14,7 @@ import {
   CHECKS_BY_COLLECTION,
   checkCanopies,
   checkChimneys,
+  checkSurrounds,
   checkDormers,
   checkFurnishings,
   checkIds,
@@ -1123,6 +1125,72 @@ describe("checkCanopies", () => {
     const m = model(canopyFixture);
     canopyOf(m).corbels!.projection = mm(300);
     expect(checkCanopies(m).map((i) => i.message)).toContain("canopy corbels project 50 mm past the board");
+  });
+});
+
+describe("checkSurrounds", () => {
+  const surroundOf = (m: BuildingModel) => m.storeys[0]!.surrounds!.find((s) => s.id === "surround-front")!;
+
+  it("accepts the surround fixture", () => {
+    expect(checkSurrounds(model(surroundFixture))).toEqual([]);
+  });
+
+  it("reports a surround whose wall is not on its storey", () => {
+    const m = model(surroundFixture);
+    surroundOf(m).wallId = "wall-nowhere";
+    expect(checkSurrounds(m).map((i) => i.message)).toContain("wallId wall-nowhere is not a wall on this storey");
+  });
+
+  it("reports an inner rectangle past the wall end", () => {
+    const m = model(surroundFixture);
+    surroundOf(m).offsetAlongWall = mm(5500);
+    expect(checkSurrounds(m).map((i) => i.message)).toContain("surround is 500 mm past the wall end");
+  });
+
+  it("allows the band to die past a wall end", () => {
+    // The porch screen is 1000 mm long; its surround's inner rectangle fits it exactly while the
+    // band runs 150 mm past the far end.
+    const m = model(surroundFixture);
+    const porch = m.storeys[0]!.surrounds!.find((s) => s.id === "surround-porch")!;
+    porch.offsetAlongWall = mm(0);
+    expect(checkSurrounds(m)).toEqual([]);
+  });
+
+  it("reports a surround on an internal face", () => {
+    const m = model(surroundFixture);
+    surroundOf(m).face = "left";
+    expect(checkSurrounds(m).map((i) => i.message)).toContain(
+      "surround face is not an outside face: a room lies beside it",
+    );
+  });
+
+  it("reports a jamb over an opening", () => {
+    const m = model(surroundFixture);
+    surroundOf(m).offsetAlongWall = mm(1200);
+    expect(checkSurrounds(m).map((i) => i.message)).toContain("surround jamb overlaps opening door-front");
+  });
+
+  it("reports a head over an opening", () => {
+    const m = model(surroundFixture);
+    surroundOf(m).height = mm(1800);
+    expect(checkSurrounds(m).map((i) => i.message)).toContain("surround head overlaps opening door-front");
+  });
+
+  it("reports a surround over a recess on its face", () => {
+    const m = model(surroundFixture);
+    m.storeys[0]!.recesses = [
+      {
+        id: "recess-x",
+        wallId: "wall-south",
+        face: "right",
+        offsetAlongWall: mm(900),
+        width: mm(200),
+        depth: mm(100),
+        sillHeight: mm(2150),
+        height: mm(100),
+      },
+    ];
+    expect(checkSurrounds(m).map((i) => i.message)).toContain("surround head overlaps recess recess-x");
   });
 });
 

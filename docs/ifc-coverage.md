@@ -41,15 +41,16 @@ written. Most of this needs little or no schema change.
 
 ## Building elements a model can't express
 
-| Missing                                                       | Notes                                                                                                                                                                                       |
-| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `IfcCovering` (ceilings, floor finishes)                      | Wall cladding is written ([Wall coverings](modelling.md#wall-coverings)) and door canopies as `ROOFING` ([Canopies](modelling.md#canopies)); ceilings and floor finishes are not            |
-| `IfcColumn`                                                   | Beams and trusses are covered; columns, connections and structural analysis are not                                                                                                         |
-| `IfcRamp`, `IfcCurtainWall`, `IfcFooting`, `IfcShadingDevice` |                                                                                                                                                                                             |
-| Curved walls, spiral stairs                                   | Listed as unsupported in [Modelling](modelling.md#things-the-schema-does-not-have-yet)                                                                                                      |
-| Holes in slabs and rooms                                      | Inferred, not tested: `PolygonSchema` is a single ring, so a stairwell or an atrium has to be drawn around, not cut. The writer can write a profile with voids: the derived ground uses one |
-| Room height                                                   | Rooms are 2D outlines, so an `IfcSpace` has no volume. Only `INTERNAL` spaces are written                                                                                                   |
-| Non-rectangular openings (arched, round)                      | An opening is a box, or a splayed profile                                                                                                                                                   |
+| Missing                                                                    | Notes                                                                                                                                                                                       |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `IfcCovering` (ceilings, floor finishes)                                   | Wall cladding is written ([Wall coverings](modelling.md#wall-coverings)) and door canopies as `ROOFING` ([Canopies](modelling.md#canopies)) and door surrounds as `MOLDING`                 |
+| ([Surrounds](modelling.md#surrounds)); ceilings and floor finishes are not |
+| `IfcColumn`                                                                | Beams and trusses are covered; columns, connections and structural analysis are not                                                                                                         |
+| `IfcRamp`, `IfcCurtainWall`, `IfcFooting`, `IfcShadingDevice`              |                                                                                                                                                                                             |
+| Curved walls, spiral stairs                                                | Listed as unsupported in [Modelling](modelling.md#things-the-schema-does-not-have-yet)                                                                                                      |
+| Holes in slabs and rooms                                                   | Inferred, not tested: `PolygonSchema` is a single ring, so a stairwell or an atrium has to be drawn around, not cut. The writer can write a profile with voids: the derived ground uses one |
+| Room height                                                                | Rooms are 2D outlines, so an `IfcSpace` has no volume. Only `INTERNAL` spaces are written                                                                                                   |
+| Non-rectangular openings (arched, round)                                   | An opening is a box, or a splayed profile                                                                                                                                                   |
 
 ## Interiors and services
 

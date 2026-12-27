@@ -164,6 +164,7 @@ After every change, run `npm run build` and `npm run render`, and look at the pl
 | **Gutter**                  | `start`, `end`, `startBase`, `endBase`, `width`, `depth`, `thickness`, `outletId?`                                                      | a straight open channel with a fall, draining to `end`; see [Gutters and downpipes](#gutters-and-downpipes)                                                                                                                                                                           |
 | **Downpipe**                | `at`, `top`, `bottom`, `diameter`, `thickness`, `outletId?`                                                                             | a vertical round tube that may reach other storeys; see [Gutters and downpipes](#gutters-and-downpipes)                                                                                                                                                                               |
 | **Chimney**                 | `start`, `end`, `thickness`, `bottom`, `top`, `justification`, optional `cap`, `pots`                                                   | a rectangular masonry stack on the justified side of its run, from `bottom` to `top` above the storey floor, with an optional cap and pots; may reach other storeys; see [Chimneys](#chimneys)                                                                                        |
+| **Surround**                | `wallId`, `face`, `offsetAlongWall`, `width`, `sillHeight`, `height`, `proud`, `bandWidth`                                              | a proud architrave band around a rectangle on one face of a wall; a U at the floor, a ring above it; see [Surrounds](#surrounds)                                                                                                                                                      |
 | **Canopy**                  | `wallId`, `face`, `offsetAlongWall`, `width`, `bottom`, `projection`, `depth`, optional `corbels`                                       | a flat hood on one face of a wall, over a door or window, on two console corbels or plain; see [Canopies](#canopies)                                                                                                                                                                  |
 | **Furnishing**              | `kind`, `at`, `rotation?`, `elevationOffset?`, `width?`, `depth?`, `height?`                                                            | a piece of furniture or a sanitary fitting from a fixed catalogue of twelve kinds; `at` is the centre of its footprint; an omitted size is the kind's default; see [Furnishings](#furnishings)                                                                                        |
 | **Roof**                    | `name?`, `planes`                                                                                                                       | a roof of one or more planes over its storey; ridges and hips are where planes share an outline edge                                                                                                                                                                                  |
@@ -801,6 +802,40 @@ not cut a hole in a roof plane. It also does not have to sit in a wall or pass t
 heights are explicit, as a gutter's and a beam's are. Elmstead's `chimney-end` on the attic storey
 is provisional (its size, cap, pots and heights come from a photo), and becomes a constraint when
 the owner measures it.
+
+## Surrounds
+
+A surround is a proud architrave band around a rectangle on one face of a wall, in the storey's
+optional `surrounds` array: the painted band framing Elmstead's front door and fanlight. It stores
+its wall (`wallId`), the face (`left` or `right`, looking from the wall's start towards its end),
+the inner rectangle (`offsetAlongWall`, `width`, `sillHeight`, `height`), how far the band stands
+out (`proud`) and the band's width (`bandWidth`). The band is a U of two jambs and a head when
+`sillHeight` is 0 — a door at the floor has no threshold band — and a full ring otherwise. The
+strips are part of the one element: one id, one `IfcCovering`, one colour.
+
+The `surround()` helper takes the face in compass terms, as `recess()` does, and defaults
+`sillHeight` to 0:
+
+```ts
+const architrave = surround("surround-front", front, "west", mm(150), {
+  width: mm(1000),
+  height: mm(2600),
+  proud: mm(20),
+  bandWidth: mm(200),
+});
+```
+
+The checks report a surround whose wall is not on its storey, whose inner rectangle does not fit
+the wall (the band itself may run past the wall's ends into an adjoining wall, as Elmstead's left
+jamb dies into the party wall), whose face has a room beside it, or whose strips overlap an opening
+or recess on that face — touching an opening's edge is the band framing it — as an ERROR against
+it. A surround exports as one `IfcCovering` (MOLDING) covering its wall. The plan draws its strips,
+solid at the 1200 mm cut and dashed above it. The band embeds 20 mm into the wall so no face is
+coincident with the wall's and z-fights.
+
+Elmstead's `surround-front` on the ground storey is provisional (the owner's "about 20 mm thick and
+200 mm wide" from a photo, kept provisional by their choice), and becomes a constraint when the
+owner measures it.
 
 ## Canopies
 

@@ -80,5 +80,10 @@ export const STYLES = {
   // plan style leaves it alone. Appended last because the blueprint style numbers material classes
   // by index.
   canopy: { rgb: [0.16, 0.25, 0.19], transparency: 0 },
+  // Door surrounds: the same painted trim a step lighter than the hood, clear of every other
+  // entry (the nearest, `canopy`, is about 0.04 in linear RGB) so styleOf recognises a surround as
+  // itself and plan style leaves it alone. Appended last because the blueprint style numbers
+  // material classes by index.
+  surround: { rgb: [0.22, 0.32, 0.24], transparency: 0 },
 } as const;
 export type StyleName = keyof typeof STYLES;

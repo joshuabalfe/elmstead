@@ -9,6 +9,7 @@ import {
   BeamSchema,
   CanopySchema,
   ChimneySchema,
+  SurroundSchema,
   DoorComponentSchema,
   DormerSchema,
   DownpipeSchema,
@@ -84,6 +85,7 @@ export const STOREY_KINDS = {
   downpipes: { schema: DownpipeSchema, kind: () => "downpipe" },
   chimneys: { schema: ChimneySchema, kind: () => "chimney" },
   canopies: { schema: CanopySchema, kind: () => "canopy" },
+  surrounds: { schema: SurroundSchema, kind: () => "surround" },
   furnishings: { schema: FurnishingSchema, kind: () => "furnishing" },
   trees: { schema: TreeSchema, kind: () => "tree" },
   roofs: {

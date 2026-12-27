@@ -4,6 +4,7 @@ import { beamGeometry, beamSpec, type BeamGeometry } from "../geometry/beam.js";
 import { chimneyBottom, chimneyFootprint } from "../geometry/chimney.js";
 import { downpipeBottom, downpipeFootprint } from "../geometry/downpipe.js";
 import { canopyBottom, canopyFootprint } from "../geometry/canopy.js";
+import { surroundGeometry } from "../geometry/surround.js";
 import { gutterBottom, gutterFootprint } from "../geometry/gutter.js";
 import { jambEdges, openingOutline, openingProfile } from "../geometry/opening.js";
 import { area, bounds, centroid, spans, type Bounds } from "../geometry/polygon.js";
@@ -30,6 +31,7 @@ import type {
   BuildingModel,
   Chimney,
   Canopy,
+  Surround,
   Components,
   Door,
   Dormer,
@@ -181,6 +183,7 @@ export const PLAN_COLLECTIONS = {
   downpipes: { draws: "drawn", sheet: "widens, with its flag" },
   chimneys: { draws: "drawn", sheet: "widens, with its flag" },
   canopies: { draws: "drawn", sheet: "widens, with its flag" },
+  surrounds: { draws: "drawn", sheet: "widens, with its flag" },
   furnishings: { draws: "drawn", sheet: "widens, with its flag" },
   trees: { draws: "none: proof of concept; not drawn on the plan yet", sheet: "none: proof of concept" },
   roofs: { draws: "none: the plan is cut below the roof", sheet: "none: the plan is cut below the roof" },
@@ -195,6 +198,7 @@ function makeView(
     structure = false,
     drainage = false,
     canopies = false,
+    surrounds = false,
     turn = 0,
     context = [],
   }: {
@@ -203,6 +207,7 @@ function makeView(
     structure?: boolean;
     drainage?: boolean;
     canopies?: boolean;
+    surrounds?: boolean;
     turn?: number;
     context?: readonly PlanContext[];
   } = {},
@@ -228,6 +233,12 @@ function makeView(
       ? (storey.canopies ?? []).flatMap((c) => {
           const wall = storey.walls.find((w) => w.id === c.wallId);
           return wall ? canopyFootprint(wall, c) : [];
+        })
+      : []),
+    ...(surrounds
+      ? (storey.surrounds ?? []).flatMap((sr) => {
+          const wall = storey.walls.find((w) => w.id === sr.wallId);
+          return wall ? surroundGeometry(wall, sr).footprint : [];
         })
       : []),
     ...(furnishings ? (storey.furnishings ?? []).flatMap(furnishingFootprint) : []),
@@ -1174,6 +1185,28 @@ function drawChimney(c: Chimney, view: View, opts: PlanOptions): Node {
 const drawChimneys = (storey: Storey, view: View, opts: PlanOptions): Node[] =>
   (storey.chimneys ?? []).map((c) => drawChimney(c, view, opts));
 
+function drawSurround(s: Surround, wall: Wall, view: View, opts: PlanOptions): Node {
+  const g = surroundGeometry(wall, s);
+  const parts = g.boxes.map((b) => {
+    const pts = [
+      wallPoint(wall, b.along[0], b.across[0]),
+      wallPoint(wall, b.along[1], b.across[0]),
+      wallPoint(wall, b.along[1], b.across[1]),
+      wallPoint(wall, b.along[0], b.across[1]),
+    ];
+    return polygon(pts.map(view.toPx), atCutAttrs(C.surround, b.up[0] <= CUT_HEIGHT));
+  });
+  if (opts.ids) parts.push(idLabel(view.toPx(midpoint(g.footprint[0]!, g.footprint[2]!)), s.id));
+  return group({ class: "surround", "data-id": s.id }, parts);
+}
+
+/** Surround bands: their strips, drawn after the walls and openings and before structure. */
+const drawSurrounds = (storey: Storey, view: View, opts: PlanOptions): Node[] =>
+  (storey.surrounds ?? []).flatMap((s) => {
+    const wall = storey.walls.find((w) => w.id === s.wallId);
+    return wall ? [drawSurround(s, wall, view, opts)] : []; // a missing host is a check error
+  });
+
 function drawCanopy(c: Canopy, wall: Wall, view: View, opts: PlanOptions): Node {
   const footprint = canopyFootprint(wall, c);
   const parts = [polygon(footprint.map(view.toPx), atCutAttrs(C.canopy, canopyBottom(c) <= CUT_HEIGHT))];
@@ -1311,6 +1344,7 @@ export function renderPlan(model: BuildingModel, storey: Storey, opts: PlanOptio
     structure: true,
     drainage: true,
     canopies: true,
+    surrounds: true,
     turn: opts.orientation === "project" ? 0 : northAngle,
     ...(opts.context ? { context: opts.context } : {}),
   });
@@ -1356,6 +1390,8 @@ export function renderPlan(model: BuildingModel, storey: Storey, opts: PlanOptio
   out.push(...drawContext(view));
 
   out.push(...wallsAndOpenings(storey, view, model.components, "swing", true));
+
+  out.push(...drawSurrounds(storey, view, opts));
 
   out.push(...drawStructure(storey, view, opts));
 

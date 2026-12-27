@@ -17,6 +17,7 @@ import {
 } from "./support/viewer-page.js";
 import { furnishing, m, mm, pt, rectWalls } from "../src/backend/model/index.js";
 import canopyFixture from "./fixtures/canopy.js";
+import surroundFixture from "./fixtures/surround.js";
 import chimneyFixture from "./fixtures/chimney.js";
 import everyKind from "./fixtures/every-kind.js";
 import { newViewerPage } from "./support/cheap-rendering.js";
@@ -444,5 +445,51 @@ describe("canopy presentation", () => {
       const pixels = near(await viewOf("test-canopy-roof", `${q}&roof=${roof}`), canopy, 70);
       expect(pixels, `roof=${roof}`).toBeGreaterThan(300);
     }
+  }, 120_000);
+});
+
+describe("surround presentation", () => {
+  // The band is the only green-dominant surface in this fixture (charcoal is neutral, everything
+  // else warm), in either style and under any light; plan style lights unpatched kinds, so a
+  // distance window around the IFC colour would not separate it from the wall tops.
+  const bandPixels = (r: Awaited<ReturnType<typeof viewOf>>) => {
+    let n = 0;
+    for (let i = 0; i < r.data.length; i += 4)
+      if (r.data[i + 1]! > r.data[i]! + 8 && r.data[i + 1]! > r.data[i + 2]! + 4 && r.data[i + 1]! > 20) n++;
+    return n;
+  };
+
+  it("shows surrounds in 3D and plan style, and hides them with their storey", async () => {
+    const m = structuredClone(surroundFixture);
+    await publish("test-surround-view", m);
+    const bare = structuredClone(m);
+    for (const s of bare.storeys) s.surrounds = [];
+    await publish("test-surround-none", bare);
+    // A fixed camera keeps both pictures at the same scale; the bands face south and west.
+    const q = "view=sw&labels=0&camera=-6,5,-6,3,1.5,2.5";
+    for (const style of ["plan", "ifc"]) {
+      const withBand = await viewOf("test-surround-view", `${q}&snapshot=1&style=${style}`);
+      const without = await viewOf("test-surround-none", `${q}&snapshot=1&style=${style}`);
+      expect(bandPixels(withBand), style).toBeGreaterThan(bandPixels(without) + 300);
+    }
+    // A second storey above, so an explicit selection can hide the bands' storey alone.
+    const two = structuredClone(surroundFixture);
+    const upper = rectWalls("wall-upper", pt(mm(0), mm(0)), mm(6000), mm(5000), {
+      thickness: mm(200),
+      height: mm(2400),
+    });
+    two.storeys.push({
+      id: "storey-upper",
+      name: "Upper floor",
+      elevation: mm(2700),
+      walls: [upper.south, upper.east, upper.north, upper.west],
+      openings: [],
+      slabs: [],
+      rooms: [],
+    });
+    await publish("test-surround-two", two);
+    const shown = bandPixels(await viewOf("test-surround-two", `${q}&snapshot=1&style=ifc&storeys=storey-ground`));
+    const hidden = bandPixels(await viewOf("test-surround-two", `${q}&snapshot=1&style=ifc&storeys=storey-upper`));
+    expect(hidden).toBeLessThan(shown - 300);
   }, 120_000);
 });
