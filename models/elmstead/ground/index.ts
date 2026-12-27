@@ -70,12 +70,13 @@ export const ground: Storey = {
   downpipes: [frontDownpipe, rearDownpipe, extensionDownpipe],
   canopies: [
     // The decorative hood over the front door (owner's photo, 2026-12-27): a flat fascia board on
-    // two console corbels flanking the fanlight. Dimensions estimated from the photo against the
-    // owner's 1 m door, provisional as the roof's pitch and the chimney's stack already are; no
-    // measurements recorded yet. The board's top stays 50 mm below the 2900 mm wall top, and the
-    // left corbel between the party wall and the fanlight's near jamb.
+    // two console corbels flanking the fanlight, centred on the door (owner, 2026-12-27). Dimensions
+    // estimated from the photo against the owner's 1 m door, provisional as the roof's pitch and the
+    // chimney's stack already are; no measurements recorded yet. The board's top stays 50 mm below
+    // the 2900 mm wall top, and the left corbel between the party wall and the fanlight's near jamb.
+    // The front downpipe passes through the hood's left end; the owner accepts that.
     canopy("canopy-front", front, "west", mm(0), {
-      width: mm(1500),
+      width: mm(1300),
       bottom: mm(2650),
       projection: mm(250),
       depth: mm(200),
