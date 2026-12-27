@@ -126,12 +126,12 @@ function slopedWall(
  * body inside the plot, raised to the roof. The boundary itself now stops at the garage's front,
  * so nothing on it moves. It runs nearly parallel to the roof's eaves, so the roof's underside
  * changes by only about 7 mm along it: its top is level, at the underside's lowest point over its
- * inner face (the far end), so it stays under the roof everywhere. A sloped top cannot span it
+ * inner face (the lower of its two ends), so it stays under the roof everywhere. A sloped top cannot span it
  * anyway: a profile's points are whole millimetres and the tapered wall's length is not.
  */
 const streetWall = wall("wall-garage-street", nearStreet, farStreet, {
   ...stone,
-  height: undersideAt(insideTaper(farStreet.x, garageT)),
+  height: mm(Math.min(undersideAt(insideTaper(nearStreet.x, garageT)), undersideAt(insideTaper(farStreet.x, garageT)))),
   justification: "left",
   name: "Garage street wall",
 });

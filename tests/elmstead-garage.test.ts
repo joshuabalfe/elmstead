@@ -74,8 +74,17 @@ describe("elmstead@garage-simple", () => {
       expect(a!.up).toBeGreaterThan(b!.up);
       expect(b!.up).toBe(plane.eavesHeight);
     }
-    // The street wall sits under the roof, above the shutter's head.
-    const street = wallOf(rev, "wall-garage-street").height!;
+    // The street wall sits under the roof at both ends of its inner face (review: not just the
+    // far end), and above the shutter's head.
+    const streetWall = wallOf(rev, "wall-garage-street");
+    const street = streetWall.height!;
+    const slope = Math.tan((plane.pitch * Math.PI) / 180);
+    const run = Math.hypot(streetWall.end.x - streetWall.start.x, streetWall.end.y - streetWall.start.y);
+    const inward = (streetWall.thickness * run) / (streetWall.end.x - streetWall.start.x); // square to the taper
+    for (const end of [streetWall.start, streetWall.end]) {
+      const underside = plane.eavesHeight + (plane.eaves.start.y - (end.y + inward)) * slope;
+      expect(street).toBeLessThanOrEqual(Math.ceil(underside));
+    }
     expect(street).toBeGreaterThan(plane.eavesHeight);
     const d = doorOf(rev, "door-garage");
     expect(street).toBeGreaterThan(d.sillHeight + d.height);
