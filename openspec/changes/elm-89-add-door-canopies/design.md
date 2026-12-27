@@ -76,7 +76,10 @@ about 0.15 away). `styleOfColour` recognises it as a canopy. Presentation follow
 chimneys: shown in its own colour in 3D, `ifc` and plan style, no special recolour, the plan overlay
 unchanged, its pixels skipped by the comparison. Hidden and shown with its storey;
 `STOREY_EXTENTS` gains footprint/top/bottom functions (the board projects beyond the wall, so an
-outlying canopy widens the shown bounds and the framed height); `ROOF_PARTS`: `none` — a canopy is
+outlying canopy widens the shown bounds and the framed height). The footprint also feeds
+`buildingPlanExtent`, so the derived ground's sheet extent grows by the projection at the front, as
+it already does for gutters; the ground's hole (`groundFootprint`) reads walls, rooms and slabs only
+and is unchanged. `ROOF_PARTS`: `none` — a canopy is
 not a roof part and takes no part in roof selection. In Diff it carries its own added/changed/
 removed status, from the element-kind table.
 
@@ -89,6 +92,9 @@ Rules in `src/backend/checks/`, each an ERROR against the canopy:
 - its face is an outside face: no room beside it over its run (the `roomSides` reading sills use);
 - its silhouette — the board's band and each corbel's rectangle on that face — clears every opening
   and recess on that face (a hood sits above the head, and its corbels flank the surround);
+- its board top (`bottom + depth`) is below the wall's top edge over its run (the pitched profile's
+  top edge where the wall has one), so the hood stays on the wall and the embed strip's top face is
+  never coplanar with the wall top;
 - its corbels fit: `2 × inset + width ≤ canopy width`, and `corbels.projection ≤ projection`.
 
 ### Colour
@@ -109,11 +115,14 @@ face. Dimensions estimated from the owner's photo against the known 1000 mm door
 provisional in the model as the chimney's and roof's dimensions already are; no constraints (the
 owner gave no measurements):
 
-- `offsetAlongWall: 0` (from the party-wall end), `width: 1500`;
-- `bottom: 2700` (100 mm above the 2600 mm shared door/fanlight head), `projection: 250`,
-  `depth: 200`;
-- `corbels: { width: 120, drop: 450, projection: 200, inset: 40 }` — the left console fits between
-  the party wall and the fanlight's near jamb (200 mm along), the right lands beyond the far jamb.
+- `face: "right"` — the front wall runs from the party-wall end towards the exposed end with its
+  body on the left, so the outside (west) face is the right;
+- `offsetAlongWall: 0` (the party-wall end is the wall's start), `width: 1500`;
+- `bottom: 2650` (50 mm above the 2600 mm fanlight head), `projection: 250`, `depth: 200` — the
+  board top at 2850 stays 50 mm below the 2900 mm wall top;
+- `corbels: { width: 120, drop: 450, projection: 200, inset: 40 }` — the consoles hang from 2650
+  down to 2200, flanking the fanlight (2200–2600 high, 200–1100 along): the left fits between the
+  party wall and the fanlight's near jamb, the right lands beyond the far jamb.
 
 ## Decisions
 
@@ -139,8 +148,10 @@ owner gave no measurements):
 - The corbels hang beside the fanlight: a wrong inset puts a console over glass → the silhouette
   check fails it, and the Elmstead close-up shows it.
 - A canopy on an internal face would be a hood indoors → the outside-face check refuses it.
-- The board's underside is 100 mm above the fanlight head in the estimate; the real gap is unknown
-  → provisional, and a follow-up measurement becomes a constraint then.
+- The board's underside is 50 mm above the fanlight head and its top 50 mm below the wall top in
+  the estimate; the real gap and cornice depth are unknown → provisional, and a follow-up
+  measurement becomes a constraint then. The vertical fit check keeps the top below the wall top,
+  so the embed strip's top face is never coplanar with the wall's (the sill's z-fight trap).
 
 ## Migration Plan
 

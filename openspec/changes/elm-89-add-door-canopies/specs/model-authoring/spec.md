@@ -10,7 +10,7 @@ SHALL make a canopy with those values on that wall. It SHALL record no derived g
 
 #### Scenario: Canopy over a door
 
-- **WHEN** `canopy("canopy-front", "wall-front", { face: "left", offsetAlongWall: mm(0), width: mm(1500), bottom: mm(2700), projection: mm(250), depth: mm(200) })` is called
+- **WHEN** `canopy("canopy-front", "wall-front", { face: "right", offsetAlongWall: mm(0), width: mm(1500), bottom: mm(2650), projection: mm(250), depth: mm(200) })` is called
 - **THEN** it returns a canopy with those values on `wall-front`
 
 #### Scenario: Canopy with corbels

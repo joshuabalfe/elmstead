@@ -17,7 +17,8 @@
 - [ ] 2.1 Write `tests/fixtures/canopy.ts`: a small model carrying a canopy with corbels over a
       door on an outside face, one without corbels, one on the other face, and the failing cases
       the checks need (internal face, past the wall's end, over an opening's head, a corbel over
-      glass, corbels wider than the board, corbels projecting past the board). Verify:
+      glass, board top at the wall top, corbels wider than the board, corbels projecting past the
+      board). Verify:
       `npm run check tests/fixtures/canopy.ts` reports exactly the intended errors.
 - [ ] 2.2 Write `src/shared/geometry/canopy.ts`: the board box (run × (projection + 20 mm embed) ×
       depth), the console side profile and its extrusion, the plan footprint, top and bottom
@@ -28,9 +29,10 @@
 ## 3. Checks
 
 - [ ] 3.1 Add the canopy rules to `src/backend/checks/` and the `CHECKS_BY_COLLECTION` entry: wall
-      on its storey, fits the span, outside face, silhouette clears openings and recesses, corbels
-      fit and do not project past the board. Verify: check tests against the fixture's failing
-      cases each report an ERROR against the canopy, and the good cases report none.
+      on its storey, fits the span, outside face, silhouette clears openings and recesses, board top
+      below the wall's top edge over its run, corbels fit and do not project past the board. Verify:
+      check tests against the fixture's failing cases each report an ERROR against the canopy, and
+      the good cases report none.
 
 ## 4. Authoring helper
 

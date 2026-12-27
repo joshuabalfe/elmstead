@@ -8,7 +8,9 @@ A canopy's `wallId` SHALL name a wall on its own storey. Its run SHALL fit the w
 `offsetAlongWall + width` at most the wall's length. Its `face` SHALL be an outside face: no room
 beside it over its run. Its silhouette on that face — the board's band from `bottom` up by `depth`,
 and each corbel's rectangle from `bottom − drop` up to `bottom` — SHALL clear every opening and
-recess on that face. A canopy that fails any of these SHALL be an ERROR against it.
+recess on that face. Its board top (`bottom + depth`) SHALL be below the wall's top edge over its
+run (the pitched profile's top edge where the wall has one). A canopy that fails any of these SHALL
+be an ERROR against it.
 
 #### Scenario: Canopy on another storey's wall
 
@@ -34,6 +36,11 @@ recess on that face. A canopy that fails any of these SHALL be an ERROR against 
 
 - **WHEN** a corbel's rectangle overlaps an opening on its face
 - **THEN** an ERROR against the canopy says a corbel overlaps the opening
+
+#### Scenario: Canopy above the wall top
+
+- **WHEN** a canopy's `bottom + depth` is at or above its wall's top edge over its run
+- **THEN** an ERROR against the canopy says it does not stay below the wall top
 
 #### Scenario: Canopy above a door head
 
