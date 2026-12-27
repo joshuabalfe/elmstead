@@ -683,6 +683,9 @@
         },
         "externalSill": {
           "type": "boolean"
+        },
+        "arch": {
+          "$ref": "#/$defs/Arch"
         }
       },
       "required": [
@@ -715,6 +718,20 @@
       "required": [
         "face",
         "angle"
+      ],
+      "additionalProperties": false
+    },
+    "Arch": {
+      "type": "object",
+      "properties": {
+        "rise": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "rise"
       ],
       "additionalProperties": false
     },

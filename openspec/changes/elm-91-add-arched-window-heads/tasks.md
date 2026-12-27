@@ -2,8 +2,8 @@
 
 ## 1. Schema field and authoring helper
 
-- [ ] 1.1 Add `ArchSchema` (`{ rise: PositiveMm }`) and a `WindowSchema` `.refine` for `rise ≤ width/2` and `arch` excluding `reveal` (the cross-field rules need the window's width, so they live on `WindowSchema`, not `ArchSchema`); regenerate `schema/building.schema.json` with `npm run schema` and note the refine is not exported to JSON Schema. Verify schema tests: rise 0 / negative / over-half fail, arch with reveal fails, arch on a door fails, valid semicircular and segmental pass.
-- [ ] 1.2 Add `arch` to `WindowSize` and pass it through `window()`; document the field, springing line, semicircular/segmental and the v1 plan-cut restriction in `docs/modelling.md`. Verify a helper test records `arch` and the documented example validates.
+- [x] 1.1 Add `ArchSchema` (`{ rise: PositiveMm }`) and a `WindowSchema` `.refine` for `rise ≤ width/2` and `arch` excluding `reveal` (the cross-field rules need the window's width, so they live on `WindowSchema`, not `ArchSchema`); regenerate `schema/building.schema.json` with `npm run schema` and note the refine is not exported to JSON Schema. Verify schema tests: rise 0 / negative / over-half fail, arch with reveal fails, arch on a door fails, valid semicircular and segmental pass.
+- [x] 1.2 Add `arch` to `WindowSize` and pass it through `window()`; document the field, springing line, semicircular/segmental and the v1 plan-cut restriction in `docs/modelling.md`. Verify a helper test records `arch` and the documented example validates.
 
 ## 2. Geometry — arc, clipped grid, covering
 
