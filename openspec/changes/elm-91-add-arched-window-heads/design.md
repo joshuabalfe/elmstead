@@ -2,29 +2,36 @@
 
 ## Context
 
-See proposal.md — Why. Today a window's elevation is a rectangle: `windowDivision`
-(`src/shared/geometry/window.ts`) returns frame, panes and bars as `Rect`s, and the IFC `piece`
-helper extrudes each rect up. The opening void (`writer.ts` `opening`) is the plan outline
-(`openingProfile`) extruded up by `height`. The only shape variant is the splayed reveal, which bends
-the jambs in plan. The plan symbol (`drawWindow`) draws the full-width plan footprint plus the glass
-lines and the bars the cut crosses. The round-trip volume check already has a curved-shape path
-(`ExpectedVolume`, `polygonAreaRatio`) for web-ifc meshing circles as polygons, used by trees.
+See proposal.md — Why. A window's elevation is a rectangle: `windowDivision`
+(`src/shared/geometry/window.ts`) tiles it with `Rect` frame/panes/bars that never overlap and whose
+areas add up; the IFC `piece` helper extrudes each rect up. The void (`writer.ts` `opening`) is the
+plan outline extruded up by `height`, oversized 10 mm past each face (`OPENING_CLEARANCE`). The plan
+symbol (`drawWindow`) draws the full-width footprint, two glass lines and the bars the cut crosses;
+the cut is `CUT_HEIGHT = 1200` mm above the storey floor (`src/shared/render/style.ts`). Coverings
+(`covering.ts`) cut a rectangular hole per opening to `sill + height` and line it with straight
+jamb/head returns. The round-trip (`roundtrip.ts`) expects rectangular volumes; its only curved paths
+are a ±10% tolerance band for trees and measured ratios for full circles (downpipes, chimney pots) —
+`polygonAreaRatio` is explicitly documented as not generalising. The wall-fit check
+(`checks/model.ts`) compares `sill + height` with the wall's lowest top edge across the opening width.
 
 ## Goals / Non-Goals
 
 **Goals:**
 
 - An optional arched head on any wall window: full semicircle (`rise = width/2`) or segmental
-  (`rise < width/2`), correct and agreeing in the model, IFC, plan and 3D.
-- The whole glazing grid fans into the arch (owner's choice): vertical and horizontal bars continue
-  into the curved head and panes clip to the arc.
-- A window without `arch` is byte-identical to today.
+  (`rise < width/2`), correct and agreeing in model, IFC, plan and 3D, on covered walls too.
+- The whole glazing grid fans into the arch (owner's choice): bars continue into the head, panes clip
+  to the arc, frame head follows the curve.
+- A window without `arch` is byte-identical.
 
 **Non-Goals:**
 
 - Arched doors, roof windows or dormers (wall windows only).
-- Combining `arch` with `reveal` (mutually exclusive for now).
-- Pointed/gothic, horseshoe or stilted arches (`rise > width/2`); only circular arcs up to a semicircle.
+- `arch` combined with `reveal` (mutually exclusive).
+- Pointed/gothic, horseshoe or stilted arches (`rise > width/2`).
+- **Low-sill arched windows whose plan cut falls in the head.** v1 requires the springing line at or
+  above the plan cut, so the plan section stays rectangular and unchanged. Arc-aware plan drawing for
+  cut-in-head windows is a later extension.
 - A new element kind: an arched window is still a `window`.
 
 ## Decisions
@@ -32,95 +39,112 @@ lines and the bars the cut crosses. The round-trip volume check already has a cu
 ### Shape — `arch: { rise }`, height stays the total to the apex
 
 A window MAY carry `arch: { rise: Mm }`. The top `rise` of its `height` is a circular arch spanning its
-`width`, springing from `height - rise`; the apex is at `height`. `rise` SHALL be more than 0 and at
-most `width/2`. `rise = width/2` is a semicircle; less is segmental. `arch` excludes `reveal`.
+`width`, springing from `height - rise`, apex at `height`. `rise` SHALL be more than 0 and at most
+`width/2`; `rise = width/2` is a semicircle, less is segmental. `arch` excludes `reveal`.
 
-- _Why height = total to apex:_ keeps `height` meaning what it means for a square window, so the
-  existing "openings fit their wall" check (sill + height) is unchanged, and the grid divides the full
-  height as it does today. Alternative — height = rectangular body, rise added on top — rejected: it
-  forks the meaning of height and the wall-fit check.
-- _Why rise alone, no type enum:_ the rise fixes the kind (semicircle at width/2, segmental below); an
-  enum would be redundant. Alternative — `{ type, rise }` — rejected as redundant state.
+- _Why height = total to apex:_ keeps `height`'s meaning and `OverallHeight` consistent. (The wall-fit
+  check still needs an arched-aware revision — below — because the bounding box is too conservative.)
+- _Why rise alone:_ the rise fixes the kind; an enum would be redundant state.
+- _Schema mechanics:_ `ArchSchema` is `{ rise: PositiveMm }`. The cross-field rules (`rise ≤ width/2`,
+  `arch` excludes `reveal`) are a `.refine` on **WindowSchema** (it alone sees `width`), as `DoorSchema`
+  refines `sliding` and `WallSchema` refines `height`⊕`profile`. Refinements are enforced on parse but
+  **not carried into the exported JSON Schema** (the zod schema is authoritative, per the existing
+  comment at `schema.ts:71-73`); the change documents this.
 
-### Geometry — one circular arc, the grid clipped to it
+### Geometry — clip the rect partition to the arc, integrate the areas
 
-The arc spans the width with the given rise. Its radius is `R = (rise² + (width/2)²) / (2·rise)` and
-its centre lies on the window's centreline at `springing - (R - rise)` (below the springing for a
-segmental arch, on it for a semicircle). The model keeps the arc exact (centre, radius, springing),
-not a polyline.
+The arc spans the width with the given rise: radius `R = (rise² + (width/2)²)/(2·rise)`, centre on the
+centreline at `springing - (R - rise)`. The opening's elevation shape is the rectangle
+`width × springing` plus the circular-segment head under the arc.
 
-`windowDivision` gains the arch: rows divide the full height and columns the full width as today; a
-piece lying wholly below the springing stays a `Rect`; a piece reaching into the head carries the
-shared arc as a clip, so its top edge is the arc instead of a straight line. The frame's head becomes
-a curved member following the arc (frame width `f`), the jambs run to the springing, and the sill is
-unchanged. A piece's area is its rect area less the circular segment above the arc (exact), so volumes
-still add up.
+`windowDivision` keeps its rect partition of the bounding box (frame sill/head/jambs, grid panes/bars)
+and **clips every piece to that shape**. A piece wholly below the springing stays a `Rect`; a piece
+reaching into the head is clipped by the arc — a vertical pane/bar gets an arc top (one arc edge), a
+horizontal bar in the head gets arc-clipped ends (two arc edges). Clipping a disjoint partition keeps
+it disjoint, so the pieces still never overlap and their areas still add up — for **both** semicircular
+and segmental arches. The frame head clips to a curved band and the jambs clip at their tops; we do
+**not** redesign the head as a separate annular band (that overlaps the jambs on a segmental arch).
 
-- _Why clip rather than a separate arched pane:_ the owner chose the full grid continuing, so the head
-  is the same grid clipped, not a single fanlight. Alternative — single arched light or columns-only —
-  rejected by the owner's choice.
-- _Why exact arc, not polyline:_ the round-trip volume check and the plan-versus-3D comparison rely on
-  exact areas; a polyline would drift. The IFC writes a true arc and the check accounts for web-ifc's
-  meshing (below).
+A clipped piece's area is the integral of `min(top, arc(x)) - bottom` over its x-range (an `arcsin`
+expression), **not** "rect minus a circular segment" — that shortcut is only valid for a full-width
+piece and is wrong for every partial-width pane/bar. The total is `width × springing + segmentArea`.
 
-### IFC — arched void and filling, true arc profiles
+- _Why clip, not a fanlight or columns-only:_ the owner chose the full grid continuing.
+- _Why exact integrals:_ the round-trip and plan-vs-3D rely on exact areas; a polyline drifts.
 
-The void becomes the window's **elevation** profile (rectangle from sill to springing, circular arc
-from springing to apex) extruded **through the wall thickness**, rather than the plan outline extruded
-up. Because `arch` excludes `reveal`, the elevation is constant through the wall, so this is a clean
-`IfcArbitraryClosedProfileDef` over a composite curve (straight lines + `IfcArcIndex`/`IfcCompositeCurve`).
-The filling's head frame and the head panes/bars use arched-top profiles extruded by their depth;
-pieces below the springing stay rectangular. `IfcWindow.OverallHeight` is `height` (to the apex).
+### IFC — arched void and filling via a rotated extrusion
 
-- _Volume verification:_ web-ifc meshes an arc as a polygon, so the expected volume uses the existing
-  curved-shape path (`ExpectedVolume` / `polygonAreaRatio`) with the arc's segment count, exactly as
-  trees do. The model's analytic area (rect less circular segment) is the reference.
+The void is the elevation profile (rectangle to the springing, arc to the apex) extruded **across** the
+wall, `thickness + 2·OPENING_CLEARANCE` deep starting 10 mm outside a face — the same construction as
+the pitched-wall body (`pitchedWallBody`, a rotated `IfcAxis2Placement3D`). `body`/`piece` only extrude
+along Z, so a new rotated helper is required. The profile is an `IfcArbitraryClosedProfileDef` over a
+composite curve (lines + arc). The filling's head frame and head panes/bars use arc-clipped profiles
+(one or two arc edges) extruded by their depth; pieces below the springing stay rectangular.
+`OverallHeight` is `height`. A square window keeps its current rect void and `piece` path untouched.
 
-### Plan — unchanged
+- _Partitioning is per-instance:_ `windowPartitioning` takes the design only, shared by the instance and
+  its type. An arched window's **instance** carries `USERDEFINED` (an arched grid is not a standard
+  panel count); the shared **type** keeps its design-based partitioning. The helper takes an arched flag.
 
-The arch is above the plan cut. The plan footprint (`openingOutline`) is the full-width rectangle
-through the wall, unchanged by the arch; `drawWindow` draws that outline, the glass lines and the bars
-the cut crosses, all in the rectangular body for the windows we model. No `plan-rendering` delta. The
-cut passing through the head (a low-sill, tall-arch window) is handled by the existing cut logic
-clipping the bars; the footprint stays full width.
+### Volume verification — new analytic areas and a measured mesh model
 
-### Viewer — renders the IFC arch
+The expected volume is the sum of the clipped piece areas × depth (exact integrals). The wall loses the
+opening's **elevation** area × thickness (rect body + segment head), not `width × thickness × height`;
+`wallVolumes` and `openingVolumes` gain the arched case. web-ifc tessellates the arc, so the meshed
+volume sits below the analytic: establish the deficit **empirically on the fixture** (a measured ratio
+or a bounded tolerance band, as trees use a band), and verify a correct arch passes while a wrong rise
+or depth fails. The existing full-circle machinery does **not** apply (partial arc in a compound summed
+under one Tag); this is new code, not reuse.
 
-The 3D viewer shows the arch from the IFC through Fragments; the arched pieces use the existing
-`glazing` and `frame` styles, so the viewer recognises and recolours them as it does any window. The
-plan-style overlay draws from the unchanged plan geometry. No `ifc-viewer` delta and no new colour.
+### Coverings — the hole and returns follow the arc
 
-### Checks — rise range and glass in the head
+On a covered wall the covering hole's top edge follows the arc (not a straight line at the apex) and the
+head return follows the curve; `coveringProfile`, `coveringBoxes`, `coveringArea` and `coveringVolume`
+gain the arched case so the cladding is open exactly over the arched void. The motivating gable wall has
+the green render covering, so this is required for the first window the change exists for.
 
-Schema validation enforces `0 < rise ≤ width/2` and `arch` excluding `reveal`. A model check ensures
-the arched head still leaves glass: the top row's clipped panes have positive area (the arc must rise
-above the head frame and the top bar). The opening fits its wall by its total height — the existing
-check, unchanged.
+### Plan — unchanged by the v1 restriction
 
-### Revisions, diff, plan-versus-3D
+v1 requires the springing line at or above the plan cut (`sillHeight + height - rise ≥ CUT_HEIGHT`), a
+model check. The cut then always falls in the rectangular body, so `drawWindow`, the wall poché and the
+full-width footprint are unchanged — no `plan-rendering` delta. (Without the restriction the cut could
+cross the head, where the void is the arc's narrower chord and the symbol is not arc-aware; that case is
+deferred.)
 
-An arched window is still a `window`: the element-kind table, storey ownership, revisions and the diff
-take it as any window (a changed arch is a changed window). The plan footprint is unchanged, so the
-plan-versus-3D comparison still compares the storey — no new exemption.
+### Checks — rise range, glass in the head, arched-aware fit, plan-cut clearance
+
+Schema enforces `0 < rise ≤ width/2` and `arch`⊕`reveal`. Model checks: the head leaves glass (the top
+row's clipped panes have positive area — **every** top-row pane must leave glass, and a rise too small
+to clear the head frame is rejected); the opening fits its wall **by its arc**, comparing `arc(x)` with
+the wall top across the width rather than the bounding box (so a semicircle under a gable peak is not
+false-rejected); and the springing clears the plan cut.
+
+### Revisions, diff, plan-versus-3D, viewer
+
+Still a `window`: the element-kind table, storey ownership, revisions and diff take it as any window.
+The plan footprint is unchanged, so plan-vs-3D needs no new exemption (the gable storey is already
+exempt for its pitched wall). The 3D viewer renders the arch from the IFC in the existing `glazing`/
+`frame` colours (recognition is by colour, not shape) — no `ifc-viewer` delta.
 
 ## Risks / Trade-offs
 
-- [Grid-clipping geometry is the hard part] → a dedicated fixture (semicircular, segmental, one-column,
-  multi-row, narrow head) with exact pane-area assertions before the IFC work; reuse `spans`.
-- [web-ifc arc meshing mismatches the analytic volume] → use the existing curved-shape expected-volume
-  mechanism; verify the round-trip on the fixture before touching Elmstead.
-- [Plan cut crosses the head on a low-sill window] → the footprint stays full width; verify the symbol
-  with a fixture whose cut is in the head; keep the plan delta-free only if the symbol is unchanged.
-- [Arch + reveal would compound two shape variants] → excluded by a schema rule; revisit only if asked.
+- [Clipped-area integrals and arc-edge profiles are the hard part] → a dedicated fixture (semicircular,
+  segmental, one-column, multi-row, horizontal-bar-in-head, shallow head) with exact pane-area
+  assertions before the IFC work.
+- [web-ifc arc tessellation deficit unknown] → measure it on the fixture; a bounded band or measured
+  ratio; verify pass/fail before touching Elmstead.
+- [Covering arched hole/return geometry] → fixture on a covered wall; verify covering volume round-trip.
+- [v1 plan-cut restriction limits low-sill arches] → documented; arc-aware plan is the extension.
+- [Byte-identity] → guard every new path on `arch`; keep the square void, `piece` rect path and
+  `OPENING_CLEARANCE` exactly; scope the void refactor to arched windows only.
 
 ## Migration Plan
 
-Additive optional field; no migration. Regenerate `schema/building.schema.json` with `npm run schema`.
-Update plan snapshots with `npx vitest run -u` only after reviewing the diff (an arched window's plan
-should not move). Rollback is removing the field; no stored model uses it until the gable window adopts it.
+Additive optional field; no migration. Regenerate `schema/building.schema.json` with `npm run schema`
+(the refine is not exported — noted). Update plan snapshots with `npx vitest run -u` only after
+reviewing the diff (an arched window's plan must not move). Rollback is removing the field.
 
 ## Open Questions
 
-- The exact IFC arc entity (`IfcArcIndex` within a polyline vs `IfcCompositeCurve` of line/arc segments)
-  and the arc's mesh segment count — settle against web-ifc's round-trip on the fixture during apply.
-- The `IfcWindowType` partitioning enum for an arched grid (likely USERDEFINED) — settle during apply.
+- The exact IFC arc entity (`IfcArcIndex` in a polyline vs `IfcCompositeCurve`) and the measured mesh
+  deficit — settle against web-ifc's round-trip on the fixture during apply.

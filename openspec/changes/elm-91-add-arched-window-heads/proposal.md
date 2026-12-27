@@ -11,50 +11,60 @@ opening in the IFC and the 3D view, so the pipeline needs a real arched-head var
 ## What Changes
 
 - A window MAY carry an `arch` of `{ rise }`: the top `rise` of its height is a circular arch spanning
-  its width, springing from `height - rise`. `rise = width / 2` is a full semicircle; a smaller `rise`
-  is a segmental arch. `height` stays the total height to the apex. `arch` excludes `reveal`.
-- The window's glazing grid continues into the arch: its vertical and horizontal bars run up into the
-  curved head and the panes are clipped to the arc, so the whole grid fans into the curve (owner's
-  choice, 27 December 2026). The frame's head follows the arc.
-- The IFC opening void and the window filling carry the arched head: the void is the elevation profile
-  (rectangle below the springing line, circular arc above) extruded through the wall; the filling's
-  head frame and panes follow the arc. `IfcWindow.OverallHeight` is the height to the apex.
-- The model checks validate the rise (more than 0, at most half the width) and that the arched head
-  still leaves glass; the opening still fits its wall by its total height.
-- The plan is unchanged: the arch is above the plan cut, so an arched window draws the same plan symbol
-  as a square-headed one. The 3D viewer shows the arch from the IFC, in the existing glazing and frame
-  colours. A window without `arch` produces byte-identical output.
+  its width, springing from `height - rise`, apex at `height`. `rise = width / 2` is a full semicircle;
+  a smaller `rise` is segmental. `height` stays the total height to the apex. `arch` excludes `reveal`.
+  The cross-field rules are a `WindowSchema` refinement (not exported to JSON Schema; zod is authoritative).
+- The window's glazing grid continues into the arch (owner's choice, 27 December 2026): the rect
+  partition is **clipped to the arc**, the frame head follows the curve, and clipped piece areas are
+  exact integrals under the arc — tiling without overlap for semicircular and segmental alike.
+- The IFC void and filling carry the arched head via a rotated extrusion of the elevation profile
+  (rectangle + arc) across the wall, keeping the 10 mm clearance; `IfcWindow.OverallHeight` is the height
+  to the apex, and an arched instance's partitioning is `USERDEFINED`.
+- **Coverings** follow the arch: the covering hole and head return follow the arc on a covered wall
+  (the motivating gable wall has the green render covering).
+- The round-trip gains arched volumes: the wall loses the opening's elevation area × thickness, the
+  filling is the clipped piece areas × depth, and web-ifc's arc tessellation deficit is measured on a
+  fixture (the existing full-circle machinery does not apply).
+- Model checks: rise in `(0, width/2]`, every top-row pane leaves glass, the opening fits its wall **by
+  its arc** (not its bounding box, so a gable peak is not false-rejected), and the springing clears the
+  plan cut.
+- **v1 restriction:** the springing line sits at or above the plan cut, so the plan section stays
+  rectangular and the plan is unchanged. Low-sill arched windows (cut in the head) are a later extension.
+- The `window()` authoring helper records `arch`. A window without `arch` is byte-identical.
 
 ## Capabilities
 
 ### New Capabilities
 
-None. An arched head is a variant of the existing window behaviour, owned by the capabilities below.
+None. An arched head is a variant of existing window behaviour, owned by the capabilities below.
 
 ### Modified Capabilities
 
-- `building-schema`: the `Openings` requirement gains the optional `arch` field (excluding `reveal`);
-  a new `Arched heads` requirement gives its geometry (rise, springing line, semicircular vs segmental).
-- `ifc-export`: a new `Arched window heads` requirement — the arched opening void and the arched window
-  filling, with the grid clipped to the arc and the height to the apex.
-- `model-checks`: a new `Arched window heads` requirement — the rise range and that the arched head
-  leaves room for glass.
+- `building-schema`: `Openings` gains the optional `arch` field (MODIFIED); a new `Arched heads`
+  requirement gives its geometry (ADDED).
+- `ifc-export`: `Walls and openings` and `Windows` carve out the arched void/filling (MODIFIED);
+  `A covering is open wherever its wall is` follows the arc (MODIFIED); a new `Arched window heads`
+  requirement gives the construction (ADDED).
+- `ifc-verification`: a new `Arched window volumes` requirement extends the expected-volumes list with
+  the arched wall subtraction, filling and measured mesh deficit (ADDED).
+- `model-checks`: `Openings fit their wall` becomes arched-aware (MODIFIED); new `Arched heads leave
+room for glass` and `Arched heads clear the plan cut` requirements (ADDED).
+- `model-authoring`: `Opening and component helpers` records `arch` through `window()` (MODIFIED).
 
-`plan-rendering` and `ifc-viewer` are not modified: the plan cut is below the arch and the viewer
-renders the arch from the IFC through its existing window colour recognition, so neither's behaviour
-changes.
+`plan-rendering` and `ifc-viewer` are not modified: the v1 restriction keeps the plan cut below the
+arch, and the viewer renders the arch from the IFC through its existing colour recognition.
 
 ## Impact
 
-- Schema: `src/shared/schema/schema.ts` (`WindowSchema`, a new `ArchSchema`); regenerate
-  `schema/building.schema.json` with `npm run schema`.
-- Geometry: `src/shared/geometry/window.ts` (the division clipped to the arc, the curved head frame and
-  arched panes) and `src/shared/geometry/opening.ts` (the arched elevation profile for the void).
-- IFC: `src/backend/ifc/writer.ts` (`opening` void, `window` filling, arc profiles, `OverallHeight`);
-  the round-trip volume check must compute the circular-segment areas exactly.
-- Checks: `src/backend/checks/` (rise range, glass in the arched head).
-- Tests: a new fixture carrying semicircular and segmental arched windows (and the edge cases), the
-  every-kind fixture, plan-versus-3D, and the Elmstead gable window as the motivating example.
+- Schema: `src/shared/schema/schema.ts` (`ArchSchema`, `WindowSchema` refinement); regenerate
+  `schema/building.schema.json`.
+- Geometry: `src/shared/geometry/window.ts` (clip + integrate), `opening.ts` (arched elevation profile),
+  `covering.ts` (arched hole/returns/area/volume).
+- IFC: `src/backend/ifc/writer.ts` (rotated void helper, arched filling, per-instance partitioning,
+  `OverallHeight`, covering); `src/backend/ifc/roundtrip.ts` (arched wall/filling volumes, mesh model).
+- Checks: `src/backend/checks/` (rise range, glass in head, arched-aware fit, plan-cut clearance).
+- Authoring: `src/backend/model/helpers.ts` (`WindowSize`, `window()`).
+- Tests: a new arched-window fixture (semicircular, segmental, one-column, multi-row, horizontal bar in
+  head, shallow head, covered wall), every-kind, plan-vs-3D, round-trip; the gable window as the example.
 - Docs: `docs/modelling.md`, `docs/ifc.md`, `docs/rendering.md`.
-- No new element kind: an arched window is still a `window`, so the element-kind table, revisions and
-  the diff take it as they take any window.
+- No new element kind: an arched window is still a `window`.
