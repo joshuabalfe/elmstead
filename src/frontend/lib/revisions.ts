@@ -22,6 +22,12 @@ export interface ModelGroup {
   revisions: RevisionNode[];
 }
 
+/**
+ * The revision part of the name the viewer gives a stack's composed model. Not kebab-case, so no built
+ * revision can have it.
+ */
+export const MERGED_REVISION = "~merged";
+
 /** `elmstead@rear-extension` → model `elmstead`, revision `rear-extension`; a base has none. */
 export function splitName(name: string): { model: string; revision: string | null } {
   const at = name.indexOf("@");

@@ -80,7 +80,7 @@ describe("composeRevisions", () => {
     ]);
     const composed = result.model.storeys[0]!.openings.find((o) => o.id === id) as Window;
     expect(Number(composed.width)).toBe(1800);
-    expect(result.clashes).toEqual([{ id, layers: ["a", "b"] }]);
+    expect(result.clashes).toEqual([{ id, layers: ["a", "b"], fields: ["width"], winner: "b" }]);
   });
 
   it("does not report a clash when both revisions give the same value", () => {
@@ -92,14 +92,104 @@ describe("composeRevisions", () => {
     expect(result.clashes).toEqual([]);
   });
 
-  it("reports a removal followed by a change as a clash, the later winning", () => {
+  it("reports a removal followed by a change as a clash, the removal winning", () => {
     const id = windowId();
     const result = composeRevisions(base(), [
       { name: "a", model: model(revise(base(), [remove(id)])) },
       { name: "b", model: widen(id, 1800) },
     ]);
-    expect(result.clashes.map((c) => c.id)).toEqual([id]);
-    expect(valuesById(result.model).has(id)).toBe(true);
+    expect(result.clashes).toEqual([{ id, layers: ["a", "b"], fields: [], winner: "a" }]);
+    expect(valuesById(result.model).has(id)).toBe(false);
+    expect(result.owners.get(id)).toBeNull();
+  });
+
+  it("names the layer that removed an element as the winner when later layers change it", () => {
+    const id = windowId();
+    const result = composeRevisions(base(), [
+      { name: "a", model: model(revise(base(), [remove(id)])) },
+      { name: "b", model: widen(id, 1500) },
+      { name: "c", model: widen(id, 1800) },
+    ]);
+    expect(result.clashes).toEqual([{ id, layers: ["a", "b", "c"], fields: [], winner: "a" }]);
+    expect(valuesById(result.model).has(id)).toBe(false);
+  });
+
+  it("reports a change followed by a removal as a clash, the removal winning", () => {
+    const id = windowId();
+    const result = composeRevisions(base(), [
+      { name: "a", model: widen(id, 1800) },
+      { name: "b", model: model(revise(base(), [remove(id)])) },
+    ]);
+    expect(result.clashes).toEqual([{ id, layers: ["a", "b"], fields: [], winner: "b" }]);
+    expect(valuesById(result.model).has(id)).toBe(false);
+  });
+
+  const retitle = (id: string, changes: Partial<Window>) =>
+    model(revise(base(), [update(id, (w: Window) => ({ ...w, ...changes }))]));
+
+  it("merges two changes to different fields of one element, in either order, with no clash", () => {
+    const id = windowId();
+    const wide = retitle(id, { width: mm(1800) });
+    const tall = retitle(id, { height: mm(1500) });
+    for (const layers of [
+      [
+        { name: "wide", model: wide },
+        { name: "tall", model: tall },
+      ],
+      [
+        { name: "tall", model: tall },
+        { name: "wide", model: wide },
+      ],
+    ]) {
+      const result = composeRevisions(base(), layers);
+      const composed = result.model.storeys[0]!.openings.find((o) => o.id === id) as Window;
+      expect([Number(composed.width), Number(composed.height)]).toEqual([1800, 1500]);
+      expect(result.clashes).toEqual([]);
+      expect(result.merged.has(id)).toBe(true);
+    }
+  });
+
+  it("clashes only on the field both change, and keeps the other layer's other field", () => {
+    const id = windowId();
+    const result = composeRevisions(base(), [
+      { name: "a", model: retitle(id, { width: mm(1500), height: mm(1400) }) },
+      { name: "b", model: retitle(id, { width: mm(1800) }) },
+    ]);
+    const composed = result.model.storeys[0]!.openings.find((o) => o.id === id) as Window;
+    expect([Number(composed.width), Number(composed.height)]).toEqual([1800, 1400]);
+    expect(result.clashes).toEqual([{ id, layers: ["a", "b"], fields: ["width"], winner: "b" }]);
+  });
+
+  it("does not call an element merged when the last layer holds all of it", () => {
+    const id = windowId();
+    const result = composeRevisions(base(), [
+      { name: "a", model: widen(id, 1500) },
+      { name: "b", model: widen(id, 1800) },
+    ]);
+    expect(result.merged.size).toBe(0);
+  });
+
+  it("merges a wall one layer changes with a window in it that another layer changes", () => {
+    const id = windowId();
+    const wallId = (base().storeys[0]!.openings.find((o) => o.id === id) as Window).wallId;
+    const wall = wallOf(cottage, wallId);
+    const moved = model(
+      revise(base(), [update(wallId, (w: typeof wall) => ({ ...w, end: { ...w.end, y: mm(Number(w.end.y) + 1) } }))]),
+    );
+    for (const layers of [
+      [
+        { name: "wall", model: moved },
+        { name: "window", model: widen(id, 1800) },
+      ],
+      [
+        { name: "window", model: widen(id, 1800) },
+        { name: "wall", model: moved },
+      ],
+    ]) {
+      const result = composeRevisions(base(), layers);
+      expect(result.clashes).toEqual([]);
+      expect(result.merged.has(wallId)).toBe(true);
+    }
   });
 
   it("with no revisions gives the base", () => {
@@ -145,7 +235,7 @@ describe("geometryChanged", () => {
     expect(geometry.size).toBe(diff.added.length + diff.changed.length + diff.removed.length);
   });
 
-  it("reports a host both revisions only touch through openings as a clash when composed", () => {
+  it("merges a host both revisions only touch through openings, with no clash", () => {
     const b = base();
     const host = wallOf(cottage, "wall-north");
     const add = (id: string) =>
@@ -158,7 +248,8 @@ describe("geometryChanged", () => {
       { name: "a", model: add("doorway-a") },
       { name: "b", model: add("doorway-b") },
     ]);
-    expect(result.clashes.map((c) => c.id)).toContain("wall-north");
+    expect(result.clashes).toEqual([]);
+    expect(result.merged.has("wall-north")).toBe(true);
   });
 });
 

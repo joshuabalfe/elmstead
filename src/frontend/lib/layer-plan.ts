@@ -19,8 +19,15 @@ export interface LayerInput {
 export interface LayerPlan {
   /** Existing with every layer's patch applied: what the plan drawing, labels and storeys read. */
   model: BuildingModel;
-  /** Ids two layers redraw differently, with the revisions' names below the model, in order. */
-  clashes: { id: string; layers: string[] }[];
+  /** Ids two layers cannot both have, with the revisions' names below the model, in order, and the fields. */
+  clashes: { id: string; layers: string[]; fields: string[]; winner: string }[];
+  /**
+   * The elements whose merged picture is in no layer's IFC, so a composed IFC draws them. Until
+   * `drawMergedFrom` names a model that has it, the last layer that redraws such an element draws it whole.
+   */
+  merged: ReadonlySet<string>;
+  /** Say which model holds the composed picture, or null where there is none, as after a failed fetch. */
+  drawMergedFrom(modelId: string | null): void;
   /**
    * The model that draws an item, from its Tag (or Name, for spaces): a layer's or Existing's full name, or
    * null when no model draws it.
@@ -46,13 +53,24 @@ export function planLayers(base: BuildingModel, baseName: string, layers: readon
   for (const m of [base, ...layers.map((l) => l.json)])
     for (const [child, owner] of ownersOf(m)) children.set(child, owner);
   const primary = layers.at(-1)?.name ?? baseName;
+  let mergedFrom: string | null = null;
   return {
     model: composition.model,
-    clashes: composition.clashes.map((c) => ({ id: c.id, layers: c.layers.map(revisionOf) })),
+    clashes: composition.clashes.map((c) => ({
+      id: c.id,
+      layers: c.layers.map(revisionOf),
+      fields: c.fields,
+      winner: revisionOf(c.winner),
+    })),
+    merged: composition.merged,
+    drawMergedFrom(modelId) {
+      mergedFrom = modelId;
+    },
     ownerOf(key) {
       // The ground belongs to no element: it is the last applied layer's, which cuts it round its footprint.
       if (key === GROUND_ELEMENT_ID || key === GROUND_INFILL_ELEMENT_ID) return primary;
       const element = children.get(key) ?? key;
+      if (mergedFrom && composition.merged.has(element)) return mergedFrom;
       return composition.owners.has(element) ? composition.owners.get(element)! : baseName;
     },
   };

@@ -42,7 +42,7 @@ describe("planLayers", () => {
       { name: "m@b", json: widen(1700) },
     ]);
     expect(plan.ownerOf(id)).toBe("m@b");
-    expect(plan.clashes).toEqual([{ id, layers: ["a", "b"] }]);
+    expect(plan.clashes).toEqual([{ id, layers: ["a", "b"], fields: ["width"], winner: "b" }]);
   });
 
   it("draws the wall of an added doorway from the revision that cuts it", () => {
@@ -78,5 +78,40 @@ describe("planLayers", () => {
     const ids = new Set(idNodes(plan.model).map((n) => n.element.id));
     for (const e of [...diffModels(base(), model(rearExtension)).added, ...diffModels(base(), model(furnished)).added])
       expect(ids.has(e.id)).toBe(true);
+  });
+});
+
+describe("planLayers with merged elements", () => {
+  const b = () => base();
+  const id = () => b().storeys[0]!.openings.find((o) => o.kind === "window")!.id;
+  const edit = (change: Partial<Window>) => model(revise(b(), [update(id(), (x: Window) => ({ ...x, ...change }))]));
+  const stack = () =>
+    planLayers(b(), "m", [
+      { name: "m@a", json: edit({ width: mm(1700) }) },
+      { name: "m@b", json: edit({ height: mm(1500) }) },
+    ]);
+
+  it("draws a merged element from the last layer until a composed model is named", () => {
+    const plan = stack();
+    expect(plan.merged.has(id())).toBe(true);
+    expect(plan.clashes).toEqual([]);
+    expect(plan.ownerOf(id())).toBe("m@b");
+  });
+
+  it("draws a merged element, and what it owns, from the composed model once it is named, and releases it", () => {
+    const plan = stack();
+    plan.drawMergedFrom("m@~merged");
+    expect(plan.ownerOf(id())).toBe("m@~merged");
+    plan.drawMergedFrom(null);
+    expect(plan.ownerOf(id())).toBe("m@b");
+  });
+
+  it("leaves elements that are not merged with their layers", () => {
+    const plan = planLayers(b(), "m", [
+      { name: "m@rear", json: model(rearExtension) },
+      { name: "m@furnished", json: model(furnished) },
+    ]);
+    plan.drawMergedFrom("m@~merged");
+    for (const e of diffModels(b(), model(rearExtension)).added) expect(plan.ownerOf(e.id)).toBe("m@rear");
   });
 });

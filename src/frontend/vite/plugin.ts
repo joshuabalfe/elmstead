@@ -41,7 +41,7 @@ export function selectableModels(out: string): string[] {
   return names.filter((n) => !context.has(n)).sort();
 }
 
-/** The model list, IFCs and WASM the viewer loads, confined to their directories. */
+/** The model list, IFCs, composed stacks and WASM the viewer loads, confined to their directories. */
 export function elmsteadRoutes({ out, wasmDir }: ElmsteadPluginOptions): Connect.NextHandleFunction {
   return (req, res, next) => {
     const url = new URL(req.url ?? "/", "http://x");
@@ -50,6 +50,26 @@ export function elmsteadRoutes({ out, wasmDir }: ElmsteadPluginOptions): Connect
       res.setHeader("content-type", "application/json");
       res.setHeader("cache-control", "no-store");
       res.end(JSON.stringify(models));
+      return;
+    }
+    if (url.pathname === "/composed.ifc") {
+      const revisions = (url.searchParams.get("revisions") ?? "").split(",").filter(Boolean);
+      void import("./composed.js")
+        .then(({ composedIfc }) => composedIfc(out, url.searchParams.get("model") ?? "", revisions))
+        .then((result) => {
+          res.setHeader("cache-control", "no-store");
+          if (!result.ok) {
+            res.statusCode = result.status;
+            res.end(result.message);
+            return;
+          }
+          res.setHeader("content-type", "application/octet-stream");
+          res.end(Buffer.from(result.ifc));
+        })
+        .catch((e: unknown) => {
+          res.statusCode = 500;
+          res.end(e instanceof Error ? e.message : String(e));
+        });
       return;
     }
     const serve = (dir: string, prefix: string, type: string) => {
