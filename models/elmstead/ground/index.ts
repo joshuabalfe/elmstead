@@ -72,11 +72,13 @@ export const ground: Storey = {
     // The painted architrave band around the front door and fanlight (owner's photo, 2026-12-27):
     // about 200 mm wide and 20 mm proud, jambs from the step to a head above the fanlight, no
     // threshold band. The owner's approximate dimensions, kept provisional by their choice; no
-    // constraints. The left jamb's outer edge lands 50 mm past the wall's start, into the party
-    // wall, as in the photo.
-    surround("surround-front", front, "west", mm(150), {
-      width: mm(1000),
-      height: mm(2600),
+    // constraints. A 10 mm buffer stands the band off the door and fanlight opening on every side
+    // it runs (owner, 2026-12-27): inner 140/1020/0/2610 against the opening's 150/1000/0/2600.
+    // The left jamb's outer edge lands 60 mm past the wall's start, into the party wall, as in the
+    // photo. The head's top (2810) carries the door hood's underside (../first/index.ts).
+    surround("surround-front", front, "west", mm(140), {
+      width: mm(1020),
+      height: mm(2610),
       proud: mm(20),
       bandWidth: mm(200),
       name: "Front door surround",
