@@ -222,13 +222,15 @@ function openingVolumes(model: BuildingModel, s: Storey): ExpectedVolume[] {
       out.push({
         id: o.id,
         volume: leafVolume + rectArea(frame) * GLAZING_BAR_DEPTH,
-        what: glazing.length
-          ? "door (glazed)"
-          : panels.length
-            ? "door (four panels)"
-            : frame.length
-              ? "door (frame and leaf)"
-              : "door panel",
+        what: o.rolling
+          ? "door (rolling curtain)"
+          : glazing.length
+            ? "door (glazed)"
+            : panels.length
+              ? "door (four panels)"
+              : frame.length
+                ? "door (frame and leaf)"
+                : "door panel",
       });
       continue;
     }

@@ -215,7 +215,8 @@ A rolling door (`rolling: true` on the opening) is a roller shutter. Its leaf is
 whatever its design: floor(height / 100) slats from the bottom on a 100 mm pitch, each but the top
 one 90 mm high and 50 mm deep in the design's framing colour, with a 10 mm groove 20 mm deep in the
 design's panel colour above it; the top slat takes what is left (100 mm up to just under 200 mm)
-with no groove. The slats and grooves tile the leaf, and a design's `frame` is the curtain's
+with no groove. A leaf under one pitch high is a single slat, and one its frame fills has none.
+The slats and grooves tile the leaf, and a design's `frame` is the curtain's
 guides and head. Its `OperationType` is `ROLLINGUP`, and a component used only by rolling doors
 carries the same on its `IfcDoorType`. A rolling door's design may not have glazing (`build`
 reports an ERROR). The coil box above the opening is not modelled.

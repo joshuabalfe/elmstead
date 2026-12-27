@@ -27,7 +27,8 @@ glazed leaf too small for its stiles and bars SHALL be one 50 mm panel in the de
 colour. A rolling door's leaf SHALL be a slatted curtain: horizontal slats 50 mm deep in the design's
 framing colour on a 100 mm pitch, bottom to top: the leaf holds floor(height / 100) slats, each
 but the top one 90 mm high with a 10 mm groove 20 mm deep in the design's panel colour above it,
-and the top slat taking what is left (100 mm up to just under 200 mm) with no groove above it; the slats and grooves SHALL
+and the top slat taking what is left (100 mm up to just under 200 mm) with no groove above it — a leaf under one pitch high is a single slat, and a leaf its frame
+fills has none; the slats and grooves SHALL
 tile the leaf, and a design's frame is the curtain's guides and head. A door's `OperationType`
 SHALL be `ROLLINGUP` when it rolls, `DOUBLE_DOOR_SLIDING` when it slides with more than one leaf, `SLIDING_TO_LEFT` when a single leaf slides, else `SINGLE_SWING_LEFT` or
 `SINGLE_SWING_RIGHT`, following the IFC4 convention of looking from the side it opens towards. A

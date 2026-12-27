@@ -105,9 +105,11 @@ export function doorDivision(
  * A rolling door's curtain: floor(h / 100) slats from the bottom on a 100 mm pitch, each but the top
  * one 90 mm high with a 10 mm groove above it, and the top slat taking what is left (100 mm up to
  * just under 200 mm) with no groove, so the head never ends in a sliver. Slats and grooves span the
- * leaf's width and tile it. A leaf under one pitch high is a single slat.
+ * leaf's width and tile it. A leaf under one pitch high is a single slat, and a leaf the frame
+ * fills (no height left) has none.
  */
 function rollingCurtain(leaf: Rect): Pick<DoorDivision, "members" | "panels"> {
+  if (leaf.h <= 0) return { members: [], panels: [] };
   const n = Math.max(1, Math.floor(leaf.h / SLAT_PITCH));
   const members: Rect[] = [];
   const panels: Rect[] = [];

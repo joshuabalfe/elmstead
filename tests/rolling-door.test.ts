@@ -6,6 +6,7 @@
 import { describe, expect, it } from "vitest";
 import cottage from "../models/examples/example-cottage/index.js";
 import { writeIfc } from "../src/backend/ifc/writer.js";
+import { expectedVolumes } from "../src/backend/ifc/roundtrip.js";
 import { checkComponents } from "../src/backend/checks/components.js";
 import { doorDivision } from "../src/shared/geometry/door.js";
 import { renderPlan, renderWallTops } from "../src/shared/render/plan.js";
@@ -78,6 +79,22 @@ describe("rolling doors", () => {
       expect(top.h).toBeLessThan(200);
       expect(div.members.length).toBe(Math.floor(h / 100));
     }
+  });
+
+  it("give a leaf the frame fills no slats at all (review)", () => {
+    const div = doorDivision({ ...doorBase, height: mm(60), rolling: true }, rollerDesign);
+    expect(div.leaf.h).toBe(0);
+    expect(div.members).toEqual([]);
+    expect(div.panels).toEqual([]);
+  });
+
+  it("name a rolling door's expected round-trip volume as a rolling curtain (review)", () => {
+    const { m, d } = rolling();
+    const v = expectedVolumes(m).find((e) => e.id === d.id)!;
+    expect(v.what).toBe("door (rolling curtain)");
+    const div = doorDivision(d, rollerDesign);
+    const area = (rs: { w: number; h: number }[]) => rs.reduce((a, r) => a + r.w * r.h, 0);
+    expect(v.volume).toBeCloseTo(area(div.members) * 50 + area(div.panels) * 20 + area(div.frame) * 70, 6);
   });
 
   it("leave a door without rolling divided as before", () => {
