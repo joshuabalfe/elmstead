@@ -18,6 +18,9 @@ export const TONES: Record<string, number> = {
   IFCCOVERING: 0xd8dadc,
 };
 
+/** The custom id prefix of the highlighted materials context items are drawn in (scene/context-models.ts). */
+export const CONTEXT_MATERIAL_PREFIX = "context-model-";
+
 /** The class each grey stands for, 1-based, so a style can number them after its own: 0 when `hex` is not one of them. */
 export function contextToneIndex(hex: number): number {
   const tones = [GREY, ...Object.values(TONES)];

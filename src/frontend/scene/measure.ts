@@ -23,7 +23,7 @@ import {
 import { billboard } from "./billboard.js";
 import { markOverlay } from "./overlay-mark.js";
 import type { SceneContext } from "./context.js";
-import { drawnModels, nearestDrawnHit } from "./layer-pick.js";
+import { drawnHit, drawnModels } from "./layer-pick.js";
 import { disposeTree } from "./dispose.js";
 import { askedFor } from "../lib/switches.js";
 
@@ -34,6 +34,9 @@ export interface MeasureTool {
   toggle(): Promise<void>;
   clear(): void;
 }
+
+/** How much nearer, in scene metres, another model's surface must be at the cursor to hide a model's snaps. */
+const OCCLUSION_EPSILON = 0.01;
 
 export function createMeasureTool(ctx: SceneContext): MeasureTool {
   /** One completed measurement: its scene points and millimetre values. */
@@ -221,15 +224,26 @@ export function createMeasureTool(ctx: SceneContext): MeasureTool {
 
   /** The snapped or face point under a client-space position, in scene metres. */
   async function pickAt(x: number, y: number): Promise<THREE.Vector3 | null> {
-    const models = drawnModels(ctx);
-    if (!models.length) return null;
+    const own = drawnModels(ctx);
+    if (!own.length) return null;
+    // The context models are geometry too: they are snapped to and hit like a layer, and the Context
+    // switch leaves them out. Their own ground is hidden, so it is never hit.
+    const models = [...own, ...ctx.contextModels().flatMap(({ model }) => (model.object.visible ? [model] : []))];
     const camera = ctx.camera.three;
     const mouse = new THREE.Vector2(x, y);
+    const ray = { camera, mouse, dom: ctx.canvas };
     const rect = ctx.canvas.getBoundingClientRect();
+    const hits = await Promise.all(models.map((m) => drawnHit(m, ray)));
+    let nearest: { hit: NonNullable<(typeof hits)[number]> } | null = null;
+    for (const hit of hits) if (hit && (!nearest || hit.distance < nearest.hit.distance)) nearest = { hit };
     const candidates: SnapCandidate<THREE.Vector3>[] = [];
     // Every layer is snapped to, keeping the points of items it draws and not those a later layer hides.
+    // A model snaps without knowing of the others, so one whose surface under the cursor lies behind
+    // another model's (a house behind its neighbour) is left out: its corners are not in view.
     await Promise.all(
-      models.map(async (model) => {
+      models.map(async (model, i) => {
+        const behind = hits[i] && nearest && hits[i]!.distance > nearest.hit.distance + OCCLUSION_EPSILON;
+        if (behind) return;
         const results = await model.raycastWithSnapping({
           camera,
           mouse,
@@ -240,8 +254,8 @@ export function createMeasureTool(ctx: SceneContext): MeasureTool {
           (r) => r.snappingClass === SnappingClass.POINT || r.snappingClass === SnappingClass.LINE,
         );
         const shown = usable.length ? await model.getVisible(usable.map((r) => r.localId)) : [];
-        for (const [i, result] of usable.entries()) {
-          if (!shown[i]) continue;
+        for (const [j, result] of usable.entries()) {
+          if (!shown[j]) continue;
           const projected = result.point.clone().project(camera);
           candidates.push({
             x: rect.left + ((projected.x + 1) / 2) * rect.width,
@@ -254,7 +268,7 @@ export function createMeasureTool(ctx: SceneContext): MeasureTool {
     );
     const snap = nearestSnap(candidates, { x, y }, SNAP_MAX_PX);
     if (snap) return snap.at.clone();
-    const face = await nearestDrawnHit(models, { camera, mouse: new THREE.Vector2(x, y), dom: ctx.canvas });
+    const face = nearest;
     return face ? face.hit.point.clone() : null;
   }
 
