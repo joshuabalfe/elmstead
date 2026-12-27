@@ -157,7 +157,7 @@ export function boxDormers(
 export function gabledDormers(s: Shell, o: Extract<DormerOptions, { kind: "gable" }>): AtticDormers {
   const { n, D, wallT, thickness, pitch } = s;
   /**
-   * Elmstead's gabled dormer (../elmstead/attic/dormers.ts): a 2 m window between 100 mm cheeks under a 32 degree gable, its
+   * Elmstead's gabled dormer (../../attic/dormers.ts): a 2 m window between 100 mm cheeks under a 32 degree gable, its
    * front face in line with the knee wall, 1.2 m high from a 100 mm sill. The depth runs the gable's level eaves back to the
    * host roof. The dormers stand over the first-floor bay, the rear one in line with the front one, as at Elmstead.
    */

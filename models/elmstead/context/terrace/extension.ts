@@ -3,7 +3,7 @@
  *
  * - `basement`: Sevenoaks's, the full width of the house at basement level, with its roof lantern, bifold glazing and the steps
  *   up from the patio to the garden.
- * - `split`: Elmstead's kind (extension.ts), tall and against the party wall with the next house, from the basement up, in
+ * - `split`: Elmstead's kind (../../extension.ts), tall and against the party wall with the next house, from the basement up, in
  *   Elmstead's walls and roof, with the rear windows it would cover left out. `roof: "sloped"` continues the main rear slope
  *   (No 4's, 2.5 x 3.5 m); `roof: "flat"` (owner) is a flat-roofed block instead, any depth, its roof at the bottom of the
  *   rear box dormer (Bay House's, 6 x 3.5 m).
@@ -210,7 +210,7 @@ export function basementExtension(s: Shell, basement: Storey): Extension {
 }
 
 // ── Elmstead's own kind: split-level, against the party wall with the next house ───────────────────────────────
-// Elmstead's numbers (extension.ts, shared.ts), moved to this house's frontage: its party wall is at y = D here, not Elmstead's coreD.
+// Elmstead's numbers (../../extension.ts, ../../shared.ts), moved to this house's frontage: its party wall is at y = D here, not Elmstead's coreD.
 // Its three walls stand from the basement floor to the roof, as Elmstead's do in three storeys (basement, rear hall, half landings); here
 // the part below the street is on the basement and the rest on the street storey, which has the rear hall's level. A sloped roof continues the
 // main rear slope from its eaves line at the rear wall, down to the extension's rear eaves (`roofAt`), as Elmstead's does. The floors,

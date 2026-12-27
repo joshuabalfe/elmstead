@@ -55,7 +55,6 @@ import {
   sub,
   wall,
   window,
-  type Mm,
   type Storey,
 } from "../../../src/backend/model/index.js";
 import { bayWindow, crossBarWindow, crossWindow, fanlight, frontDoor, frontWindow } from "../components/index.js";
@@ -113,12 +112,16 @@ export function terraceHouse(o: HouseOptions) {
   const flushRear = o.dormers.kind === "box" && o.dormers.rearFlush === true;
   const frontWindowSize = { width: m(2.5), height: sub(m(2.6), mm(500)), sillHeight: mm(500) };
   const bayWindowSize = { height: mm(2100), sillHeight: mm(450) };
-  const { rearWindowSize, rearWindowAlong } = s;
+  const { rearWindowSize, rearWindowAlong, bayY } = s;
 
   // ── The basement, then the features that add to it ───────────────────────────────────────────────────────────
   const basementWalls = rectWalls(`wall-${n}-basement`, pt(mm(0), mm(0)), W, D, { thickness: wallT, height: m(2.4) });
   // The rear wall's door and window (owner), in line with the two windows above (27% and 73% across the clear width, as
   // theirs), opening onto the patio. The rear wall runs from its south end, so each is measured along from there.
+  if (o.basementRear && o.extension?.kind === "basement")
+    throw new RangeError(
+      `${o.slug}: the rear basement door and window open onto the patio, which a basement extension covers`,
+    );
   const basementRearAlong = (fraction: number, width: number) => mm(Math.round((D - 2 * wallT) * fraction - width / 2));
   const doorAtHigh = o.basementRear?.doorAtHighY === true;
   const basementRear: Storey["openings"] = o.basementRear
@@ -278,8 +281,6 @@ export function terraceHouse(o: HouseOptions) {
   // ── Elmstead's front windows (owner): its canted bay and its large front-room window, exactly, the near edge of each
   // 1 m from the party wall's inner face. The bay is Elmstead's dining-room bay, shifted along the front; it is symmetrical, so
   // it needs no mirroring. The first floor's front wall is split around it, as Elmstead's is.
-  const bayShift = sub(bayRightY, add(wallT, partyClear)); // Elmstead's y of the bay's near edge, less this house's
-  const bayY = (y: Mm) => sub(y, bayShift);
   const firstWalls = rectWalls(`wall-${n}-first`, pt(mm(0), mm(0)), W, D, { thickness: wallT, height: m(2.7) });
   const firstWallH = m(2.7);
   const bayH = sub(firstWallH, mm(150));
