@@ -1,7 +1,8 @@
 /**
- * A rolling door's leaf position across its wall (elm-94): `leafAt: { face, setback? }` stands its
- * guides and head `setback` back from that face, as a roller shutter fitted behind the opening.
- * Unset, the leaf stays centred in the wall, and every door draws and writes exactly as before.
+ * A door's leaf position across its wall (elm-94): `leafAt: { face, setback? }` stands its 70 mm
+ * body `setback` back from that face, such as a door flush with the face it opens towards or a
+ * roller shutter fitted behind the opening. Unset, the leaf stays centred in the wall, and every
+ * door draws and writes exactly as before.
  */
 import { describe, expect, it } from "vitest";
 import cottage from "../models/examples/example-cottage/index.js";
@@ -10,7 +11,7 @@ import { checkModel } from "../src/backend/checks/model.js";
 import { DOOR_BODY_DEPTH, doorLeafAcross } from "../src/shared/geometry/door.js";
 import { faceOffsets } from "../src/shared/geometry/wall.js";
 import { renderPlan } from "../src/shared/render/plan.js";
-import { mm } from "../src/backend/model/index.js";
+import { leafAt as leafAtFor, mm } from "../src/backend/model/index.js";
 import {
   BuildingModelSchema,
   DoorSchema,
@@ -29,17 +30,25 @@ const doorBase = {
   sillHeight: mm(0),
 };
 
-/** The cottage with its first door rolling, and its host wall. */
-function rolling(leafAt?: Door["leafAt"]): { m: BuildingModel; d: Door; w: Wall } {
+type Kind = "rolling" | "hinged" | "sliding";
+
+/** The cottage with its first door made `kind`, optionally placed by `leafAt`, and its host wall. */
+function withDoor(kind: Kind, leafAt?: Door["leafAt"]): { m: BuildingModel; d: Door; w: Wall } {
   const m = BuildingModelSchema.parse(JSON.parse(JSON.stringify(cottage)));
   const storey = m.storeys[0]!;
   const d = storey.openings.find((o): o is Door => o.kind === "door" && !o.doorway)!;
-  d.rolling = true;
-  delete d.swing;
   delete d.componentId;
+  if (kind === "rolling") d.rolling = true;
+  if (kind === "sliding") d.sliding = true;
+  if (kind === "hinged") d.swing = { hinge: "start", side: "left" };
+  else delete d.swing;
   if (leafAt) d.leafAt = leafAt;
   return { m, d, w: storey.walls.find((w) => w.id === d.wallId)! };
 }
+const rolling = (leafAt?: Door["leafAt"]) => withDoor("rolling", leafAt);
+
+/** Every number in a door's plan group, in order: its lines' and polygons' coordinates. */
+const numbers = (g: string) => [...g.matchAll(/-?\d+(?:\.\d+)?/g)].map((m) => Number(m[0]));
 
 /** A door's placement in its opening's frame, from the IFC: (x along, y across), in the file's units. */
 function doorPlacement(text: string, id: string): { x: number; y: number } {
@@ -66,16 +75,21 @@ const ifcText = async (m: BuildingModel) => new TextDecoder().decode(await write
 const doorGroup = (svg: string, id: string) =>
   svg.match(new RegExp(`<g class="door" data-id="${id}"[^>]*>[\\s\\S]*?</g>`))?.[0] ?? "";
 
-describe("a rolling door's leaf position", () => {
-  it("validates on a rolling door only", () => {
+describe("a door's leaf position", () => {
+  it("validates on any door with a leaf, and not on a doorway", () => {
     expect(DoorSchema.parse({ ...doorBase, rolling: true, leafAt: { face: "left" } })).toMatchObject({
       leafAt: { face: "left" },
     });
     expect(DoorSchema.parse({ ...doorBase, rolling: true, leafAt: { face: "right", setback: 100 } })).toMatchObject({
       leafAt: { face: "right", setback: 100 },
     });
-    expect(() => DoorSchema.parse({ ...doorBase, leafAt: { face: "left" } })).toThrow(/only a rolling door/);
-    expect(() => DoorSchema.parse({ ...doorBase, sliding: true, leafAt: { face: "left" } })).toThrow();
+    expect(DoorSchema.parse({ ...doorBase, leafAt: { face: "left" } })).toMatchObject({ leafAt: { face: "left" } });
+    expect(DoorSchema.parse({ ...doorBase, sliding: true, leafAt: { face: "right" } })).toMatchObject({
+      sliding: true,
+    });
+    expect(() => DoorSchema.parse({ ...doorBase, doorway: true, leafAt: { face: "left" } })).toThrow(
+      /a doorway has no leaf/,
+    );
     expect(() => DoorSchema.parse({ ...doorBase, rolling: true, leafAt: { face: "top" } })).toThrow();
   });
 
@@ -91,15 +105,58 @@ describe("a rolling door's leaf position", () => {
     }
   });
 
-  it("moves the IFC leaf to that depth; a door without it keeps its centred placement", async () => {
-    const plain = rolling();
-    const at = rolling({ face: "left", setback: mm(20) });
-    const p0 = doorPlacement(await ifcText(plain.m), plain.d.id);
-    const p1 = doorPlacement(await ifcText(at.m), at.d.id);
-    const scale = p0.x / (plain.d.width / 2); // the file's length unit per mm
-    expect(p0.y / scale).toBeCloseTo(doorLeafAcross(plain.w, plain.d), 6);
-    expect(p1.y / scale).toBeCloseTo(doorLeafAcross(at.w, at.d), 6);
-    expect(p1.y).not.toBeCloseTo(p0.y, 6);
+  it.each(["rolling", "hinged", "sliding"] as const)(
+    "moves a %s door's IFC leaf to that depth; without it the placement stays centred",
+    async (kind) => {
+      const plain = withDoor(kind);
+      const at = withDoor(kind, { face: "left", setback: mm(20) });
+      const p0 = doorPlacement(await ifcText(plain.m), plain.d.id);
+      const p1 = doorPlacement(await ifcText(at.m), at.d.id);
+      const scale = p0.x / (plain.d.width / 2); // the file's length unit per mm
+      expect(p0.y / scale).toBeCloseTo(doorLeafAcross(plain.w, plain.d), 6);
+      expect(p1.y / scale).toBeCloseTo(doorLeafAcross(at.w, at.d), 6);
+      expect(p1.y).not.toBeCloseTo(p0.y, 6);
+    },
+  );
+
+  it("hinges a hinged door's plan symbol on its own body's face, not the wall's, when it sets leafAt", () => {
+    const sym = (leafAt?: Door["leafAt"]) => {
+      const { m, d, w } = withDoor("hinged", leafAt);
+      return { g: doorGroup(renderPlan(m, m.storeys[0]!, { ids: false }), d.id), w };
+    };
+    const plain = sym();
+    // Flush with the face it opens towards: the hinge sits on that face, as without leafAt.
+    expect(sym({ face: "left" }).g).toEqual(plain.g);
+    // Set back from it, or against the other face: the hinge moves into the wall.
+    expect(sym({ face: "left", setback: mm(30) }).g).not.toEqual(plain.g);
+    expect(sym({ face: "right" }).g).not.toEqual(plain.g);
+  });
+
+  it("draws a sliding door's tracks in the half of the wall by its leaf, or across it all without leafAt", () => {
+    const sym = (leafAt?: Door["leafAt"]) => {
+      const { m, d } = withDoor("sliding", leafAt);
+      return doorGroup(renderPlan(m, m.storeys[0]!, { ids: false }), d.id);
+    };
+    const [plain, l, r] = [sym(), sym({ face: "left" }), sym({ face: "right" })];
+    for (const g of [l, r]) expect(g).toContain('data-sliding="true"');
+    expect(l).not.toEqual(plain);
+    expect(r).not.toEqual(plain);
+    expect(l).not.toEqual(r);
+    // The same number of tracks and ticks, only moved.
+    expect(numbers(l).length).toBe(numbers(plain).length);
+  });
+
+  it("turns a compass face into the schema's side, as swing() does", () => {
+    const { w } = rolling();
+    const left = leafAtFor(w, { face: "left", setback: mm(10) });
+    expect(left).toEqual({ face: "left", setback: 10 });
+    const dir = { x: w.end.x - w.start.x, y: w.end.y - w.start.y };
+    if (dir.x !== 0 && dir.y !== 0) return; // a diagonal wall has no compass faces
+    // Left of the wall's direction, as a compass word.
+    const leftCompass = dir.x > 0 ? "north" : dir.x < 0 ? "south" : dir.y > 0 ? "west" : "east";
+    expect(leafAtFor(w, { face: leftCompass })).toEqual({ face: "left" });
+    const along = dir.x !== 0 ? (dir.x > 0 ? "east" : "west") : dir.y > 0 ? "north" : "south";
+    expect(() => leafAtFor(w, { face: along })).toThrow(/runs along/);
   });
 
   it("draws the plan curtain at the leaf's depth: against either face, equally either side of the middle", () => {

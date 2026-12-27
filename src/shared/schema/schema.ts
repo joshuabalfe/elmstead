@@ -111,9 +111,10 @@ export const DoorSchema = z
      */
     rolling: z.boolean().optional(),
     /**
-     * Where a rolling door's leaf stands across its wall: its guides and head against the wall's
-     * `face`, `setback` (default 0) back from it into the wall, as a roller shutter fitted behind
-     * the opening. Unset, the leaf is centred in the wall. Only a rolling door has it.
+     * Where the door's leaf stands across its wall: its 70 mm body (frame and leaf) against the
+     * wall's `face`, `setback` (default 0) back from it into the wall, such as a door set flush with
+     * the face it opens towards or a roller shutter fitted behind the opening. Unset, the leaf is
+     * centred in the wall. A doorway has no leaf to place.
      */
     leafAt: z.strictObject({ face: z.enum(["left", "right"]), setback: NonNegativeMmSchema.optional() }).optional(),
   })
@@ -125,8 +126,8 @@ export const DoorSchema = z
     message: "a rolling door has no swing, is not a doorway and does not slide",
     path: ["rolling"],
   })
-  .refine((d) => !d.leafAt || d.rolling === true, {
-    message: "only a rolling door sets leafAt",
+  .refine((d) => !d.leafAt || !d.doorway, {
+    message: "a doorway has no leaf to place with leafAt",
     path: ["leafAt"],
   })
   .meta({ id: "Door" });

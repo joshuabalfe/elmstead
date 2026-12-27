@@ -222,7 +222,12 @@ carries the same on its `IfcDoorType`. A rolling door's design may not have glaz
 reports an ERROR). The coil box above the opening is not modelled.
 
 The leaf (curtain, guides and head) is centred in its wall's thickness, as every door's is, unless
-the door sets `leafAt: { face, setback? }`. Then the `IfcDoor` is placed so the 70 mm deep body's
+the door sets `leafAt: { face, setback? }` (see [Door leaf position](#door-leaf-position)).
+
+### Door leaf position
+
+A door's leaf, of any kind, is centred in its wall's thickness unless the door sets
+`leafAt: { face, setback? }`. Then the `IfcDoor` is placed so the 70 mm deep body's
 face is `setback` (default 0) back from that face of the wall. The opening still cuts the wall's
 full thickness, so the rest of the depth shows as a reveal.
 

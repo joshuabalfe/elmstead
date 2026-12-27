@@ -234,11 +234,19 @@ wall("wall-front", start, end, {
   is a curtain of horizontal slats that rolls up into the head, so the plan draws a curtain line
   with guide blocks and no swing arc, and the IFC operation is `ROLLINGUP`. It excludes `swing`,
   `doorway` and `sliding`, and its design may have a `frame` (the guides) but not `glazing`.
-  Its leaf stands in the middle of the wall unless it sets `leafAt: { face, setback? }`. Then its
-  70 mm deep guides and head stand against that face (`left` or `right` of the wall's line),
-  `setback` back from it (default 0), for example `{ face: "left" }` for a shutter fitted behind
-  the opening on the inside. Only a rolling door may set it, and the leaf must fit in the wall
-  (`setback` + 70 mm no more than its thickness, or `check` reports an ERROR).
+- A door's leaf stands in the middle of its wall's thickness unless it sets
+  `leafAt: { face, setback? }`. Then its 70 mm deep body (frame and leaf) stands against that face,
+  `setback` back from it (default 0). Examples are a door set flush with the face it opens
+  towards, or a roller shutter fitted behind the opening on the inside.
+  - `face` is `left` or `right` of the wall's line, looking from its start to its end, as a swing's
+    `side` is. The `leafAt(wall, { face: "south" })` helper takes a compass face instead, as
+    `door()` does for swings.
+  - The IFC places the leaf there, and the plan draws it there: a hinged door's hinge on its body's
+    face on the side it opens towards, a sliding door's tracks in the half of the wall from its
+    leaf's face, and a rolling door's curtain at its leaf.
+  - A doorway has no leaf, so it may not set `leafAt`.
+  - The leaf must fit in the wall: `setback` + 70 mm may be no more than its thickness, or `check`
+    reports an ERROR.
 - An opening must fit inside its wall: `offsetAlongWall + width` may not exceed the wall length,
   and `sillHeight + height` may not exceed the wall height. Two openings on one wall may touch at
   an edge but may not overlap in both directions. The checks report violations before anything is

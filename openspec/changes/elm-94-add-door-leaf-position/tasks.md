@@ -13,6 +13,8 @@
   - the plan curtain either side of the middle;
   - the check.
 - [x] 1.6 Docs: `modelling.md`, `ifc.md` and `rendering.md`.
+- [x] 1.7 Widen to hinged and sliding doors (owner): the doorway refine, the hinge and the sliding
+      band in the plan, the compass `leafAt` helper, and tests for each.
 
 ## 2. Ship
 

@@ -34,13 +34,14 @@ north angle draws with plan +y up. The plan is drawn in this order:
    splayed face (`src/shared/geometry/opening.ts`). A recess the 1200 mm cut passes through steps
    the wall's outline back at its face, as one polygon; one the cut misses is a dashed outline over
    the whole wall
-4. door leaves with swing arcs (inset by the door's frame), and window symbols (outline, two
+4. door leaves with swing arcs (inset by the door's frame), hinged on the face the door opens
+   towards (on its own leaf's face there when it sets `leafAt`), and window symbols (outline, two
    glazing lines, and a small block for each frame piece (the 50 mm default frame when the design has none) or glazing bar the cut passes through:
    jambs and vertical bars). A splayed window's outline, and the dashed outline of one the cut
    misses, follow its reveal. A doorway has no leaf or swing: its wall pieces leave the opening.
    A sliding door (`sliding: true`) has no arc either: one leaf line per column of its design's
    glazing (two without a design), each parallel to the wall in its own track across the wall's
-   thickness, overlapping its neighbours, with a short tick at each end; the wall-top gap overlay
+   thickness (with `leafAt`, across the half of it from its leaf's face), overlapping its neighbours, with a short tick at each end; the wall-top gap overlay
    carries the same lines so the top view is not a bare hole.
    A rolling door (`rolling: true`) has no arc: one curtain line across the opening where its leaf
    stands (the middle of the wall's thickness, or by its `leafAt`), with a filled 60 mm guide block at each end clamped inside the wall

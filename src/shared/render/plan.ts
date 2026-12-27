@@ -22,7 +22,7 @@ import {
 } from "../geometry/furnishing.js";
 import { POST_SIZE, railingIsWallMounted, railingPostPoints } from "../geometry/railing.js";
 import { flightFootprint, flightTreads, stairFootprints, stairLevels, winderFan } from "../geometry/stair.js";
-import { doorLeafAcross } from "../geometry/door.js";
+import { DOOR_BODY_DEPTH, doorLeafAcross } from "../geometry/door.js";
 import { GLAZING_BAR_DEPTH, windowDivision } from "../geometry/window.js";
 import { dot, perpLeft, toVec, unit, v, vadd, vscale, vsub, type Vec } from "../geometry/vec.js";
 import type {
@@ -374,7 +374,12 @@ function drawRecess(w: Wall, r: Recess, view: View): Node {
 export function doorGeometry(w: Wall, d: Door, frameWidth = 0): { hinge: Vec; open: Vec; closed: Vec; leaf: number } {
   const swing = d.swing ?? { hinge: "start", side: "left" };
   const { left, right } = faceOffsets(w);
-  const faceAcross = swing.side === "left" ? left : right;
+  // Hinged on the wall's face it opens towards, or with `leafAt` on its own body's face on that side.
+  const faceAcross = d.leafAt
+    ? doorLeafAcross(w, d) + ((swing.side === "left" ? 1 : -1) * DOOR_BODY_DEPTH) / 2
+    : swing.side === "left"
+      ? left
+      : right;
   const leaf = d.width - 2 * frameWidth;
   const openAlong = d.offsetAlongWall + frameWidth;
   const closeAlong = d.offsetAlongWall + d.width - frameWidth;
@@ -385,10 +390,22 @@ export function doorGeometry(w: Wall, d: Door, frameWidth = 0): { hinge: Vec; op
   return { hinge, open: vadd(hinge, vscale(outward, leaf)), closed: wallPoint(w, closedAlong, faceAcross), leaf };
 }
 
-/** A sliding door's leaves: one line per leaf in its own track across the wall, overlapping its
- * neighbours, a tick at each end for the leaf's thickness. No open leaf, no arc. */
+/**
+ * The band of a sliding door's tracks across its wall: the whole thickness, or with `leafAt` the
+ * half of it from its leaf's face inwards (at least the leaf body, and never past the far face).
+ */
+function slidingBand(w: Wall, d: Door): { left: number; right: number } {
+  const faces = faceOffsets(w);
+  if (!d.leafAt) return faces;
+  const depth = Math.min(Math.max(w.thickness / 2, DOOR_BODY_DEPTH), w.thickness - (d.leafAt.setback ?? 0));
+  const near = doorLeafAcross(w, d) + ((d.leafAt.face === "left" ? 1 : -1) * DOOR_BODY_DEPTH) / 2;
+  return d.leafAt.face === "left" ? { left: near, right: near - depth } : { left: near + depth, right: near };
+}
+
+/** A sliding door's leaves: one line per leaf in its own track across the wall (or its `leafAt`
+ * band), overlapping its neighbours, a tick at each end for the leaf's thickness. No open leaf, no arc. */
 function drawSlidingDoor(w: Wall, d: Door, view: View, leaves: number): Node {
-  const { left, right } = faceOffsets(w);
+  const { left, right } = slidingBand(w, d);
   const n = Math.max(1, leaves);
   const a = d.offsetAlongWall;
   const overlap = Math.min(100, d.width / (2 * n));
