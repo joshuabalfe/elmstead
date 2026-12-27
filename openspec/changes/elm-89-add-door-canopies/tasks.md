@@ -91,17 +91,17 @@
 
 ## 10. Look at the three views
 
-- [ ] 10.1 With the `inspect-the-rendered-output` skill, look at Elmstead's plan PNG, the 3D PNGs,
+- [x] 10.1 With the `inspect-the-rendered-output` skill, look at Elmstead's plan PNG, the 3D PNGs,
       the ground storey alone (`storeys=`), plan style and `style=ifc`, and a `camera=` close-up of
       the door head: corbels flank the fanlight, no z-fighting, colour reads as painted trim.
       Verify: the pictures show the hood in all three views and the close-up is clean.
-- [ ] 10.2 Write a scratch revision of the example cottage that adds a canopy, look at its Diff
+- [x] 10.2 Write a scratch revision of the example cottage that adds a canopy, look at its Diff
       picture (added colour, changes panel), then delete it without committing. Verify: the Diff
       picture shows the canopy as added; `git status` is clean of it afterwards.
 
 ## 11. Docs
 
-- [ ] 11.1 Update `docs/modelling.md` (canopy authoring), `docs/ifc.md` (IfcCovering ROOFING,
+- [x] 11.1 Update `docs/modelling.md` (canopy authoring), `docs/ifc.md` (IfcCovering ROOFING,
       colour, relation) and `docs/rendering.md` (dashed footprint, colour, comparison exemption);
       note the canopy in `docs/ifc-coverage.md` if it lists covered entities. Verify: the docs
       match the built behaviour and `npm run format` is clean.

@@ -164,6 +164,7 @@ After every change, run `npm run build` and `npm run render`, and look at the pl
 | **Gutter**                  | `start`, `end`, `startBase`, `endBase`, `width`, `depth`, `thickness`, `outletId?`                                                      | a straight open channel with a fall, draining to `end`; see [Gutters and downpipes](#gutters-and-downpipes)                                                                                                                                                                           |
 | **Downpipe**                | `at`, `top`, `bottom`, `diameter`, `thickness`, `outletId?`                                                                             | a vertical round tube that may reach other storeys; see [Gutters and downpipes](#gutters-and-downpipes)                                                                                                                                                                               |
 | **Chimney**                 | `start`, `end`, `thickness`, `bottom`, `top`, `justification`, optional `cap`, `pots`                                                   | a rectangular masonry stack on the justified side of its run, from `bottom` to `top` above the storey floor, with an optional cap and pots; may reach other storeys; see [Chimneys](#chimneys)                                                                                        |
+| **Canopy**                  | `wallId`, `face`, `offsetAlongWall`, `width`, `bottom`, `projection`, `depth`, optional `corbels`                                       | a flat hood on one face of a wall, over a door or window, on two console corbels or plain; see [Canopies](#canopies)                                                                                                                                                                  |
 | **Furnishing**              | `kind`, `at`, `rotation?`, `elevationOffset?`, `width?`, `depth?`, `height?`                                                            | a piece of furniture or a sanitary fitting from a fixed catalogue of twelve kinds; `at` is the centre of its footprint; an omitted size is the kind's default; see [Furnishings](#furnishings)                                                                                        |
 | **Roof**                    | `name?`, `planes`                                                                                                                       | a roof of one or more planes over its storey; ridges and hips are where planes share an outline edge                                                                                                                                                                                  |
 | **Roof plane**              | `outline`, `eaves`, `eavesHeight`, `pitch`, `thickness`                                                                                 | one flat, sloping surface; its underside is at `eavesHeight` along the `eaves` line and rises at `pitch` to the line's left; `thickness` is square to the slope                                                                                                                       |
@@ -758,6 +759,41 @@ not cut a hole in a roof plane. It also does not have to sit in a wall or pass t
 heights are explicit, as a gutter's and a beam's are. Elmstead's `chimney-end` on the attic storey
 is provisional (its size, cap, pots and heights come from a photo), and becomes a constraint when
 the owner measures it.
+
+## Canopies
+
+A canopy is a flat hood on one face of a wall, in the storey's optional `canopies` array: over a
+door or window, like the painted hood on corbels above Elmstead's front door. It stores its wall
+(`wallId`), the face (`left` or `right`, looking from the wall's start towards its end), the board's
+run (`offsetAlongWall` and `width`), its underside height (`bottom`), how far it stands out
+(`projection`) and the fascia board's depth (`depth`). Optional `corbels` carry the board on two
+identical simple consoles, one inset from each end: `width` along the wall, `drop` below the
+underside, `projection` out from the face (at most the board's) and `inset` from each end to the
+near corbel edge. The corbels are part of the one element: one id, one `IfcCovering`, one colour.
+
+The `canopy()` helper takes the face in compass terms, as `recess()` does, and works out the
+schema's left or right from the wall's direction:
+
+```ts
+const hood = canopy("canopy-front", front, "west", mm(0), {
+  width: mm(1500),
+  bottom: mm(2650),
+  projection: mm(250),
+  depth: mm(200),
+  corbels: { width: mm(120), drop: mm(450), projection: mm(200), inset: mm(40) },
+});
+```
+
+The checks report a canopy whose wall is not on its storey, whose run does not fit the wall, whose
+face has a room beside it (a hood faces outdoors), whose silhouette — the board's band and each
+corbel's rectangle — overlaps an opening or recess on that face, whose board top is not below the
+wall's top edge over its run, or whose corbels do not fit under the board or project past it, as an
+ERROR against it. A canopy exports as one `IfcCovering` (ROOFING) covering its wall. The plan draws
+the board's footprint, dashed because a hood sits above the 1200 mm cut. The board and the corbels
+embed 20 mm into the wall so no face is coincident with the wall's and z-fights.
+
+Elmstead's `canopy-front` on the ground storey is provisional (its dimensions estimated from the
+owner's photo against the 1 m door), and becomes a constraint when the owner measures it.
 
 ## Furnishings
 
