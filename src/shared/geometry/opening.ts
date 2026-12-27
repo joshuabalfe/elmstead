@@ -1,4 +1,5 @@
 import type { Reveal, Wall, WallOpening, Window } from "../schema/schema.js";
+import { archGeometry, type ArchGeometry } from "./arch.js";
 import { v, type Vec } from "./vec.js";
 import { faceOffsets, wallPoint } from "./wall.js";
 
@@ -59,3 +60,17 @@ export function jambEdges(profile: readonly Vec[]): { near: Vec[]; far: Vec[] } 
 /** The opening's plan outline in plan coordinates. */
 export const openingOutline = (w: Wall, o: WallOpening, clearance = 0): Vec[] =>
   openingProfile(w, o, clearance).map((p) => wallPoint(w, p.x, p.y));
+
+/**
+ * The opening's elevation shape for its void: a rectangle, or — for an arched window — a rectangle
+ * to the springing line topped by the circular arc to the apex. The void extrudes this across the
+ * wall; the plan outline above is independent of it.
+ */
+export type ElevationBoundary = { kind: "rect"; width: number; height: number } | { kind: "arch"; arch: ArchGeometry };
+
+export function openingElevation(o: WallOpening): ElevationBoundary {
+  if (o.kind === "window" && o.arch) {
+    return { kind: "arch", arch: archGeometry(o.width, o.height, o.arch.rise) };
+  }
+  return { kind: "rect", width: o.width, height: o.height };
+}
