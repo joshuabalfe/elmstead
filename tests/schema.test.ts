@@ -526,6 +526,10 @@ describe("building schema", () => {
       expect(issues(minimal())).toEqual([]);
     });
 
+    it("accepts a board overrunning its wall's start onto an adjoining face", () => {
+      expect(issues(withCanopy(canopy({ offsetAlongWall: -100 })))).toEqual([]);
+    });
+
     it("needs a face, a positive projection and integer widths", () => {
       expect(issues(withCanopy(canopy({ face: undefined }))).join()).toMatch(/canopies\.0\.face/);
       expect(issues(withCanopy(canopy({ projection: 0 }))).join()).toMatch(/canopies\.0\.projection/);

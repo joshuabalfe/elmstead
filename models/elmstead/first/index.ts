@@ -116,12 +116,13 @@ export const first: Storey = {
     // raised 300 mm (owner, 2026-12-27), then lowered 150 mm so its underside sits on the surround
     // head's top (2800 above the ground floor; owner, 2026-12-27). Its board top (3000) is above the
     // ground wall's 2900 top, so it hangs on this floor's front wall, 300 mm below this floor. The
-    // corbels are 200 mm wide (owner, 2026-12-27), flush with the board's ends for now; the board's
-    // overhang past them comes next.
+    // corbels are 200 mm wide (owner, 2026-12-27), flush with the board's ends; both moved 100 mm
+    // further apart (owner, 2026-12-27): the board overruns the wall's start by 100 mm onto the
+    // party wall's end face, which is coplanar with the facade.
     // Dimensions estimated from the photo against the owner's 1 m door, provisional; no measurements
     // recorded yet. The front downpipe passes through the hood's left end; the owner accepts that.
-    canopy("canopy-front", frontLeft, "west", mm(0), {
-      width: mm(1300),
+    canopy("canopy-front", frontLeft, "west", mm(-100), {
+      width: mm(1600),
       bottom: mm(-300),
       projection: mm(250),
       depth: mm(200),

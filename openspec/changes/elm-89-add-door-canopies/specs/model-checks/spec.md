@@ -4,8 +4,9 @@
 
 ### Requirement: A canopy fits its wall
 
-A canopy's `wallId` SHALL name a wall on its own storey. Its run SHALL fit the wall:
-`offsetAlongWall + width` at most the wall's length. Its `face` SHALL be an outside face: no room
+A canopy's `wallId` SHALL name a wall on its own storey. Its run SHALL fit the wall's end:
+`offsetAlongWall + width` at most the wall's length; the board MAY overrun the wall's start onto an
+adjoining coplanar face (a negative `offsetAlongWall`), as a surround's band may. Its `face` SHALL be an outside face: no room
 beside it over its run. Its silhouette on that face — the board's band from `bottom` up by `depth`,
 and each corbel's rectangle from `bottom − drop` up to `bottom` — SHALL clear every opening and
 recess on that face. Its board top (`bottom + depth`) SHALL be below the wall's top edge over its
@@ -21,6 +22,11 @@ be an ERROR against it.
 
 - **WHEN** a canopy's `offsetAlongWall + width` exceeds its wall's length
 - **THEN** an ERROR against the canopy says it does not fit the wall
+
+#### Scenario: Board overrunning the wall's start
+
+- **WHEN** a canopy's `offsetAlongWall` is negative and its silhouette clashes with nothing
+- **THEN** no fit ERROR is reported for it
 
 #### Scenario: Canopy on an internal face
 

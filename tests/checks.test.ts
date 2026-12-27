@@ -1007,6 +1007,14 @@ describe("checkCanopies", () => {
     expect(checkCanopies(m).map((i) => i.message)).toContain("canopy is 500 mm past the wall end");
   });
 
+  it("allows the board to overrun its wall's start onto an adjoining face", () => {
+    // The porch screen carries no openings, so an overrun board clashes with nothing.
+    const m = model(canopyFixture);
+    const porch = m.storeys[0]!.canopies!.find((c) => c.id === "canopy-porch")!;
+    porch.offsetAlongWall = mm(-100);
+    expect(checkCanopies(m)).toEqual([]);
+  });
+
   it("reports a canopy on an internal face", () => {
     const m = model(canopyFixture);
     canopyOf(m).face = "left";

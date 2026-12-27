@@ -19,7 +19,8 @@ A new optional storey collection `canopies`. A canopy is a flat hood on one face
 - `id`, optional `name`.
 - `wallId`, `face` (`left`/`right`, looking from the wall's start towards its end, as recesses and
   door swings read it).
-- `offsetAlongWall` (non-negative mm) and `width` (positive mm): the board's run along the wall.
+- `offsetAlongWall` (signed mm: negative where the board overruns the wall's start onto an
+  adjoining coplanar face) and `width` (positive mm): the board's run along the wall.
 - `bottom` (mm relative to the storey floor): the board's underside.
 - `projection` (positive mm): how far the board stands out from the face.
 - `depth` (positive mm): the fascia board's depth, up from `bottom`.
@@ -88,7 +89,8 @@ removed status, from the element-kind table.
 Rules in `src/backend/checks/`, each an ERROR against the canopy:
 
 - its wall is on its storey;
-- it fits the wall's span: `offsetAlongWall + width ≤ wallLength`;
+- it fits the wall's end: `offsetAlongWall + width ≤ wallLength`; the board may overrun the wall's
+  start onto an adjoining coplanar face, as the surround's band may;
 - its face is an outside face: no room beside it over its run (the `roomSides` reading sills use);
 - its silhouette — the board's band and each corbel's rectangle on that face — clears every opening
   and recess on that face (a hood sits above the head, and its corbels flank the surround);
@@ -119,15 +121,16 @@ owner gave no measurements):
 
 - `face: "right"` — the front wall runs from the party-wall end towards the exposed end with its
   body on the left, so the outside (west) face is the right;
-- `offsetAlongWall: 0` (the party-wall end is the wall's start), `width: 1300` — centred on the
-  door (owner, 2026-12-27): the door's centre is 650 mm along, and so is the board's;
+- `offsetAlongWall: -100`, `width: 1600` — both corbels moved 100 mm further apart (owner,
+  2026-12-27): the board overruns the wall's start by 100 mm onto the party wall's end face, which
+  is coplanar with the facade;
 - `bottom: -300` relative to the first floor (2800 above the ground floor, on the surround head's
   top; lowered 150 mm by the owner, 2026-12-27), `projection: 250`, `depth: 200` — the board top at
   3000, above the ground wall's 2900 top, well below this wall's top;
 - `corbels: { width: 200, drop: 450, projection: 200, inset: 0 }` — 200 mm wide (owner,
-  2026-12-27), flush with the board's ends for now: the consoles hang from 2800 down to 2350 at
-  0–200 and 1100–1300 along, flanking the fanlight (2200–2600 high, 200–1100 along) and touching
-  its jambs. The board's overhang past them is the owner's next step. The front downpipe passes through the hood's left end; the owner accepts that
+  2026-12-27), flush with the board's ends: the consoles hang from 2800 down to 2350 at
+  −100–100 and 1300–1500 along, flanking the fanlight (2200–2600 high, 200–1100 along). The board
+  overhangs the surround's outer edges (−50 and 1350) by 50 mm left and 150 mm right. The front downpipe passes through the hood's left end; the owner accepts that
   (2026-12-27).
 
 ## Decisions

@@ -203,8 +203,9 @@ be walked as one element, of kind `chimney`. A canopy SHALL be walked as one ele
 ### Requirement: Canopy shape
 
 A canopy SHALL have an `id`, an optional `name`, a `wallId`, a `face` of `left` or `right` (looking
-from the wall's start towards its end), a non-negative `offsetAlongWall`, a positive `width` along
-the wall, a `bottom` height relative to the storey floor (the board's underside), a positive
+from the wall's start towards its end), an `offsetAlongWall` (signed: negative where the board
+overruns the wall's start onto an adjoining coplanar face, as a surround's band may), a positive
+`width` along the wall, a `bottom` height relative to the storey floor (the board's underside), a positive
 `projection` out from the face and a positive `depth` (the fascia board's depth up from `bottom`).
 It MAY carry `corbels`: a positive `width` along the wall, a positive `drop` below `bottom`, a
 positive `projection` out from the face and a non-negative `inset` from each end of the board to
@@ -225,6 +226,11 @@ outline, derived part or predefined type.
 #### Scenario: Canopy without corbels
 
 - **WHEN** a canopy omits `corbels`
+- **THEN** schema validation passes
+
+#### Scenario: Board overrunning the wall's start
+
+- **WHEN** a canopy has a negative `offsetAlongWall`
 - **THEN** schema validation passes
 
 #### Scenario: Zero projection

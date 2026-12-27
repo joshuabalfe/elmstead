@@ -480,8 +480,9 @@ export const CanopySchema = z
     wallId: IdSchema,
     /** The face the hood stands on, looking from the wall's start towards its end. */
     face: z.enum(["left", "right"]),
-    /** Distance along the wall from its start to the board's near end. */
-    offsetAlongWall: NonNegativeMmSchema,
+    /** Distance along the wall from its start to the board's near end; negative where the board
+     * overruns the wall's start onto an adjoining coplanar face, as a surround's band may. */
+    offsetAlongWall: MmSchema,
     /** Along the wall. */
     width: PositiveMmSchema,
     /** The board's underside, relative to the storey floor. */
