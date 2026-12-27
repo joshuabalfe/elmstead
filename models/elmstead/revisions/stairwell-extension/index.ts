@@ -307,6 +307,9 @@ const gableWindow: Opening = {
   wallId: "wall-extension-rear-attic-half-landing",
   offsetAlongWall: sub(gableJambY, newRightY),
   height: gableWindowHeight,
+  // A segmental arched head, rise 450 mm (user, 27 December 2026): the curve fans the cross-bar grid
+  // into the head, springing at height - 450, apex at height. ELM-91 renders it in the IFC and 3D.
+  arch: { rise: mm(450) },
 };
 
 /**

@@ -3,7 +3,7 @@
  * through, clipped to the context band, drawn under the building's walls, and nothing without context.
  */
 import { describe, expect, it } from "vitest";
-import neighbour from "../models/elmstead/context/sevenoaks/index.js";
+import neighbour from "../models/elmstead/context/02-Sevenoaks/index.js";
 import cottage from "../models/examples/example-cottage/index.js";
 import { contextModel, mm, pt } from "../src/backend/model/index.js";
 import { CONTEXT_BAND, clipContext, contextPieces, type PlanContext } from "../src/shared/geometry/placement.js";
@@ -16,7 +16,7 @@ import { BuildingModelSchema, type BuildingModel } from "../src/shared/schema/sc
 const parse = (source: unknown): BuildingModel => BuildingModelSchema.parse(JSON.parse(JSON.stringify(source)));
 const host = parse(cottage);
 const near = parse(neighbour);
-const reference = contextModel("context-neighbour", "Neighbour", "sevenoaks", { at: pt(mm(0), mm(6000)) });
+const reference = contextModel("context-neighbour", "Neighbour", "02-Sevenoaks", { at: pt(mm(0), mm(6000)) });
 const context: PlanContext[] = [{ reference, model: near }];
 const ground = host.storeys.find((s) => s.elevation === 0)!;
 

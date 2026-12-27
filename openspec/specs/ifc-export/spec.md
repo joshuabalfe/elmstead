@@ -141,11 +141,18 @@ by its plan outline extruded up its height, its splayed jambs continued 10 mm pa
 ### Requirement: Doors
 
 A door that is not a doorway SHALL fill its opening with an `IfcDoor`. A door whose design has
-glazing SHALL have a glazed leaf: 100 mm stiles, a 100 mm head rail and bars `barWidth` wide, all
+glazing SHALL have a glazed leaf: stiles and a head rail `railWidth` wide (100 mm without it) and
+bars `barWidth` wide, all
 50 mm deep and in the design's framing colour (`door` for a wood door, `doorPvc` for a pvc one); a
-solid lower leaf up to the glazing's `solidHeight` (default 100 mm); and glass panes 20 mm deep,
+solid lower leaf up to the glazing's `solidHeight` (default the rail width); and glass panes 20 mm deep,
 centred in the leaf and glazing-coloured, in the grid the design's columns, rows and bar width
-give. The framing and panes SHALL tile the leaf. Every other internal door SHALL have a four-panel
+give. The framing and panes SHALL tile the leaf. A sliding door whose design has glazing SHALL
+have one leaf per glazing column: the columns' ratios share the leaf space with no bars between
+leaves, and each leaf carries its own stiles, head rail, solid lower leaf and glass grid — the
+rows, each row dividing by its `rowColumns` entry where present, else by `columns` on a
+non-sliding door or a single pane on a sliding leaf — so adjacent leaves meet stile to stile; if
+any leaf is too small for its glass the whole door SHALL be one 50 mm panel in the design's
+framing colour. Every other internal door SHALL have a four-panel
 leaf: a framework of stiles, rails and muntins 100 mm wide and 50 mm deep, and one 20 mm deep panel
 in each of two columns by two rows, centred in the framework's depth. The framework of a four-panel
 leaf SHALL use the design's framing colour and its panels the design's panel colour (`doorPanel`
@@ -155,9 +162,9 @@ the leaf's. The panels SHALL be clear of every other style colour. A door is int
 with the middle of the door, a room of its storey contains the point 100 mm beyond each face of
 its wall. A door whose leaf is less than three rail widths wide or high SHALL NOT be panelled. A
 glazed leaf too small for its stiles and bars SHALL be one 50 mm panel in the design's framing
-colour. A door's `OperationType` SHALL be `SINGLE_SWING_LEFT` or `SINGLE_SWING_RIGHT`, following
-the IFC4 convention of looking from the side it opens towards. A door that is not a doorway and has
-no `swing` SHALL use `{ hinge: start, side: left }`.
+colour. A door's `OperationType` SHALL be `DOUBLE_DOOR_SLIDING` when it slides with more than one leaf, `SLIDING_TO_LEFT` when a single leaf slides, else `SINGLE_SWING_LEFT` or
+`SINGLE_SWING_RIGHT`, following the IFC4 convention of looking from the side it opens towards. A
+door that is not a doorway and has no `swing` SHALL use `{ hinge: start, side: left }`.
 
 #### Scenario: Door handing
 
@@ -194,6 +201,11 @@ no `swing` SHALL use `{ hinge: start, side: left }`.
 - **WHEN** a glazed door's leaf is 250 mm wide
 - **THEN** the `IfcDoor`'s leaf is one 50 mm panel in the design's framing colour
 
+#### Scenario: Slim framework
+
+- **WHEN** a glazed door's design has `railWidth: 50`
+- **THEN** its stiles and head rail are 50 mm wide and the panes fill what is left, tiling the leaf
+
 #### Scenario: Door without glazing
 
 - **WHEN** a door's design has no glazing
@@ -208,6 +220,25 @@ no `swing` SHALL use `{ hinge: start, side: left }`.
 
 - **WHEN** a door's design omits `material` or has `material: "wood"`
 - **THEN** its leaf carries the existing `door` and `doorPanel` colours
+
+#### Scenario: Sliding door's leaves
+
+- **WHEN** a sliding door's design has four equal glazing columns and one row
+- **THEN** the `IfcDoor` has four leaves abutting stile to stile, each with its own stiles, head
+  rail, solid lower leaf and one glass pane, and the pieces tile the leaf space
+
+#### Scenario: Sliding leaf's own grid
+
+- **WHEN** a sliding door's design has four equal columns, `rows: [1, 1]` and
+  `rowColumns: [[1, 1], [1, 1]]`
+- **THEN** each leaf has four panes in two columns and two rows with a vertical and a horizontal
+  bar of `barWidth`, and the pieces tile the leaf space
+
+#### Scenario: Sliding door operation
+
+- **WHEN** a door has `sliding: true`
+- **THEN** its `IfcDoor` `OperationType` is `DOUBLE_DOOR_SLIDING` (a set of leaves) or
+  `SLIDING_TO_LEFT` (one leaf), whatever its wall's rooms
 
 ### Requirement: Doorways
 
@@ -267,8 +298,11 @@ no height yet. Its `Name` SHALL be the room id and its `LongName` the room name.
 
 ### Requirement: Components as types
 
-Each door component SHALL be an `IfcDoorType` (`DOOR`, operation `NOTDEFINED`). Each window
-component SHALL be an `IfcWindowType` whose `PartitioningType` follows its glazing grid; its
+Each door component SHALL be an `IfcDoorType` (`DOOR`, operation `DOUBLE_DOOR_SLIDING` or `SLIDING_TO_LEFT` when every door using
+it slides, by its leaf count, else `NOTDEFINED`). Each window
+component SHALL be an `IfcWindowType` whose `PartitioningType` follows its glazing grid: the
+single-grid enum names and an `NxM grid` label when every row shares one column count (always
+so without `rowColumns`), else `USERDEFINED` listing the rows' pane counts bottom to top; its
 instances SHALL carry the same value. A window component's `PredefinedType` SHALL be `SKYLIGHT`
 when it is used by at least one roof window and by no wall window or dormer window, and `WINDOW`
 otherwise. Types SHALL carry the component name and id, be declared in the project and be linked to
@@ -323,6 +357,18 @@ their openings.
 
 - **WHEN** a window component is used by a roof window and a dormer window, and by no wall window
 - **THEN** its `IfcWindowType` is `WINDOW`, and the roof window's `IfcWindow` is still `SKYLIGHT`
+
+#### Scenario: Per-row columns
+
+- **WHEN** a window component's glazing has two rows whose `rowColumns` hold three then four panes
+- **THEN** its `IfcWindowType` and instances use `USERDEFINED` with `UserDefinedPartitioningType`
+  "3/4 panes per row"
+
+#### Scenario: Wholly sliding component
+
+- **WHEN** every door naming a door component has `sliding: true`
+- **THEN** its `IfcDoorType` operation is `DOUBLE_DOOR_SLIDING` (a set of leaves) or
+  `SLIDING_TO_LEFT` (one leaf)
 
 ### Requirement: Deterministic GlobalIds
 
@@ -1450,3 +1496,35 @@ a solid flight's volume to be its filled profile's area times its width.
 
 - **WHEN** a flight omits `solid`
 - **THEN** its profile is the stepped top over the tapered soffit it has always had
+
+### Requirement: Wall material display colours
+
+A wall with a `material` SHALL carry an `IfcStyledItem` surface colour of its own `STYLES` entry
+(`stone`, `brick` or `timber`), flat or pitched. The three entries SHALL be appended after every
+existing entry, each at least 0.02 away in RGB distance from every other entry, so the viewer
+recognises them as themselves. A wall without a material SHALL keep the wall colour.
+
+#### Scenario: A stone wall is its own colour
+
+- **WHEN** a model with a stone wall, a timber wall and an unmarked wall is built
+- **THEN** the IFC styles the stone wall in the stone colour, the timber wall in the timber colour, and the unmarked wall in the wall colour
+
+#### Scenario: A pitched material wall keeps its material
+
+- **WHEN** a wall with a profile top edge has `material: "stone"`
+- **THEN** its IFC surface style is the stone colour
+
+#### Scenario: The new colours are recognised as themselves
+
+- **WHEN** the viewer's `styleOf` looks up each of the three colours
+- **THEN** it finds `stone`, `brick` and `timber` respectively, not a wall or any other kind
+
+#### Scenario: Existing class numbers are unchanged
+
+- **WHEN** the three entries are appended
+- **THEN** every existing entry keeps its position in `STYLES`, so the blueprint and measured class numbers are unchanged
+
+#### Scenario: An unmarked model is unchanged
+
+- **WHEN** no wall has a `material`
+- **THEN** the IFC's wall colours are exactly as before

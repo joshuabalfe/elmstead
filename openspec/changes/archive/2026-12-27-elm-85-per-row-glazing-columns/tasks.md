@@ -39,8 +39,12 @@ elm-85-per-row-glazing-columns` passes. Shape approved by the owner before code.
       dining use; fix confirmed findings. (22 Dec 2026: wf_807d61dc-d46, 3 reviewers +
       4 verifiers, 4 findings all confirmed and fixed — the check's false positive, the IFC
       partitioning label, elm-84's tautological span pins and its stale transom prose.)
-- [ ] 2.6 After merge: `openspec-sync-specs` then `openspec-archive-change`; record the
+- [x] 2.6 After merge: `openspec-sync-specs` then `openspec-archive-change`; record the
       owner's decisions in project memory.
+      (27 Dec 2026: synced the per-row `rowColumns` deltas into building-schema, ifc-export and
+      model-checks; archived to `archive/2026-12-27-elm-85-per-row-glazing-columns`. The owner's
+      glazing decisions — 300 mm leaded squares, per-row columns, the transom bar — are recorded
+      in project memory with the merged dining stack.)
 
 > Note (26 Dec 2026): elm-84 merged the lantern into the dining revision (owner), so the "both
 > revision paths" and diffs 14/6/0 + 4/1/0 above are the two-path state at writing time. Now one

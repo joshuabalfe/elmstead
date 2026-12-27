@@ -3,7 +3,7 @@
  * is loaded beside it, placed, drawn as grey massing, and switched with Context and `?context=`.
  */
 import { beforeAll, describe, expect, it } from "vitest";
-import neighbour from "../models/elmstead/context/sevenoaks/index.js";
+import neighbour from "../models/elmstead/context/02-Sevenoaks/index.js";
 import cottage from "../models/examples/example-cottage/index.js";
 import { contextModel, mm, pt } from "../src/backend/model/index.js";
 import { BuildingModelSchema, type BuildingModel } from "../src/shared/schema/schema.js";
@@ -112,6 +112,29 @@ describe("context models in the viewer", () => {
       // From the south the cottage is in front of it.
       const nearer = await hoverAt("4,2,15,4,2,-4");
       expect(nearer!.name ?? "").not.toContain("(context)");
+    },
+    TIMEOUT,
+  );
+  it(
+    "measures between points on a context model, and on the nearer of context and the shown model",
+    async () => {
+      const measureAt = async (camera: string) => {
+        await loadViewer("test-context-host", `labels=0&measure=1&view=sw&camera=${camera}`);
+        const box = (await page.locator("#container canvas").boundingBox())!;
+        const cx = box.x + box.width / 2;
+        const cy = box.y + box.height / 2;
+        await page.mouse.click(cx, cy);
+        await page.mouse.click(cx + 40, cy);
+        await page.waitForFunction(() => window.__elmsteadMeasurements?.length === 1, null, { timeout: 30_000 });
+        return (await page.evaluate(() => window.__elmsteadMeasurements!))[0]!;
+      };
+      // From the north the neighbour (9 m to 17 m north, so scene z -9 to -17) is the first thing met.
+      const onNeighbour = await measureAt("4,2,-40,4,2,-13");
+      expect(onNeighbour.from.z).toBeLessThan(-8.9);
+      expect(onNeighbour.to.z).toBeLessThan(-8.9);
+      // From the south the cottage is in front of it, so the points stay on the cottage.
+      const onCottage = await measureAt("4,2,15,4,2,-4");
+      expect(onCottage.from.z).toBeGreaterThan(-8.9);
     },
     TIMEOUT,
   );

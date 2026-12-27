@@ -66,7 +66,7 @@ const SHADOW_MAP = 4096;
 /** Toward the normal, small enough to avoid peter-panning on coplanar joints. */
 const NORMAL_BIAS = 0.03;
 /** The ground decal's opacity where the building's shadow falls. */
-const DECAL_OPACITY = 0.35;
+export const DECAL_OPACITY = 0.35;
 /** The decal reaches this many scene metres past the worst-case shadow; the ground reaches it too. */
 const DECAL_MARGIN = SHADOW_FADE_MARGIN_MM / 1000;
 /** The render layer the shadow-only proxies live on, so the picture never draws them. */

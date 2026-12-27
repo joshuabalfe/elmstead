@@ -105,10 +105,19 @@ export const DoorSchema = z
     doorway: z.boolean().optional(),
     /** A sliding leaf: tracks, no swing arc on the plan, a sliding IFC operation. No swing, not a doorway. */
     sliding: z.boolean().optional(),
+    /**
+     * A roller shutter: a slatted curtain that rolls up into the head, a curtain line with no swing
+     * arc on the plan, the ROLLINGUP IFC operation. No swing, not a doorway, not sliding.
+     */
+    rolling: z.boolean().optional(),
   })
   .refine((d) => !d.sliding || (!d.swing && !d.doorway), {
     message: "a sliding door has no swing and is not a doorway",
     path: ["sliding"],
+  })
+  .refine((d) => !d.rolling || (!d.swing && !d.doorway && !d.sliding), {
+    message: "a rolling door has no swing, is not a doorway and does not slide",
+    path: ["rolling"],
   })
   .meta({ id: "Door" });
 
@@ -123,6 +132,18 @@ export const RevealSchema = z
   })
   .meta({ id: "Reveal" });
 
+/**
+ * A circular arched head: the top `rise` of the window's height, spanning its width, springing at
+ * `height - rise`. `rise` is at most half the width (a semicircle); that cross-field rule is a
+ * WindowSchema refinement, not carried into the exported JSON Schema.
+ */
+export const ArchSchema = z
+  .strictObject({
+    /** Height of the arch above the springing line, more than 0 and at most half the width. */
+    rise: PositiveMmSchema,
+  })
+  .meta({ id: "Arch" });
+
 export const WindowSchema = z
   .strictObject({
     kind: z.literal("window"),
@@ -131,6 +152,18 @@ export const WindowSchema = z
     reveal: RevealSchema.optional(),
     /** An external sill board on the outside face. On unless `false`. */
     externalSill: z.boolean().optional(),
+    /** A circular arched head over the top `rise` of the height. Excludes a reveal. */
+    arch: ArchSchema.optional(),
+  })
+  // Cross-field rules need the window's width, so they live here, not on ArchSchema. Enforced on
+  // parse but not carried into the exported JSON Schema (the zod schema is authoritative).
+  .refine((w) => !w.arch || w.arch.rise <= w.width / 2, {
+    message: "an arch's rise is at most half the window's width",
+    path: ["arch", "rise"],
+  })
+  .refine((w) => !(w.arch && w.reveal), {
+    message: "an arched head excludes a splayed reveal",
+    path: ["arch"],
   })
   .meta({ id: "Window" });
 
@@ -853,6 +886,7 @@ export type Opening = z.infer<typeof OpeningSchema>;
 /** An opening hosted by a wall: a door or a window, with a `wallId`. */
 export type WallOpening = Door | Window;
 export type Reveal = z.infer<typeof RevealSchema>;
+export type Arch = z.infer<typeof ArchSchema>;
 export type DoorComponent = z.infer<typeof DoorComponentSchema>;
 export type DoorGlazing = z.infer<typeof DoorGlazingSchema>;
 export type WindowComponent = z.infer<typeof WindowComponentSchema>;

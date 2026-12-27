@@ -42,6 +42,13 @@ north angle draws with plan +y up. The plan is drawn in this order:
    glazing (two without a design), each parallel to the wall in its own track across the wall's
    thickness, overlapping its neighbours, with a short tick at each end; the wall-top gap overlay
    carries the same lines so the top view is not a bare hole.
+   A rolling door (`rolling: true`) has no arc: one curtain line across the opening at the middle
+   of the wall's thickness, with a filled 60 mm guide block at each end clamped inside the wall
+   (`data-rolling="true"` on its group); the wall-top gap overlay carries it too.
+   An [arched window](ifc.md#arched-window-heads)
+   draws the same rectangular section: v1 requires its springing at or above the 1200 mm cut, so the cut
+   always falls in the rectangular body and the symbol is unchanged. The curve shows in the IFC-rendered
+   3D (the void, filling and covering follow the arc), not in the plan.
 5. beams and trusses: each member's plan footprint, filled in the structural colour when any part
    is at or below the 1200 mm cut and a dashed outline when it is wholly overhead. A truss draws
    its two top chords and collar as three members inside one group
@@ -781,7 +788,8 @@ routes.
   ([Context models](modelling.md#context-models)) beside it, from their own IFCs, placed by the reference. They are
   pale grey, drawn at 60% opacity, and lit: each kind of element has its own grey (`scene/context-tones.ts`), walls the
   palest and glazing, doors and railings darker, so surfaces read apart; a floor slab has the wall's grey, so
-  its edge on the facade is not drawn as a line. They cast and receive the sun's shadows, are picked on hover
+  its edge on the facade is not drawn as a line. They cast and receive the sun's shadows, darkened on a
+  shadowed context face to the weight of the ground's drawn shadow (`scene/style.ts`), are picked on hover
   ("<name> (context)"), and are cut by the section sweep, but take no part in framing, the storey selector,
   Diff or Transparency (they stay as they are under it). The context's own ground is left out: this model's has
   the hole. With Context off the hole is filled with the ground infill (`ground-context-infill`), and the ground

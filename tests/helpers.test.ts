@@ -148,6 +148,14 @@ describe("model helpers", () => {
     expect(window("window-c", w.south, mm(100), size)).not.toHaveProperty("externalSill");
   });
 
+  it("window() records arch only when its size gives it", () => {
+    const size = { width: mm(1200), height: m(1.6), sillHeight: mm(450) };
+    expect(window("window-a", w.south, mm(100), { ...size, arch: { rise: mm(600) } })).toMatchObject({
+      arch: { rise: 600 },
+    });
+    expect(window("window-b", w.south, mm(100), size)).not.toHaveProperty("arch");
+  });
+
   it("roofPlane() and roof() return exactly the values given, in order", () => {
     const outline = [pt(mm(0), mm(0)), pt(mm(4512), mm(0)), pt(mm(4512), mm(6000)), pt(mm(0), mm(6000))];
     const eaves = { start: pt(mm(0), mm(6000)), end: pt(mm(0), mm(0)) };

@@ -148,8 +148,8 @@ After every change, run `npm run build` and `npm run render`, and look at the pl
 | Element                     | Key fields                                                                                                                              | Notes                                                                                                                                                                                                                                                                                 |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Wall**                    | `start`, `end`, `thickness`, `height`, `justification`, `covering?`                                                                     | straight; `justification` is `centre`, `left` or `right`                                                                                                                                                                                                                              |
-| **Door**                    | `wallId`, `offsetAlongWall`, `width`, `height`, `sillHeight`, `swing?`, `doorway?`, `sliding?`                                          | `kind: "door"`; a doorway has no leaf, component or swing; a sliding door has no swing and is not a doorway                                                                                                                                                                           |
-| **Window**                  | `wallId`, `offsetAlongWall`, `width`, `height`, `sillHeight`, `reveal?`, `externalSill?`                                                | `kind: "window"`; has an [external sill](#external-sills) unless `externalSill: false`                                                                                                                                                                                                |
+| **Door**                    | `wallId`, `offsetAlongWall`, `width`, `height`, `sillHeight`, `swing?`, `doorway?`, `sliding?`, `rolling?`                              | `kind: "door"`; a doorway has no leaf, component or swing; a sliding door has no swing and is not a doorway; a rolling door has no swing, is not a doorway and does not slide                                                                                                         |
+| **Window**                  | `wallId`, `offsetAlongWall`, `width`, `height`, `sillHeight`, `reveal?`, `externalSill?`, `arch?`                                       | `kind: "window"`; has an [external sill](#external-sills) unless `externalSill: false`                                                                                                                                                                                                |
 | **Recess**                  | `wallId`, `face`, `offsetAlongWall`, `width`, `depth`, `sillHeight`, `height`                                                           | a blind pocket cut into one face of a wall, such as an alcove, with no filling; see [Recesses](#recesses)                                                                                                                                                                             |
 | **Roof window**             | `roofPlaneId`, `offsetAlongEaves`, `offsetUpSlope`, `width`, `height`                                                                   | `kind: "roofWindow"`; a window in a roof plane, such as a Velux, placed and sized on the slope; see [Roof windows](#roof-windows)                                                                                                                                                     |
 | **Slab**                    | `outline`, `thickness`, `elevationOffset`, `material?`                                                                                  | top of slab is at storey elevation + `elevationOffset`; the slab extends downwards from there; `material: "ground"` renders an external ground slab, `material: "paving"` a paved surface, `material: "grass"` a grass surface and `material: "soil"` bare earth (default `concrete`) |
@@ -231,6 +231,10 @@ wall("wall-front", start, end, {
   as parallel lines with no swing arc and the IFC operation is a sliding one. It excludes `swing`
   and `doorway`. Its design's glazing `columns` name the leaves — see
   [Frames and glazing bars](#frames-and-glazing-bars).
+- A rolling door is a door with `rolling: true`: a roller shutter, such as a garage door. Its leaf
+  is a curtain of horizontal slats that rolls up into the head, so the plan draws a curtain line
+  with guide blocks and no swing arc, and the IFC operation is `ROLLINGUP`. It excludes `swing`,
+  `doorway` and `sliding`, and its design may have a `frame` (the guides) but not `glazing`.
 - An opening must fit inside its wall: `offsetAlongWall + width` may not exceed the wall length,
   and `sillHeight + height` may not exceed the wall height. Two openings on one wall may touch at
   an edge but may not overlap in both directions. The checks report violations before anything is
@@ -279,6 +283,30 @@ window("window-living", west, offset, frontWindow, size, { face: "east", angle: 
   at 45° is 1600 mm wide on the splayed face.
 - The head and sill stay square. Doors have no reveals.
 - The splayed face must still fit within the wall and clear the other openings on it.
+
+#### Arched heads
+
+A window's `arch` gives it a circular head over the top `rise` of its height — a segmental or
+semicircular arch, as over a Victorian opening:
+
+```ts
+window("window-gable", rear, offset, design, {
+  width: mm(1200),
+  height: mm(1600),
+  sillHeight: mm(450),
+  arch: { rise: mm(600) },
+});
+```
+
+- `rise` is the height of the arch above the springing line, more than 0 and at most half the
+  `width`. `rise = width / 2` is a full semicircle; a smaller `rise` is a shallower segmental arch.
+- `height` stays the total height to the apex; the arch springs from `height - rise`. The whole
+  glazing grid continues into the head, its panes and bars clipped to the arc.
+- `arch` excludes a `reveal`. Doors, roof windows and dormers have no arch.
+- The springing line must sit at or above the plan cut (1200 mm above the storey floor), so the plan
+  section stays rectangular. A low-sill window whose cut would fall in the head is not yet supported.
+- The `rise ≤ width/2` and `arch`-excludes-`reveal` rules are enforced by the zod schema on parse, not
+  by the exported JSON Schema.
 
 #### External sills
 
@@ -1036,11 +1064,11 @@ picture.
 ## Context models
 
 A model can stand beside another, such as an end terrace beside the house it is attached to. The
-neighbour is a model of its own, in its own folder (Elmstead's are in `models/elmstead/context/`: `sevenoaks`, "No 2 -
-Sevenoaks", `sutherlands` and `no4`), and the model that has it as a neighbour refers to it by output name in `context`:
+neighbour is a model of its own, in its own folder (Elmstead's are in `models/elmstead/context/`: `02-Sevenoaks`, "No 2 -
+Sevenoaks", `03-Sutherlands`, `04` and `05-BayHouse`, and `pavement`, the street's paving along their front and Elmstead's end wall, which is not a house: it is placed at Elmstead's own origin and drawn from Elmstead's own measurements), and the model that has it as a neighbour refers to it by output name in `context`:
 
 ```ts
-context: [contextModel("context-neighbour", "No 2 - Sevenoaks", "sevenoaks", { at: pt(mm(0), coreD), rotation: deg(0) })],
+context: [contextModel("context-neighbour", "No 2 - Sevenoaks", "02-Sevenoaks", { at: pt(mm(0), coreD), rotation: deg(0) })],
 ```
 
 `at` is where the neighbour's own plan origin stands in this model's plan, `rotation` turns it
@@ -1048,13 +1076,15 @@ counter-clockwise about that point, and `elevation` (0 when omitted) raises its 
 is context only: it is outside every storey, no check, measure or constraint reads it, and a
 [revision](#revisions) cannot edit it, because it is not this model's.
 
-A terrace has more than one: Elmstead also refers to `sutherlands`, "No 3 - Sutherlands", placed one frontage further
-along, and `no4`, "No 4", one further again. A model that only one other model uses can live in that model's folder, as these do: a folder with an `index.ts`
-under `models/` is a model whatever its depth, named by its folder, and `build models/elmstead/context/sevenoaks` builds it
+A terrace has more than one: Elmstead also refers to `03-Sutherlands`, "No 3 - Sutherlands", placed one frontage further
+along, `04`, "No 4", one further again, and `05-BayHouse`, "No 5 - Bay House", one more. A model that only one other model uses can live in that model's folder, as these do: a folder with an `index.ts`
+under `models/` is a model whatever its depth, named by its folder, and `build models/elmstead/context/02-Sevenoaks` builds it
 alone. The houses on a terrace are alike, so they share one builder, `terraceHouse` in
-`models/elmstead/context/house.ts` (a file, so not a model), and each house's folder only says what is its own (a name,
-an id slug, whether it has the full-width basement extension (Sevenoaks's) or a split-level one of Elmstead's kind, which
-it sizes (No 4's, and which sets where its patio ends), how deep its sunken patio is, its dormers, a shed). Its `houseDepth`
+`models/elmstead/context/picton-road-terrace.ts` (a file, so not a model), and each house's folder only says what is its own: a name, an id slug, and one choice for each feature the houses differ in.
+The features are modules in `models/elmstead/context/terrace/`, each taking only the options that apply to it: the `extension`
+(none, Sevenoaks's full-width one at basement level, or a split-level one of Elmstead's kind that is sloped (No 4's) or
+flat-roofed (No 5's), which sizes it and sets where the patio ends), the `dormers` (boxes or gables, with a Velux), and the
+`garden` (the sunken patio, rear wall and a shed). Its `houseDepth`
 is the frontage a house takes along the street, so a house is placed at the sum of the frontages before it.
 
 `build` and `all` build the referenced models first, and report a missing model, a revision (`model@rev`
@@ -1065,7 +1095,7 @@ fills the hole, which the viewer shows only while **Context** is off.
 
 A neighbour is as detailed as the model needs: it can have the same elements as any model. Take its
 measurements from the owner, and until then mark what is a guess in its header comment, as
-`sevenoaks` does. Where it shares something with this model, such as a party chimney or a
+`02-Sevenoaks` does. Where it shares something with this model, such as a party chimney or a
 parapet return, it may stand over the line; the model that owns the thing draws it.
 
 ## Half-landing storeys
@@ -1150,7 +1180,7 @@ is a change to the pipeline, not to the model.
 | `recess(id, wall, "north" \| "south" \| "east" \| "west", offset, { width, depth, height, sillHeight?, name? })`                   | a blind recess in one face of an axis-aligned wall, with the sill on the floor by default                                                         |
 | `alongWall(wall, at)`                                                                                                              | the distance along an axis-aligned wall from its start to plan coordinate `at`, in either direction                                               |
 | `doorway(id, wall, offset, { width, height, sillHeight? })`                                                                        | a plain doorway: no leaf, frame or swing; a `sillHeight` raises it into a hole above the floor                                                    |
-| `window(id, wall, offset, component?, { width, height, sillHeight, externalSill? }, reveal?)`                                      | a window, linked to the component if given one, with splayed jambs if given a reveal (`face` a compass side)                                      |
+| `window(id, wall, offset, component?, { width, height, sillHeight, externalSill?, arch? }, reveal?)`                               | a window, linked to the component if given one, with splayed jambs if given a reveal (`face` a compass side)                                      |
 | `slab(id, outline, { thickness, elevationOffset?, name?, material? })`                                                             | a floor slab, its top on the storey floor unless `elevationOffset` is given                                                                       |
 | `faceCrossing(wall, "left" \| "right", "x" \| "y", at)`                                                                            | where a face of a wall at any angle crosses the line x = `at` or y = `at`: room corners against diagonal walls                                    |
 | `stairFlight(id, start, end, { width, risers })`                                                                                   | a straight flight of steps, for `stair()`                                                                                                         |

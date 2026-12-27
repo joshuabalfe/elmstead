@@ -79,7 +79,7 @@ describe("watch command", () => {
   }, 300_000);
 
   it("rebuilds the model that refers to a model it watches when that model changes", async () => {
-    const neighbour = join(PROJECT_ROOT, "models/elmstead/context/sevenoaks/index.ts");
+    const neighbour = join(PROJECT_ROOT, "models/elmstead/context/02-Sevenoaks/index.ts");
     const neighbourSource = readFileSync(neighbour, "utf8");
     // Elmstead is built first, so the watcher can read from its JSON that it refers to the neighbour.
     const first = spawnSync(
@@ -96,13 +96,13 @@ describe("watch command", () => {
     try {
       await waitFor(() => run.output().includes("watch   watching"), "the watcher to start");
       // The neighbour's folder is watched too, because Elmstead refers to it.
-      expect(run.output()).toContain("sevenoaks");
+      expect(run.output()).toContain("02-Sevenoaks");
       const tmp = `${neighbour}.watch-test`;
       writeFileSync(tmp, neighbourSource);
       renameSync(tmp, neighbour);
       await waitFor(() => run.output().includes("watch   built models/elmstead\n"), "the referring model to rebuild");
       expect(run.output()).toContain("watch   building models/elmstead\n");
-      expect(run.output()).not.toContain("watch   building models/elmstead/context/sevenoaks");
+      expect(run.output()).not.toContain("watch   building models/elmstead/context/02-Sevenoaks");
     } finally {
       run.child.kill("SIGTERM");
       writeFileSync(`${neighbour}.restore`, neighbourSource);
