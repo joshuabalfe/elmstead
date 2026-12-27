@@ -77,7 +77,7 @@ export interface ViewerState {
   /** How many of the checked revisions are applied. */
   step: number;
   /** The ids two applied revisions both redraw, differently, with the revisions' names in order. */
-  clashes: { id: string; layers: string[]; fields: string[] }[];
+  clashes: { id: string; layers: string[]; fields: string[]; winner: string }[];
   /** The model's storeys, lowest first. */
   storeys: StoreyOption[];
   /** True for a single-storey model, where the storey selector is disabled. */

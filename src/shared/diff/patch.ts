@@ -148,6 +148,8 @@ export interface Clash {
   layers: string[];
   /** The fields they change differently; empty when one removes the element another changes or both add it differently. */
   fields: string[];
+  /** The layer whose version stands: the last, or for an element one removes and another changes, the one that removes it. */
+  winner: string;
 }
 
 /** One revision in a stack: its name and its built model. */
@@ -236,8 +238,9 @@ export function composeRevisions(base: BuildingModel, layers: readonly Layer[]):
   const held = new Map<string, Held>();
   const clashes = new Map<string, Clash>();
   const before = compared(base);
-  const clash = (id: string, layerNames: string[], fields: string[]) => {
-    const found = clashes.get(id) ?? { id, layers: [], fields: [] };
+  const clash = (id: string, layerNames: string[], fields: string[], winner = layerNames.at(-1)!) => {
+    const found = clashes.get(id) ?? { id, layers: [], fields: [], winner };
+    found.winner = winner;
     found.layers = [...new Set([...found.layers, ...layerNames])];
     found.fields = [...new Set([...found.fields, ...fields])].sort();
     clashes.set(id, found);
@@ -267,7 +270,10 @@ export function composeRevisions(base: BuildingModel, layers: readonly Layer[]):
       if (now && prior.node) {
         if (now === "removed" || prior.node === "removed") {
           result = "removed";
-          if (now !== prior.node) clash(id, [...prior.ownLayers, layer.name], []);
+          if (now !== prior.node) {
+            const remover = now === "removed" ? layer.name : prior.ownLayers.at(-1)!;
+            clash(id, [...prior.ownLayers, layer.name], [], remover);
+          }
         } else {
           const was = before.get(id);
           if (!was) {

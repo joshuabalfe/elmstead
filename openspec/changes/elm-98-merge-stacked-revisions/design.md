@@ -58,8 +58,8 @@ the Diff view.
   → the composed IFC is written without the model checks, as the viewer already draws stacks that fail them
   (`example-cottage`'s `rear-extension` with `furnished` puts a bed in the moved wall); gating it would hide
   merged elements for a conflict elsewhere.
-- [Per-field merging hides that two revisions touched one wall] → the tree keeps a quieter mark for a merged
-  element, so it is visible without being an alarm.
+- [Per-field merging hides that two revisions touched one wall] → the status line lists the merged ids
+  (`merged: wall-garden-boundary, …`); the tree marks only real clashes.
 
 ## Open Questions
 

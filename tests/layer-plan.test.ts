@@ -42,7 +42,7 @@ describe("planLayers", () => {
       { name: "m@b", json: widen(1700) },
     ]);
     expect(plan.ownerOf(id)).toBe("m@b");
-    expect(plan.clashes).toEqual([{ id, layers: ["a", "b"], fields: ["width"] }]);
+    expect(plan.clashes).toEqual([{ id, layers: ["a", "b"], fields: ["width"], winner: "b" }]);
   });
 
   it("draws the wall of an added doorway from the revision that cuts it", () => {

@@ -80,7 +80,7 @@ describe("composeRevisions", () => {
     ]);
     const composed = result.model.storeys[0]!.openings.find((o) => o.id === id) as Window;
     expect(Number(composed.width)).toBe(1800);
-    expect(result.clashes).toEqual([{ id, layers: ["a", "b"], fields: ["width"] }]);
+    expect(result.clashes).toEqual([{ id, layers: ["a", "b"], fields: ["width"], winner: "b" }]);
   });
 
   it("does not report a clash when both revisions give the same value", () => {
@@ -98,7 +98,7 @@ describe("composeRevisions", () => {
       { name: "a", model: model(revise(base(), [remove(id)])) },
       { name: "b", model: widen(id, 1800) },
     ]);
-    expect(result.clashes).toEqual([{ id, layers: ["a", "b"], fields: [] }]);
+    expect(result.clashes).toEqual([{ id, layers: ["a", "b"], fields: [], winner: "a" }]);
     expect(valuesById(result.model).has(id)).toBe(false);
     expect(result.owners.get(id)).toBeNull();
   });
@@ -109,7 +109,7 @@ describe("composeRevisions", () => {
       { name: "a", model: widen(id, 1800) },
       { name: "b", model: model(revise(base(), [remove(id)])) },
     ]);
-    expect(result.clashes.map((c) => c.id)).toEqual([id]);
+    expect(result.clashes).toEqual([{ id, layers: ["a", "b"], fields: [], winner: "b" }]);
     expect(valuesById(result.model).has(id)).toBe(false);
   });
 
@@ -146,7 +146,7 @@ describe("composeRevisions", () => {
     ]);
     const composed = result.model.storeys[0]!.openings.find((o) => o.id === id) as Window;
     expect([Number(composed.width), Number(composed.height)]).toEqual([1800, 1400]);
-    expect(result.clashes).toEqual([{ id, layers: ["a", "b"], fields: ["width"] }]);
+    expect(result.clashes).toEqual([{ id, layers: ["a", "b"], fields: ["width"], winner: "b" }]);
   });
 
   it("does not call an element merged when the last layer holds all of it", () => {

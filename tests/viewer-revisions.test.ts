@@ -26,6 +26,7 @@ const PLAIN = "test-rev-plain";
 const NESTED = "test-rev-nested";
 const UNBUILT = "test-rev-unbuilt";
 const CLASH = "test-rev-clash";
+const MERGE = "test-rev-merge";
 const STACK = "test-rev-stack";
 const EXISTING = 'button[data-state="existing"]';
 const revisionRow = (rev: string) => `button[data-revision="${rev}"]`;
@@ -197,6 +198,12 @@ beforeAll(async () => {
   await publish(CLASH, cottage);
   await publish(`${CLASH}@a`, widened(1400));
   await publish(`${CLASH}@b`, widened(1700));
+  // Two revisions that change different fields of the same window, so they merge.
+  const resized = (change: Partial<Window>) =>
+    revise(cottage, [update("window-living", (w: Window) => ({ ...w, ...change }))]);
+  await publish(MERGE, cottage);
+  await publish(`${MERGE}@wide`, resized({ width: mm(1700) }));
+  await publish(`${MERGE}@tall`, resized({ height: mm(1500) }));
   // A second upper-floor wall moved, so two revisions of the two-storey model change different walls.
   const other = upper.walls[1]!;
   await publish(`${TWO}@other`, revise(two, [replace({ ...other, start: shift(other.start), end: shift(other.end) })]));
@@ -221,7 +228,7 @@ describe("revision tree", () => {
   it("keeps the model picker and lists the shown model's states as a tree", async () => {
     await open(`model=${COTTAGE}&view=top&labels=0`);
     const models = await page.$$eval("#model option", (os) => os.map((o) => o.textContent));
-    expect(models).toEqual([CLASH, COTTAGE, NESTED, NOBASE, ORPHAN, PLAIN, STACK, TWO, UNBUILT]);
+    expect(models).toEqual([CLASH, COTTAGE, MERGE, NESTED, NOBASE, ORPHAN, PLAIN, STACK, TWO, UNBUILT]);
     expect(await page.inputValue("#model")).toBe(COTTAGE);
     expect(await page.locator("#revision").count()).toBe(0);
     expect(await page.textContent(EXISTING)).toBe("Existing");
@@ -685,7 +692,7 @@ describe("stacked revisions", () => {
     await open(`model=${CLASH}&view=top&labels=0`);
     await toggle("a");
     await toggle("b");
-    expect(await status()).toContain("clash: window-living (a, b: b wins)");
+    expect(await status()).toContain("clash: window-living.width (a, b: b wins)");
     for (const rev of ["a", "b"])
       expect(await page.locator(`[data-revision="${rev}"]`).evaluate((b) => b.closest("[data-clash]") !== null)).toBe(
         true,
@@ -695,6 +702,17 @@ describe("stacked revisions", () => {
     await toggle("a");
     expect(await status()).not.toContain("clash:");
     expect(await page.locator(`[data-revision="b"]`).evaluate((b) => b.closest("[data-clash]") !== null)).toBe(false);
+  }, 180_000);
+
+  it("draws an element two revisions change in different fields from a composed model, with no clash", async () => {
+    await open(`model=${MERGE}&view=top&labels=0`);
+    await toggle("wide");
+    await toggle("tall");
+    const note = await status();
+    expect(note).toContain("merged: window-living");
+    expect(note).not.toContain("clash:");
+    const { from } = await drawnFrom();
+    expect(from.get("window-living")).toEqual([`${MERGE}@~merged`]);
   }, 180_000);
 
   it("reads the plan's labels from the composed stack, not the last revision alone", async () => {

@@ -1026,7 +1026,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
       ? ` · clash: ${plan.clashes
           .map(
             (c) =>
-              `${c.id}${c.fields.length ? `.${c.fields.join("+")}` : ""} (${c.layers.join(", ")}: ${c.layers.at(-1)} wins)`,
+              `${c.id}${c.fields.length ? `.${c.fields.join("+")}` : ""} (${c.layers.join(", ")}: ${c.winner} wins)`,
           )
           .join("; ")}`
       : "";
