@@ -274,6 +274,30 @@ describe("a split extension that does not fit the rest of the house is refused",
 
 const ids = (m: BuildingModel) => m.storeys.flatMap((s) => [...s.walls, ...s.openings, ...s.slabs].map((e) => e.id));
 
+describe("No 4's rear dormer", () => {
+  const dormerOf = (m: BuildingModel, id: string) => storey(m, "attic").dormers!.find((d) => d.id === id)!;
+  it("has a window half as wide as Sutherlands's, about the same centre line, and a front dormer as it was", () => {
+    const rear = dormerOf(no4, "dormer-no4-rear");
+    const was = dormerOf(sutherlands, "dormer-sutherlands-rear");
+    expect(rear.window.width).toBe(was.window.width / 2);
+    expect(rear.width).toBe(was.width - was.window.width / 2);
+    expect(rear.offsetAlongEaves + rear.width / 2).toBeCloseTo(was.offsetAlongEaves + was.width / 2, 0);
+    expect(dormerOf(no4, "dormer-no4-front").window.width).toBe(
+      dormerOf(sutherlands, "dormer-sutherlands-front").window.width,
+    );
+  });
+});
+
+describe("the rear garden wall", () => {
+  const height = (m: BuildingModel, slug: string) => wall(m, `wall-${slug}-garden-rear-boundary`).height;
+  it("is 4.5 m high on Nos 3, 4 and 5, and still 3.5 m on Sevenoaks", () => {
+    expect(height(sutherlands, "sutherlands")).toBe(4500);
+    expect(height(no4, "no4")).toBe(4500);
+    expect(height(bayHouse, "bay-house")).toBe(4500);
+    expect(height(sevenoaks, "sevenoaks")).toBe(3500);
+  });
+});
+
 describe("No 5 - Bay House is No 4 with box dormers and a flat 3.5 x 6 m extension", () => {
   it("has Sevenoaks's box dormers, not No 4's gabled ones", () => {
     const kinds = (m: BuildingModel) => storey(m, "attic").dormers?.map((d) => d.roof.kind);

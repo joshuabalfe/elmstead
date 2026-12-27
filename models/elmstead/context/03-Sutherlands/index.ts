@@ -25,5 +25,6 @@ export default terraceHouse({
   patioDepth: 2000,
   basementRearOpenings: true,
   shed: { length: 3500, width: 2500, clearance: 2000, towardsPrevious: 1000 },
+  rearWallHeight: 4500,
   dormers: "gable",
 });

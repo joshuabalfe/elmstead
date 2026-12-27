@@ -144,6 +144,10 @@ export interface HouseOptions {
    * with much smaller windows that stand clear above a flat extension's roof, which is 200 mm higher.
    */
   rearDormerFlush?: boolean;
+  /** How high the rear boundary wall stands above the garden (owner), in mm; 3500 when omitted. */
+  rearWallHeight?: number;
+  /** Gabled dormers only: the rear dormer's window width in mm (owner), Elmstead's 2000 when omitted; the dormer's cheeks stay, so the dormer narrows with it, about the same centre line. */
+  rearGableWindowWidth?: number;
 }
 
 export function terraceHouse(o: HouseOptions) {
@@ -495,12 +499,12 @@ export function terraceHouse(o: HouseOptions) {
     ),
   );
 
-  // The rear boundary wall (owner): about 3.5 m above the garden, much taller than Elmstead's. It stands on the garden's far
+  // The rear boundary wall (owner): `rearWallHeight` above the garden (3.5 m when omitted), much taller than Elmstead's. It stands on the garden's far
   // edge, its body inside the plot like Elmstead's, and stands on the garden's level.
   gardenStorey.walls.push(
     wall(`wall-${n}-garden-rear-boundary`, pt(gardenOuterX, mm(0)), pt(gardenOuterX, D), {
       thickness: endWallT,
-      height: mm(3500),
+      height: mm(o.rearWallHeight ?? 3500),
       justification: "left",
       name: "Rear boundary wall",
     }),
@@ -1044,6 +1048,7 @@ export function terraceHouse(o: HouseOptions) {
     fromEaves: number,
     alongEaves: Mm,
     windowType: typeof frontDormerWindowType,
+    windowWidth: Mm = dormerWindowWidth,
   ) => {
     const p = (planePitch * Math.PI) / 180;
     const frontHeight = mm(100 + 1200 + 100);
@@ -1052,17 +1057,18 @@ export function terraceHouse(o: HouseOptions) {
       plane,
       { alongEaves, upSlope: mm(Math.round((fromEaves + thickness * Math.sin(p)) / Math.cos(p))) },
       {
-        width: gableDormerWidth,
+        width: add(windowWidth, mm(2 * dormerCheekT)),
         frontHeight,
         depth: mm(Math.round(frontHeight / Math.sin(p))),
         wallThickness: dormerCheekT,
         roofThickness: mm(150),
       },
       { kind: "gabled", pitch: deg(32) },
-      { width: dormerWindowWidth, height: mm(1200), sillHeight: mm(100), externalSill: false, component: windowType },
+      { width: windowWidth, height: mm(1200), sillHeight: mm(100), externalSill: false, component: windowType },
       { name: planePitch === pitch.front ? "Front dormer" : "Rear dormer" },
     );
   };
+  const rearWindowWidth = mm(o.rearGableWindowWidth ?? dormerWindowWidth);
   // Elmstead's centre line over its bay, moved along the front as the bay is.
   const gableCentreY = bayY(frontDormerCentreY);
 
@@ -1177,8 +1183,9 @@ export function terraceHouse(o: HouseOptions) {
             rearPlane,
             pitch.rear,
             rearDormerFromEaves,
-            sub(gableCentreY, divRound(gableDormerWidth, 2)),
+            sub(gableCentreY, divRound(add(rearWindowWidth, mm(2 * dormerCheekT)), 2)),
             dormerWindowGableType,
+            rearWindowWidth,
           ),
         ]
       : [

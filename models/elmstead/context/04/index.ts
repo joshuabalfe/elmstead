@@ -4,7 +4,7 @@
  * also has a rear extension like Elmstead's (owner): Elmstead's kind of split-level one, but bigger: about 2.5 m deep by 3.5 m wide (owner), against Elmstead's 1.4 x 2.5 m, from the basement
  * up to a roof that continues the main rear slope, with a door in its rear wall. It does not have Sevenoaks's, the full-width one at
  * basement level, so no lantern, bifold glazing or garden steps. Everything else is Sutherlands's: gabled dormers like
- * Elmstead's, a patio (smaller, see below) and a 3.5 x 2.5 m shed in the garden, turned 90 degrees (owner): its long side faces the rear wall, with the ridge across the garden.
+ * Elmstead's but with the rear dormer's window half as wide (owner), a patio (smaller, see below) and a 3.5 x 2.5 m shed in the garden, turned 90 degrees (owner): its long side faces the rear wall, with the ridge across the garden.
  *
  * INDICATIVE, NOT MEASURED: "the same as Sutherlands" and "like Elmstead's" are all the owner has said, so these are guesses to replace
  * as they are known:
@@ -27,5 +27,7 @@ export default terraceHouse({
   patioDepth: 2500,
   basementRearOpenings: true,
   shed: { length: 3500, width: 2500, clearance: 2000, towardsPrevious: 1000, rotated: true },
+  rearWallHeight: 4500,
   dormers: "gable",
+  rearGableWindowWidth: 1000,
 });
