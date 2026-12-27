@@ -268,7 +268,9 @@ no height yet. Its `Name` SHALL be the room id and its `LongName` the room name.
 ### Requirement: Components as types
 
 Each door component SHALL be an `IfcDoorType` (`DOOR`, operation `NOTDEFINED`). Each window
-component SHALL be an `IfcWindowType` whose `PartitioningType` follows its glazing grid; its
+component SHALL be an `IfcWindowType` whose `PartitioningType` follows its glazing grid: the
+single-grid enum names and an `NxM grid` label when every row shares one column count (always
+so without `rowColumns`), else `USERDEFINED` listing the rows' pane counts bottom to top; its
 instances SHALL carry the same value. A window component's `PredefinedType` SHALL be `SKYLIGHT`
 when it is used by at least one roof window and by no wall window or dormer window, and `WINDOW`
 otherwise. Types SHALL carry the component name and id, be declared in the project and be linked to
@@ -323,6 +325,12 @@ their openings.
 
 - **WHEN** a window component is used by a roof window and a dormer window, and by no wall window
 - **THEN** its `IfcWindowType` is `WINDOW`, and the roof window's `IfcWindow` is still `SKYLIGHT`
+
+#### Scenario: Per-row columns
+
+- **WHEN** a window component's glazing has two rows whose `rowColumns` hold three then four panes
+- **THEN** its `IfcWindowType` and instances use `USERDEFINED` with `UserDefinedPartitioningType`
+  "3/4 panes per row"
 
 ### Requirement: Deterministic GlobalIds
 
