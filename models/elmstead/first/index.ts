@@ -22,7 +22,7 @@
  * a simple polygon and the stair well is a hole in the middle of the floor. The half landing's
  * window is on the main half landing's storey (../ground/stair.ts), not this one.
  */
-import { face, mm, pt, slab, type Polygon, type Storey } from "../../../src/backend/model/index.js";
+import { canopy, face, mm, pt, slab, type Polygon, type Storey } from "../../../src/backend/model/index.js";
 import { coreD, coreW, firstFloor, firstFloorStructure } from "../shared.js";
 import { openings } from "./openings.js";
 import { bayRoof } from "./roof.js";
@@ -35,6 +35,7 @@ import {
   bayLeftY,
   bayOutX,
   bayRightY,
+  frontLeft,
   stairArrivalX,
   stairRearX,
   stairLeftY,
@@ -110,4 +111,20 @@ export const first: Storey = {
   stairs,
   railings: firstStairRailings,
   roofs: [bayRoof],
+  canopies: [
+    // The decorative hood over the front door (owner's photo, 2026-12-27), centred on the door and
+    // raised 300 mm (owner, 2026-12-27): its underside at 2950 mm above the ground floor, so its
+    // board top (3150) is above the ground wall's 2900 top and it hangs on this floor's front wall
+    // instead, 150 mm below this floor. Dimensions estimated from the photo against the owner's
+    // 1 m door, provisional; no measurements recorded yet. The corbels flank the fanlight below,
+    // and the front downpipe passes through the hood's left end; the owner accepts that.
+    canopy("canopy-front", frontLeft, "west", mm(0), {
+      width: mm(1300),
+      bottom: mm(-150),
+      projection: mm(250),
+      depth: mm(200),
+      corbels: { width: mm(120), drop: mm(450), projection: mm(200), inset: mm(40) },
+      name: "Front door hood",
+    }),
+  ],
 };

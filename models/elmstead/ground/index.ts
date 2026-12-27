@@ -26,7 +26,7 @@
  * (../attic/rainwater.ts) end here. The alcoves beside the living-room chimney breast are built-ins,
  * so they are not part of the room: they are recesses in the end wall, which is its full thickness.
  */
-import { canopy, face, mm, pt, slab, type Storey } from "../../../src/backend/model/index.js";
+import { face, mm, pt, slab, type Storey } from "../../../src/backend/model/index.js";
 import { extensionDownpipe, frontDownpipe, rearDownpipe } from "../attic/rainwater.js";
 import { stairBottomX, stepsTopX } from "../rear-hall/layout.js";
 import { coreD, coreW, groundFloor, groundSlabT } from "../shared.js";
@@ -34,7 +34,7 @@ import { openings } from "./openings.js";
 import { recesses } from "./recesses.js";
 import { rooms } from "./rooms.js";
 import { stairs, groundStairRailings } from "./stair.js";
-import { bathLeft, front, partyIn, spine, walls } from "./walls.js";
+import { bathLeft, partyIn, spine, walls } from "./walls.js";
 
 /**
  * The slab's outline, with the rear-hall and stairwell opening cut in from its rear-east corner. It
@@ -68,20 +68,4 @@ export const ground: Storey = {
   stairs,
   railings: groundStairRailings,
   downpipes: [frontDownpipe, rearDownpipe, extensionDownpipe],
-  canopies: [
-    // The decorative hood over the front door (owner's photo, 2026-12-27): a flat fascia board on
-    // two console corbels flanking the fanlight, centred on the door (owner, 2026-12-27). Dimensions
-    // estimated from the photo against the owner's 1 m door, provisional as the roof's pitch and the
-    // chimney's stack already are; no measurements recorded yet. The board's top stays 50 mm below
-    // the 2900 mm wall top, and the left corbel between the party wall and the fanlight's near jamb.
-    // The front downpipe passes through the hood's left end; the owner accepts that.
-    canopy("canopy-front", front, "west", mm(0), {
-      width: mm(1300),
-      bottom: mm(2650),
-      projection: mm(250),
-      depth: mm(200),
-      corbels: { width: mm(120), drop: mm(450), projection: mm(200), inset: mm(40) },
-      name: "Front door hood",
-    }),
-  ],
 };
