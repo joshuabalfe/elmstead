@@ -103,6 +103,17 @@ describe("composeRevisions", () => {
     expect(result.owners.get(id)).toBeNull();
   });
 
+  it("names the layer that removed an element as the winner when later layers change it", () => {
+    const id = windowId();
+    const result = composeRevisions(base(), [
+      { name: "a", model: model(revise(base(), [remove(id)])) },
+      { name: "b", model: widen(id, 1500) },
+      { name: "c", model: widen(id, 1800) },
+    ]);
+    expect(result.clashes).toEqual([{ id, layers: ["a", "b", "c"], fields: [], winner: "a" }]);
+    expect(valuesById(result.model).has(id)).toBe(false);
+  });
+
   it("reports a change followed by a removal as a clash, the removal winning", () => {
     const id = windowId();
     const result = composeRevisions(base(), [

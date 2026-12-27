@@ -221,6 +221,8 @@ interface Held {
   hosted: Set<string>;
   /** The layers that changed the element itself. */
   ownLayers: string[];
+  /** The layer that removed it, once it is removed: the one a later change to it loses to. */
+  removedBy?: string;
   /** The last layer to touch it, whose own picture of it the result is compared with. */
   last: Map<string, IdNode>;
   touched: number;
@@ -260,6 +262,7 @@ export function composeRevisions(base: BuildingModel, layers: readonly Layer[]):
           node: now,
           hosted: new Set(openings),
           ownLayers: now ? [layer.name] : [],
+          ...(now === "removed" ? { removedBy: layer.name } : {}),
           last: there,
           touched: 1,
         });
@@ -271,9 +274,10 @@ export function composeRevisions(base: BuildingModel, layers: readonly Layer[]):
         if (now === "removed" || prior.node === "removed") {
           result = "removed";
           if (now !== prior.node) {
-            const remover = now === "removed" ? layer.name : prior.ownLayers.at(-1)!;
+            const remover = now === "removed" ? layer.name : prior.removedBy!;
             clash(id, [...prior.ownLayers, layer.name], [], remover);
           }
+          prior.removedBy ??= layer.name;
         } else {
           const was = before.get(id);
           if (!was) {

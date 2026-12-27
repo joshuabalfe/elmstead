@@ -133,6 +133,15 @@ describe("the composed stack route", () => {
     expect(await status("model=example-cottage&revisions=..%2Fsecret")).toBe(400);
     expect(await status("model=example-cottage&revisions=rear-extension,missing")).toBe(404);
   });
+
+  it("says so when a built model cannot be read", async () => {
+    const out = built();
+    writeFileSync(join(out, "example-cottage@furnished.building.json"), "{ truncated");
+    const url = await listen(handlers({ out, wasmDir: tempDir({}) }).dev);
+    const res = await fetch(`${url}/composed.ifc?model=example-cottage&revisions=rear-extension,furnished`);
+    expect(res.status).toBe(422);
+    expect(await res.text()).toContain("could not be read");
+  });
 });
 
 describe("the model selector's list", () => {

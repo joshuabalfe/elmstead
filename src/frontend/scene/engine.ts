@@ -1129,10 +1129,14 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
       }
       if (mergedBytes) {
         const id = joinName(group, MERGED_REVISION);
-        const composed = await loadResident(id, group, id, mergedBytes);
+        // A body the loader cannot read is the same as no composed model: draw the element whole.
+        const composed = await loadResident(id, group, id, mergedBytes).catch(() => null);
         if (composed) {
           beneath.push(composed.entry);
           plan.drawMergedFrom(id);
+        } else {
+          await disposeResident(id);
+          layerNote = layerNoteFor(group, layers, plan, stacked, dropped, false);
         }
         if (epoch !== loadEpoch) return;
       }
