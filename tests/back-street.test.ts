@@ -98,3 +98,21 @@ describe("the end walls along the boundary", () => {
     }
   });
 });
+
+describe("the stone boundary wall", () => {
+  const walls = ["wall-back-1-boundary-long", "wall-back-1-boundary-pier"].map((id) =>
+    storey.walls.find((w) => w.id === id)!,
+  );
+  it("is two stone walls along the boundary, from Elmstead's rear wall to the extension, with a 3 m gate gap between them", () => {
+    const [long, pier] = walls as [(typeof walls)[0], (typeof walls)[0]];
+    expect(long.material).toBe("stone");
+    expect(pier.material).toBe("stone");
+    expect(long.start.x).toBe(gardenOuterX);
+    // The pier ends at the extension's rear wall, and the gap between the walls is the gate.
+    const extWest = storey.walls.find((w) => w.id === "wall-back-1-ext-west")!;
+    expect(pier.end.x).toBe(extWest.start.x);
+    expect(pier.start.x - long.end.x).toBe(3000);
+    // No opening: the gap is just the space between them.
+    expect(storey.openings.filter((o) => "wallId" in o && walls.some((w) => w.id === o.wallId))).toEqual([]);
+  });
+});

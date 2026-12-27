@@ -18,11 +18,19 @@
 - [x] 2.2 Update `tests/pavement.test.ts` for the new outline: still 1300 mm along the front and 800 mm beside the boundary, now reaching
       the back street's front and wrapping it. Verify with `npx vitest run tests/pavement.test.ts`.
 
-## 3. Docs and pictures
+## 3. The stone boundary wall
 
-- [x] 3.1 Name the back street in the "Context models" section of `docs/modelling.md` and the header of
+- [x] 3.1 Add the end-side boundary wall to `backStreetHouse` for an end-of-terrace house: a long stone wall and a short pier on the boundary,
+      with the gate gap between them, from Elmstead's rear wall to the extension's rear corner. Verify with `npm run all models/elmstead`
+      and a look at the gate in the viewer.
+- [x] 3.2 Pin it in `tests/back-street.test.ts`: two walls on the boundary, a 3 m gap between them, the pier against the extension.
+      Verify with `npx vitest run tests/back-street.test.ts`.
+
+## 4. Docs and pictures
+
+- [x] 4.1 Name the back street in the "Context models" section of `docs/modelling.md` and the header of
       `models/elmstead/index.ts`. Verify by reading both.
-- [ ] 3.2 Look at the rear and a plan view in the viewer with the `inspect-the-rendered-output` skill: the house sits in
+- [ ] 4.2 Look at the rear and a plan view in the viewer with the `inspect-the-rendered-output` skill: the house sits in
       the plot, the gable shows at the end, the extension's gable faces Elmstead. Put the pictures on `pr-evidence` under
       `pr-<n>/`, not on the branch.
-- [x] 3.3 Run `npm run format`, `npm run test:changed` and `npm run typecheck`, all passing.
+- [x] 4.3 Run `npm run format`, `npm run test:changed` and `npm run typecheck`, all passing.

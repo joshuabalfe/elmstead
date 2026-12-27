@@ -79,6 +79,11 @@ const eavesHeight = 5000;
 /** GUESS: 220 mm walls, 200 mm roof. */
 const wallT = 220;
 const roofT = 200;
+/** GUESS, read off the owner's photo: the end-side stone wall, 450 mm thick and 1.8 m high, its gate gap 3 m wide and the pier beside it 700 mm long. */
+const boundaryWallT = 450;
+const boundaryWallHeight = 1800;
+const gateWidth = 3000;
+const gatePierLength = 700;
 /** GUESS: the paving's thickness. */
 const pavingT = 100;
 
@@ -262,6 +267,25 @@ export function backStreetHouse(h: BackStreetHouse): BuildingModel {
       : []),
   ];
 
+  // ── The end side's stone wall (owner's photo): from Elmstead's rear wall to the extension's rear corner along the boundary itself, its
+  // outer face on it as Elmstead's own boundary wall's is, with the gate gap near the house between a long wall and a short pier against
+  // the extension. Two walls, not an opening, as the gap is open above. The gate leaf is not modelled.
+  const stone = (id: string, fromX: number, toX: number) =>
+    wall(id, pt(rm(fromX), rm(lowEdgeY(plot, fromX))), pt(rm(toX), rm(lowEdgeY(plot, toX))), {
+      thickness: mm(boundaryWallT),
+      height: mm(boundaryWallHeight),
+      justification: "left",
+      material: "stone",
+      name: "Dry stone boundary wall",
+    });
+  const gateStartX = extRearX - gatePierLength - gateWidth;
+  const boundaryWalls = h.endOfTerrace
+    ? [
+        stone(`wall-${n}-boundary-long`, plot.startX, gateStartX),
+        stone(`wall-${n}-boundary-pier`, extRearX - gatePierLength, extRearX),
+      ]
+    : [];
+
   // ── The ground: patio over the whole plot (owner) ────────────────────────
   const ground = slab(`slab-${n}-plot`, plotOutline(plot), {
     thickness: mm(pavingT),
@@ -274,7 +298,7 @@ export function backStreetHouse(h: BackStreetHouse): BuildingModel {
     name: h.name,
     elevation: streetFloor.elevation,
     // The extension's east wall would stand against the main house's rear wall, which is left whole.
-    walls: [...Object.values(main), ext.south, ext.north, ext.west],
+    walls: [...Object.values(main), ext.south, ext.north, ext.west, ...boundaryWalls],
     openings,
     rooms: [],
     slabs: [ground],

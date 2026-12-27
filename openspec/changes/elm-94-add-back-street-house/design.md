@@ -37,6 +37,11 @@ Elmstead's origin and drawn from Elmstead's own measurements. Elmstead's garden 
   The pavement model is extended below.
 - **The house is at the front of the plot and the extension is on the end side (owner).** The front wall's outer face is on the street
   line, and the extension is on the end side beside the main house's end wall.
+- **The end-side boundary wall is two walls (owner's photo).** A stone wall along the true boundary line from Elmstead's rear wall to the
+  extension's rear corner, its outer face on the boundary like Elmstead's own boundary wall, with the gate gap left between a long wall
+  and a short pier against the extension. Two walls, not one wall with a doorway: the gap is open above (a doorway would leave wall over
+  it unless it ran the full height, as Elmstead's gate does), and each end of the gap is then a real wall end. The gate leaf is not modelled.
+  The gap's width and the pier's length are guesses read off the photo, and the wall's height too.
 - **The pavement wraps round (owner).** Its outline's rear edge at Elmstead's rear wall goes: the side strip carries on beside the
   boundary, its outer edge the boundary's line moved out 800 mm at right angles (as before), to the street line plus 1300 mm, then turns
   along the back street's front (x from the street line to that), up to the party line where house 1's frontage ends. The pavement imports
