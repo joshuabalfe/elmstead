@@ -32,6 +32,7 @@ import { frontDoorCentreY } from "./ground/openings.js";
 import { ground } from "./ground/index.js";
 import {
   frontRailingEdgeInset,
+  frontRailingGap,
   frontRailingEndInset,
   frontRailingHeight,
   frontStepGoing,
@@ -41,7 +42,7 @@ import {
   streetFloor,
 } from "./shared.js";
 
-const frontGap = mm(900);
+const frontGap = frontRailingGap;
 /** Plan x of the front rail, clear of the front wall. */
 const groundRear = sub(mm(0), frontGap);
 const cornerGap = mm(900);
