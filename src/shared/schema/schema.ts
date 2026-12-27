@@ -110,6 +110,13 @@ export const DoorSchema = z
      * arc on the plan, the ROLLINGUP IFC operation. No swing, not a doorway, not sliding.
      */
     rolling: z.boolean().optional(),
+    /**
+     * Where the door's leaf stands across its wall: its 70 mm body (frame and leaf) against the
+     * wall's `face`, `setback` (default 0) back from it into the wall, such as a door set flush with
+     * the face it opens towards or a roller shutter fitted behind the opening. Unset, the leaf is
+     * centred in the wall. A doorway has no leaf to place.
+     */
+    leafAt: z.strictObject({ face: z.enum(["left", "right"]), setback: NonNegativeMmSchema.optional() }).optional(),
   })
   .refine((d) => !d.sliding || (!d.swing && !d.doorway), {
     message: "a sliding door has no swing and is not a doorway",
@@ -118,6 +125,10 @@ export const DoorSchema = z
   .refine((d) => !d.rolling || (!d.swing && !d.doorway && !d.sliding), {
     message: "a rolling door has no swing, is not a doorway and does not slide",
     path: ["rolling"],
+  })
+  .refine((d) => !d.leafAt || !d.doorway, {
+    message: "a doorway has no leaf to place with leafAt",
+    path: ["leafAt"],
   })
   .meta({ id: "Door" });
 
@@ -482,6 +493,84 @@ export const ChimneySchema = z
   .meta({ id: "Chimney" });
 
 /**
+ * Two identical simple console brackets carrying a canopy's board, one inset from each end: a
+ * vertical back against the wall, a horizontal top under the board, a short vertical front and a
+ * straight chamfer back to the wall at the bottom. Derived geometry, never stored.
+ */
+export const CanopyCorbelsSchema = z
+  .strictObject({
+    /** Along the wall. */
+    width: PositiveMmSchema,
+    /** How far each console hangs below the board's underside. */
+    drop: PositiveMmSchema,
+    /** Out from the wall face, at most the board's projection. */
+    projection: PositiveMmSchema,
+    /** From each end of the board to the near corbel edge. */
+    inset: NonNegativeMmSchema,
+  })
+  .meta({ id: "CanopyCorbels" });
+
+/**
+ * A flat hood on one face of a wall, over a door or window: a fascia board `width` along the wall
+ * from `offsetAlongWall`, standing `projection` out from `face`, its underside at `bottom` and its
+ * top `depth` above (heights relative to the storey floor). Optional `corbels` carry it on two
+ * consoles. Exported as one IfcCovering (ROOFING) covering its wall. Every other dimension is
+ * derived, never stored.
+ */
+export const CanopySchema = z
+  .strictObject({
+    id: IdSchema,
+    name: z.string().optional(),
+    wallId: IdSchema,
+    /** The face the hood stands on, looking from the wall's start towards its end. */
+    face: z.enum(["left", "right"]),
+    /** Distance along the wall from its start to the board's near end; negative where the board
+     * overruns the wall's start onto an adjoining coplanar face, as a surround's band may. */
+    offsetAlongWall: MmSchema,
+    /** Along the wall. */
+    width: PositiveMmSchema,
+    /** The board's underside, relative to the storey floor. */
+    bottom: MmSchema,
+    /** Out from the wall face. */
+    projection: PositiveMmSchema,
+    /** The fascia board's depth, up from `bottom`. */
+    depth: PositiveMmSchema,
+    /** Two consoles carrying the board, one inset from each end. */
+    corbels: CanopyCorbelsSchema.optional(),
+  })
+  .meta({ id: "Canopy" });
+
+/**
+ * A painted architrave band standing proud of one face of a wall, around a rectangle: the inner
+ * rectangle (`offsetAlongWall`, `width`, `sillHeight`, `height`) frames an opening or a group of
+ * them, and the band runs `bandWidth` outward from it, `proud` out from the face. A U of two jambs
+ * and a head when `sillHeight` is 0 (a door at the floor has no threshold band), a full ring
+ * otherwise. Exported as one IfcCovering (MOLDING) covering its wall. Every other dimension is
+ * derived, never stored.
+ */
+export const SurroundSchema = z
+  .strictObject({
+    id: IdSchema,
+    name: z.string().optional(),
+    wallId: IdSchema,
+    /** The face the band stands on, looking from the wall's start towards its end. */
+    face: z.enum(["left", "right"]),
+    /** Distance along the wall from its start to the inner rectangle's near edge. */
+    offsetAlongWall: NonNegativeMmSchema,
+    /** The inner rectangle's run along the wall. */
+    width: PositiveMmSchema,
+    /** The inner rectangle's bottom, relative to the storey floor. */
+    sillHeight: NonNegativeMmSchema,
+    /** The inner rectangle's height, up from `sillHeight`. */
+    height: PositiveMmSchema,
+    /** How far the band stands out from the wall face. */
+    proud: PositiveMmSchema,
+    /** The band's width, outward from the inner rectangle. */
+    bandWidth: PositiveMmSchema,
+  })
+  .meta({ id: "Surround" });
+
+/**
  * The kinds of furniture and sanitary fitting a storey can hold, named for the IFC4 predefined
  * types they export as: `IfcFurnitureTypeEnum` for the first seven, `IfcSanitaryTerminalTypeEnum`
  * (`BATH`, `SHOWER`, `SINK`, `TOILETPAN`, `WASHHANDBASIN`) for the rest.
@@ -673,6 +762,10 @@ export const StoreySchema = z
     downpipes: z.array(DownpipeSchema).optional(),
     /** Rectangular chimney stacks on this storey, which may reach below or above it. */
     chimneys: z.array(ChimneySchema).optional(),
+    /** Flat hoods on this storey's walls, over doors or windows, on corbels or plain. */
+    canopies: z.array(CanopySchema).optional(),
+    /** Proud architrave bands around rectangles on this storey's walls. */
+    surrounds: z.array(SurroundSchema).optional(),
     /** Furniture and sanitary fittings standing on this storey. */
     furnishings: z.array(FurnishingSchema).optional(),
     /** Trees standing on this storey. */
@@ -855,6 +948,9 @@ export type Truss = z.infer<typeof TrussSchema>;
 export type Gutter = z.infer<typeof GutterSchema>;
 export type Downpipe = z.infer<typeof DownpipeSchema>;
 export type Chimney = z.infer<typeof ChimneySchema>;
+export type CanopyCorbels = z.infer<typeof CanopyCorbelsSchema>;
+export type Canopy = z.infer<typeof CanopySchema>;
+export type Surround = z.infer<typeof SurroundSchema>;
 export type FurnishingKind = (typeof FURNISHING_KINDS)[number];
 export type Furnishing = z.infer<typeof FurnishingSchema>;
 export type TreeForm = (typeof TREE_FORMS)[number];

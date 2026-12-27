@@ -60,6 +60,8 @@ describe("STOREY_EXTENTS, collection by collection", () => {
       "gutters",
       "downpipes",
       "chimneys",
+      "canopies",
+      "surrounds",
       "furnishings",
       "trees",
       "roofs",
@@ -75,11 +77,22 @@ describe("STOREY_EXTENTS, collection by collection", () => {
       "gutters",
       "downpipes",
       "chimneys",
+      "canopies",
+      "surrounds",
       "furnishings",
       "trees",
       "dormers",
     ]);
-    expect(measured("bottom")).toEqual(["slabs", "beams", "trusses", "gutters", "downpipes", "chimneys"]);
+    expect(measured("bottom")).toEqual([
+      "slabs",
+      "beams",
+      "trusses",
+      "gutters",
+      "downpipes",
+      "chimneys",
+      "canopies",
+      "surrounds",
+    ]);
   });
 
   it("measures the fixture's elements as it always has", () => {
@@ -127,6 +140,20 @@ describe("STOREY_EXTENTS, collection by collection", () => {
           },
           "tops": [
             3400,
+          ],
+        },
+        "canopies": {
+          "bottoms": [
+            2550,
+          ],
+          "box": {
+            "maxX": 8250,
+            "maxY": 2700,
+            "minX": 7980,
+            "minY": 1200,
+          },
+          "tops": [
+            3200,
           ],
         },
         "chimneys": {
@@ -260,6 +287,20 @@ describe("STOREY_EXTENTS, collection by collection", () => {
             3700,
           ],
         },
+        "surrounds": {
+          "bottoms": [
+            1000,
+          ],
+          "box": {
+            "maxX": 2150,
+            "maxY": 20,
+            "minX": 850,
+            "minY": -20,
+          },
+          "tops": [
+            3300,
+          ],
+        },
         "trees": {
           "bottoms": null,
           "box": {
@@ -307,7 +348,9 @@ describe("STOREY_EXTENTS, collection by collection", () => {
     `);
   });
 
-  it.each(STOREY_COLLECTIONS.filter((c) => c !== "dormers"))(
+  // A canopy's or surround's footprint needs its host wall, so it cannot be measured alone; their
+  // framing is tested in tests/canopy.test.ts and tests/surround.test.ts. A dormer's footprint lies within its roof, likewise.
+  it.each(STOREY_COLLECTIONS.filter((c) => c !== "dormers" && c !== "canopies" && c !== "surrounds"))(
     "%s alone: the ground and the camera extent are its footprint's bounds",
     (collection) => {
       const { model, storey } = only(collection);

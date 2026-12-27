@@ -4,7 +4,9 @@
 import { describe, expect, it } from "vitest";
 import {
   alongWall,
+  canopy,
   centredOn,
+  surround,
   chimney,
   deg,
   door,
@@ -399,6 +401,82 @@ describe("model helpers", () => {
         offsetAlongWall: 3700,
         width: 600,
       });
+    });
+  });
+
+  describe("canopy()", () => {
+    const size = { width: mm(1500), bottom: mm(2650), projection: mm(250), depth: mm(200) };
+
+    it("turns a compass face into the wall's left or right, whichever way the wall runs", () => {
+      expect(canopy("c", w.south, "north", mm(100), size).face).toBe("left"); // runs east: left is north
+      expect(canopy("c", w.south, "south", mm(100), size).face).toBe("right");
+      expect(canopy("c", w.east, "west", mm(100), size).face).toBe("left"); // runs north: left is west
+      expect(canopy("c", w.west, "east", mm(100), size).face).toBe("left"); // runs south: left is east
+    });
+
+    it("builds a canopy hosted by the wall, omitting name and corbels when not given", () => {
+      expect(canopy("canopy-a", w.south, "south", mm(800), size)).toEqual({
+        id: "canopy-a",
+        wallId: w.south.id,
+        face: "right",
+        offsetAlongWall: 800,
+        width: 1500,
+        bottom: 2650,
+        projection: 250,
+        depth: 200,
+      });
+      const corbels = { width: mm(120), drop: mm(450), projection: mm(200), inset: mm(40) };
+      expect(canopy("c", w.south, "south", mm(0), { ...size, name: "Hood", corbels })).toMatchObject({
+        name: "Hood",
+        corbels,
+      });
+      expect(canopy("c", w.south, "south", mm(0), size)).not.toHaveProperty("name");
+      expect(canopy("c", w.south, "south", mm(0), size)).not.toHaveProperty("corbels");
+    });
+
+    it("rejects a face the wall does not have, and a diagonal wall", () => {
+      expect(() => canopy("c", w.south, "east", mm(0), size)).toThrow(/no east face/);
+      expect(() => canopy("c", wall("wall-d", pt(mm(0), mm(0)), pt(m(3), m(3)), opts), "north", mm(0), size)).toThrow(
+        /not axis-aligned/,
+      );
+    });
+  });
+
+  describe("surround()", () => {
+    const size = { width: mm(1000), height: mm(2600), proud: mm(20), bandWidth: mm(200) };
+
+    it("turns a compass face into the wall's left or right, whichever way the wall runs", () => {
+      expect(surround("s", w.south, "north", mm(100), size).face).toBe("left"); // runs east: left is north
+      expect(surround("s", w.south, "south", mm(100), size).face).toBe("right");
+      expect(surround("s", w.east, "west", mm(100), size).face).toBe("left"); // runs north: left is west
+    });
+
+    it("builds a surround at the floor by default, hosted by the wall, omitting name", () => {
+      expect(surround("surround-a", w.south, "south", mm(150), size)).toEqual({
+        id: "surround-a",
+        wallId: w.south.id,
+        face: "right",
+        offsetAlongWall: 150,
+        width: 1000,
+        sillHeight: 0,
+        height: 2600,
+        proud: 20,
+        bandWidth: 200,
+      });
+      expect(
+        surround("s", w.south, "south", mm(0), { ...size, sillHeight: mm(900), name: "Architrave" }),
+      ).toMatchObject({
+        sillHeight: 900,
+        name: "Architrave",
+      });
+      expect(surround("s", w.south, "south", mm(0), size)).not.toHaveProperty("name");
+    });
+
+    it("rejects a face the wall does not have, and a diagonal wall", () => {
+      expect(() => surround("s", w.south, "east", mm(0), size)).toThrow(/no east face/);
+      expect(() => surround("s", wall("wall-d", pt(mm(0), mm(0)), pt(m(3), m(3)), opts), "north", mm(0), size)).toThrow(
+        /not axis-aligned/,
+      );
     });
   });
 

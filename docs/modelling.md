@@ -148,7 +148,7 @@ After every change, run `npm run build` and `npm run render`, and look at the pl
 | Element                     | Key fields                                                                                                                              | Notes                                                                                                                                                                                                                                                                                 |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Wall**                    | `start`, `end`, `thickness`, `height`, `justification`, `covering?`                                                                     | straight; `justification` is `centre`, `left` or `right`                                                                                                                                                                                                                              |
-| **Door**                    | `wallId`, `offsetAlongWall`, `width`, `height`, `sillHeight`, `swing?`, `doorway?`, `sliding?`, `rolling?`                              | `kind: "door"`; a doorway has no leaf, component or swing; a sliding door has no swing and is not a doorway; a rolling door has no swing, is not a doorway and does not slide                                                                                                         |
+| **Door**                    | `wallId`, `offsetAlongWall`, `width`, `height`, `sillHeight`, `swing?`, `doorway?`, `sliding?`, `rolling?`, `leafAt?`                   | `kind: "door"`; a doorway has no leaf, component or swing; a sliding door has no swing and is not a doorway; a rolling door has no swing, is not a doorway and does not slide                                                                                                         |
 | **Window**                  | `wallId`, `offsetAlongWall`, `width`, `height`, `sillHeight`, `reveal?`, `externalSill?`, `arch?`                                       | `kind: "window"`; has an [external sill](#external-sills) unless `externalSill: false`                                                                                                                                                                                                |
 | **Recess**                  | `wallId`, `face`, `offsetAlongWall`, `width`, `depth`, `sillHeight`, `height`                                                           | a blind pocket cut into one face of a wall, such as an alcove, with no filling; see [Recesses](#recesses)                                                                                                                                                                             |
 | **Roof window**             | `roofPlaneId`, `offsetAlongEaves`, `offsetUpSlope`, `width`, `height`                                                                   | `kind: "roofWindow"`; a window in a roof plane, such as a Velux, placed and sized on the slope; see [Roof windows](#roof-windows)                                                                                                                                                     |
@@ -164,6 +164,8 @@ After every change, run `npm run build` and `npm run render`, and look at the pl
 | **Gutter**                  | `start`, `end`, `startBase`, `endBase`, `width`, `depth`, `thickness`, `outletId?`                                                      | a straight open channel with a fall, draining to `end`; see [Gutters and downpipes](#gutters-and-downpipes)                                                                                                                                                                           |
 | **Downpipe**                | `at`, `top`, `bottom`, `diameter`, `thickness`, `outletId?`                                                                             | a vertical round tube that may reach other storeys; see [Gutters and downpipes](#gutters-and-downpipes)                                                                                                                                                                               |
 | **Chimney**                 | `start`, `end`, `thickness`, `bottom`, `top`, `justification`, optional `cap`, `pots`                                                   | a rectangular masonry stack on the justified side of its run, from `bottom` to `top` above the storey floor, with an optional cap and pots; may reach other storeys; see [Chimneys](#chimneys)                                                                                        |
+| **Surround**                | `wallId`, `face`, `offsetAlongWall`, `width`, `sillHeight`, `height`, `proud`, `bandWidth`                                              | a proud architrave band around a rectangle on one face of a wall; a U at the floor, a ring above it; see [Surrounds](#surrounds)                                                                                                                                                      |
+| **Canopy**                  | `wallId`, `face`, `offsetAlongWall`, `width`, `bottom`, `projection`, `depth`, optional `corbels`                                       | a flat hood on one face of a wall, over a door or window, on two console corbels or plain; see [Canopies](#canopies)                                                                                                                                                                  |
 | **Furnishing**              | `kind`, `at`, `rotation?`, `elevationOffset?`, `width?`, `depth?`, `height?`                                                            | a piece of furniture or a sanitary fitting from a fixed catalogue of twelve kinds; `at` is the centre of its footprint; an omitted size is the kind's default; see [Furnishings](#furnishings)                                                                                        |
 | **Roof**                    | `name?`, `planes`                                                                                                                       | a roof of one or more planes over its storey; ridges and hips are where planes share an outline edge                                                                                                                                                                                  |
 | **Roof plane**              | `outline`, `eaves`, `eavesHeight`, `pitch`, `thickness`                                                                                 | one flat, sloping surface; its underside is at `eavesHeight` along the `eaves` line and rises at `pitch` to the line's left; `thickness` is square to the slope                                                                                                                       |
@@ -234,6 +236,20 @@ wall("wall-front", start, end, {
   is a curtain of horizontal slats that rolls up into the head, so the plan draws a curtain line
   with guide blocks and no swing arc, and the IFC operation is `ROLLINGUP`. It excludes `swing`,
   `doorway` and `sliding`, and its design may have a `frame` (the guides) but not `glazing`.
+- A door's leaf stands in the middle of its wall's thickness unless it sets
+  `leafAt: { face, setback? }`. Then its body stands against that face (70 mm deep with a frame, the
+  50 mm leaf alone without one),
+  `setback` back from it (default 0). Examples are a door set flush with the face it opens
+  towards, or a roller shutter fitted behind the opening on the inside.
+  - `face` is `left` or `right` of the wall's line, looking from its start to its end, as a swing's
+    `side` is. The `leafAt(wall, { face: "south" })` helper takes a compass face instead, as
+    `door()` does for swings.
+  - The IFC places the leaf there, and the plan draws it there: a hinged door's hinge on its body's
+    face on the side it opens towards, a sliding door's tracks across its body, where the 3D has its
+    leaves, and a rolling door's curtain at its leaf.
+  - A doorway has no leaf, so it may not set `leafAt`.
+  - The leaf must fit in the wall: `setback` plus the body's depth may be no more than its thickness, or `check`
+    reports an ERROR.
 - An opening must fit inside its wall: `offsetAlongWall + width` may not exceed the wall length,
   and `sillHeight + height` may not exceed the wall height. Two openings on one wall may touch at
   an edge but may not overlap in both directions. The checks report violations before anything is
@@ -786,6 +802,75 @@ not cut a hole in a roof plane. It also does not have to sit in a wall or pass t
 heights are explicit, as a gutter's and a beam's are. Elmstead's `chimney-end` on the attic storey
 is provisional (its size, cap, pots and heights come from a photo), and becomes a constraint when
 the owner measures it.
+
+## Surrounds
+
+A surround is a proud architrave band around a rectangle on one face of a wall, in the storey's
+optional `surrounds` array: the painted band framing Elmstead's front door and fanlight. It stores
+its wall (`wallId`), the face (`left` or `right`, looking from the wall's start towards its end),
+the inner rectangle (`offsetAlongWall`, `width`, `sillHeight`, `height`), how far the band stands
+out (`proud`) and the band's width (`bandWidth`). The band is a U of two jambs and a head when
+`sillHeight` is 0 — a door at the floor has no threshold band — and a full ring otherwise. The
+strips are part of the one element: one id, one `IfcCovering`, one colour.
+
+The `surround()` helper takes the face in compass terms, as `recess()` does, and defaults
+`sillHeight` to 0:
+
+```ts
+const architrave = surround("surround-front", front, "west", mm(150), {
+  width: mm(1000),
+  height: mm(2600),
+  proud: mm(20),
+  bandWidth: mm(200),
+});
+```
+
+The checks report a surround whose wall is not on its storey, whose inner rectangle does not fit
+the wall (the band itself may run past the wall's ends into an adjoining wall, as Elmstead's left
+jamb dies into the party wall), whose face has a room beside it, or whose strips overlap an opening
+or recess on that face — touching an opening's edge is the band framing it — as an ERROR against
+it. A surround exports as one `IfcCovering` (MOLDING) covering its wall. The plan draws its strips,
+solid at the 1200 mm cut and dashed above it. The band embeds 20 mm into the wall so no face is
+coincident with the wall's and z-fights.
+
+Elmstead's `surround-front` on the ground storey is provisional (the owner's "about 20 mm thick and
+200 mm wide" from a photo, kept provisional by their choice), and becomes a constraint when the
+owner measures it.
+
+## Canopies
+
+A canopy is a flat hood on one face of a wall, in the storey's optional `canopies` array: over a
+door or window, like the painted hood on corbels above Elmstead's front door. It stores its wall
+(`wallId`), the face (`left` or `right`, looking from the wall's start towards its end), the board's
+run (`offsetAlongWall` and `width`), its underside height (`bottom`), how far it stands out
+(`projection`) and the fascia board's depth (`depth`). Optional `corbels` carry the board on two
+identical simple consoles, one inset from each end: `width` along the wall, `drop` below the
+underside, `projection` out from the face (at most the board's) and `inset` from each end to the
+near corbel edge. The corbels are part of the one element: one id, one `IfcCovering`, one colour.
+
+The `canopy()` helper takes the face in compass terms, as `recess()` does, and works out the
+schema's left or right from the wall's direction:
+
+```ts
+const hood = canopy("canopy-front", front, "west", mm(0), {
+  width: mm(1500),
+  bottom: mm(2650),
+  projection: mm(250),
+  depth: mm(200),
+  corbels: { width: mm(120), drop: mm(450), projection: mm(200), inset: mm(40) },
+});
+```
+
+The checks report a canopy whose wall is not on its storey, whose run does not fit the wall, whose
+face has a room beside it (a hood faces outdoors), whose silhouette — the board's band and each
+corbel's rectangle — overlaps an opening or recess on that face, whose board top is not below the
+wall's top edge over its run, or whose corbels do not fit under the board or project past it, as an
+ERROR against it. A canopy exports as one `IfcCovering` (ROOFING) covering its wall. The plan draws
+the board's footprint, dashed because a hood sits above the 1200 mm cut. The board and the corbels
+embed 20 mm into the wall so no face is coincident with the wall's and z-fights.
+
+Elmstead's `canopy-front` on the ground storey is provisional (its dimensions estimated from the
+owner's photo against the 1 m door), and becomes a constraint when the owner measures it.
 
 ## Furnishings
 

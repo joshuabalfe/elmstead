@@ -7,7 +7,9 @@ import {
   SCHEMA_VERSION,
   type Beam,
   type BuildingModel,
+  type Canopy,
   type Chimney,
+  type Surround,
   type Door,
   type DoorComponent,
   type Dormer,
@@ -252,6 +254,69 @@ export function recess(
   };
 }
 
+/**
+ * A flat hood on a wall's compass face, over a door or window: the board's run from
+ * `offsetAlongWall`, its underside at `bottom`, standing `projection` out and `depth` deep. Optional
+ * `corbels` carry it on two consoles. Works out the schema's left or right from the wall's
+ * direction, as `recess()` does; stores no geometry (see src/shared/geometry/canopy.ts).
+ */
+export function canopy(
+  id: string,
+  w: Wall,
+  side: Compass,
+  offsetAlongWall: Mm,
+  size: Pick<Canopy, "width" | "bottom" | "projection" | "depth"> & Partial<Pick<Canopy, "name" | "corbels">>,
+): Canopy {
+  const faceSide = compassSide(w, side);
+  if (faceSide === "diagonal")
+    throw new Error(`canopy(${id}): wall ${w.id} is not axis-aligned, so it has no ${side} face`);
+  if (faceSide === "none") throw new Error(`canopy(${id}): wall ${w.id} has no ${side} face`);
+  return {
+    id,
+    ...(size.name === undefined ? {} : { name: size.name }),
+    wallId: w.id,
+    face: faceSide,
+    offsetAlongWall,
+    width: size.width,
+    bottom: size.bottom,
+    projection: size.projection,
+    depth: size.depth,
+    ...(size.corbels === undefined ? {} : { corbels: size.corbels }),
+  };
+}
+
+/**
+ * A proud architrave band around a rectangle on a wall's compass face: the inner rectangle from
+ * `offsetAlongWall` for `width`, from `sillHeight` (0 by default) up by `height`, the band
+ * `bandWidth` wide standing `proud` out. A U at the floor, a ring above it. Works out the schema's
+ * left or right from the wall's direction, as `recess()` does; stores no geometry (see
+ * src/shared/geometry/surround.ts).
+ */
+export function surround(
+  id: string,
+  w: Wall,
+  side: Compass,
+  offsetAlongWall: Mm,
+  size: Pick<Surround, "width" | "height" | "proud" | "bandWidth"> & Partial<Pick<Surround, "sillHeight" | "name">>,
+): Surround {
+  const faceSide = compassSide(w, side);
+  if (faceSide === "diagonal")
+    throw new Error(`surround(${id}): wall ${w.id} is not axis-aligned, so it has no ${side} face`);
+  if (faceSide === "none") throw new Error(`surround(${id}): wall ${w.id} has no ${side} face`);
+  return {
+    id,
+    ...(size.name === undefined ? {} : { name: size.name }),
+    wallId: w.id,
+    face: faceSide,
+    offsetAlongWall,
+    width: size.width,
+    sillHeight: size.sillHeight ?? mm(0),
+    height: size.height,
+    proud: size.proud,
+    bandWidth: size.bandWidth,
+  };
+}
+
 /** A door design (see `components` in the schema), for `door()`, optionally with a frame. */
 export const doorComponent = (
   id: string,
@@ -312,6 +377,21 @@ function endOf(w: Wall, end: Compass | "start" | "end", who: string): "start" | 
  */
 export function swing(w: Wall, direction: SwingDirection, who = `swing(${w.id})`): Swing {
   return { hinge: endOf(w, direction.hingeAt, who), side: sideOf(w, direction.opensInto, who) };
+}
+
+/** Where a door's leaf stands across its wall, with its `face` as a compass side of the wall or the schema's left or right. */
+export type LeafAtDirection = { face: Compass | "left" | "right"; setback?: Mm };
+
+/**
+ * The schema's `leafAt` for a door on `w`, its leaf against a compass face of the wall, e.g.
+ * `leafAt(wall, { face: "south" })` or `leafAt(wall, { face: "north", setback: mm(50) })`. Throws for
+ * a compass face on a diagonal wall, or one the wall runs along; give `left` or `right` there.
+ */
+export function leafAt(w: Wall, direction: LeafAtDirection, who = `leafAt(${w.id})`): NonNullable<Door["leafAt"]> {
+  return {
+    face: sideOf(w, direction.face, who),
+    ...(direction.setback !== undefined ? { setback: direction.setback } : {}),
+  };
 }
 
 const resolveSwing = (id: string, w: Wall, s: Swing | SwingDirection): Swing =>

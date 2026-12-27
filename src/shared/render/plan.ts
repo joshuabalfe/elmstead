@@ -3,6 +3,8 @@ import { faceOffsets, wallDirection, wallLength, wallPoint, wallSegmentFootprint
 import { beamGeometry, beamSpec, type BeamGeometry } from "../geometry/beam.js";
 import { chimneyBottom, chimneyFootprint } from "../geometry/chimney.js";
 import { downpipeBottom, downpipeFootprint } from "../geometry/downpipe.js";
+import { canopyBottom, canopyFootprint } from "../geometry/canopy.js";
+import { surroundGeometry } from "../geometry/surround.js";
 import { gutterBottom, gutterFootprint } from "../geometry/gutter.js";
 import { jambEdges, openingOutline, openingProfile } from "../geometry/opening.js";
 import { area, bounds, centroid, spans, type Bounds } from "../geometry/polygon.js";
@@ -22,11 +24,14 @@ import {
 } from "../geometry/furnishing.js";
 import { POST_SIZE, railingIsWallMounted, railingPostPoints } from "../geometry/railing.js";
 import { flightFootprint, flightTreads, stairFootprints, stairLevels, winderFan } from "../geometry/stair.js";
+import { doorBodyDepth, doorLeafAcross } from "../geometry/door.js";
 import { GLAZING_BAR_DEPTH, windowDivision } from "../geometry/window.js";
 import { dot, perpLeft, toVec, unit, v, vadd, vscale, vsub, type Vec } from "../geometry/vec.js";
 import type {
   BuildingModel,
   Chimney,
+  Canopy,
+  Surround,
   Components,
   Door,
   Dormer,
@@ -177,6 +182,8 @@ export const PLAN_COLLECTIONS = {
   gutters: { draws: "drawn", sheet: "widens, with its flag" },
   downpipes: { draws: "drawn", sheet: "widens, with its flag" },
   chimneys: { draws: "drawn", sheet: "widens, with its flag" },
+  canopies: { draws: "drawn", sheet: "widens, with its flag" },
+  surrounds: { draws: "drawn", sheet: "widens, with its flag" },
   furnishings: { draws: "drawn", sheet: "widens, with its flag" },
   trees: { draws: "none: proof of concept; not drawn on the plan yet", sheet: "none: proof of concept" },
   roofs: { draws: "none: the plan is cut below the roof", sheet: "none: the plan is cut below the roof" },
@@ -190,6 +197,8 @@ function makeView(
     furnishings = false,
     structure = false,
     drainage = false,
+    canopies = false,
+    surrounds = false,
     turn = 0,
     context = [],
   }: {
@@ -197,6 +206,8 @@ function makeView(
     furnishings?: boolean;
     structure?: boolean;
     drainage?: boolean;
+    canopies?: boolean;
+    surrounds?: boolean;
     turn?: number;
     context?: readonly PlanContext[];
   } = {},
@@ -217,6 +228,19 @@ function makeView(
     // And gutters and downpipes, for the same reason.
     ...(drainage ? (storey.gutters ?? []).flatMap(gutterFootprint) : []),
     ...(drainage ? (storey.downpipes ?? []).flatMap(downpipeFootprint) : []),
+    // And canopies, for the same reason: only the plan sheet is widened to hold an outlying hood.
+    ...(canopies
+      ? (storey.canopies ?? []).flatMap((c) => {
+          const wall = storey.walls.find((w) => w.id === c.wallId);
+          return wall ? canopyFootprint(wall, c) : [];
+        })
+      : []),
+    ...(surrounds
+      ? (storey.surrounds ?? []).flatMap((sr) => {
+          const wall = storey.walls.find((w) => w.id === sr.wallId);
+          return wall ? surroundGeometry(wall, sr).footprint : [];
+        })
+      : []),
     ...(furnishings ? (storey.furnishings ?? []).flatMap(furnishingFootprint) : []),
   ];
   const extent = pts.length ? bounds(pts) : { minX: 0, minY: 0, maxX: 1000, maxY: 1000 };
@@ -373,7 +397,12 @@ function drawRecess(w: Wall, r: Recess, view: View): Node {
 export function doorGeometry(w: Wall, d: Door, frameWidth = 0): { hinge: Vec; open: Vec; closed: Vec; leaf: number } {
   const swing = d.swing ?? { hinge: "start", side: "left" };
   const { left, right } = faceOffsets(w);
-  const faceAcross = swing.side === "left" ? left : right;
+  // Hinged on the wall's face it opens towards, or with `leafAt` on its own body's face on that side.
+  const faceAcross = d.leafAt
+    ? doorLeafAcross(w, d, frameWidth > 0) + ((swing.side === "left" ? 1 : -1) * doorBodyDepth(frameWidth > 0)) / 2
+    : swing.side === "left"
+      ? left
+      : right;
   const leaf = d.width - 2 * frameWidth;
   const openAlong = d.offsetAlongWall + frameWidth;
   const closeAlong = d.offsetAlongWall + d.width - frameWidth;
@@ -384,10 +413,21 @@ export function doorGeometry(w: Wall, d: Door, frameWidth = 0): { hinge: Vec; op
   return { hinge, open: vadd(hinge, vscale(outward, leaf)), closed: wallPoint(w, closedAlong, faceAcross), leaf };
 }
 
-/** A sliding door's leaves: one line per leaf in its own track across the wall, overlapping its
- * neighbours, a tick at each end for the leaf's thickness. No open leaf, no arc. */
-function drawSlidingDoor(w: Wall, d: Door, view: View, leaves: number): Node {
-  const { left, right } = faceOffsets(w);
+/**
+ * The band of a sliding door's tracks across its wall: the whole thickness, or with `leafAt` its
+ * body, where the IFC writes its leaves (review: not more of the wall than the 3D has).
+ */
+function slidingBand(w: Wall, d: Door, framed: boolean): { left: number; right: number } {
+  if (!d.leafAt) return faceOffsets(w);
+  const mid = doorLeafAcross(w, d, framed);
+  const half = doorBodyDepth(framed) / 2;
+  return { left: mid + half, right: mid - half };
+}
+
+/** A sliding door's leaves: one line per leaf in its own track across the wall (or its `leafAt`
+ * band), overlapping its neighbours, a tick at each end for the leaf's thickness. No open leaf, no arc. */
+function drawSlidingDoor(w: Wall, d: Door, view: View, leaves: number, framed: boolean): Node {
+  const { left, right } = slidingBand(w, d, framed);
   const n = Math.max(1, leaves);
   const a = d.offsetAlongWall;
   const overlap = Math.min(100, d.width / (2 * n));
@@ -420,11 +460,11 @@ function drawSlidingDoor(w: Wall, d: Door, view: View, leaves: number): Node {
 /** A rolling door's guide blocks: 60 mm square, clamped inside the wall's thickness. */
 const ROLLING_GUIDE = 60;
 
-/** A rolling door's curtain: one line across the opening at mid-depth, a filled guide block at
- * each end inside the wall. No leaf, no arc. */
-function drawRollingDoor(w: Wall, d: Door, view: View): Node {
+/** A rolling door's curtain: one line across the opening where its leaf stands (mid-depth unless
+ * it sets `leafAt`), a filled guide block at each end inside the wall. No leaf, no arc. */
+function drawRollingDoor(w: Wall, d: Door, view: View, framed: boolean): Node {
   const { left, right } = faceOffsets(w);
-  const depth = (left + right) / 2;
+  const depth = doorLeafAcross(w, d, framed);
   const a = d.offsetAlongWall;
   const b = a + d.width;
   const half = Math.min(ROLLING_GUIDE, left - right, d.width / 2) / 2;
@@ -449,8 +489,8 @@ function drawRollingDoor(w: Wall, d: Door, view: View): Node {
 }
 
 function drawDoor(w: Wall, d: Door, view: View, frameWidth = 0, leaves = 2): Node {
-  if (d.rolling) return drawRollingDoor(w, d, view);
-  if (d.sliding) return drawSlidingDoor(w, d, view, leaves);
+  if (d.rolling) return drawRollingDoor(w, d, view, frameWidth > 0);
+  if (d.sliding) return drawSlidingDoor(w, d, view, leaves, frameWidth > 0);
   const { hinge, open, closed, leaf } = doorGeometry(w, d, frameWidth);
   // Quarter arc from the open leaf tip back to the closed position, as a polyline (no sweep-flag ambiguity).
   const a0 = Math.atan2(open.y - hinge.y, open.x - hinge.x);
@@ -943,9 +983,9 @@ function wallsAndOpenings(
       out.push(drawDoorGap(w, o, view));
       // A sliding door's leaves lie inside the opening, so the gap laid above the wall tops must
       // carry them or the top view reads as a bare hole.
-      if (o.sliding) out.push(drawSlidingDoor(w, o, view, leavesOf(o)));
+      if (o.sliding) out.push(drawSlidingDoor(w, o, view, leavesOf(o), frameWidth(o) > 0));
       // So must a rolling door's curtain line and guide blocks.
-      if (o.rolling) out.push(drawRollingDoor(w, o, view));
+      if (o.rolling) out.push(drawRollingDoor(w, o, view, frameWidth(o) > 0));
     } else out.push(drawDoor(w, o, view, frameWidth(o), leavesOf(o)));
   }
   return out;
@@ -1145,6 +1185,42 @@ function drawChimney(c: Chimney, view: View, opts: PlanOptions): Node {
 const drawChimneys = (storey: Storey, view: View, opts: PlanOptions): Node[] =>
   (storey.chimneys ?? []).map((c) => drawChimney(c, view, opts));
 
+function drawSurround(s: Surround, wall: Wall, view: View, opts: PlanOptions): Node {
+  const g = surroundGeometry(wall, s);
+  const parts = g.boxes.map((b) => {
+    const pts = [
+      wallPoint(wall, b.along[0], b.across[0]),
+      wallPoint(wall, b.along[1], b.across[0]),
+      wallPoint(wall, b.along[1], b.across[1]),
+      wallPoint(wall, b.along[0], b.across[1]),
+    ];
+    return polygon(pts.map(view.toPx), atCutAttrs(C.surround, b.up[0] <= CUT_HEIGHT));
+  });
+  if (opts.ids) parts.push(idLabel(view.toPx(midpoint(g.footprint[0]!, g.footprint[2]!)), s.id));
+  return group({ class: "surround", "data-id": s.id }, parts);
+}
+
+/** Surround bands: their strips, drawn after the walls and openings and before structure. */
+const drawSurrounds = (storey: Storey, view: View, opts: PlanOptions): Node[] =>
+  (storey.surrounds ?? []).flatMap((s) => {
+    const wall = storey.walls.find((w) => w.id === s.wallId);
+    return wall ? [drawSurround(s, wall, view, opts)] : []; // a missing host is a check error
+  });
+
+function drawCanopy(c: Canopy, wall: Wall, view: View, opts: PlanOptions): Node {
+  const footprint = canopyFootprint(wall, c);
+  const parts = [polygon(footprint.map(view.toPx), atCutAttrs(C.canopy, canopyBottom(c) <= CUT_HEIGHT))];
+  if (opts.ids) parts.push(idLabel(view.toPx(midpoint(footprint[0]!, footprint[2]!)), c.id));
+  return group({ class: "canopy", "data-id": c.id }, parts);
+}
+
+/** Canopy hoods: their board's plan footprint, drawn after the chimneys and before the dormers. */
+const drawCanopies = (storey: Storey, view: View, opts: PlanOptions): Node[] =>
+  (storey.canopies ?? []).flatMap((c) => {
+    const wall = storey.walls.find((w) => w.id === c.wallId);
+    return wall ? [drawCanopy(c, wall, view, opts)] : []; // a missing host is a check error
+  });
+
 /**
  * Railings: a line from start to end with a tick at each derived post. A wall-mounted railing has no
  * posts, so it is the line alone. Drawn after the walls and before the stairs, so the stairs remain
@@ -1267,6 +1343,8 @@ export function renderPlan(model: BuildingModel, storey: Storey, opts: PlanOptio
     furnishings: true,
     structure: true,
     drainage: true,
+    canopies: true,
+    surrounds: true,
     turn: opts.orientation === "project" ? 0 : northAngle,
     ...(opts.context ? { context: opts.context } : {}),
   });
@@ -1313,11 +1391,15 @@ export function renderPlan(model: BuildingModel, storey: Storey, opts: PlanOptio
 
   out.push(...wallsAndOpenings(storey, view, model.components, "swing", true));
 
+  out.push(...drawSurrounds(storey, view, opts));
+
   out.push(...drawStructure(storey, view, opts));
 
   out.push(...drawDrainage(storey, view, opts));
 
   out.push(...drawChimneys(storey, view, opts));
+
+  out.push(...drawCanopies(storey, view, opts));
 
   // Dormers sit above the cut, but an attic plan still shows where they are, as a wall plan shows
   // its windows.

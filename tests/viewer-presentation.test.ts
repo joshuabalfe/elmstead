@@ -15,8 +15,11 @@ import {
   viewOf,
   VIEWPORT,
 } from "./support/viewer-page.js";
-import { furnishing, m, mm, pt } from "../src/backend/model/index.js";
+import { furnishing, m, mm, pt, rectWalls } from "../src/backend/model/index.js";
+import canopyFixture from "./fixtures/canopy.js";
+import surroundFixture from "./fixtures/surround.js";
 import chimneyFixture from "./fixtures/chimney.js";
+import everyKind from "./fixtures/every-kind.js";
 import { newViewerPage } from "./support/cheap-rendering.js";
 
 useViewer();
@@ -381,5 +384,112 @@ describe("chimney presentation", () => {
     const shown = near(await viewOf("test-chimney-view", `${q}&snapshot=1&style=ifc`), chimney, 70);
     const hidden = near(await viewOf("test-chimney-view", groundOnly), chimney, 70);
     expect(hidden).toBeLessThan(shown - 500);
+  }, 120_000);
+});
+
+describe("canopy presentation", () => {
+  // STYLES.canopy, the IFC colour, as sRGB bytes.
+  const canopy: [number, number, number] = [41, 64, 48];
+  const strip = (src: typeof canopyFixture) => {
+    const bare = structuredClone(src);
+    for (const s of bare.storeys) s.canopies = [];
+    return bare;
+  };
+
+  it("shows canopies in 3D and plan style, and hides them with their storey", async () => {
+    const m = structuredClone(canopyFixture);
+    await publish("test-canopy-view", m);
+    await publish("test-canopy-none", strip(m));
+    // Plan style lights unpatched kinds and paints wall tops charcoal, so a distance window around
+    // the dark green cannot tell hood from wall top. The hood is the only green-dominant surface in
+    // this fixture (charcoal is neutral, everything else warm), in either style and under any light.
+    const hoodPixels = (r: Awaited<ReturnType<typeof viewOf>>) => {
+      let n = 0;
+      for (let i = 0; i < r.data.length; i += 4)
+        if (r.data[i + 1]! > r.data[i]! + 8 && r.data[i + 1]! > r.data[i + 2]! + 4 && r.data[i + 1]! > 20) n++;
+      return n;
+    };
+    // A fixed camera keeps both pictures at the same scale; the hoods face south and west.
+    const q = "view=sw&labels=0&camera=-6,5,-6,3,1.5,2.5";
+    for (const style of ["plan", "ifc"]) {
+      const withCanopy = await viewOf("test-canopy-view", `${q}&snapshot=1&style=${style}`);
+      const without = await viewOf("test-canopy-none", `${q}&snapshot=1&style=${style}`);
+      expect(hoodPixels(withCanopy), style).toBeGreaterThan(hoodPixels(without) + 300);
+    }
+    // A second storey above, so an explicit selection can hide the hoods' storey alone.
+    const two = structuredClone(canopyFixture);
+    const upper = rectWalls("wall-upper", pt(mm(0), mm(0)), mm(6000), mm(5000), {
+      thickness: mm(200),
+      height: mm(2400),
+    });
+    two.storeys.push({
+      id: "storey-upper",
+      name: "Upper floor",
+      elevation: mm(2700),
+      walls: [upper.south, upper.east, upper.north, upper.west],
+      openings: [],
+      slabs: [],
+      rooms: [],
+    });
+    await publish("test-canopy-two", two);
+    const shown = hoodPixels(await viewOf("test-canopy-two", `${q}&snapshot=1&style=ifc&storeys=storey-ground`));
+    const hidden = hoodPixels(await viewOf("test-canopy-two", `${q}&snapshot=1&style=ifc&storeys=storey-upper`));
+    expect(hidden).toBeLessThan(shown - 300);
+  }, 120_000);
+
+  it("leaves canopies drawn whichever roofs the selection draws", async () => {
+    await publish("test-canopy-roof", structuredClone(everyKind));
+    // The every-kind hood faces east, so look from the south-east; its roof is the attic's.
+    const q = "view=se&labels=0&snapshot=1&style=ifc";
+    for (const roof of [0, 1]) {
+      const pixels = near(await viewOf("test-canopy-roof", `${q}&roof=${roof}`), canopy, 70);
+      expect(pixels, `roof=${roof}`).toBeGreaterThan(300);
+    }
+  }, 120_000);
+});
+
+describe("surround presentation", () => {
+  // The band is the only green-dominant surface in this fixture (charcoal is neutral, everything
+  // else warm), in either style and under any light; plan style lights unpatched kinds, so a
+  // distance window around the IFC colour would not separate it from the wall tops.
+  const bandPixels = (r: Awaited<ReturnType<typeof viewOf>>) => {
+    let n = 0;
+    for (let i = 0; i < r.data.length; i += 4)
+      if (r.data[i + 1]! > r.data[i]! + 8 && r.data[i + 1]! > r.data[i + 2]! + 4 && r.data[i + 1]! > 20) n++;
+    return n;
+  };
+
+  it("shows surrounds in 3D and plan style, and hides them with their storey", async () => {
+    const m = structuredClone(surroundFixture);
+    await publish("test-surround-view", m);
+    const bare = structuredClone(m);
+    for (const s of bare.storeys) s.surrounds = [];
+    await publish("test-surround-none", bare);
+    // A fixed camera keeps both pictures at the same scale; the bands face south and west.
+    const q = "view=sw&labels=0&camera=-6,5,-6,3,1.5,2.5";
+    for (const style of ["plan", "ifc"]) {
+      const withBand = await viewOf("test-surround-view", `${q}&snapshot=1&style=${style}`);
+      const without = await viewOf("test-surround-none", `${q}&snapshot=1&style=${style}`);
+      expect(bandPixels(withBand), style).toBeGreaterThan(bandPixels(without) + 300);
+    }
+    // A second storey above, so an explicit selection can hide the bands' storey alone.
+    const two = structuredClone(surroundFixture);
+    const upper = rectWalls("wall-upper", pt(mm(0), mm(0)), mm(6000), mm(5000), {
+      thickness: mm(200),
+      height: mm(2400),
+    });
+    two.storeys.push({
+      id: "storey-upper",
+      name: "Upper floor",
+      elevation: mm(2700),
+      walls: [upper.south, upper.east, upper.north, upper.west],
+      openings: [],
+      slabs: [],
+      rooms: [],
+    });
+    await publish("test-surround-two", two);
+    const shown = bandPixels(await viewOf("test-surround-two", `${q}&snapshot=1&style=ifc&storeys=storey-ground`));
+    const hidden = bandPixels(await viewOf("test-surround-two", `${q}&snapshot=1&style=ifc&storeys=storey-upper`));
+    expect(hidden).toBeLessThan(shown - 300);
   }, 120_000);
 });
