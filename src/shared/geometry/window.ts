@@ -1,4 +1,5 @@
 import type { Window, WindowComponent } from "../schema/schema.js";
+import { archClippedArea, archGeometry, type ArchGeometry } from "./arch.js";
 
 /** Depth (mm, across the wall) of frames and glazing bars; deeper than the glass so they stand proud of it. */
 export const GLAZING_BAR_DEPTH = 70;
@@ -25,6 +26,8 @@ export interface WindowDivision {
   panes: Rect[];
   bars: Rect[];
   frame: Rect[];
+  /** The arched head, when the window has one; each piece is clipped to it (see pieceArea). */
+  arch?: ArchGeometry | undefined;
 }
 
 /**
@@ -39,10 +42,11 @@ export interface WindowDivision {
  * and volumes can be checked exactly.
  */
 export function windowDivision(
-  win: Pick<Window, "width" | "height">,
+  win: Pick<Window, "width" | "height" | "arch">,
   design?: Pick<WindowComponent, "glazing" | "frame">,
 ): WindowDivision {
   const f = windowFrameWidth(design);
+  const arch = win.arch ? archGeometry(win.width, win.height, win.arch.rise) : undefined;
   const frame: Rect[] = f
     ? [
         { x: 0, z: 0, w: win.width, h: f },
@@ -53,7 +57,7 @@ export function windowDivision(
     : [];
   const inner = { x: f, z: f, w: win.width - 2 * f, h: win.height - 2 * f };
   const glazing = design?.glazing;
-  if (!glazing) return { panes: [inner], bars: [], frame };
+  if (!glazing) return { panes: [inner], bars: [], frame, arch };
   const { columns, rows, barWidth: b, rowColumns } = glazing;
   const levels = spans(inner.h, rows, b);
   const colsPerRow = levels.map((_, j) => spans(inner.w, rowColumns?.[j] ?? columns, b));
@@ -71,7 +75,7 @@ export function windowDivision(
         if (j > 0) bars.push({ x: inner.x + x, z: inner.z + z - b, w, h: b });
       });
     });
-    return { panes, bars, frame };
+    return { panes, bars, frame, arch };
   }
   levels.forEach(([z, h], j) => {
     const cols = colsPerRow[j]!;
@@ -88,7 +92,7 @@ export function windowDivision(
       });
     }
   });
-  return { panes, bars, frame };
+  return { panes, bars, frame, arch };
 }
 
 /** [start, size] of each pane along a length split by bars `b` wide, panes in the given ratios. */
@@ -102,4 +106,15 @@ export function spans(length: number, ratios: readonly number[], b: number): [nu
     at += size + b;
     return span;
   });
+}
+
+/** A division piece's area: its rect clipped to the arch when there is one, else its rect area. */
+export function pieceArea(division: WindowDivision, r: Rect): number {
+  return division.arch ? archClippedArea(division.arch, r.x, r.x + r.w, r.z, r.z + r.h) : r.w * r.h;
+}
+
+/** The whole division's area: its pieces' clipped areas, which add up to the opening's. */
+export function divisionArea(division: WindowDivision): number {
+  const sum = (rs: Rect[]) => rs.reduce((a, r) => a + pieceArea(division, r), 0);
+  return sum(division.panes) + sum(division.bars) + sum(division.frame);
 }
