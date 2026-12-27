@@ -76,6 +76,32 @@ default external sill, and MAY have an `arch` of `{ rise }` (see _Arched heads_)
 - **WHEN** a door has an `arch`
 - **THEN** schema validation fails, because the strict door object does not define it
 
+#### Scenario: Rolling door
+
+- **WHEN** a door has `rolling: true`
+- **THEN** schema validation passes; the plan draws a curtain line without a swing arc and the IFC
+  operation is `ROLLINGUP`
+
+#### Scenario: Rolling door with a swing
+
+- **WHEN** a door has `rolling: true` and a `swing`
+- **THEN** schema validation fails, because a rolling curtain has no handing
+
+#### Scenario: Rolling doorway
+
+- **WHEN** a door has `rolling: true` and `doorway: true`
+- **THEN** schema validation fails, because a doorway has no curtain to roll
+
+#### Scenario: Rolling and sliding
+
+- **WHEN** a door has `rolling: true` and `sliding: true`
+- **THEN** schema validation fails, because a door has one operation
+
+#### Scenario: Door without rolling
+
+- **WHEN** a door omits `rolling`
+- **THEN** schema validation, the plan and the IFC are exactly as before
+
 ## ADDED Requirements
 
 ### Requirement: Arched heads

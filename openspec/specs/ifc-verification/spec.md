@@ -505,3 +505,60 @@ is not 40 triangles. It SHALL compare the chimney as one element.
 
 - **WHEN** the writer makes a chimney 50 mm thicker than the model says
 - **THEN** the chimney's mesh volume is larger and the round-trip reports it
+
+### Requirement: Canopy volume
+
+The round-trip SHALL expect a canopy's mesh volume to be the sum of its parts, using the shared
+canopy geometry: the board's run × (its `projection` + the 20 mm embed) × its `depth`, plus twice
+the console profile's area × its `width` when it carries corbels. It SHALL compare the canopy as
+one element.
+
+#### Scenario: Canopy volume
+
+- **WHEN** a canopy 1500 mm wide, projecting 250 mm and 200 mm deep, with no corbels, is
+  round-tripped
+- **THEN** the round-trip expects 1500 × 270 × 200 mm³
+
+#### Scenario: Canopy with corbels
+
+- **WHEN** a canopy with corbels is round-tripped
+- **THEN** the expected volume is the board plus the two console prisms
+
+#### Scenario: Wrong projection
+
+- **WHEN** the writer makes a canopy project 50 mm less than the model says
+- **THEN** the canopy's mesh volume is smaller and the round-trip reports it
+
+#### Scenario: Wrong depth
+
+- **WHEN** the writer makes a canopy's board 50 mm shallower than the model says
+- **THEN** the canopy's mesh volume is smaller and the round-trip reports it
+
+### Requirement: Surround volume
+
+The round-trip SHALL expect a surround's mesh volume to be the sum of its band's boxes, using the
+shared surround geometry: each jamb's `bandWidth` × `height` × (`proud` + the 20 mm embed), the
+head's outer run × `bandWidth` × (`proud` + embed), and the bottom band's outer run × `bandWidth` ×
+(`proud` + embed) when `sillHeight` is above 0. The boxes SHALL NOT overlap, so the sum is exact. It
+SHALL compare the surround as one element.
+
+#### Scenario: Door surround volume
+
+- **WHEN** a surround 1000 mm wide and 2600 mm high from the floor, 200 mm band and 20 mm proud, is
+  round-tripped
+- **THEN** the round-trip expects 2 × 200 × 2600 × 40 + 1400 × 200 × 40 mm³
+
+#### Scenario: Window surround volume
+
+- **WHEN** a surround with a positive `sillHeight` is round-tripped
+- **THEN** the expected volume adds the bottom band
+
+#### Scenario: Wrong proud
+
+- **WHEN** the writer makes a surround stand 10 mm less proud than the model says
+- **THEN** the surround's mesh volume is smaller and the round-trip reports it
+
+#### Scenario: Wrong band width
+
+- **WHEN** the writer makes a surround's band 50 mm narrower than the model says
+- **THEN** the surround's mesh volume is smaller and the round-trip reports it
