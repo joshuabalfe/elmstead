@@ -9,7 +9,7 @@ import sutherlandsSource from "../models/elmstead/context/03-Sutherlands/index.j
 import bayHouseSource from "../models/elmstead/context/05-BayHouse/index.js";
 import no4Source from "../models/elmstead/context/04/index.js";
 import elmsteadSource from "../models/elmstead/index.js";
-import { houseDepth, terraceHouse } from "../models/elmstead/context/house.js";
+import { houseDepth, terraceHouse } from "../models/elmstead/context/picton-road-terrace.js";
 import { BuildingModelSchema, type BuildingModel, type Storey } from "../src/shared/schema/schema.js";
 
 const parse = (source: unknown): BuildingModel => BuildingModelSchema.parse(JSON.parse(JSON.stringify(source)));

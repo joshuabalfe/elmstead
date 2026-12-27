@@ -1,10 +1,10 @@
 /**
  * No 3 - Sutherlands: the next house along Elmstead's terrace, past No 2 - Sevenoaks, as a model of its own that Elmstead
- * refers to as grey context. It is Sevenoaks again, built by `terraceHouse` (../house.ts), except that it has
+ * refers to as grey context. It is Sevenoaks again, built by `terraceHouse` (../picton-road-terrace.ts), except that it has
  * no basement extension (owner): no rear extension, lantern or bifold glazing. It has a sunken patio, but a much smaller one, 2 m deep (owner), against Sevenoaks's 3.5 m, with no garden steps from it (none are known), so its rear wall stands on the patio. That wall has a door and a window at basement level, in line with the windows above (owner); the window is the one nearer Sevenoaks and the door the one nearer No 4 (owner, swapped from the first guess).
  *
  * INDICATIVE, NOT MEASURED: "almost identical to Sevenoaks" is all the owner has said, so its frontage, levels, front, windows
- * and roof are Sevenoaks's, which are themselves indicative (see house.ts). Replace each with a measurement as it is known.
+ * and roof are Sevenoaks's, which are themselves indicative (see picton-road-terrace.ts). Replace each with a measurement as it is known.
  *
  * Its garden has a 3.5 x 2.5 m shed (owner), lengthways along the garden with its short side towards the rear wall. It stands 2 m
  * from the rear wall (owner). It is moved 1 m from the middle of the garden towards Sevenoaks (owner). Its 2.2 m height and slope are estimates.
@@ -17,7 +17,7 @@
  * Its origin is its outside south-west corner, which stands on the party wall's outer face with Sevenoaks, so Elmstead places
  * it one Sevenoaks frontage past Sevenoaks's own origin: (0, 8425 + 7425).
  */
-import { terraceHouse } from "../house.js";
+import { terraceHouse } from "../picton-road-terrace.js";
 
 export default terraceHouse({
   slug: "sutherlands",

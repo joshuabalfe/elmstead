@@ -25,7 +25,7 @@
  * the front faces about 063° (east-north-east).
  */
 import { add, contextModel, defineBuilding, deg, mm, pt } from "../../src/backend/model/index.js";
-import { houseDepth } from "./context/house.js";
+import { houseDepth } from "./context/picton-road-terrace.js";
 import { attic } from "./attic/index.js";
 import { basement } from "./basement/index.js";
 import { components } from "./components/index.js";

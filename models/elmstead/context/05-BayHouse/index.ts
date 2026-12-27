@@ -15,7 +15,7 @@
  * Its origin is its outside south-west corner, on the party wall's outer face with No 4, so Elmstead places it one
  * frontage past No 4's origin: (0, 8425 + 3 x 7425).
  */
-import { terraceHouse } from "../house.js";
+import { terraceHouse } from "../picton-road-terrace.js";
 
 export default terraceHouse({
   slug: "bay-house",
