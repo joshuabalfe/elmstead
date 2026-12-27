@@ -2,9 +2,9 @@
 
 ## 1. The rolling flag
 
-- [ ] 1.0 Run `npm ci` in this worktree, which has no `node_modules`. Verify with
+- [x] 1.0 Run `npm ci` in this worktree, which has no `node_modules`. Verify with
       `npm run test:unit` passing on main's code before any change.
-- [ ] 1.1 Write the failing unit tests, in `tests/rolling-door.test.ts`. Verify by running it:
+- [x] 1.1 Write the failing unit tests, in `tests/rolling-door.test.ts`. Verify by running it:
       each case below fails before 1.2.
   - Schema: `rolling: true` is accepted, and rejected with `swing`, `doorway` or `sliding`.
   - Division: a 3000 × 2200 rolling door with frame 60 gives 21 slats and 20 grooves (90 mm
@@ -13,14 +13,14 @@
     and a sliding door are unchanged.
   - IFC: `ROLLINGUP` on the door and on a wholly rolling type, and `NOTDEFINED` on a mixed type.
   - Check: a rolling door with a glazed design is an ERROR.
-- [ ] 1.2 Implement each piece. Verify with `npx vitest run tests/rolling-door.test.ts` passing
+- [x] 1.2 Implement each piece. Verify with `npx vitest run tests/rolling-door.test.ts` passing
       and `npm run schema` regenerating `schema/building.schema.json`.
   - `DoorSchema.rolling` and its refine.
   - The `doorDivision` slat branch.
   - `drawRollingDoor` and the wall-top gap.
   - The writer's door and door-type operations.
   - The glazing ERROR in `checkComponents`.
-- [ ] 1.3 Update docs/modelling.md, docs/ifc.md and docs/rendering.md for rolling doors. Verify
+- [x] 1.3 Update docs/modelling.md, docs/ifc.md and docs/rendering.md for rolling doors. Verify
       with `npm run format:check` passing.
 
 ## 2. The garage revision

@@ -61,8 +61,8 @@ garden constraints pin the sheds.
 
 - **Slats:** `doorDivision` with `rolling` divides the leaf from the bottom on a 100 mm pitch.
   It makes `n = floor(h / 100)` slats (`members`), each but the top one 90 mm high with a 10 mm
-  groove (`panels`) above it. The top slat takes what is left, from 90 mm up to just under
-  190 mm, and has no groove, so the pieces tile the leaf and no sliver slat is left at the head.
+  groove (`panels`) above it. The top slat takes what is left, from 100 mm up to just under
+  200 mm, and has no groove, so the pieces tile the leaf and no sliver slat is left at the head.
   The garage door's 2140 mm leaf gives 21 slats and 20 grooves, with a 140 mm top slat. The
   rolling branch is taken before the glazed and four-panel branches, whatever `panelled` says. The writer already gives `members`
   the framing depth (50 mm) and colour, and `panels` the inset depth (20 mm) and panel colour. So

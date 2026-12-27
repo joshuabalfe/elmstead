@@ -417,7 +417,39 @@ function drawSlidingDoor(w: Wall, d: Door, view: View, leaves: number): Node {
   return group({ class: "door", "data-id": d.id, "data-sliding": "true" }, nodes);
 }
 
+/** A rolling door's guide blocks: 60 mm square, clamped inside the wall's thickness. */
+const ROLLING_GUIDE = 60;
+
+/** A rolling door's curtain: one line across the opening at mid-depth, a filled guide block at
+ * each end inside the wall. No leaf, no arc. */
+function drawRollingDoor(w: Wall, d: Door, view: View): Node {
+  const { left, right } = faceOffsets(w);
+  const depth = (left + right) / 2;
+  const a = d.offsetAlongWall;
+  const b = a + d.width;
+  const half = Math.min(ROLLING_GUIDE, left - right, d.width / 2) / 2;
+  const block = (from: number, to: number): Node =>
+    polygon(
+      [
+        wallPoint(w, from, depth - half),
+        wallPoint(w, to, depth - half),
+        wallPoint(w, to, depth + half),
+        wallPoint(w, from, depth + half),
+      ].map(view.toPx),
+      { fill: C.opening, stroke: "none" },
+    );
+  return group({ class: "door", "data-id": d.id, "data-rolling": "true" }, [
+    line(view.toPx(wallPoint(w, a, depth)), view.toPx(wallPoint(w, b, depth)), {
+      stroke: C.opening,
+      "stroke-width": 1.6,
+    }),
+    block(a, a + 2 * half),
+    block(b - 2 * half, b),
+  ]);
+}
+
 function drawDoor(w: Wall, d: Door, view: View, frameWidth = 0, leaves = 2): Node {
+  if (d.rolling) return drawRollingDoor(w, d, view);
   if (d.sliding) return drawSlidingDoor(w, d, view, leaves);
   const { hinge, open, closed, leaf } = doorGeometry(w, d, frameWidth);
   // Quarter arc from the open leaf tip back to the closed position, as a polyline (no sweep-flag ambiguity).
@@ -912,6 +944,8 @@ function wallsAndOpenings(
       // A sliding door's leaves lie inside the opening, so the gap laid above the wall tops must
       // carry them or the top view reads as a bare hole.
       if (o.sliding) out.push(drawSlidingDoor(w, o, view, leavesOf(o)));
+      // So must a rolling door's curtain line and guide blocks.
+      if (o.rolling) out.push(drawRollingDoor(w, o, view));
     } else out.push(drawDoor(w, o, view, frameWidth(o), leavesOf(o)));
   }
   return out;
