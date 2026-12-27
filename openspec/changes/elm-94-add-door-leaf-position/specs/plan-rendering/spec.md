@@ -7,13 +7,13 @@ The wall-top gap overlay SHALL draw it the same way.
 
 - A rolling door's curtain line and guide blocks SHALL be drawn at the leaf.
 - A hinged door SHALL hinge on its leaf body's face on the side it opens towards.
-- A sliding door's tracks SHALL spread across the half of the wall from its leaf's face.
+- A sliding door's tracks SHALL spread across its leaf's body, where the IFC places its leaves.
 
 A door without `leafAt` SHALL draw as before.
 
 #### Scenario: Curtain against a face
 
-- **WHEN** a rolling door sets `leafAt: { face: "right" }`
+- **WHEN** a rolling door with a framed design sets `leafAt: { face: "right" }`
 - **THEN** its curtain line is drawn 35 mm inside the wall's right face, and the same distance the
   other side of the middle with `{ face: "left" }`
 

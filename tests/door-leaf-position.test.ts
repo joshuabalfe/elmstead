@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import cottage from "../models/examples/example-cottage/index.js";
 import { writeIfc } from "../src/backend/ifc/writer.js";
 import { checkModel } from "../src/backend/checks/model.js";
-import { DOOR_BODY_DEPTH, doorLeafAcross } from "../src/shared/geometry/door.js";
+import { doorBodyDepth, doorLeafAcross } from "../src/shared/geometry/door.js";
 import { faceOffsets } from "../src/shared/geometry/wall.js";
 import { renderPlan } from "../src/shared/render/plan.js";
 import { leafAt as leafAtFor, mm } from "../src/backend/model/index.js";
@@ -94,15 +94,17 @@ describe("a door's leaf position", () => {
   });
 
   it("stands the body against the face, setback back from it, or centred when unset", () => {
-    for (const justification of ["left", "right", "centre"] as const) {
-      const w = { thickness: mm(450), justification };
-      const { left, right } = faceOffsets(w);
-      expect(doorLeafAcross(w, {})).toBe((left + right) / 2);
-      expect(doorLeafAcross(w, { leafAt: { face: "left" } })).toBe(left - DOOR_BODY_DEPTH / 2);
-      expect(doorLeafAcross(w, { leafAt: { face: "right", setback: mm(100) } })).toBe(
-        right + 100 + DOOR_BODY_DEPTH / 2,
-      );
-    }
+    // The body is the 70 mm frame with one, the 50 mm leaf alone without (review).
+    expect([doorBodyDepth(true), doorBodyDepth(false)]).toEqual([70, 50]);
+    for (const justification of ["left", "right", "centre"] as const)
+      for (const framed of [true, false]) {
+        const w = { thickness: mm(450), justification };
+        const { left, right } = faceOffsets(w);
+        const body = doorBodyDepth(framed);
+        expect(doorLeafAcross(w, {}, framed)).toBe((left + right) / 2);
+        expect(doorLeafAcross(w, { leafAt: { face: "left" } }, framed)).toBe(left - body / 2);
+        expect(doorLeafAcross(w, { leafAt: { face: "right", setback: mm(100) } }, framed)).toBe(right + 100 + body / 2);
+      }
   });
 
   it.each(["rolling", "hinged", "sliding"] as const)(
@@ -113,11 +115,20 @@ describe("a door's leaf position", () => {
       const p0 = doorPlacement(await ifcText(plain.m), plain.d.id);
       const p1 = doorPlacement(await ifcText(at.m), at.d.id);
       const scale = p0.x / (plain.d.width / 2); // the file's length unit per mm
-      expect(p0.y / scale).toBeCloseTo(doorLeafAcross(plain.w, plain.d), 6);
-      expect(p1.y / scale).toBeCloseTo(doorLeafAcross(at.w, at.d), 6);
+      // The cottage door here has no design, so no frame: its body is the 50 mm leaf.
+      expect(p0.y / scale).toBeCloseTo(doorLeafAcross(plain.w, plain.d, false), 6);
+      expect(p1.y / scale).toBeCloseTo(doorLeafAcross(at.w, at.d, false), 6);
       expect(p1.y).not.toBeCloseTo(p0.y, 6);
     },
   );
+
+  it("puts a frameless flush door's IFC leaf on the face the plan hinges it on (review)", async () => {
+    const { m, d, w } = withDoor("hinged", { face: "left" });
+    const p = doorPlacement(await ifcText(m), d.id);
+    const scale = doorPlacement(await ifcText(withDoor("hinged").m), d.id).x / (d.width / 2);
+    // The leaf's 50 mm body ends exactly on the wall's left face, where the plan symbol hinges.
+    expect(p.y / scale + doorBodyDepth(false) / 2).toBeCloseTo(faceOffsets(w).left, 6);
+  });
 
   it("hinges a hinged door's plan symbol on its own body's face, not the wall's, when it sets leafAt", () => {
     const sym = (leafAt?: Door["leafAt"]) => {
@@ -183,6 +194,6 @@ describe("a door's leaf position", () => {
       checkModel(over.m)
         .filter((i) => i.id === over.d.id)
         .map((i) => i.message),
-    ).toContainEqual(expect.stringMatching(/stands 70 mm outside the \d+ mm wall/));
+    ).toContainEqual(expect.stringMatching(/50 mm deep, stands 50 mm outside the \d+ mm wall/));
   });
 });

@@ -167,6 +167,12 @@ const pitchedRoof = roof("roof-garage", [steep, shallow], { name: "Garage pitche
  * the street end, the ridge over either face and the party end stays under it everywhere.
  */
 function gableProfile(w: Readonly<Wall>): Wall["profile"] {
+  // Its faces and length below assume a wall drawn north (+y) along a constant x, its body to one
+  // side; anything else would sample the roof at the wrong faces, so say so (review).
+  if (w.start.x !== w.end.x || w.end.y <= w.start.y || w.justification === "centre")
+    throw new Error(
+      `garage-simple@pitched-roof: ${w.id} must run north along a constant x with left or right justification for its gable profile`,
+    );
   const faces =
     w.justification === "right" ? [w.start.x, w.start.x + w.thickness] : [w.start.x - w.thickness, w.start.x];
   const length = w.end.y - w.start.y;

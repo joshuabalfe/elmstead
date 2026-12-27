@@ -1,5 +1,5 @@
 import { openingExtent } from "../../shared/geometry/opening.js";
-import { DOOR_BODY_DEPTH } from "../../shared/geometry/door.js";
+import { doorBodyDepth, isFramed } from "../../shared/geometry/door.js";
 import { ARCH_SEGMENTS, archGeometry, archTopAt } from "../../shared/geometry/arch.js";
 import { pieceArea, windowDivision, windowFrameWidth } from "../../shared/geometry/window.js";
 import { CUT_HEIGHT } from "../../shared/render/style.js";
@@ -379,12 +379,14 @@ export function checkOpenings(model: BuildingModel): Issue[] {
       }
       // A door's leaf set back from a face must still stand inside the wall.
       if (opening.kind === "door" && opening.leafAt) {
-        const reach = (opening.leafAt.setback ?? 0) + DOOR_BODY_DEPTH;
+        const design = model.components?.doors.find((c) => c.id === opening.componentId);
+        const body = doorBodyDepth(isFramed(design));
+        const reach = (opening.leafAt.setback ?? 0) + body;
         if (reach > wall.thickness)
           issues.push({
             level: "ERROR",
             id: opening.id,
-            message: `its leaf, ${opening.leafAt.setback ?? 0} mm back from the ${opening.leafAt.face} face and ${DOOR_BODY_DEPTH} mm deep, stands ${reach - wall.thickness} mm outside the ${wall.thickness} mm wall`,
+            message: `its leaf, ${opening.leafAt.setback ?? 0} mm back from the ${opening.leafAt.face} face and ${body} mm deep, stands ${reach - wall.thickness} mm outside the ${wall.thickness} mm wall`,
           });
       }
       const length = wallLength(wall);

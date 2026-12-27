@@ -19,6 +19,10 @@
 ## 2. Ship
 
 - [x] 2.1 `npm run test:changed`, `npm run typecheck`, `npm run format`.
-- [x] 2.2 Draft PR `ELM-94: Add a rolling door's leaf position`. ELM-92 (#294) stacks on it and
-      sets `leafAt` on the garage's roller door.
-- [ ] 2.3 After merge: `openspec-sync-specs`, then `openspec-archive-change`.
+- [x] 2.2 Draft PR #297, `ELM-94: Add a door's leaf position across its wall`, now for every door
+      with a leaf. ELM-92 (#294), which sets `leafAt` on the garage's roller door, was merged into
+      this branch (owner), so this PR lands both changes.
+- [x] 2.3 Review fixes: the body is 70 mm with a frame and 50 mm without; with `leafAt`, sliding
+      tracks stay inside that body, where the IFC writes the leaves; the garage's gable profile
+      throws on a wall it cannot handle.
+- [ ] 2.4 After merge: `openspec-sync-specs`, then `openspec-archive-change` for elm-94 and elm-92.

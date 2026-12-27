@@ -229,9 +229,10 @@ the door sets `leafAt: { face, setback? }` (see [Door leaf position](#door-leaf-
 ### Door leaf position
 
 A door's leaf, of any kind, is centred in its wall's thickness unless the door sets
-`leafAt: { face, setback? }`. Then the `IfcDoor` is placed so the 70 mm deep body's
+`leafAt: { face, setback? }`. Then the `IfcDoor` is placed so its body's
 face is `setback` (default 0) back from that face of the wall. The opening still cuts the wall's
-full thickness, so the rest of the depth shows as a reveal.
+full thickness, so the rest of the depth shows as a reveal. The body is 70 mm deep for a door whose
+design has a frame (the frame's depth) and 50 mm, the leaf alone, for one without.
 
 ## Window sills
 

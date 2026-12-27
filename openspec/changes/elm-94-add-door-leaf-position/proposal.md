@@ -15,18 +15,18 @@ thickness, and a rolling door's plan curtain is drawn there too. The existing ty
 ## What Changes
 
 - A door with a leaf MAY set `leafAt: { face: left|right, setback? }`. That covers hinged, sliding
-  and rolling doors; a doorway may not set it. The leaf's 70 mm deep body (frame and leaf) then
+  and rolling doors; a doorway may not set it. The leaf's body (70 mm with a frame, the 50 mm leaf alone without) then
   stands against that face of the wall, `setback` (default 0) back from it.
 - A model helper, `leafAt(wall, { face, setback? })`, takes the face as a compass word, as
   `swing()` and `door()` do for swings.
 - IFC: the `IfcDoor` is placed at that depth. The opening still cuts the full wall.
 - Plan, where the wall-top gap overlay follows each:
   - a hinged door's hinge sits on its body's face on the side it opens towards;
-  - a sliding door's tracks spread across the half of the wall from its leaf's face;
+  - a sliding door's tracks spread across its body, where the IFC writes its leaves;
   - a rolling door's curtain is drawn at its leaf.
 - Owner, 27 Dec 2026: a door without `leafAt` keeps its centred leaf. Making hinged doors default
   to the face they open towards would move every model's doors, so it is a separate decision.
-- Checks: a leaf that would stand outside its wall (`setback` + 70 mm more than the thickness) is
+- Checks: a leaf that would stand outside its wall (`setback` plus the body depth more than the thickness) is
   an ERROR.
 - A door without `leafAt` writes and draws byte-identically.
 
