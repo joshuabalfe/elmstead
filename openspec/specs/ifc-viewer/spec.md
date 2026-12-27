@@ -128,7 +128,8 @@ Interactively, the viewer SHALL use a plan style by default:
 - each shown storey's room fills and door swings as its floor, at its own level, hiding the storeys below;
 - wall tops, the wall's own sill faces and every face of an external sill board in the plan's
   charcoal, unlit;
-- the plan's wall pieces, door gaps and window symbols 5 mm above the flat wall tops;
+- the plan's wall pieces, door gaps — a sliding door's gap carrying its leaf lines, which lie
+  inside the opening — and window symbols 5 mm above the flat wall tops;
 - the topmost shown storey's room names and areas as camera-facing labels, and its dimensions on a plane, at its ceiling, with no lower storey's labels drawn;
 - a white background and no grid.
 
@@ -154,6 +155,12 @@ selector SHALL change it at any time.
 
 - **WHEN** the top view shows a wall with an external sill
 - **THEN** the wall's top and the whole board are charcoal, one block
+
+#### Scenario: Sliding door in the top view
+
+- **WHEN** the top view shows a storey with a sliding door
+- **THEN** its opening reads as leaf lines in tracks, not a bare gap, because the wall-top gap
+  carries them
 
 ### Requirement: Plan and 3D agree
 
@@ -1457,6 +1464,38 @@ ignored, or when no revision is shown.
 - **WHEN** Diff mode is turned on or off
 - **THEN** the camera, projection and framing are exactly as they were
 
+### Requirement: Diff mode draws only the changed part of an element
+
+In Diff mode, a changed element with parts (see _A changed element's gained and lost parts_) SHALL be
+drawn plain, with its gained part in the changed colour and its lost part as a removed ghost, clipped
+from the element's own IFC meshes (the revision's, and the base's). An element without parts SHALL be
+drawn whole. Parts SHALL follow their storey's visibility and stay solid under Transparency.
+
+#### Scenario: Wall ends sooner
+
+- **WHEN** a revision shortens a wall and Diff mode is on
+- **THEN** the wall is plain and the stretch it lost is drawn as a red ghost where it was
+
+#### Scenario: Wall extended
+
+- **WHEN** a revision extends a wall 600 mm and Diff mode is on
+- **THEN** only the new 600 mm of the wall is in the changed colour
+
+#### Scenario: Roof plane with a notch
+
+- **WHEN** a revision cuts a notch out of a roof plane and Diff mode is on
+- **THEN** the plane is plain and the notch is drawn as a red ghost
+
+#### Scenario: No parts
+
+- **WHEN** a changed element has no parts, such as a wall whose covering changed
+- **THEN** it is drawn whole in the changed colour
+
+#### Scenario: Hidden storey
+
+- **WHEN** a part's storey is hidden
+- **THEN** the part is hidden with it
+
 ### Requirement: Diff colours
 
 In Diff mode each added element SHALL be drawn in pale green (`#aceebb`) outlined in dark green
@@ -2077,8 +2116,10 @@ when `roof=1` is also given.
 
 ### Requirement: Roof diff status reaches its planes
 
-In Diff mode, a roof's added, changed or removed status SHALL colour each of its planes, because the
-`IfcRoof` that carries the roof's id has no geometry. A removed roof's planes, and a plane a changed
+In Diff mode, a roof's added or removed status SHALL colour each of its planes, and its changed
+status SHALL colour only the planes it added or changed, because the
+`IfcRoof` that carries the roof's id has no geometry. A plane of a changed roof that is identical in
+both models SHALL be drawn as unchanged. A removed roof's planes, and a plane a changed
 roof lost, SHALL be drawn as ghosts. A roof's outlines and ghosts SHALL be drawn only when its roof
 would be (see _Which roofs are drawn_), and flying to a roof SHALL frame its planes, choosing the
 Roof notch first when the selection does not draw it.
@@ -2086,8 +2127,13 @@ Roof notch first when the selection does not draw it.
 #### Scenario: Changed pitch
 
 - **WHEN** a revision changes one plane's pitch and Diff mode is on
-- **THEN** the changes panel lists the roof as changed, and its planes are drawn in the changed
+- **THEN** the changes panel lists the roof as changed, and that plane is drawn in the changed
   colour
+
+#### Scenario: Unchanged plane of a changed roof
+
+- **WHEN** a revision changes the rear plane of a two-plane roof and leaves its front plane alone
+- **THEN** the rear plane is drawn in the changed colour and the front plane as unchanged
 
 #### Scenario: Removed roof
 
@@ -4287,3 +4333,90 @@ revision rows act as radio buttons, nothing is stepped, and the status line says
 
 - **WHEN** `out/` holds `elmstead@a` and `elmstead@b` but no `elmstead.ifc`, and `a` is shown
 - **THEN** checking `b` shows `b` alone and unchecks `a`, and the status line says to build `elmstead`
+
+### Requirement: The viewer recognises wall materials
+
+The viewer SHALL recognise a surface of the stone, brick or timber colour as a material of that
+kind, not as a wall or a material of no kind. The sun SHALL let a material wall cast and receive
+as any wall does.
+
+#### Scenario: A material colour is recognised
+
+- **WHEN** a model with stone and timber walls is loaded
+- **THEN** the viewer treats their surfaces as `stone` and `timber` kinds, and their shadows are the same as any wall's
+
+### Requirement: The ifc style draws wall materials as patterns
+
+In the `ifc` style, a material wall SHALL carry a procedural pattern fixed in world space: stone an
+irregular rubble of large blocks with wandering joints and varied block tones; brick regular straight
+courses; timber vertical pales with vertical grain only, so the boards read upright on every face.
+The pattern SHALL stay with the wall as the camera moves. Other styles SHALL NOT draw these patterns.
+
+#### Scenario: Stone reads as rubble
+
+- **WHEN** a stone wall is viewed with `style=ifc`
+- **THEN** its faces show irregular coursing with joints that wander, blocks of varied tone, and mortar lines darker than the blocks
+
+#### Scenario: Timber reads as upright boards
+
+- **WHEN** a timber wall is viewed with `style=ifc`
+- **THEN** its faces show vertical board gaps and vertical grain, with no horizontal or diagonal component
+
+#### Scenario: The pattern is fixed in the world
+
+- **WHEN** the camera orbits a material wall
+- **THEN** the pattern stays on the same points of the wall, not sliding with the view
+
+### Requirement: The Drawing styles fill wall materials
+
+In the Drawing styles a material wall SHALL be filled in its own tint (Wash) or grey step (Shade)
+with a matching texture: rubble for stone, courses for brick, vertical pales for timber. A material
+wall SHALL count as a cut solid for poché, as a wall does. The timber texture SHALL run upright on
+upright faces.
+
+#### Scenario: Wash tints and hatches stone
+
+- **WHEN** a stone wall is viewed with `style=drawing-wash`
+- **THEN** its faces carry the stone tint with an irregular rubble texture
+
+#### Scenario: Shade steps and hatches timber
+
+- **WHEN** a timber wall is viewed with `style=drawing-shade`
+- **THEN** its faces carry the timber grey step with upright pale lines
+
+#### Scenario: A section cuts a material wall solid
+
+- **WHEN** a section plane opens a material wall in a Drawing style
+- **THEN** the cut is drawn in the style's poché ink, as a wall's cut is
+
+### Requirement: A covering on a material wall keeps its host's base
+
+In the Drawing styles a covering's fill SHALL be pushed from the tint of the material its host walls
+name, when every wall carrying that covering colour names the same material; otherwise from the
+generic wall tint. One material serves every covering of a colour, so hosts that disagree keep the
+generic base.
+
+#### Scenario: Hosts sharing a material
+
+- **WHEN** every wall carrying a green covering names `stone`
+- **THEN** the covered face's fill is pushed from the stone tint in both Drawing styles
+
+#### Scenario: Hosts that disagree
+
+- **WHEN** one wall carrying a green covering names `stone` and another names no material
+- **THEN** the covering's fill is pushed from the generic wall tint, as before
+
+#### Scenario: Unmarked hosts are unchanged
+
+- **WHEN** no wall carrying a covering names a material
+- **THEN** the covering's fill is exactly as before
+
+### Requirement: Blueprint steps the materials by lightness
+
+In the `blueprint` style a material wall SHALL be filled in a flat blue step of its own, a colour no
+other class's fill uses, told apart by lightness as every class is, with no material pattern.
+
+#### Scenario: Materials are blue steps
+
+- **WHEN** stone, brick and timber walls are viewed with `style=blueprint`
+- **THEN** each is a flat blue distinct from every other class's fill, with no pattern
