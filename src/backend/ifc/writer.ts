@@ -9,6 +9,7 @@ import * as WebIFC from "web-ifc";
 import type { GroundContext } from "../../shared/geometry/placement.js";
 import { beamGeometry, beamSpec, type BeamSpec } from "../../shared/geometry/beam.js";
 import { canopyGeometry } from "../../shared/geometry/canopy.js";
+import { surroundGeometry } from "../../shared/geometry/surround.js";
 import { chimneyGeometry, chimneySpec } from "../../shared/geometry/chimney.js";
 import { downpipeGeometry, downpipeSpec } from "../../shared/geometry/downpipe.js";
 import { gutterGeometry, gutterSpec } from "../../shared/geometry/gutter.js";
@@ -87,6 +88,7 @@ import type {
   BuildingModel,
   Canopy,
   Chimney,
+  Surround,
   Door,
   DoorComponent,
   Dormer,
@@ -306,6 +308,7 @@ export const STOREY_WRITES = {
   downpipes: "written",
   chimneys: "written",
   canopies: "written after their wall, which they cover",
+  surrounds: "written after their wall, which they cover",
   furnishings: "written",
   trees: "written",
   roofs: "written before what they host: roof windows and dormers",
@@ -741,6 +744,11 @@ class Writer {
       if (!host) throw new Error(`${c.id}: wallId "${c.wallId}" is not a wall on ${s.id}`);
       contained.push(this.canopy(c, host));
     }
+    for (const sr of s.surrounds ?? []) {
+      const host = written.get(sr.wallId);
+      if (!host) throw new Error(`${sr.id}: wallId "${sr.wallId}" is not a wall on ${s.id}`);
+      contained.push(this.surround(sr, host));
+    }
     for (const slab of s.slabs) contained.push(this.slab(slab, placement));
     for (const stair of s.stairs ?? []) {
       const to = elevations.get(stair.toStoreyId);
@@ -962,6 +970,49 @@ class Writer {
       ),
     );
     this.write(new IFC4.IfcRelCoversBldgElements(guid(`${c.id}#covers`), null, null, null, host.entity, [covering]));
+    return covering;
+  }
+
+  /**
+   * A wall's surround: an IfcCovering MOLDING standing proud of the wall's face around a rectangle,
+   * related to the wall by IfcRelCoversBldgElements. Its body is the band's non-overlapping boxes
+   * (src/shared/geometry/surround.ts), each a plan rectangle swept up, all in the surround colour
+   * and embedded into the wall. It carries its own Tag, so the round trip counts it apart from its
+   * wall.
+   */
+  private surround(
+    s: Surround,
+    host: {
+      wall: Wall;
+      entity: InstanceType<typeof IFC4.IfcWall>;
+      placement: InstanceType<typeof IFC4.IfcLocalPlacement>;
+    },
+  ) {
+    const g = surroundGeometry(host.wall, s);
+    const parts = g.boxes.map((b) => ({
+      profile: this.rectangle(
+        (b.along[0] + b.along[1]) / 2,
+        (b.across[0] + b.across[1]) / 2,
+        b.along[1] - b.along[0],
+        b.across[1] - b.across[0],
+      ),
+      depth: round9(b.up[1] - b.up[0]),
+      at: round9(b.up[0]),
+    }));
+    const covering = this.write(
+      new IFC4.IfcCovering(
+        guid(s.id),
+        null,
+        label(s.name ?? s.id),
+        null,
+        null,
+        host.placement,
+        new IFC4.IfcProductDefinitionShape(null, null, [this.bodyOf(parts, "surround")]),
+        ident(s.id),
+        IFC4.IfcCoveringTypeEnum.MOLDING,
+      ),
+    );
+    this.write(new IFC4.IfcRelCoversBldgElements(guid(`${s.id}#covers`), null, null, null, host.entity, [covering]));
     return covering;
   }
 

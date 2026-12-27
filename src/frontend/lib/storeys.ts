@@ -119,6 +119,7 @@ export const ROOF_PARTS = {
   downpipes: "none: goes with its storey",
   chimneys: "none: goes with its storey",
   canopies: "none: goes with its storey",
+  surrounds: "none: goes with its storey",
   furnishings: "none: goes with its storey",
   trees: "none: goes with its storey",
   roofs: (s) => (s.roofs ?? []).flatMap((r) => r.planes.map((p) => p.id)),

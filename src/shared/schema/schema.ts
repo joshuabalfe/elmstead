@@ -541,6 +541,36 @@ export const CanopySchema = z
   .meta({ id: "Canopy" });
 
 /**
+ * A painted architrave band standing proud of one face of a wall, around a rectangle: the inner
+ * rectangle (`offsetAlongWall`, `width`, `sillHeight`, `height`) frames an opening or a group of
+ * them, and the band runs `bandWidth` outward from it, `proud` out from the face. A U of two jambs
+ * and a head when `sillHeight` is 0 (a door at the floor has no threshold band), a full ring
+ * otherwise. Exported as one IfcCovering (MOLDING) covering its wall. Every other dimension is
+ * derived, never stored.
+ */
+export const SurroundSchema = z
+  .strictObject({
+    id: IdSchema,
+    name: z.string().optional(),
+    wallId: IdSchema,
+    /** The face the band stands on, looking from the wall's start towards its end. */
+    face: z.enum(["left", "right"]),
+    /** Distance along the wall from its start to the inner rectangle's near edge. */
+    offsetAlongWall: NonNegativeMmSchema,
+    /** The inner rectangle's run along the wall. */
+    width: PositiveMmSchema,
+    /** The inner rectangle's bottom, relative to the storey floor. */
+    sillHeight: NonNegativeMmSchema,
+    /** The inner rectangle's height, up from `sillHeight`. */
+    height: PositiveMmSchema,
+    /** How far the band stands out from the wall face. */
+    proud: PositiveMmSchema,
+    /** The band's width, outward from the inner rectangle. */
+    bandWidth: PositiveMmSchema,
+  })
+  .meta({ id: "Surround" });
+
+/**
  * The kinds of furniture and sanitary fitting a storey can hold, named for the IFC4 predefined
  * types they export as: `IfcFurnitureTypeEnum` for the first seven, `IfcSanitaryTerminalTypeEnum`
  * (`BATH`, `SHOWER`, `SINK`, `TOILETPAN`, `WASHHANDBASIN`) for the rest.
@@ -734,6 +764,8 @@ export const StoreySchema = z
     chimneys: z.array(ChimneySchema).optional(),
     /** Flat hoods on this storey's walls, over doors or windows, on corbels or plain. */
     canopies: z.array(CanopySchema).optional(),
+    /** Proud architrave bands around rectangles on this storey's walls. */
+    surrounds: z.array(SurroundSchema).optional(),
     /** Furniture and sanitary fittings standing on this storey. */
     furnishings: z.array(FurnishingSchema).optional(),
     /** Trees standing on this storey. */
@@ -918,6 +950,7 @@ export type Downpipe = z.infer<typeof DownpipeSchema>;
 export type Chimney = z.infer<typeof ChimneySchema>;
 export type CanopyCorbels = z.infer<typeof CanopyCorbelsSchema>;
 export type Canopy = z.infer<typeof CanopySchema>;
+export type Surround = z.infer<typeof SurroundSchema>;
 export type FurnishingKind = (typeof FURNISHING_KINDS)[number];
 export type Furnishing = z.infer<typeof FurnishingSchema>;
 export type TreeForm = (typeof TREE_FORMS)[number];

@@ -186,6 +186,8 @@ const WASH_FILLS: Record<MaterialKind | "other", Fill> = {
   chimney: { colour: 0xb8735f, top: 0.06, hatch: "courses" },
   // A door hood: painted trim, a pale grey-green between the drainage's and the foliage's.
   canopy: { colour: 0xb9c2b2 },
+  // A door surround: painted trim a step lighter than the hood's wash.
+  surround: { colour: 0xc2cab9 },
   // Wall materials: stone cooler than wall, brick warmer, timber pales like a fence.
   stone: { colour: 0xd6d6d0, top: 0.1, shade: 0.05, hatch: "rubble" },
   brick: { colour: 0xc08a72, top: 0.06, hatch: "courses" },
@@ -230,6 +232,7 @@ const SHADE_FILLS: Record<MaterialKind | "other", Fill> = {
   foliage: { colour: warm(0xbc) },
   chimney: { colour: warm(0xa8), top: 0.05, hatch: "courses" },
   canopy: { colour: warm(0xb4) },
+  surround: { colour: warm(0xc0) },
   // Wall materials, told apart by step and texture as every class is.
   stone: { colour: warm(0xd4), top: 0.1, shade: 0.05, hatch: "rubble" },
   brick: { colour: warm(0xac), top: 0.05, hatch: "courses" },

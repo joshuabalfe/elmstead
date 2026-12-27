@@ -581,6 +581,45 @@ describe("building schema", () => {
     });
   });
 
+  describe("surrounds", () => {
+    const surround = (over: Record<string, unknown> = {}) => ({
+      id: "surround-a",
+      wallId: "wall-a",
+      face: "right",
+      offsetAlongWall: 150,
+      width: 1000,
+      sillHeight: 0,
+      height: 2600,
+      proud: 20,
+      bandWidth: 200,
+      ...over,
+    });
+    const withSurround = (o: unknown) => {
+      const d = minimal() as any;
+      d.storeys[0].surrounds = [o];
+      return d;
+    };
+
+    it("accepts a surround, with or without a name, and a storey with none", () => {
+      expect(issues(withSurround(surround()))).toEqual([]);
+      expect(issues(withSurround(surround({ name: "Door architrave" })))).toEqual([]);
+      expect(issues(withSurround(surround({ sillHeight: 900 })))).toEqual([]);
+      expect(issues(minimal())).toEqual([]);
+    });
+
+    it("needs a face, positive proud and band width, and integer lengths", () => {
+      expect(issues(withSurround(surround({ face: undefined }))).join()).toMatch(/surrounds\.0\.face/);
+      expect(issues(withSurround(surround({ proud: 0 }))).join()).toMatch(/surrounds\.0\.proud/);
+      expect(issues(withSurround(surround({ bandWidth: 0 }))).join()).toMatch(/surrounds\.0\.bandWidth/);
+      expect(issues(withSurround(surround({ bandWidth: 200.5 }))).join()).toMatch(/surrounds\.0\.bandWidth/);
+      expect(issues(withSurround(surround({ height: 0 }))).join()).toMatch(/surrounds\.0\.height/);
+    });
+
+    it("rejects an unknown field", () => {
+      expect(issues(withSurround(surround({ mitre: true }))).join()).toMatch(/surrounds\.0: Unrecognized key.*mitre/);
+    });
+  });
+
   describe("dormers", () => {
     const dormer = (over: Record<string, unknown> = {}) => ({
       id: "dormer-a",
