@@ -51,8 +51,9 @@ import { internalDoor } from "../../../../components/index.js";
 
 // The parent's grown outline, read off its own walls (elmstead@stairwell-extension). The house
 // and the parent carry a 15 mm covering OUTSIDE their bare faces, so their finished faces stand
-// 15 mm proud of the bare line. The new walls are bare (user): to meet those finished faces flush
-// — no lip at the end-wall or rear junctions — the new outside faces sit 15 mm out themselves.
+// 15 mm proud of the bare line. The new walls carry no covering (their dry stone is a presentation
+// material, not a covering): to meet those finished faces flush — no lip at the end-wall or rear
+// junctions — the new outside faces sit 15 mm out themselves.
 const coverT = mm(COVERING_THICKNESS); // 15
 const rearX = add(face(wallOf(parent, "wall-extension-rear"), "east"), coverT); // 12190, flush finished
 const rearIn = sub(rearX, partyT); // 11840 inside
@@ -81,17 +82,21 @@ const roofT = mm(400);
 const floorT = mm(150);
 const groundWallH = sub(roofTop, roofT); // 3100
 
-// The new walls carry no covering (user, 18 Dec 2026): the infill reads as bare masonry against
-// the parent extension's green. The pipeline also does not render coverings on diagonal walls,
-// so the tapered north wall could not take one anyway.
+// The new walls read as the garden boundary's dry stone (owner, 27 Dec 2026), not the parent
+// extension's green paint. That is the presentation-only `material` enum (elm-88), the same one
+// the dry stone boundary wall carries — not a coloured covering, so it adds no thickness and the
+// flush faces below hold. Material renders on diagonal walls as it does on the diagonal garden
+// boundary, so the tapered north wall takes it too. No green covering (user, 18 Dec 2026).
 const northOpts = {
   thickness: partyT,
+  material: "stone" as const,
   // Body SOUTH of the start→end line: "left" is +t along perpLeft, which for an east-running
   // wall is +y. "right" would stand the wall 350 mm proud of the end wall, outside the plot.
   justification: "left" as const,
 };
 const rearOpts = {
   thickness: partyT,
+  material: "stone" as const,
   justification: "left" as const, // body west, inside the block; outside face east at rearX
 };
 

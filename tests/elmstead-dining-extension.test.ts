@@ -65,6 +65,22 @@ describe("the dining extension's massing", () => {
     expect(roomOf(rev, "room-dining").name).toBe("Dining Room");
   });
 
+  it("clads the new walls in the garden boundary's dry stone (owner, 27 Dec 2026)", () => {
+    const stone = wallOf(rev, "wall-garden-boundary").material;
+    expect(stone).toBe("stone");
+    for (const id of [
+      "wall-dining-north-basement",
+      "wall-dining-north-ground",
+      "wall-dining-rear-basement",
+      "wall-dining-rear-ground",
+    ]) {
+      const w = wallOf(rev, id);
+      expect(w.material).toBe(stone);
+      // A presentation material, not a covering: it adds no thickness, so the flush faces hold.
+      expect(w.covering).toBeUndefined();
+    }
+  });
+
   it("stands the tapered north walls inside the plot, flush with the painted end wall", () => {
     for (const id of ["wall-dining-north-basement", "wall-dining-north-ground"]) {
       const w = wallOf(rev, id);
