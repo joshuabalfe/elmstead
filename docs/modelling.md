@@ -1016,9 +1016,11 @@ A terrace has more than one: Elmstead also refers to `03-Sutherlands`, "No 3 - S
 along, `04`, "No 4", one further again, and `05-BayHouse`, "No 5 - Bay House", one more. A model that only one other model uses can live in that model's folder, as these do: a folder with an `index.ts`
 under `models/` is a model whatever its depth, named by its folder, and `build models/elmstead/context/02-Sevenoaks` builds it
 alone. The houses on a terrace are alike, so they share one builder, `terraceHouse` in
-`models/elmstead/context/house.ts` (a file, so not a model), and each house's folder only says what is its own (a name,
-an id slug, whether it has the full-width basement extension (Sevenoaks's) or a split-level one of Elmstead's kind, which
-it sizes (No 4's, and which sets where its patio ends), how deep its sunken patio is, its dormers, a shed). Its `houseDepth`
+`models/elmstead/context/picton-road-terrace.ts` (a file, so not a model), and each house's folder only says what is its own: a name, an id slug, and one choice for each feature the houses differ in.
+The features are modules in `models/elmstead/context/terrace/`, each taking only the options that apply to it: the `extension`
+(none, Sevenoaks's full-width one at basement level, or a split-level one of Elmstead's kind that is sloped (No 4's) or
+flat-roofed (No 5's), which sizes it and sets where the patio ends), the `dormers` (boxes or gables, with a Velux), and the
+`garden` (the sunken patio, rear wall and a shed). Its `houseDepth`
 is the frontage a house takes along the street, so a house is placed at the sum of the frontages before it.
 
 `build` and `all` build the referenced models first, and report a missing model, a revision (`model@rev`
