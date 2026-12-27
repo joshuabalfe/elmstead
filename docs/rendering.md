@@ -185,7 +185,7 @@ state to the store. `npm run view` serves the dev build, `npm run viewer:build` 
 `npm run viewer:preview` serves that build with the same `/models.json`, `/out/*` and `/wasm/*`
 routes.
 
-- `src/frontend/vite/vite.config.ts` serves `/models.json` (the IFCs in `out/`), `/out/*` and the web-ifc WASM
+- `src/frontend/vite/vite.config.ts` serves `/models.json` (the IFCs in `out/`, less the context models that another built model lists, which the selector does not offer), `/out/*` and the web-ifc WASM
   from `node_modules`, so nothing comes from a CDN. `ELMSTEAD_OUT_DIR` serves another folder in
   place of `out/` (the tests use it). Requests are confined to those directories; traversal,
   sibling-directory prefixes and malformed percent-encoding return 404. In development it tells the
