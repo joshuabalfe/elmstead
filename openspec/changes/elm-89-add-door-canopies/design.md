@@ -121,12 +121,14 @@ owner gave no measurements):
   body on the left, so the outside (west) face is the right;
 - `offsetAlongWall: 0` (the party-wall end is the wall's start), `width: 1300` — centred on the
   door (owner, 2026-12-27): the door's centre is 650 mm along, and so is the board's;
-- `bottom: -150` relative to the first floor (2950 above the ground floor, 350 above the 2600 mm
-  fanlight head), `projection: 250`, `depth: 200` — the board top at 3150, well below this wall's top;
-- `corbels: { width: 120, drop: 450, projection: 200, inset: 40 }` — the consoles hang from 2950
-  down to 2500, beside the wall above the fanlight (2200–2600 high, 200–1100 along): the left fits
-  between the party wall and the fanlight's near jamb, the right lands beyond the far jamb. The
-  front downpipe passes through the hood's left end; the owner accepts that (2026-12-27).
+- `bottom: -300` relative to the first floor (2800 above the ground floor, on the surround head's
+  top; lowered 150 mm by the owner, 2026-12-27), `projection: 250`, `depth: 200` — the board top at
+  3000, above the ground wall's 2900 top, well below this wall's top;
+- `corbels: { width: 150, drop: 450, projection: 200, inset: 0 }` — as wide as the surround's jamb
+  bands and lined up with them (owner, 2026-12-27): the consoles hang from 2800 down to 2350 over
+  the jambs' on-wall runs (0–150 and 1150–1300 along), flanking the fanlight (2200–2600 high,
+  200–1100 along). The front downpipe passes through the hood's left end; the owner accepts that
+  (2026-12-27).
 
 ## Decisions
 

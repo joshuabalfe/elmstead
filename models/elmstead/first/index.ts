@@ -113,17 +113,18 @@ export const first: Storey = {
   roofs: [bayRoof],
   canopies: [
     // The decorative hood over the front door (owner's photo, 2026-12-27), centred on the door and
-    // raised 300 mm (owner, 2026-12-27): its underside at 2950 mm above the ground floor, so its
-    // board top (3150) is above the ground wall's 2900 top and it hangs on this floor's front wall
-    // instead, 150 mm below this floor. Dimensions estimated from the photo against the owner's
-    // 1 m door, provisional; no measurements recorded yet. The corbels flank the fanlight below,
-    // and the front downpipe passes through the hood's left end; the owner accepts that.
+    // raised 300 mm (owner, 2026-12-27), then lowered 150 mm so its underside sits on the surround
+    // head's top (2800 above the ground floor; owner, 2026-12-27). Its board top (3000) is above the
+    // ground wall's 2900 top, so it hangs on this floor's front wall, 300 mm below this floor. The
+    // corbels are as wide as the surround's jamb bands and line up with them (owner, 2026-12-27).
+    // Dimensions estimated from the photo against the owner's 1 m door, provisional; no measurements
+    // recorded yet. The front downpipe passes through the hood's left end; the owner accepts that.
     canopy("canopy-front", frontLeft, "west", mm(0), {
       width: mm(1300),
-      bottom: mm(-150),
+      bottom: mm(-300),
       projection: mm(250),
       depth: mm(200),
-      corbels: { width: mm(120), drop: mm(450), projection: mm(200), inset: mm(40) },
+      corbels: { width: mm(150), drop: mm(450), projection: mm(200), inset: mm(0) },
       name: "Front door hood",
     }),
   ],
