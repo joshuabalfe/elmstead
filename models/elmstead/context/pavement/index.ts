@@ -22,6 +22,17 @@ const terraceEndY = add(coreD, scale(houseDepth, 4));
 const kerbX = sub(railingX, width);
 const kerbY = sub(mm(0), width);
 
+// The end wall's run keeps its width past the tapered boundary wall: its outer edge is the wall's line moved out by `width` at right
+// angles, cut where it meets the kerb line (y = −width) and the rear wall's outer face (x = gardenOuterX).
+const wallDx = Number(gardenOuterX) - Number(coreW);
+const wallDy = Number(gardenTaper);
+const wallLength = Math.hypot(wallDx, wallDy);
+const outX = wallDy / wallLength; // the wall line's normal, on the pavement's side
+const outY = -wallDx / wallLength;
+const w = Number(width);
+const taperStartX = mm(Math.round(Number(coreW) + (w - -w * outY) / outX));
+const taperEndY = mm(Math.round((w - wallDx * outX) / outY));
+
 const pavement: Storey = {
   id: "storey-pavement",
   name: "Pavement",
@@ -35,7 +46,8 @@ const pavement: Storey = {
       "slab-pavement",
       [
         pt(kerbX, kerbY),
-        pt(gardenOuterX, kerbY),
+        pt(taperStartX, kerbY),
+        pt(gardenOuterX, taperEndY),
         pt(gardenOuterX, gardenTaper),
         pt(coreW, mm(0)),
         pt(railingX, mm(0)),
