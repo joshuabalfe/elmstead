@@ -1,8 +1,15 @@
+import { area as polygonArea } from "./polygon.js";
+import { v, type Vec } from "./vec.js";
+
 /**
  * A window's circular arched head, in the window's own elevation: x from its left edge, z up from its
  * sill, mm. The head spans the width, springing at `height - rise` with the apex at `height`. The arc
  * is exact (centre and radius), and areas under it are closed-form integrals, so the clipped grid's
  * pane areas add up exactly and the round-trip can expect them.
+ *
+ * The IFC profiles and the volume polygons tessellate the arc into `ARCH_SEGMENTS` straight steps (the
+ * writer meshes a polyline exactly, as it does a covering's), so the meshed volume equals the polygon
+ * volume the round-trip computes from the same outline — no measured tessellation deficit is needed.
  */
 
 export interface ArchGeometry {
@@ -77,3 +84,81 @@ export function archClippedArea(a: ArchGeometry, x0: number, x1: number, z0: num
   }
   return area;
 }
+
+/** Straight steps the head arc is tessellated into across the full width, for profiles and volumes. */
+export const ARCH_SEGMENTS = 64;
+
+/** Steps across a stretch of the arc, proportional to its share of the width, at least two. */
+const stepsAcross = (a: ArchGeometry, x0: number, x1: number): number =>
+  Math.max(2, Math.round((ARCH_SEGMENTS * Math.abs(x1 - x0)) / a.width));
+
+/** Points along the arc from x0 to x1 inclusive, tessellated; the chord ends sit on the arc exactly. */
+export function archArcPoints(a: ArchGeometry, x0: number, x1: number): Vec[] {
+  const n = stepsAcross(a, x0, x1);
+  return Array.from({ length: n + 1 }, (_, i) => {
+    const x = x0 + ((x1 - x0) * i) / n;
+    return v(x, archTopAt(a, x));
+  });
+}
+
+/**
+ * The whole arched opening's elevation outline: up the right jamb to the springing, along the arc to
+ * the left springing, down the left jamb and across the sill. The void extrudes this across the wall.
+ */
+export function archOpeningOutline(a: ArchGeometry): Vec[] {
+  return [v(0, 0), v(a.width, 0), ...archArcPoints(a, a.width, 0)];
+}
+
+/** The x where the arc crosses a level, on each side of the centre, or nothing above the apex. */
+function arcCrossings(a: ArchGeometry, level: number): [number, number] | undefined {
+  const d2 = a.R * a.R - (level - a.cz) ** 2;
+  if (d2 < 0) return undefined;
+  const d = Math.sqrt(d2);
+  return [a.cx - d, a.cx + d];
+}
+
+/**
+ * The rect [x0,x1]×[z0,z1] clipped to under the arc, as an elevation outline (empty when it lies wholly
+ * outside the opening). Below the springing it is the rect itself; in the head its top follows the arc,
+ * flat where the arc is above the rect's top. A filling piece extrudes this across its depth.
+ */
+export function archClipRectOutline(a: ArchGeometry, x0: number, x1: number, z0: number, z1: number): Vec[] {
+  x0 = Math.max(0, x0);
+  x1 = Math.min(a.width, x1);
+  if (x1 <= x0 || z1 <= z0) return [];
+  // The stretch where the arc is above the rect's bottom: the whole width below the springing.
+  let xa = x0;
+  let xb = x1;
+  if (z0 > a.springing) {
+    const cross = arcCrossings(a, z0);
+    if (!cross) return [];
+    xa = Math.max(x0, cross[0]);
+    xb = Math.min(x1, cross[1]);
+    if (xb <= xa) return [];
+  }
+  if (z1 <= a.springing) return [v(xa, z0), v(xb, z0), v(xb, z1), v(xa, z1)];
+  // Sample the top edge, inserting where the arc meets the rect's top so the flat/curved kink is crisp.
+  const top = (x: number) => Math.min(z1, archTopAt(a, x));
+  const xs = new Set<number>([xa, xb]);
+  const cross = arcCrossings(a, z1);
+  if (cross) for (const x of cross) if (x > xa && x < xb) xs.add(x);
+  const n = stepsAcross(a, xa, xb);
+  for (let i = 1; i < n; i++) xs.add(xa + ((xb - xa) * i) / n);
+  const sorted = [...xs].sort((p, q) => p - q);
+  const topEdge = sorted.map((x) => v(x, top(x)));
+  return [v(xa, z0), v(xb, z0), ...topEdge.reverse()];
+}
+
+/**
+ * The covering's curved head return between two jambs: the band of vertical thickness `t` under the
+ * arc, from x0 to x1, as an elevation outline. Its area is (x1-x0)·t whatever the curve, but its shape
+ * follows the arc so the reveal is lined along the curve rather than across a flat head.
+ */
+export function archHeadBandOutline(a: ArchGeometry, x0: number, x1: number, t: number): Vec[] {
+  const outer = archArcPoints(a, x0, x1);
+  const inner = outer.map((p) => v(p.x, p.y - t)).reverse();
+  return [...outer, ...inner];
+}
+
+/** The area of an elevation outline (shoelace), the volume basis the IFC polyline meshes exactly. */
+export const outlineArea = (pts: readonly Vec[]): number => polygonArea(pts);

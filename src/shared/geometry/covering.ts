@@ -1,4 +1,5 @@
 import { COVERING_THICKNESS, type Recess, type Slab, type Wall, type WallOpening } from "../schema/schema.js";
+import { archGeometry, archHeadBandOutline, archOpeningOutline, outlineArea, type ArchGeometry } from "./arch.js";
 import { openingExtent } from "./opening.js";
 import { area, convexOverlap } from "./polygon.js";
 import { dot, perpLeft, toVec, v, vsub, type Vec } from "./vec.js";
@@ -45,12 +46,14 @@ export function coveringSpan(w: Wall): { from: number; to: number } {
 export const coveringDrop = (slabs: readonly Slab[]): number =>
   Math.max(0, ...slabs.filter((s) => (s.material ?? "concrete") === "concrete").map((s) => s.thickness));
 
-/** A rectangle cut out of the covering's face, in (along, up) mm. */
+/** A rectangle cut out of the covering's face, in (along, up) mm; an arched opening carries its arc. */
 interface Cut {
   from: number;
   to: number;
   bottom: number;
   top: number;
+  /** The arched head, when the opening is an arched window: the hole's top follows it, not `top`. */
+  arch?: ArchGeometry;
 }
 
 /** The cuts the wall's openings and its recesses on the covered face make in the covering. */
@@ -59,7 +62,13 @@ function cuts(w: Wall, openings: readonly WallOpening[], recesses: readonly Rece
   const out: Cut[] = [];
   for (const o of openings) {
     const [from, to] = openingExtent(w, o, face);
-    out.push({ from, to, bottom: o.sillHeight, top: o.sillHeight + o.height });
+    out.push({
+      from,
+      to,
+      bottom: o.sillHeight,
+      top: o.sillHeight + o.height,
+      ...(o.kind === "window" && o.arch ? { arch: archGeometry(o.width, o.height, o.arch.rise) } : {}),
+    });
   }
   for (const r of recesses) {
     if (r.face !== face) continue;
@@ -92,7 +101,11 @@ export function coveringProfile(
   const notches = all.filter((c) => c.bottom <= -drop);
   const holes = all
     .filter((c) => c.bottom > -drop)
-    .map((c) => [v(c.from, c.bottom), v(c.to, c.bottom), v(c.to, c.top), v(c.from, c.top)]);
+    .map((c) =>
+      c.arch
+        ? archOpeningOutline(c.arch).map((p) => v(c.from + p.x, c.bottom + p.y))
+        : [v(c.from, c.bottom), v(c.to, c.bottom), v(c.to, c.top), v(c.from, c.top)],
+    );
   const base: Vec[] = [start];
   for (const n of notches) base.push(v(n.from, -drop), v(n.from, n.top), v(n.to, n.top), v(n.to, -drop));
   base.push(end);
@@ -173,9 +186,12 @@ export function coveringBoxes(
     const [from, to] = openingExtent(w, o, cover.face);
     const bottom = o.sillHeight;
     const top = o.sillHeight + o.height;
-    boxes.push({ along: [from, from + t], across, up: [bottom, top] });
-    boxes.push({ along: [to - t, to], across, up: [bottom, top] });
-    boxes.push({ along: [from + t, to - t], across, up: [top - t, top] });
+    const arched = o.kind === "window" && o.arch !== undefined;
+    // An arched head's jambs rise only to the springing; the curved head return lines the arc above.
+    const jambTop = o.kind === "window" && o.arch ? top - o.arch.rise : top;
+    boxes.push({ along: [from, from + t], across, up: [bottom, jambTop] });
+    boxes.push({ along: [to - t, to], across, up: [bottom, jambTop] });
+    if (!arched) boxes.push({ along: [from + t, to - t], across, up: [top - t, top] });
     if (bottom > 0) boxes.push({ along: [from + t, to - t], across, up: [bottom, bottom + t] });
   }
   const length = wallLength(w);
@@ -224,6 +240,34 @@ export function coveringBoxes(
   return boxes;
 }
 
+/** An arched opening's curved head return: its elevation outline (along, up) and the depth it runs across. */
+export interface CoveringArchHead {
+  outline: Vec[];
+  across: [number, number];
+}
+
+/**
+ * The curved head returns of a covered wall's arched openings: the band of covering thickness under the
+ * arc, between the jambs, lining the head reveal along the curve. The straight head box in coveringBoxes
+ * is left out for an arched opening; this replaces it.
+ */
+export function coveringArchHeads(w: Wall, openings: readonly WallOpening[], drop = 0): CoveringArchHead[] {
+  const cover = w.covering!;
+  const t = coveringThickness(w);
+  const { left, right } = faceOffsets(w);
+  const d = returnDepth(w);
+  const across: [number, number] = cover.face === "right" ? [right, right + d] : [left - d, left];
+  const out: CoveringArchHead[] = [];
+  for (const o of openings) {
+    if (o.kind !== "window" || !o.arch || o.sillHeight <= -drop) continue;
+    const [from] = openingExtent(w, o, cover.face);
+    const a = archGeometry(o.width, o.height, o.arch.rise);
+    const outline = archHeadBandOutline(a, t, o.width - t, t).map((p) => v(from + p.x, o.sillHeight + p.y));
+    out.push({ outline, across });
+  }
+  return out;
+}
+
 /** The covering's volume in mm³: its face and its returns and wraps. */
 export const coveringVolume = (
   w: Wall,
@@ -233,4 +277,8 @@ export const coveringVolume = (
   drop = 0,
 ): number =>
   coveringArea(w, openings, recesses, drop) * coveringThickness(w) +
-  coveringBoxes(w, openings, others, drop).reduce((sum, b) => sum + boxVolume(b), 0);
+  coveringBoxes(w, openings, others, drop).reduce((sum, b) => sum + boxVolume(b), 0) +
+  coveringArchHeads(w, openings, drop).reduce(
+    (sum, h) => sum + outlineArea(h.outline) * (h.across[1] - h.across[0]),
+    0,
+  );

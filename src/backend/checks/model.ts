@@ -1,4 +1,7 @@
 import { openingExtent } from "../../shared/geometry/opening.js";
+import { ARCH_SEGMENTS, archGeometry, archTopAt } from "../../shared/geometry/arch.js";
+import { pieceArea, windowDivision, windowFrameWidth } from "../../shared/geometry/window.js";
+import { CUT_HEIGHT } from "../../shared/render/style.js";
 import { beamRun } from "../../shared/geometry/beam.js";
 import { chimneyRun } from "../../shared/geometry/chimney.js";
 import { gutterRun } from "../../shared/geometry/gutter.js";
@@ -28,6 +31,7 @@ import {
   wallDirection,
   wallLength,
   wallSegmentFootprint,
+  wallTopAt,
   wallTopMin,
 } from "../../shared/geometry/wall.js";
 import { cross, dot, perpLeft, toVec, vadd, vscale, vsub, type Vec } from "../../shared/geometry/vec.js";
@@ -45,6 +49,8 @@ import type {
   StairWinder,
   Storey,
   Wall,
+  Window,
+  WindowComponent,
 } from "../../shared/schema/schema.js";
 import { checkComponents } from "./components.js";
 import type { Issue } from "./issue.js";
@@ -61,6 +67,44 @@ const rangesOverlap = (a0: number, a1: number, b0: number, b1: number): boolean 
 /** How far (mm) a box over [from, to] along a wall, `height` tall from `sill`, rises above the wall's lowest top edge there. */
 const riseAboveWallTop = (wall: Wall, from: number, to: number, sill: number, height: number): number =>
   sill + height - wallTopMin(wall, from, to);
+
+/**
+ * An arched window's own checks: it fits its wall by the arc (not the bounding box, so an apex under a
+ * gable peak passes), its head leaves glass in every top-row pane and clears the frame, and its
+ * springing sits at or above the plan cut so the plan section stays in the rectangular body (v1).
+ */
+function archedOpeningIssues(o: Window, wall: Wall, design?: WindowComponent): Issue[] {
+  const issues: Issue[] = [];
+  const rise = o.arch!.rise;
+  const a = archGeometry(o.width, o.height, rise);
+  let above = -Infinity;
+  for (let i = 0; i <= ARCH_SEGMENTS; i++) {
+    const x = (o.width * i) / ARCH_SEGMENTS;
+    above = Math.max(above, o.sillHeight + archTopAt(a, x) - wallTopAt(wall, o.offsetAlongWall + x));
+  }
+  if (above > GEOMETRY_TOLERANCE)
+    issues.push({ level: "ERROR", id: o.id, message: `arched opening is ${Math.round(above)} mm above the wall top` });
+  const f = windowFrameWidth(design);
+  if (rise < f - GEOMETRY_TOLERANCE)
+    issues.push({
+      level: "ERROR",
+      id: o.id,
+      message: `arched head rise ${rise} mm does not clear its ${f} mm frame`,
+    });
+  const division = windowDivision(o, design);
+  const topZ = Math.max(...division.panes.map((p) => p.z + p.h));
+  for (const p of division.panes)
+    if (Math.abs(p.z + p.h - topZ) < GEOMETRY_TOLERANCE && pieceArea(division, p) <= GEOMETRY_TOLERANCE)
+      issues.push({ level: "ERROR", id: o.id, message: "arched head leaves no glass in a top-row pane" });
+  const springing = o.sillHeight + o.height - rise;
+  if (springing < CUT_HEIGHT - GEOMETRY_TOLERANCE)
+    issues.push({
+      level: "ERROR",
+      id: o.id,
+      message: `arched window's springing (${Math.round(springing)} mm) is below the plan cut (${CUT_HEIGHT} mm); v1 needs it at or above the cut`,
+    });
+  return issues;
+}
 
 /** Ids are the GlobalId keyspace: a duplicate anywhere in the model would collide in IFC. */
 export function checkIds(model: BuildingModel): Issue[] {
@@ -348,19 +392,26 @@ export function checkOpenings(model: BuildingModel): Issue[] {
           id: opening.id,
           message: `opening is ${Math.round(pastEnd)} mm past the wall end`,
         });
-      const aboveTop = riseAboveWallTop(
-        wall,
-        opening.offsetAlongWall,
-        opening.offsetAlongWall + opening.width,
-        opening.sillHeight,
-        opening.height,
-      );
-      if (aboveTop > tolerance)
-        issues.push({
-          level: "ERROR",
-          id: opening.id,
-          message: `opening is ${Math.round(aboveTop)} mm above the wall top`,
-        });
+      if (opening.kind === "window" && opening.arch) {
+        const design = opening.componentId
+          ? model.components?.windows?.find((c) => c.id === opening.componentId)
+          : undefined;
+        issues.push(...archedOpeningIssues(opening, wall, design));
+      } else {
+        const aboveTop = riseAboveWallTop(
+          wall,
+          opening.offsetAlongWall,
+          opening.offsetAlongWall + opening.width,
+          opening.sillHeight,
+          opening.height,
+        );
+        if (aboveTop > tolerance)
+          issues.push({
+            level: "ERROR",
+            id: opening.id,
+            message: `opening is ${Math.round(aboveTop)} mm above the wall top`,
+          });
+      }
     }
     const list = [...hosted.values()];
     for (let i = 0; i < list.length; i++) {

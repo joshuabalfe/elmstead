@@ -41,7 +41,10 @@ north angle draws with plan +y up. The plan is drawn in this order:
    A sliding door (`sliding: true`) has no arc either: one leaf line per column of its design's
    glazing (two without a design), each parallel to the wall in its own track across the wall's
    thickness, overlapping its neighbours, with a short tick at each end; the wall-top gap overlay
-   carries the same lines so the top view is not a bare hole.
+   carries the same lines so the top view is not a bare hole. An [arched window](ifc.md#arched-window-heads)
+   draws the same rectangular section: v1 requires its springing at or above the 1200 mm cut, so the cut
+   always falls in the rectangular body and the symbol is unchanged. The curve shows in the IFC-rendered
+   3D (the void, filling and covering follow the arc), not in the plan.
 5. beams and trusses: each member's plan footprint, filled in the structural colour when any part
    is at or below the 1200 mm cut and a dashed outline when it is wholly overhead. A truss draws
    its two top chords and collar as three members inside one group

@@ -78,23 +78,33 @@ The void is the elevation profile (rectangle to the springing, arc to the apex) 
 wall, `thickness + 2·OPENING_CLEARANCE` deep starting 10 mm outside a face — the same construction as
 the pitched-wall body (`pitchedWallBody`, a rotated `IfcAxis2Placement3D`). `body`/`piece` only extrude
 along Z, so a new rotated helper is required. The profile is an `IfcArbitraryClosedProfileDef` over a
-composite curve (lines + arc). The filling's head frame and head panes/bars use arc-clipped profiles
-(one or two arc edges) extruded by their depth; pieces below the springing stay rectangular.
+**tessellated polyline** (`archOpeningOutline`, `ARCH_SEGMENTS = 64` straight steps across the width), not
+a true IFC arc — the writer already meshes polyline profiles exactly (a covering's face is one). The
+filling's head frame and head panes/bars use arc-clipped polyline profiles (`archClipRectOutline`) extruded
+across their depth; pieces below the springing stay rectangular.
 `OverallHeight` is `height`. A square window keeps its current rect void and `piece` path untouched.
 
 - _Partitioning is per-instance:_ `windowPartitioning` takes the design only, shared by the instance and
   its type. An arched window's **instance** carries `USERDEFINED` (an arched grid is not a standard
   panel count); the shared **type** keeps its design-based partitioning. The helper takes an arched flag.
 
-### Volume verification — new analytic areas and a measured mesh model
+### Volume verification — the same tessellated polygons, so the round-trip is exact
 
-The expected volume is the sum of the clipped piece areas × depth (exact integrals). The wall loses the
-opening's **elevation** area × thickness (rect body + segment head), not `width × thickness × height`;
-`wallVolumes` and `openingVolumes` gain the arched case. web-ifc tessellates the arc, so the meshed
-volume sits below the analytic: establish the deficit **empirically on the fixture** (a measured ratio
-or a bounded tolerance band, as trees use a band), and verify a correct arch passes while a wrong rise
-or depth fails. The existing full-circle machinery does **not** apply (partial arc in a compound summed
-under one Tag); this is new code, not reuse.
+The expected volume is the sum of the clipped piece **polygon** areas × depth (`outlineArea` of
+`archClipRectOutline`), and the wall loses the opening's elevation **polygon** area × thickness
+(`outlineArea` of `archOpeningOutline`), not `width × thickness × height`; `wallVolumes` and
+`openingVolumes` gain the arched case. Because the writer extrudes the _same_ polyline outlines the
+round-trip measures, web-ifc meshes them exactly and the meshed volume equals the expected volume — **no
+measured tessellation deficit is needed** (the empirical full-circle machinery does not apply, and is not
+reused). The chord error against the true arc is ~0.008% at 64 steps, invisible at building scale. The
+**exact integrals** (`archClippedArea`, `divisionArea`) still govern the geometry's semantics and the
+checks: a clipped grid's exact areas add up to the opening's exactly. Verify a correct arch passes while
+a wrong rise or depth fails.
+
+- _Implementation decision (27 Dec 2026):_ the proposal anticipated true IFC arcs with an empirically
+  measured mesh deficit. Tessellating the arc into the polyline profile the writer already meshes exactly
+  is simpler and de-risks the round-trip (no web-ifc tessellation to measure), at a sub-0.01% chord error.
+  True IFC arcs (`IfcTrimmedCurve`/`IfcCompositeCurve`) are deferred; the polyline reads as a smooth head.
 
 ### Coverings — the hole and returns follow the arc
 

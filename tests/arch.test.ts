@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
   archClippedArea,
+  archClipRectOutline,
   archGeometry,
+  archHeadBandOutline,
   archOpeningArea,
+  archOpeningOutline,
   archSegmentArea,
   archTopAt,
+  outlineArea,
 } from "../src/shared/geometry/arch.js";
 import { divisionArea, windowDivision } from "../src/shared/geometry/window.js";
 import { mm } from "../src/backend/model/index.js";
@@ -101,5 +105,50 @@ describe("arched window division", () => {
     const d = windowDivision({ width: mm(1000), height: mm(1000) }, designs[1]);
     expect(divisionArea(d)).toBeCloseTo(1000 * 1000);
     expect(d.arch).toBeUndefined();
+  });
+});
+
+describe("arch elevation outlines", () => {
+  it("the opening outline tessellates just under the exact area", () => {
+    for (const rise of [500, 300, 200]) {
+      const a = archGeometry(1000, 1000, rise);
+      const exact = archOpeningArea(a);
+      const meshed = outlineArea(archOpeningOutline(a));
+      expect(meshed).toBeLessThan(exact); // an inscribed polyline
+      expect(meshed).toBeGreaterThan(exact * 0.999); // within 0.1% at 64 steps
+    }
+  });
+
+  it("a piece below the springing clips to its rect exactly", () => {
+    const a = archGeometry(1000, 1000, 500);
+    expect(outlineArea(archClipRectOutline(a, 200, 400, 100, 500))).toBeCloseTo(200 * 400);
+  });
+
+  it("a corner piece above the arc clips to nothing", () => {
+    const a = archGeometry(1000, 1000, 500);
+    expect(archClipRectOutline(a, 0, 50, 950, 1000)).toEqual([]);
+  });
+
+  it("a grid of clipped piece outlines adds up to the opening outline", () => {
+    for (const rise of [500, 300, 200]) {
+      const win = { width: mm(1000), height: mm(1000), arch: { rise: mm(rise) } };
+      const d = windowDivision(win, { glazing: { columns: [1, 1, 1], rows: [1, 1], barWidth: mm(60) } });
+      const a = d.arch!;
+      const sum = [...d.panes, ...d.bars, ...d.frame].reduce(
+        (s, r) => s + outlineArea(archClipRectOutline(a, r.x, r.x + r.w, r.z, r.z + r.h)),
+        0,
+      );
+      // Each piece tessellates its own stretch, so the sum agrees with the opening outline to within
+      // the chord error (the exact integral areas add up precisely; see divisionArea above).
+      const opening = outlineArea(archOpeningOutline(a));
+      expect(Math.abs(sum - opening) / opening).toBeLessThan(0.001);
+    }
+  });
+
+  it("the head return band has area width × thickness whatever the curve", () => {
+    for (const rise of [500, 300]) {
+      const a = archGeometry(1000, 1000, rise);
+      expect(outlineArea(archHeadBandOutline(a, 100, 900, 20))).toBeCloseTo(800 * 20);
+    }
   });
 });
