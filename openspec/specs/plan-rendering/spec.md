@@ -25,7 +25,7 @@ The plan SHALL draw, in order:
 1. slab outlines, dashed, with ground slabs filled in the ground colour;
 2. room fills;
 3. walls at their true thickness, split around openings, and cut to the splayed outline of a window with a reveal;
-4. door leaves with swing arcs, or, for a sliding door, its leaves as parallel lines in their tracks with no arc;
+4. door leaves with swing arcs, or, for a sliding door, its leaves as parallel lines in their tracks with no arc, or, for a rolling door, one curtain line across the opening at the middle of the wall's thickness with a filled guide block at each end and no arc;
 5. window symbols: an outline, two glazing lines, and a block for each frame piece or vertical bar the cut passes through. The outline SHALL follow a window's reveal, and so SHALL the dashed outline of a window the cut misses.
 
 #### Scenario: Door in a wall
@@ -48,6 +48,13 @@ The plan SHALL draw, in order:
 - **WHEN** a wall has a door with `sliding: true` whose design's glazing has four columns
 - **THEN** the door draws four leaf lines parallel to the wall, each in its own track across the
   wall's thickness and overlapping its neighbours, with a tick at each end, and no swing arc
+
+#### Scenario: Rolling door
+
+- **WHEN** a wall has a door with `rolling: true`
+- **THEN** the door draws one curtain line along the opening at the middle of the wall's
+  thickness, a filled guide block at each end inside the wall, and no leaf or swing arc; its group
+  has the `door` class, its `data-id` and `data-rolling="true"`
 
 ### Requirement: Ground floor fill
 
@@ -855,3 +862,145 @@ never a pattern reference: the overlay is drawn as flat geometry, which cannot c
 
 - **WHEN** the wall-top overlay of a storey with a stone wall is built
 - **THEN** the wall's polygons are filled with the plain wall colour and the viewer raises no colour warning
+
+### Requirement: Canopies on the plan
+
+A storey plan SHALL draw each canopy after its drainage and before its furnishings. A canopy SHALL
+be drawn as its plan footprint: the board's run along the wall by its `projection` plus the 20 mm
+embed, standing out
+from its `face`. It SHALL be solid when any part of it is at or below the plan cut, and dashed when
+it is wholly above the cut.
+
+#### Scenario: Canopy above the cut
+
+- **WHEN** a canopy's underside is above the 1200 mm plan cut
+- **THEN** its plan footprint is drawn dashed in the canopy colour
+
+#### Scenario: Canopy below the cut
+
+- **WHEN** a canopy's board reaches below the cut
+- **THEN** its plan footprint is drawn solid in the canopy colour
+
+#### Scenario: Canopy on the left face
+
+- **WHEN** a canopy's `face` is `left`
+- **THEN** its footprint lies to the left of the wall looking from `start` to `end`
+
+### Requirement: Canopy plan groups and extent
+
+Each canopy SHALL be one SVG group with `class` `canopy` and `data-id` its id. Its plan footprint
+SHALL count towards the sheet's drawing extent when the plan's canopy flag is set. The viewer's
+floor overlay SHALL keep its existing extent and SHALL NOT draw canopies.
+
+#### Scenario: Ids on
+
+- **WHEN** a plan with a canopy is rendered with `--ids`
+- **THEN** the canopy's id is drawn on the plan
+
+#### Scenario: Extent
+
+- **WHEN** a canopy projects beyond the storey's walls and rooms and the plan's canopy flag is set
+- **THEN** the plan's drawing extent includes it
+
+#### Scenario: Viewer overlay extent unchanged
+
+- **WHEN** the viewer composites its floor overlay for a storey with a canopy
+- **THEN** the overlay's extent is the same as without it, and the canopy is not drawn
+
+### Requirement: Canopy plan colour
+
+Canopies SHALL be drawn in a canopy colour distinct from the wall, room and paper colours the
+plan-versus-3D comparison classifies, and from the structural, drainage, railing and chimney
+colours, so the comparison skips them.
+
+#### Scenario: Canopy pixels are not compared
+
+- **WHEN** the plan-versus-3D comparison classifies a pixel of the canopy colour
+- **THEN** it classifies as neither wall, room nor paper
+
+#### Scenario: Canopy colour is not the wall colour
+
+- **WHEN** a canopy is drawn on the plan
+- **THEN** its fill and stroke are not the plan's wall colour
+
+### Requirement: Surrounds on the plan
+
+A storey plan SHALL draw each surround after its walls and openings and before its structure. A
+surround SHALL be drawn as its band's strips: the two jambs, the head, and a bottom band when
+`sillHeight` is above 0. Each strip SHALL be solid when any part of it is at or below the plan cut,
+and dashed when it is wholly above the cut.
+
+#### Scenario: Door surround at the cut
+
+- **WHEN** a surround's inner rectangle starts at the floor and its head is above the 1200 mm cut
+- **THEN** its jamb strips are drawn solid in the surround colour and its head dashed
+
+#### Scenario: Window surround above the cut
+
+- **WHEN** a surround lies wholly above the cut
+- **THEN** all its strips are drawn dashed
+
+#### Scenario: Surround on the left face
+
+- **WHEN** a surround's `face` is `left`
+- **THEN** its strips lie to the left of the wall looking from `start` to `end`
+
+### Requirement: Surround plan groups and extent
+
+Each surround SHALL be one SVG group with `class` `surround` and `data-id` its id. Its outer
+rectangle SHALL count towards the sheet's drawing extent when the plan's surround flag is set. The
+viewer's floor overlay SHALL keep its existing extent and SHALL NOT draw surrounds.
+
+#### Scenario: Ids on
+
+- **WHEN** a plan with a surround is rendered with `--ids`
+- **THEN** the surround's id is drawn on the plan
+
+#### Scenario: Extent
+
+- **WHEN** a surround's band stands beyond the storey's walls and rooms and the plan's surround flag
+  is set
+- **THEN** the plan's drawing extent includes it
+
+#### Scenario: Viewer overlay extent unchanged
+
+- **WHEN** the viewer composites its floor overlay for a storey with a surround
+- **THEN** the overlay's extent is the same as without it, and the surround is not drawn
+
+### Requirement: Surround plan colour
+
+Surrounds SHALL be drawn in a surround colour distinct from the wall, room and paper colours the
+plan-versus-3D comparison classifies, and from the structural, drainage, railing, chimney and canopy
+colours, so the comparison skips them.
+
+#### Scenario: Surround pixels are not compared
+
+- **WHEN** the plan-versus-3D comparison classifies a pixel of the surround colour
+- **THEN** it classifies as neither wall, room nor paper
+
+#### Scenario: Surround colour is not the wall colour
+
+- **WHEN** a surround is drawn on the plan
+- **THEN** its fill and stroke are not the plan's wall colour
+
+### Requirement: Door symbols follow the leaf position
+
+A door's plan symbol SHALL stand where its leaf stands across the wall when the door sets `leafAt`.
+The wall-top gap overlay SHALL draw it the same way.
+
+- A rolling door's curtain line and guide blocks SHALL be drawn at the leaf.
+- A hinged door SHALL hinge on its leaf body's face on the side it opens towards.
+- A sliding door's tracks SHALL spread across its leaf's body, where the IFC places its leaves.
+
+A door without `leafAt` SHALL draw as before.
+
+#### Scenario: Curtain against a face
+
+- **WHEN** a rolling door with a framed design sets `leafAt: { face: "right" }`
+- **THEN** its curtain line is drawn 35 mm inside the wall's right face, and the same distance the
+  other side of the middle with `{ face: "left" }`
+
+#### Scenario: Hinged door flush with the face it opens towards
+
+- **WHEN** a hinged door that opens to the left sets `leafAt: { face: "left" }`
+- **THEN** its plan symbol is the same as without `leafAt`
