@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import parent from "../models/elmstead/revisions/garage-simple/index.js";
 import rev from "../models/elmstead/revisions/garage-simple/revisions/pitched-roof.js";
 import { checkModel } from "../src/backend/checks/model.js";
+import { DOOR_BODY_DEPTH, doorLeafAcross } from "../src/shared/geometry/door.js";
 import { topAt, undersideAt } from "../src/shared/geometry/roof.js";
 import { doorOf, storeyOf, wallOf } from "../src/backend/model/index.js";
 import type { RoofPlane, Wall } from "../src/shared/schema/schema.js";
@@ -80,6 +81,15 @@ describe("elmstead@garage-simple@pitched-roof", () => {
     expect(floor.outline).toEqual(room.outline);
   });
 
+  it("recesses the roller door to the street wall's inner face, the full depth a reveal from the street (owner)", () => {
+    const door = doorOf(rev, "door-garage");
+    const wall = wallOf(rev, door.wallId);
+    expect(door.leafAt).toEqual({ face: "left" });
+    // The street wall's body lies to its left, inside the garage, so the left face is the inner one.
+    expect(wall.justification).toBe("left");
+    expect(doorLeafAcross(wall, door)).toBe(wall.thickness - DOOR_BODY_DEPTH / 2);
+  });
+
   it("raises the front and rear walls into gables that never stand above the roof, at either face", () => {
     for (const id of ["wall-garage-front", "wall-garden-rear-boundary"]) {
       const w: Wall = wallOf(rev, id);
@@ -110,7 +120,11 @@ describe("elmstead@garage-simple@pitched-roof", () => {
         .sort();
     };
     expect(ids(rev)).toEqual(ids(parent));
-    for (const id of ["door-garage", "door-garage-garden"]) expect(doorOf(rev, id)).toEqual(doorOf(parent, id));
+    expect(doorOf(rev, "door-garage-garden")).toEqual(doorOf(parent, "door-garage-garden"));
+    expect({ ...doorOf(rev, "door-garage"), leafAt: undefined }).toEqual({
+      ...doorOf(parent, "door-garage"),
+      leafAt: undefined,
+    });
     for (const s of parent.storeys.filter((s) => s.id !== "storey-garden")) expect(storeyOf(rev, s.id)).toEqual(s);
   });
 });

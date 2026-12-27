@@ -44,6 +44,8 @@ import {
   slabOf,
   storeyOf,
   update,
+  wallOf,
+  type Door,
   type Mm,
   type Point,
   type Room,
@@ -185,6 +187,16 @@ const parapetTop = mm(Math.ceil(gutterHeight + plumbDepth(steepPitch) - 1e-6) + 
 /** The garage's room and floor outlines with their street edge (the first two corners) on the thicker wall's inner face. */
 const toStreetInnerFace = (outline: readonly Point[]): Point[] => outline.map((p, i) => (i < 2 ? innerFaceAt(p.x) : p));
 
+/**
+ * The roller door recessed as deep as it goes (owner, 27 December 2026): its guides and head
+ * against the street wall's inner face, the garage side, as a shutter fitted behind the opening, so
+ * the wall's full depth shows as a reveal from the street. The wall's body is to its left (its
+ * justification), so that is its inner face.
+ */
+const streetWall = wallOf(parent, "wall-garage-street");
+if (streetWall.justification !== "left")
+  throw new Error("garage-simple@pitched-roof: expected the street wall's body to its left, the garage side");
+
 export default revise(parent, [
   replace(pitchedRoof),
   update("wall-garage-street", (w: Wall): Wall => ({
@@ -193,6 +205,7 @@ export default revise(parent, [
     height: parapetTop,
     name: "Garage street wall and parapet",
   })),
+  update("door-garage", (d: Door): Door => ({ ...d, leafAt: { face: "left" } })),
   update("wall-garage-front", (w: Wall): Wall => ({ ...w, profile: gableProfile(w) })),
   update("wall-garden-rear-boundary", (w: Wall): Wall => ({ ...w, profile: gableProfile(w) })),
   update("wall-garage-party", (w: Wall): Wall => ({ ...w, height: partyEavesHeight })),

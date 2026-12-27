@@ -12,6 +12,9 @@ The owner's decisions (27 December 2026):
 - **Street wall 450 mm thick.** The boundary's 350 mm was not thick enough to act as the
   parapet. The outer face stays on the boundary. The inner face, with the gutter, `room-garage` and
   `slab-garage-floor`, moves 100 mm into the garage.
+- **Roller door recessed** (owner): its guides and head stand against the street wall's inner
+  face, so the full 450 mm shows as a reveal from the street. This needed a new door field,
+  elm-94's `Door.leafAt`, because the pipeline centred every door's leaf in its wall.
 - **Low edge**: the underside at the party line is 2.2 m above the garage floor, giving 2.2 m of
   headroom at the low side. This was first built level with No 2's rear boundary wall, as the
   parent's is. The owner then lowered it, measuring from the garage floor to the underside.

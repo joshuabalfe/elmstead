@@ -21,6 +21,8 @@
 - [x] 2.4 Steep pitch from 45° to 30° (owner).
 - [x] 2.5 Street wall from 350 to 450 mm (owner), moving the room and floor's street edge to its
       inner face.
+- [x] 2.7 Roller door at the street wall's inner face (owner), with elm-94's `leafAt`, stacking
+      this branch on `elm-94-add-door-leaf-position`.
 - [x] 2.6 Low edge to 2.2 m clear above the garage floor (owner), no longer level with No 2.
 
 ## 3. Ship

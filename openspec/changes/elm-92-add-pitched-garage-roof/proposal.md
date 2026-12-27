@@ -24,11 +24,13 @@ instead of the flat one (27 Dec 2026). The roof is asymmetric:
     can carry the parapet. The garage's room and floor start at its new inner face.
   - The street wall rises to a parapet 450 mm above the roof's top surface at the gutter.
   - The front and rear walls become gables under the roof.
+  - The roller door is recessed to the street wall's inner face with `leafAt: { face: "left" }`,
+    which elm-94 (#297) adds. This change stacks on it.
   - The roof's lowest point, its underside at the party wall, is 2.2 m above the garage floor
     (2800 above the garden). The party wall comes down to meet it, so the roof no longer meets
     the top of No 2's rear boundary wall.
 - Add `tests/elmstead-garage-pitched.test.ts`.
-- Pipeline code, the schema and constraints are unchanged. The revision inherits its parent's
+- Pipeline code, the schema and constraints are unchanged here; the door position needs elm-94. The revision inherits its parent's
   constraints.
 
 ## Capabilities
