@@ -133,7 +133,13 @@ export function checkComponents(model: BuildingModel): Issue[] {
             message: `${total} mm of frame leaves no leaf ${along}: the door is only ${length} mm ${along === "across" ? "wide" : "high"}`,
           });
         }
-        if (frameFits && design?.glazing) {
+        if (o.rolling && design?.glazing) {
+          issues.push({
+            level: "ERROR",
+            id: o.id,
+            message: `a rolling door's design has no glazing: ${o.componentId} has glazing, which a slatted curtain cannot carry`,
+          });
+        } else if (frameFits && design?.glazing) {
           issues.push(
             ...glazedDoorIssues(o.id, o.width - 2 * frame, o.height - frame, design.glazing, o.sliding ?? false),
           );
