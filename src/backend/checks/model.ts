@@ -1,4 +1,5 @@
 import { openingExtent } from "../../shared/geometry/opening.js";
+import { DOOR_BODY_DEPTH } from "../../shared/geometry/door.js";
 import { beamRun } from "../../shared/geometry/beam.js";
 import { chimneyRun } from "../../shared/geometry/chimney.js";
 import { gutterRun } from "../../shared/geometry/gutter.js";
@@ -328,6 +329,16 @@ export function checkOpenings(model: BuildingModel): Issue[] {
           message: `wallId ${opening.wallId} is not a wall on this storey`,
         });
         continue;
+      }
+      // A door's leaf set back from a face must still stand inside the wall.
+      if (opening.kind === "door" && opening.leafAt) {
+        const reach = (opening.leafAt.setback ?? 0) + DOOR_BODY_DEPTH;
+        if (reach > wall.thickness)
+          issues.push({
+            level: "ERROR",
+            id: opening.id,
+            message: `its leaf, ${opening.leafAt.setback ?? 0} mm back from the ${opening.leafAt.face} face and ${DOOR_BODY_DEPTH} mm deep, stands ${reach - wall.thickness} mm outside the ${wall.thickness} mm wall`,
+          });
       }
       const length = wallLength(wall);
       if (length === 0) continue; // reported by checkWalls

@@ -1,7 +1,7 @@
 import type { Door, DoorComponent, DoorGlazing, Room, Wall } from "../schema/schema.js";
 import { pointInPolygon } from "./polygon.js";
 import { faceOffsets, wallPoint } from "./wall.js";
-import { spans, type Rect } from "./window.js";
+import { GLAZING_BAR_DEPTH, PANEL_THICKNESS, spans, type Rect } from "./window.js";
 
 /** Width (mm) of the stiles, rails and muntins of a four-panel door. */
 export const RAIL_WIDTH = 100;
@@ -11,6 +11,21 @@ export const INSET_PANEL_THICKNESS = 20;
 export const SLAT_PITCH = 100;
 /** The groove (mm) between a rolling door's slats. */
 export const SLAT_GROOVE = 10;
+/** The depth (mm) of a door's body across its wall: its frame, the deeper of frame and leaf. */
+export const DOOR_BODY_DEPTH = Math.max(GLAZING_BAR_DEPTH, PANEL_THICKNESS);
+
+/**
+ * Where a door's leaf stands across its wall, in the wall's `across` coordinate (left of its line is
+ * positive): the middle of its body. Centred in the wall unless the door sets `leafAt`, when the
+ * body's face is `setback` back from that face of the wall.
+ */
+export function doorLeafAcross(w: Pick<Wall, "thickness" | "justification">, d: Pick<Door, "leafAt">): number {
+  const { left, right } = faceOffsets(w);
+  if (!d.leafAt) return (left + right) / 2;
+  const inset = (d.leafAt.setback ?? 0) + DOOR_BODY_DEPTH / 2;
+  return d.leafAt.face === "left" ? left - inset : right + inset;
+}
+
 /** How far (mm) beyond a wall's face to look for a room when deciding whether a door is internal. */
 const ROOM_PROBE = 100;
 /** The panel rows' heights, bottom to top, as ratios: the upper panels are taller. */

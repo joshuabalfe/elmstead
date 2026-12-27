@@ -221,6 +221,11 @@ guides and head. Its `OperationType` is `ROLLINGUP`, and a component used only b
 carries the same on its `IfcDoorType`. A rolling door's design may not have glazing (`build`
 reports an ERROR). The coil box above the opening is not modelled.
 
+The leaf (curtain, guides and head) is centred in its wall's thickness, as every door's is, unless
+the door sets `leafAt: { face, setback? }`. Then the `IfcDoor` is placed so the 70 mm deep body's
+face is `setback` (default 0) back from that face of the wall. The opening still cuts the wall's
+full thickness, so the rest of the depth shows as a reveal.
+
 ## Window sills
 
 IFC has no sill entity. A wall window's external sill is one more solid in its `IfcWindow` `Body`, in

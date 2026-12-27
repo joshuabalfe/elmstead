@@ -22,6 +22,7 @@ import {
 } from "../geometry/furnishing.js";
 import { POST_SIZE, railingIsWallMounted, railingPostPoints } from "../geometry/railing.js";
 import { flightFootprint, flightTreads, stairFootprints, stairLevels, winderFan } from "../geometry/stair.js";
+import { doorLeafAcross } from "../geometry/door.js";
 import { GLAZING_BAR_DEPTH, windowDivision } from "../geometry/window.js";
 import { dot, perpLeft, toVec, unit, v, vadd, vscale, vsub, type Vec } from "../geometry/vec.js";
 import type {
@@ -420,11 +421,11 @@ function drawSlidingDoor(w: Wall, d: Door, view: View, leaves: number): Node {
 /** A rolling door's guide blocks: 60 mm square, clamped inside the wall's thickness. */
 const ROLLING_GUIDE = 60;
 
-/** A rolling door's curtain: one line across the opening at mid-depth, a filled guide block at
- * each end inside the wall. No leaf, no arc. */
+/** A rolling door's curtain: one line across the opening where its leaf stands (mid-depth unless
+ * it sets `leafAt`), a filled guide block at each end inside the wall. No leaf, no arc. */
 function drawRollingDoor(w: Wall, d: Door, view: View): Node {
   const { left, right } = faceOffsets(w);
-  const depth = (left + right) / 2;
+  const depth = doorLeafAcross(w, d);
   const a = d.offsetAlongWall;
   const b = a + d.width;
   const half = Math.min(ROLLING_GUIDE, left - right, d.width / 2) / 2;

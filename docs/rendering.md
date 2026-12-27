@@ -42,8 +42,8 @@ north angle draws with plan +y up. The plan is drawn in this order:
    glazing (two without a design), each parallel to the wall in its own track across the wall's
    thickness, overlapping its neighbours, with a short tick at each end; the wall-top gap overlay
    carries the same lines so the top view is not a bare hole.
-   A rolling door (`rolling: true`) has no arc: one curtain line across the opening at the middle
-   of the wall's thickness, with a filled 60 mm guide block at each end clamped inside the wall
+   A rolling door (`rolling: true`) has no arc: one curtain line across the opening where its leaf
+   stands (the middle of the wall's thickness, or by its `leafAt`), with a filled 60 mm guide block at each end clamped inside the wall
    (`data-rolling="true"` on its group); the wall-top gap overlay carries it too.
 5. beams and trusses: each member's plan footprint, filled in the structural colour when any part
    is at or below the 1200 mm cut and a dashed outline when it is wholly overhead. A truss draws

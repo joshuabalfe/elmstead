@@ -110,6 +110,12 @@ export const DoorSchema = z
      * arc on the plan, the ROLLINGUP IFC operation. No swing, not a doorway, not sliding.
      */
     rolling: z.boolean().optional(),
+    /**
+     * Where a rolling door's leaf stands across its wall: its guides and head against the wall's
+     * `face`, `setback` (default 0) back from it into the wall, as a roller shutter fitted behind
+     * the opening. Unset, the leaf is centred in the wall. Only a rolling door has it.
+     */
+    leafAt: z.strictObject({ face: z.enum(["left", "right"]), setback: NonNegativeMmSchema.optional() }).optional(),
   })
   .refine((d) => !d.sliding || (!d.swing && !d.doorway), {
     message: "a sliding door has no swing and is not a doorway",
@@ -118,6 +124,10 @@ export const DoorSchema = z
   .refine((d) => !d.rolling || (!d.swing && !d.doorway && !d.sliding), {
     message: "a rolling door has no swing, is not a doorway and does not slide",
     path: ["rolling"],
+  })
+  .refine((d) => !d.leafAt || d.rolling === true, {
+    message: "only a rolling door sets leafAt",
+    path: ["leafAt"],
   })
   .meta({ id: "Door" });
 
