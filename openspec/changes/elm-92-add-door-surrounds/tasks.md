@@ -122,4 +122,4 @@
 - Attach the plan PNG, a 3D view and the door close-up to the PR description via the `pr-evidence`
   orphan branch, per AGENTS.md.
 - Retarget the PR to `main` once ELM-89 merges; after merge: `openspec-sync-specs` and
-  `openspec-archive-change` for elm-91-add-door-surrounds.
+  `openspec-archive-change` for elm-92-add-door-surrounds.

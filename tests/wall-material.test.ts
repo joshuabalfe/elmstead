@@ -60,7 +60,7 @@ describe("wall helper", () => {
 describe("wall material colours", () => {
   it("appends new entries last, keeping every existing class number", () => {
     // The blueprint style numbers material classes by index, so entries only ever append: the
-    // three wall materials keep their places, and the canopy (ELM-89) and the surround (ELM-91) come after them.
+    // three wall materials keep their places, and the canopy (ELM-89) and the surround (ELM-92) come after them.
     expect(Object.keys(STYLES).slice(-5)).toEqual(["stone", "brick", "timber", "canopy", "surround"]);
   });
 
