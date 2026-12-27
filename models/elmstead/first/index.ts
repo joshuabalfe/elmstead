@@ -116,7 +116,8 @@ export const first: Storey = {
     // raised 300 mm (owner, 2026-12-27), then lowered 150 mm so its underside sits on the surround
     // head's top (2800 above the ground floor; owner, 2026-12-27). Its board top (3000) is above the
     // ground wall's 2900 top, so it hangs on this floor's front wall, 300 mm below this floor. The
-    // corbels are as wide as the surround's jamb bands and line up with them (owner, 2026-12-27).
+    // corbels are 200 mm wide (owner, 2026-12-27), flush with the board's ends for now; the board's
+    // overhang past them comes next.
     // Dimensions estimated from the photo against the owner's 1 m door, provisional; no measurements
     // recorded yet. The front downpipe passes through the hood's left end; the owner accepts that.
     canopy("canopy-front", frontLeft, "west", mm(0), {
@@ -124,7 +125,7 @@ export const first: Storey = {
       bottom: mm(-300),
       projection: mm(250),
       depth: mm(200),
-      corbels: { width: mm(150), drop: mm(450), projection: mm(200), inset: mm(0) },
+      corbels: { width: mm(200), drop: mm(450), projection: mm(200), inset: mm(0) },
       name: "Front door hood",
     }),
   ],

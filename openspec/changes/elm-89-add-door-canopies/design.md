@@ -124,10 +124,10 @@ owner gave no measurements):
 - `bottom: -300` relative to the first floor (2800 above the ground floor, on the surround head's
   top; lowered 150 mm by the owner, 2026-12-27), `projection: 250`, `depth: 200` — the board top at
   3000, above the ground wall's 2900 top, well below this wall's top;
-- `corbels: { width: 150, drop: 450, projection: 200, inset: 0 }` — as wide as the surround's jamb
-  bands and lined up with them (owner, 2026-12-27): the consoles hang from 2800 down to 2350 over
-  the jambs' on-wall runs (0–150 and 1150–1300 along), flanking the fanlight (2200–2600 high,
-  200–1100 along). The front downpipe passes through the hood's left end; the owner accepts that
+- `corbels: { width: 200, drop: 450, projection: 200, inset: 0 }` — 200 mm wide (owner,
+  2026-12-27), flush with the board's ends for now: the consoles hang from 2800 down to 2350 at
+  0–200 and 1100–1300 along, flanking the fanlight (2200–2600 high, 200–1100 along) and touching
+  its jambs. The board's overhang past them is the owner's next step. The front downpipe passes through the hood's left end; the owner accepts that
   (2026-12-27).
 
 ## Decisions
