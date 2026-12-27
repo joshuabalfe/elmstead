@@ -1023,6 +1023,21 @@ describe("checkCanopies", () => {
     );
   });
 
+  it("reports a room beside only part of the run", () => {
+    // The room lies beside the run's far end only; the midpoint probe alone would miss it.
+    const m = model(canopyFixture);
+    m.storeys[0]!.rooms = [
+      {
+        id: "room-part",
+        name: "Part room",
+        outline: [pt(mm(2000), mm(-500)), pt(mm(3000), mm(-500)), pt(mm(3000), mm(0)), pt(mm(2000), mm(0))],
+      },
+    ];
+    expect(checkCanopies(m).map((i) => i.message)).toContain(
+      "canopy face is not an outside face: a room lies beside it",
+    );
+  });
+
   it("reports a board over an opening's head", () => {
     const m = model(canopyFixture);
     canopyOf(m).bottom = mm(1800);
@@ -1032,6 +1047,31 @@ describe("checkCanopies", () => {
   it("reports a corbel over glass", () => {
     const m = model(canopyFixture);
     canopyOf(m).corbels!.inset = mm(100);
+    expect(checkCanopies(m).map((i) => i.message)).toContain("canopy corbel overlaps opening door-front");
+  });
+
+  it("reports a corbel over a lower storey's glass", () => {
+    // The hood hangs on a first-floor wall stacked on the south wall, its corbels dropping past
+    // the ground floor's door head: the opening is on another storey, on the same facade.
+    const m = model(canopyFixture);
+    const ground = m.storeys[0]!;
+    const c = canopyOf(m);
+    ground.canopies = ground.canopies!.filter((x) => x.id !== c.id);
+    m.storeys.push({
+      id: "storey-first",
+      name: "First floor",
+      elevation: mm(2400),
+      walls: [
+        makeWall("wall-south-first", pt(mm(0), mm(0)), pt(metres(6), mm(0)), {
+          thickness: mm(200),
+          height: metres(2.4),
+        }),
+      ],
+      openings: [],
+      slabs: [],
+      rooms: [],
+      canopies: [{ ...c, wallId: "wall-south-first", bottom: mm(-400), corbels: { ...c.corbels!, inset: mm(100) } }],
+    });
     expect(checkCanopies(m).map((i) => i.message)).toContain("canopy corbel overlaps opening door-front");
   });
 
@@ -1064,7 +1104,18 @@ describe("checkCanopies", () => {
     const m = model(canopyFixture);
     canopyOf(m).corbels!.width = mm(1500);
     expect(checkCanopies(m).map((i) => i.message)).toContain(
-      "canopy corbels do not fit: two insets and a corbel are wider than the board",
+      "canopy corbels do not fit: two insets and two corbels are wider than the board",
+    );
+  });
+
+  it("reports corbels that overlap each other", () => {
+    // Two insets and ONE corbel fit (650 of 1000), but the two consoles overlap by 100 mm.
+    const m = model(canopyFixture);
+    const west = m.storeys[0]!.canopies!.find((c) => c.id === "canopy-west")!;
+    west.width = mm(1000);
+    west.corbels = { width: mm(450), drop: mm(450), projection: mm(200), inset: mm(100) };
+    expect(checkCanopies(m).map((i) => i.message)).toContain(
+      "canopy corbels do not fit: two insets and two corbels are wider than the board",
     );
   });
 

@@ -5,7 +5,8 @@
 ### Requirement: Canopies on the plan
 
 A storey plan SHALL draw each canopy after its drainage and before its furnishings. A canopy SHALL
-be drawn as its plan footprint: the board's run along the wall by its `projection`, standing out
+be drawn as its plan footprint: the board's run along the wall by its `projection` plus the 20 mm
+embed, standing out
 from its `face`. It SHALL be solid when any part of it is at or below the plan cut, and dashed when
 it is wholly above the cut.
 

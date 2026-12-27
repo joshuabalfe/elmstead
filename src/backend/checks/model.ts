@@ -565,9 +565,11 @@ function corbelRuns(c: Canopy): [number, number][] {
 /**
  * A canopy fits its wall: its run within the wall's length, its board top below the wall's top edge
  * over that run, its face an outside one, and its silhouette — the board's band and each corbel's
- * rectangle — clear of every opening and recess on that face.
+ * rectangle — clear of every opening and recess on that face. The facade continues across storeys,
+ * so the silhouette is also tested against the openings and recesses of every storey whose wall
+ * lies on the same plan line and face: a hood hanging below its own floor stands over them.
  */
-function canopyFit(c: Canopy, wall: Wall, storey: Storey): Issue[] {
+function canopyFit(c: Canopy, wall: Wall, storey: Storey, storeys: readonly Storey[]): Issue[] {
   const issues: Issue[] = [];
   const end = c.offsetAlongWall + c.width;
   const pastEnd = end - wallLength(wall);
@@ -580,7 +582,10 @@ function canopyFit(c: Canopy, wall: Wall, storey: Storey): Issue[] {
       id: c.id,
       message: `canopy top is not below the wall top over its run (${Math.round(belowTop)} mm of wall above it)`,
     });
-  if (roomSides(wall, c, storey.rooms)[c.face])
+  // roomSides reads one point; sample the run at its ends and middle so a room beside only part
+  // of it is still caught.
+  const probes = [c.offsetAlongWall + 1, c.offsetAlongWall + c.width / 2, end - 1];
+  if (probes.some((along) => roomSides(wall, { offsetAlongWall: along, width: 0 }, storey.rooms)[c.face]))
     issues.push({ level: "ERROR", id: c.id, message: `canopy face is not an outside face: a room lies beside it` });
   const runs: { what: string; from: number; to: number; bottom: number; top: number }[] = [
     { what: "canopy", from: c.offsetAlongWall, to: end, bottom: c.bottom, top: c.bottom + c.depth },
@@ -611,6 +616,49 @@ function canopyFit(c: Canopy, wall: Wall, storey: Storey): Issue[] {
       )
         issues.push({ level: "ERROR", id: c.id, message: `${run.what} overlaps recess ${recess.id}` });
   }
+  // The same face on another storey: walls collinear with this one carry the facade on, so their
+  // openings and recesses come into this wall's frame (along by the start's shift, up by the
+  // elevation difference) and meet the same silhouette.
+  const dir = wallDirection(wall);
+  for (const other of storeys) {
+    const rise = other.elevation - storey.elevation;
+    for (const w2 of other.walls) {
+      if (w2 === wall) continue;
+      const dir2 = wallDirection(w2);
+      if (Math.abs(cross(dir, dir2)) > 1e-6) continue;
+      const d0 = vsub(w2.start, wall.start);
+      const d1 = vsub(w2.end, wall.start);
+      if (Math.abs(cross(dir, d0)) > GEOMETRY_TOLERANCE || Math.abs(cross(dir, d1)) > GEOMETRY_TOLERANCE) continue;
+      const shift = dot(d0, dir);
+      const face2 = dot(dir, dir2) > 0 ? c.face : c.face === "left" ? "right" : "left";
+      for (const opening of other.openings.filter(isWallOpening)) {
+        if (opening.wallId !== w2.id) continue;
+        const [from, to] = openingExtent(w2, opening, face2);
+        const sill = opening.sillHeight + rise;
+        for (const run of runs)
+          if (
+            rangesOverlap(run.from, run.to, from + shift, to + shift) &&
+            rangesOverlap(run.bottom, run.top, sill, sill + opening.height)
+          )
+            issues.push({ level: "ERROR", id: c.id, message: `${run.what} overlaps opening ${opening.id}` });
+      }
+      for (const recess of other.recesses ?? []) {
+        if (recess.wallId !== w2.id || recess.face !== face2) continue;
+        const sill = recess.sillHeight + rise;
+        for (const run of runs)
+          if (
+            rangesOverlap(
+              run.from,
+              run.to,
+              recess.offsetAlongWall + shift,
+              recess.offsetAlongWall + recess.width + shift,
+            ) &&
+            rangesOverlap(run.bottom, run.top, sill, sill + recess.height)
+          )
+            issues.push({ level: "ERROR", id: c.id, message: `${run.what} overlaps recess ${recess.id}` });
+      }
+    }
+  }
   return issues;
 }
 
@@ -619,11 +667,11 @@ function canopyCorbelsFit(c: Canopy): Issue[] {
   const issues: Issue[] = [];
   if (!c.corbels) return issues;
   const { width, inset, projection } = c.corbels;
-  if (2 * inset + width > c.width + GEOMETRY_TOLERANCE)
+  if (2 * inset + 2 * width > c.width + GEOMETRY_TOLERANCE)
     issues.push({
       level: "ERROR",
       id: c.id,
-      message: `canopy corbels do not fit: two insets and a corbel are wider than the board`,
+      message: `canopy corbels do not fit: two insets and two corbels are wider than the board`,
     });
   if (projection > c.projection + GEOMETRY_TOLERANCE)
     issues.push({
@@ -645,7 +693,7 @@ export function checkCanopies(model: BuildingModel): Issue[] {
         continue;
       }
       if (wallLength(wall) === 0) continue; // reported by checkWalls
-      issues.push(...canopyFit(canopy, wall, storey));
+      issues.push(...canopyFit(canopy, wall, storey, model.storeys));
       issues.push(...canopyCorbelsFit(canopy));
     }
   }

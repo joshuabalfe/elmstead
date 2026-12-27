@@ -25,7 +25,8 @@ belonging to it.
   stands on an outside face, clears the openings and recesses on that face, corbels fit under the
   board), a round-trip volume check, plan drawing (a dashed footprint, above the cut), viewer
   presentation, an authoring `canopy()` helper, the regenerated JSON Schema, tests and docs.
-- Add one canopy to Elmstead's ground storey over the front door, with dimensions estimated from
+- Add one canopy to Elmstead's first-floor front wall over the front door (its board top rises
+  above the ground wall's top), with dimensions estimated from
   the owner's photo and marked provisional in the model, as the chimney's and roof's dimensions
   already are. This changes Elmstead's plan and IFC output.
 - Add a committed fixture, an entry in the every-kind fixture, and the tests the pipeline expects
@@ -57,7 +58,7 @@ None. The work extends the existing pipeline capabilities.
 - `src/shared/schema/` (schema, kinds, ids), `src/shared/geometry/canopy.ts`,
   `src/backend/checks/`, `src/backend/ifc/` (writer and round-trip), `src/backend/model/` (helper),
   `src/shared/render/` (plan and styles), `src/shared/ifc/styles.ts`, `src/frontend/` (style
-  recognition, plan-style recolour, extents), `models/elmstead/ground/`, `tests/fixtures/`,
+  recognition, plan-style recolour, extents), `models/elmstead/first/`, `tests/fixtures/`,
   `schema/building.schema.json`, tests and docs.
 - No dependencies. Models without canopies produce byte-identical output; Elmstead gains a canopy,
   so its plan and IFC output change.

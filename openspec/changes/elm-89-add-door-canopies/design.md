@@ -78,7 +78,7 @@ chimneys: shown in its own colour in 3D, `ifc` and plan style, no special recolo
 unchanged, its pixels skipped by the comparison. Hidden and shown with its storey;
 `STOREY_EXTENTS` gains footprint/top/bottom functions (the board projects beyond the wall, so an
 outlying canopy widens the shown bounds and the framed height). The footprint also feeds
-`buildingPlanExtent`, so the derived ground's sheet extent grows by the projection at the front, as
+`buildingPlanExtent`, so the derived ground's sheet extent grows by the projection plus the embed at the front, as
 it already does for gutters; the ground's hole (`groundFootprint`) reads walls, rooms and slabs only
 and is unchanged. `ROOF_PARTS`: `none` — a canopy is
 not a roof part and takes no part in roof selection. In Diff it carries its own added/changed/
@@ -91,13 +91,16 @@ Rules in `src/backend/checks/`, each an ERROR against the canopy:
 - its wall is on its storey;
 - it fits the wall's end: `offsetAlongWall + width ≤ wallLength`; the board may overrun the wall's
   start onto an adjoining coplanar face, as the surround's band may;
-- its face is an outside face: no room beside it over its run (the `roomSides` reading sills use);
+- its face is an outside face: no room beside it over its run (the `roomSides` reading sills use,
+  sampled at the run's ends and middle);
 - its silhouette — the board's band and each corbel's rectangle on that face — clears every opening
-  and recess on that face (a hood sits above the head, and its corbels flank the surround);
+  and recess on that face, on its own storey and on collinear walls of other storeys (a hood may
+  hang below its own floor, over the storey below's openings);
 - its board top (`bottom + depth`) is below the wall's top edge over its run (the pitched profile's
   top edge where the wall has one), so the hood stays on the wall and the embed strip's top face is
   never coplanar with the wall top;
-- its corbels fit: `2 × inset + width ≤ canopy width`, and `corbels.projection ≤ projection`.
+- its corbels fit: `2 × inset + 2 × width ≤ canopy width` (the two consoles must not overlap), and
+  `corbels.projection ≤ projection`.
 
 ### Colour
 
@@ -112,26 +115,28 @@ canopy-specific code.
 
 ### Elmstead
 
-One canopy over the front door and fanlight, on the outside face of the front wall. Raised 300 mm
-by the owner (2026-12-27): its underside at 2950 mm above the ground floor puts its board top (3150)
-above the ground wall's 2900 top, so it hangs on the **first floor's** front wall (`wall-front-first-left`,
-the bay splits it), 150 mm below that floor, and its plan footprint draws on the first-floor plan. Dimensions estimated from the owner's photo against the known 1000 mm door, marked
-provisional in the model as the chimney's and roof's dimensions already are; no constraints (the
-owner gave no measurements):
+One canopy over the front door and fanlight, on the outside face of the front wall. Raised then
+lowered onto the surround head's top by the owner (2026-12-27): with the surround's 10 mm buffer
+(ELM-93) that top is 2810 mm above the ground floor, so the underside sits there and the board top
+(3010) is above the ground wall's 2900 top, so it hangs on the **first floor's** front wall
+(`wall-front-first-left`, the bay splits it), 290 mm below that floor, and its plan footprint draws
+on the first-floor plan. Dimensions estimated from the owner's photo against the known 1000 mm
+door, marked provisional in the model as the chimney's and roof's dimensions already are; no
+constraints (the owner gave no measurements):
 
 - `face: "right"` — the front wall runs from the party-wall end towards the exposed end with its
   body on the left, so the outside (west) face is the right;
-- `offsetAlongWall: -100`, `width: 1600` — both corbels moved 100 mm further apart (owner,
-  2026-12-27): the board overruns the wall's start by 100 mm onto the party wall's end face, which
-  is coplanar with the facade;
-- `bottom: -300` relative to the first floor (2800 above the ground floor, on the surround head's
-  top; lowered 150 mm by the owner, 2026-12-27), `projection: 250`, `depth: 200` — the board top at
-  3000, above the ground wall's 2900 top, well below this wall's top;
-- `corbels: { width: 200, drop: 450, projection: 200, inset: 0 }` — 200 mm wide (owner,
-  2026-12-27), flush with the board's ends: the consoles hang from 2800 down to 2350 at
-  −100–100 and 1300–1500 along, flanking the fanlight (2200–2600 high, 200–1100 along). The board
-  overhangs the surround's outer edges (−50 and 1350) by 50 mm left and 150 mm right. The front downpipe passes through the hood's left end; the owner accepts that
-  (2026-12-27).
+- `offsetAlongWall: -190`, `width: 1680` — the board's overhang past the corbels widened 40 mm at
+  each end (owner, 2026-12-27); the board overruns the wall's start by 190 mm onto the party wall's
+  end face, which is coplanar with the facade;
+- `bottom: -290` relative to the first floor (2810 above the ground floor, on the buffered surround
+  head's top), `projection: 250`, `depth: 200` — the board top at 3010, above the ground wall's 2900
+  top, well below this wall's top;
+- `corbels: { width: 150, drop: 450, projection: 100, inset: 155 }` — 50 narrower and 100 shallower
+  than the first 200 × 200 consoles (owner, 2026-12-27), centred on the surround's buffered vertical
+  rails (−60..140 and 1160..1360 along): the consoles hang from 2810 down to 2360 at −35–115 and
+  1185–1335 along. The board overhangs the surround's outer edges (−60 and 1360) by 130 mm a side.
+  The front downpipe passes through the hood's left end; the owner accepts that (2026-12-27).
 
 ## Decisions
 

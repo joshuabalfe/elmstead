@@ -57,7 +57,8 @@ north angle draws with plan +y up. The plan is drawn in this order:
    when wholly above it. A downpipe draws on its own storey's plan only
 7. chimneys: each stack's plan footprint, in the chimney colour, solid when any part is at or below
    the cut and dashed when wholly above it
-8. canopies: each hood's board footprint (its run by its projection, standing out from its face), in
+8. canopies: each hood's board footprint (its run by its projection plus the 20 mm embed, standing
+   out from its face), in
    the canopy colour, solid when any part is at or below the cut and dashed when wholly above it —
    a door hood is always above, so in practice a dashed outline, the symbol for overhead trim
 9. furnishings: the outline of the footprint of each of the furnishing's parts, in the furniture

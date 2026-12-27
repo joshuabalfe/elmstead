@@ -84,7 +84,7 @@
 
 ## 9. Elmstead
 
-- [x] 9.1 Add the canopy over the front door to `models/elmstead/ground/` with the design's
+- [x] 9.1 Add the canopy over the front door to `models/elmstead/first/` with the design's
       provisional photo-estimated dimensions, marked provisional in a comment; no constraints.
       Verify: `npm run all models/elmstead` builds and renders, checks and constraints pass, and
       models without canopies are byte-identical (the fixture-less cottage build is unchanged).
