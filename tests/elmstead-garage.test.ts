@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from "vitest";
 import base from "../models/elmstead/index.js";
-import rev from "../models/elmstead/revisions/garage-simple.js";
+import rev from "../models/elmstead/revisions/garage-simple/index.js";
 import sevenoaks from "../models/elmstead/context/02-Sevenoaks/index.js";
 import { gardenTop, streetFloor } from "../models/elmstead/shared.js";
 import { checkModel } from "../src/backend/checks/model.js";

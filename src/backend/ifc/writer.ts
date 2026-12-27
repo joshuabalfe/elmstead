@@ -12,7 +12,13 @@ import { canopyGeometry } from "../../shared/geometry/canopy.js";
 import { chimneyGeometry, chimneySpec } from "../../shared/geometry/chimney.js";
 import { downpipeGeometry, downpipeSpec } from "../../shared/geometry/downpipe.js";
 import { gutterGeometry, gutterSpec } from "../../shared/geometry/gutter.js";
-import { doorDivision, INSET_PANEL_THICKNESS, isInternalDoor } from "../../shared/geometry/door.js";
+import {
+  doorDivision,
+  doorLeafAcross,
+  INSET_PANEL_THICKNESS,
+  isFramed,
+  isInternalDoor,
+} from "../../shared/geometry/door.js";
 import { dormerCheeks, dormerFrontWall, dormerOpeningRect, dormerRoof } from "../../shared/geometry/dormer.js";
 import type { PrismSolid } from "../../shared/geometry/prism.js";
 import { trussMembers } from "../../shared/geometry/truss.js";
@@ -1086,7 +1092,12 @@ class Writer {
     const sill = o.kind === "window" ? wallSill(w, o, rooms) : undefined;
     const filling =
       o.kind === "door"
-        ? this.door(o, mid, placement, isInternalDoor(w, o, rooms))
+        ? this.door(
+            o,
+            doorLeafAcross(w, o, isFramed(o.componentId ? this.doorDesigns.get(o.componentId) : undefined)),
+            placement,
+            isInternalDoor(w, o, rooms),
+          )
         : this.window(o, mid, placement, sill);
     if (o.kind === "window")
       this.sillWindows[String(sill !== undefined) as "true" | "false"].push(

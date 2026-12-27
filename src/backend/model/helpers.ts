@@ -346,6 +346,21 @@ export function swing(w: Wall, direction: SwingDirection, who = `swing(${w.id})`
   return { hinge: endOf(w, direction.hingeAt, who), side: sideOf(w, direction.opensInto, who) };
 }
 
+/** Where a door's leaf stands across its wall, with its `face` as a compass side of the wall or the schema's left or right. */
+export type LeafAtDirection = { face: Compass | "left" | "right"; setback?: Mm };
+
+/**
+ * The schema's `leafAt` for a door on `w`, its leaf against a compass face of the wall, e.g.
+ * `leafAt(wall, { face: "south" })` or `leafAt(wall, { face: "north", setback: mm(50) })`. Throws for
+ * a compass face on a diagonal wall, or one the wall runs along; give `left` or `right` there.
+ */
+export function leafAt(w: Wall, direction: LeafAtDirection, who = `leafAt(${w.id})`): NonNullable<Door["leafAt"]> {
+  return {
+    face: sideOf(w, direction.face, who),
+    ...(direction.setback !== undefined ? { setback: direction.setback } : {}),
+  };
+}
+
 const resolveSwing = (id: string, w: Wall, s: Swing | SwingDirection): Swing =>
   "side" in s ? s : swing(w, s, `door(${id})`);
 
