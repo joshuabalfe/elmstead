@@ -84,12 +84,14 @@ roofs: [roof-lantern], openings: [west, east roof windows]})])`. The lantern com
       only the component, the slab, the roof and the two roof windows. (19 Dec 2026:
       looked at 3d-se, 3d-top, 3d-diff-se and viewer close-ups in both styles; the IFC
       close-up shows the red flat roof through the panes — real transparency.)
-- [ ] 2.2 Viewer: give the owner the URLs (`revisions=stairwell-extension,stairwell-extension@dining-extension,stairwell-extension@dining-extension@roof-lantern&roof=1`),
+- [x] 2.2 Viewer: give the owner the URLs (`revisions=stairwell-extension,stairwell-extension@dining-extension,stairwell-extension@dining-extension@roof-lantern&roof=1`),
       take headless screenshots per the skill recipe including the ground-only view
       (the kerb-slab quirk) and both the drawing-wash and ifc styles (the glass must read
       as glass, owner), and iterate on their feedback. (19 Dec 2026: the owner's ground-only
       URL reported the floating kerb ring → 1.8 removed the kerb; the clean ground-only view
       and the new roof-on looks were sent back for their reaction.)
+      (27 Dec 2026: the owner approved the real-glass lantern and merged #274; the lantern was
+      folded into the dining revision per their direction, so it ships inside dining-extension.)
 - [x] 2.3 Full verification: `npm run test:changed`, `npm run typecheck`, `npm run format`;
       read the test summary for which groups ran. (19 Dec 2026: 102 files / 2082 tests
       green, typecheck clean, prettier clean; re-run after the kerb removal (1.8):
