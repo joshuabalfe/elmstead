@@ -51,7 +51,6 @@
  */
 import {
   add,
-  addComponents,
   addTo,
   div,
   door,
@@ -79,7 +78,6 @@ import {
   openingOf,
   slabOf,
   wallOf,
-  windowComponent,
   type Downpipe,
   type Gutter,
   type Opening,
@@ -90,7 +88,7 @@ import {
   type Slab,
   type Wall,
 } from "../../../../src/backend/model/index.js";
-import { glazedBackDoor, internalDoor, smallPaneWindow } from "../../components/index.js";
+import { crossWindow, glazedBackDoor, internalDoor } from "../../components/index.js";
 import base from "../../index.js";
 import {
   atticFloor,
@@ -292,12 +290,8 @@ const backDoor = door(
 );
 
 // ── The gable's window ───────────────────────────────────────────────────────
-// A square head with a 3x3 grid of nine panes (user, 27 December 2026): the earlier segmental arch
-// is removed. The house's 100 mm frame and 60 mm bars, three lights each way.
-const ninePaneWindow = windowComponent("window-type-nine-pane", "Nine-pane window", {
-  frame: { width: mm(100) },
-  glazing: { columns: [1, 1, 1], rows: [1, 1, 1], barWidth: mm(60) },
-});
+// A square head with a simple four-pane cross split (user, 27 December 2026): the earlier segmental
+// arch and the small-pane grids give way to one vertical and one horizontal bar.
 // Like the main half landing's window below it (user): the same width and sill, centred under the
 // ridge. That window's 2.1 m height would run above the gable's slopes at its jambs, so
 // it is as tall as fits, in 50 mm steps, with 250 mm of wall left over its corners for the lintel.
@@ -315,7 +309,7 @@ const gableWindow: Opening = {
   wallId: "wall-extension-rear-attic-half-landing",
   offsetAlongWall: sub(gableJambY, newRightY),
   height: gableWindowHeight,
-  componentId: ninePaneWindow.id,
+  componentId: crossWindow.id,
 };
 
 /**
@@ -401,7 +395,6 @@ const gardenSteps = stair("stair-rear-hall-garden", "storey-rear-hall", [
 ]);
 
 export default revise(base, [
-  addComponents({ windows: [ninePaneWindow] }),
   // ── Basement ──
   moveWall("wall-party-extension-basement"),
   moveOuterWall("wall-extension-rear-basement"),
@@ -550,9 +543,9 @@ export default revise(base, [
   // at its outside corner ──
   update("window-main-half-landing", (o: Opening) => ({
     ...o,
-    // The 3x4 small-pane grid (user, 27 December 2026), as the ground-floor bedroom window: twelve
-    // divided lights rather than the cross-bar's two large panes.
-    componentId: smallPaneWindow.id,
+    // A simple four-pane cross split (user, 27 December 2026): one vertical and one horizontal bar,
+    // rather than the cross-bar's two large panes or a grid of small lights.
+    componentId: crossWindow.id,
     offsetAlongWall: sub(sub(ridgeY, newRightY), div(o.width, 2)),
   })),
 
