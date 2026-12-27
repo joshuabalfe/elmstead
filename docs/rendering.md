@@ -38,6 +38,10 @@ north angle draws with plan +y up. The plan is drawn in this order:
    glazing lines, and a small block for each frame piece (the 50 mm default frame when the design has none) or glazing bar the cut passes through:
    jambs and vertical bars). A splayed window's outline, and the dashed outline of one the cut
    misses, follow its reveal. A doorway has no leaf or swing: its wall pieces leave the opening.
+   A sliding door (`sliding: true`) has no arc either: one leaf line per column of its design's
+   glazing (two without a design), each parallel to the wall in its own track across the wall's
+   thickness, overlapping its neighbours, with a short tick at each end; the wall-top gap overlay
+   carries the same lines so the top view is not a bare hole.
 5. beams and trusses: each member's plan footprint, filled in the structural colour when any part
    is at or below the 1200 mm cut and a dashed outline when it is wholly overhead. A truss draws
    its two top chords and collar as three members inside one group

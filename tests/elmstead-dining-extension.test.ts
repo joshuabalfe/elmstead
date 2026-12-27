@@ -12,6 +12,7 @@ import rev, {
 import { coreW, plotBoundaryY } from "../models/elmstead/shared.js";
 import { gardenOuterX } from "../models/elmstead/garden.js";
 import { checkModel } from "../src/backend/checks/model.js";
+import { doorDivision } from "../src/shared/geometry/door.js";
 import { faceOffsets, wallLength, wallPoint, wallSegmentFootprint } from "../src/shared/geometry/wall.js";
 import { windowDivision } from "../src/shared/geometry/window.js";
 import {
@@ -193,10 +194,11 @@ describe("the dining extension's glazing and doors", () => {
       mm(15),
     );
     for (const [id, sill, head] of [
-      ["window-patio-room-garden", 0, 2100],
+      ["door-patio-room-garden", 0, 2100],
       ["window-dining-garden", 700, 2200],
     ] as const) {
-      const o = windowOf(rev, id);
+      const o = openingOf(rev, id);
+      if (o.kind === "roofWindow") throw new Error(`${id} is not a wall opening`);
       expect(o.width).toBe(mm(2800));
       expect(o.sillHeight).toBe(mm(sill));
       expect(o.height).toBe(mm(head));
@@ -207,8 +209,37 @@ describe("the dining extension's glazing and doors", () => {
         expect(ret).toBeLessThanOrEqual(mm(850));
       }
     }
-    const sliderComp = rev.components!.windows.find((d) => d.id === "window-type-patio-slider")!;
-    expect(sliderComp.glazing).toEqual({ columns: [1, 1, 1, 1], rows: [1], barWidth: mm(40) }); // no transom
+    // The patio set is sliding doors with the owner's 450 mm bottom panel (elm-86): four real
+    // leaves, each with a bar each way above the panel — four panes of 265 × 750 in a 50 mm
+    // framework (owner, 26 Dec 2026), and no swing on the plan.
+    const patio = openingOf(rev, "door-patio-room-garden");
+    expect(patio).toMatchObject({ kind: "door", sliding: true });
+    const sliderComp = rev.components!.doors.find((d) => d.id === "door-type-patio-slider")!;
+    expect(sliderComp.frame).toEqual({ width: mm(60) });
+    expect(sliderComp.material).toBe("pvc"); // white in the viewer, not wood brown (owner, 26 Dec)
+    expect(sliderComp.glazing).toEqual({
+      columns: [1, 1, 1, 1],
+      rows: [1, 1],
+      rowColumns: [
+        [1, 1],
+        [1, 1],
+      ],
+      barWidth: mm(40),
+      solidHeight: mm(450),
+      railWidth: mm(50),
+    });
+    const leafDiv = doorDivision({ width: mm(2800), height: mm(2100), sliding: true }, sliderComp);
+    // Four leaves of 670 abutting stile to stile (100 mm of it): each its own 450 panel and
+    // 2 × 2 panes of 265 × 750 inside the 50 mm framework.
+    const panels = leafDiv.members.filter((m) => m.h === mm(450));
+    expect(panels.map((p) => p.x)).toEqual([mm(110), mm(780), mm(1450), mm(2120)]);
+    for (const p of panels) expect(p).toMatchObject({ z: mm(0), w: mm(570) });
+    expect(leafDiv.glazing).toHaveLength(16);
+    for (const p of leafDiv.glazing) {
+      expect(p.w).toBe(mm(265));
+      expect(p.h).toBe(mm(750));
+    }
+    expect([...leafDiv.members, ...leafDiv.glazing].reduce((a, r) => a + r.w * r.h, 0)).toBe(2680 * 2040);
     const pictureComp = rev.components!.windows.find((w) => w.id === "window-type-dining-picture")!;
     expect(pictureComp.frame).toEqual({ width: mm(60) });
     // A leaded top section of 300 mm squares (owner, elm-85, replacing the 400 mm transom of

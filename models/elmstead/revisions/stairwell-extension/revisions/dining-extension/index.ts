@@ -26,6 +26,7 @@ import {
   deg,
   divRound,
   door,
+  doorComponent,
   face,
   gutter,
   m,
@@ -133,14 +134,28 @@ const roomOutline = [pt(coreW, roomNorthWest), pt(rearIn, roomNorthEast), pt(rea
 const boundaryStart = pt(rearX, boundaryY);
 const boundaryShift = mm(Math.round(Math.hypot(rearX - coreW, boundaryY))); // 3170
 
-// The garden glazing (user): mostly the room's width, ~800 mm of return wall each side. Four
-// equal panels stand in for the sliding leaves at basement and the picture window's columns
-// above. The sliding set is a window at sill 0, as the neighbour's bifold glass door is: a door
-// element would draw a default swing arc on the plan, and sliding leaves have none.
-const glazing = { columns: [1, 1, 1, 1], rows: [1], barWidth: mm(40) };
-const slider = windowComponent("window-type-patio-slider", "Sliding patio doors", {
+// The garden glazing (user): mostly the room's width, ~800 mm of return wall each side. The
+// picture window's four columns stand in for its panes; the basement patio set is sliding DOORS
+// (owner, 23 Dec 2026, elm-86): four real leaves, each a 450 mm solid panel with a bar each way
+// above it — four panes of 265 × 750 (owner, 26 Dec 2026), like the reference photograph's divided
+// leaves. The sliding flag keeps the plan free of the swing arc sliding leaves do not have.
+// PVC, not wood (owner, 26 Dec 2026): white framing in the viewer, like the photograph's.
+// The framework is 50 mm, not the default 100 (owner, 26 Dec 2026): slimmer side stiles, head
+// rail to match, so the leaves read as glass with thin edges.
+const slider = doorComponent("door-type-patio-slider", "Sliding patio doors", {
+  material: "pvc",
   frame: { width: mm(60) },
-  glazing,
+  glazing: {
+    columns: [1, 1, 1, 1],
+    rows: [1, 1],
+    rowColumns: [
+      [1, 1],
+      [1, 1],
+    ],
+    barWidth: mm(40),
+    solidHeight: mm(450),
+    railWidth: mm(50),
+  },
 });
 // The picture window (owner, 22 Dec 2026): sill raised to 700 with the head kept at 2900 under
 // the insulated roof, so 2200 of glass, and a horizontal bar below a leaded top section. The
@@ -232,7 +247,7 @@ const lanternGlazeW = sub(add(halfLength, halfLength), add(border, border)); // 
 const lanternGlazeH = mm(690); // the slope is hypot(750,273) ≈ 798; 50 + 690 leaves 58 at the ridge
 
 const ops = [
-  addComponents({ windows: [slider, picture] }),
+  addComponents({ doors: [slider], windows: [picture] }),
   // The basement floor grows under the new block, its north edge following the taper.
   update("slab-basement", (s: Slab) => ({
     ...s,
@@ -265,14 +280,15 @@ const ops = [
   addTo("storey-basement", {
     walls: [northBasement, rearBasement],
     rooms: [{ id: "room-patio-room", name: "Patio Room", outline: roomOutline }],
-    // Sliding patio set: a window at sill 0 (the neighbour's bifold precedent), no swing.
+    // Sliding patio set (owner, elm-86): doors with a 450 mm bottom panel, no swing arc.
     openings: [
-      window("window-patio-room-garden", rearBasement, centredOn(rearBasement, glazeCentre, glazeW), slider, {
-        width: glazeW,
-        height: mm(2100),
-        sillHeight: mm(0),
-        externalSill: false,
-      }),
+      {
+        ...door("door-patio-room-garden", rearBasement, centredOn(rearBasement, glazeCentre, glazeW), slider, {
+          width: glazeW,
+          height: mm(2100),
+        }),
+        sliding: true,
+      },
     ],
   }),
   addTo("storey-ground", {

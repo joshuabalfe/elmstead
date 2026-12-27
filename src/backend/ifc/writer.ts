@@ -135,6 +135,10 @@ const WALL_STYLES: Record<NonNullable<Wall["material"]>, StyleName> = {
   timber: "timber",
 };
 const wallStyle = (w: Wall): StyleName => (w.material ? WALL_STYLES[w.material] : "wall");
+/** IFC4 has no bare SLIDING: a set of sliding leaves is DOUBLE_DOOR_SLIDING, one leaf SLIDING_TO_LEFT. */
+function slidingOperation(leaves: number) {
+  return leaves > 1 ? IFC4.IfcDoorTypeOperationEnum.DOUBLE_DOOR_SLIDING : IFC4.IfcDoorTypeOperationEnum.SLIDING_TO_LEFT;
+}
 
 /**
  * IFC4 partitions its window types into one, two or three panels; larger grids are USERDEFINED.
@@ -970,7 +974,9 @@ class Writer {
    * An internal door's leaf is a four-panel door (src/shared/geometry/door.ts): a framework as deep as
    * the plain leaf, with thinner panels between. All pieces are centred in the leaf's depth, so the
    * panels are recessed on both faces. A door whose design has glazing instead has 50 mm deep
-   * framing and 20 mm deep glazing-coloured panes, centred the same way. The framing and panels use
+   * framing and 20 mm deep glazing-coloured panes, centred the same way; a sliding door's glazing
+   * columns are its leaves, each with its own stiles, head rail, solid panel and pane grid (rows
+   * and rowColumns within the leaf), abutting stile to stile. The framing and panels use
    * the design's material colour: `door` and `doorPanel` for wood (the default), `doorPvc` and
    * `doorPvcPanel` for pvc.
    */
@@ -1008,9 +1014,11 @@ class Writer {
         posLen(d.height),
         posLen(d.width),
         IFC4.IfcDoorTypeEnum.DOOR,
-        hingeOnDoorLeft
-          ? IFC4.IfcDoorTypeOperationEnum.SINGLE_SWING_LEFT
-          : IFC4.IfcDoorTypeOperationEnum.SINGLE_SWING_RIGHT,
+        d.sliding
+          ? slidingOperation(design?.glazing?.columns.length ?? 2)
+          : hingeOnDoorLeft
+            ? IFC4.IfcDoorTypeOperationEnum.SINGLE_SWING_LEFT
+            : IFC4.IfcDoorTypeOperationEnum.SINGLE_SWING_RIGHT,
         null,
       ),
     );
@@ -1058,8 +1066,9 @@ class Writer {
 
   /**
    * Door and window components become IfcDoorType / IfcWindowType, declared in the project and
-   * linked to the doors and windows that use them. A door type's operation is NOTDEFINED: handing
-   * (left or right) varies door by door, and each IfcDoor keeps its own.
+   * linked to the doors and windows that use them. A door type's operation is the sliding value when every
+   * door using it slides, else NOTDEFINED: handing (left or right) varies door by door, and each
+   * IfcDoor keeps its own.
    */
   private components(model: BuildingModel, project: InstanceType<typeof IFC4.IfcProject>) {
     const types: InstanceType<typeof IFC4.IfcTypeObject>[] = [];
@@ -1069,6 +1078,13 @@ class Writer {
       if (used?.length) this.write(new IFC4.IfcRelDefinesByType(guid(`${id}#instances`), null, null, null, used, type));
     };
     for (const c of model.components?.doors ?? []) {
+      const users = model.storeys
+        .flatMap((s) => s.openings)
+        .filter((o): o is Door => o.kind === "door" && o.componentId === c.id);
+      const operation =
+        users.length && users.every((o) => o.sliding)
+          ? slidingOperation(c.glazing?.columns.length ?? 2)
+          : IFC4.IfcDoorTypeOperationEnum.NOTDEFINED;
       define(
         c.id,
         new IFC4.IfcDoorType(
@@ -1082,7 +1098,7 @@ class Writer {
           label(c.id),
           null,
           IFC4.IfcDoorTypeEnum.DOOR,
-          IFC4.IfcDoorTypeOperationEnum.NOTDEFINED,
+          operation,
           null,
           null,
         ),
