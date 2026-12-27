@@ -149,26 +149,26 @@ describe("the street behind, houses 2 to 5", () => {
     }
   });
 
-  it("are house 1 copied: 8 m main house at the street, 3.5 x 6.5 m extension on the low-y side, gables as house 1's", () => {
+  it("are house 1 copied without its extension: an 8 m main house at the street under a gabled roof", () => {
     for (const [i, s] of models.slice(1).entries()) {
       const n = i + 2;
       const get = (id: string) => s.walls.find((w) => w.id === `wall-back-${n}-${id}`)!;
       const [low] = yRange(s);
       expect(get("main-south").end.x - get("main-south").start.x).toBe(8000);
-      expect(get("ext-south").end.x - get("ext-south").start.x).toBe(6500);
-      expect(get("ext-north").start.y - get("ext-south").end.y).toBe(3500);
+      // No extension: no walls, roof or windows for one.
+      expect(s.walls.some((w) => w.id.includes("-ext"))).toBe(false);
+      expect(s.openings.some((o) => o.id.includes("ext-"))).toBe(false);
       // The end wall is a party wall on the plot's low line.
       expect(get("main-south").start.y).toBe(low);
       expect(get("main-south").profile).toBeDefined();
-      expect(get("ext-west").profile).toBeDefined();
-      expect(s.roofs?.map((r) => r.id)).toEqual([`roof-back-${n}-main`, `roof-back-${n}-ext`]);
+      expect(s.roofs?.map((r) => r.id)).toEqual([`roof-back-${n}-main`]);
       // Between others: no end windows and no stone wall.
       expect(s.walls.some((w) => w.material === "stone")).toBe(false);
       expect(s.openings.some((o) => o.id.includes("end-"))).toBe(false);
     }
   });
 
-  it("have a party fence on the high-y line, to the next house's extension (to the rear wall for the last)", () => {
+  it("have a party fence on the high-y line, from the plot's rear edge to the house's own rear wall", () => {
     for (const [i, s] of models.entries()) {
       const n = i + 1;
       const fence = s.walls.find((w) => w.id === `wall-back-${n}-party-fence`)!;
@@ -176,10 +176,9 @@ describe("the street behind, houses 2 to 5", () => {
       expect(fence).toMatchObject({ thickness: 50, height: 1800, justification: "right" });
       expect(fence.start).toEqual({ x: gardenOuterX, y: high });
       expect(fence.end.y).toBe(high);
-      const ext = s.walls.find((w) => w.id === `wall-back-${n}-ext-west`)!;
+      // No house beyond has an extension on the line yet, so the fence runs to the main house's rear wall.
       const main = s.walls.find((w) => w.id === `wall-back-${n}-main-west`)!;
-      // Its extension is as deep as the next's, whose south wall stands on this line from the extension's rear corner.
-      expect(fence.end.x).toBe(n === 5 ? main.start.x : ext.start.x);
+      expect(fence.end.x).toBe(main.start.x);
     }
   });
 });

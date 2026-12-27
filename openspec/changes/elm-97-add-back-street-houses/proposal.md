@@ -10,12 +10,12 @@ each house's details (windows, door, roof, extension) refined in later changes.
 
 - Add houses 2 to 5 of Culver Park as context models of their own, `models/elmstead/context/02-culver-park/` to
   `05-culver-park/`, each built by `backStreetHouse` and referred to from `models/elmstead/index.ts`.
-- Each is house 1 copied: an 8 m deep main house, a 3.5 x 6.5 m two-storey extension on its low-y side with its gable to the rear, patio
+- Each is house 1 copied without its extension (the owner says they will not necessarily have one): an 8 m deep main house, patio
   over the rest of the plot, the same guessed door, windows, pitch and walls. Only the plot differs: each is a straight
   plot one Picton Road frontage (`houseDepth`) wide, so it backs onto exactly one of Nos 2 to 5 and the party lines stay in line
   with the terrace in front. Their end walls are party walls, so they have no end windows and no stone boundary wall.
 - A separating fence on every party line, as the Picton Road houses have: a thin 1.8 m wall on the house's high-y line, from the rear
-  edge of the plot to the next house's extension (to the main house's rear wall for the last house). House 1 gets one too, against house 2.
+  edge of the plot to the house's own rear wall (a `nextHasExtension` option stops it short of a neighbour's extension, for later). House 1 gets one too, against house 2.
 - The pavement runs on along the front of houses 2 to 5, to the end of the street's frontage level with No 5.
 - Not in this change: any house's own details, the road, interiors, constraints (no measurements).
 

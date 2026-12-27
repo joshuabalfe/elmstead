@@ -69,10 +69,12 @@ export interface BackStreetHouse {
   /** Likewise the extension's end wall, a whole-mm pair that is a whole length: 6475 and 360 make 6485. */
   extDepth: number;
   extEndRise: number;
+  /** Whether the house has the rear extension; the figures above are ignored when it has not. */
+  extension: boolean;
   /** The end of the terrace has windows in its end wall; a house between two others would not. */
   endOfTerrace: boolean;
-  /** Another house follows on the party line (high y), so its extension's wall stands on the line beside the fence, which stops short of it. */
-  nextHouse: boolean;
+  /** The house beyond the party line (high y) has an extension, whose wall stands on the line, so the fence stops short of it. */
+  nextHasExtension: boolean;
 }
 
 // ── Guesses (the owner has not given these) ──────────────────────────────────────────────────────────────────────
@@ -193,10 +195,10 @@ export function backStreetHouse(h: BackStreetHouse): BuildingModel {
   const rearX = frontX - h.mainDepth;
   const main = box(`wall-${n}-main`, rearX, frontX, boundary, () => partyY, "x");
   // The extension (owner): behind the main house, on the end side, its end wall on the boundary too, its gable facing the rear.
-  const extRearX = rearX - h.extDepth;
+  const extRearX = rearX - (h.extension ? h.extDepth : 0);
   const extHigh = (x: number) => boundary(x) + h.extWidth;
-  const nextHouseStartX = h.nextHouse ? extRearX : rearX;
-  const ext = box(`wall-${n}-ext`, extRearX, rearX, boundary, extHigh, "y");
+  const nextHouseStartX = h.nextHasExtension ? rearX - (h.extension ? h.extDepth : 0) : rearX;
+  const ext = h.extension ? box(`wall-${n}-ext`, extRearX, rearX, boundary, extHigh, "y") : undefined;
 
   // ── Roofs ────────────────────────────────────────────────────────────────────────────────────────────────────
   const slopeOf = (eaves: Parameters<typeof roofPlane>[2]["eaves"], outline: ReturnType<typeof pt>[], id: string) =>
@@ -225,32 +227,34 @@ export function backStreetHouse(h: BackStreetHouse): BuildingModel {
   // parallel to the boundary, as its walls do.
   const extMeetX = rearX + h.extWidth / 2;
   const extMid = (x: number) => boundary(x) + h.extWidth / 2;
-  const extRoof = roof(
-    `roof-${n}-ext`,
-    [
-      slopeOf(
-        { start: p(extRearX, boundary(extRearX)), end: p(extMeetX, boundary(extMeetX)) },
+  const extRoof = !h.extension
+    ? undefined
+    : roof(
+        `roof-${n}-ext`,
         [
-          p(extRearX, boundary(extRearX)),
-          p(extMeetX, boundary(extMeetX)),
-          p(extMeetX, extMid(extMeetX)),
-          p(extRearX, extMid(extRearX)),
+          slopeOf(
+            { start: p(extRearX, boundary(extRearX)), end: p(extMeetX, boundary(extMeetX)) },
+            [
+              p(extRearX, boundary(extRearX)),
+              p(extMeetX, boundary(extMeetX)),
+              p(extMeetX, extMid(extMeetX)),
+              p(extRearX, extMid(extRearX)),
+            ],
+            `roof-${n}-ext-low`,
+          ),
+          slopeOf(
+            { start: p(extMeetX, extHigh(extMeetX)), end: p(extRearX, extHigh(extRearX)) },
+            [
+              p(extRearX, extMid(extRearX)),
+              p(extMeetX, extMid(extMeetX)),
+              p(extMeetX, extHigh(extMeetX)),
+              p(extRearX, extHigh(extRearX)),
+            ],
+            `roof-${n}-ext-high`,
+          ),
         ],
-        `roof-${n}-ext-low`,
-      ),
-      slopeOf(
-        { start: p(extMeetX, extHigh(extMeetX)), end: p(extRearX, extHigh(extRearX)) },
-        [
-          p(extRearX, extMid(extRearX)),
-          p(extMeetX, extMid(extMeetX)),
-          p(extMeetX, extHigh(extMeetX)),
-          p(extRearX, extHigh(extRearX)),
-        ],
-        `roof-${n}-ext-high`,
-      ),
-    ],
-    { name: "Extension roof" },
-  );
+        { name: "Extension roof" },
+      );
 
   // ── A plain door and windows (GUESS: positions and sizes) ────────────────────────────────────────────────────
   const lengthOf = (w: Wall) => Math.hypot(w.end.x - w.start.x, w.end.y - w.start.y);
@@ -265,8 +269,12 @@ export function backStreetHouse(h: BackStreetHouse): BuildingModel {
     win("front-first-1", main.east, rm(frontLength * 0.2), 3400),
     win("front-first-2", main.east, rm(frontLength * 0.6), 3400),
     // The extension's gable and the main rear wall beside it.
-    win("ext-rear-ground", ext.west, centre(ext.west, 1000), 900),
-    win("ext-rear-first", ext.west, centre(ext.west, 1000), 3400),
+    ...(ext
+      ? [
+          win("ext-rear-ground", ext.west, centre(ext.west, 1000), 900),
+          win("ext-rear-first", ext.west, centre(ext.west, 1000), 3400),
+        ]
+      : []),
     ...(h.endOfTerrace
       ? [
           win("end-ground", main.south, centre(main.south, 1000), 900),
@@ -316,11 +324,11 @@ export function backStreetHouse(h: BackStreetHouse): BuildingModel {
     name: h.name,
     elevation: streetFloor.elevation,
     // The extension's east wall would stand against the main house's rear wall, which is left whole.
-    walls: [...Object.values(main), ext.south, ext.north, ext.west, ...boundaryWalls, fence],
+    walls: [...Object.values(main), ...(ext ? [ext.south, ext.north, ext.west] : []), ...boundaryWalls, fence],
     openings,
     rooms: [],
     slabs: [ground],
-    roofs: [mainRoof, extRoof],
+    roofs: extRoof ? [mainRoof, extRoof] : [mainRoof],
   };
   return defineBuilding({
     project: { id: `project-${n}`, name: h.name },
@@ -338,6 +346,7 @@ export const firstHouseSizes = {
   extWidth: 3500,
   extDepth: 6475,
   extEndRise: 360,
+  extension: true,
   plotLength: 25500,
 };
 
@@ -351,6 +360,7 @@ export const straightHouseSizes = {
   extWidth: 3500,
   extDepth: 6500,
   extEndRise: 0,
+  extension: false,
   plotLength: firstHouseSizes.plotLength,
 };
 

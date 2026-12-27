@@ -6,8 +6,8 @@
       helper for a straight plot one frontage wide and `straightHouseSizes`. Verify with `npm run check models/elmstead`.
 - [x] 1.2 Add `02-culver-park` to `05-culver-park`, refer to them from `models/elmstead/index.ts`, and give house 1 its fence. Verify
       with `npm run all models/elmstead`: checks met and the IFC valid.
-- [x] 1.3 Pin them in `tests/back-street.test.ts`: each plot is one frontage wide and abuts the last, the houses are copies, the fence stands on each party line
-      and stops at the next extension. Verify with `npx vitest run tests/back-street.test.ts`.
+- [x] 1.3 Pin them in `tests/back-street.test.ts`: each plot is one frontage wide and abuts the last, the houses are copies without the extension, the fence stands on each party line
+      . Verify with `npx vitest run tests/back-street.test.ts`.
 
 ## 2. The pavement
 
