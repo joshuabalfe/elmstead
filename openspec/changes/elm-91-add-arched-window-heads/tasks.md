@@ -9,7 +9,7 @@
 
 - [x] 2.1 Add the arc geometry (centre, radius `R = (rise² + (width/2)²)/(2·rise)`, springing at `height - rise`), an exact clipped-area integral under the arc (`arcsin` form) and a circular-segment area helper; unit-test radius, segment area and a partial-width clipped area against hand-computed values.
 - [x] 2.2 Extend `windowDivision` to clip the rect partition to the arched shape: frame head a curved band, jambs clipped at their tops, vertical head pieces arc-topped and horizontal head pieces arc-clipped at both ends. Unit-test that pieces never overlap and pane+bar+frame areas add to `width × springing + segmentArea` for semicircular, segmental, one-column, multi-row, horizontal-bar-in-head and shallow-head cases.
-- [ ] 2.3 Add the arched elevation profile for the void in `src/shared/geometry/opening.ts` (rectangle to springing, arc to apex); unit-test springing/apex points and that a square window's profile is unchanged.
+- [x] 2.3 Add the arched elevation profile for the void in `src/shared/geometry/opening.ts` (rectangle to springing, arc to apex); unit-test springing/apex points and that a square window's profile is unchanged.
 - [ ] 2.4 Make `coveringProfile`, `coveringBoxes`, `coveringArea` and `coveringVolume` follow the arc for an arched opening (hole top edge and head return curved); unit-test the covering hole area and volume on a covered wall against the arched void.
 
 ## 3. IFC — arched void, filling, partitioning

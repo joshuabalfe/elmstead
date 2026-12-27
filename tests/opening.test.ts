@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   isSplayed,
   jambEdges,
+  openingElevation,
   openingExtent,
   openingOutline,
   openingProfile,
@@ -134,5 +135,25 @@ describe("opening outline", () => {
   it("has a shallower splay at a smaller angle", () => {
     const o = window("window-a", centre, mm(1000), size, reveal("left", 30));
     expect(revealSplay(centre, o)).toBeCloseTo(200 * Math.tan(Math.PI / 6));
+  });
+});
+
+describe("opening elevation", () => {
+  const centre = walls[0]!;
+  it("a square window's elevation is its rectangle", () => {
+    expect(openingElevation(window("window-a", centre, mm(1000), size))).toEqual({
+      kind: "rect",
+      width: 1200,
+      height: 1000,
+    });
+  });
+  it("an arched window's elevation springs below the apex", () => {
+    const e = openingElevation(window("window-a", centre, mm(1000), { ...size, arch: { rise: mm(600) } }));
+    expect(e.kind).toBe("arch");
+    if (e.kind === "arch") {
+      expect(e.arch.springing).toBe(400); // height 1000 - rise 600
+      expect(e.arch.height).toBe(1000);
+      expect(e.arch.R).toBe(600); // a semicircle on the 1200 mm width
+    }
   });
 });
