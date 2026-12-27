@@ -148,7 +148,7 @@ After every change, run `npm run build` and `npm run render`, and look at the pl
 | Element                     | Key fields                                                                                                                              | Notes                                                                                                                                                                                                                                                                                 |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Wall**                    | `start`, `end`, `thickness`, `height`, `justification`, `covering?`                                                                     | straight; `justification` is `centre`, `left` or `right`                                                                                                                                                                                                                              |
-| **Door**                    | `wallId`, `offsetAlongWall`, `width`, `height`, `sillHeight`, `swing?`, `doorway?`, `sliding?`, `rolling?`                              | `kind: "door"`; a doorway has no leaf, component or swing; a sliding door has no swing and is not a doorway; a rolling door has no swing, is not a doorway and does not slide                                                                                                         |
+| **Door**                    | `wallId`, `offsetAlongWall`, `width`, `height`, `sillHeight`, `swing?`, `doorway?`, `sliding?`, `rolling?`, `leafAt?`                   | `kind: "door"`; a doorway has no leaf, component or swing; a sliding door has no swing and is not a doorway; a rolling door has no swing, is not a doorway and does not slide                                                                                                         |
 | **Window**                  | `wallId`, `offsetAlongWall`, `width`, `height`, `sillHeight`, `reveal?`, `externalSill?`, `arch?`                                       | `kind: "window"`; has an [external sill](#external-sills) unless `externalSill: false`                                                                                                                                                                                                |
 | **Recess**                  | `wallId`, `face`, `offsetAlongWall`, `width`, `depth`, `sillHeight`, `height`                                                           | a blind pocket cut into one face of a wall, such as an alcove, with no filling; see [Recesses](#recesses)                                                                                                                                                                             |
 | **Roof window**             | `roofPlaneId`, `offsetAlongEaves`, `offsetUpSlope`, `width`, `height`                                                                   | `kind: "roofWindow"`; a window in a roof plane, such as a Velux, placed and sized on the slope; see [Roof windows](#roof-windows)                                                                                                                                                     |
@@ -234,6 +234,20 @@ wall("wall-front", start, end, {
   is a curtain of horizontal slats that rolls up into the head, so the plan draws a curtain line
   with guide blocks and no swing arc, and the IFC operation is `ROLLINGUP`. It excludes `swing`,
   `doorway` and `sliding`, and its design may have a `frame` (the guides) but not `glazing`.
+- A door's leaf stands in the middle of its wall's thickness unless it sets
+  `leafAt: { face, setback? }`. Then its body stands against that face (70 mm deep with a frame, the
+  50 mm leaf alone without one),
+  `setback` back from it (default 0). Examples are a door set flush with the face it opens
+  towards, or a roller shutter fitted behind the opening on the inside.
+  - `face` is `left` or `right` of the wall's line, looking from its start to its end, as a swing's
+    `side` is. The `leafAt(wall, { face: "south" })` helper takes a compass face instead, as
+    `door()` does for swings.
+  - The IFC places the leaf there, and the plan draws it there: a hinged door's hinge on its body's
+    face on the side it opens towards, a sliding door's tracks across its body, where the 3D has its
+    leaves, and a rolling door's curtain at its leaf.
+  - A doorway has no leaf, so it may not set `leafAt`.
+  - The leaf must fit in the wall: `setback` plus the body's depth may be no more than its thickness, or `check`
+    reports an ERROR.
 - An opening must fit inside its wall: `offsetAlongWall + width` may not exceed the wall length,
   and `sillHeight + height` may not exceed the wall height. Two openings on one wall may touch at
   an edge but may not overlap in both directions. The checks report violations before anything is

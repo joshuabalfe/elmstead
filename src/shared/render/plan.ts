@@ -22,6 +22,7 @@ import {
 } from "../geometry/furnishing.js";
 import { POST_SIZE, railingIsWallMounted, railingPostPoints } from "../geometry/railing.js";
 import { flightFootprint, flightTreads, stairFootprints, stairLevels, winderFan } from "../geometry/stair.js";
+import { doorBodyDepth, doorLeafAcross } from "../geometry/door.js";
 import { GLAZING_BAR_DEPTH, windowDivision } from "../geometry/window.js";
 import { dot, perpLeft, toVec, unit, v, vadd, vscale, vsub, type Vec } from "../geometry/vec.js";
 import type {
@@ -373,7 +374,12 @@ function drawRecess(w: Wall, r: Recess, view: View): Node {
 export function doorGeometry(w: Wall, d: Door, frameWidth = 0): { hinge: Vec; open: Vec; closed: Vec; leaf: number } {
   const swing = d.swing ?? { hinge: "start", side: "left" };
   const { left, right } = faceOffsets(w);
-  const faceAcross = swing.side === "left" ? left : right;
+  // Hinged on the wall's face it opens towards, or with `leafAt` on its own body's face on that side.
+  const faceAcross = d.leafAt
+    ? doorLeafAcross(w, d, frameWidth > 0) + ((swing.side === "left" ? 1 : -1) * doorBodyDepth(frameWidth > 0)) / 2
+    : swing.side === "left"
+      ? left
+      : right;
   const leaf = d.width - 2 * frameWidth;
   const openAlong = d.offsetAlongWall + frameWidth;
   const closeAlong = d.offsetAlongWall + d.width - frameWidth;
@@ -384,10 +390,21 @@ export function doorGeometry(w: Wall, d: Door, frameWidth = 0): { hinge: Vec; op
   return { hinge, open: vadd(hinge, vscale(outward, leaf)), closed: wallPoint(w, closedAlong, faceAcross), leaf };
 }
 
-/** A sliding door's leaves: one line per leaf in its own track across the wall, overlapping its
- * neighbours, a tick at each end for the leaf's thickness. No open leaf, no arc. */
-function drawSlidingDoor(w: Wall, d: Door, view: View, leaves: number): Node {
-  const { left, right } = faceOffsets(w);
+/**
+ * The band of a sliding door's tracks across its wall: the whole thickness, or with `leafAt` its
+ * body, where the IFC writes its leaves (review: not more of the wall than the 3D has).
+ */
+function slidingBand(w: Wall, d: Door, framed: boolean): { left: number; right: number } {
+  if (!d.leafAt) return faceOffsets(w);
+  const mid = doorLeafAcross(w, d, framed);
+  const half = doorBodyDepth(framed) / 2;
+  return { left: mid + half, right: mid - half };
+}
+
+/** A sliding door's leaves: one line per leaf in its own track across the wall (or its `leafAt`
+ * band), overlapping its neighbours, a tick at each end for the leaf's thickness. No open leaf, no arc. */
+function drawSlidingDoor(w: Wall, d: Door, view: View, leaves: number, framed: boolean): Node {
+  const { left, right } = slidingBand(w, d, framed);
   const n = Math.max(1, leaves);
   const a = d.offsetAlongWall;
   const overlap = Math.min(100, d.width / (2 * n));
@@ -420,11 +437,11 @@ function drawSlidingDoor(w: Wall, d: Door, view: View, leaves: number): Node {
 /** A rolling door's guide blocks: 60 mm square, clamped inside the wall's thickness. */
 const ROLLING_GUIDE = 60;
 
-/** A rolling door's curtain: one line across the opening at mid-depth, a filled guide block at
- * each end inside the wall. No leaf, no arc. */
-function drawRollingDoor(w: Wall, d: Door, view: View): Node {
+/** A rolling door's curtain: one line across the opening where its leaf stands (mid-depth unless
+ * it sets `leafAt`), a filled guide block at each end inside the wall. No leaf, no arc. */
+function drawRollingDoor(w: Wall, d: Door, view: View, framed: boolean): Node {
   const { left, right } = faceOffsets(w);
-  const depth = (left + right) / 2;
+  const depth = doorLeafAcross(w, d, framed);
   const a = d.offsetAlongWall;
   const b = a + d.width;
   const half = Math.min(ROLLING_GUIDE, left - right, d.width / 2) / 2;
@@ -449,8 +466,8 @@ function drawRollingDoor(w: Wall, d: Door, view: View): Node {
 }
 
 function drawDoor(w: Wall, d: Door, view: View, frameWidth = 0, leaves = 2): Node {
-  if (d.rolling) return drawRollingDoor(w, d, view);
-  if (d.sliding) return drawSlidingDoor(w, d, view, leaves);
+  if (d.rolling) return drawRollingDoor(w, d, view, frameWidth > 0);
+  if (d.sliding) return drawSlidingDoor(w, d, view, leaves, frameWidth > 0);
   const { hinge, open, closed, leaf } = doorGeometry(w, d, frameWidth);
   // Quarter arc from the open leaf tip back to the closed position, as a polyline (no sweep-flag ambiguity).
   const a0 = Math.atan2(open.y - hinge.y, open.x - hinge.x);
@@ -943,9 +960,9 @@ function wallsAndOpenings(
       out.push(drawDoorGap(w, o, view));
       // A sliding door's leaves lie inside the opening, so the gap laid above the wall tops must
       // carry them or the top view reads as a bare hole.
-      if (o.sliding) out.push(drawSlidingDoor(w, o, view, leavesOf(o)));
+      if (o.sliding) out.push(drawSlidingDoor(w, o, view, leavesOf(o), frameWidth(o) > 0));
       // So must a rolling door's curtain line and guide blocks.
-      if (o.rolling) out.push(drawRollingDoor(w, o, view));
+      if (o.rolling) out.push(drawRollingDoor(w, o, view, frameWidth(o) > 0));
     } else out.push(drawDoor(w, o, view, frameWidth(o), leavesOf(o)));
   }
   return out;

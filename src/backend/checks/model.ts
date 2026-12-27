@@ -1,4 +1,5 @@
 import { openingExtent } from "../../shared/geometry/opening.js";
+import { doorBodyDepth, isFramed } from "../../shared/geometry/door.js";
 import { ARCH_SEGMENTS, archGeometry, archTopAt } from "../../shared/geometry/arch.js";
 import { pieceArea, windowDivision, windowFrameWidth } from "../../shared/geometry/window.js";
 import { CUT_HEIGHT } from "../../shared/render/style.js";
@@ -375,6 +376,18 @@ export function checkOpenings(model: BuildingModel): Issue[] {
           message: `wallId ${opening.wallId} is not a wall on this storey`,
         });
         continue;
+      }
+      // A door's leaf set back from a face must still stand inside the wall.
+      if (opening.kind === "door" && opening.leafAt) {
+        const design = model.components?.doors.find((c) => c.id === opening.componentId);
+        const body = doorBodyDepth(isFramed(design));
+        const reach = (opening.leafAt.setback ?? 0) + body;
+        if (reach > wall.thickness)
+          issues.push({
+            level: "ERROR",
+            id: opening.id,
+            message: `its leaf, ${opening.leafAt.setback ?? 0} mm back from the ${opening.leafAt.face} face and ${body} mm deep, stands ${reach - wall.thickness} mm outside the ${wall.thickness} mm wall`,
+          });
       }
       const length = wallLength(wall);
       if (length === 0) continue; // reported by checkWalls
