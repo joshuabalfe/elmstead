@@ -772,7 +772,8 @@ routes.
   ([Context models](modelling.md#context-models)) beside it, from their own IFCs, placed by the reference. They are
   pale grey, drawn at 60% opacity, and lit: each kind of element has its own grey (`scene/context-tones.ts`), walls the
   palest and glazing, doors and railings darker, so surfaces read apart; a floor slab has the wall's grey, so
-  its edge on the facade is not drawn as a line. They cast and receive the sun's shadows, are picked on hover
+  its edge on the facade is not drawn as a line. They cast and receive the sun's shadows, darkened on a
+  shadowed context face to the weight of the ground's drawn shadow (`scene/style.ts`), are picked on hover
   ("<name> (context)"), and are cut by the section sweep, but take no part in framing, the storey selector,
   Diff or Transparency (they stay as they are under it). The context's own ground is left out: this model's has
   the hole. With Context off the hole is filled with the ground infill (`ground-context-infill`), and the ground
