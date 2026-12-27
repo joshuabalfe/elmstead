@@ -88,7 +88,7 @@ import {
   type Slab,
   type Wall,
 } from "../../../../src/backend/model/index.js";
-import { glazedBackDoor, internalDoor } from "../../components/index.js";
+import { crossWindow, glazedBackDoor, internalDoor } from "../../components/index.js";
 import base from "../../index.js";
 import {
   atticFloor,
@@ -290,8 +290,10 @@ const backDoor = door(
 );
 
 // ── The gable's window ───────────────────────────────────────────────────────
-// Like the main half landing's window below it (user): the same design, width and sill, centred
-// under the ridge. That window's 2.1 m height would run above the gable's slopes at its jambs, so
+// A square head with a simple four-pane cross split (user, 27 December 2026): the earlier segmental
+// arch and the small-pane grids give way to one vertical and one horizontal bar.
+// Like the main half landing's window below it (user): the same width and sill, centred under the
+// ridge. That window's 2.1 m height would run above the gable's slopes at its jambs, so
 // it is as tall as fits, in 50 mm steps, with 250 mm of wall left over its corners for the lintel.
 const halfLandingWindow = openingOf(base, "window-main-half-landing") as Opening & { kind: "window" };
 const gableJambY = sub(ridgeY, div(halfLandingWindow.width, 2));
@@ -307,9 +309,7 @@ const gableWindow: Opening = {
   wallId: "wall-extension-rear-attic-half-landing",
   offsetAlongWall: sub(gableJambY, newRightY),
   height: gableWindowHeight,
-  // A segmental arched head, rise 450 mm (user, 27 December 2026): the curve fans the cross-bar grid
-  // into the head, springing at height - 450, apex at height. ELM-91 renders it in the IFC and 3D.
-  arch: { rise: mm(450) },
+  componentId: crossWindow.id,
 };
 
 /**
@@ -543,6 +543,9 @@ export default revise(base, [
   // at its outside corner ──
   update("window-main-half-landing", (o: Opening) => ({
     ...o,
+    // A simple four-pane cross split (user, 27 December 2026): one vertical and one horizontal bar,
+    // rather than the cross-bar's two large panes or a grid of small lights.
+    componentId: crossWindow.id,
     offsetAlongWall: sub(sub(ridgeY, newRightY), div(o.width, 2)),
   })),
 
