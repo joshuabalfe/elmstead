@@ -9,7 +9,7 @@ import sutherlandsSource from "../models/elmstead/context/03-Sutherlands/index.j
 import bayHouseSource from "../models/elmstead/context/05-BayHouse/index.js";
 import no4Source from "../models/elmstead/context/04/index.js";
 import elmsteadSource from "../models/elmstead/index.js";
-import { houseDepth, terraceHouse } from "../models/elmstead/context/house.js";
+import { houseDepth, terraceHouse } from "../models/elmstead/context/picton-road-terrace.js";
 import { BuildingModelSchema, type BuildingModel, type Storey } from "../src/shared/schema/schema.js";
 
 const parse = (source: unknown): BuildingModel => BuildingModelSchema.parse(JSON.parse(JSON.stringify(source)));
@@ -85,6 +85,8 @@ describe("No 3 - Sutherlands has no basement extension, only a patio", () => {
     const aboveCentres = above.map((o) => firstRear.start.y + o.offsetAlongWall + o.width / 2).sort((a, b) => a - b);
     expect(aboveCentres).toHaveLength(2);
     expect([centre(door), centre(window)].sort((a, b) => a - b)).toEqual(aboveCentres.map((c) => Math.round(c)));
+    // The window is the one nearer Sevenoaks (the low-y side), the door the one nearer No 4.
+    expect(centre(window)).toBeLessThan(centre(door));
   });
 
   it("is where Sevenoaks has no such door or window, which it does not need on its extension", () => {
@@ -245,34 +247,89 @@ describe("No 4 is Sutherlands with a rear extension like Elmstead's", () => {
   });
 });
 
-describe("a split extension that does not fit the rest of the house is refused", () => {
-  const base = {
-    slug: "x",
-    name: "X",
-    basementExtension: false,
-    basementRearOpenings: false,
-    shed: null,
-    dormers: "gable" as const,
-  };
-  const split = { depth: 2500, width: 3500 };
-  const build = (o: object) => () => terraceHouse({ ...base, splitExtension: split, patioDepth: 2500, ...o });
+describe("a feature that does not fit the rest of the house is refused", () => {
+  const base = { slug: "x", name: "X", dormers: { kind: "gable" as const }, garden: { shed: null } };
+  const split = { kind: "split" as const, roof: "sloped" as const, depth: 2500, width: 3500 };
+  const build = (o: object) => () => terraceHouse({ ...base, extension: split, ...o });
 
   it("builds with a width that covers the second rear window and not the first", () => {
     expect(build({})).not.toThrow();
-    expect(build({ splitExtension: { depth: 2500, width: 3100 } })).not.toThrow();
+    expect(build({ extension: { ...split, width: 3100 } })).not.toThrow();
   });
   it("refuses one so narrow that it leaves the second window half covered, or so wide that it covers the first", () => {
-    expect(build({ splitExtension: { depth: 2500, width: 2500 } })).toThrow(/second rear window/);
-    expect(build({ splitExtension: { depth: 2500, width: 5500 } })).toThrow(/first/);
+    expect(build({ extension: { ...split, width: 2500 } })).toThrow(/second rear window/);
+    expect(build({ extension: { ...split, width: 5500 } })).toThrow(/first/);
   });
-  it("refuses a basement extension as well, and a patio that does not run to its rear face", () => {
-    expect(build({ basementExtension: true })).toThrow(/not both/);
-    expect(build({ patioDepth: 0 })).toThrow(/patioDepth/);
-    expect(build({ patioDepth: 2000 })).toThrow(/patioDepth/);
+  it("sets the patio itself beside a split extension, and needs a depth without one", () => {
+    expect(build({ garden: { shed: null, patioDepth: 2500 } })).toThrow(/patioDepth/);
+    expect(build({ extension: undefined })).toThrow(/patioDepth/);
+    expect(build({ extension: undefined, garden: { shed: null, patioDepth: 0 } })).not.toThrow();
+  });
+  it("refuses the rear basement door and window with a basement extension, which covers the patio", () => {
+    expect(
+      build({ extension: { kind: "basement" }, garden: { shed: null, patioDepth: 3500 }, basementRear: {} }),
+    ).toThrow(/basement extension/);
+  });
+  it("refuses a negative patio, and the door at the high-y end beside a split extension", () => {
+    expect(build({ extension: undefined, garden: { shed: null, patioDepth: -500 } })).toThrow(/patioDepth/);
+    expect(build({ basementRear: { doorAtHighY: true } })).toThrow(/doorAtHighY/);
+  });
+  it("refuses a flush rear box dormer without a flat extension to stand above", () => {
+    expect(build({ dormers: { kind: "box", rearFlush: true } })).toThrow(/flat split extension/);
   });
 });
 
 const ids = (m: BuildingModel) => m.storeys.flatMap((s) => [...s.walls, ...s.openings, ...s.slabs].map((e) => e.id));
+
+describe("No 4's rear dormer", () => {
+  const dormerOf = (m: BuildingModel, id: string) => storey(m, "attic").dormers!.find((d) => d.id === id)!;
+  it("has a window half as wide as Sutherlands's, 300 mm nearer No 3, and a front dormer as it was", () => {
+    const rear = dormerOf(no4, "dormer-no4-rear");
+    const was = dormerOf(sutherlands, "dormer-sutherlands-rear");
+    expect(rear.window.width).toBe(was.window.width / 2);
+    expect(rear.width).toBe(was.width - was.window.width / 2);
+    // 300 mm nearer No 3 (the low-y side) than Sutherlands's, which stands on the bay's centre line.
+    expect(was.offsetAlongEaves + was.width / 2 - (rear.offsetAlongEaves + rear.width / 2)).toBeCloseTo(300, 0);
+    expect(dormerOf(no4, "dormer-no4-front").window.width).toBe(
+      dormerOf(sutherlands, "dormer-sutherlands-front").window.width,
+    );
+  });
+});
+
+describe("the roof windows of Nos 3 and 4", () => {
+  const windows = (m: BuildingModel) => storey(m, "attic").openings.filter((o) => o.kind === "roofWindow");
+  it("has one Velux on No 3's rear slope too, beside its dormer towards No 4", () => {
+    const [w] = windows(sutherlands);
+    expect(windows(sutherlands)).toHaveLength(1);
+    expect(w!.roofPlaneId).toBe("roof-sutherlands-rear");
+    const dormer = storey(sutherlands, "attic").dormers!.find((d) => d.id === "dormer-sutherlands-rear")!;
+    expect(w!.offsetAlongEaves).toBeGreaterThan(dormer.offsetAlongEaves + dormer.width);
+    expect(w!.offsetAlongEaves + w!.width).toBeLessThan(houseDepth - 350);
+  });
+
+  it("is one Velux on No 4's rear slope, between the rear dormer and the high-y party wall, and Bay House has none", () => {
+    const [w] = windows(no4);
+    expect(windows(no4)).toHaveLength(1);
+    expect(w!.roofPlaneId).toBe("roof-no4-rear");
+    const dormer = storey(no4, "attic").dormers!.find((d) => d.id === "dormer-no4-rear")!;
+    expect(w!.offsetAlongEaves).toBeGreaterThan(dormer.offsetAlongEaves + dormer.width);
+    expect(w!.offsetAlongEaves + w!.width).toBeLessThan(houseDepth - 350);
+    // Nearer No 5 than the middle of the gap between the dormer and the party wall's inner face.
+    const gapMiddle = (dormer.offsetAlongEaves + dormer.width + houseDepth - 350) / 2;
+    expect(w!.offsetAlongEaves + w!.width / 2).toBeGreaterThan(gapMiddle + 250);
+    expect(windows(bayHouse)).toHaveLength(0);
+  });
+});
+
+describe("the rear garden wall", () => {
+  const height = (m: BuildingModel, slug: string) => wall(m, `wall-${slug}-garden-rear-boundary`).height;
+  it("is 4.5 m high on Nos 3, 4 and 5, and still 3.5 m on Sevenoaks", () => {
+    expect(height(sutherlands, "sutherlands")).toBe(4500);
+    expect(height(no4, "no4")).toBe(4500);
+    expect(height(bayHouse, "bay-house")).toBe(4500);
+    expect(height(sevenoaks, "sevenoaks")).toBe(3500);
+  });
+});
 
 describe("No 5 - Bay House is No 4 with box dormers and a flat 3.5 x 6 m extension", () => {
   it("has Sevenoaks's box dormers, not No 4's gabled ones", () => {
@@ -311,6 +368,18 @@ describe("No 5 - Bay House is No 4 with box dormers and a flat 3.5 x 6 m extensi
     expect(upper.sillHeight + upper.height).toBeLessThan(rear.height!);
     // No 4's extension has none.
     expect(storey(no4, "street").openings.some((o) => o.id.includes("split-extension-upper"))).toBe(false);
+  });
+
+  it("has two small side windows in the extension's side wall facing No 4, and No 4's has none", () => {
+    const side = (m: BuildingModel) =>
+      storey(m, "street").openings.filter((o) => o.id.includes("split-extension-side"));
+    const windows = side(bayHouse);
+    expect(windows).toHaveLength(2);
+    for (const w of windows) {
+      expect(onWall(w) && w.wallId).toBe("wall-bay-house-split-extension-right");
+      expect(onWall(w) && w.width).toBeLessThan(600);
+    }
+    expect(side(no4)).toHaveLength(0);
   });
 
   it("has a rear box dormer that starts at the rear of the house, with a smaller window clear of the extension's roof", () => {
