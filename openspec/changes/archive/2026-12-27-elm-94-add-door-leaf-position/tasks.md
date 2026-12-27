@@ -25,4 +25,4 @@
 - [x] 2.3 Review fixes: the body is 70 mm with a frame and 50 mm without; with `leafAt`, sliding
       tracks stay inside that body, where the IFC writes the leaves; the garage's gable profile
       throws on a wall it cannot handle.
-- [ ] 2.4 After merge: `openspec-sync-specs`, then `openspec-archive-change` for elm-94 and elm-92.
+- [x] 2.4 After merge: `openspec-sync-specs`, then `openspec-archive-change` for elm-94 and elm-92.
