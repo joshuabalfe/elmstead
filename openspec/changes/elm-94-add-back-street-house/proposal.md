@@ -16,7 +16,7 @@ builds the first, directly behind Elmstead, so the shape is settled before the o
 - Its plot is Elmstead's plot continued: the garden's taper carries on, so the plot is 7.4 m wide at Elmstead's rear
   wall and about 6 m wide at the street front, 25.5 m long front to back (owner).
 - House 1 is the end of its terrace: a main house 8 m deep and about 6 m wide at the street, its end wall right along the tapered boundary, under a gabled roof, its gable end showing at the
-  end of the terrace, and a rear extension about 3 m wide and 6.5 m deep, two storeys, its gable facing the rear (owner).
+  end of the terrace, and a rear extension about 3.5 m wide and 6.5 m deep, two storeys, its gable facing the rear (owner).
 - The ground outside the house, to the rear, is all patio (owner): a paving slab over the plot, with no lawn.
 - A dry stone boundary wall along the end side, from Elmstead's rear wall to the extension's rear corner, with a gate gap near the
   house, modelled as two walls (a long wall and a short pier against the extension) rather than an opening, as the owner's photo

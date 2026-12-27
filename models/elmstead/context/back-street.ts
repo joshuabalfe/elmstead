@@ -7,7 +7,7 @@
  * from Elmstead), a rear extension behind it on the end side, and the rest of the plot is patio (owner), one paving slab.
  *
  * Everything the owner has not given is a guess, named below and marked as one. The owner has given: the plot's length, an 8 m deep
- * main house, about 6 m wide at the front, with a gabled roof whose gable shows at the end of the terrace, and a two-storey extension about 3 m wide and 6.5 m deep
+ * main house, about 6 m wide at the front, with a gabled roof whose gable shows at the end of the terrace, and a two-storey extension about 3.5 m wide and 6.5 m deep
  * with its gable facing the rear.
  *
  * Its origin is Elmstead's, so a house is placed at (0, 0) and its coordinates are Elmstead's.
@@ -313,11 +313,11 @@ export function backStreetHouse(h: BackStreetHouse): BuildingModel {
   });
 }
 
-/** The owner's figures for the street's first house: an 8 m deep main house, about 6 m wide at the street, and a 3 x 6.5 m extension (owner), on a 25.5 m plot. */
+/** The owner's figures for the street's first house: an 8 m deep main house, about 6 m wide at the street, and a 3.5 x 6.5 m extension (owner), on a 25.5 m plot. */
 export const firstHouseSizes = {
   mainDepth: 7995,
   mainEndRise: 400,
-  extWidth: 3000,
+  extWidth: 3500,
   extDepth: 6475,
   extEndRise: 360,
   plotLength: 25500,

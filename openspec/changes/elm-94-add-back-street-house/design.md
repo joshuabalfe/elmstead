@@ -48,7 +48,7 @@ Elmstead's origin and drawn from Elmstead's own measurements. Elmstead's garden 
   the plot's length from `back-street.ts`, so the two cannot disagree. The strip along the fronts of houses 2 to 5 extends when they are added.
 - **The house tapers with the plot (owner).** Its end wall, and the extension's, run right along the tapered boundary, so the main house
   is the plot's width where it stands (about 6 m at the front, wider behind) and its party wall stays straight. The extension keeps its
-  3 m width measured from the boundary, so its eaves and ridge run parallel to it.
+  3.5 m width (owner, at its rear) measured from the boundary, so its eaves and ridge run parallel to it.
 - **Guesses, each a named constant with a comment saying so:** a 35 degree pitch, eaves about 5 m above ground, 220 mm walls, and
   a plain door and windows.
 

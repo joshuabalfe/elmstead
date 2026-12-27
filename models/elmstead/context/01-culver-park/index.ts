@@ -5,7 +5,7 @@
  * Its plot is Elmstead's continued (owner): the party line stays straight and the other boundary keeps the garden's taper, so the plot
  * narrows from 7.4 m at Elmstead's rear wall to about 6 m at the street, 25.5 m on (owner). The main house is 8 m deep (owner) and stands at the
  * front of the plot with its end wall right along the tapered boundary (owner), so it is about 6 m wide at the front and wider behind,
- * with a gabled roof, its gable showing at the end of the terrace and its front on the street line (owner), and a two-storey rear extension about 3 x 6.5 m (owner) on the end side, with its
+ * with a gabled roof, its gable showing at the end of the terrace and its front on the street line (owner), and a two-storey rear extension about 3.5 x 6.5 m (owner) on the end side, with its
  * gable facing the rear. The ground outside the house is all patio (owner).
  *
  * INDICATIVE, NOT MEASURED: the 35 degree pitch, the 5 m eaves, the walls' thickness, and the windows and door are guesses to replace as they are known.

@@ -1,6 +1,6 @@
 /**
  * The street behind Elmstead, house 1 (models/elmstead/context/01-culver-park): Elmstead's plot continued, a main house about 8 m deep tapering with the
- * plot, with a gable at the end of the terrace, a 3 x 6.5 m two-storey extension with its gable to the rear, and patio over the rest of the plot (owner).
+ * plot, with a gable at the end of the terrace, a 3.5 x 6.5 m two-storey extension with its gable to the rear, and patio over the rest of the plot (owner).
  */
 import { describe, expect, it } from "vitest";
 import houseSource from "../models/elmstead/context/01-culver-park/index.js";
@@ -58,16 +58,16 @@ describe("the street behind, house 1", () => {
     expect(coreD - end.start.y).toBeGreaterThan(coreD - end.end.y);
   });
 
-  it("has an extension 3 m wide and about 6.5 m deep on the end side, its end wall on the boundary too", () => {
+  it("has an extension 3.5 m wide and about 6.5 m deep on the end side, its end wall on the boundary too", () => {
     const main = storey.walls.find((w) => w.id === "wall-back-1-main-south")!;
     const south = storey.walls.find((w) => w.id === "wall-back-1-ext-south")!;
     const north = storey.walls.find((w) => w.id === "wall-back-1-ext-north")!;
     expect(south.end.x - south.start.x).toBe(6475);
     expect(south.end.x).toBe(main.start.x);
-    // Where it joins the house its end wall meets the house's, and it stays 3 m wide beside the boundary.
+    // Where it joins the house its end wall meets the house's, and it stays 3.5 m wide beside the boundary.
     expect(south.end.y).toBe(main.start.y);
-    expect(north.start.y - south.end.y).toBe(3000);
-    expect(north.end.y - south.start.y).toBe(3000);
+    expect(north.start.y - south.end.y).toBe(3500);
+    expect(north.end.y - south.start.y).toBe(3500);
   });
 
   it("has gable ends at the end of the terrace and a roof over the extension whose gable faces the rear", () => {
