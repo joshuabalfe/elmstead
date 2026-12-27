@@ -117,18 +117,19 @@ export const first: Storey = {
     // head's top (2800 above the ground floor; owner, 2026-12-27). Its board top (3000) is above the
     // ground wall's 2900 top, so it hangs on this floor's front wall, 300 mm below this floor. The
     // corbels are 200 mm wide (owner, 2026-12-27) and sit over the surround's vertical rails
-    // (owner, 2026-12-27): the jambs run -50..150 and 1150..1350 along this wall, so the board
-    // (-150..1450) carries them 100 mm in from each end and overhangs the surround 100 mm a side.
-    // The board overruns the wall's start by 150 mm onto the party wall's end face, which is
+    // (owner, 2026-12-27): the jambs run -50..150 and 1150..1350 along this wall. The board's
+    // overhang past the corbels was widened 40 mm at each end (owner, 2026-12-27): the board
+    // (-190..1490) carries them 140 mm in from each end and overhangs the surround 140 mm a side.
+    // The board overruns the wall's start by 190 mm onto the party wall's end face, which is
     // coplanar with the facade.
     // Dimensions estimated from the photo against the owner's 1 m door, provisional; no measurements
     // recorded yet. The front downpipe passes through the hood's left end; the owner accepts that.
-    canopy("canopy-front", frontLeft, "west", mm(-150), {
-      width: mm(1600),
+    canopy("canopy-front", frontLeft, "west", mm(-190), {
+      width: mm(1680),
       bottom: mm(-300),
       projection: mm(250),
       depth: mm(200),
-      corbels: { width: mm(200), drop: mm(450), projection: mm(200), inset: mm(100) },
+      corbels: { width: mm(200), drop: mm(450), projection: mm(200), inset: mm(140) },
       name: "Front door hood",
     }),
   ],
