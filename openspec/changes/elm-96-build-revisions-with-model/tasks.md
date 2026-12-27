@@ -7,7 +7,7 @@
 - [x] 2.1 In `runCli`, after a successful `build` or `all` build, build each of the model's revisions by calling `runCli(["build", path])`, log a line for each, and exit 1 if any failed.
 - [x] 2.2 Skip the revisions, with one line, when the model's own build reported an ERROR.
 - [x] 2.3 Add `--no-revisions`, and turn revisions off for the context models `buildContext` builds; update the usage line.
-- [x] 2.4 Check that `render`, `check` and `watch` do not build revisions.
+- [x] 2.4 Check that `render` and `check` do not build revisions, and that `watch` does, through `build`.
 
 ## 3. Tests and docs
 

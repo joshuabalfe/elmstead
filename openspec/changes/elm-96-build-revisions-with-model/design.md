@@ -14,7 +14,7 @@ revision (`revisionOf` in `src/backend/paths.ts`) and for which files belong to 
 **Goals:** after `npm run build models/elmstead`, `out/` holds every revision the viewer's tree offers.
 
 **Non-Goals:** rendering revisions (a 3D snapshot per revision is slow, and `all` already leaves context
-models unrendered); changing `watch`, which builds the one target that changed.
+models unrendered); changing which file saves `watch` reacts to.
 
 ## Decisions
 
@@ -45,7 +45,8 @@ is not supported yet`) and building a neighbour's revisions would do work no one
 ## Risks / Trade-offs
 
 - [`build models/elmstead` is slower, by one build per revision, five today] → `--no-revisions`, and
-  `watch` is unchanged for the edit loop.
+  `watch` pays it too, on a base save, so it never leaves revisions stale; a revision save builds only that
+  revision and its nested ones.
 - [A revision shared with another model's folder is built twice] → none exists: a revision lives under
   exactly one `revisions/` folder.
 - [A broken scratch revision turns `npm run build models/<model>` red] → the ERROR names it, the other

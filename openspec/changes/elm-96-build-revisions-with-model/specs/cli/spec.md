@@ -6,8 +6,8 @@
 revision in the `revisions/` folder beside the model's `index.ts`, and the revisions of each folder
 revision in its own `revisions/` folder, to any depth, a parent before its nested revisions and siblings
 in name order. Each SHALL be built as if `build` were run on it, so it writes `out/<model>@<revision>.*`,
-and it SHALL be reported on a line of its own, as a context model is. `render`, `check` and `watch` SHALL
-NOT build revisions, and `all` SHALL render only the model it was given. A folder under `revisions/`
+and it SHALL be reported on a line of its own, as a context model is. `watch` SHALL build them, as it runs `build` for the
+model or revision that changed. `render` and `check` SHALL NOT build revisions, and `all` SHALL render only the model it was given. A folder under `revisions/`
 without an `index.ts`, and a `<name>.constraints.ts` file, are not revisions.
 
 #### Scenario: Building a model with revisions
@@ -41,6 +41,11 @@ build its own revisions.
 
 - **WHEN** `npm run build` is run on a revision that has nested revisions
 - **THEN** it builds the revision and its nested revisions, and not its siblings or its base
+
+#### Scenario: Watching a model
+
+- **WHEN** a source file of a model is saved while `npm run watch` watches it
+- **THEN** the model and its revisions are built, and a save in a revision builds that revision and its nested ones
 
 #### Scenario: Building the model alone
 

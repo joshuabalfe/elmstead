@@ -18,7 +18,9 @@ everything proposed against it.
 - A model that fails to build builds none of its revisions.
 - `--no-revisions` builds the model alone.
 - A context model's revisions are not built with it.
-- Not in this change: `watch` (it still rebuilds only the model or revision that changed), `render` of
+- **Watch:** it runs `build`, so a save in a model also builds its revisions and a save in a revision builds
+  its nested ones; a shared helper under `revisions/` still builds nothing.
+- Not in this change: `render` of
   revisions, and a way to build one revision's siblings without its parent.
 
 ## Capabilities
