@@ -23,6 +23,15 @@ installed. The first run downloads IfcOpenShell into uv's cache. The 3D-versus-p
 viewer in Chromium, which `npm install` downloads (see
 [Getting started](getting-started.md#prerequisites)).
 
+## Building revisions
+
+`build` and `all` build a model's revisions after the model: each file or folder under its
+`revisions/`, then the revisions of those, to any depth. A revision that fails is reported and the others
+still build, so one broken scratch revision turns the run red without hiding the rest; a model that fails
+to build builds none. `all` renders only the model you named, as it does for context models. Pass
+`--no-revisions` to build the model alone. `render`, `check` and `watch` leave revisions out, and so does
+the build of a context model.
+
 ## Watching models
 
 Run `npm run view` and `npm run watch` in two terminals. With no path the watcher rebuilds any
