@@ -32,7 +32,9 @@ import {
   type Storey,
   type Wall,
 } from "../../../src/backend/model/index.js";
-import { streetFloor } from "../shared.js";
+import { gardenOuterX } from "../garden.js";
+import { coreD, streetFloor } from "../shared.js";
+import { houseDepth } from "./picton-road-terrace.js";
 
 /** The plot: Elmstead's continued, as numbers in Elmstead's coordinates (plan mm). */
 export interface BackStreetPlot {
@@ -69,6 +71,8 @@ export interface BackStreetHouse {
   extEndRise: number;
   /** The end of the terrace has windows in its end wall; a house between two others would not. */
   endOfTerrace: boolean;
+  /** Another house follows on the party line (high y), so its extension's wall stands on the line beside the fence, which stops short of it. */
+  nextHouse: boolean;
 }
 
 // ── Guesses (the owner has not given these) ──────────────────────────────────────────────────────────────────────
@@ -86,6 +90,9 @@ const gateWidth = 3000;
 const gatePierLength = 700;
 /** GUESS: the paving's thickness. */
 const pavingT = 100;
+/** GUESS: the party fence, as the Picton Road houses': 50 mm thick, 1.8 m high. */
+const fenceT = 50;
+const fenceHeight = 1800;
 
 const door1 = doorComponent("door-type-back-street", "Front door", { frame: { width: mm(50) } });
 const window1 = windowComponent("window-type-back-street", "Window", {
@@ -188,6 +195,7 @@ export function backStreetHouse(h: BackStreetHouse): BuildingModel {
   // The extension (owner): behind the main house, on the end side, its end wall on the boundary too, its gable facing the rear.
   const extRearX = rearX - h.extDepth;
   const extHigh = (x: number) => boundary(x) + h.extWidth;
+  const nextHouseStartX = h.nextHouse ? extRearX : rearX;
   const ext = box(`wall-${n}-ext`, extRearX, rearX, boundary, extHigh, "y");
 
   // ── Roofs ────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -286,6 +294,16 @@ export function backStreetHouse(h: BackStreetHouse): BuildingModel {
       ]
     : [];
 
+  // ── The party fence, as the Picton Road houses have (terrace/garden.ts): a thin wall on the house's high-y line with its face on the line
+  // and its body inside the plot, from the plot's rear edge to the next house's extension, whose wall stands on the line from there; the last
+  // house has no neighbour, so its fence runs on to its own rear wall.
+  const fence = wall(`wall-${n}-party-fence`, pt(rm(plot.startX), rm(partyY)), pt(rm(nextHouseStartX), rm(partyY)), {
+    thickness: mm(fenceT),
+    height: mm(fenceHeight),
+    justification: "right",
+    name: "Party fence",
+  });
+
   // ── The ground: patio over the whole plot (owner) ────────────────────────
   const ground = slab(`slab-${n}-plot`, plotOutline(plot), {
     thickness: mm(pavingT),
@@ -298,7 +316,7 @@ export function backStreetHouse(h: BackStreetHouse): BuildingModel {
     name: h.name,
     elevation: streetFloor.elevation,
     // The extension's east wall would stand against the main house's rear wall, which is left whole.
-    walls: [...Object.values(main), ext.south, ext.north, ext.west, ...boundaryWalls],
+    walls: [...Object.values(main), ext.south, ext.north, ext.west, ...boundaryWalls, fence],
     openings,
     rooms: [],
     slabs: [ground],
@@ -322,3 +340,31 @@ export const firstHouseSizes = {
   extEndRise: 360,
   plotLength: 25500,
 };
+
+/**
+ * The owner's figures again for the houses between others (2 to 5): the same 8 m main house and 3.5 x 6.5 m extension, on a straight plot
+ * so the end walls are not out of square (they are party walls) and the depths are the round figures.
+ */
+export const straightHouseSizes = {
+  mainDepth: 8000,
+  mainEndRise: 0,
+  extWidth: 3500,
+  extDepth: 6500,
+  extEndRise: 0,
+  plotLength: firstHouseSizes.plotLength,
+};
+
+/**
+ * The plot of the street's house `k` (2 to 5), straight and one Picton Road frontage wide, so it backs onto the garden of the terrace's house
+ * `k` (No 2 for house 2) and each party line is the terrace's: house 1's party line is Elmstead's, at `coreD`.
+ */
+export function terracePlot(k: number): BackStreetPlot {
+  const lowY = coreD + (k - 2) * houseDepth;
+  return {
+    startX: gardenOuterX,
+    length: straightHouseSizes.plotLength,
+    highY: lowY + houseDepth,
+    lowY,
+    taper: 0,
+  };
+}

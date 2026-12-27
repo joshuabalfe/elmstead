@@ -28,4 +28,5 @@ export default backStreetHouse({
   },
   ...firstHouseSizes,
   endOfTerrace: true,
+  nextHouse: true,
 });

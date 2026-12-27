@@ -1114,7 +1114,7 @@ picture.
 
 A model can stand beside another, such as an end terrace beside the house it is attached to. The
 neighbour is a model of its own, in its own folder (Elmstead's are in `models/elmstead/context/`: `02-Sevenoaks`, "No 2 -
-Sevenoaks", `03-Sutherlands`, `04` and `05-BayHouse`, and `pavement`, the street's paving along their front and Elmstead's end wall, on to the street behind and along its front, which is not a house: it is placed at Elmstead's own origin and drawn from Elmstead's own measurements; and `01-culver-park`, the first house of Culver Park, the street behind, built by `context/back-street.ts` on a plot that continues Elmstead's garden taper, also placed at Elmstead's origin), and the model that has it as a neighbour refers to it by output name in `context`:
+Sevenoaks", `03-Sutherlands`, `04` and `05-BayHouse`, and `pavement`, the street's paving along their front and Elmstead's end wall, on to the street behind and along its front, which is not a house: it is placed at Elmstead's own origin and drawn from Elmstead's own measurements; and `01-culver-park` to `05-culver-park`, the houses of Culver Park, the street behind, built by `context/back-street.ts`: the first on a plot that continues Elmstead's garden taper, the rest the same house copied onto a straight plot one terrace frontage wide, behind Nos 2 to 5, with a party fence between each pair; all placed at Elmstead's origin), and the model that has it as a neighbour refers to it by output name in `context`:
 
 ```ts
 context: [contextModel("context-neighbour", "No 2 - Sevenoaks", "02-Sevenoaks", { at: pt(mm(0), coreD), rotation: deg(0) })],

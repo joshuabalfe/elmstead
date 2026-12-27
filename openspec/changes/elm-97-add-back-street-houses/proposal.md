@@ -1,0 +1,37 @@
+# Proposal
+
+## Why
+
+ELM-95 built the first house on the street behind Elmstead (1 Culver Park) and left four more to do, one behind each of
+Nos 2 to 5 of Picton Road. The owner wants them in now as the plain house repeated, so the street reads as a terrace, with
+each house's details (windows, door, roof, extension) refined in later changes.
+
+## What Changes
+
+- Add houses 2 to 5 of Culver Park as context models of their own, `models/elmstead/context/02-culver-park/` to
+  `05-culver-park/`, each built by `backStreetHouse` and referred to from `models/elmstead/index.ts`.
+- Each is house 1 copied: an 8 m deep main house, a 3.5 x 6.5 m two-storey extension on its low-y side with its gable to the rear, patio
+  over the rest of the plot, the same guessed door, windows, pitch and walls. Only the plot differs: each is a straight
+  plot one Picton Road frontage (`houseDepth`) wide, so it backs onto exactly one of Nos 2 to 5 and the party lines stay in line
+  with the terrace in front. Their end walls are party walls, so they have no end windows and no stone boundary wall.
+- A separating fence on every party line, as the Picton Road houses have: a thin 1.8 m wall on the house's high-y line, from the rear
+  edge of the plot to the next house's extension (to the main house's rear wall for the last house). House 1 gets one too, against house 2.
+- The pavement runs on along the front of houses 2 to 5, to the end of the street's frontage level with No 5.
+- Not in this change: any house's own details, the road, interiors, constraints (no measurements).
+
+## Capabilities
+
+### New Capabilities
+
+None.
+
+### Modified Capabilities
+
+None. This adds models, as ELM-95 did, so the change sets `skip_specs: true`.
+
+## Impact
+
+- `models/elmstead/context/back-street.ts`, `models/elmstead/context/02-culver-park/` to `05-culver-park/` (new),
+  `models/elmstead/context/pavement/index.ts`, `models/elmstead/index.ts`, `docs/modelling.md`,
+  `tests/back-street.test.ts`, `tests/pavement.test.ts`.
+- No schema or `src/` change: walls, slabs and gabled roofs already express them.
