@@ -51,6 +51,7 @@
  */
 import {
   add,
+  addComponents,
   addTo,
   div,
   door,
@@ -78,6 +79,7 @@ import {
   openingOf,
   slabOf,
   wallOf,
+  windowComponent,
   type Downpipe,
   type Gutter,
   type Opening,
@@ -290,9 +292,14 @@ const backDoor = door(
 );
 
 // ── The gable's window ───────────────────────────────────────────────────────
+// A square head with a 3x3 grid of nine panes (user, 27 December 2026): the earlier segmental arch
+// is removed. The house's 100 mm frame and 60 mm bars, three lights each way.
+const ninePaneWindow = windowComponent("window-type-nine-pane", "Nine-pane window", {
+  frame: { width: mm(100) },
+  glazing: { columns: [1, 1, 1], rows: [1, 1, 1], barWidth: mm(60) },
+});
 // Like the main half landing's window below it (user): the same width and sill, centred under the
-// ridge, keeping the cross-bar design while the landing takes the small-pane grid. That window's
-// 2.1 m height would run above the gable's slopes at its jambs, so
+// ridge. That window's 2.1 m height would run above the gable's slopes at its jambs, so
 // it is as tall as fits, in 50 mm steps, with 250 mm of wall left over its corners for the lintel.
 const halfLandingWindow = openingOf(base, "window-main-half-landing") as Opening & { kind: "window" };
 const gableJambY = sub(ridgeY, div(halfLandingWindow.width, 2));
@@ -308,9 +315,7 @@ const gableWindow: Opening = {
   wallId: "wall-extension-rear-attic-half-landing",
   offsetAlongWall: sub(gableJambY, newRightY),
   height: gableWindowHeight,
-  // A segmental arched head, rise 450 mm (user, 27 December 2026): the curve fans the cross-bar grid
-  // into the head, springing at height - 450, apex at height. ELM-91 renders it in the IFC and 3D.
-  arch: { rise: mm(450) },
+  componentId: ninePaneWindow.id,
 };
 
 /**
@@ -396,6 +401,7 @@ const gardenSteps = stair("stair-rear-hall-garden", "storey-rear-hall", [
 ]);
 
 export default revise(base, [
+  addComponents({ windows: [ninePaneWindow] }),
   // ── Basement ──
   moveWall("wall-party-extension-basement"),
   moveOuterWall("wall-extension-rear-basement"),
