@@ -101,6 +101,21 @@ describe("elmstead@garage-simple", () => {
     expect(street).toBeGreaterThan(d.sillHeight + d.height);
   });
 
+  it("never lifts a wall top above the roof's exact underside, at either face (review)", () => {
+    const plane = garden.roofs!.find((r) => r.id === "roof-garage")!.planes[0]!;
+    const slope = Math.tan((plane.pitch * Math.PI) / 180);
+    const underside = (y: number) => plane.eavesHeight + (plane.eaves.start.y - y) * slope;
+    // Front and rear walls run along y: their tops slope; across their thickness the roof is level.
+    for (const id of ["wall-garage-front", "wall-garden-rear-boundary"]) {
+      const w = wallOf(rev, id);
+      const len = w.end.y - w.start.y;
+      for (const p of w.profile!)
+        expect(p.up).toBeLessThanOrEqual(underside(w.start.y + (p.along * len) / Math.abs(len)));
+    }
+    // The party wall is level: its top against the lowest underside over it, at the party line.
+    expect(wallOf(rev, "wall-garage-party").height!).toBeLessThanOrEqual(underside(8425));
+  });
+
   it("removes the sheds, the gate and the paving, and shortens the boundary and fence to the garage", () => {
     for (const id of [
       "wall-garden-shed-1-back",

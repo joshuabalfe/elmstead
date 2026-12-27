@@ -96,7 +96,8 @@ const no2RearWallTop = wallOf(sevenoaks, "wall-sevenoaks-garden-rear-boundary").
 /** The roof's underside along the party line: its eaves. */
 const eavesHeight = sub(no2RearWallTop, roofT);
 /** The roof's underside at plan y, rising 1 in 40 away from the party line. */
-const undersideAt = (y: number): Mm => mm(Math.round(eavesHeight + (nearParty.y - y) / 40));
+/** Rounded down, so a wall top set from it never stands above the roof, even by a fraction. */
+const undersideAt = (y: number): Mm => mm(Math.floor(eavesHeight + (nearParty.y - y) / 40));
 
 /** The tapered boundary's plan y at `x`, and the same line moved `t` inside the plot, square to it. */
 const taperSlope = (farStreet.y - nearStreet.y) / (farStreet.x - nearStreet.x);
@@ -219,13 +220,14 @@ const stepWidth = m(1);
  * The soil border along the party fence: its edge in the lawn, where it meets the garage's front
  * wall. Read from the base's border slab, the lowest of its corners on the paving's near edge.
  */
-const partyBorderEdgeY = mm(
-  Math.min(
-    ...slabOf(base, "slab-rear-garden-border")
-      .outline.filter((p) => p.x === nearStreet.x)
-      .map((p) => p.y),
-  ),
-);
+const partyBorderCorners = slabOf(base, "slab-rear-garden-border")
+  .outline.filter((p) => p.x === nearStreet.x)
+  .map((p) => p.y);
+if (!partyBorderCorners.length)
+  throw new Error(
+    `garage-simple: slab-rear-garden-border has no corner on the garage front at x ${nearStreet.x}, so the garden door has no border to stand beside`,
+  );
+const partyBorderEdgeY = mm(Math.min(...partyBorderCorners));
 /**
  * The garden door's plan y (owner, 27 December 2026: at the party end, next to the border): the
  * steps' party-side edge on the border's edge, so they stand on the lawn beside it, and the door
@@ -267,7 +269,9 @@ const gardenSteps = stair(
 // ── Flat roof ────────────────────────────────────────────────────────────────
 /**
  * One plane over the walls' outer faces with no overhang, its eaves along the party line and
- * rising 1 in 40 towards the street, its underside on the walls' tops.
+ * rising 1 in 40 towards the street. The sloped front and rear walls meet its underside; the level
+ * party and street walls stand just under it, leaving a gap of at most about 16 mm where the
+ * underside rises over them (invisible at this scale, and never a clash).
  */
 const garageRoof = roof(
   "roof-garage",
