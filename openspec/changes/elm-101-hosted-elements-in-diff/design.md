@@ -25,8 +25,8 @@ three diff modules read that record and keep their current behaviour for the kin
 ## Decisions
 
 - **A `host` on every entry of the kind table.** `KindEntry` gains a required
-  `host: ((element) => Host) | null`, where `Host` is `{ wallId, enters }` or `{ roofPlaneId, enters }` and
-  `enters` is `"cut"` (an opening, a roof window, a dormer), `"body"` (a recess) or `"apart"` (a canopy, a
+  `host: ((element) => Host) | null`, where `Host` is `{ wallId, part }` or `{ roofPlaneId, part }` and
+  `part` is `"cut"` (an opening, a roof window, a dormer), `"body"` (a recess) or `"apart"` (a canopy, a
   surround: an IfcCovering with its own mesh). Required, with `null` for the kinds with none, so the
   `satisfies` clause fails typecheck on a new kind until it decides, as it does for the other stage
   tables. Rejected: an optional field, which is how canopies were missed. A `hostOf(node)` helper reads it

@@ -4,6 +4,7 @@
  */
 import { idNodes, STOREY_COLLECTIONS, type IdNode } from "../schema/ids.js";
 import type { BuildingModel } from "../schema/schema.js";
+import { drawnHostOf, hostOf, roofOfPlane, type Host } from "./hosts.js";
 
 /** One listed element: its id, its kind as `idNodes` names it, and the storey it is on (none for a component). */
 export interface DiffEntry {
@@ -65,8 +66,8 @@ function planeFrameJson(nodes: Compared): Map<string, string> {
 }
 
 /**
- * The walls whose only change is their end sliding along their own line. An opening or recess is placed
- * by `offsetAlongWall` from the wall's start, so a wall that keeps its start, its direction and every
+ * The walls whose only change is their end sliding along their own line. Everything hosted on a wall is
+ * placed by `offsetAlongWall` from the wall's start, so a wall that keeps its start, its direction and every
  * other field does not move them. Any other change to the wall, a turned end included, does.
  */
 function slidWalls(before: Compared, after: Compared, changedIds: ReadonlySet<string>): Set<string> {
@@ -85,13 +86,29 @@ function slidWalls(before: Compared, after: Compared, changedIds: ReadonlySet<st
   return out;
 }
 
+/** The component that shapes a node: an opening's, or a dormer's window's; undefined for any other node. */
+function componentOf(n: IdNode): string | undefined {
+  switch (n.kind) {
+    case "door":
+    case "window":
+    case "roof window":
+      return n.element.componentId;
+    case "dormer":
+      return n.element.window.componentId;
+    default:
+      return undefined;
+  }
+}
+
 /**
- * An opening, roof window or dormer is changed when its host or its component is, though its own JSON is
- * identical: either moves or reshapes it. A wall moves its openings unless it only slid its end along its
- * line. A roof window or dormer is placed on its plane's frame, so only a change to that, or a plane the base
- * lacks, moves it: another plane of the same roof, or the plane's outline, does not.
+ * A hosted element (see the kind table's `host`) is changed when its host moved, though its own JSON is
+ * identical. A wall moves what is on it unless it only slid its end along its line, as everything on it is
+ * measured from its start. A roof plane moves what is on it when its frame changed or the base lacks it: what
+ * is on it is placed in the frame, so another plane of the same roof, or the plane's outline, moves nothing.
+ * An opening or dormer is also changed when its component is changed or added, which reshapes it. Run before
+ * `propagateToBodies`: a wall changed only because a recess in it changed moves nothing on it.
  */
-function propagateToOpenings(
+function propagateToHosted(
   before: Compared,
   after: Compared,
   addedIds: ReadonlySet<string>,
@@ -101,57 +118,53 @@ function propagateToOpenings(
   const wasFrames = planeFrameJson(before);
   const planeMoved = new Set<string>();
   for (const [id, frame] of planeFrameJson(after)) if (wasFrames.get(id) !== frame) planeMoved.add(id);
+  // What moved before this pass: it adds only hosted elements, and no host is itself hosted.
+  const wallMoved = new Set([...changedIds].filter((id) => !slid.has(id)));
+  const moved = (host: Host) => ("wallId" in host ? wallMoved.has(host.wallId) : planeMoved.has(host.roofPlaneId));
   for (const [id, n] of after) {
-    if (
-      (n.kind !== "door" && n.kind !== "window" && n.kind !== "roof window" && n.kind !== "dormer") ||
-      addedIds.has(id) ||
-      changedIds.has(id)
-    )
-      continue;
-    const component = n.kind === "dormer" ? n.element.window.componentId : n.element.componentId;
-    const hostMoved =
-      n.kind === "roof window" || n.kind === "dormer"
-        ? planeMoved.has(n.element.roofPlaneId)
-        : changedIds.has(n.element.wallId) && !slid.has(n.element.wallId);
-    if (hostMoved || (component !== undefined && (changedIds.has(component) || addedIds.has(component))))
+    if (addedIds.has(id) || changedIds.has(id)) continue;
+    const host = hostOf(n);
+    const component = componentOf(n);
+    if ((host && moved(host)) || (component !== undefined && (changedIds.has(component) || addedIds.has(component))))
       changedIds.add(id);
   }
 }
 
 /**
- * A recess is placed along its host wall as an opening is, so it is changed when the wall is. And it is
- * part of the wall's body, which is all the viewer can paint (an unfilled opening has no mesh), so adding,
- * removing, moving or reshaping one changes the wall too. The two directions are one-way and in this order:
- * run it after `propagateToOpenings`, whose windows and doors a recess does not move.
+ * A hosted element that is part of its host's body (a recess) changes the host when it is added, removed or
+ * changed, in the model it is in and the one it was in: the host's body is what changes, and it is all the
+ * viewer can paint (an unfilled void has no mesh). One-way: the host changed this way moves nothing on it.
  */
-function propagateRecesses(
+function propagateToBodies(
+  base: BuildingModel,
+  revision: BuildingModel,
   before: Compared,
   after: Compared,
   addedIds: ReadonlySet<string>,
   changedIds: Set<string>,
-  slid: ReadonlySet<string>,
 ): void {
-  for (const [id, n] of after)
-    if (n.kind === "recess" && !addedIds.has(id) && changedIds.has(n.element.wallId) && !slid.has(n.element.wallId))
-      changedIds.add(id);
-  const markWallChanged = (wallId: string) => {
-    if (after.has(wallId) && !addedIds.has(wallId)) changedIds.add(wallId);
+  const beforeRoofs = roofOfPlane(base);
+  const afterRoofs = roofOfPlane(revision);
+  const mark = (n: IdNode, roofs: ReadonlyMap<string, string>) => {
+    if (hostOf(n)?.part !== "body") return;
+    const host = drawnHostOf(n, roofs);
+    if (host !== undefined && after.has(host) && !addedIds.has(host)) changedIds.add(host);
   };
   for (const [id, n] of after) {
-    if (n.kind !== "recess" || !(addedIds.has(id) || changedIds.has(id))) continue;
-    markWallChanged(n.element.wallId);
+    if (!(addedIds.has(id) || changedIds.has(id))) continue;
+    mark(n, afterRoofs);
     const was = before.get(id);
-    if (was?.kind === "recess") markWallChanged(was.element.wallId);
+    if (was) mark(was, beforeRoofs);
   }
-  for (const [id, n] of before) if (n.kind === "recess" && !after.has(id)) markWallChanged(n.element.wallId);
+  for (const [id, n] of before) if (!after.has(id)) mark(n, beforeRoofs);
 }
 
 /**
  * The diff of `revision` against `base`. An element is changed when its JSON differs or it moved to
- * another storey. An opening is also changed when its component is changed or added, or its host
- * wall is changed: either moves or reshapes it without touching its own JSON (an opening is placed by
- * `offsetAlongWall` from its wall's start). A recess follows its wall the same way, and its wall is
- * also changed when a recess on it is added, removed or changed.
+ * another storey. A hosted element (an opening, recess, canopy, surround, roof window or dormer) is also
+ * changed when its host moved, and an opening or dormer when its component is changed or added: either
+ * moves or reshapes it without touching its own JSON. A wall is also changed when a recess on it is
+ * added, removed or changed.
  */
 export function diffModels(base: BuildingModel, revision: BuildingModel): ModelDiff {
   const before = compared(base);
@@ -165,8 +178,8 @@ export function diffModels(base: BuildingModel, revision: BuildingModel): ModelD
   }
   const addedIds = new Set([...after.keys()].filter((id) => !before.has(id)));
   const slid = slidWalls(before, after, changedIds);
-  propagateToOpenings(before, after, addedIds, changedIds, slid);
-  propagateRecesses(before, after, addedIds, changedIds, slid);
+  propagateToHosted(before, after, addedIds, changedIds, slid);
+  propagateToBodies(base, revision, before, after, addedIds, changedIds);
   return {
     added: [...after.values()].filter((n) => addedIds.has(n.element.id)).map(entry),
     removed: [...before.values()].filter((n) => !after.has(n.element.id)).map(entry),

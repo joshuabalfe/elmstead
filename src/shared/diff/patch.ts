@@ -1,13 +1,15 @@
 /**
  * A revision's diff as a patch. `applyDiff` puts a revision's changes on a model, `composeRevisions`
  * stacks several in order and reports where they clash, and `geometryChanged` lists what a revision
- * redraws: the diff's ids plus the hosts of its changed openings, because the writer voids a wall for
- * each opening and so the wall's drawn geometry differs while its own JSON does not. Pure, so the
+ * redraws: the diff's ids plus the hosts of its changed openings and recesses, because the writer voids a
+ * wall for each opening and builds each recess into it, so the wall's drawn geometry differs while its own
+ * JSON does not. Pure, so the
  * viewer and its tests share it.
  */
 import { STOREY_COLLECTIONS } from "../schema/kinds.js";
 import { idNodes, type IdNode, type IdPlace } from "../schema/ids.js";
 import type { BuildingModel } from "../schema/schema.js";
+import { drawnHostOf, hostOf, roofOfPlane } from "./hosts.js";
 import { diffModels, type ModelDiff } from "./index.js";
 
 const STOREY_ARRAYS = new Set<string>(STOREY_COLLECTIONS);
@@ -22,31 +24,19 @@ const compared = (model: BuildingModel): Map<string, IdNode> => {
 
 const listed = (diff: ModelDiff): string[] => [...diff.added, ...diff.changed, ...diff.removed].map((e) => e.id);
 
-/** The roof each roof plane belongs to, in a model. */
-function roofOfPlane(model: BuildingModel): Map<string, string> {
-  const out = new Map<string, string>();
-  for (const n of idNodes(model)) if (n.kind === "roof") for (const p of n.element.planes) out.set(p.id, n.element.id);
-  return out;
-}
-
-/** The id of the wall or roof an opening cuts, or undefined for any other node. */
-function hostOf(n: IdNode, roofs: Map<string, string>): string | undefined {
-  switch (n.kind) {
-    case "door":
-    case "window":
-      return n.element.wallId;
-    case "roof window":
-      return roofs.get(n.element.roofPlaneId);
-    case "dormer":
-      return roofs.get(n.element.roofPlaneId);
-    default:
-      return undefined;
-  }
+/**
+ * The wall or roof whose drawn geometry includes a node: the host it is cut from or part of the body of (a
+ * door, window, recess, roof window or dormer), or undefined for any other node. A canopy or surround is
+ * drawn on its own, so its wall's geometry does not change with it.
+ */
+function pictureHostOf(n: IdNode, roofs: ReadonlyMap<string, string>): string | undefined {
+  const part = hostOf(n)?.part;
+  return part === "cut" || part === "body" ? drawnHostOf(n, roofs) : undefined;
 }
 
 /**
- * Each host (wall or roof) of a door, window, roof window or dormer the diff lists, with those openings'
- * ids: in either model, since a moved opening changes both its old and new host.
+ * Each host (wall or roof) of a door, window, recess, roof window or dormer the diff lists, with those
+ * elements' ids: in either model, since a moved opening changes both its old and new host.
  */
 function hostsOfListed(base: BuildingModel, revision: BuildingModel, diff: ModelDiff): Map<string, string[]> {
   const before = compared(base);
@@ -57,7 +47,7 @@ function hostsOfListed(base: BuildingModel, revision: BuildingModel, diff: Model
   for (const id of listed(diff)) {
     const was = before.get(id);
     const now = after.get(id);
-    for (const host of [was && hostOf(was, beforeRoofs), now && hostOf(now, afterRoofs)]) {
+    for (const host of [was && pictureHostOf(was, beforeRoofs), now && pictureHostOf(now, afterRoofs)]) {
       if (host === undefined || !(before.has(host) || after.has(host))) continue;
       const openings = out.get(host) ?? [];
       if (!openings.includes(id)) openings.push(id);
@@ -69,7 +59,7 @@ function hostsOfListed(base: BuildingModel, revision: BuildingModel, diff: Model
 
 /**
  * The ids whose drawn geometry differs between `base` and `revision`: every id the diff lists, and the
- * host (wall or roof) of each door, window, roof window or dormer it lists. A host the diff does not list
+ * host (wall or roof) of each door, window, recess, roof window or dormer it lists. A host the diff does not list
  * is in this set only, so the diff's lists and counts are unchanged.
  */
 export function geometryChanged(

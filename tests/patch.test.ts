@@ -8,11 +8,18 @@ import cottage from "../models/examples/example-cottage/index.js";
 import furnished from "../models/examples/example-cottage/revisions/furnished/index.js";
 import homeOffice from "../models/examples/example-cottage/revisions/furnished/revisions/home-office.js";
 import rearExtension from "../models/examples/example-cottage/revisions/rear-extension.js";
-import { addTo, doorway, mm, remove, revise, update, wallOf } from "../src/backend/model/index.js";
+import { addTo, doorway, mm, recess, remove, revise, update, wallOf } from "../src/backend/model/index.js";
 import { diffModels } from "../src/shared/diff/index.js";
 import { applyDiff, composeRevisions, geometryChanged, ownersOf } from "../src/shared/diff/patch.js";
 import { idNodes } from "../src/shared/schema/ids.js";
-import { BuildingModelSchema, type BuildingModel, type Window } from "../src/shared/schema/schema.js";
+import {
+  BuildingModelSchema,
+  type BuildingModel,
+  type Canopy,
+  type Wall,
+  type Window,
+} from "../src/shared/schema/schema.js";
+import everyKind from "./fixtures/every-kind.js";
 
 const model = (source: unknown): BuildingModel => BuildingModelSchema.parse(JSON.parse(JSON.stringify(source)));
 const base = () => model(cottage);
@@ -250,6 +257,58 @@ describe("geometryChanged", () => {
     ]);
     expect(result.clashes).toEqual([]);
     expect(result.merged.has("wall-north")).toBe(true);
+  });
+});
+
+describe("hosted elements in a patch", () => {
+  const every = () => model(everyKind);
+
+  it("puts no wall in the geometry set for a changed canopy, which is drawn on its own", () => {
+    const b = every();
+    const revision = model(revise(b, [update("canopy-east", (c: Canopy) => ({ ...c, depth: mm(c.depth + 50) }))]));
+    expect([...geometryChanged(b, revision)]).toEqual(["canopy-east"]);
+  });
+
+  it("has the canopy on a moved wall drawn by the layer that moved the wall", () => {
+    const b = every();
+    const moved = model(revise(b, [update("wall-east", (w: Wall) => ({ ...w, thickness: mm(w.thickness + 50) }))]));
+    const result = composeRevisions(b, [{ name: "thicker", model: moved }]);
+    expect(result.owners.get("canopy-east")).toBe("thicker");
+  });
+
+  it("merges a wall whose recess comes from one layer and whose doorway comes from a later one", () => {
+    const b = base();
+    const host = wallOf(cottage, "wall-north");
+    const alcove = model(
+      revise(b, [
+        addTo("storey-ground", {
+          recesses: [
+            recess("recess-alcove", host, "south", mm(2500), { width: mm(600), depth: mm(100), height: mm(2000) }),
+          ],
+        }),
+      ]),
+    );
+    const doorway300 = model(
+      revise(b, [
+        addTo("storey-ground", {
+          openings: [doorway("doorway-a", host, mm(300), { width: mm(900), height: mm(2000) })],
+        }),
+      ]),
+    );
+    for (const layers of [
+      [
+        { name: "alcove", model: alcove },
+        { name: "doorway", model: doorway300 },
+      ],
+      [
+        { name: "doorway", model: doorway300 },
+        { name: "alcove", model: alcove },
+      ],
+    ]) {
+      const result = composeRevisions(b, layers);
+      expect(result.clashes).toEqual([]);
+      expect(result.merged.has("wall-north")).toBe(true);
+    }
   });
 });
 

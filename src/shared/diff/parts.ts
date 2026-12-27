@@ -8,6 +8,7 @@ import polygonClipping, { type MultiPolygon, type Polygon } from "polygon-clippi
 import { wallLength, wallSegmentFootprint } from "../geometry/wall.js";
 import { idNodes, type IdNode } from "../schema/ids.js";
 import type { BuildingModel, Point } from "../schema/schema.js";
+import { hostId, hostOf } from "./hosts.js";
 
 /** A polygon in plan mm: its outer ring first, then any holes. No ring repeats its first point. */
 export type Region = Point[][];
@@ -62,17 +63,27 @@ function footprints(n: IdNode): Map<string, Footprint> {
   return out;
 }
 
-/** The ids of the walls (in either model) with a recess that was added, removed or changed. */
-function wallsWithRecessChanges(base: BuildingModel, revision: BuildingModel): Set<string> {
-  const recesses = (m: BuildingModel) =>
-    new Map(idNodes(m).flatMap((n) => (n.kind === "recess" ? [[n.element.id, n.element] as const] : [])));
-  const [was, now] = [recesses(base), recesses(revision)];
+/**
+ * The ids of the hosts (in either model) with an element in their body (a recess in a wall) that was added,
+ * removed or changed: by the host's own id, a wall's or a roof plane's, as the footprints are keyed.
+ */
+function hostsWithBodyChanges(base: BuildingModel, revision: BuildingModel): Set<string> {
+  const inBodies = (m: BuildingModel) =>
+    new Map(
+      idNodes(m).flatMap((n) => {
+        const host = hostOf(n);
+        return host?.part === "body"
+          ? [[n.element.id, { json: JSON.stringify(n.element), host: hostId(host) }] as const]
+          : [];
+      }),
+    );
+  const [was, now] = [inBodies(base), inBodies(revision)];
   const out = new Set<string>();
   for (const id of new Set([...was.keys(), ...now.keys()])) {
     const [a, b] = [was.get(id), now.get(id)];
-    if (JSON.stringify(a) === JSON.stringify(b)) continue;
-    if (a) out.add(a.wallId);
-    if (b) out.add(b.wallId);
+    if (a?.json === b?.json) continue;
+    if (a) out.add(a.host);
+    if (b) out.add(b.host);
   }
   return out;
 }
@@ -96,7 +107,7 @@ const toRegions = (m: MultiPolygon): Region[] =>
 export function changedParts(base: BuildingModel, revision: BuildingModel): Parts {
   const before = allFootprints(base);
   const after = allFootprints(revision);
-  const recessed = wallsWithRecessChanges(base, revision);
+  const recessed = hostsWithBodyChanges(base, revision);
   const out: Parts = {};
   for (const [id, now] of after) {
     const was = before.get(id);
