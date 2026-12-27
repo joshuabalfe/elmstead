@@ -109,6 +109,11 @@ carrying its id as `Tag`. A chimney SHALL be one `IfcChimney` carrying its id as
 - **WHEN** a canopy has id `canopy-front` and no name
 - **THEN** its `IfcCovering` has `Tag` `canopy-front` and `Name` `canopy-front`
 
+#### Scenario: Surround identity
+
+- **WHEN** a surround has id `surround-front` and no name
+- **THEN** its `IfcCovering` has `Tag` `surround-front` and `Name` `surround-front`
+
 ### Requirement: Display colours
 
 Walls, slabs, doors, glazing, frames and bars, window sills, stair flights and stair landings,
@@ -269,6 +274,17 @@ for their entry.
 
 - **WHEN** the viewer's plan style looks for the wall and slab colours among a canopy's material
 - **THEN** it finds neither, so the classifier leaves the canopy material alone
+
+#### Scenario: Surround colour
+
+- **WHEN** the IFC is opened in any viewer
+- **THEN** surrounds appear in a surround colour distinct from walls, slabs, doors, glazing, stairs,
+  ground, railings, roof planes, beams, trusses, gutters, downpipes, chimneys and canopies
+
+#### Scenario: Surround material is not recognised as a wall or slab
+
+- **WHEN** the viewer's plan style looks for the wall and slab colours among a surround's material
+- **THEN** it finds neither, so the classifier leaves the surround material alone
 
 ### Requirement: Storey above-ground flag
 

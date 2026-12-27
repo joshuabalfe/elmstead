@@ -150,6 +150,16 @@ downpipes, optional chimneys, optional recesses and optional trees. The schema S
 - **WHEN** a storey omits `canopies`
 - **THEN** schema validation passes
 
+#### Scenario: Storey with surrounds
+
+- **WHEN** a storey has a valid `surrounds` array
+- **THEN** schema validation passes
+
+#### Scenario: Storey without surrounds
+
+- **WHEN** a storey omits `surrounds`
+- **THEN** schema validation passes
+
 ### Requirement: Element kind table
 
 The id walk, revision validation and the diff SHALL take the storey collections and element kinds
@@ -211,6 +221,12 @@ its trunk and canopy SHALL NOT be walked.
 - **WHEN** a storey has two canopies with corbels
 - **THEN** the id walk yields one `canopy` node per canopy, each carrying the storey, and no node
   for a corbel
+
+#### Scenario: Surrounds are walked once
+
+- **WHEN** a storey has two surrounds
+- **THEN** the id walk yields one `surround` node per surround, each carrying the storey, and no
+  node for a strip
 
 ## ADDED Requirements
 
