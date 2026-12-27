@@ -24,6 +24,7 @@ import {
   add,
   canopy,
   centredOn,
+  surround,
   chimney,
   contextModel,
   defineBuilding,
@@ -227,6 +228,14 @@ const ground: Storey = {
       projection: mm(250),
       depth: mm(200),
       corbels: { width: mm(120), drop: mm(450), projection: mm(200), inset: mm(40) },
+    }),
+  ],
+  surrounds: [
+    surround("surround-front", ext.south, "south", mm(1050), {
+      width: mm(900),
+      height: mm(2100),
+      proud: mm(20),
+      bandWidth: mm(200),
     }),
   ],
   slabs: [
