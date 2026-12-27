@@ -1,0 +1,61 @@
+# Spec Delta
+
+## ADDED Requirements
+
+### Requirement: A canopy fits its wall
+
+A canopy's `wallId` SHALL name a wall on its own storey. Its run SHALL fit the wall:
+`offsetAlongWall + width` at most the wall's length. Its `face` SHALL be an outside face: no room
+beside it over its run. Its silhouette on that face — the board's band from `bottom` up by `depth`,
+and each corbel's rectangle from `bottom − drop` up to `bottom` — SHALL clear every opening and
+recess on that face. A canopy that fails any of these SHALL be an ERROR against it.
+
+#### Scenario: Canopy on another storey's wall
+
+- **WHEN** a canopy's `wallId` names a wall on another storey
+- **THEN** an ERROR against the canopy says its wall is not on its storey
+
+#### Scenario: Canopy past the wall's end
+
+- **WHEN** a canopy's `offsetAlongWall + width` exceeds its wall's length
+- **THEN** an ERROR against the canopy says it does not fit the wall
+
+#### Scenario: Canopy on an internal face
+
+- **WHEN** a room lies beside a canopy's face over its run
+- **THEN** an ERROR against the canopy says its face is not an outside face
+
+#### Scenario: Canopy over an opening's head
+
+- **WHEN** a canopy's board band overlaps an opening on its face
+- **THEN** an ERROR against the canopy says it overlaps the opening
+
+#### Scenario: Corbel over glass
+
+- **WHEN** a corbel's rectangle overlaps an opening on its face
+- **THEN** an ERROR against the canopy says a corbel overlaps the opening
+
+#### Scenario: Canopy above a door head
+
+- **WHEN** a canopy's underside is above the head of every opening and recess it spans on its face
+- **THEN** no fit ERROR is reported for it
+
+### Requirement: Canopies are well formed
+
+A canopy's corbels SHALL fit under its board: `2 × inset + width` at most the canopy's `width`, and
+their `projection` at most the board's. A canopy that fails either SHALL be an ERROR against it.
+
+#### Scenario: Corbels wider than the board
+
+- **WHEN** a canopy's `2 × corbels.inset + corbels.width` exceeds its `width`
+- **THEN** an ERROR against the canopy says the corbels do not fit
+
+#### Scenario: Corbels projecting past the board
+
+- **WHEN** a canopy's `corbels.projection` exceeds its `projection`
+- **THEN** an ERROR against the canopy says the corbels project past the board
+
+#### Scenario: Flush corbels
+
+- **WHEN** a canopy's `corbels.projection` equals its `projection` and `inset` is 0
+- **THEN** no well-formedness ERROR is reported for it
