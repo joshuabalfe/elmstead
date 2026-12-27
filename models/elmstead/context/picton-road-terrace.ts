@@ -63,6 +63,7 @@ import { bayFrontLeftY, bayFrontRightY, bayLeftY, bayOutX, bayRightY } from "../
 import { bayRoof } from "../first/roof.js";
 import {
   frontRailingEdgeInset,
+  frontRailingGap,
   frontRailingEndInset,
   frontRailingHeight,
   frontStepGoing,
@@ -243,7 +244,7 @@ export function terraceHouse(o: HouseOptions) {
   const railY = mm(frontStepWidth / 2 - frontRailingEdgeInset);
   const railBottomX = mm(-stepOut + frontRailingEndInset);
   const railTopBase = mm(frontStepRiser * frontStepRisers);
-  const frontGap = mm(900); // the facade railing stands this far clear of the front wall
+  const frontGap = frontRailingGap; // the facade railing stands this far clear of the front wall
   const cornerGap = mm(900);
 
   const stepRailing = (id: string, y: number) =>
