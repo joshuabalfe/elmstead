@@ -60,10 +60,10 @@ import {
   type Mm,
   type Point,
   type Wall,
-} from "../../../src/backend/model/index.js";
-import base from "../index.js";
-import sevenoaks from "../context/02-Sevenoaks/index.js";
-import { gardenTop, streetFloor } from "../shared.js";
+} from "../../../../src/backend/model/index.js";
+import base from "../../index.js";
+import sevenoaks from "../../context/02-Sevenoaks/index.js";
+import { gardenTop, streetFloor } from "../../shared.js";
 
 // ── Footprint: the paving ────────────────────────────────────────────────────
 const paving = slabOf(base, "slab-rear-garden-paving");
