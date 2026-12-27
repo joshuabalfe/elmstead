@@ -18,6 +18,7 @@ import { chainShaderPatch, createEffect, EFFECTS } from "../src/frontend/scene/e
 import type { StyleEffect } from "../src/frontend/scene/effects/types.js";
 import { createStyle, type StyleHost } from "../src/frontend/scene/style.js";
 import { styleOfColour } from "../src/frontend/scene/style-of.js";
+import { CONTEXT_MATERIAL_PREFIX, GREY } from "../src/frontend/scene/context-tones.js";
 import { groundPlaneY } from "../src/frontend/lib/ground-plane.js";
 import {
   FRAGMENTS_BIAS,
@@ -573,6 +574,32 @@ describe("runtime style switching", () => {
     s.style.setStyle("ifc");
     expect(s.effects.length).toBe(calls);
     expect(s.removed).toEqual([]);
+  });
+
+  it("weights the sun's shadow on context materials in the lit styles, and leaves them flat in blueprint", () => {
+    const f = fakeContext();
+    const style = createStyle(f.ctx, new THREE.Object3D(), "ifc");
+    const context = new THREE.MeshLambertMaterial({ color: new THREE.Color(GREY) });
+    context.userData.customId = `${CONTEXT_MATERIAL_PREFIX}${GREY.toString(16)}`;
+    f.materials.set("context", context);
+    style.apply();
+    expect(keyOf(context)).toBe("elmstead-context-shadow");
+    // The patch reads the sun's shadow map, lights the face unblocked, and darkens it at the ground's weight.
+    const shader = {
+      uniforms: {},
+      vertexShader: "",
+      fragmentShader:
+        "vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;\n#include <colorspace_fragment>",
+    } as unknown as THREE.WebGLProgramParametersWithUniforms;
+    context.onBeforeCompile(shader, {} as THREE.WebGLRenderer);
+    expect(shader.fragmentShader).toContain("getShadow( directionalShadowMap[ 0 ]");
+    expect(shader.fragmentShader).toMatch(/gl_FragColor\.rgb \*= mix\( 0\.\d+, 1\.0, contextShadow \);/);
+    // The Drawing styles light their tints with the sun, so they keep the shadow patch under their own.
+    style.setStyle("drawing-wash");
+    expect(keyOf(context)).toMatch(/^elmstead-context-shadow\+/);
+    // Blueprint's fills are flat and unlit: no shadow on context.
+    style.setStyle("blueprint");
+    expect(keyOf(context) ?? "").not.toContain("elmstead-context-shadow");
   });
 
   it("patches a material Fragments makes after a switch by the style current then", () => {
