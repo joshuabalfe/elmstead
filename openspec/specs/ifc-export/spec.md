@@ -78,7 +78,8 @@ derived part name such as `dormer-attic front`, so every part names one model el
 derived members SHALL carry the truss's id as `Tag`, and their `Name` SHALL be a derived member name
 such as `truss-attic start chord`. A gutter and a downpipe SHALL each be one `IfcPipeSegment`
 carrying its id as `Tag`. A chimney SHALL be one `IfcChimney` carrying its id as `Tag`. A canopy
-SHALL be one `IfcCovering` carrying its id as `Tag`.
+SHALL be one `IfcCovering` carrying its id as `Tag`. A surround SHALL be one `IfcCovering`
+(`MOLDING`) carrying its id as `Tag`.
 
 #### Scenario: Unnamed wall
 
@@ -111,6 +112,11 @@ SHALL be one `IfcCovering` carrying its id as `Tag`.
 
 - **WHEN** a canopy has id `canopy-front` and no name
 - **THEN** its `IfcCovering` has `Tag` `canopy-front` and `Name` `canopy-front`
+
+#### Scenario: Surround identity
+
+- **WHEN** a surround has id `surround-front` and no name
+- **THEN** its `IfcCovering` has `Tag` `surround-front` and `Name` `surround-front`
 
 ### Requirement: Walls and openings
 
@@ -437,9 +443,9 @@ The same model SHALL always give a byte-identical IFC file. The header timestamp
 
 Walls, slabs, doors, glazing, frames and bars, window sills, stair flights and stair landings,
 ground slabs, paving slabs, grass slabs, soil slabs, railings, roof planes, beams, truss members,
-gutters, downpipes, chimneys and canopies SHALL carry `IfcStyledItem` surface colours. The colours
+gutters, downpipes, chimneys, canopies and surrounds SHALL carry `IfcStyledItem` surface colours. The colours
 only help tell elements apart and have no building meaning. The sill, stair, ground, paving, grass,
-soil, railing, roof, structure, drainage, chimney, canopy, doorPvc and doorPvcPanel colours SHALL
+soil, railing, roof, structure, drainage, chimney, canopy, surround, doorPvc and doorPvcPanel colours SHALL
 each be at least 0.02 away in RGB distance from every other entry in `STYLES`, so the viewer's
 `styleOf` recognises them as themselves rather than as a wall or a slab and applies the right
 presentation for their entry.
@@ -567,6 +573,17 @@ presentation for their entry.
 
 - **WHEN** the viewer's plan style looks for the wall and slab colours among a canopy's material
 - **THEN** it finds neither, so the classifier leaves the canopy material alone
+
+#### Scenario: Surround colour
+
+- **WHEN** the IFC is opened in any viewer
+- **THEN** surrounds appear in a surround colour distinct from walls, slabs, doors, glazing, stairs,
+  ground, railings, roof planes, beams, trusses, gutters, downpipes, chimneys and canopies
+
+#### Scenario: Surround material is not recognised as a wall or slab
+
+- **WHEN** the viewer's plan style looks for the wall and slab colours among a surround's material
+- **THEN** it finds neither, so the classifier leaves the surround material alone
 
 #### Scenario: PVC door colour
 
@@ -1614,3 +1631,36 @@ one element.
 
 - **WHEN** a canopy has id `canopy-front` and no name
 - **THEN** its `IfcCovering` has `Tag` `canopy-front` and `Name` `canopy-front`
+
+### Requirement: Surround export
+
+A surround SHALL be an `IfcCovering` with `PredefinedType` MOLDING, contained in its storey, with
+`Tag` its id and `Name` its name or id, and related to its host wall by `IfcRelCoversBldgElements`.
+Its body SHALL be the band's boxes from `src/shared/geometry/surround.ts`: two jambs from
+`sillHeight` up by `height`, a head across the outer run above them, and a bottom band across the
+outer run below `sillHeight` only when `sillHeight` is above 0. Each box SHALL span from 20 mm
+inside the wall face to `proud` out from it. Every solid SHALL carry the surround colour, so the
+whole band is one element.
+
+#### Scenario: Door surround body
+
+- **WHEN** a surround 1000 mm wide and 2600 mm high from the floor, 200 mm band and 20 mm proud, is
+  exported
+- **THEN** its body is two jamb boxes and one head box, no bottom band, standing 20 mm proud of the
+  wall face and embedded 20 mm into it
+
+#### Scenario: Window surround body
+
+- **WHEN** a surround has a positive `sillHeight`
+- **THEN** its body adds a bottom band across the outer run below `sillHeight`
+
+#### Scenario: Surround covers its wall
+
+- **WHEN** a surround on wall `wall-front` is exported
+- **THEN** an `IfcRelCoversBldgElements` relates `wall-front` to the surround's `IfcCovering`
+
+#### Scenario: Surround identity
+
+- **WHEN** a surround has id `surround-front` and no name
+- **THEN** its `IfcCovering` has `Tag` `surround-front`, `Name` `surround-front` and
+  `PredefinedType` MOLDING
