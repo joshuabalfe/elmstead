@@ -1,0 +1,97 @@
+/**
+ * The pitched-roof garage (elm-92), "Garage - Pitched Roof", nested on Garage - Simple: an
+ * asymmetric roof, steep from a parapet over the roller door to a ridge a quarter of the way
+ * across, then shallow to the party wall. Pins the owner's decisions and that nothing else of
+ * the parent changes.
+ */
+import { describe, expect, it } from "vitest";
+import parent from "../models/elmstead/revisions/garage-simple/index.js";
+import rev from "../models/elmstead/revisions/garage-simple/revisions/pitched-roof.js";
+import sevenoaks from "../models/elmstead/context/02-Sevenoaks/index.js";
+import { checkModel } from "../src/backend/checks/model.js";
+import { topAt, undersideAt } from "../src/shared/geometry/roof.js";
+import { doorOf, storeyOf, wallOf } from "../src/backend/model/index.js";
+import type { RoofPlane, Wall } from "../src/shared/schema/schema.js";
+
+const roofOf = (model: typeof rev) => storeyOf(model, "storey-garden").roofs!.find((r) => r.id === "roof-garage")!;
+const [steep, shallow] = roofOf(rev).planes as [RoofPlane, RoofPlane];
+/** The roof's underside at a plan point: the lower slope there. */
+const underside = (x: number, y: number) => Math.min(undersideAt(steep, { x, y }), undersideAt(shallow, { x, y }));
+
+describe("elmstead@garage-simple@pitched-roof", () => {
+  it("passes the model checks", () => {
+    expect(checkModel(rev).filter((i) => i.level === "ERROR")).toEqual([]);
+  });
+
+  it("rises 30° from the gutter to a ridge a quarter of the way across, then falls 15° to the party wall (owner)", () => {
+    expect(roofOf(rev).planes.map((p) => [p.id, p.pitch])).toEqual([
+      ["roof-garage-steep", 30],
+      ["roof-garage-shallow", 15],
+    ]);
+    const street = wallOf(rev, "wall-garage-street");
+    const party = wallOf(rev, "wall-garage-party");
+    const midX = (street.start.x + street.end.x) / 2;
+    const streetY = (street.start.y + street.end.y) / 2;
+    // The ridge is the planes' shared edge; at the middle of the garage, a quarter of the way across.
+    const [near, far] = [shallow.outline[0]!, shallow.outline[1]!];
+    expect(steep.outline).toEqual(expect.arrayContaining([near, far]));
+    const ridgeMidY = (near.y + far.y) / 2;
+    expect(Math.abs((ridgeMidY - streetY) / (party.start.y - streetY) - 0.25)).toBeLessThan(0.005);
+    expect(
+      Math.abs(undersideAt(steep, { x: midX, y: ridgeMidY }) - undersideAt(shallow, { x: midX, y: ridgeMidY })),
+    ).toBeLessThan(1);
+  });
+
+  it("keeps the roof's top at the party wall level with No 2's rear wall (owner), the wall under it", () => {
+    const no2 = wallOf(sevenoaks, "wall-sevenoaks-garden-rear-boundary").height!;
+    const party = wallOf(rev, "wall-garage-party");
+    expect(no2 - topAt(shallow, party.start)).toBeGreaterThanOrEqual(0);
+    expect(no2 - topAt(shallow, party.start)).toBeLessThan(1);
+    expect(party.height).toBe(shallow.eavesHeight); // the wall meets the underside
+  });
+
+  it("stands the parapet 450 mm over the roof's top surface along the gutter, above the roller door (owner)", () => {
+    const street = wallOf(rev, "wall-garage-street");
+    const [gNear, gFar] = [steep.eaves.start, steep.eaves.end];
+    for (const g of [gNear, gFar]) expect(street.height! - topAt(steep, g)).toBeGreaterThanOrEqual(450);
+    expect(street.height! - Math.max(topAt(steep, gNear), topAt(steep, gFar))).toBeLessThan(451);
+    const door = doorOf(rev, "door-garage");
+    expect(door.wallId).toBe(street.id);
+    // The gutter, the roof's lowest point inside the parapet, clears the shutter's head.
+    expect(steep.eavesHeight).toBeGreaterThan(door.sillHeight + door.height);
+  });
+
+  it("raises the front and rear walls into gables that never stand above the roof, at either face", () => {
+    for (const id of ["wall-garage-front", "wall-garden-rear-boundary"]) {
+      const w: Wall = wallOf(rev, id);
+      const faces =
+        w.justification === "right" ? [w.start.x, w.start.x + w.thickness] : [w.start.x - w.thickness, w.start.x];
+      const profile = w.profile!;
+      const length = w.end.y - w.start.y;
+      expect(profile[0]!.along).toBe(0);
+      expect(profile[profile.length - 1]!.along).toBe(length);
+      // Sample every 50 mm along the straight top between profile points.
+      for (let along = 0; along <= length; along += 50) {
+        const i = profile.findIndex((p) => p.along >= along);
+        const [a, b] = i === 0 ? [profile[0]!, profile[0]!] : [profile[i - 1]!, profile[i]!];
+        const up = a.along === b.along ? a.up : a.up + ((b.up - a.up) * (along - a.along)) / (b.along - a.along);
+        for (const x of faces) expect(up).toBeLessThanOrEqual(underside(x, w.start.y + along) + 1e-6);
+      }
+      // A gable: its top peaks at the ridge, well above both ends.
+      const peak = Math.max(...profile.map((p) => p.up));
+      expect(peak - profile[profile.length - 1]!.up).toBeGreaterThan(1000);
+    }
+  });
+
+  it("changes only the roof and the walls it sits on", () => {
+    const ids = (m: typeof rev) => {
+      const g = storeyOf(m, "storey-garden");
+      return [...g.walls, ...g.openings, ...g.slabs, ...g.rooms, ...(g.stairs ?? []), ...(g.roofs ?? [])]
+        .map((e) => e.id)
+        .sort();
+    };
+    expect(ids(rev)).toEqual(ids(parent));
+    for (const id of ["door-garage", "door-garage-garden"]) expect(doorOf(rev, id)).toEqual(doorOf(parent, id));
+    for (const s of parent.storeys.filter((s) => s.id !== "storey-garden")) expect(storeyOf(rev, s.id)).toEqual(s);
+  });
+});
