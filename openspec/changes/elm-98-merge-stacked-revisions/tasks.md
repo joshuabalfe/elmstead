@@ -1,8 +1,10 @@
 ## 1. Spike
 
-- [ ] 1.1 Write one composed IFC from the Vite plugin with the existing writer, from `out/elmstead.building.json` and two revisions' JSON, and open it in the viewer; stop and report if the writer cannot run there.
+- [x] 1.1 Write one composed IFC from the Vite plugin with the existing writer, from `out/elmstead.building.json` and two revisions' JSON, and open it in the viewer; stop and report if the writer cannot run there. Done by a throwaway `/spike.ifc` route: three revisions of Elmstead composed and written in 248 ms (545 KB) with a plain 200 from the dev server. It has not been opened in the viewer yet; that is the first check of 3.2.
 
 ## 2. Composition
+
+- [ ] 2.0 Merge a nested layer against its parent, not the base: a nested revision builds on its parent, so a field both change takes the nested revision's value and is not a clash (the spike's `stairwell-extension` with `dining-extension` reported `slab-basement`, `slab-basement-patio`, `wall-rear` and `downpipe-rear` as clashes, which they are not). Today's clash check has the same blind spot; check it in `effectiveLayers` first.
 
 - [ ] 2.1 Merge by top-level field in `composeRevisions` (`src/shared/diff/patch.ts`): changed fields, equal changes, per-field clashes, changed against removed, added by two; report `fields` on each clash, and list the merged ids.
 - [ ] 2.2 Unit tests for each scenario in the model-diff delta, in both orders, including the Elmstead boundary, fence and gate as fixtures of their shape.

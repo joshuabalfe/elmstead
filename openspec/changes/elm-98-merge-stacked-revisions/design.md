@@ -40,10 +40,17 @@ the Diff view.
   and the status line says the merged geometry is unavailable.
 - **Clash reporting** gains `fields`, so the status line reads `wall-garden-boundary.end`.
 
+- **A nested layer merges against its parent.** A nested revision is built on its parent, so where both
+  change a field the nested one's value is the intended result and is not a clash. The spike showed the
+  current comparison, which diffs every layer against the base, listing four such ids for
+  `stairwell-extension` and `dining-extension`. Composition therefore takes each layer's merge base from
+  its parent when the parent is in the stack.
+
 ## Risks / Trade-offs
 
-- [The writer may not run inside the Vite plugin as it does in the CLI] → task 1 is a spike that writes one
-  composed IFC from the plugin before anything else is built.
+- [The writer may not run inside the Vite plugin as it does in the CLI] → the spike did it: a composed Elmstead
+  stack of three revisions was written in 248 ms from a dev server route. Whether the viewer then loads it
+  cleanly is checked first when the geometry is wired in.
 - [A merge of independently valid edits can be invalid together (the boundary's new start and end crossing)]
   → the composed model runs the model checks when it is served, and a failure is shown as a clash on that id
   with the later layer drawn whole.
