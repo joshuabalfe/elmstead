@@ -363,6 +363,18 @@ describe("No 5 - Bay House is No 4 with box dormers and a flat 3.5 x 6 m extensi
     expect(storey(no4, "street").openings.some((o) => o.id.includes("split-extension-upper"))).toBe(false);
   });
 
+  it("has two small side windows in the extension's side wall facing No 4, and No 4's has none", () => {
+    const side = (m: BuildingModel) =>
+      storey(m, "street").openings.filter((o) => o.id.includes("split-extension-side"));
+    const windows = side(bayHouse);
+    expect(windows).toHaveLength(2);
+    for (const w of windows) {
+      expect(onWall(w) && w.wallId).toBe("wall-bay-house-split-extension-right");
+      expect(onWall(w) && w.width).toBeLessThan(600);
+    }
+    expect(side(no4)).toHaveLength(0);
+  });
+
   it("has a rear box dormer that starts at the rear of the house, with a smaller window clear of the extension's roof", () => {
     const attic = storey(bayHouse, "attic");
     const rear = attic.dormers!.find((d) => d.id === "dormer-bay-house-rear")!;

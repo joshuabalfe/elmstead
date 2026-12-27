@@ -7,7 +7,8 @@
  *   up to a flat roof 200 mm higher than the bottom of Sevenoaks's kind of dormer, which this house's smaller windows allow (owner's photo).
  *
  * INDICATIVE, NOT MEASURED: every guess listed for No 4 (../04/index.ts) carries over, and also:
- * - the room's door and landing window are No 4's, and its walls are as thick as Elmstead's extension's; the side windows in the photo are not modelled;
+ * - the room's door and landing window are No 4's, and its walls are as thick as Elmstead's extension's; it has two small tall side windows (owner's photo)
+ *   in the wall facing No 4, 450 x 1000 mm, near the house end, with their heights read off the photo;
  * - the 3.5 x 6 m is the extension's outside; it is against the party wall with the next house;
  * - the patio is only beside the extension, and the lawn joins the extension's rear face.
  *
@@ -20,7 +21,7 @@ export default terraceHouse({
   slug: "bay-house",
   name: "No 5 - Bay House",
   basementExtension: false,
-  splitExtension: { depth: 6000, width: 3500, flat: true },
+  splitExtension: { depth: 6000, width: 3500, flat: true, sideWindows: true },
   patioDepth: 6000,
   basementRearOpenings: true,
   shed: { length: 3500, width: 2500, clearance: 2000, towardsPrevious: 1000, rotated: true },

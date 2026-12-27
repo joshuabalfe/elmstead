@@ -124,10 +124,10 @@ export interface HouseOptions {
    * Its rear extension of Elmstead's kind (owner), or null: the split-level one, `depth` out from the rear wall by `width` along the
    * party wall with the next house (as Elmstead's is against Sevenoaks, where it is 1.4 by 2.5 m), from the basement up to a roof
    * that continues the main rear slope. `flat` (owner) makes it a flat-roofed block instead, with straight walls and a flat roof whose top is
-   * where the rear box dormer starts: the host's top surface at the dormer's front face. Then it may be any depth, and Elmstead's slope does not limit it.
+   * where the rear box dormer starts: the host's top surface at the dormer's front face. `sideWindows` (flat only) adds two small tall windows in its side wall facing the house before it. Then it may be any depth, and Elmstead's slope does not limit it.
    * Not `basementExtension`, which is Sevenoaks's, the full-width one at basement level.
    */
-  splitExtension: { depth: number; width: number; flat?: boolean } | null;
+  splitExtension: { depth: number; width: number; flat?: boolean; sideWindows?: boolean } | null;
   /** How deep the sunken patio is, from the rear wall or the basement extension's (mm); 0 for none. With a split extension it runs to that extension's rear face, so this must equal its depth. */
   patioDepth: number;
   /** Whether the rear basement wall has a door and a window onto the patio, in line with the windows above (owner). */
@@ -349,6 +349,14 @@ export function terraceHouse(o: HouseOptions) {
   const landingWindowHeight = mm(Math.min(2100, splitTop(extRearX) - landingWindowSill - 150));
   const upperWindowSill = add(sub(atticHalfLanding.elevation, streetLevel), mm(450));
   const upperWindowHeight = mm(Math.min(1500, splitTop(extRearX) - upperWindowSill - 150));
+  /** A flat extension's two small side windows (owner's photo): tall and narrow, in the wall facing the house before it, near the house's end of it. */
+  const sideWindowType = windowComponent(`window-type-${n}-side`, "Small side window", {
+    frame: { width: mm(50) },
+    glazing: { columns: [1], rows: [1], barWidth: mm(40) },
+  });
+  const sideWindowSize = { width: mm(450), height: mm(1000) };
+  /** Their sills above the street storey's floor: one at about 2.8 m, one at about 5.8 m (centres 3.3 m and 6.3 m). */
+  const sideWindowSills = [mm(2800), mm(5800)];
   const splitRearWall = splitRear("rear", { height: sub(splitTop(extRearX), flat ? flatRoofT : mm(0)) });
   const splitWalls = flat
     ? [
@@ -802,6 +810,14 @@ export function terraceHouse(o: HouseOptions) {
                   { width: m(1.2), height: upperWindowHeight, sillHeight: upperWindowSill },
                 ),
               ]
+            : []),
+          ...(flat && split?.sideWindows
+            ? sideWindowSills.map((sill, i) =>
+                window(`window-${n}-split-extension-side-${i + 1}`, splitWalls[2]!, mm(800), sideWindowType, {
+                  ...sideWindowSize,
+                  sillHeight: sill,
+                }),
+              )
             : []),
           // Where Elmstead's rear-hall window is, a door (owner) instead, centred on the wall, opening into the extension.
           door(
@@ -1268,6 +1284,7 @@ export function terraceHouse(o: HouseOptions) {
         fanlight,
         // The lantern's and the bifold's types are the extension's: no other element of the house uses them.
         ...(ext || o.rearRoofWindow ? [roofWindowType] : []),
+        ...(flat && split?.sideWindows ? [sideWindowType] : []),
         frontWindow,
         bayWindow,
         crossBarWindow,
