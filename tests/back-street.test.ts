@@ -1,0 +1,118 @@
+/**
+ * The street behind Elmstead, house 1 (models/elmstead/context/01-culver-park): Elmstead's plot continued, a main house about 8 m deep tapering with the
+ * plot, with a gable at the end of the terrace, a 3.5 x 6.5 m two-storey extension with its gable to the rear, and patio over the rest of the plot (owner).
+ */
+import { describe, expect, it } from "vitest";
+import houseSource from "../models/elmstead/context/01-culver-park/index.js";
+import elmsteadSource from "../models/elmstead/index.js";
+import { gardenOuterX } from "../models/elmstead/garden.js";
+import { coreD } from "../models/elmstead/shared.js";
+import { BuildingModelSchema } from "../src/shared/schema/schema.js";
+
+const parse = (source: unknown) => BuildingModelSchema.parse(JSON.parse(JSON.stringify(source)));
+const storey = parse(houseSource).storeys[0]!;
+const paving = storey.slabs.find((s) => s.material === "paving")!.outline;
+/** Where a wall's outer faces stand: the extent of the walls' own lines, plus their thickness on the outside. */
+const wallExtent = (prefix: string) => {
+  const walls = storey.walls.filter((w) => w.id.startsWith(prefix));
+  const xs = walls.flatMap((w) => [w.start.x, w.end.x]);
+  const ys = walls.flatMap((w) => [w.start.y, w.end.y]);
+  return { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) };
+};
+
+describe("the street behind, house 1", () => {
+  it("is placed at Elmstead's origin", () => {
+    const ref = (parse(elmsteadSource).context ?? []).find((c) => c.model === "01-culver-park");
+    expect(ref).toMatchObject({ at: { x: 0, y: 0 }, rotation: 0 });
+  });
+
+  it("has Elmstead's plot continued: 7.4 m wide at Elmstead's rear wall, about 6 m at the street, 25.5 m long", () => {
+    const xs = paving.map((p) => p.x);
+    expect(Math.min(...xs)).toBe(gardenOuterX);
+    expect(Math.max(...xs) - Math.min(...xs)).toBe(25500);
+    const widthAt = (x: number) => {
+      const ys = paving.filter((p) => p.x === x).map((p) => p.y);
+      return Math.max(...ys) - Math.min(...ys);
+    };
+    expect(widthAt(gardenOuterX)).toBe(7400);
+    expect(widthAt(Math.max(...xs))).toBeGreaterThan(6000);
+    expect(widthAt(Math.max(...xs))).toBeLessThan(6100);
+    // The party line stays straight.
+    expect(Math.max(...paving.map((p) => p.y))).toBe(coreD);
+  });
+
+  it("has a main house 8 m deep at the front of the plot, its end wall along the tapered boundary", () => {
+    const main = wallExtent("wall-back-1-main");
+    const frontX = Math.max(...paving.map((p) => p.x));
+    expect(main.maxX).toBe(frontX);
+    // 7995 mm, not 8000: with its 400 mm drop along the boundary the end wall is a whole 8005 mm, which a gable's profile needs.
+    expect(main.maxX - main.minX).toBe(7995);
+    // The end wall's line is the plot's tapered edge: at the street it is the paving's low corner, and it is not square to the house.
+    const end = storey.walls.find((w) => w.id === "wall-back-1-main-south")!;
+    const edgeAtStreet = paving.find((p) => p.x === frontX && p.y < coreD - 1000)!;
+    expect(end.end.y).toBe(edgeAtStreet.y);
+    expect(end.end.y).not.toBe(end.start.y);
+    // So the house is about 6 m wide at the front, and wider behind.
+    expect(coreD - end.end.y).toBeGreaterThan(6000);
+    expect(coreD - end.end.y).toBeLessThan(6100);
+    expect(coreD - end.start.y).toBeGreaterThan(coreD - end.end.y);
+  });
+
+  it("has an extension 3.5 m wide and about 6.5 m deep on the end side, its end wall on the boundary too", () => {
+    const main = storey.walls.find((w) => w.id === "wall-back-1-main-south")!;
+    const south = storey.walls.find((w) => w.id === "wall-back-1-ext-south")!;
+    const north = storey.walls.find((w) => w.id === "wall-back-1-ext-north")!;
+    expect(south.end.x - south.start.x).toBe(6475);
+    expect(south.end.x).toBe(main.start.x);
+    // Where it joins the house its end wall meets the house's, and it stays 3.5 m wide beside the boundary.
+    expect(south.end.y).toBe(main.start.y);
+    expect(north.start.y - south.end.y).toBe(3500);
+    expect(north.end.y - south.start.y).toBe(3500);
+  });
+
+  it("has gable ends at the end of the terrace and a roof over the extension whose gable faces the rear", () => {
+    const profiled = storey.walls.filter((w) => w.profile !== undefined).map((w) => w.id);
+    expect(profiled).toEqual(
+      expect.arrayContaining(["wall-back-1-main-south", "wall-back-1-main-north", "wall-back-1-ext-west"]),
+    );
+    expect(storey.roofs?.map((r) => r.id)).toEqual(["roof-back-1-main", "roof-back-1-ext"]);
+  });
+});
+
+describe("the end walls along the boundary", () => {
+  it("stand on the plot's side of the boundary, within 30 mm of it, and are whole mm long", () => {
+    const low = (x: number) => {
+      const a = paving.find((p) => p.x === gardenOuterX && p.y < coreD - 1000)!;
+      const b = paving.find((p) => p.x === Math.max(...paving.map((q) => q.x)) && p.y < coreD - 1000)!;
+      return a.y + ((b.y - a.y) * (x - a.x)) / (b.x - a.x);
+    };
+    for (const id of ["wall-back-1-main-south", "wall-back-1-ext-south"]) {
+      const w = storey.walls.find((x) => x.id === id)!;
+      for (const e of [w.start, w.end]) {
+        // Inside the plot (higher y than the boundary) by at most 30 mm.
+        expect(e.y - low(e.x)).toBeLessThanOrEqual(30);
+        expect(e.y - low(e.x)).toBeGreaterThanOrEqual(-1);
+      }
+      const length = Math.hypot(w.end.x - w.start.x, w.end.y - w.start.y);
+      expect(Math.abs(length - Math.round(length))).toBeLessThan(1e-6);
+    }
+  });
+});
+
+describe("the stone boundary wall", () => {
+  const walls = ["wall-back-1-boundary-long", "wall-back-1-boundary-pier"].map((id) =>
+    storey.walls.find((w) => w.id === id)!,
+  );
+  it("is two stone walls along the boundary, from Elmstead's rear wall to the extension, with a 3 m gate gap between them", () => {
+    const [long, pier] = walls as [(typeof walls)[0], (typeof walls)[0]];
+    expect(long.material).toBe("stone");
+    expect(pier.material).toBe("stone");
+    expect(long.start.x).toBe(gardenOuterX);
+    // The pier ends at the extension's rear wall, and the gap between the walls is the gate.
+    const extWest = storey.walls.find((w) => w.id === "wall-back-1-ext-west")!;
+    expect(pier.end.x).toBe(extWest.start.x);
+    expect(pier.start.x - long.end.x).toBe(3000);
+    // No opening: the gap is just the space between them.
+    expect(storey.openings.filter((o) => "wallId" in o && walls.some((w) => w.id === o.wallId))).toEqual([]);
+  });
+});

@@ -11,7 +11,7 @@
  *   first/        first floor: traced from the owner's first-floor plan, with the stair well open
  *   extension.ts  the split-level rear extension's walls, on the half-landing storeys
  *   context/      the houses beside it, Sevenoaks (No 2), Sutherlands (No 3), No 4 and Bay House (No 5): each a model of its own, built first,
- *                 that this one refers to as grey context, and the pavement along the terrace's front and Elmstead's end wall
+ *                 that this one refers to as grey context, and the pavement along the terrace's front, Elmstead's end wall and on round Culver Park, the street behind, whose first house is 01-culver-park/ (built by back-street.ts)
  *   attic/        attic (top storey): traced from the owner's attic plan, with two dormers and the stair well open
  *
  * The main stair (ground/stair.ts) climbs to the first floor, and the attic stair (first/stair.ts)
@@ -75,7 +75,13 @@ export default defineBuilding({
       at: pt(mm(0), add(coreD, add(houseDepth, add(houseDepth, houseDepth)))),
       rotation: deg(0),
     }),
-    // The pavement along the front of the terrace, round Elmstead's corner and back along its end wall (guessed: no measurements yet).
+    // The pavement along the front of the terrace, round Elmstead's corner, back along its end wall and on to the street behind (guessed: no measurements yet).
     contextModel("context-pavement", "Pavement", "pavement", { at: pt(mm(0), mm(0)), rotation: deg(0) }),
+    // The street behind: its first house, whose rear garden backs onto this one's. Its plot is this one's continued, so it is
+    // drawn in this house's coordinates (indicative: see the model).
+    contextModel("context-back-street-1", "1 Culver Park", "01-culver-park", {
+      at: pt(mm(0), mm(0)),
+      rotation: deg(0),
+    }),
   ],
 });
