@@ -28,7 +28,7 @@ the Diff view.
 - **Changed against removed is a clash and the removal wins.** The gate is the case: the garage deletes it,
   the dining moves it, and a half-removed door has no meaning. Reported, so the owner sees it.
 - **Added by two layers** is a clash unless equal, as now: there is no base to merge against.
-- **A merged element is one whose merged value differs from every layer's.** Only those need new geometry;
+- **A merged element is one whose merged value, or whose openings, differ from every layer's.** Only those need new geometry;
   every other element is drawn from its owner's IFC as now, so a stack with no merges costs nothing.
 - **The server composes the IFC.** `GET /composed.ifc?model=<m>&revisions=<a,b,...>` in the dev and preview
   routes loads each built JSON from `out/`, runs the same `composeRevisions`, and writes the whole composed
@@ -40,11 +40,14 @@ the Diff view.
   and the status line says the merged geometry is unavailable.
 - **Clash reporting** gains `fields`, so the status line reads `wall-garden-boundary.end`.
 
-- **A nested layer merges against its parent.** A nested revision is built on its parent, so where both
-  change a field the nested one's value is the intended result and is not a clash. The spike showed the
-  current comparison, which diffs every layer against the base, listing four such ids for
-  `stairwell-extension` and `dining-extension`. Composition therefore takes each layer's merge base from
-  its parent when the parent is in the stack.
+- **A host and its openings merge too.** Today a wall one layer changes and a window in it another layer
+  changes count as a clash, because the layers list the wall differently (its value against its openings).
+  They do not conflict, but the result needs geometry no IFC has: the wall's own change from one layer and
+  the opening cut from the other. So a merged element is also a host whose layers changed different parts of
+  it, not only one with two changed fields.
+- **Nested revisions need nothing.** The viewer already draws only the last of a nested chain
+  (`effectiveLayers`), whose diff against the base includes its parents' changes, so a parent and its nested
+  revision are never composed together.
 
 ## Risks / Trade-offs
 

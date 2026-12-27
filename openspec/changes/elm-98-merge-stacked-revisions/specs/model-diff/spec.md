@@ -38,6 +38,11 @@ take the later diff's value and be reported as a clash.
 - **WHEN** two revisions change the `end` of `wall-north` differently and their diffs are applied in order
 - **THEN** the result has the later revision's `end`, and `wall-north.end` is reported as a clash
 
+#### Scenario: A wall and its opening
+
+- **WHEN** one revision changes the `end` of `wall-north` and another changes `window-north`, which is in it
+- **THEN** the result has both changes, and no clash is reported
+
 #### Scenario: Changed and removed
 
 - **WHEN** one revision moves `gate-garden` and another removes it
