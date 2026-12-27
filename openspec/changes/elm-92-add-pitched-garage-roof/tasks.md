@@ -19,6 +19,8 @@
   - nothing else changed.
 - [x] 2.3 `npm run all` the revision. Look at the 3D views from the street and from the lawn.
 - [x] 2.4 Steep pitch from 45° to 30° (owner).
+- [x] 2.5 Street wall from 350 to 450 mm (owner), moving the room and floor's street edge to its
+      inner face.
 
 ## 3. Ship
 

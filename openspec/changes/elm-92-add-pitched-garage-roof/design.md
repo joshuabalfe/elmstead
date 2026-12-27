@@ -9,6 +9,9 @@ The owner's decisions (27 December 2026):
   owner chose to keep the ridge at 25% and raise the gutter. The shallow slope is 15°.
 - **Ridge** about 25% of the way across from the street, and **parapet** 450 mm above the roof
   surface where they meet.
+- **Street wall 450 mm thick.** The boundary's 350 mm was not thick enough to act as the
+  parapet. The outer face stays on the boundary. The inner face, with the gutter, `room-garage` and
+  `slab-garage-floor`, moves 100 mm into the garage.
 - **Low edge** as the parent's: the roof's top at the party line is level with No 2's rear
   boundary wall.
 
@@ -37,9 +40,9 @@ Provisional calls of mine:
 
 ## As built
 
-- Gutter underside: 3973, with the roof top there at 4146.
-- Street wall: 4597.
-- Ridge: y 2685 at the lawn end and 2867 at the rear wall. Its underside is 4882 at the lawn end
+- Gutter underside: 4032, with the roof top there at 4205.
+- Street wall: 450 thick and 4656 high.
+- Ridge: y 2684 at the lawn end and 2866 at the rear wall. Its underside is 4882 at the lawn end
   and 4837 at the rear.
 - Shallow eaves: 3344.
 

@@ -20,6 +20,8 @@ instead of the flat one (27 Dec 2026). The roof is asymmetric:
     `roof-garage-shallow` at 15°.
   - The steep slope's gutter runs along the street wall's inner face. The ridge is a quarter of the
     way from the street wall's outer face to the party line.
+  - The street wall thickens from 350 to 450 mm, with its outer face still on the boundary, so it
+    can carry the parapet. The garage's room and floor start at its new inner face.
   - The street wall rises to a parapet 450 mm above the roof's top surface at the gutter.
   - The front and rear walls become gables under the roof.
   - The party wall drops 6 mm, so the roof's top at the party edge stays level with No 2's rear

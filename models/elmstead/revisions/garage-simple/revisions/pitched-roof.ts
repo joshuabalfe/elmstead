@@ -13,6 +13,7 @@
  *        (a section across the garage, from the side street, plan south, to the party line, north)
  *
  * The owner's decisions:
+ *   - the street wall thickened to 450 mm, enough to carry the parapet;
  *   - a parapet in the street wall, above the roller door, standing 450 mm above the roof where
  *     they meet, at the gutter behind it;
  *   - from the gutter the roof rises, at 30° (owner: 45° was too steep), to a ridge about a
@@ -44,7 +45,9 @@ import {
   wallOf,
   type Mm,
   type Point,
+  type Room,
   type RoofPlane,
+  type Slab,
   type Wall,
 } from "../../../../../src/backend/model/index.js";
 import parent from "../index.js";
@@ -60,7 +63,12 @@ const flat = flatRoof.planes[0]!;
 /** The flat roof's outline, the walls' outer faces: near and far on the street boundary, far and near on the party line. */
 const [nearStreet, farStreet, farParty, nearParty] = flat.outline as [Point, Point, Point, Point];
 
-const streetWall = wallOf(parent, "wall-garage-street");
+/**
+ * The street wall thickened from the boundary's 350 mm to 450 mm (owner, 27 December 2026), so
+ * it is thick enough to carry the parapet. Its outer face stays on the boundary, so its inner face,
+ * and the garage's floor and room with it, move 100 mm into the garage.
+ */
+const streetT = mm(450);
 
 /** The roof's thickness, square to each slope, as the flat roof's (provisional). */
 const roofT = flat.thickness;
@@ -92,8 +100,7 @@ const shallowUnderside = (y: number): number => partyEavesHeight + riseOver(near
 const streetDir = { x: farStreet.x - nearStreet.x, y: farStreet.y - nearStreet.y };
 const streetRun = Math.hypot(streetDir.x, streetDir.y);
 const innerFaceAt = (x: number): Point => {
-  const y =
-    nearStreet.y + (streetDir.y * (x - nearStreet.x)) / streetDir.x + (streetWall.thickness * streetRun) / streetDir.x;
+  const y = nearStreet.y + (streetDir.y * (x - nearStreet.x)) / streetDir.x + (streetT * streetRun) / streetDir.x;
   return pt(mm(x), mm(Math.round(y)));
 };
 const gutterNear = innerFaceAt(nearStreet.x);
@@ -173,14 +180,20 @@ function gableProfile(w: Readonly<Wall>): Wall["profile"] {
  */
 const parapetTop = mm(Math.ceil(gutterHeight + plumbDepth(steepPitch) - 1e-6) + parapet);
 
+/** The garage's room and floor outlines with their street edge (the first two corners) on the thicker wall's inner face. */
+const toStreetInnerFace = (outline: readonly Point[]): Point[] => outline.map((p, i) => (i < 2 ? innerFaceAt(p.x) : p));
+
 export default revise(parent, [
   replace(pitchedRoof),
   update("wall-garage-street", (w: Wall): Wall => ({
     ...w,
+    thickness: streetT,
     height: parapetTop,
     name: "Garage street wall and parapet",
   })),
   update("wall-garage-front", (w: Wall): Wall => ({ ...w, profile: gableProfile(w) })),
   update("wall-garden-rear-boundary", (w: Wall): Wall => ({ ...w, profile: gableProfile(w) })),
   update("wall-garage-party", (w: Wall): Wall => ({ ...w, height: partyEavesHeight })),
+  update("room-garage", (r: Room): Room => ({ ...r, outline: toStreetInnerFace(r.outline) })),
+  update("slab-garage-floor", (s: Slab): Slab => ({ ...s, outline: toStreetInnerFace(s.outline) })),
 ]);

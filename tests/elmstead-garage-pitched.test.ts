@@ -61,6 +61,24 @@ describe("elmstead@garage-simple@pitched-roof", () => {
     expect(steep.eavesHeight).toBeGreaterThan(door.sillHeight + door.height);
   });
 
+  it("thickens the street wall to 450 mm to carry the parapet, its outer face still on the boundary (owner)", () => {
+    const before = wallOf(parent, "wall-garage-street");
+    const after = wallOf(rev, "wall-garage-street");
+    expect(after.thickness).toBe(450);
+    expect([after.start, after.end, after.justification]).toEqual([before.start, before.end, before.justification]);
+    // The gutter, the room and the floor all start on its inner face.
+    const run = Math.hypot(after.end.x - after.start.x, after.end.y - after.start.y);
+    const innerY = (x: number) =>
+      after.start.y +
+      ((after.end.y - after.start.y) * (x - after.start.x)) / (after.end.x - after.start.x) +
+      (450 * run) / (after.end.x - after.start.x);
+    const room = storeyOf(rev, "storey-garden").rooms.find((r) => r.id === "room-garage")!;
+    const floor = storeyOf(rev, "storey-garden").slabs.find((s) => s.id === "slab-garage-floor")!;
+    for (const p of [steep.eaves.start, steep.eaves.end, room.outline[0]!, room.outline[1]!])
+      expect(Math.abs(p.y - innerY(p.x))).toBeLessThanOrEqual(0.5);
+    expect(floor.outline).toEqual(room.outline);
+  });
+
   it("raises the front and rear walls into gables that never stand above the roof, at either face", () => {
     for (const id of ["wall-garage-front", "wall-garden-rear-boundary"]) {
       const w: Wall = wallOf(rev, id);
@@ -83,7 +101,7 @@ describe("elmstead@garage-simple@pitched-roof", () => {
     }
   });
 
-  it("changes only the roof and the walls it sits on", () => {
+  it("changes only the roof, the walls under it and the garage floor and room behind the thicker wall", () => {
     const ids = (m: typeof rev) => {
       const g = storeyOf(m, "storey-garden");
       return [...g.walls, ...g.openings, ...g.slabs, ...g.rooms, ...(g.stairs ?? []), ...(g.roofs ?? [])]
