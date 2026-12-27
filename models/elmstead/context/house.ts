@@ -337,6 +337,8 @@ export function terraceHouse(o: HouseOptions) {
   // Elmstead's landing window is 2.1 m tall, 450 mm off the landing; where the rear eaves are lower (a deeper extension) it stops 150 mm short of them.
   const landingWindowSill = add(sub(mainHalfLanding.elevation, streetLevel), mm(450));
   const landingWindowHeight = mm(Math.min(2100, splitTop(extRearX) - landingWindowSill - 150));
+  const upperWindowSill = add(sub(atticHalfLanding.elevation, streetLevel), mm(450));
+  const upperWindowHeight = mm(Math.min(1500, splitTop(extRearX) - upperWindowSill - 150));
   const splitRearWall = splitRear("rear", { height: sub(splitTop(extRearX), flat ? flatRoofT : mm(0)) });
   const splitWalls = flat
     ? [
@@ -778,6 +780,19 @@ export function terraceHouse(o: HouseOptions) {
             crossBarWindow,
             { width: m(1.2), height: landingWindowHeight, sillHeight: landingWindowSill },
           ),
+          // A flat extension's extra window (owner) on its rear wall, above the landing window: at the attic half landing's level, as Elmstead's
+          // attic half landing's would be, centred like the others.
+          ...(flat
+            ? [
+                window(
+                  `window-${n}-split-extension-upper`,
+                  splitRearWall,
+                  centredOn(splitRearWall, extMiddleY, m(1.2)),
+                  crossBarWindow,
+                  { width: m(1.2), height: upperWindowHeight, sillHeight: upperWindowSill },
+                ),
+              ]
+            : []),
           // Where Elmstead's rear-hall window is, a door (owner) instead, centred on the wall, opening into the extension.
           door(
             `door-${n}-split-extension-rear`,
