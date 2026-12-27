@@ -88,7 +88,7 @@ import {
   type Slab,
   type Wall,
 } from "../../../../src/backend/model/index.js";
-import { glazedBackDoor, internalDoor } from "../../components/index.js";
+import { glazedBackDoor, internalDoor, smallPaneWindow } from "../../components/index.js";
 import base from "../../index.js";
 import {
   atticFloor,
@@ -290,8 +290,9 @@ const backDoor = door(
 );
 
 // ── The gable's window ───────────────────────────────────────────────────────
-// Like the main half landing's window below it (user): the same design, width and sill, centred
-// under the ridge. That window's 2.1 m height would run above the gable's slopes at its jambs, so
+// Like the main half landing's window below it (user): the same width and sill, centred under the
+// ridge, keeping the cross-bar design while the landing takes the small-pane grid. That window's
+// 2.1 m height would run above the gable's slopes at its jambs, so
 // it is as tall as fits, in 50 mm steps, with 250 mm of wall left over its corners for the lintel.
 const halfLandingWindow = openingOf(base, "window-main-half-landing") as Opening & { kind: "window" };
 const gableJambY = sub(ridgeY, div(halfLandingWindow.width, 2));
@@ -543,6 +544,9 @@ export default revise(base, [
   // at its outside corner ──
   update("window-main-half-landing", (o: Opening) => ({
     ...o,
+    // The 3x4 small-pane grid (user, 27 December 2026), as the ground-floor bedroom window: twelve
+    // divided lights rather than the cross-bar's two large panes.
+    componentId: smallPaneWindow.id,
     offsetAlongWall: sub(sub(ridgeY, newRightY), div(o.width, 2)),
   })),
 
