@@ -276,12 +276,13 @@ const ids = (m: BuildingModel) => m.storeys.flatMap((s) => [...s.walls, ...s.ope
 
 describe("No 4's rear dormer", () => {
   const dormerOf = (m: BuildingModel, id: string) => storey(m, "attic").dormers!.find((d) => d.id === id)!;
-  it("has a window half as wide as Sutherlands's, about the same centre line, and a front dormer as it was", () => {
+  it("has a window half as wide as Sutherlands's, 300 mm nearer No 3, and a front dormer as it was", () => {
     const rear = dormerOf(no4, "dormer-no4-rear");
     const was = dormerOf(sutherlands, "dormer-sutherlands-rear");
     expect(rear.window.width).toBe(was.window.width / 2);
     expect(rear.width).toBe(was.width - was.window.width / 2);
-    expect(rear.offsetAlongEaves + rear.width / 2).toBeCloseTo(was.offsetAlongEaves + was.width / 2, 0);
+    // 300 mm nearer No 3 (the low-y side) than Sutherlands's, which stands on the bay's centre line.
+    expect(was.offsetAlongEaves + was.width / 2 - (rear.offsetAlongEaves + rear.width / 2)).toBeCloseTo(300, 0);
     expect(dormerOf(no4, "dormer-no4-front").window.width).toBe(
       dormerOf(sutherlands, "dormer-sutherlands-front").window.width,
     );
@@ -297,6 +298,9 @@ describe("No 4's roof window", () => {
     const dormer = storey(no4, "attic").dormers!.find((d) => d.id === "dormer-no4-rear")!;
     expect(w!.offsetAlongEaves).toBeGreaterThan(dormer.offsetAlongEaves + dormer.width);
     expect(w!.offsetAlongEaves + w!.width).toBeLessThan(houseDepth - 350);
+    // Nearer No 5 than the middle of the gap between the dormer and the party wall's inner face.
+    const gapMiddle = (dormer.offsetAlongEaves + dormer.width + houseDepth - 350) / 2;
+    expect(w!.offsetAlongEaves + w!.width / 2).toBeGreaterThan(gapMiddle + 250);
     expect(windows(sutherlands)).toHaveLength(0);
     expect(windows(bayHouse)).toHaveLength(0);
   });

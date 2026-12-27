@@ -150,6 +150,10 @@ export interface HouseOptions {
   rearGableWindowWidth?: number;
   /** A Velux roof window on the rear slope (owner), between the rear dormer and the next house (the high-y side). Gabled dormers only: it is placed beside the dormer. */
   rearRoofWindow?: boolean;
+  /** Moves that roof window this far (mm) from the middle of the gap towards the next house, the high-y side (owner). */
+  rearRoofWindowTowardsNext?: number;
+  /** Gabled dormers only: moves the rear dormer this far (mm) towards the house before it, the low-y side (owner), from over the bay's centre line. */
+  rearDormerTowardsPrevious?: number;
 }
 
 export function terraceHouse(o: HouseOptions) {
@@ -1073,8 +1077,10 @@ export function terraceHouse(o: HouseOptions) {
   const rearWindowWidth = mm(o.rearGableWindowWidth ?? dormerWindowWidth);
   // Elmstead's centre line over its bay, moved along the front as the bay is.
   const gableCentreY = bayY(frontDormerCentreY);
+  /** Plan y of the rear dormer's centre line: over the bay's, less the shift towards the previous house. */
+  const rearDormerCentreY = sub(gableCentreY, mm(o.rearDormerTowardsPrevious ?? 0));
   /** Plan y of the rear dormer's high-y side. */
-  const rearDormerHighY = gableCentreY + (Number(rearWindowWidth) + 2 * Number(dormerCheekT)) / 2;
+  const rearDormerHighY = rearDormerCentreY + (Number(rearWindowWidth) + 2 * Number(dormerCheekT)) / 2;
 
   // The front parapet is Elmstead's: a 1000 mm wall at the front edge across the whole front, with a stone
   // coping on it. The far end has no return (owner). On the party line the return is this model's alone (below).
@@ -1153,7 +1159,7 @@ export function terraceHouse(o: HouseOptions) {
         },
       ),
     ],
-    // The roof window: Elmstead's Velux size (780 x 980), centred between the rear dormer's high-y cheek and the party wall's inner face, on the
+    // The roof window: Elmstead's Velux size (780 x 980), centred between the rear dormer's high-y cheek and the party wall's inner face (less any shift towards it), on the
     // rear plane, whose eaves run from the low-y end. Where it stands up the slope is a guess.
     openings: o.rearRoofWindow
       ? [
@@ -1161,7 +1167,9 @@ export function terraceHouse(o: HouseOptions) {
             `roof-window-${n}-rear`,
             rearPlane,
             {
-              alongEaves: mm(Math.round((rearDormerHighY + (D - wallT)) / 2 - 390)),
+              alongEaves: mm(
+                Math.round((rearDormerHighY + (D - wallT)) / 2 - 390 + (o.rearRoofWindowTowardsNext ?? 0)),
+              ),
               upSlope: mm(1800),
             },
             roofWindowType,
@@ -1203,7 +1211,7 @@ export function terraceHouse(o: HouseOptions) {
             rearPlane,
             pitch.rear,
             rearDormerFromEaves,
-            sub(gableCentreY, divRound(add(rearWindowWidth, mm(2 * dormerCheekT)), 2)),
+            sub(rearDormerCentreY, divRound(add(rearWindowWidth, mm(2 * dormerCheekT)), 2)),
             dormerWindowGableType,
             rearWindowWidth,
           ),
