@@ -198,6 +198,22 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 9007199254740991
+        },
+        "railWidth": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "rowColumns": {
+          "type": "array",
+          "items": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          }
         }
       },
       "required": [
@@ -254,6 +270,17 @@
           "type": "integer",
           "exclusiveMinimum": 0,
           "maximum": 9007199254740991
+        },
+        "rowColumns": {
+          "type": "array",
+          "items": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          }
         }
       },
       "required": [
@@ -568,6 +595,9 @@
           "$ref": "#/$defs/Swing"
         },
         "doorway": {
+          "type": "boolean"
+        },
+        "sliding": {
           "type": "boolean"
         }
       },

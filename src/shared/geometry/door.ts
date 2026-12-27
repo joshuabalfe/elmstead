@@ -62,12 +62,18 @@ export function isInternalDoor(
  * panels in what is left. Members and panels tile the leaf. A leaf too small to leave a panel
  * stays plain.
  *
- * A design with `glazing` takes precedence over `panelled`: the leaf has 100 mm stiles and a head
- * rail, a solid lower leaf to `solidHeight` (default 100 mm, the bottom rail), and glass panes
+ * A design with `glazing` takes precedence over `panelled`: the leaf has stiles and a head rail
+ * `railWidth` wide (100 mm without it), a solid lower leaf to `solidHeight` (default the rail
+ * width, the bottom rail), and glass panes
  * between bars. Members and glazing tile the leaf; a leaf too small for that stays plain.
+ *
+ * A `sliding` door's glazing columns are its leaves: the columns' ratios share the leaf space
+ * with no bars between (leaves abut, stile to stile), and each leaf carries its own stiles, head
+ * rail, solid lower leaf and glass rows. If any leaf is too small for its glass the whole door
+ * stays plain.
  */
 export function doorDivision(
-  d: Pick<Door, "width" | "height">,
+  d: Pick<Door, "width" | "height" | "sliding">,
   design?: Pick<DoorComponent, "frame" | "glazing">,
   panelled = false,
 ): DoorDivision {
@@ -80,29 +86,75 @@ export function doorDivision(
       ]
     : [];
   const leaf = { x: f, z: 0, w: d.width - 2 * f, h: d.height - f };
-  if (design?.glazing) return { leaf, frame, ...glazedLeaf(leaf, design.glazing), panels: [] };
+  if (design?.glazing) {
+    const glazed = d.sliding ? slidingLeaves(leaf, design.glazing) : glazedLeaf(leaf, design.glazing);
+    return { leaf, frame, ...glazed, panels: [] };
+  }
   return { leaf, frame, ...(panelled ? fourPanels(leaf) : { members: [], panels: [] }), glazing: [] };
 }
 
-/** A glazed leaf's stiles, head rail, solid lower leaf and bars, and the panes between them. */
+/**
+ * A sliding door's leaf spans: the columns' ratios share the leaf width with no bars between,
+ * the last leaf snapped to the edge (ratio arithmetic drifts). The glass check tests these same
+ * widths, so check and geometry agree on the plain fallback even at the no-glass boundary.
+ */
+export function slidingLeafSpans(leafWidth: number, columns: readonly number[]): [number, number][] {
+  const widths = spans(leafWidth, columns, 0);
+  const last = widths[widths.length - 1];
+  if (last) last[1] = leafWidth - last[0];
+  return widths;
+}
+
+/**
+ * A sliding door's leaves: one per glazing column, each a glazed leaf of its own (single column
+ * within), abutting with no bar between so neighbouring leaves meet stile to stile. Any leaf too
+ * small for its glass leaves the whole door plain, as a single leaf too small does.
+ */
+function slidingLeaves(leaf: Rect, g: DoorGlazing): Pick<DoorDivision, "members" | "glazing"> {
+  const members: Rect[] = [];
+  const glazing: Rect[] = [];
+  for (const [x, w] of slidingLeafSpans(leaf.w, g.columns)) {
+    const part = glazedLeaf({ x: leaf.x + x, z: leaf.z, w, h: leaf.h }, { ...g, columns: [1] });
+    if (!part.glazing.length) return { members: [], glazing: [] };
+    members.push(...part.members);
+    glazing.push(...part.glazing);
+  }
+  return { members, glazing };
+}
+
+/**
+ * A glazed leaf's stiles, head rail, solid lower leaf and bars, and the panes between them. The
+ * stiles and head rail are `railWidth` wide (100 mm without it), the solid lower leaf
+ * `solidHeight` (the rail width without it). With
+ * one column grid (no `rowColumns`, or a uniform one) the verticals run the full glass height;
+ * with per-row columns each row's verticals span only that row and the band between two rows is
+ * segmented by the lower row's columns, each segment but the last widened by the bar width to
+ * cover the crossings — the window's rule (src/shared/geometry/window.ts), so areas add up.
+ */
 function glazedLeaf(leaf: Rect, g: DoorGlazing): Pick<DoorDivision, "members" | "glazing"> {
-  const r = RAIL_WIDTH;
+  const r = g.railWidth ?? RAIL_WIDTH;
+  const b = g.barWidth;
   const solid = g.solidHeight ?? r;
   const glassX = leaf.x + r;
   const glassW = leaf.w - 2 * r;
   const glassZ = leaf.z + solid;
   const glassH = leaf.h - solid - r;
   if (glassW <= 0 || glassH <= 0) return { members: [], glazing: [] };
-  const cols = spans(glassW, g.columns, g.barWidth);
-  const rows = spans(glassH, g.rows, g.barWidth);
+  const rows = spans(glassH, g.rows, b);
   // Snap the last pane in each direction to the glass edge: ratio arithmetic accumulates a float
   // error that would otherwise run it a hair under the stile or head rail.
-  const lastCol = cols[cols.length - 1];
-  if (lastCol) lastCol[1] = glassW - lastCol[0];
   const lastRow = rows[rows.length - 1];
   if (lastRow) lastRow[1] = glassH - lastRow[0];
+  const colsPerRow = rows.map((_, j) => {
+    const cols = spans(glassW, g.rowColumns?.[j] ?? g.columns, b);
+    const lastCol = cols[cols.length - 1];
+    if (lastCol) lastCol[1] = glassW - lastCol[0];
+    return cols;
+  });
   // Bars that leave no glass make the leaf plain, as a leaf too small for its panels does.
-  if (cols.some(([, w]) => w <= 0) || rows.some(([, h]) => h <= 0)) return { members: [], glazing: [] };
+  if (rows.some(([, h]) => h <= 0) || colsPerRow.some((c) => c.some(([, w]) => w <= 0))) {
+    return { members: [], glazing: [] };
+  }
   const members: Rect[] = [
     { x: leaf.x, z: leaf.z, w: r, h: leaf.h },
     { x: leaf.x + leaf.w - r, z: leaf.z, w: r, h: leaf.h },
@@ -110,12 +162,34 @@ function glazedLeaf(leaf: Rect, g: DoorGlazing): Pick<DoorDivision, "members" | 
   ];
   if (solid > 0) members.push({ x: glassX, z: leaf.z, w: glassW, h: solid });
   const glazing: Rect[] = [];
-  cols.forEach(([x, w], i) => {
-    if (i > 0) members.push({ x: glassX + x - g.barWidth, z: glassZ, w: g.barWidth, h: glassH });
-    rows.forEach(([z, h], j) => {
-      glazing.push({ x: glassX + x, z: glassZ + z, w, h });
-      if (j > 0) members.push({ x: glassX + x, z: glassZ + z - g.barWidth, w, h: g.barWidth });
+  const sameSpans = (a: [number, number][], c: [number, number][]) =>
+    a.length === c.length && a.every(([x, w], i) => x === c[i]![0] && w === c[i]![1]);
+  if (colsPerRow.every((c) => sameSpans(c, colsPerRow[0]!))) {
+    // One grid for every row: the legacy division, rect-for-rect.
+    const cols = colsPerRow[0]!;
+    cols.forEach(([x, w], i) => {
+      if (i > 0) members.push({ x: glassX + x - b, z: glassZ, w: b, h: glassH });
+      rows.forEach(([z, h], j) => {
+        glazing.push({ x: glassX + x, z: glassZ + z, w, h });
+        if (j > 0) members.push({ x: glassX + x, z: glassZ + z - b, w, h: b });
+      });
     });
+    return { members, glazing };
+  }
+  rows.forEach(([z, h], j) => {
+    const cols = colsPerRow[j]!;
+    cols.forEach(([x, w], i) => {
+      glazing.push({ x: glassX + x, z: glassZ + z, w, h });
+      if (i > 0) members.push({ x: glassX + x - b, z: glassZ + z, w: b, h });
+    });
+    if (j > 0) {
+      // The band above the lower row, segmented by its columns; all but the last segment take the
+      // crossing square too, so the band is covered exactly.
+      const lower = colsPerRow[j - 1]!;
+      lower.forEach(([x, w], i) => {
+        members.push({ x: glassX + x, z: glassZ + z - b, w: i < lower.length - 1 ? w + b : w, h: b });
+      });
+    }
   });
   return { members, glazing };
 }

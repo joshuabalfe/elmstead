@@ -1,17 +1,20 @@
 import type { BuildingModel, DoorGlazing, WindowComponent } from "../../shared/schema/schema.js";
-import { RAIL_WIDTH } from "../../shared/geometry/door.js";
+import { RAIL_WIDTH, slidingLeafSpans } from "../../shared/geometry/door.js";
 import { windowFrameWidth } from "../../shared/geometry/window.js";
 import type { Issue } from "./issue.js";
 
-/** Twice the frame and the bars between panes must leave glass across and up. */
+/** Twice the frame and the bars between panes must leave glass across and up. Across counts the
+ * rows' own columns when `rowColumns` is present (its widest entry), else `columns`. */
 function glassIssues(id: string, width: number, height: number, design?: WindowComponent): Issue[] {
   const issues: Issue[] = [];
   const frame = 2 * windowFrameWidth(design);
+  const g = design?.glazing;
+  const across = g ? (g.rowColumns ? Math.max(...g.rowColumns.map((r) => r.length)) : g.columns.length) : 1;
   for (const [along, length, n] of [
-    ["across", width, design?.glazing?.columns.length ?? 1],
-    ["up", height, design?.glazing?.rows.length ?? 1],
+    ["across", width, across],
+    ["up", height, g?.rows.length ?? 1],
   ] as const) {
-    const bars = (n - 1) * (design?.glazing?.barWidth ?? 0);
+    const bars = (n - 1) * (g?.barWidth ?? 0);
     if (frame + bars < length) continue;
     const parts = [frame ? `${frame} mm of frame` : "", bars ? `${bars} mm of bars between ${n} panes` : ""]
       .filter(Boolean)
@@ -27,33 +30,49 @@ function glassIssues(id: string, width: number, height: number, design?: WindowC
 
 /**
  * A glazed door's stiles, head rail, solid lower leaf and bars must leave glass across and up. The
- * leaf is what the opening leaves after its design's frame; `solidHeight` defaults to the 100 mm
- * bottom rail.
+ * leaf is what the opening leaves after its design's frame; the framework is `railWidth` wide
+ * (100 mm without it) and `solidHeight` defaults to it. A sliding door's columns are its leaves,
+ * so the stiles must fit the NARROWEST leaf
+ * (no bars between leaves), measured with the division's own `slidingLeafSpans`; rows and their
+ * bars apply within each leaf. The width in the message rounds to whole mm, as elsewhere.
  */
-function glazedDoorIssues(id: string, leafWidth: number, leafHeight: number, glazing: DoorGlazing): Issue[] {
+function glazedDoorIssues(
+  id: string,
+  leafWidth: number,
+  leafHeight: number,
+  glazing: DoorGlazing,
+  sliding = false,
+): Issue[] {
   const issues: Issue[] = [];
-  const across = 2 * RAIL_WIDTH + (glazing.columns.length - 1) * glazing.barWidth;
-  if (across >= leafWidth) {
+  const r = glazing.railWidth ?? RAIL_WIDTH;
+  // The same snapped leaf spans the division builds, so check and geometry agree on the plain
+  // fallback even where fractional ratios land a leaf exactly on the no-glass boundary.
+  const narrowest = sliding ? Math.min(...slidingLeafSpans(leafWidth, glazing.columns).map(([, w]) => w)) : leafWidth;
+  // The leaf's own grid: a sliding leaf's rows divide by rowColumns, else one pane; a non-sliding
+  // leaf's by rowColumns, else columns. The widest row sets the bars across, as on a window.
+  const acrossCount = Math.max(
+    ...glazing.rows.map((_, j) => (glazing.rowColumns?.[j] ?? (sliding ? [1] : glazing.columns)).length),
+  );
+  const across = 2 * r + (acrossCount - 1) * glazing.barWidth;
+  if (across >= narrowest) {
     const parts = [
-      `${2 * RAIL_WIDTH} mm of stiles`,
-      glazing.columns.length > 1
-        ? `${(glazing.columns.length - 1) * glazing.barWidth} mm of bars between ${glazing.columns.length} panes`
-        : "",
+      `${2 * r} mm of stiles`,
+      acrossCount > 1 ? `${(acrossCount - 1) * glazing.barWidth} mm of bars between ${acrossCount} panes` : "",
     ]
       .filter(Boolean)
       .join(" and ");
     issues.push({
       level: "ERROR",
       id,
-      message: `${parts} leave no glass across: the door's leaf is only ${leafWidth} mm wide`,
+      message: `${parts} leave no glass across: ${sliding ? "the door's narrowest leaf" : "the door's leaf"} is only ${Math.round(narrowest)} mm wide`,
     });
   }
-  const solid = glazing.solidHeight ?? RAIL_WIDTH;
-  const up = solid + RAIL_WIDTH + (glazing.rows.length - 1) * glazing.barWidth;
+  const solid = glazing.solidHeight ?? r;
+  const up = solid + r + (glazing.rows.length - 1) * glazing.barWidth;
   if (up >= leafHeight) {
     const parts = [
       solid ? `${solid} mm of solid leaf` : "",
-      `${RAIL_WIDTH} mm head rail`,
+      `${r} mm head rail`,
       glazing.rows.length > 1
         ? `${(glazing.rows.length - 1) * glazing.barWidth} mm of bars between ${glazing.rows.length} panes`
         : "",
@@ -115,7 +134,9 @@ export function checkComponents(model: BuildingModel): Issue[] {
           });
         }
         if (frameFits && design?.glazing) {
-          issues.push(...glazedDoorIssues(o.id, o.width - 2 * frame, o.height - frame, design.glazing));
+          issues.push(
+            ...glazedDoorIssues(o.id, o.width - 2 * frame, o.height - frame, design.glazing, o.sliding ?? false),
+          );
         }
         continue;
       }

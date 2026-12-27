@@ -148,7 +148,7 @@ After every change, run `npm run build` and `npm run render`, and look at the pl
 | Element                     | Key fields                                                                                                                              | Notes                                                                                                                                                                                                                                                                                 |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Wall**                    | `start`, `end`, `thickness`, `height`, `justification`, `covering?`                                                                     | straight; `justification` is `centre`, `left` or `right`                                                                                                                                                                                                                              |
-| **Door**                    | `wallId`, `offsetAlongWall`, `width`, `height`, `sillHeight`, `swing?`, `doorway?`                                                      | `kind: "door"`; a doorway has no leaf, component or swing                                                                                                                                                                                                                             |
+| **Door**                    | `wallId`, `offsetAlongWall`, `width`, `height`, `sillHeight`, `swing?`, `doorway?`, `sliding?`                                          | `kind: "door"`; a doorway has no leaf, component or swing; a sliding door has no swing and is not a doorway                                                                                                                                                                           |
 | **Window**                  | `wallId`, `offsetAlongWall`, `width`, `height`, `sillHeight`, `reveal?`, `externalSill?`                                                | `kind: "window"`; has an [external sill](#external-sills) unless `externalSill: false`                                                                                                                                                                                                |
 | **Recess**                  | `wallId`, `face`, `offsetAlongWall`, `width`, `depth`, `sillHeight`, `height`                                                           | a blind pocket cut into one face of a wall, such as an alcove, with no filling; see [Recesses](#recesses)                                                                                                                                                                             |
 | **Roof window**             | `roofPlaneId`, `offsetAlongEaves`, `offsetUpSlope`, `width`, `height`                                                                   | `kind: "roofWindow"`; a window in a roof plane, such as a Velux, placed and sized on the slope; see [Roof windows](#roof-windows)                                                                                                                                                     |
@@ -226,6 +226,10 @@ wall("wall-front", start, end, {
 - `offsetAlongWall` is measured along the wall from its `start` to the near edge of the opening.
 - `sillHeight` is measured from the storey floor. Doors have `sillHeight: 0`.
 - A doorway is a door with `doorway: true`: it opens the wall with no leaf, component or swing. Use the `doorway()` helper. Give it a `sillHeight` for a hole above the floor, such as a gutter's outlet through a parapet.
+- A sliding door is a door with `sliding: true`: its leaves slide in tracks, so the plan draws them
+  as parallel lines with no swing arc and the IFC operation is a sliding one. It excludes `swing`
+  and `doorway`. Its design's glazing `columns` name the leaves — see
+  [Frames and glazing bars](#frames-and-glazing-bars).
 - An opening must fit inside its wall: `offsetAlongWall + width` may not exceed the wall length,
   and `sillHeight + height` may not exceed the wall height. Two openings on one wall may touch at
   an edge but may not overlap in both directions. The checks report violations before anything is
@@ -381,8 +385,8 @@ and doors with no room beside them stay plain. There is nothing to set for those
 unchanged. A design with `glazing` takes precedence over that rule — see below.
 [IFC: Internal doors](ifc.md#internal-doors) has the rule and the layout.
 
-A door component's `glazing` divides its leaf into 100 mm stiles, a 100 mm head rail, a solid lower
-leaf up to `solidHeight`, and glass panes between bars:
+A door component's `glazing` divides its leaf into stiles and a head rail `railWidth` wide
+(100 mm without it), a solid lower leaf up to `solidHeight`, and glass panes between bars:
 
 ```ts
 // Three lights over a 900 mm solid lower leaf; the bars are 60 mm wide.
@@ -394,14 +398,25 @@ doorComponent("door-type-basement-front", "Basement front door", {
 - `columns` and `rows` are pane ratios as on a window: columns left to right, rows bottom to top.
   The ratios share out the glass area left after the bars, so one design fits doors of any size.
 - `solidHeight` is the solid leaf below the glass, measured from the **leaf's bottom edge**, not the
-  floor. It defaults to 100 mm, the bottom rail, so a fully glazed door omits it.
-- The stiles and head rail are 100 mm wide (`RAIL_WIDTH`), the bars `barWidth` wide, and all are
+  floor. It defaults to the rail width (`railWidth`, 100 mm without it), the bottom rail, so a fully
+  glazed door omits it.
+- `railWidth` is optional: the width of the two side stiles and the head rail, and of the default
+  bottom rail when `solidHeight` is omitted. 100 mm (`RAIL_WIDTH`) without it.
+- `rowColumns` is the window's per-row column ratios on the leaf's glass: one entry per row, so a
+  row can carry its own split. On a sliding door it applies within each leaf.
+- The stiles and head rail are `railWidth` wide, the bars `barWidth` wide, and all are
   50 mm deep; the panes are 20 mm deep (`INSET_PANEL_THICKNESS`), centred in the leaf so they are
   recessed 15 mm on each face. Panes use the `glazing` colour; the framing uses the design's framing
   colour (`door`, or `doorPvc` for a PVC door).
 - `build` checks that the stiles, head rail, solid lower leaf and bars leave room for glass in every
   door of the design.
-- The plan is still unchanged: it draws the leaf and its swing arc, not the glass.
+- The plan of a swinging door is still unchanged: it draws the leaf and its swing arc, not the
+  glass. A sliding door draws its leaves in tracks instead ([Rendering](rendering.md)).
+
+On a sliding door (`sliding: true` on the opening) the glazing's `columns` name the leaves: their
+ratios share the leaf space with no bars between, and each leaf carries its own stiles, head rail,
+solid lower leaf and glass grid (`rows` and `rowColumns` within it), abutting stile to stile. A
+leaf too small for its glass leaves the whole door plain.
 
 #### Door materials
 
