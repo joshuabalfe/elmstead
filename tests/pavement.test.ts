@@ -27,7 +27,7 @@ describe("the pavement", () => {
 
   it("starts outside the front railings, 1300 mm wide, and reaches the end of No 5", () => {
     expect(Math.max(...ys)).toBe(coreD + 4 * houseDepth);
-    expect(Math.max(...xs.filter((_, i) => ys[i] === Math.max(...ys)))).toBe(-frontRailingGap);
+    expect(Math.max(...xs.filter((x, i) => x < 0 && ys[i] === Math.max(...ys)))).toBe(-frontRailingGap);
     expect(Math.min(...xs)).toBe(-frontRailingGap - 1300);
   });
 
@@ -41,11 +41,12 @@ describe("the pavement", () => {
     expect(away(corner)).toBeCloseTo(800, 0);
   });
 
-  it("wraps round the back street's corner and runs 1300 mm along the front of its first house, to the party line", () => {
+  it("wraps round the back street's corner and runs 1300 mm along the front of its houses, to level with the end of No 5", () => {
     expect(Math.max(...xs)).toBe(streetX + 1300);
-    // The front strip's two outer corners: its far end at the party line, and its inner corner on the street line.
-    expect(outline).toContainEqual({ x: streetX + 1300, y: coreD });
-    expect(outline).toContainEqual({ x: streetX, y: coreD });
+    // The front strip's two outer corners: its far end level with No 5's, and its inner corner on the street line.
+    const endY = coreD + 4 * houseDepth;
+    expect(outline).toContainEqual({ x: streetX + 1300, y: endY });
+    expect(outline).toContainEqual({ x: streetX, y: endY });
     // Its inner corner on the boundary: the street line meets the boundary's line.
     const inner = outline.find((p) => p.x === streetX && p.y < coreD)!;
     const dx = gardenOuterX - coreW;

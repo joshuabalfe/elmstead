@@ -11,7 +11,7 @@
  *   first/        first floor: traced from the owner's first-floor plan, with the stair well open
  *   extension.ts  the split-level rear extension's walls, on the half-landing storeys
  *   context/      the houses beside it, Sevenoaks (No 2), Sutherlands (No 3), No 4 and Bay House (No 5): each a model of its own, built first,
- *                 that this one refers to as grey context, and the pavement along the terrace's front, Elmstead's end wall and on round Culver Park, the street behind, whose first house is 01-culver-park/ (built by back-street.ts)
+ *                 that this one refers to as grey context, and the pavement along the terrace's front, Elmstead's end wall and on round Culver Park, the street behind, whose houses 01- to 05-culver-park/ (built by back-street.ts) back onto Elmstead and Nos 2 to 5
  *   attic/        attic (top storey): traced from the owner's attic plan, with two dormers and the stair well open
  *
  * The main stair (ground/stair.ts) climbs to the first floor, and the attic stair (first/stair.ts)
@@ -80,6 +80,24 @@ export default defineBuilding({
     // The street behind: its first house, whose rear garden backs onto this one's. Its plot is this one's continued, so it is
     // drawn in this house's coordinates (indicative: see the model).
     contextModel("context-back-street-1", "1 Culver Park", "01-culver-park", {
+      at: pt(mm(0), mm(0)),
+      rotation: deg(0),
+    }),
+    // The next four along the street behind, each house 1 copied, without its extension, onto its own plot, one Picton Road frontage on each time, so each backs onto
+    // the garden of the terrace's house in front of it (No 2 to No 5). Their details are to follow.
+    contextModel("context-back-street-2", "2 Culver Park", "02-culver-park", {
+      at: pt(mm(0), mm(0)),
+      rotation: deg(0),
+    }),
+    contextModel("context-back-street-3", "3 Culver Park", "03-culver-park", {
+      at: pt(mm(0), mm(0)),
+      rotation: deg(0),
+    }),
+    contextModel("context-back-street-4", "4 Culver Park", "04-culver-park", {
+      at: pt(mm(0), mm(0)),
+      rotation: deg(0),
+    }),
+    contextModel("context-back-street-5", "5 Culver Park", "05-culver-park", {
       at: pt(mm(0), mm(0)),
       rotation: deg(0),
     }),
