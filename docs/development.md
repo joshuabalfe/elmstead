@@ -23,6 +23,15 @@ installed. The first run downloads IfcOpenShell into uv's cache. The 3D-versus-p
 viewer in Chromium, which `npm install` downloads (see
 [Getting started](getting-started.md#prerequisites)).
 
+## Building revisions
+
+`build` and `all` build a model's revisions after the model: each file or folder under its
+`revisions/`, then the revisions of those, to any depth. A revision that fails is reported and the others
+still build, so one broken scratch revision turns the run red without hiding the rest; a model that fails
+to build builds none. `all` renders only the model you named, as it does for context models. Pass
+`--no-revisions` to build the model alone. `render` and `check` leave revisions out, and so does the build of a context
+model. `watch` runs `build`, so it builds them too.
+
 ## Watching models
 
 Run `npm run view` and `npm run watch` in two terminals. With no path the watcher rebuilds any
@@ -34,7 +43,9 @@ npm run watch models/examples/example-cottage/revisions/rear-extension.ts
 ```
 
 Each save runs `build` for its model, with the checks, JSON, IFC, round-trip and IfcOpenShell
-validation, debounced and one build at a time. It writes no plan or 3D snapshot. A model that fails
+validation, debounced and one build at a time. A save in a model also builds its revisions, as `build`
+does, so a base edit never leaves them stale; a save in a revision builds that revision and its nested
+ones. It writes no plan or 3D snapshot. A model that fails
 to load or check writes nothing, so the previous outputs stay; a model that fails IFC verification
 leaves the files it wrote, and the watcher reports the failure and keeps running. A shared helper
 folder under `revisions/` without its own `index.ts` belongs to the revisions that import it, so
@@ -46,7 +57,8 @@ A model that refers to others as [context](modelling.md#context-models) is watch
 which models it refers to from its built JSON). Elmstead's own, in `models/elmstead/context/`, are inside
 its folder, so a save in one is a save in Elmstead. A save in a neighbour elsewhere rebuilds Elmstead instead of the
 neighbour alone, because building a model builds the models it refers to first; a neighbour that nothing
-built refers to rebuilds by itself. A revision is left out: build it when you want it.
+built refers to rebuilds by itself. Each of those rebuilds builds the model's revisions after it, but a
+context model's own revisions are left out: build one when you want it.
 
 ## Model checks
 

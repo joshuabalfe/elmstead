@@ -77,7 +77,9 @@ the id. A dormer's derived parts SHALL carry the dormer's id as `Tag`, and their
 derived part name such as `dormer-attic front`, so every part names one model element. A truss's
 derived members SHALL carry the truss's id as `Tag`, and their `Name` SHALL be a derived member name
 such as `truss-attic start chord`. A gutter and a downpipe SHALL each be one `IfcPipeSegment`
-carrying its id as `Tag`. A chimney SHALL be one `IfcChimney` carrying its id as `Tag`.
+carrying its id as `Tag`. A chimney SHALL be one `IfcChimney` carrying its id as `Tag`. A canopy
+SHALL be one `IfcCovering` carrying its id as `Tag`. A surround SHALL be one `IfcCovering`
+(`MOLDING`) carrying its id as `Tag`.
 
 #### Scenario: Unnamed wall
 
@@ -105,6 +107,16 @@ carrying its id as `Tag`. A chimney SHALL be one `IfcChimney` carrying its id as
 
 - **WHEN** a chimney has id `chimney-end` and no name
 - **THEN** its `IfcChimney` has `Tag` `chimney-end` and `Name` `chimney-end`
+
+#### Scenario: Canopy identity
+
+- **WHEN** a canopy has id `canopy-front` and no name
+- **THEN** its `IfcCovering` has `Tag` `canopy-front` and `Name` `canopy-front`
+
+#### Scenario: Surround identity
+
+- **WHEN** a surround has id `surround-front` and no name
+- **THEN** its `IfcCovering` has `Tag` `surround-front` and `Name` `surround-front`
 
 ### Requirement: Walls and openings
 
@@ -162,7 +174,13 @@ the leaf's. The panels SHALL be clear of every other style colour. A door is int
 with the middle of the door, a room of its storey contains the point 100 mm beyond each face of
 its wall. A door whose leaf is less than three rail widths wide or high SHALL NOT be panelled. A
 glazed leaf too small for its stiles and bars SHALL be one 50 mm panel in the design's framing
-colour. A door's `OperationType` SHALL be `DOUBLE_DOOR_SLIDING` when it slides with more than one leaf, `SLIDING_TO_LEFT` when a single leaf slides, else `SINGLE_SWING_LEFT` or
+colour. A rolling door's leaf SHALL be a slatted curtain: horizontal slats 50 mm deep in the design's
+framing colour on a 100 mm pitch, bottom to top: the leaf holds floor(height / 100) slats, each
+but the top one 90 mm high with a 10 mm groove 20 mm deep in the design's panel colour above it,
+and the top slat taking what is left (100 mm up to just under 200 mm) with no groove above it — a leaf under one pitch high is a single slat, and a leaf its frame
+fills has none; the slats and grooves SHALL
+tile the leaf, and a design's frame is the curtain's guides and head. A door's `OperationType`
+SHALL be `ROLLINGUP` when it rolls, `DOUBLE_DOOR_SLIDING` when it slides with more than one leaf, `SLIDING_TO_LEFT` when a single leaf slides, else `SINGLE_SWING_LEFT` or
 `SINGLE_SWING_RIGHT`, following the IFC4 convention of looking from the side it opens towards. A
 door that is not a doorway and has no `swing` SHALL use `{ hinge: start, side: left }`.
 
@@ -240,6 +258,19 @@ door that is not a doorway and has no `swing` SHALL use `{ hinge: start, side: l
 - **THEN** its `IfcDoor` `OperationType` is `DOUBLE_DOOR_SLIDING` (a set of leaves) or
   `SLIDING_TO_LEFT` (one leaf), whatever its wall's rooms
 
+#### Scenario: Rolling door's curtain
+
+- **WHEN** a door 3000 × 2200 with `rolling: true` uses a design with a 60 mm frame
+- **THEN** its `IfcDoor` leaf is 2880 × 2140: 21 slats and 20 grooves, bottom to top, twenty
+  slats 90 mm high each with a 10 mm groove above, then a 140 mm top slat; the slats are 50 mm
+  deep in the framing colour, the grooves 20 mm deep in the panel colour, the pieces tile the leaf
+  and there is no glass
+
+#### Scenario: Rolling door operation
+
+- **WHEN** a door has `rolling: true`
+- **THEN** its `IfcDoor` `OperationType` is `ROLLINGUP`, whatever its wall's rooms
+
 ### Requirement: Doorways
 
 A doorway (`doorway: true`) SHALL NOT have a filling: only the `IfcOpeningElement` and
@@ -298,8 +329,8 @@ no height yet. Its `Name` SHALL be the room id and its `LongName` the room name.
 
 ### Requirement: Components as types
 
-Each door component SHALL be an `IfcDoorType` (`DOOR`, operation `DOUBLE_DOOR_SLIDING` or `SLIDING_TO_LEFT` when every door using
-it slides, by its leaf count, else `NOTDEFINED`). Each window
+Each door component SHALL be an `IfcDoorType` (`DOOR`, operation `ROLLINGUP` when every door using it rolls, `DOUBLE_DOOR_SLIDING` or
+`SLIDING_TO_LEFT` when every door using it slides, by its leaf count, else `NOTDEFINED`). Each window
 component SHALL be an `IfcWindowType` whose `PartitioningType` follows its glazing grid: the
 single-grid enum names and an `NxM grid` label when every row shares one column count (always
 so without `rowColumns`), else `USERDEFINED` listing the rows' pane counts bottom to top; its
@@ -370,6 +401,16 @@ their openings.
 - **THEN** its `IfcDoorType` operation is `DOUBLE_DOOR_SLIDING` (a set of leaves) or
   `SLIDING_TO_LEFT` (one leaf)
 
+#### Scenario: Wholly rolling component
+
+- **WHEN** every door naming a door component has `rolling: true`
+- **THEN** its `IfcDoorType` operation is `ROLLINGUP`
+
+#### Scenario: Component shared by a rolling and a hinged door
+
+- **WHEN** a door component is used by a rolling door and a hinged one
+- **THEN** its `IfcDoorType` operation is `NOTDEFINED`, and each `IfcDoor` keeps its own
+
 ### Requirement: Deterministic GlobalIds
 
 Every GlobalId SHALL be a UUIDv5 compressed to IFC's 22-character form. The UUID SHALL be made from
@@ -402,12 +443,12 @@ The same model SHALL always give a byte-identical IFC file. The header timestamp
 
 Walls, slabs, doors, glazing, frames and bars, window sills, stair flights and stair landings,
 ground slabs, paving slabs, grass slabs, soil slabs, railings, roof planes, beams, truss members,
-gutters, downpipes and chimneys SHALL carry `IfcStyledItem` surface colours. The colours only help
-tell elements apart and have no building meaning. The sill, stair, ground, paving, grass, soil,
-railing, roof, structure, drainage, chimney, doorPvc and doorPvcPanel colours SHALL each be at
-least 0.02 away in RGB distance from every other entry in `STYLES`, so the viewer's `styleOf`
-recognises them as themselves rather than as a wall or a slab and applies the right presentation
-for their entry.
+gutters, downpipes, chimneys, canopies and surrounds SHALL carry `IfcStyledItem` surface colours. The colours
+only help tell elements apart and have no building meaning. The sill, stair, ground, paving, grass,
+soil, railing, roof, structure, drainage, chimney, canopy, surround, doorPvc and doorPvcPanel colours SHALL
+each be at least 0.02 away in RGB distance from every other entry in `STYLES`, so the viewer's
+`styleOf` recognises them as themselves rather than as a wall or a slab and applies the right
+presentation for their entry.
 
 #### Scenario: Viewer colours
 
@@ -521,6 +562,28 @@ for their entry.
 
 - **WHEN** the viewer's plan style looks for the wall and slab colours among a chimney's material
 - **THEN** it finds neither, so the classifier leaves the chimney material alone
+
+#### Scenario: Canopy colour
+
+- **WHEN** the IFC is opened in any viewer
+- **THEN** canopies appear in a canopy colour distinct from walls, slabs, doors, glazing, stairs,
+  ground, railings, roof planes, beams, trusses, gutters, downpipes and chimneys
+
+#### Scenario: Canopy material is not recognised as a wall or slab
+
+- **WHEN** the viewer's plan style looks for the wall and slab colours among a canopy's material
+- **THEN** it finds neither, so the classifier leaves the canopy material alone
+
+#### Scenario: Surround colour
+
+- **WHEN** the IFC is opened in any viewer
+- **THEN** surrounds appear in a surround colour distinct from walls, slabs, doors, glazing, stairs,
+  ground, railings, roof planes, beams, trusses, gutters, downpipes, chimneys and canopies
+
+#### Scenario: Surround material is not recognised as a wall or slab
+
+- **WHEN** the viewer's plan style looks for the wall and slab colours among a surround's material
+- **THEN** it finds neither, so the classifier leaves the surround material alone
 
 #### Scenario: PVC door colour
 
@@ -1528,3 +1591,94 @@ recognises them as themselves. A wall without a material SHALL keep the wall col
 
 - **WHEN** no wall has a `material`
 - **THEN** the IFC's wall colours are exactly as before
+
+### Requirement: Canopy export
+
+A canopy SHALL be an `IfcCovering` with `PredefinedType` ROOFING, contained in its storey, with
+`Tag` its id and `Name` its name or id, and related to its host wall by `IfcRelCoversBldgElements`.
+Its body SHALL be the board's plan rectangle — its run along the wall by its `projection`, standing
+out from its `face` — extruded up from `bottom` by `depth`, plus one console solid per corbel: its
+side elevation (a vertical back against the wall, a horizontal top at `bottom`, a short vertical
+front and a straight chamfer back to the wall at `bottom − drop`) extruded across its `width`, one
+inset from each end of the board. The board and the corbels SHALL embed 20 mm into the wall so no
+face is coincident with the wall's. Every solid SHALL carry the canopy colour, so the whole hood is
+one element.
+
+#### Scenario: Canopy body
+
+- **WHEN** a canopy 1500 mm wide, projecting 250 mm, 200 mm deep, with its underside at 2700 mm, is
+  exported
+- **THEN** its body is a rectangular prism of those dimensions standing out from its wall's face,
+  embedded 20 mm into it
+
+#### Scenario: Canopy with corbels
+
+- **WHEN** a canopy has `corbels: { width: 120, drop: 450, projection: 200, inset: 40 }`
+- **THEN** two console solids hang below the board, one 40 mm from each end, each 120 mm wide,
+  450 mm deep and standing out 200 mm, all in the same `IfcCovering`
+
+#### Scenario: Canopy without corbels
+
+- **WHEN** a canopy omits `corbels`
+- **THEN** its body is the board alone
+
+#### Scenario: Canopy covers its wall
+
+- **WHEN** a canopy on wall `wall-front` is exported
+- **THEN** an `IfcRelCoversBldgElements` relates `wall-front` to the canopy's `IfcCovering`
+
+#### Scenario: Canopy identity
+
+- **WHEN** a canopy has id `canopy-front` and no name
+- **THEN** its `IfcCovering` has `Tag` `canopy-front` and `Name` `canopy-front`
+
+### Requirement: Surround export
+
+A surround SHALL be an `IfcCovering` with `PredefinedType` MOLDING, contained in its storey, with
+`Tag` its id and `Name` its name or id, and related to its host wall by `IfcRelCoversBldgElements`.
+Its body SHALL be the band's boxes from `src/shared/geometry/surround.ts`: two jambs from
+`sillHeight` up by `height`, a head across the outer run above them, and a bottom band across the
+outer run below `sillHeight` only when `sillHeight` is above 0. Each box SHALL span from 20 mm
+inside the wall face to `proud` out from it. Every solid SHALL carry the surround colour, so the
+whole band is one element.
+
+#### Scenario: Door surround body
+
+- **WHEN** a surround 1000 mm wide and 2600 mm high from the floor, 200 mm band and 20 mm proud, is
+  exported
+- **THEN** its body is two jamb boxes and one head box, no bottom band, standing 20 mm proud of the
+  wall face and embedded 20 mm into it
+
+#### Scenario: Window surround body
+
+- **WHEN** a surround has a positive `sillHeight`
+- **THEN** its body adds a bottom band across the outer run below `sillHeight`
+
+#### Scenario: Surround covers its wall
+
+- **WHEN** a surround on wall `wall-front` is exported
+- **THEN** an `IfcRelCoversBldgElements` relates `wall-front` to the surround's `IfcCovering`
+
+#### Scenario: Surround identity
+
+- **WHEN** a surround has id `surround-front` and no name
+- **THEN** its `IfcCovering` has `Tag` `surround-front`, `Name` `surround-front` and
+  `PredefinedType` MOLDING
+
+### Requirement: Door leaf position in the IFC
+
+A door's `IfcDoor` SHALL be placed across its wall at the middle of the wall's thickness, unless the
+door sets `leafAt`. Then it SHALL be placed so that its body's face is `setback` back
+from the named face. The body is 70 mm deep for a door whose design has a frame, and the 50 mm leaf alone
+without one. The door's opening SHALL still cut the wall's full thickness.
+
+#### Scenario: A shutter behind the opening
+
+- **WHEN** a rolling door with a framed design in a 450 mm wall sets `leafAt: { face: "left" }`
+- **THEN** its `IfcDoor` is placed 35 mm inside the wall's left face, and the opening cuts all
+  450 mm
+
+#### Scenario: No leaf position
+
+- **WHEN** a door has no `leafAt`
+- **THEN** its `IfcDoor` is placed at the middle of its wall, as before

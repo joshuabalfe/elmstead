@@ -2,7 +2,7 @@
  * A model's entry point, output name and constraints file.
  */
 import { describe, expect, it } from "vitest";
-import { constraintsPath, entryPoint, modelName, revisionOf } from "../src/backend/paths.js";
+import { constraintsPath, entryPoint, modelName, revisionOf, revisionsOf } from "../src/backend/paths.js";
 
 describe("entryPoint", () => {
   it("is index.ts inside a folder model", () => {
@@ -101,5 +101,26 @@ describe("constraintsPath", () => {
     expect(constraintsPath("tests/fixtures/broken-constraint.ts")).toBe(
       "tests/fixtures/broken-constraint.constraints.ts",
     );
+  });
+});
+
+describe("revisionsOf", () => {
+  it("lists file and folder revisions in name order, leaving out constraints files and helper folders", () => {
+    expect(revisionsOf("tests/fixtures/cascade")).toEqual([
+      "tests/fixtures/cascade/revisions/a-file.ts",
+      "tests/fixtures/cascade/revisions/b-nested",
+      "tests/fixtures/cascade/revisions/z-bad.ts",
+    ]);
+    expect(revisionsOf("tests/fixtures/cascade/index.ts")).toEqual(revisionsOf("tests/fixtures/cascade"));
+  });
+
+  it("lists a folder revision's nested revisions, and none for a file revision or a single-file model", () => {
+    expect(revisionsOf("tests/fixtures/cascade/revisions/b-nested")).toEqual([
+      "tests/fixtures/cascade/revisions/b-nested/revisions/c-child.ts",
+    ]);
+    expect(revisionsOf("tests/fixtures/cascade/revisions/a-file.ts")).toEqual([]);
+    expect(revisionsOf("tests/fixtures/unconstrained.ts")).toEqual([]);
+    expect(revisionsOf("models/no-such-model")).toEqual([]);
+    expect(revisionsOf("tests/fixtures/cascade/revisions/shared/note.ts")).toEqual([]);
   });
 });

@@ -208,53 +208,6 @@ presentation for their entry.
 
 ## ADDED Requirements
 
-### Requirement: Canopy export
-
-A canopy SHALL be an `IfcCovering` with `PredefinedType` ROOFING, contained in its storey, with
-`Tag` its id and `Name` its name or id, and related to its host wall by `IfcRelCoversBldgElements`.
-Its body SHALL be the board's plan rectangle — its run along the wall by its `projection`, standing
-out from its `face` — extruded up from `bottom` by `depth`, plus one console solid per corbel: its
-side elevation (a vertical back against the wall, a horizontal top at `bottom`, a short vertical
-front and a straight chamfer back to the wall at `bottom − drop`) extruded across its `width`, one
-inset from each end of the board. The board and the corbels SHALL embed 20 mm into the wall so no
-face is coincident with the wall's. Every solid SHALL carry the canopy colour, so the whole hood is
-one element.
-
-#### Scenario: Canopy body
-
-- **WHEN** a canopy 1500 mm wide, projecting 250 mm, 200 mm deep, with its underside at 2700 mm, is
-  exported
-- **THEN** its body is a rectangular prism of those dimensions standing out from its wall's face,
-  embedded 20 mm into it
-
-#### Scenario: Canopy with corbels
-
-- **WHEN** a canopy has `corbels: { width: 120, drop: 450, projection: 200, inset: 40 }`
-- **THEN** two console solids hang below the board, one 40 mm from each end, each 120 mm wide,
-  450 mm deep and standing out 200 mm, all in the same `IfcCovering`
-
-#### Scenario: Canopy without corbels
-
-- **WHEN** a canopy omits `corbels`
-- **THEN** its body is the board alone
-
-#### Scenario: Canopy covers its wall
-
-- **WHEN** a canopy on wall `wall-front` is exported
-- **THEN** an `IfcRelCoversBldgElements` relates `wall-front` to the canopy's `IfcCovering`
-
-#### Scenario: Canopy identity
-
-- **WHEN** a canopy has id `canopy-front` and no name
-- **THEN** its `IfcCovering` has `Tag` `canopy-front` and `Name` `canopy-front`
-
-#### Scenario: Surround identity
-
-- **WHEN** a surround has id `surround-front` and no name
-- **THEN** its `IfcCovering` has `Tag` `surround-front` and `Name` `surround-front`
-
-## ADDED Requirements
-
 ### Requirement: Surround export
 
 A surround SHALL be an `IfcCovering` with `PredefinedType` MOLDING, contained in its storey, with

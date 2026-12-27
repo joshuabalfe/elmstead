@@ -28,7 +28,7 @@ describe("CLI revisions", () => {
   });
 
   it("builds a folder revision under its own name", async () => {
-    const r = await runHere(["build", `${revised}/revisions/lean-to`]);
+    const r = await runHere(["build", `${revised}/revisions/lean-to`, "--no-revisions"]);
     expect(r.status, output(r)).toBe(0);
     expect(r.files).toContain("revised@lean-to.building.json");
     expect(r.files).toContain("revised@lean-to.ifc");
@@ -112,9 +112,9 @@ describe("CLI diff", () => {
     expect(Object.keys(diff.parts)).toContain("wall-bedroom-bathroom");
     expect(diff.parts["wall-bedroom-bathroom"]!.gained).not.toEqual([]);
     expect(diff.parts["wall-bedroom-bathroom"]!.lost).not.toEqual([]);
-    const folder = await runHere(["build", `${revised}/revisions/lean-to`]);
+    const folder = await runHere(["build", `${revised}/revisions/lean-to`, "--no-revisions"]);
     expect(folder.files).toContain("revised@lean-to.diff.json");
-    const base = await runHere(["build", cottage]);
+    const base = await runHere(["build", cottage, "--no-revisions"]);
     expect(base.files.some((f) => f.endsWith(".diff.json"))).toBe(false);
   });
 
@@ -174,7 +174,7 @@ describe("CLI nested revisions", () => {
   });
 
   it("leaves a parent's nested revisions' outputs alone when the parent is built", async () => {
-    const r = await runHere(["build", leanTo]);
+    const r = await runHere(["build", leanTo, "--no-revisions"]);
     expect(r.status, output(r)).toBe(0);
     expect(r.files.filter((f) => !f.startsWith("revised@lean-to."))).toEqual([]);
   });
@@ -223,7 +223,7 @@ describe("CLI Diff snapshots", () => {
     expect(output(alone)).toContain("Diff snapshots drawn without removed elements: no example-cottage.ifc yet");
     expect(alone.renders).toEqual([{ name: "example-cottage@rear-extension", out, diff: true }]);
 
-    expect((await runHere(["build", cottage], out)).status).toBe(0);
+    expect((await runHere(["build", cottage, "--no-revisions"], out)).status).toBe(0);
     const both = await runHere(["render", rearExtension], out);
     expect(both.status, output(both)).toBe(0);
     expect(output(both)).not.toContain("WARNING");
@@ -234,13 +234,13 @@ describe("CLI Diff snapshots", () => {
     const out = tempOut();
     const parent = `${revised}/revisions/lean-to`;
     const nested = `${parent}/revisions/terrace`;
-    expect((await runHere(["build", nested], out)).status).toBe(0);
+    expect((await runHere(["build", nested, "--no-revisions"], out)).status).toBe(0);
     const alone = await runHere(["render", nested], out);
     expect(alone.status, output(alone)).toBe(0);
     expect(output(alone)).toContain(missing("revised@lean-to", parent));
     expect(alone.renders).toEqual([{ name: "revised@lean-to@terrace", out, diff: true }]);
 
-    expect((await runHere(["build", parent], out)).status).toBe(0);
+    expect((await runHere(["build", parent, "--no-revisions"], out)).status).toBe(0);
     const both = await runHere(["render", nested], out);
     expect(output(both)).not.toContain("WARNING");
     expect(both.renders).toHaveLength(1);
@@ -252,5 +252,64 @@ describe("CLI Diff snapshots", () => {
     expect(output(r)).toContain("3D snapshots skipped: no IFC yet");
     expect(output(r)).not.toContain("Diff snapshots drawn");
     expect(r.renders).toEqual([]);
+  });
+});
+
+describe("CLI building a model's revisions", () => {
+  const cascade = "tests/fixtures/cascade";
+  const built = ["cascade", "cascade@a-file", "cascade@b-nested", "cascade@b-nested@c-child"];
+  const names = (files: string[]) => files.filter((f) => f.endsWith(".ifc")).map((f) => f.slice(0, -4));
+
+  it("builds the revisions after the model, nested ones after their parent, and a bad one does not stop the rest", async () => {
+    const r = await runHere(["build", cascade]);
+    expect(r.status).toBe(1);
+    expect(names(r.files)).toEqual(built);
+    expect(r.stdout.indexOf("revision tests/fixtures/cascade/revisions/a-file.ts")).toBeGreaterThan(-1);
+    expect(r.stdout.indexOf("revisions/b-nested: building")).toBeLessThan(
+      r.stdout.indexOf("revisions/b-nested/revisions/c-child.ts: building"),
+    );
+    expect(output(r)).toContain("storey is not in cascade; a revision keeps its base's storeys");
+    expect(output(r)).not.toContain("shared");
+  });
+
+  it("builds a revision's own revisions and not its siblings or its base", async () => {
+    const r = await runHere(["build", `${cascade}/revisions/b-nested`]);
+    expect(r.status, output(r)).toBe(0);
+    expect(names(r.files)).toEqual(["cascade@b-nested", "cascade@b-nested@c-child"]);
+  });
+
+  it("builds the model alone with --no-revisions", async () => {
+    const r = await runHere(["build", cascade, "--no-revisions"]);
+    expect(r.status, output(r)).toBe(0);
+    expect(names(r.files)).toEqual(["cascade"]);
+  });
+
+  it("builds revisions for all, and renders only the model it was given", async () => {
+    const r = await runHere(["all", cascade]);
+    expect(names(r.files)).toEqual(built);
+    expect(r.renders.map((c) => c.name)).toEqual(["cascade"]);
+  });
+
+  it("does not build revisions for render or check", async () => {
+    expect(names((await runHere(["check", cascade])).files)).toEqual([]);
+    expect(names((await runHere(["render", cascade])).files)).toEqual([]);
+  });
+
+  it("builds none of the revisions when the model does not build, and says so", async () => {
+    const r = await runHere(["build", cascade], tempOut(), {
+      verifyIfc: async (_m, _i, ifcPath) =>
+        ifcPath.endsWith("cascade.ifc") ? [{ level: "ERROR", id: "cascade.ifc", message: "not valid IFC" }] : [],
+    });
+    expect(r.status).toBe(1);
+    expect(names(r.files)).toEqual(["cascade"]);
+    expect(r.stdout).toContain("skipped 4 revisions of tests/fixtures/cascade: the model did not build");
+  });
+
+  it("says the revisions were skipped when the model never loads", async () => {
+    const out = tempOut();
+    const r = await runHere(["build", "tests/fixtures/cascade-broken"], out);
+    expect(r.status).toBe(1);
+    expect(r.stdout).toContain("skipped 1 revision of tests/fixtures/cascade-broken: the model did not build");
+    expect(r.files).toEqual([]);
   });
 });

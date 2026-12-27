@@ -13,7 +13,7 @@ useCli();
 
 describe("CLI", () => {
   it("builds a valid model into ELMSTEAD_OUT_DIR, and checks the IFC", () => {
-    const r = run(["build", "models/examples/example-cottage"]);
+    const r = run(["build", "models/examples/example-cottage", "--no-revisions"]);
     expect(r.status).toBe(0);
     expect(r.files).toEqual([
       "example-cottage.building.json",
@@ -53,7 +53,7 @@ export default { ...cottage, building: { ...cottage.building, id: "building-${na
   it("warns and keeps the plans when Chromium is missing", () => {
     const browsers = mkdtempSync(join(tmpdir(), "elmstead-no-chromium-"));
     dirs.push(browsers);
-    const r = run(["all", "models/examples/example-cottage"], { PLAYWRIGHT_BROWSERS_PATH: browsers });
+    const r = run(["all", "models/examples/example-cottage", "--no-revisions"], { PLAYWRIGHT_BROWSERS_PATH: browsers });
     expect(r.status).toBe(0);
     expect(output(r)).toContain("3D snapshots skipped: Chromium missing");
     expect(r.files).toContain("example-cottage.storey-ground.plan.png");
@@ -63,8 +63,8 @@ export default { ...cottage, building: { ...cottage.building, id: "building-${na
   it("snapshots a revision in Diff mode too, once its base is built, and names every picture after it", () => {
     // Each render writes ten 3D pictures, so this is the one real render of a revision.
     const env = { ELMSTEAD_OUT_DIR: tempOut() };
-    expect(run(["build", "tests/fixtures/revised"], env).status).toBe(0);
-    const r = run(["all", "tests/fixtures/revised/revisions/lean-to"], env);
+    expect(run(["build", "tests/fixtures/revised", "--no-revisions"], env).status).toBe(0);
+    const r = run(["all", "tests/fixtures/revised/revisions/lean-to", "--no-revisions"], env);
     expect(r.status, output(r)).toBe(0);
     expect(output(r)).not.toContain("WARNING");
     expect(output(r)).toContain("snap    revised@lean-to: 5 views, 1 page load");

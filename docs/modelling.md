@@ -1406,7 +1406,8 @@ models/elmstead/
 Build, check and render a revision by its path, as you would a model:
 `npm run all models/elmstead/revisions/rear-extension`. Its outputs are named `<model>@<revision>`,
 e.g. `out/elmstead@rear-extension.ifc`. Revision names are kebab-case. A revision has exactly its
-base's storeys: it cannot add, remove or change a storey.
+base's storeys: it cannot add, remove or change a storey. `npm run build models/elmstead` builds the
+model and then all its revisions, nested ones included (`--no-revisions` skips them); `render` does not.
 
 `revise(base, edits)` applies the edits in order to a copy of the base:
 

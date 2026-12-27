@@ -13,6 +13,7 @@ import { validateIfc } from "../ifc/validate.js";
 import { writeFileAtomic } from "../io.js";
 import { render3d, renderAll } from "../render/index.js";
 import type { BuildingModel } from "../../shared/schema/schema.js";
+import { revisionsOf } from "../paths.js";
 import { contextGround, loadedContext, referencedModels } from "./context.js";
 import { formatJson } from "./json-format.js";
 import { loadModel, type LoadedModel } from "./load.js";
@@ -31,11 +32,19 @@ export interface CliDeps {
   render3d: typeof render3d;
 }
 
-const USAGE = `usage: elmstead <build|render|check|all> <models/name.ts | models/name/> [--ids] [--no-3d]`;
+const USAGE = `usage: elmstead <build|render|check|all> <models/name.ts | models/name/> [--ids] [--no-3d] [--no-revisions]`;
 const COMMANDS = new Set(["build", "render", "check", "all"]);
 
 function print(issues: readonly Issue[], log: CliIo["log"]) {
   for (const i of issues) log(formatIssue(i));
+}
+
+/** Print the issues so far and forget them, returning whether any was an ERROR. */
+function flush(issues: Issue[], log: CliIo["log"]): boolean {
+  print(issues, log);
+  const errored = hasErrors(issues);
+  issues.length = 0;
+  return errored;
 }
 
 const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
@@ -190,12 +199,38 @@ async function buildContext(
       ok = false;
     } else {
       io.log(`context ${ref.name}: building first, for ${loaded.name}`);
-      const status = await runCli(["build", ref.found.path], io, deps, [...stack, loaded.name]);
+      const status = await runCli(["build", ref.found.path, "--no-revisions"], io, deps, [...stack, loaded.name]);
       if (status !== 0) {
         issues.push({ level: "ERROR", id: ref.id, message: `context model ${ref.name} did not build` });
         ok = false;
       }
     }
+  }
+  return ok;
+}
+
+const countRevisions = (modelPath: string): number =>
+  revisionsOf(modelPath).reduce((n, r) => n + 1 + countRevisions(r), 0);
+
+/** Say that the revisions of a model that did not build, nested ones included, were not built. Returns whether there were any. */
+function skipRevisions(modelPath: string, log: CliIo["log"]): boolean {
+  const n = countRevisions(modelPath);
+  if (n) log(`skipped ${n} ${n === 1 ? "revision" : "revisions"} of ${modelPath}: the model did not build`);
+  return n > 0;
+}
+
+/**
+ * Build each revision of the model at `modelPath`, after the model: each as `build` on it, which builds
+ * its own revisions in turn. A failing one does not stop the rest. Nothing is built, and one line says
+ * so, when the model itself did not build. Returns whether every revision built.
+ */
+async function buildRevisions(modelPath: string, modelBuilt: boolean, io: CliIo, deps: CliDeps): Promise<boolean> {
+  if (!modelBuilt) return !skipRevisions(modelPath, io.log);
+  const revisions = revisionsOf(modelPath);
+  let ok = true;
+  for (const path of revisions) {
+    io.log(`revision ${path}: building after ${modelPath}`);
+    if ((await runCli(["build", path], io, deps, [], true)) !== 0) ok = false;
   }
   return ok;
 }
@@ -206,6 +241,8 @@ export async function runCli(
   io: CliIo,
   deps: CliDeps = REAL,
   stack: readonly string[] = [],
+  /** Set for a revision built with its model, whose context the model has just built. */
+  contextBuilt = false,
 ): Promise<number> {
   const { log, error } = io;
   const flags = new Set(argv.filter((a) => a.startsWith("--")));
@@ -219,30 +256,44 @@ export async function runCli(
     return 2;
   }
   const issues: Issue[] = [];
+  let failed = false;
+  /** A build that stops before building the model builds none of its revisions, and says so. */
+  const stopped = (): number => {
+    if ((command === "build" || command === "all") && !flags.has("--no-revisions")) skipRevisions(modelPath, log);
+    return 1;
+  };
   try {
     const result = await loadModel(modelPath);
     if (!result.ok) {
       print(result.issues, log);
       log(`FAILED  ${modelPath}: model did not validate`);
-      return 1;
+      return stopped();
     }
     const loaded = result.value;
     const constrained = await loadConstraints(modelPath);
     if (!constrained.ok) {
       print(constrained.issues, log);
       log(`FAILED  ${constrained.path}: constraints did not validate`);
-      return 1;
+      return stopped();
     }
     const constraints = constrained.value;
     // A model that refers to others builds them first, so the viewer finds their IFCs.
-    if ((command === "build" || command === "all") && !(await buildContext(loaded, io, deps, issues, stack))) {
+    if (
+      (command === "build" || command === "all") &&
+      !contextBuilt &&
+      !(await buildContext(loaded, io, deps, issues, stack))
+    ) {
       print(issues, log);
-      return 1;
+      return stopped();
     }
+    const withRevisions = !flags.has("--no-revisions");
     switch (command) {
-      case "build":
-        await runBuild(loaded, constraints, io, deps, issues);
+      case "build": {
+        const built = await runBuild(loaded, constraints, io, deps, issues);
+        failed = flush(issues, log);
+        if (withRevisions && !(await buildRevisions(modelPath, built, io, deps))) failed = true;
         break;
+      }
       case "render":
         await runRender(loaded, constraints, io, deps, flags, issues);
         break;
@@ -251,13 +302,19 @@ export async function runCli(
         printDiff(loaded, log);
         break;
       case "all":
-        if (await runBuild(loaded, constraints, io, deps, issues))
+        if (await runBuild(loaded, constraints, io, deps, issues)) {
           await runRender(loaded, undefined, io, deps, flags, issues);
+          failed = flush(issues, log);
+          if (withRevisions && !(await buildRevisions(modelPath, true, io, deps))) failed = true;
+        } else {
+          failed = flush(issues, log);
+          if (withRevisions) await buildRevisions(modelPath, false, io, deps);
+        }
         break;
     }
   } catch (e) {
     issues.push({ level: "ERROR", id: modelPath, message: messageOf(e) });
   }
   print(issues, log);
-  return hasErrors(issues) ? 1 : 0;
+  return hasErrors(issues) || failed ? 1 : 0;
 }
