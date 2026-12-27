@@ -1,0 +1,48 @@
+# Design
+
+## Context
+
+Context models are full buildings in their own folder, placed by `contextModel(id, name, model, { at, rotation })` and
+built first. The pavement is the nearest precedent for a context that is not a Picton Road house: it is placed at
+Elmstead's origin and drawn from Elmstead's own measurements. Elmstead's garden already defines the taper
+(`gardenOuterX`, `gardenTaper`, `plotBoundaryY` in `models/elmstead/garden.ts` and `shared.ts`). See proposal.md for why.
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- House 1 correct in position, size and roof, derived from the taper and the owner's figures.
+- A builder that houses 2 to 5 can call with their own plot, and nothing in it that is specific to house 1.
+
+**Non-Goals:**
+
+- The Picton Road builders are not reused or generalised; the two styles share little.
+- No interiors, no detailed openings: a plain door and a few plain windows only.
+
+## Decisions
+
+- **One model per house, with a shared builder.** Each house is a folder under `context/` built by
+  `back-street.ts`, which takes the plot's party and end lines and the house's own dimensions. Alternatives: one model for
+  all five (a change to one touches all, and it breaks the one-model-per-building pattern), or one parameterised house
+  (assumes identical houses, which a tapering row is not).
+- **Elmstead's axes, rotation 0, as the pavement does.** The model's origin is Elmstead's, so the plot's lines are
+  expressed in Elmstead's coordinates and the taper comes from the garden's own constants rather than copies.
+- **Plot.** From `gardenOuterX` (28.2 m) for 25.5 m. The high-y edge is the straight party line (y = `coreD`); the low-y
+  edge is the garden's taper line continued, so the width falls from 7.4 m to about 6.04 m, which matches the owner's 6 m.
+  The 25.5 m is a named constant, as it is the owner's.
+- **House 1 is the end of its terrace.** Its end wall is on the low-y (tapered) side, facing the side street; its party wall
+  is on the high-y side. The main roof's ridge runs along the street, so the gable shows at the end.
+- **Ground is paving (owner).** The plot's outline, from `gardenOuterX` to the street line and bounded by the party line and the
+  taper line, is one paving slab, so the context has a surface between Elmstead's rear wall and the house and beside the extension.
+  The 1 m front yard, a guess, is paved the same way. The existing pavement model is not touched here; it will continue along the
+  back street's front and wrap around later, in a change of its own.
+- **Guesses, each a named constant with a comment saying so:** a 1 m front yard, a 35 degree pitch, eaves about 5 m above
+  ground, the extension against the party wall leaving 3 m of yard beside it on the end side, so about 10 m of garden between
+  the extension's gable and Elmstead's rear wall.
+
+## Risks / Trade-offs
+
+- **The extension's side and the front yard are guesses** that change what the viewer shows → they are constants in one
+  place, named, so correcting them is a one-line change, and the PR says which they are.
+- **The tapered end line is not square to the house** → the house is a rectangle against the straight party line, leaving a
+  sliver of yard on the end side, which narrows towards the street.

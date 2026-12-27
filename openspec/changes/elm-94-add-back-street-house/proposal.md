@@ -1,0 +1,41 @@
+# Proposal
+
+## Why
+
+Elmstead's rear windows look onto the back of another street, whose rear gardens meet Elmstead's rear
+boundary wall. Elmstead and its Picton Road neighbours are drawn, but what stands behind them is not. The houses
+there are plain two-storey terraces, unlike the Victorian terrace, so the Picton Road builders do not fit them.
+The owner wants all five back-street houses eventually (one behind each of Elmstead and Nos 2 to 5); this change
+builds the first, directly behind Elmstead, so the shape is settled before the other four repeat it.
+
+## What Changes
+
+- Add a shared builder for the back street's plain terraced houses, `models/elmstead/context/back-street.ts`.
+- Add house 1 as a context model of its own, `models/elmstead/context/back-street-1/`, and refer to it from
+  `models/elmstead/index.ts` with `contextModel(...)`, placed where Elmstead's rear garden ends.
+- Its plot is Elmstead's plot continued: the garden's taper carries on, so the plot is 7.4 m wide at Elmstead's rear
+  wall and about 6 m wide at the street front, 25.5 m long front to back (owner).
+- House 1 is the end of its terrace: a main house about 6 m x 8 m under a gabled roof, its gable end showing at the
+  end of the terrace, and a rear extension about 3 m wide and 6.5 m deep, two storeys, its gable facing the rear (owner).
+- The ground outside the house, to the rear, is all patio (owner): a paving slab over the plot, with no lawn.
+- Everything not given by the owner is a guess, marked as one in the code (see design.md).
+- Not in this change: houses 2 to 5, the back street's road and pavement (the existing pavement model will later continue along its front and wrap
+  around, in its own change), interiors, and constraints (the owner has
+  given no measurements to pin).
+
+## Capabilities
+
+### New Capabilities
+
+None. This adds a model, not pipeline behaviour.
+
+### Modified Capabilities
+
+None. The existing `context-models` requirements already cover a referenced model's placement, ids and build order,
+and the change sets `skip_specs: true`.
+
+## Impact
+
+- `models/elmstead/context/back-street.ts` and `models/elmstead/context/back-street-1/` (new), `models/elmstead/index.ts`,
+  `docs/modelling.md`, and a test in `tests/`.
+- No schema or `src/` change; no new element type, since walls, slabs and gabled roofs already express the houses.
