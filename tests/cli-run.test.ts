@@ -31,7 +31,7 @@ describe("CLI usage", () => {
 
 describe("CLI build", () => {
   it("writes the model's JSON, IFC and constraints", async () => {
-    const r = await runHere(["build", cottage]);
+    const r = await runHere(["build", cottage, "--no-revisions"]);
     expect(r.status, output(r)).toBe(0);
     expect(r.files).toEqual([
       "example-cottage.building.json",
@@ -42,7 +42,7 @@ describe("CLI build", () => {
   });
 
   it("publishes resolved constraints for the viewer", async () => {
-    const r = await runHere(["build", cottage]);
+    const r = await runHere(["build", cottage, "--no-revisions"]);
     expect(r.status).toBe(0);
     const list = JSON.parse(readFileSync(join(r.out, "example-cottage.constraints.json"), "utf8")) as {
       id: string;
@@ -119,14 +119,14 @@ describe("CLI IFC verification", () => {
   };
 
   it("fails a build whose IFC the validator rejects, keeping the files for inspection", async () => {
-    const r = await runHere(["build", cottage], undefined, failing);
+    const r = await runHere(["build", cottage, "--no-revisions"], undefined, failing);
     expect(r.status).toBe(1);
     expect(output(r)).toContain("ERROR   example-cottage.ifc: not valid IFC");
     expect(r.files).toContain("example-cottage.ifc");
   });
 
   it("stops all before rendering when the IFC is rejected", async () => {
-    const r = await runHere(["all", cottage], undefined, failing);
+    const r = await runHere(["all", cottage, "--no-revisions"], undefined, failing);
     expect(r.status).toBe(1);
     expect(r.files.some((f) => f.includes(".plan."))).toBe(false);
     expect(r.renders).toEqual([]);
@@ -189,7 +189,7 @@ describe("CLI constraints", () => {
   });
 
   it("checks constraints once in all", async () => {
-    const r = await runHere(["all", cottage, "--no-3d"]);
+    const r = await runHere(["all", cottage, "--no-3d", "--no-revisions"]);
     expect(r.status).toBe(0);
     expect(r.stdout.match(/^constr /gm)).toHaveLength(1);
   });
@@ -210,7 +210,7 @@ describe("CLI render and all", () => {
   });
 
   it("builds and renders the plans for all, and draws no 3D when asked", async () => {
-    const r = await runHere(["all", cottage, "--no-3d"]);
+    const r = await runHere(["all", cottage, "--no-3d", "--no-revisions"]);
     expect(r.status).toBe(0);
     expect(r.files).toEqual([
       "example-cottage.building.json",
@@ -226,7 +226,7 @@ describe("CLI render and all", () => {
 
   it("draws the 3D snapshots of a base model without Diff", async () => {
     const out = tempOut();
-    expect((await runHere(["build", cottage], out)).status).toBe(0);
+    expect((await runHere(["build", cottage, "--no-revisions"], out)).status).toBe(0);
     const base = await runHere(["render", cottage], out);
     expect(base.status).toBe(0);
     expect(base.renders).toEqual([{ name: "example-cottage", out, diff: false }]);

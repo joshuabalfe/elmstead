@@ -1,5 +1,5 @@
 // Where a model's files live: its name, entry point and constraints file, and a revision's base.
-import { existsSync, statSync } from "node:fs";
+import { existsSync, readdirSync, statSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
 
 /** The file name without its .ts/.js (or .mts, .cjs, ...) extension. */
@@ -73,4 +73,26 @@ export function constraintsPath(modelPath: string): string {
   const entry = entryPoint(modelPath);
   const name = stripExt(entry);
   return join(dirname(entry), name === "index" ? "constraints.ts" : `${name}.constraints.ts`);
+}
+
+/**
+ * The revisions of a folder model or folder revision, as paths: each `revisions/<r>.ts` and each
+ * `revisions/<r>/` with an index.ts, in name order. A `<r>.constraints.ts` file and a folder without
+ * an index.ts (shared helpers) are not revisions, and a path with no `revisions/` folder has none.
+ */
+export function revisionsOf(path: string): string[] {
+  // Only a folder, or a folder's index.ts, owns revisions: a file revision or single-file model has none.
+  const isFolder = existsSync(path) && statSync(path).isDirectory();
+  if (!isFolder && !(isModule(path) && stripExt(path) === "index")) return [];
+  const owner = resolve(isFolder ? path : dirname(path));
+  const dir = join(owner, "revisions");
+  if (!existsSync(join(owner, "index.ts")) || !existsSync(dir)) return [];
+  return readdirSync(dir)
+    .sort()
+    .flatMap((entry) => {
+      const full = join(dir, entry);
+      if (statSync(full).isDirectory()) return existsSync(join(full, "index.ts")) ? [full] : [];
+      return isModule(entry) && !entry.endsWith(".constraints.ts") ? [full] : [];
+    })
+    .map((full) => relative(process.cwd(), full));
 }

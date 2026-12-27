@@ -64,13 +64,16 @@ function atomicSave(text: string): void {
 }
 
 describe("watch command", () => {
-  it("builds an atomically saved model and exits cleanly on SIGTERM", async () => {
+  it("builds an atomically saved model and its revisions, and exits cleanly on SIGTERM", async () => {
     const run = start([MODEL]);
     try {
       await waitFor(() => run.output().includes("watch   watching"), "the watcher to start");
       atomicSave(original);
       await waitFor(() => run.output().includes(`watch   built ${MODEL}`), "the build to finish");
       expect(existsSync(join(out, "example-cottage.ifc"))).toBe(true);
+      // A save in the base builds its revisions too, nested ones included.
+      expect(existsSync(join(out, "example-cottage@rear-extension.ifc"))).toBe(true);
+      expect(existsSync(join(out, "example-cottage@furnished@home-office.ifc"))).toBe(true);
     } finally {
       run.child.kill("SIGTERM");
     }
