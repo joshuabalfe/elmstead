@@ -81,7 +81,10 @@ export function constraintsPath(modelPath: string): string {
  * an index.ts (shared helpers) are not revisions, and a path with no `revisions/` folder has none.
  */
 export function revisionsOf(path: string): string[] {
-  const owner = resolve(entryPoint(path) === path ? dirname(path) : path);
+  // Only a folder, or a folder's index.ts, owns revisions: a file revision or single-file model has none.
+  const isFolder = existsSync(path) && statSync(path).isDirectory();
+  if (!isFolder && !(isModule(path) && stripExt(path) === "index")) return [];
+  const owner = resolve(isFolder ? path : dirname(path));
   const dir = join(owner, "revisions");
   if (!existsSync(join(owner, "index.ts")) || !existsSync(dir)) return [];
   return readdirSync(dir)

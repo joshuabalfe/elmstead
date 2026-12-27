@@ -302,6 +302,14 @@ describe("CLI building a model's revisions", () => {
     });
     expect(r.status).toBe(1);
     expect(names(r.files)).toEqual(["cascade"]);
-    expect(r.stdout).toContain("skipped 3 revisions of tests/fixtures/cascade: the model did not build");
+    expect(r.stdout).toContain("skipped 4 revisions of tests/fixtures/cascade: the model did not build");
+  });
+
+  it("says the revisions were skipped when the model never loads", async () => {
+    const out = tempOut();
+    const r = await runHere(["build", "tests/fixtures/cascade-broken"], out);
+    expect(r.status).toBe(1);
+    expect(r.stdout).toContain("skipped 1 revision of tests/fixtures/cascade-broken: the model did not build");
+    expect(r.files).toEqual([]);
   });
 });

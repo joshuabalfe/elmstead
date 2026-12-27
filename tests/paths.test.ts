@@ -121,5 +121,6 @@ describe("revisionsOf", () => {
     expect(revisionsOf("tests/fixtures/cascade/revisions/a-file.ts")).toEqual([]);
     expect(revisionsOf("tests/fixtures/unconstrained.ts")).toEqual([]);
     expect(revisionsOf("models/no-such-model")).toEqual([]);
+    expect(revisionsOf("tests/fixtures/cascade/revisions/shared/note.ts")).toEqual([]);
   });
 });

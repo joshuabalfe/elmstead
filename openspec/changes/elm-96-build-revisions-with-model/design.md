@@ -34,7 +34,8 @@ models unrendered); changing which file saves `watch` reacts to.
   between two IFCs.
 - **A revision does not rebuild its context.** A revision carries its base's `context`, so each revision would
   build every context model again before itself. The model has just built them, so the cascade passes an
-  internal `--context-built` flag to each revision (and so to its nested ones).
+  `contextBuilt` argument of `runCli` to each revision (not a command-line flag, so a user cannot skip the
+  context build by accident).
 - **A context model does not cascade.** `buildContext` passes an internal option that switches revisions
   off for the call, because a reference to `model@revision` is rejected today (`a context model's revision
 is not supported yet`) and building a neighbour's revisions would do work no one can see. The

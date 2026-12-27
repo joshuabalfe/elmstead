@@ -33,8 +33,6 @@ export interface CliDeps {
 }
 
 const USAGE = `usage: elmstead <build|render|check|all> <models/name.ts | models/name/> [--ids] [--no-3d] [--no-revisions]`;
-/** Passed to a revision built with its model, whose context the model has just built. */
-const CONTEXT_BUILT = "--context-built";
 const COMMANDS = new Set(["build", "render", "check", "all"]);
 
 function print(issues: readonly Issue[], log: CliIo["log"]) {
@@ -211,22 +209,28 @@ async function buildContext(
   return ok;
 }
 
+const countRevisions = (modelPath: string): number =>
+  revisionsOf(modelPath).reduce((n, r) => n + 1 + countRevisions(r), 0);
+
+/** Say that the revisions of a model that did not build, nested ones included, were not built. Returns whether there were any. */
+function skipRevisions(modelPath: string, log: CliIo["log"]): boolean {
+  const n = countRevisions(modelPath);
+  if (n) log(`skipped ${n} ${n === 1 ? "revision" : "revisions"} of ${modelPath}: the model did not build`);
+  return n > 0;
+}
+
 /**
  * Build each revision of the model at `modelPath`, after the model: each as `build` on it, which builds
  * its own revisions in turn. A failing one does not stop the rest. Nothing is built, and one line says
  * so, when the model itself did not build. Returns whether every revision built.
  */
 async function buildRevisions(modelPath: string, modelBuilt: boolean, io: CliIo, deps: CliDeps): Promise<boolean> {
+  if (!modelBuilt) return !skipRevisions(modelPath, io.log);
   const revisions = revisionsOf(modelPath);
-  if (!revisions.length) return true;
-  if (!modelBuilt) {
-    io.log(`skipped ${revisions.length} revisions of ${modelPath}: the model did not build`);
-    return false;
-  }
   let ok = true;
   for (const path of revisions) {
     io.log(`revision ${path}: building after ${modelPath}`);
-    if ((await runCli(["build", path, CONTEXT_BUILT], io, deps)) !== 0) ok = false;
+    if ((await runCli(["build", path], io, deps, [], true)) !== 0) ok = false;
   }
   return ok;
 }
@@ -237,6 +241,8 @@ export async function runCli(
   io: CliIo,
   deps: CliDeps = REAL,
   stack: readonly string[] = [],
+  /** Set for a revision built with its model, whose context the model has just built. */
+  contextBuilt = false,
 ): Promise<number> {
   const { log, error } = io;
   const flags = new Set(argv.filter((a) => a.startsWith("--")));
@@ -251,29 +257,34 @@ export async function runCli(
   }
   const issues: Issue[] = [];
   let failed = false;
+  /** A build that stops before building the model builds none of its revisions, and says so. */
+  const stopped = (): number => {
+    if ((command === "build" || command === "all") && !flags.has("--no-revisions")) skipRevisions(modelPath, log);
+    return 1;
+  };
   try {
     const result = await loadModel(modelPath);
     if (!result.ok) {
       print(result.issues, log);
       log(`FAILED  ${modelPath}: model did not validate`);
-      return 1;
+      return stopped();
     }
     const loaded = result.value;
     const constrained = await loadConstraints(modelPath);
     if (!constrained.ok) {
       print(constrained.issues, log);
       log(`FAILED  ${constrained.path}: constraints did not validate`);
-      return 1;
+      return stopped();
     }
     const constraints = constrained.value;
     // A model that refers to others builds them first, so the viewer finds their IFCs.
     if (
       (command === "build" || command === "all") &&
-      !flags.has(CONTEXT_BUILT) &&
+      !contextBuilt &&
       !(await buildContext(loaded, io, deps, issues, stack))
     ) {
       print(issues, log);
-      return 1;
+      return stopped();
     }
     const withRevisions = !flags.has("--no-revisions");
     switch (command) {
