@@ -217,55 +217,6 @@ be walked as one element, of kind `chimney`. A canopy SHALL be walked as one ele
 
 ## ADDED Requirements
 
-### Requirement: Canopy shape
-
-A canopy SHALL have an `id`, an optional `name`, a `wallId`, a `face` of `left` or `right` (looking
-from the wall's start towards its end), a non-negative `offsetAlongWall`, a positive `width` along
-the wall, a `bottom` height relative to the storey floor (the board's underside), a positive
-`projection` out from the face and a positive `depth` (the fascia board's depth up from `bottom`).
-It MAY carry `corbels`: a positive `width` along the wall, a positive `drop` below `bottom`, a
-positive `projection` out from the face and a non-negative `inset` from each end of the board to
-the near corbel edge, describing two identical consoles, one at each end. It SHALL store no
-outline, derived part or predefined type.
-
-#### Scenario: Valid canopy
-
-- **WHEN** a canopy has integer-mm `offsetAlongWall`, `width`, `bottom`, `projection` and `depth`,
-  a `wallId` and a `face`
-- **THEN** schema validation passes
-
-#### Scenario: Canopy with corbels
-
-- **WHEN** a canopy has `corbels: { width: 120, drop: 450, projection: 200, inset: 40 }`
-- **THEN** schema validation passes
-
-#### Scenario: Canopy without corbels
-
-- **WHEN** a canopy omits `corbels`
-- **THEN** schema validation passes
-
-#### Scenario: Zero projection
-
-- **WHEN** a canopy has `projection: 0`
-- **THEN** schema validation fails
-
-#### Scenario: Negative inset
-
-- **WHEN** a canopy's `corbels.inset` is below 0
-- **THEN** schema validation fails
-
-#### Scenario: Fractional width
-
-- **WHEN** a canopy has `width: 1500.5`
-- **THEN** schema validation fails
-
-#### Scenario: Missing face
-
-- **WHEN** a canopy omits `face`
-- **THEN** schema validation fails
-
-## ADDED Requirements
-
 ### Requirement: Surround shape
 
 A surround SHALL have an `id`, an optional `name`, a `wallId`, a `face` of `left` or `right`

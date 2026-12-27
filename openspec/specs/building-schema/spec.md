@@ -13,7 +13,7 @@ The schema SHALL describe a building as one project, one site, one building, opt
 window components, and at least one storey. Each storey SHALL hold only walls, openings (doors,
 windows and roof windows), slabs, rooms, optional stairs, optional railings, optional furnishings,
 optional roofs, optional dormers, optional beams, optional trusses, optional gutters, optional
-downpipes, optional chimneys, optional canopies and optional recesses. The schema SHALL carry
+downpipes, optional chimneys, optional canopies, optional surrounds and optional recesses. The schema SHALL carry
 `schemaVersion: 1`.
 
 #### Scenario: Model with no storeys
@@ -134,6 +134,16 @@ downpipes, optional chimneys, optional canopies and optional recesses. The schem
 #### Scenario: Storey without canopies
 
 - **WHEN** a storey omits `canopies`
+- **THEN** schema validation passes
+
+#### Scenario: Storey with surrounds
+
+- **WHEN** a storey has a valid `surrounds` array
+- **THEN** schema validation passes
+
+#### Scenario: Storey without surrounds
+
+- **WHEN** a storey omits `surrounds`
 - **THEN** schema validation passes
 
 #### Scenario: Storey with recesses
@@ -728,7 +738,8 @@ walked. A beam and a truss SHALL each be walked as one element, of kind `beam` a
 respectively; a truss's derived chords and collar SHALL NOT be walked. A gutter and a downpipe
 SHALL each be walked as one element, of kind `gutter` and `downpipe` respectively. A chimney SHALL
 be walked as one element, of kind `chimney`. A canopy SHALL be walked as one element, of kind
-`canopy`; its corbels SHALL NOT be walked.
+`canopy`; its corbels SHALL NOT be walked. A surround SHALL be walked as one element, of kind
+`surround`; its strips SHALL NOT be walked.
 
 #### Scenario: Untabled collection
 
@@ -773,6 +784,12 @@ be walked as one element, of kind `chimney`. A canopy SHALL be walked as one ele
 - **WHEN** a storey has two canopies with corbels
 - **THEN** the id walk yields one `canopy` node per canopy, each carrying the storey, and no node
   for a corbel
+
+#### Scenario: Surrounds are walked once
+
+- **WHEN** a storey has two surrounds
+- **THEN** the id walk yields one `surround` node per surround, each carrying the storey, and no
+  node for a strip
 
 ### Requirement: Winder treads are derived
 
@@ -1409,4 +1426,49 @@ outline, derived part or predefined type.
 #### Scenario: Missing face
 
 - **WHEN** a canopy omits `face`
+- **THEN** schema validation fails
+
+### Requirement: Surround shape
+
+A surround SHALL have an `id`, an optional `name`, a `wallId`, a `face` of `left` or `right`
+(looking from the wall's start towards its end), a non-negative `offsetAlongWall`, a positive
+`width`, a non-negative `sillHeight` and a positive `height` (the inner rectangle the band frames,
+heights relative to the storey floor), a positive `proud` out from the face and a positive
+`bandWidth`. The band SHALL be a U of two jambs and a head when `sillHeight` is 0, and a full ring
+otherwise. It SHALL store no outline, derived part or predefined type.
+
+#### Scenario: Valid surround
+
+- **WHEN** a surround has integer-mm `offsetAlongWall`, `width`, `sillHeight`, `height`, `proud` and
+  `bandWidth`, a `wallId` and a `face`
+- **THEN** schema validation passes
+
+#### Scenario: A door surround at the floor
+
+- **WHEN** a surround has `sillHeight: 0`
+- **THEN** schema validation passes, and its band is a U (no threshold strip)
+
+#### Scenario: A window surround above the floor
+
+- **WHEN** a surround has a positive `sillHeight`
+- **THEN** schema validation passes, and its band is a full ring
+
+#### Scenario: Zero proud
+
+- **WHEN** a surround has `proud: 0`
+- **THEN** schema validation fails
+
+#### Scenario: Zero band width
+
+- **WHEN** a surround has `bandWidth: 0`
+- **THEN** schema validation fails
+
+#### Scenario: Fractional band width
+
+- **WHEN** a surround has `bandWidth: 200.5`
+- **THEN** schema validation fails
+
+#### Scenario: Missing face
+
+- **WHEN** a surround omits `face`
 - **THEN** schema validation fails
