@@ -6,8 +6,8 @@
  * so the plot narrows from the rear wall to the street. The house stands at the street end of the plot with its front facing +x (away
  * from Elmstead), a rear extension behind it on the end side, and the rest of the plot is patio (owner), one paving slab.
  *
- * Everything the owner has not given is a guess, named below and marked as one. The owner has given: the plot's length, a 6 x 8 m
- * main house with a gabled roof whose gable shows at the end of the terrace, and a two-storey extension about 3 m wide and 6.5 m deep
+ * Everything the owner has not given is a guess, named below and marked as one. The owner has given: the plot's length, an 8 m deep
+ * main house, about 6 m wide at the front, with a gabled roof whose gable shows at the end of the terrace, and a two-storey extension about 3 m wide and 6.5 m deep
  * with its gable facing the rear.
  *
  * Its origin is Elmstead's, so a house is placed at (0, 0) and its coordinates are Elmstead's.
@@ -28,6 +28,7 @@ import {
   windowComponent,
   type BuildingModel,
   type Mm,
+  type Point,
   type Storey,
   type Wall,
 } from "../../../src/backend/model/index.js";
@@ -53,12 +54,19 @@ export interface BackStreetHouse {
   slug: string;
   name: string;
   plot: BackStreetPlot;
-  /** The main house: across the plot (y) and deep (x), owner. */
-  mainWidth: number;
+  /**
+   * The main house's depth (x), owner, and how far its end wall's line drops towards the boundary's low-y side from its rear end to its
+   * front end. The end wall runs along the tapered boundary, so the house is as wide as the plot where it stands. A gable's profile has
+   * to end at the wall's exact length, and `along` is whole mm, so the run and rise are a whole-mm pair whose length is whole too
+   * (7995 and 400 make 8005): the nearest to 8 m and the boundary's slope, within 30 mm of the boundary and on the plot's side of it.
+   */
   mainDepth: number;
-  /** The rear extension: across (y) and deep (x), on the end side, owner. */
+  mainEndRise: number;
+  /** The rear extension: across (y, measured from the boundary) and deep (x), on the end side, owner. */
   extWidth: number;
+  /** Likewise the extension's end wall, a whole-mm pair that is a whole length: 6475 and 360 make 6485. */
   extDepth: number;
+  extEndRise: number;
   /** The end of the terrace has windows in its end wall; a house between two others would not. */
   endOfTerrace: boolean;
 }
@@ -97,100 +105,133 @@ export function plotOutline(p: BackStreetPlot) {
 }
 
 /**
- * Four walls whose outer faces form [x0, x1] x [y0, y1]. The pair running along `gableAxis` are gables: their tops rise from the
- * eaves at both outer faces to a ridge in the middle, under a roof of this pitch. The others stand to the eaves.
+ * Four walls round a quadrilateral whose low-y and high-y sides are lines `yLow(x)` and `yHigh(x)` (so a side may run on the tapered
+ * boundary) between plan x `x0` and `x1`; their outer faces stand on it. The pair running along `gableAxis` are gables: their tops rise
+ * from the eaves at both outer faces to a ridge in the middle, under a roof of this pitch. The others stand to the eaves.
  */
-function box(prefix: string, x0: number, x1: number, y0: number, y1: number, gableAxis: "x" | "y") {
+function box(
+  prefix: string,
+  x0: number,
+  x1: number,
+  yLow: (x: number) => number,
+  yHigh: (x: number) => number,
+  gableAxis: "x" | "y",
+) {
   const rise = (run: number) => riseOver(run, pitch);
   // A gable wall's top, along the wall: the underside of the roof, which is at the eaves height at the outer faces.
-  const gable = (length: number, span: number, inset: number) => [
-    { along: mm(0), up: rm(eavesHeight + rise(inset)) },
-    { along: rm(length / 2), up: rm(eavesHeight + rise(span / 2)) },
-    { along: rm(length), up: rm(eavesHeight + rise(inset)) },
-  ];
+  const gable = (length: number, span: number, inset: number) => {
+    // The checks want the profile to end at the wall's exact length, and `along` is whole mm, so the length must be whole.
+    const whole = Math.round(length);
+    if (Math.abs(length - whole) > 1e-6)
+      throw new RangeError(`${prefix}: a gable wall's length ${length} mm is not a whole number of mm`);
+    return [
+      { along: mm(0), up: rm(eavesHeight + rise(inset)) },
+      { along: mm(Math.floor(whole / 2)), up: rm(eavesHeight + rise(span / 2)) },
+      { along: mm(whole), up: rm(eavesHeight + rise(inset)) },
+    ];
+  };
   const t = wallT;
   const opts = { thickness: mm(t), justification: "left" as const };
   const eaves = { ...opts, height: mm(eavesHeight) };
+  const at = (x: number, y: number) => pt(rm(x), rm(y));
   // The walls run counter-clockwise with the body to the left, so the outside is always the right face (as `rectWalls`).
-  const xWallLength = x1 - x0;
-  const yWallLength = y1 - y0 - 2 * t;
-  const gx = (id: string, a: [number, number], b: [number, number]) =>
-    wall(id, pt(rm(a[0]), rm(a[1])), pt(rm(b[0]), rm(b[1])), { ...opts, profile: gable(xWallLength, xWallLength, 0) });
-  const gy = (id: string, a: [number, number], b: [number, number]) =>
-    wall(id, pt(rm(a[0]), rm(a[1])), pt(rm(b[0]), rm(b[1])), { ...opts, profile: gable(yWallLength, y1 - y0, t) });
-  const plain = (id: string, a: [number, number], b: [number, number]) =>
-    wall(id, pt(rm(a[0]), rm(a[1])), pt(rm(b[0]), rm(b[1])), eaves);
+  // A wall along x spans the sides' full length (they may slope); one along y stands between them.
+  const alongX = (id: string, a: Point, b: Point, span: number) => {
+    const length = Math.hypot(b.x - a.x, b.y - a.y);
+    return wall(id, a, b, gableAxis === "x" ? { ...opts, profile: gable(length, span, 0) } : eaves);
+  };
+  const alongY = (id: string, x: number, from: number, to: number, face: number) =>
+    wall(
+      id,
+      at(x, from),
+      at(x, to),
+      gableAxis === "y" ? { ...opts, profile: gable(Math.abs(to - from), face, t) } : eaves,
+    );
   return {
     // Along x: low-y side, then high-y side. Along y: front (high x), then rear (low x).
-    south: (gableAxis === "x" ? gx : plain)(`${prefix}-south`, [x0, y0], [x1, y0]),
-    east: (gableAxis === "y" ? gy : plain)(`${prefix}-east`, [x1, y0 + t], [x1, y1 - t]),
-    north: (gableAxis === "x" ? gx : plain)(`${prefix}-north`, [x1, y1], [x0, y1]),
-    west: (gableAxis === "y" ? gy : plain)(`${prefix}-west`, [x0, y1 - t], [x0, y0 + t]),
+    south: alongX(`${prefix}-south`, at(x0, yLow(x0)), at(x1, yLow(x1)), x1 - x0),
+    east: alongY(`${prefix}-east`, x1, yLow(x1) + t, yHigh(x1) - t, yHigh(x1) - yLow(x1)),
+    north: alongX(`${prefix}-north`, at(x1, yHigh(x1)), at(x0, yHigh(x0)), x1 - x0),
+    west: alongY(`${prefix}-west`, x0, yHigh(x0) - t, yLow(x0) + t, yHigh(x0) - yLow(x0)),
   };
 }
 
 /** A house on the street behind Elmstead, as a model of its own. */
 export function backStreetHouse(h: BackStreetHouse): BuildingModel {
   const { slug: n, plot } = h;
-  const t = wallT;
   const endX = plot.startX + plot.length;
-  // The main house (owner): its front wall's outer face on the street line, at the front of the plot, its party wall on the party line.
+  const partyY = plot.highY;
+  /**
+   * The house's end wall runs right along the end-side boundary (owner), so the house tapers with the plot. It runs between whole-mm
+   * anchors (see `mainEndRise`) a few mm inside the boundary: the street end's, the main house's rear end's and the extension's.
+   */
+  const frontLowY = Math.round(lowEdgeY(plot, endX));
+  const rearLowY = frontLowY - h.mainEndRise;
+  const extRearLowY = rearLowY - h.extEndRise;
+  const boundary = (x: number) => {
+    const rear = endX - h.mainDepth;
+    const extRear = rear - h.extDepth;
+    return x >= rear
+      ? rearLowY + ((frontLowY - rearLowY) * (x - rear)) / h.mainDepth
+      : extRearLowY + ((rearLowY - extRearLowY) * (x - extRear)) / h.extDepth;
+  };
+  // The main house (owner): its front wall's outer face on the street line, at the front of the plot, its party wall on the party
+  // line and its end wall on the tapered boundary, so it is the plot's width (about 6 m) at the front and wider behind.
   const frontX = endX;
   const rearX = frontX - h.mainDepth;
-  const partyY = plot.highY;
-  const endY = partyY - h.mainWidth;
-  const main = box(`wall-${n}-main`, rearX, frontX, endY, partyY, "x");
-  // The extension (owner): behind the main house, on the end side, flush with its end wall, its gable facing the rear.
+  const main = box(`wall-${n}-main`, rearX, frontX, boundary, () => partyY, "x");
+  // The extension (owner): behind the main house, on the end side, its end wall on the boundary too, its gable facing the rear.
   const extRearX = rearX - h.extDepth;
-  const extLowY = endY;
-  const extHighY = endY + h.extWidth;
-  const ext = box(`wall-${n}-ext`, extRearX, rearX, extLowY, extHighY, "y");
+  const extHigh = (x: number) => boundary(x) + h.extWidth;
+  const ext = box(`wall-${n}-ext`, extRearX, rearX, boundary, extHigh, "y");
 
   // ── Roofs ────────────────────────────────────────────────────────────────────────────────────────────────────
   const slopeOf = (eaves: Parameters<typeof roofPlane>[2]["eaves"], outline: ReturnType<typeof pt>[], id: string) =>
     roofPlane(id, outline, { eaves, eavesHeight: mm(eavesHeight), pitch: deg(pitch), thickness: mm(roofT) });
+  const p = (x: number, y: number) => pt(rm(x), rm(y));
   const ridgeX = (frontX + rearX) / 2;
   const mainRoof = roof(
     `roof-${n}-main`,
     [
       // The front slope's eaves run +y with the ridge to their left (-x); the rear slope's run -y with the ridge to their left (+x).
       slopeOf(
-        { start: pt(rm(frontX), rm(endY)), end: pt(rm(frontX), rm(partyY)) },
-        [pt(rm(ridgeX), rm(endY)), pt(rm(frontX), rm(endY)), pt(rm(frontX), rm(partyY)), pt(rm(ridgeX), rm(partyY))],
+        { start: p(frontX, boundary(frontX)), end: p(frontX, partyY) },
+        [p(ridgeX, boundary(ridgeX)), p(frontX, boundary(frontX)), p(frontX, partyY), p(ridgeX, partyY)],
         `roof-${n}-front`,
       ),
       slopeOf(
-        { start: pt(rm(rearX), rm(partyY)), end: pt(rm(rearX), rm(endY)) },
-        [pt(rm(rearX), rm(endY)), pt(rm(ridgeX), rm(endY)), pt(rm(ridgeX), rm(partyY)), pt(rm(rearX), rm(partyY))],
+        { start: p(rearX, partyY), end: p(rearX, boundary(rearX)) },
+        [p(rearX, boundary(rearX)), p(ridgeX, boundary(ridgeX)), p(ridgeX, partyY), p(rearX, partyY)],
         `roof-${n}-rear`,
       ),
     ],
     { name: "Main roof" },
   );
   // The extension's roof runs on under the main roof's rear slope until its ridge meets it: the main slope rises as fast as the
-  // extension's does towards its ridge, so that is half the extension's width past the main rear wall.
+  // extension's does towards its ridge, so that is half the extension's width past the main rear wall. Its eaves and ridge run
+  // parallel to the boundary, as its walls do.
   const extMeetX = rearX + h.extWidth / 2;
-  const extMidY = (extLowY + extHighY) / 2;
+  const extMid = (x: number) => boundary(x) + h.extWidth / 2;
   const extRoof = roof(
     `roof-${n}-ext`,
     [
       slopeOf(
-        { start: pt(rm(extRearX), rm(extLowY)), end: pt(rm(extMeetX), rm(extLowY)) },
+        { start: p(extRearX, boundary(extRearX)), end: p(extMeetX, boundary(extMeetX)) },
         [
-          pt(rm(extRearX), rm(extLowY)),
-          pt(rm(extMeetX), rm(extLowY)),
-          pt(rm(extMeetX), rm(extMidY)),
-          pt(rm(extRearX), rm(extMidY)),
+          p(extRearX, boundary(extRearX)),
+          p(extMeetX, boundary(extMeetX)),
+          p(extMeetX, extMid(extMeetX)),
+          p(extRearX, extMid(extRearX)),
         ],
         `roof-${n}-ext-low`,
       ),
       slopeOf(
-        { start: pt(rm(extMeetX), rm(extHighY)), end: pt(rm(extRearX), rm(extHighY)) },
+        { start: p(extMeetX, extHigh(extMeetX)), end: p(extRearX, extHigh(extRearX)) },
         [
-          pt(rm(extRearX), rm(extMidY)),
-          pt(rm(extMeetX), rm(extMidY)),
-          pt(rm(extMeetX), rm(extHighY)),
-          pt(rm(extRearX), rm(extHighY)),
+          p(extRearX, extMid(extRearX)),
+          p(extMeetX, extMid(extMeetX)),
+          p(extMeetX, extHigh(extMeetX)),
+          p(extRearX, extHigh(extRearX)),
         ],
         `roof-${n}-ext-high`,
       ),
@@ -199,23 +240,24 @@ export function backStreetHouse(h: BackStreetHouse): BuildingModel {
   );
 
   // ── A plain door and windows (GUESS: positions and sizes) ────────────────────────────────────────────────────
-  const centre = (w: Wall, width: number) => rm((Math.hypot(w.end.x - w.start.x, w.end.y - w.start.y) - width) / 2);
+  const lengthOf = (w: Wall) => Math.hypot(w.end.x - w.start.x, w.end.y - w.start.y);
+  const centre = (w: Wall, width: number) => rm((lengthOf(w) - width) / 2);
   const win = (id: string, w: Wall, offset: Mm, sill: number, width = 1000, height = 1300) =>
     window(`window-${n}-${id}`, w, offset, window1, { width: mm(width), height: mm(height), sillHeight: mm(sill) });
-  const mainLength = h.mainWidth - 2 * t;
+  const frontLength = lengthOf(main.east);
   const openings = [
     // The front: the door towards the end of the terrace, windows beside it and above.
-    door(`door-${n}-front`, main.east, rm(mainLength * 0.2), door1, { width: mm(900), height: mm(2100) }),
-    win("front-ground", main.east, rm(mainLength * 0.55), 900),
-    win("front-first-1", main.east, rm(mainLength * 0.2), 3400),
-    win("front-first-2", main.east, rm(mainLength * 0.6), 3400),
+    door(`door-${n}-front`, main.east, rm(frontLength * 0.2), door1, { width: mm(900), height: mm(2100) }),
+    win("front-ground", main.east, rm(frontLength * 0.55), 900),
+    win("front-first-1", main.east, rm(frontLength * 0.2), 3400),
+    win("front-first-2", main.east, rm(frontLength * 0.6), 3400),
     // The extension's gable and the main rear wall beside it.
     win("ext-rear-ground", ext.west, centre(ext.west, 1000), 900),
     win("ext-rear-first", ext.west, centre(ext.west, 1000), 3400),
     ...(h.endOfTerrace
       ? [
-          win("end-ground", main.south, rm((h.mainDepth - 1000) / 2), 900),
-          win("end-first", main.south, rm((h.mainDepth - 1000) / 2), 3400),
+          win("end-ground", main.south, centre(main.south, 1000), 900),
+          win("end-first", main.south, centre(main.south, 1000), 3400),
         ]
       : []),
   ];
@@ -247,5 +289,12 @@ export function backStreetHouse(h: BackStreetHouse): BuildingModel {
   });
 }
 
-/** The owner's figures for the street's first house: a 6 x 8 m main house and a 3 x 6.5 m extension (owner), on a 25.5 m plot. */
-export const firstHouseSizes = { mainWidth: 6000, mainDepth: 8000, extWidth: 3000, extDepth: 6500, plotLength: 25500 };
+/** The owner's figures for the street's first house: an 8 m deep main house, about 6 m wide at the street, and a 3 x 6.5 m extension (owner), on a 25.5 m plot. */
+export const firstHouseSizes = {
+  mainDepth: 7995,
+  mainEndRise: 400,
+  extWidth: 3000,
+  extDepth: 6475,
+  extEndRise: 360,
+  plotLength: 25500,
+};

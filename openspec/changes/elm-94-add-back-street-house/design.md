@@ -37,7 +37,10 @@ Elmstead's origin and drawn from Elmstead's own measurements. Elmstead's garden 
   The existing pavement model is not touched here; it will continue along the
   back street's front and wrap around later, in a change of its own.
 - **The house is at the front of the plot and the extension is on the end side (owner).** The front wall's outer face is on the street
-  line, and the extension is flush with the main house's end wall, so the garden's yard is on the party side, beside the extension.
+  line, and the extension is on the end side beside the main house's end wall.
+- **The house tapers with the plot (owner).** Its end wall, and the extension's, run right along the tapered boundary, so the main house
+  is the plot's width where it stands (about 6 m at the front, wider behind) and its party wall stays straight. The extension keeps its
+  3 m width measured from the boundary, so its eaves and ridge run parallel to it.
 - **Guesses, each a named constant with a comment saying so:** a 35 degree pitch, eaves about 5 m above ground, 220 mm walls, and
   a plain door and windows.
 
@@ -45,5 +48,8 @@ Elmstead's origin and drawn from Elmstead's own measurements. Elmstead's garden 
 
 - **The pitch, eaves and openings are guesses** that change what the viewer shows → they are constants in one place, named, so
   correcting them is a one-line change, and the PR says which they are.
-- **The tapered end line is not square to the house** → the house is a rectangle against the straight party line, leaving a
-  sliver of yard on the end side, which narrows towards the street.
+- **The end wall is not square to the front and rear walls** → the walls along it are slightly off square (about 3 degrees), and
+  the gable and roof planes are measured along the boundary, a difference of a few millimetres that is not worth modelling.
+- **A sloped gable wall's length must be a whole number of mm** (the check measures its profile against the exact length, and `along`
+  is whole mm) → the end walls use whole-mm run and rise pairs, 7995 and 400 for the main house and 6475 and 360 for the extension,
+  so the depths are 7.995 m and 6.475 m, not 8 m and 6.5 m, and the walls stand on the plot's side of the boundary, within 30 mm of it.

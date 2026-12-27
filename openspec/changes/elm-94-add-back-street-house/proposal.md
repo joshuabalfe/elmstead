@@ -15,7 +15,7 @@ builds the first, directly behind Elmstead, so the shape is settled before the o
   `models/elmstead/index.ts` with `contextModel(...)`, placed where Elmstead's rear garden ends.
 - Its plot is Elmstead's plot continued: the garden's taper carries on, so the plot is 7.4 m wide at Elmstead's rear
   wall and about 6 m wide at the street front, 25.5 m long front to back (owner).
-- House 1 is the end of its terrace: a main house about 6 m x 8 m under a gabled roof, its gable end showing at the
+- House 1 is the end of its terrace: a main house 8 m deep and about 6 m wide at the street, its end wall right along the tapered boundary, under a gabled roof, its gable end showing at the
   end of the terrace, and a rear extension about 3 m wide and 6.5 m deep, two storeys, its gable facing the rear (owner).
 - The ground outside the house, to the rear, is all patio (owner): a paving slab over the plot, with no lawn.
 - Everything not given by the owner is a guess, marked as one in the code (see design.md).
