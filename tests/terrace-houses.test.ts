@@ -272,19 +272,13 @@ describe("a split extension that does not fit the rest of the house is refused",
   });
 });
 
-describe("No 5 - Bay House starts as a copy of No 4", () => {
-  const ids = (m: BuildingModel) => m.storeys.flatMap((s) => [...s.walls, ...s.openings, ...s.slabs].map((e) => e.id));
-  const shape = (m: BuildingModel, slug: string) =>
-    JSON.parse(
-      JSON.stringify(m)
-        .replaceAll(slug, "X")
-        .replace(/"name":"No [^"]*"/g, '"name":"N"'),
-    );
+const ids = (m: BuildingModel) => m.storeys.flatMap((s) => [...s.walls, ...s.openings, ...s.slabs].map((e) => e.id));
 
-  it("is No 4's geometry under its own ids", () => {
-    const { id: _a, name: _b, ...a } = shape(no4, "no4");
-    const { id: _c, name: _d, ...b } = shape(bayHouse, "bay-house");
-    expect(b).toEqual(a);
+describe("No 5 - Bay House is No 4 with box dormers", () => {
+  it("has Sevenoaks's box dormers, not No 4's gabled ones", () => {
+    const kinds = (m: BuildingModel) => storey(m, "attic").dormers?.map((d) => d.roof.kind);
+    expect(kinds(bayHouse)).toEqual(kinds(sevenoaks));
+    expect(kinds(bayHouse)).not.toEqual(kinds(no4));
   });
 
   it("names every element for its house, so none shares an id with another", () => {
