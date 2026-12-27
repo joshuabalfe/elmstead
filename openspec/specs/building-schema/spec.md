@@ -13,7 +13,8 @@ The schema SHALL describe a building as one project, one site, one building, opt
 window components, and at least one storey. Each storey SHALL hold only walls, openings (doors,
 windows and roof windows), slabs, rooms, optional stairs, optional railings, optional furnishings,
 optional roofs, optional dormers, optional beams, optional trusses, optional gutters, optional
-downpipes, optional chimneys and optional recesses. The schema SHALL carry `schemaVersion: 1`.
+downpipes, optional chimneys, optional canopies, optional surrounds and optional recesses. The schema SHALL carry
+`schemaVersion: 1`.
 
 #### Scenario: Model with no storeys
 
@@ -125,6 +126,26 @@ downpipes, optional chimneys and optional recesses. The schema SHALL carry `sche
 - **WHEN** a storey omits `chimneys`
 - **THEN** schema validation passes
 
+#### Scenario: Storey with canopies
+
+- **WHEN** a storey has a valid `canopies` array
+- **THEN** schema validation passes
+
+#### Scenario: Storey without canopies
+
+- **WHEN** a storey omits `canopies`
+- **THEN** schema validation passes
+
+#### Scenario: Storey with surrounds
+
+- **WHEN** a storey has a valid `surrounds` array
+- **THEN** schema validation passes
+
+#### Scenario: Storey without surrounds
+
+- **WHEN** a storey omits `surrounds`
+- **THEN** schema validation passes
+
 #### Scenario: Storey with recesses
 
 - **WHEN** a storey has a valid `recesses` array
@@ -215,7 +236,10 @@ by `kind`, and MAY name its design by `componentId`. A door or window SHALL name
 `wallId` and have an `offsetAlongWall`, `width`, `height` and `sillHeight`. A door MAY have a
 `swing` of `{ hinge: start|end, side: left|right }`, or `doorway: true` for an opening with no leaf,
 component or swing, or `sliding: true` for a leaf that slides in tracks: no swing arc on the plan
-and a sliding operation in the IFC (`DOUBLE_DOOR_SLIDING` for a set of leaves, `SLIDING_TO_LEFT` for one). `sliding` SHALL exclude `swing` and `doorway`. A window MAY
+and a sliding operation in the IFC (`DOUBLE_DOOR_SLIDING` for a set of leaves, `SLIDING_TO_LEFT` for one). `sliding` SHALL exclude `swing` and `doorway`. A door MAY have `rolling: true` for a roller
+shutter: a slatted curtain that rolls up into the head, drawn as a curtain line with no swing arc
+on the plan and written with the `ROLLINGUP` operation in the IFC. `rolling` SHALL exclude
+`swing`, `doorway` and `sliding`. A window MAY
 have a `reveal` of `{ face: left|right, angle }` and MAY have `externalSill: false` to turn off its
 default external sill.
 
@@ -265,6 +289,32 @@ default external sill.
 
 - **WHEN** a door has `sliding: true` and `doorway: true`
 - **THEN** schema validation fails, because a doorway has no leaf to slide
+
+#### Scenario: Rolling door
+
+- **WHEN** a door has `rolling: true`
+- **THEN** schema validation passes; the plan draws a curtain line without a swing arc and the IFC
+  operation is `ROLLINGUP`
+
+#### Scenario: Rolling door with a swing
+
+- **WHEN** a door has `rolling: true` and a `swing`
+- **THEN** schema validation fails, because a rolling curtain has no handing
+
+#### Scenario: Rolling doorway
+
+- **WHEN** a door has `rolling: true` and `doorway: true`
+- **THEN** schema validation fails, because a doorway has no curtain to roll
+
+#### Scenario: Rolling and sliding
+
+- **WHEN** a door has `rolling: true` and `sliding: true`
+- **THEN** schema validation fails, because a door has one operation
+
+#### Scenario: Door without rolling
+
+- **WHEN** a door omits `rolling`
+- **THEN** schema validation, the plan and the IFC are exactly as before
 
 ### Requirement: Slabs and rooms
 
@@ -687,7 +737,9 @@ are. A dormer SHALL be walked as one element of kind `dormer`; its derived parts
 walked. A beam and a truss SHALL each be walked as one element, of kind `beam` and `truss`
 respectively; a truss's derived chords and collar SHALL NOT be walked. A gutter and a downpipe
 SHALL each be walked as one element, of kind `gutter` and `downpipe` respectively. A chimney SHALL
-be walked as one element, of kind `chimney`.
+be walked as one element, of kind `chimney`. A canopy SHALL be walked as one element, of kind
+`canopy`; its corbels SHALL NOT be walked. A surround SHALL be walked as one element, of kind
+`surround`; its strips SHALL NOT be walked.
 
 #### Scenario: Untabled collection
 
@@ -697,7 +749,7 @@ be walked as one element, of kind `chimney`.
 #### Scenario: Every kind walked
 
 - **WHEN** a model carries walls, openings, slabs, rooms, stairs with segments, railings, roofs with
-  planes, dormers, beams, trusses, gutters, downpipes, chimneys and components
+  planes, dormers, beams, trusses, gutters, downpipes, chimneys, canopies and components
 - **THEN** the id walk names each element once with its kind, storey and place, in model order,
   components last
 
@@ -726,6 +778,18 @@ be walked as one element, of kind `chimney`.
 
 - **WHEN** a storey has two chimneys
 - **THEN** the id walk yields one `chimney` node per chimney, each carrying the storey
+
+#### Scenario: Canopies are walked once
+
+- **WHEN** a storey has two canopies with corbels
+- **THEN** the id walk yields one `canopy` node per canopy, each carrying the storey, and no node
+  for a corbel
+
+#### Scenario: Surrounds are walked once
+
+- **WHEN** a storey has two surrounds
+- **THEN** the id walk yields one `surround` node per surround, each carrying the storey, and no
+  node for a strip
 
 ### Requirement: Winder treads are derived
 
@@ -1310,3 +1374,122 @@ geometry. A wall without `material` SHALL be unaffected. An unknown material SHA
 
 - **WHEN** a wall has both a `material` and a `covering`
 - **THEN** schema validation passes: the material is the wall's substance, the covering a finish on one face
+
+### Requirement: Canopy shape
+
+A canopy SHALL have an `id`, an optional `name`, a `wallId`, a `face` of `left` or `right` (looking
+from the wall's start towards its end), an `offsetAlongWall` (signed: negative where the board
+overruns the wall's start onto an adjoining coplanar face, as a surround's band may), a positive
+`width` along the wall, a `bottom` height relative to the storey floor (the board's underside), a positive
+`projection` out from the face and a positive `depth` (the fascia board's depth up from `bottom`).
+It MAY carry `corbels`: a positive `width` along the wall, a positive `drop` below `bottom`, a
+positive `projection` out from the face and a non-negative `inset` from each end of the board to
+the near corbel edge, describing two identical consoles, one at each end. It SHALL store no
+outline, derived part or predefined type.
+
+#### Scenario: Valid canopy
+
+- **WHEN** a canopy has integer-mm `offsetAlongWall`, `width`, `bottom`, `projection` and `depth`,
+  a `wallId` and a `face`
+- **THEN** schema validation passes
+
+#### Scenario: Canopy with corbels
+
+- **WHEN** a canopy has `corbels: { width: 120, drop: 450, projection: 200, inset: 40 }`
+- **THEN** schema validation passes
+
+#### Scenario: Canopy without corbels
+
+- **WHEN** a canopy omits `corbels`
+- **THEN** schema validation passes
+
+#### Scenario: Board overrunning the wall's start
+
+- **WHEN** a canopy has a negative `offsetAlongWall`
+- **THEN** schema validation passes
+
+#### Scenario: Zero projection
+
+- **WHEN** a canopy has `projection: 0`
+- **THEN** schema validation fails
+
+#### Scenario: Negative inset
+
+- **WHEN** a canopy's `corbels.inset` is below 0
+- **THEN** schema validation fails
+
+#### Scenario: Fractional width
+
+- **WHEN** a canopy has `width: 1500.5`
+- **THEN** schema validation fails
+
+#### Scenario: Missing face
+
+- **WHEN** a canopy omits `face`
+- **THEN** schema validation fails
+
+### Requirement: Surround shape
+
+A surround SHALL have an `id`, an optional `name`, a `wallId`, a `face` of `left` or `right`
+(looking from the wall's start towards its end), a non-negative `offsetAlongWall`, a positive
+`width`, a non-negative `sillHeight` and a positive `height` (the inner rectangle the band frames,
+heights relative to the storey floor), a positive `proud` out from the face and a positive
+`bandWidth`. The band SHALL be a U of two jambs and a head when `sillHeight` is 0, and a full ring
+otherwise. It SHALL store no outline, derived part or predefined type.
+
+#### Scenario: Valid surround
+
+- **WHEN** a surround has integer-mm `offsetAlongWall`, `width`, `sillHeight`, `height`, `proud` and
+  `bandWidth`, a `wallId` and a `face`
+- **THEN** schema validation passes
+
+#### Scenario: A door surround at the floor
+
+- **WHEN** a surround has `sillHeight: 0`
+- **THEN** schema validation passes, and its band is a U (no threshold strip)
+
+#### Scenario: A window surround above the floor
+
+- **WHEN** a surround has a positive `sillHeight`
+- **THEN** schema validation passes, and its band is a full ring
+
+#### Scenario: Zero proud
+
+- **WHEN** a surround has `proud: 0`
+- **THEN** schema validation fails
+
+#### Scenario: Zero band width
+
+- **WHEN** a surround has `bandWidth: 0`
+- **THEN** schema validation fails
+
+#### Scenario: Fractional band width
+
+- **WHEN** a surround has `bandWidth: 200.5`
+- **THEN** schema validation fails
+
+#### Scenario: Missing face
+
+- **WHEN** a surround omits `face`
+- **THEN** schema validation fails
+
+### Requirement: Door leaf position
+
+A door MAY set `leafAt: { face: left|right, setback? }`, with `setback` a non-negative length that
+defaults to 0. It places the leaf's body against that face of its wall, `setback` back from it. A
+doorway SHALL NOT set `leafAt`. A door without it SHALL keep its leaf centred in the wall.
+
+#### Scenario: Rolling door at the inner face
+
+- **WHEN** a door has `rolling: true` and `leafAt: { face: "left" }`
+- **THEN** schema validation passes
+
+#### Scenario: Hinged door set back
+
+- **WHEN** a hinged door has `leafAt: { face: "right", setback: 100 }`
+- **THEN** schema validation passes
+
+#### Scenario: Doorway with a leaf position
+
+- **WHEN** a door with `doorway: true` sets `leafAt`
+- **THEN** schema validation fails with "a doorway has no leaf to place with leafAt"
