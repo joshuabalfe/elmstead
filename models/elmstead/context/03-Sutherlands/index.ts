@@ -9,6 +9,8 @@
  * Its garden has a 3.5 x 2.5 m shed (owner), lengthways along the garden with its short side towards the rear wall. It stands 2 m
  * from the rear wall (owner). It is moved 1 m from the middle of the garden towards Sevenoaks (owner). Its 2.2 m height and slope are estimates.
  *
+ * It has a Velux roof window on its rear slope (owner), beside the dormer towards No 4, like No 4's: Elmstead's 780 x 980 mm, 300 mm past the middle of the gap towards No 4; its height up the slope is a guess.
+ *
  * Its dormers are not Sevenoaks's flat-roofed boxes (owner): they are gabled, the same as Elmstead's (2 m windows under 32 degree gables,
  * centred over the first-floor bay).
  *
@@ -27,4 +29,6 @@ export default terraceHouse({
   shed: { length: 3500, width: 2500, clearance: 2000, towardsPrevious: 1000 },
   rearWallHeight: 4500,
   dormers: "gable",
+  rearRoofWindow: true,
+  rearRoofWindowTowardsNext: 300,
 });

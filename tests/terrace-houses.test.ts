@@ -289,9 +289,18 @@ describe("No 4's rear dormer", () => {
   });
 });
 
-describe("No 4's roof window", () => {
+describe("the roof windows of Nos 3 and 4", () => {
   const windows = (m: BuildingModel) => storey(m, "attic").openings.filter((o) => o.kind === "roofWindow");
-  it("is one Velux on the rear slope, between the rear dormer and the high-y party wall, and nobody else has one", () => {
+  it("has one Velux on No 3's rear slope too, beside its dormer towards No 4", () => {
+    const [w] = windows(sutherlands);
+    expect(windows(sutherlands)).toHaveLength(1);
+    expect(w!.roofPlaneId).toBe("roof-sutherlands-rear");
+    const dormer = storey(sutherlands, "attic").dormers!.find((d) => d.id === "dormer-sutherlands-rear")!;
+    expect(w!.offsetAlongEaves).toBeGreaterThan(dormer.offsetAlongEaves + dormer.width);
+    expect(w!.offsetAlongEaves + w!.width).toBeLessThan(houseDepth - 350);
+  });
+
+  it("is one Velux on No 4's rear slope, between the rear dormer and the high-y party wall, and Bay House has none", () => {
     const [w] = windows(no4);
     expect(windows(no4)).toHaveLength(1);
     expect(w!.roofPlaneId).toBe("roof-no4-rear");
@@ -301,7 +310,6 @@ describe("No 4's roof window", () => {
     // Nearer No 5 than the middle of the gap between the dormer and the party wall's inner face.
     const gapMiddle = (dormer.offsetAlongEaves + dormer.width + houseDepth - 350) / 2;
     expect(w!.offsetAlongEaves + w!.width / 2).toBeGreaterThan(gapMiddle + 250);
-    expect(windows(sutherlands)).toHaveLength(0);
     expect(windows(bayHouse)).toHaveLength(0);
   });
 });
