@@ -85,6 +85,8 @@ describe("No 3 - Sutherlands has no basement extension, only a patio", () => {
     const aboveCentres = above.map((o) => firstRear.start.y + o.offsetAlongWall + o.width / 2).sort((a, b) => a - b);
     expect(aboveCentres).toHaveLength(2);
     expect([centre(door), centre(window)].sort((a, b) => a - b)).toEqual(aboveCentres.map((c) => Math.round(c)));
+    // The window is the one nearer Sevenoaks (the low-y side), the door the one nearer No 4.
+    expect(centre(window)).toBeLessThan(centre(door));
   });
 
   it("is where Sevenoaks has no such door or window, which it does not need on its extension", () => {

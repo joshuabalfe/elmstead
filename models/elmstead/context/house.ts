@@ -132,6 +132,8 @@ export interface HouseOptions {
   patioDepth: number;
   /** Whether the rear basement wall has a door and a window onto the patio, in line with the windows above (owner). */
   basementRearOpenings: boolean;
+  /** Swaps them (owner): the door at the 73% position and the window at the 27% one. Without a split extension only; with one the window is left out. */
+  basementDoorAtHighY?: boolean;
   /** A garden shed (owner), `length` along the garden by `width` across it, `clearance` from the rear boundary wall's inner face, moved `towardsPrevious` from the middle of the garden towards the house before it (mm), or null for none. `rotated` turns it 90 degrees (owner): its long side is then across the garden, facing the rear wall, with the ridge across the garden too. */
   shed: { length: number; width: number; clearance: number; towardsPrevious: number; rotated?: boolean } | null;
   /**
@@ -203,7 +205,7 @@ export function terraceHouse(o: HouseOptions) {
         door(
           `door-${n}-rear-basement`,
           basementWalls.east,
-          basementRearAlong(0.27, 1000),
+          basementRearAlong(o.basementDoorAtHighY ? 0.73 : 0.27, 1000),
           { width: mm(1000), height: mm(2100) },
           { opensInto: "west", hingeAt: "south" },
         ),
@@ -211,11 +213,17 @@ export function terraceHouse(o: HouseOptions) {
         ...(o.splitExtension
           ? []
           : [
-              window(`window-${n}-rear-basement`, basementWalls.east, basementRearAlong(0.73, 1100), crossWindow, {
-                width: mm(1100),
-                height: mm(1500),
-                sillHeight: mm(450),
-              }),
+              window(
+                `window-${n}-rear-basement`,
+                basementWalls.east,
+                basementRearAlong(o.basementDoorAtHighY ? 0.27 : 0.73, 1100),
+                crossWindow,
+                {
+                  width: mm(1100),
+                  height: mm(1500),
+                  sillHeight: mm(450),
+                },
+              ),
             ]),
       ]
     : [];

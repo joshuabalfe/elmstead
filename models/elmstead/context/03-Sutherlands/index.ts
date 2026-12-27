@@ -1,7 +1,7 @@
 /**
  * No 3 - Sutherlands: the next house along Elmstead's terrace, past No 2 - Sevenoaks, as a model of its own that Elmstead
  * refers to as grey context. It is Sevenoaks again, built by `terraceHouse` (../house.ts), except that it has
- * no basement extension (owner): no rear extension, lantern or bifold glazing. It has a sunken patio, but a much smaller one, 2 m deep (owner), against Sevenoaks's 3.5 m, with no garden steps from it (none are known), so its rear wall stands on the patio. That wall has a door and a window at basement level, in line with the windows above (owner); which of the two is on the left is a guess, the door being the one nearer Sevenoaks.
+ * no basement extension (owner): no rear extension, lantern or bifold glazing. It has a sunken patio, but a much smaller one, 2 m deep (owner), against Sevenoaks's 3.5 m, with no garden steps from it (none are known), so its rear wall stands on the patio. That wall has a door and a window at basement level, in line with the windows above (owner); the window is the one nearer Sevenoaks and the door the one nearer No 4 (owner, swapped from the first guess).
  *
  * INDICATIVE, NOT MEASURED: "almost identical to Sevenoaks" is all the owner has said, so its frontage, levels, front, windows
  * and roof are Sevenoaks's, which are themselves indicative (see house.ts). Replace each with a measurement as it is known.
@@ -26,6 +26,7 @@ export default terraceHouse({
   splitExtension: null,
   patioDepth: 2000,
   basementRearOpenings: true,
+  basementDoorAtHighY: true,
   shed: { length: 3500, width: 2500, clearance: 2000, towardsPrevious: 1000 },
   rearWallHeight: 4500,
   dormers: "gable",
