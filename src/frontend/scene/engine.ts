@@ -1345,8 +1345,11 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
             }
             if (epoch !== loadEpoch) return;
             style.apply();
+            // Dressing ends by flushing what it changed into Fragments' tiles; without it, a restage's
+            // or the Context switch's visibility changes still need that flush to be drawn.
             if (kind === "diff" || (kind === "items" && diffMode.shown())) await dresser.dress(model, name);
             else if (kind === "xray") await dresser.refade(model, name);
+            else await fragments.core.update(true);
             publishStatus(name);
           }
           // The change has settled: let the sun's shadow map take the new casters before this frame.
