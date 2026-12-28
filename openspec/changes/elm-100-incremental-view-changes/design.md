@@ -97,17 +97,19 @@ parts }` and reuses `diff` and `parts` while the name, the JSON object and the b
   material. The floor's coplanar runs already have their own render order and polygon offset, so the
   picture should not change; the pixel tests check it.
 
-- **Shader checks only in dev and tests.** `renderer.debug.checkShaderErrors` is set to
-  `import.meta.env.DEV`. The viewer tests and `npm run view` run on the Vite dev server, so they keep
-  three.js's error reporting; a production build (`viewer:build`, the hosted chat) stops waiting on each
-  program's status. The dev numbers above do not change with it.
+- **Shader checks: tried and left out.** Setting `renderer.debug.checkShaderErrors` to
+  `import.meta.env.DEV` would stop three.js reading back each program's status and log in a production
+  build. Measured by turning the checks off on the dev server (SwiftShader and the GPU, three runs each),
+  no toggle or style switch got faster and the time in program status and log queries did not drop: the
+  wait is the link itself, which the next use of the program waits for anyway. With pooling, a toggle
+  links nothing new, so there is little left for it to save. Left as three.js has it.
 
-- **Programs compiled before the frame is released (measured, kept only if it helps).** After
-  `style.setStyle` patches the materials, and before the frame hold is released, the engine awaits
-  `renderer.compileAsync(scene, camera)`, so the first frame of a style switch does not compile every
-  per-kind fill program synchronously. An effect style draws the scene into its own render target, whose
-  colour space and tone mapping change the program key, so compileAsync may warm the wrong programs
-  there; the benchmark decides whether it stays, and the PR records the numbers either way.
+- **compileAsync before the frame is released: tried and left out.** Awaiting
+  `renderer.compileAsync(scene, camera)` after `style.setStyle`, before the hold is released, compiled
+  programs the frame then did not use: the effect styles draw the scene into their own render targets,
+  whose colour space and tone mapping are part of the program key, and the sun and section planes differ
+  from what `compile` sets up. The blueprint switch linked 69 programs instead of 26 and took 632 ms
+  instead of 359 ms; the ifc switch linked 7 instead of 2. Left out.
 
 ## Risks / Trade-offs
 

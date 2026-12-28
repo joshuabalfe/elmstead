@@ -234,10 +234,6 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     ...(window.__elmsteadAntialias === false ? { antialias: false } : {}),
   });
   world.renderer.showLogo = false;
-  // three.js reads back every new program's link status and log to report shader errors, which waits
-  // for the driver to finish linking. Keep that on the dev server, where the tests and `npm run view`
-  // run, and leave it out of a production build of the viewer.
-  world.renderer.three.debug.checkShaderErrors = import.meta.env.DEV;
   const canvas = world.renderer.three.domElement;
   world.camera = new OBC.OrthoPerspectiveCamera(components);
   // The horizon field reaches kilometres past the building, so both cameras must see further than
