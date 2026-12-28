@@ -102,6 +102,7 @@ jobs:
           - group: browser-sun
           - group: browser-camera-url
           - group: browser-context
+          - group: browser-view-changes
           - group: subprocess-cli
           - group: ifc-validation
     steps:

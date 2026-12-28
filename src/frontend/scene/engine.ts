@@ -1310,13 +1310,22 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
   }
 
   /**
-   * Apply a change to the view (a toggle, a panel checkbox) to the shown model, with the old picture
-   * held until the new one is complete. A Diff or Transparency toggle then crossfades the old
-   * picture away. A change to which items are drawn, such as furniture, reapplies the storey
-   * selection first so the items enter and leave with their storey. Tell tests the change has been
-   * drawn once the fade is done too.
+   * What a view change changed, which decides what is redone after it (see the design of
+   * elm-100-incremental-view-changes): `diff` (Diff on or off, a changes-panel category) works the diff
+   * out again, rebuilds the plan layers it colours and redresses the model; `xray` refades what is drawn;
+   * `items` (Furniture, Ground) restages the storeys, and redresses while Diff draws, since hidden
+   * furnishings take no Diff colour; `context` applies its own change and needs nothing more.
    */
-  function applyViewChange(change: () => void, animate = false, restageStoreys = false): Promise<void> {
+  type ViewChangeKind = "diff" | "xray" | "items" | "context";
+
+  /**
+   * Apply a change to the view (a toggle, a panel checkbox) to the shown model, with the old picture
+   * held until the new one is complete, redoing only what `kind` says the change affects. A Diff or
+   * Transparency toggle then crossfades the old picture away. A change to which items are drawn, such
+   * as furniture, reapplies the storey selection first so the items enter and leave with their storey.
+   * Tell tests the change has been drawn once the fade is done too.
+   */
+  function applyViewChange(change: () => void | Promise<void>, kind: ViewChangeKind, animate = false): Promise<void> {
     return queue.enqueue(async () => {
       if (disposed) return; // queued before dispose: the scene is going, so leave it and the URL alone
       await storeyMotion.finish();
@@ -1325,16 +1334,20 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
       try {
         const release = frames.hold();
         try {
-          change();
+          await change();
           if (model && modelJson) {
             const epoch = loadEpoch;
-            if (restageStoreys) await storeyMotion.apply(model);
-            await diffMode.refresh(model.modelId, modelJson);
-            await loadLabels(model.modelId, modelJson, epoch);
+            const name = model.modelId;
+            if (kind === "items") await storeyMotion.apply(model);
+            if (kind === "diff") {
+              await diffMode.refresh(name, modelJson);
+              await loadLabels(name, modelJson, epoch);
+            }
             if (epoch !== loadEpoch) return;
             style.apply();
-            await dresser.dress(model, model.modelId);
-            publishStatus(model.modelId);
+            if (kind === "diff" || (kind === "items" && diffMode.shown())) await dresser.dress(model, name);
+            else if (kind === "xray") await dresser.refade(model, name);
+            publishStatus(name);
           }
           // The change has settled: let the sun's shadow map take the new casters before this frame.
           await sunRig?.apply();
@@ -1351,7 +1364,8 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     });
   }
 
-  const toggleDiff = () => applyViewChange(() => writeParam("diff", flag((viewState.diff = !viewState.diff))), true);
+  const toggleDiff = () =>
+    applyViewChange(() => writeParam("diff", flag((viewState.diff = !viewState.diff))), "diff", true);
 
   /**
    * Switch the style. Nothing is reloaded and the model, camera, storeys, revision, Diff and every
@@ -1509,15 +1523,11 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
    * selection is reapplied so the items leave and rejoin it.
    */
   function toggleRestaged(key: "furniture" | "ground", param: string, value: (on: boolean) => string | null) {
-    return applyViewChange(
-      () => {
-        const on = (viewState[key] = !viewState[key]);
-        store.set(key === "furniture" ? { furniture: on } : { ground: on });
-        writeParam(param, value(on));
-      },
-      false,
-      true,
-    );
+    return applyViewChange(() => {
+      const on = (viewState[key] = !viewState[key]);
+      store.set(key === "furniture" ? { furniture: on } : { ground: on });
+      writeParam(param, value(on));
+    }, "items");
   }
 
   /** Show or hide every furnishing: `?furnishings=1` while on. */
@@ -1538,7 +1548,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
       sunRig?.invalidate(); // the neighbours cast shadows only while they are drawn
       store.set({ context: on });
       writeParam("context", on ? null : "0");
-    });
+    }, "context");
 
   function toggleConstraints() {
     const on = !labels.constraintsVisible();
@@ -1616,7 +1626,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
   }
 
   async function toggleXray(): Promise<void> {
-    await applyViewChange(() => writeParam("xray", flag((viewState.xray = !viewState.xray))), true);
+    await applyViewChange(() => writeParam("xray", flag((viewState.xray = !viewState.xray))), "xray", true);
   }
 
   /**
@@ -1650,7 +1660,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
   async function setChangeCategory(status: DiffStatus, on: boolean): Promise<void> {
     await applyViewChange(() => {
       diffMode.setCategory(status, on);
-    });
+    }, "diff");
   }
 
   function onCompass(listener: (state: { visible: boolean; turn: number } | null) => void): () => void {

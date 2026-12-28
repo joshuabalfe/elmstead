@@ -18,6 +18,12 @@ import { drawParts } from "./part-overlay.js";
 export interface Dresser {
   /** Reset the shown model and draw the current Diff and Transparency state. */
   dress(model: FragmentsModel, name: string): Promise<void>;
+  /**
+   * Fade or restore what the last dressing of `model` left uncoloured, and the plan drawing, as
+   * Transparency now says, keeping the Diff's highlights, outlines and ghosts. A model not dressed
+   * last is dressed in full.
+   */
+  refade(model: FragmentsModel, name: string): Promise<void>;
   /** Remove every outline, ghost and fade from the last dressing. */
   undress(model: FragmentsModel): Promise<void>;
   /** Remove the dressing, or just the ghost base when no model is shown. */
@@ -46,6 +52,8 @@ export function createDresser(ctx: SceneContext): Dresser {
   let ghostItems = new Map<string, number[]>();
   /** Model id per ghost item, for hover. */
   const ghostLabels = new Map<number, ElementLabel>();
+  /** The model the last dressing finished on, and what it coloured in each model of the stack. */
+  let dressed: { model: FragmentsModel; coloured: Map<FragmentsModel, Set<number>> } | null = null;
   window.__elmsteadOutlines = { added: 0, changed: 0, removed: 0 };
   window.__elmsteadGhosts = [];
   window.__elmsteadParts = { gained: [], lost: [] };
@@ -72,6 +80,7 @@ export function createDresser(ctx: SceneContext): Dresser {
 
   /** Every outline, ghost and fade from the last dressing removed, and the ghost model out of the scene. */
   async function undress(model: FragmentsModel) {
+    dressed = null;
     await model.resetHighlight();
     await model.resetOpacity(undefined);
     for (const g of diffOutlines.values()) {
@@ -342,18 +351,38 @@ export function createDresser(ctx: SceneContext): Dresser {
       }
       await dressGhosts(model);
     }
-    if (view.xray) {
-      const all = [...(await model.getItems()).keys()];
-      const faded = all.filter((id) => !coloured.get(model)?.has(id));
-      if (faded.length) await model.setOpacity(faded, FADE);
+    await fade(model, coloured, view.xray, false);
+    dressed = { model, coloured };
+  }
+
+  /**
+   * Transparency on what the dressing left uncoloured: the shown model's items and those of the models
+   * beneath a stack faded, or given back their own opacity, and the plan drawing with them. Only the
+   * uncoloured items are reset, and only when `reset` says they may be faded: resetting a highlighted
+   * item's opacity takes the fill out of its highlight, and a fresh dressing has reset them all.
+   */
+  async function fade(
+    model: FragmentsModel,
+    coloured: ReadonlyMap<FragmentsModel, Set<number>>,
+    on: boolean,
+    reset: boolean,
+  ) {
+    for (const target of [model, ...ctx.layerModels()]) {
+      if (!on && !reset) continue;
+      const plain = [...(await target.getItems()).keys()].filter((id) => !coloured.get(target)?.has(id));
+      if (!plain.length) continue;
+      if (on) await target.setOpacity(plain, FADE);
+      else await target.resetOpacity(plain);
     }
-    // The models beneath a stack's last revision fade with it.
-    for (const layer of ctx.layerModels()) {
-      const all = view.xray ? [...(await layer.getItems()).keys()].filter((id) => !coloured.get(layer)?.has(id)) : [];
-      if (all.length) await layer.setOpacity(all, FADE);
-    }
-    fadePlan(view.xray);
+    fadePlan(on);
     await ctx.fragments.core.update(true);
+  }
+
+  async function refade(model: FragmentsModel, name: string) {
+    if (dressed?.model !== model) return dress(model, name);
+    const { xray } = ctx.viewState();
+    ctx.store.set({ xray });
+    await fade(model, dressed.coloured, xray, true);
   }
 
   async function clearGhost(model: FragmentsModel | null) {
@@ -376,6 +405,7 @@ export function createDresser(ctx: SceneContext): Dresser {
 
   return {
     dress,
+    refade,
     undress,
     clearGhost,
     fadePlan,
