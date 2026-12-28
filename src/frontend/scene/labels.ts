@@ -184,12 +184,14 @@ export function createLabels(ctx: SceneContext): Labels {
   /**
    * The overlay materials each storey's drawings share, kept from model to model so a rebuilt drawing
    * reuses their shader programs (see OverlayPool). One pool per storey, because a floor change fades
-   * one storey's drawings and not the others'.
+   * one storey's drawings and not the others'; and one for its dimensions apart from its plan layers,
+   * because Transparency fades the plan layers' materials (`fadePlan`) and not the dimensions'.
    */
   const pools = new Map<string, OverlayPool>();
-  const poolOf = (storey: string) => {
-    let pool = pools.get(storey);
-    if (!pool) pools.set(storey, (pool = createOverlayPool()));
+  const poolOf = (storey: string, drawing: "plan" | "dimensions") => {
+    const key = `${drawing}|${storey}`;
+    let pool = pools.get(key);
+    if (!pool) pools.set(key, (pool = createOverlayPool()));
     return pool;
   };
   /** What freeing a drawing leaves alone: the constraint lines' one material and the pooled overlay materials. */
@@ -199,8 +201,14 @@ export function createLabels(ctx: SceneContext): Labels {
   };
 
   /** A storey's overlay drawing as flat scene geometry at height `y` (m), the drawing's north along −Z (IFC +Y). */
-  const planGeometry = (storey: string, { nodes, bounds }: Overlay, y: number, layer: OverlayLayer) =>
-    overlayGroup(nodes, bounds, y, layer, ctx.renderer.three.capabilities.getMaxAnisotropy(), poolOf(storey));
+  const planGeometry = (
+    storey: string,
+    { nodes, bounds }: Overlay,
+    y: number,
+    layer: OverlayLayer,
+    drawing: "plan" | "dimensions" = "plan",
+  ) =>
+    overlayGroup(nodes, bounds, y, layer, ctx.renderer.three.capabilities.getMaxAnisotropy(), poolOf(storey, drawing));
 
   /** Frees and empties the label, constraint and plan layers, ready for the next model. */
   function clear() {
@@ -255,10 +263,13 @@ export function createLabels(ctx: SceneContext): Labels {
     const ceiling = Math.max(0, ...storey.walls.map((w) => wallHeight(w)));
     const y = (storey.elevation + ceiling + LABEL_LIFT) / 1000;
     const labelGroup = new THREE.Group();
-    const dimensions = planGeometry(storey.id, renderPlanAnnotations(storey, { names: false }), y, {
-      kind: "overlay",
-      renderOrder: 1,
-    });
+    const dimensions = planGeometry(
+      storey.id,
+      renderPlanAnnotations(storey, { names: false }),
+      y,
+      { kind: "overlay", renderOrder: 1 },
+      "dimensions",
+    );
     dimensionOverlays.push({ storey: storey.id, object: dimensions });
     labelGroup.add(dimensions);
     // The room labels get their own group, so a roof or first-person mode can hide them alone.
@@ -486,6 +497,9 @@ export function createLabels(ctx: SceneContext): Labels {
       furnishingLabelRoot.add(furnishingGroup);
       storeyLayers.set(storey.id, groups);
     }
+    // The pools keep a text plane for every dimension text drawn; those this drawing no longer draws are
+    // freed, so a session of rebuilds that change the dimensions does not keep every old texture.
+    for (const pool of pools.values()) pool.sweepTexts();
     updateAnnotationVisibility();
   }
 

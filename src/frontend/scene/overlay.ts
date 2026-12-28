@@ -203,6 +203,11 @@ export interface OverlayPool {
   floor(colour: string, depth: Depth): THREE.MeshLambertMaterial;
   stroke(colour: string, width: number, dash: { dash: number; gap: number } | null, depth: Depth): LineMaterial;
   text(t: { text: string; attrs: Attrs }, anisotropy: number): TextPlane;
+  /**
+   * Free the text planes not handed out since the last sweep. Call it only once every drawing that
+   * holds a text plane not handed out since then has been freed.
+   */
+  sweepTexts(): void;
   /** Whether a material, texture or geometry belongs to the pool. */
   has(resource: THREE.Material | THREE.Texture | THREE.BufferGeometry): boolean;
   dispose(): void;
@@ -234,6 +239,14 @@ export function createOverlayPool(): OverlayPool {
   const materials = new Map<string, THREE.Material>();
   const texts = new Map<string, TextPlane>();
   const owned = new Set<THREE.Material | THREE.Texture | THREE.BufferGeometry>();
+  /** The texts handed out since the last sweep. */
+  const used = new Set<string>();
+  function freeText({ material, geometry }: TextPlane) {
+    material.map?.dispose();
+    material.dispose();
+    geometry.dispose();
+    for (const resource of [material, material.map, geometry]) if (resource) owned.delete(resource);
+  }
   function pooled<M extends THREE.Material>(key: string, make: () => M): M {
     let m = materials.get(key) as M | undefined;
     if (!m) {
@@ -271,18 +284,24 @@ export function createOverlayPool(): OverlayPool {
         texts.set(key, plane);
         owned.add(plane.material).add(plane.material.map!).add(plane.geometry);
       }
+      used.add(key);
       return plane;
+    },
+    sweepTexts() {
+      for (const [key, plane] of texts) {
+        if (used.has(key)) continue;
+        freeText(plane);
+        texts.delete(key);
+      }
+      used.clear();
     },
     has: (resource) => owned.has(resource),
     dispose() {
       for (const m of materials.values()) m.dispose();
-      for (const { material, geometry } of texts.values()) {
-        material.map?.dispose();
-        material.dispose();
-        geometry.dispose();
-      }
+      for (const plane of texts.values()) freeText(plane);
       materials.clear();
       texts.clear();
+      used.clear();
       owned.clear();
     },
   };
