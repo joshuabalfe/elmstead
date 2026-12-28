@@ -44,10 +44,21 @@ import { overlayGroup, type OverlayLayer } from "./overlay.js";
 export interface Labels {
   /** Frees and empties the label, constraint and plan layers, ready for the next model. */
   clear(): void;
-  /** The model's resolved constraints, or none when the file is absent. */
+  /**
+   * The model's resolved constraints, or none when the file is absent: fetched once per model name,
+   * until `forgetConstraints` says the model was rebuilt.
+   */
   constraints(name: string): Promise<ResolvedConstraint[]>;
+  /** Drop a rebuilt model's cached constraints, so the next `constraints` fetches them again. */
+  forgetConstraints(name: string): void;
   /** One storey's labels, plan layers and constraints, each in its own group. */
   build(model: BuildingModel, resolved: readonly ResolvedConstraint[]): void;
+  /**
+   * Rebuild only what the Diff colours or adds to the plan, for the model `build` last drew: each
+   * storey's wall tops and Diff layers. The dimensions, labels, floors and constraints stay. False,
+   * having done nothing, when the plan drawn is not of `model`.
+   */
+  rebuildDiff(model: BuildingModel): boolean;
   /**
    * Show each storey's room labels, dimensions, constraints and furnishing labels only while no shown
    * storey lies above it, and hide its room and furnishing labels while its roof is drawn or
@@ -93,6 +104,15 @@ export function createLabels(ctx: SceneContext): Labels {
   const storeyLayers = new Map<string, StoreyGroups>();
   /** The storeys built for the current model; the annotation rule needs their heights. */
   let storeys: Storey[] = [];
+  /** The model `build` last drew, which `rebuildDiff` redraws the Diff of. */
+  let builtModel: BuildingModel | null = null;
+  /**
+   * Each storey's plan layers that depend on the Diff (its wall tops, which the Diff recolours, and the
+   * Diff's own layers), with the floor drawing they are drawn against.
+   */
+  const diffLayers = new Map<string, { group: THREE.Group; floor: Overlay }>();
+  /** Each model's resolved constraints once fetched, by name, until it is rebuilt. */
+  const constraintCache = new Map<string, Promise<ResolvedConstraint[]>>();
 
   /** A room or furnishing label and its text, for the test hooks. */
   interface LabelObject {
@@ -178,6 +198,8 @@ export function createLabels(ctx: SceneContext): Labels {
     constraints.clear();
     planLayers.clear();
     storeyLayers.clear();
+    diffLayers.clear();
+    builtModel = null;
     storeys = [];
     roomLabelObjects.length = 0;
     furnishingLabelObjects.length = 0;
@@ -185,9 +207,20 @@ export function createLabels(ctx: SceneContext): Labels {
     dimensionOverlays.length = 0;
   }
 
-  async function constraintsOf(name: string): Promise<ResolvedConstraint[]> {
-    const res = await fetch(`/out/${name}.constraints.json`);
-    return res.ok ? ((await res.json()) as ResolvedConstraint[]) : [];
+  function constraintsOf(name: string): Promise<ResolvedConstraint[]> {
+    let cached = constraintCache.get(name);
+    if (!cached) {
+      cached = fetch(`/out/${name}.constraints.json`).then(async (res) =>
+        res.ok ? ((await res.json()) as ResolvedConstraint[]) : [],
+      );
+      // A failed fetch is not remembered: the next load tries again.
+      const mine = cached;
+      mine.catch(() => {
+        if (constraintCache.get(name) === mine) constraintCache.delete(name);
+      });
+      constraintCache.set(name, mine);
+    }
+    return cached;
   }
 
   /**
@@ -218,14 +251,18 @@ export function createLabels(ctx: SceneContext): Labels {
     const furnishingGroup = new THREE.Group();
     for (const label of furnishingLabels(storey)) furnishingGroup.add(label);
     const layerGroup = new THREE.Group();
-    for (const tops of wallTopOverlays(storey, model)) layerGroup.add(tops);
+    // What the Diff recolours or adds: rebuilt alone when the Diff changes (see rebuildDiff).
+    const diffGroup = new THREE.Group();
+    layerGroup.add(diffGroup);
+    for (const tops of wallTopOverlays(storey, model)) diffGroup.add(tops);
     // Every storey's floor is its own slab and room fills, at its own level, writing depth: the floor you
     // see is the topmost one, and it hides the storeys below. Opaque, not blended, so it stays in the
     // opaque pass that runs before the walls. Built even while hidden, so the selector can show a
     // storey again without rebuilding it.
     const floor = renderFloor(storey, model.components);
     layerGroup.add(planGeometry(floor, (storey.elevation + FLOOR_LIFT) / 1000, { kind: "floor", renderOrder: -1 }));
-    for (const layer of diffPlanLayers(storey, floor)) layerGroup.add(layer);
+    for (const layer of diffPlanLayers(storey, floor)) diffGroup.add(layer);
+    diffLayers.set(storey.id, { group: diffGroup, floor });
     // Constraints live in their own per-storey group inside the constraints layer, so the
     // Constraints button and the storey selection compose.
     const constraintGroup = new THREE.Group();
@@ -395,7 +432,21 @@ export function createLabels(ctx: SceneContext): Labels {
     }
   }
 
+  function rebuildDiff(model: BuildingModel): boolean {
+    if (model !== builtModel) return false;
+    for (const storey of model.storeys) {
+      const layers = diffLayers.get(storey.id);
+      if (!layers) continue;
+      for (const obj of layers.group.children) disposeTree(obj);
+      layers.group.clear();
+      for (const tops of wallTopOverlays(storey, model)) layers.group.add(tops);
+      for (const layer of diffPlanLayers(storey, layers.floor)) layers.group.add(layer);
+    }
+    return true;
+  }
+
   function build(model: BuildingModel, resolved: readonly ResolvedConstraint[]) {
+    builtModel = model;
     storeys = model.storeys;
     for (const storey of model.storeys) {
       const groups = buildStoreyLayers(storey, model, resolved);
@@ -412,7 +463,11 @@ export function createLabels(ctx: SceneContext): Labels {
   return {
     clear,
     constraints: constraintsOf,
+    forgetConstraints: (name) => {
+      constraintCache.delete(name);
+    },
     build,
+    rebuildDiff,
     updateAnnotationVisibility,
     storeyLayers: () => storeyLayers,
     planLayers: () => planLayers,

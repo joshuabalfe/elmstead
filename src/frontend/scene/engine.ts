@@ -1341,7 +1341,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
             if (kind === "items") await storeyMotion.apply(model);
             if (kind === "diff") {
               await diffMode.refresh(name, modelJson);
-              await loadLabels(name, modelJson, epoch);
+              if (!labels.rebuildDiff(modelJson)) await loadLabels(name, modelJson, epoch);
             }
             if (epoch !== loadEpoch) return;
             style.apply();
@@ -1601,7 +1601,10 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
       exitWalk: () => walk.exit(),
       isWalking: () => walk.isWalking(),
       finishStoreyMotion: () => storeyMotion.finish(),
-      forgetDiff: (name) => diffMode.forget(name),
+      forgetDiff: (name) => {
+        diffMode.forget(name);
+        labels.forgetConstraints(name);
+      },
       clearGhost: () => dresser.clearGhost(currentModel),
       diffOn: () => viewState.diff,
       publish: (state) => store.set(state),

@@ -138,6 +138,27 @@ describe("view changes in place", () => {
     expect(same(await pixels(), shown)).toBe(true);
   }, 180_000);
 
+  it("fetches nothing when a switch is turned on and off again", async () => {
+    await open(`${SHOWN}&style=plan`);
+    // The first Diff fetches its base's JSON; nothing after that fetches anything.
+    for (const s of SWITCHES) {
+      await viewChange(() => page.click(s.control));
+      await viewChange(() => page.click(s.control));
+    }
+    const fetched: string[] = [];
+    const onRequest = (r: { url(): string }) => fetched.push(new URL(r.url()).pathname);
+    page.on("request", onRequest);
+    try {
+      for (const s of SWITCHES) {
+        await viewChange(() => page.click(s.control));
+        await viewChange(() => page.click(s.control));
+      }
+      expect(fetched).toEqual([]);
+    } finally {
+      page.off("request", onRequest);
+    }
+  }, 300_000);
+
   it("shows a rebuilt model's new constraints after a toggle has cached the old ones", async () => {
     const query = `${SHOWN}&style=plan`;
     writeFileSync(join(outDir, `${FURNISHED}.constraints.json`), formatJson(constraintAcross(furnished, 1200)));

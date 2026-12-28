@@ -5,8 +5,8 @@
 ## 2. Incremental view changes
 
 - [x] 2.1 Make `applyViewChange` take what changed and run only the matching steps (design table): Transparency refades through `dress`'s record of what it coloured; Furniture and Ground restage and redress only while Diff draws; Context applies its own change.
-- [ ] 2.2 Split the plan layers into a base group and a Diff group per storey, with `labels.rebuildDiff`; a Diff or category change rebuilds only the Diff groups.
-- [ ] 2.3 Cache `constraints.json` per model name, dropped when the session reports a rebuild of that model.
+- [x] 2.2 Split the plan layers into a base group and a Diff group per storey, with `labels.rebuildDiff`; a Diff or category change rebuilds only the Diff groups.
+- [x] 2.3 Cache `constraints.json` per model name, dropped when the session reports a rebuild of that model.
 - [ ] 2.4 Memoise `diffMode.refresh` on (name, JSON identity, base identity), recomputing only the statuses for the categories.
 
 ## 3. Programs
