@@ -73,8 +73,10 @@ export interface BackStreetHouse {
   extension: boolean;
   /** The end of the terrace has windows in its end wall; a house between two others would not. */
   endOfTerrace: boolean;
-  /** The house beyond the party line (high y) has an extension, whose wall stands on the line, so the fence stops short of it. */
-  nextHasExtension: boolean;
+  /** The extension's ground floor opens onto the patio through glazed double doors instead of a window (house 2, from the owner's photo). */
+  extFrenchDoors?: boolean;
+  /** Where the fence ends, plan x: short of the extension of the house beyond the party line, whose wall stands on the line from there. By default the main house's rear wall. */
+  fenceEndX?: number;
 }
 
 // ── Guesses (the owner has not given these) ──────────────────────────────────────────────────────────────────────
@@ -100,6 +102,11 @@ const door1 = doorComponent("door-type-back-street", "Front door", { frame: { wi
 const window1 = windowComponent("window-type-back-street", "Window", {
   frame: { width: mm(70) },
   glazing: { columns: [1, 1], rows: [1], barWidth: mm(50) },
+});
+
+const frenchDoor1 = doorComponent("door-type-back-street-french", "French doors", {
+  frame: { width: mm(60) },
+  glazing: { columns: [1, 1, 1, 1], rows: [1], barWidth: mm(50) },
 });
 
 const rm = (n: number): Mm => mm(Math.round(n));
@@ -197,7 +204,7 @@ export function backStreetHouse(h: BackStreetHouse): BuildingModel {
   // The extension (owner): behind the main house, on the end side, its end wall on the boundary too, its gable facing the rear.
   const extRearX = rearX - (h.extension ? h.extDepth : 0);
   const extHigh = (x: number) => boundary(x) + h.extWidth;
-  const nextHouseStartX = h.nextHasExtension ? rearX - (h.extension ? h.extDepth : 0) : rearX;
+  const fenceEndX = h.fenceEndX ?? rearX;
   const ext = h.extension ? box(`wall-${n}-ext`, extRearX, rearX, boundary, extHigh, "y") : undefined;
 
   // ── Roofs ────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -271,7 +278,12 @@ export function backStreetHouse(h: BackStreetHouse): BuildingModel {
     // The extension's gable and the main rear wall beside it.
     ...(ext
       ? [
-          win("ext-rear-ground", ext.west, centre(ext.west, 1000), 900),
+          h.extFrenchDoors
+            ? door(`door-${n}-ext-rear`, ext.west, centre(ext.west, 1800), frenchDoor1, {
+                width: mm(1800),
+                height: mm(2100),
+              })
+            : win("ext-rear-ground", ext.west, centre(ext.west, 1000), 900),
           win("ext-rear-first", ext.west, centre(ext.west, 1000), 3400),
         ]
       : []),
@@ -305,7 +317,7 @@ export function backStreetHouse(h: BackStreetHouse): BuildingModel {
   // ── The party fence, as the Picton Road houses have (terrace/garden.ts): a thin wall on the house's high-y line with its face on the line
   // and its body inside the plot, from the plot's rear edge to the next house's extension, whose wall stands on the line from there; the last
   // house has no neighbour, so its fence runs on to its own rear wall.
-  const fence = wall(`wall-${n}-party-fence`, pt(rm(plot.startX), rm(partyY)), pt(rm(nextHouseStartX), rm(partyY)), {
+  const fence = wall(`wall-${n}-party-fence`, pt(rm(plot.startX), rm(partyY)), pt(rm(fenceEndX), rm(partyY)), {
     thickness: mm(fenceT),
     height: mm(fenceHeight),
     justification: "right",
@@ -334,7 +346,7 @@ export function backStreetHouse(h: BackStreetHouse): BuildingModel {
     project: { id: `project-${n}`, name: h.name },
     site: { id: `site-${n}`, name: `${h.name} site` },
     building: { id: `building-${n}`, name: h.name, groundLevel: streetFloor.elevation },
-    components: { doors: [door1], windows: [window1] },
+    components: { doors: h.extFrenchDoors ? [door1, frenchDoor1] : [door1], windows: [window1] },
     storeys: [storey],
   });
 }

@@ -13,5 +13,4 @@ export default backStreetHouse({
   plot: terracePlot(3),
   ...straightHouseSizes,
   endOfTerrace: false,
-  nextHasExtension: false,
 });

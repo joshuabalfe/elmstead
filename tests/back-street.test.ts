@@ -149,19 +149,21 @@ describe("the street behind, houses 2 to 5", () => {
     }
   });
 
-  it("are house 1 copied without its extension: an 8 m main house at the street under a gabled roof", () => {
+  it("are house 1 copied, house 2 apart: an 8 m main house at the street under a gabled roof", () => {
     for (const [i, s] of models.slice(1).entries()) {
       const n = i + 2;
       const get = (id: string) => s.walls.find((w) => w.id === `wall-back-${n}-${id}`)!;
       const [low] = yRange(s);
       expect(get("main-south").end.x - get("main-south").start.x).toBe(8000);
-      // No extension: no walls, roof or windows for one.
-      expect(s.walls.some((w) => w.id.includes("-ext"))).toBe(false);
-      expect(s.openings.some((o) => o.id.includes("ext-"))).toBe(false);
+      // Only house 2 has an extension, read off the owner's photo; the others have none yet.
+      expect(s.walls.some((w) => w.id.includes("-ext"))).toBe(n === 2);
+      expect(s.openings.some((o) => o.id.includes("ext-"))).toBe(n === 2);
       // The end wall is a party wall on the plot's low line.
       expect(get("main-south").start.y).toBe(low);
       expect(get("main-south").profile).toBeDefined();
-      expect(s.roofs?.map((r) => r.id)).toEqual([`roof-back-${n}-main`]);
+      expect(s.roofs?.map((r) => r.id)).toEqual(
+        n === 2 ? [`roof-back-${n}-main`, `roof-back-${n}-ext`] : [`roof-back-${n}-main`],
+      );
       // Between others: no end windows and no stone wall.
       expect(s.walls.some((w) => w.material === "stone")).toBe(false);
       expect(s.openings.some((o) => o.id.includes("end-"))).toBe(false);
@@ -176,9 +178,25 @@ describe("the street behind, houses 2 to 5", () => {
       expect(fence).toMatchObject({ thickness: 50, height: 1800, justification: "right" });
       expect(fence.start).toEqual({ x: gardenOuterX, y: high });
       expect(fence.end.y).toBe(high);
-      // No house beyond has an extension on the line yet, so the fence runs to the main house's rear wall.
+      // It runs to the main house's rear wall, but house 1's stops where house 2's extension begins, on the line.
       const main = s.walls.find((w) => w.id === `wall-back-${n}-main-west`)!;
-      expect(fence.end.x).toBe(main.start.x);
+      const ext2 = models[1]!.walls.find((w) => w.id === "wall-back-2-ext-west")!;
+      expect(fence.end.x).toBe(n === 1 ? ext2.start.x : main.start.x);
     }
+  });
+});
+
+describe("house 2, from the owner's photo", () => {
+  const s = models2();
+  function models2() {
+    return parse(house2).storeys[0]!;
+  }
+  it("has a two-storey extension on the low-y side with glazed double doors under a window, its gable to the rear", () => {
+    const ext = s.walls.find((w) => w.id === "wall-back-2-ext-west")!;
+    expect(ext.profile).toBeDefined();
+    const ids = s.openings.map((o) => o.id);
+    expect(ids).toEqual(expect.arrayContaining(["door-back-2-ext-rear", "window-back-2-ext-rear-first"]));
+    expect(ids).not.toContain("window-back-2-ext-rear-ground");
+    expect(s.openings.find((o) => o.id === "door-back-2-ext-rear")).toMatchObject({ wallId: ext.id, width: 1800 });
   });
 });
