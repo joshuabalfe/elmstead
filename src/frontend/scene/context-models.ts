@@ -3,11 +3,11 @@
  * to, loaded beside it and drawn as pale grey, opaque, lit massing.
  *
  * Each is a model of its own, so it is loaded as Diff loads its ghost of the base: through the engine's
- * resident models, under the shown model's group (`contextCopy`), so it stays loaded and greyed while that
- * group is shown and a revision step only places it again. The reference then places it: its plan origin stands at `at`, turned
- * by `rotation`, with its datum `elevation` above the shown model's. Its ground is left out (the shown
- * model's has holes for it), and one grey is put over every item with `highlight`, so steps and railings
- * read as shapes without showing every wall layer.
+ * resident models, under the shown model's group (`contextCopy`), so it stays loaded and greyed while
+ * that group is shown and a revision step only places it again. The reference then places it: its plan
+ * origin stands at `at`, turned by `rotation`, with its datum `elevation` above the shown model's. Its
+ * ground is left out (the shown model's has holes for it), and one grey is put over every item with
+ * `highlight`, so steps and railings read as shapes without showing every wall layer.
  *
  * It belongs to no storey and takes no part in framing, the storey selector, Diff or Transparency: the
  * viewer reads the shown model's JSON and units for those. The section sweep's planes are global, so
@@ -70,6 +70,8 @@ export function createContextModels(ctx: SceneContext): ContextModels {
     for (const { model } of loaded) model.object.removeFromParent();
     loaded = [];
     placed = [];
+    // Until a load attaches again, no model is shown whose picture these are part of.
+    references = [];
   }
 
   async function attach(json: BuildingModel | null) {

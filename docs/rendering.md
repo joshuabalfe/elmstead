@@ -806,7 +806,9 @@ routes.
   its edge on the facade is not drawn as a line. They cast and receive the sun's shadows, darkened on a
   shadowed context face to the weight of the ground's drawn shadow (`scene/style.ts`), are picked on hover
   ("<name> (context)"), and are cut by the section sweep, but take no part in framing, the storey selector,
-  Diff or Transparency (they stay as they are under it). The context's own ground is left out: this model's has
+  Diff or Transparency (they stay as they are under it). Like the revisions, they stay loaded while this model is
+  shown, whether Context is on or off, so a revision step only places them again; choosing another model releases
+  them, and one rebuilt by `watch` is fetched again and the picture redrawn in place. The context's own ground is left out: this model's has
   the hole. With Context off the hole is filled with the ground infill (`ground-context-infill`), and the ground
   line, the horizon and the sun's ground drop the neighbour's holes. In the Drawing styles a context item is
   filled in the sheet's paper tone with its grain, a face turned from the viewer a little darker, and its own
