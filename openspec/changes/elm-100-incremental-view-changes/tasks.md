@@ -17,6 +17,6 @@
 
 ## 4. Tests and docs
 
-- [ ] 4.1 A viewer test that turns each switch on and off and compares every picture with a fresh load of the same URL, and one that turns Diff on, off and on and counts no `linkProgram` the second time.
-- [ ] 4.2 A test that a rebuilt model's constraints are refetched after a toggle cached them.
-- [ ] 4.3 Run the snapshot, viewer-styles, viewer-diff\*, viewer-hot-reload tests unchanged, `npm run test:changed`, `npm run typecheck`, `npm run format` and `npx openspec validate --all`; rerun the benchmark and record before and after in the PR.
+- [x] 4.1 A viewer test that turns each switch on and off and compares every picture with a fresh load of the same URL, and one that turns Diff on, off and on and counts no `linkProgram` the second time.
+- [x] 4.2 A test that a rebuilt model's constraints are refetched after a toggle cached them.
+- [x] 4.3 Run the snapshot, viewer-styles, viewer-diff\*, viewer-hot-reload tests unchanged, `npm run test:changed`, `npm run typecheck`, `npm run format` and `npx openspec validate --all`; rerun the benchmark and record before and after in the PR.
