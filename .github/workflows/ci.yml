@@ -14,6 +14,10 @@ concurrency:
 permissions:
   contents: read
 
+# CI validates every IFC with IfcOpenShell: the build's validation cache (elm-99) is for local rebuilds.
+env:
+  ELMSTEAD_NO_VALIDATE_CACHE: "1"
+
 jobs:
   # The heavy groups (browser, subprocess, IFC validation) take minutes; a pull request that only
   # touches docs, OpenSpec changes, markdown or agent skills can't change what they test. The unit

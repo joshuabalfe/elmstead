@@ -8,15 +8,15 @@ and `buildRevisions` call `runCli` for each context model and revision in turn, 
 Elmstead starts uv sixteen times, one after another. Measured on an 18-core laptop (other work
 running): 24.6 to 24.9 s for Elmstead and 5.8 to 6.6 s for Williamson Street, cold or warm alike;
 about 1.6 s and 0.4 s with the validator stubbed. One run of the validator on the 4.5 kB
-`pavement.ifc` takes 1.5 s and on the 430 kB `elmstead.ifc` 1.6 s, so the cost is starting Python
-and loading IfcOpenShell's validator, not validating. `tests/ifc.test.ts` asserts that the writer is
+`pavement.ifc` takes 1.5 s and on the 430 kB `elmstead.ifc` 1.6 s, so the cost is fixed per file,
+not in proportion to the model (see below for where it goes). `tests/ifc.test.ts` asserts that the writer is
 deterministic, so an unchanged model gives the same bytes and the same validation.
 
 ## Goals / Non-Goals
 
-**Goals:** a warm build that skips the validator for unchanged IFCs; a cold build that starts the
-validator a few times rather than sixteen; output that does not depend on timing; CI unchanged in
-what it checks.
+**Goals:** a warm build that skips the validator for unchanged IFCs; a cold build that pays the
+validator's start-up a few times rather than sixteen; output that does not depend on timing; CI
+unchanged in what it checks.
 
 **Non-Goals:** caching the round-trip (229 ms for all sixteen files), caching the IFC writer,
 worker threads or subprocesses for the TypeScript side of a build, and changing the watcher's
@@ -51,9 +51,9 @@ had. Replaying warnings keeps a warm build's issues the same as a cold one's.
 ### Turning it off
 
 `--no-validate-cache` is a CLI flag, and `ELMSTEAD_NO_VALIDATE_CACHE=1` the same through the
-environment, which is how CI sets it (workflow-level `env` in `ci.yml`, so every job has it) and how
-a nested `runCli` inherits it without the flag being threaded through. `tests/ci-config.test.ts`
-checks the workflow sets it.
+environment, which is how CI sets it (workflow-level `env` in `ci.yml`, so every job has it).
+`tests/ci-config.test.ts` checks the workflow sets it. A build passes the flag on to the builds of
+its context models and revisions.
 
 ### Several files per validator run
 
@@ -64,10 +64,38 @@ so the rest still run; the exit status is 1 when any file had an error. The brid
 there is one (so the old single-file output still parses) and is malformed otherwise. A file left
 with no summary is reported as a crash, as before.
 
-A module-level queue batches calls: `queueValidation(path)` adds the path, and when no validator is
-running it starts one on everything queued. Calls made while it runs wait for the next run. One run
-at a time keeps memory and cores for the TypeScript side; since the time is startup, the batches
-are what matter.
+### Where a validator run's time goes, and reusing the rules' rewrite
+
+Batching alone saved nothing. Profiling one run: about 1.5 s to start Python and import IfcOpenShell,
+then, for every file, about 1.8 s in `ifcopenshell.express.rule_executor.run`, which parses the
+schema's generated rules module and has pytest rewrite its asserts each time it is called, before
+any rule runs. Twenty IFCs in one run took 25.9 s, as long as twenty runs. So `validate.py` keeps
+the first file's rewritten tree, keyed by the rules' source, and hands it to the later files' calls
+(`_rewrite_once`, a wrapper on `_pytest.assertion.rewrite.rewrite_asserts`). The rewrite is a pure
+function of the source, and parsing, compiling and running the rules still happen per file; the
+`ifc-validation` test checks that a good, a broken and an unreadable file give, in one run, exactly
+what each gives alone. With it, twenty IFCs in one run took 7.4 s. The wrapper depends on how the
+pinned IfcOpenShell calls pytest; a version bump changes the lock file, which invalidates the cache,
+and the test above would catch a change in results.
+
+### A long-lived validator per build, not a batching queue
+
+The first version batched: a queue started one run on every path waiting. But a build's IFCs do
+not arrive together: the context models, then the model, then its revisions, then theirs, each step
+waiting on the last one's validation. That is a chain of runs, each paying the 1.5 s start and the
+1.8 s rewrite again, and a cold Elmstead build stayed at about 14 s. So the build keeps up to
+`min(4, cores / 2)` long-lived validators (`validate.py --stdin`, reading one path per line and
+answering each with its lines and summary as soon as it is done). A file goes to an idle validator,
+or starts a new one while there are fewer than the limit, or else waits on the least busy one. Each
+validator pays the start and the rewrite once per build. The bridge reads its output line by line:
+every line belongs to the oldest file not yet answered, and its summary answers it. If the
+validator dies, the file it was on and every file waiting on it are reported as crashed (with its
+stderr's last lines), none of them is recorded in the cache, and the next file starts a new
+validator. While a validator has nothing to do its process and pipes are unreferenced, so the CLI
+exits when its work is done, and the validator, its stdin closed, exits too.
+
+`validateIfcs(paths)`, one run over several paths, stays for the tests and for running the
+validator by hand.
 
 ### Concurrent context models and revisions, ordered output
 
@@ -88,8 +116,10 @@ the second validation is a cache hit.
 
 - A cached pass outliving an IfcOpenShell change outside the lock (a different Python, say) would
   hide a new finding; CI never reads the cache, so it would be caught there.
-- A batched run that crashes part way reports every file it had not finished as crashed, where one
-  run per file would have isolated the crash; those files are not recorded, so the next build
-  validates them again.
+- A validator that crashes part way reports every file waiting on it as crashed, where one run per
+  file would have isolated the crash; those files are not recorded, so the next build validates them
+  again.
+- Reusing the rules' rewrite reaches into how IfcOpenShell calls pytest. It is guarded by the
+  one-run-versus-alone test and by the lock file being part of the cache key.
 - Buffering means a context model's lines appear when it and every one before it have finished, not
   as they happen. The build still prints the first context model's lines as soon as it finishes.

@@ -62,7 +62,24 @@ SHALL still be validated. A file with no summary SHALL be reported as a validato
 - **WHEN** the validator is given a valid IFC and one with a where-rule failure
 - **THEN** the valid one is reported with 0 errors and the broken one with its ERROR, each against its own file
 
-#### Scenario: Builds waiting together
+#### Scenario: One file alone and in a run
 
-- **WHEN** several IFCs are written while the validator is busy
-- **THEN** they are validated together in the next run of the validator, not one run each
+- **WHEN** the same IFC is validated alone and as the second file of a run
+- **THEN** both report the same findings and counts
+
+### Requirement: A build keeps its validators running
+
+A build SHALL validate its IFCs with long-lived validators (`validate.py --stdin`, one path per line,
+each answered as soon as it is validated), at most four at once, rather than starting the validator
+for each IFC. A validator that dies SHALL have every file it had not answered reported as a crash,
+and the next file SHALL start a new one. The CLI SHALL exit when its work is done.
+
+#### Scenario: Sixteen IFCs
+
+- **WHEN** a build writes sixteen IFCs, none of them cached
+- **THEN** at most four validators are started, and each file is reported as it would be alone
+
+#### Scenario: Validator dies
+
+- **WHEN** a validator exits while a file is waiting on it
+- **THEN** that file is reported as `validator crashed` with the last lines of the validator's stderr, and is not cached

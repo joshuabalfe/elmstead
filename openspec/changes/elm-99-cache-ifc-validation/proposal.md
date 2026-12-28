@@ -20,8 +20,9 @@ so this is the cost of every edit.
 - The geometry round-trip still runs on every build: it is cheap and is not cached.
 - `--no-validate-cache`, or `ELMSTEAD_NO_VALIDATE_CACHE=1`, validates every IFC and neither reads
   nor writes the cache. CI sets the variable, so CI validates every file.
-- `validator/validate.py` takes several IFC paths, validating each in one Python process, and the
-  bridge validates the IFCs a build is waiting on in one `uv run` rather than one each.
+- `validator/validate.py` takes several IFC paths, or reads them from stdin, validating each in one
+  Python process and reusing the EXPRESS rules it prepared for the first; a build keeps up to four
+  such validators running rather than starting one per IFC.
 - The context models a model refers to, and the revisions of a model, are built concurrently
   (after the cycle check, at most as many at once as the machine has cores). Each one's lines are
   held back and printed in the order the sequential build printed them, so the output is the same

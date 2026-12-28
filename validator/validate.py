@@ -2,14 +2,19 @@
 # requires-python = ">=3.12,<3.16"
 # dependencies = ["ifcopenshell==0.9.0.post1", "pytest==9.2.0"]  # pytest: required by IfcOpenShell's EXPRESS rule executor
 # ///
-"""Validate an IFC file with ifcopenshell.validate (schema, types, inverses and EXPRESS where-rules).
+"""Validate IFC files with ifcopenshell.validate (schema, types, inverses and EXPRESS where-rules).
 
-Usage: uv run validator/validate.py <file.ifc>
+Usage: uv run validator/validate.py <file.ifc> [<file.ifc> ...]
+       uv run validator/validate.py --stdin
        uv run validator/validate.py --version
 
-Prints one JSON object per line:
-  {"level": "ERROR"|"WARNING", "id": <Tag or GlobalId or #step-id>, "entity": str|null, "message": str}
-then a final {"level": "SUMMARY", "errors": n, "warnings": n}. Exit code 1 if there are errors.
+Validates each file in turn, in this one process: starting Python, loading IfcOpenShell and
+preparing the EXPRESS rules (see _rewrite_once) are most of the time for one file. For each file it prints one JSON object per line:
+  {"file": <path>, "level": "ERROR"|"WARNING", "id": <Tag or GlobalId or #step-id>, "entity": str|null, "message": str}
+then {"file": <path>, "level": "SUMMARY", "errors": n, "warnings": n}. A file whose validation raises
+is reported as one ERROR and its summary, and the rest are still validated. Exit code 1 if any file
+has errors. With --stdin it reads one path per line and answers each as soon as it is validated,
+until stdin closes, so a build keeps one validator for all its files; it then exits 0.
 This script only reports; it holds no building logic.
 """
 import json
@@ -18,6 +23,33 @@ import sys
 
 import ifcopenshell
 import ifcopenshell.validate
+from _pytest.assertion import rewrite as _assertion_rewrite
+
+
+def _rewrite_once():
+    """Rewrite the EXPRESS rules' asserts once per process, not once per file.
+
+    For every file, ifcopenshell.express.rule_executor.run parses the schema's rules module afresh and
+    has pytest rewrite its asserts, about 1.8 s, which is most of the time to validate a file. The
+    rewrite is a pure function of the rules' source, so the first file's rewritten tree is kept and
+    given to the later files; the rules run exactly as before. Only the rewrite is reused: parsing,
+    compiling and running the rules still happen for every file.
+    """
+    rewrite = _assertion_rewrite.rewrite_asserts
+    rewritten = {}
+
+    def rewrite_asserts(mod, source=None, *args, **kwargs):
+        if args or kwargs or not isinstance(source, str):
+            return rewrite(mod, source, *args, **kwargs)
+        if source not in rewritten:
+            rewrite(mod, source)
+            rewritten[source] = mod.body
+        mod.body = rewritten[source]
+
+    _assertion_rewrite.rewrite_asserts = rewrite_asserts
+
+
+_rewrite_once()
 
 
 STEP_ID = re.compile(r"#(\d+)\s*=")
@@ -66,15 +98,8 @@ def describe(f, instance):
     return f"#{instance.id()}", entity
 
 
-def main() -> int:
-    if sys.argv[1:] == ["--version"]:
-        print(f"ifcopenshell {ifcopenshell.version}")
-        return 0
-    if len(sys.argv) != 2:
-        print("usage: validate.py <file.ifc>", file=sys.stderr)
-        return 2
-
-    path = sys.argv[1]
+def validate_one(path: str) -> tuple[list[dict], int]:
+    """The finding lines and summary for one file, and its error count."""
     logger = ifcopenshell.validate.json_logger()
     ifcopenshell.validate.validate(path, logger, express_rules=True)
     try:
@@ -82,6 +107,7 @@ def main() -> int:
     except Exception:
         f = None
 
+    lines = []
     counts = {"ERROR": 0, "WARNING": 0}
     for s in logger.statements:
         level = "ERROR" if s["level"].lower() in ("error", "critical") else "WARNING"
@@ -91,10 +117,51 @@ def main() -> int:
         message = " ".join(s["message"].split())
         if attribute:
             message = f"{attribute}: {message}"
-        print(json.dumps({"level": level, "id": ident, "entity": entity, "message": message}))
+        lines.append({"file": path, "level": level, "id": ident, "entity": entity, "message": message})
 
-    print(json.dumps({"level": "SUMMARY", "errors": counts["ERROR"], "warnings": counts["WARNING"]}))
-    return 1 if counts["ERROR"] else 0
+    lines.append({"file": path, "level": "SUMMARY", "errors": counts["ERROR"], "warnings": counts["WARNING"]})
+    return lines, counts["ERROR"]
+
+
+def report(path: str) -> int:
+    """Validate one file and print its lines, its summary last; returns its error count.
+
+    A file whose validation raises is one ERROR and its summary, so the files after it still run.
+    """
+    try:
+        lines, errors = validate_one(path)
+    except Exception as e:
+        message = " ".join(f"validation raised {type(e).__name__}: {e}".split())
+        lines = [
+            {"file": path, "level": "ERROR", "id": path, "entity": None, "message": message},
+            {"file": path, "level": "SUMMARY", "errors": 1, "warnings": 0},
+        ]
+        errors = 1
+    for line in lines:
+        print(json.dumps(line))
+    sys.stdout.flush()
+    return errors
+
+
+def main() -> int:
+    args = sys.argv[1:]
+    if args == ["--version"]:
+        print(f"ifcopenshell {ifcopenshell.version}")
+        return 0
+    if args == ["--stdin"]:
+        # A long-lived validator: one path per line, each answered as soon as it is validated.
+        for raw in sys.stdin:
+            path = raw.rstrip("\n")
+            if path:
+                report(path)
+        return 0
+    if not args:
+        print("usage: validate.py <file.ifc> [<file.ifc> ...] | --stdin", file=sys.stderr)
+        return 2
+    failed = False
+    for path in args:
+        failed = report(path) > 0 or failed
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":
