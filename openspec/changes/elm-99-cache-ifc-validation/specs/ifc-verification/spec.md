@@ -5,8 +5,8 @@
 ### Requirement: Validation results are cached by content
 
 `build` SHALL record each IfcOpenShell result that has no ERROR under the output folder, in
-`.validate-cache/`, keyed by a hash of the IFC's bytes, of `validator/validate.py` and of
-`validator/validate.py.lock`. An IFC whose key has a record SHALL NOT be revalidated: its findings
+`.validate-cache/`, keyed by a hash of the IFC's bytes, of `validator/validate.py`, of
+`validator/validate.py.lock` and of `src/backend/ifc/validate.ts`, the bridge that reads its lines. An IFC whose key has a record SHALL NOT be revalidated: its findings
 SHALL be replayed from the record and its `valid` line SHALL end `(ifcopenshell.validate, cached)`.
 A result with an ERROR SHALL never be recorded. The geometry round-trip SHALL run on every build.
 
@@ -22,7 +22,7 @@ A result with an ERROR SHALL never be recorded. The geometry round-trip SHALL ru
 
 #### Scenario: Changed validator
 
-- **WHEN** `validator/validate.py` or its lock file changes
+- **WHEN** `validator/validate.py`, its lock file or `src/backend/ifc/validate.ts` changes
 - **THEN** no earlier record is used, and every IFC is validated again
 
 #### Scenario: A failure is not cached
@@ -71,8 +71,9 @@ SHALL still be validated. A file with no summary SHALL be reported as a validato
 
 A build SHALL validate its IFCs with long-lived validators (`validate.py --stdin`, one path per line,
 each answered as soon as it is validated), at most four at once, rather than starting the validator
-for each IFC. A validator that dies SHALL have every file it had not answered reported as a crash,
-and the next file SHALL start a new one. The CLI SHALL exit when its work is done.
+for each IFC. A validator that dies SHALL have the file it was on reported as a crash, and the
+files queued behind it SHALL be sent to a new validator, so a crash fails only the file it happened
+on. The CLI SHALL exit when its work is done.
 
 #### Scenario: Sixteen IFCs
 
@@ -83,3 +84,8 @@ and the next file SHALL start a new one. The CLI SHALL exit when its work is don
 
 - **WHEN** a validator exits while a file is waiting on it
 - **THEN** that file is reported as `validator crashed` with the last lines of the validator's stderr, and is not cached
+
+#### Scenario: Files queued behind a crash
+
+- **WHEN** a validator dies on one file while other files are queued behind it
+- **THEN** the queued files are validated by a new validator and reported as they would be alone

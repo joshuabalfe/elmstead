@@ -27,9 +27,11 @@ one-build-at-a-time rule.
 ### The cache key
 
 `sha256(validatorHash + "\n" + sha256(ifcBytes))`, where `validatorHash` is the sha256 of
-`validator/validate.py` followed by `validator/validate.py.lock`. The lock file pins IfcOpenShell
-and every other package, so hashing it covers an upgrade without spawning uv to ask for a version,
-which would cost the very startup being saved. The hash is the bytes the build wrote, not the file
+`validator/validate.py`, `validator/validate.py.lock` and `src/backend/ifc/validate.ts`. The lock
+file pins IfcOpenShell and every other package, so hashing it covers an upgrade without spawning uv
+to ask for a version, which would cost the very startup being saved. A record holds the issues the
+bridge (`validate.ts`) made of the validator's lines, so the bridge is hashed too: a change to which
+level counts as an ERROR must not replay a pass recorded under the old reading. The hash is the bytes the build wrote, not the file
 read back from disk.
 
 ### One file per record, under the output folder
@@ -89,9 +91,9 @@ answering each with its lines and summary as soon as it is done). A file goes to
 or starts a new one while there are fewer than the limit, or else waits on the least busy one. Each
 validator pays the start and the rewrite once per build. The bridge reads its output line by line:
 every line belongs to the oldest file not yet answered, and its summary answers it. If the
-validator dies, the file it was on and every file waiting on it are reported as crashed (with its
-stderr's last lines), none of them is recorded in the cache, and the next file starts a new
-validator. While a validator has nothing to do its process and pipes are unreferenced, so the CLI
+validator dies, the file it was on is reported as crashed (with its stderr's last lines) and is not
+recorded in the cache; the files queued behind it, which it had not started, are sent to a new
+validator, so one IFC that crashes IfcOpenShell fails only its own build, as one run per file did. While a validator has nothing to do its process and pipes are unreferenced, so the CLI
 exits when its work is done, and the validator, its stdin closed, exits too.
 
 `validateIfcs(paths)`, one run over several paths, stays for the tests and for running the
@@ -116,9 +118,9 @@ the second validation is a cache hit.
 
 - A cached pass outliving an IfcOpenShell change outside the lock (a different Python, say) would
   hide a new finding; CI never reads the cache, so it would be caught there.
-- A validator that crashes part way reports every file waiting on it as crashed, where one run per
-  file would have isolated the crash; those files are not recorded, so the next build validates them
-  again.
+- A validator that crashes part way costs a restart for the files queued behind it: they are sent to
+  a new validator, which pays the start and the rewrite again. A crash that is not the file's fault
+  (the machine out of memory, say) is reported against the file the validator was on.
 - Reusing the rules' rewrite reaches into how IfcOpenShell calls pytest. It is guarded by the
   one-run-versus-alone test and by the lock file being part of the cache key.
 - Buffering means a context model's lines appear when it and every one before it have finished, not

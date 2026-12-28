@@ -193,7 +193,18 @@ describe("createValidatorPool", () => {
     expect(started).toHaveLength(2);
   });
 
-  it("reports the files waiting on a validator that dies as crashed, and starts a new one for the next", async () => {
+  it("reports only the file a validator died on as crashed, and sends the files queued behind it to a new one", async () => {
+    const started: string[] = [];
+    // Each validator answers the paths it is sent, except bad.ifc, on which it dies.
+    const diesOnBad = `while IFS= read -r p; do if [ "$p" = bad.ifc ]; then echo 'Segmentation fault' >&2; exit 139; fi; printf '{"file":"%s","level":"SUMMARY","errors":0,"warnings":0}\n' "$p"; done`;
+    const validate = createValidatorPool(1, fake(diesOnBad, started));
+    const [a, bad, c, d] = await Promise.all(["a", "bad", "c", "d"].map((f) => validate(`${f}.ifc`)));
+    expect(bad!.issues.at(-1)!.message).toBe("validator crashed (exit 139): Segmentation fault");
+    expect([a, c, d].map((v) => v!.errors)).toEqual([0, 0, 0]);
+    expect(started).toHaveLength(2);
+  });
+
+  it("reports the file waiting on a validator that dies as crashed, and starts a new one for the next", async () => {
     const started: string[] = [];
     // Answers the first file, then dies on the second.
     const dies = `IFS= read -r p; printf '{"file":"%s","level":"SUMMARY","errors":0,"warnings":0}\n' "$p"; IFS= read -r p; echo 'Segmentation fault' >&2; exit 139`;

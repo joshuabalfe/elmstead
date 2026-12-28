@@ -16,8 +16,12 @@ export const CACHE_DIR = ".validate-cache";
 /** How many records a folder keeps; the oldest beyond this are removed. */
 export const MAX_RECORDS = 500;
 
-/** The files whose bytes decide what the validator reports: the script, and the lock that pins IfcOpenShell. */
-export const VALIDATOR_FILES = ["validator/validate.py", "validator/validate.py.lock"];
+/**
+ * The files whose bytes decide what a record holds: the script, the lock that pins IfcOpenShell, and
+ * the bridge that turns the script's lines into issues (which level is an ERROR, how a message reads).
+ * A record holds the bridge's issues, so a change to how it reads a line must not replay old ones.
+ */
+export const VALIDATOR_FILES = ["validator/validate.py", "validator/validate.py.lock", "src/backend/ifc/validate.ts"];
 
 const sha256 = (data: string | Uint8Array): string => createHash("sha256").update(data).digest("hex");
 

@@ -18,7 +18,7 @@
 - [x] 3.2 `validateIfcs` in `src/backend/ifc/validate.ts` groups the output by file; `validateIfc` stays for one file
 - [x] 3.3 Profile a run with several files; reuse the EXPRESS rules' assert rewrite across files in `validate.py`
 - [x] 3.4 `validate.py --stdin` and a pool of long-lived validators in the bridge, in place of a batching queue
-- [x] 3.5 Tests: the fake-uv parser tests for several files; the pool with fake validators (order, size, a crash, odd lines, uv missing); the real validator on a good, a broken and an unreadable IFC in one run and through the pool, each the same as alone
+- [x] 3.5 Tests: the fake-uv parser tests for several files; the pool with fake validators (order, size, a crash, the files queued behind a crash, odd lines, uv missing); the real validator on a good, a broken and an unreadable IFC in one run and through the pool, each the same as alone
 
 ## 4. Concurrent builds
 

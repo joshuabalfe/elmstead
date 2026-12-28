@@ -209,12 +209,15 @@ class ValidatorWorker {
         errors: 1,
         warnings: 0,
       });
-    return new Promise((resolve) => {
-      const child = this.spawn();
-      this.inFlight.push({ path, out: emptyOutput(), resolve });
-      this.hold(true);
-      child.stdin.write(`${path}\n`);
-    });
+    return new Promise((resolve) => this.send({ path, out: emptyOutput(), resolve }));
+  }
+
+  /** Write a file's path to the validator, starting one when there is none. */
+  private send(f: InFlight): void {
+    const child = this.spawn();
+    this.inFlight.push(f);
+    this.hold(true);
+    child.stdin.write(`${f.path}\n`);
   }
 
   private spawn(): ChildProcessWithoutNullStreams {
@@ -232,8 +235,8 @@ class ValidatorWorker {
     });
     child.stderr.on("data", (d: string) => (this.stderr = (this.stderr + d).slice(-STDERR_KEEP)));
     child.stdin.on("error", () => {}); // a validator that died is reported by "close"
-    child.on("error", (e) => this.end(child, (f) => notRun(f.path, e)));
-    child.on("close", (status) => this.end(child, (f) => fileResult(f.path, f.out, this.stderr, status)));
+    child.on("error", (e) => this.end(child, (f) => notRun(f.path, e), false));
+    child.on("close", (status) => this.end(child, (f) => fileResult(f.path, f.out, this.stderr, status), true));
     return child;
   }
 
@@ -261,13 +264,24 @@ class ValidatorWorker {
     if (this.inFlight.length === 0) this.hold(false);
   }
 
-  /** The validator ended: answer every file still waiting, and start afresh for the next. */
-  private end(child: ChildProcessWithoutNullStreams, answer: (f: InFlight) => IfcValidation): void {
+  /**
+   * The validator ended. When it died (`retry`), only the file it was on is answered, as crashed: the
+   * files queued behind it were never started, so they go to a new validator, and one bad IFC cannot
+   * fail another model's build. When it could not start, every waiting file is answered.
+   */
+  private end(child: ChildProcessWithoutNullStreams, answer: (f: InFlight) => IfcValidation, retry: boolean): void {
     if (this.child !== child) return; // an earlier validator, already answered for
     if (this.partial.trim()) this.onLine(this.partial);
     this.partial = "";
     this.child = undefined;
-    for (const f of this.inFlight.splice(0)) f.resolve(answer(f));
+    const waiting = this.inFlight.splice(0);
+    if (!retry) {
+      for (const f of waiting) f.resolve(answer(f));
+      return;
+    }
+    const [head, ...queued] = waiting;
+    if (head) head.resolve(answer(head));
+    for (const f of queued) this.send({ ...f, out: emptyOutput() });
   }
 
   /** Keep the process alive while files are waiting, and let it exit while none are. */

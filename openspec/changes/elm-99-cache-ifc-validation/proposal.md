@@ -13,8 +13,8 @@ so this is the cost of every edit.
 ## What Changes
 
 - `build` (and `all`) keeps a validation cache under the output folder, `out/.validate-cache/`,
-  keyed by a hash of the IFC's bytes and of the validator itself (`validator/validate.py` and its
-  lock file, which pins IfcOpenShell). An IFC whose key has a recorded result is not revalidated;
+  keyed by a hash of the IFC's bytes and of the validator itself (`validator/validate.py`, its
+  lock file, which pins IfcOpenShell, and `src/backend/ifc/validate.ts`, which reads its lines). An IFC whose key has a recorded result is not revalidated;
   its `valid` line says `cached`. Only a result with no ERROR is recorded, so a cached result can
   never hide a failure.
 - The geometry round-trip still runs on every build: it is cheap and is not cached.

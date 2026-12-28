@@ -5,7 +5,7 @@
  */
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { validateCached } from "../src/backend/cli/run.js";
 import type { IfcValidation } from "../src/backend/ifc/validate.js";
@@ -48,7 +48,7 @@ const FAILED: IfcValidation = {
 function validatorCopy(): string {
   const root = temp();
   for (const f of VALIDATOR_FILES) {
-    mkdirSync(join(root, "validator"), { recursive: true });
+    mkdirSync(dirname(join(root, f)), { recursive: true });
     cpSync(join(PROJECT_ROOT, f), join(root, f));
   }
   return root;
@@ -79,7 +79,7 @@ describe("validation cache key", () => {
     expect(cacheKey(bytes("x"), "v1")).not.toBe(cacheKey(bytes("x"), "v2"));
   });
 
-  it("follows validate.py and its lock file", () => {
+  it("follows validate.py, its lock file and the bridge that reads its output", () => {
     const root = validatorCopy();
     const before = validatorHash(root);
     expect(validatorHash(root)).toBe(before);
@@ -88,7 +88,11 @@ describe("validation cache key", () => {
     const afterScript = validatorHash(root);
     expect(afterScript).not.toBe(before);
     writeFileSync(join(root, "validator/validate.py.lock"), "# changed\n", { flag: "a" });
-    expect(validatorHash(root)).not.toBe(afterScript);
+    const afterLock = validatorHash(root);
+    expect(afterLock).not.toBe(afterScript);
+    // The bridge decides which findings are ERRORs: a record it wrote must not outlive a change to it.
+    writeFileSync(join(root, "src/backend/ifc/validate.ts"), "// changed\n", { flag: "a" });
+    expect(validatorHash(root)).not.toBe(afterLock);
   });
 });
 
