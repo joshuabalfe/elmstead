@@ -115,3 +115,15 @@ export function stepRevision(group: ModelGroup, current: string | null, directio
 
 /** What names the second copy of an IFC kept for a stack's ghosts: `<name>#ghosts`. */
 export const GHOST_COPY = "#ghosts";
+
+/**
+ * What names a context model's copy loaded for a model group: `<group>@context:<model>`. It is keyed
+ * under the group, so it stays loaded while the group is shown, as its revisions do.
+ */
+const CONTEXT_COPY = "@context:";
+export const contextCopy = (group: string, model: string): string => `${group}${CONTEXT_COPY}${model}`;
+/** The context model a copy of `contextCopy` is of, or null for any other name. */
+export function contextModelOf(name: string): string | null {
+  const at = name.indexOf(CONTEXT_COPY);
+  return at < 0 ? null : name.slice(at + CONTEXT_COPY.length);
+}

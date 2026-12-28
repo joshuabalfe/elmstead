@@ -27,6 +27,7 @@ function setup(options: { names?: string[]; snapshot?: boolean } = {}) {
   let names = options.names ?? NAMES;
   let walking = false;
   let diff = false;
+  let context: string[] = [];
   const hooks: Partial<Record<keyof SessionPorts, ((...args: never[]) => Promise<void> | void) | undefined>> = {};
   const ports: SessionPorts = {
     listModels: async () => {
@@ -43,6 +44,7 @@ function setup(options: { names?: string[]; snapshot?: boolean } = {}) {
       log.push(`dispose ${name}`);
       await hooks.disposeResident?.(name as never);
     },
+    contextNames: () => context,
     exitWalk: async () => {
       log.push("exitWalk");
       await hooks.exitWalk?.();
@@ -74,6 +76,7 @@ function setup(options: { names?: string[]; snapshot?: boolean } = {}) {
     setNames: (next: string[]) => (names = next),
     setWalking: (on: boolean) => (walking = on),
     setDiff: (on: boolean) => (diff = on),
+    setContext: (names: string[]) => (context = names),
     /** The log since the last call, for asserting one step at a time. */
     since: (() => {
       let from = 0;
@@ -454,6 +457,28 @@ describe("reloadModel", () => {
     expect(t.log).toContain("load alpha keepView");
     expect(t.log).toContain("announce reload");
     expect(t.log.some((l) => l.startsWith("error"))).toBe(false);
+  });
+
+  it("reloads the whole picture when a context model of the shown model is rebuilt", async () => {
+    const t = await started("alpha@v1");
+    t.setContext(["beta"]);
+    await t.session.reloadModel("beta");
+    expect(t.since()).toEqual([
+      "finishStoreyMotion",
+      "listModels",
+      "publish",
+      "forgetDiff beta",
+      "exitWalk",
+      "pause",
+      "clearGhost",
+      "dispose beta",
+      "publish",
+      "param alpha",
+      "stack v1 -",
+      "load alpha@v1 keepView",
+      "draw",
+      "announce reload",
+    ]);
   });
 
   it("only releases a model that is not shown, and does not reload the scene", async () => {
