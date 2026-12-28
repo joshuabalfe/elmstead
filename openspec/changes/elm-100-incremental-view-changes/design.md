@@ -86,14 +86,22 @@ parts }` and reuses `diff` and `parts` while the name, the JSON object and the b
 
 - **Overlay materials are pooled.** `overlay.ts` takes fill, floor and stroke materials from a pool keyed
   by (kind, colour, width, dash, depth flags, polygon offset), and text materials and their textures from
-  a pool keyed by the text, its font, fill and halo. The labels module keeps one pool per storey, from
+  a pool keyed by the text, its font, fill and halo. The labels module keeps two pools per storey, from
   model to model, and frees them only when the viewer is disposed: a floor change fades one storey's
   drawings by writing their materials' opacity, so a material shared across storeys would fade the
-  others too; `disposeTree` is told to leave pooled materials and textures alone.
+  others too; and Transparency fades the plan layers' materials (`fadePlan`) but not the dimensions',
+  so the dimensions draw from a pool of their own and never share a material with a wall top that
+  happens to have the same colour, width and depth state. `disposeTree` is told to leave pooled
+  materials and textures alone.
   Because a pooled material outlives every rebuild, its program never loses its last user, so a rebuild
-  links nothing new and frees no programs. The plan's opacity fade writes to these materials, and since
-  every user of a pooled material is faded together, sharing them changes nothing. Rejected: keeping the
-  old groups until the new ones are drawn (the count still reaches 0 once they go).
+  links nothing new and frees no programs. Within one pool every user of a material is faded together,
+  so sharing it changes nothing. Rejected: keeping the old groups until the new ones are drawn (the
+  count still reaches 0 once they go).
+
+  Text planes are the one thing that grows with editing: every new dimension text is a new texture. So
+  `labels.build` ends by sweeping each pool's text planes, freeing those the drawing it has just made
+  did not hand out (`sweepTexts`). The text materials all share one program, and the new drawing still
+  holds some, so the sweep relinks nothing.
 
   Pooling changes material ids, and three.js sorts opaque objects of one render order by program and
   material. The floor's coplanar runs already have their own render order and polygon offset, so the
@@ -119,8 +127,9 @@ parts }` and reuses `diff` and `parts` while the name, the JSON object and the b
   table above. Mitigation: a new viewer test turns each switch on and off and compares every picture
   with a fresh load of the same URL, and the existing Diff, style, snapshot and hot-reload tests run
   unchanged.
-- **The pool grows** with every distinct colour and text seen in a session. Colours and widths are few;
-  texts are bounded by the models opened. Freed with the viewer.
+- **The pool grows** with every distinct colour and width seen in a session, which are few; text planes
+  are swept at each full build, so they stay bounded by what the current drawing shows. Freed with the
+  viewer.
 - **Constraints written after the IFC.** `build` writes the JSON, then the IFC, then
   `constraints.json`, and the rebuild notice follows the IFC. The viewer fetches the constraints late in
   a load, after converting the IFC, so it reads the new file; before, a later toggle would also have

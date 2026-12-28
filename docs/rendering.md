@@ -364,9 +364,11 @@ routes.
   of text, not a storey's footprint. A browser test holds every uploaded texture to 1024 × 1024
   texels at most.
 
-  The overlays' materials and text planes come from a pool per storey (`createOverlayPool`), kept
-  from model to model and freed with the viewer, so a rebuilt overlay reuses them and three.js never
-  deletes and relinks their shader programs. Each storey's plan layers keep what the Diff colours
+  The overlays' materials and text planes come from pools (`createOverlayPool`), one per storey for its
+  plan layers and one for its dimensions, which Transparency does not fade. They are kept from model to
+  model and freed with the viewer, so a rebuilt overlay reuses them and three.js never deletes and
+  relinks their shader programs; only the text planes a new drawing no longer shows are freed, when it
+  is built. Each storey's plan layers keep what the Diff colours
   (the wall tops and the Diff's own layers) in a group of their own, rebuilt alone when Diff or a
   changes-panel category changes.
 
