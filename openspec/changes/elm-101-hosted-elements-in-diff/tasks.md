@@ -18,5 +18,5 @@
 ## 4. Docs and checks
 
 - [x] 4.1 Update `docs/modelling.md` (what the diff counts as changed) and `docs/development.md` (the kind table's `host`).
-- [ ] 4.2 Rebuild the Elmstead revisions and compare their diff files with main's; take a before and after Diff picture of a wall with a canopy moved (from a revision or a test fixture) and attach it to the PR.
-- [ ] 4.3 `npx openspec validate --all`, `npm run test:changed`, `npm run typecheck` and `npm run format` pass.
+- [x] 4.2 Rebuild the Elmstead revisions and compare their diff files with main's; take a before and after Diff picture of a wall with a canopy moved (from a revision or a test fixture) and attach it to the PR.
+- [x] 4.3 `npx openspec validate --all`, `npm run test:changed`, `npm run typecheck` and `npm run format` pass.
