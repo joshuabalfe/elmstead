@@ -32,6 +32,23 @@ to build builds none. `all` renders only the model you named, as it does for con
 `--no-revisions` to build the model alone. `render` and `check` leave revisions out, and so does the build of a context
 model. `watch` runs `build`, so it builds them too.
 
+## How long a build takes
+
+Nearly all of a build's time is IfcOpenShell. A model's context models are built concurrently, once
+their references are checked for cycles, and so are its revisions once the model has built, at most
+as many at once as there are cores; each one's lines are held back and printed in the order building
+them one at a time would print them, so the output does not depend on which finishes first. The
+build keeps up to four validators running for all its IFCs (see
+[IfcOpenShell validation](ifc.md#2-ifcopenshell-validation)), and an IFC whose bytes and validator
+have not changed since a build that passed is not validated again: its `valid` line ends `cached`.
+
+On an 18-core laptop, `npm run build models/elmstead` (16 IFCs) took 25 s on a quiet machine before
+ELM-99. Run side by side on a busy one, the old build took 33 to 46 s, the new one 6 to 18 s with an
+empty cache and 3 to 4 s when nothing had changed; Williamson Street (4 IFCs) took 7 to 12 s, against
+4 to 7 s and 1 to 2 s. To validate everything
+afresh, pass `--no-validate-cache` (`npm run build models/elmstead -- --no-validate-cache`) or set
+`ELMSTEAD_NO_VALIDATE_CACHE=1`, as CI does; deleting `out/.validate-cache/` does the same once.
+
 ## Watching models
 
 Run `npm run view` and `npm run watch` in two terminals. With no path the watcher rebuilds any
@@ -43,7 +60,8 @@ npm run watch models/examples/example-cottage/revisions/rear-extension.ts
 ```
 
 Each save runs `build` for its model, with the checks, JSON, IFC, round-trip and IfcOpenShell
-validation, debounced and one build at a time. A save in a model also builds its revisions, as `build`
+validation, debounced and one build at a time. The validation cache means a save revalidates only
+the IFCs whose bytes changed: the context models' and untouched revisions' lines say `cached`. A save in a model also builds its revisions, as `build`
 does, so a base edit never leaves them stale; a save in a revision builds that revision and its nested
 ones. It writes no plan or 3D snapshot. A model that fails
 to load or check writes nothing, so the previous outputs stay; a model that fails IFC verification
@@ -217,7 +235,8 @@ Both serve this checkout's `out/`, so build the model first.
 
 `.github/workflows/ci.yml` runs on pull requests and on pushes to `main` (a branch with a pull
 request runs once, not once for the push and once for the PR). A new push to a pull request
-cancels its stale run. Four kinds of job, all started together:
+cancels its stale run. The workflow sets `ELMSTEAD_NO_VALIDATE_CACHE=1` for every job, so CI never
+reads or writes the validation cache and validates every IFC. Four kinds of job, all started together:
 
 - **scope**: decides whether the heavy groups are needed. A pull request that only changes
   `docs/`, `openspec/`, `.agents/` or `*.md` skips them; pushes to `main` always run them. It
@@ -257,6 +276,7 @@ The actions are pinned by commit SHA, matching the repo's exact-version rule.
 | ----------------------------- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | `out/**`                      | `npm run build` / `npm run render`       | git-ignored; never edit                                                                              |
 | `out/<name>.constraints.json` | `npm run build`                          | resolved constraints for the viewer's red labels; written only when the model has a constraints file |
+| `out/.validate-cache/`        | `npm run build`                          | IfcOpenShell results that passed, by IFC hash; safe to delete                                        |
 | `dist/**`                     | `npm run viewer:build`                   | git-ignored; the built viewer bundle                                                                 |
 | `schema/building.schema.json` | `npm run schema`                         | committed; `tests/schema.test.ts` fails if it is stale                                               |
 | `validator/validate.py.lock`  | `uv lock --script validator/validate.py` | run after changing the script's dependencies                                                         |

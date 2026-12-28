@@ -28,6 +28,6 @@
 
 ## 5. Finish
 
-- [ ] 5.1 Update `docs/ifc.md` and `docs/development.md`
-- [ ] 5.2 Time the builds again, cold (empty cache) and warm
-- [ ] 5.3 `npm run test:changed`, `npm run typecheck`, `npm run format`, `npx openspec validate --all`
+- [x] 5.1 Update `docs/ifc.md` and `docs/development.md`
+- [x] 5.2 Time the builds again, cold (empty cache) and warm
+- [x] 5.3 `npm run test:changed`, `npm run typecheck`, `npm run format`, `npx openspec validate --all`
