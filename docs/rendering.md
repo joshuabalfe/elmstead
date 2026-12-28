@@ -364,6 +364,19 @@ routes.
   of text, not a storey's footprint. A browser test holds every uploaded texture to 1024 × 1024
   texels at most.
 
+  The overlays' materials and text planes come from a pool per storey (`createOverlayPool`), kept
+  from model to model and freed with the viewer, so a rebuilt overlay reuses them and three.js never
+  deletes and relinks their shader programs. Each storey's plan layers keep what the Diff colours
+  (the wall tops and the Diff's own layers) in a group of their own, rebuilt alone when Diff or a
+  changes-panel category changes.
+
+- View changes redo only what they affect (`applyViewChange` in `src/frontend/scene/engine.ts`):
+  Diff and its categories work the diff out again (the diff and changed parts themselves are kept
+  while the revision and base JSON are the same), rebuild the Diff's plan layers and redress the
+  model; Transparency refades what the dressing left uncoloured; Furniture and Ground restage the
+  storeys, redressing only while Diff draws. `constraints.json` is fetched once per model, and a
+  rebuild drops it with the rest. `scripts/bench-toggles.ts` measures each toggle.
+
 - **Styles** (`?style=`, and the **Style** selector in the toolbar): the viewer draws the model in one
   of five styles, and the selector changes it at any time without reloading the model. Choosing a
   style keeps the camera, the shown storeys, the revision, Diff, Transparency and every switch, and

@@ -86,8 +86,10 @@ parts }` and reuses `diff` and `parts` while the name, the JSON object and the b
 
 - **Overlay materials are pooled.** `overlay.ts` takes fill, floor and stroke materials from a pool keyed
   by (kind, colour, width, dash, depth flags, polygon offset), and text materials and their textures from
-  a pool keyed by the text, its font, fill and halo. The pool is created by the labels module and freed
-  only when the viewer is disposed; `disposeTree` is told to leave pooled materials and textures alone.
+  a pool keyed by the text, its font, fill and halo. The labels module keeps one pool per storey, from
+  model to model, and frees them only when the viewer is disposed: a floor change fades one storey's
+  drawings by writing their materials' opacity, so a material shared across storeys would fade the
+  others too; `disposeTree` is told to leave pooled materials and textures alone.
   Because a pooled material outlives every rebuild, its program never loses its last user, so a rebuild
   links nothing new and frees no programs. The plan's opacity fade writes to these materials, and since
   every user of a pooled material is faded together, sharing them changes nothing. Rejected: keeping the
@@ -119,5 +121,9 @@ parts }` and reuses `diff` and `parts` while the name, the JSON object and the b
   unchanged.
 - **The pool grows** with every distinct colour and text seen in a session. Colours and widths are few;
   texts are bounded by the models opened. Freed with the viewer.
+- **Constraints written after the IFC.** `build` writes the JSON, then the IFC, then
+  `constraints.json`, and the rebuild notice follows the IFC. The viewer fetches the constraints late in
+  a load, after converting the IFC, so it reads the new file; before, a later toggle would also have
+  refetched it, and now only the next rebuild does. Not changed here.
 - **A shared material mutated by one user** would change the others. Only `fadePlan` mutates overlay
   materials, and it does so for the whole plan at once.
