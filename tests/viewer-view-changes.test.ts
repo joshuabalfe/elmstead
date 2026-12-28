@@ -138,6 +138,21 @@ describe("view changes in place", () => {
     expect(same(await pixels(), shown)).toBe(true);
   }, 180_000);
 
+  it("links no shader program when a switch is turned on and off again", async () => {
+    await open(`${SHOWN}&style=plan`);
+    for (const s of SWITCHES) {
+      await viewChange(() => page.click(s.control));
+      await viewChange(() => page.click(s.control));
+    }
+    const linked = await page.evaluate(() => window.__linked ?? 0);
+    for (const s of SWITCHES) {
+      await viewChange(() => page.click(s.control));
+      expect(await page.evaluate(() => window.__linked ?? 0), `${s.query} on`).toBe(linked);
+      await viewChange(() => page.click(s.control));
+      expect(await page.evaluate(() => window.__linked ?? 0), `${s.query} off`).toBe(linked);
+    }
+  }, 300_000);
+
   it("fetches nothing when a switch is turned on and off again", async () => {
     await open(`${SHOWN}&style=plan`);
     // The first Diff fetches its base's JSON; nothing after that fetches anything.

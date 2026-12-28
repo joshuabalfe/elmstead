@@ -39,7 +39,7 @@ import { constraintLabels } from "./constraints.js";
 import type { SceneContext } from "./context.js";
 import { disposeTree } from "./dispose.js";
 import { FLOOR_LIFT, LABEL_LIFT, WALL_TOP_LIFT } from "./lifts.js";
-import { overlayGroup, type OverlayLayer } from "./overlay.js";
+import { createOverlayPool, overlayGroup, type OverlayLayer, type OverlayPool } from "./overlay.js";
 
 export interface Labels {
   /** Frees and empties the label, constraint and plan layers, ready for the next model. */
@@ -76,6 +76,8 @@ export interface Labels {
   setFurnishingLabelsVisible(on: boolean): void;
   setConstraintsVisible(on: boolean): void;
   setPlanVisible(on: boolean): void;
+  /** Free everything, the shared overlay materials included: the viewer is going. */
+  dispose(): void;
 }
 
 /** One storey's four drawn groups: its labels, its plan layers, its constraints and its furnishing labels. */
@@ -179,13 +181,29 @@ export function createLabels(ctx: SceneContext): Labels {
     return line;
   }
 
+  /**
+   * The overlay materials each storey's drawings share, kept from model to model so a rebuilt drawing
+   * reuses their shader programs (see OverlayPool). One pool per storey, because a floor change fades
+   * one storey's drawings and not the others'.
+   */
+  const pools = new Map<string, OverlayPool>();
+  const poolOf = (storey: string) => {
+    let pool = pools.get(storey);
+    if (!pool) pools.set(storey, (pool = createOverlayPool()));
+    return pool;
+  };
+  /** What freeing a drawing leaves alone: the constraint lines' one material and the pooled overlay materials. */
+  const shared = {
+    has: (resource: THREE.BufferGeometry | THREE.Material | THREE.Texture) =>
+      resource === constraintLineMaterial || [...pools.values()].some((pool) => pool.has(resource)),
+  };
+
   /** A storey's overlay drawing as flat scene geometry at height `y` (m), the drawing's north along −Z (IFC +Y). */
-  const planGeometry = ({ nodes, bounds }: Overlay, y: number, layer: OverlayLayer) =>
-    overlayGroup(nodes, bounds, y, layer, ctx.renderer.three.capabilities.getMaxAnisotropy());
+  const planGeometry = (storey: string, { nodes, bounds }: Overlay, y: number, layer: OverlayLayer) =>
+    overlayGroup(nodes, bounds, y, layer, ctx.renderer.three.capabilities.getMaxAnisotropy(), poolOf(storey));
 
   /** Frees and empties the label, constraint and plan layers, ready for the next model. */
   function clear() {
-    const shared = new Set([constraintLineMaterial]); // every constraint line shares one material
     for (const obj of [
       ...labels.children,
       ...furnishingLabelRoot.children,
@@ -237,7 +255,7 @@ export function createLabels(ctx: SceneContext): Labels {
     const ceiling = Math.max(0, ...storey.walls.map((w) => wallHeight(w)));
     const y = (storey.elevation + ceiling + LABEL_LIFT) / 1000;
     const labelGroup = new THREE.Group();
-    const dimensions = planGeometry(renderPlanAnnotations(storey, { names: false }), y, {
+    const dimensions = planGeometry(storey.id, renderPlanAnnotations(storey, { names: false }), y, {
       kind: "overlay",
       renderOrder: 1,
     });
@@ -260,7 +278,9 @@ export function createLabels(ctx: SceneContext): Labels {
     // opaque pass that runs before the walls. Built even while hidden, so the selector can show a
     // storey again without rebuilding it.
     const floor = renderFloor(storey, model.components);
-    layerGroup.add(planGeometry(floor, (storey.elevation + FLOOR_LIFT) / 1000, { kind: "floor", renderOrder: -1 }));
+    layerGroup.add(
+      planGeometry(storey.id, floor, (storey.elevation + FLOOR_LIFT) / 1000, { kind: "floor", renderOrder: -1 }),
+    );
     for (const layer of diffPlanLayers(storey, floor)) diffGroup.add(layer);
     diffLayers.set(storey.id, { group: diffGroup, floor });
     // Constraints live in their own per-storey group inside the constraints layer, so the
@@ -343,6 +363,7 @@ export function createLabels(ctx: SceneContext): Labels {
       };
       const tops = renderWallTops(groupStorey, model.components);
       return planGeometry(
+        storey.id,
         diff ? recolourPlan(tops, diff.status) : tops,
         (storey.elevation + h + WALL_TOP_LIFT) / 1000,
         { kind: "overlay", renderOrder: 0 },
@@ -369,18 +390,23 @@ export function createLabels(ctx: SceneContext): Labels {
     const pieces = was ? floorPieces(floorChange(was, storey)) : [];
     const fills = pieces.length ? diffFloor(renderFloor({ ...storey, slabs: [], rooms: pieces, openings: [] })) : null;
     if (fills)
-      out.push(planGeometry(fills, (storey.elevation + FLOOR_LIFT + 1) / 1000, { kind: "floor", renderOrder: -1 }));
+      out.push(
+        planGeometry(storey.id, fills, (storey.elevation + FLOOR_LIFT + 1) / 1000, { kind: "floor", renderOrder: -1 }),
+      );
     const outlines = floorOutlines(floor, status);
     if (fills || outlines)
       out.push(
-        planGeometry(doorSwings(floor), (storey.elevation + FLOOR_LIFT + 2) / 1000, {
+        planGeometry(storey.id, doorSwings(floor), (storey.elevation + FLOOR_LIFT + 2) / 1000, {
           kind: "overlay",
           renderOrder: -1,
         }),
       );
     if (outlines)
       out.push(
-        planGeometry(outlines, (storey.elevation + FLOOR_LIFT + 2) / 1000, { kind: "overlay", renderOrder: -1 }),
+        planGeometry(storey.id, outlines, (storey.elevation + FLOOR_LIFT + 2) / 1000, {
+          kind: "overlay",
+          renderOrder: -1,
+        }),
       );
     if (was) {
       const removed = (id: string) => status.get(id) === "removed";
@@ -401,7 +427,10 @@ export function createLabels(ctx: SceneContext): Labels {
         const h = Math.max(...walls.map((w) => wallHeight(w)));
         if (drawn)
           out.push(
-            planGeometry(drawn, (storey.elevation + h + WALL_TOP_LIFT + 2) / 1000, { kind: "overlay", renderOrder: 0 }),
+            planGeometry(storey.id, drawn, (storey.elevation + h + WALL_TOP_LIFT + 2) / 1000, {
+              kind: "overlay",
+              renderOrder: 0,
+            }),
           );
       }
     }
@@ -437,7 +466,7 @@ export function createLabels(ctx: SceneContext): Labels {
     for (const storey of model.storeys) {
       const layers = diffLayers.get(storey.id);
       if (!layers) continue;
-      for (const obj of layers.group.children) disposeTree(obj);
+      for (const obj of layers.group.children) disposeTree(obj, shared);
       layers.group.clear();
       for (const tops of wallTopOverlays(storey, model)) layers.group.add(tops);
       for (const layer of diffPlanLayers(storey, layers.floor)) layers.group.add(layer);
@@ -486,6 +515,12 @@ export function createLabels(ctx: SceneContext): Labels {
     },
     setPlanVisible: (on) => {
       planLayers.visible = on;
+    },
+    dispose: () => {
+      clear();
+      for (const pool of pools.values()) pool.dispose();
+      pools.clear();
+      constraintLineMaterial.dispose();
     },
   };
 }

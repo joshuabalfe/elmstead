@@ -11,7 +11,7 @@
 
 ## 3. Programs
 
-- [ ] 3.1 Pool overlay materials (fills, floors, strokes, texts and their textures) by what they draw, freed only with the viewer; `disposeTree` leaves them alone.
+- [x] 3.1 Pool overlay materials (fills, floors, strokes, texts and their textures) by what they draw, freed only with the viewer; `disposeTree` leaves them alone.
 - [ ] 3.2 Set `renderer.debug.checkShaderErrors` to `import.meta.env.DEV`.
 - [ ] 3.3 Try `renderer.compileAsync(scene, camera)` before a style switch releases its frame hold; keep it only if the benchmark shows it helps, and record why either way.
 

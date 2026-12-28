@@ -1726,6 +1726,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     sunRig?.dispose();
     sunRig = null;
     for (const name of [...resident.keys()]) await disposeResident(name);
+    labels.dispose();
     style.dispose();
     components.dispose(); // the world, its renderer and canvas, and the Fragments worker
   }

@@ -170,6 +170,144 @@ function planFloorMaterial(
   return material;
 }
 
+/** How a run's material sits in the depth buffer: what `overlayGroup` sets from its layer and the run's place. */
+type Depth = {
+  transparent: boolean;
+  depthWrite: boolean;
+  polygonOffset?: boolean;
+  polygonOffsetFactor?: number;
+  polygonOffsetUnits?: number;
+};
+
+/** A text label's plane: its haloed texture's material, the plane's geometry and how its centre sits from the anchor. */
+interface TextPlane {
+  material: THREE.MeshBasicMaterial;
+  geometry: THREE.PlaneGeometry;
+  width: number;
+  centreDy: number;
+}
+
+/**
+ * The materials, and text planes, that overlays draw with, shared by every overlay built from the
+ * same pool: one per fill colour, floor colour, stroke and text, each with the depth state its run
+ * asks for. three.js deletes a shader program once no material uses it, so an overlay rebuilt with
+ * fresh materials would free the old ones' programs and link them again on the next frame; a pooled
+ * material outlives the rebuild, and so does its program. Free the pool only when nothing draws with
+ * it any more; `has` tells `disposeTree` what to leave for it.
+ *
+ * Everything drawn from one pool fades together: the plan's Transparency fade and a storey's floor
+ * fade both write the materials' opacity, so a pool must not be shared by drawings that fade apart.
+ */
+export interface OverlayPool {
+  fill(colour: string, depth: Depth): THREE.MeshBasicMaterial;
+  floor(colour: string, depth: Depth): THREE.MeshLambertMaterial;
+  stroke(colour: string, width: number, dash: { dash: number; gap: number } | null, depth: Depth): LineMaterial;
+  text(t: { text: string; attrs: Attrs }, anisotropy: number): TextPlane;
+  /** Whether a material, texture or geometry belongs to the pool. */
+  has(resource: THREE.Material | THREE.Texture | THREE.BufferGeometry): boolean;
+  dispose(): void;
+}
+
+const depthKey = (d: Depth) =>
+  `${d.transparent}|${d.depthWrite}|${d.polygonOffset ?? false}|${d.polygonOffsetFactor ?? 0}|${d.polygonOffsetUnits ?? 0}`;
+
+/** A text label's haloed texture and plane, as drawn from its SVG attributes. */
+function makeText(t: { text: string; attrs: Attrs }, anisotropy: number): TextPlane {
+  const size = Number(t.attrs["font-size"] ?? 16);
+  const halo = isNone(t.attrs.stroke) ? 0 : Number(t.attrs["stroke-width"] ?? 1);
+  const { map, width, height, centreDy } = labelTexture(
+    [{ text: t.text, size, bold: t.attrs["font-weight"] === "bold", dy: 0 }],
+    String(t.attrs.fill ?? "#000"),
+    halo,
+  );
+  map.anisotropy = anisotropy;
+  return {
+    material: new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false }),
+    geometry: new THREE.PlaneGeometry(width * M_PER_PX, height * M_PER_PX),
+    width,
+    centreDy,
+  };
+}
+
+/** A pool of overlay materials and text planes (see OverlayPool). */
+export function createOverlayPool(): OverlayPool {
+  const materials = new Map<string, THREE.Material>();
+  const texts = new Map<string, TextPlane>();
+  const owned = new Set<THREE.Material | THREE.Texture | THREE.BufferGeometry>();
+  function pooled<M extends THREE.Material>(key: string, make: () => M): M {
+    let m = materials.get(key) as M | undefined;
+    if (!m) {
+      m = make();
+      materials.set(key, m);
+      owned.add(m);
+    }
+    return m;
+  }
+  return {
+    fill: (colour, depth) =>
+      pooled(
+        `fill|${colour}|${depthKey(depth)}`,
+        () => new THREE.MeshBasicMaterial({ color: colour, side: THREE.DoubleSide, ...depth }),
+      ),
+    floor: (colour, depth) => pooled(`floor|${colour}|${depthKey(depth)}`, () => planFloorMaterial(colour, depth)),
+    stroke: (colour, width, dash, depth) =>
+      pooled(`stroke|${colour}|${width}|${dash?.dash ?? 0}|${dash?.gap ?? 0}|${depthKey(depth)}`, () =>
+        strokeMaterial(colour, width, dash, depth),
+      ),
+    text(t, anisotropy) {
+      const a = t.attrs;
+      const key = JSON.stringify([
+        t.text,
+        a["font-size"],
+        a["font-weight"],
+        a.fill,
+        a.stroke,
+        a["stroke-width"],
+        anisotropy,
+      ]);
+      let plane = texts.get(key);
+      if (!plane) {
+        plane = makeText(t, anisotropy);
+        texts.set(key, plane);
+        owned.add(plane.material).add(plane.material.map!).add(plane.geometry);
+      }
+      return plane;
+    },
+    has: (resource) => owned.has(resource),
+    dispose() {
+      for (const m of materials.values()) m.dispose();
+      for (const { material, geometry } of texts.values()) {
+        material.map?.dispose();
+        material.dispose();
+        geometry.dispose();
+      }
+      materials.clear();
+      texts.clear();
+      owned.clear();
+    },
+  };
+}
+
+/** A stroke run's line material: as wide as the plan's stroke, dashed as the plan's dash. */
+function strokeMaterial(
+  colour: string,
+  width: number,
+  dash: { dash: number; gap: number } | null,
+  depth: Depth,
+): LineMaterial {
+  const material = new LineMaterial({ color: colour, linewidth: width, worldUnits: true, ...depth });
+  if (dash) Object.assign(material, { dashed: true, dashSize: dash.dash, gapSize: dash.gap });
+  return material;
+}
+
+/** Fresh materials for every run, for an overlay built without a pool. */
+const UNPOOLED: Pick<OverlayPool, "fill" | "floor" | "stroke" | "text"> = {
+  fill: (colour, depth) => new THREE.MeshBasicMaterial({ color: colour, side: THREE.DoubleSide, ...depth }),
+  floor: (colour, depth) => planFloorMaterial(colour, depth),
+  stroke: strokeMaterial,
+  text: makeText,
+};
+
 /** Lays a flat plane's +Y along plan north (scene −Z). */
 const FLAT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
 const UP = new THREE.Vector3(0, 1, 0);
@@ -178,6 +316,8 @@ const UP = new THREE.Vector3(0, 1, 0);
  * An overlay's primitives as a group of meshes and lines at scene height `y` (m). Each run takes
  * the next step of render order within half a unit above `layer.renderOrder`. A floor's runs also
  * step their polygon offset towards the camera, so coplanar runs keep their order without z-fighting.
+ * With a `pool`, the materials and text planes come from it and stay its own; without one, each run
+ * makes its own, freed with the group.
  */
 export function overlayGroup(
   nodes: readonly Node[],
@@ -185,13 +325,14 @@ export function overlayGroup(
   y: number,
   layer: OverlayLayer,
   anisotropy = 1,
+  pool: Pick<OverlayPool, "fill" | "floor" | "stroke" | "text"> = UNPOOLED,
 ): THREE.Group {
   const group = new THREE.Group();
   const runs = toRuns(nodes);
   const floor = layer.kind === "floor";
   runs.forEach((run, i) => {
     const order = layer.renderOrder + (0.5 * i) / runs.length;
-    const depth = {
+    const depth: Depth = {
       transparent: !floor,
       depthWrite: floor,
       ...(floor ? { polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -i } : {}),
@@ -216,9 +357,9 @@ export function overlayGroup(
         const normals = new Float32Array(positions.length);
         for (let k = 1; k < normals.length; k += 3) normals[k] = 1; // the fills are horizontal
         geometry.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3));
-        material = planFloorMaterial(run.colour, depth);
+        material = pool.floor(run.colour, depth);
       } else {
-        material = new THREE.MeshBasicMaterial({ color: run.colour, side: THREE.DoubleSide, ...depth });
+        material = pool.fill(run.colour, depth);
       }
       const mesh = new THREE.Mesh(geometry, material);
       if (floor) {
@@ -231,30 +372,18 @@ export function overlayGroup(
       const geometry = new LineSegmentsGeometry().setPositions(
         run.segments.flatMap(([a, b]) => [...point(a), ...point(b)]),
       );
-      const material = new LineMaterial({ color: run.colour, linewidth: run.width, worldUnits: true, ...depth });
-      if (run.dash) Object.assign(material, { dashed: true, dashSize: run.dash.dash, gapSize: run.dash.gap });
-      const lines = new LineSegments2(geometry, material);
+      const lines = new LineSegments2(geometry, pool.stroke(run.colour, run.width, run.dash, depth));
       if (run.dash) lines.computeLineDistances();
       lines.frustumCulled = false; // a flat line's bounding sphere can miss the camera
       lines.renderOrder = order;
       group.add(lines);
     } else {
       for (const t of run.texts) {
-        const size = Number(t.attrs["font-size"] ?? 16);
-        const halo = isNone(t.attrs.stroke) ? 0 : Number(t.attrs["stroke-width"] ?? 1);
-        const { map, width, height, centreDy } = labelTexture(
-          [{ text: t.text, size, bold: t.attrs["font-weight"] === "bold", dy: 0 }],
-          String(t.attrs.fill ?? "#000"),
-          halo,
-        );
-        map.anisotropy = anisotropy;
+        const { material, geometry, width, centreDy } = pool.text(t, anisotropy);
         const across =
           t.attrs["text-anchor"] === "middle" ? 0 : t.attrs["text-anchor"] === "end" ? -width / 2 : width / 2;
         const { centre, yaw } = placeText(t.at, t.attrs, { x: across, y: centreDy });
-        const mesh = new THREE.Mesh(
-          new THREE.PlaneGeometry(width * M_PER_PX, height * M_PER_PX),
-          new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false }),
-        );
+        const mesh = new THREE.Mesh(geometry, material);
         const c = toScene(centre, bounds);
         mesh.position.set(c.x, y, c.z);
         mesh.quaternion.setFromAxisAngle(UP, yaw).multiply(FLAT);
