@@ -215,6 +215,8 @@ interface Held {
   removedBy?: string;
   /** The last layer to touch it, whose own picture of it the result is compared with. */
   last: Map<string, IdNode>;
+  /** The roof each roof plane belongs to in that layer, to find the host of an element on a plane. */
+  lastRoofs: ReadonlyMap<string, string>;
   touched: number;
 }
 
@@ -243,6 +245,7 @@ export function composeRevisions(base: BuildingModel, layers: readonly Layer[]):
     const own = new Set(listed(diff));
     const removed = new Set(diff.removed.map((e) => e.id));
     const there = compared(layer.model);
+    const thereRoofs = roofOfPlane(layer.model);
     for (const id of new Set([...own, ...hosts.keys()])) {
       const now: IdNode | "removed" | undefined = removed.has(id) ? "removed" : own.has(id) ? there.get(id) : undefined;
       const openings = [...(hosts.get(id) ?? [])].sort();
@@ -254,6 +257,7 @@ export function composeRevisions(base: BuildingModel, layers: readonly Layer[]):
           ownLayers: now ? [layer.name] : [],
           ...(now === "removed" ? { removedBy: layer.name } : {}),
           last: there,
+          lastRoofs: thereRoofs,
           touched: 1,
         });
         owners.set(id, now === "removed" ? null : layer.name);
@@ -284,6 +288,7 @@ export function composeRevisions(base: BuildingModel, layers: readonly Layer[]):
       for (const o of openings) prior.hosted.add(o);
       if (now) prior.ownLayers.push(layer.name);
       prior.last = there;
+      prior.lastRoofs = thereRoofs;
       prior.touched++;
       owners.set(id, result === "removed" ? null : layer.name);
     }
@@ -295,20 +300,33 @@ export function composeRevisions(base: BuildingModel, layers: readonly Layer[]):
       if (!removed.has(id)) put(model, result);
     }
   }
-  // Drawn from the last layer's model unless the composed model differs from it in the element, or in an
-  // opening a layer changed in it: the picture of a wall includes the openings cut from it.
+  // Drawn from the last layer's model unless the composed model differs from it in the element, in an
+  // opening a layer changed in it (the picture of a wall includes the openings cut from it), or in the host
+  // it stands on (a hosted element is placed from its wall or roof plane, so it is drawn where that is).
   const merged = new Set<string>();
   const composed = compared(model);
-  const picture = (nodes: Map<string, IdNode>, id: string, hosted: Set<string>) =>
-    stable([
-      [id, ...[...hosted].sort()].map((i) => {
+  const composedRoofs = roofOfPlane(model);
+  const picture = (nodes: Map<string, IdNode>, ids: string[]) =>
+    stable(
+      ids.map((i) => {
         const n = nodes.get(i);
         return n ? fieldsOf(n) : null;
       }),
-    ]);
+    );
+  /** The ids a picture of `id` holds: it, the openings a layer changed in it, and the host it stands on. */
+  const pictured = (id: string, h: Held): string[] => {
+    const out = [id, ...[...h.hosted].sort()];
+    const here = composed.get(id);
+    const there = h.last.get(id);
+    for (const host of [here && drawnHostOf(here, composedRoofs), there && drawnHostOf(there, h.lastRoofs)])
+      if (host !== undefined && !out.includes(host)) out.push(host);
+    return out;
+  };
   for (const [id, h] of held)
-    if (h.touched > 1 && h.node !== "removed" && picture(composed, id, h.hosted) !== picture(h.last, id, h.hosted))
-      merged.add(id);
+    if (h.touched > 1 && h.node !== "removed") {
+      const ids = pictured(id, h);
+      if (picture(composed, ids) !== picture(h.last, ids)) merged.add(id);
+    }
   const last = layers.at(-1)?.model;
   if (last) {
     model.project = structuredClone(last.project);

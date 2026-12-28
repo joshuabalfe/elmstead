@@ -42,8 +42,13 @@ three diff modules read that record and keep their current behaviour for the kin
   needs to draw it from the right layer. A recess is part of its wall's body. Today its wall is listed by
   the diff, so `geometryChanged` and `owners` are unchanged, but `composeRevisions` did not count the
   recess in the wall's picture: a wall with a recess from one layer and a door from a later one was drawn
-  from the later layer, without the recess. Counting it fixes that, and is the only change in what a stack
-  draws besides the canopies and surrounds.
+  from the later layer, without the recess. Counting it fixes that.
+- **A hosted element's picture includes its host.** `composeRevisions` compares a hosted element's own
+  value and its host's (its wall, or its plane's roof) between the composed model and the last layer that
+  listed it. A canopy or window that one layer changed on a wall an earlier layer moved was drawn from the
+  later layer's model, where the wall had not moved, so off the drawn wall; now it is merged and drawn from
+  the composed model. This was true of openings before this change too, and listing canopies made it true
+  of them.
 - **Parts read `body` hosts.** `changedParts` skips any host with a `body` element added, removed or
   changed, today only walls with recesses.
 

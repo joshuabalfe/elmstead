@@ -132,12 +132,23 @@ elements on it.
 
 When revisions are stacked, an element cut from a host or part of its body SHALL count as part of that
 host's picture, so a host whose own value and whose hosted elements come from different revisions is
-merged.
+merged. And a hosted element's host SHALL count as part of the hosted element's picture, as it is placed
+on it, so a hosted element whose own value and whose host come from different revisions is merged.
 
 #### Scenario: A recess and a door from different revisions
 
 - **WHEN** one revision adds a recess to `wall-south` and another adds a door to it, and both are stacked
 - **THEN** `wall-south` is merged, so it is drawn with both the recess and the door
+
+#### Scenario: A wall moved in one revision and its canopy changed in a later one
+
+- **WHEN** one revision thickens `wall-east` and a later one makes `canopy-east` on it deeper, and both are stacked
+- **THEN** `canopy-east` is merged, so it is drawn deeper and on the thickened wall, and `wall-east` is drawn from the first revision
+
+#### Scenario: The last revision holds the hosted element and its host
+
+- **WHEN** one revision makes `canopy-east` deeper and a revision built on it thickens `wall-east`, and both are stacked
+- **THEN** `canopy-east` is not merged, and is drawn from the later revision
 
 ### Requirement: The window of a dormer follows its component
 

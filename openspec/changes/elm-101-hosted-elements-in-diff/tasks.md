@@ -14,6 +14,7 @@
 - [x] 3.1 Replace `propagateToOpenings` and `propagateRecesses` in `src/shared/diff/index.ts` with one pass over hosted elements and one for `body` hosts, keeping the slid-wall exemption and the plane-frame rule; `tests/diff.test.ts` passes, old and new tests.
 - [x] 3.2 Derive `hostOf` in `src/shared/diff/patch.ts` from the table (`cut` and `body`); `tests/patch.test.ts` passes.
 - [x] 3.3 Derive the recess rule in `src/shared/diff/parts.ts` from `body` hosts; `tests/diff-parts.test.ts` passes.
+- [x] 3.4 In `composeRevisions`, count a hosted element's host in its picture, so a canopy or window changed by one layer on a wall moved by another is merged; a test in `tests/patch.test.ts` fails without it.
 
 ## 4. Docs and checks
 

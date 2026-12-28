@@ -21,6 +21,9 @@ recess rule, and none of the three lists canopies or surrounds.
 - **Fixed:** in a stack, a recess counts as part of its wall's picture, so a wall whose recess comes from
   one revision and whose door comes from another is drawn from the composed model, not from the later
   revision without the recess.
+- **Fixed:** in a stack, a hosted element's host counts as part of its picture, so a canopy or window that
+  one revision changes on a wall another revision moved is drawn from the composed model, on the moved
+  wall, not from the later revision where the wall has not moved.
 - Everything else the three lists did is kept: the slid-wall exemption, the plane-frame rule for roof
   windows and dormers, a recess making its wall changed, and component changes reaching their openings.
 - Not in this change: the model checks' own host handling (fit and overlap rules and their messages),
@@ -36,7 +39,8 @@ None.
 
 - `model-diff`: the per-host requirements (openings, recesses, roof windows, dormers) become one
   hosted-element requirement keyed by a host table, which adds canopies and surrounds; the patch's host
-  set names the hosts of recesses too.
+  set names the hosts of recesses too; a stacked picture counts recesses in their wall's, and a hosted
+  element's host in its own.
 
 `model-revisions` is unchanged: a stack already draws each element from the last revision that lists it,
 and listing canopies and surrounds is enough for them to follow their wall.

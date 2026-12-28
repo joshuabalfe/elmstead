@@ -276,6 +276,46 @@ describe("hosted elements in a patch", () => {
     expect(result.owners.get("canopy-east")).toBe("thicker");
   });
 
+  it("merges a canopy or window whose wall moved in one layer and which a later layer changed", () => {
+    // The later layer's model has the wall where it was, so drawing them from it would leave them off the wall.
+    const b = every();
+    const moved = model(
+      revise(b, [
+        update("wall-east", (w: Wall) => ({ ...w, thickness: mm(w.thickness + 50) })),
+        update("wall-south", (w: Wall) => ({ ...w, thickness: mm(w.thickness + 50) })),
+      ]),
+    );
+    const edited = model(
+      revise(b, [
+        update("canopy-east", (c: Canopy) => ({ ...c, depth: mm(c.depth + 50) })),
+        update("window-front", (w: Window) => ({ ...w, width: mm(w.width + 100) })),
+      ]),
+    );
+    const result = composeRevisions(b, [
+      { name: "moved", model: moved },
+      { name: "edited", model: edited },
+    ]);
+    expect(result.clashes).toEqual([]);
+    for (const id of ["canopy-east", "window-front", "wall-south"]) expect(result.merged.has(id), id).toBe(true);
+    // The canopy is drawn on its own, so its wall's picture is the moving layer's alone.
+    expect(result.merged.has("wall-east")).toBe(false);
+    expect(result.owners.get("wall-east")).toBe("moved");
+  });
+
+  it("does not merge a hosted element whose wall the last layer moved itself", () => {
+    const b = every();
+    const edited = model(revise(b, [update("canopy-east", (c: Canopy) => ({ ...c, depth: mm(c.depth + 50) }))]));
+    const moved = model(
+      revise(edited, [update("wall-east", (w: Wall) => ({ ...w, thickness: mm(w.thickness + 50) }))]),
+    );
+    const result = composeRevisions(b, [
+      { name: "edited", model: edited },
+      { name: "moved", model: moved },
+    ]);
+    expect(result.merged.has("canopy-east")).toBe(false);
+    expect(result.owners.get("canopy-east")).toBe("moved");
+  });
+
   it("merges a wall whose recess comes from one layer and whose doorway comes from a later one", () => {
     const b = base();
     const host = wallOf(cottage, "wall-north");
