@@ -162,7 +162,7 @@ describe("the street behind, houses 2 to 5", () => {
       expect(get("main-south").start.y).toBe(low);
       expect(get("main-south").profile).toBeDefined();
       expect(s.roofs?.map((r) => r.id)).toEqual(
-        n === 2 ? [`roof-back-${n}-main`, `roof-back-${n}-ext`] : [`roof-back-${n}-main`],
+        n === 2 ? [`roof-back-${n}-main`, `roof-back-${n}-ext`, `roof-back-${n}-side`] : [`roof-back-${n}-main`],
       );
       // Between others: no end windows and no stone wall.
       expect(s.walls.some((w) => w.material === "stone")).toBe(false);
@@ -178,10 +178,10 @@ describe("the street behind, houses 2 to 5", () => {
       expect(fence).toMatchObject({ thickness: 50, height: 1800, justification: "right" });
       expect(fence.start).toEqual({ x: gardenOuterX, y: high });
       expect(fence.end.y).toBe(high);
-      // It runs to the main house's rear wall, but house 1's stops where house 2's extension begins, on the line.
+      // It runs to the main house's rear wall, but house 1's, and house 2's own, stop where house 2's extensions begin, on the line.
       const main = s.walls.find((w) => w.id === `wall-back-${n}-main-west`)!;
       const ext2 = models[1]!.walls.find((w) => w.id === "wall-back-2-ext-west")!;
-      expect(fence.end.x).toBe(n === 1 ? ext2.start.x : main.start.x);
+      expect(fence.end.x).toBe(n <= 2 ? ext2.start.x : main.start.x);
     }
   });
 });
@@ -198,5 +198,19 @@ describe("house 2, from the owner's photo", () => {
     expect(ids).toEqual(expect.arrayContaining(["door-back-2-ext-rear", "window-back-2-ext-rear-first"]));
     expect(ids).not.toContain("window-back-2-ext-rear-ground");
     expect(s.openings.find((o) => o.id === "door-back-2-ext-rear")).toMatchObject({ wallId: ext.id, width: 1800 });
+  });
+
+  it("has the two-storey extension two thirds of the plot's width and a single-storey one filling the rest, as deep", () => {
+    const get = (id: string) => s.walls.find((w) => w.id === `wall-back-2-${id}`)!;
+    const low = coreD;
+    const twoThirds = Math.round((houseDepth * 2) / 3);
+    expect(get("ext-north").start.y - low).toBe(twoThirds);
+    // The single-storey one runs from the two-storey one's north wall to the party line, over the same depth.
+    expect(get("side-west").end.y).toBe(low + twoThirds);
+    expect(get("side-west").start.y).toBe(low + houseDepth - 220);
+    expect(get("side-north").start.x - get("side-north").end.x).toBe(6500);
+    expect(get("side-north").height).toBe(2600);
+    expect(get("side-west").start.x).toBe(get("ext-west").start.x);
+    expect(s.roofs?.map((r) => r.id)).toEqual(["roof-back-2-main", "roof-back-2-ext", "roof-back-2-side"]);
   });
 });

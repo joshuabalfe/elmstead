@@ -75,6 +75,11 @@ export interface BackStreetHouse {
   endOfTerrace: boolean;
   /** The extension's ground floor opens onto the patio through glazed double doors instead of a window (house 2, from the owner's photo). */
   extFrenchDoors?: boolean;
+  /**
+   * A single-storey extension as deep as the main one, filling the plot's width beside it on the high-y side (house 2, from the owner's photo),
+   * under a low lean-to roof against the main rear wall. Needs the extension.
+   */
+  sideExtension?: boolean;
   /** Where the fence ends, plan x: short of the extension of the house beyond the party line, whose wall stands on the line from there. By default the main house's rear wall. */
   fenceEndX?: number;
 }
@@ -108,6 +113,10 @@ const frenchDoor1 = doorComponent("door-type-back-street-french", "French doors"
   frame: { width: mm(60) },
   glazing: { columns: [1, 1, 1, 1], rows: [1], barWidth: mm(50) },
 });
+
+/** GUESS: the single-storey extension's eaves, and the shallow pitch of its lean-to roof, which stays under the first floor's windows. */
+const sideEavesHeight = 2600;
+const sidePitch = 5;
 
 const rm = (n: number): Mm => mm(Math.round(n));
 
@@ -206,6 +215,24 @@ export function backStreetHouse(h: BackStreetHouse): BuildingModel {
   const extHigh = (x: number) => boundary(x) + h.extWidth;
   const fenceEndX = h.fenceEndX ?? rearX;
   const ext = h.extension ? box(`wall-${n}-ext`, extRearX, rearX, boundary, extHigh, "y") : undefined;
+  // The single-storey extension (owner's photo): behind the main house on the high-y side, filling the plot's width beside the extension. It
+  // shares the extension's north wall as its south one, so it has a rear wall and a party wall, both to its own eaves height.
+  const sideEdge = h.sideExtension && ext ? extHigh(extRearX) : undefined;
+  const sideWalls =
+    sideEdge === undefined
+      ? []
+      : [
+          wall(`wall-${n}-side-north`, pt(rm(rearX), rm(partyY)), pt(rm(extRearX), rm(partyY)), {
+            thickness: mm(wallT),
+            justification: "left",
+            height: mm(sideEavesHeight),
+          }),
+          wall(`wall-${n}-side-west`, pt(rm(extRearX), rm(partyY - wallT)), pt(rm(extRearX), rm(sideEdge)), {
+            thickness: mm(wallT),
+            justification: "left",
+            height: mm(sideEavesHeight),
+          }),
+        ];
 
   // ── Roofs ────────────────────────────────────────────────────────────────────────────────────────────────────
   const slopeOf = (eaves: Parameters<typeof roofPlane>[2]["eaves"], outline: ReturnType<typeof pt>[], id: string) =>
@@ -262,6 +289,27 @@ export function backStreetHouse(h: BackStreetHouse): BuildingModel {
         ],
         { name: "Extension roof" },
       );
+
+  // The lean-to rises from the rear eaves, towards the main rear wall.
+  const sideRoof =
+    sideEdge === undefined
+      ? undefined
+      : roof(
+          `roof-${n}-side`,
+          [
+            roofPlane(
+              `roof-${n}-side-plane`,
+              [p(extRearX, sideEdge), p(rearX, sideEdge), p(rearX, partyY), p(extRearX, partyY)],
+              {
+                eaves: { start: p(extRearX, partyY), end: p(extRearX, sideEdge) },
+                eavesHeight: mm(sideEavesHeight),
+                pitch: deg(sidePitch),
+                thickness: mm(roofT),
+              },
+            ),
+          ],
+          { name: "Single-storey extension roof" },
+        );
 
   // ── A plain door and windows (GUESS: positions and sizes) ────────────────────────────────────────────────────
   const lengthOf = (w: Wall) => Math.hypot(w.end.x - w.start.x, w.end.y - w.start.y);
@@ -336,11 +384,17 @@ export function backStreetHouse(h: BackStreetHouse): BuildingModel {
     name: h.name,
     elevation: streetFloor.elevation,
     // The extension's east wall would stand against the main house's rear wall, which is left whole.
-    walls: [...Object.values(main), ...(ext ? [ext.south, ext.north, ext.west] : []), ...boundaryWalls, fence],
+    walls: [
+      ...Object.values(main),
+      ...(ext ? [ext.south, ext.north, ext.west] : []),
+      ...sideWalls,
+      ...boundaryWalls,
+      fence,
+    ],
     openings,
     rooms: [],
     slabs: [ground],
-    roofs: extRoof ? [mainRoof, extRoof] : [mainRoof],
+    roofs: [mainRoof, ...(extRoof ? [extRoof] : []), ...(sideRoof ? [sideRoof] : [])],
   };
   return defineBuilding({
     project: { id: `project-${n}`, name: h.name },
