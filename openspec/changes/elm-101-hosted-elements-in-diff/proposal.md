@@ -47,9 +47,11 @@ and listing canopies and surrounds is enough for them to follow their wall.
 
 ## Impact
 
-- `src/shared/schema/kinds.ts` (a `host` on every entry), `src/shared/diff/index.ts`,
-  `src/shared/diff/patch.ts`, `src/shared/diff/parts.ts`.
+- `src/shared/schema/kinds.ts` (a `host` on every entry), `src/shared/diff/hosts.ts` (new),
+  `src/shared/diff/index.ts`, `src/shared/diff/patch.ts`, `src/shared/diff/parts.ts`.
 - `tests/diff.test.ts`, `tests/patch.test.ts`, `tests/diff-parts.test.ts`.
-- `docs/modelling.md` (what the diff counts as changed) and `docs/development.md` (the kind table).
+- `docs/modelling.md` (what the diff counts as changed), `docs/development.md` (the kind table) and
+  `docs/rendering.md` (what a stack draws from the composed model), and the
+  `add-support-for-new-element-types` skill (the `host` question).
 - No schema change. The built Elmstead revisions' diff files are unchanged, as none of them moves a wall
   with a canopy or surround on it.

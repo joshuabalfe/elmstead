@@ -4,7 +4,7 @@
  */
 import { idNodes, STOREY_COLLECTIONS, type IdNode } from "../schema/ids.js";
 import type { BuildingModel } from "../schema/schema.js";
-import { drawnHostOf, hostOf, roofOfPlane, type Host } from "./hosts.js";
+import { drawnHostOf, hostOf, roofOfPlaneIn, type Host } from "./hosts.js";
 
 /** One listed element: its id, its kind as `idNodes` names it, and the storey it is on (none for a component). */
 export interface DiffEntry {
@@ -136,15 +136,13 @@ function propagateToHosted(
  * viewer can paint (an unfilled void has no mesh). One-way: the host changed this way moves nothing on it.
  */
 function propagateToBodies(
-  base: BuildingModel,
-  revision: BuildingModel,
   before: Compared,
   after: Compared,
   addedIds: ReadonlySet<string>,
   changedIds: Set<string>,
 ): void {
-  const beforeRoofs = roofOfPlane(base);
-  const afterRoofs = roofOfPlane(revision);
+  const beforeRoofs = roofOfPlaneIn(before.values());
+  const afterRoofs = roofOfPlaneIn(after.values());
   const mark = (n: IdNode, roofs: ReadonlyMap<string, string>) => {
     if (hostOf(n)?.part !== "body") return;
     const host = drawnHostOf(n, roofs);
@@ -179,7 +177,7 @@ export function diffModels(base: BuildingModel, revision: BuildingModel): ModelD
   const addedIds = new Set([...after.keys()].filter((id) => !before.has(id)));
   const slid = slidWalls(before, after, changedIds);
   propagateToHosted(before, after, addedIds, changedIds, slid);
-  propagateToBodies(base, revision, before, after, addedIds, changedIds);
+  propagateToBodies(before, after, addedIds, changedIds);
   return {
     added: [...after.values()].filter((n) => addedIds.has(n.element.id)).map(entry),
     removed: [...before.values()].filter((n) => !after.has(n.element.id)).map(entry),

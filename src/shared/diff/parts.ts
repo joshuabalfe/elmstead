@@ -107,12 +107,12 @@ const toRegions = (m: MultiPolygon): Region[] =>
 export function changedParts(base: BuildingModel, revision: BuildingModel): Parts {
   const before = allFootprints(base);
   const after = allFootprints(revision);
-  const recessed = hostsWithBodyChanges(base, revision);
+  const bodyChanged = hostsWithBodyChanges(base, revision);
   const out: Parts = {};
   for (const [id, now] of after) {
     const was = before.get(id);
-    // Moved to another storey, or a recess on it changed (which only its body can show): drawn whole.
-    if (!was || was.rest !== now.rest || was.where !== now.where || recessed.has(id)) continue;
+    // Moved to another storey, or an element in its body (a recess) changed, which only its body can show: drawn whole.
+    if (!was || was.rest !== now.rest || was.where !== now.where || bodyChanged.has(id)) continue;
     const gained = polygonClipping.difference(toPolygon(now.ring), toPolygon(was.ring));
     const lost = polygonClipping.difference(toPolygon(was.ring), toPolygon(now.ring));
     if (!gained.length && !lost.length) continue;

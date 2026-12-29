@@ -58,8 +58,9 @@ Answer each before any code. These are the decisions that are expensive to find 
   and [plan colours](../../../docs/rendering.md#colours): the IFC one far from every `STYLES` entry,
   the plan one clear of wall, room and paper unless it is meant to be compared.
 - **Revisions and the diff.** Can a revision add, change and remove it? Add it to the element-kind
-  table; revisions, the diff and the viewer's storey ownership take it from there. If it is placed on
-  a wall or roof plane, give its entry that `host`, so it is changed when its host moves.
+  table; revisions, the diff and the viewer's storey ownership take it from there.
+- **Host.** Is it placed on a wall or roof plane? Give its element-kind entry a `host`, so the diff
+  marks it changed when that host moves.
 - **Plan-versus-3D.** Compared, or exempt? An element that is exempt, or a storey that is skipped,
   is a decision, with a reason.
 

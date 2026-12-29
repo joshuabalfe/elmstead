@@ -190,6 +190,35 @@ describe("changedParts", () => {
     expect(changedParts(b, r)["wall-south"]).toBeUndefined();
   });
 
+  describe("with a recess that was already on the wall", () => {
+    const alcove = (w: Wall) =>
+      recess("recess-alcove", w, "north", mm(2800), { width: mm(700), depth: mm(100), height: mm(2000) });
+    const withRecess = () => {
+      const b = base();
+      return model(revise(b, [addTo("storey-ground", { recesses: [alcove(wallOf(b, "wall-south"))] })]));
+    };
+
+    it("lists parts for a slid wall when its recess did not change", () => {
+      // The anchor for the two tests below: the slide alone has parts, so the recess edit is what makes it whole.
+      const b = withRecess();
+      const r = model(revise(b, [replace(slid(wallOf(b, "wall-south"), -300))]));
+      expect(changedParts(b, r)["wall-south"]).toBeDefined();
+    });
+
+    it("leaves a wall whole when a recess on it was removed", () => {
+      const b = withRecess();
+      const r = model(revise(b, [replace(slid(wallOf(b, "wall-south"), -300)), remove("recess-alcove")]));
+      expect(changedParts(b, r)["wall-south"]).toBeUndefined();
+    });
+
+    it("leaves a wall whole when a recess on it was widened", () => {
+      const b = withRecess();
+      const widened = { ...alcove(wallOf(b, "wall-south")), width: mm(900) };
+      const r = model(revise(b, [replace(slid(wallOf(b, "wall-south"), -300)), replace(widened)]));
+      expect(changedParts(b, r)["wall-south"]).toBeUndefined();
+    });
+  });
+
   it("leaves a wall whole when another field changed too", () => {
     const b = base();
     const w = wallOf(b, "wall-living-kitchen");

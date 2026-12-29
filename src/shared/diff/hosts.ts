@@ -11,12 +11,15 @@ export { hostOf, type Host };
 /** The id a host names: its wall's, or its roof plane's. */
 export const hostId = (host: Host): string => ("wallId" in host ? host.wallId : host.roofPlaneId);
 
-/** The roof each roof plane belongs to, in a model. */
-export function roofOfPlane(model: BuildingModel): Map<string, string> {
+/** The roof each roof plane belongs to, among some nodes. */
+export function roofOfPlaneIn(nodes: Iterable<IdNode>): Map<string, string> {
   const out = new Map<string, string>();
-  for (const n of idNodes(model)) if (n.kind === "roof") for (const p of n.element.planes) out.set(p.id, n.element.id);
+  for (const n of nodes) if (n.kind === "roof") for (const p of n.element.planes) out.set(p.id, n.element.id);
   return out;
 }
+
+/** The roof each roof plane belongs to, in a model. */
+export const roofOfPlane = (model: BuildingModel): Map<string, string> => roofOfPlaneIn(idNodes(model));
 
 /** The element that draws a node's host: its wall, or its plane's roof; undefined for a node with no host. */
 export function drawnHostOf(n: IdNode, roofs: ReadonlyMap<string, string>): string | undefined {

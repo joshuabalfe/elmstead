@@ -16,9 +16,13 @@ import {
   BuildingModelSchema,
   type BuildingModel,
   type Canopy,
+  type Dormer,
+  type Roof,
+  type RoofWindow,
   type Wall,
   type Window,
 } from "../src/shared/schema/schema.js";
+import { deg } from "../src/shared/schema/units.js";
 import everyKind from "./fixtures/every-kind.js";
 
 const model = (source: unknown): BuildingModel => BuildingModelSchema.parse(JSON.parse(JSON.stringify(source)));
@@ -349,6 +353,52 @@ describe("hosted elements in a patch", () => {
       expect(result.clashes).toEqual([]);
       expect(result.merged.has("wall-north")).toBe(true);
     }
+  });
+
+  describe("on a roof plane", () => {
+    const tilt = (plane: string) =>
+      update("roof-attic", (roof: Roof) => ({
+        ...roof,
+        planes: roof.planes.map((p) => (p.id === plane ? { ...p, pitch: deg(p.pitch + 5) } : p)),
+      }));
+    const cases = [
+      {
+        id: "dormer-front",
+        plane: "roof-plane-front",
+        edit: update("dormer-front", (d: Dormer) => ({ ...d, width: mm(d.width + 100) })),
+      },
+      {
+        id: "roof-window-rear",
+        plane: "roof-plane-rear",
+        edit: update("roof-window-rear", (w: RoofWindow) => ({ ...w, width: mm(w.width + 100) })),
+      },
+    ];
+
+    it.each(cases)("merges $id when one layer tilted its plane and a later layer changed it", ({ id, plane, edit }) => {
+      // The later layer's model has the plane where it was, so drawing from it would leave the element off the slope.
+      const b = every();
+      const result = composeRevisions(b, [
+        { name: "tilted", model: model(revise(b, [tilt(plane)])) },
+        { name: "edited", model: model(revise(b, [edit])) },
+      ]);
+      expect(result.clashes).toEqual([]);
+      expect(result.merged.has(id)).toBe(true);
+    });
+
+    it.each(cases)(
+      "does not merge $id when the last layer holds both its tilted plane and its change",
+      ({ id, plane, edit }) => {
+        const b = every();
+        const tilted = model(revise(b, [tilt(plane)]));
+        const both = model(revise(tilted, [edit]));
+        const result = composeRevisions(b, [
+          { name: "tilted", model: tilted },
+          { name: "both", model: both },
+        ]);
+        expect(result.merged.has(id)).toBe(false);
+        expect(result.owners.get(id)).toBe("both");
+      },
+    );
   });
 });
 

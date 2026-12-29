@@ -61,9 +61,11 @@ export type HostPart = "cut" | "body" | "apart";
 
 /**
  * The element an element is placed on, by id, and how it enters that host's geometry. An element on a wall is
- * measured along it from its start; one on a roof plane is placed in the plane's frame.
+ * measured along it from its start; one on a roof plane is placed in the plane's frame. A host is one or the
+ * other, never both: every reader tells them apart by `"wallId" in host`.
  */
-export type Host = { wallId: string; part: HostPart } | { roofPlaneId: string; part: HostPart };
+export type Host =
+  { wallId: string; roofPlaneId?: never; part: HostPart } | { roofPlaneId: string; wallId?: never; part: HostPart };
 
 export interface KindEntry<E extends { id: string }> {
   schema: z.ZodType<E>;

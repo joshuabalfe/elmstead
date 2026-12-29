@@ -3,8 +3,7 @@
  * stacks several in order and reports where they clash, and `geometryChanged` lists what a revision
  * redraws: the diff's ids plus the hosts of its changed openings and recesses, because the writer voids a
  * wall for each opening and builds each recess into it, so the wall's drawn geometry differs while its own
- * JSON does not. Pure, so the
- * viewer and its tests share it.
+ * JSON does not. Pure, so the viewer and its tests share it.
  */
 import { STOREY_COLLECTIONS } from "../schema/kinds.js";
 import { idNodes, type IdNode, type IdPlace } from "../schema/ids.js";
@@ -35,8 +34,8 @@ function pictureHostOf(n: IdNode, roofs: ReadonlyMap<string, string>): string | 
 }
 
 /**
- * Each host (wall or roof) of a door, window, recess, roof window or dormer the diff lists, with those
- * elements' ids: in either model, since a moved opening changes both its old and new host.
+ * Each host (wall or roof) whose drawn geometry includes an element the diff lists (see `pictureHostOf`), with
+ * those elements' ids: in either model, since a moved opening changes both its old and new host.
  */
 function hostsOfListed(base: BuildingModel, revision: BuildingModel, diff: ModelDiff): Map<string, string[]> {
   const before = compared(base);
@@ -49,9 +48,9 @@ function hostsOfListed(base: BuildingModel, revision: BuildingModel, diff: Model
     const now = after.get(id);
     for (const host of [was && pictureHostOf(was, beforeRoofs), now && pictureHostOf(now, afterRoofs)]) {
       if (host === undefined || !(before.has(host) || after.has(host))) continue;
-      const openings = out.get(host) ?? [];
-      if (!openings.includes(id)) openings.push(id);
-      out.set(host, openings);
+      const hostedIds = out.get(host) ?? [];
+      if (!hostedIds.includes(id)) hostedIds.push(id);
+      out.set(host, hostedIds);
     }
   }
   return out;
@@ -59,8 +58,8 @@ function hostsOfListed(base: BuildingModel, revision: BuildingModel, diff: Model
 
 /**
  * The ids whose drawn geometry differs between `base` and `revision`: every id the diff lists, and the
- * host (wall or roof) of each door, window, recess, roof window or dormer it lists. A host the diff does not list
- * is in this set only, so the diff's lists and counts are unchanged.
+ * host (wall or roof) whose geometry includes each element it lists (see `pictureHostOf`). A host the diff does
+ * not list is in this set only, so the diff's lists and counts are unchanged.
  */
 export function geometryChanged(
   base: BuildingModel,
@@ -153,13 +152,14 @@ export interface Composition {
   model: BuildingModel;
   clashes: Clash[];
   /**
-   * The layer that draws each id a layer redraws: the last one to list it or its opening. A removed id is
-   * null. An id no layer redraws is not here, and is drawn from the base.
+   * The layer that draws each id a layer redraws: the last one to list it or an element cut from it or part
+   * of its body. A removed id is null. An id no layer redraws is not here, and is drawn from the base.
    */
   owners: Map<string, string | null>;
   /**
    * The ids whose composed geometry is in no single layer's model: elements two layers changed in different
-   * fields, and hosts whose own change and openings come from different layers. They need a model written
+   * fields, and hosts whose own change and the elements cut from them or part of their body come from
+   * different layers, and elements on a host that another layer moved. They need a model written
    * from `model`; every other id is drawn from its owner's.
    */
   merged: Set<string>;
@@ -205,9 +205,9 @@ function mergeElement(was: IdNode, earlier: IdNode, later: IdNode): { node: IdNo
 
 /** What the stack has done to one id so far. */
 interface Held {
-  /** The element as it stands, "removed", or undefined when only openings in it were changed. */
+  /** The element as it stands, "removed", or undefined when only elements hosted on it were changed. */
   node: IdNode | "removed" | undefined;
-  /** Every opening of it that a layer changed. */
+  /** Every element cut from it or part of its body (see `pictureHostOf`) that a layer changed. */
   hosted: Set<string>;
   /** The layers that changed the element itself. */
   ownLayers: string[];
@@ -248,12 +248,12 @@ export function composeRevisions(base: BuildingModel, layers: readonly Layer[]):
     const thereRoofs = roofOfPlane(layer.model);
     for (const id of new Set([...own, ...hosts.keys()])) {
       const now: IdNode | "removed" | undefined = removed.has(id) ? "removed" : own.has(id) ? there.get(id) : undefined;
-      const openings = [...(hosts.get(id) ?? [])].sort();
+      const hostedIds = [...(hosts.get(id) ?? [])].sort();
       const prior = held.get(id);
       if (!prior) {
         held.set(id, {
           node: now,
-          hosted: new Set(openings),
+          hosted: new Set(hostedIds),
           ownLayers: now ? [layer.name] : [],
           ...(now === "removed" ? { removedBy: layer.name } : {}),
           last: there,
@@ -285,7 +285,7 @@ export function composeRevisions(base: BuildingModel, layers: readonly Layer[]):
         }
       }
       prior.node = result;
-      for (const o of openings) prior.hosted.add(o);
+      for (const hostedId of hostedIds) prior.hosted.add(hostedId);
       if (now) prior.ownLayers.push(layer.name);
       prior.last = there;
       prior.lastRoofs = thereRoofs;
@@ -301,8 +301,9 @@ export function composeRevisions(base: BuildingModel, layers: readonly Layer[]):
     }
   }
   // Drawn from the last layer's model unless the composed model differs from it in the element, in an
-  // opening a layer changed in it (the picture of a wall includes the openings cut from it), or in the host
-  // it stands on (a hosted element is placed from its wall or roof plane, so it is drawn where that is).
+  // element a layer changed on it (the picture of a wall includes the openings cut from it and the recesses in
+  // it), or in the host it stands on (a hosted element is placed from its wall or roof plane, so it is drawn
+  // where that is).
   const merged = new Set<string>();
   const composed = compared(model);
   const composedRoofs = roofOfPlane(model);
@@ -313,7 +314,7 @@ export function composeRevisions(base: BuildingModel, layers: readonly Layer[]):
         return n ? fieldsOf(n) : null;
       }),
     );
-  /** The ids a picture of `id` holds: it, the openings a layer changed in it, and the host it stands on. */
+  /** The ids a picture of `id` holds: it, the elements a layer changed on it, and the host it stands on. */
   const pictured = (id: string, h: Held): string[] => {
     const out = [id, ...[...h.hosted].sort()];
     const here = composed.get(id);

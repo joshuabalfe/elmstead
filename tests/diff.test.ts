@@ -24,7 +24,7 @@ import {
   wall,
   windowComponent,
 } from "../src/backend/model/index.js";
-import { idNodes } from "../src/shared/schema/ids.js";
+import { idNodes, type IdNode } from "../src/shared/schema/ids.js";
 import { hostOf } from "../src/shared/schema/kinds.js";
 import { dormerCottage, roofWindowCottage } from "./support/roof.js";
 import {
@@ -456,21 +456,33 @@ describe("diffModels furnishings", () => {
 });
 
 describe("diffModels coverage", () => {
+  /** How each hosted kind enters its host's geometry: what the patch reads to decide whose picture it is in. */
+  const PARTS = {
+    door: "cut",
+    window: "cut",
+    "roof window": "cut",
+    dormer: "cut",
+    recess: "body",
+    canopy: "apart",
+    surround: "apart",
+  };
+  /** The wall and roof plane ids an element names; `as` because the elements are a union and most name neither. */
+  const placedOn = (n: IdNode) => n.element as { wallId?: string; roofPlaneId?: string };
+
   it("gives every element placed by a wallId or roofPlaneId that host in the kind table", () => {
     // A kind placed on a wall or plane but given no host would not follow it in the diff, as canopies once did.
-    const hosted = idNodes(model(everyKind)).flatMap((n) => {
-      const e = n.element as { wallId?: string; roofPlaneId?: string };
-      return e.wallId !== undefined || e.roofPlaneId !== undefined ? [n] : [];
-    });
-    expect(new Set(hosted.map((n) => n.kind))).toEqual(
-      new Set(["door", "window", "recess", "canopy", "surround", "roof window", "dormer"]),
-    );
+    const nodes = idNodes(model(everyKind));
+    const hosted = nodes.filter((n) => placedOn(n).wallId !== undefined || placedOn(n).roofPlaneId !== undefined);
+    expect(new Set(hosted.map((n) => n.kind))).toEqual(new Set(Object.keys(PARTS)));
     for (const n of hosted) {
-      const e = n.element as { wallId?: string; roofPlaneId?: string };
-      expect(hostOf(n), n.element.id).toMatchObject(
-        e.wallId !== undefined ? { wallId: e.wallId } : { roofPlaneId: e.roofPlaneId },
-      );
+      const { wallId, roofPlaneId } = placedOn(n);
+      expect(hostOf(n), n.element.id).toMatchObject({
+        ...(wallId !== undefined ? { wallId } : { roofPlaneId }),
+        part: PARTS[n.kind as keyof typeof PARTS],
+      });
     }
+    // Everything else, a storey, a stair segment or a roof plane included, is placed on nothing.
+    for (const n of nodes.filter((node) => !hosted.includes(node))) expect(hostOf(n), n.element.id).toBeNull();
   });
 
   it("reports a change to every kind of element idNodes walks", () => {
