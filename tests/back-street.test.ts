@@ -286,14 +286,18 @@ describe("house 5, from the owner's photo", () => {
 });
 
 describe("the sheds of houses 3 to 5, from the owner", () => {
-  const sheds = [3, 4, 5].map((n) => ({ n, s: parse([house3, house4, house5][n - 3]).storeys[0]! }));
+  const sheds = [3, 4, 5].map((n) => ({
+    n,
+    depth: n === 5 ? 5000 : 4000,
+    s: parse([house3, house4, house5][n - 3]).storeys[0]!,
+  }));
 
-  it("lean against the back wall across the plot's whole width, 4 m deep, under a roof that rises to the wall", () => {
-    for (const { n, s } of sheds) {
+  it("lean against the back wall across the plot's whole width, 4 m deep (5 m for house 5), under a roof that rises to the wall", () => {
+    for (const { n, s, depth } of sheds) {
       const front = s.walls.find((w) => w.id === `wall-back-${n}-shed-front`)!;
       const paving = s.slabs.find((x) => x.material === "paving")!.outline;
       const ys = paving.map((p) => p.y);
-      expect(front.start.x).toBe(gardenOuterX + 4000);
+      expect(front.start.x).toBe(gardenOuterX + depth);
       // Across the plot, from the low-y fence's line to the high-y fence's body.
       expect(front.start.y).toBe(Math.min(...ys));
       expect(front.end.y).toBe(Math.max(...ys) - 50);
@@ -305,9 +309,9 @@ describe("the sheds of houses 3 to 5, from the owner", () => {
   });
 
   it("have a roof whose top reaches the top of the back wall: 4.5 m above the garden, which is 600 mm below this floor", () => {
-    for (const { n, s } of sheds) {
+    for (const { n, s, depth } of sheds) {
       const plane = s.roofs!.find((r) => r.id === `roof-back-${n}-shed`)!.planes[0]!;
-      const run = 4000;
+      const run = depth;
       const top = plane.eavesHeight + Math.tan((plane.pitch * Math.PI) / 180) * run + 100;
       // Garden level -1200, wall 4500 high, floor at -600: 3900 above the floor.
       expect(Math.round(top)).toBe(-1200 + 4500 + 600);
