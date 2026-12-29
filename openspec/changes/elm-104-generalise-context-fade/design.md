@@ -2,7 +2,7 @@
 
 ## Context
 
-See openspec/changes/archive (ELM-103, `elm-103-fade-out-terrace`) for the fade. The post-processed styles give a fading
+See the ELM-103 change (`elm-103-fade-out-terrace`) for the fade. The post-processed styles give a fading
 model's materials classes `FADED_CLASS_OFFSET` (100) above the rest and read one fade line from a single uniform set
 (`scene/effects/fade.ts`). The G-buffer packs `class * 4 + bits` (the blueprint's `class * 2 + bit`) in a half float, exact to 2048.
 

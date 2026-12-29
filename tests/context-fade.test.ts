@@ -10,6 +10,7 @@ import { fadeFactor } from "../src/shared/geometry/fade.js";
 import { groundInfill, groundSurface } from "../src/shared/geometry/ground.js";
 import { placedGround } from "../src/shared/geometry/placement.js";
 import { BuildingModelSchema, type BuildingModel, type ContextModel } from "../src/shared/schema/index.js";
+import type { FadeLine } from "../src/frontend/scene/context-tones.js";
 
 const parse = (source: unknown): BuildingModel => BuildingModelSchema.parse(JSON.parse(JSON.stringify(source)));
 const fade = { from: pt(mm(0), mm(38125)), to: pt(mm(0), mm(45550)) };
@@ -139,5 +140,34 @@ describe("a fade that keeps the ground cut", () => {
     expect(BuildingModelSchema.safeParse(bad).success).toBe(false);
     bad.context[0].fade.cutGround = true;
     expect(BuildingModelSchema.safeParse(bad).success).toBe(true);
+  });
+});
+
+describe("the fade lines the ink follows", () => {
+  const line = (n: number): FadeLine => [0, n, 0, n + 1000];
+
+  it("gives each different line an index in the order seen, and an equal line the same one", async () => {
+    const { fadeLineIndex } = await import("../src/frontend/scene/effects/fade.js");
+    const lines: FadeLine[] = [];
+    expect(fadeLineIndex(lines, line(0))).toBe(0);
+    expect(fadeLineIndex(lines, line(5000))).toBe(1);
+    expect(fadeLineIndex(lines, [0, 0, 0, 1000])).toBe(0);
+    expect(lines).toHaveLength(2);
+  });
+
+  it("lets a fifth different line share the fourth's, without growing", async () => {
+    const { fadeLineIndex, MAX_FADE_LINES } = await import("../src/frontend/scene/effects/fade.js");
+    const lines: FadeLine[] = [];
+    const indexes = [0, 1, 2, 3, 4, 5].map((n) => fadeLineIndex(lines, line(n * 100)));
+    expect(indexes).toEqual([0, 1, 2, 3, 3, 3]);
+    expect(lines).toHaveLength(MAX_FADE_LINES);
+  });
+
+  it("puts each line's classes in a range of their own, above the rest, that the G-buffer holds exactly", async () => {
+    const { fadedClass, FADED_CLASS_OFFSET, MAX_FADE_LINES } = await import("../src/frontend/scene/effects/fade.js");
+    expect(fadedClass(30, 0)).toBe(30 + FADED_CLASS_OFFSET);
+    expect(Math.floor(fadedClass(30, 2) / FADED_CLASS_OFFSET) - 1).toBe(2);
+    // class * 4 + bits is held in a half float, exact to 2048.
+    expect(fadedClass(99, MAX_FADE_LINES - 1) * 4 + 3).toBeLessThan(2048);
   });
 });
