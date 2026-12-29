@@ -320,7 +320,7 @@ ${penCommon}
     return (uCamWorld * vec4(nv + (fv - nv) * ((-depth - nv.z) / (fv.z - nv.z)), 1.0)).xyz;
   }
   vec3 worldAt(float depth) { return worldAtUv(vUv, depth); }
-${fadeGlsl(4)}
+${fadeGlsl(8)}
 
   vec3 wash(vec3 col, float depth) {
     vec3 wp = worldAt(depth);
