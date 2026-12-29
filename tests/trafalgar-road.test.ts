@@ -5,7 +5,13 @@
 import { describe, expect, it } from "vitest";
 import { gardenOuterX, gardenTaper } from "../models/elmstead/garden.js";
 import { coreW } from "../models/elmstead/shared.js";
-import terrace, { extDepth, extensions, houseWidth, runOn } from "../models/elmstead/context/trafalgar-road/index.js";
+import terrace, {
+  extDepth,
+  extensionKinds,
+  extensions,
+  houseWidth,
+  runOn,
+} from "../models/elmstead/context/trafalgar-road/index.js";
 import elmsteadSource from "../models/elmstead/index.js";
 import { BuildingModelSchema } from "../src/shared/schema/schema.js";
 
@@ -61,30 +67,34 @@ describe("the Trafalgar Road terrace", () => {
     expect(ys(x1)).toEqual([-7500 + shift, -6700 + shift]);
   });
 
-  it("alternates the extensions: full-width two-storey, full-width single-storey, three-quarter-width two-storey", () => {
+  it("varies the extensions along the terrace, never the same kind twice running", () => {
     expect(extensions.length).toBeGreaterThan(10);
-    // None straddles the corner where the taper starts.
-    for (const { xa, xb } of extensions) expect(coreW > xa && coreW < xb).toBe(false);
+    const names = new Set(extensionKinds.map((k) => k.name));
+    expect(new Set(extensions.map((e) => e.kind)).size).toBeGreaterThanOrEqual(5);
     extensions.forEach((e, i) => {
-      const kind = [
-        { width: houseWidth, height: 5000 },
-        { width: houseWidth, height: 2600 },
-        { width: (houseWidth * 3) / 4, height: 5000 },
-      ][i % 3]!;
-      expect({ width: e.xb - e.xa, height: e.height }).toEqual(kind);
-      // Each ends on a house boundary, its east party wall.
+      expect(names.has(e.kind)).toBe(true);
+      const kind = extensionKinds.find((k) => k.name === e.kind)!;
+      expect({ width: e.xb - e.xa, height: e.height }).toEqual({ width: kind.width, height: kind.height });
+      // None straddles the corner where the taper starts, and each ends on a house boundary, its east party wall.
+      expect(coreW > e.xa && coreW < e.xb).toBe(false);
       expect(Math.abs((e.xb - coreW) % houseWidth)).toBe(0);
+      // A house next to the one before it has a different kind.
+      const prev = extensions[i - 1];
+      if (prev && e.xb - prev.xb === houseWidth) expect(e.kind).not.toBe(prev.kind);
     });
+    // Not a cycle: the kinds do not repeat with a period of two, three or four houses all the way along.
+    const seq = extensions.map((e) => e.kind);
+    for (const period of [2, 3, 4]) expect(seq.every((kind, i) => i < period || kind === seq[i - period])).toBe(false);
+  });
+
+  it("gives each extension a flat roof just over its walls' eaves, 3 m deep behind the rear wall", () => {
     const roofs = storey.slabs.filter((sl) => sl.id.startsWith("slab-trafalgar-ext-roof-"));
     expect(roofs).toHaveLength(extensions.length);
-    // Each roof is just over its walls' eaves.
     expect(roofs.map((r) => r.elevationOffset)).toEqual(extensions.map((e) => e.height + 150));
-    // The first, on the flat part: 3 m deep, level with the rear wall.
-    const first = roofs[0]!;
-    const ys = first.outline.map((q) => q.y);
+    // The first, on the flat part, is level with the rear wall.
+    const ys = roofs[0]!.outline.map((q) => q.y);
     expect(Math.max(...ys)).toBe(-15500);
     expect(Math.max(...ys) - Math.min(...ys)).toBe(extDepth);
-    expect(wall("wall-trafalgar-ext-1-south").height).toBe(2600);
-    expect(wall("wall-trafalgar-ext-2-south").height).toBe(5000);
+    extensions.forEach((e, i) => expect(wall(`wall-trafalgar-ext-${i}-south`).height).toBe(e.height));
   });
 });
