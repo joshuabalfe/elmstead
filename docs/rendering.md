@@ -702,10 +702,13 @@ routes.
   applied on top, as layers. A model with no revisions shows Existing alone. Choosing Existing
   clears the stack.
   - Each element is drawn once, from the last applied revision that adds, changes or removes it,
-    and from Existing otherwise. A wall is drawn from the last revision that changes any door or
-    window in it. Two revisions that change different fields of one element, such as the two ends of a
-    wall, are merged, and the viewer draws the merged element from an IFC that the dev and preview server
-    composes for the stack (`/composed.ifc`); where it cannot, the later revision draws the element whole and
+    and from Existing otherwise. A wall is drawn from the last revision that changes any door, window
+    or recess in it, and a roof from the last that changes any roof window or dormer on it. Two
+    revisions that change different fields of one element, such as the two ends of a wall, are merged,
+    and so is a door, window, recess, canopy, surround, roof window or dormer that one revision changes
+    on a wall or roof that another moved, so it is drawn where its host now is. The viewer draws the
+    merged element from an IFC that the dev and preview server composes for the stack
+    (`/composed.ifc`); where it cannot, the later revision draws the element whole and
     the status line says so. When two applied revisions change the same field, or one removes an element the
     other changes (it goes), the later one wins the field and the tree marks both rows, with the ids and
     fields in the status line. Checking a nested revision checks its

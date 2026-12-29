@@ -106,8 +106,8 @@ export default defineBuilding({
       at: pt(mm(0), mm(0)),
       rotation: deg(0),
     }),
-    // The next four along the street behind, each house 1 copied, without its extension, onto its own plot, one Picton Road frontage on each time, so each backs onto
-    // the garden of the terrace's house in front of it (No 2 to No 5). Their details are to follow.
+    // The next four along the street behind, each house 1 copied onto its own plot, one Picton Road frontage on each time, so each backs onto
+    // the garden of the terrace's house in front of it (No 2 to No 5). Each has the extensions and shed the owner's photo shows (see the houses).
     contextModel("context-back-street-2", "2 Culver Park", "02-culver-park", {
       at: pt(mm(0), mm(0)),
       rotation: deg(0),

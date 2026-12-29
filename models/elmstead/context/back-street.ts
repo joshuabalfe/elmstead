@@ -33,7 +33,7 @@ import {
   type Wall,
 } from "../../../src/backend/model/index.js";
 import { gardenOuterX } from "../garden.js";
-import { coreD, streetFloor } from "../shared.js";
+import { coreD, gardenTop, streetFloor } from "../shared.js";
 import { houseDepth } from "./picton-road-terrace.js";
 
 /** The plot: Elmstead's continued, as numbers in Elmstead's coordinates (plan mm). */
@@ -73,8 +73,34 @@ export interface BackStreetHouse {
   extension: boolean;
   /** The end of the terrace has windows in its end wall; a house between two others would not. */
   endOfTerrace: boolean;
-  /** The house beyond the party line (high y) has an extension, whose wall stands on the line, so the fence stops short of it. */
-  nextHasExtension: boolean;
+  /** The extension's ground floor opens onto the patio through glazed double doors instead of a window (house 2, from the owner's photo). */
+  extFrenchDoors?: boolean;
+  /**
+   * A single-storey extension behind the two-storey one, this deep and as wide as it (house 3, from the owner's photo), under a lean-to roof
+   * against the two-storey one's gable, with glazed doors in its rear wall. Needs the extension.
+   */
+  rearSingleDepth?: number;
+  /** How many windows the extension's gable has on the first floor, spaced across it (1 when omitted: house 3's has three). */
+  extGableWindows?: number;
+  /**
+   * A single-storey extension as deep as the main one, filling the plot's width beside it on the high-y side (house 2, from the owner's photo),
+   * under a low lean-to roof against the main rear wall. Needs the extension.
+   */
+  sideExtension?: boolean;
+  /** Its roof: the low lean-to (house 2's, the default) or a flat one on its walls (house 4's, from the owner's reading of the photo). */
+  /**
+   * A large shed in the back garden, leaning against the plot's back wall (the garden wall of the house in front, at the plot's rear edge)
+   * across the plot's whole width between the fences, this deep (owner: houses 3 to 5, about 4 m): a front wall and a mono-pitch roof
+   * rising to the full height of the back wall, `wallHeight` (the garden wall's, above the garden it stands on). The side fences are its sides.
+   */
+  shed?: { depth: number; wallHeight: number };
+  /** The two-storey extension's eaves height above the floor (5000 like the main house when omitted: house 5's walls and ridge are higher, from the owner's reading). */
+  extEavesHeight?: number;
+  /** The two-storey extension's roof: a gable to the rear (the default) or flat, all four walls to the eaves (house 4's, from the owner's reading). */
+  extRoofKind?: "gable" | "flat";
+  sideRoofKind?: "lean-to" | "flat";
+  /** Where the fence ends, plan x: short of the extension of the house beyond the party line, whose wall stands on the line from there. By default the main house's rear wall. */
+  fenceEndX?: number;
 }
 
 // ── Guesses (the owner has not given these) ──────────────────────────────────────────────────────────────────────
@@ -92,14 +118,36 @@ const gateWidth = 3000;
 const gatePierLength = 700;
 /** GUESS: the paving's thickness. */
 const pavingT = 100;
-/** GUESS: the party fence, as the Picton Road houses': 50 mm thick, 1.8 m high. */
+/** GUESS: the shed's front wall's height, and its roof's and wall's thickness; the roof's pitch follows from reaching the back wall's top. */
+const shedEavesHeight = 2200;
+const shedWallT = 50;
+const shedRoofT = 100;
+/** GUESS (owner: usually about 3 m on this street, higher than the Picton Road houses' 1.8 m): the party fence, 50 mm thick, 3 m high. */
 const fenceT = 50;
-const fenceHeight = 1800;
+const fenceHeight = 3000;
 
 const door1 = doorComponent("door-type-back-street", "Front door", { frame: { width: mm(50) } });
 const window1 = windowComponent("window-type-back-street", "Window", {
   frame: { width: mm(70) },
   glazing: { columns: [1, 1], rows: [1], barWidth: mm(50) },
+});
+
+const frenchDoor1 = doorComponent("door-type-back-street-french", "French doors", {
+  frame: { width: mm(60) },
+  glazing: { columns: [1, 1, 1, 1], rows: [1], barWidth: mm(50) },
+});
+
+/** GUESS: the single-storey extension's eaves, and the shallow pitch of its lean-to roof, which stays under the first floor's windows. */
+const sideEavesHeight = 2600;
+const sidePitch = 5;
+
+const patio1 = doorComponent("door-type-back-street-patio", "Patio doors", {
+  frame: { width: mm(60) },
+  glazing: { columns: [1, 1], rows: [1], barWidth: mm(50) },
+});
+const sliding1 = doorComponent("door-type-back-street-glazed", "Bifold doors", {
+  frame: { width: mm(60) },
+  glazing: { columns: [1, 1, 1, 1, 1], rows: [1], barWidth: mm(50) },
 });
 
 const rm = (n: number): Mm => mm(Math.round(n));
@@ -120,7 +168,7 @@ export function plotOutline(p: BackStreetPlot) {
 
 /**
  * Four walls round a quadrilateral whose low-y and high-y sides are lines `yLow(x)` and `yHigh(x)` (so a side may run on the tapered
- * boundary) between plan x `x0` and `x1`; their outer faces stand on it. The pair running along `gableAxis` are gables: their tops rise
+ * boundary) between plan x `x0` and `x1`; their outer faces stand on it (with `none`, all four stand to the eaves). The pair running along `gableAxis` are gables: their tops rise
  * from the eaves at both outer faces to a ridge in the middle, under a roof of this pitch. The others stand to the eaves.
  */
 function box(
@@ -129,7 +177,8 @@ function box(
   x1: number,
   yLow: (x: number) => number,
   yHigh: (x: number) => number,
-  gableAxis: "x" | "y",
+  gableAxis: "x" | "y" | "none",
+  eavesH: number = eavesHeight,
 ) {
   const rise = (run: number) => riseOver(run, pitch);
   // A gable wall's top, along the wall: the underside of the roof, which is at the eaves height at the outer faces.
@@ -139,14 +188,14 @@ function box(
     if (Math.abs(length - whole) > 1e-6)
       throw new RangeError(`${prefix}: a gable wall's length ${length} mm is not a whole number of mm`);
     return [
-      { along: mm(0), up: rm(eavesHeight + rise(inset)) },
-      { along: mm(Math.floor(whole / 2)), up: rm(eavesHeight + rise(span / 2)) },
-      { along: mm(whole), up: rm(eavesHeight + rise(inset)) },
+      { along: mm(0), up: rm(eavesH + rise(inset)) },
+      { along: mm(Math.floor(whole / 2)), up: rm(eavesH + rise(span / 2)) },
+      { along: mm(whole), up: rm(eavesH + rise(inset)) },
     ];
   };
   const t = wallT;
   const opts = { thickness: mm(t), justification: "left" as const };
-  const eaves = { ...opts, height: mm(eavesHeight) };
+  const eaves = { ...opts, height: mm(eavesH) };
   const at = (x: number, y: number) => pt(rm(x), rm(y));
   // The walls run counter-clockwise with the body to the left, so the outside is always the right face (as `rectWalls`).
   // A wall along x spans the sides' full length (they may slope); one along y stands between them.
@@ -196,13 +245,51 @@ export function backStreetHouse(h: BackStreetHouse): BuildingModel {
   const main = box(`wall-${n}-main`, rearX, frontX, boundary, () => partyY, "x");
   // The extension (owner): behind the main house, on the end side, its end wall on the boundary too, its gable facing the rear.
   const extRearX = rearX - (h.extension ? h.extDepth : 0);
+  const rearSingleX = extRearX - (h.extension ? (h.rearSingleDepth ?? 0) : 0);
   const extHigh = (x: number) => boundary(x) + h.extWidth;
-  const nextHouseStartX = h.nextHasExtension ? rearX - (h.extension ? h.extDepth : 0) : rearX;
-  const ext = h.extension ? box(`wall-${n}-ext`, extRearX, rearX, boundary, extHigh, "y") : undefined;
+  const fenceEndX = h.fenceEndX ?? rearX;
+  const extEaves = h.extEavesHeight ?? eavesHeight;
+  const ext = h.extension
+    ? box(`wall-${n}-ext`, extRearX, rearX, boundary, extHigh, h.extRoofKind === "flat" ? "none" : "y", extEaves)
+    : undefined;
+  // The single-storey extension (owner's photo): behind the main house on the high-y side, filling the plot's width beside the extension. It
+  // shares the extension's north wall as its south one, so it has a rear wall and a party wall, both to its own eaves height.
+  const sideEdge = h.sideExtension && ext ? extHigh(extRearX) : undefined;
+  const sideWalls =
+    sideEdge === undefined
+      ? []
+      : [
+          wall(`wall-${n}-side-north`, pt(rm(rearX), rm(partyY)), pt(rm(extRearX), rm(partyY)), {
+            thickness: mm(wallT),
+            justification: "left",
+            height: mm(sideEavesHeight),
+          }),
+          wall(`wall-${n}-side-west`, pt(rm(extRearX), rm(partyY - wallT)), pt(rm(extRearX), rm(sideEdge)), {
+            thickness: mm(wallT),
+            justification: "left",
+            height: mm(sideEavesHeight),
+          }),
+        ];
+
+  // The rear single-storey extension (owner's photo): behind the two-storey one, as wide as it, its three walls to its own eaves height.
+  const rearSingleWalls = rearSingleX === extRearX ? [] : singleStorey(rearSingleX, extRearX);
+  function singleStorey(x0: number, x1: number): Wall[] {
+    const opts = { thickness: mm(wallT), justification: "left" as const, height: mm(sideEavesHeight) };
+    const at = (x: number, y: number) => pt(rm(x), rm(y));
+    return [
+      wall(`wall-${n}-rear-south`, at(x0, boundary(x0)), at(x1, boundary(x1)), opts),
+      wall(`wall-${n}-rear-north`, at(x1, extHigh(x1)), at(x0, extHigh(x0)), opts),
+      wall(`wall-${n}-rear-west`, at(x0, extHigh(x0) - wallT), at(x0, boundary(x0) + wallT), opts),
+    ];
+  }
 
   // ── Roofs ────────────────────────────────────────────────────────────────────────────────────────────────────
-  const slopeOf = (eaves: Parameters<typeof roofPlane>[2]["eaves"], outline: ReturnType<typeof pt>[], id: string) =>
-    roofPlane(id, outline, { eaves, eavesHeight: mm(eavesHeight), pitch: deg(pitch), thickness: mm(roofT) });
+  const slopeOf = (
+    eaves: Parameters<typeof roofPlane>[2]["eaves"],
+    outline: ReturnType<typeof pt>[],
+    id: string,
+    eavesH = eavesHeight,
+  ) => roofPlane(id, outline, { eaves, eavesHeight: mm(eavesH), pitch: deg(pitch), thickness: mm(roofT) });
   const p = (x: number, y: number) => pt(rm(x), rm(y));
   const ridgeX = (frontX + rearX) / 2;
   const mainRoof = roof(
@@ -225,42 +312,100 @@ export function backStreetHouse(h: BackStreetHouse): BuildingModel {
   // The extension's roof runs on under the main roof's rear slope until its ridge meets it: the main slope rises as fast as the
   // extension's does towards its ridge, so that is half the extension's width past the main rear wall. Its eaves and ridge run
   // parallel to the boundary, as its walls do.
-  const extMeetX = rearX + h.extWidth / 2;
+  // A higher extension meets it further on, by the extra height over the main slope's pitch.
+  const extMeetX = rearX + h.extWidth / 2 + (extEaves - eavesHeight) / Math.tan((pitch * Math.PI) / 180);
   const extMid = (x: number) => boundary(x) + h.extWidth / 2;
-  const extRoof = !h.extension
-    ? undefined
-    : roof(
-        `roof-${n}-ext`,
-        [
-          slopeOf(
-            { start: p(extRearX, boundary(extRearX)), end: p(extMeetX, boundary(extMeetX)) },
-            [
-              p(extRearX, boundary(extRearX)),
-              p(extMeetX, boundary(extMeetX)),
-              p(extMeetX, extMid(extMeetX)),
-              p(extRearX, extMid(extRearX)),
-            ],
-            `roof-${n}-ext-low`,
-          ),
-          slopeOf(
-            { start: p(extMeetX, extHigh(extMeetX)), end: p(extRearX, extHigh(extRearX)) },
-            [
-              p(extRearX, extMid(extRearX)),
-              p(extMeetX, extMid(extMeetX)),
-              p(extMeetX, extHigh(extMeetX)),
-              p(extRearX, extHigh(extRearX)),
-            ],
-            `roof-${n}-ext-high`,
-          ),
-        ],
-        { name: "Extension roof" },
-      );
+  const extFlat = h.extRoofKind === "flat";
+  const extRoof =
+    !h.extension || extFlat
+      ? undefined
+      : roof(
+          `roof-${n}-ext`,
+          [
+            slopeOf(
+              { start: p(extRearX, boundary(extRearX)), end: p(extMeetX, boundary(extMeetX)) },
+              [
+                p(extRearX, boundary(extRearX)),
+                p(extMeetX, boundary(extMeetX)),
+                p(extMeetX, extMid(extMeetX)),
+                p(extRearX, extMid(extRearX)),
+              ],
+              `roof-${n}-ext-low`,
+              extEaves,
+            ),
+            slopeOf(
+              { start: p(extMeetX, extHigh(extMeetX)), end: p(extRearX, extHigh(extRearX)) },
+              [
+                p(extRearX, extMid(extRearX)),
+                p(extMeetX, extMid(extMeetX)),
+                p(extMeetX, extHigh(extMeetX)),
+                p(extRearX, extHigh(extRearX)),
+              ],
+              `roof-${n}-ext-high`,
+              extEaves,
+            ),
+          ],
+          { name: "Extension roof" },
+        );
+
+  // The lean-to rises from the rear eaves, towards the main rear wall.
+  const sideFlat = h.sideRoofKind === "flat";
+  const sideRoof =
+    sideEdge === undefined || sideFlat
+      ? undefined
+      : roof(
+          `roof-${n}-side`,
+          [
+            roofPlane(
+              `roof-${n}-side-plane`,
+              [p(extRearX, sideEdge), p(rearX, sideEdge), p(rearX, partyY), p(extRearX, partyY)],
+              {
+                eaves: { start: p(extRearX, partyY), end: p(extRearX, sideEdge) },
+                eavesHeight: mm(sideEavesHeight),
+                pitch: deg(sidePitch),
+                thickness: mm(roofT),
+              },
+            ),
+          ],
+          { name: "Single-storey extension roof" },
+        );
+
+  // Its lean-to rises from the rear eaves, towards the two-storey extension's gable.
+  const rearSingleRoof =
+    rearSingleX === extRearX
+      ? undefined
+      : roof(
+          `roof-${n}-single`,
+          [
+            roofPlane(
+              `roof-${n}-single-plane`,
+              [
+                p(rearSingleX, boundary(rearSingleX)),
+                p(extRearX, boundary(extRearX)),
+                p(extRearX, extHigh(extRearX)),
+                p(rearSingleX, extHigh(rearSingleX)),
+              ],
+              {
+                eaves: { start: p(rearSingleX, extHigh(rearSingleX)), end: p(rearSingleX, boundary(rearSingleX)) },
+                eavesHeight: mm(sideEavesHeight),
+                pitch: deg(sidePitch),
+                thickness: mm(roofT),
+              },
+            ),
+          ],
+          { name: "Rear single-storey extension roof" },
+        );
 
   // ── A plain door and windows (GUESS: positions and sizes) ────────────────────────────────────────────────────
   const lengthOf = (w: Wall) => Math.hypot(w.end.x - w.start.x, w.end.y - w.start.y);
   const centre = (w: Wall, width: number) => rm((lengthOf(w) - width) / 2);
   const win = (id: string, w: Wall, offset: Mm, sill: number, width = 1000, height = 1300) =>
     window(`window-${n}-${id}`, w, offset, window1, { width: mm(width), height: mm(height), sillHeight: mm(sill) });
+  // Patio doors in the single-storey extension's rear wall (owner: houses 2, 4 and 5), inset 350 mm from each corner, to 2.4 m at most.
+  const sideWest = sideWalls[1];
+  const patioWidth = sideWest ? Math.min(2400, Math.round(lengthOf(sideWest) - 700)) : 0;
+  // The rear bifold doors (owner): the extension's full width less 2 m.
+  const bifoldWidth = h.extWidth - 2000;
   const frontLength = lengthOf(main.east);
   const openings = [
     // The front: the door towards the end of the terrace, windows beside it and above.
@@ -269,9 +414,39 @@ export function backStreetHouse(h: BackStreetHouse): BuildingModel {
     win("front-first-1", main.east, rm(frontLength * 0.2), 3400),
     win("front-first-2", main.east, rm(frontLength * 0.6), 3400),
     // The extension's gable and the main rear wall beside it.
-    ...(ext
+    ...(sideWest
       ? [
-          win("ext-rear-ground", ext.west, centre(ext.west, 1000), 900),
+          door(`door-${n}-side-rear`, sideWest, centre(sideWest, patioWidth), patio1, {
+            width: mm(patioWidth),
+            height: mm(2100),
+          }),
+        ]
+      : []),
+    ...(ext && rearSingleRoof
+      ? [
+          // The gable's windows stand over the single-storey roof; the glazed doors are in its rear wall.
+          ...Array.from({ length: h.extGableWindows ?? 1 }, (_, i) =>
+            win(
+              `ext-rear-first-${i + 1}`,
+              ext.west,
+              rm((lengthOf(ext.west) * (i + 0.5)) / (h.extGableWindows ?? 1) - 500),
+              3400,
+            ),
+          ),
+          door(`door-${n}-rear`, rearSingleWalls[2]!, centre(rearSingleWalls[2]!, bifoldWidth), sliding1, {
+            width: mm(bifoldWidth),
+            height: mm(2100),
+          }),
+        ]
+      : []),
+    ...(ext && !rearSingleRoof
+      ? [
+          h.extFrenchDoors
+            ? door(`door-${n}-ext-rear`, ext.west, centre(ext.west, 1800), frenchDoor1, {
+                width: mm(1800),
+                height: mm(2100),
+              })
+            : win("ext-rear-ground", ext.west, centre(ext.west, 1000), 900),
           win("ext-rear-first", ext.west, centre(ext.west, 1000), 3400),
         ]
       : []),
@@ -305,12 +480,54 @@ export function backStreetHouse(h: BackStreetHouse): BuildingModel {
   // ── The party fence, as the Picton Road houses have (terrace/garden.ts): a thin wall on the house's high-y line with its face on the line
   // and its body inside the plot, from the plot's rear edge to the next house's extension, whose wall stands on the line from there; the last
   // house has no neighbour, so its fence runs on to its own rear wall.
-  const fence = wall(`wall-${n}-party-fence`, pt(rm(plot.startX), rm(partyY)), pt(rm(nextHouseStartX), rm(partyY)), {
+  const fence = wall(`wall-${n}-party-fence`, pt(rm(plot.startX), rm(partyY)), pt(rm(fenceEndX), rm(partyY)), {
     thickness: mm(fenceT),
     height: mm(fenceHeight),
     justification: "right",
     name: "Party fence",
   });
+
+  // ── The shed (owner): across the plot between the fences, against the back wall, its roof rising to it. Its sides are the fences (3 m,
+  // higher than it), and its front wall stops short of the high-y fence's body, so they do not overlap.
+  const shedWalls: Wall[] = [];
+  let shedRoof: ReturnType<typeof roof> | undefined;
+  if (h.shed) {
+    const shedFrontX = plot.startX + h.shed.depth;
+    const shedHigh = partyY - fenceT;
+    const shedLow = plot.lowY;
+    // The roof's top surface meets the top of the garden wall behind it (owner): the wall stands on the garden's level, below this floor.
+    const wallTop = Number(gardenTop) + h.shed.wallHeight - Number(streetFloor.elevation);
+    const shedPitch = (Math.atan((wallTop - shedRoofT - shedEavesHeight) / h.shed.depth) * 180) / Math.PI;
+    shedWalls.push(
+      wall(`wall-${n}-shed-front`, pt(rm(shedFrontX), rm(shedLow)), pt(rm(shedFrontX), rm(shedHigh)), {
+        thickness: mm(shedWallT),
+        justification: "left",
+        height: mm(shedEavesHeight),
+        name: "Shed front",
+      }),
+    );
+    shedRoof = roof(
+      `roof-${n}-shed`,
+      [
+        roofPlane(
+          `roof-${n}-shed-plane`,
+          [
+            pt(rm(shedFrontX), rm(shedHigh)),
+            pt(rm(plot.startX), rm(shedHigh)),
+            pt(rm(plot.startX), rm(shedLow)),
+            pt(rm(shedFrontX), rm(shedLow)),
+          ],
+          {
+            eaves: { start: pt(rm(shedFrontX), rm(shedLow)), end: pt(rm(shedFrontX), rm(shedHigh)) },
+            eavesHeight: mm(shedEavesHeight),
+            pitch: deg(shedPitch),
+            thickness: mm(shedRoofT),
+          },
+        ),
+      ],
+      { name: "Shed roof" },
+    );
+  }
 
   // ── The ground: patio over the whole plot (owner) ────────────────────────
   const ground = slab(`slab-${n}-plot`, plotOutline(plot), {
@@ -324,17 +541,74 @@ export function backStreetHouse(h: BackStreetHouse): BuildingModel {
     name: h.name,
     elevation: streetFloor.elevation,
     // The extension's east wall would stand against the main house's rear wall, which is left whole.
-    walls: [...Object.values(main), ...(ext ? [ext.south, ext.north, ext.west] : []), ...boundaryWalls, fence],
+    walls: [
+      ...Object.values(main),
+      ...(ext ? [ext.south, ext.north, ext.west] : []),
+      ...sideWalls,
+      ...rearSingleWalls,
+      ...shedWalls,
+      ...boundaryWalls,
+      fence,
+    ],
     openings,
     rooms: [],
-    slabs: [ground],
-    roofs: extRoof ? [mainRoof, extRoof] : [mainRoof],
+    slabs: [
+      ground,
+      // A flat roof is a slab over the walls' tops, as the terrace houses' flat extensions have.
+      ...(ext && extFlat
+        ? [
+            slab(
+              `slab-${n}-ext-roof`,
+              [
+                pt(rm(extRearX), rm(boundary(extRearX))),
+                pt(rm(rearX), rm(boundary(rearX))),
+                pt(rm(rearX), rm(extHigh(rearX))),
+                pt(rm(extRearX), rm(extHigh(extRearX))),
+              ],
+              { thickness: mm(150), elevationOffset: mm(extEaves + 150), name: "Extension flat roof" },
+            ),
+          ]
+        : []),
+      ...(sideEdge !== undefined && sideFlat
+        ? [
+            slab(
+              `slab-${n}-side-roof`,
+              [
+                pt(rm(extRearX), rm(sideEdge)),
+                pt(rm(rearX), rm(sideEdge)),
+                pt(rm(rearX), rm(partyY)),
+                pt(rm(extRearX), rm(partyY)),
+              ],
+              {
+                thickness: mm(150),
+                elevationOffset: mm(sideEavesHeight + 150),
+                name: "Single-storey extension flat roof",
+              },
+            ),
+          ]
+        : []),
+    ],
+    roofs: [
+      mainRoof,
+      ...(extRoof ? [extRoof] : []),
+      ...(sideRoof ? [sideRoof] : []),
+      ...(rearSingleRoof ? [rearSingleRoof] : []),
+      ...(shedRoof ? [shedRoof] : []),
+    ],
   };
   return defineBuilding({
     project: { id: `project-${n}`, name: h.name },
     site: { id: `site-${n}`, name: `${h.name} site` },
     building: { id: `building-${n}`, name: h.name, groundLevel: streetFloor.elevation },
-    components: { doors: [door1], windows: [window1] },
+    components: {
+      doors: [
+        door1,
+        ...(h.extFrenchDoors ? [frenchDoor1] : []),
+        ...(rearSingleRoof ? [sliding1] : []),
+        ...(sideWest ? [patio1] : []),
+      ],
+      windows: [window1],
+    },
     storeys: [storey],
   });
 }
