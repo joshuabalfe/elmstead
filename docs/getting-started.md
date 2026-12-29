@@ -37,11 +37,12 @@ npm run build  models/elmstead              # same as models/elmstead/index.ts
 
 Flags:
 
-| Flag             | Command         | Effect                                                            |
-| ---------------- | --------------- | ----------------------------------------------------------------- |
-| `--ids`          | `render`, `all` | label every element with its id on the plan (useful when editing) |
-| `--no-revisions` | `build`, `all`  | build the model alone, without its revisions                      |
-| `--no-3d`        | `render`, `all` | skip the headless-browser 3D snapshots                            |
+| Flag                  | Command         | Effect                                                                                  |
+| --------------------- | --------------- | --------------------------------------------------------------------------------------- |
+| `--ids`               | `render`, `all` | label every element with its id on the plan (useful when editing)                       |
+| `--no-revisions`      | `build`, `all`  | build the model alone, without its revisions                                            |
+| `--no-3d`             | `render`, `all` | skip the headless-browser 3D snapshots                                                  |
+| `--no-validate-cache` | `build`, `all`  | validate every IFC with IfcOpenShell, ignoring [the cache](ifc.md#the-validation-cache) |
 
 A command exits non-zero if any ERROR was reported.
 

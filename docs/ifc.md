@@ -418,11 +418,48 @@ other exit status is reported as a crash with the last lines of stderr. A stdout
 JSON is reported as an ERROR quoting the line, and the `valid … N errors` count includes it rather
 than printing a misleading zero.
 
-To run the validator on its own:
+To run the validator on its own, on one file or several:
 
 ```sh
 uv run validator/validate.py out/example-cottage.ifc
+uv run validator/validate.py out/elmstead*.ifc
 ```
+
+Every line names the file it is about (`"file": …`), and each file ends with its own summary, so a
+file that fails, or cannot be read, does not stop the rest. `--stdin` reads one path per line instead
+and answers each as soon as it is validated, until stdin closes.
+
+Most of the time for one file is fixed: about 1.5 s to start Python and load IfcOpenShell, and about
+1.8 s for IfcOpenShell to prepare its EXPRESS rules (it has pytest rewrite the rules' asserts on
+every call). `validate.py` prepares them once per process and reuses them for the files after the
+first, so a second file costs a fraction of the first. A build keeps up to four validators running
+with `--stdin` (fewer on a machine with under eight cores), and sends each IFC to one, rather than
+starting a validator per IFC. A validator that dies is reported as a crash against the file it was
+on; the files queued behind it go to a new validator, so one IFC that crashes IfcOpenShell fails
+only its own build.
+
+#### The validation cache
+
+`build` records each result with no ERROR in `out/.validate-cache/`, keyed by a hash of the IFC's
+bytes, of `validator/validate.py`, of `validator/validate.py.lock` (which pins IfcOpenShell) and of
+`src/backend/ifc/validate.ts` (which decides how the validator's lines become issues). The
+IFC writer is deterministic, so an unchanged model writes the same bytes, and the next build replays
+the result without running the validator; its line says so:
+
+```
+valid   out/example-cottage.ifc: 0 errors, 0 warnings (ifcopenshell.validate, cached)
+```
+
+A result with an ERROR, a crash or unparseable output is never recorded, so a cached result only
+ever says the file passed, and a failing file is validated, and fails, on every build. The geometry
+round-trip is not cached. Changing the validator script, its lock file or its bridge changes every
+key. A result is also recorded only when the validator says it checked the bytes the key was made
+from: `validate.py` reads the file once, hashes it (the `sha256` on its summary line) and validates a
+copy of those bytes, so another build of the same model replacing `out/<name>.ifc` meanwhile cannot
+leave a pass recorded for bytes that were never checked. The
+folder keeps the 500 most recent records. `--no-validate-cache`, or `ELMSTEAD_NO_VALIDATE_CACHE=1`,
+validates every IFC and neither reads nor writes the cache; CI sets the variable, so CI validates
+every file.
 
 ## Viewing the IFC
 

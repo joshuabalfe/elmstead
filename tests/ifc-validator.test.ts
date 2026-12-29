@@ -3,6 +3,7 @@
  * warnings, and a broken file is reported one line per problem, against our element id. Needs uv,
  * so it is in the ifc-validation group; the writer's own tests, in ifc.test.ts, run in unit.
  */
+import { createHash } from "node:crypto";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -13,7 +14,7 @@ import elmstead from "../models/elmstead/index.js";
 import twoStorey from "./fixtures/two-storey/index.js";
 import winderStair from "./fixtures/winder-stair/index.js";
 import closingWinder from "./fixtures/closing-winder/index.js";
-import { validateIfc } from "../src/backend/ifc/validate.js";
+import { createValidatorPool, validateIfc, validateIfcs } from "../src/backend/ifc/validate.js";
 import { writeIfc } from "../src/backend/ifc/writer.js";
 import { BuildingModelSchema } from "../src/shared/schema/schema.js";
 import { recessedCottage } from "./support/recess.js";
@@ -31,6 +32,19 @@ describe("IfcOpenShell validator", () => {
     const v = await validateIfc(path);
     expect(v.issues).toEqual([]);
     expect([v.errors, v.warnings]).toEqual([0, 0]);
+  }, 60_000);
+
+  it("says which bytes it checked, and says none for a file it cannot read (elm-99)", async () => {
+    const path = join(dir, "digest.ifc");
+    const bytes = await writeIfc(model, { fileName: "digest.ifc" });
+    writeFileSync(path, bytes);
+    // The cache records a pass only under this digest, so another build replacing the file cannot be
+    // mistaken for the bytes that were hashed.
+    expect((await validateIfc(path)).sha256).toBe(createHash("sha256").update(bytes).digest("hex"));
+    expect((await createValidatorPool(1)(path)).sha256).toBe(createHash("sha256").update(bytes).digest("hex"));
+    const missing = await validateIfc(join(dir, "does-not-exist.ifc"));
+    expect(missing.errors).toBeGreaterThan(0);
+    expect(missing.sha256).toBeUndefined();
   }, 60_000);
 
   it("passes roofs (an oblique extrusion, IfcRoof and IfcSlab ROOF) with no errors or warnings", async () => {
@@ -140,4 +154,28 @@ describe("IfcOpenShell validator", () => {
     expect(v.issues.map((i) => i.id).sort()).toEqual(["door-front", "wall-south"]);
     expect(v.issues.find((i) => i.id === "wall-south")!.message).toMatch(/WR1/);
   }, 60_000);
+
+  it("reports each of several files in one run, or to one long-lived validator, as it reports them one at a time (elm-99)", async () => {
+    // The broken file comes after a good one, so its where-rules run on the rules the first file loaded.
+    const good = await writeIfc(model, { fileName: "batch.ifc" });
+    const text = new TextDecoder().decode(good);
+    const bad = text
+      .replace(/(IFCDOOR\('[^']+',\$,'door-front'.*?)\.SINGLE_SWING_\w+\./, "$1.BOGUS.")
+      .replace(/(IFCEXTRUDEDAREASOLID\(#\d+,\$,#\d+,)2400\./, "$1-2400.");
+    const paths = ["batch-good.ifc", "batch-bad.ifc", "batch-unreadable.ifc", "batch-good-2.ifc"].map((f) =>
+      join(dir, f),
+    );
+    writeFileSync(paths[0]!, good);
+    writeFileSync(paths[1]!, bad);
+    writeFileSync(paths[2]!, "not an IFC at all");
+    writeFileSync(paths[3]!, good);
+    const together = await validateIfcs(paths);
+    const alone = await Promise.all(paths.map((p) => validateIfc(p)));
+    expect(together).toEqual(alone);
+    // And a long-lived validator (--stdin), as a build uses, answers each the same.
+    const pool = createValidatorPool(1);
+    expect(await Promise.all(paths.map((p) => pool(p)))).toEqual(alone);
+    expect(together.map((v) => v.errors > 0)).toEqual([false, true, true, false]);
+    expect(together[1]!.issues.map((i) => i.id).sort()).toEqual(["door-front", "wall-south"]);
+  }, 120_000);
 });

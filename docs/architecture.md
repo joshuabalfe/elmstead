@@ -30,7 +30,8 @@ flowchart LR
    - The IFC is re-opened in web-ifc and every element is meshed. Volumes must match the model,
      which proves the openings really cut the walls.
    - The file is validated by IfcOpenShell (schema, types, inverse attributes and EXPRESS
-     where-rules) through a single `uv run` Python script.
+     where-rules) through a single `uv run` Python script, kept running for the whole build; a
+     result that passed is cached by the IFC's hash, so an unchanged IFC is not validated again.
 5. **Rendering.**
    - Plans are drawn as SVG straight from the model (not from the IFC), and rasterised to PNG with
      resvg using bundled fonts.
