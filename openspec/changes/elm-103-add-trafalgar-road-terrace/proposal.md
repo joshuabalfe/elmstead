@@ -5,7 +5,7 @@ Elmstead's end wall faces Trafalgar Road, which runs at right angles to Picton R
 ## What Changes
 
 - A new grey context model, `trafalgar-road`: one uniform block of two-storey terrace houses with no doors or windows, under a gabled roof whose ridge runs along the road. Its front wall stands 7.5 m from Elmstead's end wall (owner).
-- Everything else is a guess, marked as one in the model: the block is 8 m deep, with the Culver Park houses' walls, eaves and pitch, and runs from Elmstead's front line to the street behind's front line, then 20 m further past each end, as the street continues; with an 800 mm pavement along its front (owner) and a full-house-width two-storey flat-roofed extension (5 m houses, 3 m deep: guesses) at the rear of each whole house (owner), following the garden's taper (owner).
+- Everything else is a guess, marked as one in the model: the block is 8 m deep, with the Culver Park houses' walls, eaves and pitch, and runs from Elmstead's front line to the street behind's front line, then 20 m further past each end, as the street continues; with an 800 mm pavement along its front (owner) and an alternating flat-roofed extension at the rear of each whole house (owner): full-width two-storey, full-width single-storey, three-quarter-width two-storey (5 m houses, 3 m deep, single storey 2.6 m to the eaves, three-quarter ones against the east party wall: guesses), following the garden's taper (owner).
 - Elmstead refers to it, placed at its own origin. `back-street.ts` exports `box` and its sizes so the block is built the same way.
 
 ## Impact

@@ -5,13 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { gardenOuterX, gardenTaper } from "../models/elmstead/garden.js";
 import { coreW } from "../models/elmstead/shared.js";
-import terrace, {
-  extDepth,
-  extensionEnds,
-  extensionWidth,
-  houseWidth,
-  runOn,
-} from "../models/elmstead/context/trafalgar-road/index.js";
+import terrace, { extDepth, extensions, houseWidth, runOn } from "../models/elmstead/context/trafalgar-road/index.js";
 import elmsteadSource from "../models/elmstead/index.js";
 import { BuildingModelSchema } from "../src/shared/schema/schema.js";
 
@@ -67,24 +61,30 @@ describe("the Trafalgar Road terrace", () => {
     expect(ys(x1)).toEqual([-7500 + shift, -6700 + shift]);
   });
 
-  it("has a two-storey flat-roofed extension the house's full width at the rear of each whole house", () => {
-    expect(extensionWidth).toBe(houseWidth);
-    expect(extensionEnds.length).toBeGreaterThan(10);
-    // None straddles the corner where the taper starts, and they stand a house apart.
-    for (const xb of extensionEnds) expect(coreW > xb - extensionWidth && coreW < xb).toBe(false);
-    expect(extensionEnds.slice(1).map((xb, i) => xb - extensionEnds[i]!)).toEqual(
-      extensionEnds.slice(1).map(() => houseWidth),
-    );
+  it("alternates the extensions: full-width two-storey, full-width single-storey, three-quarter-width two-storey", () => {
+    expect(extensions.length).toBeGreaterThan(10);
+    // None straddles the corner where the taper starts.
+    for (const { xa, xb } of extensions) expect(coreW > xa && coreW < xb).toBe(false);
+    extensions.forEach((e, i) => {
+      const kind = [
+        { width: houseWidth, height: 5000 },
+        { width: houseWidth, height: 2600 },
+        { width: (houseWidth * 3) / 4, height: 5000 },
+      ][i % 3]!;
+      expect({ width: e.xb - e.xa, height: e.height }).toEqual(kind);
+      // Each ends on a house boundary, its east party wall.
+      expect(Math.abs((e.xb - coreW) % houseWidth)).toBe(0);
+    });
     const roofs = storey.slabs.filter((sl) => sl.id.startsWith("slab-trafalgar-ext-roof-"));
-    expect(roofs).toHaveLength(extensionEnds.length);
-    // The first one, on the flat part: a house wide, 3 m deep, level with the rear wall, its roof just over the eaves.
-    const first = roofs.find((sl) => sl.id === "slab-trafalgar-ext-roof-0")!;
-    const xs = first.outline.map((q) => q.x);
-    expect(Math.max(...xs) - Math.min(...xs)).toBe(extensionWidth);
+    expect(roofs).toHaveLength(extensions.length);
+    // Each roof is just over its walls' eaves.
+    expect(roofs.map((r) => r.elevationOffset)).toEqual(extensions.map((e) => e.height + 150));
+    // The first, on the flat part: 3 m deep, level with the rear wall.
+    const first = roofs[0]!;
     const ys = first.outline.map((q) => q.y);
     expect(Math.max(...ys)).toBe(-15500);
     expect(Math.max(...ys) - Math.min(...ys)).toBe(extDepth);
-    expect(first.elevationOffset).toBe(5150);
-    expect(wall("wall-trafalgar-ext-0-south").height).toBe(5000);
+    expect(wall("wall-trafalgar-ext-1-south").height).toBe(2600);
+    expect(wall("wall-trafalgar-ext-2-south").height).toBe(5000);
   });
 });

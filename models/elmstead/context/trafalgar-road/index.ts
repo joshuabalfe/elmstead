@@ -1,7 +1,7 @@
 /**
  * The Trafalgar Road terrace: grey context, a model of its own that Elmstead refers to. Trafalgar Road runs along Elmstead's end wall, at right
  * angles to Picton Road, and this terrace stands on its far side. A very basic representation: one uniform block of plain two-storey terrace
- * houses with no doors, windows or other detail (owner), under a gabled roof whose ridge runs along the road, with an 800 mm pavement along its front and a full-width two-storey flat-roofed extension at the rear of each house (owner).
+ * houses with no doors, windows or other detail (owner), under a gabled roof whose ridge runs along the road, with an 800 mm pavement along its front and an alternating flat-roofed extension at the rear of each house (owner): full-width two-storey, full-width single-storey, three-quarter-width two-storey.
  *
  * The owner gives one measurement: 7.5 m from Elmstead's end wall to the terrace's front wall. Everything else is a guess, to replace as it is known:
  * the block is 8 m deep (as the Culver Park houses are), with the same walls, eaves and pitch (see ../back-street.ts), and runs from Elmstead's front line
@@ -30,7 +30,7 @@ import { box, eavesHeight, firstHouseSizes, pitch, roofT } from "../back-street.
 export const roadWidth = 7500;
 /** The pavement along the front of the terrace: 800 mm wide (owner). */
 export const pavementWidth = 800;
-/** GUESS: a house's width along the road, so its extension is that wide. Houses are counted from Elmstead's end wall's far corner (where the taper starts), so none straddles it. */
+/** GUESS: a house's width along the road, so the extensions are this wide at most. Houses are counted from Elmstead's end wall's far corner (where the taper starts), so none straddles it. */
 export const houseWidth = 5000;
 /** GUESS: the extensions' depth, behind the rear wall. */
 export const extDepth = 3000;
@@ -70,30 +70,42 @@ const far = box(
 );
 
 /**
- * The extensions (owner): each house has a two-storey, flat-roofed one at its rear, the house's full width (owner). GUESS: it is 3 m deep. A house at either end of the block that is cut short has none. They follow the rear wall's taper, which carries on behind them.
+ * The extensions (owner): each house has a flat-roofed one at its rear, and they alternate along the terrace: full width and two storeys, full width and one
+ * storey, then three quarters of the width and two storeys, counting from the first whole house. GUESS: a three-quarter one stands against its east party wall; a
+ * single storey is 2.6 m to its eaves (as Culver Park's); they are all 3 m deep. A house at either end of the block that is cut short has none. They follow the
+ * rear wall's taper, which carries on behind them.
  */
-export const extensionWidth = houseWidth;
+export const extensionKinds = [
+  { width: houseWidth, height: eavesHeight },
+  { width: houseWidth, height: 2600 },
+  { width: (houseWidth * 3) / 4, height: eavesHeight },
+];
 const firstHouse = Math.ceil((x0 - bendX) / houseWidth);
 const lastHouse = Math.floor((x1 - bendX) / houseWidth);
-/** The east end of each whole house, plan x. */
-export const extensionEnds: number[] = [];
-for (let k = firstHouse + 1; k <= lastHouse; k++) extensionEnds.push(bendX + k * houseWidth);
-const extWalls = extensionEnds.flatMap((xb, i) => {
+/** Each extension: its west and east ends (plan x) and its eaves height. */
+export const extensions: { xa: number; xb: number; height: number }[] = [];
+for (let k = firstHouse; k < lastHouse; k++) {
+  const kind = extensionKinds[(k - firstHouse) % extensionKinds.length]!;
+  const xb = bendX + (k + 1) * houseWidth;
+  extensions.push({ xa: xb - kind.width, xb, height: kind.height });
+}
+const extWalls = extensions.flatMap(({ xa, xb, height }, i) => {
   // Its north wall would stand against the rear wall of the block, which is left whole.
   const e = box(
     `wall-trafalgar-ext-${i}`,
-    xb - extensionWidth,
+    xa,
     xb,
     (x) => rearY + shift(x) - extDepth,
     (x) => rearY + shift(x),
     "none",
+    height,
   );
-  // Neighbours share their party wall, so each keeps its east one and only the first has a west one.
-  return i === 0 ? [e.south, e.east, e.west] : [e.south, e.east];
+  // A neighbour whose east wall stands on this one's west line shares it.
+  const shared = extensions[i - 1]?.xb === xa;
+  return shared ? [e.south, e.east] : [e.south, e.east, e.west];
 });
-const extRoofs = extensionEnds.map((xb, i) => {
-  const xa = xb - extensionWidth;
-  return slab(
+const extRoofs = extensions.map(({ xa, xb, height }, i) =>
+  slab(
     `slab-trafalgar-ext-roof-${i}`,
     [
       pt(mm(xa), mm(Math.round(rearY + shift(xa) - extDepth))),
@@ -101,9 +113,9 @@ const extRoofs = extensionEnds.map((xb, i) => {
       pt(mm(xb), mm(Math.round(rearY + shift(xb)))),
       pt(mm(xa), mm(Math.round(rearY + shift(xa)))),
     ],
-    { thickness: mm(150), elevationOffset: mm(eavesHeight + 150), name: "Extension flat roof" },
-  );
-});
+    { thickness: mm(150), elevationOffset: mm(height + 150), name: "Extension flat roof" },
+  ),
+);
 
 const p = (x: number, y: number) => pt(mm(Math.round(x)), mm(Math.round(y)));
 const plane = (eaves: Parameters<typeof roofPlane>[2]["eaves"], outline: ReturnType<typeof p>[], id: string) =>
