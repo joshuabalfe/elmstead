@@ -8,5 +8,5 @@
 ## 2. Docs and pictures
 
 - [x] 2.1 Update the "Context models" section of `docs/modelling.md` and the header comment in `models/elmstead/index.ts`.
-- [ ] 2.2 Look at the terrace in the viewer with the `inspect-the-rendered-output` skill and put the pictures on `pr-evidence` under `pr-<n>/`.
+- [x] 2.2 Look at the terrace in the viewer with the `inspect-the-rendered-output` skill and put the pictures on `pr-evidence` under `pr-<n>/`.
 - [x] 2.3 Run `npm run format`, `npm run test:changed` and `npm run typecheck`, all passing.
