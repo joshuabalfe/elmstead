@@ -32,7 +32,7 @@ file pins IfcOpenShell and every other package, so hashing it covers an upgrade 
 to ask for a version, which would cost the very startup being saved. A record holds the issues the
 bridge (`validate.ts`) made of the validator's lines, so the bridge is hashed too: a change to which
 level counts as an ERROR must not replay a pass recorded under the old reading. The hash is the bytes the build wrote, not the file
-read back from disk.
+read back from disk; "Only the checked bytes are recorded" below is what keeps the validator from checking other bytes than these.
 
 ### One file per record, under the output folder
 
@@ -43,6 +43,23 @@ truncated or unreadable record is treated as a miss. The cache lives beside the 
 temporary output folder has its own empty cache. After writing, the folder is pruned to the 500
 most recently written records, so it cannot grow without bound as a model is edited; a record is
 under 1 kB.
+
+### Only the checked bytes are recorded
+
+The key is made from the bytes the build holds, but the validator opens the file on disk some time
+later, and another build of the same model (`npm run build` beside `npm run watch`) can replace that
+file in between. Recording the validator's result under the first build's key would then record a
+pass for bytes nobody validated, and replay it on a later build of those bytes.
+
+So `validate.py` reads the file once, hashes what it read, validates a copy of those same bytes and
+reports the digest as `sha256` on the file's summary line, and `validateCached` records a result only
+when that digest equals the hash the key was made from. Validating the copy is what makes the digest
+exact: hashing the file and then letting IfcOpenShell open it again by path would leave the same gap.
+A file the validator could not read has no digest, and a validator that reports none is not recorded,
+so the check fails closed. The cost is one read and one write of a file of about 100 kB.
+
+When the digests differ the build still reports the result for the bytes that were on disk, as it did
+before the cache; it only declines to record it.
 
 ### Only results with no ERROR are recorded
 
