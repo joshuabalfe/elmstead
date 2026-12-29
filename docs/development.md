@@ -319,9 +319,11 @@ skill walks through that. Then work through this list in order. Gutters and down
    and give it an `id`.
 2. **Element-kind table:** add its collection and schema to `STOREY_KINDS` (or `COMPONENT_KINDS`) in
    `src/shared/schema/kinds.ts`, give it a `kind` (and `children`, for nested elements such as a
-   stair's segments), and add its kind to the `IdNode` union in `src/shared/schema/ids.ts`. The table
-   drives the id walk, revisions, the diff and the viewer's storey ownership; a storey array without
-   an entry fails typecheck. So does every stage that lists storey collections, until it decides
+   stair's segments) and a `host`: the wall or roof plane it is placed on and whether it is cut from
+   it, part of its body or drawn apart, or `null` when it is placed on its own. The diff reads `host`
+   to mark the element changed when its host moves. Then add its kind to the `IdNode` union in
+   `src/shared/schema/ids.ts`. The table drives the id walk, revisions, the diff and the viewer's
+   storey ownership; a storey array without an entry fails typecheck. So does every stage that lists storey collections, until it decides
    what to do with the new one: `STOREY_WRITES` (writer), `EXPECTED_VOLUMES` and, for the new node
    kind, `IFC_TREATMENT` (round-trip), `CHECKS_BY_COLLECTION` (checks), `PLAN_COLLECTIONS` (plan),
    `STOREY_EXTENTS` (in `src/shared/geometry/extent.ts`: the footprint, top and underside that the

@@ -65,12 +65,36 @@ is identical. The component SHALL be listed as changed too.
 - **WHEN** a revision replaces the `front-window` component with a different design and leaves the windows that use it alone
 - **THEN** the diff lists `front-window` and every opening using it as changed
 
-### Requirement: Host wall changes reach their openings
+### Requirement: Every kind records its host
 
-An opening whose host wall is changed SHALL be listed as changed, even when the opening's own JSON
-is identical, because its position in space is measured along that wall. A wall whose only change is
-its end moving along the wall's own line SHALL NOT make its openings changed, because an opening is
-measured from the wall's start and does not move.
+The element-kind table SHALL give every kind either no host, or a host (a wall or a roof plane, by id)
+and how the element enters the host's drawn geometry: cut from it, part of its body, or drawn on its own.
+The diff and the patch SHALL read hosts only from it. The hosts SHALL be:
+
+| Kind        | Host           | Enters the host's geometry |
+| ----------- | -------------- | -------------------------- |
+| door        | its wall       | cut from it                |
+| window      | its wall       | cut from it                |
+| recess      | its wall       | part of its body           |
+| canopy      | its wall       | drawn on its own           |
+| surround    | its wall       | drawn on its own           |
+| roof window | its roof plane | cut from its roof          |
+| dormer      | its roof plane | cut from its roof          |
+| every other | none           |                            |
+
+#### Scenario: Every kind decides
+
+- **WHEN** a kind is added to the element-kind table without saying whether it has a host
+- **THEN** the typecheck fails
+
+### Requirement: Hosted elements follow their host
+
+A hosted element SHALL be listed as changed, even when its own JSON is identical, when its host moves,
+because its position in space is measured on that host. A wall moves its hosted elements when it is
+changed, except when its only change is its end moving along its own line, as they are measured from its
+start. A roof plane moves them when it is added, or changed in any field but its outline, as they are
+placed in its frame (eaves, eaves height, pitch, thickness); a change to another plane of the same roof,
+or to the plane's outline, SHALL NOT move them.
 
 #### Scenario: Wall start moved
 
@@ -101,6 +125,83 @@ measured from the wall's start and does not move.
 
 - **WHEN** a revision extends a wall and also thickens it, and leaves its window alone
 - **THEN** the diff lists the wall and the window as changed
+
+#### Scenario: Wall with a canopy and a surround moved
+
+- **WHEN** a revision moves a wall's start, and leaves the canopy and the surround on it alone
+- **THEN** the diff lists the wall, the canopy and the surround as changed
+
+#### Scenario: Wall with a canopy lengthened
+
+- **WHEN** a revision extends a wall along its own line, and leaves the canopy and the surround on it alone
+- **THEN** the diff lists the wall as changed and does not list the canopy or the surround
+
+#### Scenario: Canopy changed
+
+- **WHEN** a revision makes a canopy deeper and leaves its wall alone
+- **THEN** the diff lists the canopy as changed and does not list the wall
+
+#### Scenario: Pitch changed
+
+- **WHEN** a revision changes the pitch of the plane a roof window or dormer sits on, and leaves it alone
+- **THEN** the diff lists the roof and the roof window or dormer as changed
+
+#### Scenario: Other plane of the roof changed
+
+- **WHEN** a revision changes one plane of a roof and leaves a roof window or dormer on another of its planes alone
+- **THEN** the diff lists the roof as changed and does not list the roof window or dormer
+
+#### Scenario: Plane outline changed
+
+- **WHEN** a revision cuts a corner off the plane a roof window or dormer sits on, and leaves it alone
+- **THEN** the diff lists the roof as changed and does not list the roof window or dormer
+
+#### Scenario: Other roof changed
+
+- **WHEN** a revision changes a roof on another storey
+- **THEN** a roof window or dormer on an unchanged roof is not listed
+
+#### Scenario: Wall thickened under a recess
+
+- **WHEN** a revision replaces `wall-end` with a thicker wall and leaves its recess alone
+- **THEN** the diff lists `wall-end` and the recess as changed
+
+#### Scenario: Wall lengthened under a recess
+
+- **WHEN** a revision extends `wall-end` along its own line and leaves its recess alone
+- **THEN** the diff lists `wall-end` as changed and does not list the recess
+
+### Requirement: A recess changes its wall
+
+A hosted element that is part of its host's body, a recess, SHALL make its host changed too when it is
+added, removed or changed, in the model it is in and the model it was in, because the host's body is
+what changes and the viewer can paint only that. A host changed only this way SHALL NOT move the other
+elements on it.
+
+#### Scenario: Recess widened
+
+- **WHEN** a revision replaces a recess with a wider one on the same wall
+- **THEN** the diff lists the recess and the wall as changed, and not the windows or canopies on the wall
+
+#### Scenario: Recess added
+
+- **WHEN** a revision adds a recess to a wall
+- **THEN** the diff lists the recess as added and the wall as changed
+
+#### Scenario: Recess moved to another wall
+
+- **WHEN** a revision moves a recess from one wall to another
+- **THEN** the diff lists both walls and the recess as changed
+
+### Requirement: The window of a dormer follows its component
+
+A dormer whose window component changed SHALL be listed as changed, as an opening whose component
+changed is.
+
+#### Scenario: Window component changed
+
+- **WHEN** a revision points a dormer's window at another component
+- **THEN** the diff lists the dormer as changed
 
 ### Requirement: Storeys compare their own fields
 
@@ -183,35 +284,6 @@ the kind `furnishing` and its storey.
 - **WHEN** a revision removes `bed-main`
 - **THEN** the diff lists `bed-main` as removed
 
-### Requirement: Roof changes reach their roof windows
-
-A roof window whose host plane is added, or changed in any field but its outline, SHALL be listed as
-changed, even when the roof window's own JSON is identical, because its position in space is measured
-in that plane's frame. A change to another plane of the same roof, or to the plane's outline, SHALL NOT
-make it changed. A roof window whose component changed SHALL
-be listed as changed, as other openings are.
-
-#### Scenario: Pitch changed
-
-- **WHEN** a revision changes the pitch of the plane a roof window sits on, and leaves the roof
-  window alone
-- **THEN** the diff lists the roof and the roof window as changed
-
-#### Scenario: Other plane of the roof changed
-
-- **WHEN** a revision changes one plane of a roof and leaves a roof window on another of its planes alone
-- **THEN** the diff lists the roof as changed and does not list the roof window
-
-#### Scenario: Plane outline changed
-
-- **WHEN** a revision cuts a corner off the plane a roof window sits on, and leaves the roof window alone
-- **THEN** the diff lists the roof as changed and does not list the roof window
-
-#### Scenario: Other roof changed
-
-- **WHEN** a revision changes a roof on another storey
-- **THEN** a roof window on an unchanged roof is not listed
-
 ### Requirement: A nested revision is diffed against its parent
 
 A nested revision SHALL be diffed against its parent revision, not the base model. Its diff file
@@ -227,66 +299,6 @@ as its base. Its diff summary line SHALL use its full output name.
 
 - **WHEN** `check` runs on a nested revision that adds 1 element to its parent
 - **THEN** it prints `diff    elmstead@rear-extension@roof-terrace: 1 added, 0 changed, 0 removed`
-
-### Requirement: Roof changes reach their dormers
-
-A dormer whose host plane is added, or changed in any field but its outline, SHALL be listed as changed,
-even when the dormer's own JSON is identical, because it is placed in that plane's frame. A change to
-another plane of the same roof, or to the plane's outline, SHALL NOT make it changed. A dormer whose window component changed
-SHALL be listed as changed, as other openings are.
-
-#### Scenario: Pitch changed
-
-- **WHEN** a revision changes the pitch of the plane a dormer sits on, and leaves the dormer alone
-- **THEN** the diff lists the roof and the dormer as changed
-
-#### Scenario: Other plane of the roof changed
-
-- **WHEN** a revision cuts back the rear plane of a roof and leaves a dormer on its front plane alone
-- **THEN** the diff lists the roof as changed and does not list the dormer
-
-#### Scenario: Plane outline changed
-
-- **WHEN** a revision cuts a notch from the outline of the plane a dormer sits on, and leaves the dormer alone
-- **THEN** the diff lists the roof as changed and does not list the dormer
-
-#### Scenario: Other roof changed
-
-- **WHEN** a revision changes a roof on another storey
-- **THEN** a dormer on an unchanged roof is not listed
-
-#### Scenario: Window component changed
-
-- **WHEN** a revision points a dormer's window at another component
-- **THEN** the diff lists the dormer as changed
-
-### Requirement: Host wall changes reach their recesses
-
-A recess whose host wall is changed SHALL be listed as changed, even when the recess's own JSON is
-identical, because its position in space is measured along that wall, except when the wall's only
-change is its end moving along its own line. A recess that is added,
-removed or changed SHALL be listed as such, and SHALL also make its wall changed, because the wall's
-body is what changes and the viewer can paint only that.
-
-#### Scenario: Wall thickened
-
-- **WHEN** a revision replaces `wall-end` with a thicker wall and leaves its recess alone
-- **THEN** the diff lists `wall-end` and the recess as changed
-
-#### Scenario: Wall lengthened
-
-- **WHEN** a revision extends `wall-end` along its own line and leaves its recess alone
-- **THEN** the diff lists `wall-end` as changed and does not list the recess
-
-#### Scenario: Recess widened
-
-- **WHEN** a revision replaces a recess with a wider one on the same wall
-- **THEN** the diff lists the recess and the wall as changed
-
-#### Scenario: Recess added
-
-- **WHEN** a revision adds a recess to a wall
-- **THEN** the diff lists the recess as added and the wall as changed
 
 ### Requirement: A revision's diff is a patch
 
@@ -324,9 +336,12 @@ that lists it says, and SHALL report each id that two diffs list with different 
 ### Requirement: A patch names the hosts of changed openings
 
 Besides its added, changed and removed lists, a revision's diff SHALL give the set of ids whose
-drawn geometry differs. It SHALL hold every listed id, and the host of each door, window, roof window
-or dormer that is added, removed or changed: its wall, or its roof. A host that is not listed SHALL be in this set
-only, and SHALL NOT appear in the diff's lists, its summary or the changes panel's counts.
+drawn geometry differs. It SHALL hold every listed id, and the host of each element that is cut from its
+host or part of its host's body (a door, window, recess, roof window or dormer, see _Hosted elements
+follow their host_) that is added, removed or changed: its wall, or the roof of its plane. The host of an
+element drawn on its own, such as a canopy or a surround, SHALL NOT be in the set for it. A host that is
+not listed SHALL be in this set only, and SHALL NOT appear in the diff's lists, its summary or the changes
+panel's counts.
 
 #### Scenario: Door added to an unchanged wall
 
@@ -343,10 +358,37 @@ only, and SHALL NOT appear in the diff's lists, its summary or the changes panel
 - **WHEN** a revision adds a roof window to a plane of `roof-main`
 - **THEN** `roof-main` is in that set
 
+#### Scenario: Canopy changed
+
+- **WHEN** a revision changes only a canopy
+- **THEN** the canopy is in that set and its wall is not
+
 #### Scenario: Counts do not move
 
 - **WHEN** a revision adds one door to an unchanged wall
 - **THEN** the diff summary counts one added element and no changed element
+
+### Requirement: A stacked host's picture includes what is cut from it or part of it
+
+When revisions are stacked, an element cut from a host or part of its body SHALL count as part of that
+host's picture, so a host whose own value and whose hosted elements come from different revisions is
+merged. And a hosted element's host SHALL count as part of the hosted element's picture, as it is placed
+on it, so a hosted element whose own value and whose host come from different revisions is merged.
+
+#### Scenario: A recess and a door from different revisions
+
+- **WHEN** one revision adds a recess to `wall-south` and another adds a door to it, and both are stacked
+- **THEN** `wall-south` is merged, so it is drawn with both the recess and the door
+
+#### Scenario: A wall moved in one revision and its canopy changed in a later one
+
+- **WHEN** one revision thickens `wall-east` and a later one makes `canopy-east` on it deeper, and both are stacked
+- **THEN** `canopy-east` is merged, so it is drawn deeper and on the thickened wall, and `wall-east` is drawn from the first revision
+
+#### Scenario: The last revision holds the hosted element and its host
+
+- **WHEN** one revision makes `canopy-east` deeper and a revision built on it thickens `wall-east`, and both are stacked
+- **THEN** `canopy-east` is not merged, and is drawn from the later revision
 
 ### Requirement: A changed element's gained and lost parts
 

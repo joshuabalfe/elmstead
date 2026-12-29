@@ -702,10 +702,13 @@ routes.
   applied on top, as layers. A model with no revisions shows Existing alone. Choosing Existing
   clears the stack.
   - Each element is drawn once, from the last applied revision that adds, changes or removes it,
-    and from Existing otherwise. A wall is drawn from the last revision that changes any door or
-    window in it. Two revisions that change different fields of one element, such as the two ends of a
-    wall, are merged, and the viewer draws the merged element from an IFC that the dev and preview server
-    composes for the stack (`/composed.ifc`); where it cannot, the later revision draws the element whole and
+    and from Existing otherwise. A wall is drawn from the last revision that changes any door, window
+    or recess in it, and a roof from the last that changes any roof window or dormer on it. Two
+    revisions that change different fields of one element, such as the two ends of a wall, are merged,
+    and so is a door, window, recess, canopy, surround, roof window or dormer that one revision changes
+    on a wall or roof that another moved, so it is drawn where its host now is. The viewer draws the
+    merged element from an IFC that the dev and preview server composes for the stack
+    (`/composed.ifc`); where it cannot, the later revision draws the element whole and
     the status line says so. When two applied revisions change the same field, or one removes an element the
     other changes (it goes), the later one wins the field and the tree marks both rows, with the ids and
     fields in the status line. Checking a nested revision checks its
@@ -806,8 +809,10 @@ routes.
   its edge on the facade is not drawn as a line. They cast and receive the sun's shadows, darkened on a
   shadowed context face to the weight of the ground's drawn shadow (`scene/style.ts`), are picked on hover
   ("<name> (context)"), and are cut by the section sweep, but take no part in framing, the storey selector,
-  Diff or Transparency (they stay as they are under it). The context's own ground is left out: this model's has
-  the hole. With Context off the hole is filled with the ground infill (`ground-context-infill`), and the ground
+  Diff or Transparency (they stay as they are under it). Like the revisions, they stay loaded while this model is
+  shown, whether Context is on or off, so a revision step only places them again; choosing another model releases
+  them, and one rebuilt by `watch` is fetched again and the picture redrawn in place. The context's own
+  ground is left out: this model's has the hole. With Context off the hole is filled with the ground infill (`ground-context-infill`), and the ground
   line, the horizon and the sun's ground drop the neighbour's holes. In the Drawing styles a context item is
   filled in the sheet's paper tone with its grain, a face turned from the viewer a little darker, and its own
   class for the pen, so an edge is ruled where a wall meets glazing, a roof or a door; it takes no pigment pooling

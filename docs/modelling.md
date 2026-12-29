@@ -1114,7 +1114,7 @@ picture.
 
 A model can stand beside another, such as an end terrace beside the house it is attached to. The
 neighbour is a model of its own, in its own folder (Elmstead's are in `models/elmstead/context/`: `02-Sevenoaks`, "No 2 -
-Sevenoaks", `03-Sutherlands`, `04` and `05-BayHouse`, and `pavement`, the street's paving along their front and Elmstead's end wall, on to the street behind and along its front, which is not a house: it is placed at Elmstead's own origin and drawn from Elmstead's own measurements; and `01-culver-park` to `05-culver-park`, the houses of Culver Park, the street behind, built by `context/back-street.ts`: the first on a plot that continues Elmstead's garden taper, the rest the same house copied, without its extension, onto a straight plot one terrace frontage wide, behind Nos 2 to 5, with a party fence between each pair; all placed at Elmstead's origin), and the model that has it as a neighbour refers to it by output name in `context`:
+Sevenoaks", `03-Sutherlands`, `04` and `05-BayHouse`, and `pavement`, the street's paving along their front and Elmstead's end wall, on to the street behind and along its front, which is not a house: it is placed at Elmstead's own origin and drawn from Elmstead's own measurements; and `01-culver-park` to `05-culver-park`, the houses of Culver Park, the street behind, built by `context/back-street.ts`: the first on a plot that continues Elmstead's garden taper, the rest the same house copied onto a straight plot one terrace frontage wide, behind Nos 2 to 5, each given the extensions and shed the owner's photo shows, with a 3 m party fence between each pair; all placed at Elmstead's origin), and the model that has it as a neighbour refers to it by output name in `context`:
 
 ```ts
 context: [contextModel("context-neighbour", "No 2 - Sevenoaks", "02-Sevenoaks", { at: pt(mm(0), coreD), rotation: deg(0) })],
@@ -1571,13 +1571,17 @@ which the viewer's Diff mode draws:
 - **Changed** elements are in both, but their JSON differs, or they moved to another storey. A storey
   is changed only when its own fields, such as its elevation, change. Editing what's on it doesn't
   count.
-- **An opening is also changed** when its host wall or its component changes, since either moves or
-  reshapes it without touching its own JSON. A wall whose only change is its end sliding along
-  its own line, further or sooner, moves nothing on it, as openings are measured from the wall's start. A roof
-  window or dormer follows its own plane's frame (eaves, pitch, thickness), not the plane's outline or the
-  other planes of its roof.
-- **A recess** follows its host wall as an opening does, and its wall is also changed when a recess
-  on it is added, removed or changed: the viewer paints meshes, and an unfilled void has none.
+- **An element on a host is also changed** when its host moves: a door, window, recess, canopy or
+  surround when its wall changes, and a roof window or dormer when its plane's frame (eaves, pitch,
+  thickness) changes, not the plane's outline or the other planes of its roof. A wall whose only change
+  is its end sliding along its own line, further or sooner, moves nothing on it, as everything on it is
+  measured from the wall's start. Each kind's host is recorded once, as `host` in the element-kind table
+  (`src/shared/schema/kinds.ts`).
+- **An opening or dormer is also changed** when its component changes, since that reshapes it without
+  touching its own JSON.
+- **A recess** is part of its wall's body, so its wall is also changed when a recess on it is added,
+  removed or changed: the viewer paints meshes, and an unfilled void has none. That does not move the
+  windows or canopies on the wall.
 - **A stair** is compared as a whole, its flights, landings and winders included.
 - **A furnishing** is compared like any other element, so a moved or resized one is changed.
 

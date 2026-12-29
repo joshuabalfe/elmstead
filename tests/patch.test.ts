@@ -8,11 +8,22 @@ import cottage from "../models/examples/example-cottage/index.js";
 import furnished from "../models/examples/example-cottage/revisions/furnished/index.js";
 import homeOffice from "../models/examples/example-cottage/revisions/furnished/revisions/home-office.js";
 import rearExtension from "../models/examples/example-cottage/revisions/rear-extension.js";
-import { addTo, doorway, mm, remove, revise, update, wallOf } from "../src/backend/model/index.js";
+import { addTo, doorway, mm, recess, remove, revise, update, wallOf } from "../src/backend/model/index.js";
 import { diffModels } from "../src/shared/diff/index.js";
 import { applyDiff, composeRevisions, geometryChanged, ownersOf } from "../src/shared/diff/patch.js";
 import { idNodes } from "../src/shared/schema/ids.js";
-import { BuildingModelSchema, type BuildingModel, type Window } from "../src/shared/schema/schema.js";
+import {
+  BuildingModelSchema,
+  type BuildingModel,
+  type Canopy,
+  type Dormer,
+  type Roof,
+  type RoofWindow,
+  type Wall,
+  type Window,
+} from "../src/shared/schema/schema.js";
+import { deg } from "../src/shared/schema/units.js";
+import everyKind from "./fixtures/every-kind.js";
 
 const model = (source: unknown): BuildingModel => BuildingModelSchema.parse(JSON.parse(JSON.stringify(source)));
 const base = () => model(cottage);
@@ -250,6 +261,144 @@ describe("geometryChanged", () => {
     ]);
     expect(result.clashes).toEqual([]);
     expect(result.merged.has("wall-north")).toBe(true);
+  });
+});
+
+describe("hosted elements in a patch", () => {
+  const every = () => model(everyKind);
+
+  it("puts no wall in the geometry set for a changed canopy, which is drawn on its own", () => {
+    const b = every();
+    const revision = model(revise(b, [update("canopy-east", (c: Canopy) => ({ ...c, depth: mm(c.depth + 50) }))]));
+    expect([...geometryChanged(b, revision)]).toEqual(["canopy-east"]);
+  });
+
+  it("has the canopy on a moved wall drawn by the layer that moved the wall", () => {
+    const b = every();
+    const moved = model(revise(b, [update("wall-east", (w: Wall) => ({ ...w, thickness: mm(w.thickness + 50) }))]));
+    const result = composeRevisions(b, [{ name: "thicker", model: moved }]);
+    expect(result.owners.get("canopy-east")).toBe("thicker");
+  });
+
+  it("merges a canopy or window whose wall moved in one layer and which a later layer changed", () => {
+    // The later layer's model has the wall where it was, so drawing them from it would leave them off the wall.
+    const b = every();
+    const moved = model(
+      revise(b, [
+        update("wall-east", (w: Wall) => ({ ...w, thickness: mm(w.thickness + 50) })),
+        update("wall-south", (w: Wall) => ({ ...w, thickness: mm(w.thickness + 50) })),
+      ]),
+    );
+    const edited = model(
+      revise(b, [
+        update("canopy-east", (c: Canopy) => ({ ...c, depth: mm(c.depth + 50) })),
+        update("window-front", (w: Window) => ({ ...w, width: mm(w.width + 100) })),
+      ]),
+    );
+    const result = composeRevisions(b, [
+      { name: "moved", model: moved },
+      { name: "edited", model: edited },
+    ]);
+    expect(result.clashes).toEqual([]);
+    for (const id of ["canopy-east", "window-front", "wall-south"]) expect(result.merged.has(id), id).toBe(true);
+    // The canopy is drawn on its own, so its wall's picture is the moving layer's alone.
+    expect(result.merged.has("wall-east")).toBe(false);
+    expect(result.owners.get("wall-east")).toBe("moved");
+  });
+
+  it("does not merge a hosted element whose wall the last layer moved itself", () => {
+    const b = every();
+    const edited = model(revise(b, [update("canopy-east", (c: Canopy) => ({ ...c, depth: mm(c.depth + 50) }))]));
+    const moved = model(
+      revise(edited, [update("wall-east", (w: Wall) => ({ ...w, thickness: mm(w.thickness + 50) }))]),
+    );
+    const result = composeRevisions(b, [
+      { name: "edited", model: edited },
+      { name: "moved", model: moved },
+    ]);
+    expect(result.merged.has("canopy-east")).toBe(false);
+    expect(result.owners.get("canopy-east")).toBe("moved");
+  });
+
+  it("merges a wall whose recess comes from one layer and whose doorway comes from a later one", () => {
+    const b = base();
+    const host = wallOf(cottage, "wall-north");
+    const alcove = model(
+      revise(b, [
+        addTo("storey-ground", {
+          recesses: [
+            recess("recess-alcove", host, "south", mm(2500), { width: mm(600), depth: mm(100), height: mm(2000) }),
+          ],
+        }),
+      ]),
+    );
+    const doorway300 = model(
+      revise(b, [
+        addTo("storey-ground", {
+          openings: [doorway("doorway-a", host, mm(300), { width: mm(900), height: mm(2000) })],
+        }),
+      ]),
+    );
+    for (const layers of [
+      [
+        { name: "alcove", model: alcove },
+        { name: "doorway", model: doorway300 },
+      ],
+      [
+        { name: "doorway", model: doorway300 },
+        { name: "alcove", model: alcove },
+      ],
+    ]) {
+      const result = composeRevisions(b, layers);
+      expect(result.clashes).toEqual([]);
+      expect(result.merged.has("wall-north")).toBe(true);
+    }
+  });
+
+  describe("on a roof plane", () => {
+    const tilt = (plane: string) =>
+      update("roof-attic", (roof: Roof) => ({
+        ...roof,
+        planes: roof.planes.map((p) => (p.id === plane ? { ...p, pitch: deg(p.pitch + 5) } : p)),
+      }));
+    const cases = [
+      {
+        id: "dormer-front",
+        plane: "roof-plane-front",
+        edit: update("dormer-front", (d: Dormer) => ({ ...d, width: mm(d.width + 100) })),
+      },
+      {
+        id: "roof-window-rear",
+        plane: "roof-plane-rear",
+        edit: update("roof-window-rear", (w: RoofWindow) => ({ ...w, width: mm(w.width + 100) })),
+      },
+    ];
+
+    it.each(cases)("merges $id when one layer tilted its plane and a later layer changed it", ({ id, plane, edit }) => {
+      // The later layer's model has the plane where it was, so drawing from it would leave the element off the slope.
+      const b = every();
+      const result = composeRevisions(b, [
+        { name: "tilted", model: model(revise(b, [tilt(plane)])) },
+        { name: "edited", model: model(revise(b, [edit])) },
+      ]);
+      expect(result.clashes).toEqual([]);
+      expect(result.merged.has(id)).toBe(true);
+    });
+
+    it.each(cases)(
+      "does not merge $id when the last layer holds both its tilted plane and its change",
+      ({ id, plane, edit }) => {
+        const b = every();
+        const tilted = model(revise(b, [tilt(plane)]));
+        const both = model(revise(tilted, [edit]));
+        const result = composeRevisions(b, [
+          { name: "tilted", model: tilted },
+          { name: "both", model: both },
+        ]);
+        expect(result.merged.has(id)).toBe(false);
+        expect(result.owners.get(id)).toBe("both");
+      },
+    );
   });
 });
 

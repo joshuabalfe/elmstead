@@ -2,6 +2,7 @@
  * Context models in the viewer (openspec change elm-79-add-context-models): the model a model refers to
  * is loaded beside it, placed, drawn as grey massing, and switched with Context and `?context=`.
  */
+import type { Request } from "playwright";
 import { beforeAll, describe, expect, it } from "vitest";
 import neighbour from "../models/elmstead/context/02-Sevenoaks/index.js";
 import cottage from "../models/examples/example-cottage/index.js";
@@ -16,6 +17,15 @@ const parse = (source: unknown): BuildingModel => BuildingModelSchema.parse(JSON
 const drawn = () => page.evaluate(() => window.__elmsteadContext!());
 const param = (key: string) => new URL(page.url()).searchParams.get(key);
 
+/** Press a key and wait until the viewer has drawn the revision it chose. */
+async function step(key: string) {
+  const before = await page.evaluate(() => window.__elmsteadRevisionChanges ?? 0);
+  await page.keyboard.press(key);
+  await page.waitForFunction((n: number) => (window.__elmsteadRevisionChanges ?? 0) > n, before, {
+    timeout: 60_000,
+  });
+}
+
 async function clickContext() {
   const before = await page.evaluate(() => window.__elmsteadViewChanges ?? 0);
   await page.click("label:has(#context)");
@@ -28,6 +38,8 @@ beforeAll(async () => {
   const host = parse(cottage);
   host.context = [contextModel("context-neighbour", "Neighbour", "test-neighbour", { at: pt(mm(0), mm(9000)) })];
   await publish("test-context-host", host);
+  // A revision of it, which refers to the same neighbour, to step between.
+  await publish("test-context-host@moved", host);
   await publish("test-context-none", parse(cottage));
 }, TIMEOUT);
 
@@ -81,6 +93,47 @@ describe("context models in the viewer", () => {
       await clickContext();
       expect(await drawn()).toEqual(["test-neighbour"]);
       expect(param("context")).toBeNull();
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "keeps the context models loaded across a revision step, and reloads one that is rebuilt",
+    async () => {
+      const fetched: string[] = [];
+      const onRequest = (request: Request) => {
+        const path = decodeURIComponent(new URL(request.url()).pathname);
+        if (path.endsWith(".ifc")) fetched.push(path.slice(path.lastIndexOf("/") + 1));
+      };
+      for (const query of ["labels=0&revisions=moved", "labels=0&revisions=moved&context=0"]) {
+        await loadViewer("test-context-host", query);
+        page.on("request", onRequest);
+        try {
+          fetched.length = 0;
+          await step("ArrowLeft");
+          await step("ArrowRight");
+          await step("ArrowLeft");
+          // Existing was fetched once for its first view; the neighbour, loaded with the revision, was kept.
+          expect(fetched).toEqual(["test-context-host.ifc"]);
+          expect(await drawn()).toEqual(query.includes("context=0") ? [] : ["test-neighbour"]);
+        } finally {
+          page.off("request", onRequest);
+        }
+      }
+
+      // A rebuilt neighbour is released and fetched again, and drawn in place.
+      await loadViewer("test-context-host", "labels=0");
+      page.on("request", onRequest);
+      try {
+        fetched.length = 0;
+        const before = await page.evaluate(() => window.__elmsteadReloads ?? 0);
+        await publish("test-neighbour", parse(neighbour));
+        await page.waitForFunction((n: number) => (window.__elmsteadReloads ?? 0) > n, before, { timeout: 60_000 });
+        expect(fetched).toContain("test-neighbour.ifc");
+        expect(await drawn()).toEqual(["test-neighbour"]);
+      } finally {
+        page.off("request", onRequest);
+      }
     },
     TIMEOUT,
   );
