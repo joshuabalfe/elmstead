@@ -25,6 +25,8 @@ each house's details (windows, door, roof, extension) refined in later changes.
 - House 4 is like house 2, split half and half between the two-storey and single-storey extensions, with a flat roof on both (the two-storey one has no gable).
 - House 5 is like house 2, but its two-storey extension is three quarters of the plot's width and its walls and ridge are higher (eaves 5.6 m, 600 mm over
   the main house's; a guess at the owner's "higher"). The main house is the plain copy.
+- Also, on Picton Road, No 5 - Bay House's garden wall with No 6 is as high and thick as its rear boundary wall (owner), not a thin 1.8 m fence: a
+  `sideWallLikeRear` garden option, set only for Bay House (`models/elmstead/context/terrace/garden.ts`, `05-BayHouse`).
 - Not in this change: any house's own details, the road, interiors, constraints (no measurements).
 
 ## Capabilities
@@ -40,6 +42,6 @@ None. This adds models, as ELM-95 did, so the change sets `skip_specs: true`.
 ## Impact
 
 - `models/elmstead/context/back-street.ts`, `models/elmstead/context/02-culver-park/` to `05-culver-park/` (new),
-  `models/elmstead/context/pavement/index.ts`, `models/elmstead/index.ts`, `docs/modelling.md`,
+  `models/elmstead/context/pavement/index.ts`, `models/elmstead/index.ts`, `models/elmstead/context/terrace/garden.ts`, `models/elmstead/context/05-BayHouse/index.ts`, `tests/terrace-houses.test.ts`, `docs/modelling.md`,
   `tests/back-street.test.ts`, `tests/pavement.test.ts`.
 - No schema or `src/` change: walls, slabs and gabled roofs already express them.

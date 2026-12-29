@@ -407,3 +407,15 @@ describe("No 5 - Bay House is No 4 with box dormers and a flat 3.5 x 6 m extensi
     expect(new Set(ids(bayHouse)).size).toBe(ids(bayHouse).length);
   });
 });
+
+describe("Bay House's garden wall with No 6", () => {
+  it("is the same height and thickness as the rear boundary wall, where the other houses have a thin 1.8 m fence", () => {
+    const rear = wall(bayHouse, "wall-bay-house-garden-rear-boundary");
+    const side = wall(bayHouse, "wall-bay-house-garden-fence-south");
+    expect(side.height).toBe(rear.height);
+    expect(side.thickness).toBe(rear.thickness);
+    expect(rear.height).toBe(4500);
+    const fence = wall(no4, "wall-no4-garden-fence-south");
+    expect(fence).toMatchObject({ height: 1800, thickness: 50 });
+  });
+});
