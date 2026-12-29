@@ -1,7 +1,7 @@
 /**
  * The Trafalgar Road terrace: grey context, a model of its own that Elmstead refers to. Trafalgar Road runs along Elmstead's end wall, at right
  * angles to Picton Road, and this terrace stands on its far side. A very basic representation: one uniform block of plain two-storey terrace
- * houses with no doors, windows or other detail (owner), under a gabled roof whose ridge runs along the road, with an 800 mm pavement along its front and a two-storey flat-roofed extension half a house wide at the rear of each house (owner).
+ * houses with no doors, windows or other detail (owner), under a gabled roof whose ridge runs along the road, with an 800 mm pavement along its front and a full-width two-storey flat-roofed extension at the rear of each house (owner).
  *
  * The owner gives one measurement: 7.5 m from Elmstead's end wall to the terrace's front wall. Everything else is a guess, to replace as it is known:
  * the block is 8 m deep (as the Culver Park houses are), with the same walls, eaves and pitch (see ../back-street.ts), and runs from Elmstead's front line
@@ -30,7 +30,7 @@ import { box, eavesHeight, firstHouseSizes, pitch, roofT } from "../back-street.
 export const roadWidth = 7500;
 /** The pavement along the front of the terrace: 800 mm wide (owner). */
 export const pavementWidth = 800;
-/** GUESS: a house's width along the road, so its extension is half that. Houses are counted from Elmstead's end wall's far corner (where the taper starts), so none straddles it. */
+/** GUESS: a house's width along the road, so its extension is that wide. Houses are counted from Elmstead's end wall's far corner (where the taper starts), so none straddles it. */
 export const houseWidth = 5000;
 /** GUESS: the extensions' depth, behind the rear wall. */
 export const extDepth = 3000;
@@ -70,10 +70,9 @@ const far = box(
 );
 
 /**
- * The extensions (owner): each house has a two-storey, flat-roofed one at its rear, half the house's width. GUESS: it stands against the house's east party
- * wall, and is 3 m deep. A house at either end of the block that is cut short has none. They follow the rear wall's taper, which carries on behind them.
+ * The extensions (owner): each house has a two-storey, flat-roofed one at its rear, the house's full width (owner). GUESS: it is 3 m deep. A house at either end of the block that is cut short has none. They follow the rear wall's taper, which carries on behind them.
  */
-export const extensionWidth = houseWidth / 2;
+export const extensionWidth = houseWidth;
 const firstHouse = Math.ceil((x0 - bendX) / houseWidth);
 const lastHouse = Math.floor((x1 - bendX) / houseWidth);
 /** The east end of each whole house, plan x. */
@@ -89,7 +88,8 @@ const extWalls = extensionEnds.flatMap((xb, i) => {
     (x) => rearY + shift(x),
     "none",
   );
-  return [e.south, e.east, e.west];
+  // Neighbours share their party wall, so each keeps its east one and only the first has a west one.
+  return i === 0 ? [e.south, e.east, e.west] : [e.south, e.east];
 });
 const extRoofs = extensionEnds.map((xb, i) => {
   const xa = xb - extensionWidth;

@@ -67,8 +67,8 @@ describe("the Trafalgar Road terrace", () => {
     expect(ys(x1)).toEqual([-7500 + shift, -6700 + shift]);
   });
 
-  it("has a two-storey flat-roofed extension half a house wide at the rear of each whole house", () => {
-    expect(extensionWidth).toBe(houseWidth / 2);
+  it("has a two-storey flat-roofed extension the house's full width at the rear of each whole house", () => {
+    expect(extensionWidth).toBe(houseWidth);
     expect(extensionEnds.length).toBeGreaterThan(10);
     // None straddles the corner where the taper starts, and they stand a house apart.
     for (const xb of extensionEnds) expect(coreW > xb - extensionWidth && coreW < xb).toBe(false);
@@ -77,7 +77,7 @@ describe("the Trafalgar Road terrace", () => {
     );
     const roofs = storey.slabs.filter((sl) => sl.id.startsWith("slab-trafalgar-ext-roof-"));
     expect(roofs).toHaveLength(extensionEnds.length);
-    // The first one, on the flat part: half a house wide, 3 m deep, level with the rear wall, its roof just over the eaves.
+    // The first one, on the flat part: a house wide, 3 m deep, level with the rear wall, its roof just over the eaves.
     const first = roofs.find((sl) => sl.id === "slab-trafalgar-ext-roof-0")!;
     const xs = first.outline.map((q) => q.x);
     expect(Math.max(...xs) - Math.min(...xs)).toBe(extensionWidth);
