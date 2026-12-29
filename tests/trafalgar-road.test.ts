@@ -1,0 +1,53 @@
+/**
+ * The Trafalgar Road terrace (models/elmstead/context/trafalgar-road): a plain two-storey block with no doors or windows, its front wall 7.5 m
+ * from Elmstead's end wall (owner), under a gabled roof whose ridge runs along the road.
+ */
+import { describe, expect, it } from "vitest";
+import { gardenOuterX, gardenTaper } from "../models/elmstead/garden.js";
+import { coreW } from "../models/elmstead/shared.js";
+import terrace from "../models/elmstead/context/trafalgar-road/index.js";
+import elmsteadSource from "../models/elmstead/index.js";
+import { BuildingModelSchema } from "../src/shared/schema/schema.js";
+
+const parse = (source: unknown) => BuildingModelSchema.parse(JSON.parse(JSON.stringify(source)));
+const model = parse(terrace);
+const storey = model.storeys[0]!;
+const x1 = gardenOuterX + 25500;
+
+describe("the Trafalgar Road terrace", () => {
+  it("is placed at Elmstead's origin", () => {
+    const ref = (parse(elmsteadSource).context ?? []).find((c) => c.model === "trafalgar-road");
+    expect(ref).toMatchObject({ at: { x: 0, y: 0 }, rotation: 0 });
+  });
+
+  it("has no doors or windows", () => {
+    expect(storey.openings).toEqual([]);
+    expect(model.components?.doors).toEqual([]);
+    expect(model.components?.windows).toEqual([]);
+  });
+
+  const wall = (id: string) => storey.walls.find((w) => w.id === id)!;
+
+  it("has its front wall's outer face 7.5 m from Elmstead's end wall (owner), level with it", () => {
+    // The walls' lines are their outer faces (see `box` in back-street.ts).
+    const front = wall("wall-trafalgar-near-north");
+    expect([front.start.y, front.end.y]).toEqual([-7500, -7500]);
+  });
+
+  it("follows the taper of the garden past the end wall, keeping its 8 m depth", () => {
+    const shift = Math.round(((x1 - coreW) * gardenTaper) / (gardenOuterX - coreW));
+    expect(shift).toBeGreaterThan(0);
+    const front = wall("wall-trafalgar-north");
+    const rear = wall("wall-trafalgar-south");
+    expect(front.start).toMatchObject({ x: x1, y: -7500 + shift });
+    expect(front.end).toMatchObject({ x: coreW, y: -7500 });
+    expect(rear.start).toMatchObject({ x: coreW, y: -15500 });
+    expect(rear.end).toMatchObject({ x: x1, y: -15500 + shift });
+  });
+
+  it("is two storeys under a gabled roof, in two blocks that meet at the end wall's far corner", () => {
+    expect(wall("wall-trafalgar-near-north").height).toBe(5000);
+    expect(wall("wall-trafalgar-north").height).toBe(5000);
+    expect((storey.roofs ?? []).map((r) => r.planes.length)).toEqual([2, 2]);
+  });
+});

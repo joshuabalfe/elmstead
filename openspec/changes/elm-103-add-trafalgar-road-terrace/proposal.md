@@ -1,0 +1,13 @@
+## Why
+
+Elmstead's end wall faces Trafalgar Road, which runs at right angles to Picton Road, and across it stands a terrace of plain two-storey houses. It is missing from the context, so the end of the house looks out over empty ground.
+
+## What Changes
+
+- A new grey context model, `trafalgar-road`: one uniform block of two-storey terrace houses with no doors or windows, under a gabled roof whose ridge runs along the road. Its front wall stands 7.5 m from Elmstead's end wall (owner).
+- Everything else is a guess, marked as one in the model: the block is 8 m deep, with the Culver Park houses' walls, eaves and pitch, and runs from Elmstead's front line to the street behind's front line.
+- Elmstead refers to it, placed at its own origin. `back-street.ts` exports `box` and its sizes so the block is built the same way.
+
+## Impact
+
+Model only: a new context model and its test. No schema, pipeline or constraint changes, and no specs (`skip_specs`).

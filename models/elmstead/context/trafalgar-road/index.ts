@@ -1,0 +1,102 @@
+/**
+ * The Trafalgar Road terrace: grey context, a model of its own that Elmstead refers to. Trafalgar Road runs along Elmstead's end wall, at right
+ * angles to Picton Road, and this terrace stands on its far side. A very basic representation: one uniform block of plain two-storey terrace
+ * houses with no doors, windows or other detail (owner), under a gabled roof whose ridge runs along the road.
+ *
+ * The owner gives one measurement: 7.5 m from Elmstead's end wall to the terrace's front wall. Everything else is a guess, to replace as it is known:
+ * the block is 8 m deep (as the Culver Park houses are), with the same walls, eaves and pitch (see ../back-street.ts), and runs from Elmstead's front line
+ * along the road as far as the street behind's front line (where Culver Park crosses it), so it is as long as the plots there are deep and
+ * the pavement along the street behind ends where it does. It is not divided into houses: they are alike and show nothing, so the block is one set of walls and one roof.
+ *
+ * It follows the taper of the garden (owner): level with Elmstead's end wall its front wall's outer face stands at plan y = −`roadWidth`, the block extending on to −`roadWidth` − `depth`,
+ * and past the end wall's far corner both walls move in with the garden's boundary, which the street behind's plots carry on, so the block stays the same depth.
+ *
+ * Its origin is Elmstead's, so Elmstead places it at (0, 0).
+ */
+import { defineBuilding, deg, mm, pt, roof, roofPlane, type Storey } from "../../../../src/backend/model/index.js";
+import { gardenOuterX, gardenTaper } from "../../garden.js";
+import { coreW, streetFloor } from "../../shared.js";
+import { box, eavesHeight, firstHouseSizes, pitch, roofT } from "../back-street.js";
+
+/** From Elmstead's end wall to the terrace's front wall (owner). */
+export const roadWidth = 7500;
+/** GUESS: the block's depth, front wall to rear wall, as the Culver Park houses'. */
+export const depth = 8000;
+
+const x0 = 0;
+const x1 = Number(gardenOuterX) + firstHouseSizes.plotLength;
+const frontY = -roadWidth;
+const rearY = frontY - depth;
+
+// The garden's end-side boundary runs straight along Elmstead's end wall, then tapers (see ../../garden.ts) and the street behind's plots carry the same
+// taper on. The terrace follows it (owner): its front and rear walls stand level with Elmstead's end wall as far as the end wall's far corner, then
+// both move in with the boundary, so the block is the same depth all the way along. It is two blocks that meet at that corner.
+const bendX = Number(coreW);
+const slope = Number(gardenTaper) / (Number(gardenOuterX) - bendX);
+/** How far the boundary has moved in from Elmstead's end wall's line at plan x. */
+const shift = (x: number) => Math.max(0, x - bendX) * slope;
+
+const near = box(
+  "wall-trafalgar-near",
+  x0,
+  bendX,
+  () => rearY,
+  () => frontY,
+  "y",
+);
+const far = box(
+  "wall-trafalgar",
+  bendX,
+  x1,
+  (x) => rearY + shift(x),
+  (x) => frontY + shift(x),
+  "y",
+);
+
+const p = (x: number, y: number) => pt(mm(Math.round(x)), mm(Math.round(y)));
+const plane = (eaves: Parameters<typeof roofPlane>[2]["eaves"], outline: ReturnType<typeof p>[], id: string) =>
+  roofPlane(id, outline, { eaves, eavesHeight: mm(eavesHeight), pitch: deg(pitch), thickness: mm(roofT) });
+
+/** A gabled roof over the block between plan x `a` and `b`, its ridge along the road, midway between its front and rear walls. */
+function blockRoof(id: string, a: number, b: number) {
+  const front = (x: number) => frontY + shift(x);
+  const rear = (x: number) => rearY + shift(x);
+  const mid = (x: number) => (front(x) + rear(x)) / 2;
+  return roof(
+    id,
+    [
+      // The front slope's eaves run -x along the front wall with the ridge to their left (-y); the rear slope's run +x with the ridge to their left (+y).
+      plane(
+        { start: p(b, front(b)), end: p(a, front(a)) },
+        [p(b, mid(b)), p(b, front(b)), p(a, front(a)), p(a, mid(a))],
+        `${id}-front`,
+      ),
+      plane(
+        { start: p(a, rear(a)), end: p(b, rear(b)) },
+        [p(a, mid(a)), p(a, rear(a)), p(b, rear(b)), p(b, mid(b))],
+        `${id}-rear`,
+      ),
+    ],
+    { name: "Terrace roof" },
+  );
+}
+
+const storey: Storey = {
+  id: "storey-trafalgar",
+  name: "Trafalgar Road terrace",
+  elevation: streetFloor.elevation,
+  // The near block's east wall would stand against the far block's west wall, which is left whole.
+  walls: [near.south, near.north, near.west, ...Object.values(far)],
+  openings: [],
+  rooms: [],
+  slabs: [],
+  roofs: [blockRoof("roof-trafalgar-near", x0, bendX), blockRoof("roof-trafalgar", bendX, x1)],
+};
+
+export default defineBuilding({
+  project: { id: "project-trafalgar", name: "Trafalgar Road terrace" },
+  site: { id: "site-trafalgar", name: "Trafalgar Road terrace site" },
+  building: { id: "building-trafalgar", name: "Trafalgar Road terrace", groundLevel: streetFloor.elevation },
+  components: { doors: [], windows: [] },
+  storeys: [storey],
+});

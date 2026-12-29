@@ -105,12 +105,12 @@ export interface BackStreetHouse {
 
 // ── Guesses (the owner has not given these) ──────────────────────────────────────────────────────────────────────
 /** GUESS: a roof pitch of 35 degrees on both the main roof and the extension's. */
-const pitch = 35;
+export const pitch = 35;
 /** GUESS: the eaves, two storeys of 2.5 m, above the ground floor. */
-const eavesHeight = 5000;
+export const eavesHeight = 5000;
 /** GUESS: 220 mm walls, 200 mm roof. */
-const wallT = 220;
-const roofT = 200;
+export const wallT = 220;
+export const roofT = 200;
 /** GUESS, read off the owner's photo: the end-side stone wall, 450 mm thick and 1.8 m high, its gate gap 3 m wide and the pier beside it 700 mm long. */
 const boundaryWallT = 450;
 const boundaryWallHeight = 1800;
@@ -171,7 +171,7 @@ export function plotOutline(p: BackStreetPlot) {
  * boundary) between plan x `x0` and `x1`; their outer faces stand on it (with `none`, all four stand to the eaves). The pair running along `gableAxis` are gables: their tops rise
  * from the eaves at both outer faces to a ridge in the middle, under a roof of this pitch. The others stand to the eaves.
  */
-function box(
+export function box(
   prefix: string,
   x0: number,
   x1: number,
