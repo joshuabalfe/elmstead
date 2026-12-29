@@ -92,3 +92,28 @@ describe("the ground under a fading context model", () => {
     expect(both).toEqual(groundInfill(model, [own]));
   });
 });
+
+describe("the material a fading context model is drawn in", () => {
+  it("carries its fade line in its id, so a fading model has materials of its own", async () => {
+    const { contextMaterialId, fadeOfMaterialId } = await import("../src/frontend/scene/context-tones.js");
+    const id = contextMaterialId(0xd6d7d9, fade);
+    expect(fadeOfMaterialId(id)).toEqual([0, 38125, 0, 45550]);
+    expect(id).not.toBe(contextMaterialId(0xd6d7d9));
+    expect(contextMaterialId(0xd6d7d9, { from: pt(mm(0), mm(0)), to: pt(mm(0), mm(1)) })).not.toBe(id);
+  });
+
+  it("leaves the id of a model that does not fade as it was, and finds no fade in it", async () => {
+    const { contextMaterialId, fadeOfMaterialId, CONTEXT_MATERIAL_PREFIX } =
+      await import("../src/frontend/scene/context-tones.js");
+    expect(contextMaterialId(0xd6d7d9)).toBe(`${CONTEXT_MATERIAL_PREFIX}d6d7d9`);
+    expect(fadeOfMaterialId(contextMaterialId(0xd6d7d9))).toBeNull();
+    expect(fadeOfMaterialId(undefined)).toBeNull();
+    expect(fadeOfMaterialId("ground")).toBeNull();
+  });
+
+  it("reads a fade line with negative values", async () => {
+    const { contextMaterialId, fadeOfMaterialId } = await import("../src/frontend/scene/context-tones.js");
+    const id = contextMaterialId(0xc7c9cc, { from: pt(mm(-100), mm(250)), to: pt(mm(0), mm(-3000)) });
+    expect(fadeOfMaterialId(id)).toEqual([-100, 250, 0, -3000]);
+  });
+});

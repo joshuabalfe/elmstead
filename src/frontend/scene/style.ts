@@ -27,7 +27,7 @@ import { groundPlaneY } from "../lib/ground-plane.js";
 import { drawsGround, isDrawing, isPostProcessed, type StyleId } from "../lib/view-style.js";
 import { FADE } from "./context.js";
 import { CONTEXT_OPACITY } from "./context-models.js";
-import { CONTEXT_MATERIAL_PREFIX } from "./context-tones.js";
+import { CONTEXT_MATERIAL_PREFIX, fadeOfMaterialId } from "./context-tones.js";
 import { DECAL_OPACITY } from "./sun.js";
 import { createEffect } from "./effects/index.js";
 import { FRAGMENTS_BIAS, setDepthBias, TERRAIN_BIAS } from "./grid-depth.js";
@@ -620,6 +620,53 @@ float vnoise(vec2 p){
     },
   };
 
+  /**
+   * A faded context model (openspec change elm-102-fade-out-terrace): its alpha is multiplied by how much of it is left at the
+   * fragment, which is a smoothstep along the fade line the material's id carries (the same sum as `fadeFactor` in
+   * shared/geometry/fade.ts), and a fragment with none left is not drawn. The world position is in metres with x the
+   * plan's x and z minus its y, so the line is turned into that frame here.
+   */
+  const fadeSource = (fade: readonly number[]) => {
+    const [fx, fy, tx, ty] = fade as [number, number, number, number];
+    const dx = (tx - fx) / 1000;
+    const dy = -(ty - fy) / 1000;
+    return { from: new THREE.Vector2(fx / 1000, -fy / 1000), dir: new THREE.Vector2(dx, dy), len2: dx * dx + dy * dy };
+  };
+  const contextFadePatch = (withShadow: boolean): ShaderPatch => ({
+    key: withShadow ? "elmstead-context-fade-shadow" : "elmstead-context-fade",
+    compile(this: THREE.Material, shader, renderer) {
+      if (withShadow) contextShadowPatch.compile.call(this, shader, renderer);
+      const fade = fadeOfMaterialId(this.userData?.customId);
+      if (!fade) return; // not a faded material: it only has the program of one
+      const line = fadeSource(fade);
+      shader.uniforms.uFadeFrom = { value: line.from };
+      shader.uniforms.uFadeDir = { value: line.dir };
+      shader.uniforms.uFadeLen2 = { value: line.len2 };
+      shader.vertexShader = shader.vertexShader
+        .replace("void main() {", "varying vec2 vFadePlan;\nvoid main() {")
+        .replace(
+          "#include <begin_vertex>",
+          "#include <begin_vertex>\nvFadePlan = (modelMatrix * vec4(position, 1.0)).xz;",
+        );
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          "void main() {",
+          "uniform vec2 uFadeFrom;\nuniform vec2 uFadeDir;\nuniform float uFadeLen2;\nvarying vec2 vFadePlan;\nvoid main() {",
+        )
+        .replace(
+          "#include <alphatest_fragment>",
+          `#include <alphatest_fragment>
+        {
+          float fadeT = clamp( dot( vFadePlan - uFadeFrom, uFadeDir ) / uFadeLen2, 0.0, 1.0 );
+          diffuseColor.a *= 1.0 - fadeT * fadeT * ( 3.0 - 2.0 * fadeT );
+          if ( diffuseColor.a < 0.004 ) discard;
+        }`,
+        );
+    },
+  });
+  const contextFadeShadowPatch = contextFadePatch(true);
+  const contextFadeFlatPatch = contextFadePatch(false);
+
   /** Whether a material is one of the greys context models are highlighted in (scene/context-models.ts). */
   const isContextMaterial = (m: THREE.Material): boolean =>
     typeof m.userData?.customId === "string" && m.userData.customId.startsWith(CONTEXT_MATERIAL_PREFIX);
@@ -662,8 +709,19 @@ float vnoise(vec2 p){
     const coveringsShown = exterior && hasCoverings() && (current === "ifc" || isDrawing(current));
     // A covering is drawn only where coverings show.
     if (name === "covering") m.visible = coveringsShown;
-    // Context materials carry no IFC colour; blueprint keeps them flat and unlit.
-    const base = patchFor(name) ?? (isContextMaterial(m) && current !== "blueprint" ? contextShadowPatch : null);
+    // Context materials carry no IFC colour; blueprint keeps them flat and unlit. One that fades also thins out.
+    const faded = isContextMaterial(m) && fadeOfMaterialId(m.userData?.customId) !== null;
+    const base =
+      patchFor(name) ??
+      (isContextMaterial(m)
+        ? current !== "blueprint"
+          ? faded
+            ? contextFadeShadowPatch
+            : contextShadowPatch
+          : faded
+            ? contextFadeFlatPatch
+            : null
+        : null);
     const signature = `${base?.key ?? "-"}|${effect?.patchMaterial ? effect.id : "-"}`;
     const last = patched.get(m);
     if (last?.signature === signature) return;

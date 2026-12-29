@@ -16,16 +16,16 @@ import { firstHouseSizes } from "../back-street.js";
 import { houseDepth } from "../picton-road-terrace.js";
 
 /** How wide the pavement is along the front of the terrace, and along Elmstead's end wall. */
-const frontWidth = mm(1300);
+export const frontWidth = mm(1300);
 const sideWidth = mm(800);
 /** Where the front railings stand, clear of the front walls: the pavement starts outside them. */
-const railingX = sub(mm(0), frontRailingGap);
+export const railingX = sub(mm(0), frontRailingGap);
 /**
  * The far end of the terrace, plan y: Elmstead and its four neighbours, one frontage each. The four are the context houses
  * placed in ../../index.ts (Nos 2 to 5): add a house there and change the count here.
  */
-const terraceEndY = add(coreD, scale(houseDepth, 4));
-const kerbX = sub(railingX, frontWidth);
+export const terraceEndY = add(coreD, scale(houseDepth, 4));
+export const kerbX = sub(railingX, frontWidth);
 const kerbY = sub(mm(0), sideWidth);
 
 // The end wall's run keeps its width past the tapered boundary wall: its outer edge is the wall's line moved out by `sideWidth` at right

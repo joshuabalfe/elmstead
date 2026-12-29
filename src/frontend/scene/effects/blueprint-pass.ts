@@ -20,6 +20,8 @@
  */
 import * as THREE from "three";
 import { FullScreenQuad, Pass } from "three/addons/postprocessing/Pass.js";
+import type { FadeLine } from "../context-tones.js";
+import { fadeGlsl, fadeUniforms, setFade } from "./fade.js";
 import { GONE_OPACITY, type EffectContext } from "./types.js";
 import { GRID, LINE, PAPER } from "./blueprint-palette.js";
 
@@ -223,6 +225,18 @@ export const compositeFragment = /* glsl */ `
     return 0.25 * (edgesAt(smp, c + vec2(-j.x, -j.y), px) + edgesAt(smp, c + vec2(j.x, -j.y), px) + edgesAt(smp, c + vec2(-j.x, j.y), px) + edgesAt(smp, c + vec2(j.x, j.y), px));
   }
 
+  uniform mat4 uProjInv;
+  uniform mat4 uCamWorld;
+  // The world position of the surface at view depth depth seen through screen position uv.
+  vec3 worldAtUv(vec2 uv, float depth) {
+    vec4 n4 = uProjInv * vec4(uv * 2.0 - 1.0, -1.0, 1.0);
+    vec4 f4 = uProjInv * vec4(uv * 2.0 - 1.0, 1.0, 1.0);
+    vec3 nv = n4.xyz / n4.w;
+    vec3 fv = f4.xyz / f4.w;
+    return (uCamWorld * vec4(nv + (fv - nv) * ((-depth - nv.z) / (fv.z - nv.z)), 1.0)).xyz;
+  }
+${fadeGlsl(5)}
+
   void main() {
     vec2 px = gl_FragCoord.xy;
     vec2 gs = uGSize / uOut;
@@ -236,6 +250,8 @@ export const compositeFragment = /* glsl */ `
     }
     // The silhouette is drawn over the crease, so the two share one stroke where they meet.
     vec3 e = edgesAA(tG, c, gs, px);
+    // A fading context model's lines fade with it.
+    e *= inkFade(c);
     col = mix(col, uLineCre, e.y * 0.9);
     col = mix(col, uLineSil, e.x);
     gl_FragColor = vec4(col, 1.0);
@@ -247,6 +263,8 @@ export interface FrameState {
   gridY: number;
   /** Transparency is on: draw the hidden lines. */
   xray: boolean;
+  /** The line a fading context model fades along, in plan mm; null while none does. */
+  fade?: FadeLine | null;
 }
 
 export class BlueprintPass extends Pass {
@@ -268,6 +286,7 @@ export class BlueprintPass extends Pass {
   private readonly clearColour = new THREE.Color();
   private texelsPerCss = 2;
   private xray = false;
+  private readonly fadeUniforms = fadeUniforms();
   /** Which classes the next G-buffer draws: all of them, or only the ones behind the shell. */
   private only: ReadonlySet<number> | null = null;
 
@@ -323,6 +342,9 @@ export class BlueprintPass extends Pass {
         uLineSil: { value: linear(LINE.silhouette) },
         uLineCre: { value: linear(LINE.crease) },
         uInvVP: { value: new THREE.Matrix4() },
+        uProjInv: { value: new THREE.Matrix4() },
+        uCamWorld: { value: new THREE.Matrix4() },
+        ...this.fadeUniforms,
         uGridY: { value: 0 },
         uThin: { value: new THREE.Vector2(-1, -1) },
       },
@@ -371,6 +393,9 @@ export class BlueprintPass extends Pass {
     cam.updateMatrixWorld();
     (u.uInvVP!.value as THREE.Matrix4).multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse);
     u.uGridY!.value = frame.gridY;
+    (u.uProjInv!.value as THREE.Matrix4).copy(cam.projectionMatrixInverse);
+    (u.uCamWorld!.value as THREE.Matrix4).copy(cam.matrixWorld);
+    setFade(this.fadeUniforms, frame.fade ?? null);
     this.xray = frame.xray;
     u.uXray!.value = frame.xray ? 1 : 0;
   }

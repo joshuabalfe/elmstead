@@ -21,6 +21,31 @@ export const TONES: Record<string, number> = {
 /** The custom id prefix of the highlighted materials context items are drawn in (scene/context-models.ts). */
 export const CONTEXT_MATERIAL_PREFIX = "context-model-";
 
+/** A fade line in the shown model's plan, in mm: from `from` (as solid as any context) to `to` (nothing). */
+export type FadeLine = readonly [fromX: number, fromY: number, toX: number, toY: number];
+
+/**
+ * The custom id of the material a context item of this grey is drawn in. A fading reference (openspec change
+ * elm-102-fade-out-terrace) has materials of its own, which carry its fade line in their id: Fragments shares a material
+ * by id across every model, so a line kept anywhere else could not tell one reference's materials from another's.
+ */
+export function contextMaterialId(
+  tone: number,
+  fade?: { from: { x: number; y: number }; to: { x: number; y: number } },
+) {
+  const hex = tone.toString(16);
+  return fade
+    ? `${CONTEXT_MATERIAL_PREFIX}fade[${fade.from.x},${fade.from.y},${fade.to.x},${fade.to.y}]-${hex}`
+    : `${CONTEXT_MATERIAL_PREFIX}${hex}`;
+}
+
+/** The fade line a context material's custom id carries, or null for a material that does not fade. */
+export function fadeOfMaterialId(id: unknown): FadeLine | null {
+  if (typeof id !== "string") return null;
+  const found = /^context-model-fade\[(-?[\d.]+),(-?[\d.]+),(-?[\d.]+),(-?[\d.]+)\]-/.exec(id);
+  return found ? [Number(found[1]), Number(found[2]), Number(found[3]), Number(found[4])] : null;
+}
+
 /** The class each grey stands for, 1-based, so a style can number them after its own: 0 when `hex` is not one of them. */
 export function contextToneIndex(hex: number): number {
   const tones = [GREY, ...Object.values(TONES)];

@@ -21,6 +21,8 @@
  */
 import * as THREE from "three";
 import { FullScreenQuad, Pass } from "three/addons/postprocessing/Pass.js";
+import type { FadeLine } from "../context-tones.js";
+import { fadeGlsl, fadeUniforms, setFade, FADED_CLASS_OFFSET } from "./fade.js";
 import { GONE_OPACITY, type EffectContext } from "./types.js";
 import { CORNER_COS, CREASE_COS, DEPTH_WEIGHT, LINE, LINE_WIDTH, SIL_FULL, WASH } from "./measured-palette.js";
 import { StubBuilder, StubLayer, stubShaders } from "./measured-stubs.js";
@@ -310,13 +312,15 @@ ${penCommon}
   // blurred as the last, are summed, so the band falls off smoothly; its width wanders as a hand's does.
   // The wobble is laid in the model's own space, found from the pixel's depth, so it stays on the surface as the camera moves.
   // The model-space position of this pixel's surface at view depth depth.
-  vec3 worldAt(float depth) {
-    vec4 n4 = uProjInv * vec4(vUv * 2.0 - 1.0, -1.0, 1.0);
-    vec4 f4 = uProjInv * vec4(vUv * 2.0 - 1.0, 1.0, 1.0);
+  vec3 worldAtUv(vec2 uv, float depth) {
+    vec4 n4 = uProjInv * vec4(uv * 2.0 - 1.0, -1.0, 1.0);
+    vec4 f4 = uProjInv * vec4(uv * 2.0 - 1.0, 1.0, 1.0);
     vec3 nv = n4.xyz / n4.w;
     vec3 fv = f4.xyz / f4.w;
     return (uCamWorld * vec4(nv + (fv - nv) * ((-depth - nv.z) / (fv.z - nv.z)), 1.0)).xyz;
   }
+  vec3 worldAt(float depth) { return worldAtUv(vUv, depth); }
+${fadeGlsl(4)}
 
   vec3 wash(vec3 col, float depth) {
     vec3 wp = worldAt(depth);
@@ -375,7 +379,7 @@ ${penCommon}
         cw += (vec2(vnoise(q + 1.3), vnoise(q + 6.1)) - 0.5) * 2.0 * uWobble * uPr * gs;
       }
       vec4 e = edgesAA(tG, cw, gs, px, pressOf(px));
-      col = inkOver(col, e.xyz * densityOf(px), uLineSil, uLineCre);
+      col = inkOver(col, e.xyz * densityOf(px) * inkFade(cw), uLineSil, uLineCre);
     }
     gl_FragColor = vec4(col, 1.0);
   }
@@ -385,6 +389,8 @@ ${penCommon}
 export interface FrameState {
   /** Transparency is on: draw the hidden lines. */
   xray: boolean;
+  /** The line a fading context model fades along, in plan mm; null while none does. */
+  fade?: FadeLine | null;
 }
 
 /**
@@ -435,6 +441,7 @@ export class MeasuredPass extends Pass {
   private readonly stubs: StubLayer;
   private readonly clearColour = new THREE.Color();
   private xray = false;
+  private readonly fadeUniforms = fadeUniforms();
   /** Which classes the next G-buffer draws: all of them, or only the ones behind the shell. */
   private only: ReadonlySet<number> | null = null;
 
@@ -516,6 +523,7 @@ export class MeasuredPass extends Pass {
         uProjInv: { value: new THREE.Matrix4() },
         uCamWorld: { value: new THREE.Matrix4() },
         uXray: { value: 0 },
+        ...this.fadeUniforms,
         uOut: { value: new THREE.Vector2(1, 1) },
         uLineSil: { value: new THREE.Color(LINE.silhouette) },
         uLineCre: { value: new THREE.Color(LINE.crease) },
@@ -534,7 +542,11 @@ export class MeasuredPass extends Pass {
       depthWrite: false,
     });
     this.maskQuad = new FullScreenQuad(this.maskMaterial);
-    this.stubBuilder = new StubBuilder(classOf, noInk);
+    // A fading model has no overshoots past its corners: they would stay at full weight where it has faded.
+    this.stubBuilder = new StubBuilder((m) => {
+      const cls = classOf(m);
+      return cls !== undefined && cls >= FADED_CLASS_OFFSET ? undefined : cls;
+    }, noInk);
     this.stubs = new StubLayer(shared, stubShaders(edgeCommon, penCommon));
   }
 
@@ -582,6 +594,7 @@ export class MeasuredPass extends Pass {
   /** Per-frame: whether Transparency is on. */
   update(frame: FrameState): void {
     this.xray = frame.xray;
+    setFade(this.fadeUniforms, frame.fade ?? null);
     const { camera, target } = this.ctx;
     if (target) this.shared.uZRef!.value = Math.max(0.5, camera.position.distanceTo(target));
     this.material.uniforms.uXray!.value = frame.xray ? 1 : 0;
