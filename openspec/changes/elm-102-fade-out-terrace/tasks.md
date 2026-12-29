@@ -3,7 +3,7 @@
 ## 1. The schema and the ground
 
 - [ ] 1.1 Add the optional `fade: { from, to }` to the `ContextModel` schema and to the `contextModel` helper, and run `npm run schema`; verify with a schema test that a fade validates, an unknown key in it fails, and a model without one is unchanged
-- [ ] 1.2 Report an ERROR against the entry's id when `from` equals `to`; verify with a model-check test
+- [x] 1.2 Report an ERROR against the entry's id when `from` equals `to` (a schema refinement, as the checks are keyed by storey collection); verify with a test
 - [ ] 1.3 Leave a fading reference out of the ground's holes and infill (`placedGround`, `groundInfill`) while its extent is still covered; verify with unit tests that the ground is whole under a fading house and still cut for another reference in the same model
 - [ ] 1.4 Document `fade` in `docs/modelling.md#context-models`, and verify `npm run format:check` passes on it
 

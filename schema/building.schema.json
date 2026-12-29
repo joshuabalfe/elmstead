@@ -2007,6 +2007,9 @@
           "type": "integer",
           "minimum": -9007199254740991,
           "maximum": 9007199254740991
+        },
+        "fade": {
+          "$ref": "#/$defs/ContextFade"
         }
       },
       "required": [
@@ -2015,6 +2018,22 @@
         "model",
         "at",
         "rotation"
+      ],
+      "additionalProperties": false
+    },
+    "ContextFade": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "$ref": "#/$defs/Point"
+        },
+        "to": {
+          "$ref": "#/$defs/Point"
+        }
+      },
+      "required": [
+        "from",
+        "to"
       ],
       "additionalProperties": false
     }

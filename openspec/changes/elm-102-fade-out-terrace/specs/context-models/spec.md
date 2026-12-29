@@ -23,7 +23,7 @@ An entry that omits `fade` SHALL be unchanged.
 #### Scenario: A fade with no direction
 
 - **WHEN** a context entry's `fade` has `from` equal to `to`
-- **THEN** the checks report an ERROR against that entry's id saying the fade has no length
+- **THEN** validation reports an ERROR against that entry's id saying the fade has no length
 
 #### Scenario: Unknown field
 

@@ -724,7 +724,16 @@ export const DormerSchema = z
  * to. It is another full model, found by its output name (`model`, which may name a revision as
  * `model@revision`). Its own plan origin stands at `at` in this model's plan, turned counter-clockwise
  * by `rotation` degrees about it, with its datum `elevation` above this model's (0 when omitted).
+ *
+ * A `fade` makes it dissolve along a line in this model's plan (openspec change elm-102-fade-out-terrace): drawn as
+ * solid as any context at `from`, and fading smoothly to nothing at `to`. It is how a terrace is shown to carry on
+ * past the last house modelled.
  */
+export const ContextFadeSchema = z
+  .strictObject({ from: PointSchema, to: PointSchema })
+  .refine((f) => f.from.x !== f.to.x || f.from.y !== f.to.y, { message: "the fade has no length: from equals to" })
+  .meta({ id: "ContextFade" });
+
 export const ContextModelSchema = z
   .strictObject({
     id: IdSchema,
@@ -733,6 +742,7 @@ export const ContextModelSchema = z
     at: PointSchema,
     rotation: DegSchema,
     elevation: MmSchema.optional(),
+    fade: ContextFadeSchema.optional(),
   })
   .meta({ id: "ContextModel" });
 
@@ -960,6 +970,7 @@ export type Roof = z.infer<typeof RoofSchema>;
 export type DormerRoof = z.infer<typeof DormerRoofSchema>;
 export type DormerWindow = z.infer<typeof DormerWindowSchema>;
 export type Dormer = z.infer<typeof DormerSchema>;
+export type ContextFade = z.infer<typeof ContextFadeSchema>;
 export type ContextModel = z.infer<typeof ContextModelSchema>;
 export type Storey = z.infer<typeof StoreySchema>;
 export type Site = z.infer<typeof SiteSchema>;
