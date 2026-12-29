@@ -20,6 +20,8 @@ each house's details (windows, door, roof, extension) refined in later changes.
 - House 2 is then estimated from the owner's photo of the backs of the houses: a two-storey rear extension on its low-y side, two thirds of the
   plot's width (the owner's reading) and house 1's depth (a guess), with glazed double doors on its ground floor and a window above, its gable to the rear,
   and a single-storey extension filling the rest of the plot's width beside it, as deep, under a low lean-to roof. Nothing else is read off the photo.
+- House 3 is estimated from the same photo: a two-storey extension across the plot's whole width, its gable to the rear with three first-floor windows,
+  and a single-storey extension behind it, as wide, under a lean-to roof, with glazed doors across its rear wall. The depths (3.5 m and 3 m) are guesses.
 - Not in this change: any house's own details, the road, interiors, constraints (no measurements).
 
 ## Capabilities
