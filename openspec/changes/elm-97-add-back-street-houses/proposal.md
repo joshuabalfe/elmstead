@@ -22,6 +22,8 @@ each house's details (windows, door, roof, extension) refined in later changes.
   and a single-storey extension filling the rest of the plot's width beside it, as deep, under a low lean-to roof. Nothing else is read off the photo.
 - House 3 is estimated from the same photo: a two-storey extension across the plot's whole width, its gable to the rear with three first-floor windows,
   and a single-storey extension behind it, as wide, under a lean-to roof, with glazed doors across its rear wall. The depths (3.5 m and 3 m) are guesses.
+- House 4 is like house 2, split half and half between the two-storey and single-storey extensions, with a flat roof on the single-storey one (the owner said
+  only "a flat roof", so which roof is flat is a reading to confirm).
 - Not in this change: any house's own details, the road, interiors, constraints (no measurements).
 
 ## Capabilities

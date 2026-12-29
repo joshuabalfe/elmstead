@@ -87,6 +87,8 @@ export interface BackStreetHouse {
    * under a low lean-to roof against the main rear wall. Needs the extension.
    */
   sideExtension?: boolean;
+  /** Its roof: the low lean-to (house 2's, the default) or a flat one on its walls (house 4's, from the owner's reading of the photo). */
+  sideRoofKind?: "lean-to" | "flat";
   /** Where the fence ends, plan x: short of the extension of the house beyond the party line, whose wall stands on the line from there. By default the main house's rear wall. */
   fenceEndX?: number;
 }
@@ -316,8 +318,9 @@ export function backStreetHouse(h: BackStreetHouse): BuildingModel {
       );
 
   // The lean-to rises from the rear eaves, towards the main rear wall.
+  const sideFlat = h.sideRoofKind === "flat";
   const sideRoof =
-    sideEdge === undefined
+    sideEdge === undefined || sideFlat
       ? undefined
       : roof(
           `roof-${n}-side`,
@@ -462,7 +465,28 @@ export function backStreetHouse(h: BackStreetHouse): BuildingModel {
     ],
     openings,
     rooms: [],
-    slabs: [ground],
+    slabs: [
+      ground,
+      // A flat roof is a slab over the walls' tops, as the terrace houses' flat extensions have.
+      ...(sideEdge !== undefined && sideFlat
+        ? [
+            slab(
+              `slab-${n}-side-roof`,
+              [
+                pt(rm(extRearX), rm(sideEdge)),
+                pt(rm(rearX), rm(sideEdge)),
+                pt(rm(rearX), rm(partyY)),
+                pt(rm(extRearX), rm(partyY)),
+              ],
+              {
+                thickness: mm(150),
+                elevationOffset: mm(sideEavesHeight + 150),
+                name: "Single-storey extension flat roof",
+              },
+            ),
+          ]
+        : []),
+    ],
     roofs: [
       mainRoof,
       ...(extRoof ? [extRoof] : []),
