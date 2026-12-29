@@ -11,6 +11,8 @@
 - [x] 2.3 Add `--no-validate-cache` and `ELMSTEAD_NO_VALIDATE_CACHE=1`; set the variable in `ci.yml` and check it in `tests/ci-config.test.ts`
 - [x] 2.4 Unit tests: the key changes with the IFC bytes and with `validate.py`; a failing result is never recorded; a hit skips the validator; the flag and variable bypass the cache
 - [x] 2.5 Subprocess test: a second build says `cached` and still checks geometry; the flag and the variable validate afresh
+- [x] 2.6 Record a result only for the bytes the validator checked: `validate.py` hashes what it reads, validates a copy of those bytes and reports `sha256`; `validateCached` compares it with the hash it keyed on
+- [x] 2.7 Tests: a file replaced between hashing and validation is not recorded; a validator that reports no digest is not recorded; the real validator reports the digest; `--no-validate-cache` reaches every context-model and revision build
 
 ## 3. Several files per validator run
 

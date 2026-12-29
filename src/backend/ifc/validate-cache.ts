@@ -25,6 +25,9 @@ export const VALIDATOR_FILES = ["validator/validate.py", "validator/validate.py.
 
 const sha256 = (data: string | Uint8Array): string => createHash("sha256").update(data).digest("hex");
 
+/** The SHA-256 (hex) of an IFC's bytes: what the validator reports for the bytes it checked. */
+export const ifcDigest = (ifc: Uint8Array): string => sha256(ifc);
+
 /** A hash of the validator's files, read from `root`. */
 export function validatorHash(root = PROJECT_ROOT): string {
   const h = createHash("sha256");
@@ -45,9 +48,12 @@ export function cacheKey(ifc: Uint8Array, validator: string = currentValidatorHa
   return sha256(`${validator}\n${sha256(ifc)}`);
 }
 
+/** The CLI flag that turns the cache off. */
+export const NO_VALIDATE_CACHE_FLAG = "--no-validate-cache";
+
 /** Whether the cache is off: `--no-validate-cache`, or `ELMSTEAD_NO_VALIDATE_CACHE=1` (CI sets it). */
 export function cacheDisabled(flags: ReadonlySet<string>, env: NodeJS.ProcessEnv = process.env): boolean {
-  return flags.has("--no-validate-cache") || env.ELMSTEAD_NO_VALIDATE_CACHE === "1";
+  return flags.has(NO_VALIDATE_CACHE_FLAG) || env.ELMSTEAD_NO_VALIDATE_CACHE === "1";
 }
 
 const RecordSchema = z.object({
@@ -64,6 +70,13 @@ const RecordSchema = z.object({
 
 const recordPath = (out: string, key: string): string => join(out, CACHE_DIR, `${key}.json`);
 
+/** An issue as a record holds it, and as it is read back: its id only when it has one. */
+const recordIssue = <Level extends string>(i: { level: Level; id?: string | undefined; message: string }) => ({
+  level: i.level,
+  ...(i.id !== undefined ? { id: i.id } : {}),
+  message: i.message,
+});
+
 /** The recorded result for `key`, or undefined when there is none or it cannot be read. */
 export function readCached(out: string, key: string): IfcValidation | undefined {
   let text: string;
@@ -76,11 +89,7 @@ export function readCached(out: string, key: string): IfcValidation | undefined 
     const parsed = RecordSchema.safeParse(JSON.parse(text));
     if (!parsed.success) return undefined;
     const { errors, warnings, issues } = parsed.data;
-    return {
-      errors,
-      warnings,
-      issues: issues.map((i) => ({ level: i.level, ...(i.id !== undefined ? { id: i.id } : {}), message: i.message })),
-    };
+    return { errors, warnings, issues: issues.map(recordIssue) };
   } catch {
     return undefined; // a truncated or hand-edited record is a miss, not a failure
   }
@@ -95,11 +104,7 @@ export function writeCached(out: string, key: string, result: IfcValidation): bo
   const record = RecordSchema.safeParse({
     errors: 0,
     warnings: result.warnings,
-    issues: result.issues.map((i) => ({
-      level: i.level,
-      ...(i.id !== undefined ? { id: i.id } : {}),
-      message: i.message,
-    })),
+    issues: result.issues.map(recordIssue),
   });
   if (!record.success) return false;
   try {

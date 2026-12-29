@@ -136,7 +136,8 @@ describe("validateIfcs", () => {
     expect(b!.issues.at(-1)!.message).toContain("validator crashed (exit 139)");
     expect(b!.errors).toBe(1);
     // The run as a whole still exited badly, so the file that finished is not passed either.
-    expect(a!.errors).toBeGreaterThan(0);
+    expect(a!.errors).toBe(1);
+    expect(a!.issues.at(-1)!.message).toContain("validator exited with status 139");
   });
 
   it("reports a line that names no file it was given against every file", async () => {

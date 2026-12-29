@@ -9,17 +9,23 @@ Usage: uv run validator/validate.py <file.ifc> [<file.ifc> ...]
        uv run validator/validate.py --version
 
 Validates each file in turn, in this one process: starting Python, loading IfcOpenShell and
-preparing the EXPRESS rules (see _rewrite_once) are most of the time for one file. For each file it prints one JSON object per line:
+preparing the EXPRESS rules (see _rewrite_once) are most of the time for one file. For each file it
+prints one JSON object per line:
   {"file": <path>, "level": "ERROR"|"WARNING", "id": <Tag or GlobalId or #step-id>, "entity": str|null, "message": str}
-then {"file": <path>, "level": "SUMMARY", "errors": n, "warnings": n}. A file whose validation raises
-is reported as one ERROR and its summary, and the rest are still validated. Exit code 1 if any file
-has errors. With --stdin it reads one path per line and answers each as soon as it is validated,
-until stdin closes, so a build keeps one validator for all its files; it then exits 0.
+then {"file": <path>, "level": "SUMMARY", "errors": n, "warnings": n, "sha256": <hex>}. The sha256 is
+the digest of the bytes that were validated, which the build compares with the bytes it hashed for its
+cache; it is absent for a file that could not be read. A file whose validation raises is reported as
+one ERROR and its summary, and the rest are still validated. Exit code 1 if any file has errors.
+With --stdin it reads one path per line and answers each as soon as it is validated, until stdin
+closes, so a build keeps one validator for all its files; it then exits 0.
 This script only reports; it holds no building logic.
 """
+import hashlib
 import json
+import os
 import re
 import sys
+import tempfile
 
 import ifcopenshell
 import ifcopenshell.validate
@@ -99,11 +105,31 @@ def describe(f, instance):
 
 
 def validate_one(path: str) -> tuple[list[dict], int]:
-    """The finding lines and summary for one file, and its error count."""
-    logger = ifcopenshell.validate.json_logger()
-    ifcopenshell.validate.validate(path, logger, express_rules=True)
+    """The finding lines and summary for one file, and its error count.
+
+    The file is read once, hashed, and validated from a private copy of those bytes, so the summary's
+    sha256 is the digest of exactly what was checked even if another build replaces `path` meanwhile.
+    A file that cannot be read is given to IfcOpenShell by its path, which reports it as it always did,
+    and its summary has no digest.
+    """
     try:
-        f = ifcopenshell.open(path)  # for mapping findings back to element ids
+        with open(path, "rb") as source:
+            data = source.read()
+    except OSError:
+        return validate_at(path, path, None)
+    with tempfile.TemporaryDirectory() as folder:
+        copy = os.path.join(folder, os.path.basename(path))
+        with open(copy, "wb") as target:
+            target.write(data)
+        return validate_at(copy, path, hashlib.sha256(data).hexdigest())
+
+
+def validate_at(actual: str, path: str, digest: str | None) -> tuple[list[dict], int]:
+    """The lines and summary for the IFC at `actual`, reported as the file `path` with its `digest`."""
+    logger = ifcopenshell.validate.json_logger()
+    ifcopenshell.validate.validate(actual, logger, express_rules=True)
+    try:
+        f = ifcopenshell.open(actual)  # for mapping findings back to element ids
     except Exception:
         f = None
 
@@ -119,7 +145,10 @@ def validate_one(path: str) -> tuple[list[dict], int]:
             message = f"{attribute}: {message}"
         lines.append({"file": path, "level": level, "id": ident, "entity": entity, "message": message})
 
-    lines.append({"file": path, "level": "SUMMARY", "errors": counts["ERROR"], "warnings": counts["WARNING"]})
+    summary = {"file": path, "level": "SUMMARY", "errors": counts["ERROR"], "warnings": counts["WARNING"]}
+    if digest is not None:
+        summary["sha256"] = digest
+    lines.append(summary)
     return lines, counts["ERROR"]
 
 

@@ -453,7 +453,10 @@ valid   out/example-cottage.ifc: 0 errors, 0 warnings (ifcopenshell.validate, ca
 A result with an ERROR, a crash or unparseable output is never recorded, so a cached result only
 ever says the file passed, and a failing file is validated, and fails, on every build. The geometry
 round-trip is not cached. Changing the validator script, its lock file or its bridge changes every
-key. The
+key. A result is also recorded only when the validator says it checked the bytes the key was made
+from: `validate.py` reads the file once, hashes it (the `sha256` on its summary line) and validates a
+copy of those bytes, so another build of the same model replacing `out/<name>.ifc` meanwhile cannot
+leave a pass recorded for bytes that were never checked. The
 folder keeps the 500 most recent records. `--no-validate-cache`, or `ELMSTEAD_NO_VALIDATE_CACHE=1`,
 validates every IFC and neither reads nor writes the cache; CI sets the variable, so CI validates
 every file.

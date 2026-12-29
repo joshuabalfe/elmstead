@@ -10,8 +10,15 @@ import { changedParts } from "../../shared/diff/parts.js";
 import { loadConstraints, type LoadedConstraints } from "../constraints/load.js";
 import { writeIfc } from "../ifc/writer.js";
 import { roundTripChecks } from "../ifc/roundtrip.js";
-import { queueValidation, type IfcValidation } from "../ifc/validate.js";
-import { cacheDisabled, cacheKey, readCached, writeCached } from "../ifc/validate-cache.js";
+import { validateInPool, type IfcValidation } from "../ifc/validate.js";
+import {
+  NO_VALIDATE_CACHE_FLAG,
+  cacheDisabled,
+  cacheKey,
+  ifcDigest,
+  readCached,
+  writeCached,
+} from "../ifc/validate-cache.js";
 import { writeFileAtomic } from "../io.js";
 import { render3d, renderAll } from "../render/index.js";
 import type { BuildingModel } from "../../shared/schema/schema.js";
@@ -45,9 +52,9 @@ export interface CliDeps {
   render3d: typeof render3d;
 }
 
-const USAGE = `usage: elmstead <build|render|check|all> <models/name.ts | models/name/> [--ids] [--no-3d] [--no-revisions] [--no-validate-cache]`;
+const USAGE = `usage: elmstead <build|render|check|all> <models/name.ts | models/name/> [--ids] [--no-3d] [--no-revisions] [${NO_VALIDATE_CACHE_FLAG}]`;
 /** The flags a build passes on to the builds of its context models and revisions. */
-const PASSED_ON = ["--no-validate-cache"];
+const PASSED_ON = [NO_VALIDATE_CACHE_FLAG];
 const COMMANDS = new Set(["build", "render", "check", "all"]);
 
 function print(issues: readonly Issue[], log: CliIo["log"]) {
@@ -66,13 +73,19 @@ const messageOf = (e: unknown): string => (e instanceof Error ? e.message : Stri
 
 /**
  * IfcOpenShell's result for these IFC bytes, written at `ifcPath`: from the cache in the IFC's folder
- * when it has a record, else from the validator, recorded when it has no ERROR. `cached` says which.
+ * when it has a record, else from the validator, recorded when it has no ERROR and says it checked
+ * these very bytes. `cached` says which.
+ *
+ * The validator opens `ifcPath` some time after the bytes were hashed, and another build of the same
+ * model (`npm run build` beside `npm run watch`) may have replaced the file meanwhile. The key is the
+ * hash of the bytes in hand, so a result is recorded under it only when the validator's own digest of
+ * what it read is the same.
  */
 export async function validateCached(
   ifc: Uint8Array,
   ifcPath: string,
   { cache }: VerifyOptions,
-  validate: (path: string) => Promise<IfcValidation> = queueValidation,
+  validate: (path: string) => Promise<IfcValidation> = validateInPool,
 ): Promise<IfcValidation & { cached: boolean }> {
   if (!cache) return { ...(await validate(ifcPath)), cached: false };
   const out = dirname(ifcPath);
@@ -80,7 +93,7 @@ export async function validateCached(
   const hit = readCached(out, key);
   if (hit) return { ...hit, cached: true };
   const v = await validate(ifcPath);
-  writeCached(out, key, v);
+  if (v.sha256 === ifcDigest(ifc)) writeCached(out, key, v);
   return { ...v, cached: false };
 }
 

@@ -3,6 +3,7 @@
  * warnings, and a broken file is reported one line per problem, against our element id. Needs uv,
  * so it is in the ifc-validation group; the writer's own tests, in ifc.test.ts, run in unit.
  */
+import { createHash } from "node:crypto";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -31,6 +32,19 @@ describe("IfcOpenShell validator", () => {
     const v = await validateIfc(path);
     expect(v.issues).toEqual([]);
     expect([v.errors, v.warnings]).toEqual([0, 0]);
+  }, 60_000);
+
+  it("says which bytes it checked, and says none for a file it cannot read (elm-99)", async () => {
+    const path = join(dir, "digest.ifc");
+    const bytes = await writeIfc(model, { fileName: "digest.ifc" });
+    writeFileSync(path, bytes);
+    // The cache records a pass only under this digest, so another build replacing the file cannot be
+    // mistaken for the bytes that were hashed.
+    expect((await validateIfc(path)).sha256).toBe(createHash("sha256").update(bytes).digest("hex"));
+    expect((await createValidatorPool(1)(path)).sha256).toBe(createHash("sha256").update(bytes).digest("hex"));
+    const missing = await validateIfc(join(dir, "does-not-exist.ifc"));
+    expect(missing.errors).toBeGreaterThan(0);
+    expect(missing.sha256).toBeUndefined();
   }, 60_000);
 
   it("passes roofs (an oblique extrusion, IfcRoof and IfcSlab ROOF) with no errors or warnings", async () => {

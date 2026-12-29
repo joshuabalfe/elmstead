@@ -9,6 +9,8 @@ export interface IfcValidation {
   issues: Issue[];
   errors: number;
   warnings: number;
+  /** The SHA-256 (hex) of the bytes the validator checked, when it said so: the file may change on disk meanwhile. */
+  sha256?: string;
 }
 
 const ValidatorLineSchema = z.object({
@@ -20,6 +22,8 @@ const ValidatorLineSchema = z.object({
   message: z.string().optional(),
   errors: z.number().optional(),
   warnings: z.number().optional(),
+  /** On a summary: the digest of the bytes that were validated, absent when the file could not be read. */
+  sha256: z.string().optional(),
 });
 type ValidatorLine = z.infer<typeof ValidatorLineSchema>;
 
@@ -40,7 +44,7 @@ function parseValidatorLine(raw: string): { line: ValidatorLine } | { malformed:
 /** What one file's lines added up to, before the exit status is considered. */
 interface FileOutput {
   issues: Issue[];
-  summary?: { errors: number; warnings: number };
+  summary?: { errors: number; warnings: number; sha256?: string };
   malformed: number;
 }
 
@@ -49,7 +53,11 @@ const emptyOutput = (): FileOutput => ({ issues: [], malformed: 0 });
 /** Add one parsed line, a finding or the summary, to a file's output. */
 function addLine(out: FileOutput, line: ValidatorLine): void {
   if (line.level === "SUMMARY") {
-    out.summary = { errors: line.errors ?? 0, warnings: line.warnings ?? 0 };
+    out.summary = {
+      errors: line.errors ?? 0,
+      warnings: line.warnings ?? 0,
+      ...(line.sha256 !== undefined ? { sha256: line.sha256 } : {}),
+    };
     return;
   }
   const where = line.entity ? `${line.entity}: ` : "";
@@ -77,7 +85,12 @@ function fileResult(ifcPath: string, out: FileOutput, stderr: string, status: nu
     return { issues, errors: summary.errors + malformed + 1, warnings: summary.warnings };
   }
   // Exit 1 with a summary is normal: the summary already counts the findings.
-  return { issues, errors: summary.errors + malformed, warnings: summary.warnings };
+  return {
+    issues,
+    errors: summary.errors + malformed,
+    warnings: summary.warnings,
+    ...(summary.sha256 !== undefined ? { sha256: summary.sha256 } : {}),
+  };
 }
 
 /**
@@ -132,8 +145,8 @@ const spawnValidator = (args: readonly string[]): ChildProcessWithoutNullStreams
   spawn("uv", ["run", "--quiet", join(PROJECT_ROOT, "validator/validate.py"), ...args], { cwd: PROJECT_ROOT });
 
 /** The ERROR for a file when uv could not be started. */
-function notRun(ifcPath: string, e: Error): IfcValidation {
-  const hint = (e as NodeJS.ErrnoException).code === "ENOENT" ? " — install it with: brew install uv" : "";
+function notRun(ifcPath: string, e: NodeJS.ErrnoException): IfcValidation {
+  const hint = e.code === "ENOENT" ? " — install it with: brew install uv" : "";
   return { issues: [{ level: "ERROR", id: ifcPath, message: `could not run uv${hint}` }], errors: 1, warnings: 0 };
 }
 
@@ -167,8 +180,11 @@ export async function validateIfc(ifcPath: string): Promise<IfcValidation> {
   return (await validateIfcs([ifcPath]))[0]!;
 }
 
-/** How many long-lived validators the process's pool may keep. */
-export const VALIDATOR_WORKERS = Math.max(1, Math.min(4, Math.floor(availableParallelism() / 2)));
+/** The most long-lived validators a process keeps: more than this does not make a build's IFCs faster. The docs say the same figure. */
+export const MAX_VALIDATORS = 4;
+
+/** How many long-lived validators the process's pool may keep: at most `MAX_VALIDATORS`, and half the cores. */
+export const VALIDATOR_WORKERS = Math.max(1, Math.min(MAX_VALIDATORS, Math.floor(availableParallelism() / 2)));
 
 /** A file sent to a worker, waiting for its summary. */
 interface InFlight {
@@ -288,6 +304,8 @@ class ValidatorWorker {
   private hold(busy: boolean): void {
     const c = this.child;
     if (!c) return;
+    // Cast: at runtime the child and its three pipes all have ref and unref, but Node's typings give the
+    // pipes only the stream types (Writable, Readable), which do not declare them.
     for (const h of [c, c.stdin, c.stdout, c.stderr] as { ref?: () => void; unref?: () => void }[]) {
       if (busy) h.ref?.();
       else h.unref?.();
@@ -312,5 +330,5 @@ export function createValidatorPool(
   };
 }
 
-/** The process's validators: every build in this process shares them. */
-export const queueValidation = createValidatorPool();
+/** The process's validators: every build in this process shares this pool. */
+export const validateInPool = createValidatorPool();

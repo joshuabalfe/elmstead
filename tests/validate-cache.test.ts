@@ -3,7 +3,8 @@
  * files, a result with an ERROR is never recorded, a hit skips the validator, and the flag and the
  * environment variable bypass it.
  */
-import { cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -54,14 +55,22 @@ function validatorCopy(): string {
   return root;
 }
 
-/** A fake validator that returns `result` and counts its calls. */
-function fakeValidator(result: IfcValidation) {
+/** An independent SHA-256 of some bytes, for what the validator says it read. */
+const digestOf = (data: Uint8Array | string): string => createHash("sha256").update(data).digest("hex");
+
+/**
+ * A fake validator that returns `result` and counts its calls. Like validate.py it validates what is
+ * on disk at the path and reports the digest of those bytes; `beforeRead` may change the file first,
+ * as another build writing the same IFC would.
+ */
+function fakeValidator(result: IfcValidation, beforeRead?: (path: string) => void) {
   const calls: string[] = [];
   return {
     calls,
     validate: async (path: string): Promise<IfcValidation> => {
       calls.push(path);
-      return structuredClone(result);
+      beforeRead?.(path);
+      return { ...structuredClone(result), sha256: digestOf(readFileSync(path)) };
     },
   };
 }
@@ -138,32 +147,38 @@ describe("validation cache records", () => {
 });
 
 describe("validateCached", () => {
-  it("validates a new IFC and skips the validator for the same bytes after", async () => {
+  /** The IFC folder and the path of its `m.ifc`, which holds `content` as the build has just written it. */
+  function written(content: string): { out: string; ifc: string } {
     const out = temp();
-    const v = fakeValidator(WARNED);
     const ifc = join(out, "m.ifc");
+    writeFileSync(ifc, content);
+    return { out, ifc };
+  }
+
+  it("validates a new IFC and skips the validator for the same bytes after", async () => {
+    const { out, ifc } = written("one");
+    const v = fakeValidator(WARNED);
     const first = await validateCached(bytes("one"), ifc, { cache: true }, v.validate);
     const second = await validateCached(bytes("one"), ifc, { cache: true }, v.validate);
     expect(v.calls).toEqual([ifc]);
-    expect(first).toEqual({ ...WARNED, cached: false });
+    expect(first).toMatchObject({ ...WARNED, cached: false });
     expect(second).toEqual({ ...WARNED, cached: true });
     expect(readdirSync(join(out, CACHE_DIR))).toHaveLength(1);
   });
 
   it("validates again when the bytes change", async () => {
-    const out = temp();
+    const { ifc } = written("one");
     const v = fakeValidator(PASS);
-    const ifc = join(out, "m.ifc");
     await validateCached(bytes("one"), ifc, { cache: true }, v.validate);
+    writeFileSync(ifc, "two");
     const changed = await validateCached(bytes("two"), ifc, { cache: true }, v.validate);
     expect(v.calls).toHaveLength(2);
     expect(changed.cached).toBe(false);
   });
 
   it("never lets a cached result hide a failure: a failed IFC is validated, and fails, every time", async () => {
-    const out = temp();
+    const { out, ifc } = written("broken");
     const v = fakeValidator(FAILED);
-    const ifc = join(out, "m.ifc");
     const first = await validateCached(bytes("broken"), ifc, { cache: true }, v.validate);
     const second = await validateCached(bytes("broken"), ifc, { cache: true }, v.validate);
     expect(v.calls).toHaveLength(2);
@@ -172,15 +187,37 @@ describe("validateCached", () => {
   });
 
   it("neither reads nor writes the cache when it is off", async () => {
-    const out = temp();
-    const ifc = join(out, "m.ifc");
+    const { out, ifc } = written("one");
     await validateCached(bytes("one"), ifc, { cache: true }, fakeValidator(PASS).validate);
     const v = fakeValidator(PASS);
     const off = await validateCached(bytes("one"), ifc, { cache: false }, v.validate);
     expect(v.calls).toEqual([ifc]);
     expect(off.cached).toBe(false);
+    writeFileSync(ifc, "two");
     await validateCached(bytes("two"), ifc, { cache: false }, v.validate);
     expect(readdirSync(join(out, CACHE_DIR))).toHaveLength(1);
+  });
+
+  // Another build (a manual `npm run build` beside `npm run watch`) can write the same out/m.ifc between
+  // this build writing it and the validator opening it, so the validator checks bytes that were not hashed.
+  it("records nothing when the validator read other bytes than the ones it was keyed on", async () => {
+    const { out, ifc } = written("one");
+    const replaced = fakeValidator(PASS, (path) => writeFileSync(path, "another build's bytes"));
+    const result = await validateCached(bytes("one"), ifc, { cache: true }, replaced.validate);
+    expect(result.cached).toBe(false);
+    expect(readdirSync(out)).not.toContain(CACHE_DIR);
+    // So the broken bytes, when they come back, are validated, not replayed as a pass.
+    writeFileSync(ifc, "one");
+    const again = fakeValidator(FAILED);
+    const rebuilt = await validateCached(bytes("one"), ifc, { cache: true }, again.validate);
+    expect([again.calls.length, rebuilt.errors, rebuilt.cached]).toEqual([1, 1, false]);
+  });
+
+  it("records nothing when the validator does not say which bytes it read", async () => {
+    const { out, ifc } = written("one");
+    const silent = async (): Promise<IfcValidation> => structuredClone(PASS);
+    await validateCached(bytes("one"), ifc, { cache: true }, silent);
+    expect(readdirSync(out)).not.toContain(CACHE_DIR);
   });
 });
 

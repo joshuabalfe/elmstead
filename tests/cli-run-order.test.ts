@@ -3,11 +3,12 @@
  * support/cli.ts): the output is the same, line for line, whatever finishes first, and a failing one
  * does not stop the others.
  */
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { inOrder, type CliDeps, type CliIo } from "../src/backend/cli/run.js";
 import { output, runHere, useCli } from "./support/cli.js";
 
 useCli();
+afterEach(() => vi.unstubAllEnvs());
 
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
@@ -95,6 +96,7 @@ describe("concurrent builds", () => {
     });
     expect(plain.status, output(plain)).toBe(0);
     const built = [...plain.stdout.matchAll(/^valid {3}(\S+)$/gm)].map((m) => m[1]!);
+    // Elmstead builds 16 IFCs; the count is deliberately loose, so adding a model does not break an ordering test.
     expect(built.length).toBeGreaterThan(10);
     const reversed = await runHere(["build", "models/elmstead"], undefined, { verifyIfc: reversedVerify(built) });
     const lines = (s: string) => s.split("\n").map((l) => l.replace(/\/[^ ]*elmstead-cli-[^/]+\//g, "<out>/"));
@@ -104,6 +106,35 @@ describe("concurrent builds", () => {
     expect(built.indexOf("elmstead")).toBeLessThan(built.indexOf("elmstead@garage-simple"));
     expect(built.indexOf("elmstead@garage-simple")).toBeLessThan(built.indexOf("elmstead@garage-simple@pitched-roof"));
   }, 120_000);
+
+  describe("the validation cache switch", () => {
+    /** The `cache` option each build's verify was given, by IFC name: context models, the model, revisions, nested revisions. */
+    async function cacheOptions(args: string[]): Promise<Map<string, boolean | undefined>> {
+      const given = new Map<string, boolean | undefined>();
+      const r = await runHere(args, undefined, {
+        verifyIfc: async (_m, _i, ifcPath, _log, options) => {
+          given.set(ifcPath.split("/").at(-1)!, options?.cache);
+          return [];
+        },
+      });
+      expect(r.status, output(r)).toBe(0);
+      return given;
+    }
+
+    it("reaches the builds of context models and revisions: --no-validate-cache turns the cache off in all of them", async () => {
+      vi.stubEnv("ELMSTEAD_NO_VALIDATE_CACHE", "0"); // CI sets it to 1, which would hide a flag that was not passed on
+      const given = await cacheOptions(["build", "models/elmstead", "--no-validate-cache"]);
+      expect(given.size).toBeGreaterThan(10);
+      expect([...given.values()].every((cache) => cache === false)).toBe(true);
+    }, 120_000);
+
+    it("leaves the cache on in every build without the flag", async () => {
+      vi.stubEnv("ELMSTEAD_NO_VALIDATE_CACHE", "0");
+      const given = await cacheOptions(["build", "models/elmstead"]);
+      expect(given.size).toBeGreaterThan(10);
+      expect([...given.values()].every((cache) => cache === true)).toBe(true);
+    }, 120_000);
+  });
 
   it("builds the other revisions when one fails, and exits 1", async () => {
     const r = await runHere(["build", "models/examples/example-cottage"], undefined, {
