@@ -62,7 +62,7 @@ export const contextModel = (
   id: string,
   name: string,
   model: string,
-  placement: { at: Point; rotation?: Deg; elevation?: Mm; fade?: { from: Point; to: Point } },
+  placement: { at: Point; rotation?: Deg; elevation?: Mm; fade?: { from: Point; to: Point; cutGround?: boolean } },
 ): ContextModel => ({
   id,
   name,

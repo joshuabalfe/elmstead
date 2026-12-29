@@ -117,3 +117,27 @@ describe("the material a fading context model is drawn in", () => {
     expect(fadeOfMaterialId(id)).toEqual([-100, 250, 0, -3000]);
   });
 });
+
+describe("a fade that keeps the ground cut", () => {
+  const model = parse(cottage);
+  const kept = contextModel("context-kept", "Kept", "02-Sevenoaks", {
+    at: pt(mm(0), mm(8425)),
+    fade: { ...fade, cutGround: true },
+  });
+  const placed = placedGround(kept, parse(neighbour));
+
+  it("cuts the ground as any context model does, and the infill fills it", () => {
+    expect(placed.footprint.length).toBeGreaterThan(0);
+    expect(placed.footprint).toEqual(placedGround({ ...kept, fade: undefined }, parse(neighbour)).footprint);
+    expect(groundInfill(model, [placed]).length).toBeGreaterThan(0);
+  });
+
+  it("is still whole under a fade that does not say so, and refuses anything but a boolean", () => {
+    expect(placedGround(faded(), parse(neighbour)).footprint).toEqual([]);
+    const bad = JSON.parse(JSON.stringify(model));
+    bad.context = [{ ...JSON.parse(JSON.stringify(kept)), fade: { ...fade, cutGround: "yes" } }];
+    expect(BuildingModelSchema.safeParse(bad).success).toBe(false);
+    bad.context[0].fade.cutGround = true;
+    expect(BuildingModelSchema.safeParse(bad).success).toBe(true);
+  });
+});
