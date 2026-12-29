@@ -5,14 +5,14 @@
 import { describe, expect, it } from "vitest";
 import { gardenOuterX, gardenTaper } from "../models/elmstead/garden.js";
 import { coreW } from "../models/elmstead/shared.js";
-import terrace from "../models/elmstead/context/trafalgar-road/index.js";
+import terrace, { runOn } from "../models/elmstead/context/trafalgar-road/index.js";
 import elmsteadSource from "../models/elmstead/index.js";
 import { BuildingModelSchema } from "../src/shared/schema/schema.js";
 
 const parse = (source: unknown) => BuildingModelSchema.parse(JSON.parse(JSON.stringify(source)));
 const model = parse(terrace);
 const storey = model.storeys[0]!;
-const x1 = gardenOuterX + 25500;
+const x1 = gardenOuterX + 25500 + runOn;
 
 describe("the Trafalgar Road terrace", () => {
   it("is placed at Elmstead's origin", () => {
@@ -55,7 +55,7 @@ describe("the Trafalgar Road terrace", () => {
     const paving = storey.slabs.find((sl) => sl.id === "slab-trafalgar-pavement")!;
     expect(paving.material).toBe("paving");
     const ys = (x: number) => paving.outline.filter((q) => q.x === x).map((q) => q.y);
-    expect(ys(0)).toEqual([-7500, -6700]);
+    expect(ys(-runOn)).toEqual([-7500, -6700]);
     expect(ys(coreW)).toEqual([-7500, -6700]);
     const shift = Math.round(((x1 - coreW) * gardenTaper) / (gardenOuterX - coreW));
     expect(ys(x1)).toEqual([-7500 + shift, -6700 + shift]);

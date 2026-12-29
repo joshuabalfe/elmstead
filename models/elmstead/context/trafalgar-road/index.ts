@@ -5,8 +5,7 @@
  *
  * The owner gives one measurement: 7.5 m from Elmstead's end wall to the terrace's front wall. Everything else is a guess, to replace as it is known:
  * the block is 8 m deep (as the Culver Park houses are), with the same walls, eaves and pitch (see ../back-street.ts), and runs from Elmstead's front line
- * along the road as far as the street behind's front line (where Culver Park crosses it), so it is as long as the plots there are deep and
- * the pavement along the street behind ends where it does. It is not divided into houses: they are alike and show nothing, so the block is one set of walls and one roof.
+ * along the road as far as the street behind's front line (where Culver Park crosses it), then on a further `runOn` (20 m, a guess) past each end, since the street continues beyond what is rendered here. It is not divided into houses: they are alike and show nothing, so the block is one set of walls and one roof.
  *
  * It follows the taper of the garden (owner): level with Elmstead's end wall its front wall's outer face stands at plan y = −`roadWidth`, the block extending on to −`roadWidth` − `depth`,
  * and past the end wall's far corner both walls move in with the garden's boundary, which the street behind's plots carry on, so the block stays the same depth.
@@ -34,8 +33,10 @@ export const pavementWidth = 800;
 /** GUESS: the block's depth, front wall to rear wall, as the Culver Park houses'. */
 export const depth = 8000;
 
-const x0 = 0;
-const x1 = Number(gardenOuterX) + firstHouseSizes.plotLength;
+/** GUESS: how far the terrace runs on past each end of what is rendered here, since the street continues (owner): towards Picton Road and on past the street behind. */
+export const runOn = 20000;
+export const x0 = -runOn;
+export const x1 = Number(gardenOuterX) + firstHouseSizes.plotLength + runOn;
 const frontY = -roadWidth;
 const rearY = frontY - depth;
 
