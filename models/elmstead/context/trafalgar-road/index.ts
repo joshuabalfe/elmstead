@@ -1,7 +1,7 @@
 /**
  * The Trafalgar Road terrace: grey context, a model of its own that Elmstead refers to. Trafalgar Road runs along Elmstead's end wall, at right
  * angles to Picton Road, and this terrace stands on its far side. A very basic representation: one uniform block of plain two-storey terrace
- * houses with no doors, windows or other detail (owner), under a gabled roof whose ridge runs along the road.
+ * houses with no doors, windows or other detail (owner), under a gabled roof whose ridge runs along the road, with an 800 mm pavement along its front (owner).
  *
  * The owner gives one measurement: 7.5 m from Elmstead's end wall to the terrace's front wall. Everything else is a guess, to replace as it is known:
  * the block is 8 m deep (as the Culver Park houses are), with the same walls, eaves and pitch (see ../back-street.ts), and runs from Elmstead's front line
@@ -13,13 +13,24 @@
  *
  * Its origin is Elmstead's, so Elmstead places it at (0, 0).
  */
-import { defineBuilding, deg, mm, pt, roof, roofPlane, type Storey } from "../../../../src/backend/model/index.js";
+import {
+  defineBuilding,
+  deg,
+  mm,
+  pt,
+  roof,
+  roofPlane,
+  slab,
+  type Storey,
+} from "../../../../src/backend/model/index.js";
 import { gardenOuterX, gardenTaper } from "../../garden.js";
 import { coreW, streetFloor } from "../../shared.js";
 import { box, eavesHeight, firstHouseSizes, pitch, roofT } from "../back-street.js";
 
 /** From Elmstead's end wall to the terrace's front wall (owner). */
 export const roadWidth = 7500;
+/** The pavement along the front of the terrace: 800 mm wide (owner). */
+export const pavementWidth = 800;
 /** GUESS: the block's depth, front wall to rear wall, as the Culver Park houses'. */
 export const depth = 8000;
 
@@ -89,7 +100,21 @@ const storey: Storey = {
   walls: [near.south, near.north, near.west, ...Object.values(far)],
   openings: [],
   rooms: [],
-  slabs: [],
+  // The pavement along the front, on the road side of the front wall, bending with it where the taper starts. A plain paved slab 100 mm thick with its top at the street's level, as ../pavement's.
+  slabs: [
+    slab(
+      "slab-trafalgar-pavement",
+      [
+        p(x0, frontY),
+        p(bendX, frontY),
+        p(x1, frontY + shift(x1)),
+        p(x1, frontY + shift(x1) + pavementWidth),
+        p(bendX, frontY + pavementWidth),
+        p(x0, frontY + pavementWidth),
+      ],
+      { thickness: mm(100), material: "paving", name: "Pavement" },
+    ),
+  ],
   roofs: [blockRoof("roof-trafalgar-near", x0, bendX), blockRoof("roof-trafalgar", bendX, x1)],
 };
 

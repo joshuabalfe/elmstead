@@ -50,4 +50,14 @@ describe("the Trafalgar Road terrace", () => {
     expect(wall("wall-trafalgar-north").height).toBe(5000);
     expect((storey.roofs ?? []).map((r) => r.planes.length)).toEqual([2, 2]);
   });
+
+  it("has an 800 mm pavement along its front, bending with it", () => {
+    const paving = storey.slabs.find((sl) => sl.id === "slab-trafalgar-pavement")!;
+    expect(paving.material).toBe("paving");
+    const ys = (x: number) => paving.outline.filter((q) => q.x === x).map((q) => q.y);
+    expect(ys(0)).toEqual([-7500, -6700]);
+    expect(ys(coreW)).toEqual([-7500, -6700]);
+    const shift = Math.round(((x1 - coreW) * gardenTaper) / (gardenOuterX - coreW));
+    expect(ys(x1)).toEqual([-7500 + shift, -6700 + shift]);
+  });
 });
