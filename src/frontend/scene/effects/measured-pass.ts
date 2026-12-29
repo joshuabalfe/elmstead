@@ -357,7 +357,8 @@ ${fadeGlsl(4)}
     // little darker (g.xy is the normal's x and y toward the viewer), so the neighbour has body without the pigment's stains.
     if (g.b > 0.0 && clsOf(g) >= uUnwashedFrom) {
       float turn = 1.0 - sqrt(max(1.0 - dot(g.xy, g.xy), 0.0));
-      col = grained(col * vec3(1.0, 0.977, 0.925) * (1.0 - 0.18 * turn), px);
+      // A fading model's tint fades with it, so what is left of it is the sheet and the ground, not a paper-coloured patch.
+      col = grained(col * mix(vec3(1.0), vec3(1.0, 0.977, 0.925) * (1.0 - 0.18 * turn), surfaceFade(g, c)), px);
     }
     if (uXray > 0.5) {
       // Transparency: the edges of what is behind the shell, as dashed hidden lines under the visible ones.

@@ -21,6 +21,12 @@ as before.
 - **WHEN** the same model is opened in a Drawing style
 - **THEN** the house is drawn in that style's context fill, fading in the same way
 
+#### Scenario: Seeing through it
+
+- **WHEN** a fading house stands over the grid and the ground
+- **THEN** they show through it more and more as it fades, so it dissolves to nothing and not to a flat patch of background
+  or of the style's paper tone
+
 #### Scenario: Line-work
 
 - **WHEN** the model is opened in a Drawing style or `blueprint`

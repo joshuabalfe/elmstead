@@ -126,7 +126,9 @@ export function createContextModels(ctx: SceneContext): ContextModels {
         transparent: CONTEXT_OPACITY < 1,
         customId: contextMaterialId(tone, reference.fade),
         // A fading model leaves the ground whole, so its floor slab and paving lie in the ground's own plane: draw them over it.
-        ...(reference.fade ? { polygonOffsetFactor: -1, polygonOffsetUnits: -1 } : {}),
+        // Nor may it hide what is behind it where it has faded: the grid and the ground are drawn after it, and a face that writes
+        // depth would cut them out under its silhouette, so the model would fade to a patch of background and not to nothing.
+        ...(reference.fade ? { polygonOffsetFactor: -1, polygonOffsetUnits: -1, depthWrite: false } : {}),
       });
     const itemBoxes = ids.length ? await model.getBoxes(ids) : [];
     const box = new THREE.Box3();
