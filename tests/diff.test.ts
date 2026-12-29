@@ -20,15 +20,20 @@ import {
   remove,
   replace,
   revise,
+  update,
   wall,
   windowComponent,
 } from "../src/backend/model/index.js";
-import { idNodes } from "../src/shared/schema/ids.js";
+import { idNodes, type IdNode } from "../src/shared/schema/ids.js";
+import { hostOf, type HostPart } from "../src/shared/schema/kinds.js";
 import { dormerCottage, roofWindowCottage } from "./support/roof.js";
 import {
   BuildingModelSchema,
   type BuildingModel,
+  type Canopy,
   type Door,
+  type Recess,
+  type Surround,
   type Wall,
   type Window,
 } from "../src/shared/schema/schema.js";
@@ -247,6 +252,59 @@ describe("diffModels: openings follow their wall and component", () => {
   });
 });
 
+describe("diffModels: canopies and surrounds follow their wall", () => {
+  // The every-kind fixture has a door, a window and a surround on wall-south, and a recess and a canopy on wall-east.
+  const b = () => model(everyKind);
+  const wallIn = (m: BuildingModel, id: string) => m.storeys.flatMap((s) => s.walls).find((w) => w.id === id)!;
+  const shifted = (w: Wall, dy: number): Wall => ({
+    ...w,
+    start: { x: w.start.x, y: mm(w.start.y + dy) },
+    end: { x: w.end.x, y: mm(w.end.y + dy) },
+  });
+
+  it("counts the surround on a moved wall as changed, with the openings", () => {
+    const d = diffModels(b(), model(revise(b(), [replace(shifted(wallIn(b(), "wall-south"), -100))])));
+    expect(ids(d).changed).toEqual(["wall-south", "door-front", "window-front", "surround-front"]);
+  });
+
+  it("counts the canopy on a thickened wall as changed, with the recess", () => {
+    const east = wallIn(b(), "wall-east");
+    const d = diffModels(b(), model(revise(b(), [replace({ ...east, thickness: mm(east.thickness + 50) })])));
+    expect(ids(d).changed).toEqual(["wall-east", "recess-east", "canopy-east"]);
+  });
+
+  it("leaves the canopy and surround alone when their wall only slid its end along its line", () => {
+    const d = diffModels(
+      b(),
+      model(
+        revise(b(), [replace(lengthened(wallIn(b(), "wall-south"), 500), lengthened(wallIn(b(), "wall-east"), 500))]),
+      ),
+    );
+    expect(ids(d).changed).toEqual(["wall-south", "wall-east"]);
+  });
+
+  it("lists a changed canopy or surround alone, not its wall", () => {
+    const d = diffModels(
+      b(),
+      model(
+        revise(b(), [
+          update("canopy-east", (c: Canopy) => ({ ...c, depth: mm(c.depth + 50) })),
+          update("surround-front", (s: Surround) => ({ ...s, proud: mm(s.proud + 10) })),
+        ]),
+      ),
+    );
+    expect(ids(d)).toEqual({ added: [], removed: [], changed: ["canopy-east", "surround-front"] });
+  });
+
+  it("does not move the canopy when only a recess on its wall changed", () => {
+    const d = diffModels(
+      b(),
+      model(revise(b(), [update("recess-east", (r: Recess) => ({ ...r, width: mm(r.width + 100) }))])),
+    );
+    expect(ids(d).changed).toEqual(["wall-east", "recess-east"]);
+  });
+});
+
 describe("diffModels: roof windows follow their roof", () => {
   const roofOf = (m: BuildingModel, id: string) => ground(m).roofs!.find((r) => r.id === id)!;
 
@@ -398,6 +456,35 @@ describe("diffModels furnishings", () => {
 });
 
 describe("diffModels coverage", () => {
+  /** How each hosted kind enters its host's geometry: what the patch reads to decide whose picture it is in. */
+  const PARTS: Record<string, HostPart> = {
+    door: "cut",
+    window: "cut",
+    "roof window": "cut",
+    dormer: "cut",
+    recess: "body",
+    canopy: "apart",
+    surround: "apart",
+  };
+  /** The wall and roof plane ids an element names; `as` because the elements are a union and most name neither. */
+  const placedOn = (n: IdNode) => n.element as { wallId?: string; roofPlaneId?: string };
+
+  it("gives every element placed by a wallId or roofPlaneId that host in the kind table", () => {
+    // A kind placed on a wall or plane but given no host would not follow it in the diff, as canopies once did.
+    const nodes = idNodes(model(everyKind));
+    const hosted = nodes.filter((n) => placedOn(n).wallId !== undefined || placedOn(n).roofPlaneId !== undefined);
+    expect(new Set(hosted.map((n) => n.kind))).toEqual(new Set(Object.keys(PARTS)));
+    for (const n of hosted) {
+      const { wallId, roofPlaneId } = placedOn(n);
+      expect(hostOf(n), n.element.id).toMatchObject({
+        ...(wallId !== undefined ? { wallId } : { roofPlaneId }),
+        part: PARTS[n.kind],
+      });
+    }
+    // Everything else, a storey, a stair segment or a roof plane included, is placed on nothing.
+    for (const n of nodes.filter((node) => !hosted.includes(node))) expect(hostOf(n), n.element.id).toBeNull();
+  });
+
   it("reports a change to every kind of element idNodes walks", () => {
     // The fixture has every kind. A kind idNodes gains later fails here until the diff compares it.
     const NOT_COMPARED = [

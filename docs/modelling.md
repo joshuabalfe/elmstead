@@ -1571,13 +1571,17 @@ which the viewer's Diff mode draws:
 - **Changed** elements are in both, but their JSON differs, or they moved to another storey. A storey
   is changed only when its own fields, such as its elevation, change. Editing what's on it doesn't
   count.
-- **An opening is also changed** when its host wall or its component changes, since either moves or
-  reshapes it without touching its own JSON. A wall whose only change is its end sliding along
-  its own line, further or sooner, moves nothing on it, as openings are measured from the wall's start. A roof
-  window or dormer follows its own plane's frame (eaves, pitch, thickness), not the plane's outline or the
-  other planes of its roof.
-- **A recess** follows its host wall as an opening does, and its wall is also changed when a recess
-  on it is added, removed or changed: the viewer paints meshes, and an unfilled void has none.
+- **An element on a host is also changed** when its host moves: a door, window, recess, canopy or
+  surround when its wall changes, and a roof window or dormer when its plane's frame (eaves, pitch,
+  thickness) changes, not the plane's outline or the other planes of its roof. A wall whose only change
+  is its end sliding along its own line, further or sooner, moves nothing on it, as everything on it is
+  measured from the wall's start. Each kind's host is recorded once, as `host` in the element-kind table
+  (`src/shared/schema/kinds.ts`).
+- **An opening or dormer is also changed** when its component changes, since that reshapes it without
+  touching its own JSON.
+- **A recess** is part of its wall's body, so its wall is also changed when a recess on it is added,
+  removed or changed: the viewer paints meshes, and an unfilled void has none. That does not move the
+  windows or canopies on the wall.
 - **A stair** is compared as a whole, its flights, landings and winders included.
 - **A furnishing** is compared like any other element, so a moved or resized one is changed.
 
