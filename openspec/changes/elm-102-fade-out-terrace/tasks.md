@@ -10,18 +10,18 @@
 ## 2. The viewer
 
 - [x] 2.1 Add a pure function for the eased factor along a fade line (1 at `from`, 0 at `to`, clamped, smoothstep) and verify its values at both ends, the middle and past either end in unit tests
-- [ ] 2.2 Spike first, then build: prove the fade reaches the Drawing styles' ink by carrying the factor into the G-buffer pass (`measured-pass.ts`, and `blueprint-pass.ts`) and scaling line weight and fill by it, on the Wash style, and verify with a close-up that no outline is left at the far end; if it cannot be made smooth, stop and say so before going on
-- [ ] 2.3 Patch the context materials to multiply alpha by that factor from the fragment's world position, with the line and span written per draw (checking first whether two context models share a material), and verify by unit test that a reference with no fade compiles the same shader as before
-- [ ] 2.4 Make a fading context model cast no shadow and scale the shadow it receives with its remaining opacity; verify with the sun on that the ground under the far end has no shadow of it
-- [ ] 2.5 Check the fade in every style (`ifc`, `plan`, `blueprint` and each Drawing style) and in a close-up of the near end beside No 5, and fix any hard edge, banding or mismatch of the near end's opacity with No 5's; verify with the `inspect-the-rendered-output` recipe and keep the pictures for the PR
-- [ ] 2.6 Document the fade in `docs/rendering.md` (the Context bullet), and verify the plan snapshot of Elmstead is unchanged
+- [x] 2.2 Spike first, then build: prove the fade reaches the Drawing styles' ink by carrying the factor into the G-buffer pass (`measured-pass.ts`, and `blueprint-pass.ts`) and scaling line weight and fill by it, on the Wash style, and verify with a close-up that no outline is left at the far end; if it cannot be made smooth, stop and say so before going on
+- [x] 2.3 Patch the context materials to multiply alpha by that factor from the fragment's world position, with the line and span written per draw (checking first whether two context models share a material), and verify by unit test that a reference with no fade compiles the same shader as before
+- [x] 2.4 Make a fading context model cast no shadow and scale the shadow it receives with its remaining opacity; verify with the sun on that the ground under the far end has no shadow of it
+- [x] 2.5 Check the fade in every style (`ifc`, `plan`, `blueprint` and each Drawing style) and in a close-up of the near end beside No 5, and fix any hard edge, banding or mismatch of the near end's opacity with No 5's; verify with the `inspect-the-rendered-output` recipe and keep the pictures for the PR
+- [x] 2.6 Document the fade in `docs/rendering.md` (the Context bullet), and verify the plan snapshot of Elmstead is unchanged
 
 ## 3. The terrace
 
-- [ ] 3.1 Add `models/elmstead/context/06-next-house`, a massing of the next house (the terrace's outline, eaves, ridge and roof pitch, no openings, from the street level up), with its guesses named in its header comment; verify with `npm run check` and `npm run build` on it
+- [x] 3.1 Add `models/elmstead/context/06-next-house`, a massing of the next house (the terrace's outline, eaves, ridge and roof pitch, no openings, from the street level up), with its guesses named in its header comment; verify with `npm run check` and `npm run build` on it
 - [ ] 3.2 Refer to it from `models/elmstead/index.ts` one frontage past No 5 with a fade over `houseDepth`, and update the file's header comment and the Context section of `docs/modelling.md`; verify `npm run all models/elmstead` passes and that the only change to Elmstead's IFC is its ground slab, larger to cover the placeholder and the pavement, with no hole for the placeholder
-- [ ] 3.3 Extend the pavement along that frontage and give its reference the same fade; verify the pavement dissolves with the house in a 3D view from the street
-- [ ] 3.4 Look at the whole terrace in 3D from the street and from above (`inspect-the-rendered-output`) and confirm the terrace reads as continuing, with no hard edge at the far end
+- [x] 3.3 Extend the pavement along that frontage and give its reference the same fade; verify the pavement dissolves with the house in a 3D view from the street
+- [x] 3.4 Look at the whole terrace in 3D from the street and from above (`inspect-the-rendered-output`) and confirm the terrace reads as continuing, with no hard edge at the far end
 
 ## 4. Finish
 

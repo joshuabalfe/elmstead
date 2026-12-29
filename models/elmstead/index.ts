@@ -11,7 +11,7 @@
  *   first/        first floor: traced from the owner's first-floor plan, with the stair well open
  *   extension.ts  the split-level rear extension's walls, on the half-landing storeys
  *   context/      the houses beside it, Sevenoaks (No 2), Sutherlands (No 3), No 4 and Bay House (No 5): each a model of its own, built first,
- *                 that this one refers to as grey context, and the pavement along the terrace's front, Elmstead's end wall and on round Culver Park, the street behind, whose houses 01- to 05-culver-park/ (built by back-street.ts) back onto Elmstead and Nos 2 to 5
+ *                 that this one refers to as grey context, a plain placeholder for No 6 (06-next-house/) and the pavement along its front (06-pavement/), both faded out so the terrace dissolves instead of stopping, and the pavement along the terrace's front, Elmstead's end wall and on round Culver Park, the street behind, whose houses 01- to 05-culver-park/ (built by back-street.ts) back onto Elmstead and Nos 2 to 5
  *   attic/        attic (top storey): traced from the owner's attic plan, with two dormers and the stair well open
  *
  * The main stair (ground/stair.ts) climbs to the first floor, and the attic stair (first/stair.ts)
