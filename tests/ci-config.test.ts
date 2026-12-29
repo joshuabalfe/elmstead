@@ -52,6 +52,11 @@ describe("CI test groups", () => {
     );
   });
 
+  it("validates every IFC uncached, for every job (elm-99)", () => {
+    // Workflow-level env, at column 0, so no job can leave it out.
+    expect(workflow).toMatch(/^env:\n {2}ELMSTEAD_NO_VALIDATE_CACHE: "1"$/m);
+  });
+
   it("names no file twice, and only files that exist", () => {
     expect(named.length).toBe(new Set(named).size);
     expect(named.filter((f) => !existsSync(f))).toEqual([]);
