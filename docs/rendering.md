@@ -817,6 +817,19 @@ routes.
   filled in the sheet's paper tone with its grain, a face turned from the viewer a little darker, and its own
   class for the pen, so an edge is ruled where a wall meets glazing, a roof or a door; it takes no pigment pooling
   and no highlights, and in Wash and Shade it has faint courses on walls and tile lines on roofs.
+
+  A reference with a `fade` ([Context models](modelling.md#context-models)) dissolves along its line, as solid as any
+  context at `from` and gone at `to`, eased at both ends, in every style. Its materials are its own (Fragments shares a
+  material by custom id, and the id carries the line, `contextMaterialId` in `scene/context-tones.js`), and a patch
+  multiplies each fragment's alpha by how much is left at its world position and drops what has none, so the fill thins
+  out with the model. That alone leaves a drawing's ink at full strength, because Wash, Shade and Blueprint rule their
+  lines in a post pass from a G-buffer that a fill's alpha does not reach. So a fading model's materials also have classes
+  of their own, `FADED_CLASS_OFFSET` (100) above the rest, and the composite scales the weight of a line by the fade at
+  the nearest surface within its reach, found from the G-buffer's depth (`scene/effects/fade.ts`). The overshoots past a
+  fading model's corners are left out. A fading model casts no sun shadow, which does not fade with it. The ink
+  follows one line: the models of one shown model that fade should share theirs, as the placeholder house and the
+  pavement along its front do.
+
 - **Exterior** (`?exterior=0|1`, on by default) shows or hides the walls' coverings
   ([Wall coverings](modelling.md#wall-coverings)). They are drawn in the `ifc` style, in its own colour, and in
   the Drawing styles, as the wall's tint pushed toward it (`coveringToward` in the palette: 0.7 in Wash; in Shade it is the wall's grey pushed 0.4 toward the grey of its own lightness, with courses); the `plan` and

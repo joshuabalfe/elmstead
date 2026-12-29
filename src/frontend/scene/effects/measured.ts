@@ -17,7 +17,8 @@ import { chainShaderPatch } from "./patch.js";
 import { DIFF, PAPER, SHADE_PALETTE, WASH_PALETTE, type DrawingPalette, type Fill } from "./measured-palette.js";
 import { MeasuredPass, type FrameState } from "./measured-pass.js";
 import type { MaterialKind, StyleEffect } from "./types.js";
-import { contextToneIndex } from "../context-tones.js";
+import { contextToneIndex, fadeOfMaterialId, type FadeLine } from "../context-tones.js";
+import { FADED_CLASS_OFFSET } from "./fade.js";
 import { coveringBaseKind, type CoveringBase } from "../style-of.js";
 import { STYLES } from "../../../shared/ifc/styles.js";
 
@@ -293,6 +294,8 @@ function createDrawingEffect(palette: DrawingPalette): StyleEffect {
   /** 1 while the sun is on: the fills take the sun's light. 0 flat, as a drawing's are. */
   const sun = { value: 0 };
   const classes = new WeakMap<THREE.Material, number>();
+  /** The line the model's fading context fades along, as of the last material patched: the models that fade share it. */
+  let fadeLine: FadeLine | null = null;
   /** What the pass reads each frame. */
   const state: FrameState = { xray: false };
   let pass: MeasuredPass | null = null;
@@ -306,7 +309,10 @@ function createDrawingEffect(palette: DrawingPalette): StyleEffect {
       // A context model's grey has no kind: each of its greys is a class of its own, after the kinds, so an edge is
       // drawn where a wall meets a window, a roof or a slab.
       const toneClass = kind ? 0 : contextToneIndex(m.color.getHex());
-      classes.set(m, toneClass ? KINDS.length + toneClass : classNumber(kind));
+      // A context model that fades has classes of its own, above the rest, so the pass can scale its ink by the fade.
+      const fade = toneClass ? fadeOfMaterialId(m.userData?.customId) : null;
+      if (fade) fadeLine = fade;
+      classes.set(m, toneClass ? KINDS.length + toneClass + (fade ? FADED_CLASS_OFFSET : 0) : classNumber(kind));
       const fill =
         kind === "covering"
           ? coveringFill(m.color, palette, coveringBaseKind(m.color))
@@ -347,6 +353,7 @@ function createDrawingEffect(palette: DrawingPalette): StyleEffect {
       pixelRatio.value = ctx.pixelRatio;
       sun.value = ctx.sunActive ? 1 : 0;
       state.xray = ctx.xray;
+      state.fade = fadeLine;
       pass?.update(state);
     },
     dispose() {

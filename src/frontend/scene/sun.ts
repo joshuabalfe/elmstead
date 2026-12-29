@@ -19,6 +19,7 @@ import { groundCoverageMask, groundDecalGeometry, groundMaskSize, groundMaskText
 import { sunDirection, sunElevation, sunLighting, SUN_DEFAULT } from "../lib/sun.js";
 import { isPostProcessed, type StyleId } from "../lib/view-style.js";
 import type { StyledRenderer } from "./post.js";
+import { fadeOfMaterialId } from "./context-tones.js";
 import { styleOfColour } from "./style-of.js";
 
 /** What the renderer's screen-space ground-shadow pass reads from the sun. */
@@ -726,7 +727,9 @@ export function createSunRig(host: SunHost): SunRig {
     // The grey highlight replaces the shell materials, so there is no style kind to read: every
     // solid tile of a context model casts.
     if (!mesh.isMesh) return;
-    mesh.castShadow = true;
+    // A model that fades casts nothing: a shadow does not fade with it, so it would stand where the model is gone.
+    const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    mesh.castShadow = !materials.some((m) => fadeOfMaterialId(m.userData?.customId) !== null);
     mesh.receiveShadow = true; // shadows fall on the neighbour too: its own, and the shown model's
     if (active) {
       clip(mesh.material);

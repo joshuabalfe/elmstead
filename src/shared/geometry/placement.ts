@@ -41,7 +41,8 @@ export function placedGround(reference: ContextModel, model: BuildingModel): Gro
       ]
     : [];
   return {
-    footprint: groundFootprint(model).map((polygon) => polygon.map((ring) => ring.map(place))),
+    // A fading house leaves the ground whole: a hole would stand in the open where the house has faded out.
+    footprint: reference.fade ? [] : groundFootprint(model).map((polygon) => polygon.map((ring) => ring.map(place))),
     extent: corners.length
       ? {
           minX: Math.min(...corners.map((c) => c.x)),

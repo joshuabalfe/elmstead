@@ -19,7 +19,7 @@ import { GROUND_ELEMENT_ID } from "../../shared/geometry/ground.js";
 import type { BuildingModel, ContextModel } from "../../shared/schema/schema.js";
 import { contextCopy, splitName } from "../lib/revisions.js";
 import type { SceneContext } from "./context.js";
-import { CONTEXT_MATERIAL_PREFIX, GREY, TONES } from "./context-tones.js";
+import { contextMaterialId, GREY, TONES } from "./context-tones.js";
 
 export interface ContextModels {
   /** Load and place the shown model's context models; models not built are left out and noted. */
@@ -87,7 +87,7 @@ export function createContextModels(ctx: SceneContext): ContextModels {
         continue;
       }
       const matrix = placementMatrix(reference);
-      const own = greyed.get(model) ?? (await grey(model));
+      const own = greyed.get(model) ?? (await grey(model, reference));
       placed.push(own.clone().applyMatrix4(matrix));
       model.object.matrixAutoUpdate = false;
       model.object.matrix.copy(matrix);
@@ -101,7 +101,7 @@ export function createContextModels(ctx: SceneContext): ContextModels {
   }
 
   /** Grey a newly loaded context model and hide its ground; its items' bounds in its own frame, kept in `greyed`. */
-  async function grey(model: FragmentsModel): Promise<THREE.Box3> {
+  async function grey(model: FragmentsModel, reference: ContextModel): Promise<THREE.Box3> {
     await model.resetHighlight();
     const ids: number[] = [];
     const ground: number[] = [];
@@ -124,7 +124,11 @@ export function createContextModels(ctx: SceneContext): ContextModels {
         renderedFaces: 1,
         opacity: CONTEXT_OPACITY,
         transparent: CONTEXT_OPACITY < 1,
-        customId: `${CONTEXT_MATERIAL_PREFIX}${tone.toString(16)}`,
+        customId: contextMaterialId(tone, reference.fade),
+        // A fading model leaves the ground whole, so its floor slab and paving lie in the ground's own plane: draw them over it.
+        // Nor may it hide what is behind it where it has faded: the grid and the ground are drawn after it, and a face that writes
+        // depth would cut them out under its silhouette, so the model would fade to a patch of background and not to nothing.
+        ...(reference.fade ? { polygonOffsetFactor: -1, polygonOffsetUnits: -1, depthWrite: false } : {}),
       });
     const itemBoxes = ids.length ? await model.getBoxes(ids) : [];
     const box = new THREE.Box3();
