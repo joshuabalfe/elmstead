@@ -33,7 +33,7 @@ import {
   type Wall,
 } from "../../../src/backend/model/index.js";
 import { gardenOuterX } from "../garden.js";
-import { coreD, streetFloor } from "../shared.js";
+import { coreD, gardenTop, streetFloor } from "../shared.js";
 import { houseDepth } from "./picton-road-terrace.js";
 
 /** The plot: Elmstead's continued, as numbers in Elmstead's coordinates (plan mm). */
@@ -91,9 +91,9 @@ export interface BackStreetHouse {
   /**
    * A large shed in the back garden, leaning against the plot's back wall (the garden wall of the house in front, at the plot's rear edge)
    * across the plot's whole width between the fences, this deep (owner: houses 3 to 5, about 4 m): a front wall and a mono-pitch roof
-   * rising to the back wall. The side fences are its sides.
+   * rising to the full height of the back wall, `wallHeight` (the garden wall's, above the garden it stands on). The side fences are its sides.
    */
-  shed?: { depth: number };
+  shed?: { depth: number; wallHeight: number };
   /** The two-storey extension's eaves height above the floor (5000 like the main house when omitted: house 5's walls and ridge are higher, from the owner's reading). */
   extEavesHeight?: number;
   /** The two-storey extension's roof: a gable to the rear (the default) or flat, all four walls to the eaves (house 4's, from the owner's reading). */
@@ -118,9 +118,8 @@ const gateWidth = 3000;
 const gatePierLength = 700;
 /** GUESS: the paving's thickness. */
 const pavingT = 100;
-/** GUESS: the shed's front wall's height, its roof's pitch (rising to the back wall) and thickness, and its wall's thickness. */
+/** GUESS: the shed's front wall's height, and its roof's and wall's thickness; the roof's pitch follows from reaching the back wall's top. */
 const shedEavesHeight = 2200;
-const shedPitch = 15;
 const shedWallT = 50;
 const shedRoofT = 100;
 /** GUESS (owner: usually about 3 m on this street, higher than the Picton Road houses' 1.8 m): the party fence, 50 mm thick, 3 m high. */
@@ -479,6 +478,9 @@ export function backStreetHouse(h: BackStreetHouse): BuildingModel {
     const shedFrontX = plot.startX + h.shed.depth;
     const shedHigh = partyY - fenceT;
     const shedLow = plot.lowY;
+    // The roof's top surface meets the top of the garden wall behind it (owner): the wall stands on the garden's level, below this floor.
+    const wallTop = Number(gardenTop) + h.shed.wallHeight - Number(streetFloor.elevation);
+    const shedPitch = (Math.atan((wallTop - shedRoofT - shedEavesHeight) / h.shed.depth) * 180) / Math.PI;
     shedWalls.push(
       wall(`wall-${n}-shed-front`, pt(rm(shedFrontX), rm(shedLow)), pt(rm(shedFrontX), rm(shedHigh)), {
         thickness: mm(shedWallT),

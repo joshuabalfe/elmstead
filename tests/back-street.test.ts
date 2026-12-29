@@ -304,6 +304,16 @@ describe("the sheds of houses 3 to 5, from the owner", () => {
     }
   });
 
+  it("have a roof whose top reaches the top of the back wall: 4.5 m above the garden, which is 600 mm below this floor", () => {
+    for (const { n, s } of sheds) {
+      const plane = s.roofs!.find((r) => r.id === `roof-back-${n}-shed`)!.planes[0]!;
+      const run = 4000;
+      const top = plane.eavesHeight + Math.tan((plane.pitch * Math.PI) / 180) * run + 100;
+      // Garden level -1200, wall 4500 high, floor at -600: 3900 above the floor.
+      expect(Math.round(top)).toBe(-1200 + 4500 + 600);
+    }
+  });
+
   it("are only for houses 3 to 5", () => {
     for (const src of [houseSource, house2])
       expect(parse(src).storeys[0]!.walls.some((w) => w.id.includes("shed"))).toBe(false);
