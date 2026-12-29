@@ -36,7 +36,7 @@ Measured on `elmstead@stairwell-extension`, view `se`, SwiftShader, reduced moti
 program it has linked before; every picture is the same, pixel for pixel, as a fresh load with that URL;
 a rebuild refreshes everything as now.
 
-**Non-Goals:** a faster model load, Fragments' own highlight materials, the storey sweep, and the style
+**Non-Goals:** a faster model load, Fragments' own highlight materials, the floor-change sweep, and the style
 effects' own render targets.
 
 ## Decisions

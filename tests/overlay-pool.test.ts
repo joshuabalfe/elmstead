@@ -26,16 +26,38 @@ describe("overlay pool texts", () => {
 
     // The next drawing draws only the first text.
     expect(pool.text(label("3.2 m"), 1)).toBe(kept);
-    const spies = [dropped.material, dropped.material.map!, dropped.geometry].map((r) => vi.spyOn(r, "dispose"));
+    const spies = [dropped.material, dropped.map, dropped.geometry].map((r) => vi.spyOn(r, "dispose"));
     const keptSpy = vi.spyOn(kept.material, "dispose");
     pool.sweepTexts();
     for (const spy of spies) expect(spy).toHaveBeenCalled();
     expect(keptSpy).not.toHaveBeenCalled();
-    expect(pool.has(dropped.material) || pool.has(dropped.material.map!) || pool.has(dropped.geometry)).toBe(false);
-    expect(pool.has(kept.material) && pool.has(kept.material.map!) && pool.has(kept.geometry)).toBe(true);
+    expect(pool.has(dropped.material) || pool.has(dropped.map) || pool.has(dropped.geometry)).toBe(false);
+    expect(pool.has(kept.material) && pool.has(kept.map) && pool.has(kept.geometry)).toBe(true);
     // A text drawn again after its plane was swept gets a new one.
     expect(pool.text(label("4.5 m"), 1)).not.toBe(dropped);
     pool.dispose();
     expect(keptSpy).toHaveBeenCalled();
+  });
+});
+
+describe("overlay pool text keys", () => {
+  it("hands out one plane per text, size, weight, fill, halo and anisotropy, and no more", () => {
+    const pool = createOverlayPool();
+    const plain = pool.text(label("3.2 m"), 1);
+    const attrs = (extra: Record<string, unknown>) => ({
+      text: "3.2 m",
+      attrs: { "font-size": 12, fill: "#5a5a5a", ...extra },
+    });
+    expect(pool.text(attrs({}), 1)).toBe(plain);
+    for (const [what, text, anisotropy] of [
+      ["fill", attrs({ fill: "#000" }), 1],
+      ["weight", attrs({ "font-weight": "bold" }), 1],
+      ["size", attrs({ "font-size": 14 }), 1],
+      ["halo colour", attrs({ stroke: "#fff" }), 1],
+      ["halo width", attrs({ "stroke-width": 3 }), 1],
+      ["anisotropy", attrs({}), 4],
+    ] as const)
+      expect(pool.text(text, anisotropy), what).not.toBe(plain);
+    pool.dispose();
   });
 });

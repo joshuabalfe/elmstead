@@ -11,7 +11,7 @@
 
 ## 3. Programs
 
-- [x] 3.1 Pool overlay materials (fills, floors, strokes, texts and their textures) by what they draw, freed only with the viewer; `disposeTree` leaves them alone.
+- [x] 3.1 Pool overlay materials (fills, floors, strokes, texts and their textures) by what they draw, freed with the viewer; `disposeTree` leaves them alone. Give each storey's dimensions a pool apart from its plan layers, and free the text planes a build did not use (`sweepTexts`).
 - [x] 3.2 Try `renderer.debug.checkShaderErrors = import.meta.env.DEV`; keep it only if the benchmark shows it helps. Measured with the checks off on SwiftShader and on the GPU: no toggle or style switch got faster and the time spent in program status queries did not drop, so it was reverted (see the design).
 - [x] 3.3 Try `renderer.compileAsync(scene, camera)` before a style switch releases its frame hold; keep it only if the benchmark shows it helps, and record why either way. Measured: it compiled programs the frame did not use (blueprint 26 → 69 links, ifc 2 → 7) and made the blueprint switch slower (359 → 632 ms), so it was left out (see the design).
 

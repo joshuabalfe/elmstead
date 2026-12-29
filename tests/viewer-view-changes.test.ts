@@ -12,6 +12,7 @@ import { writeIfc } from "../src/backend/ifc/writer.js";
 import type { ResolvedConstraint } from "../src/shared/constraints/types.js";
 import { roomTags } from "../src/shared/render/plan.js";
 import type { BuildingModel } from "../src/shared/schema/schema.js";
+import { contextModel, mm, pt } from "../src/backend/model/index.js";
 import {
   COTTAGE,
   model,
@@ -31,11 +32,15 @@ declare global {
   interface Window {
     /** Counted by this file's init script: every WebGL program linked since the page loaded. */
     __linked?: number;
+    /** The room labels' array as a test saw it: a rebuilt plan drawing replaces it with a new one. */
+    __keptLabels?: string[][] | undefined;
   }
 }
 
 const FURNISHED = `${COTTAGE}-vc@furnished`;
 const BASE = `${COTTAGE}-vc`;
+const NEIGHBOUR = `${COTTAGE}-vc-neighbour`;
+const HOST = `${COTTAGE}-vc-host`;
 const SHOWN = `model=${encodeURIComponent(FURNISHED)}&view=se&constraints=1`;
 
 /**
@@ -58,6 +63,12 @@ beforeAll(async () => {
   furnished = await model("models/examples/example-cottage/revisions/furnished");
   await publish(BASE, cottage);
   await publish(FURNISHED, furnished);
+  // The cottage with a neighbour standing beside it, to its north, for the Context switch.
+  await publish(NEIGHBOUR, await model("models/elmstead/context/02-Sevenoaks"));
+  await publish(HOST, {
+    ...cottage,
+    context: [contextModel("context-neighbour", "Neighbour", NEIGHBOUR, { at: pt(mm(0), mm(9000)) })],
+  });
   writeFileSync(join(outDir, `${FURNISHED}.constraints.json`), formatJson(constraintAcross(furnished, 1200)));
   // Count every program linked, so a test can tell a switch turned back on reused what it had.
   await page.addInitScript(`
@@ -88,6 +99,7 @@ describe("view changes in place", () => {
       for (const s of switches) {
         await open(`${query}&${s.query}`);
         on.push(await pixels());
+        expect(same(on.at(-1)!, off), `${s.query} changes the ${style} picture`).toBe(false);
       }
       await open(query);
       for (const [i, s] of switches.entries()) {
@@ -107,6 +119,7 @@ describe("view changes in place", () => {
     for (const s of SWITCHES.slice(1)) {
       await open(`${query}&${s.query}`);
       on.push(await pixels());
+      expect(same(on.at(-1)!, off), `${s.query} changes the picture over Diff`).toBe(false);
     }
     await open(query);
     for (const [i, s] of SWITCHES.slice(1).entries()) {
@@ -137,6 +150,35 @@ describe("view changes in place", () => {
     await viewChange(() => page.check('#changes input[data-status="added"]'));
     expect(same(await pixels(), shown)).toBe(true);
   }, 180_000);
+
+  it("draws Context on and off as a fresh load does", async () => {
+    const query = `model=${encodeURIComponent(HOST)}&view=sw&style=ifc`;
+    await open(query);
+    const on = await pixels();
+    await open(`${query}&context=0`);
+    const off = await pixels();
+    expect(same(on, off), "Context changes the picture").toBe(false);
+    await open(query);
+    await viewChange(() => page.click("label:has(#context)"));
+    expect(same(await pixels(), off), "context off").toBe(true);
+    await viewChange(() => page.click("label:has(#context)"));
+    expect(same(await pixels(), on), "context on").toBe(true);
+  }, 180_000);
+
+  it("rebuilds no plan drawing, constraints or labels for a switch, Diff included", async () => {
+    // A rebuilt drawing replaces the room labels' array; a change that only restyles leaves it be.
+    await open(`${SHOWN}&style=plan`);
+    await page.evaluate(() => {
+      window.__keptLabels = window.__elmsteadRoomLabels;
+    });
+    const kept = () => page.evaluate(() => window.__keptLabels === window.__elmsteadRoomLabels);
+    for (const s of SWITCHES) {
+      await viewChange(() => page.click(s.control));
+      expect(await kept(), `${s.query} on`).toBe(true);
+      await viewChange(() => page.click(s.control));
+      expect(await kept(), `${s.query} off`).toBe(true);
+    }
+  }, 300_000);
 
   it("links no shader program when a switch is turned on and off again", async () => {
     await open(`${SHOWN}&style=plan`);
@@ -176,28 +218,37 @@ describe("view changes in place", () => {
 
   it("shows a rebuilt model's new constraints after a toggle has cached the old ones", async () => {
     const query = `${SHOWN}&style=plan`;
-    writeFileSync(join(outDir, `${FURNISHED}.constraints.json`), formatJson(constraintAcross(furnished, 1200)));
-    await open(query);
-    await viewChange(() => page.click("label:has(#diff)"));
-    await viewChange(() => page.click("label:has(#diff)"));
-    const old = await pixels();
-    // A rebuild writes the constraints, then the JSON and the IFC, each renamed into place.
-    const reloads = await page.evaluate(() => window.__elmsteadReloads ?? 0);
     const constraints = join(outDir, `${FURNISHED}.constraints.json`);
-    writeFileSync(`${constraints}.tmp`, formatJson(constraintAcross(furnished, 2400)));
-    renameSync(`${constraints}.tmp`, constraints);
-    for (const [file, body] of [
-      [`${FURNISHED}.building.json`, formatJson(furnished)],
-      [`${FURNISHED}.ifc`, await writeIfc(furnished, { fileName: `${FURNISHED}.ifc` })],
-    ] as const) {
-      writeFileSync(join(outDir, `${file}.tmp`), body);
-      renameSync(join(outDir, `${file}.tmp`), join(outDir, file));
+    writeFileSync(constraints, formatJson(constraintAcross(furnished, 1200)));
+    try {
+      await open(query);
+      await viewChange(() => page.click("label:has(#diff)"));
+      await viewChange(() => page.click("label:has(#diff)"));
+      const old = await pixels();
+      await page.evaluate(() => {
+        window.__keptLabels = window.__elmsteadRoomLabels;
+      });
+      const reloads = await page.evaluate(() => window.__elmsteadReloads ?? 0);
+      // Each file lands by rename, as a build's do. The new constraints land first here, so the reload
+      // the IFC triggers reads them; a real build writes them after the IFC (see the design's risks).
+      writeFileSync(`${constraints}.tmp`, formatJson(constraintAcross(furnished, 2400)));
+      renameSync(`${constraints}.tmp`, constraints);
+      for (const [file, body] of [
+        [`${FURNISHED}.building.json`, formatJson(furnished)],
+        [`${FURNISHED}.ifc`, await writeIfc(furnished, { fileName: `${FURNISHED}.ifc` })],
+      ] as const) {
+        writeFileSync(join(outDir, `${file}.tmp`), body);
+        renameSync(join(outDir, `${file}.tmp`), join(outDir, file));
+      }
+      await page.waitForFunction((n: number) => (window.__elmsteadReloads ?? 0) > n, reloads, { timeout: 60_000 });
+      // The rebuild redraws the plan from scratch: the control for the room-labels check above.
+      expect(await page.evaluate(() => window.__keptLabels === window.__elmsteadRoomLabels)).toBe(false);
+      const rebuilt = await pixels();
+      expect(same(rebuilt, old)).toBe(false);
+      await open(query);
+      expect(same(rebuilt, await pixels())).toBe(true);
+    } finally {
+      writeFileSync(constraints, formatJson(constraintAcross(furnished, 1200)));
     }
-    await page.waitForFunction((n: number) => (window.__elmsteadReloads ?? 0) > n, reloads, { timeout: 60_000 });
-    const rebuilt = await pixels();
-    expect(same(rebuilt, old)).toBe(false);
-    await open(query);
-    expect(same(rebuilt, await pixels())).toBe(true);
-    writeFileSync(join(outDir, `${FURNISHED}.constraints.json`), formatJson(constraintAcross(furnished, 1200)));
   }, 180_000);
 });

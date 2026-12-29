@@ -37,7 +37,7 @@ import { billboard } from "./billboard.js";
 import { markOverlay } from "./overlay-mark.js";
 import { constraintLabels } from "./constraints.js";
 import type { SceneContext } from "./context.js";
-import { disposeTree } from "./dispose.js";
+import { disposeTree, type Shared } from "./dispose.js";
 import { FLOOR_LIFT, LABEL_LIFT, WALL_TOP_LIFT } from "./lifts.js";
 import { createOverlayPool, overlayGroup, type OverlayLayer, type OverlayPool } from "./overlay.js";
 
@@ -187,17 +187,17 @@ export function createLabels(ctx: SceneContext): Labels {
    * one storey's drawings and not the others'; and one for its dimensions apart from its plan layers,
    * because Transparency fades the plan layers' materials (`fadePlan`) and not the dimensions'.
    */
+  type PlanDrawing = "plan" | "dimensions";
   const pools = new Map<string, OverlayPool>();
-  const poolOf = (storey: string, drawing: "plan" | "dimensions") => {
+  const poolOf = (storey: string, drawing: PlanDrawing) => {
     const key = `${drawing}|${storey}`;
     let pool = pools.get(key);
     if (!pool) pools.set(key, (pool = createOverlayPool()));
     return pool;
   };
   /** What freeing a drawing leaves alone: the constraint lines' one material and the pooled overlay materials. */
-  const shared = {
-    has: (resource: THREE.BufferGeometry | THREE.Material | THREE.Texture) =>
-      resource === constraintLineMaterial || [...pools.values()].some((pool) => pool.has(resource)),
+  const shared: Shared = {
+    has: (resource) => resource === constraintLineMaterial || [...pools.values()].some((pool) => pool.has(resource)),
   };
 
   /** A storey's overlay drawing as flat scene geometry at height `y` (m), the drawing's north along −Z (IFC +Y). */
@@ -206,7 +206,7 @@ export function createLabels(ctx: SceneContext): Labels {
     { nodes, bounds }: Overlay,
     y: number,
     layer: OverlayLayer,
-    drawing: "plan" | "dimensions" = "plan",
+    drawing: PlanDrawing = "plan",
   ) =>
     overlayGroup(nodes, bounds, y, layer, ctx.renderer.three.capabilities.getMaxAnisotropy(), poolOf(storey, drawing));
 
@@ -234,19 +234,18 @@ export function createLabels(ctx: SceneContext): Labels {
   }
 
   function constraintsOf(name: string): Promise<ResolvedConstraint[]> {
-    let cached = constraintCache.get(name);
-    if (!cached) {
-      cached = fetch(`/out/${name}.constraints.json`).then(async (res) =>
-        res.ok ? ((await res.json()) as ResolvedConstraint[]) : [],
-      );
-      // A failed fetch is not remembered: the next load tries again.
-      const mine = cached;
-      mine.catch(() => {
-        if (constraintCache.get(name) === mine) constraintCache.delete(name);
-      });
-      constraintCache.set(name, mine);
-    }
-    return cached;
+    const cached = constraintCache.get(name);
+    if (cached) return cached;
+    const request = fetch(`/out/${name}.constraints.json`).then(async (res) =>
+      res.ok ? ((await res.json()) as ResolvedConstraint[]) : [],
+    );
+    // A fetch that rejects, or a body that is not JSON, is not remembered: the next load tries again.
+    // A missing file (404) is, as no constraints, until the model is rebuilt (see forgetConstraints).
+    request.catch(() => {
+      if (constraintCache.get(name) === request) constraintCache.delete(name);
+    });
+    constraintCache.set(name, request);
+    return request;
   }
 
   /**
@@ -283,7 +282,6 @@ export function createLabels(ctx: SceneContext): Labels {
     // What the Diff recolours or adds: rebuilt alone when the Diff changes (see rebuildDiff).
     const diffGroup = new THREE.Group();
     layerGroup.add(diffGroup);
-    for (const tops of wallTopOverlays(storey, model)) diffGroup.add(tops);
     // Every storey's floor is its own slab and room fills, at its own level, writing depth: the floor you
     // see is the topmost one, and it hides the storeys below. Opaque, not blended, so it stays in the
     // opaque pass that runs before the walls. Built even while hidden, so the selector can show a
@@ -292,7 +290,7 @@ export function createLabels(ctx: SceneContext): Labels {
     layerGroup.add(
       planGeometry(storey.id, floor, (storey.elevation + FLOOR_LIFT) / 1000, { kind: "floor", renderOrder: -1 }),
     );
-    for (const layer of diffPlanLayers(storey, floor)) diffGroup.add(layer);
+    diffGroup.add(...diffLayersOf(storey, model, floor));
     diffLayers.set(storey.id, { group: diffGroup, floor });
     // Constraints live in their own per-storey group inside the constraints layer, so the
     // Constraints button and the storey selection compose.
@@ -472,6 +470,11 @@ export function createLabels(ctx: SceneContext): Labels {
     }
   }
 
+  /** What the Diff recolours or adds to a storey's plan: its wall tops, then the Diff's own layers. */
+  function diffLayersOf(storey: Storey, model: BuildingModel, floor: Overlay): THREE.Object3D[] {
+    return [...wallTopOverlays(storey, model), ...diffPlanLayers(storey, floor)];
+  }
+
   function rebuildDiff(model: BuildingModel): boolean {
     if (model !== builtModel) return false;
     for (const storey of model.storeys) {
@@ -479,8 +482,7 @@ export function createLabels(ctx: SceneContext): Labels {
       if (!layers) continue;
       for (const obj of layers.group.children) disposeTree(obj, shared);
       layers.group.clear();
-      for (const tops of wallTopOverlays(storey, model)) layers.group.add(tops);
-      for (const layer of diffPlanLayers(storey, layers.floor)) layers.group.add(layer);
+      layers.group.add(...diffLayersOf(storey, model, layers.floor));
     }
     return true;
   }

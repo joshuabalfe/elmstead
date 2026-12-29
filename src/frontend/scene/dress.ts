@@ -351,30 +351,31 @@ export function createDresser(ctx: SceneContext): Dresser {
       }
       await dressGhosts(model);
     }
-    await fade(model, coloured, view.xray, false);
+    await fade(model, coloured, view.xray ? "fade" : "leave");
     dressed = { model, coloured };
   }
 
   /**
    * Transparency on what the dressing left uncoloured: the shown model's items and those of the models
-   * beneath a stack faded, or given back their own opacity, and the plan drawing with them. Only the
-   * uncoloured items are reset, and only when `reset` says they may be faded: resetting a highlighted
-   * item's opacity takes the fill out of its highlight, and a fresh dressing has reset them all.
+   * beneath a stack faded (`fade`), or given back their own opacity (`reset`), and the plan drawing with
+   * them. Only the uncoloured items are touched: resetting a highlighted item's opacity takes the fill out
+   * of its highlight. A fresh dressing has reset every item already, so with Transparency off it asks to
+   * `leave` them.
    */
   async function fade(
     model: FragmentsModel,
     coloured: ReadonlyMap<FragmentsModel, Set<number>>,
-    on: boolean,
-    reset: boolean,
+    items: "fade" | "reset" | "leave",
   ) {
-    for (const target of [model, ...ctx.layerModels()]) {
-      if (!on && !reset) continue;
-      const plain = [...(await target.getItems()).keys()].filter((id) => !coloured.get(target)?.has(id));
-      if (!plain.length) continue;
-      if (on) await target.setOpacity(plain, FADE);
-      else await target.resetOpacity(plain);
+    if (items !== "leave") {
+      for (const target of [model, ...ctx.layerModels()]) {
+        const plain = [...(await target.getItems()).keys()].filter((id) => !coloured.get(target)?.has(id));
+        if (!plain.length) continue;
+        if (items === "fade") await target.setOpacity(plain, FADE);
+        else await target.resetOpacity(plain);
+      }
     }
-    fadePlan(on);
+    fadePlan(items === "fade");
     await ctx.fragments.core.update(true);
   }
 
@@ -382,7 +383,7 @@ export function createDresser(ctx: SceneContext): Dresser {
     if (dressed?.model !== model) return dress(model, name);
     const { xray } = ctx.viewState();
     ctx.store.set({ xray });
-    await fade(model, dressed.coloured, xray, true);
+    await fade(model, dressed.coloured, xray ? "fade" : "reset");
   }
 
   async function clearGhost(model: FragmentsModel | null) {

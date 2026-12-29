@@ -181,6 +181,8 @@ type Depth = {
 
 /** A text label's plane: its haloed texture's material, the plane's geometry and how its centre sits from the anchor. */
 interface TextPlane {
+  /** The haloed label texture, which `material` draws. */
+  map: THREE.Texture;
   material: THREE.MeshBasicMaterial;
   geometry: THREE.PlaneGeometry;
   width: number;
@@ -198,11 +200,7 @@ interface TextPlane {
  * Everything drawn from one pool fades together: the plan's Transparency fade and a storey's floor
  * fade both write the materials' opacity, so a pool must not be shared by drawings that fade apart.
  */
-export interface OverlayPool {
-  fill(colour: string, depth: Depth): THREE.MeshBasicMaterial;
-  floor(colour: string, depth: Depth): THREE.MeshLambertMaterial;
-  stroke(colour: string, width: number, dash: { dash: number; gap: number } | null, depth: Depth): LineMaterial;
-  text(t: { text: string; attrs: Attrs }, anisotropy: number): TextPlane;
+export interface OverlayPool extends OverlayMaterials {
   /**
    * Free the text planes not handed out since the last sweep. Call it only once every drawing that
    * holds a text plane not handed out since then has been freed.
@@ -211,6 +209,14 @@ export interface OverlayPool {
   /** Whether a material, texture or geometry belongs to the pool. */
   has(resource: THREE.Material | THREE.Texture | THREE.BufferGeometry): boolean;
   dispose(): void;
+}
+
+/** What `overlayGroup` draws with: the materials and text planes for its runs. */
+export interface OverlayMaterials {
+  fill(colour: string, depth: Depth): THREE.MeshBasicMaterial;
+  floor(colour: string, depth: Depth): THREE.MeshLambertMaterial;
+  stroke(colour: string, width: number, dash: { dash: number; gap: number } | null, depth: Depth): LineMaterial;
+  text(t: { text: string; attrs: Attrs }, anisotropy: number): TextPlane;
 }
 
 const depthKey = (d: Depth) =>
@@ -227,6 +233,7 @@ function makeText(t: { text: string; attrs: Attrs }, anisotropy: number): TextPl
   );
   map.anisotropy = anisotropy;
   return {
+    map,
     material: new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false }),
     geometry: new THREE.PlaneGeometry(width * M_PER_PX, height * M_PER_PX),
     width,
@@ -236,22 +243,24 @@ function makeText(t: { text: string; attrs: Attrs }, anisotropy: number): TextPl
 
 /** A pool of overlay materials and text planes (see OverlayPool). */
 export function createOverlayPool(): OverlayPool {
-  const materials = new Map<string, THREE.Material>();
+  const fills = new Map<string, THREE.MeshBasicMaterial>();
+  const floors = new Map<string, THREE.MeshLambertMaterial>();
+  const strokes = new Map<string, LineMaterial>();
   const texts = new Map<string, TextPlane>();
   const owned = new Set<THREE.Material | THREE.Texture | THREE.BufferGeometry>();
   /** The texts handed out since the last sweep. */
   const used = new Set<string>();
-  function freeText({ material, geometry }: TextPlane) {
-    material.map?.dispose();
+  function freeText({ map, material, geometry }: TextPlane) {
+    map.dispose();
     material.dispose();
     geometry.dispose();
-    for (const resource of [material, material.map, geometry]) if (resource) owned.delete(resource);
+    for (const resource of [material, map, geometry]) owned.delete(resource);
   }
-  function pooled<M extends THREE.Material>(key: string, make: () => M): M {
-    let m = materials.get(key) as M | undefined;
+  function pooled<M extends THREE.Material>(table: Map<string, M>, key: string, make: () => M): M {
+    let m = table.get(key);
     if (!m) {
       m = make();
-      materials.set(key, m);
+      table.set(key, m);
       owned.add(m);
     }
     return m;
@@ -259,12 +268,13 @@ export function createOverlayPool(): OverlayPool {
   return {
     fill: (colour, depth) =>
       pooled(
-        `fill|${colour}|${depthKey(depth)}`,
+        fills,
+        `${colour}|${depthKey(depth)}`,
         () => new THREE.MeshBasicMaterial({ color: colour, side: THREE.DoubleSide, ...depth }),
       ),
-    floor: (colour, depth) => pooled(`floor|${colour}|${depthKey(depth)}`, () => planFloorMaterial(colour, depth)),
+    floor: (colour, depth) => pooled(floors, `${colour}|${depthKey(depth)}`, () => planFloorMaterial(colour, depth)),
     stroke: (colour, width, dash, depth) =>
-      pooled(`stroke|${colour}|${width}|${dash?.dash ?? 0}|${dash?.gap ?? 0}|${depthKey(depth)}`, () =>
+      pooled(strokes, `${colour}|${width}|${dash?.dash ?? 0}|${dash?.gap ?? 0}|${depthKey(depth)}`, () =>
         strokeMaterial(colour, width, dash, depth),
       ),
     text(t, anisotropy) {
@@ -282,7 +292,7 @@ export function createOverlayPool(): OverlayPool {
       if (!plane) {
         plane = makeText(t, anisotropy);
         texts.set(key, plane);
-        owned.add(plane.material).add(plane.material.map!).add(plane.geometry);
+        owned.add(plane.material).add(plane.map).add(plane.geometry);
       }
       used.add(key);
       return plane;
@@ -297,9 +307,11 @@ export function createOverlayPool(): OverlayPool {
     },
     has: (resource) => owned.has(resource),
     dispose() {
-      for (const m of materials.values()) m.dispose();
+      for (const table of [fills, floors, strokes]) {
+        for (const m of table.values()) m.dispose();
+        table.clear();
+      }
       for (const plane of texts.values()) freeText(plane);
-      materials.clear();
       texts.clear();
       used.clear();
       owned.clear();
@@ -320,7 +332,7 @@ function strokeMaterial(
 }
 
 /** Fresh materials for every run, for an overlay built without a pool. */
-const UNPOOLED: Pick<OverlayPool, "fill" | "floor" | "stroke" | "text"> = {
+const UNPOOLED: OverlayMaterials = {
   fill: (colour, depth) => new THREE.MeshBasicMaterial({ color: colour, side: THREE.DoubleSide, ...depth }),
   floor: (colour, depth) => planFloorMaterial(colour, depth),
   stroke: strokeMaterial,
@@ -344,7 +356,7 @@ export function overlayGroup(
   y: number,
   layer: OverlayLayer,
   anisotropy = 1,
-  pool: Pick<OverlayPool, "fill" | "floor" | "stroke" | "text"> = UNPOOLED,
+  pool: OverlayMaterials = UNPOOLED,
 ): THREE.Group {
   const group = new THREE.Group();
   const runs = toRuns(nodes);

@@ -25,13 +25,14 @@ geometry at all.
 - The diff and changed parts are worked out once per (model, JSON, base) and kept while Diff is toggled;
   a category change recomputes only the statuses.
 - Plan overlay materials are pooled by what they draw, so rebuilding an overlay reuses its materials and
-  three.js keeps their programs. The pool is freed with the viewer.
+  three.js keeps their programs. The pool is freed with the viewer, except the text planes the latest
+  drawing no longer shows, which each build frees.
 - Tried and left out, because the benchmark showed no gain: turning three.js's shader error checks off
   outside the dev server, and compiling a style's programs with `compileAsync` before its frame is
   released (it compiled programs the frame did not use, and made the blueprint switch slower).
 - A rebuild (hot reload) still refreshes everything, constraints and the diff included.
 - Not in this change: making a model load itself faster, Fragments' own highlight materials, and the
-  storey sweep.
+  floor-change sweep (the storeys' animated show and hide).
 
 ## Capabilities
 
@@ -48,6 +49,6 @@ None.
 
 `src/frontend/scene/engine.ts` (`applyViewChange` and its callers), `labels.ts` (layered build,
 constraints cache), `diff-mode.ts` (memoised diff), `overlay.ts` (material pool), `dress.ts`
-(Transparency on its own), `dispose.ts`, and a new
-`scripts/bench-toggles.ts` to measure toggles. The viewer tests that compare pictures with a fresh load
+(Transparency on its own), `dispose.ts`, `lib/model-session.ts` (a rebuild also drops the constraints), a
+new `scripts/bench-toggles.ts` to measure toggles, and the CI group and vitest group for the new test. The viewer tests that compare pictures with a fresh load
 are the correctness bar; a new test toggles each switch on and off and compares with a fresh load.

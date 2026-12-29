@@ -1331,12 +1331,14 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
       await storeyMotion.finish();
       const fade = animate && !snapshot && !prefersReducedMotion() ? beginViewFade() : null;
       const model = currentModel;
+      // Before `change()`, which may await: a load that starts meanwhile must be seen as newer than this.
+      const epoch = loadEpoch;
       try {
         const release = frames.hold();
         try {
           await change();
+          if (epoch !== loadEpoch) return;
           if (model && modelJson) {
-            const epoch = loadEpoch;
             const name = model.modelId;
             if (kind === "items") await storeyMotion.apply(model);
             if (kind === "diff") {
@@ -1604,7 +1606,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
       exitWalk: () => walk.exit(),
       isWalking: () => walk.isWalking(),
       finishStoreyMotion: () => storeyMotion.finish(),
-      forgetDiff: (name) => {
+      forgetRebuilt: (name) => {
         diffMode.forget(name);
         labels.forgetConstraints(name);
       },

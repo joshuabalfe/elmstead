@@ -59,7 +59,7 @@ type Gl = {
 };
 
 /** Run `act`, wait until the viewer has applied and drawn it, and return its time and WebGL calls. */
-async function measure(page: Page, act: () => Promise<void>) {
+async function measure(page: Page, act: () => Promise<void>): Promise<Record<string, number>> {
   const before = (await page.evaluate("({ n: window.__elmsteadViewChanges ?? 0, gl: { ...window.__benchGl } })")) as {
     n: number;
     gl: Gl;
@@ -114,7 +114,7 @@ const browser = await chromium.launch({
 });
 try {
   if (!url) throw new Error("viewer dev server did not start");
-  const results: Record<string, ReturnType<typeof measure> extends Promise<infer R> ? R : never>[] = [];
+  const results: Record<string, Record<string, number>>[] = [];
   // One warm-up run so Vite's dependency optimisation and the browser's caches don't count.
   for (let run = -1; run < runs; run++) {
     const page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 1 });
@@ -133,12 +133,7 @@ try {
   const summary = Object.fromEntries(
     names.map((name) => [
       name,
-      Object.fromEntries(
-        Object.keys(results[0]![name]!).map((k) => [
-          k,
-          median(results.map((r) => (r[name] as unknown as Record<string, number>)[k]!)),
-        ]),
-      ),
+      Object.fromEntries(Object.keys(results[0]![name]!).map((k) => [k, median(results.map((r) => r[name]![k]!))])),
     ]),
   );
   console.log(

@@ -442,7 +442,7 @@ describe("plan overlay geometry", () => {
     ] as const) {
       const first = overlayGroup(nodes, bounds, 0.02, layer, 1, pool);
       const again = overlayGroup(nodes, bounds, 0.02, layer, 1, pool);
-      expect(materialsOf(again)).toEqual(materialsOf(first));
+      expect(materialsOf(again)).toHaveLength(materialsOf(first).length);
       for (const [i, m] of materialsOf(again).entries()) expect(m, `run ${i}`).toBe(materialsOf(first)[i]);
       const spies = materialsOf(first).map((m) => vi.spyOn(m, "dispose"));
       disposeTree(first, pool);
