@@ -2,14 +2,14 @@
 
 ## 1. The schema and the ground
 
-- [ ] 1.1 Add the optional `fade: { from, to }` to the `ContextModel` schema and to the `contextModel` helper, and run `npm run schema`; verify with a schema test that a fade validates, an unknown key in it fails, and a model without one is unchanged
+- [x] 1.1 Add the optional `fade: { from, to }` to the `ContextModel` schema and to the `contextModel` helper, and run `npm run schema`; verify with a schema test that a fade validates, an unknown key in it fails, and a model without one is unchanged
 - [x] 1.2 Report an ERROR against the entry's id when `from` equals `to` (a schema refinement, as the checks are keyed by storey collection); verify with a test
-- [ ] 1.3 Leave a fading reference out of the ground's holes and infill (`placedGround`, `groundInfill`) while its extent is still covered; verify with unit tests that the ground is whole under a fading house and still cut for another reference in the same model
-- [ ] 1.4 Document `fade` in `docs/modelling.md#context-models`, and verify `npm run format:check` passes on it
+- [x] 1.3 Leave a fading reference out of the ground's holes and infill (`placedGround`, `groundInfill`) while its extent is still covered; verify with unit tests that the ground is whole under a fading house and still cut for another reference in the same model
+- [x] 1.4 Document `fade` in `docs/modelling.md#context-models`, and verify `npm run format:check` passes on it
 
 ## 2. The viewer
 
-- [ ] 2.1 Add a pure function for the eased factor along a fade line (1 at `from`, 0 at `to`, clamped, smoothstep) and verify its values at both ends, the middle and past either end in unit tests
+- [x] 2.1 Add a pure function for the eased factor along a fade line (1 at `from`, 0 at `to`, clamped, smoothstep) and verify its values at both ends, the middle and past either end in unit tests
 - [ ] 2.2 Spike first, then build: prove the fade reaches the Drawing styles' ink by carrying the factor into the G-buffer pass (`measured-pass.ts`, and `blueprint-pass.ts`) and scaling line weight and fill by it, on the Wash style, and verify with a close-up that no outline is left at the far end; if it cannot be made smooth, stop and say so before going on
 - [ ] 2.3 Patch the context materials to multiply alpha by that factor from the fragment's world position, with the line and span written per draw (checking first whether two context models share a material), and verify by unit test that a reference with no fade compiles the same shader as before
 - [ ] 2.4 Make a fading context model cast no shadow and scale the shadow it receives with its remaining opacity; verify with the sun on that the ground under the far end has no shadow of it
