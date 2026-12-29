@@ -19,7 +19,6 @@ model's footprint (`groundFootprint`, `placedGround`). See proposal.md for why.
 
 **Non-Goals:**
 
-- The Culver Park houses behind also stop at five; they are left for a follow-up.
 - The plan drawing, the IFC of any model, checks, constraints, diff and revisions.
 - Picking: a fading house can still be hovered where it is nearly gone.
 - A fade for the building itself, or a fade driven by anything but distance along a line.
@@ -68,7 +67,7 @@ drawing as it does now: the fade is a presentation of the distant street, not of
 **The placeholder is `models/elmstead/context/06-next-house`, a massing**, not a copy of No 5. Its outline,
 eaves, ridge and roof pitch are the terrace's (`terrace/shell.ts` is reused where it fits), with no openings, so
 it reads as "another house" without inventing detail. It stands on the street level, so no gap shows under it
-as it fades. The pavement (`context/pavement`) is extended along the same frontage and gets the same fade.
+as it fades. The pavement (`context/pavement`) is extended along the same frontage and gets the same fade. The street behind carries on the same way: Culver Park house 6 is house 5 again on the next terrace plot (`terracePlot(6)` is exactly No 6's frontage, so it shares the fade line), and its pavement is carried on in `06-pavement` too.
 
 ## Risks / Trade-offs
 

@@ -20,6 +20,8 @@ stop.
   ridge, with no openings, extension or dormers), placed one frontage past No 5 and faded over that whole
   frontage, `houseDepth` (about 7.4 m).
 - The pavement along the front of the terrace carries on along that frontage and fades over the same span.
+- The street behind, Culver Park, carries on the same way: a sixth house, `06-culver-park`, behind the placeholder No 6, and its
+  pavement along the same frontage, fading over the same span.
 - The plan drawing is not changed: it draws context only 2 m beyond the building (the context band), which
   never reaches No 6.
 

@@ -22,6 +22,7 @@
 - [ ] 3.2 Refer to it from `models/elmstead/index.ts` one frontage past No 5 with a fade over `houseDepth`, and update the file's header comment and the Context section of `docs/modelling.md`; verify `npm run all models/elmstead` passes and that the only change to Elmstead's IFC is its ground slab, larger to cover the placeholder and the pavement, with no hole for the placeholder
 - [x] 3.3 Extend the pavement along that frontage and give its reference the same fade; verify the pavement dissolves with the house in a 3D view from the street
 - [x] 3.4 Look at the whole terrace in 3D from the street and from above (`inspect-the-rendered-output`) and confirm the terrace reads as continuing, with no hard edge at the far end
+- [x] 3.5 Carry the fade onto the street behind: add `models/elmstead/context/06-culver-park` (house 5 again on `terracePlot(6)`), extend `06-pavement` along the street behind's frontage, and refer to the house with the terrace's fade; verify `npm run all models/elmstead` passes and Culver Park fades out beside the terrace in `ifc`, Wash and `blueprint` from behind
 
 ## 4. Finish
 
