@@ -1,0 +1,12 @@
+# Tasks
+
+## 1. The terrace
+
+- [x] 1.1 Add the three `trafalgar-road` context models (the middle run and a faded run at each end), built by `context/trafalgar-terrace.ts`, and have Elmstead refer to them. Verify with `npm run all models/elmstead`: constraints met and every IFC valid.
+- [x] 1.2 Pin it in `tests/trafalgar-road.test.ts`. Verify with `npx vitest run tests/trafalgar-road.test.ts`.
+
+## 2. Docs and pictures
+
+- [x] 2.1 Update the "Context models" section of `docs/modelling.md` and the header comment in `models/elmstead/index.ts`.
+- [ ] 2.2 Look at the terrace in the viewer with the `inspect-the-rendered-output` skill and put the pictures on `pr-evidence` under `pr-<n>/`.
+- [x] 2.3 Run `npm run format`, `npm run test:changed` and `npm run typecheck`, all passing.

@@ -1,0 +1,14 @@
+## Why
+
+Elmstead's end wall faces Trafalgar Road, which runs at right angles to Picton Road, and across it stands a terrace of plain two-storey houses. It is missing from the context, so the end of the house looks out over empty ground. The street continues past what is rendered, so the terrace should dissolve at each end rather than stop.
+
+## What Changes
+
+- Three new grey context models, built by `context/trafalgar-terrace.ts`: `trafalgar-road` (the middle run, solid), and `trafalgar-road-west` and `-east`, each 20 m long and faded out away from it with the context `fade` of elm-103 (one reference fades along one line, so each end is a model of its own). The terrace is plain two-storey houses with no doors or windows, under a gabled roof whose ridge runs along the road, and has no end walls: each run is as far as the next one's start, or fades away.
+- The front wall stands 7.5 m from Elmstead's end wall (owner) and follows the garden's taper (owner), the block staying 8 m deep. An 800 mm pavement runs along its front (owner).
+- A flat-roofed extension stands at the rear of most houses (owner), varying so it is not repetitive: the owner's full-width two-storey, full-width single-storey and three-quarter-width two-storey, with half-width two-storey, three-quarter single-storey and none as guesses, chosen by a fixed hash of the house's place. Everything else is a guess marked in the model: 5 m houses, 3 m extension depth, 2.6 m single-storey eaves, narrower extensions against the east party wall, the Culver Park walls, eaves and pitch.
+- Elmstead refers to all three, placed at its own origin. `back-street.ts` exports `box` and its sizes so the terrace is built the same way.
+
+## Impact
+
+Model only: new context models and their test. No schema, pipeline or constraint changes, and no specs (`skip_specs`).

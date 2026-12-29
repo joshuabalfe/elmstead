@@ -1,70 +1,104 @@
 /**
- * The Trafalgar Road terrace (models/elmstead/context/trafalgar-road): a plain two-storey block with no doors or windows, its front wall 7.5 m
- * from Elmstead's end wall (owner), under a gabled roof whose ridge runs along the road.
+ * The Trafalgar Road terrace (models/elmstead/context/trafalgar-terrace.ts, in three runs: trafalgar-road, -west and -east): plain two-storey houses with no
+ * doors or windows, their front wall 7.5 m from Elmstead's end wall (owner), under a gabled roof whose ridge runs along the road, fading out at each end.
  */
 import { describe, expect, it } from "vitest";
 import { gardenOuterX, gardenTaper } from "../models/elmstead/garden.js";
 import { coreW } from "../models/elmstead/shared.js";
-import terrace, {
+import east from "../models/elmstead/context/trafalgar-road-east/index.js";
+import middle from "../models/elmstead/context/trafalgar-road/index.js";
+import west from "../models/elmstead/context/trafalgar-road-west/index.js";
+import {
+  east as eastRun,
   extDepth,
   extensionKinds,
   extensions,
   houseWidth,
+  middle as middleRun,
   runOn,
-} from "../models/elmstead/context/trafalgar-road/index.js";
+  west as westRun,
+} from "../models/elmstead/context/trafalgar-terrace.js";
 import elmsteadSource from "../models/elmstead/index.js";
 import { BuildingModelSchema } from "../src/shared/schema/schema.js";
 
 const parse = (source: unknown) => BuildingModelSchema.parse(JSON.parse(JSON.stringify(source)));
-const model = parse(terrace);
-const storey = model.storeys[0]!;
-const x1 = gardenOuterX + 25500 + runOn;
+const runs = [
+  { name: "trafalgar-road-west", model: parse(west), run: westRun },
+  { name: "trafalgar-road", model: parse(middle), run: middleRun },
+  { name: "trafalgar-road-east", model: parse(east), run: eastRun },
+];
+const storeyOf = (m: ReturnType<typeof parse>) => m.storeys[0]!;
+const midStorey = storeyOf(runs[1]!.model);
+const wall = (id: string) => midStorey.walls.find((w) => w.id === id)!;
+/** The boundary's move in from Elmstead's end wall's line at plan x. */
+const shiftAt = (x: number) => Math.round((Math.max(0, x - coreW) * gardenTaper) / (gardenOuterX - coreW));
 
 describe("the Trafalgar Road terrace", () => {
-  it("is placed at Elmstead's origin", () => {
-    const ref = (parse(elmsteadSource).context ?? []).find((c) => c.model === "trafalgar-road");
-    expect(ref).toMatchObject({ at: { x: 0, y: 0 }, rotation: 0 });
+  const ctx = (name: string) => (parse(elmsteadSource).context ?? []).find((c) => c.model === name)!;
+
+  it("is three runs placed at Elmstead's origin, the middle solid and the other two fading out away from it", () => {
+    expect(ctx("trafalgar-road")).toMatchObject({ at: { x: 0, y: 0 }, rotation: 0 });
+    expect(ctx("trafalgar-road").fade).toBeUndefined();
+    const w = ctx("trafalgar-road-west");
+    const e = ctx("trafalgar-road-east");
+    expect(w).toMatchObject({ at: { x: 0, y: 0 }, rotation: 0 });
+    expect(e).toMatchObject({ at: { x: 0, y: 0 }, rotation: 0 });
+    // Solid where each meets the middle run, gone `runOn` further out.
+    expect([w.fade!.from.x, w.fade!.to.x]).toEqual([middleRun.from, middleRun.from - runOn]);
+    expect([e.fade!.from.x, e.fade!.to.x]).toEqual([middleRun.to, middleRun.to + runOn]);
   });
 
-  it("has no doors or windows", () => {
-    expect(storey.openings).toEqual([]);
-    expect(model.components?.doors).toEqual([]);
-    expect(model.components?.windows).toEqual([]);
+  it("runs meet end to end on house boundaries and have no doors, windows or end walls", () => {
+    expect(westRun.to).toBe(middleRun.from);
+    expect(middleRun.to).toBe(eastRun.from);
+    for (const { model, run } of runs) {
+      const s = storeyOf(model);
+      expect(s.openings).toEqual([]);
+      expect(model.components?.doors).toEqual([]);
+      expect(model.components?.windows).toEqual([]);
+      expect(Math.abs((run.from - coreW) % houseWidth)).toBe(0);
+      expect(s.walls.filter((w) => /-(east|west)$/.test(w.id) && !w.id.includes("-ext-"))).toEqual([]);
+    }
   });
-
-  const wall = (id: string) => storey.walls.find((w) => w.id === id)!;
 
   it("has its front wall's outer face 7.5 m from Elmstead's end wall (owner), level with it", () => {
     // The walls' lines are their outer faces (see `box` in back-street.ts).
-    const front = wall("wall-trafalgar-near-north");
+    const front = wall("wall-trafalgar-0-north");
     expect([front.start.y, front.end.y]).toEqual([-7500, -7500]);
+    const west0 = storeyOf(runs[0]!.model).walls.find((w) => w.id === "wall-trafalgar-west-0-north")!;
+    expect([west0.start.y, west0.end.y]).toEqual([-7500, -7500]);
   });
 
   it("follows the taper of the garden past the end wall, keeping its 8 m depth", () => {
-    const shift = Math.round(((x1 - coreW) * gardenTaper) / (gardenOuterX - coreW));
-    expect(shift).toBeGreaterThan(0);
-    const front = wall("wall-trafalgar-north");
-    const rear = wall("wall-trafalgar-south");
-    expect(front.start).toMatchObject({ x: x1, y: -7500 + shift });
+    const x1 = middleRun.to;
+    expect(shiftAt(x1)).toBeGreaterThan(0);
+    const front = wall("wall-trafalgar-1-north");
+    const rear = wall("wall-trafalgar-1-south");
+    expect(front.start).toMatchObject({ x: x1, y: -7500 + shiftAt(x1) });
     expect(front.end).toMatchObject({ x: coreW, y: -7500 });
     expect(rear.start).toMatchObject({ x: coreW, y: -15500 });
-    expect(rear.end).toMatchObject({ x: x1, y: -15500 + shift });
+    expect(rear.end).toMatchObject({ x: x1, y: -15500 + shiftAt(x1) });
+    // The east run carries on at the same taper.
+    const far = storeyOf(runs[2]!.model).walls.find((w) => w.id === "wall-trafalgar-east-0-north")!;
+    expect(far.start).toMatchObject({ x: eastRun.to, y: -7500 + shiftAt(eastRun.to) });
   });
 
-  it("is two storeys under a gabled roof, in two blocks that meet at the end wall's far corner", () => {
-    expect(wall("wall-trafalgar-near-north").height).toBe(5000);
-    expect(wall("wall-trafalgar-north").height).toBe(5000);
-    expect((storey.roofs ?? []).map((r) => r.planes.length)).toEqual([2, 2]);
+  it("is two storeys under a gabled roof, in two blocks where it crosses the end wall's far corner", () => {
+    expect(wall("wall-trafalgar-0-north").height).toBe(5000);
+    expect(wall("wall-trafalgar-1-north").height).toBe(5000);
+    expect((midStorey.roofs ?? []).map((r) => r.planes.length)).toEqual([2, 2]);
+    // The runs either side do not cross it: one block each.
+    expect((storeyOf(runs[0]!.model).roofs ?? []).length).toBe(1);
+    expect((storeyOf(runs[2]!.model).roofs ?? []).length).toBe(1);
   });
 
   it("has an 800 mm pavement along its front, bending with it", () => {
-    const paving = storey.slabs.find((sl) => sl.id === "slab-trafalgar-pavement")!;
+    const paving = midStorey.slabs.find((sl) => sl.id === "slab-trafalgar-pavement")!;
     expect(paving.material).toBe("paving");
     const ys = (x: number) => paving.outline.filter((q) => q.x === x).map((q) => q.y);
-    expect(ys(-runOn)).toEqual([-7500, -6700]);
+    expect(ys(middleRun.from)).toEqual([-7500, -6700]);
     expect(ys(coreW)).toEqual([-7500, -6700]);
-    const shift = Math.round(((x1 - coreW) * gardenTaper) / (gardenOuterX - coreW));
-    expect(ys(x1)).toEqual([-7500 + shift, -6700 + shift]);
+    expect(ys(middleRun.to)).toEqual([-7500 + shiftAt(middleRun.to), -6700 + shiftAt(middleRun.to)]);
   });
 
   it("varies the extensions along the terrace, never the same kind twice running", () => {
@@ -75,8 +109,9 @@ describe("the Trafalgar Road terrace", () => {
       expect(names.has(e.kind)).toBe(true);
       const kind = extensionKinds.find((k) => k.name === e.kind)!;
       expect({ width: e.xb - e.xa, height: e.height }).toEqual({ width: kind.width, height: kind.height });
-      // None straddles the corner where the taper starts, and each ends on a house boundary, its east party wall.
+      // None straddles the corner where the taper starts or a run's end, and each ends on a house boundary, its east party wall.
       expect(coreW > e.xa && coreW < e.xb).toBe(false);
+      for (const x of [westRun.to, eastRun.from]) expect(x > e.xa && x < e.xb).toBe(false);
       expect(Math.abs((e.xb - coreW) % houseWidth)).toBe(0);
       // A house next to the one before it has a different kind.
       const prev = extensions[i - 1];
@@ -87,14 +122,16 @@ describe("the Trafalgar Road terrace", () => {
     for (const period of [2, 3, 4]) expect(seq.every((kind, i) => i < period || kind === seq[i - period])).toBe(false);
   });
 
-  it("gives each extension a flat roof just over its walls' eaves, 3 m deep behind the rear wall", () => {
-    const roofs = storey.slabs.filter((sl) => sl.id.startsWith("slab-trafalgar-ext-roof-"));
-    expect(roofs).toHaveLength(extensions.length);
-    expect(roofs.map((r) => r.elevationOffset)).toEqual(extensions.map((e) => e.height + 150));
-    // The first, on the flat part, is level with the rear wall.
-    const ys = roofs[0]!.outline.map((q) => q.y);
-    expect(Math.max(...ys)).toBe(-15500);
-    expect(Math.max(...ys) - Math.min(...ys)).toBe(extDepth);
-    extensions.forEach((e, i) => expect(wall(`wall-trafalgar-ext-${i}-south`).height).toBe(e.height));
+  it("puts each extension in the run its house is in, with a flat roof just over its walls' eaves, 3 m deep", () => {
+    const placed = runs.flatMap(({ model }) => storeyOf(model).slabs.filter((sl) => sl.id.includes("-ext-roof-")));
+    expect(placed).toHaveLength(extensions.length);
+    for (const e of extensions) {
+      const roof = placed.find((sl) => sl.id.endsWith(`-ext-roof-${e.id}`))!;
+      expect(roof.elevationOffset).toBe(e.height + 150);
+      const ys = roof.outline.map((q) => q.y);
+      const rearAt = (x: number) => -15500 + shiftAt(x);
+      expect(Math.max(...roof.outline.filter((q) => q.x === e.xa).map((q) => q.y))).toBe(rearAt(e.xa));
+      expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThanOrEqual(extDepth);
+    }
   });
 });

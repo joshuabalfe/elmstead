@@ -1,0 +1,215 @@
+/**
+ * The Trafalgar Road terrace's builder: Trafalgar Road runs along Elmstead's end wall, at right angles to Picton Road, and this terrace stands on its far side.
+ * It is not a model; `trafalgarRun` builds one run of it as a model of its own, grey context that Elmstead refers to (see ./trafalgar-road, ./trafalgar-road-west and
+ * ./trafalgar-road-east). A very basic representation: plain two-storey terrace houses with no doors, windows or other detail (owner), under a gabled roof whose ridge
+ * runs along the road, with an 800 mm pavement along its front and a flat-roofed extension at the rear of most houses (owner), of varying kinds.
+ *
+ * The owner gives one measurement: 7.5 m from Elmstead's end wall to the terrace's front wall. Everything else is a guess, to replace as it is known: the block is 8 m
+ * deep (as the Culver Park houses are), with the same walls, eaves and pitch (see ./back-street.ts), and its houses are 5 m wide. The street continues beyond what is rendered
+ * here (owner), so the terrace runs on a further `runOn` (20 m, a guess) past each end of the middle run, in a model of its own at each end that Elmstead fades out (one
+ * reference's fade is one line, so one model cannot fade at both ends). It is not divided into houses: they are alike and show nothing, so a run is one set of walls and one
+ * roof. It has no end walls, since each run is as far as the next one's start, or fades away at its far end.
+ *
+ * It follows the taper of the garden (owner): level with Elmstead's end wall its front wall's outer face stands at plan y = −`roadWidth`, the block extending on to
+ * −`roadWidth` − `depth`, and past the end wall's far corner both walls move in with the garden's boundary, which the street behind's plots carry on, so the block stays
+ * the same depth.
+ *
+ * Their origin is Elmstead's, so Elmstead places each at (0, 0).
+ */
+import {
+  defineBuilding,
+  deg,
+  mm,
+  pt,
+  roof,
+  roofPlane,
+  slab,
+  type BuildingModel,
+  type Roof,
+  type Slab,
+  type Wall,
+} from "../../../src/backend/model/index.js";
+import { gardenOuterX, gardenTaper } from "../garden.js";
+import { coreW, streetFloor } from "../shared.js";
+import { box, eavesHeight, pitch, roofT } from "./back-street.js";
+
+/** From Elmstead's end wall to the terrace's front wall (owner). */
+export const roadWidth = 7500;
+/** The pavement along the front of the terrace: 800 mm wide (owner). */
+export const pavementWidth = 800;
+/** GUESS: a house's width along the road, so the extensions are this wide at most. Houses are counted from Elmstead's end wall's far corner (where the taper starts), so none straddles it. */
+export const houseWidth = 5000;
+/** GUESS: the extensions' depth, behind the rear wall. */
+export const extDepth = 3000;
+/** GUESS: the block's depth, front wall to rear wall, as the Culver Park houses'. */
+export const depth = 8000;
+/** GUESS: how far the terrace runs on past each end of the middle run, since the street continues (owner), and so how far it fades over. */
+export const runOn = 20000;
+
+const frontY = -roadWidth;
+const rearY = frontY - depth;
+
+// The garden's end-side boundary runs straight along Elmstead's end wall, then tapers (see ../garden.ts) and the street behind's plots carry the same
+// taper on. The terrace follows it (owner): its front and rear walls stand level with Elmstead's end wall as far as the end wall's far corner, then
+// both move in with the boundary, so the block is the same depth all the way along. A run that crosses that corner is two blocks that meet at it.
+export const bendX = Number(coreW);
+const slope = Number(gardenTaper) / (Number(gardenOuterX) - bendX);
+/** How far the boundary has moved in from Elmstead's end wall's line at plan x. */
+const shift = (x: number) => Math.max(0, x - bendX) * slope;
+/** The plan x of the house boundary `n` houses on from the corner where the taper starts. */
+export const houseX = (n: number) => bendX + n * houseWidth;
+
+/** The middle run: from just ahead of Elmstead's front line, as far as just past the street behind's front line (house boundaries). */
+export const middle = { from: houseX(-2), to: houseX(9) };
+/** The runs either side of it, each `runOn` long, fading out away from the middle run. */
+export const west = { from: middle.from - runOn, to: middle.from };
+export const east = { from: middle.to, to: middle.to + runOn };
+
+/**
+ * The extensions (owner): each house has a flat-roofed one at its rear, of a few kinds that vary along the terrace so it does not read as a pattern. The owner's three
+ * (full width and two storeys, full width and one storey, three quarters of the width and two storeys) are the most common; GUESS: a half-width two-storey one, a
+ * three-quarter-width single-storey one and none at all vary them. The choice for each house is fixed (a hash of its place along the terrace, never the same kind
+ * as the house before), so the terrace is the same every time it is built, whichever run a house is in. GUESS: a narrower one stands against its east party wall; a single
+ * storey is 2.6 m to its eaves (as Culver Park's); they are all 3 m deep. They follow the rear wall's taper, which carries on behind them.
+ */
+export const extensionKinds = [
+  { name: "full two-storey", width: houseWidth, height: eavesHeight },
+  { name: "full single-storey", width: houseWidth, height: 2600 },
+  { name: "three-quarter two-storey", width: (houseWidth * 3) / 4, height: eavesHeight },
+  { name: "full two-storey", width: houseWidth, height: eavesHeight },
+  { name: "full single-storey", width: houseWidth, height: 2600 },
+  { name: "three-quarter two-storey", width: (houseWidth * 3) / 4, height: eavesHeight },
+  { name: "half two-storey", width: houseWidth / 2, height: eavesHeight },
+  { name: "three-quarter single-storey", width: (houseWidth * 3) / 4, height: 2600 },
+  { name: "none", width: 0, height: 0 },
+];
+/** A fixed hash of house n's place, counted from the end wall's far corner. */
+const pick = (n: number) => ((Math.imul(n + 1000, 2654435761) >>> 0) >>> 8) % extensionKinds.length;
+export interface Extension {
+  /** The house it is at the rear of, counted from the end wall's far corner (house n stands between boundary n and n + 1). */
+  house: number;
+  /** Its place in ids: its house counted from the terrace's west end. */
+  id: number;
+  xa: number;
+  xb: number;
+  height: number;
+  kind: string;
+}
+const firstHouse = Math.round((west.from - bendX) / houseWidth);
+const lastHouse = Math.round((east.to - bendX) / houseWidth);
+/** Every house's extension along the whole terrace, in all three runs. */
+export const extensions: Extension[] = [];
+let before = "";
+for (let n = firstHouse; n < lastHouse; n++) {
+  let idx = pick(n);
+  // Never the same kind as the house before (some kinds are listed twice, to be commoner).
+  while (extensionKinds[idx]!.name === before) idx = (idx + 1) % extensionKinds.length;
+  const kind = extensionKinds[idx]!;
+  before = kind.name;
+  if (kind.width === 0) continue;
+  const xb = houseX(n + 1);
+  extensions.push({ house: n, id: n - firstHouse, xa: xb - kind.width, xb, height: kind.height, kind: kind.name });
+}
+
+const p = (x: number, y: number) => pt(mm(Math.round(x)), mm(Math.round(y)));
+const plane = (eaves: Parameters<typeof roofPlane>[2]["eaves"], outline: ReturnType<typeof p>[], id: string) =>
+  roofPlane(id, outline, { eaves, eavesHeight: mm(eavesHeight), pitch: deg(pitch), thickness: mm(roofT) });
+
+/** A gabled roof over the block between plan x `a` and `b`, its ridge along the road, midway between its front and rear walls. */
+function blockRoof(id: string, a: number, b: number): Roof {
+  const front = (x: number) => frontY + shift(x);
+  const rear = (x: number) => rearY + shift(x);
+  const mid = (x: number) => (front(x) + rear(x)) / 2;
+  return roof(
+    id,
+    [
+      // The front slope's eaves run -x along the front wall with the ridge to their left (-y); the rear slope's run +x with the ridge to their left (+y).
+      plane(
+        { start: p(b, front(b)), end: p(a, front(a)) },
+        [p(b, mid(b)), p(b, front(b)), p(a, front(a)), p(a, mid(a))],
+        `${id}-front`,
+      ),
+      plane(
+        { start: p(a, rear(a)), end: p(b, rear(b)) },
+        [p(a, mid(a)), p(a, rear(a)), p(b, rear(b)), p(b, mid(b))],
+        `${id}-rear`,
+      ),
+    ],
+    { name: "Terrace roof" },
+  );
+}
+
+/** One run of the terrace, between two house boundaries (plan x `from` and `to`), as a model of its own. */
+export function trafalgarRun(run: { from: number; to: number }, slug: string, name: string): BuildingModel {
+  const { from, to } = run;
+  // The blocks: the run in one, or in two where it crosses the corner at which the taper starts.
+  const spans = from < bendX && bendX < to ? [[from, bendX] as const, [bendX, to] as const] : [[from, to] as const];
+  const walls: Wall[] = spans.flatMap(([a, b], i) => {
+    const w = box(
+      `wall-${slug}-${i}`,
+      a,
+      b,
+      (x) => rearY + shift(x),
+      (x) => frontY + shift(x),
+      "y",
+    );
+    // No end walls: the next run, or the fade, takes over.
+    return [w.south, w.north];
+  });
+  const mine = extensions.filter((e) => e.xa >= from && e.xb <= to);
+  const extWalls = mine.flatMap((e, i) => {
+    // Its north wall would stand against the rear wall of the block, which is left whole.
+    const w = box(
+      `wall-${slug}-ext-${e.id}`,
+      e.xa,
+      e.xb,
+      (x) => rearY + shift(x) - extDepth,
+      (x) => rearY + shift(x),
+      "none",
+      e.height,
+    );
+    // A neighbour whose east wall stands on this one's west line shares it.
+    return mine[i - 1]?.xb === e.xa ? [w.south, w.east] : [w.south, w.east, w.west];
+  });
+  const extRoofs: Slab[] = mine.map((e) =>
+    slab(
+      `slab-${slug}-ext-roof-${e.id}`,
+      [
+        p(e.xa, rearY + shift(e.xa) - extDepth),
+        p(e.xb, rearY + shift(e.xb) - extDepth),
+        p(e.xb, rearY + shift(e.xb)),
+        p(e.xa, rearY + shift(e.xa)),
+      ],
+      { thickness: mm(150), elevationOffset: mm(e.height + 150), name: "Extension flat roof" },
+    ),
+  );
+  // The pavement along the front, on the road side of the front wall, bending with it where the taper starts. A plain paved slab 100 mm thick with its top at the
+  // street's level, as ./pavement's.
+  const kerb = spans.flatMap(([a, b], i) => (i === 0 ? [a, b] : [b]));
+  const pavement = slab(
+    `slab-${slug}-pavement`,
+    [
+      ...kerb.map((x) => p(x, frontY + shift(x))),
+      ...[...kerb].reverse().map((x) => p(x, frontY + shift(x) + pavementWidth)),
+    ],
+    { thickness: mm(100), material: "paving", name: "Pavement" },
+  );
+  return defineBuilding({
+    project: { id: `project-${slug}`, name },
+    site: { id: `site-${slug}`, name: `${name} site` },
+    building: { id: `building-${slug}`, name, groundLevel: streetFloor.elevation },
+    components: { doors: [], windows: [] },
+    storeys: [
+      {
+        id: `storey-${slug}`,
+        name,
+        elevation: streetFloor.elevation,
+        walls: [...walls, ...extWalls],
+        openings: [],
+        rooms: [],
+        slabs: [...extRoofs, pavement],
+        roofs: spans.map(([a, b], i) => blockRoof(`roof-${slug}-${i}`, a, b)),
+      },
+    ],
+  });
+}
