@@ -126,7 +126,7 @@ describe("the stone boundary wall", () => {
 const ROOFS: Record<number, string[]> = {
   2: ["roof-back-2-main", "roof-back-2-ext", "roof-back-2-side"],
   3: ["roof-back-3-main", "roof-back-3-ext", "roof-back-3-single"],
-  4: ["roof-back-4-main", "roof-back-4-ext"],
+  4: ["roof-back-4-main"],
   5: ["roof-back-5-main"],
 };
 
@@ -246,15 +246,17 @@ describe("house 4, from the owner's photo", () => {
   const get = (id: string) => s.walls.find((w) => w.id === `wall-back-4-${id}`)!;
   const low = coreD + 2 * houseDepth;
 
-  it("is like house 2 but split half and half: a two-storey extension and a single-storey one, each half the plot's width", () => {
+  it("is like house 2 but split half and half and flat-roofed: a two-storey extension and a single-storey one, each half the plot's width", () => {
     const half = Math.round(houseDepth / 2);
     expect(get("ext-north").start.y - low).toBe(half);
     expect(get("side-west").end.y).toBe(low + half);
     expect(low + houseDepth - get("side-west").start.y).toBe(220);
-    expect(get("ext-west").profile).toBeDefined();
+    // No gable: the two-storey extension is flat-roofed too.
+    expect(get("ext-west").profile).toBeUndefined();
   });
 
-  it("has a flat roof over the single-storey extension: a slab on its walls, not a roof", () => {
+  it("has flat roofs over both extensions: slabs on their walls, not roofs", () => {
+    expect(s.slabs.find((x) => x.id === "slab-back-4-ext-roof")!.elevationOffset).toBe(5150);
     expect(s.roofs?.map((r) => r.id)).not.toContain("roof-back-4-side");
     const roofSlab = s.slabs.find((x) => x.id === "slab-back-4-side-roof")!;
     expect(roofSlab.elevationOffset).toBe(get("side-north").height! + 150);

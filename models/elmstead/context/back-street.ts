@@ -88,6 +88,8 @@ export interface BackStreetHouse {
    */
   sideExtension?: boolean;
   /** Its roof: the low lean-to (house 2's, the default) or a flat one on its walls (house 4's, from the owner's reading of the photo). */
+  /** The two-storey extension's roof: a gable to the rear (the default) or flat, all four walls to the eaves (house 4's, from the owner's reading). */
+  extRoofKind?: "gable" | "flat";
   sideRoofKind?: "lean-to" | "flat";
   /** Where the fence ends, plan x: short of the extension of the house beyond the party line, whose wall stands on the line from there. By default the main house's rear wall. */
   fenceEndX?: number;
@@ -150,7 +152,7 @@ export function plotOutline(p: BackStreetPlot) {
 
 /**
  * Four walls round a quadrilateral whose low-y and high-y sides are lines `yLow(x)` and `yHigh(x)` (so a side may run on the tapered
- * boundary) between plan x `x0` and `x1`; their outer faces stand on it. The pair running along `gableAxis` are gables: their tops rise
+ * boundary) between plan x `x0` and `x1`; their outer faces stand on it (with `none`, all four stand to the eaves). The pair running along `gableAxis` are gables: their tops rise
  * from the eaves at both outer faces to a ridge in the middle, under a roof of this pitch. The others stand to the eaves.
  */
 function box(
@@ -159,7 +161,7 @@ function box(
   x1: number,
   yLow: (x: number) => number,
   yHigh: (x: number) => number,
-  gableAxis: "x" | "y",
+  gableAxis: "x" | "y" | "none",
 ) {
   const rise = (run: number) => riseOver(run, pitch);
   // A gable wall's top, along the wall: the underside of the roof, which is at the eaves height at the outer faces.
@@ -229,7 +231,9 @@ export function backStreetHouse(h: BackStreetHouse): BuildingModel {
   const rearSingleX = extRearX - (h.extension ? (h.rearSingleDepth ?? 0) : 0);
   const extHigh = (x: number) => boundary(x) + h.extWidth;
   const fenceEndX = h.fenceEndX ?? rearX;
-  const ext = h.extension ? box(`wall-${n}-ext`, extRearX, rearX, boundary, extHigh, "y") : undefined;
+  const ext = h.extension
+    ? box(`wall-${n}-ext`, extRearX, rearX, boundary, extHigh, h.extRoofKind === "flat" ? "none" : "y")
+    : undefined;
   // The single-storey extension (owner's photo): behind the main house on the high-y side, filling the plot's width beside the extension. It
   // shares the extension's north wall as its south one, so it has a rear wall and a party wall, both to its own eaves height.
   const sideEdge = h.sideExtension && ext ? extHigh(extRearX) : undefined;
@@ -288,34 +292,36 @@ export function backStreetHouse(h: BackStreetHouse): BuildingModel {
   // parallel to the boundary, as its walls do.
   const extMeetX = rearX + h.extWidth / 2;
   const extMid = (x: number) => boundary(x) + h.extWidth / 2;
-  const extRoof = !h.extension
-    ? undefined
-    : roof(
-        `roof-${n}-ext`,
-        [
-          slopeOf(
-            { start: p(extRearX, boundary(extRearX)), end: p(extMeetX, boundary(extMeetX)) },
-            [
-              p(extRearX, boundary(extRearX)),
-              p(extMeetX, boundary(extMeetX)),
-              p(extMeetX, extMid(extMeetX)),
-              p(extRearX, extMid(extRearX)),
-            ],
-            `roof-${n}-ext-low`,
-          ),
-          slopeOf(
-            { start: p(extMeetX, extHigh(extMeetX)), end: p(extRearX, extHigh(extRearX)) },
-            [
-              p(extRearX, extMid(extRearX)),
-              p(extMeetX, extMid(extMeetX)),
-              p(extMeetX, extHigh(extMeetX)),
-              p(extRearX, extHigh(extRearX)),
-            ],
-            `roof-${n}-ext-high`,
-          ),
-        ],
-        { name: "Extension roof" },
-      );
+  const extFlat = h.extRoofKind === "flat";
+  const extRoof =
+    !h.extension || extFlat
+      ? undefined
+      : roof(
+          `roof-${n}-ext`,
+          [
+            slopeOf(
+              { start: p(extRearX, boundary(extRearX)), end: p(extMeetX, boundary(extMeetX)) },
+              [
+                p(extRearX, boundary(extRearX)),
+                p(extMeetX, boundary(extMeetX)),
+                p(extMeetX, extMid(extMeetX)),
+                p(extRearX, extMid(extRearX)),
+              ],
+              `roof-${n}-ext-low`,
+            ),
+            slopeOf(
+              { start: p(extMeetX, extHigh(extMeetX)), end: p(extRearX, extHigh(extRearX)) },
+              [
+                p(extRearX, extMid(extRearX)),
+                p(extMeetX, extMid(extMeetX)),
+                p(extMeetX, extHigh(extMeetX)),
+                p(extRearX, extHigh(extRearX)),
+              ],
+              `roof-${n}-ext-high`,
+            ),
+          ],
+          { name: "Extension roof" },
+        );
 
   // The lean-to rises from the rear eaves, towards the main rear wall.
   const sideFlat = h.sideRoofKind === "flat";
@@ -468,6 +474,20 @@ export function backStreetHouse(h: BackStreetHouse): BuildingModel {
     slabs: [
       ground,
       // A flat roof is a slab over the walls' tops, as the terrace houses' flat extensions have.
+      ...(ext && extFlat
+        ? [
+            slab(
+              `slab-${n}-ext-roof`,
+              [
+                pt(rm(extRearX), rm(boundary(extRearX))),
+                pt(rm(rearX), rm(boundary(rearX))),
+                pt(rm(rearX), rm(extHigh(rearX))),
+                pt(rm(extRearX), rm(extHigh(extRearX))),
+              ],
+              { thickness: mm(150), elevationOffset: mm(eavesHeight + 150), name: "Extension flat roof" },
+            ),
+          ]
+        : []),
       ...(sideEdge !== undefined && sideFlat
         ? [
             slab(
