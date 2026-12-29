@@ -127,7 +127,7 @@ const ROOFS: Record<number, string[]> = {
   2: ["roof-back-2-main", "roof-back-2-ext", "roof-back-2-side"],
   3: ["roof-back-3-main", "roof-back-3-ext", "roof-back-3-single"],
   4: ["roof-back-4-main"],
-  5: ["roof-back-5-main"],
+  5: ["roof-back-5-main", "roof-back-5-ext", "roof-back-5-side"],
 };
 
 describe("the street behind, houses 2 to 5", () => {
@@ -162,9 +162,9 @@ describe("the street behind, houses 2 to 5", () => {
       const get = (id: string) => s.walls.find((w) => w.id === `wall-back-${n}-${id}`)!;
       const [low] = yRange(s);
       expect(get("main-south").end.x - get("main-south").start.x).toBe(8000);
-      // Only houses 2 to 4 have extensions, read off the owner's photo; the others have none yet.
-      expect(s.walls.some((w) => w.id.includes("-ext"))).toBe(n <= 4);
-      expect(s.openings.some((o) => o.id.includes("ext-"))).toBe(n <= 4);
+      // Only houses 2 to 5 have extensions, read off the owner's photo; the others have none yet.
+      expect(s.walls.some((w) => w.id.includes("-ext"))).toBe(n <= 5);
+      expect(s.openings.some((o) => o.id.includes("ext-"))).toBe(n <= 5);
       // The end wall is a party wall on the plot's low line.
       expect(get("main-south").start.y).toBe(low);
       expect(get("main-south").profile).toBeDefined();
@@ -183,10 +183,9 @@ describe("the street behind, houses 2 to 5", () => {
       expect(fence).toMatchObject({ thickness: 50, height: 1800, justification: "right" });
       expect(fence.start).toEqual({ x: gardenOuterX, y: high });
       expect(fence.end.y).toBe(high);
-      // It runs to the main house's rear wall, but those of houses 1 to 4 stop where the extensions' rear walls begin, level with each other, on the line.
-      const main = s.walls.find((w) => w.id === `wall-back-${n}-main-west`)!;
+      // It runs to the main house's rear wall, but every house's stops where the extensions' rear walls begin, level with each other, on the line.
       const ext2 = models[1]!.walls.find((w) => w.id === "wall-back-2-ext-west")!;
-      expect(fence.end.x).toBe(n <= 4 ? ext2.start.x : main.start.x);
+      expect(fence.end.x).toBe(ext2.start.x);
     }
   });
 });
@@ -260,5 +259,28 @@ describe("house 4, from the owner's photo", () => {
     expect(s.roofs?.map((r) => r.id)).not.toContain("roof-back-4-side");
     const roofSlab = s.slabs.find((x) => x.id === "slab-back-4-side-roof")!;
     expect(roofSlab.elevationOffset).toBe(get("side-north").height! + 150);
+  });
+});
+
+describe("house 5, from the owner's photo", () => {
+  const s = parse(house5).storeys[0]!;
+  const get = (id: string) => s.walls.find((w) => w.id === `wall-back-5-${id}`)!;
+  const low = coreD + 3 * houseDepth;
+
+  it("is like house 2 but its two-storey extension is three quarters of the plot's width", () => {
+    const threeQuarters = Math.round((houseDepth * 3) / 4);
+    expect(get("ext-north").start.y - low).toBe(threeQuarters);
+    expect(get("side-west").end.y).toBe(low + threeQuarters);
+    expect(s.openings.map((o) => o.id)).toContain("door-back-5-ext-rear");
+  });
+
+  it("has higher walls and a higher ridge than house 2's extension, by 600 mm", () => {
+    const two = parse(house2).storeys[0]!;
+    const topOf = (st: typeof s, id: string) =>
+      Math.max(...st.walls.find((w) => w.id === id)!.profile!.map((q) => q.up));
+    expect(get("ext-south").height).toBe(5600);
+    expect(topOf(s, "wall-back-5-ext-west") - topOf(two, "wall-back-2-ext-west")).toBeGreaterThan(600);
+    // The main house is unchanged.
+    expect(get("main-south").height).toBe(two.walls.find((w) => w.id === "wall-back-2-main-south")!.height);
   });
 });

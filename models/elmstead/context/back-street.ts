@@ -88,6 +88,8 @@ export interface BackStreetHouse {
    */
   sideExtension?: boolean;
   /** Its roof: the low lean-to (house 2's, the default) or a flat one on its walls (house 4's, from the owner's reading of the photo). */
+  /** The two-storey extension's eaves height above the floor (5000 like the main house when omitted: house 5's walls and ridge are higher, from the owner's reading). */
+  extEavesHeight?: number;
   /** The two-storey extension's roof: a gable to the rear (the default) or flat, all four walls to the eaves (house 4's, from the owner's reading). */
   extRoofKind?: "gable" | "flat";
   sideRoofKind?: "lean-to" | "flat";
@@ -162,6 +164,7 @@ function box(
   yLow: (x: number) => number,
   yHigh: (x: number) => number,
   gableAxis: "x" | "y" | "none",
+  eavesH: number = eavesHeight,
 ) {
   const rise = (run: number) => riseOver(run, pitch);
   // A gable wall's top, along the wall: the underside of the roof, which is at the eaves height at the outer faces.
@@ -171,14 +174,14 @@ function box(
     if (Math.abs(length - whole) > 1e-6)
       throw new RangeError(`${prefix}: a gable wall's length ${length} mm is not a whole number of mm`);
     return [
-      { along: mm(0), up: rm(eavesHeight + rise(inset)) },
-      { along: mm(Math.floor(whole / 2)), up: rm(eavesHeight + rise(span / 2)) },
-      { along: mm(whole), up: rm(eavesHeight + rise(inset)) },
+      { along: mm(0), up: rm(eavesH + rise(inset)) },
+      { along: mm(Math.floor(whole / 2)), up: rm(eavesH + rise(span / 2)) },
+      { along: mm(whole), up: rm(eavesH + rise(inset)) },
     ];
   };
   const t = wallT;
   const opts = { thickness: mm(t), justification: "left" as const };
-  const eaves = { ...opts, height: mm(eavesHeight) };
+  const eaves = { ...opts, height: mm(eavesH) };
   const at = (x: number, y: number) => pt(rm(x), rm(y));
   // The walls run counter-clockwise with the body to the left, so the outside is always the right face (as `rectWalls`).
   // A wall along x spans the sides' full length (they may slope); one along y stands between them.
@@ -231,8 +234,9 @@ export function backStreetHouse(h: BackStreetHouse): BuildingModel {
   const rearSingleX = extRearX - (h.extension ? (h.rearSingleDepth ?? 0) : 0);
   const extHigh = (x: number) => boundary(x) + h.extWidth;
   const fenceEndX = h.fenceEndX ?? rearX;
+  const extEaves = h.extEavesHeight ?? eavesHeight;
   const ext = h.extension
-    ? box(`wall-${n}-ext`, extRearX, rearX, boundary, extHigh, h.extRoofKind === "flat" ? "none" : "y")
+    ? box(`wall-${n}-ext`, extRearX, rearX, boundary, extHigh, h.extRoofKind === "flat" ? "none" : "y", extEaves)
     : undefined;
   // The single-storey extension (owner's photo): behind the main house on the high-y side, filling the plot's width beside the extension. It
   // shares the extension's north wall as its south one, so it has a rear wall and a party wall, both to its own eaves height.
@@ -266,8 +270,12 @@ export function backStreetHouse(h: BackStreetHouse): BuildingModel {
   }
 
   // ── Roofs ────────────────────────────────────────────────────────────────────────────────────────────────────
-  const slopeOf = (eaves: Parameters<typeof roofPlane>[2]["eaves"], outline: ReturnType<typeof pt>[], id: string) =>
-    roofPlane(id, outline, { eaves, eavesHeight: mm(eavesHeight), pitch: deg(pitch), thickness: mm(roofT) });
+  const slopeOf = (
+    eaves: Parameters<typeof roofPlane>[2]["eaves"],
+    outline: ReturnType<typeof pt>[],
+    id: string,
+    eavesH = eavesHeight,
+  ) => roofPlane(id, outline, { eaves, eavesHeight: mm(eavesH), pitch: deg(pitch), thickness: mm(roofT) });
   const p = (x: number, y: number) => pt(rm(x), rm(y));
   const ridgeX = (frontX + rearX) / 2;
   const mainRoof = roof(
@@ -290,7 +298,8 @@ export function backStreetHouse(h: BackStreetHouse): BuildingModel {
   // The extension's roof runs on under the main roof's rear slope until its ridge meets it: the main slope rises as fast as the
   // extension's does towards its ridge, so that is half the extension's width past the main rear wall. Its eaves and ridge run
   // parallel to the boundary, as its walls do.
-  const extMeetX = rearX + h.extWidth / 2;
+  // A higher extension meets it further on, by the extra height over the main slope's pitch.
+  const extMeetX = rearX + h.extWidth / 2 + (extEaves - eavesHeight) / Math.tan((pitch * Math.PI) / 180);
   const extMid = (x: number) => boundary(x) + h.extWidth / 2;
   const extFlat = h.extRoofKind === "flat";
   const extRoof =
@@ -308,6 +317,7 @@ export function backStreetHouse(h: BackStreetHouse): BuildingModel {
                 p(extRearX, extMid(extRearX)),
               ],
               `roof-${n}-ext-low`,
+              extEaves,
             ),
             slopeOf(
               { start: p(extMeetX, extHigh(extMeetX)), end: p(extRearX, extHigh(extRearX)) },
@@ -318,6 +328,7 @@ export function backStreetHouse(h: BackStreetHouse): BuildingModel {
                 p(extRearX, extHigh(extRearX)),
               ],
               `roof-${n}-ext-high`,
+              extEaves,
             ),
           ],
           { name: "Extension roof" },
@@ -484,7 +495,7 @@ export function backStreetHouse(h: BackStreetHouse): BuildingModel {
                 pt(rm(rearX), rm(extHigh(rearX))),
                 pt(rm(extRearX), rm(extHigh(extRearX))),
               ],
-              { thickness: mm(150), elevationOffset: mm(eavesHeight + 150), name: "Extension flat roof" },
+              { thickness: mm(150), elevationOffset: mm(extEaves + 150), name: "Extension flat roof" },
             ),
           ]
         : []),

@@ -1,10 +1,18 @@
 /**
  * No 5 Culver Park, the street behind: house 1 copied (see ../01-culver-park and ../back-street.ts) onto its own plot, which backs onto the
- * garden of No 5 Picton Road. It has no rear extension for now (it may have one: the neighbours' do not all). It is a placeholder for the house's own details, which are to follow, so nothing here is measured.
- * The last house of the street so far: its party fence runs on to its own rear wall.
+ * garden of No 5 Picton Road, then given what the owner's photo of the backs of the houses shows of it. INDICATIVE, NOT MEASURED: everything
+ * here is read off one photo from Elmstead's side, so sizes and positions are estimates.
+ *
+ * It is like house 2 (the owner's reading): a two-storey extension on the low-y side under a rear gable, with glazed double doors under a
+ * window, and a single-storey one filling the rest of the plot's width under a low lean-to, but the two-storey one is three quarters of the
+ * plot's width (not two thirds) and its walls and ridge are higher (GUESS: eaves 5.6 m, 600 mm over the main house's, so the ridge is as
+ * much higher). Depths are house 2's (6.5 m, GUESS). The main house's own walls and roof are the plain copy's.
+ * Its end wall is a party wall, so it has no end windows and no stone boundary wall. It is the last house so far, so its fence runs to its own rear wall.
  *
  * Its origin is Elmstead's, so Elmstead places it at (0, 0).
  */
+import { gardenOuterX } from "../../garden.js";
+import { houseDepth } from "../picton-road-terrace.js";
 import { backStreetHouse, straightHouseSizes, terracePlot } from "../back-street.js";
 
 export default backStreetHouse({
@@ -12,5 +20,12 @@ export default backStreetHouse({
   name: "5 Culver Park",
   plot: terracePlot(5),
   ...straightHouseSizes,
+  extension: true,
+  extWidth: Math.round((houseDepth * 3) / 4),
+  extEavesHeight: 5600,
+  extFrenchDoors: true,
+  sideExtension: true,
+  // The single-storey extension's party wall stands on the line behind the main house: the fence stops at its rear wall.
+  fenceEndX: gardenOuterX + straightHouseSizes.plotLength - straightHouseSizes.mainDepth - straightHouseSizes.extDepth,
   endOfTerrace: false,
 });
