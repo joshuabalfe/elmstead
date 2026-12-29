@@ -1606,7 +1606,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
       exitWalk: () => walk.exit(),
       isWalking: () => walk.isWalking(),
       finishStoreyMotion: () => storeyMotion.finish(),
-      forgetRebuilt: (name) => {
+      forgetDiff: (name) => {
         diffMode.forget(name);
         labels.forgetConstraints(name);
       },

@@ -51,7 +51,7 @@ export interface SessionPorts {
   /** Let a floor change in flight finish. */
   finishStoreyMotion(): Promise<void>;
   /** Forget what was kept of `name`, which has been rebuilt: the Diff computed against it, and its constraints. */
-  forgetRebuilt(name: string): void;
+  forgetDiff(name: string): void;
   /** Remove the ghosts Diff drew from the shown model's base. */
   clearGhost(): Promise<void>;
   /** Whether Diff is on. */
@@ -265,7 +265,7 @@ export function createModelSession(deps: {
         } catch {
           // Keep the current picker and tree; the scene reload below still matters.
         }
-        ports.forgetRebuilt(name);
+        ports.forgetDiff(name);
         const shown = currentName;
         // A layered picture is made of several IFCs: a rebuilt one anywhere in it redraws the whole.
         const inPicture = pictureNames().includes(name);

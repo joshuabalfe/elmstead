@@ -49,7 +49,7 @@ function setup(options: { names?: string[]; snapshot?: boolean } = {}) {
     },
     isWalking: () => walking,
     finishStoreyMotion: async () => void log.push("finishStoreyMotion"),
-    forgetRebuilt: (name) => log.push(`forgetRebuilt ${name}`),
+    forgetDiff: (name) => log.push(`forgetDiff ${name}`),
     clearGhost: async () => void log.push("clearGhost"),
     diffOn: () => diff,
     publish: (state) => {
@@ -392,7 +392,7 @@ describe("the stack of checked revisions", () => {
       "finishStoreyMotion",
       "listModels",
       "publish",
-      "forgetRebuilt alpha@w",
+      "forgetDiff alpha@w",
       "exitWalk",
       "pause",
       "clearGhost",
@@ -424,7 +424,7 @@ describe("reloadModel", () => {
       "finishStoreyMotion",
       "listModels",
       "publish",
-      "forgetRebuilt alpha@v1",
+      "forgetDiff alpha@v1",
       "exitWalk",
       "pause",
       "dispose alpha@v1",
@@ -459,7 +459,7 @@ describe("reloadModel", () => {
   it("only releases a model that is not shown, and does not reload the scene", async () => {
     const t = await started();
     await t.session.reloadModel("beta");
-    expect(t.since()).toEqual(["finishStoreyMotion", "listModels", "publish", "forgetRebuilt beta", "dispose beta"]);
+    expect(t.since()).toEqual(["finishStoreyMotion", "listModels", "publish", "forgetDiff beta", "dispose beta"]);
   });
 
   it("reloads the shown revision when its base is rebuilt with Diff on", async () => {
@@ -470,7 +470,7 @@ describe("reloadModel", () => {
       "finishStoreyMotion",
       "listModels",
       "publish",
-      "forgetRebuilt alpha",
+      "forgetDiff alpha",
       "pause",
       "clearGhost",
       "dispose alpha",
@@ -548,10 +548,10 @@ describe("reloadModel", () => {
     const second = t.session.reloadModel("alpha");
     await new Promise((r) => setTimeout(r, 0));
     expect(t.log).toContain("dispose beta");
-    expect(t.log).not.toContain("forgetRebuilt alpha");
+    expect(t.log).not.toContain("forgetDiff alpha");
     releasing.resolve();
     await Promise.all([first, second]);
-    expect(t.log.indexOf("forgetRebuilt alpha")).toBeGreaterThan(t.log.indexOf("dispose beta"));
+    expect(t.log.indexOf("forgetDiff alpha")).toBeGreaterThan(t.log.indexOf("dispose beta"));
   });
 });
 
