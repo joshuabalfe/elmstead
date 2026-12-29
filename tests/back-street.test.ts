@@ -323,3 +323,31 @@ describe("the sheds of houses 3 to 5, from the owner", () => {
       expect(parse(src).storeys[0]!.walls.some((w) => w.id.includes("shed"))).toBe(false);
   });
 });
+
+describe("patio doors on the single-storey extensions of houses 2, 4 and 5, from the owner", () => {
+  for (const [n, src] of [
+    [2, house2],
+    [4, house4],
+    [5, house5],
+  ] as const) {
+    it(`house ${n}'s are in the extension's rear wall, inside its corners`, () => {
+      const s = parse(src).storeys[0]!;
+      const side = s.walls.find((w) => w.id === `wall-back-${n}-side-west`)!;
+      const door = s.openings.find((o) => o.id === `door-back-${n}-side-rear`) as {
+        wallId: string;
+        width: number;
+        offsetAlongWall: number;
+      };
+      expect(door.wallId).toBe(side.id);
+      const length = Math.abs(side.end.y - side.start.y);
+      expect(door.width).toBe(Math.min(2400, Math.round(length - 700)));
+      expect(door.offsetAlongWall).toBeGreaterThanOrEqual(350 - 1);
+      expect(door.offsetAlongWall + door.width).toBeLessThanOrEqual(length - 350 + 1);
+    });
+  }
+
+  it("are not on houses 1 and 3, which have no such extension", () => {
+    for (const src of [houseSource, house3])
+      expect(parse(src).storeys[0]!.openings.some((o) => o.id.includes("side-rear"))).toBe(false);
+  });
+});

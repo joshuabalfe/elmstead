@@ -25,6 +25,7 @@ each house's details (windows, door, roof, extension) refined in later changes.
 - House 4 is like house 2, split half and half between the two-storey and single-storey extensions, with a flat roof on both (the two-storey one has no gable).
 - House 5 is like house 2, but its two-storey extension is three quarters of the plot's width and its walls and ridge are higher (eaves 5.6 m, 600 mm over
   the main house's; a guess at the owner's "higher"). The main house is the plain copy.
+- Houses 2, 4 and 5's single-storey extensions each have patio doors in their rear wall (owner): two leaves, 350 mm in from each corner, up to 2.4 m wide.
 - Houses 3 to 5 each have a large shed in the back garden (owner): a lean-to against the plot's back wall, the plot's full width and about 4 m deep (house 5's is 5 m), under a
   mono-pitch roof rising to the full height of that wall (the garden wall of the Picton Road house in front, 4.5 m above its garden). Its sides are the 3 m
   fences, so it has a front wall and a roof; the 2.2 m eaves are a guess and the pitch follows (about 22 degrees, and about 18 for house 5's deeper one).

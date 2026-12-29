@@ -141,6 +141,10 @@ const frenchDoor1 = doorComponent("door-type-back-street-french", "French doors"
 const sideEavesHeight = 2600;
 const sidePitch = 5;
 
+const patio1 = doorComponent("door-type-back-street-patio", "Patio doors", {
+  frame: { width: mm(60) },
+  glazing: { columns: [1, 1], rows: [1], barWidth: mm(50) },
+});
 const sliding1 = doorComponent("door-type-back-street-glazed", "Bifold doors", {
   frame: { width: mm(60) },
   glazing: { columns: [1, 1, 1, 1, 1], rows: [1], barWidth: mm(50) },
@@ -397,6 +401,9 @@ export function backStreetHouse(h: BackStreetHouse): BuildingModel {
   const centre = (w: Wall, width: number) => rm((lengthOf(w) - width) / 2);
   const win = (id: string, w: Wall, offset: Mm, sill: number, width = 1000, height = 1300) =>
     window(`window-${n}-${id}`, w, offset, window1, { width: mm(width), height: mm(height), sillHeight: mm(sill) });
+  // Patio doors in the single-storey extension's rear wall (owner: houses 2, 4 and 5), inset 350 mm from each corner, to 2.4 m at most.
+  const sideWest = sideWalls[1];
+  const patioWidth = sideWest ? Math.min(2400, Math.round(lengthOf(sideWest) - 700)) : 0;
   // The rear bifold doors (owner): the extension's full width less 2 m.
   const bifoldWidth = h.extWidth - 2000;
   const frontLength = lengthOf(main.east);
@@ -407,6 +414,14 @@ export function backStreetHouse(h: BackStreetHouse): BuildingModel {
     win("front-first-1", main.east, rm(frontLength * 0.2), 3400),
     win("front-first-2", main.east, rm(frontLength * 0.6), 3400),
     // The extension's gable and the main rear wall beside it.
+    ...(sideWest
+      ? [
+          door(`door-${n}-side-rear`, sideWest, centre(sideWest, patioWidth), patio1, {
+            width: mm(patioWidth),
+            height: mm(2100),
+          }),
+        ]
+      : []),
     ...(ext && rearSingleRoof
       ? [
           // The gable's windows stand over the single-storey roof; the glazed doors are in its rear wall.
@@ -586,7 +601,12 @@ export function backStreetHouse(h: BackStreetHouse): BuildingModel {
     site: { id: `site-${n}`, name: `${h.name} site` },
     building: { id: `building-${n}`, name: h.name, groundLevel: streetFloor.elevation },
     components: {
-      doors: [door1, ...(h.extFrenchDoors ? [frenchDoor1] : []), ...(rearSingleRoof ? [sliding1] : [])],
+      doors: [
+        door1,
+        ...(h.extFrenchDoors ? [frenchDoor1] : []),
+        ...(rearSingleRoof ? [sliding1] : []),
+        ...(sideWest ? [patio1] : []),
+      ],
       windows: [window1],
     },
     storeys: [storey],
