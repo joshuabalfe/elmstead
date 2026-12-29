@@ -11,7 +11,7 @@
  *   first/        first floor: traced from the owner's first-floor plan, with the stair well open
  *   extension.ts  the split-level rear extension's walls, on the half-landing storeys
  *   context/      the houses beside it, Sevenoaks (No 2), Sutherlands (No 3), No 4 and Bay House (No 5): each a model of its own, built first,
- *                 that this one refers to as grey context, and the pavement along the terrace's front, Elmstead's end wall and on round Culver Park, the street behind, whose houses 01- to 05-culver-park/ (built by back-street.ts) back onto Elmstead and Nos 2 to 5
+ *                 that this one refers to as grey context, a plain placeholder for No 6 (06-next-house/), the pavement along its front and the street behind's (06-pavement/) and 6 Culver Park (06-culver-park/), all faded out so the terrace and the street behind dissolve instead of stopping, and the pavement along the terrace's front, Elmstead's end wall and on round Culver Park, the street behind, whose houses 01- to 05-culver-park/ (built by back-street.ts) back onto Elmstead and Nos 2 to 5
  *   attic/        attic (top storey): traced from the owner's attic plan, with two dormers and the stair well open
  *
  * The main stair (ground/stair.ts) climbs to the first floor, and the attic stair (first/stair.ts)
@@ -24,7 +24,7 @@
  * right); shared.ts maps one to the other. True north is 153° counter-clockwise from plan +y, so
  * the front faces about 063° (east-north-east).
  */
-import { add, contextModel, defineBuilding, deg, mm, pt } from "../../src/backend/model/index.js";
+import { add, contextModel, defineBuilding, deg, mm, pt, scale } from "../../src/backend/model/index.js";
 import { houseDepth } from "./context/picton-road-terrace.js";
 import { attic } from "./attic/index.js";
 import { basement } from "./basement/index.js";
@@ -37,6 +37,11 @@ import { mainHalfLandingStorey } from "./ground/stair.js";
 import { rearHall } from "./rear-hall/index.js";
 import { coreD, streetFloor } from "./shared.js";
 import { street } from "./street.js";
+
+/** Where No 6 starts: one frontage past No 5, which is the fourth after No 2's start. */
+const nextHouseY = add(coreD, scale(houseDepth, 4));
+/** The terrace's fade: solid at No 5's party wall with No 6, and gone at the end of No 6's frontage. */
+const terraceFade = { from: pt(mm(0), nextHouseY), to: pt(mm(0), add(nextHouseY, houseDepth)) };
 
 export default defineBuilding({
   project: { id: "project-elmstead", name: "Elmstead" },
@@ -74,6 +79,24 @@ export default defineBuilding({
     contextModel("context-neighbour-5", "No 5 - Bay House", "05-BayHouse", {
       at: pt(mm(0), add(coreD, add(houseDepth, add(houseDepth, houseDepth)))),
       rotation: deg(0),
+    }),
+    // The terrace carries on past No 5: a plain placeholder for No 6, and the pavement along its front, both fading to nothing over
+    // that house's whole frontage, so the terrace dissolves instead of stopping at a party wall (openspec change elm-103-fade-out-terrace).
+    contextModel("context-next-house", "No 6 (placeholder)", "06-next-house", {
+      at: pt(mm(0), nextHouseY),
+      rotation: deg(0),
+      fade: terraceFade,
+    }),
+    contextModel("context-next-pavement", "Pavement (continued)", "06-pavement", {
+      at: pt(mm(0), mm(0)),
+      rotation: deg(0),
+      fade: terraceFade,
+    }),
+    // The street behind carries on the same way: house 6 behind the placeholder No 6, with the same fade (its pavement is 06-pavement's).
+    contextModel("context-back-street-6", "6 Culver Park", "06-culver-park", {
+      at: pt(mm(0), mm(0)),
+      rotation: deg(0),
+      fade: terraceFade,
     }),
     // The pavement along the front of the terrace, round Elmstead's corner, back along its end wall and on to the street behind (guessed: no measurements yet).
     contextModel("context-pavement", "Pavement", "pavement", { at: pt(mm(0), mm(0)), rotation: deg(0) }),

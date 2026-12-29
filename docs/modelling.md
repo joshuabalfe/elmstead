@@ -1125,7 +1125,25 @@ counter-clockwise about that point, and `elevation` (0 when omitted) raises its 
 is context only: it is outside every storey, no check, measure or constraint reads it, and a
 [revision](#revisions) cannot edit it, because it is not this model's.
 
-A terrace has more than one: Elmstead also refers to `03-Sutherlands`, "No 3 - Sutherlands", placed one frontage further
+A reference may also `fade`: two plan points, `from` and `to`, in this model's plan (the same coordinates as `at`).
+The model it names is drawn as solid as any context at `from`, and its opacity falls smoothly to nothing at `to`
+(measured along that line, eased at both ends), with nothing drawn beyond. It shows that a terrace carries on past
+the last house modelled, and is the one way a context model ends without a hard edge:
+
+```ts
+contextModel("context-next-house", "Next house", "06-next-house", {
+  at: pt(mm(0), nextY),
+  rotation: deg(0),
+  fade: { from: pt(mm(0), nextY), to: pt(mm(0), add(nextY, houseDepth)) },
+}),
+```
+
+`from` and `to` must differ. A fading model leaves the ground whole (no hole, since a hole would be left standing in the
+open where the house has faded away, and nothing for the infill to fill) and casts no sun shadow, but the ground
+still reaches far enough to cover it. The plan drawing ignores a `fade`: it draws context only 2 m beyond the
+building, and a fade is for the distant street the viewer shows.
+
+The terrace carries on past No 5, and Elmstead says so with `06-next-house`, a plain placeholder for No 6 (the terrace's outline and roof with no openings), and `06-pavement`, the pavement carried on along its front, both with a `fade` over one frontage so they dissolve to nothing rather than ending at a party wall; the street behind does the same with `06-culver-park`, house 5 again on the next plot, and the back street's pavement in `06-pavement`. A terrace has more than one: Elmstead also refers to `03-Sutherlands`, "No 3 - Sutherlands", placed one frontage further
 along, `04`, "No 4", one further again, and `05-BayHouse`, "No 5 - Bay House", one more. A model that only one other model uses can live in that model's folder, as these do: a folder with an `index.ts`
 under `models/` is a model whatever its depth, named by its folder, and `build models/elmstead/context/02-Sevenoaks` builds it
 alone. The houses on a terrace are alike, so they share one builder, `terraceHouse` in
