@@ -141,9 +141,9 @@ const frenchDoor1 = doorComponent("door-type-back-street-french", "French doors"
 const sideEavesHeight = 2600;
 const sidePitch = 5;
 
-const sliding1 = doorComponent("door-type-back-street-glazed", "Glazed doors", {
+const sliding1 = doorComponent("door-type-back-street-glazed", "Bifold doors", {
   frame: { width: mm(60) },
-  glazing: { columns: [1, 1, 1], rows: [1], barWidth: mm(50) },
+  glazing: { columns: [1, 1, 1, 1, 1], rows: [1], barWidth: mm(50) },
 });
 
 const rm = (n: number): Mm => mm(Math.round(n));
@@ -397,6 +397,8 @@ export function backStreetHouse(h: BackStreetHouse): BuildingModel {
   const centre = (w: Wall, width: number) => rm((lengthOf(w) - width) / 2);
   const win = (id: string, w: Wall, offset: Mm, sill: number, width = 1000, height = 1300) =>
     window(`window-${n}-${id}`, w, offset, window1, { width: mm(width), height: mm(height), sillHeight: mm(sill) });
+  // The rear bifold doors (owner): the extension's full width less 2 m.
+  const bifoldWidth = h.extWidth - 2000;
   const frontLength = lengthOf(main.east);
   const openings = [
     // The front: the door towards the end of the terrace, windows beside it and above.
@@ -416,8 +418,8 @@ export function backStreetHouse(h: BackStreetHouse): BuildingModel {
               3400,
             ),
           ),
-          door(`door-${n}-rear`, rearSingleWalls[2]!, centre(rearSingleWalls[2]!, 3000), sliding1, {
-            width: mm(3000),
+          door(`door-${n}-rear`, rearSingleWalls[2]!, centre(rearSingleWalls[2]!, bifoldWidth), sliding1, {
+            width: mm(bifoldWidth),
             height: mm(2100),
           }),
         ]

@@ -21,7 +21,7 @@ each house's details (windows, door, roof, extension) refined in later changes.
   plot's width (the owner's reading) and house 1's depth (a guess), with glazed double doors on its ground floor and a window above, its gable to the rear,
   and a single-storey extension filling the rest of the plot's width beside it, as deep, under a low lean-to roof. Nothing else is read off the photo.
 - House 3 is estimated from the same photo: a two-storey extension across the plot's whole width, its gable to the rear with three first-floor windows,
-  and a single-storey extension behind it, as wide, under a lean-to roof, with glazed doors across its rear wall. The depths (3.5 m and 3 m) are guesses.
+  and a single-storey extension behind it, as wide, under a lean-to roof, with bifold doors across its rear wall, the full width less 2 m (owner). The depths (3.5 m and 3 m) are guesses.
 - House 4 is like house 2, split half and half between the two-storey and single-storey extensions, with a flat roof on both (the two-storey one has no gable).
 - House 5 is like house 2, but its two-storey extension is three quarters of the plot's width and its walls and ridge are higher (eaves 5.6 m, 600 mm over
   the main house's; a guess at the owner's "higher"). The main house is the plain copy.

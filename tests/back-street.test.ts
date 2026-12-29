@@ -229,13 +229,13 @@ describe("house 3, from the owner's photo", () => {
     expect(s.openings.filter((o) => o.id.startsWith("window-back-3-ext-rear-first"))).toHaveLength(3);
   });
 
-  it("has a single-storey extension behind it, as wide, with glazed doors across its rear wall", () => {
+  it("has a single-storey extension behind it, as wide, with bifold doors across its rear wall, the full width less 2 m", () => {
     expect(get("rear-north").start.y - get("rear-south").start.y).toBe(houseDepth);
     expect(get("rear-south").height).toBe(2600);
     expect(get("rear-south").end.x).toBe(get("ext-west").start.x);
     expect(s.openings.find((o) => o.id === "door-back-3-rear")).toMatchObject({
       wallId: "wall-back-3-rear-west",
-      width: 3000,
+      width: houseDepth - 2000,
     });
   });
 });

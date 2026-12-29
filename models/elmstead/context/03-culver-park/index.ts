@@ -8,7 +8,7 @@
  * - a single-storey extension below that, behind it and as wide, under a low lean-to roof against the gable, with glazed doors across
  *   its rear wall.
  * The depths are hidden, so (GUESS) the two together are house 1's 6.5 m deep: 3.5 m two-storey and 3 m single-storey, and the single-storey's
- * eaves, pitch and doors (3 m wide, three lights) are guesses like house 2's lean-to. The main rear wall shows no windows yet.
+ * eaves, pitch and bifold doors (the extension's full width less 2 m, five leaves) are guesses like house 2's lean-to. The main rear wall shows no windows yet.
  * It has a large shed in its back garden (owner): a mono-pitch lean-to against the back wall, the plot's full width and about 4 m deep, rising to the full height of that wall (its eaves are a guess).
  * Its end wall is a party wall, so it has no end windows and no stone boundary wall.
  *
