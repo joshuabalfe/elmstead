@@ -25,7 +25,7 @@ import {
   windowComponent,
 } from "../src/backend/model/index.js";
 import { idNodes, type IdNode } from "../src/shared/schema/ids.js";
-import { hostOf } from "../src/shared/schema/kinds.js";
+import { hostOf, type HostPart } from "../src/shared/schema/kinds.js";
 import { dormerCottage, roofWindowCottage } from "./support/roof.js";
 import {
   BuildingModelSchema,
@@ -457,7 +457,7 @@ describe("diffModels furnishings", () => {
 
 describe("diffModels coverage", () => {
   /** How each hosted kind enters its host's geometry: what the patch reads to decide whose picture it is in. */
-  const PARTS = {
+  const PARTS: Record<string, HostPart> = {
     door: "cut",
     window: "cut",
     "roof window": "cut",
@@ -478,7 +478,7 @@ describe("diffModels coverage", () => {
       const { wallId, roofPlaneId } = placedOn(n);
       expect(hostOf(n), n.element.id).toMatchObject({
         ...(wallId !== undefined ? { wallId } : { roofPlaneId }),
-        part: PARTS[n.kind as keyof typeof PARTS],
+        part: PARTS[n.kind],
       });
     }
     // Everything else, a storey, a stair segment or a roof plane included, is placed on nothing.
