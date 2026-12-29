@@ -14,7 +14,7 @@ each house's details (windows, door, roof, extension) refined in later changes.
   over the rest of the plot, the same guessed door, windows, pitch and walls. Only the plot differs: each is a straight
   plot one Picton Road frontage (`houseDepth`) wide, so it backs onto exactly one of Nos 2 to 5 and the party lines stay in line
   with the terrace in front. Their end walls are party walls, so they have no end windows and no stone boundary wall.
-- A separating fence on every party line, as the Picton Road houses have: a thin 1.8 m wall on the house's high-y line, from the rear
+- A separating fence on every party line, as the Picton Road houses have: a thin wall 3 m high (the owner says the fences on this street are usually about 3 m; the Picton Road ones are 1.8 m) on the house's high-y line, from the rear
   edge of the plot to the house's own rear wall (a `fenceEndX` option stops it short of a neighbour's extension, as house 1's does). House 1 gets one too, against house 2.
 - The pavement runs on along the front of houses 2 to 5, to the end of the street's frontage level with No 5.
 - House 2 is then estimated from the owner's photo of the backs of the houses: a two-storey rear extension on its low-y side, two thirds of the

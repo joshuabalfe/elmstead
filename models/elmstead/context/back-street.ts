@@ -112,9 +112,9 @@ const gateWidth = 3000;
 const gatePierLength = 700;
 /** GUESS: the paving's thickness. */
 const pavingT = 100;
-/** GUESS: the party fence, as the Picton Road houses': 50 mm thick, 1.8 m high. */
+/** GUESS (owner: usually about 3 m on this street, higher than the Picton Road houses' 1.8 m): the party fence, 50 mm thick, 3 m high. */
 const fenceT = 50;
-const fenceHeight = 1800;
+const fenceHeight = 3000;
 
 const door1 = doorComponent("door-type-back-street", "Front door", { frame: { width: mm(50) } });
 const window1 = windowComponent("window-type-back-street", "Window", {

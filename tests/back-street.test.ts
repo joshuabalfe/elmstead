@@ -180,7 +180,7 @@ describe("the street behind, houses 2 to 5", () => {
       const n = i + 1;
       const fence = s.walls.find((w) => w.id === `wall-back-${n}-party-fence`)!;
       const [, high] = yRange(s);
-      expect(fence).toMatchObject({ thickness: 50, height: 1800, justification: "right" });
+      expect(fence).toMatchObject({ thickness: 50, height: 3000, justification: "right" });
       expect(fence.start).toEqual({ x: gardenOuterX, y: high });
       expect(fence.end.y).toBe(high);
       // It runs to the main house's rear wall, but every house's stops where the extensions' rear walls begin, level with each other, on the line.
