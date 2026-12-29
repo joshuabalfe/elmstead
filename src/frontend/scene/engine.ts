@@ -59,7 +59,7 @@ import { createLabels } from "./labels.js";
 import type { DiffStatus } from "../../shared/diff/index.js";
 import { planLayers, type LayerPlan } from "../lib/layer-plan.js";
 import { createModelSession, type LoadOptions, type ModelSession } from "../lib/model-session.js";
-import { GHOST_COPY, MERGED_REVISION, joinName, splitName } from "../lib/revisions.js";
+import { GHOST_COPY, MERGED_REVISION, contextModelOf, joinName, splitName } from "../lib/revisions.js";
 import { createFrameHold, createTaskQueue } from "../lib/sequencing.js";
 import { shownHeightRange, shownPlanExtent } from "../lib/framing.js";
 import {
@@ -908,10 +908,11 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
   }
 
   /**
-   * The shown model's loaded revisions, Existing included, by name. Loading a model into Fragments is
-   * most of a switch, so each one stays loaded once shown and a switch only swaps which one is in
-   * the scene. Choosing another model disposes them; a rebuilt IFC is released and fetched again
-   * (see reloadModel), so nothing goes stale.
+   * The shown model's loaded revisions, Existing included, and its context models, by name. Loading a
+   * model into Fragments is most of a switch, so each one stays loaded once shown and a switch only
+   * swaps which one is in the scene. Choosing another model disposes them; a rebuilt IFC is released
+   * and fetched again (see reloadModel), so nothing goes stale. A context model is keyed under the
+   * group it was loaded for (`contextCopy`), so a revision step keeps it.
    */
   const resident = new Map<string, Resident>();
   /** The model group the latest load is for, so a load overtaken by a model change can clean up. */
@@ -958,6 +959,9 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     hiddenByLayer.delete(name);
     // The second copy kept for a stack's ghosts is of the same IFC: a rebuilt IFC makes it stale too.
     if (!name.endsWith(GHOST_COPY)) await disposeResident(`${name}${GHOST_COPY}`);
+    // So are the copies of it loaded as a context model, under whichever group they were loaded for.
+    if (contextModelOf(name) === null)
+      for (const n of [...resident.keys()]) if (contextModelOf(n) === name) await disposeResident(n);
     const r = resident.get(name);
     if (!r) return;
     resident.delete(name);
@@ -1087,7 +1091,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     window.__elmsteadRoomLabels = [];
     measure.clear();
     setStatus(`loading ${name}.ifc…`);
-    // Take the shown model out of the scene; keep this model's revisions loaded, dispose the rest.
+    // Take the shown model out of the scene; keep this model's revisions and context models loaded, dispose the rest.
     const group = splitName(name).model;
     loadingGroup = group;
     for (const r of resident.values()) world.scene.three.remove(r.model.object);
@@ -1588,6 +1592,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
       listModels,
       load: trackedLoad,
       disposeResident,
+      contextNames: () => contextModels.referenced(),
       exitWalk: () => walk.exit(),
       isWalking: () => walk.isWalking(),
       finishStoreyMotion: () => storeyMotion.finish(),
