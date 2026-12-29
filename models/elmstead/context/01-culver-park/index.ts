@@ -28,5 +28,6 @@ export default backStreetHouse({
   },
   ...firstHouseSizes,
   endOfTerrace: true,
-  nextHasExtension: false,
+  // House 2's extension (see ../02-culver-park) stands on this line from its rear wall, 14.5 m behind the street line.
+  fenceEndX: gardenOuterX + firstHouseSizes.plotLength - 14500,
 });

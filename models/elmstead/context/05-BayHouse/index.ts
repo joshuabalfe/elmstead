@@ -10,6 +10,7 @@
  * - the room's door and landing window are No 4's, and its walls are as thick as Elmstead's extension's; it has two small tall side windows (owner's photo)
  *   in the wall facing No 4, 450 x 1000 mm, near the house end, with their heights read off the photo;
  * - the 3.5 x 6 m is the extension's outside; it is against the party wall with the next house;
+ * - the garden wall on the far side, with No 6, is as high and thick as the rear wall (owner), not a thin fence;
  * - the patio is only beside the extension, and the lawn joins the extension's rear face.
  *
  * Its origin is its outside south-west corner, on the party wall's outer face with No 4, so Elmstead places it one
@@ -24,6 +25,8 @@ export default terraceHouse({
   dormers: { kind: "box", rearFlush: true },
   garden: {
     rearWallHeight: 4500,
+    // The garden wall between this house and No 6 is the same height and thickness as the rear wall (owner).
+    sideWallLikeRear: true,
     shed: { length: 3500, width: 2500, clearance: 2000, towardsPrevious: 1000, rotated: true },
   },
   basementRear: {},

@@ -34,6 +34,8 @@ export interface GardenOptions {
   patioDepth?: number;
   /** How high the rear boundary wall stands above the garden (owner), in mm; 3500 when omitted. */
   rearWallHeight?: number;
+  /** The garden wall on the high-y side (the party fence with the next house) is as high and thick as the rear boundary wall, not a thin 1.8 m fence (owner: Bay House's, with No 6). */
+  sideWallLikeRear?: boolean;
   /** A garden shed (owner), `length` along the garden by `width` across it, `clearance` from the rear boundary wall's inner face, moved `towardsPrevious` from the middle of the garden towards the house before it (mm), or null for none. `rotated` turns it 90 degrees (owner): its long side is then across the garden, facing the rear wall, with the ridge across the garden too. */
   shed: { length: number; width: number; clearance: number; towardsPrevious: number; rotated?: boolean } | null;
 }
@@ -191,10 +193,10 @@ export function garden(s: Shell, ext: Extension, g: GardenOptions, basement: Sto
     // thin wall 1.8 m high (the model has no fence type), with its face on the boundary and its body inside the plot. It
     // runs from the extension's rear wall (the house's own, with none), along the top of the patio's wall, to the rear boundary wall's inner face.
     wall(`wall-${n}-garden-fence-south`, pt(patioStartX, D), pt(sub(gardenOuterX, endWallT), D), {
-      thickness: mm(50),
-      height: m(1.8),
+      thickness: g.sideWallLikeRear ? endWallT : mm(50),
+      height: g.sideWallLikeRear ? mm(g.rearWallHeight ?? 3500) : m(1.8),
       justification: "right",
-      name: "Garden fence (south)",
+      name: g.sideWallLikeRear ? "Garden wall (south)" : "Garden fence (south)",
     }),
   );
 
