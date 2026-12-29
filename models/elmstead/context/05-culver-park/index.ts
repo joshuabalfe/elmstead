@@ -7,6 +7,7 @@
  * window, and a single-storey one filling the rest of the plot's width under a low lean-to, but the two-storey one is three quarters of the
  * plot's width (not two thirds) and its walls and ridge are higher (GUESS: eaves 5.6 m, 600 mm over the main house's, so the ridge is as
  * much higher). Depths are house 2's (6.5 m, GUESS). The main house's own walls and roof are the plain copy's.
+ * It has a large shed in its back garden (owner): a mono-pitch lean-to against the back wall, the plot's full width and about 4 m deep (its eaves and pitch are guesses).
  * Its end wall is a party wall, so it has no end windows and no stone boundary wall. It is the last house so far, so its fence runs to its own rear wall.
  *
  * Its origin is Elmstead's, so Elmstead places it at (0, 0).
@@ -27,5 +28,7 @@ export default backStreetHouse({
   sideExtension: true,
   // The single-storey extension's party wall stands on the line behind the main house: the fence stops at its rear wall.
   fenceEndX: gardenOuterX + straightHouseSizes.plotLength - straightHouseSizes.mainDepth - straightHouseSizes.extDepth,
+  // A large shed against the back wall, the plot's full width and about 4 m deep (owner).
+  shed: { depth: 4000 },
   endOfTerrace: false,
 });

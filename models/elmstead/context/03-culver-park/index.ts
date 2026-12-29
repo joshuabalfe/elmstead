@@ -9,6 +9,7 @@
  *   its rear wall.
  * The depths are hidden, so (GUESS) the two together are house 1's 6.5 m deep: 3.5 m two-storey and 3 m single-storey, and the single-storey's
  * eaves, pitch and doors (3 m wide, three lights) are guesses like house 2's lean-to. The main rear wall shows no windows yet.
+ * It has a large shed in its back garden (owner): a mono-pitch lean-to against the back wall, the plot's full width and about 4 m deep (its eaves and pitch are guesses).
  * Its end wall is a party wall, so it has no end windows and no stone boundary wall.
  *
  * Its origin is Elmstead's, so Elmstead places it at (0, 0).
@@ -32,5 +33,7 @@ export default backStreetHouse({
   extGableWindows: 3,
   // Its extensions' walls stand on the party line behind the main house, so the fence stops at their rear wall.
   fenceEndX: gardenOuterX + straightHouseSizes.plotLength - straightHouseSizes.mainDepth - twoStoreyDepth - singleDepth,
+  // A large shed against the back wall, the plot's full width and about 4 m deep (owner).
+  shed: { depth: 4000 },
   endOfTerrace: false,
 });

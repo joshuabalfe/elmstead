@@ -88,6 +88,12 @@ export interface BackStreetHouse {
    */
   sideExtension?: boolean;
   /** Its roof: the low lean-to (house 2's, the default) or a flat one on its walls (house 4's, from the owner's reading of the photo). */
+  /**
+   * A large shed in the back garden, leaning against the plot's back wall (the garden wall of the house in front, at the plot's rear edge)
+   * across the plot's whole width between the fences, this deep (owner: houses 3 to 5, about 4 m): a front wall and a mono-pitch roof
+   * rising to the back wall. The side fences are its sides.
+   */
+  shed?: { depth: number };
   /** The two-storey extension's eaves height above the floor (5000 like the main house when omitted: house 5's walls and ridge are higher, from the owner's reading). */
   extEavesHeight?: number;
   /** The two-storey extension's roof: a gable to the rear (the default) or flat, all four walls to the eaves (house 4's, from the owner's reading). */
@@ -112,6 +118,11 @@ const gateWidth = 3000;
 const gatePierLength = 700;
 /** GUESS: the paving's thickness. */
 const pavingT = 100;
+/** GUESS: the shed's front wall's height, its roof's pitch (rising to the back wall) and thickness, and its wall's thickness. */
+const shedEavesHeight = 2200;
+const shedPitch = 15;
+const shedWallT = 50;
+const shedRoofT = 100;
 /** GUESS (owner: usually about 3 m on this street, higher than the Picton Road houses' 1.8 m): the party fence, 50 mm thick, 3 m high. */
 const fenceT = 50;
 const fenceHeight = 3000;
@@ -460,6 +471,45 @@ export function backStreetHouse(h: BackStreetHouse): BuildingModel {
     name: "Party fence",
   });
 
+  // ── The shed (owner): across the plot between the fences, against the back wall, its roof rising to it. Its sides are the fences (3 m,
+  // higher than it), and its front wall stops short of the high-y fence's body, so they do not overlap.
+  const shedWalls: Wall[] = [];
+  let shedRoof: ReturnType<typeof roof> | undefined;
+  if (h.shed) {
+    const shedFrontX = plot.startX + h.shed.depth;
+    const shedHigh = partyY - fenceT;
+    const shedLow = plot.lowY;
+    shedWalls.push(
+      wall(`wall-${n}-shed-front`, pt(rm(shedFrontX), rm(shedLow)), pt(rm(shedFrontX), rm(shedHigh)), {
+        thickness: mm(shedWallT),
+        justification: "left",
+        height: mm(shedEavesHeight),
+        name: "Shed front",
+      }),
+    );
+    shedRoof = roof(
+      `roof-${n}-shed`,
+      [
+        roofPlane(
+          `roof-${n}-shed-plane`,
+          [
+            pt(rm(shedFrontX), rm(shedHigh)),
+            pt(rm(plot.startX), rm(shedHigh)),
+            pt(rm(plot.startX), rm(shedLow)),
+            pt(rm(shedFrontX), rm(shedLow)),
+          ],
+          {
+            eaves: { start: pt(rm(shedFrontX), rm(shedLow)), end: pt(rm(shedFrontX), rm(shedHigh)) },
+            eavesHeight: mm(shedEavesHeight),
+            pitch: deg(shedPitch),
+            thickness: mm(shedRoofT),
+          },
+        ),
+      ],
+      { name: "Shed roof" },
+    );
+  }
+
   // ── The ground: patio over the whole plot (owner) ────────────────────────
   const ground = slab(`slab-${n}-plot`, plotOutline(plot), {
     thickness: mm(pavingT),
@@ -477,6 +527,7 @@ export function backStreetHouse(h: BackStreetHouse): BuildingModel {
       ...(ext ? [ext.south, ext.north, ext.west] : []),
       ...sideWalls,
       ...rearSingleWalls,
+      ...shedWalls,
       ...boundaryWalls,
       fence,
     ],
@@ -523,6 +574,7 @@ export function backStreetHouse(h: BackStreetHouse): BuildingModel {
       ...(extRoof ? [extRoof] : []),
       ...(sideRoof ? [sideRoof] : []),
       ...(rearSingleRoof ? [rearSingleRoof] : []),
+      ...(shedRoof ? [shedRoof] : []),
     ],
   };
   return defineBuilding({

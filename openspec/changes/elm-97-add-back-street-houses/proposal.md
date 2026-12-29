@@ -25,6 +25,8 @@ each house's details (windows, door, roof, extension) refined in later changes.
 - House 4 is like house 2, split half and half between the two-storey and single-storey extensions, with a flat roof on both (the two-storey one has no gable).
 - House 5 is like house 2, but its two-storey extension is three quarters of the plot's width and its walls and ridge are higher (eaves 5.6 m, 600 mm over
   the main house's; a guess at the owner's "higher"). The main house is the plain copy.
+- Houses 3 to 5 each have a large shed in the back garden (owner): a lean-to against the plot's back wall, the plot's full width and about 4 m deep, under a
+  mono-pitch roof rising to the wall. Its sides are the 3 m fences, so it has a front wall and a roof; the 2.2 m eaves and 15 degree pitch are guesses.
 - Also, on Picton Road, No 5 - Bay House's garden wall with No 6 is as high and thick as its rear boundary wall (owner), not a thin 1.8 m fence: a
   `sideWallLikeRear` garden option, set only for Bay House (`models/elmstead/context/terrace/garden.ts`, `05-BayHouse`).
 - Not in this change: any house's own details, the road, interiors, constraints (no measurements).

@@ -125,9 +125,9 @@ describe("the stone boundary wall", () => {
 
 const ROOFS: Record<number, string[]> = {
   2: ["roof-back-2-main", "roof-back-2-ext", "roof-back-2-side"],
-  3: ["roof-back-3-main", "roof-back-3-ext", "roof-back-3-single"],
-  4: ["roof-back-4-main"],
-  5: ["roof-back-5-main", "roof-back-5-ext", "roof-back-5-side"],
+  3: ["roof-back-3-main", "roof-back-3-ext", "roof-back-3-single", "roof-back-3-shed"],
+  4: ["roof-back-4-main", "roof-back-4-shed"],
+  5: ["roof-back-5-main", "roof-back-5-ext", "roof-back-5-side", "roof-back-5-shed"],
 };
 
 describe("the street behind, houses 2 to 5", () => {
@@ -282,5 +282,30 @@ describe("house 5, from the owner's photo", () => {
     expect(topOf(s, "wall-back-5-ext-west") - topOf(two, "wall-back-2-ext-west")).toBeGreaterThan(600);
     // The main house is unchanged.
     expect(get("main-south").height).toBe(two.walls.find((w) => w.id === "wall-back-2-main-south")!.height);
+  });
+});
+
+describe("the sheds of houses 3 to 5, from the owner", () => {
+  const sheds = [3, 4, 5].map((n) => ({ n, s: parse([house3, house4, house5][n - 3]).storeys[0]! }));
+
+  it("lean against the back wall across the plot's whole width, 4 m deep, under a roof that rises to the wall", () => {
+    for (const { n, s } of sheds) {
+      const front = s.walls.find((w) => w.id === `wall-back-${n}-shed-front`)!;
+      const paving = s.slabs.find((x) => x.material === "paving")!.outline;
+      const ys = paving.map((p) => p.y);
+      expect(front.start.x).toBe(gardenOuterX + 4000);
+      // Across the plot, from the low-y fence's line to the high-y fence's body.
+      expect(front.start.y).toBe(Math.min(...ys));
+      expect(front.end.y).toBe(Math.max(...ys) - 50);
+      const roof = s.roofs!.find((r) => r.id === `roof-back-${n}-shed`)!;
+      const xs = roof.planes[0]!.outline.map((p) => p.x);
+      expect(Math.min(...xs)).toBe(gardenOuterX);
+      expect(Math.max(...xs)).toBe(front.start.x);
+    }
+  });
+
+  it("are only for houses 3 to 5", () => {
+    for (const src of [houseSource, house2])
+      expect(parse(src).storeys[0]!.walls.some((w) => w.id.includes("shed"))).toBe(false);
   });
 });
