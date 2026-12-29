@@ -1,5 +1,5 @@
 /**
- * A context model that fades out (openspec change elm-102-fade-out-terrace): the reference's `fade`, the factor along it,
+ * A context model that fades out (openspec change elm-103-fade-out-terrace): the reference's `fade`, the factor along it,
  * and the ground it leaves whole.
  */
 import { describe, expect, it } from "vitest";

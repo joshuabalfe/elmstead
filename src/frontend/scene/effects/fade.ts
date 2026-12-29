@@ -1,5 +1,5 @@
 /**
- * The fade of a context model (openspec change elm-102-fade-out-terrace) as the post-processed styles draw it. The fill fades with
+ * The fade of a context model (openspec change elm-103-fade-out-terrace) as the post-processed styles draw it. The fill fades with
  * the material's alpha, but the ink is ruled from a G-buffer in the composite, which a fill's alpha does not reach: left alone, a
  * model fading to nothing would keep its outline. So the materials of a fading model are given classes of their own, above
  * every other (`FADED_CLASS_OFFSET`), and the composite scales the line's weight by how much of the model is left at the

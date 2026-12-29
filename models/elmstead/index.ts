@@ -81,7 +81,7 @@ export default defineBuilding({
       rotation: deg(0),
     }),
     // The terrace carries on past No 5: a plain placeholder for No 6, and the pavement along its front, both fading to nothing over
-    // that house's whole frontage, so the terrace dissolves instead of stopping at a party wall (openspec change elm-102-fade-out-terrace).
+    // that house's whole frontage, so the terrace dissolves instead of stopping at a party wall (openspec change elm-103-fade-out-terrace).
     contextModel("context-next-house", "No 6 (placeholder)", "06-next-house", {
       at: pt(mm(0), nextHouseY),
       rotation: deg(0),

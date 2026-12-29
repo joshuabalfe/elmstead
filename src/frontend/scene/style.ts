@@ -621,7 +621,7 @@ float vnoise(vec2 p){
   };
 
   /**
-   * A faded context model (openspec change elm-102-fade-out-terrace): its alpha is multiplied by how much of it is left at the
+   * A faded context model (openspec change elm-103-fade-out-terrace): its alpha is multiplied by how much of it is left at the
    * fragment, which is a smoothstep along the fade line the material's id carries (the same sum as `fadeFactor` in
    * shared/geometry/fade.ts), and a fragment with none left is not drawn. The world position is in metres with x the
    * plan's x and z minus its y, so the line is turned into that frame here.

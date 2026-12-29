@@ -1,5 +1,5 @@
 /**
- * How much of a faded context model remains at a point (openspec change elm-102-fade-out-terrace): a context reference's
+ * How much of a faded context model remains at a point (openspec change elm-103-fade-out-terrace): a context reference's
  * `fade` is a line in the referencing model's plan, from `from` (everything as solid as any context) to `to` (nothing at
  * all). The viewer does the same sum in its shader; this is the reference the shader's is tested against.
  */

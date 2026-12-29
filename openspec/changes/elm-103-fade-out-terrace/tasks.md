@@ -26,7 +26,7 @@
 
 ## 4. Finish
 
-- [ ] 4.1 Run `npm run test:changed`, `npm run typecheck` and `npm run format`; open the draft PR titled `ELM-102: …` on branch `elm-102-fade-out-terrace` with the 3D pictures (before and after, and a close-up of the fade) in the description, as AGENTS.md asks
+- [ ] 4.1 Run `npm run test:changed`, `npm run typecheck` and `npm run format`; open the draft PR titled `ELM-103: …` on branch `elm-103-fade-out-terrace` with the 3D pictures (before and after, and a close-up of the fade) in the description, as AGENTS.md asks
 
 ## Workflow follow-up
 

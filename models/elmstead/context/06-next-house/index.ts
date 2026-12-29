@@ -1,6 +1,6 @@
 /**
  * No 6: the house after No 5 - Bay House on Elmstead's terrace, as a model of its own that Elmstead refers to as grey context, faded
- * out (openspec change elm-102-fade-out-terrace). It is only there to say the terrace carries on: a plain massing of one more house, with no
+ * out (openspec change elm-103-fade-out-terrace). It is only there to say the terrace carries on: a plain massing of one more house, with no
  * openings, extension, dormers, chimney or garden. Elmstead refers to it with a `fade` over its whole frontage, so it goes from as solid
  * as No 5 at the party wall between them to nothing at its far end, and its detail would not be seen.
  *

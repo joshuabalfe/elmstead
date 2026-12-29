@@ -26,7 +26,7 @@ export type FadeLine = readonly [fromX: number, fromY: number, toX: number, toY:
 
 /**
  * The custom id of the material a context item of this grey is drawn in. A fading reference (openspec change
- * elm-102-fade-out-terrace) has materials of its own, which carry its fade line in their id: Fragments shares a material
+ * elm-103-fade-out-terrace) has materials of its own, which carry its fade line in their id: Fragments shares a material
  * by id across every model, so a line kept anywhere else could not tell one reference's materials from another's.
  */
 export function contextMaterialId(

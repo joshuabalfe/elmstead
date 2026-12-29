@@ -725,7 +725,7 @@ export const DormerSchema = z
  * `model@revision`). Its own plan origin stands at `at` in this model's plan, turned counter-clockwise
  * by `rotation` degrees about it, with its datum `elevation` above this model's (0 when omitted).
  *
- * A `fade` makes it dissolve along a line in this model's plan (openspec change elm-102-fade-out-terrace): drawn as
+ * A `fade` makes it dissolve along a line in this model's plan (openspec change elm-103-fade-out-terrace): drawn as
  * solid as any context at `from`, and fading smoothly to nothing at `to`. It is how a terrace is shown to carry on
  * past the last house modelled.
  */
