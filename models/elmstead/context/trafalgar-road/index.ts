@@ -1,7 +1,7 @@
 /**
  * The Trafalgar Road terrace: grey context, a model of its own that Elmstead refers to. Trafalgar Road runs along Elmstead's end wall, at right
  * angles to Picton Road, and this terrace stands on its far side. A very basic representation: one uniform block of plain two-storey terrace
- * houses with no doors, windows or other detail (owner), under a gabled roof whose ridge runs along the road, with an 800 mm pavement along its front (owner).
+ * houses with no doors, windows or other detail (owner), under a gabled roof whose ridge runs along the road, with an 800 mm pavement along its front and a two-storey flat-roofed extension half a house wide at the rear of each house (owner).
  *
  * The owner gives one measurement: 7.5 m from Elmstead's end wall to the terrace's front wall. Everything else is a guess, to replace as it is known:
  * the block is 8 m deep (as the Culver Park houses are), with the same walls, eaves and pitch (see ../back-street.ts), and runs from Elmstead's front line
@@ -30,6 +30,10 @@ import { box, eavesHeight, firstHouseSizes, pitch, roofT } from "../back-street.
 export const roadWidth = 7500;
 /** The pavement along the front of the terrace: 800 mm wide (owner). */
 export const pavementWidth = 800;
+/** GUESS: a house's width along the road, so its extension is half that. Houses are counted from Elmstead's end wall's far corner (where the taper starts), so none straddles it. */
+export const houseWidth = 5000;
+/** GUESS: the extensions' depth, behind the rear wall. */
+export const extDepth = 3000;
 /** GUESS: the block's depth, front wall to rear wall, as the Culver Park houses'. */
 export const depth = 8000;
 
@@ -65,6 +69,42 @@ const far = box(
   "y",
 );
 
+/**
+ * The extensions (owner): each house has a two-storey, flat-roofed one at its rear, half the house's width. GUESS: it stands against the house's east party
+ * wall, and is 3 m deep. A house at either end of the block that is cut short has none. They follow the rear wall's taper, which carries on behind them.
+ */
+export const extensionWidth = houseWidth / 2;
+const firstHouse = Math.ceil((x0 - bendX) / houseWidth);
+const lastHouse = Math.floor((x1 - bendX) / houseWidth);
+/** The east end of each whole house, plan x. */
+export const extensionEnds: number[] = [];
+for (let k = firstHouse + 1; k <= lastHouse; k++) extensionEnds.push(bendX + k * houseWidth);
+const extWalls = extensionEnds.flatMap((xb, i) => {
+  // Its north wall would stand against the rear wall of the block, which is left whole.
+  const e = box(
+    `wall-trafalgar-ext-${i}`,
+    xb - extensionWidth,
+    xb,
+    (x) => rearY + shift(x) - extDepth,
+    (x) => rearY + shift(x),
+    "none",
+  );
+  return [e.south, e.east, e.west];
+});
+const extRoofs = extensionEnds.map((xb, i) => {
+  const xa = xb - extensionWidth;
+  return slab(
+    `slab-trafalgar-ext-roof-${i}`,
+    [
+      pt(mm(xa), mm(Math.round(rearY + shift(xa) - extDepth))),
+      pt(mm(xb), mm(Math.round(rearY + shift(xb) - extDepth))),
+      pt(mm(xb), mm(Math.round(rearY + shift(xb)))),
+      pt(mm(xa), mm(Math.round(rearY + shift(xa)))),
+    ],
+    { thickness: mm(150), elevationOffset: mm(eavesHeight + 150), name: "Extension flat roof" },
+  );
+});
+
 const p = (x: number, y: number) => pt(mm(Math.round(x)), mm(Math.round(y)));
 const plane = (eaves: Parameters<typeof roofPlane>[2]["eaves"], outline: ReturnType<typeof p>[], id: string) =>
   roofPlane(id, outline, { eaves, eavesHeight: mm(eavesHeight), pitch: deg(pitch), thickness: mm(roofT) });
@@ -98,11 +138,12 @@ const storey: Storey = {
   name: "Trafalgar Road terrace",
   elevation: streetFloor.elevation,
   // The near block's east wall would stand against the far block's west wall, which is left whole.
-  walls: [near.south, near.north, near.west, ...Object.values(far)],
+  walls: [near.south, near.north, near.west, ...Object.values(far), ...extWalls],
   openings: [],
   rooms: [],
   // The pavement along the front, on the road side of the front wall, bending with it where the taper starts. A plain paved slab 100 mm thick with its top at the street's level, as ../pavement's.
   slabs: [
+    ...extRoofs,
     slab(
       "slab-trafalgar-pavement",
       [

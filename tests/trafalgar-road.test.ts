@@ -5,7 +5,13 @@
 import { describe, expect, it } from "vitest";
 import { gardenOuterX, gardenTaper } from "../models/elmstead/garden.js";
 import { coreW } from "../models/elmstead/shared.js";
-import terrace, { runOn } from "../models/elmstead/context/trafalgar-road/index.js";
+import terrace, {
+  extDepth,
+  extensionEnds,
+  extensionWidth,
+  houseWidth,
+  runOn,
+} from "../models/elmstead/context/trafalgar-road/index.js";
 import elmsteadSource from "../models/elmstead/index.js";
 import { BuildingModelSchema } from "../src/shared/schema/schema.js";
 
@@ -59,5 +65,26 @@ describe("the Trafalgar Road terrace", () => {
     expect(ys(coreW)).toEqual([-7500, -6700]);
     const shift = Math.round(((x1 - coreW) * gardenTaper) / (gardenOuterX - coreW));
     expect(ys(x1)).toEqual([-7500 + shift, -6700 + shift]);
+  });
+
+  it("has a two-storey flat-roofed extension half a house wide at the rear of each whole house", () => {
+    expect(extensionWidth).toBe(houseWidth / 2);
+    expect(extensionEnds.length).toBeGreaterThan(10);
+    // None straddles the corner where the taper starts, and they stand a house apart.
+    for (const xb of extensionEnds) expect(coreW > xb - extensionWidth && coreW < xb).toBe(false);
+    expect(extensionEnds.slice(1).map((xb, i) => xb - extensionEnds[i]!)).toEqual(
+      extensionEnds.slice(1).map(() => houseWidth),
+    );
+    const roofs = storey.slabs.filter((sl) => sl.id.startsWith("slab-trafalgar-ext-roof-"));
+    expect(roofs).toHaveLength(extensionEnds.length);
+    // The first one, on the flat part: half a house wide, 3 m deep, level with the rear wall, its roof just over the eaves.
+    const first = roofs.find((sl) => sl.id === "slab-trafalgar-ext-roof-0")!;
+    const xs = first.outline.map((q) => q.x);
+    expect(Math.max(...xs) - Math.min(...xs)).toBe(extensionWidth);
+    const ys = first.outline.map((q) => q.y);
+    expect(Math.max(...ys)).toBe(-15500);
+    expect(Math.max(...ys) - Math.min(...ys)).toBe(extDepth);
+    expect(first.elevationOffset).toBe(5150);
+    expect(wall("wall-trafalgar-ext-0-south").height).toBe(5000);
   });
 });
