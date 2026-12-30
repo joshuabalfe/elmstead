@@ -1672,7 +1672,8 @@ in turn, and where two change one element they merge field by field against the 
   its host where another revision moved it;
 - a field two revisions change differently is a **clash**: the later one wins, and the viewer marks
   both rows and names the id and field (`wall-garden-boundary.end`) in the status line;
-- an element one revision removes and another changes is a clash too, and it is removed.
+- an element one revision removes and another changes is a clash too, and it is removed; two
+  revisions adding one id differently is a clash, and the later one wins.
 
 A field is merged whole, so two edits to different points of one outline still clash. A nested
 revision is never merged with its parent: the viewer applies only the last of the chain, which

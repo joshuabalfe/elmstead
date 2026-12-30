@@ -3955,8 +3955,8 @@ as a patch (see _A revision's diff is a patch_) on Existing. Each element SHALL 
 last applied revision that adds or changes it, from Existing when no applied revision lists it, and
 not at all when an applied revision removes it. A wall or roof SHALL be drawn from the
 last applied revision that changes any opening in it (see _A patch names the hosts of changed
-openings_). An element whose merged value no applied revision has is drawn as _Merged elements are
-drawn_ says. With one top-level revision checked, the picture SHALL be that revision's own, and with none, Existing's.
+openings_). An element whose merged geometry no single applied revision has is drawn as _Merged elements
+are drawn_ says. With one top-level revision checked, the picture SHALL be that revision's own, and with none, Existing's.
 
 #### Scenario: Two revisions that do not overlap
 
@@ -4614,8 +4614,9 @@ four different fade lines in one shown model. Models whose fades are equal share
 
 ### Requirement: Merged elements are drawn
 
-When applied revisions change different fields of one element, the viewer SHALL draw the element with the
-merged value, from an IFC that the dev and preview server composes for the stack, and every other element
+When applied revisions change different fields of one element, or one changes a wall or roof and another
+changes an element cut from it or part of its body, or one moves a host and another changes an element on
+it, the viewer SHALL draw the element with the merged geometry, from an IFC that the dev and preview server composes for the stack, and every other element
 from the last applied revision that redraws it, as now. Where the server cannot compose it, the viewer SHALL
 draw the element from the later revision, and the status line SHALL say that the merged geometry is not
 available.
