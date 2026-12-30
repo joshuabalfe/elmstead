@@ -44,6 +44,11 @@ export interface GroundLine {
   setRings(rings: readonly (readonly { x: number; y: number }[])[], y: number): void;
   /** Half the ribbon's width, and what a CSS pixel spans, in scene metres. */
   setScale(halfWidth: number, metresPerPixel: number): void;
+  /**
+   * Fade the whole line along a line in plan mm (`[fromX, fromY, toX, toY]`), as a fading context model fades: all of it at `from`, none beyond `to`, eased at both
+   * ends. null: it does not fade.
+   */
+  setFade(line: readonly [number, number, number, number] | null): void;
   dispose(): void;
 }
 
@@ -87,6 +92,37 @@ export function createGroundLine(colour: number, overshoot: Overshoot): GroundLi
     polygonOffsetFactor: -4,
     polygonOffsetUnits: -4,
   });
+  // The fade, which is the line's own and not the context models' (those carry theirs in their materials' ids): the world position is in metres with x the plan's x
+  // and z minus its y, so the line is turned into that frame, as `fadeSource` in style.ts does.
+  const fadeUniforms = {
+    uFadeFrom: { value: new THREE.Vector2() },
+    uFadeDir: { value: new THREE.Vector2() },
+    uFadeLen2: { value: 0 },
+  };
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, fadeUniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace("void main() {", "varying vec2 vFadePlan;\nvoid main() {")
+      .replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\nvFadePlan = (modelMatrix * vec4(position, 1.0)).xz;",
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "void main() {",
+        "uniform vec2 uFadeFrom;\nuniform vec2 uFadeDir;\nuniform float uFadeLen2;\nvarying vec2 vFadePlan;\nvoid main() {",
+      )
+      .replace(
+        "#include <alphatest_fragment>",
+        `#include <alphatest_fragment>
+        if ( uFadeLen2 > 0.0 ) {
+          float fadeT = clamp( dot( vFadePlan - uFadeFrom, uFadeDir ) / uFadeLen2, 0.0, 1.0 );
+          diffuseColor.a *= 1.0 - fadeT * fadeT * ( 3.0 - 2.0 * fadeT );
+          if ( diffuseColor.a < 0.004 ) discard;
+        }`,
+      );
+  };
+  material.customProgramCacheKey = () => "elmstead-ground-line-fade";
   const object = new THREE.Mesh(new THREE.BufferGeometry(), material);
   object.name = "ground-line";
   // Not part of the building's drawing: left out of the edge detection (see the measured pass).
@@ -187,6 +223,18 @@ export function createGroundLine(colour: number, overshoot: Overshoot): GroundLi
         Math.abs(half - builtHalf) > builtHalf * 0.03 ||
         Math.abs(pixel - builtPixel) > builtPixel * 0.03;
       if (edges.length && moved) build();
+    },
+    setFade(line) {
+      if (!line) {
+        fadeUniforms.uFadeLen2.value = 0;
+        return;
+      }
+      const [fx, fy, tx, ty] = line;
+      const dx = (tx - fx) / 1000;
+      const dz = -(ty - fy) / 1000;
+      fadeUniforms.uFadeFrom.value.set(fx / 1000, -fy / 1000);
+      fadeUniforms.uFadeDir.value.set(dx, dz);
+      fadeUniforms.uFadeLen2.value = dx * dx + dz * dz;
     },
     dispose() {
       object.geometry.dispose();

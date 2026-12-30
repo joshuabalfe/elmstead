@@ -34,7 +34,7 @@ import { FRAGMENTS_BIAS, setDepthBias, TERRAIN_BIAS } from "./grid-depth.js";
 import type { MaterialKind, StyleEffect } from "./effects/types.js";
 import { stairBandRiser } from "./stair-bands.js";
 import { hasCoverings, setCoveringColours, styleOfColour } from "./style-of.js";
-import { createGroundLine } from "./ground-line.js";
+import { createGroundLine, type GroundLine } from "./ground-line.js";
 import { GROUND_LINE, LINE, OVERSHOOT } from "./effects/measured-palette.js";
 
 /**
@@ -460,6 +460,12 @@ float vnoise(vec2 p){
   ctx.scene.add(contextLine.object);
   /** How wide the context models' ground line is against the building's. */
   const CONTEXT_GROUND_LINE = 0.4;
+  /**
+   * The ground line round each fading context model's building, which has no hole in the ground: it fades as the model does, along the model's own fade line, so the
+   * line blends into the fade-out and does not stop where the solid models do. One for each fading model.
+   */
+  let fadingLines: GroundLine[] = [];
+  let lineHalfWidth = 0.004;
   /** The ground surface the ring is built from, kept so it can be rebuilt around the eye. */
   let horizonSurface: GroundSurface | null = null;
   /** The building's plan extent in mm, for the fade's centre: solid from the slab to the eye. */
@@ -511,9 +517,10 @@ float vnoise(vec2 p){
   function followCamera(): number {
     // As wide on the screen at any zoom: half the width in pixels, in metres.
     const pixel = ctx.metresPerPixel?.() ?? 0.02;
-    const lineHalfWidth = Math.min(2, Math.max(0.004, (GROUND_LINE.px / 2) * pixel));
+    lineHalfWidth = Math.min(2, Math.max(0.004, (GROUND_LINE.px / 2) * pixel));
     groundLine.setScale(lineHalfWidth, pixel);
     contextLine.setScale(lineHalfWidth * CONTEXT_GROUND_LINE, pixel);
+    for (const line of fadingLines) line.setScale(lineHalfWidth * CONTEXT_GROUND_LINE, pixel);
     if (!horizonSurface) return horizonFarM;
     const surface = horizonSurface;
     const pose = ctx.cameraPose();
@@ -769,6 +776,7 @@ float vnoise(vec2 p){
     grid.visible = sceneGrid();
     groundLine.object.visible = isDrawing(current);
     contextLine.object.visible = isDrawing(current);
+    for (const line of fadingLines) line.object.visible = isDrawing(current);
     ctx.setPlanVisible(current === "plan");
     updateHorizon();
   }
@@ -813,6 +821,28 @@ float vnoise(vec2 p){
     // context model meets the building the lighter line lies under the heavy one.
     groundLine.setRings(ringsOf(model && context.length ? groundSurface(model, []) : surface), groundY);
     contextLine.setRings(context.length ? ringsOf(surface) : [], groundY);
+    // Each fading model's building gets a line of its own, fading with it.
+    const fading = context.filter((c) => c.outline && c.fade);
+    while (fadingLines.length > fading.length) {
+      const line = fadingLines.pop()!;
+      ctx.scene.remove(line.object);
+      line.dispose();
+    }
+    while (fadingLines.length < fading.length) {
+      const line = createGroundLine(LINE.silhouette, OVERSHOOT);
+      ctx.scene.add(line.object);
+      fadingLines.push(line);
+    }
+    fading.forEach((c, i) => {
+      const line = fadingLines[i]!;
+      line.setRings(
+        (c.outline ?? []).map((polygon) => polygon[0]!.map(([x, y]) => ({ x, y }))),
+        groundY,
+      );
+      line.setFade([c.fade!.from.x, c.fade!.from.y, c.fade!.to.x, c.fade!.to.y]);
+      line.setScale(lineHalfWidth * CONTEXT_GROUND_LINE, ctx.metresPerPixel?.() ?? 0.02);
+      line.object.visible = isDrawing(current);
+    });
   }
 
   function setModel(model: BuildingModel | null, context: readonly GroundContext[] = []) {
@@ -882,6 +912,11 @@ float vnoise(vec2 p){
       groundLine.dispose();
       ctx.scene.remove(contextLine.object);
       contextLine.dispose();
+      for (const line of fadingLines) {
+        ctx.scene.remove(line.object);
+        line.dispose();
+      }
+      fadingLines = [];
       ctx.scene.remove(horizon);
       horizonUp.geometry.dispose();
       horizonDown.geometry.dispose();
