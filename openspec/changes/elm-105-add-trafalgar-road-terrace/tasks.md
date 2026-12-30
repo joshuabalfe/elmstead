@@ -13,6 +13,8 @@
 
 - [x] 1.6 Thin a fading model's ink with the square of its fade. Verify by looking at the fading runs in `style=drawing-wash`.
 
+- [x] 1.7 Draw the Drawing styles' ground line round the context models' holes lighter, and the context models' ink at half weight. Verify by looking at the Picton Road and Culver Park outlines in `style=drawing-wash`.
+
 ## 2. Docs and pictures
 
 - [x] 2.1 Update the "Context models" section of `docs/modelling.md` and the header comment in `models/elmstead/index.ts`.

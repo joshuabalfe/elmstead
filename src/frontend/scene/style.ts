@@ -455,6 +455,11 @@ float vnoise(vec2 p){
   /** The heavy line round the building at ground level, in the Drawing styles. */
   const groundLine = createGroundLine(LINE.silhouette, OVERSHOOT);
   ctx.scene.add(groundLine.object);
+  /** The same line round the context models' holes, drawn lighter than the building's: they are the frame, not the subject, and only the solid ones have a hole (a fading one leaves the ground whole). */
+  const contextLine = createGroundLine(LINE.silhouette, OVERSHOOT);
+  ctx.scene.add(contextLine.object);
+  /** How wide the context models' ground line is against the building's. */
+  const CONTEXT_GROUND_LINE = 0.4;
   /** The ground surface the ring is built from, kept so it can be rebuilt around the eye. */
   let horizonSurface: GroundSurface | null = null;
   /** The building's plan extent in mm, for the fade's centre: solid from the slab to the eye. */
@@ -506,7 +511,9 @@ float vnoise(vec2 p){
   function followCamera(): number {
     // As wide on the screen at any zoom: half the width in pixels, in metres.
     const pixel = ctx.metresPerPixel?.() ?? 0.02;
-    groundLine.setScale(Math.min(2, Math.max(0.004, (GROUND_LINE.px / 2) * pixel)), pixel);
+    const lineHalfWidth = Math.min(2, Math.max(0.004, (GROUND_LINE.px / 2) * pixel));
+    groundLine.setScale(lineHalfWidth, pixel);
+    contextLine.setScale(lineHalfWidth * CONTEXT_GROUND_LINE, pixel);
     if (!horizonSurface) return horizonFarM;
     const surface = horizonSurface;
     const pose = ctx.cameraPose();
@@ -761,6 +768,7 @@ float vnoise(vec2 p){
     );
     grid.visible = sceneGrid();
     groundLine.object.visible = isDrawing(current);
+    contextLine.object.visible = isDrawing(current);
     ctx.setPlanVisible(current === "plan");
     updateHorizon();
   }
@@ -799,11 +807,12 @@ float vnoise(vec2 p){
   function setGroundHoles(model: BuildingModel | null, context: readonly GroundContext[]) {
     const surface = model ? groundSurface(model, context) : null;
     horizonSurface = surface;
-    // The holes in the ground are the building's footprint and any sunken slab: the line follows them.
-    groundLine.setRings(
-      (surface?.polygons ?? []).flatMap((polygon) => polygon.slice(1).map((ring) => ring.map(([x, y]) => ({ x, y })))),
-      groundY,
-    );
+    const ringsOf = (s: GroundSurface | null) =>
+      (s?.polygons ?? []).flatMap((polygon) => polygon.slice(1).map((ring) => ring.map(([x, y]) => ({ x, y }))));
+    // The building's holes get the heavy line; the context models' (the holes the ground has for them as well) a lighter one. Both follow the holes, so where a
+    // context model meets the building the lighter line lies under the heavy one.
+    groundLine.setRings(ringsOf(model && context.length ? groundSurface(model, []) : surface), groundY);
+    contextLine.setRings(context.length ? ringsOf(surface) : [], groundY);
   }
 
   function setModel(model: BuildingModel | null, context: readonly GroundContext[] = []) {
@@ -871,6 +880,8 @@ float vnoise(vec2 p){
     dispose() {
       ctx.scene.remove(groundLine.object);
       groundLine.dispose();
+      ctx.scene.remove(contextLine.object);
+      contextLine.dispose();
       ctx.scene.remove(horizon);
       horizonUp.geometry.dispose();
       horizonDown.geometry.dispose();

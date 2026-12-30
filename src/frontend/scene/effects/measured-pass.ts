@@ -445,6 +445,8 @@ export class MeasuredPass extends Pass {
   private readonly clearColour = new THREE.Color();
   private xray = false;
   private readonly fadeUniforms = fadeUniforms();
+  /** How heavy a context model's line is, against the building's: its outer edge (the pavements', the houses') is a frame, not the subject. */
+  private static readonly CONTEXT_INK = 0.5;
   /** Which classes the next G-buffer draws: all of them, or only the ones behind the shell. */
   private only: ReadonlySet<number> | null = null;
 
@@ -507,6 +509,8 @@ export class MeasuredPass extends Pass {
       uCutW: { value: this.look.cutWeight },
     };
     this.shared = shared;
+    this.fadeUniforms.uInkFrom.value = this.unwashedFrom;
+    this.fadeUniforms.uInkScale.value = MeasuredPass.CONTEXT_INK;
     this.material = new THREE.ShaderMaterial({
       name: "measured-composite",
       vertexShader: compositeVertex,
