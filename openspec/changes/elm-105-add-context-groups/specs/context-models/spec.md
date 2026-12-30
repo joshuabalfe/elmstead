@@ -64,7 +64,7 @@ exactly as before.
 ### Requirement: The ground with Context off
 
 The ground those holes cut out SHALL be written as pieces of its own, which the viewer SHALL show only
-while the context that cut them is off. A model whose entries have no group SHALL have one piece
+while the context that cut them is off. A model whose entries are in one group, or none, SHALL have one piece
 (`ground-context-infill`). Otherwise it SHALL have one piece for each group, `ground-context-infill:<group
 identifier>`, cut by that group's entries alone. The ground line, the horizon and the sun's ground SHALL
 follow the holes of the groups drawn.
@@ -79,7 +79,7 @@ follow the holes of the groups drawn.
 - **WHEN** a model has the groups `Picton Road` and `Culver Park`, and only `Culver Park` is hidden
 - **THEN** the ground is filled where Culver Park's buildings stood, still has its holes where the Picton Road ones stand, and the ground line follows those holes only
 
-#### Scenario: A model with no groups
+#### Scenario: A model with no groups, or one
 
-- **WHEN** no context entry has a group
-- **THEN** the IFC has the single piece `ground-context-infill`, as before
+- **WHEN** no context entry has a group, or every entry has the same one
+- **THEN** the IFC has the single piece `ground-context-infill`, and for no groups its bytes are as before

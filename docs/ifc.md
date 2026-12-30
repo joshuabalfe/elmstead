@@ -11,7 +11,7 @@ is listed in [IFC coverage](ifc-coverage.md).
 IfcProject  project.id
 └─ IfcSite  site.id
    ├─ IfcGeographicElement (TERRAIN)  Tag ground-level    the derived ground (see below)
-   ├─ IfcGeographicElement (TERRAIN)  Tag ground-context-infill   only with context models: the ground their holes cut out
+   ├─ IfcGeographicElement (TERRAIN)  Tag ground-context-infill[:group]   only with context models: the ground their holes cut out
    └─ IfcBuilding  building.id            (ElevationOfTerrain = building.groundLevel, 0 when omitted)
       └─ IfcBuildingStorey  storey.id        (Elevation = storey.elevation)
          ├─ Pset_BuildingStoreyCommon.AboveGround   whether the storey is above ground (see below)
@@ -32,7 +32,7 @@ Units: millimetres for length, m² for area, m³ for volume and radians for plan
 
 ### Ground level
 
-A model with [context models](modelling.md#context-models) has a hole in its ground where each one stands, so its basement or a sunken area shows. The ground those holes cut out is a second `IfcGeographicElement` (`TERRAIN`, Tag `ground-context-infill`), which the viewer shows while Context is off. A model with no context has no such element.
+A model with [context models](modelling.md#context-models) has a hole in its ground where each one stands, so its basement or a sunken area shows. The ground those holes cut out is a second `IfcGeographicElement` (`TERRAIN`, Tag `ground-context-infill`), which the viewer shows while Context is off. A model whose context is in more than one [group](modelling.md#context-models) has one such element for each group instead, cut by that group's context models alone, with the Tag `ground-context-infill:<group identifier>` (`ground-context-infill:culver-park`), so the viewer can fill the holes of the groups it hides. A model with no context has no such element.
 
 The building's `groundLevel` (mm, on the datum of storey `elevation`; 0 when the model omits it)
 is written as `IfcBuilding.ElevationOfTerrain`. Every storey also gets a

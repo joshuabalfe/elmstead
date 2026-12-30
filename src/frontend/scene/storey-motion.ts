@@ -17,7 +17,7 @@ import {
   sweepUnits,
   targetUnits,
 } from "../lib/sweep.js";
-import { GROUND_ELEMENT_ID, GROUND_INFILL_ELEMENT_ID } from "../../shared/geometry/ground.js";
+import { GROUND_ELEMENT_ID, isGroundInfillId } from "../../shared/geometry/ground.js";
 import { furnishingIds, roofPartIds } from "../lib/storeys.js";
 import { FADE, type SceneContext } from "./context.js";
 import { LABEL_LIFT } from "./lifts.js";
@@ -252,7 +252,9 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
       modelId: model.modelId,
       ...assignItems(keyed, ctx.storeyIndex(json), roofParts, furnishingIds(json), roofItemIds),
       ground: new Set(keyed.filter(([, key]) => key === GROUND_ELEMENT_ID).map(([localId]) => localId)),
-      infill: new Set(keyed.filter(([, key]) => key === GROUND_INFILL_ELEMENT_ID).map(([localId]) => localId)),
+      infill: new Set(
+        keyed.filter(([, key]) => key !== undefined && isGroundInfillId(key)).map(([localId]) => localId),
+      ),
     };
     itemCaches.set(model.modelId, items);
     return items;

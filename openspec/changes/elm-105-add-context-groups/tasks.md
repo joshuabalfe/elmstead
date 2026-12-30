@@ -8,8 +8,8 @@
 
 ## 2. Ground infill per group
 
-- [ ] 2.1 Carry each entry's group identifier on `GroundContext` (`placedGround`, `fetchContextGround`), and have the IFC writer write `ground-context-infill:<identifier>` for each group, or the single `ground-context-infill` when no entry has a group. Verify with an IFC test over a two-group model (two pieces, each cut by its group alone) and one over a no-group model (the IFC bytes are unchanged).
-- [ ] 2.2 Document the pieces in `docs/ifc.md` and verify with `npm run test:unit`.
+- [x] 2.1 Carry each entry's group identifier on `GroundContext` (`placedGround`, `fetchContextGround`), and have the IFC writer write `ground-context-infill:<identifier>` for each group, or the single `ground-context-infill` when no entry has a group. Verify with an IFC test over a two-group model (two pieces, each cut by its group alone) and one over a no-group model (the IFC bytes are unchanged).
+- [x] 2.2 Document the pieces in `docs/ifc.md` and verify with `npm run test:unit`.
 
 ## 3. Viewer
 

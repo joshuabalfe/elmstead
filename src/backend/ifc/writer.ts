@@ -27,8 +27,8 @@ import { treeGeometry, type TreePart } from "../../shared/geometry/tree.js";
 import { FURNISHING_IFC, furnishingAngle, furnishingGeometry } from "../../shared/geometry/furnishing.js";
 import {
   GROUND_ELEMENT_ID,
-  GROUND_INFILL_ELEMENT_ID,
-  groundInfill,
+  groundInfillGroup,
+  groundInfillPieces,
   GROUND_THICKNESS,
   groundLevel,
   groundStatuses,
@@ -631,29 +631,37 @@ class Writer {
       ),
     );
     const contained = [element];
-    // What the context models' holes cut out, as a piece of its own, so the viewer can fill them when Context is off.
-    const infill = groundInfill(model, this.context).map(([outline, ...holes]) => ({
-      profile: holes.length
-        ? new IFC4.IfcArbitraryProfileDefWithVoids(IFC4.IfcProfileTypeEnum.AREA, null, ring(outline!), holes.map(ring))
-        : new IFC4.IfcArbitraryClosedProfileDef(IFC4.IfcProfileTypeEnum.AREA, null, ring(outline!)),
-      depth: GROUND_THICKNESS,
-    }));
-    if (infill.length)
+    // What the context models' holes cut out, as pieces of their own (one for each context group when there is more than one), so
+    // the viewer can fill them when Context, or the group, is off.
+    for (const piece of groundInfillPieces(model, this.context)) {
+      const group = groundInfillGroup(piece.id);
+      const parts = piece.polygons.map(([outline, ...holes]) => ({
+        profile: holes.length
+          ? new IFC4.IfcArbitraryProfileDefWithVoids(
+              IFC4.IfcProfileTypeEnum.AREA,
+              null,
+              ring(outline!),
+              holes.map(ring),
+            )
+          : new IFC4.IfcArbitraryClosedProfileDef(IFC4.IfcProfileTypeEnum.AREA, null, ring(outline!)),
+        depth: GROUND_THICKNESS,
+      }));
       contained.push(
         this.write(
           new IFC4.IfcGeographicElement(
-            guid(`${model.building.id}#ground-infill`),
+            guid(`${model.building.id}#ground-infill${group === null ? "" : `:${group}`}`),
             null,
-            label("Ground at context"),
+            label(group === null ? "Ground at context" : `Ground at context (${group})`),
             null,
             null,
             this.placement(sitePlacement, 0, 0, surface.level - GROUND_THICKNESS),
-            new IFC4.IfcProductDefinitionShape(null, null, [this.bodyOf(infill, "terrain")]),
-            ident(GROUND_INFILL_ELEMENT_ID),
+            new IFC4.IfcProductDefinitionShape(null, null, [this.bodyOf(parts, "terrain")]),
+            ident(piece.id),
             IFC4.IfcGeographicElementTypeEnum.TERRAIN,
           ),
         ),
       );
+    }
     this.write(
       new IFC4.IfcRelContainedInSpatialStructure(
         guid(`${model.building.id}#ground-contains`),

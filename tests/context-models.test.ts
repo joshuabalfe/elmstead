@@ -8,9 +8,15 @@ import neighbour from "../models/elmstead/context/02-Sevenoaks/index.js";
 import cottage from "../models/examples/example-cottage/index.js";
 import { findModel, modelFolders, referencedModels } from "../src/backend/cli/context.js";
 import { checkContextGroups, checkModel } from "../src/backend/checks/model.js";
+import { writeIfc } from "../src/backend/ifc/writer.js";
 import { contextModel, deg, mm, pt, remove, revise, RevisionError } from "../src/backend/model/index.js";
 import { contextToneIndex, GREY, TONES } from "../src/frontend/scene/context-tones.js";
-import { groundInfill, groundSurface } from "../src/shared/geometry/ground.js";
+import {
+  GROUND_INFILL_ELEMENT_ID,
+  groundInfill,
+  groundInfillPieces,
+  groundSurface,
+} from "../src/shared/geometry/ground.js";
 import { contextGroupId, placedGround, placePoint } from "../src/shared/geometry/placement.js";
 import { pointInPolygon } from "../src/shared/geometry/polygon.js";
 import { v } from "../src/shared/geometry/vec.js";
@@ -199,6 +205,86 @@ describe("the ground and a context model", () => {
 
   it("leaves the ground as it was without context", () => {
     expect(groundSurface(host(), [])).toEqual(groundSurface(host()));
+  });
+});
+
+describe("the ground infill for each group", () => {
+  /** The host with the neighbour twice, one frontage apart and so not overlapping, in the groups given. */
+  const grouped = (...groups: (string | undefined)[]): BuildingModel => {
+    const m = host();
+    m.context = groups.map((group, i) =>
+      contextModel(`context-neighbour-${i}`, `Neighbour ${i}`, "02-Sevenoaks", {
+        at: pt(mm(0), mm(8425 + i * 10000)),
+        ...(group === undefined ? {} : { group }),
+      }),
+    );
+    return m;
+  };
+  const placedAll = (m: BuildingModel) => m.context!.map((r) => placedGround(r, parse(neighbour)));
+  const inside = (polygons: ReturnType<typeof groundInfill>, x: number, y: number) =>
+    polygons.some(([outline]) =>
+      pointInPolygon(
+        v(x, y),
+        outline!.map(([px, py]) => v(px!, py!)),
+      ),
+    );
+
+  it("carries each reference's group identifier, Other when it has none", () => {
+    expect(placedAll(grouped("Picton Road", undefined)).map((c) => c.group)).toEqual(["picton-road", "other"]);
+  });
+
+  it("is one piece with the plain id for a model with no groups, or one", () => {
+    for (const m of [grouped(undefined, undefined), grouped("Culver Park", "Culver Park")]) {
+      const pieces = groundInfillPieces(m, placedAll(m));
+      expect(pieces.map((p) => p.id)).toEqual([GROUND_INFILL_ELEMENT_ID]);
+      expect(pieces[0]!.polygons).toEqual(groundInfill(m, placedAll(m)));
+    }
+  });
+
+  it("is one piece for each group otherwise, cut by that group's references alone", () => {
+    const m = grouped("Picton Road", "Culver Park");
+    const [first, second] = placedAll(m);
+    const pieces = groundInfillPieces(m, [first!, second!]);
+    expect(pieces.map((p) => p.id)).toEqual([
+      `${GROUND_INFILL_ELEMENT_ID}:picton-road`,
+      `${GROUND_INFILL_ELEMENT_ID}:culver-park`,
+    ]);
+    expect(pieces[0]!.polygons).toEqual(groundInfill(m, [first!]));
+    expect(pieces[1]!.polygons).toEqual(groundInfill(m, [second!]));
+    // Each stands where its own neighbour does, and not where the other's does.
+    expect(inside(pieces[0]!.polygons, 4000, 8425 + 4000)).toBe(true);
+    expect(inside(pieces[0]!.polygons, 4000, 18425 + 4000)).toBe(false);
+    expect(inside(pieces[1]!.polygons, 4000, 18425 + 4000)).toBe(true);
+    expect(inside(pieces[1]!.polygons, 4000, 8425 + 4000)).toBe(false);
+  });
+
+  it("joins the references of a group into one piece, in the order the groups first appear", () => {
+    const m = grouped("Picton Road", "Culver Park", "Picton Road");
+    const pieces = groundInfillPieces(m, placedAll(m));
+    expect(pieces.map((p) => p.id)).toEqual([
+      `${GROUND_INFILL_ELEMENT_ID}:picton-road`,
+      `${GROUND_INFILL_ELEMENT_ID}:culver-park`,
+    ]);
+    expect(inside(pieces[0]!.polygons, 4000, 28425 + 4000)).toBe(true);
+  });
+
+  it("is nothing without context", () => {
+    expect(groundInfillPieces(host(), [])).toEqual([]);
+  });
+
+  const infillTags = (ifc: Uint8Array) =>
+    [...new TextDecoder().decode(ifc).matchAll(/'(ground-context-infill[^']*)'/g)].map((match) => match[1]);
+
+  it("is written to the IFC as a piece for each group, with the plain one for a model with no groups", async () => {
+    const two = grouped("Picton Road", "Culver Park");
+    expect(infillTags(await writeIfc(two, { fileName: "g.ifc", context: placedAll(two) }))).toEqual([
+      "ground-context-infill:picton-road",
+      "ground-context-infill:culver-park",
+    ]);
+    const none = grouped(undefined, undefined);
+    expect(infillTags(await writeIfc(none, { fileName: "g.ifc", context: placedAll(none) }))).toEqual([
+      "ground-context-infill",
+    ]);
   });
 });
 
