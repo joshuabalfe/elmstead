@@ -102,6 +102,7 @@ export function createGroundLine(colour: number, overshoot: Overshoot): GroundLi
     uFadeDir: { value: Array.from({ length: MAX_LINE_FADES }, () => new THREE.Vector2()) },
     uFadeLen2: { value: new Array<number>(MAX_LINE_FADES).fill(0) },
   };
+  // The line's remaining weight is squared along each fade, as the pen's lines on a fading model are (`inkFade` in effects/fade.ts), so it is gone as the model's outlines are.
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, fadeUniforms);
     shader.vertexShader = shader.vertexShader
@@ -121,7 +122,8 @@ export function createGroundLine(colour: number, overshoot: Overshoot): GroundLi
         for ( int i = 0; i < ${MAX_LINE_FADES}; i ++ ) {
           if ( uFadeLen2[ i ] > 0.0 ) {
             float fadeT = clamp( dot( vFadePlan - uFadeFrom[ i ], uFadeDir[ i ] ) / uFadeLen2[ i ], 0.0, 1.0 );
-            diffuseColor.a *= 1.0 - fadeT * fadeT * ( 3.0 - 2.0 * fadeT );
+            float held = 1.0 - fadeT * fadeT * ( 3.0 - 2.0 * fadeT );
+            diffuseColor.a *= held * held;
           }
         }
         if ( diffuseColor.a < 0.004 ) discard;`,
