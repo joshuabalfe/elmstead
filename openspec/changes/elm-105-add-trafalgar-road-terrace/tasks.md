@@ -7,6 +7,8 @@
 
 - [x] 1.3 Stand each Culver Park and Picton Road house's main walls and roof a 5 mm verge in from its party walls, so neighbouring roofs show a thin line between them. Verify with `npx vitest run tests/back-street.test.ts`.
 
+- [x] 1.4 Give each Trafalgar Road house a 20 m garden (a grass slab) with a 1.8 m fence along each party line. Verify with `npx vitest run tests/trafalgar-road.test.ts`.
+
 ## 2. Docs and pictures
 
 - [x] 2.1 Update the "Context models" section of `docs/modelling.md` and the header comment in `models/elmstead/index.ts`.

@@ -13,6 +13,7 @@ import {
   extDepth,
   extensionKinds,
   extensions,
+  gardenDepth,
   houseWidth,
   middle as middleRun,
   runOn,
@@ -184,5 +185,30 @@ describe("the Trafalgar Road terrace", () => {
     }
     expect(dividers.find((w) => w.id === "wall-trafalgar-west-end-west")!.start.x).toBe(westRun.from);
     expect(dividers.find((w) => w.id === "wall-trafalgar-east-end-east")!.start.x).toBe(eastRun.to);
+  });
+
+  it("gives each house a 20 m lawn behind its rear wall, with a fence between neighbours' gardens", () => {
+    const lawns = runs.flatMap(({ model }) => storeyOf(model).slabs.filter((sl) => sl.id.includes("-garden-")));
+    const houses = (eastRun.to - westRun.from) / houseWidth;
+    expect(lawns).toHaveLength(houses);
+    for (const lawn of lawns) {
+      expect(lawn.material).toBe("grass");
+      const xs = lawn.outline.map((q) => q.x);
+      expect(Math.max(...xs) - Math.min(...xs)).toBe(houseWidth);
+      // Behind the rear wall, level with it at one edge, 20 m deep at the other.
+      const west = lawn.outline.filter((q) => q.x === Math.min(...xs)).map((q) => q.y);
+      expect(Math.max(...west) - Math.min(...west)).toBe(gardenDepth);
+      const rear = Math.max(...west);
+      expect(rear).toBe(-15500 + shiftAt(Math.min(...xs)));
+    }
+    expect(gardenDepth).toBe(20000);
+    // A fence on every party line between two gardens, none at the two ends of the terrace.
+    const fences = runs.flatMap(({ model }) => storeyOf(model).walls.filter((w) => w.id.includes("-garden-fence-")));
+    expect(fences).toHaveLength(houses - 1);
+    for (const f of fences) {
+      expect(f.start.x).toBe(f.end.x);
+      expect(Math.abs(f.start.y - f.end.y)).toBe(gardenDepth);
+      expect(f.height).toBe(1800);
+    }
   });
 });

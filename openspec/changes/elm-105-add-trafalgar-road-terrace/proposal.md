@@ -8,6 +8,7 @@ Elmstead's end wall faces Trafalgar Road, which runs at right angles to Picton R
 - The front wall stands 7.5 m from Elmstead's end wall (owner) and follows the garden's taper (owner), the block staying 8 m deep. An 800 mm pavement runs along its front (owner).
 - A flat-roofed extension stands at the rear of most houses (owner), varying so it is not repetitive: the owner's full-width two-storey, full-width single-storey and three-quarter-width two-storey, with half-width two-storey, three-quarter single-storey and none as guesses, chosen by a fixed hash of the house's place. Everything else is a guess marked in the model: 5 m houses, 3 m extension depth, 2.6 m single-storey eaves, narrower extensions against the east party wall, the Culver Park walls, eaves and pitch.
 - The Culver Park houses' main roofs stand a 5 mm verge in from each party wall, roof and facade, as the Picton Road houses' now do too (10 mm between neighbours on every terrace), so the same thin line shows over every party wall of all three terraces. The end house of the terrace (1 Culver Park) keeps its roof to its end wall.
+- Each Trafalgar Road house has a 20 m deep garden (owner) behind its rear wall, a grass slab following the taper, with a thin 1.8 m fence along each party line (a guess: Elmstead's own garden fence is the precedent). The ends of the terrace have no fence.
 - Elmstead refers to all three, placed at its own origin. `back-street.ts` exports `box` and its sizes so the terrace is built the same way.
 
 ## Impact
