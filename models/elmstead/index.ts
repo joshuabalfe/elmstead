@@ -11,7 +11,13 @@
  *   first/        first floor: traced from the owner's first-floor plan, with the stair well open
  *   extension.ts  the split-level rear extension's walls, on the half-landing storeys
  *   context/      the houses beside it, Sevenoaks (No 2), Sutherlands (No 3), No 4 and Bay House (No 5): each a model of its own, built first,
- *                 that this one refers to as grey context, a plain placeholder for No 6 (06-next-house/), the pavement along its front and the street behind's (06-pavement/) and 6 Culver Park (06-culver-park/), all faded out so the terrace and the street behind dissolve instead of stopping, and the pavement along the terrace's front, Elmstead's end wall and on round Culver Park, the street behind, whose houses 01- to 05-culver-park/ (built by back-street.ts) back onto Elmstead and Nos 2 to 5
+ *                 that this one refers to as grey context, a plain placeholder for No 6 (06-next-house/), the pavement along its front
+ *                 (06-pavement-picton-road/) and the street behind's (06-pavement-culver-park/) and 6 Culver Park (06-culver-park/), all faded out so
+ *                 the terrace and the street behind dissolve instead of stopping, and the pavement along the terrace's front, round Elmstead's corner
+ *                 and back along its end wall and the garden's boundary (pavement-picton-road/), and Culver Park, the street behind, whose houses
+ *                 01- to 05-culver-park/ (built by back-street.ts) back onto Elmstead and Nos 2 to 5, and the rest of the pavement, along their
+ *                 front (pavement-culver-park/); both pavements are cut from one outline (street-pavement.ts). The viewer shows and hides the context
+ *                 in two groups, one for each street: Picton Road (Nos 2 to 6 and its pavement) and Culver Park (Nos 1 to 6 and its pavement).
  *   attic/        attic (top storey): traced from the owner's attic plan, with two dormers and the stair well open
  *
  * The main stair (ground/stair.ts) climbs to the first floor, and the attic stair (first/stair.ts)
@@ -43,6 +49,10 @@ const nextHouseY = add(coreD, scale(houseDepth, 4));
 /** The terrace's fade: solid at No 5's party wall with No 6, and gone at the end of No 6's frontage. */
 const terraceFade = { from: pt(mm(0), nextHouseY), to: pt(mm(0), add(nextHouseY, houseDepth)) };
 
+/** The groups of context models the viewer shows and hides together: each street, with the houses and the pavement along it. */
+const pictonRoad = "Picton Road";
+const culverPark = "Culver Park";
+
 export default defineBuilding({
   project: { id: "project-elmstead", name: "Elmstead" },
   // Measured from a north-up street map of Picton Rd: the terrace frontage bears about 153°/333°,
@@ -64,21 +74,38 @@ export default defineBuilding({
     contextModel("context-neighbour", "No 2 - Sevenoaks", "02-Sevenoaks", {
       at: pt(mm(0), coreD),
       rotation: deg(0),
+      group: pictonRoad,
     }),
     // The next house along, one Sevenoaks frontage further on: almost identical, with no basement extension (owner).
     contextModel("context-neighbour-3", "No 3 - Sutherlands", "03-Sutherlands", {
       at: pt(mm(0), add(coreD, houseDepth)),
       rotation: deg(0),
+      group: pictonRoad,
     }),
     // And the one after: Sutherlands again, with a rear basement extension like this house's (owner).
     contextModel("context-neighbour-4", "No 4", "04", {
       at: pt(mm(0), add(coreD, add(houseDepth, houseDepth))),
       rotation: deg(0),
+      group: pictonRoad,
     }),
     // And the one after that: for now a copy of No 4 (owner).
     contextModel("context-neighbour-5", "No 5 - Bay House", "05-BayHouse", {
       at: pt(mm(0), add(coreD, add(houseDepth, add(houseDepth, houseDepth)))),
       rotation: deg(0),
+      group: pictonRoad,
+    }),
+    // The pavement along the front of the terrace, round Elmstead's corner and back along its end wall and the boundary, as far as the garden's rear wall (guessed:
+    // no measurements yet). It is the pavement beside Elmstead's plot, which fronts Picton Road, so it is Picton Road's.
+    contextModel("context-pavement-picton-road", "Pavement - Picton Road", "pavement-picton-road", {
+      at: pt(mm(0), mm(0)),
+      rotation: deg(0),
+      group: pictonRoad,
+    }),
+    // The rest: on from the garden's rear wall beside the street behind's plot to its front, round its corner and along it, with Culver Park's houses.
+    contextModel("context-pavement-culver-park", "Pavement - Culver Park", "pavement-culver-park", {
+      at: pt(mm(0), mm(0)),
+      rotation: deg(0),
+      group: culverPark,
     }),
     // The terrace carries on past No 5: a plain placeholder for No 6, and the pavement along its front, both fading to nothing over
     // that house's whole frontage, so the terrace dissolves instead of stopping at a party wall (openspec change elm-103-fade-out-terrace).
@@ -86,43 +113,56 @@ export default defineBuilding({
       at: pt(mm(0), nextHouseY),
       rotation: deg(0),
       fade: terraceFade,
+      group: pictonRoad,
     }),
-    contextModel("context-next-pavement", "Pavement (continued)", "06-pavement", {
+    // The pavement carried on along the front of No 6 is Picton Road's, and along the front of 6 Culver Park is Culver Park's: a model for each.
+    contextModel("context-next-pavement-picton-road", "Pavement (continued) - Picton Road", "06-pavement-picton-road", {
       at: pt(mm(0), mm(0)),
       rotation: deg(0),
       fade: terraceFade,
+      group: pictonRoad,
     }),
-    // The street behind carries on the same way: house 6 behind the placeholder No 6, with the same fade (its pavement is 06-pavement's).
+    contextModel("context-next-pavement-culver-park", "Pavement (continued) - Culver Park", "06-pavement-culver-park", {
+      at: pt(mm(0), mm(0)),
+      rotation: deg(0),
+      fade: terraceFade,
+      group: culverPark,
+    }),
+    // The street behind carries on the same way: house 6 behind the placeholder No 6, with the same fade (its pavement is 06-pavement-culver-park's).
     contextModel("context-back-street-6", "6 Culver Park", "06-culver-park", {
       at: pt(mm(0), mm(0)),
       rotation: deg(0),
       fade: terraceFade,
+      group: culverPark,
     }),
-    // The pavement along the front of the terrace, round Elmstead's corner, back along its end wall and on to the street behind (guessed: no measurements yet).
-    contextModel("context-pavement", "Pavement", "pavement", { at: pt(mm(0), mm(0)), rotation: deg(0) }),
     // The street behind: its first house, whose rear garden backs onto this one's. Its plot is this one's continued, so it is
     // drawn in this house's coordinates (indicative: see the model).
     contextModel("context-back-street-1", "1 Culver Park", "01-culver-park", {
       at: pt(mm(0), mm(0)),
       rotation: deg(0),
+      group: culverPark,
     }),
     // The next four along the street behind, each house 1 copied onto its own plot, one Picton Road frontage on each time, so each backs onto
     // the garden of the terrace's house in front of it (No 2 to No 5). Each has the extensions and shed the owner's photo shows (see the houses).
     contextModel("context-back-street-2", "2 Culver Park", "02-culver-park", {
       at: pt(mm(0), mm(0)),
       rotation: deg(0),
+      group: culverPark,
     }),
     contextModel("context-back-street-3", "3 Culver Park", "03-culver-park", {
       at: pt(mm(0), mm(0)),
       rotation: deg(0),
+      group: culverPark,
     }),
     contextModel("context-back-street-4", "4 Culver Park", "04-culver-park", {
       at: pt(mm(0), mm(0)),
       rotation: deg(0),
+      group: culverPark,
     }),
     contextModel("context-back-street-5", "5 Culver Park", "05-culver-park", {
       at: pt(mm(0), mm(0)),
       rotation: deg(0),
+      group: culverPark,
     }),
   ],
 });

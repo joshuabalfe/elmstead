@@ -72,18 +72,28 @@ switch off, is not tested and was not checked, so hover filters by `object.visib
 (which is also right for the switch). The sun's `contextCasters` count is of all tiles, hidden or not, so the
 test for "a hidden group casts nothing" reads the shadow, not that count.
 
-**The pavement is split at the Culver Park street line.** The pavement is one slab that goes along the
-terrace front, round Elmstead's corner, back along its end wall and the tapered boundary, and then on to
-the front of the Culver Park houses. By the owner's rule (a pavement round a building's corner belongs to the
-street its front faces) the first three runs are Picton Road's. The cut is the street line `x = streetX`
-(the one `back-street.ts` gives the houses' plots). Picton Road's slab ends there; Culver Park's is the strip
-`streetX ≤ x ≤ streetX + 1300` that runs along the houses, with its inner edge on the line and its far end
-level with No 5's, as now. The cut point is rounded to the millimetre like every other point, so the two
-slabs share their edge on the line exactly, with no gap. Rounding bends the outer kerb by under 0.5 mm at the
-cut (checked on the model's numbers: the cut at (53700, 1587) against 1586.5 on the old straight edge, about
-0.011 m² less pavement in 141.8 m²), so the two together match the old outline to within a millimetre, not
-exactly. Alternative: cut where the pavement turns its last corner, which leaves the Culver Park houses'
-frontage as a sliver. The geometry moves to a module both models import; nothing about it changes.
+**The pavement is split at the garden's rear wall.** The pavement is one slab that goes along the terrace
+front, round Elmstead's corner, back along its end wall and then on beside the tapered garden boundary to the front
+of the Culver Park houses. By the owner's rule the pavement beside the plots that front Picton Road is Picton Road's,
+and it ends where they do: at the garden's rear wall, the line `x = gardenOuterX` (28,200). What runs on from there,
+beside the street behind's plot, round the corner and along the Culver Park houses' front, is Culver Park's. The cut
+runs straight across from the pavement's outer edge to the boundary wall's end at the garden's rear wall, (28200,
+gardenTaper = 1025), which is a whole millimetre. The outer end is where the pavement's outer edge, which slants to
+follow the boundary, crosses the line, rounded to the millimetre like every other point: (28200, 224), against 223.7
+on the old straight edge. So the two slabs share their edge exactly, and match the old outline's area to within
+0.006 m² in 141.8 m² (0.004 %), not exactly. Alternatives considered: cut at Elmstead's own rear wall (`x = coreW`,
+the first reading of "rear wall"; it leaves the pavement beside the garden's boundary in Culver Park's group and
+needs no rounding, since the cut is in the kerb's flat run); cut at Culver Park's street line, so Picton Road keeps
+the strip beside the street behind's plots (its first design); or cut where the pavement turns its last corner,
+which leaves the Culver Park houses' frontage as a sliver. The geometry moves to a module both models import;
+nothing about it changes.
+
+**The pavement carried on past No 5 is split the same way.** `main` added (ELM-103) a placeholder No 6, 6 Culver Park and
+`06-pavement`, a model with two slabs, one along the front of No 6 and one along the front of 6 Culver Park, all faded out so
+the terrace dissolves. A model is in one group, so `06-pavement` is two: `06-pavement-picton-road` (Picton Road's, with No 6)
+and `06-pavement-culver-park` (Culver Park's, with 6 Culver Park). They keep their outlines and the terrace's `fade`, and the
+constants they share with the pavement beside Elmstead are exported from `street-pavement.ts`. A faded model leaves the ground
+whole, so it has no hole and the infill has nothing to fill for it; its group still shows and hides it.
 
 **Output names.** `pavement` becomes `pavement-picton-road` and `pavement-culver-park`, folders under
 `models/elmstead/context/`. Their entries are `context-pavement-picton-road` and

@@ -21,13 +21,13 @@
 
 ## 4. Elmstead
 
-- [ ] 4.1 Split `models/elmstead/context/pavement/` into `pavement-picton-road/` and `pavement-culver-park/`, cut at the Culver Park street line, with the shared geometry in one module. Verify with `tests/pavement.test.ts` rewritten: the two outlines share the edge on `x = streetX` exactly, have no overlap, together match the old outline's area to within 0.1 % (rounding the cut point costs about 0.008 %), and keep their widths.
-- [ ] 4.2 Group Elmstead's context as **Picton Road** (Nos 2 to 5 and its pavement) and **Culver Park** (Nos 1 to 5 and its pavement), update the context comment in `models/elmstead/index.ts` and `docs/modelling.md`, and verify `npm run all models/elmstead` passes.
-- [ ] 4.3 Look at the result with the `inspect-the-rendered-output` skill: no seam where the pavements meet, and each group hidden in turn leaves no hole in the ground. Keep the pictures for the PR description.
+- [x] 4.1 Split `models/elmstead/context/pavement/` into `pavement-picton-road/` and `pavement-culver-park/`, cut at the garden's rear wall (`x = gardenOuterX`), with the shared geometry in one module. Verify with `tests/pavement.test.ts` rewritten: the two outlines share the edge on `x = gardenOuterX` exactly, have no overlap, together match the old outline's area to within 0.1 % (rounding the cut's outer point costs about 0.004 %) with no point off it but the cut's two ends, and keep their widths.
+- [x] 4.2 Group Elmstead's context as **Picton Road** (Nos 2 to 5, the placeholder No 6 and their pavement) and **Culver Park** (Nos 1 to 6 and their pavement), with the faded `06-pavement` split by street into `06-pavement-picton-road` and `06-pavement-culver-park`, update the context comment in `models/elmstead/index.ts` and `docs/modelling.md`, and verify `npm run all models/elmstead` passes.
+- [x] 4.3 Look at the result with the `inspect-the-rendered-output` skill: no seam where the pavements meet, and each group hidden in turn leaves no hole in the ground. Keep the pictures for the PR description.
 
 ## 5. Finish
 
-- [ ] 5.1 Run `npx openspec validate --all`, `npm run typecheck`, `npm run format` and `npm run test:changed`, and verify all pass; run `npm test` once before the PR leaves draft.
+- [x] 5.1 Run `npx openspec validate --all`, `npm run typecheck`, `npm run format` and `npm run test:changed`, and verify all pass; run `npm test` once before the PR leaves draft.
 
 ## Workflow follow-up
 
