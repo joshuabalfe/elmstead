@@ -219,6 +219,32 @@ export function box(
   };
 }
 
+/**
+ * A gable wall across a block at plan x, along y from `yFrom` to `yTo` (the inner faces of the walls it joins, so it spans `span` between their outer faces): it
+ * stands to the eaves at its ends and rises to the roof's ridge in the middle, under a roof of this pitch, as one of `box`'s gable walls does. `justification`
+ * puts its body to the left of its line (as an end wall's, whose outer face is on the line) or on it (a party wall's).
+ */
+export function gableWall(
+  id: string,
+  x: number,
+  yFrom: number,
+  yTo: number,
+  span: number,
+  justification: "left" | "centre",
+) {
+  const length = Math.abs(rm(yTo) - rm(yFrom));
+  const rise = (run: number) => riseOver(run, pitch);
+  return wall(id, pt(rm(x), rm(yFrom)), pt(rm(x), rm(yTo)), {
+    thickness: mm(wallT),
+    justification,
+    profile: [
+      { along: mm(0), up: rm(eavesHeight + rise(wallT)) },
+      { along: mm(Math.floor(length / 2)), up: rm(eavesHeight + rise(span / 2)) },
+      { along: mm(length), up: rm(eavesHeight + rise(wallT)) },
+    ],
+  });
+}
+
 /** A house on the street behind Elmstead, as a model of its own. */
 export function backStreetHouse(h: BackStreetHouse): BuildingModel {
   const { slug: n, plot } = h;

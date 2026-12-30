@@ -48,7 +48,7 @@ describe("the Trafalgar Road terrace", () => {
     expect([e.fade!.from.x, e.fade!.to.x]).toEqual([middleRun.to, middleRun.to + runOn]);
   });
 
-  it("runs meet end to end on house boundaries and have no doors, windows or end walls", () => {
+  it("runs meet end to end on house boundaries and have no doors or windows", () => {
     expect(westRun.to).toBe(middleRun.from);
     expect(middleRun.to).toBe(eastRun.from);
     for (const { model, run } of runs) {
@@ -57,7 +57,6 @@ describe("the Trafalgar Road terrace", () => {
       expect(model.components?.doors).toEqual([]);
       expect(model.components?.windows).toEqual([]);
       expect(Math.abs((run.from - coreW) % houseWidth)).toBe(0);
-      expect(s.walls.filter((w) => /-(east|west)$/.test(w.id) && !w.id.includes("-ext-"))).toEqual([]);
     }
   });
 
@@ -133,5 +132,25 @@ describe("the Trafalgar Road terrace", () => {
       expect(Math.max(...roof.outline.filter((q) => q.x === e.xa).map((q) => q.y))).toBe(rearAt(e.xa));
       expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThanOrEqual(extDepth);
     }
+  });
+
+  it("has a dividing wall on every house boundary, and an end wall at each end, so nobody can see in", () => {
+    const dividers = runs.flatMap(({ model }) =>
+      storeyOf(model).walls.filter((w) => /-(party-\d+|end-west|end-east)$/.test(w.id)),
+    );
+    const xs = dividers.map((w) => w.start.x).sort((a, b) => a - b);
+    // One wall for every boundary from the west end to the east end, none twice.
+    const expected: number[] = [];
+    for (let x = westRun.from; x <= eastRun.to; x += houseWidth) expected.push(x);
+    expect(xs).toEqual(expected);
+    // Each wall stands across the block: from the rear wall to the front wall, to the roof's gable, its ends at the eaves.
+    for (const w of dividers) {
+      expect(w.start.x).toBe(w.end.x);
+      expect(Math.abs(w.end.y - w.start.y)).toBeGreaterThan(7500);
+      expect(w.profile?.[0]?.up).toBeGreaterThan(5000);
+      expect(w.profile?.[1]?.up).toBeGreaterThan(w.profile?.[0]?.up ?? 0);
+    }
+    expect(dividers.find((w) => w.id === "wall-trafalgar-west-end-west")!.start.x).toBe(westRun.from);
+    expect(dividers.find((w) => w.id === "wall-trafalgar-east-end-east")!.start.x).toBe(eastRun.to);
   });
 });

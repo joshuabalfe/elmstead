@@ -7,8 +7,8 @@
  * The owner gives one measurement: 7.5 m from Elmstead's end wall to the terrace's front wall. Everything else is a guess, to replace as it is known: the block is 8 m
  * deep (as the Culver Park houses are), with the same walls, eaves and pitch (see ./back-street.ts), and its houses are 5 m wide. The street continues beyond what is rendered
  * here (owner), so the terrace runs on a further `runOn` (20 m, a guess) past each end of the middle run, in a model of its own at each end that Elmstead fades out (one
- * reference's fade is one line, so one model cannot fade at both ends). It is not divided into houses: they are alike and show nothing, so a run is one set of walls and one
- * roof. It has no end walls, since each run is as far as the next one's start, or fades away at its far end.
+ * reference's fade is one line, so one model cannot fade at both ends). Its houses are alike and show nothing but a dividing wall between neighbours, up to the roof's gable (owner), and an end wall at each end of the terrace (owner), so nobody can see in
+ * like a tunnel; the front and rear walls and the roof run on across them. The end walls are at the far ends of the faded runs, so they have faded out by there.
  *
  * It follows the taper of the garden (owner): level with Elmstead's end wall its front wall's outer face stands at plan y = −`roadWidth`, the block extending on to
  * −`roadWidth` − `depth`, and past the end wall's far corner both walls move in with the garden's boundary, which the street behind's plots carry on, so the block stays
@@ -31,7 +31,7 @@ import {
 } from "../../../src/backend/model/index.js";
 import { gardenOuterX, gardenTaper } from "../garden.js";
 import { coreW, streetFloor } from "../shared.js";
-import { box, eavesHeight, pitch, roofT } from "./back-street.js";
+import { box, eavesHeight, gableWall, pitch, roofT, wallT } from "./back-street.js";
 
 /** From Elmstead's end wall to the terrace's front wall (owner). */
 export const roadWidth = 7500;
@@ -59,8 +59,8 @@ const shift = (x: number) => Math.max(0, x - bendX) * slope;
 /** The plan x of the house boundary `n` houses on from the corner where the taper starts. */
 export const houseX = (n: number) => bendX + n * houseWidth;
 
-/** The middle run: from just ahead of Elmstead's front line, as far as just past the street behind's front line (house boundaries). */
-export const middle = { from: houseX(-2), to: houseX(9) };
+/** The middle run: solid from 3 houses (owner) before Elmstead's front line to 3 past the street behind's front line, at house boundaries. */
+export const middle = { from: houseX(-5), to: houseX(12) };
 /** The runs either side of it, each `runOn` long, fading out away from the middle run. */
 export const west = { from: middle.from - runOn, to: middle.from };
 export const east = { from: middle.to, to: middle.to + runOn };
@@ -153,9 +153,32 @@ export function trafalgarRun(run: { from: number; to: number }, slug: string, na
       (x) => frontY + shift(x),
       "y",
     );
-    // No end walls: the next run, or the fade, takes over.
+    // The block's end walls are left out: the dividing walls below stand on the house boundaries, and at the terrace's two ends.
     return [w.south, w.north];
   });
+  // A wall across the block on each house boundary: a party wall between neighbours, and an end wall at each end of the terrace, so nobody can see in. The run
+  // that starts at a boundary has it; the east run has the terrace's east end too.
+  const frontAt = (x: number) => frontY + shift(x);
+  const rearAt = (x: number) => rearY + shift(x);
+  const dividers: Wall[] = [];
+  const firstN = Math.ceil((from - bendX) / houseWidth);
+  for (let n = firstN; houseX(n) < to || (houseX(n) === to && to === east.to); n++) {
+    const x = houseX(n);
+    const isWest = x === west.from;
+    const eastEnd = x === east.to;
+    const id = `wall-${slug}-${isWest ? "end-west" : eastEnd ? "end-east" : `party-${n - firstHouse}`}`;
+    // An end wall stands inside the block, its outer face on the end line, as `box`'s do; a party wall on the boundary.
+    dividers.push(
+      gableWall(
+        id,
+        x,
+        eastEnd ? rearAt(x) + wallT : frontAt(x) - wallT,
+        eastEnd ? frontAt(x) - wallT : rearAt(x) + wallT,
+        depth,
+        isWest || eastEnd ? "left" : "centre",
+      ),
+    );
+  }
   const mine = extensions.filter((e) => e.xa >= from && e.xb <= to);
   const extWalls = mine.flatMap((e, i) => {
     // Its north wall would stand against the rear wall of the block, which is left whole.
@@ -204,7 +227,7 @@ export function trafalgarRun(run: { from: number; to: number }, slug: string, na
         id: `storey-${slug}`,
         name,
         elevation: streetFloor.elevation,
-        walls: [...walls, ...extWalls],
+        walls: [...walls, ...dividers, ...extWalls],
         openings: [],
         rooms: [],
         slabs: [...extRoofs, pavement],
