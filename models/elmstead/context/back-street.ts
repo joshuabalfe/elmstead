@@ -123,6 +123,8 @@ const shedEavesHeight = 2200;
 const shedWallT = 50;
 const shedRoofT = 100;
 /** GUESS (owner: usually about 3 m on this street, higher than the Picton Road houses' 1.8 m): the party fence, 50 mm thick, 3 m high. */
+/** GUESS: how far a roof stops short of a party wall (the Picton Road houses' verge). */
+const verge = 25;
 const fenceT = 50;
 const fenceHeight = 3000;
 
@@ -318,18 +320,22 @@ export function backStreetHouse(h: BackStreetHouse): BuildingModel {
   ) => roofPlane(id, outline, { eaves, eavesHeight: mm(eavesH), pitch: deg(pitch), thickness: mm(roofT) });
   const p = (x: number, y: number) => pt(rm(x), rm(y));
   const ridgeX = (frontX + rearX) / 2;
+  // The roof stops a verge short of each party wall (as the Picton Road houses' do), so neighbouring roofs show a thin line between them, over the party wall's
+  // top. The end house of the terrace has its gable roof to the end wall on the boundary.
+  const roofLow = (x: number) => boundary(x) + (h.endOfTerrace ? 0 : verge);
+  const roofHigh = partyY - verge;
   const mainRoof = roof(
     `roof-${n}-main`,
     [
       // The front slope's eaves run +y with the ridge to their left (-x); the rear slope's run -y with the ridge to their left (+x).
       slopeOf(
-        { start: p(frontX, boundary(frontX)), end: p(frontX, partyY) },
-        [p(ridgeX, boundary(ridgeX)), p(frontX, boundary(frontX)), p(frontX, partyY), p(ridgeX, partyY)],
+        { start: p(frontX, roofLow(frontX)), end: p(frontX, roofHigh) },
+        [p(ridgeX, roofLow(ridgeX)), p(frontX, roofLow(frontX)), p(frontX, roofHigh), p(ridgeX, roofHigh)],
         `roof-${n}-front`,
       ),
       slopeOf(
-        { start: p(rearX, partyY), end: p(rearX, boundary(rearX)) },
-        [p(rearX, boundary(rearX)), p(ridgeX, boundary(ridgeX)), p(ridgeX, partyY), p(rearX, partyY)],
+        { start: p(rearX, roofHigh), end: p(rearX, roofLow(rearX)) },
+        [p(rearX, roofLow(rearX)), p(ridgeX, roofLow(ridgeX)), p(ridgeX, roofHigh), p(rearX, roofHigh)],
         `roof-${n}-rear`,
       ),
     ],
