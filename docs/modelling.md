@@ -1144,6 +1144,23 @@ enough to cover it. A fade that says `cutGround: true` cuts the ground for its m
 does not fade, so use it for a model with a basement or a lightwell that ground must not cover. The plan drawing ignores a
 `fade`: it draws context only 2 m beyond the building, and a fade is for the distant street the viewer shows.
 
+A model with several can **group** them, so the viewer can show and hide each group on its own (a checkbox for each under the
+**Context** switch, and `?contextOff=<group identifier>` in the URL). Give each reference the same `group` name as the others it
+belongs with:
+
+```ts
+context: [
+  contextModel("context-neighbour", "No 2 - Sevenoaks", "02-Sevenoaks", { at: pt(mm(0), coreD), group: "Picton Road" }),
+  contextModel("context-back-street-1", "1 Culver Park", "01-culver-park", { at: pt(mm(0), mm(0)), group: "Culver Park" }),
+],
+```
+
+A group's identifier is its name in lower case with each run of characters that are not letters or digits made one `-`
+(`culver-park`), and a name needs at least one letter or digit (the checks refuse one without; the exported JSON Schema only says it is not blank, because a validator that does not use the unicode flag cannot read a letter pattern). A reference with no `group` is in the group `Other`. Two names with one
+identifier, such as `Culver Park` and `culver-park`, are an ERROR. A model with one group, or none, shows no checkboxes, and
+grouping changes nothing in the plans or the 3D snapshots, which draw every group. Group a pavement, a wall or a fence that wraps round a building's
+corner with the street that building's front faces.
+
 The terrace carries on past No 5, and Elmstead says so with `06-next-house`, a plain placeholder for No 6 (the terrace's outline and roof with no openings), and `06-pavement`, the pavement carried on along its front, both with a `fade` over one frontage so they dissolve to nothing rather than ending at a party wall; the street behind does the same with `06-culver-park`, house 5 again on the next plot, and the back street's pavement in `06-pavement`. A terrace has more than one: Elmstead also refers to `03-Sutherlands`, "No 3 - Sutherlands", placed one frontage further
 along, `04`, "No 4", one further again, and `05-BayHouse`, "No 5 - Bay House", one more. A model that only one other model uses can live in that model's folder, as these do: a folder with an `index.ts`
 under `models/` is a model whatever its depth, named by its folder, and `build models/elmstead/context/02-Sevenoaks` builds it

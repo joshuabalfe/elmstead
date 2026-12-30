@@ -728,6 +728,9 @@ export const DormerSchema = z
  * A `fade` makes it dissolve along a line in this model's plan (openspec change elm-103-fade-out-terrace): drawn as
  * solid as any context at `from`, and fading smoothly to nothing at `to`. It is how a terrace is shown to carry on
  * past the last house modelled.
+ *
+ * `group` names the set of context models it is shown and hidden with (see `contextGroupId`); with none it
+ * is in the group "Other".
  */
 export const ContextFadeSchema = z
   .strictObject({ from: PointSchema, to: PointSchema, cutGround: z.boolean().optional() })
@@ -743,6 +746,13 @@ export const ContextModelSchema = z
     rotation: DegSchema,
     elevation: MmSchema.optional(),
     fade: ContextFadeSchema.optional(),
+    // The letter-or-digit rule is a refinement, which the JSON Schema leaves out: its pattern, `\p{L}`, is read as the letter p by a
+    // validator that does not use the unicode flag. The JSON Schema says the name is not blank; `contextGroupId` needs the rest.
+    group: z
+      .string()
+      .regex(/\S/, "a group name needs a letter or a digit")
+      .refine((name) => /[\p{L}\p{N}]/u.test(name), "a group name needs a letter or a digit")
+      .optional(),
   })
   .meta({ id: "ContextModel" });
 

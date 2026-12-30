@@ -4,7 +4,7 @@
 
 ### Requirement: Context groups
 
-A context entry MAY have a `group`, a non-empty name such as `Picton Road`. Entries with the same group
+A context entry MAY have a `group`, a name with at least one letter or digit, such as `Picton Road`. Entries with the same group
 SHALL belong together; an entry with no group SHALL belong to the group `Other`. A group's identifier SHALL
 be its name in lower case with each run of characters other than letters and digits made one `-`, and the
 checks SHALL report an ERROR naming both names when two different names give the same identifier. A
@@ -25,9 +25,9 @@ revision SHALL carry its base's groups unchanged.
 - **WHEN** one entry has `group: "Culver Park"` and another has `group: "culver-park"`
 - **THEN** the checks report an ERROR saying both give the group identifier `culver-park`
 
-#### Scenario: Empty name
+#### Scenario: A name with no letter or digit
 
-- **WHEN** a context entry has `group: ""`
+- **WHEN** a context entry has `group: ""`, or `group: "---"`
 - **THEN** schema validation fails
 
 ## MODIFIED Requirements
