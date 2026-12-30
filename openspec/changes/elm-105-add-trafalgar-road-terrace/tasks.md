@@ -11,6 +11,8 @@
 
 - [x] 1.5 Draw no edge where a fading model meets the one it fades away from (a fading model's classes differ from its neighbour's only by the fade offset): the Blueprint and Drawing passes compare base classes. Verify by looking at a run join in `style=drawing-wash`.
 
+- [x] 1.6 Thin a fading model's ink with the square of its fade. Verify by looking at the fading runs in `style=drawing-wash`.
+
 ## 2. Docs and pictures
 
 - [x] 2.1 Update the "Context models" section of `docs/modelling.md` and the header comment in `models/elmstead/index.ts`.

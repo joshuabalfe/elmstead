@@ -10,6 +10,7 @@ Elmstead's end wall faces Trafalgar Road, which runs at right angles to Picton R
 - The Culver Park houses' main roofs stand a 5 mm verge in from each party wall, roof and facade, as the Picton Road houses' now do too (10 mm between neighbours on every terrace), so the same thin line shows over every party wall of all three terraces. The end house of the terrace (1 Culver Park) keeps its roof to its end wall.
 - Each Trafalgar Road house has a 20 m deep garden (owner) behind its rear wall, a grass slab following the taper, with a thin 1.8 m fence along each party line (a guess: Elmstead's own garden fence is the precedent). The ends of the terrace have no fence.
 - The Blueprint and Drawing passes compare a surface's class without its fade offset when ruling class-change edges, so no line is drawn across a facade where a fading model meets the one it fades away from (the joins between the Trafalgar Road runs, and No 5 and the placeholder No 6).
+- The ink of a fading model thins out with the square of how much of the model is left, so its heavy edge is gone before the model is (`inkFade` in `scene/effects/fade.ts`).
 - Elmstead refers to all three, placed at its own origin. `back-street.ts` exports `box` and its sizes so the terrace is built the same way.
 
 ## Impact

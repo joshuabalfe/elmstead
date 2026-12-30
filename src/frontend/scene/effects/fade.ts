@@ -96,6 +96,7 @@ export const fadeGlsl = (radius: number): string => /* glsl */ `
         best = surfaceFade(s, p);
       }
     }
-    return best;
+    // The ink thins out faster than the fill, so a fading model's heavy edge is gone well before the model is, not a line left round a ghost.
+    return best * best;
   }
 `;
