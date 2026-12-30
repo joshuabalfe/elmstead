@@ -22,7 +22,7 @@
 import * as THREE from "three";
 import { FullScreenQuad, Pass } from "three/addons/postprocessing/Pass.js";
 import type { FadeLine } from "../context-tones.js";
-import { fadeGlsl, fadeUniforms, setFade, FADED_CLASS_OFFSET } from "./fade.js";
+import { fadeGlsl, fadeUniforms, setFades, FADED_CLASS_OFFSET } from "./fade.js";
 import { GONE_OPACITY, type EffectContext } from "./types.js";
 import { CORNER_COS, CREASE_COS, DEPTH_WEIGHT, LINE, LINE_WIDTH, SIL_FULL, WASH } from "./measured-palette.js";
 import { StubBuilder, StubLayer, stubShaders } from "./measured-stubs.js";
@@ -390,8 +390,8 @@ ${fadeGlsl(8)}
 export interface FrameState {
   /** Transparency is on: draw the hidden lines. */
   xray: boolean;
-  /** The line a fading context model fades along, in plan mm; null while none does. */
-  fade?: FadeLine | null;
+  /** The lines the fading context models fade along, in plan mm, in the order of their classes; none while none fades. */
+  fades?: readonly FadeLine[];
 }
 
 /**
@@ -595,7 +595,7 @@ export class MeasuredPass extends Pass {
   /** Per-frame: whether Transparency is on. */
   update(frame: FrameState): void {
     this.xray = frame.xray;
-    setFade(this.fadeUniforms, frame.fade ?? null);
+    setFades(this.fadeUniforms, frame.fades ?? []);
     const { camera, target } = this.ctx;
     if (target) this.shared.uZRef!.value = Math.max(0.5, camera.position.distanceTo(target));
     this.material.uniforms.uXray!.value = frame.xray ? 1 : 0;

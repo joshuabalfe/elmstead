@@ -117,3 +117,41 @@ describe("the material a fading context model is drawn in", () => {
     expect(fadeOfMaterialId(id)).toEqual([-100, 250, 0, -3000]);
   });
 });
+
+describe("the fade lines of the post-processed styles", () => {
+  it("gives each distinct line classes of its own, and a repeated line the same ones", async () => {
+    const { FADED_CLASS_OFFSET, FadeLines } = await import("../src/frontend/scene/effects/fade.js");
+    const lines = new FadeLines();
+    const along = [0, 0, 0, 1000] as const;
+    const across = [0, 0, 1000, 0] as const;
+    expect(lines.offsetFor(along)).toBe(FADED_CLASS_OFFSET);
+    expect(lines.offsetFor(across)).toBe(2 * FADED_CLASS_OFFSET);
+    expect(lines.offsetFor([0, 0, 0, 1000])).toBe(FADED_CLASS_OFFSET);
+    expect(lines.all()).toEqual([along, across]);
+  });
+
+  it("shares the last class among lines beyond what it tells apart", async () => {
+    const { FADED_CLASS_OFFSET, FadeLines, MAX_FADES } = await import("../src/frontend/scene/effects/fade.js");
+    const lines = new FadeLines();
+    for (let i = 0; i < MAX_FADES; i++) lines.offsetFor([0, 0, 0, 1000 + i]);
+    expect(lines.offsetFor([0, 0, 0, 9999])).toBe(MAX_FADES * FADED_CLASS_OFFSET);
+    expect(lines.all()).toHaveLength(MAX_FADES);
+  });
+
+  it("points the uniforms at every line in scene metres", async () => {
+    const { fadeUniforms, setFades } = await import("../src/frontend/scene/effects/fade.js");
+    const u = fadeUniforms();
+    setFades(u, [
+      [0, 1000, 0, 3000],
+      [2000, 0, 4000, 0],
+    ]);
+    expect(u.uFadeCount.value).toBe(2);
+    expect(u.uFadeFrom.value[0]!.toArray()).toEqual([0, -1]);
+    expect(u.uFadeDir.value[0]!.toArray()).toEqual([0, -2]);
+    expect(u.uFadeLen2.value.slice(0, 2)).toEqual([4, 4]);
+    expect(u.uFadeFrom.value[1]!.toArray()).toEqual([2, -0]);
+    expect(u.uFadeDir.value[1]!.toArray()).toEqual([2, -0]);
+    setFades(u, []);
+    expect(u.uFadeCount.value).toBe(0);
+  });
+});

@@ -21,7 +21,7 @@
 import * as THREE from "three";
 import { FullScreenQuad, Pass } from "three/addons/postprocessing/Pass.js";
 import type { FadeLine } from "../context-tones.js";
-import { fadeGlsl, fadeUniforms, setFade } from "./fade.js";
+import { fadeGlsl, fadeUniforms, setFades } from "./fade.js";
 import { GONE_OPACITY, type EffectContext } from "./types.js";
 import { CONTEXT_OPACITY } from "../context-models.js";
 import { BACKGROUND, GRID, LINE, PAPER } from "./blueprint-palette.js";
@@ -276,8 +276,8 @@ export interface FrameState {
   gridY: number;
   /** Transparency is on: draw the hidden lines. */
   xray: boolean;
-  /** The line a fading context model fades along, in plan mm; null while none does. */
-  fade?: FadeLine | null;
+  /** The lines the fading context models fade along, in plan mm, in the order of their classes; none while none fades. */
+  fades?: readonly FadeLine[];
 }
 
 export class BlueprintPass extends Pass {
@@ -409,7 +409,7 @@ export class BlueprintPass extends Pass {
     u.uGridY!.value = frame.gridY;
     (u.uProjInv!.value as THREE.Matrix4).copy(cam.projectionMatrixInverse);
     (u.uCamWorld!.value as THREE.Matrix4).copy(cam.matrixWorld);
-    setFade(this.fadeUniforms, frame.fade ?? null);
+    setFades(this.fadeUniforms, frame.fades ?? []);
     this.xray = frame.xray;
     u.uXray!.value = frame.xray ? 1 : 0;
   }
