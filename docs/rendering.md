@@ -841,9 +841,11 @@ routes.
   lines in a post pass from a G-buffer that a fill's alpha does not reach. So a fading model's materials also have classes
   of their own, `FADED_CLASS_OFFSET` (100) above the rest, and the composite scales the weight of a line by the fade at
   the nearest surface within its reach, found from the G-buffer's depth (`scene/effects/fade.ts`). The overshoots past a
-  fading model's corners are left out. A fading model casts no sun shadow, which does not fade with it. The ink
-  follows one line: the models of one shown model that fade should share theirs, as the placeholder house and the
-  pavement along its front do.
+  fading model's corners are left out. A fading model casts no sun shadow, which does not fade with it. Each different fade line has classes of its own: the first
+  line's sit `FADED_CLASS_OFFSET` (100) above the rest, the second's 200 above, and so on, so the composite reads which line
+  a pixel follows from its class and scales its ink along that line. Up to four different lines are followed at once
+  (`MAX_FADE_LINES`); a fifth shares the fourth's, and models with an equal line share one. The ink's reach is a few texels, found from the
+  nearest surface, so the fade is the model's, not the line's.
 
 - **Exterior** (`?exterior=0|1`, on by default) shows or hides the walls' coverings
   ([Wall coverings](modelling.md#wall-coverings)). They are drawn in the `ifc` style, in its own colour, and in

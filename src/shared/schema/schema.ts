@@ -730,7 +730,7 @@ export const DormerSchema = z
  * past the last house modelled.
  */
 export const ContextFadeSchema = z
-  .strictObject({ from: PointSchema, to: PointSchema })
+  .strictObject({ from: PointSchema, to: PointSchema, cutGround: z.boolean().optional() })
   .refine((f) => f.from.x !== f.to.x || f.from.y !== f.to.y, { message: "the fade has no length: from equals to" })
   .meta({ id: "ContextFade" });
 
