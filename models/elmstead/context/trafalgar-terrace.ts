@@ -41,8 +41,8 @@ export const pavementWidth = 800;
 export const houseWidth = 5000;
 /** GUESS: the extensions' depth, behind the rear wall. */
 export const extDepth = 3000;
-/** GUESS: the gap between one house's roof and the next's, over the party wall: a thin dark line on the roof. */
-export const seam = 60;
+/** GUESS: the gap between one house's roof and walls and the next's, over the party wall: a thin dark line (the Culver Park and Picton Road houses have the same). */
+export const seam = 20;
 /** GUESS: the block's depth, front wall to rear wall, as the Culver Park houses'. */
 export const depth = 8000;
 /** GUESS: how far the terrace runs on past each end of the middle run, since the street continues (owner), and so how far it fades over. */
@@ -146,16 +146,24 @@ export function trafalgarRun(run: { from: number; to: number }, slug: string, na
   const { from, to } = run;
   // The blocks: the run in one, or in two where it crosses the corner at which the taper starts.
   const spans = from < bendX && bendX < to ? [[from, bendX] as const, [bendX, to] as const] : [[from, to] as const];
-  const walls: Wall[] = spans.flatMap(([a, b], i) => {
+  // Each block cut at the house boundaries in it.
+  const houseSpans = spans.flatMap(([a, b]) => {
+    const cuts = [a];
+    for (let n = Math.floor((a - bendX) / houseWidth) + 1; houseX(n) < b; n++) if (houseX(n) > a) cuts.push(houseX(n));
+    cuts.push(b);
+    return cuts.slice(1).map((x, i) => [cuts[i]!, x] as const);
+  });
+  // The front and rear walls of each house, a thin gap between neighbours' (`seam`, over the party wall) so the houses are marked off on the facade by a line.
+  // The ends of the terrace have none. The block's end walls are left out: the dividing walls below stand on the house boundaries, and at the terrace's two ends.
+  const walls: Wall[] = houseSpans.flatMap(([a, b], i) => {
     const w = box(
       `wall-${slug}-${i}`,
-      a,
-      b,
+      a === west.from ? a : a + seam / 2,
+      b === east.to ? b : b - seam / 2,
       (x) => rearY + shift(x),
       (x) => frontY + shift(x),
       "y",
     );
-    // The block's end walls are left out: the dividing walls below stand on the house boundaries, and at the terrace's two ends.
     return [w.south, w.north];
   });
   // A wall across the block on each house boundary: a party wall between neighbours, and an end wall at each end of the terrace, so nobody can see in. The run
@@ -181,13 +189,6 @@ export function trafalgarRun(run: { from: number; to: number }, slug: string, na
       ),
     );
   }
-  // Each block cut at the house boundaries in it.
-  const houseSpans = spans.flatMap(([a, b]) => {
-    const cuts = [a];
-    for (let n = Math.floor((a - bendX) / houseWidth) + 1; houseX(n) < b; n++) if (houseX(n) > a) cuts.push(houseX(n));
-    cuts.push(b);
-    return cuts.slice(1).map((x, i) => [cuts[i]!, x] as const);
-  });
   const mine = extensions.filter((e) => e.xa >= from && e.xb <= to);
   const extWalls = mine.flatMap((e, i) => {
     // Its north wall would stand against the rear wall of the block, which is left whole.

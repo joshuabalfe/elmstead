@@ -69,27 +69,44 @@ describe("the Trafalgar Road terrace", () => {
     expect([west0.start.y, west0.end.y]).toEqual([-7500, -7500]);
   });
 
+  /** A run's front (`north`) or rear (`south`) walls, one for each house, from the west. */
+  const facade = (run: (typeof runs)[number], side: "north" | "south") =>
+    storeyOf(run.model)
+      .walls.filter((w) => new RegExp(`^wall-trafalgar(-west|-east)?-\\d+-${side}$`).test(w.id))
+      .sort((a, b) => Math.min(a.start.x, a.end.x) - Math.min(b.start.x, b.end.x));
+  const xRange = (w: { start: { x: number }; end: { x: number } }) => [
+    Math.min(w.start.x, w.end.x),
+    Math.max(w.start.x, w.end.x),
+  ];
+
   it("follows the taper of the garden past the end wall, keeping its 8 m depth", () => {
-    const x1 = middleRun.to;
-    expect(shiftAt(x1)).toBeGreaterThan(0);
-    const front = wall("wall-trafalgar-1-north");
-    const rear = wall("wall-trafalgar-1-south");
-    expect(front.start).toMatchObject({ x: x1, y: -7500 + shiftAt(x1) });
-    expect(front.end).toMatchObject({ x: coreW, y: -7500 });
-    expect(rear.start).toMatchObject({ x: coreW, y: -15500 });
-    expect(rear.end).toMatchObject({ x: x1, y: -15500 + shiftAt(x1) });
-    // The east run carries on at the same taper.
-    const far = storeyOf(runs[2]!.model).walls.find((w) => w.id === "wall-trafalgar-east-0-north")!;
-    expect(far.start).toMatchObject({ x: eastRun.to, y: -7500 + shiftAt(eastRun.to) });
+    expect(shiftAt(eastRun.to)).toBeGreaterThan(0);
+    const front = facade(runs[2]!, "north").at(-1)!;
+    const rear = facade(runs[2]!, "south").at(-1)!;
+    // The last house of the east run ends at the terrace's end, with no gap, `shift` in from Elmstead's end wall's line.
+    expect(front.start).toMatchObject({ x: eastRun.to, y: -7500 + shiftAt(eastRun.to) });
+    expect(rear.end).toMatchObject({ x: eastRun.to, y: -15500 + shiftAt(eastRun.to) });
+    // Level with the end wall, before the taper starts.
+    expect(facade(runs[0]!, "north")[0]!.end.y).toBe(-7500);
+    expect(facade(runs[0]!, "south")[0]!.start.y).toBe(-15500);
+  });
+
+  it("has a thin gap in the front and rear walls over every party wall, and none at the ends of the terrace", () => {
+    const fronts = runs.flatMap((r) => facade(r, "north"));
+    expect(fronts).toHaveLength((eastRun.to - westRun.from) / houseWidth);
+    const spans = fronts.map(xRange);
+    expect(spans[0]?.[0]).toBe(westRun.from);
+    expect(spans.at(-1)?.[1]).toBe(eastRun.to);
+    spans.slice(1).forEach((sp, i) => expect((sp[0] ?? 0) - (spans[i]?.[1] ?? 0)).toBe(seam));
   });
 
   it("is two storeys, in two blocks where it crosses the end wall's far corner", () => {
-    expect(wall("wall-trafalgar-0-north").height).toBe(5000);
-    expect(wall("wall-trafalgar-1-north").height).toBe(5000);
-    // The runs either side do not cross it: one block each.
-    expect(storeyOf(runs[0]!.model).walls.filter((w) => /-\d+-north$/.test(w.id))).toHaveLength(1);
-    expect(storeyOf(runs[2]!.model).walls.filter((w) => /-\d+-north$/.test(w.id))).toHaveLength(1);
-    expect(midStorey.walls.filter((w) => /-\d+-north$/.test(w.id))).toHaveLength(2);
+    expect(facade(runs[1]!, "north")[0]!.height).toBe(5000);
+    // The taper starts on a party wall: the house either side of it is level with the end wall or tapers.
+    const mid = facade(runs[1]!, "north");
+    const levelOnes = mid.filter((w) => w.start.y === -7500 && w.end.y === -7500);
+    expect(levelOnes).toHaveLength(5);
+    expect(mid.length - levelOnes.length).toBeGreaterThan(5);
   });
 
   it("has an 800 mm pavement along its front, bending with it", () => {

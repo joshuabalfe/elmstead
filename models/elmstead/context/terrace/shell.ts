@@ -45,7 +45,7 @@ export function terraceShell(slug: string) {
   /** The rear slope's top surface above the attic floor, `upSlope` up the slope from its eaves. */
   const rearSurface = (upSlope: number) => rearEaves + upSlope * Math.sin(rearSlope) + thickness * Math.cos(rearSlope);
 
-  const verge = mm(25);
+  const verge = mm(10);
   const frontPlane = roofPlane(
     `roof-${n}-front`,
     [pt(frontT, verge), pt(ridgeX, verge), pt(ridgeX, mm(D - verge)), pt(frontT, mm(D - verge))],
