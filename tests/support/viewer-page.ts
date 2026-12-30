@@ -14,6 +14,7 @@ import { afterAll, beforeAll } from "vitest";
 import { formatJson } from "../../src/backend/cli/json-format.js";
 import { loadModel } from "../../src/backend/cli/load.js";
 import { writeIfc } from "../../src/backend/ifc/writer.js";
+import type { GroundContext } from "../../src/shared/geometry/placement.js";
 import type { BuildingModel } from "../../src/shared/schema/schema.js";
 import type { Raster } from "./plan-vs-3d.js";
 import { newViewerPage, VIEWPORT, type Viewport } from "./cheap-rendering.js";
@@ -39,7 +40,7 @@ export async function model(path: string): Promise<BuildingModel> {
  * running, and a test reads half a scene. The event usually comes within milliseconds but lags on a
  * busy machine, so wait for it instead of guessing a delay.
  */
-export async function publish(name: string, m: BuildingModel) {
+export async function publish(name: string, m: BuildingModel, context?: readonly GroundContext[]) {
   const ifc = `${name}.ifc`;
   const seen = new Promise<void>((resolve) => {
     const onFile = (file: string) => {
@@ -56,7 +57,7 @@ export async function publish(name: string, m: BuildingModel) {
     server!.watcher.on("add", onFile).on("change", onFile);
   });
   writeFileSync(join(outDir, `${name}.building.json`), formatJson(m));
-  writeFileSync(join(outDir, ifc), await writeIfc(m, { fileName: ifc }));
+  writeFileSync(join(outDir, ifc), await writeIfc(m, { fileName: ifc, ...(context ? { context } : {}) }));
   await seen;
 }
 

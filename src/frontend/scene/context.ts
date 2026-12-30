@@ -58,6 +58,8 @@ export interface SceneContext {
     furniture: boolean;
     ground: boolean;
     context: boolean;
+    /** The identifiers of the context groups hidden by their checkboxes, while Context is on. */
+    contextOff: ReadonlySet<string>;
     sun: number | null;
     roof: boolean;
   };

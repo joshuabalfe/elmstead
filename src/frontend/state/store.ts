@@ -95,8 +95,10 @@ export interface ViewerState {
   furniture: boolean;
   /** Whether the ground mesh, the translucent slab at the building's ground level, is drawn. */
   ground: boolean;
-  /** Whether the context models, the neighbours drawn as grey massing, are drawn. */
+  /** Whether the context models, the neighbours drawn as grey massing, are drawn: on while any group is. */
   context: boolean;
+  /** The groups of the shown model's context models, each with whether it is drawn; the checkboxes show when there is more than one. */
+  contextGroups: { id: string; name: string; on: boolean }[];
   /** Whether the shown model has a context model loaded, so the Context switch has something to switch. */
   contextAvailable: boolean;
   /** The sun's position on its south-east to south-west arc, 0..1; null when the sun is off. */
@@ -148,6 +150,7 @@ export const initialState: ViewerState = {
   furniture: true,
   ground: true,
   context: true,
+  contextGroups: [],
   contextAvailable: false,
   sun: null,
   style: "plan",
