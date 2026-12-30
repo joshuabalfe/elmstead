@@ -38,6 +38,8 @@ export interface GroundContext {
   footprint: MultiPolygon;
   /** Its building's plan extent, which the ground must cover; null when it has none. */
   extent: Bounds | null;
+  /** The identifier of the context group it is in (`contextGroupId`): the viewer shows and hides the group's ground with it. */
+  group: string;
 }
 
 /** The ground a context model adds: its own cut footprint and extent, placed by the reference. */
@@ -56,6 +58,7 @@ export function placedGround(reference: ContextModel, model: BuildingModel): Gro
       ]
     : [];
   return {
+    group: contextGroupId(reference.group),
     // A fading house leaves the ground whole, unless its fade asks to cut it: a hole would stand in the open where the house has
     // faded out, but one with a basement or a lightwell may need it.
     footprint:

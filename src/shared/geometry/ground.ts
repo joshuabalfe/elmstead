@@ -114,6 +114,14 @@ export const GROUND_ELEMENT_ID = "ground-level";
  * model stands (so a lightwell or basement shows), and with the context switched off the viewer shows this piece to fill it.
  */
 export const GROUND_INFILL_ELEMENT_ID = "ground-context-infill";
+/** The id of the infill piece of one context group, when a model has more than one (see `groundInfillPieces`). */
+export const groundInfillElementId = (group: string): string => `${GROUND_INFILL_ELEMENT_ID}:${group}`;
+/** Whether an element id is a ground infill piece: the plain one, or a context group's. */
+export const isGroundInfillId = (id: string): boolean =>
+  id === GROUND_INFILL_ELEMENT_ID || id.startsWith(`${GROUND_INFILL_ELEMENT_ID}:`);
+/** The context group an infill piece's id is for, or null for the plain piece, which is for every group. */
+export const groundInfillGroup = (id: string): string | null =>
+  id.startsWith(`${GROUND_INFILL_ELEMENT_ID}:`) ? id.slice(GROUND_INFILL_ELEMENT_ID.length + 1) : null;
 /** How far the ground reaches past the building's plan extent on every side (mm). */
 export const GROUND_MARGIN = 5000;
 /** The ground slab's thickness (mm); its top face is at the ground level and it extends down from there. */
@@ -178,6 +186,34 @@ export function groundInfill(model: BuildingModel, context: readonly GroundConte
   const ownFootprint = groundFootprint(model);
   const holes = polygonClipping.union(context[0]!.footprint, ...context.slice(1).map((c) => c.footprint));
   return ownFootprint.length ? polygonClipping.difference(holes, ...ownFootprint) : holes;
+}
+
+/** One piece of ground infill: what the holes of some context models cut out of the ground. */
+export interface GroundInfillPiece {
+  /** The element id it is written under and the viewer finds it by. */
+  id: string;
+  polygons: MultiPolygon;
+}
+
+/**
+ * The infill, in the pieces it is written in. A model whose context is in one group, or none, has one piece
+ * under the plain id. Otherwise each group has one, cut by that group's context models alone, so the viewer can fill
+ * the holes of the groups it hides and leave the rest. The groups come in the order they first appear. A piece
+ * with nothing in it is left out.
+ */
+export function groundInfillPieces(model: BuildingModel, context: readonly GroundContext[]): GroundInfillPiece[] {
+  const groups = [...new Set(context.map((c) => c.group))];
+  const pieces =
+    groups.length <= 1
+      ? [{ id: GROUND_INFILL_ELEMENT_ID, polygons: groundInfill(model, context) }]
+      : groups.map((group) => ({
+          id: groundInfillElementId(group),
+          polygons: groundInfill(
+            model,
+            context.filter((c) => c.group === group),
+          ),
+        }));
+  return pieces.filter((piece) => piece.polygons.length > 0);
 }
 
 /**
