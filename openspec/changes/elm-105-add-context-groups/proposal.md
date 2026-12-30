@@ -19,9 +19,12 @@ context models belong together, and the viewer should let each group be shown or
   hiding one group fills only its holes. A model with no groups writes the same single piece as now.
 - **Elmstead:** the pavement is split by street into `pavement-picton-road` and `pavement-culver-park`,
   and the context is grouped as **Picton Road** (Nos 2 to 5 and the pavement along the terrace front,
-  round Elmstead's corner and along its end wall to the Culver Park street line) and **Culver Park**
-  (Nos 1 to 5 and the pavement along their front). A pavement that wraps a building's corner belongs to
-  the street that building's front faces (owner).
+  round Elmstead's corner and along its end wall and the garden's boundary as far as the garden's rear wall) and
+  **Culver Park** (Nos 1 to 5 and the rest of the pavement: from the garden's rear wall on beside the street
+  behind's plot, round its corner and along their front). The pavement beside the plots that front a street
+  belongs to that street, and it ends where they do (owner). The faded No 6, its pavement and 6 Culver Park
+  that `main` added (ELM-103) go with their streets too, and the faded pavement, which ran along both streets,
+  is split by street the same way (`06-pavement-picton-road` and `06-pavement-culver-park`).
 - Not in this change: groups on the plans or the snapshots (they draw all context, as now), and groups
   within groups.
 
