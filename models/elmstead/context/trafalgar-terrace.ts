@@ -41,6 +41,8 @@ export const pavementWidth = 800;
 export const houseWidth = 5000;
 /** GUESS: the extensions' depth, behind the rear wall. */
 export const extDepth = 3000;
+/** GUESS: how far a party wall stands over the roof's surface, so each house is marked off on the roof by a line: the roof's thickness up (as a height) and 300 mm over it. */
+export const partyUpstand = 550;
 /** GUESS: the block's depth, front wall to rear wall, as the Culver Park houses'. */
 export const depth = 8000;
 /** GUESS: how far the terrace runs on past each end of the middle run, since the street continues (owner), and so how far it fades over. */
@@ -176,6 +178,7 @@ export function trafalgarRun(run: { from: number; to: number }, slug: string, na
         eastEnd ? frontAt(x) - wallT : rearAt(x) + wallT,
         depth,
         isWest || eastEnd ? "left" : "centre",
+        isWest || eastEnd ? 0 : partyUpstand,
       ),
     );
   }

@@ -52,7 +52,7 @@ export interface SessionPorts {
   isWalking(): boolean;
   /** Let a floor change in flight finish. */
   finishStoreyMotion(): Promise<void>;
-  /** Forget the Diff computed against `name`, which has been rebuilt. */
+  /** Forget what was kept of `name`, which has been rebuilt: the Diff computed against it, and its constraints. */
   forgetDiff(name: string): void;
   /** Remove the ghosts Diff drew from the shown model's base. */
   clearGhost(): Promise<void>;

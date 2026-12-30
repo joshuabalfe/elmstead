@@ -390,8 +390,8 @@ ${fadeGlsl(8)}
 export interface FrameState {
   /** Transparency is on: draw the hidden lines. */
   xray: boolean;
-  /** The lines the fading context models fade along, in plan mm, in the order of their classes; none while none fades. */
-  fades?: readonly FadeLine[];
+  /** The line a fading context model fades along, in plan mm; null while none does. */
+  fade?: readonly FadeLine[];
 }
 
 /**
@@ -595,7 +595,7 @@ export class MeasuredPass extends Pass {
   /** Per-frame: whether Transparency is on. */
   update(frame: FrameState): void {
     this.xray = frame.xray;
-    setFades(this.fadeUniforms, frame.fades ?? []);
+    setFades(this.fadeUniforms, frame.fade ?? []);
     const { camera, target } = this.ctx;
     if (target) this.shared.uZRef!.value = Math.max(0.5, camera.position.distanceTo(target));
     this.material.uniforms.uXray!.value = frame.xray ? 1 : 0;

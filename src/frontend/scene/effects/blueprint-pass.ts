@@ -276,8 +276,8 @@ export interface FrameState {
   gridY: number;
   /** Transparency is on: draw the hidden lines. */
   xray: boolean;
-  /** The lines the fading context models fade along, in plan mm, in the order of their classes; none while none fades. */
-  fades?: readonly FadeLine[];
+  /** The line a fading context model fades along, in plan mm; null while none does. */
+  fade?: readonly FadeLine[];
 }
 
 export class BlueprintPass extends Pass {
@@ -409,7 +409,7 @@ export class BlueprintPass extends Pass {
     u.uGridY!.value = frame.gridY;
     (u.uProjInv!.value as THREE.Matrix4).copy(cam.projectionMatrixInverse);
     (u.uCamWorld!.value as THREE.Matrix4).copy(cam.matrixWorld);
-    setFades(this.fadeUniforms, frame.fades ?? []);
+    setFades(this.fadeUniforms, frame.fade ?? []);
     this.xray = frame.xray;
     u.uXray!.value = frame.xray ? 1 : 0;
   }

@@ -1,7 +1,9 @@
 import * as THREE from "three";
 
-/** Geometries and materials that several objects share, so freeing one object must leave them be. */
-export type Shared = ReadonlySet<THREE.BufferGeometry | THREE.Material>;
+/** Geometries, materials and textures that several objects share, so freeing one object must leave them be. */
+export interface Shared {
+  has(resource: THREE.BufferGeometry | THREE.Material | THREE.Texture): boolean;
+}
 
 /** A material that may carry a texture, as mesh-basic, sprite and line materials can. */
 type MappedMaterial = THREE.Material & { map?: THREE.Texture | null };
@@ -18,7 +20,7 @@ export function disposeTree(obj: THREE.Object3D, shared: Shared = new Set()): vo
   const materials: MappedMaterial[] = Array.isArray(obj.material) ? obj.material : [obj.material];
   for (const material of materials) {
     if (shared.has(material)) continue;
-    material.map?.dispose();
+    if (material.map && !shared.has(material.map)) material.map.dispose();
     material.dispose();
   }
 }

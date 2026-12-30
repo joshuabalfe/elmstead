@@ -26,7 +26,15 @@ import {
   measurementValues,
   nearestSnap,
 } from "../src/frontend/lib/measure.js";
-import { M_PER_PX, dashOf, overlayGroup, placeText, toRuns, toScene } from "../src/frontend/scene/overlay.js";
+import {
+  M_PER_PX,
+  createOverlayPool,
+  dashOf,
+  overlayGroup,
+  placeText,
+  toRuns,
+  toScene,
+} from "../src/frontend/scene/overlay.js";
 import { confinedPath } from "../src/frontend/vite/serve.js";
 import {
   cameraForView,
@@ -418,6 +426,36 @@ describe("plan overlay geometry", () => {
     const over = overlayGroup(nodes, bounds, 3, { kind: "overlay", renderOrder: 1 });
     for (const c of over.children)
       expect((c as THREE.Mesh).material).toMatchObject({ depthWrite: false, transparent: true, polygonOffset: false });
+  });
+
+  it("draws a rebuilt overlay with its pool's materials, which freeing the overlay leaves for the pool", () => {
+    const nodes = [
+      polygon(square(0), { fill: C.room, stroke: "none" }),
+      line(p(0, 0), p(9, 9), { stroke: C.opening, "stroke-width": 1.6 }),
+      polygon(square(1), { fill: C.room, stroke: "none" }),
+    ];
+    const pool = createOverlayPool();
+    const materialsOf = (g: THREE.Group) => g.children.map((c) => (c as THREE.Mesh).material as THREE.Material);
+    for (const layer of [
+      { kind: "floor", renderOrder: -1 },
+      { kind: "overlay", renderOrder: 0 },
+    ] as const) {
+      const first = overlayGroup(nodes, bounds, 0.02, layer, 1, pool);
+      const again = overlayGroup(nodes, bounds, 0.02, layer, 1, pool);
+      expect(materialsOf(again)).toHaveLength(materialsOf(first).length);
+      for (const [i, m] of materialsOf(again).entries()) expect(m, `run ${i}`).toBe(materialsOf(first)[i]);
+      const spies = materialsOf(first).map((m) => vi.spyOn(m, "dispose"));
+      disposeTree(first, pool);
+      for (const spy of spies) expect(spy).not.toHaveBeenCalled();
+      expect(materialsOf(first).every((m) => pool.has(m))).toBe(true);
+    }
+    // A run's depth state is part of what it shares: a floor's fill is not an overlay's.
+    const floor = overlayGroup(nodes, bounds, 0.02, { kind: "floor", renderOrder: -1 }, 1, pool);
+    const over = overlayGroup(nodes, bounds, 0.02, { kind: "overlay", renderOrder: 0 }, 1, pool);
+    expect(materialsOf(floor)[0]).not.toBe(materialsOf(over)[0]);
+    const all = [...materialsOf(floor), ...materialsOf(over)].map((m) => vi.spyOn(m, "dispose"));
+    pool.dispose();
+    for (const spy of all) expect(spy).toHaveBeenCalled();
   });
 
   it("refuses plan-sheet furniture an overlay never draws", () => {

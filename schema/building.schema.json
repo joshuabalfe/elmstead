@@ -2029,6 +2029,9 @@
         },
         "to": {
           "$ref": "#/$defs/Point"
+        },
+        "cutGround": {
+          "type": "boolean"
         }
       },
       "required": [

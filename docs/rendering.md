@@ -364,6 +364,21 @@ routes.
   of text, not a storey's footprint. A browser test holds every uploaded texture to 1024 × 1024
   texels at most.
 
+  The overlays' materials and text planes come from pools (`createOverlayPool`), one per storey for its
+  plan layers and one for its dimensions, which Transparency does not fade. They are kept from model to
+  model and freed with the viewer, so a rebuilt overlay reuses them and three.js never deletes and
+  relinks their shader programs; only the text planes a new drawing no longer shows are freed, when it
+  is built. Each storey's plan layers keep what the Diff colours
+  (the wall tops and the Diff's own layers) in a group of their own, rebuilt alone when Diff or a
+  changes-panel category changes.
+
+- View changes redo only what they affect (`applyViewChange` in `src/frontend/scene/engine.ts`):
+  Diff and its categories work the diff out again (the diff and changed parts themselves are kept
+  while the revision and base JSON are the same), rebuild the Diff's plan layers and redress the
+  model; Transparency refades what the dressing left uncoloured; Furniture and Ground restage the
+  storeys, redressing only while Diff draws. `constraints.json` is fetched once per model, and a
+  rebuild drops it with the rest. `scripts/bench-toggles.ts` measures each toggle.
+
 - **Styles** (`?style=`, and the **Style** selector in the toolbar): the viewer draws the model in one
   of five styles, and the selector changes it at any time without reloading the model. Choosing a
   style keeps the camera, the shown storeys, the revision, Diff, Transparency and every switch, and
@@ -826,10 +841,11 @@ routes.
   lines in a post pass from a G-buffer that a fill's alpha does not reach. So a fading model's materials also have classes
   of their own, `FADED_CLASS_OFFSET` (100) above the rest, and the composite scales the weight of a line by the fade at
   the nearest surface within its reach, found from the G-buffer's depth (`scene/effects/fade.ts`). The overshoots past a
-  fading model's corners are left out. A fading model casts no sun shadow, which does not fade with it. Each reference
-  fades along its own line, and the ink follows it: a model's classes sit a further `FADED_CLASS_OFFSET` up for each
-  distinct line before its own (`FadeLines`), and the composite finds the line from the class. It tells `MAX_FADES` (4)
-  lines apart; one more shares the last one's class, and so fades along that line.
+  fading model's corners are left out. A fading model casts no sun shadow, which does not fade with it. Each different fade line has classes of its own: the first
+  line's sit `FADED_CLASS_OFFSET` (100) above the rest, the second's 200 above, and so on, so the composite reads which line
+  a pixel follows from its class and scales its ink along that line. Up to four different lines are followed at once
+  (`MAX_FADE_LINES`); a fifth shares the fourth's, and models with an equal line share one. The ink's reach is a few texels, found from the
+  nearest surface, so the fade is the model's, not the line's.
 
 - **Exterior** (`?exterior=0|1`, on by default) shows or hides the walls' coverings
   ([Wall coverings](modelling.md#wall-coverings)). They are drawn in the `ifc` style, in its own colour, and in

@@ -15,6 +15,7 @@ import {
   extensions,
   houseWidth,
   middle as middleRun,
+  partyUpstand,
   runOn,
   west as westRun,
 } from "../models/elmstead/context/trafalgar-terrace.js";
@@ -150,6 +151,12 @@ describe("the Trafalgar Road terrace", () => {
       expect(w.profile?.[0]?.up).toBeGreaterThan(5000);
       expect(w.profile?.[1]?.up).toBeGreaterThan(w.profile?.[0]?.up ?? 0);
     }
+    // A party wall stands up over the roof, so the roof is marked off house by house; an end wall stops under it.
+    const apex = (w: (typeof dividers)[number]) => w.profile![1]!.up;
+    const party = dividers.filter((w) => w.id.includes("-party-"));
+    const end = dividers.find((w) => w.id === "wall-trafalgar-west-end-west")!;
+    expect(party.length).toBeGreaterThan(10);
+    for (const w of party) expect(apex(w) - apex(end)).toBe(partyUpstand);
     expect(dividers.find((w) => w.id === "wall-trafalgar-west-end-west")!.start.x).toBe(westRun.from);
     expect(dividers.find((w) => w.id === "wall-trafalgar-east-end-east")!.start.x).toBe(eastRun.to);
   });

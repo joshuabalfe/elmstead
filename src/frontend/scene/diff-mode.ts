@@ -52,6 +52,12 @@ export function createDiffMode(ctx: SceneContext): DiffMode {
   const categories: Record<DiffStatus, boolean> = { added: true, changed: true, removed: true };
   /** Status-line note for what Diff could not draw. */
   let note = "";
+  /**
+   * The last diff and changed parts worked out, with the revision name and the two JSON objects they
+   * came from. A toggle or a category change reuses them; a load or a rebuild fetches new JSON objects,
+   * and `forget` drops the base's, so either works them out again.
+   */
+  let memo: { name: string; json: BuildingModel; base: BuildingModel; diff: ModelDiff; parts: Parts } | null = null;
   window.__elmsteadDiff = null;
 
   function setNote(next: string) {
@@ -94,13 +100,16 @@ export function createDiffMode(ctx: SceneContext): DiffMode {
         shown = null;
         note = ` · Diff needs ${baseName} built`;
       } else {
-        const diff = diffModels(base, json);
+        if (memo?.name !== name || memo.json !== json || memo.base !== base)
+          memo = { name, json, base, diff: diffModels(base, json), parts: changedParts(base, json) };
+        const { diff, parts } = memo;
         shown = {
           baseName,
           base,
           diff,
+          // The statuses follow the categories the panel shows, so they are worked out every time.
           status: statusById(diff, categories, { base, revision: json }),
-          parts: changedParts(base, json),
+          parts,
           removedShown: categories.removed,
         };
       }
@@ -127,6 +136,7 @@ export function createDiffMode(ctx: SceneContext): DiffMode {
     },
     forget: (name) => {
       baseJson.delete(name);
+      memo = null;
     },
   };
 }

@@ -1138,10 +1138,11 @@ contextModel("context-next-house", "Next house", "06-next-house", {
 }),
 ```
 
-`from` and `to` must differ. A fading model leaves the ground whole (no hole, since a hole would be left standing in the
-open where the house has faded away, and nothing for the infill to fill) and casts no sun shadow, but the ground
-still reaches far enough to cover it. The plan drawing ignores a `fade`: it draws context only 2 m beyond the
-building, and a fade is for the distant street the viewer shows.
+`from` and `to` must differ. A fading model casts no sun shadow, and leaves the ground whole: no hole, since a hole would be
+left standing in the open where the house has faded away, and nothing for the infill to fill. The ground still reaches far
+enough to cover it. A fade that says `cutGround: true` cuts the ground for its model as for any context model instead; the hole
+does not fade, so use it for a model with a basement or a lightwell that ground must not cover. The plan drawing ignores a
+`fade`: it draws context only 2 m beyond the building, and a fade is for the distant street the viewer shows.
 
 The terrace carries on past No 5, and Elmstead says so with `06-next-house`, a plain placeholder for No 6 (the terrace's outline and roof with no openings), and `06-pavement`, the pavement carried on along its front, both with a `fade` over one frontage so they dissolve to nothing rather than ending at a party wall; the street behind does the same with `06-culver-park`, house 5 again on the next plot, and the back street's pavement in `06-pavement`. A terrace has more than one: Elmstead also refers to `03-Sutherlands`, "No 3 - Sutherlands", placed one frontage further
 along, `04`, "No 4", one further again, and `05-BayHouse`, "No 5 - Bay House", one more. A model that only one other model uses can live in that model's folder, as these do: a folder with an `index.ts`

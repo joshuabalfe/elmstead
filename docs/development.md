@@ -210,7 +210,7 @@ If you change the plan renderer on purpose, review the new SVG and update the sn
 
 ### Measuring the viewer
 
-Two scripts measure a viewer change against another checkout, for example a worktree of `main`.
+Three scripts measure a viewer change against another checkout, for example a worktree of `main`.
 They are not tests: timings and antialiasing vary too much between machines and runs to assert
 on, so compare two runs on the same machine.
 
@@ -219,17 +219,22 @@ git worktree add --detach ../elmstead-main origin/main && ln -s "$PWD/node_modul
 npx tsx scripts/bench-viewer.ts elmstead --root ../elmstead-main   # before
 npx tsx scripts/bench-viewer.ts elmstead                           # after; --gpu for the real GPU
 npx tsx scripts/compare-viewer.ts --before ../elmstead-main elmstead
+npx tsx scripts/bench-toggles.ts --root ../elmstead-main              # toggles before; again without --root
 ```
 
 - `bench-viewer.ts` prints JSON with the load time, the textures uploaded (count, largest and
   total), and the median and 90th-percentile frame and GPU times while the camera orbits. It
   defaults to SwiftShader, which is slow but steady between runs.
+- `bench-toggles.ts` opens a revision (`elmstead@stairwell-extension` by default), turns Diff,
+  Transparency and Furniture on and off and switches style, and prints JSON with each change's
+  time and the WebGL programs linked and deleted, shaders compiled and buffers created for it.
+  It emulates reduced motion, so the crossfade does not count.
 - `compare-viewer.ts` captures plan-style views from both checkouts: the top view and two
   corners, each storey alone, and close-ups of a window, a door swing and a dimension figure. It
   writes before | after | difference images, each view's mismatch ratio, and an `index.html` to
   `out/compare-src/frontend/`.
 
-Both serve this checkout's `out/`, so build the model first.
+All three serve this checkout's `out/`, so build the model first.
 
 ## Continuous integration
 

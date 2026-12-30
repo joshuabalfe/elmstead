@@ -11,8 +11,8 @@
  */
 import * as THREE from "three";
 import type { Pass } from "three/addons/postprocessing/Pass.js";
-import { fadeOfMaterialId } from "../context-tones.js";
-import { FadeLines } from "./fade.js";
+import { fadeOfMaterialId, type FadeLine } from "../context-tones.js";
+import { fadedClass, fadeLineIndex } from "./fade.js";
 import { chainShaderPatch } from "./patch.js";
 import { BACKGROUND, DIFF, FILLS, type Fill } from "./blueprint-palette.js";
 import { BlueprintPass, type FrameState } from "./blueprint-pass.js";
@@ -128,8 +128,8 @@ export function createBlueprintEffect(): StyleEffect {
    */
   const state: FrameState = { gridY: 0, xray: false };
   let pass: BlueprintPass | null = null;
-  /** The lines the model's fading context fades along, each told apart by its materials' classes. */
-  const fades = new FadeLines();
+  /** The fade lines the fading context models follow, in the order their materials were patched. */
+  const fadeLines: FadeLine[] = [];
 
   return {
     id: "blueprint",
@@ -138,7 +138,7 @@ export function createBlueprintEffect(): StyleEffect {
     patchMaterial(m, kind) {
       // A fading context model's classes sit above the rest, so the pass can fade its lines with it.
       const fade = kind ? null : fadeOfMaterialId(m.userData?.customId);
-      classes.set(m, classNumber(kind) + (fade ? fades.offsetFor(fade) : 0));
+      classes.set(m, fade ? fadedClass(classNumber(kind), fadeLineIndex(fadeLines, fade)) : classNumber(kind));
       if (kind === "terrain") {
         m.visible = false;
         hidden.add(m);
@@ -160,7 +160,7 @@ export function createBlueprintEffect(): StyleEffect {
       pixelRatio.value = ctx.pixelRatio;
       state.gridY = ctx.groundY;
       state.xray = ctx.xray;
-      state.fades = fades.all();
+      state.fade = fadeLines;
       pass?.update(state);
     },
     gridY: () => state.gridY,
