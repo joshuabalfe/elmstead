@@ -8,7 +8,8 @@ context: |
   Change names are elm-<N>-<kebab-name>: N is one more than the highest number on main or in an
   open pull request (see AGENTS.md).
 
-# Per-artifact rules, keyed by the spec-driven artifact ids. Quote any rule that contains ": ".
+# Per-artifact rules, keyed by the spec-driven artifact ids. Write a rule that contains ": " as a
+# quoted or >- scalar: as a plain scalar it parses as a mapping and OpenSpec drops the whole list.
 rules:
   specs:
     - >-
@@ -17,18 +18,19 @@ rules:
     - >-
       No relative-time or changelog wording in requirements ("as before", "unchanged", "today",
       "now", "this change", "no longer", "follow-up"). State behaviour absolutely, so it still
-      reads correctly after archiving.
+      reads correctly after archiving. A scenario may still assert a testable outcome such as
+      "its GlobalId is unchanged" after a rebuild.
     - >-
       SHALL text states testable behaviour. No art direction, and no exact colours, pixel sizes or
       tuning constants unless a test asserts them. No implementation internals (file names, class
       names, render targets).
     - >-
-      One requirement per behaviour family. A new element kind extends the shared requirement (or
-      its table row, where one exists); it does not copy the per-kind requirements of a similar
-      kind.
+      Do not repeat a requirement per element kind. A new element kind extends the shared
+      requirement for that behaviour (or its table row, where one exists); it does not copy the
+      per-kind requirements of a similar kind.
   design:
     - Name the existing requirements the change supersedes, or say it supersedes none.
   tasks:
     - >-
-      The final task group archives the change, or says why it will not be archived in the same
-      pull request.
+      The final task group, after the checks, archives the change, or says why it will not be
+      archived in the same pull request.
