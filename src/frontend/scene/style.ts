@@ -34,7 +34,7 @@ import { FRAGMENTS_BIAS, setDepthBias, TERRAIN_BIAS } from "./grid-depth.js";
 import type { MaterialKind, StyleEffect } from "./effects/types.js";
 import { stairBandRiser } from "./stair-bands.js";
 import { hasCoverings, setCoveringColours, styleOfColour } from "./style-of.js";
-import { createGroundLine, type GroundLine } from "./ground-line.js";
+import { createGroundLine } from "./ground-line.js";
 import { GROUND_LINE, LINE, OVERSHOOT } from "./effects/measured-palette.js";
 
 /**
@@ -460,11 +460,6 @@ float vnoise(vec2 p){
   ctx.scene.add(contextLine.object);
   /** How wide the context models' ground line is against the building's. */
   const CONTEXT_GROUND_LINE = 0.4;
-  /**
-   * The ground line round each fading context model's building, which has no hole in the ground: it fades as the model does, along the model's own fade line, so the
-   * line blends into the fade-out and does not stop where the solid models do. One for each fading model.
-   */
-  let fadingLines: GroundLine[] = [];
   let lineHalfWidth = 0.004;
   /** The ground surface the ring is built from, kept so it can be rebuilt around the eye. */
   let horizonSurface: GroundSurface | null = null;
@@ -520,7 +515,6 @@ float vnoise(vec2 p){
     lineHalfWidth = Math.min(2, Math.max(0.004, (GROUND_LINE.px / 2) * pixel));
     groundLine.setScale(lineHalfWidth, pixel);
     contextLine.setScale(lineHalfWidth * CONTEXT_GROUND_LINE, pixel);
-    for (const line of fadingLines) line.setScale(lineHalfWidth * CONTEXT_GROUND_LINE, pixel);
     if (!horizonSurface) return horizonFarM;
     const surface = horizonSurface;
     const pose = ctx.cameraPose();
@@ -776,7 +770,6 @@ float vnoise(vec2 p){
     grid.visible = sceneGrid();
     groundLine.object.visible = isDrawing(current);
     contextLine.object.visible = isDrawing(current);
-    for (const line of fadingLines) line.object.visible = isDrawing(current);
     ctx.setPlanVisible(current === "plan");
     updateHorizon();
   }
@@ -820,29 +813,15 @@ float vnoise(vec2 p){
     // The building's holes get the heavy line; the context models' (the holes the ground has for them as well) a lighter one. Both follow the holes, so where a
     // context model meets the building the lighter line lies under the heavy one.
     groundLine.setRings(ringsOf(model && context.length ? groundSurface(model, []) : surface), groundY);
-    contextLine.setRings(context.length ? ringsOf(surface) : [], groundY);
-    // Each fading model's building gets a line of its own, fading with it.
-    const fading = context.filter((c) => c.outline && c.fade);
-    while (fadingLines.length > fading.length) {
-      const line = fadingLines.pop()!;
-      ctx.scene.remove(line.object);
-      line.dispose();
-    }
-    while (fadingLines.length < fading.length) {
-      const line = createGroundLine(LINE.silhouette, OVERSHOOT);
-      ctx.scene.add(line.object);
-      fadingLines.push(line);
-    }
-    fading.forEach((c, i) => {
-      const line = fadingLines[i]!;
-      line.setRings(
-        (c.outline ?? []).map((polygon) => polygon[0]!.map(([x, y]) => ({ x, y }))),
-        groundY,
-      );
-      line.setFade([c.fade!.from.x, c.fade!.from.y, c.fade!.to.x, c.fade!.to.y]);
-      line.setScale(lineHalfWidth * CONTEXT_GROUND_LINE, ctx.metresPerPixel?.() ?? 0.02);
-      line.object.visible = isDrawing(current);
-    });
+    // The context models' line follows the outline of all of them, the fading ones too (whose buildings have no hole in the ground, but are outlined as if
+    // they had), merged into one, so no edge is ruled where a solid model meets a fading one. It fades along each fading model's own line: where it is far
+    // from a fade's start it is untouched by it, so it is solid among the solid models and fades into each fade-out.
+    const outlined = context.map((c) => (c.outline ? { ...c, footprint: c.outline } : c));
+    contextLine.setRings(context.length && model ? ringsOf(groundSurface(model, outlined)) : [], groundY);
+    const fades = [
+      ...new Map(context.flatMap((c) => (c.fade ? [[JSON.stringify(c.fade), c.fade] as const] : []))).values(),
+    ];
+    contextLine.setFades(fades.map((f) => [f.from.x, f.from.y, f.to.x, f.to.y]));
   }
 
   function setModel(model: BuildingModel | null, context: readonly GroundContext[] = []) {
@@ -912,11 +891,6 @@ float vnoise(vec2 p){
       groundLine.dispose();
       ctx.scene.remove(contextLine.object);
       contextLine.dispose();
-      for (const line of fadingLines) {
-        ctx.scene.remove(line.object);
-        line.dispose();
-      }
-      fadingLines = [];
       ctx.scene.remove(horizon);
       horizonUp.geometry.dispose();
       horizonDown.geometry.dispose();

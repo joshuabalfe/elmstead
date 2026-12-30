@@ -590,9 +590,11 @@ routes.
       neighbour. It stays drawn when the ground is switched off, and does not fade under Transparency.
       The holes the ground has for the context models get the same line at `CONTEXT_GROUND_LINE` (0.4) of
       the width, so they frame the drawing and do not compete with the building; a fading model leaves the
-      ground whole and has no hole, but its building gets a line of its own that fades with it, along the
-      model's own fade line (`GroundLine.setFade`, one line for each fading model, from `GroundContext.outline`), so the
-      line blends into the fade-out and does not stop where the solid models do. The pen's lines on a context model are also drawn at half weight
+      ground whole and has no hole, but the line is ruled round its building as if it had one. The context
+      models' outlines are merged into one line, so none is ruled where a solid model meets a fading one, and
+      it fades along each fading model's own fade line (`GroundLine.setFades`, at most four lines, taking the
+      product, from `GroundContext.outline` and `fade`): solid among the solid models, and blending into
+      each fade-out instead of stopping where the solid models do. The pen's lines on a context model are also drawn at half weight
       (`uInkScale` in `scene/effects/fade.ts`), and a fading model's thin out with the square of its fade.
     - Overshoots (`measured-stubs.ts`): where a line ends at a corner, the pen runs on past it along
       the line's own direction by a fraction of the line's length in the model (`OVERSHOOT`: 8%, at
