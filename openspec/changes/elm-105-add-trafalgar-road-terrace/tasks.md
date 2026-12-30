@@ -9,6 +9,8 @@
 
 - [x] 1.4 Give each Trafalgar Road house a 20 m garden (a grass slab) with a 1.8 m fence along each party line. Verify with `npx vitest run tests/trafalgar-road.test.ts`.
 
+- [x] 1.5 Draw no edge where a fading model meets the one it fades away from (a fading model's classes differ from its neighbour's only by the fade offset): the Blueprint and Drawing passes compare base classes. Verify by looking at a run join in `style=drawing-wash`.
+
 ## 2. Docs and pictures
 
 - [x] 2.1 Update the "Context models" section of `docs/modelling.md` and the header comment in `models/elmstead/index.ts`.
