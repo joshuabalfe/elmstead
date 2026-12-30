@@ -3953,9 +3953,10 @@ for any storey-spanning element.
 The viewer SHALL draw the checked revisions as a stack applied in the order they were checked, each
 as a patch (see _A revision's diff is a patch_) on Existing. Each element SHALL be drawn once, from the
 last applied revision that adds or changes it, from Existing when no applied revision lists it, and
-not at all when the last applied revision to list it removes it. A wall or roof SHALL be drawn from the
+not at all when an applied revision removes it. A wall or roof SHALL be drawn from the
 last applied revision that changes any opening in it (see _A patch names the hosts of changed
-openings_). With one top-level revision checked, the picture SHALL be that revision's own, and with none, Existing's.
+openings_). An element whose merged geometry no single applied revision has is drawn as _Merged elements
+are drawn_ says. With one top-level revision checked, the picture SHALL be that revision's own, and with none, Existing's.
 
 #### Scenario: Two revisions that do not overlap
 
@@ -3964,7 +3965,7 @@ openings_). With one top-level revision checked, the picture SHALL be that revis
 
 #### Scenario: Later revision wins
 
-- **WHEN** `a` and `b` both change `wall-north`, differently, and `a` was checked first
+- **WHEN** `a` and `b` both change the `end` of `wall-north`, differently, and `a` was checked first
 - **THEN** `wall-north` is drawn as `b` has it, and `a`'s version is not drawn
 
 #### Scenario: Removed in the stack
@@ -3975,7 +3976,7 @@ openings_). With one top-level revision checked, the picture SHALL be that revis
 #### Scenario: Removed, then changed
 
 - **WHEN** `a` removes `wall-rear-kitchen`, `b` changes it, and `b` was checked after `a`
-- **THEN** the wall is drawn as `b` has it
+- **THEN** the wall is not drawn, and the clash is shown as _Clashes in the stack are shown_ says
 
 #### Scenario: Door added to an unchanged wall
 
@@ -4030,14 +4031,15 @@ items are drawn. An item a layer does not win SHALL stay hidden.
 
 ### Requirement: Clashes in the stack are shown
 
-When two applied revisions list the same id with different values, the viewer SHALL draw the later
-one's value, mark both revisions' rows in the tree as clashing, and say in the status line which ids clash and
-that the later revision wins. The marks SHALL go when the clash no longer holds.
+When two applied revisions change the same field of an element differently, or one changes and the other
+removes it, the viewer SHALL draw the later one's value (the removal, for a removal), mark both revisions'
+rows in the tree as clashing, and say in the status line which ids and fields clash and that the later
+revision wins. The marks SHALL go when the clash no longer holds.
 
 #### Scenario: Clash marked
 
-- **WHEN** `a` and `b` both change `wall-north` differently and both are checked
-- **THEN** both rows are marked, and the status line names `wall-north` and says `b` wins
+- **WHEN** `a` and `b` both change the `end` of `wall-north` differently and both are checked
+- **THEN** both rows are marked, and the status line names `wall-north.end` and says `b` wins
 
 #### Scenario: Clash cleared
 
@@ -4561,3 +4563,22 @@ SHALL carry its own added, changed or removed status.
 
 - **WHEN** a revision removes a surround and Diff mode is on
 - **THEN** the surround is drawn as a removed ghost from the base model
+
+### Requirement: Merged elements are drawn
+
+When applied revisions change different fields of one element, or one changes a wall or roof and another
+changes an element cut from it or part of its body, or one moves a host and another changes an element on
+it, the viewer SHALL draw the element with the merged geometry, from an IFC that the dev and preview server composes for the stack, and every other element
+from the last applied revision that redraws it, as now. Where the server cannot compose it, the viewer SHALL
+draw the element from the later revision, and the status line SHALL say that the merged geometry is not
+available.
+
+#### Scenario: Two ends of one wall
+
+- **WHEN** `garage-simple` and `dining-extension` are both applied and each changes one end of `wall-garden-boundary`
+- **THEN** the wall is drawn from the dining extension's start to the garage's end, and no clash is marked
+
+#### Scenario: No composed IFC
+
+- **WHEN** the composed IFC is not available
+- **THEN** the later revision draws the wall whole, and the status line says the merged geometry is not available
