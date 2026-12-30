@@ -2,6 +2,7 @@
  * Context models (openspec change elm-79-add-context-models): a reference to another model, where it
  * stands, the ground's hole for it, and resolving it by name.
  */
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import neighbour from "../models/elmstead/context/02-Sevenoaks/index.js";
 import cottage from "../models/examples/example-cottage/index.js";
@@ -65,6 +66,18 @@ describe("context groups", () => {
       m.context[0].group = bad;
       expect(BuildingModelSchema.safeParse(m).success, JSON.stringify(bad)).toBe(false);
     }
+  });
+
+  it("are written to the JSON Schema with a pattern that reads the same without the unicode flag, so any validator can use it", () => {
+    const schema = JSON.parse(readFileSync("schema/building.schema.json", "utf8"));
+    const pattern: string = schema.$defs.ContextModel.properties.group.pattern;
+    // `\p{L}` is a unicode property escape: without the `u` flag a regex engine reads it as the letter p, so it must not be in the pattern.
+    expect(pattern).not.toContain("\\p");
+    const plain = new RegExp(pattern);
+    expect(plain.test("Culver Park")).toBe(true);
+    expect(plain.test("Picton Road")).toBe(true);
+    expect(plain.test("")).toBe(false);
+    expect(plain.test("   ")).toBe(false);
   });
 
   it("are set by contextModel, and left out of the JSON when not given", () => {

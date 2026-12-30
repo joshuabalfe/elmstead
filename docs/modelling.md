@@ -1156,7 +1156,7 @@ context: [
 ```
 
 A group's identifier is its name in lower case with each run of characters that are not letters or digits made one `-`
-(`culver-park`), and a name needs at least one letter or digit. A reference with no `group` is in the group `Other`. Two names with one
+(`culver-park`), and a name needs at least one letter or digit (the checks refuse one without; the exported JSON Schema only says it is not blank, because a validator that does not use the unicode flag cannot read a letter pattern). A reference with no `group` is in the group `Other`. Two names with one
 identifier, such as `Culver Park` and `culver-park`, are an ERROR. A model with one group, or none, shows no checkboxes, and
 grouping changes nothing in the plans or the 3D snapshots, which draw every group. Group a pavement, a wall or a fence that wraps round a building's
 corner with the street that building's front faces.

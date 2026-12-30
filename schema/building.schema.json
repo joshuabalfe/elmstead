@@ -2013,7 +2013,7 @@
         },
         "group": {
           "type": "string",
-          "pattern": "[\\p{L}\\p{N}]"
+          "pattern": "\\S"
         }
       },
       "required": [
