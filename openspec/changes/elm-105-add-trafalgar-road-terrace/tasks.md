@@ -5,7 +5,7 @@
 - [x] 1.1 Add the three `trafalgar-road` context models (the middle run and a faded run at each end), built by `context/trafalgar-terrace.ts`, and have Elmstead refer to them. Verify with `npm run all models/elmstead`: constraints met and every IFC valid.
 - [x] 1.2 Pin it in `tests/trafalgar-road.test.ts`. Verify with `npx vitest run tests/trafalgar-road.test.ts`.
 
-- [x] 1.3 Stop each Culver Park house's main roof a 10 mm verge short of its party walls, as Picton Road's houses' are, so neighbouring roofs show a thin line between them. Verify with `npx vitest run tests/back-street.test.ts`.
+- [x] 1.3 Stand each Culver Park and Picton Road house's main walls and roof a 5 mm verge in from its party walls, so neighbouring roofs show a thin line between them. Verify with `npx vitest run tests/back-street.test.ts`.
 
 ## 2. Docs and pictures
 

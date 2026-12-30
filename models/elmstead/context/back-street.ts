@@ -124,7 +124,7 @@ const shedWallT = 50;
 const shedRoofT = 100;
 /** GUESS (owner: usually about 3 m on this street, higher than the Picton Road houses' 1.8 m): the party fence, 50 mm thick, 3 m high. */
 /** How far a roof stops short of a party wall: 10 mm, so neighbouring roofs show a 20 mm line between them (as the Picton Road houses' verge and the Trafalgar Road terrace's `seam`). */
-const verge = 10;
+const verge = 5;
 const fenceT = 50;
 const fenceHeight = 3000;
 
@@ -270,7 +270,11 @@ export function backStreetHouse(h: BackStreetHouse): BuildingModel {
   // line and its end wall on the tapered boundary, so it is the plot's width (about 6 m) at the front and wider behind.
   const frontX = endX;
   const rearX = frontX - h.mainDepth;
-  const main = box(`wall-${n}-main`, rearX, frontX, boundary, () => partyY, "x");
+  // The main house stands a verge in from each party wall (as the Picton Road houses do), and so does its roof, so neighbouring houses show a thin line between them
+  // on the facade and the roof, over the party wall. The end house of the terrace has its end wall and gable roof on the boundary.
+  const roofLow = (x: number) => boundary(x) + (h.endOfTerrace ? 0 : verge);
+  const roofHigh = partyY - verge;
+  const main = box(`wall-${n}-main`, rearX, frontX, roofLow, () => roofHigh, "x");
   // The extension (owner): behind the main house, on the end side, its end wall on the boundary too, its gable facing the rear.
   const extRearX = rearX - (h.extension ? h.extDepth : 0);
   const rearSingleX = extRearX - (h.extension ? (h.rearSingleDepth ?? 0) : 0);
@@ -320,10 +324,6 @@ export function backStreetHouse(h: BackStreetHouse): BuildingModel {
   ) => roofPlane(id, outline, { eaves, eavesHeight: mm(eavesH), pitch: deg(pitch), thickness: mm(roofT) });
   const p = (x: number, y: number) => pt(rm(x), rm(y));
   const ridgeX = (frontX + rearX) / 2;
-  // The roof stops a verge short of each party wall (as the Picton Road houses' do), so neighbouring roofs show a thin line between them, over the party wall's
-  // top. The end house of the terrace has its gable roof to the end wall on the boundary.
-  const roofLow = (x: number) => boundary(x) + (h.endOfTerrace ? 0 : verge);
-  const roofHigh = partyY - verge;
   const mainRoof = roof(
     `roof-${n}-main`,
     [

@@ -419,3 +419,26 @@ describe("Bay House's garden wall with No 6", () => {
     expect(fence).toMatchObject({ height: 1800, thickness: 50 });
   });
 });
+
+describe("the gap between neighbouring houses", () => {
+  const partyYs = (m: BuildingModel) => {
+    const ys = m.storeys.flatMap((s) =>
+      s.walls.filter((w) => /-(ground|first|basement)-/.test(w.id)).flatMap((w) => [w.start.y, w.end.y]),
+    );
+    return { low: Math.min(...ys), high: Math.max(...ys) };
+  };
+
+  it("stands each house's walls and roof 5 mm in from its party walls, so neighbours show a 10 mm line", () => {
+    for (const m of [sevenoaks, sutherlands, no4, bayHouse]) {
+      const { low, high } = partyYs(m);
+      expect(low).toBe(5);
+      expect(high).toBe(houseDepth - 5);
+      const roofYs = m.storeys
+        .flatMap((s) => s.roofs ?? [])
+        .filter((r) => /^roof-[a-z0-9-]+$/.test(r.id) && r.name === "Main roof")
+        .flatMap((r) => r.planes.flatMap((pl) => pl.outline.map((q) => q.y)));
+      expect(Math.min(...roofYs)).toBeGreaterThanOrEqual(5);
+      expect(Math.max(...roofYs)).toBeLessThanOrEqual(houseDepth - 5);
+    }
+  });
+});

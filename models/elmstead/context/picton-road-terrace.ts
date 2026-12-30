@@ -107,7 +107,7 @@ export interface HouseOptions {
 
 export function terraceHouse(o: HouseOptions) {
   const s = terraceShell(o.slug);
-  const { n, W, D, wallT, frontT, footprint, partyClear } = s;
+  const { n, W, D, wallT, frontT, footprint, partyClear, verge } = s;
   const { basementFloor, streetLevel, firstFloor, atticFloor } = s;
   const { ridgeX, frontEaves, rearEaves, ridgeHeight, pitch } = s;
   const split = o.extension?.kind === "split" ? o.extension : undefined;
@@ -117,7 +117,10 @@ export function terraceHouse(o: HouseOptions) {
   const { rearWindowSize, rearWindowAlong, bayY } = s;
 
   // ── The basement, then the features that add to it ───────────────────────────────────────────────────────────
-  const basementWalls = rectWalls(`wall-${n}-basement`, pt(mm(0), mm(0)), W, D, { thickness: wallT, height: m(2.4) });
+  const basementWalls = rectWalls(`wall-${n}-basement`, pt(mm(0), verge), W, sub(D, add(verge, verge)), {
+    thickness: wallT,
+    height: m(2.4),
+  });
   // The rear wall's door and window (owner), in line with the two windows above (27% and 73% across the clear width, as
   // theirs), opening onto the patio. The rear wall runs from its south end, so each is measured along from there.
   if (o.basementRear && o.extension?.kind === "basement")
@@ -176,7 +179,10 @@ export function terraceHouse(o: HouseOptions) {
   const gardenStorey = garden(s, extension, o.garden, basement, o.slug);
 
   // ── The front: door, fanlight, steps and railings, Elmstead's, at the far end of the front ──
-  const groundWalls = rectWalls(`wall-${n}-ground`, pt(mm(0), mm(0)), W, D, { thickness: wallT, height: m(2.9) });
+  const groundWalls = rectWalls(`wall-${n}-ground`, pt(mm(0), verge), W, sub(D, add(verge, verge)), {
+    thickness: wallT,
+    height: m(2.9),
+  });
   const doorWidth = mm(1000);
   const doorOffset = mm(150); // from the far end of the front wall, as Elmstead's is from its party-wall end
   const doorHeight = m(2.1);
@@ -285,7 +291,10 @@ export function terraceHouse(o: HouseOptions) {
   // ── Elmstead's front windows (owner): its canted bay and its large front-room window, exactly, the near edge of each
   // 1 m from the party wall's inner face. The bay is Elmstead's dining-room bay, shifted along the front; it is symmetrical, so
   // it needs no mirroring. The first floor's front wall is split around it, as Elmstead's is.
-  const firstWalls = rectWalls(`wall-${n}-first`, pt(mm(0), mm(0)), W, D, { thickness: wallT, height: m(2.7) });
+  const firstWalls = rectWalls(`wall-${n}-first`, pt(mm(0), verge), W, sub(D, add(verge, verge)), {
+    thickness: wallT,
+    height: m(2.7),
+  });
   const firstWallH = m(2.7);
   const bayH = sub(firstWallH, mm(150));
   const bayNear = bayY(bayRightY);

@@ -16,6 +16,8 @@ export function terraceShell(slug: string) {
   const W = mm(9025);
   // About 1 m narrower along the street than Elmstead's 8425 mm (owner, approximate).
   const D = houseDepth;
+  /** How far a house stands in from each party wall, and its roof: neighbours show a 10 mm line between them, over the party wall. */
+  const verge = mm(5);
   const wallT = mm(350);
   const frontT = mm(450); // the front parapet's inner face, where the front roof slope starts
   const footprint = [pt(mm(0), mm(0)), pt(W, mm(0)), pt(W, D), pt(mm(0), D)];
@@ -45,7 +47,6 @@ export function terraceShell(slug: string) {
   /** The rear slope's top surface above the attic floor, `upSlope` up the slope from its eaves. */
   const rearSurface = (upSlope: number) => rearEaves + upSlope * Math.sin(rearSlope) + thickness * Math.cos(rearSlope);
 
-  const verge = mm(10);
   const frontPlane = roofPlane(
     `roof-${n}-front`,
     [pt(frontT, verge), pt(ridgeX, verge), pt(ridgeX, mm(D - verge)), pt(frontT, mm(D - verge))],
@@ -85,6 +86,7 @@ export function terraceShell(slug: string) {
     frontT,
     footprint,
     partyClear,
+    verge,
     basementFloor,
     streetLevel,
     firstFloor,

@@ -166,7 +166,7 @@ describe("the street behind, houses 2 to 5", () => {
       expect(s.walls.some((w) => w.id.includes("-ext"))).toBe(n <= 5);
       expect(s.openings.some((o) => o.id.includes("ext-"))).toBe(n <= 5);
       // The end wall is a party wall on the plot's low line.
-      expect(get("main-south").start.y).toBe(low);
+      expect(get("main-south").start.y).toBe(low + 5); // a 5 mm verge in from the party line
       expect(get("main-south").profile).toBeDefined();
       expect(s.roofs?.map((r) => r.id)).toEqual(ROOFS[n]);
       // Between others: no end windows and no stone wall.
@@ -365,12 +365,12 @@ describe("the roofs over the party walls", () => {
   };
   const all = [houseSource, house2, house3, house4, house5];
 
-  it("stop 10 mm short of each party wall, so neighbouring roofs show a thin line between them", () => {
+  it("stand 5 mm in from each party wall, so neighbouring roofs show a thin line between them", () => {
     for (let n = 1; n < 5; n++) {
       const here = mainRoofY(all[n - 1], n);
       const next = mainRoofY(all[n], n + 1);
       // House n's party wall is on its high-y side; the next house's roof starts the same distance past it.
-      expect(next.low - here.high).toBe(20);
+      expect(next.low - here.high).toBe(10);
     }
   });
 
@@ -382,6 +382,6 @@ describe("the roofs over the party walls", () => {
     expect(one.low).toBe(Math.min(...wallsY));
     const five = mainRoofY(house5, 5);
     // House 5 is not the end of its terrace: it has a verge on both sides.
-    expect(five.high - five.low).toBe(houseDepth - 20);
+    expect(five.high - five.low).toBe(houseDepth - 10);
   });
 });

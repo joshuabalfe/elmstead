@@ -42,7 +42,7 @@ export const houseWidth = 5000;
 /** GUESS: the extensions' depth, behind the rear wall. */
 export const extDepth = 3000;
 /** GUESS: the gap between one house's roof and walls and the next's, over the party wall: a thin dark line (the Culver Park and Picton Road houses have the same). */
-export const seam = 20;
+export const seam = 10;
 /** GUESS: the block's depth, front wall to rear wall, as the Culver Park houses'. */
 export const depth = 8000;
 /** GUESS: how far the terrace runs on past each end of the middle run, since the street continues (owner), and so how far it fades over. */
