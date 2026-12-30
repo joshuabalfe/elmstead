@@ -1652,10 +1652,34 @@ A nested revision's base is its parent, not the model:
   or the parent's parent's, up to the model's). Its own constraints file revises that ancestor's
   groups, imported from wherever that file is.
 
-Building the parent leaves the nested revision's outputs alone, and `npm run watch` doesn't rebuild
-it when the parent changes. Rebuild the nested revision after you change its parent. In the viewer,
-a nested revision is a row beneath its parent; checking it checks its parent first, and Arrow Left
-and Right step through the checked revisions in the order they were checked.
+Building the parent builds its nested revisions after it, and so does `npm run watch` when the
+parent changes. In the viewer, a nested revision is a row beneath its parent; checking it checks its
+parent first, and Arrow Left and Right step through the checked revisions in the order they were
+checked.
+
+### Stacking revisions
+
+Sibling revisions are written separately, each against the model, but the viewer can show several at
+once: checking their rows in the revision tree stacks them, in the order they were checked (see
+[The viewer](rendering.md#the-viewer)). `build` writes nothing for a stack: the viewer composes the
+revisions' built outputs, and the dev and preview server writes the geometry of merged elements, so
+build each revision first. Each revision's diff against the model is applied
+in turn, and where two change one element they merge field by field against the model:
+
+- a field only one revision changes takes its value, and two equal changes are kept, so one revision
+  can move a wall's `start` and another its `end`;
+- a door, window, recess, canopy, surround, roof window or dormer one revision changes is drawn on
+  its host where another revision moved it;
+- a field two revisions change differently is a **clash**: the later one wins, and the viewer marks
+  both rows and names the id and field (`wall-garden-boundary.end`) in the status line;
+- an element one revision removes and another changes is a clash too, and it is removed.
+
+A field is merged whole, so two edits to different points of one outline still clash. A nested
+revision is never merged with its parent: the viewer applies only the last of the chain, which
+already holds its parents' changes. A clash is not an error and the checks do not run on the merged
+model, so a stack can draw something no single revision would, such as a merged wall crossing
+another; when two proposals need to agree, write one as a nested revision of the other. The rules
+are in the [model-diff spec](../openspec/specs/model-diff/spec.md) (_A revision's diff is a patch_).
 
 ### When to make the base parametric instead
 

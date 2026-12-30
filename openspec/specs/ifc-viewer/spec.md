@@ -3953,9 +3953,10 @@ for any storey-spanning element.
 The viewer SHALL draw the checked revisions as a stack applied in the order they were checked, each
 as a patch (see _A revision's diff is a patch_) on Existing. Each element SHALL be drawn once, from the
 last applied revision that adds or changes it, from Existing when no applied revision lists it, and
-not at all when the last applied revision to list it removes it. A wall or roof SHALL be drawn from the
+not at all when an applied revision removes it. A wall or roof SHALL be drawn from the
 last applied revision that changes any opening in it (see _A patch names the hosts of changed
-openings_). With one top-level revision checked, the picture SHALL be that revision's own, and with none, Existing's.
+openings_). An element whose merged value no applied revision has is drawn as _Merged elements are
+drawn_ says. With one top-level revision checked, the picture SHALL be that revision's own, and with none, Existing's.
 
 #### Scenario: Two revisions that do not overlap
 
@@ -3964,7 +3965,7 @@ openings_). With one top-level revision checked, the picture SHALL be that revis
 
 #### Scenario: Later revision wins
 
-- **WHEN** `a` and `b` both change `wall-north`, differently, and `a` was checked first
+- **WHEN** `a` and `b` both change the `end` of `wall-north`, differently, and `a` was checked first
 - **THEN** `wall-north` is drawn as `b` has it, and `a`'s version is not drawn
 
 #### Scenario: Removed in the stack
@@ -3975,7 +3976,7 @@ openings_). With one top-level revision checked, the picture SHALL be that revis
 #### Scenario: Removed, then changed
 
 - **WHEN** `a` removes `wall-rear-kitchen`, `b` changes it, and `b` was checked after `a`
-- **THEN** the wall is drawn as `b` has it
+- **THEN** the wall is not drawn, and the clash is shown as _Clashes in the stack are shown_ says
 
 #### Scenario: Door added to an unchanged wall
 
@@ -4030,14 +4031,15 @@ items are drawn. An item a layer does not win SHALL stay hidden.
 
 ### Requirement: Clashes in the stack are shown
 
-When two applied revisions list the same id with different values, the viewer SHALL draw the later
-one's value, mark both revisions' rows in the tree as clashing, and say in the status line which ids clash and
-that the later revision wins. The marks SHALL go when the clash no longer holds.
+When two applied revisions change the same field of an element differently, or one changes and the other
+removes it, the viewer SHALL draw the later one's value (the removal, for a removal), mark both revisions'
+rows in the tree as clashing, and say in the status line which ids and fields clash and that the later
+revision wins. The marks SHALL go when the clash no longer holds.
 
 #### Scenario: Clash marked
 
-- **WHEN** `a` and `b` both change `wall-north` differently and both are checked
-- **THEN** both rows are marked, and the status line names `wall-north` and says `b` wins
+- **WHEN** `a` and `b` both change the `end` of `wall-north` differently and both are checked
+- **THEN** both rows are marked, and the status line names `wall-north.end` and says `b` wins
 
 #### Scenario: Clash cleared
 
@@ -4561,3 +4563,69 @@ SHALL carry its own added, changed or removed status.
 
 - **WHEN** a revision removes a surround and Diff mode is on
 - **THEN** the surround is drawn as a removed ghost from the base model
+
+### Requirement: View changes redo only what they affect
+
+A view change (Diff, a changes-panel category, Transparency, Furniture, Ground or Context)
+SHALL redo only the work that depends on it, and SHALL draw the same picture, pixel for pixel, as a fresh
+load of the URL it leaves. Turning a switch off and back on SHALL link no shader program and fetch no file
+that turning it on the first time did not. A rebuild of a shown model SHALL still refresh everything that
+depends on it, its constraints and its Diff included.
+
+#### Scenario: Switch and back
+
+- **WHEN** the user turns Diff, Transparency or Furniture on and then off on a revision
+- **THEN** each picture matches a fresh load of the URL the viewer then shows
+
+#### Scenario: Context and back
+
+- **WHEN** the user turns Context off and then on on a model with a context model
+- **THEN** each picture matches a fresh load of the URL the viewer then shows
+
+#### Scenario: Transparency leaves the plan drawing
+
+- **WHEN** the user turns Transparency on in the plan style
+- **THEN** the plan drawing, the constraints and the diff are not rebuilt or refetched, and the drawing is faded
+
+#### Scenario: No program relinked
+
+- **WHEN** the user turns Diff on, off and on again
+- **THEN** the second time links no shader program
+
+#### Scenario: A rebuild refreshes the constraints
+
+- **WHEN** a shown model's constraints change and it is rebuilt
+- **THEN** the constraint labels show the new constraints, though a toggle before the rebuild fetched none
+
+### Requirement: Each fading model's lines follow its own fade
+
+In the Drawing styles and `blueprint`, the lines of a fading context model SHALL fade along that model's own fade line, for up to
+four different fade lines in one shown model. Models whose fades are equal share one. A fifth different line SHALL share the fourth's.
+
+#### Scenario: Two fades
+
+- **WHEN** a model has two context references whose fades run along different lines
+- **THEN** each one's outline and edge lines fade out where its own fill does, and none is left at its far end
+
+#### Scenario: One fade
+
+- **WHEN** every fading reference has the same fade line
+- **THEN** the picture is as it was before several lines were supported
+
+### Requirement: Merged elements are drawn
+
+When applied revisions change different fields of one element, the viewer SHALL draw the element with the
+merged value, from an IFC that the dev and preview server composes for the stack, and every other element
+from the last applied revision that redraws it, as now. Where the server cannot compose it, the viewer SHALL
+draw the element from the later revision, and the status line SHALL say that the merged geometry is not
+available.
+
+#### Scenario: Two ends of one wall
+
+- **WHEN** `garage-simple` and `dining-extension` are both applied and each changes one end of `wall-garden-boundary`
+- **THEN** the wall is drawn from the dining extension's start to the garage's end, and no clash is marked
+
+#### Scenario: No composed IFC
+
+- **WHEN** the composed IFC is not available
+- **THEN** the later revision draws the wall whole, and the status line says the merged geometry is not available
