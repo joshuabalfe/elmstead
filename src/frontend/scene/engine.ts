@@ -407,6 +407,11 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     writeParam("sun", `${sun}`); // a clamped value, as the URL should read
   }
   const urlContext = parseSelection(params);
+  /**
+   * What the URL, or the last context checkbox or switch, asked for, kept as it was asked across models: each model judges it against its
+   * own groups (see `normaliseSelection`) into `viewState`, so a model with other groups does not lose a group another model has.
+   */
+  let requestedContext: ContextSelection = urlContext;
   const viewState = {
     diff: params.get("diff") === "1",
     xray: params.get("xray") === "1",
@@ -630,8 +635,8 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
    * and the Diff note. The snapshot note (__elmsteadNote) gets the Diff note too, so the two agree.
    */
   function publishStatus(name: string) {
-    setStatus(`${name}.ifc${storeysNote}${layerNote}${diffMode.note()}`);
-    if (!disposed) window.__elmsteadNote = diffMode.note();
+    setStatus(`${name}.ifc${storeysNote}${layerNote}${diffMode.note()}${contextNote}`);
+    if (!disposed) window.__elmsteadNote = diffMode.note() + contextNote;
   }
 
   /** Read `?storeys=` against the model's storeys; unknown ids fall back to showing everything. */
@@ -1095,6 +1100,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     sunRig?.attachContext([]);
     contextModels.detach();
     store.set({ contextAvailable: false, contextGroups: [] });
+    contextNote = "";
     // The horizon field is the model's, not the scene's: hide it with the model it belongs to,
     // before the scene loses that model, so a model change never shows the old field alone.
     style.setModel(null);
@@ -1200,6 +1206,8 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     if (epoch !== loadEpoch) return;
     store.set({ contextAvailable: contextModels.available() });
     await settleContext();
+    if (epoch !== loadEpoch) return;
+    contextNote = await staleInfillNote(model);
     if (epoch !== loadEpoch) return;
     // Flush the storey selection into the tiles before the first shadow map is drawn. The hidden
     // units' shadows come from the sun rig's own proxies, not from Fragments' removed tiles.
@@ -1573,11 +1581,13 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
   /**
    * Draw the context groups a selection says: every model's visibility, the ground's holes and the infill that fills
    * the rest, the ground line, the horizon and the sun's ground, and the shadows. The selection is judged against the
-   * groups loaded first (see `normaliseSelection`). The URL is written as the selection reads, unless `write` is off.
+   * groups loaded first (see `normaliseSelection`). A choice of the user (`remember`) is kept as the one asked for and written to
+   * the URL as it reads; the settling of one already asked for, for another model, is neither.
    */
-  async function applyContext(next: ContextSelection, write = true) {
+  async function applyContext(next: ContextSelection, remember = true) {
     const groups = contextModels.groups();
     const settled = normaliseSelection(next, groups);
+    if (remember) requestedContext = settled;
     viewState.context = settled.context;
     viewState.contextOff = settled.contextOff;
     contextModels.setDrawn((group) => groupDrawn(viewState, group));
@@ -1587,21 +1597,34 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     sunRig?.setGround(modelJson ? groundSurface(modelJson, activeContext()) : null);
     sunRig?.invalidate(); // the neighbours cast shadows only while they are drawn
     publishContext();
-    if (write) writeParams(selectionParams(settled, groups));
+    if (remember) writeParams(selectionParams(settled, groups));
   }
 
   /**
-   * A model's context has been loaded, so its groups are known: judge the URL's selection against them (a group
-   * the model does not have is ignored, and every group off is Context off), without rewriting the URL.
+   * A model's context has been loaded, so its groups are known: judge what was asked for against them (a group the model does not
+   * have is ignored, and every group off is Context off) without changing what was asked for or rewriting the URL.
    */
   async function settleContext() {
-    const settled = normaliseSelection(viewState, contextModels.groups());
+    const settled = normaliseSelection(requestedContext, contextModels.groups());
     const same =
       settled.context === viewState.context &&
       settled.contextOff.size === viewState.contextOff.size &&
       [...settled.contextOff].every((id) => viewState.contextOff.has(id));
     if (same) publishContext();
-    else await applyContext(settled, false);
+    else await applyContext(requestedContext, false);
+  }
+
+  /** Note for the status line while the shown model's IFC has the one plain ground infill piece but its context has more than one group. */
+  let contextNote = "";
+
+  /**
+   * The IFC writes one infill piece for each context group when there is more than one, so a model whose context is in several groups
+   * now but whose IFC has the plain piece was built before they were: unchecking a group could not fill its holes alone.
+   */
+  async function staleInfillNote(shown: FragmentsModel) {
+    if (contextModels.groups().length < 2) return "";
+    const pieces = await storeyMotion.infillDrawn(shown);
+    return pieces.some((piece) => piece.group === null) ? " · ground infill is out of date: rebuild this model" : "";
   }
 
   /** Show or hide every context group, keeping the URL as it was asked for: `?context=0` while they are off. */

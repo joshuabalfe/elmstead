@@ -833,9 +833,9 @@ routes.
   and the switch is the master: it is on while any group is drawn, turning it off hides every group, and turning it on
   with every group hidden shows every group. An unchecked group's models are not drawn, picked on hover or casting shadows,
   and only its holes are filled, from the infill piece the IFC has for that group (`ground-context-infill:<identifier>`).
-  `?contextOff=<identifier>,…` starts the named groups off (an identifier the model has no group for is ignored), the URL
+  `?contextOff=<identifier>,…` starts the named groups off (an identifier the model has no group for is ignored for that model, and kept for the next: it is judged against each model's groups as the model is shown), the URL
   names the hidden groups as they are checked and writes `?context=0` instead when none is drawn, and `?context=0` hides
-  every group whatever `contextOff` says. The plans and the snapshots draw every group. In the Drawing styles a context item is
+  every group whatever `contextOff` says. When a model has more than one group but its IFC has the one plain infill piece, built before the groups, the status line says the ground infill is out of date: build the model again. The plans and the snapshots draw every group. In the Drawing styles a context item is
   filled in the sheet's paper tone with its grain, a face turned from the viewer a little darker, and its own
   class for the pen, so an edge is ruled where a wall meets glazing, a roof or a door; it takes no pigment pooling
   and no highlights, and in Wash and Shade it has faint courses on walls and tile lines on roofs.

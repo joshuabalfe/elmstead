@@ -60,12 +60,36 @@ async function publishHost(name: string, a: string, b: string) {
   );
 }
 
+/** The model has two groups, but its IFC was built when the context was in one: the infill is the one plain piece. */
+async function publishStaleHost(name: string) {
+  const host = parse(cottage);
+  host.context = references("Picton Road", "Culver Park");
+  await publish(
+    name,
+    host,
+    host.context.map((r) => ({ ...placedGround(r, parse(neighbour)), group: "other" })),
+  );
+}
+
+/** Choose another model in the picker and wait until the viewer has drawn it. */
+async function chooseModel(name: string) {
+  await page.selectOption("#model", name);
+  await page.waitForFunction(
+    (m: string) => document.querySelector("#status")?.textContent?.startsWith(`${m}.ifc`),
+    name,
+    {
+      timeout: 60_000,
+    },
+  );
+}
+
 beforeAll(async () => {
   // Two models of their own: a model referred to twice is loaded, and so placed, once.
   await publish("test-grp-a", parse(neighbour));
   await publish("test-grp-b", parse(neighbour));
   await publishHost("test-grp-two", "Picton Road", "Culver Park");
   await publishHost("test-grp-one", "Picton Road", "Picton Road");
+  await publishStaleHost("test-grp-stale");
 }, TIMEOUT);
 
 describe("context groups in the viewer", () => {
@@ -184,6 +208,35 @@ describe("context groups in the viewer", () => {
       await loadViewer("test-grp-two", "labels=0&contextOff=picton-road,culver-park");
       expect(await checked("#context")).toBe(false);
       expect(await drawn()).toEqual([]);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "keep the groups the URL hides when another model with other groups is shown and this one comes back",
+    async () => {
+      await loadViewer("test-grp-two", "labels=0&contextOff=culver-park");
+      expect(await checked("#context-group-culver-park")).toBe(false);
+      // A model whose context is all in one group has no `culver-park` to hide.
+      await chooseModel("test-grp-one");
+      expect(await page.locator(".context-groups").count()).toBe(0);
+      expect(await drawn()).toEqual(["test-grp-a", "test-grp-b"]);
+      await chooseModel("test-grp-two");
+      expect(await checked("#context-group-culver-park")).toBe(false);
+      expect(await drawn()).toEqual(["test-grp-a"]);
+      expect(param("contextOff")).toBe("culver-park");
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "say so in the status line when the IFC's ground infill was built for fewer groups than the model has",
+    async () => {
+      await loadViewer("test-grp-stale", "labels=0");
+      expect(await page.evaluate(() => window.__elmsteadNote)).toContain("ground infill is out of date");
+      expect(await page.locator("#status").textContent()).toContain("ground infill is out of date");
+      await loadViewer("test-grp-two", "labels=0");
+      expect(await page.evaluate(() => window.__elmsteadNote)).not.toContain("out of date");
     },
     TIMEOUT,
   );
