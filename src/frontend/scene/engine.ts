@@ -9,7 +9,7 @@
  * (`?model=<model>@<revision>`) without moving the camera. The default style uses the plan's colours,
  * with the plan's walls, doors and windows laid on the wall tops, so the Top view reads like the plan.
  * Query params:
- * ?model=<name>&view=<sw|se|ne|nw|top (default)>&snapshot=1&labels=0|1&furniture=0|1&furnishings=0|1&ground=0|1&context=0|1&exterior=0|1&constraints=0|1&storeys=a,b
+ * ?model=<name>&view=<sw|se|ne|nw|top (default)>&snapshot=1&labels=0|1&furniture=0|1&furnishings=0|1&ground=0|1&context=0|1&contextOff=a,b&exterior=0|1&constraints=0|1&storeys=a,b
  * &measure=1&style=plan|ifc|blueprint|drawing-wash|drawing-shade&sun=0..1&perf=1&camera=px,py,pz,tx,ty,tz[,zoom]&proj=ortho&walk=1&ids=0|1 (snapshot
  * hides the UI and sets window.__elmsteadReady once the first frame is drawn; labels, furnishing labels
  * (furniture), the furniture itself (furnishings) and the plan style are on by default and constraints
@@ -43,6 +43,15 @@ import type { BuildingModel } from "../../shared/schema/schema.js";
 import type { SceneContext } from "./context.js";
 import { fetchContextGround } from "../lib/context-ground.js";
 import type { GroundContext } from "../../shared/geometry/placement.js";
+import {
+  groupDrawn,
+  normaliseSelection,
+  parseSelection,
+  selectionParams,
+  toggleGroup,
+  toggleMaster,
+  type ContextSelection,
+} from "../lib/context-groups.js";
 import { createContextModels } from "./context-models.js";
 import { createDresser, type Dresser } from "./dress.js";
 import { createMeasureTool, type MeasureTool } from "./measure.js";
@@ -109,8 +118,10 @@ export interface ViewerApi {
   toggleFurnishingLabels(): void;
   toggleFurniture(): Promise<void>;
   toggleGround(): Promise<void>;
-  /** Show or hide the context models: `?context=0` while they are off. */
+  /** Show or hide every context group: `?context=0` while they are off. */
   toggleContext(): Promise<void>;
+  /** Show or hide one context group, by its identifier: `?contextOff=` names the hidden ones. */
+  toggleContextGroup(group: string): Promise<void>;
   toggleConstraints(): void;
   toggleIds(): void;
   /** Show or hide the renderer's debug panel: frames a second, and why it draws. */
@@ -395,12 +406,19 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
   } else if (params.get("sun") !== `${sun}`) {
     writeParam("sun", `${sun}`); // a clamped value, as the URL should read
   }
+  const urlContext = parseSelection(params);
+  /**
+   * What the URL, or the last context checkbox or switch, asked for, kept as it was asked across models: each model judges it against its
+   * own groups (see `normaliseSelection`) into `viewState`, so a model with other groups does not lose a group another model has.
+   */
+  let requestedContext: ContextSelection = urlContext;
   const viewState = {
     diff: params.get("diff") === "1",
     xray: params.get("xray") === "1",
     furniture: onUnlessOff(params, "furnishings"),
     ground: onUnlessOff(params, "ground"),
-    context: onUnlessOff(params, "context"),
+    context: urlContext.context,
+    contextOff: urlContext.contextOff,
     sun,
     roof: roofNotchRequested(params, snapshot),
     style: parseStyle(params, snapshot),
@@ -429,8 +447,8 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
   let contextModels: ReturnType<typeof createContextModels>;
   /** What the shown model's context models add to its ground: holes where they stand. */
   let contextGround: GroundContext[] = [];
-  /** The ground's holes for the context models drawn now: none while Context is off, so the ground and its line are whole. */
-  const activeContext = () => (viewState.context ? contextGround : []);
+  /** The ground's holes for the context models drawn now: none for a group that is off, so the ground and its line are whole there. */
+  const activeContext = () => contextGround.filter((c) => groupDrawn(viewState, c.group));
   let storeyMotion: StoreyMotion;
   let diffMode: DiffMode;
   /** Which model and revision is shown, and what a rebuild does to it (see lib/model-session.ts). */
@@ -617,8 +635,8 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
    * and the Diff note. The snapshot note (__elmsteadNote) gets the Diff note too, so the two agree.
    */
   function publishStatus(name: string) {
-    setStatus(`${name}.ifc${storeysNote}${layerNote}${diffMode.note()}`);
-    if (!disposed) window.__elmsteadNote = diffMode.note();
+    setStatus(`${name}.ifc${storeysNote}${layerNote}${diffMode.note()}${contextNote}`);
+    if (!disposed) window.__elmsteadNote = diffMode.note() + contextNote;
   }
 
   /** Read `?storeys=` against the model's storeys; unknown ids fall back to showing everything. */
@@ -1081,7 +1099,8 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     currentModel = null;
     sunRig?.attachContext([]);
     contextModels.detach();
-    store.set({ contextAvailable: false });
+    store.set({ contextAvailable: false, contextGroups: [] });
+    contextNote = "";
     // The horizon field is the model's, not the scene's: hide it with the model it belongs to,
     // before the scene loses that model, so a model change never shows the old field alone.
     style.setModel(null);
@@ -1186,6 +1205,10 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     await contextModels.attach(json);
     if (epoch !== loadEpoch) return;
     store.set({ contextAvailable: contextModels.available() });
+    await settleContext();
+    if (epoch !== loadEpoch) return;
+    contextNote = await staleInfillNote(model);
+    if (epoch !== loadEpoch) return;
     // Flush the storey selection into the tiles before the first shadow map is drawn. The hidden
     // units' shadows come from the sun rig's own proxies, not from Fragments' removed tiles.
     await fragments.core.update(true);
@@ -1260,7 +1283,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
 
   dresser = createDresser(ctx);
   contextModels = createContextModels(ctx);
-  contextModels.setOn(viewState.context);
+  contextModels.setDrawn((group) => groupDrawn(viewState, group));
   window.__elmsteadContext = () => contextModels.drawn();
 
   /** View changes and rebuilds run one after another, so two quick clicks can't interleave their dressing. */
@@ -1515,6 +1538,9 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
       : null;
   };
 
+  /** The pieces of the ground's context infill and whether each is shown, by context group: tests read it. */
+  window.__elmsteadInfill = async () => (currentModel ? storeyMotion.infillDrawn(currentModel) : []);
+
   /** The viewer-only ground beyond the IFC's slab, while it is drawn: tests read it, as they read the ground. */
   window.__elmsteadHorizon = () => {
     const h = style.horizon();
@@ -1545,19 +1571,67 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
   /** Show or hide the IFC's ground, keeping the URL as it was asked for: `?ground=0` while it is off. */
   const toggleGround = () => toggleRestaged("ground", "ground", (on) => (on ? null : "0"));
 
-  /** Show or hide the context models, keeping the URL as it was asked for: `?context=0` while they are off. */
-  const toggleContext = () =>
-    applyViewChange(async () => {
-      const on = (viewState.context = !viewState.context);
-      contextModels.setOn(on);
-      // With the neighbours gone, the holes they cut in the ground are filled.
-      if (currentModel) await storeyMotion.applyGround(currentModel);
-      style.setContext(modelJson, activeContext());
-      sunRig?.setGround(modelJson ? groundSurface(modelJson, activeContext()) : null);
-      sunRig?.invalidate(); // the neighbours cast shadows only while they are drawn
-      store.set({ context: on });
-      writeParam("context", on ? null : "0");
-    }, "context");
+  /** The groups of the context models loaded now, each with whether it is drawn, for the group checkboxes. */
+  const publishContext = () =>
+    store.set({
+      context: viewState.context,
+      contextGroups: contextModels.groups().map((g) => ({ ...g, on: groupDrawn(viewState, g.id) })),
+    });
+
+  /**
+   * Draw the context groups a selection says: every model's visibility, the ground's holes and the infill that fills
+   * the rest, the ground line, the horizon and the sun's ground, and the shadows. The selection is judged against the
+   * groups loaded first (see `normaliseSelection`). A choice of the user (`remember`) is kept as the one asked for and written to
+   * the URL as it reads; the settling of one already asked for, for another model, is neither.
+   */
+  async function applyContext(next: ContextSelection, remember = true) {
+    const groups = contextModels.groups();
+    const settled = normaliseSelection(next, groups);
+    if (remember) requestedContext = settled;
+    viewState.context = settled.context;
+    viewState.contextOff = settled.contextOff;
+    contextModels.setDrawn((group) => groupDrawn(viewState, group));
+    // With a group gone, the holes it cut in the ground are filled.
+    if (currentModel) await storeyMotion.applyGround(currentModel);
+    style.setContext(modelJson, activeContext());
+    sunRig?.setGround(modelJson ? groundSurface(modelJson, activeContext()) : null);
+    sunRig?.invalidate(); // the neighbours cast shadows only while they are drawn
+    publishContext();
+    if (remember) writeParams(selectionParams(settled, groups));
+  }
+
+  /**
+   * A model's context has been loaded, so its groups are known: judge what was asked for against them (a group the model does not
+   * have is ignored, and every group off is Context off) without changing what was asked for or rewriting the URL.
+   */
+  async function settleContext() {
+    const settled = normaliseSelection(requestedContext, contextModels.groups());
+    const same =
+      settled.context === viewState.context &&
+      settled.contextOff.size === viewState.contextOff.size &&
+      [...settled.contextOff].every((id) => viewState.contextOff.has(id));
+    if (same) publishContext();
+    else await applyContext(requestedContext, false);
+  }
+
+  /** Note for the status line while the shown model's IFC has the one plain ground infill piece but its context has more than one group. */
+  let contextNote = "";
+
+  /**
+   * The IFC writes one infill piece for each context group when there is more than one, so a model whose context is in several groups
+   * now but whose IFC has the plain piece was built before they were: unchecking a group could not fill its holes alone.
+   */
+  async function staleInfillNote(shown: FragmentsModel) {
+    if (contextModels.groups().length < 2) return "";
+    const pieces = await storeyMotion.infillDrawn(shown);
+    return pieces.some((piece) => piece.group === null) ? " · ground infill is out of date: rebuild this model" : "";
+  }
+
+  /** Show or hide every context group, keeping the URL as it was asked for: `?context=0` while they are off. */
+  const toggleContext = () => applyViewChange(() => applyContext(toggleMaster(viewState)), "context");
+  /** Show or hide one context group: `?contextOff=` names the hidden ones, and `?context=0` stands for all of them. */
+  const toggleContextGroup = (group: string) =>
+    applyViewChange(() => applyContext(toggleGroup(viewState, contextModels.groups(), group)), "context");
 
   function toggleConstraints() {
     const on = !labels.constraintsVisible();
@@ -1760,6 +1834,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     toggleFurniture,
     toggleGround,
     toggleContext,
+    toggleContextGroup,
     toggleConstraints,
     toggleIds: () => identify.setIdentifying(!identify.isIdentifying()),
     togglePerf,

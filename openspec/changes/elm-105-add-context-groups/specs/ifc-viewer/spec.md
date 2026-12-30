@@ -33,6 +33,21 @@ the model has no group for SHALL be ignored. Every group SHALL be on by default,
 - **WHEN** the viewer is opened with `?contextOff=nowhere`
 - **THEN** every group is drawn
 
+#### Scenario: Another model in between
+
+- **WHEN** the viewer is opened with `?contextOff=culver-park`, a model with no group `culver-park` is shown, and then the first model again
+- **THEN** `culver-park` is hidden again, and the URL still says so
+
+### Requirement: Stale ground infill
+
+A model whose context is in more than one group but whose IFC has the single plain ground infill piece was built before the
+groups. The viewer SHALL say so in the status line, because hiding one group cannot then fill its holes alone.
+
+#### Scenario: IFC older than the groups
+
+- **WHEN** a model with two context groups is opened and its IFC has only the plain infill piece
+- **THEN** the status line says the ground infill is out of date and the model needs building
+
 ## MODIFIED Requirements
 
 ### Requirement: Context switch

@@ -17,7 +17,8 @@ import {
   sweepUnits,
   targetUnits,
 } from "../lib/sweep.js";
-import { GROUND_ELEMENT_ID, isGroundInfillId } from "../../shared/geometry/ground.js";
+import { GROUND_ELEMENT_ID, groundInfillGroup, isGroundInfillId } from "../../shared/geometry/ground.js";
+import { groupDrawn } from "../lib/context-groups.js";
 import { furnishingIds, roofPartIds } from "../lib/storeys.js";
 import { FADE, type SceneContext } from "./context.js";
 import { LABEL_LIFT } from "./lifts.js";
@@ -34,6 +35,8 @@ export interface StoreyMotion {
   groundDrawn(model: FragmentsModel): Promise<boolean>;
   /** Set the ground and its context infill visible or not, as the Ground and Context switches say. */
   applyGround(model: FragmentsModel): Promise<void>;
+  /** Each piece of the ground's context infill by the group it is for (null: the plain piece), and whether it is shown now. */
+  infillDrawn(model: FragmentsModel): Promise<{ group: string | null; shown: boolean }[]>;
 }
 
 /** How long a floor change takes to ease to its new floor level, in milliseconds. */
@@ -119,8 +122,11 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
     furnishings: Set<number>;
     /** The IFC's ground element, which no storey owns and the **Ground** switch hides. */
     ground: Set<number>;
-    /** The ground the context models' holes cut out: shown only while Context is off, to fill them. */
-    infill: Set<number>;
+    /**
+     * The ground the context models' holes cut out, by the context group each piece is for (null: the one piece of a
+     * model with one group or none): a piece is shown only while its group is off, to fill the holes.
+     */
+    infill: Map<string | null, Set<number>>;
   };
 
   /** The storeys last fully shown; null until the first model's storeys have been applied. */
@@ -210,12 +216,27 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
     }
   }
 
-  /** The ground's visibility: the switch decides, and its infill shows only while Context is off. */
+  /** The ground's visibility: the switch decides, and each piece of its infill shows only while its context group is off. */
   async function applyGround(model: FragmentsModel) {
     const { ground, infill } = await itemsOf(model);
-    const { ground: groundOn, context } = ctx.viewState();
-    if (ground.size) await model.setVisible([...ground], groundOn);
-    if (infill.size) await model.setVisible([...infill], groundOn && !context);
+    const view = ctx.viewState();
+    if (ground.size) await model.setVisible([...ground], view.ground);
+    for (const [group, items] of infill) {
+      // The plain piece fills the holes of every group, so it shows only while none is drawn.
+      const filled = group === null ? !view.context : !groupDrawn(view, group);
+      if (items.size) await model.setVisible([...items], view.ground && filled);
+    }
+  }
+
+  /** The infill items of a model by the group each piece is for: one entry for each piece the IFC has. */
+  function infillByGroup(keyed: readonly (readonly [number, string | undefined])[]) {
+    const infill = new Map<string | null, Set<number>>();
+    for (const [localId, key] of keyed) {
+      if (key === undefined || !isGroundInfillId(key)) continue;
+      const group = groundInfillGroup(key);
+      infill.set(group, (infill.get(group) ?? new Set<number>()).add(localId));
+    }
+    return infill;
   }
 
   async function itemsOf(model: FragmentsModel) {
@@ -228,7 +249,7 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
         roofsByStorey: new Map<string, number[]>(),
         furnishings: new Set<number>(),
         ground: new Set<number>(),
-        infill: new Set<number>(),
+        infill: new Map<string | null, Set<number>>(),
       };
     // Fragments' spatial tree does not surface every storey, so map items by their Tag (elements) or
     // Name (spaces, whose Tag the writer leaves empty) instead of walking it.
@@ -252,9 +273,7 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
       modelId: model.modelId,
       ...assignItems(keyed, ctx.storeyIndex(json), roofParts, furnishingIds(json), roofItemIds),
       ground: new Set(keyed.filter(([, key]) => key === GROUND_ELEMENT_ID).map(([localId]) => localId)),
-      infill: new Set(
-        keyed.filter(([, key]) => key !== undefined && isGroundInfillId(key)).map(([localId]) => localId),
-      ),
+      infill: infillByGroup(keyed),
     };
     itemCaches.set(model.modelId, items);
     return items;
@@ -523,6 +542,15 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
       itemCaches.clear();
     },
     applyGround,
+    infillDrawn: async (model) => {
+      const { infill } = await itemsOf(model);
+      return Promise.all(
+        [...infill].map(async ([group, items]) => ({
+          group,
+          shown: (await model.getVisible([...items])).some(Boolean),
+        })),
+      );
+    },
     groundDrawn: async (model) => {
       const { ground } = await itemsOf(model);
       return ground.size > 0 && (await model.getVisible([...ground])).some(Boolean);

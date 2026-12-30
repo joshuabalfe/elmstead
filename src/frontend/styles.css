@@ -206,6 +206,14 @@ body {
   padding-left: 10px;
   border-left: 1px solid #d3d8de;
 }
+/* The checkboxes of a model's context groups, under the Context switch. */
+#bar .context-groups {
+  margin-bottom: 6px;
+}
+#bar .context-groups .context-group {
+  margin-bottom: 2px;
+  font-size: 12px;
+}
 #bar .nav-switch .nav-switch-label {
   display: inline-flex;
   align-items: center;

@@ -83,8 +83,12 @@ export function createIdentify(ctx: SceneContext): Identify {
           nearestDrawnHit(drawnModels(ctx), ray),
           ghost ? ghost.raycast(ray) : Promise.resolve(null),
           // The models this one refers to are picked as well, and the nearest of every hit wins.
+          // Only those drawn: the Context switch and a group's checkbox hide a model, and it is not named then.
           Promise.all(
-            ctx.contextModels().map(async ({ model: m, reference }) => ({ hit: await m.raycast(ray), reference })),
+            ctx
+              .contextModels()
+              .filter(({ model: m }) => m.object.visible)
+              .map(async ({ model: m, reference }) => ({ hit: await m.raycast(ray), reference })),
           ),
         ]);
         if (epoch !== hoverEpoch || ctx.currentModel() !== model || !identifying || ctx.isWalking()) continue;

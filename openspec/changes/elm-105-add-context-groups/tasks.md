@@ -13,11 +13,11 @@
 
 ## 3. Viewer
 
-- [ ] 3.1 Record each loaded context model's group in `context-models.ts` and set visibility per group (`setGroupOn`), with `drawn()` listing only what is drawn. Verify with a unit test over two groups.
-- [ ] 3.2 Add per-group state to the store and engine: `toggleContextGroup`, the master switch derived from the groups, `?contextOff=` read and written, `?context=0` winning. Verify with tests for each scenario in the `ifc-viewer` delta (default, start with a group off, unknown id, last group hidden, master off then on).
-- [ ] 3.3 Make the ground follow the groups drawn: `activeContext()` filters by group, `storey-motion.ts` shows each infill piece while its group is off, and the sun re-reads its casters. Verify with viewer tests that hide each group in turn and check the ground's holes, the ground line and the casters.
-- [ ] 3.4 Make hover (`scene/identify.ts`) skip context models whose `object.visible` is false, as measure does. Verify with a viewer test that hovers where a hidden group stood, with the switch off and with one group off, and reads `window.__elmsteadHover` as null or the drawn model behind.
-- [ ] 3.5 Show the checkboxes under the **Context** switch only for a model with more than one group, and verify with a Toolbar test and a screenshot of both states taken with the `inspect-the-rendered-output` skill.
+- [x] 3.1 Record each loaded context model's group in `context-models.ts` and set visibility per group (`setGroupOn`), with `drawn()` listing only what is drawn. Verify with a unit test over two groups.
+- [x] 3.2 Add per-group state to the store and engine: `toggleContextGroup`, the master switch derived from the groups, `?contextOff=` read and written, `?context=0` winning. Verify with tests for each scenario in the `ifc-viewer` delta (default, start with a group off, unknown id, last group hidden, master off then on).
+- [x] 3.3 Make the ground follow the groups drawn: `activeContext()` filters by group, `storey-motion.ts` shows each infill piece while its group is off, and the sun re-reads its casters. Verify with viewer tests that hide each group in turn and check the ground's holes, the ground line and the casters.
+- [x] 3.4 Make hover (`scene/identify.ts`) skip context models whose `object.visible` is false, as measure does. Verify with a viewer test that hovers where a hidden group stood, with the switch off and with one group off, and reads `window.__elmsteadHover` as null or the drawn model behind.
+- [x] 3.5 Show the checkboxes under the **Context** switch only for a model with more than one group, and verify with a Toolbar test and a screenshot of both states taken with the `inspect-the-rendered-output` skill.
 
 ## 4. Elmstead
 
