@@ -12,6 +12,7 @@ Elmstead's end wall faces Trafalgar Road, which runs at right angles to Picton R
 - The Blueprint and Drawing passes compare a surface's class without its fade offset when ruling class-change edges, so no line is drawn across a facade where a fading model meets the one it fades away from (the joins between the Trafalgar Road runs, and No 5 and the placeholder No 6).
 - The ink of a fading model thins out with the square of how much of the model is left, so its heavy edge is gone before the model is (`inkFade` in `scene/effects/fade.ts`).
 - The Drawing styles draw the ground line round the context models' holes at 0.4 of the building's width and the pen's lines on a context model at half weight, so the heavy edge along the pavements and the houses is a frame and not the subject (the owner: it did not look right with the fade-outs). The line is ruled round the merged outline of the solid and the fading models, and fades along each fading model's fade line, so no edge is ruled where a solid model meets a fading one and the line blends into each fade-out.
+- The No 6 placeholder (`06-next-house`) gets a plain lawn behind it as far as the other gardens go, so No 5's garden carries on into the fade-out and the ground line merges and fades with it, and no hard end cap is ruled where No 5's garden ends.
 - Elmstead refers to all three, placed at its own origin. `back-street.ts` exports `box` and its sizes so the terrace is built the same way.
 
 ## Impact

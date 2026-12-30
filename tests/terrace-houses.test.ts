@@ -442,3 +442,19 @@ describe("the gap between neighbouring houses", () => {
     }
   });
 });
+
+describe("the placeholder No 6", () => {
+  it("has a plain lawn behind it as far as the other gardens go, so No 5's garden carries on into the fade-out", async () => {
+    const { default: placeholderSource } = await import("../models/elmstead/context/06-next-house/index.js");
+    const placeholder = parse(placeholderSource);
+    const lawn = placeholder.storeys.flatMap((s) => s.slabs).find((sl) => sl.id === "slab-no6-garden")!;
+    expect(lawn.material).toBe("grass");
+    const xs = lawn.outline.map((q) => q.x);
+    const ys = lawn.outline.map((q) => q.y);
+    // From the rear wall (the house is 9025 deep) to Elmstead's garden's outer edge, across the house's frontage.
+    expect([Math.min(...xs), Math.max(...xs)]).toEqual([9025, 28200]);
+    expect([Math.min(...ys), Math.max(...ys)]).toEqual([0, houseDepth]);
+    // No wall or fence: only the lawn.
+    expect(placeholder.storeys.find((s) => s.id === "storey-no6-garden")!.walls).toEqual([]);
+  });
+});

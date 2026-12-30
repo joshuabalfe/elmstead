@@ -17,6 +17,8 @@
 
 - [x] 1.8 Rule the context models' ground line round the merged outline of the solid and fading models, fading along each fading model's fade line (`GroundLine.setFades`, `GroundContext.outline`). Verify with `npx vitest run tests/context-fade.test.ts` and by looking at the fade-outs in `style=drawing-wash`.
 
+- [x] 1.9 Give the No 6 placeholder a plain lawn behind it, so No 5's garden carries on into the fade-out. Verify with `npx vitest run tests/terrace-houses.test.ts`.
+
 ## 2. Docs and pictures
 
 - [x] 2.1 Update the "Context models" section of `docs/modelling.md` and the header comment in `models/elmstead/index.ts`.
