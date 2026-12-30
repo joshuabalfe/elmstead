@@ -84,10 +84,10 @@ A model root SHALL be the highest ancestor under `models/` containing `index.ts`
 - **WHEN** `models/<name>.ts` changes
 - **THEN** the watcher builds `models/<name>.ts`
 
-#### Scenario: Base change does not cascade
+#### Scenario: Base change builds its revisions through build
 
 - **WHEN** a base model file changes while revisions exist
-- **THEN** only the base model is rebuilt; its revisions rebuild only when their own files change
+- **THEN** the watcher runs `build` on the base model only, and that build builds its revisions after it (see the cli spec's _Building a model's revisions_)
 
 ### Requirement: Constraints files map to their model
 
@@ -171,10 +171,10 @@ does, at any depth, and a change there SHALL NOT rebuild the folder revision its
 - **WHEN** a helper inside `models/elmstead/revisions/rear-extension/revisions/roof-terrace/` changes and that folder has an `index.ts`
 - **THEN** the watcher builds `roof-terrace`, not `rear-extension`
 
-#### Scenario: Parent change does not cascade
+#### Scenario: Parent change builds its nested revisions through build
 
 - **WHEN** a file of `models/elmstead/revisions/rear-extension/` outside its `revisions/` folder changes while it has nested revisions
-- **THEN** only `rear-extension` is rebuilt; its nested revisions rebuild only when their own files change
+- **THEN** the watcher runs `build` on `rear-extension` only, and that build builds its nested revisions after it
 
 #### Scenario: Watching a parent revision
 
