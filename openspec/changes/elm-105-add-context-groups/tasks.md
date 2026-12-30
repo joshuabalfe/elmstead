@@ -2,9 +2,9 @@
 
 ## 1. Schema, helper and checks
 
-- [ ] 1.1 Add the optional `group` (a non-empty string) to `ContextModelSchema`, a helper that gives a group's identifier, and `group` to `contextModel(...)`; run `npm run schema`. Verify with unit tests for the identifier, an empty `group` failing validation, and a model without groups giving the same JSON as before.
-- [ ] 1.2 Add the check that two group names with one identifier are an ERROR naming both. Verify with a test for the clash and one for two entries sharing a group.
-- [ ] 1.3 Document `group` in `docs/modelling.md` (the context section) and verify the example there loads.
+- [x] 1.1 Add the optional `group` (a non-empty string) to `ContextModelSchema`, a helper that gives a group's identifier, and `group` to `contextModel(...)`; run `npm run schema`. Verify with unit tests for the identifier, an empty `group` failing validation, and a model without groups giving the same JSON as before.
+- [x] 1.2 Add the check that two group names with one identifier are an ERROR naming both. Verify with a test for the clash and one for two entries sharing a group.
+- [x] 1.3 Document `group` in `docs/modelling.md` (the context section) and verify the example there loads.
 
 ## 2. Ground infill per group
 

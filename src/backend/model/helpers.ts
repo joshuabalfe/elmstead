@@ -56,13 +56,20 @@ export const pt = (x: Mm, y: Mm): Point => ({ x, y });
 /**
  * Another model standing beside this one as grey context. `model` is its output name, such as
  * `sevenoaks`; its own plan origin stands at `at`, turned counter-clockwise by `rotation`
- * degrees, with its datum `elevation` above this model's.
+ * degrees, with its datum `elevation` above this model's. `group` is the set it is shown and hidden with in the
+ * viewer, such as `Picton Road`.
  */
 export const contextModel = (
   id: string,
   name: string,
   model: string,
-  placement: { at: Point; rotation?: Deg; elevation?: Mm; fade?: { from: Point; to: Point; cutGround?: boolean } },
+  placement: {
+    at: Point;
+    rotation?: Deg;
+    elevation?: Mm;
+    fade?: { from: Point; to: Point; cutGround?: boolean };
+    group?: string;
+  },
 ): ContextModel => ({
   id,
   name,
@@ -71,6 +78,7 @@ export const contextModel = (
   rotation: placement.rotation ?? deg(0),
   ...(placement.elevation === undefined ? {} : { elevation: placement.elevation }),
   ...(placement.fade === undefined ? {} : { fade: placement.fade }),
+  ...(placement.group === undefined ? {} : { group: placement.group }),
 });
 
 /**

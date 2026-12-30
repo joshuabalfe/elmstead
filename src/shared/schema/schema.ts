@@ -728,6 +728,9 @@ export const DormerSchema = z
  * A `fade` makes it dissolve along a line in this model's plan (openspec change elm-103-fade-out-terrace): drawn as
  * solid as any context at `from`, and fading smoothly to nothing at `to`. It is how a terrace is shown to carry on
  * past the last house modelled.
+ *
+ * `group` names the set of context models it is shown and hidden with (see `contextGroupId`); with none it
+ * is in the group "Other".
  */
 export const ContextFadeSchema = z
   .strictObject({ from: PointSchema, to: PointSchema, cutGround: z.boolean().optional() })
@@ -743,6 +746,10 @@ export const ContextModelSchema = z
     rotation: DegSchema,
     elevation: MmSchema.optional(),
     fade: ContextFadeSchema.optional(),
+    group: z
+      .string()
+      .regex(/[\p{L}\p{N}]/u, "a group name needs a letter or a digit")
+      .optional(),
   })
   .meta({ id: "ContextModel" });
 

@@ -17,6 +17,7 @@ import {
   checkSurrounds,
   checkDormers,
   checkFurnishings,
+  checkContextGroups,
   checkIds,
   checkModel,
   checkOpenings,
@@ -1207,9 +1208,11 @@ describe("checkModel", () => {
     }
   });
 
-  it("names every rule it runs, but checkIds, under some storey collection", () => {
+  it("names every rule it runs, but checkIds and checkContextGroups, under some storey collection", () => {
     const named = new Set(Object.values(CHECKS_BY_COLLECTION).flatMap((checks) => checks));
-    const unnamed = MODEL_CHECKS.filter((check) => check !== checkIds && !named.has(check)).map((c) => c.name);
+    const unnamed = MODEL_CHECKS.filter(
+      (check) => check !== checkIds && check !== checkContextGroups && !named.has(check),
+    ).map((c) => c.name);
     expect(unnamed).toEqual([]);
   });
 
