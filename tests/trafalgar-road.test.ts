@@ -15,8 +15,8 @@ import {
   extensions,
   houseWidth,
   middle as middleRun,
-  partyUpstand,
   runOn,
+  seam,
   west as westRun,
 } from "../models/elmstead/context/trafalgar-terrace.js";
 import elmsteadSource from "../models/elmstead/index.js";
@@ -83,13 +83,13 @@ describe("the Trafalgar Road terrace", () => {
     expect(far.start).toMatchObject({ x: eastRun.to, y: -7500 + shiftAt(eastRun.to) });
   });
 
-  it("is two storeys under a gabled roof, in two blocks where it crosses the end wall's far corner", () => {
+  it("is two storeys, in two blocks where it crosses the end wall's far corner", () => {
     expect(wall("wall-trafalgar-0-north").height).toBe(5000);
     expect(wall("wall-trafalgar-1-north").height).toBe(5000);
-    expect((midStorey.roofs ?? []).map((r) => r.planes.length)).toEqual([2, 2]);
     // The runs either side do not cross it: one block each.
-    expect((storeyOf(runs[0]!.model).roofs ?? []).length).toBe(1);
-    expect((storeyOf(runs[2]!.model).roofs ?? []).length).toBe(1);
+    expect(storeyOf(runs[0]!.model).walls.filter((w) => /-\d+-north$/.test(w.id))).toHaveLength(1);
+    expect(storeyOf(runs[2]!.model).walls.filter((w) => /-\d+-north$/.test(w.id))).toHaveLength(1);
+    expect(midStorey.walls.filter((w) => /-\d+-north$/.test(w.id))).toHaveLength(2);
   });
 
   it("has an 800 mm pavement along its front, bending with it", () => {
@@ -135,6 +135,20 @@ describe("the Trafalgar Road terrace", () => {
     }
   });
 
+  it("has a roof of its own for each house, with a thin gap over every party wall", () => {
+    const roofs = runs.flatMap(({ model }) => storeyOf(model).roofs ?? []);
+    const houses = (eastRun.to - westRun.from) / houseWidth;
+    // A house the corner where the taper starts falls in is one house in one block, as is every other.
+    expect(roofs).toHaveLength(houses);
+    for (const r of roofs) expect(r.planes).toHaveLength(2);
+    // Between neighbours the gap is `seam` wide: one roof ends half of it short of the party wall and the next starts half of it past.
+    const xsOf = (r: (typeof roofs)[number]) => r.planes.flatMap((pl) => pl.outline.map((q) => q.x));
+    const spans = roofs.map((r) => [Math.min(...xsOf(r)), Math.max(...xsOf(r))] as const).sort((a, b) => a[0] - b[0]);
+    const gaps = spans.slice(1).map((sp, i) => sp[0] - spans[i]![1]);
+    expect(gaps.every((g) => g === seam)).toBe(true);
+    expect(gaps).toHaveLength(houses - 1);
+  });
+
   it("has a dividing wall on every house boundary, and an end wall at each end, so nobody can see in", () => {
     const dividers = runs.flatMap(({ model }) =>
       storeyOf(model).walls.filter((w) => /-(party-\d+|end-west|end-east)$/.test(w.id)),
@@ -151,12 +165,6 @@ describe("the Trafalgar Road terrace", () => {
       expect(w.profile?.[0]?.up).toBeGreaterThan(5000);
       expect(w.profile?.[1]?.up).toBeGreaterThan(w.profile?.[0]?.up ?? 0);
     }
-    // A party wall stands up over the roof, so the roof is marked off house by house; an end wall stops under it.
-    const apex = (w: (typeof dividers)[number]) => w.profile![1]!.up;
-    const party = dividers.filter((w) => w.id.includes("-party-"));
-    const end = dividers.find((w) => w.id === "wall-trafalgar-west-end-west")!;
-    expect(party.length).toBeGreaterThan(10);
-    for (const w of party) expect(apex(w) - apex(end)).toBe(partyUpstand);
     expect(dividers.find((w) => w.id === "wall-trafalgar-west-end-west")!.start.x).toBe(westRun.from);
     expect(dividers.find((w) => w.id === "wall-trafalgar-east-end-east")!.start.x).toBe(eastRun.to);
   });

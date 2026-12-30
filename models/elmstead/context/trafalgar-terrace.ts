@@ -41,8 +41,8 @@ export const pavementWidth = 800;
 export const houseWidth = 5000;
 /** GUESS: the extensions' depth, behind the rear wall. */
 export const extDepth = 3000;
-/** GUESS: how far a party wall stands over the roof's surface, so each house is marked off on the roof by a line: the roof's thickness up (as a height) and 300 mm over it. */
-export const partyUpstand = 550;
+/** GUESS: the gap between one house's roof and the next's, over the party wall: a thin dark line on the roof. */
+export const seam = 60;
 /** GUESS: the block's depth, front wall to rear wall, as the Culver Park houses'. */
 export const depth = 8000;
 /** GUESS: how far the terrace runs on past each end of the middle run, since the street continues (owner), and so how far it fades over. */
@@ -178,10 +178,16 @@ export function trafalgarRun(run: { from: number; to: number }, slug: string, na
         eastEnd ? frontAt(x) - wallT : rearAt(x) + wallT,
         depth,
         isWest || eastEnd ? "left" : "centre",
-        isWest || eastEnd ? 0 : partyUpstand,
       ),
     );
   }
+  // Each block cut at the house boundaries in it.
+  const houseSpans = spans.flatMap(([a, b]) => {
+    const cuts = [a];
+    for (let n = Math.floor((a - bendX) / houseWidth) + 1; houseX(n) < b; n++) if (houseX(n) > a) cuts.push(houseX(n));
+    cuts.push(b);
+    return cuts.slice(1).map((x, i) => [cuts[i]!, x] as const);
+  });
   const mine = extensions.filter((e) => e.xa >= from && e.xb <= to);
   const extWalls = mine.flatMap((e, i) => {
     // Its north wall would stand against the rear wall of the block, which is left whole.
@@ -234,7 +240,10 @@ export function trafalgarRun(run: { from: number; to: number }, slug: string, na
         openings: [],
         rooms: [],
         slabs: [...extRoofs, pavement],
-        roofs: spans.map(([a, b], i) => blockRoof(`roof-${slug}-${i}`, a, b)),
+        // One roof for each house, a thin gap between neighbours' showing the party wall's top between them: a line over each party wall, no raised ridge.
+        roofs: houseSpans.map(([a, b], i) =>
+          blockRoof(`roof-${slug}-${i}`, a === west.from ? a : a + seam / 2, b === east.to ? b : b - seam / 2),
+        ),
       },
     ],
   });

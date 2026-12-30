@@ -231,8 +231,6 @@ export function gableWall(
   yTo: number,
   span: number,
   justification: "left" | "centre",
-  /** How far its top stands above the roof's underside, so a party wall shows as an upstand over the roof (0: it stops under it). */
-  lift = 0,
 ) {
   const length = Math.abs(rm(yTo) - rm(yFrom));
   const rise = (run: number) => riseOver(run, pitch);
@@ -240,9 +238,9 @@ export function gableWall(
     thickness: mm(wallT),
     justification,
     profile: [
-      { along: mm(0), up: rm(eavesHeight + rise(wallT) + lift) },
-      { along: mm(Math.floor(length / 2)), up: rm(eavesHeight + rise(span / 2) + lift) },
-      { along: mm(length), up: rm(eavesHeight + rise(wallT) + lift) },
+      { along: mm(0), up: rm(eavesHeight + rise(wallT)) },
+      { along: mm(Math.floor(length / 2)), up: rm(eavesHeight + rise(span / 2)) },
+      { along: mm(length), up: rm(eavesHeight + rise(wallT)) },
     ],
   });
 }
