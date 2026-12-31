@@ -1,12 +1,13 @@
 /**
  * Elmstead, stairwell extension: the split-level rear extension that holds both stairs' half
- * landings, enlarged to 2.8 m × 2.8 m clear inside, under a gable roof of its own (user,
- * 15 December 2026; first drawn at 3.0 m × 3.0 m, then brought in 200 mm each way).
+ * landings, enlarged to 2.8 m out × 3.1 m across clear inside, under a gable roof of its own
+ * (user, 15 December 2026, at 3.0 m × 3.0 m then brought in 200 mm each way; widened 300 mm
+ * across, owner, 31 December 2026).
  *
  *            party wall (plan +y)
  *   +--------+==================+           existing:  1.225 m out × 2.0 m across, inside
- *   |        |                  |  garden   proposed:  2.8 m out   × 2.8 m across, inside
- *   |  core  |   2.8 × 2.8 m    |
+ *   |        |                  |  garden   proposed:  2.8 m out   × 3.1 m across, inside
+ *   |  core  |  2.8 × 3.1 m     |
  *   |        |   ridge ------>  |  gable end faces the garden
  *   |        +------------------+
  *   |        |  (patio, 0.975 m narrower)
@@ -112,15 +113,16 @@ import {
 } from "../../shared.js";
 
 // ── The new outline ──────────────────────────────────────────────────────────
-const clear = m(2.8); // inside, both ways (user)
+const clearOut = m(2.8); // inside, out from the core (user)
+const clearAcross = m(3.1); // inside, across from the party wall (owner: 300 mm wider, 31 December 2026)
 const partyIn = sub(coreD, partyT);
 
 /** The extension's rear and right walls, as thick as the party wall (user). */
 const extT = partyT; // 350
-const newRearX = add(add(coreW, clear), extT); // 12175, the rear wall's outside face
+const newRearX = add(add(coreW, clearOut), extT); // 12175, the rear wall's outside face
 const newRearIn = sub(newRearX, extT); // 11825
-const newRightY = sub(sub(partyIn, clear), extT); // 4925, the right wall's outside face
-const newRightIn = add(newRightY, extT); // 5275
+const newRightY = sub(sub(partyIn, clearAcross), extT); // 4625, the right wall's outside face
+const newRightIn = add(newRightY, extT); // 4975
 
 const oldRearIn = sub(extRearX, brickT); // 10250
 const oldRightIn = add(extRightY, brickT); // 6075
