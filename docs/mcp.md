@@ -21,7 +21,8 @@ The dev server writes `out/.viewer.json` with the address the MCP server connect
 Every tool accepts two optional arguments:
 
 - `client` — the id of the connected page to talk to. The default is the most recently connected
-  page; `viewer_state` lists the pages with their ids, URLs and models.
+  page; `viewer_state` lists the pages with their ids, URLs and models (`model@revision` for a
+  revision).
 - `timeoutMs` — how long to wait for the page (default 30000, max 120000).
 
 | Tool                | What it does                                                                                                                                                          |
@@ -37,18 +38,25 @@ Every tool accepts two optional arguments:
 
 Each action mirrors the viewer API's name and takes a named object of its arguments:
 
-- model and revision: `chooseModel({model})`, `reloadModel({name})`, `applyRevisionChoice({rev})`,
-  `checkRevision({rev})`, `uncheckRevision({rev})`, `stepRevision({direction})`
-- view and look: `chooseView({view: "sw"|"se"|"ne"|"nw"|"top"})`,
-  `setCamera({spec, projection?})` (the `?camera=` spec, `"orthographic"` or `"perspective"`),
-  `chooseStyle({id})`, `toggleOrthographic()`, `toggleSun()`, `setSun({value})`
+- model and revision: `chooseModel({model})`, `reloadModel({name})`, `applyRevisionChoice({rev})`
+  (`null` shows Existing), `checkRevision({rev})`, `uncheckRevision({rev})`,
+  `stepRevision({direction: 1|-1})`
+- view and look: `chooseView({view})` with any viewer snap: `"sw"`, `"se"`, `"ne"`, `"nw"`, `"top"`,
+  the cardinals `"n"`, `"e"`, `"s"`, `"w"`, or the elevations `"front"`, `"back"`, `"left"`,
+  `"right"`; `setCamera({spec, projection?})` (the `?camera=` spec, projection
+  `"orthographic"` or `"perspective"`); `chooseStyle({id: "plan"|"ifc"|"blueprint"|"drawing-wash"|"drawing-shade"})`;
+  `toggleOrthographic()`, `toggleSun()`, `setSun({value})`
 - storeys: `applyStoreyChoice({topId})`, `setStoreys({ids})` (the `?storeys=` list; `[]` shows all),
-  `stepStorey({direction})`
+  `stepStorey({direction: 1|-1})`
 - switches: `toggleLabels()`, `toggleFurnishingLabels()`, `toggleFurniture()`, `toggleGround()`,
   `toggleContext()`, `toggleContextGroup({group})`, `toggleConstraints()`, `toggleIds()`,
   `togglePerf()`, `toggleMeasure()`, `clearMeasurements()`, `toggleWalk()`, `toggleDiff()`,
   `toggleXray()`
-- changes panel: `setChangeCategory({status, on})`, `flyToChange({id, status, storey})`
+- changes panel: `setChangeCategory({status: "added"|"changed"|"removed", on})`,
+  `flyToChange({id, status, storey})`
+
+A model, revision or storey name the viewer does not know fails with an error listing the valid
+names, instead of silently doing nothing.
 
 Examples:
 
@@ -76,6 +84,14 @@ Examples:
 
 List answers over the shared cap are truncated with `"truncated": true` and a `hint` saying which
 filter or limit narrows them.
+
+### viewer_logs
+
+Returns `{ entries, truncated, latestSeq, hint? }`. `since` keeps entries with a higher sequence
+number, `limit` keeps the most recent (default 200), and `clear` returns the selected entries — the
+whole buffer unless `since` or `limit` narrows it — then empties it. `latestSeq` is the highest
+sequence number the page has assigned; a `since` above it means a page reload reset the buffer
+(sequence numbers restart at 1), and the result carries a hint saying so.
 
 ### viewer_eval
 

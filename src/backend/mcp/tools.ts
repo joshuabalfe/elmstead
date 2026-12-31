@@ -109,7 +109,7 @@ async function viewerState(args: Record<string, unknown>, conn: ViewerConnection
       hint: "no viewer page is connected; open the viewer with npm run view",
     });
   }
-  const reply = await conn.call(resolved.url, { method: "viewer_state", ...common });
+  const reply = await conn.call(resolved.url, { method: "viewer_state", ...common, client: selected });
   if (!reply.ok) {
     if (["no-page", "unknown-client", "disconnected"].includes(reply.error.code)) {
       return jsonText({ connected: false, pages, hint: reply.error.message });

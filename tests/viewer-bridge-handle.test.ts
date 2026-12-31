@@ -3,7 +3,8 @@ import { handleRpc, type HandleDeps, type ViewerApiLike } from "../src/frontend/
 import { createLogBuffer } from "../src/frontend/bridge/console.js";
 import { initialState, type ViewerState } from "../src/frontend/state/store.js";
 import type { Inspect } from "../src/frontend/scene/inspect.js";
-import { TOOL_PARAMS } from "../src/shared/bridge.js";
+import { actionSchema, actionSummary, TOOL_PARAMS } from "../src/shared/bridge.js";
+import { CAMERA_VIEWS } from "../src/shared/render/views.js";
 
 function fakeInspect(overrides: Partial<Inspect> = {}): Inspect {
   return {
@@ -93,7 +94,30 @@ function fakeApi(onCall?: (name: string, args: unknown[]) => void): ViewerApiLik
 }
 
 function setup(options: { api?: boolean; inspect?: boolean; hidden?: boolean } = {}) {
-  let state: ViewerState = { ...initialState, model: "house", style: "plan" };
+  let state: ViewerState = {
+    ...initialState,
+    model: "house",
+    style: "plan",
+    models: ["house"],
+    storeys: [
+      { value: "ground", text: "Ground" },
+      { value: "first", text: "First" },
+    ],
+    revisions: [
+      {
+        value: "",
+        text: "Existing",
+        children: [
+          {
+            value: "kitchen",
+            text: "Kitchen",
+            children: [{ value: "kitchen@living", text: "Living", children: [] }],
+          },
+          { value: "unbuilt", text: "Unbuilt", disabled: true, children: [] },
+        ],
+      },
+    ],
+  };
   const logs = createLogBuffer();
   const page = {
     hidden: () => options.hidden ?? false,
@@ -156,6 +180,58 @@ describe("bridge dispatcher: viewer_state", () => {
 });
 
 describe("bridge dispatcher: viewer_act", () => {
+  it("accepts every viewer view, not only the plan corners", async () => {
+    const { deps } = setup();
+    for (const view of CAMERA_VIEWS) {
+      const reply = await call(deps, "viewer_act", { action: "chooseView", args: { view } });
+      expect(reply, `view ${view}`).toMatchObject({ ok: true });
+    }
+    expect(CAMERA_VIEWS).toContain("front");
+    expect(CAMERA_VIEWS).toContain("n");
+  });
+
+  it("fails an unknown model, revision or storey with the valid names", async () => {
+    const { deps } = setup();
+    const model = await call(deps, "viewer_act", { action: "chooseModel", args: { model: "cottage" } });
+    expect(model.ok).toBe(false);
+    if (!model.ok) {
+      expect(model.error.code).toBe("bad-args");
+      expect(model.error.message).toContain("house");
+    }
+    const revision = await call(deps, "viewer_act", { action: "applyRevisionChoice", args: { rev: "typo" } });
+    expect(revision.ok).toBe(false);
+    if (!revision.ok) {
+      expect(revision.error.code).toBe("bad-args");
+      expect(revision.error.message).toContain("kitchen");
+      expect(revision.error.message).not.toContain('"unbuilt"');
+    }
+    expect(deps.api!.applyRevisionChoice).not.toHaveBeenCalled();
+    const check = await call(deps, "viewer_act", { action: "checkRevision", args: { rev: "unbuilt" } });
+    expect(check.ok).toBe(false);
+    const uncheck = await call(deps, "viewer_act", { action: "uncheckRevision", args: { rev: "typo" } });
+    expect(uncheck.ok).toBe(false);
+    const storey = await call(deps, "viewer_act", { action: "applyStoreyChoice", args: { topId: "roof" } });
+    expect(storey.ok).toBe(false);
+    if (!storey.ok) expect(storey.error.message).toContain("ground");
+  });
+
+  it("accepts known models, built revisions (and null) and storeys", async () => {
+    const { deps } = setup();
+    const choose = await call(deps, "viewer_act", { action: "chooseModel", args: { model: "house" } });
+    expect(choose.ok).toBe(true);
+    expect(deps.api!.chooseModel).toHaveBeenCalledWith("house");
+    const existing = await call(deps, "viewer_act", { action: "applyRevisionChoice", args: { rev: null } });
+    expect(existing.ok).toBe(true);
+    expect(deps.api!.applyRevisionChoice).toHaveBeenCalledWith(null);
+    const kitchen = await call(deps, "viewer_act", { action: "applyRevisionChoice", args: { rev: "kitchen" } });
+    expect(kitchen.ok).toBe(true);
+    const check = await call(deps, "viewer_act", { action: "checkRevision", args: { rev: "kitchen@living" } });
+    expect(check.ok).toBe(true);
+    const storey = await call(deps, "viewer_act", { action: "applyStoreyChoice", args: { topId: "first" } });
+    expect(storey.ok).toBe(true);
+    expect(deps.api!.applyStoreyChoice).toHaveBeenCalledWith("first");
+  });
+
   it("routes an action to the API, waits for frames and returns the fresh state", async () => {
     const { deps } = setup();
     const inspect = deps.inspect!;
@@ -198,7 +274,7 @@ describe("bridge dispatcher: viewer_act", () => {
     expect(reply.ok).toBe(false);
     if (reply.ok) return;
     expect(reply.error.code).toBe("bad-args");
-    expect(reply.error.message).toContain("setStoreys(ids)");
+    expect(reply.error.message).toContain("setStoreys(ids: array)");
   });
 
   it("fails invalid arguments with the schema message", async () => {
@@ -207,7 +283,7 @@ describe("bridge dispatcher: viewer_act", () => {
     expect(reply.ok).toBe(false);
     if (reply.ok) return;
     expect(reply.error.code).toBe("bad-args");
-    expect(reply.error.message).toContain("chooseView(view)");
+    expect(reply.error.message).toContain("chooseView(view:");
   });
 
   it("returns not-ready before the API exists", async () => {
@@ -339,6 +415,35 @@ describe("bridge dispatcher: viewer_logs", () => {
     expect(cleared.ok && (cleared.result as { entries: unknown[] }).entries).toHaveLength(3);
     expect(logs.size()).toBe(0);
   });
+
+  it("clear without a limit returns the whole buffer, even past 200 entries", async () => {
+    const { deps, logs } = setup();
+    for (let i = 0; i < 300; i++) logs.record("log", [`line ${i}`]);
+    const cleared = await call(deps, "viewer_logs", { clear: true });
+    expect(cleared.ok).toBe(true);
+    if (!cleared.ok) return;
+    const result = cleared.result as { entries: unknown[]; truncated: boolean; latestSeq: number };
+    expect(result.entries).toHaveLength(300);
+    expect(result.truncated).toBe(false);
+    expect(result.latestSeq).toBe(300);
+    expect(logs.size()).toBe(0);
+    logs.record("log", ["after"]);
+    const next = await call(deps, "viewer_logs", {});
+    expect(next.ok && (next.result as { entries: { seq: number }[] }).entries[0]!.seq).toBe(301);
+  });
+
+  it("hints when since is above the page's latest sequence (a reload reset the buffer)", async () => {
+    const { deps, logs } = setup();
+    logs.record("log", ["one"]);
+    logs.record("log", ["two"]);
+    const reply = await call(deps, "viewer_logs", { since: 15 });
+    expect(reply.ok).toBe(true);
+    if (!reply.ok) return;
+    const result = reply.result as { entries: unknown[]; latestSeq: number; hint?: string };
+    expect(result.entries).toEqual([]);
+    expect(result.latestSeq).toBe(2);
+    expect(result.hint).toContain("restarted");
+  });
 });
 
 describe("bridge dispatcher: viewer_eval", () => {
@@ -390,6 +495,18 @@ describe("bridge dispatcher: viewer_eval", () => {
     if (reply.ok) return;
     expect(reply.error.code).toBe("timeout");
   });
+
+  it("leaves most of a short timeout budget to the code", async () => {
+    const { deps } = setup();
+    const reply = await call(
+      deps,
+      "viewer_eval",
+      { code: "await new Promise((r) => setTimeout(r, 150)); return 'done';" },
+      400,
+    );
+    expect(reply.ok).toBe(true);
+    if (reply.ok) expect(reply.result).toEqual({ value: "done" });
+  });
 });
 
 describe("bridge dispatcher: viewer_screenshot", () => {
@@ -437,5 +554,14 @@ describe("shared tool schemas", () => {
   it("accepts the documented query arguments", () => {
     expect(TOOL_PARAMS.viewer_query.safeParse({ kind: "elements", elementKind: "wall" }).success).toBe(true);
     expect(TOOL_PARAMS.viewer_query.safeParse({ kind: "pick", x: 1, y: 2 }).success).toBe(true);
+  });
+
+  it("accepts every viewer view and names enum values in action summaries", () => {
+    for (const view of CAMERA_VIEWS) expect(actionSchema("chooseView")!.safeParse({ view }).success, view).toBe(true);
+    expect(actionSummary("chooseView")).toContain('"front"');
+    expect(actionSummary("chooseView")).toContain('"nw"');
+    expect(actionSummary("chooseStyle")).toContain('"blueprint"');
+    expect(actionSummary("setCamera")).toContain('"orthographic"|"perspective"');
+    expect(actionSummary("setChangeCategory")).toContain('"added"|"changed"|"removed"');
   });
 });

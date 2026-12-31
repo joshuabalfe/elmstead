@@ -82,6 +82,16 @@ async function waitPages(count: number, timeoutMs = 10_000): Promise<PageInfo[]>
   throw new Error(`pages never reached ${count}: ${JSON.stringify(await pages())}`);
 }
 
+async function waitPageModel(model: string, timeoutMs = 10_000): Promise<PageInfo[]> {
+  const started = Date.now();
+  while (Date.now() - started < timeoutMs) {
+    const list = await pages();
+    if (list.length === 1 && list[0]!.model === model) return list;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  throw new Error(`page model never became ${model}: ${JSON.stringify(await pages())}`);
+}
+
 function textOf(result: { content: { type: string; text?: string }[] }): Record<string, unknown> {
   const item = result.content.find((c) => c.type === "text");
   return JSON.parse(item?.text ?? "null") as Record<string, unknown>;
@@ -160,6 +170,9 @@ describe("viewer MCP bridge", () => {
   }, 60_000);
 
   it("applies viewer_act changes, returns the fresh state and flushes the URL", async () => {
+    const elevation = await tools.viewer_act!({ action: "chooseView", args: { view: "front" } });
+    expect(elevation.isError).toBeUndefined();
+    expect(String(textOf(elevation).url)).toContain("camera=");
     const view = await tools.viewer_act!({ action: "chooseView", args: { view: "nw" } });
     expect(view.isError).toBeUndefined();
     const afterView = textOf(view);
@@ -189,11 +202,26 @@ describe("viewer MCP bridge", () => {
     expect(positional.ok).toBe(false);
     if (!positional.ok) {
       expect(positional.error.code).toBe("bad-args");
-      expect(positional.error.message).toContain("setStoreys(ids)");
+      expect(positional.error.message).toContain("setStoreys(ids: array)");
     }
     const invalid = await rpc("viewer_act", { action: "chooseStyle", args: { id: "vaporwave" } });
     expect(invalid.ok).toBe(false);
     if (!invalid.ok) expect(invalid.error.code).toBe("bad-args");
+    const unknownModel = await rpc("viewer_act", { action: "chooseModel", args: { model: "no-such-model" } });
+    expect(unknownModel.ok).toBe(false);
+    if (!unknownModel.ok) {
+      expect(unknownModel.error.code).toBe("bad-args");
+      expect(unknownModel.error.message).toContain(MODEL_A);
+    }
+    const unknownRevision = await rpc("viewer_act", { action: "applyRevisionChoice", args: { rev: "no-such-rev" } });
+    expect(unknownRevision.ok).toBe(false);
+    if (!unknownRevision.ok) expect(unknownRevision.error.code).toBe("bad-args");
+    const unknownStorey = await rpc("viewer_act", { action: "applyStoreyChoice", args: { topId: "no-such-storey" } });
+    expect(unknownStorey.ok).toBe(false);
+    if (!unknownStorey.ok) {
+      expect(unknownStorey.error.code).toBe("bad-args");
+      expect(unknownStorey.error.message).toContain(cottage.storeys[0]!.id);
+    }
   }, 30_000);
 
   it("answers queries: elements, element, layers, labels, constraints, pick", async () => {
@@ -287,6 +315,8 @@ describe("viewer MCP bridge", () => {
 
   it("returns diff data in Diff mode and filters it by status", async () => {
     await open(MODEL_REV, "&diff=1");
+    const listed = await waitPageModel(MODEL_REV);
+    expect(listed[0]!.model).toBe(MODEL_REV);
     const reply = await rpc("viewer_query", { kind: "diff", status: "added" });
     expect(reply.ok).toBe(true);
     if (!reply.ok) return;
@@ -557,6 +587,15 @@ describe("viewer MCP bridge", () => {
       expect(existsSync(recordPath)).toBe(true);
       const record = JSON.parse(readFileSync(recordPath, "utf8")) as { url: string };
       expect(record.url).toBe(`http://localhost:${port}`);
+      // An ephemeral server sharing this output directory must not remove the record when it closes.
+      const ephemeral = await createServer({
+        configFile: "src/frontend/vite/vite.config.ts",
+        server: { port: 0 },
+        logLevel: "error",
+      });
+      await ephemeral.listen();
+      await ephemeral.close();
+      expect(existsSync(recordPath)).toBe(true);
     } finally {
       await fixed?.close();
     }

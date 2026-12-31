@@ -48,8 +48,15 @@ export function startBridge(store: ViewerStore): BridgeHandle {
     }
   }
 
+  /** The shown model, as `model` or `model@revision`, or "" before one is chosen. */
+  function shownName(): string {
+    const snapshot = store.getSnapshot();
+    if (!snapshot.model) return "";
+    return snapshot.revision ? `${snapshot.model}@${snapshot.revision}` : snapshot.model;
+  }
+
   function hello(): void {
-    const model = store.getSnapshot().model;
+    const model = shownName();
     send(HELLO_EVENT, { url: location.href, ...(model ? { model } : {}) });
   }
 
@@ -73,11 +80,11 @@ export function startBridge(store: ViewerStore): BridgeHandle {
     ).then((reply: RpcReply) => send(RPC_REPLY_EVENT, { id, ...reply }));
   };
 
-  let lastModel = store.getSnapshot().model;
+  let lastShown = shownName();
   const unsubscribe = store.subscribe(() => {
-    const model = store.getSnapshot().model;
-    if (model === lastModel) return;
-    lastModel = model;
+    const next = shownName();
+    if (next === lastShown) return;
+    lastShown = next;
     hello();
   });
 

@@ -914,6 +914,8 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     const next = projection === undefined ? current : projection === "orthographic" ? "Orthographic" : "Perspective";
     return queue.enqueue(async () => {
       if (disposed) return;
+      await walk.exit(); // first-person mode refuses projection changes and takes the camera
+      if (disposed) return;
       await setCamera(spec, next);
     });
   }

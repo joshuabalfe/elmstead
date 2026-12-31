@@ -155,7 +155,17 @@ function mountBridge(server: ViteDevServer, out: string): void {
   server.middlewares.use(bridgeMiddleware(hub, () => serverUrl));
 
   const discoveryPath = join(out, DISCOVERY_FILE);
+  let wroteDiscovery = false;
   const removeDiscovery = () => {
+    if (!wroteDiscovery) return;
+    wroteDiscovery = false;
+    // Leave a record another dev server has written in the meantime.
+    try {
+      const current = JSON.parse(readFileSync(discoveryPath, "utf8")) as { url?: unknown; pid?: unknown };
+      if (current.url !== serverUrl || current.pid !== process.pid) return;
+    } catch {
+      return; // missing or unreadable: nothing of ours to remove
+    }
     rmSync(discoveryPath, { force: true });
   };
   const writeDiscovery = () => {
@@ -169,6 +179,7 @@ function mountBridge(server: ViteDevServer, out: string): void {
     serverUrl = `http://localhost:${port}`;
     mkdirSync(out, { recursive: true });
     writeFileSync(discoveryPath, `${JSON.stringify({ url: serverUrl, pid: process.pid })}\n`);
+    wroteDiscovery = true;
   };
   const httpServer = server.httpServer;
   if (httpServer?.listening) writeDiscovery();

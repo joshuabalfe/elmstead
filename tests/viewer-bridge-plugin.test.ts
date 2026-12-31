@@ -242,6 +242,20 @@ describe("bridge middleware", () => {
     });
   });
 
+  it("answers 413 to an oversized body", async () => {
+    const hub = createBridgeHub();
+    await withServer(hub, async (base) => {
+      const huge = JSON.stringify({ method: "viewer_state", pad: "x".repeat(1_000_200) });
+      const response = await fetch(`${base}${RPC_PATH}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: huge,
+      });
+      expect(response.status).toBe(413);
+      expect(((await response.json()) as { error: { code: string } }).error.code).toBe("too-large");
+    });
+  });
+
   it("answers 405 to a GET and passes other paths on", async () => {
     const hub = createBridgeHub();
     await withServer(hub, async (base) => {

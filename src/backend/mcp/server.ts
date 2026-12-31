@@ -7,6 +7,7 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import {
   ACTION_NAMES,
+  MAX_TIMEOUT_MS,
   QUERY_KINDS,
   TOOL_PARAMS,
   actionSummary,
@@ -19,7 +20,13 @@ import { createToolHandlers, type ToolHandler } from "./tools.js";
 
 const common = {
   client: z.string().optional().describe("Connected page id; defaults to the most recently connected page."),
-  timeoutMs: z.number().int().positive().optional().describe("Call timeout in ms (default 30000, max 120000)."),
+  timeoutMs: z
+    .number()
+    .int()
+    .positive()
+    .max(MAX_TIMEOUT_MS)
+    .optional()
+    .describe(`Call timeout in ms (default 30000, max ${MAX_TIMEOUT_MS}).`),
 };
 
 const ACTIONS = ACTION_NAMES.map((name) => actionSummary(name)).join(", ");
@@ -43,7 +50,7 @@ const DESCRIPTIONS = {
     `elements {elementKind, storey, idPrefix, ids, limit}; element {id}; pick {x, y} in CSS pixels from the canvas top-left; ` +
     `layers {layer, limit}; labels {labelKind: room|furnishing, limit}; diff {status: added|changed|removed, limit}; constraints {}.`,
   viewer_logs:
-    "Read the page's recent console entries and uncaught errors, with sequence numbers. Options: since (entries after this sequence number), limit, clear (returns the selected entries then empties the buffer).",
+    "Read the page's recent console entries and uncaught errors, with sequence numbers. Options: since (entries after this sequence number), limit, clear (returns the selected entries, the whole buffer unless since or limit narrows it, then empties it). The result carries latestSeq; a since above latestSeq means a page reload reset the buffer.",
   viewer_eval:
     "Run JavaScript in the viewer page as the body of an async function with store (viewer state), api (the viewer API) and inspect (scene inspection) in scope, plus window and document. Returns its JSON result. timeoutMs bounds the wait; blocking code freezes the page.",
   viewer_screenshot:

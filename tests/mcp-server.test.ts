@@ -107,6 +107,49 @@ describe("bridge HTTP client", () => {
     expect(reply.ok).toBe(false);
     if (!reply.ok) expect(reply.error.code).toBe("bad-response");
   });
+
+  it("clamps an oversized timeout before setting the abort timer", async () => {
+    vi.useFakeTimers();
+    try {
+      const hanging = vi.fn(
+        (_url: string, init?: RequestInit) =>
+          new Promise((_resolve, reject) => {
+            init?.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
+          }),
+      ) as unknown as typeof fetch;
+      const pending = callViewer("http://localhost:5173", { method: "viewer_state", timeoutMs: 1e12 }, hanging);
+      await vi.advanceTimersByTimeAsync(124_999);
+      await expect(Promise.race([pending, Promise.resolve("still waiting")])).resolves.toBe("still waiting");
+      await vi.advanceTimersByTimeAsync(2);
+      const reply = await pending;
+      expect(reply.ok).toBe(false);
+      if (!reply.ok) {
+        expect(reply.error.code).toBe("timeout");
+        expect(reply.error.message).toContain("125000");
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("aborts when timeoutMs is omitted and the dev server never answers", async () => {
+    vi.useFakeTimers();
+    try {
+      const hanging = vi.fn(
+        (_url: string, init?: RequestInit) =>
+          new Promise((_resolve, reject) => {
+            init?.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
+          }),
+      ) as unknown as typeof fetch;
+      const pending = callViewer("http://localhost:5173", { method: "viewer_state" }, hanging);
+      await vi.advanceTimersByTimeAsync(35_000);
+      const reply = await pending;
+      expect(reply.ok).toBe(false);
+      if (!reply.ok) expect(reply.error.code).toBe("timeout");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe("MCP server", () => {
@@ -149,6 +192,8 @@ describe("MCP server", () => {
       const text = (result.content as { type: string; text?: string }[]).map((c) => c.text ?? "").join(" ");
       expect(result.isError).toBe(true);
       expect(text).toContain("code");
+      const huge = await client.callTool({ name: "viewer_state", arguments: { timeoutMs: 10_000_000 } });
+      expect(huge.isError).toBe(true);
     } finally {
       await client.close();
       await server.close();

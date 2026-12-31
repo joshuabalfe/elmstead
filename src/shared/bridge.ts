@@ -7,6 +7,7 @@
  * The MCP server talks to the dev server over one HTTP route, `RPC_PATH`.
  */
 import { z } from "zod";
+import { CAMERA_VIEWS } from "./render/views.js";
 
 export const RPC_PATH = "/__elmstead/rpc";
 export const HELLO_EVENT = "elmstead:hello";
@@ -85,6 +86,7 @@ export interface HelloMessage {
 export interface PageInfo {
   client: string;
   url: string;
+  /** The shown model: `model`, or `model@revision` for a revision. */
   model?: string;
 }
 
@@ -108,13 +110,12 @@ export const clampTimeout = (ms: number | undefined): number => {
 
 export const DIFF_STATUSES = ["added", "changed", "removed"] as const;
 export const STYLE_IDS = ["plan", "ifc", "blueprint", "drawing-wash", "drawing-shade"] as const;
-export const VIEW_NAMES = ["sw", "se", "ne", "nw", "top"] as const;
 const direction = z.union([z.literal(1), z.literal(-1)]);
 
 const ACT_ACTIONS = {
   chooseModel: z.object({ model: z.string() }),
   reloadModel: z.object({ name: z.string() }),
-  chooseView: z.object({ view: z.enum(VIEW_NAMES) }),
+  chooseView: z.object({ view: z.enum(CAMERA_VIEWS) }),
   setCamera: z.object({
     spec: z.string(),
     projection: z.enum(["orthographic", "perspective"]).optional(),
@@ -156,10 +157,46 @@ export function actionSchema(name: string): z.ZodObject | undefined {
   return (ACT_ACTIONS as Record<string, z.ZodObject>)[name];
 }
 
-/** A one-line summary of an action's arguments for error messages and the tool description. */
+/** The argument types of one action's field, with enum values and optional markers, for summaries. */
+function argType(schema: z.ZodType): string {
+  type ZodLike = {
+    type?: string;
+    options?: readonly unknown[];
+    unwrap?: () => z.ZodType;
+    values?: ReadonlySet<unknown>;
+  };
+  let current = schema as unknown as ZodLike;
+  let optional = false;
+  while (current.type === "optional" && typeof current.unwrap === "function") {
+    optional = true;
+    current = current.unwrap() as unknown as ZodLike;
+  }
+  let label: string | undefined;
+  if (current.type === "enum" && Array.isArray(current.options)) {
+    label = current.options.map((option) => JSON.stringify(option)).join("|");
+  } else if (current.type === "union" && Array.isArray(current.options)) {
+    const values = current.options.map((option) => {
+      const literal = option as ZodLike;
+      return literal.type === "literal" && literal.values ? [...literal.values][0] : undefined;
+    });
+    if (values.every((value) => value !== undefined)) label = values.map((value) => JSON.stringify(value)).join("|");
+  } else if (current.type === "nullable" && typeof current.unwrap === "function") {
+    label = `${argType(current.unwrap())}|null`;
+  } else if (current.type === "array") {
+    label = "array";
+  } else if (current.type === "object") {
+    label = "object";
+  }
+  const name = label ?? current.type ?? "value";
+  return optional ? `${name}?` : name;
+}
+
+/** A one-line summary of an action's arguments, with enum values, for error messages and the tool description. */
 export function actionSummary(name: ActionName): string {
-  const keys = Object.keys((ACT_ACTIONS[name] as z.ZodObject).shape);
-  return keys.length ? `${name}(${keys.join(", ")})` : `${name}()`;
+  const shape = (ACT_ACTIONS[name] as z.ZodObject).shape as Record<string, z.ZodType>;
+  const keys = Object.keys(shape);
+  if (!keys.length) return `${name}()`;
+  return `${name}(${keys.map((key) => `${key}: ${argType(shape[key]!)}`).join(", ")})`;
 }
 
 export function isPlainObject(value: unknown): value is Record<string, unknown> {

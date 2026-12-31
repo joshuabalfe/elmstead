@@ -1,7 +1,15 @@
 /**
  * The MCP server's client for the viewer dev server's `/__elmstead/rpc` route.
  */
-import { RPC_PATH, fail, isPlainObject, type RpcCall, type RpcError, type RpcReply } from "../../shared/bridge.js";
+import {
+  RPC_PATH,
+  clampTimeout,
+  fail,
+  isPlainObject,
+  type RpcCall,
+  type RpcError,
+  type RpcReply,
+} from "../../shared/bridge.js";
 
 export type FetchLike = typeof fetch;
 
@@ -25,15 +33,17 @@ export async function callViewer(baseUrl: string, call: RpcCall, fetchImpl: Fetc
     ...(call.client !== undefined ? { client: call.client } : {}),
     ...(call.timeoutMs !== undefined ? { timeoutMs: call.timeoutMs } : {}),
   });
-  const abortMs = call.timeoutMs !== undefined ? call.timeoutMs + 5_000 : undefined;
-  const controller = abortMs !== undefined ? new AbortController() : undefined;
-  const timer = controller ? setTimeout(() => controller.abort(), abortMs) : undefined;
+  // The dev server answers its own timeout first; this backstop fires only when it is unreachable
+  // or hung. Clamp first: Node turns a delay above 2^31-1 ms into 1 ms.
+  const abortMs = clampTimeout(call.timeoutMs) + 5_000;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), abortMs);
   try {
     const response = await fetchImpl(url, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body,
-      ...(controller ? { signal: controller.signal } : {}),
+      signal: controller.signal,
     });
     let json: unknown;
     try {
@@ -53,7 +63,7 @@ export async function callViewer(baseUrl: string, call: RpcCall, fetchImpl: Fetc
       `the viewer dev server at ${baseUrl} answered HTTP ${response.status} with an unexpected body`,
     );
   } catch (e) {
-    if (e instanceof Error && (e.name === "AbortError" || controller?.signal.aborted)) {
+    if (e instanceof Error && (e.name === "AbortError" || controller.signal.aborted)) {
       return fail("timeout", `the viewer dev server at ${baseUrl} did not answer within ${abortMs} ms`);
     }
     return fail(
@@ -61,6 +71,6 @@ export async function callViewer(baseUrl: string, call: RpcCall, fetchImpl: Fetc
       `no running viewer could be reached at ${baseUrl}; start one with npm run view (${e instanceof Error ? e.message : String(e)})`,
     );
   } finally {
-    if (timer !== undefined) clearTimeout(timer);
+    clearTimeout(timer);
   }
 }

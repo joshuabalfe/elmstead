@@ -206,15 +206,19 @@ export function bridgeMiddleware(hub: BridgeHub, serverUrl: () => string | undef
     let tooBig = false;
     req.setEncoding("utf8");
     req.on("data", (chunk: string) => {
+      if (tooBig) return;
       body += chunk;
       if (body.length > MAX_BODY) {
         tooBig = true;
-        req.destroy();
+        body = "";
       }
     });
     req.on("error", () => sendJson(res, 400, fail("bad-request", "could not read the request body")));
     req.on("end", () => {
-      if (tooBig) return;
+      if (tooBig) {
+        sendJson(res, 413, fail("too-large", `the request body exceeds ${MAX_BODY} bytes`));
+        return;
+      }
       let call: unknown;
       try {
         call = JSON.parse(body);

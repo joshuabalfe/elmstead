@@ -43,6 +43,23 @@ describe("console log buffer", () => {
     expect(next.seq).toBe(3);
   });
 
+  it("reports latestSeq and hints when since is ahead of it after a page reload", () => {
+    const buffer = createLogBuffer();
+    buffer.record("log", ["one"]);
+    buffer.record("log", ["two"]);
+    const normal = buffer.query({ since: 1 });
+    expect(normal.latestSeq).toBe(2);
+    expect(normal.hint).toBeUndefined();
+    const reset = buffer.query({ since: 15 });
+    expect(reset.entries).toEqual([]);
+    expect(reset.latestSeq).toBe(2);
+    expect(reset.hint).toContain("restarted");
+    const cleared = buffer.query({ clear: true });
+    expect(cleared.entries).toHaveLength(2);
+    expect(cleared.latestSeq).toBe(2);
+    expect(buffer.record("log", ["three"]).seq).toBe(3);
+  });
+
   it("records uncaught errors and rejections from strings and errors", () => {
     const buffer = createLogBuffer();
     const fromError = buffer.recordError(new TypeError("bad"), "uncaught");

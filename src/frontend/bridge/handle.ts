@@ -25,6 +25,7 @@ import {
   querySchema,
   type ActionName,
   type QueryKind,
+  type RpcFail,
   type RpcMethod,
   type RpcReply,
 } from "../../shared/bridge.js";
@@ -196,6 +197,64 @@ function invoke(api: ViewerApiLike, action: ActionName, args: Record<string, unk
   }
 }
 
+/** The built revisions named in the viewer state's revision tree. */
+function builtRevisions(state: ViewerState): string[] {
+  const names: string[] = [];
+  const walk = (options: ViewerState["revisions"]): void => {
+    for (const option of options) {
+      if (option.value && !option.disabled) names.push(option.value);
+      walk(option.children);
+    }
+  };
+  walk(state.revisions);
+  return names;
+}
+
+/**
+ * Check the names a few actions take against what the viewer currently knows, so a typo fails with
+ * the valid names instead of silently doing nothing (or, for a revision, falling back to Existing).
+ */
+function validateActTarget(action: ActionName, args: Record<string, unknown>, state: ViewerState): RpcFail | undefined {
+  switch (action) {
+    case "chooseModel": {
+      const model = args.model as string;
+      if (state.models.includes(model)) return undefined;
+      return fail(
+        "bad-args",
+        `unknown model "${model}"; available models: ${state.models.length ? state.models.join(", ") : "none"}`,
+      );
+    }
+    case "applyRevisionChoice": {
+      if ((args.rev as string | null) === null) return undefined;
+      const rev = args.rev as string;
+      const built = builtRevisions(state);
+      if (built.includes(rev)) return undefined;
+      return fail(
+        "bad-args",
+        `unknown or unbuilt revision "${rev}"; built revisions: ${built.length ? built.join(", ") : "none"}`,
+      );
+    }
+    case "checkRevision":
+    case "uncheckRevision": {
+      const rev = args.rev as string;
+      const built = builtRevisions(state);
+      if (built.includes(rev)) return undefined;
+      return fail(
+        "bad-args",
+        `unknown or unbuilt revision "${rev}"; built revisions: ${built.length ? built.join(", ") : "none"}`,
+      );
+    }
+    case "applyStoreyChoice": {
+      const topId = args.topId as string;
+      const valid = state.storeys.map((storey) => storey.value);
+      if (valid.includes(topId)) return undefined;
+      return fail("bad-args", `unknown storey "${topId}"; valid storeys: ${valid.length ? valid.join(", ") : "none"}`);
+    }
+    default:
+      return undefined;
+  }
+}
+
 async function handleAct(params: unknown, deps: HandleDeps): Promise<RpcReply> {
   const parsed = parse(TOOL_PARAMS.viewer_act, params ?? {});
   if (!parsed.ok) return fail("bad-args", `invalid arguments for viewer_act: ${parsed.message}`);
@@ -212,7 +271,10 @@ async function handleAct(params: unknown, deps: HandleDeps): Promise<RpcReply> {
   if (!args.ok)
     return fail("bad-args", `invalid arguments for ${actionSummary(action as ActionName)}: ${args.message}`);
   if (!deps.api) return fail("not-ready", "the viewer is not ready yet; try again once it has started");
-  await invoke(deps.api, action as ActionName, args.value as Record<string, unknown>);
+  const target = args.value as Record<string, unknown>;
+  const invalid = validateActTarget(action as ActionName, target, deps.store.getSnapshot());
+  if (invalid) return invalid;
+  await invoke(deps.api, action as ActionName, target);
   await deps.inspect?.waitFrames();
   return ok(statePayload(deps));
 }
@@ -320,9 +382,12 @@ function handleLogs(params: unknown, deps: HandleDeps): RpcReply {
   const parsed = parse(TOOL_PARAMS.viewer_logs, params ?? {});
   if (!parsed.ok) return fail("bad-args", `invalid arguments for viewer_logs: ${parsed.message}`);
   const { since, limit, clear } = parsed.value;
+  // Clearing returns everything the buffer holds unless the call narrows it with since or limit, so
+  // no entry is ever discarded without being returned.
+  const effectiveLimit = clear ? limit : (limit ?? 200);
   const result = deps.logs.query({
     ...(since !== undefined ? { since } : {}),
-    limit: limit ?? 200,
+    ...(effectiveLimit !== undefined ? { limit: effectiveLimit } : {}),
     ...(clear ? { clear } : {}),
   });
   return ok(result);
@@ -362,7 +427,10 @@ async function handleEval(params: unknown, timeoutMs: number | undefined, deps: 
     return errorFrom(e);
   }
   const budget = clampTimeout(timeoutMs ?? DEFAULT_TIMEOUT_MS);
-  const pageBudget = Math.max(1, budget - 250);
+  // The page answers its own timeout slightly before the dev server's, so the responsive case gets
+  // the clearer error; keep that margin small enough not to eat a short budget.
+  const margin = Math.min(250, Math.floor(budget / 4));
+  const pageBudget = Math.max(1, budget - margin);
   let pending: Promise<unknown>;
   try {
     pending = Promise.resolve(fn(deps.store.getSnapshot(), deps.api, deps.inspect));

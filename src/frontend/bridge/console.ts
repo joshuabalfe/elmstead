@@ -27,6 +27,8 @@ export interface LogQueryOptions {
 export interface LogQueryResult {
   entries: LogEntry[];
   truncated: boolean;
+  /** The highest sequence number this page has assigned; it survives clears, so a `since` above it means a reload reset the buffer. */
+  latestSeq: number;
   hint?: string;
 }
 
@@ -88,11 +90,12 @@ export function createLogBuffer(options: LogBufferOptions = {}): LogBuffer {
     const truncated = opts.limit !== undefined && selected.length > opts.limit;
     if (opts.limit !== undefined) selected = selected.slice(-opts.limit);
     if (opts.clear) entries.length = 0;
-    return {
-      entries: selected,
-      truncated,
-      ...(truncated ? { hint: "pass since or a larger limit to see older entries" } : {}),
-    };
+    const latestSeq = seq;
+    let hint: string | undefined;
+    if (truncated) hint = "pass since or a larger limit to see older entries";
+    else if (opts.since !== undefined && opts.since > latestSeq)
+      hint = `sequence numbers restarted at 1 after a page reload; omit since or pass one below ${latestSeq + 1}`;
+    return { entries: selected, truncated, latestSeq, ...(hint ? { hint } : {}) };
   }
 
   function install(target?: { console?: Console; window?: Window }): () => void {

@@ -79,6 +79,36 @@ describe("MCP tools: viewer_state", () => {
     expect(parseText(empty)).toMatchObject({ connected: false, pages: [] });
   });
 
+  it("pins the selected client in the viewer_state call", async () => {
+    const calls: RpcCall[] = [];
+    let pageCalls = 0;
+    const handlers = createToolHandlers({
+      resolve: () => ({ url: "http://viewer.test" }),
+      call: async (_url, call) => {
+        calls.push(call);
+        if (call.method === "__pages") {
+          pageCalls++;
+          return {
+            ok: true,
+            result: {
+              pages:
+                pageCalls === 1
+                  ? [{ client: "page-1", url: "http://a" }]
+                  : [
+                      { client: "page-1", url: "http://a" },
+                      { client: "page-2", url: "http://b" },
+                    ],
+            },
+          };
+        }
+        return { ok: true, result: { state: {} } };
+      },
+    });
+    const result = await handlers.viewer_state({});
+    expect(calls[1]).toMatchObject({ method: "viewer_state", client: "page-1" });
+    expect(parseText(result)).toMatchObject({ client: "page-1" });
+  });
+
   it("returns disconnected when the dev server cannot be reached", async () => {
     const handlers = createToolHandlers(
       connection([], () => ({ ok: false, error: { code: "no-viewer", message: "connection refused" } })),
