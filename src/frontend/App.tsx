@@ -45,7 +45,9 @@ export function App({ store }: AppProps) {
         setEngine(created);
         if (import.meta.hot) {
           // The engine holds a notice that arrives before it has shown the first model.
-          const onIfc = (payload: IfcEventPayload) => void created.reloadModel(payload.name);
+          const onIfc = (payload: IfcEventPayload) =>
+            // A rebuilt IFC outside this page's picture is not something to reload; ignore it.
+            void created.reloadModel(payload.name).catch(() => {});
           import.meta.hot.on(IFC_EVENT, onIfc);
           off = () => import.meta.hot?.off(IFC_EVENT, onIfc);
         }

@@ -115,6 +115,16 @@ function errorFrom(error: unknown): RpcReply {
   return fail("page-error", String(error));
 }
 
+/** Why the viewer cannot take actions or queries yet, or undefined when it is ready. */
+function notReady(deps: HandleDeps): RpcFail | undefined {
+  const state = deps.store.getSnapshot();
+  if (deps.api && deps.inspect && state.ready) return undefined;
+  const reason = state.error
+    ? `the viewer failed to start: ${state.error}`
+    : "the viewer is not ready yet; try again once it has started";
+  return fail("not-ready", reason);
+}
+
 function statePayload(deps: HandleDeps): Record<string, unknown> {
   return {
     state: deps.store.getSnapshot(),
@@ -128,6 +138,13 @@ function statePayload(deps: HandleDeps): Record<string, unknown> {
 
 function capList<T>(items: readonly T[], limit: number): { items: T[]; truncated: boolean } {
   return { items: items.slice(0, limit), truncated: items.length > limit };
+}
+
+/** Cap an optional array field with the same limit, saying whether it was cut. */
+function capField(value: unknown, limit: number): { value: unknown; truncated: boolean } {
+  if (!Array.isArray(value)) return { value, truncated: false };
+  const kept = value.slice(0, limit);
+  return { value: kept, truncated: kept.length < value.length };
 }
 
 function invoke(api: ViewerApiLike, action: ActionName, args: Record<string, unknown>): unknown {
@@ -271,9 +288,23 @@ async function handleAct(params: unknown, deps: HandleDeps): Promise<RpcReply> {
   if (!args.ok)
     return fail("bad-args", `invalid arguments for ${actionSummary(action as ActionName)}: ${args.message}`);
   if (!deps.api) return fail("not-ready", "the viewer is not ready yet; try again once it has started");
+  const notReadyReply = notReady(deps);
+  if (notReadyReply) return notReadyReply;
   const target = args.value as Record<string, unknown>;
   const invalid = validateActTarget(action as ActionName, target, deps.store.getSnapshot());
   if (invalid) return invalid;
+  if (action === "flyToChange") {
+    const diff = deps.inspect!.diff();
+    const id = target.id as string;
+    const ids = diff.active && diff.ids ? [...diff.ids.added, ...diff.ids.changed, ...diff.ids.removed] : [];
+    if (!ids.includes(id))
+      return fail(
+        "bad-args",
+        diff.active
+          ? `unknown change "${id}"; use viewer_query diff to list the ${ids.length} changes`
+          : "Diff is off: turn it on with viewer_act toggleDiff before flyToChange",
+      );
+  }
   await invoke(deps.api, action as ActionName, target);
   await deps.inspect?.waitFrames();
   return ok(statePayload(deps));
@@ -290,8 +321,9 @@ async function handleQuery(params: unknown, deps: HandleDeps): Promise<RpcReply>
   if (!schema) return fail("unknown-query", `unknown query kind "${kind}"; valid kinds: ${QUERY_KINDS.join(", ")}`);
   const parsed = parse(schema, raw);
   if (!parsed.ok) return fail("bad-args", `invalid arguments for query "${kind}": ${parsed.message}`);
-  if (!deps.inspect) return fail("not-ready", "the viewer is not ready yet; try again once it has started");
-  const inspect = deps.inspect;
+  const notReadyReply = notReady(deps);
+  if (notReadyReply) return notReadyReply;
+  const inspect = deps.inspect!;
   const args = parsed.value as Record<string, unknown>;
   const limit = typeof args.limit === "number" ? args.limit : DEFAULT_LIST_LIMIT;
 
@@ -354,21 +386,54 @@ async function handleQuery(params: unknown, deps: HandleDeps): Promise<RpcReply>
       const info = inspect.diff();
       if (!info.active || !info.ids) return ok({ ...info });
       const source = info.ids;
-      const statuses = args.status === undefined ? DIFF_STATUSES : [args.status as DiffStatus];
+      const status = args.status as DiffStatus | undefined;
+      const statuses = status === undefined ? DIFF_STATUSES : [status];
       let truncated = false;
       let total = 0;
       const ids: Record<DiffStatus, string[]> = { added: [], changed: [], removed: [] };
-      for (const status of DIFF_STATUSES) {
-        if (!statuses.includes(status)) continue;
-        const list = source[status];
+      for (const diffStatus of DIFF_STATUSES) {
+        if (!statuses.includes(diffStatus)) continue;
+        const list = source[diffStatus];
         const capped = capList(list, limit);
-        ids[status] = capped.items;
+        ids[diffStatus] = capped.items;
         total += list.length;
         if (capped.truncated) truncated = true;
       }
+      // The changes panel state, changed parts and ghost ids obey the same limit and status filter.
+      let changes = info.changes;
+      if (isPlainObject(changes) && Array.isArray(changes.groups)) {
+        let remaining = limit;
+        const groups: unknown[] = [];
+        for (const rawGroup of changes.groups) {
+          if (!isPlainObject(rawGroup) || !Array.isArray(rawGroup.entries)) {
+            groups.push(rawGroup);
+            continue;
+          }
+          const matching = rawGroup.entries.filter(
+            (entry) => !isPlainObject(entry) || status === undefined || entry.status === status,
+          );
+          const kept = matching.slice(0, Math.max(0, remaining));
+          if (kept.length < matching.length) truncated = true;
+          remaining -= kept.length;
+          if (kept.length) groups.push({ ...rawGroup, entries: kept });
+        }
+        changes = { ...changes, groups };
+      }
+      let parts = info.parts;
+      if (isPlainObject(parts)) {
+        const gained = capField(parts.gained, limit);
+        const lost = capField(parts.lost, limit);
+        parts = { ...parts, gained: gained.value, lost: lost.value };
+        if (gained.truncated || lost.truncated) truncated = true;
+      }
+      const cappedGhosts = capField(info.ghosts, limit);
+      if (cappedGhosts.truncated) truncated = true;
       return ok({
         ...info,
         ids,
+        changes,
+        parts,
+        ghosts: cappedGhosts.value,
         total,
         ...(truncated ? { truncated: true, hint: "pass status or limit" } : {}),
       });
@@ -461,9 +526,11 @@ async function handleEval(params: unknown, timeoutMs: number | undefined, deps: 
 async function handleScreenshot(params: unknown, deps: HandleDeps): Promise<RpcReply> {
   const parsed = parse(TOOL_PARAMS.viewer_screenshot, params ?? {});
   if (!parsed.ok) return fail("bad-args", `invalid arguments for viewer_screenshot: ${parsed.message}`);
-  if (!deps.inspect) return fail("not-ready", "the viewer is not ready yet; try again once it has started");
-  await deps.inspect.waitFrames();
-  const shot = await deps.inspect.capture(parsed.value.maxDimension ?? DEFAULT_MAX_DIMENSION);
+  const notReadyReply = notReady(deps);
+  if (notReadyReply) return notReadyReply;
+  const inspect = deps.inspect!;
+  await inspect.waitFrames();
+  const shot = await inspect.capture(parsed.value.maxDimension ?? DEFAULT_MAX_DIMENSION);
   return ok({
     ...shot,
     ...(shot.hidden

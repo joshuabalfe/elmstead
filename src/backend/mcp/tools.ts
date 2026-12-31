@@ -38,8 +38,9 @@ function jsonText(value: unknown, isError = false): ToolResult {
 }
 
 function commonArgs(args: Record<string, unknown>): { client?: string; timeoutMs?: number } {
+  const client = typeof args.client === "string" ? args.client.trim() : "";
   return {
-    ...(typeof args.client === "string" ? { client: args.client } : {}),
+    ...(client ? { client } : {}),
     ...(typeof args.timeoutMs === "number" ? { timeoutMs: args.timeoutMs } : {}),
   };
 }
@@ -93,7 +94,10 @@ async function viewerState(args: Record<string, unknown>, conn: ViewerConnection
   const common = commonArgs(args);
   const resolved = conn.resolve();
   if (!("url" in resolved)) return jsonText({ connected: false, pages: [], hint: resolved.missing });
-  const pagesReply = await conn.call(resolved.url, { method: PAGES_METHOD });
+  const pagesReply = await conn.call(resolved.url, {
+    method: PAGES_METHOD,
+    ...(common.timeoutMs !== undefined ? { timeoutMs: common.timeoutMs } : {}),
+  });
   if (!pagesReply.ok) {
     if (pagesReply.error.code === "no-viewer" || pagesReply.error.code === "forbidden") {
       return jsonText({ connected: false, pages: [], hint: pagesReply.error.message });

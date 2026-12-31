@@ -98,6 +98,7 @@ function setup(options: { api?: boolean; inspect?: boolean; hidden?: boolean } =
     ...initialState,
     model: "house",
     style: "plan",
+    ready: true,
     models: ["house"],
     storeys: [
       { value: "ground", text: "Ground" },
@@ -294,6 +295,77 @@ describe("bridge dispatcher: viewer_act", () => {
     expect(reply.error.code).toBe("not-ready");
   });
 
+  it("returns not-ready while the viewer is still starting, and reports a failed start", async () => {
+    const { deps, setState } = setup();
+    setState({ ready: false });
+    const starting = await call(deps, "viewer_act", { action: "chooseStyle", args: { id: "ifc" } });
+    expect(starting.ok).toBe(false);
+    if (!starting.ok) {
+      expect(starting.error.code).toBe("not-ready");
+      expect(starting.error.message).toContain("not ready");
+    }
+    setState({ error: "no IFC files" });
+    const failed = await call(deps, "viewer_act", { action: "chooseStyle", args: { id: "ifc" } });
+    expect(failed.ok).toBe(false);
+    if (!failed.ok) {
+      expect(failed.error.code).toBe("not-ready");
+      expect(failed.error.message).toContain("no IFC files");
+    }
+    for (const method of ["viewer_query", "viewer_screenshot"] as const) {
+      const reply = await handleRpc({ method, params: method === "viewer_query" ? { kind: "elements" } : {} }, deps);
+      expect(reply.ok).toBe(false);
+      if (!reply.ok) expect(reply.error.code).toBe("not-ready");
+    }
+  });
+
+  it("rejects prototype-named actions and query kinds as unknown", async () => {
+    const { deps } = setup();
+    for (const name of ["constructor", "toString", "__proto__", "hasOwnProperty"]) {
+      const reply = await call(deps, "viewer_act", { action: name });
+      expect(reply.ok).toBe(false);
+      if (!reply.ok) {
+        expect(reply.error.code).toBe("unknown-action");
+        expect(reply.error.message).toContain("chooseView");
+      }
+      const query = await call(deps, "viewer_query", { kind: name });
+      expect(query.ok).toBe(false);
+      if (!query.ok) expect(query.error.code).toBe("unknown-query");
+    }
+  });
+
+  it("checks flyToChange against the current diff", async () => {
+    const { deps } = setup();
+    const known = await call(deps, "viewer_act", {
+      action: "flyToChange",
+      args: { id: "wall-a", status: "changed", storey: "ground" },
+    });
+    expect(known.ok).toBe(true);
+    expect(deps.api!.flyToChange).toHaveBeenCalledWith("wall-a", "changed", "ground");
+    const unknown = await call(deps, "viewer_act", {
+      action: "flyToChange",
+      args: { id: "nope", status: "added", storey: "ground" },
+    });
+    expect(unknown.ok).toBe(false);
+    if (!unknown.ok) {
+      expect(unknown.error.code).toBe("bad-args");
+      expect(unknown.error.message).toContain("viewer_query diff");
+    }
+    deps.inspect!.diff = () => ({
+      active: false,
+      changes: null,
+      ids: null,
+      parts: null,
+      ghosts: [],
+      outlines: null,
+    });
+    const off = await call(deps, "viewer_act", {
+      action: "flyToChange",
+      args: { id: "wall-a", status: "changed", storey: "ground" },
+    });
+    expect(off.ok).toBe(false);
+    if (!off.ok) expect(off.error.message).toContain("Diff is off");
+  });
+
   it("turns an API throw into a page-error with its stack", async () => {
     const { deps } = setup();
     (deps.api!.setStoreys as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error('unknown storey "roof"'));
@@ -375,6 +447,47 @@ describe("bridge dispatcher: viewer_query", () => {
     expect(result.truncated).toBe(true);
   });
 
+  it("caps diff changes, parts and ghosts with the same limit and status filter", async () => {
+    const { deps } = setup();
+    deps.inspect!.diff = () => ({
+      active: true,
+      changes: {
+        categories: [],
+        groups: [
+          {
+            storeyId: "ground",
+            storeyName: "Ground",
+            entries: [
+              { id: "a1", status: "added", label: "A1", color: "#000" },
+              { id: "c1", status: "changed", label: "C1", color: "#000" },
+              { id: "c2", status: "changed", label: "C2", color: "#000" },
+            ],
+          },
+        ],
+      },
+      ids: { added: ["a1"], changed: ["c1", "c2"], removed: [] },
+      parts: { gained: ["a1", "c1", "c2"], lost: ["r1", "r2", "r3"] },
+      ghosts: ["r1", "r2", "r3"],
+      outlines: { added: 1, changed: 2, removed: 3 },
+    });
+    const reply = await call(deps, "viewer_query", { kind: "diff", status: "changed", limit: 1 });
+    expect(reply.ok).toBe(true);
+    if (!reply.ok) return;
+    const result = reply.result as {
+      ids: Record<string, string[]>;
+      changes: { groups: { entries: { id: string }[] }[] };
+      parts: { gained: string[]; lost: string[] };
+      ghosts: string[];
+      truncated?: boolean;
+    };
+    expect(result.ids.changed).toEqual(["c1"]);
+    expect(result.changes.groups[0]!.entries.map((e) => e.id)).toEqual(["c1"]);
+    expect(result.parts.gained).toEqual(["a1"]);
+    expect(result.parts.lost).toEqual(["r1"]);
+    expect(result.ghosts).toEqual(["r1"]);
+    expect(result.truncated).toBe(true);
+  });
+
   it("returns constraints", async () => {
     const { deps } = setup();
     const reply = await call(deps, "viewer_query", { kind: "constraints" });
@@ -443,6 +556,15 @@ describe("bridge dispatcher: viewer_logs", () => {
     expect(result.entries).toEqual([]);
     expect(result.latestSeq).toBe(2);
     expect(result.hint).toContain("restarted");
+    expect(logs.size()).toBe(2);
+    // A clear with a stale since must not discard entries the caller has not seen.
+    const cleared = await call(deps, "viewer_logs", { since: 15, clear: true });
+    expect(cleared.ok).toBe(true);
+    if (cleared.ok) expect((cleared.result as { hint?: string }).hint).toContain("not cleared");
+    expect(logs.size()).toBe(2);
+    const after = await call(deps, "viewer_logs", { clear: true });
+    expect(after.ok && (after.result as { entries: unknown[] }).entries).toHaveLength(2);
+    expect(logs.size()).toBe(0);
   });
 });
 

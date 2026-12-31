@@ -450,6 +450,10 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
       return document.hidden;
     },
     requestAnimationFrame: (callback) => requestAnimationFrame(callback),
+    onVisibilityChange: (listener) => {
+      document.addEventListener("visibilitychange", listener);
+      return () => document.removeEventListener("visibilitychange", listener);
+    },
   };
   window.__elmsteadNote = "";
   let loadEpoch = 0;
@@ -545,7 +549,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
       updateCompass();
       labels.updateAnnotationVisibility(); // labels come back when walking ends
       identify.repick();
-      scheduleCameraWrite(); // the camera was not written while walking
+      flushCameraWrite(); // the camera was not written while walking
     },
     exitWalk: () => walk.exit(),
   };
@@ -967,6 +971,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     style.snapHorizon();
     await fragments.core.update(true);
     updateCompass();
+    flushCameraWrite();
   }
 
   walk = createWalkMode(ctx);
@@ -1391,8 +1396,25 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
           easing: "ease-out",
           fill: "forwards",
         });
-        await animation.finished.catch(() => {});
-        fade.remove();
+        // A hidden tab stops the animation's clock; finish the wait so a hidden page's action settles.
+        let stopWatching: (() => void) | undefined;
+        const hidden = new Promise<void>((resolve) => {
+          if (document.hidden) {
+            resolve();
+            return;
+          }
+          const listener = () => {
+            if (document.hidden) resolve();
+          };
+          document.addEventListener("visibilitychange", listener);
+          stopWatching = () => document.removeEventListener("visibilitychange", listener);
+        });
+        try {
+          await Promise.race([animation.finished.catch(() => {}), hidden]);
+        } finally {
+          stopWatching?.();
+          fade.remove();
+        }
       },
       remove() {
         fade.remove();
@@ -1564,6 +1586,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     world.camera.controls.update(0);
     style.snapHorizon(); // the framing moved the eye: the field belongs around the new pose
     await fragments.core.update(true);
+    flushCameraWrite();
     announce("__elmsteadViewChanges");
   }
 

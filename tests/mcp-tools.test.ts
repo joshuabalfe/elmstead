@@ -109,6 +109,21 @@ describe("MCP tools: viewer_state", () => {
     expect(parseText(result)).toMatchObject({ client: "page-1" });
   });
 
+  it("ignores a blank client and passes timeoutMs to both calls", async () => {
+    const calls: RpcCall[] = [];
+    const handlers = createToolHandlers(
+      connection(calls, (call) =>
+        call.method === "__pages"
+          ? { ok: true, result: { pages: [{ client: "page-1", url: "http://a" }] } }
+          : { ok: true, result: { state: {} } },
+      ),
+    );
+    const result = await handlers.viewer_state({ client: "  ", timeoutMs: 5000 });
+    expect(calls[0]).toEqual({ method: "__pages", timeoutMs: 5000 });
+    expect(calls[1]).toEqual({ method: "viewer_state", client: "page-1", timeoutMs: 5000 });
+    expect(parseText(result)).toMatchObject({ connected: true, client: "page-1" });
+  });
+
   it("returns disconnected when the dev server cannot be reached", async () => {
     const handlers = createToolHandlers(
       connection([], () => ({ ok: false, error: { code: "no-viewer", message: "connection refused" } })),

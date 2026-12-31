@@ -229,7 +229,11 @@ describe("bridge middleware", () => {
   it("rejects a non-JSON body and an unknown method with 400", async () => {
     const hub = createBridgeHub();
     await withServer(hub, async (base) => {
-      const bad = await fetch(`${base}${RPC_PATH}`, { method: "POST", body: "not json" });
+      const bad = await fetch(`${base}${RPC_PATH}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: "not json",
+      });
       expect(bad.status).toBe(400);
       expect(((await bad.json()) as { error: { code: string } }).error.code).toBe("bad-request");
       const unknown = await fetch(`${base}${RPC_PATH}`, {
@@ -239,6 +243,32 @@ describe("bridge middleware", () => {
       });
       expect(unknown.status).toBe(400);
       expect(((await unknown.json()) as { error: { code: string } }).error.code).toBe("unknown-method");
+    });
+  });
+
+  it("rejects browser-originated requests and non-JSON content types", async () => {
+    const hub = createBridgeHub();
+    const client = fakeClient((c, _event, payload) => {
+      const request = payload as { id: number };
+      hub.reply(c, { id: request.id, ok: true, result: {} });
+    });
+    hub.hello(client, { url: "http://localhost:5173/" });
+    await withServer(hub, async (base) => {
+      const fromBrowser = await fetch(`${base}${RPC_PATH}`, {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: "http://localhost:9999" },
+        body: JSON.stringify({ method: "viewer_state" }),
+      });
+      expect(fromBrowser.status).toBe(403);
+      expect(((await fromBrowser.json()) as { error: { code: string } }).error.code).toBe("forbidden");
+      const simple = await fetch(`${base}${RPC_PATH}`, {
+        method: "POST",
+        headers: { "content-type": "text/plain" },
+        body: JSON.stringify({ method: "viewer_state" }),
+      });
+      expect(simple.status).toBe(415);
+      expect(((await simple.json()) as { error: { code: string } }).error.code).toBe("unsupported-media-type");
+      expect(client.sent.some((s) => s.event === RPC_REQUEST_EVENT)).toBe(false);
     });
   });
 

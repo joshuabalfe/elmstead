@@ -202,6 +202,26 @@ export function bridgeMiddleware(hub: BridgeHub, serverUrl: () => string | undef
       sendJson(res, 405, fail("method-not-allowed", `use POST ${RPC_PATH}`));
       return;
     }
+    // A web page in this browser can still reach localhost, and a simple cross-origin POST carries
+    // no preflight. Browser callers always send Origin; the MCP server and curl do not. Requiring a
+    // JSON content type makes the request non-simple too, so a browser must preflight (and fail).
+    const origin = req.headers?.origin;
+    if (typeof origin === "string" && origin.length > 0) {
+      sendJson(
+        res,
+        403,
+        fail("forbidden", "browser requests are not allowed; call the viewer bridge from a local MCP client"),
+      );
+      return;
+    }
+    const contentType = String(req.headers?.["content-type"] ?? "")
+      .split(";")[0]!
+      .trim()
+      .toLowerCase();
+    if (contentType !== "application/json") {
+      sendJson(res, 415, fail("unsupported-media-type", "send Content-Type: application/json"));
+      return;
+    }
     let body = "";
     let tooBig = false;
     req.setEncoding("utf8");

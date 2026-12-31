@@ -36,4 +36,57 @@ describe("waitFrames", () => {
     await waitFrames({ hidden: false, requestAnimationFrame: request }, 0);
     expect(request).not.toHaveBeenCalled();
   });
+
+  it("resolves when the page becomes hidden mid-wait, unsubscribing", async () => {
+    let listener: (() => void) | undefined;
+    const unsubscribe = vi.fn(() => {
+      listener = undefined;
+    });
+    const clock = {
+      hidden: false,
+      requestAnimationFrame: vi.fn(),
+      onVisibilityChange: (cb: () => void) => {
+        listener = cb;
+        return unsubscribe;
+      },
+    };
+    let resolved = false;
+    const promise = waitFrames(clock).then(() => {
+      resolved = true;
+    });
+    expect(listener).toBeDefined();
+    clock.hidden = true;
+    listener!();
+    await promise;
+    expect(resolved).toBe(true);
+    expect(unsubscribe).toHaveBeenCalled();
+    // Becoming visible does not matter once resolved; the frame never fired.
+    expect(clock.requestAnimationFrame).toHaveBeenCalledTimes(1);
+  });
+
+  it("ignores visibility changes while the page stays visible", async () => {
+    let listener: (() => void) | undefined;
+    const queued: (() => void)[] = [];
+    const clock = {
+      hidden: false,
+      requestAnimationFrame: (cb: () => void) => {
+        queued.push(cb);
+        return queued.length;
+      },
+      onVisibilityChange: (cb: () => void) => {
+        listener = cb;
+        return () => {};
+      },
+    };
+    let resolved = false;
+    const promise = waitFrames(clock, 1).then(() => {
+      resolved = true;
+    });
+    listener!();
+    await Promise.resolve();
+    expect(resolved).toBe(false);
+    queued.shift()!();
+    await promise;
+    expect(resolved).toBe(true);
+  });
 });

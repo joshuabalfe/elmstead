@@ -54,6 +54,11 @@ describe("console log buffer", () => {
     expect(reset.entries).toEqual([]);
     expect(reset.latestSeq).toBe(2);
     expect(reset.hint).toContain("restarted");
+    // Clearing with a stale since must not discard entries the caller has not seen.
+    const resetClear = buffer.query({ since: 15, clear: true });
+    expect(resetClear.entries).toEqual([]);
+    expect(resetClear.hint).toContain("not cleared");
+    expect(buffer.size()).toBe(2);
     const cleared = buffer.query({ clear: true });
     expect(cleared.entries).toHaveLength(2);
     expect(cleared.latestSeq).toBe(2);

@@ -189,6 +189,12 @@ describe("viewer MCP bridge", () => {
     expect((cameraState.renderInfo as { camera: { orthographic: boolean } }).camera.orthographic).toBe(true);
     expect(String(cameraState.url)).toContain("proj=ortho");
     expect(String(cameraState.url)).toContain("camera=");
+    const perspective = await tools.viewer_act!({ action: "toggleOrthographic" });
+    expect(perspective.isError).toBeUndefined();
+    const perspState = textOf(perspective);
+    expect((perspState.state as { orthographic: boolean }).orthographic).toBe(false);
+    expect(String(perspState.url)).not.toContain("proj=ortho");
+    expect(String(perspState.url)).toContain("camera=");
   }, 60_000);
 
   it("rejects unknown actions, positional arguments and invalid arguments", async () => {
@@ -222,6 +228,19 @@ describe("viewer MCP bridge", () => {
       expect(unknownStorey.error.code).toBe("bad-args");
       expect(unknownStorey.error.message).toContain(cottage.storeys[0]!.id);
     }
+    const unknownReload = await rpc("viewer_act", { action: "reloadModel", args: { name: "no-such-ifc" } });
+    expect(unknownReload.ok).toBe(false);
+    if (!unknownReload.ok) {
+      expect(unknownReload.error.code).toBe("page-error");
+      expect(unknownReload.error.message).toContain("unknown model or revision");
+      expect(unknownReload.error.message).toContain(MODEL_A);
+    }
+    const unknownFly = await rpc("viewer_act", {
+      action: "flyToChange",
+      args: { id: "no-such-change", status: "added", storey: cottage.storeys[0]!.id },
+    });
+    expect(unknownFly.ok).toBe(false);
+    if (!unknownFly.ok) expect(unknownFly.error.code).toBe("bad-args");
   }, 30_000);
 
   it("answers queries: elements, element, layers, labels, constraints, pick", async () => {
@@ -482,6 +501,7 @@ describe("viewer MCP bridge", () => {
     const act = await tools.viewer_act!({ action: "toggleLabels" });
     expect(act.isError).toBe(true);
     expect((textOf(act).error as { code: string }).code).toBe("no-page");
+    expect((textOf(act).error as { message: string }).message).toContain("localhost:");
   }, 90_000);
 
   it("re-registers after a reload and treats the old client id as unknown", async () => {

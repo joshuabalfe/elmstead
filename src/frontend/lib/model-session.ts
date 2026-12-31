@@ -70,6 +70,9 @@ export interface SessionPorts {
   logError(message: string): void;
 }
 
+/** Raised for a reload name that is not a known output, so callers see the bad name. */
+class UnknownOutputError extends Error {}
+
 export interface ModelSession {
   /** The full name of the IFC drawn whole: `model`, or `model@revision` for the last applied revision. */
   currentName(): string;
@@ -247,8 +250,19 @@ export function createModelSession(deps: {
 
   function releaseStartupNotices(): void {
     started = true;
-    for (const name of startupNotices) void reloadModel(name);
+    for (const name of startupNotices) void reloadModel(name).catch(() => {});
     startupNotices.clear();
+  }
+
+  /** Every output name a rebuild notice can name: built models, their built revisions, and the context models. */
+  function knownOutputNames(): string[] {
+    const names = new Set<string>();
+    for (const [model, group] of groups) {
+      if (group.base) names.add(model);
+      for (const rev of builtRevisions(group)) names.add(joinName(model, rev));
+    }
+    for (const context of ports.contextNames()) names.add(context);
+    return [...names].sort();
   }
 
   /**
@@ -262,65 +276,70 @@ export function createModelSession(deps: {
       startupNotices.add(name);
       return;
     }
-    return queue.enqueue(
-      async () => {
-        await ports.finishStoreyMotion();
-        try {
-          groups = groupModels(await ports.listModels());
-          publishRevisionState(currentBaseModel, groupOf(currentBaseModel));
-        } catch {
-          // Keep the current picker and tree; the scene reload below still matters.
+    const task = queue.enqueue(async () => {
+      await ports.finishStoreyMotion();
+      try {
+        groups = groupModels(await ports.listModels());
+        const known = knownOutputNames();
+        if (!known.includes(name))
+          throw new UnknownOutputError(
+            `unknown model or revision "${name}"; known outputs: ${known.length ? known.join(", ") : "none"}`,
+          );
+        publishRevisionState(currentBaseModel, groupOf(currentBaseModel));
+      } catch (error) {
+        if (error instanceof UnknownOutputError) throw error;
+        // Keep the current picker and tree; the scene reload below still matters.
+      }
+      ports.forgetDiff(name);
+      const shown = currentName;
+      // A layered picture is made of several IFCs: a rebuilt one anywhere in it redraws the whole.
+      const inPicture = pictureNames().includes(name);
+      if (name !== shown && inPicture) {
+        await ports.exitWalk();
+        if (currentName !== shown) {
+          await ports.disposeResident(name);
+          return;
         }
-        ports.forgetDiff(name);
-        const shown = currentName;
-        // A layered picture is made of several IFCs: a rebuilt one anywhere in it redraws the whole.
-        const inPicture = pictureNames().includes(name);
-        if (name !== shown && inPicture) {
-          await ports.exitWalk();
-          if (currentName !== shown) {
-            await ports.disposeResident(name);
-            return;
-          }
+        await frames.during(async () => {
+          // The ghosts are drawn from a copy of Existing that is about to go.
+          await ports.clearGhost();
+          await ports.disposeResident(name);
+          if (currentName === shown) await showStack({ keepView: true });
+        });
+        if (currentName === shown) ports.announce("reload");
+        return;
+      }
+      if (name !== shown) {
+        // The shown revision's base: Diff compares every revision with its model.
+        if (ports.diffOn() && revision !== null && name === currentBaseModel) {
           await frames.during(async () => {
-            // The ghosts are drawn from a copy of Existing that is about to go.
             await ports.clearGhost();
             await ports.disposeResident(name);
             if (currentName === shown) await showStack({ keepView: true });
           });
           if (currentName === shown) ports.announce("reload");
-          return;
-        }
-        if (name !== shown) {
-          // The shown revision's base: Diff compares every revision with its model.
-          if (ports.diffOn() && revision !== null && name === currentBaseModel) {
-            await frames.during(async () => {
-              await ports.clearGhost();
-              await ports.disposeResident(name);
-              if (currentName === shown) await showStack({ keepView: true });
-            });
-            if (currentName === shown) ports.announce("reload");
-          } else {
-            await ports.disposeResident(name);
-          }
-          return;
-        }
-        await ports.exitWalk();
-        if (currentName !== name) {
+        } else {
           await ports.disposeResident(name);
-          return;
         }
-        await frames.during(async () => {
-          await ports.disposeResident(name);
-          if (currentName === name) await showStack({ keepView: true });
-        });
-        if (currentName === name) ports.announce("reload");
-      },
-      (error: unknown) => {
-        const message = `could not reload ${name}.ifc: ${error instanceof Error ? error.message : String(error)}`;
-        ports.logError(message);
-        ports.setStatus(message);
-      },
-    );
+        return;
+      }
+      await ports.exitWalk();
+      if (currentName !== name) {
+        await ports.disposeResident(name);
+        return;
+      }
+      await frames.during(async () => {
+        await ports.disposeResident(name);
+        if (currentName === name) await showStack({ keepView: true });
+      });
+      if (currentName === name) ports.announce("reload");
+    });
+    return task.catch((error: unknown) => {
+      if (error instanceof UnknownOutputError) throw error;
+      const message = `could not reload ${name}.ifc: ${error instanceof Error ? error.message : String(error)}`;
+      ports.logError(message);
+      ports.setStatus(message);
+    });
   }
 
   async function open(

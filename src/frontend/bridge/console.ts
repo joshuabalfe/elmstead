@@ -86,15 +86,18 @@ export function createLogBuffer(options: LogBufferOptions = {}): LogBuffer {
   }
 
   function query(opts: LogQueryOptions = {}): LogQueryResult {
+    const latestSeq = seq;
+    // A since above anything this page has assigned means a reload reset the buffer: filter as
+    // asked (no entries qualify) but do not clear entries the caller has not seen.
+    const reset = opts.since !== undefined && opts.since > latestSeq;
     let selected = opts.since === undefined ? [...entries] : entries.filter((e) => e.seq > opts.since!);
     const truncated = opts.limit !== undefined && selected.length > opts.limit;
     if (opts.limit !== undefined) selected = selected.slice(-opts.limit);
-    if (opts.clear) entries.length = 0;
-    const latestSeq = seq;
+    if (opts.clear && !reset) entries.length = 0;
     let hint: string | undefined;
     if (truncated) hint = "pass since or a larger limit to see older entries";
-    else if (opts.since !== undefined && opts.since > latestSeq)
-      hint = `sequence numbers restarted at 1 after a page reload; omit since or pass one below ${latestSeq + 1}`;
+    else if (reset)
+      hint = `sequence numbers restarted at 1 after a page reload; since ${opts.since} is ahead of this page's buffer (latestSeq ${latestSeq})${opts.clear ? "; the buffer was not cleared" : ""}`;
     return { entries: selected, truncated, latestSeq, ...(hint ? { hint } : {}) };
   }
 

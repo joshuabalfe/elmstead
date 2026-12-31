@@ -80,6 +80,10 @@ const clock: FrameClock = {
     return typeof document !== "undefined" && document.hidden;
   },
   requestAnimationFrame: (callback) => requestAnimationFrame(callback),
+  onVisibilityChange: (listener) => {
+    document.addEventListener("visibilitychange", listener);
+    return () => document.removeEventListener("visibilitychange", listener);
+  },
 };
 
 export function createInspect(ctx: SceneContext, deps: InspectDeps): Inspect {

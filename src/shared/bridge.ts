@@ -154,6 +154,7 @@ export const ACTION_NAMES = Object.keys(ACT_ACTIONS) as ActionName[];
 
 /** The argument schema for one action, or undefined when the action does not exist. */
 export function actionSchema(name: string): z.ZodObject | undefined {
+  if (!Object.hasOwn(ACT_ACTIONS, name)) return undefined;
   return (ACT_ACTIONS as Record<string, z.ZodObject>)[name];
 }
 
@@ -235,6 +236,7 @@ const QUERY_SCHEMAS = {
 export type QueryArgs = z.infer<(typeof QUERY_SCHEMAS)[QueryKind]>;
 
 export function querySchema(kind: string): z.ZodObject | undefined {
+  if (!Object.hasOwn(QUERY_SCHEMAS, kind)) return undefined;
   return (QUERY_SCHEMAS as Record<string, z.ZodObject>)[kind];
 }
 

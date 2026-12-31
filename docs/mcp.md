@@ -38,9 +38,9 @@ Every tool accepts two optional arguments:
 
 Each action mirrors the viewer API's name and takes a named object of its arguments:
 
-- model and revision: `chooseModel({model})`, `reloadModel({name})`, `applyRevisionChoice({rev})`
-  (`null` shows Existing), `checkRevision({rev})`, `uncheckRevision({rev})`,
-  `stepRevision({direction: 1|-1})`
+- model and revision: `chooseModel({model})`, `reloadModel({name})` (an output name: `model`,
+  `model@revision` or a context model), `applyRevisionChoice({rev})` (`null` shows Existing),
+  `checkRevision({rev})`, `uncheckRevision({rev})`, `stepRevision({direction: 1|-1})`
 - view and look: `chooseView({view})` with any viewer snap: `"sw"`, `"se"`, `"ne"`, `"nw"`, `"top"`,
   the cardinals `"n"`, `"e"`, `"s"`, `"w"`, or the elevations `"front"`, `"back"`, `"left"`,
   `"right"`; `setCamera({spec, projection?})` (the `?camera=` spec, projection
@@ -91,7 +91,8 @@ Returns `{ entries, truncated, latestSeq, hint? }`. `since` keeps entries with a
 number, `limit` keeps the most recent (default 200), and `clear` returns the selected entries — the
 whole buffer unless `since` or `limit` narrows it — then empties it. `latestSeq` is the highest
 sequence number the page has assigned; a `since` above it means a page reload reset the buffer
-(sequence numbers restart at 1), and the result carries a hint saying so.
+(sequence numbers restart at 1): the result carries a hint and a `clear` with that stale `since`
+leaves the buffer intact rather than discarding entries the caller has not seen.
 
 ### viewer_eval
 
@@ -112,7 +113,9 @@ it is reloaded.
   preview server (`viewer:preview`), embed-mode pages (`?embed=1`) and a dev server started with
   `ELMSTEAD_BRIDGE=0` have no bridge.
 - **Local only.** The dev server's `/__elmstead/rpc` route accepts loopback requests only (403
-  otherwise), so `npm run view -- --host` for a phone does not expose `viewer_eval` to that network.
+  otherwise), rejects any request carrying an `Origin` header (browser pages always send one) and
+  requires `Content-Type: application/json`, so a web page in the same browser cannot call
+  `viewer_eval`; `npm run view -- --host` for a phone does not expose it to that network either.
 - **No https dev server.** The bridge expects plain `http://localhost`; a self-signed https server
   fails the MCP server's connection.
 - **Hidden pages.** A background tab or minimised window pauses animation frames; the viewer treats

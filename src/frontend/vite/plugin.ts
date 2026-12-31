@@ -168,21 +168,21 @@ function mountBridge(server: ViteDevServer, out: string): void {
     }
     rmSync(discoveryPath, { force: true });
   };
-  const writeDiscovery = () => {
+  const onListening = () => {
+    const address = server.httpServer?.address();
+    const port = typeof address === "object" && address ? address.port : undefined;
+    if (!port) return;
+    serverUrl = `${serverConfig?.https ? "https" : "http"}://localhost:${port}`;
     // An ephemeral port is a test or snapshot server: it must not clobber a developer's viewer.
     if (configuredPort === 0) return;
     // An https dev server is not supported for the bridge (self-signed certificate).
     if (serverConfig?.https) return;
-    const address = server.httpServer?.address();
-    const port = typeof address === "object" && address ? address.port : undefined;
-    if (!port) return;
-    serverUrl = `http://localhost:${port}`;
     mkdirSync(out, { recursive: true });
     writeFileSync(discoveryPath, `${JSON.stringify({ url: serverUrl, pid: process.pid })}\n`);
     wroteDiscovery = true;
   };
   const httpServer = server.httpServer;
-  if (httpServer?.listening) writeDiscovery();
-  else httpServer?.once("listening", writeDiscovery);
+  if (httpServer?.listening) onListening();
+  else httpServer?.once("listening", onListening);
   httpServer?.once("close", removeDiscovery);
 }

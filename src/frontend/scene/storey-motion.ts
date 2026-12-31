@@ -533,6 +533,16 @@ export function createStoreyMotion(ctx: SceneContext): StoreyMotion {
     await motionSettled();
   }
 
+  // A hidden tab pauses animation frames, which would strand a running sweep until the tab returns:
+  // finish the floor change at once when the page is hidden.
+  document.addEventListener(
+    "visibilitychange",
+    () => {
+      if (document.hidden) void finish();
+    },
+    { signal: ctx.signal },
+  );
+
   return {
     apply,
     finish,
