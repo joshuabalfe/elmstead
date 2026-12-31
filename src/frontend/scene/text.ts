@@ -30,8 +30,8 @@ export function labelTexture(
   bleed = false,
 ): { map: THREE.CanvasTexture; width: number; height: number; centreDy: number } {
   const canvas = document.createElement("canvas");
-  // Software canvas: glyph rasterisation on a GPU-backed 2D canvas can vary by a bit or two between
-  // page loads, which changes street-name edge pixels in tests that compare two renders exactly.
+  // Software canvas: a GPU-backed 2D canvas can rasterise glyph edges a shade differently between
+  // page loads, which makes label textures nondeterministic (bold street names exposed it).
   const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
   const font = (l: BillboardLine) => `${l.bold ? "bold " : ""}${l.size}px "${FONT}", sans-serif`;
   const width = Math.max(...lines.map((l) => ((ctx.font = font(l)), ctx.measureText(l.text).width))) + 2 * halo;
