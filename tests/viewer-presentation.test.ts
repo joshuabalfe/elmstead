@@ -40,9 +40,10 @@ describe("railing presentation", () => {
       const without = await viewOf("test-railing-none", `${q}&snapshot=1&style=${style}`);
       expect(near(withRail, railing, 70), style).toBeGreaterThan(near(without, railing, 70) + 500);
     }
-    // Railings sit on the street, ground, half-landing and first-floor storeys; show only the
-    // storeys without any, so hiding those leaves the same building in both pictures.
-    const withoutRailings = `${q}&snapshot=1&style=ifc&storeys=storey-basement,storey-garden,storey-rear-hall,storey-attic`;
+    // Railings sit on the street, basement, rear-hall, ground, half-landing and first-floor
+    // storeys; show only the storeys without any, so hiding those leaves the same building in both
+    // pictures.
+    const withoutRailings = `${q}&snapshot=1&style=ifc&storeys=storey-garden,storey-attic`;
     expect(
       samePixels(
         await viewOf("test-railing-view", withoutRailings),

@@ -6,7 +6,7 @@
  * Only two walls per storey are new: the north wall follows the tapered plot boundary, and the
  * rear wall stands flush with the parent extension's rear face so the rear elevation reads as one
  * continuous addition. The parent's extension right walls already close the south side at every
- * level (its basement back door opens into the new basement room), and the core's rear walls close
+ * level (the basement back door is removed), and the core's rear walls close
  * the west side, keeping their measured openings as internal openings into the new rooms.
  *
  * The flat roof's top stands 100 mm below the first-floor rear window's sill (user). The roof
@@ -62,7 +62,7 @@ import { internalDoor } from "../../../../components/index.js";
 const coverT = mm(COVERING_THICKNESS); // 15
 const rearX = add(face(wallOf(parent, "wall-extension-rear"), "east"), coverT); // 12190, flush finished
 const rearIn = sub(rearX, partyT); // 11840 inside
-const parentRightY = face(wallOf(parent, "wall-extension-right"), "south"); // 4925 bare
+const parentRightY = face(wallOf(parent, "wall-extension-right"), "south"); // 4625 bare
 const rightY = sub(parentRightY, coverT); // 4910, the parent's finished face: the rooms' south limit
 const northStartY = sub(mm(0), coverT); // -15, the house end wall's finished face
 const boundaryY = plotBoundaryY(rearX, gardenOuterX); // 169, the plot boundary at the rear face
@@ -182,7 +182,7 @@ const glazeW = mm(2800);
 const glazeCentre = divRound(add(roomNorthEast, rightY), 2); // centre of the clear span, y 485-4910
 
 // The dining flat roof's one plane, before the lantern cuts its lightwell: outline
-// [(9025,-15),(12190,154),(12190,4925),(9025,4925)], underside 3100, 400 thick, top 3500.
+// [(9025,-15),(12190,154),(12190,4625),(9025,4625)], underside 3100, 400 thick, top 3500.
 const diningRoofPlane = roofPlane("roof-dining-plane", blockOutline, {
   eaves: { start: pt(coreW, parentRightY), end: pt(rearX, parentRightY) },
   eavesHeight: groundWallH,

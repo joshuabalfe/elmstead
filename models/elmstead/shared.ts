@@ -34,7 +34,7 @@ import {
 // ── Outline ──────────────────────────────────────────────────────────────────
 export const coreW = m(9.025); // living 4.2 m + bedroom 3.85 m (owner) plus the walls between and outside them
 export const coreD = m(8.425); // living 5.8 m + hallway 1.5 m (owner) plus the walls between and outside them
-export const extRearX = m(10.425); // outside face of the extension's rear wall; keeps its traced 1.4 m width
+export const extRearX = m(10.525); // outside face of the extension's rear wall; 1.5 m wide (owner, 31 December 2026)
 export const extRightY = m(5.9); // outside face of the extension's right wall; rear hall 2 m deep (owner)
 
 /** Outside of the core plus the rear extension (rear-left corner). */
@@ -107,13 +107,24 @@ export const externalRuns = {
  */
 export const exteriorCovering = { face: "right", colour: "#7b8c4c" } as const;
 
+/**
+ * The rear of the house — the core's rear wall and the extension's outside walls — is painted a
+ * light grey today (owner, 31 December 2026); it should become the sage green once repainted.
+ */
+export const rearExteriorCovering = { face: "right", colour: "#d3d3d3" } as const;
+
 /** Build one storey's external wall from a shared run, at that storey's height. */
-export function externalWall(id: string, run: WallRun, height: Mm): Wall {
+export function externalWall(
+  id: string,
+  run: WallRun,
+  height: Mm,
+  covering: { face: "right"; colour: string } = exteriorCovering,
+): Wall {
   return wall(id, run.start, run.end, {
     thickness: run.thickness,
     height,
     justification: run.justification,
-    covering: exteriorCovering,
+    covering,
   });
 }
 
@@ -244,7 +255,7 @@ export const atticHalfLanding = {
 /**
  * Stair handrails: the rail's height above the walking surface, and its line's inset from the
  * flight edge. Both are provisional; update them when the owner measures them. They live here
- * because the main and attic stair rails share them.
+ * because the main, attic, basement and rear-hall landing rails share them.
  */
 export const handrailHeight = mm(900);
 export const handrailInset = mm(100);

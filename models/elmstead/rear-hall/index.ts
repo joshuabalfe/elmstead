@@ -7,7 +7,7 @@
  *   walls.ts     the extension's outside walls, moved down from the ground floor
  *   openings.ts  the rear-hall window
  *   rooms.ts     the rear hall and the lower straight hall
- *   stair.ts     the four steps up to the ground floor
+ *   stair.ts     the four steps up to the ground floor, and the landing handrail
  *   layout.ts    the plan positions the stairs, room and ground slab share
  *
  * It shares its elevation with the street storey; a stair from the basement may name either as its
@@ -17,7 +17,7 @@ import { slab, type Storey } from "../../../src/backend/model/index.js";
 import { groundSlabT, rearHallFloor } from "../shared.js";
 import { openings } from "./openings.js";
 import { rearHallOutline, rooms } from "./rooms.js";
-import { stairs } from "./stair.js";
+import { rearHallRailings, stairs } from "./stair.js";
 import { walls } from "./walls.js";
 
 export const rearHall: Storey = {
@@ -29,4 +29,5 @@ export const rearHall: Storey = {
   slabs: [slab("slab-rear-hall", rearHallOutline, { thickness: groundSlabT, name: "Rear hall floor" })],
   rooms,
   stairs,
+  railings: rearHallRailings,
 };

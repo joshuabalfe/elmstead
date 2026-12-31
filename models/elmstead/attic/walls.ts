@@ -20,6 +20,7 @@ import {
   exteriorCovering,
   externalRuns,
   frontT,
+  rearExteriorCovering,
 } from "../shared.js";
 import { frontDormerBack } from "./dormers.js";
 import {
@@ -112,7 +113,7 @@ export const rearPlateWall = wall("wall-rear-attic", externalRuns.rear.start, pt
   thickness: externalRuns.rear.thickness,
   height: atticRearEaves.height,
   justification: externalRuns.rear.justification,
-  covering: exteriorCovering,
+  covering: rearExteriorCovering,
 });
 
 export const walls = [

@@ -1,12 +1,13 @@
 /**
  * Elmstead, stairwell extension: the split-level rear extension that holds both stairs' half
- * landings, enlarged to 2.8 m × 2.8 m clear inside, under a gable roof of its own (user,
- * 15 December 2026; first drawn at 3.0 m × 3.0 m, then brought in 200 mm each way).
+ * landings, enlarged to 2.8 m out × 3.1 m across clear inside, under a gable roof of its own
+ * (user, 15 December 2026, at 3.0 m × 3.0 m then brought in 200 mm each way; widened 300 mm
+ * across, owner, 31 December 2026).
  *
  *            party wall (plan +y)
  *   +--------+==================+           existing:  1.225 m out × 2.0 m across, inside
- *   |        |                  |  garden   proposed:  2.8 m out   × 2.8 m across, inside
- *   |  core  |   2.8 × 2.8 m    |
+ *   |        |                  |  garden   proposed:  2.8 m out   × 3.1 m across, inside
+ *   |  core  |  2.8 × 3.1 m     |
  *   |        |   ridge ------>  |  gable end faces the garden
  *   |        +------------------+
  *   |        |  (patio, 0.975 m narrower)
@@ -20,7 +21,9 @@
  * moves; the stairs, the half landings' stair edges and the basement stair's well stay where they
  * are, and the extension's floors (rear hall, main half landing, the attic half landing's floor
  * behind its back wall) fill the larger footprint. The stretch of the core's rear walls the wider
- * extension now encloses loses its outside covering.
+ * extension now encloses loses its outside covering; the remaining back wall and the extension's
+ * outside walls take the house's green covering (owner, 31 December 2026), with the stairwell
+ * extension applied.
  *
  * Above the rear hall, each half landing gains a room behind a wall on the core's rear wall line,
  * with a centred door from the landing (user): an Office on the main half landing and a Family
@@ -52,9 +55,11 @@
 import {
   add,
   addTo,
+  centredOn,
   div,
   door,
   face,
+  mid,
   remove,
   stair,
   stairFlight,
@@ -110,15 +115,16 @@ import {
 } from "../../shared.js";
 
 // ── The new outline ──────────────────────────────────────────────────────────
-const clear = m(2.8); // inside, both ways (user)
+const clearOut = m(2.8); // inside, out from the core (user)
+const clearAcross = m(3.1); // inside, across from the party wall (owner: 300 mm wider, 31 December 2026)
 const partyIn = sub(coreD, partyT);
 
 /** The extension's rear and right walls, as thick as the party wall (user). */
 const extT = partyT; // 350
-const newRearX = add(add(coreW, clear), extT); // 12175, the rear wall's outside face
+const newRearX = add(add(coreW, clearOut), extT); // 12175, the rear wall's outside face
 const newRearIn = sub(newRearX, extT); // 11825
-const newRightY = sub(sub(partyIn, clear), extT); // 4925, the right wall's outside face
-const newRightIn = add(newRightY, extT); // 5275
+const newRightY = sub(sub(partyIn, clearAcross), extT); // 4625, the right wall's outside face
+const newRightIn = add(newRightY, extT); // 4975
 
 const oldRearIn = sub(extRearX, brickT); // 10250
 const oldRightIn = add(extRightY, brickT); // 6075
@@ -163,6 +169,33 @@ function splice(outline: Point[], x: number, y: number, by: Point[]): Point[] {
  * along the rear wall and the party wall.
  */
 const grownCorner = [pt(coreW, oldRightIn), pt(coreW, newRightIn), pt(newRearIn, newRightIn), pt(newRearIn, partyIn)];
+
+// ── The WC in the widened rear hall ──────────────────────────────────────────
+// The widened extension adds 1100 mm across the rear hall's south side; a 100 mm partition on the
+// old hall's edge closes a 1000 mm clear WC against the extension's right wall, leaving the hall
+// itself its original 2 m clear across to the party wall (owner, 31 December 2026).
+const wcWall = wall("wall-rear-hall-wc", pt(coreW, oldRightIn), pt(newRearIn, oldRightIn), {
+  thickness: mm(100),
+  height: wallOf(base, "wall-extension-rear").height!,
+  justification: "right", // body south, into the widened strip; the line is the wall's north face
+  name: "WC partition wall",
+});
+const wcNorthY = sub(oldRightIn, wcWall.thickness);
+const wcRoom: Room = {
+  id: "room-wc-rear-hall",
+  name: "WC",
+  outline: [pt(coreW, newRightIn), pt(newRearIn, newRightIn), pt(newRearIn, wcNorthY), pt(coreW, wcNorthY)],
+};
+/** A standard internal door, 768 × 1980 mm to fit under the half landing's slab, centred on the WC wall. */
+const wcDoorSize = { width: mm(768), height: mm(1980) };
+const wcDoor = door(
+  "door-wc-rear-hall",
+  wcWall,
+  centredOn(wcWall, mid(coreW, newRearIn), wcDoorSize.width),
+  internalDoor,
+  wcDoorSize,
+  { opensInto: "north", hingeAt: "west" },
+);
 
 // ── The roof ─────────────────────────────────────────────────────────────────
 // Heights are above the attic half landing, the storey that carries the roof, as the base's are.
@@ -419,10 +452,17 @@ export default revise(base, [
     ...s,
     outline: splice(s.outline, oldRearIn, oldRightIn, [...grownCorner, pt(oldRearIn, partyIn)]),
   })),
-  update("room-rear-hall", (r: Room) => ({
-    ...r,
-    outline: splice(r.outline, oldRearIn, oldRightIn, [...grownCorner, pt(oldRearIn, partyIn)]),
-  })),
+  update("room-rear-hall", (r: Room) => {
+    const grown = splice(r.outline, oldRearIn, oldRightIn, [...grownCorner, pt(oldRearIn, partyIn)]);
+    // The WC takes the widened strip on the right-wall side, so the hall's outline cuts back to the
+    // old south edge along the new partition's north face.
+    const withoutStrip = grown.filter((p) => !same(p, coreW, newRightIn) && !same(p, newRearIn, newRightIn));
+    return {
+      ...r,
+      outline: splice(withoutStrip, newRearIn, partyIn, [pt(newRearIn, oldRightIn), pt(newRearIn, partyIn)]),
+    };
+  }),
+  addTo("storey-rear-hall", { walls: [wcWall], rooms: [wcRoom], openings: [wcDoor] }),
 
   // ── Main half landing ──
   moveWall("wall-party-extension-main-half-landing"),
@@ -501,12 +541,21 @@ export default revise(base, [
   remove("roof-window-stair-attic"),
 
   // ── The extension's party wall takes the house's green covering on its outside face, as the
-  // extension's other outside walls do; the core's party wall stays as it is (user) ──
+  // extension's other outside walls do; the core's party wall stays as it is (user). With the
+  // stairwell extension applied the whole back wall is green (owner, 31 December 2026): the
+  // extension's rear and right walls too, not only its party side ──
   ...[
     "wall-party-extension-basement",
     "wall-party-extension",
     "wall-party-extension-main-half-landing",
     "wall-party-extension-attic-half-landing",
+    "wall-extension-rear-basement",
+    "wall-extension-right-basement",
+    "wall-extension-rear",
+    "wall-extension-right",
+    "wall-extension-rear-main-half-landing",
+    "wall-extension-right-main-half-landing",
+    "wall-extension-right-attic-half-landing",
   ].map((id) => update(id, (w: Wall) => ({ ...w, covering: exteriorCovering }))),
 
   // ── The house's rear wall, where the wider extension now encloses it ──
@@ -523,7 +572,7 @@ export default revise(base, [
     const w = wallOf(base, id);
     const { covering: _covering, ...bare } = w;
     return [
-      update(id, (x: Wall) => ({ ...x, end: pt(x.end.x, newRightY) })),
+      update(id, (x: Wall) => ({ ...x, end: pt(x.end.x, newRightY), covering: exteriorCovering })),
       addTo(storey, { walls: [{ ...bare, id: `${id}-inside-extension`, start: pt(w.start.x, newRightY) }] }),
     ];
   }),
@@ -554,9 +603,6 @@ export default revise(base, [
   addTo("storey-rear-hall", { openings: [rearHallDoor] }),
   addTo("storey-garden", { stairs: [gardenSteps] }),
 
-  // ── The basement's back door: kept 300 mm from the rear wall's inner face on the longer side wall ──
-  update("door-back-basement", (o: Opening) => ({
-    ...o,
-    offsetAlongWall: sub(sub(sub(newRearIn, coreW), mm(300)), o.width),
-  })),
+  // ── The basement's back door goes (owner, 31 December 2026) ──
+  remove("door-back-basement"),
 ]);

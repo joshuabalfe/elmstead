@@ -18,18 +18,18 @@ import type { Point } from "../src/shared/schema/schema.js";
 // Everything derives from the parent's own flat roof plane, never from hardcoded constants.
 const plane = storeyOf(parent, "storey-ground").roofs!.find((r) => r.id === "roof-dining")!.planes[0]!;
 const roofTop = add(plane.eavesHeight, plane.thickness); // 3500
-const [nw, ne, se] = plane.outline; // (9025,-15), (12190,154), (12190,4925)
+const [nw, ne, se] = plane.outline; // (9025,-15), (12190,154), (12190,4625)
 const midX = divRound(add(nw!.x, ne!.x), 2); // 10608
 const northAtMid = mm(Math.round(nw!.y + ((midX - nw!.x) * (ne!.y - nw!.y)) / (ne!.x - nw!.x))); // 70
 // The lantern's length and centre come from the dining window, not the roof's own midpoint.
 const win = windowOf(parent, "window-dining-garden");
 const winWall = wallOf(parent, win.wallId);
 const winY0 = add(winWall.start.y, win.offsetAlongWall);
-const centreY = add(winY0, divRound(win.width, 2)); // 2698, the window's centre
+const centreY = add(winY0, divRound(win.width, 2)); // 2548, the window's centre
 const x0 = sub(midX, mm(750)); // 9858
 const x1 = add(midX, mm(750)); // 11358
-const y0 = sub(centreY, divRound(win.width, 2)); // 1298
-const y1 = add(centreY, divRound(win.width, 2)); // 4098
+const y0 = sub(centreY, divRound(win.width, 2)); // 1148
+const y1 = add(centreY, divRound(win.width, 2)); // 3948
 const slopeLen = Math.hypot(750, 273); // ~798, the slope's length on the rake
 const taperAt = (x: number) => mm(Math.round(nw!.y + ((x - nw!.x) * (ne!.y - nw!.y)) / (ne!.x - nw!.x)));
 
@@ -56,7 +56,7 @@ describe("the lantern's massing and lightwell", () => {
     // No kerb, no lid (owner): a slab draws with its storey while roofs draw at the Roof
     // notch or with a storey above, so any kerb slab floats when the ground shows alone.
     expect(rev.storeys.map((s) => s.slabs)).toEqual(parent.storeys.map((s) => s.slabs));
-    expect([x0, x1, y0, y1]).toEqual([mm(9858), mm(11358), mm(1298), mm(4098)]);
+    expect([x0, x1, y0, y1]).toEqual([mm(9858), mm(11358), mm(1148), mm(3948)]);
     // Exactly the window's own span in plan: same width, directly above it (owner) — read
     // off the built lantern slopes, not the constants above.
     const slopeYs = storeyOf(rev, "storey-ground")
@@ -66,8 +66,8 @@ describe("the lantern's massing and lightwell", () => {
     expect(Math.max(...slopeYs)).toBe(add(winY0, win.width));
     expect(sub(x0, nw!.x)).toBeGreaterThanOrEqual(mm(800)); // 833
     expect(sub(ne!.x, x1)).toBeGreaterThanOrEqual(mm(800)); // 832
-    expect(sub(y0, northAtMid)).toBeGreaterThanOrEqual(mm(900)); // 1228 to the tapered edge
-    expect(sub(se!.y, y1)).toBeGreaterThanOrEqual(mm(800)); // 827
+    expect(sub(y0, northAtMid)).toBeGreaterThanOrEqual(mm(900)); // 1078 to the tapered edge
+    expect(sub(se!.y, y1)).toBeGreaterThanOrEqual(mm(650)); // 677, after the stairwell extension widened
   });
 
   it("cuts the flat roof open at the lantern's footprint, keeping its top, pitch and thickness", () => {

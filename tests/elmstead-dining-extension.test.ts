@@ -33,7 +33,7 @@ import {
 
 // The new bare faces sit 15 mm (the covering thickness) out, flush with the neighbours' finished faces.
 const rearX = add(face(wallOf(parent, "wall-extension-rear"), "east"), mm(15)); // 12190
-const rightY = face(wallOf(parent, "wall-extension-right"), "south"); // 4925 bare
+const rightY = face(wallOf(parent, "wall-extension-right"), "south"); // 4625 bare
 const finishedRightY = sub(rightY, mm(15)); // 4910
 const taperY = sub(plotBoundaryY(rearX, gardenOuterX), mm(15)); // 154
 
@@ -165,7 +165,7 @@ describe("the dining extension's massing", () => {
     expect(basement.stairs?.some((s) => s.id === "stair-patio-garden")).toBe(true);
     for (const id of ["wall-patio-retaining-steps-south", "wall-patio-retaining-steps-north", "wall-patio-steps-riser"])
       expect(basement.walls.some((w) => w.id === id)).toBe(true);
-    expect(() => openingOf(rev, "door-back-basement")).not.toThrow();
+    expect(() => openingOf(rev, "door-back-basement")).toThrow();
   });
 
   it("adds no second wall at the south junction and passes every check", () => {
@@ -188,7 +188,7 @@ describe("the dining extension's massing", () => {
 });
 
 describe("the dining extension's glazing and doors", () => {
-  it("centres 2.8 m glazing with ~800 mm returns on both floors", () => {
+  it("centres 2.8 m glazing with ~650 mm returns on both floors", () => {
     const northInner = sub(
       add(plotBoundaryY(face(wallOf(rev, "wall-dining-rear-ground"), "west"), gardenOuterX), mm(350)),
       mm(15),
@@ -205,8 +205,8 @@ describe("the dining extension's glazing and doors", () => {
       const w = wallOf(rev, o.wallId); // both rear walls run +y, so plan y = start.y + offset
       const y0 = add(w.start.y, o.offsetAlongWall);
       for (const ret of [sub(y0, northInner), sub(finishedRightY, add(y0, mm(2800)))]) {
-        expect(ret).toBeGreaterThanOrEqual(mm(750));
-        expect(ret).toBeLessThanOrEqual(mm(850));
+        expect(ret).toBeGreaterThanOrEqual(mm(600));
+        expect(ret).toBeLessThanOrEqual(mm(700));
       }
     }
     // The patio set is sliding doors with the owner's 450 mm bottom panel (elm-86): four real
@@ -280,12 +280,7 @@ describe("the dining extension's glazing and doors", () => {
   });
 
   it("leaves every measured opening exactly where the parent put it", () => {
-    for (const id of [
-      "window-bedroom",
-      "door-garden-right-basement",
-      "door-garden-left-basement",
-      "door-back-basement",
-    ])
+    for (const id of ["window-bedroom", "door-garden-right-basement", "door-garden-left-basement"])
       expect(openingOf(rev, id)).toEqual(openingOf(parent, id));
     const d = doorOf(rev, "door-bedroom-dining");
     expect(d.width).toBe(mm(768));

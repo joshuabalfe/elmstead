@@ -28,6 +28,7 @@ import {
 import { streetFloor } from "../shared.js";
 import { box, eavesHeight, gableWall, pitch, roofT, wallT } from "./back-street.js";
 import { frontWidth, kerbX } from "./street-pavement.js";
+import { gardenWallHeight } from "./trafalgar-terrace.js";
 
 /** GUESS: kerb to kerb. */
 export const roadWidth = 7000;
@@ -252,6 +253,15 @@ export function pictonOppositeRun(run: { from: number; to: number }, slug: strin
         },
       ),
     );
+  // The rear wall across the foot of the gardens (owner): one for each house along the angled boundary, its body inside the garden.
+  const rearWalls: Wall[] = spans.map(([a, b], i) =>
+    wall(`wall-${slug}-garden-rear-${i}`, p(a, rearY + gardenDepthAt(a)), p(b, rearY + gardenDepthAt(b)), {
+      thickness: mm(wallT),
+      justification: "right",
+      height: mm(gardenWallHeight),
+      name: "Garden wall",
+    }),
+  );
   // The extensions: three walls each (the fourth would stand against the rear wall), the gable end at the back, and a gabled roof along the ridge.
   const extensions = spans.map(([, b], i) => {
     const xb = b === last ? b : b - seam / 2;
@@ -332,7 +342,7 @@ export function pictonOppositeRun(run: { from: number; to: number }, slug: strin
         id: `storey-${slug}`,
         name,
         elevation: streetFloor.elevation,
-        walls: [...walls, ...dividers, ...yardWalls, ...fences, ...extWalls, ...ground],
+        walls: [...walls, ...dividers, ...yardWalls, ...fences, ...rearWalls, ...extWalls, ...ground],
         openings: [],
         rooms: [],
         slabs: [pavement, ...lawns],

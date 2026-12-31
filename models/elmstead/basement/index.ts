@@ -48,7 +48,7 @@ import { street } from "../street.js";
 import { openings } from "./openings.js";
 import { gardenSteps, patio, patioRetainingWalls } from "./patio.js";
 import { rooms } from "./rooms.js";
-import { internalStair } from "./stair.js";
+import { basementStairRailings, internalStair } from "./stair.js";
 import { walls } from "./walls.js";
 
 // Six steps climb towards the end wall along the external path to a 900 mm square top landing at
@@ -143,4 +143,5 @@ export const basement: Storey = {
   ],
   rooms,
   stairs: [externalStair, internalStair, gardenSteps],
+  railings: basementStairRailings,
 };

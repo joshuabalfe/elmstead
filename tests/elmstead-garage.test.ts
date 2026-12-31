@@ -48,7 +48,7 @@ describe("elmstead@garage-simple", () => {
     // A pier of wall is left between the door and the party wall's inner face.
     expect(
       front.end.y - wallOf(rev, "wall-garage-party").thickness - (front.start.y + d.offsetAlongWall + d.width),
-    ).toBe(500);
+    ).toBe(350);
   });
 
   it("keeps the front wall's body inside the plot, behind the tapered street boundary (review)", () => {
