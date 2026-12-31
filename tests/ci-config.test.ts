@@ -52,6 +52,15 @@ describe("CI test groups", () => {
     );
   });
 
+  it("fails the checks job when docs/superpowers/ files are committed", () => {
+    const inChecks =
+      /^ {2}checks:\n(?:(?! {2}\S).*\n)*? {6}- run: \|\n(?: {10}.*\n)*? {10}files=\$\(git ls-files -- 'docs\/superpowers'\)$/m;
+    expect(workflow).toMatch(inChecks);
+    expect(
+      "  checks:\n    steps: []\n  unit:\n    steps:\n      - run: |\n          files=$(git ls-files -- 'docs/superpowers')\n",
+    ).not.toMatch(inChecks);
+  });
+
   it("validates every IFC uncached, for every job (elm-99)", () => {
     // Workflow-level env, at column 0, so no job can leave it out.
     expect(workflow).toMatch(/^env:\n {2}ELMSTEAD_NO_VALIDATE_CACHE: "1"$/m);
