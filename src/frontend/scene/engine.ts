@@ -762,6 +762,8 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     groundY: () => style.groundY(),
   });
   world.renderer.sunShadow = () => sunRig?.shadowState() ?? null;
+  world.renderer.sunGhostMask = (camera) => sunRig?.ghostMask(camera) ?? null;
+  world.renderer.beforeDraw = () => sunRig?.renderShadowFade();
   world.renderer.sunActive = () => sunRig?.enabled() ?? false;
   world.renderer.groundY = style.groundY; // the blueprint's grid lies where the viewer's does
   const cameraTarget = new THREE.Vector3();
@@ -1470,6 +1472,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
       hiddenStructure: 0,
       hiddenOutside: 0,
       bounce: 0,
+      shadowFade: false,
     };
 
   /** How the picture is being drawn, for tests: the style, the effect's composer if any, and the camera pose. */

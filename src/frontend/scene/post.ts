@@ -79,7 +79,11 @@ const GROUND_SHADOW_SHADER = {
   uniforms: {
     tDepth: { value: null },
     tShadow: { value: null },
+    tShadowFade: { value: null },
+    tGhostMask: { value: null },
+    uGhostMaskOn: { value: 0 },
     tGroundMask: { value: null },
+    uShadowFadeOn: { value: 0 },
     uShadowMatrix: { value: new THREE.Matrix4() },
     uProjectionInverse: { value: new THREE.Matrix4() },
     uCameraWorld: { value: new THREE.Matrix4() },
@@ -103,7 +107,11 @@ const GROUND_SHADOW_SHADER = {
   fragmentShader: /* glsl */ `
     uniform sampler2D tDepth;
     uniform sampler2DShadow tShadow;
+    uniform sampler2D tShadowFade;
+    uniform sampler2D tGhostMask;
+    uniform float uGhostMaskOn;
     uniform sampler2D tGroundMask;
+    uniform float uShadowFadeOn;
     uniform mat4 uShadowMatrix;
     uniform mat4 uProjectionInverse;
     uniform mat4 uCameraWorld;
@@ -118,9 +126,12 @@ const GROUND_SHADOW_SHADER = {
     uniform float uOpacity;
     varying vec2 vUv;
 
-    float shadowAt(vec3 world) {
+    // How much shadow the sun throws on a ground point: each PCF tap's shadow is weighted by how much of the caster
+    // that tap landed on is left (red; blue 1 marks a caster there, and an empty or edge texel is no shadow). Pairing
+    // the fade with the same taps keeps the shadow's soft edge from being left as a bright outline at a fading end.
+    float shadowAmount(vec3 world) {
       vec4 shadowCoord = uShadowMatrix * vec4(world, 1.0);
-      if (shadowCoord.x < 0.0 || shadowCoord.x > 1.0 || shadowCoord.y < 0.0 || shadowCoord.y > 1.0) return 1.0;
+      if (shadowCoord.x < 0.0 || shadowCoord.x > 1.0 || shadowCoord.y < 0.0 || shadowCoord.y > 1.0) return 0.0;
       float compare = shadowCoord.z - uShadowBias;
       vec2 texel = uShadowRadius / uShadowMapSize;
       float sum = 0.0;
@@ -128,7 +139,14 @@ const GROUND_SHADOW_SHADER = {
         for (int y = -1; y <= 1; y++) {
           vec2 uv = shadowCoord.xy + vec2(float(x), float(y)) * texel;
           // The native depth texture compares with hardware bilinear PCF: reference <= stored is lit.
-          sum += texture(tShadow, vec3(uv, compare));
+          float shade = 1.0 - texture(tShadow, vec3(uv, compare));
+          if (uShadowFadeOn > 0.5) {
+            vec4 caster = texture2D(tShadowFade, uv);
+            float fade = caster.b > 0.5 ? caster.r : 0.0;
+            fade *= smoothstep(0.3, 0.5, fade);
+            shade *= fade;
+          }
+          sum += shade;
         }
       }
       return sum / 9.0;
@@ -158,6 +176,22 @@ const GROUND_SHADOW_SHADER = {
         gl_FragColor = vec4(0.0);
         return;
       }
+      // Fading context models write no scene depth, so the scene depth above cannot see them in front of the ground.
+      // The ghost mask holds their nearest depth: where a fading model covers the ground (its walls, roofs or its flat
+      // garden plates, which lie in the ground's own plane), no shadow is drawn there through its translucent volume,
+      // so the ground shadow is not doubled with the surface's own shadow.
+      if (uGhostMaskOn > 0.5) {
+        float ghostDepth = texture2D(tGhostMask, vUv).r;
+        if (ghostDepth < 1.0) {
+          vec4 viewGhost = uProjectionInverse * vec4(ndc, ghostDepth * 2.0 - 1.0, 1.0);
+          viewGhost /= viewGhost.w;
+          vec3 ghostWorld = (uCameraWorld * viewGhost).xyz;
+          if (distance(ghostWorld, eye) < distance(ground, eye) + 0.25) {
+            gl_FragColor = vec4(0.0);
+            return;
+          }
+        }
+      }
 
       // Draw only where ground exists: a hole over a sunken area has no ground to shade, and a
       // cleared background (depth 1.0) says nothing about whether the ground is there.
@@ -173,7 +207,7 @@ const GROUND_SHADOW_SHADER = {
       }
 
       float edge = 1.0 - smoothstep(uFade * uRadius, uRadius, length(ground.xz - uCentre));
-      float dark = uOpacity * (1.0 - shadowAt(ground)) * edge;
+      float dark = uOpacity * shadowAmount(ground) * edge;
       gl_FragColor = vec4(0.0, 0.0, 0.0, dark);
     }
   `,
@@ -202,6 +236,13 @@ export class StyledRenderer extends OBC.SimpleRenderer {
   cameraTarget: () => THREE.Vector3 = () => new THREE.Vector3();
   /** The sun's shadow for the screen-space ground pass; null when the sun is off. */
   sunShadow: () => SunShadow | null = () => null;
+  /** The fading context models' screen coverage as seen from `camera`; null when none are drawn. */
+  sunGhostMask: (camera: THREE.Camera) => THREE.Texture | null = () => null;
+  /**
+   * Run just before a frame is drawn, before the scene's own render: the sun rig draws its caster-fade map here so
+   * the shadow map and the fade map of a frame come from the same camera pose.
+   */
+  beforeDraw: () => void = () => {};
   /** Whether the sun is lit in this frame, so an effect can drop its own fake ground shade. */
   sunActive: () => boolean = () => false;
   /**
@@ -430,6 +471,7 @@ export class StyledRenderer extends OBC.SimpleRenderer {
     if (!world || !this.shouldDraw()) return;
     this.needsUpdate = false;
     this.onBeforeUpdate.trigger(this);
+    this.beforeDraw();
     const scene = world.scene.three as THREE.Scene; // a SimpleScene, whose root is a Scene
     const camera = world.camera.three;
     this.drawThroughEffect(scene, camera);
@@ -456,10 +498,12 @@ export class StyledRenderer extends OBC.SimpleRenderer {
   private updateDirect(): void {
     const world = this.currentWorld;
     const effect = this.effect;
-    if (effect?.update && world && this.shouldDraw()) {
+    const drawing = this.shouldDraw();
+    if (effect?.update && world && drawing) {
       // Drawn straight, so at the display's own pixel ratio.
       effect.update(this.syncContext(world.scene.three as THREE.Scene, world.camera.three, this.three.getPixelRatio()));
     }
+    if (drawing) this.beforeDraw();
     super.update();
   }
 
@@ -638,6 +682,11 @@ export class StyledRenderer extends OBC.SimpleRenderer {
     const u = material.uniforms;
     u.tDepth!.value = composer.renderTarget2.depthTexture;
     u.tShadow!.value = shadow.map;
+    u.tShadowFade!.value = shadow.fadeMap;
+    u.uShadowFadeOn!.value = shadow.fadeMap ? 1 : 0;
+    const ghost = this.sunGhostMask(camera);
+    u.tGhostMask!.value = ghost;
+    u.uGhostMaskOn!.value = ghost ? 1 : 0;
     (u.uShadowMatrix!.value as THREE.Matrix4).copy(shadow.matrix);
     (u.uProjectionInverse!.value as THREE.Matrix4).copy(camera.projectionMatrixInverse);
     (u.uCameraWorld!.value as THREE.Matrix4).copy(camera.matrixWorld);

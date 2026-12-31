@@ -97,6 +97,8 @@ export const fadeGlsl = (radius: number): string => /* glsl */ `
       }
     }
     // The ink thins out faster than the fill, so a fading model's heavy edge is gone well before the model is, not a line left round a ghost.
-    return best * best;
+    // It also goes out before the last trace of the model does, so no stray broken outline lingers at the faded end.
+    float held = best * smoothstep(0.12, 0.3, best);
+    return held * held;
   }
 `;

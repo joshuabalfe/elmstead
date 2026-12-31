@@ -13,6 +13,7 @@ import type { Bounds } from "../../shared/geometry/polygon.js";
 import type { Vec } from "../../shared/geometry/vec.js";
 import { PX_PER_MM } from "../../shared/render/style.js";
 import type { Attrs, Node } from "../../shared/render/svg.js";
+import { SHADOW_FADE_GLSL, shadowCasterFade } from "./shadow-fade.js";
 import { labelTexture } from "./text.js";
 
 /** Metres per plan-SVG px. */
@@ -157,14 +158,22 @@ function planFloorMaterial(
   // A patched material needs its own program key, or it shares the standard Lambert program.
   material.customProgramCacheKey = () => "elmstead-plan-shadowed-floor";
   material.onBeforeCompile = (shader) => {
+    shader.uniforms.uShadowFadeMap = shadowCasterFade.map;
+    shader.uniforms.uShadowFadeOn = shadowCasterFade.on;
     shader.fragmentShader = shader.fragmentShader
+      .replace("void main() {", `${SHADOW_FADE_GLSL}void main() {`)
       .replace(
         "#include <shadowmap_pars_fragment>",
         "#include <shadowmap_pars_fragment>\n#include <shadowmask_pars_fragment>",
       )
       .replace(
         "#include <opaque_fragment>",
-        "outgoingLight = diffuseColor.rgb * mix( 0.55, 1.0, getShadowMask() );\n#include <opaque_fragment>",
+        `float planShadow = getShadowMask();
+        #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+        planShadow = elmsteadShadowFade( planShadow, vDirectionalShadowCoord[ 0 ] );
+        #endif
+        outgoingLight = diffuseColor.rgb * mix( 0.55, 1.0, planShadow );
+        #include <opaque_fragment>`,
       );
   };
   return material;

@@ -45,6 +45,15 @@ beforeAll(async () => {
   const host = parse(cottage);
   host.context = [contextModel("context-neighbour", "Neighbour", "test-neighbour", { at: pt(mm(0), mm(9000)) })];
   await publish("test-context-host", host);
+  // The cottage with the same neighbour, faded out along its depth.
+  const fading = parse(cottage);
+  fading.context = [
+    contextModel("context-fading", "Fading neighbour", "test-neighbour", {
+      at: pt(mm(0), mm(9000)),
+      fade: { from: pt(mm(0), mm(9000)), to: pt(mm(0), mm(15000)) },
+    }),
+  ];
+  await publish("test-context-fading", fading);
   // A revision of it, which refers to the same neighbour, to step between.
   await publish("test-context-host@moved", host);
   await publish("test-context-none", parse(cottage));
@@ -77,6 +86,19 @@ describe("context models in the viewer", () => {
       const lit = await page.evaluate(() => window.__elmsteadSun!());
       expect(lit.active).toBe(true);
       expect(lit.contextCasters).toBeGreaterThan(0);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "still lets a fading context model cast its shadow, thinned by its fade",
+    async () => {
+      const q = "view=top&labels=0&snapshot=1&style=ifc&sun=0.5";
+      await loadViewer("test-context-fading", q);
+      const lit = await page.evaluate(() => window.__elmsteadSun!());
+      expect(lit.active).toBe(true);
+      expect(lit.contextCasters).toBeGreaterThan(0);
+      expect(lit.shadowFade, "the caster-fade map is drawn for the fading shadow").toBe(true);
     },
     TIMEOUT,
   );

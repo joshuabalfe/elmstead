@@ -18,7 +18,8 @@ import { chainShaderPatch, createEffect, EFFECTS } from "../src/frontend/scene/e
 import type { StyleEffect } from "../src/frontend/scene/effects/types.js";
 import { createStyle, type StyleHost } from "../src/frontend/scene/style.js";
 import { styleOfColour } from "../src/frontend/scene/style-of.js";
-import { CONTEXT_MATERIAL_PREFIX, GREY } from "../src/frontend/scene/context-tones.js";
+import { CONTEXT_MATERIAL_PREFIX, contextMaterialId, GREY } from "../src/frontend/scene/context-tones.js";
+import { shadowCasterFade } from "../src/frontend/scene/shadow-fade.js";
 import { groundPlaneY } from "../src/frontend/lib/ground-plane.js";
 import {
   FRAGMENTS_BIAS,
@@ -606,7 +607,7 @@ describe("runtime style switching", () => {
     context.userData.customId = `${CONTEXT_MATERIAL_PREFIX}${GREY.toString(16)}`;
     f.materials.set("context", context);
     style.apply();
-    expect(keyOf(context)).toBe("elmstead-context-shadow");
+    expect(keyOf(context)).toBe("elmstead-context-shadow+elmstead-sun-shadow-fade");
     // The patch reads the sun's shadow map, lights the face unblocked, and darkens it at the ground's weight.
     const shader = {
       uniforms: {},
@@ -623,6 +624,46 @@ describe("runtime style switching", () => {
     // Blueprint's fills are flat and unlit: no shadow on context.
     style.setStyle("blueprint");
     expect(keyOf(context) ?? "").not.toContain("elmstead-context-shadow");
+  });
+
+  it("thins every sun shadow by its caster's fade once a fading context model is in the scene", () => {
+    const f = fakeContext();
+    const style = createStyle(f.ctx, new THREE.Object3D(), "ifc");
+    const wall = lambert("wall");
+    f.materials.set("wall", wall);
+    style.apply();
+    expect(patchedOwn(wall), "with no fading caster the wall keeps three.js's own shader").toBe(false);
+    const fading = new THREE.MeshLambertMaterial({ color: new THREE.Color(GREY) });
+    fading.userData.customId = contextMaterialId(GREY, {
+      from: { x: 0, y: 0 },
+      to: { x: 0, y: 7425 },
+    });
+    f.materials.set("fading", fading);
+    // The viewer's material hook hands the fading material to the style as it arrives: every receiver follows it.
+    style.patchMaterial(fading);
+    expect(keyOf(wall)).toContain("elmstead-sun-shadow-fade");
+    const shader = {
+      uniforms: {} as Record<string, THREE.IUniform>,
+      vertexShader: "",
+      fragmentShader: "void main() {\n#include <lights_fragment_begin>\n}",
+    } as unknown as THREE.WebGLProgramParametersWithUniforms;
+    wall.onBeforeCompile(shader, {} as THREE.WebGLRenderer);
+    expect(shader.uniforms.uShadowFadeMap, "the shared caster-fade map uniform").toBe(shadowCasterFade.map);
+    expect(shader.uniforms.uShadowFadeOn, "the shared switch uniform").toBe(shadowCasterFade.on);
+    expect(shader.fragmentShader).toContain("float elmsteadShadowFade( float visibility, vec4 shadowCoord )");
+    expect(shader.fragmentShader).toContain("elmsteadShadowFade( getShadow( directionalShadowMap[ i ]");
+    expect(shader.fragmentShader).not.toContain("#include <lights_fragment_begin>");
+    // A fading context surface ignores shadows from fading casters, so a ghost does not shade itself inside.
+    const fadingShader = {
+      uniforms: {} as Record<string, THREE.IUniform>,
+      vertexShader: "",
+      fragmentShader:
+        "vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;\n#include <colorspace_fragment>",
+    } as unknown as THREE.WebGLProgramParametersWithUniforms;
+    fading.onBeforeCompile(fadingShader, {} as THREE.WebGLRenderer);
+    expect(fadingShader.fragmentShader).toContain(
+      "contextWorldN.y > 0.9 ? elmsteadShadowFade( contextVis, vDirectionalShadowCoord[ 0 ] ) : elmsteadShadowFadeWithoutGhosts( contextVis, vDirectionalShadowCoord[ 0 ] )",
+    );
   });
 
   it("patches a material Fragments makes after a switch by the style current then", () => {
