@@ -107,6 +107,8 @@ const edgeCommon = /* glsl */ `
     return vec3(g.xy, mod(g.a, 2.0) > 0.5 ? -nz : nz);
   }
   float clsOf(vec4 g) { return floor(g.a * 0.25); }
+  // The class a surface would have if its model did not fade: a fading model and the one it fades away from are one grey, with no edge where they meet.
+  float baseOf(vec4 g) { return mod(clsOf(g), ${FADED_CLASS_OFFSET.toFixed(1)}); }
   float backOf(vec4 g) { return mod(floor(g.a * 0.5), 2.0); }
 
   // The four directions across an edge, and the one along it.
@@ -160,7 +162,7 @@ const edgeCommon = /* glsl */ `
     }
     vec4 a2 = fetchG(smp, c + o * uDCls * press);
     vec4 b2 = fetchG(smp, c - o * uDCls * press);
-    if (a2.b > 0.0 && b2.b > 0.0 && clsOf(a2) != clsOf(b2)) e.y = 1.0;
+    if (a2.b > 0.0 && b2.b > 0.0 && baseOf(a2) != baseOf(b2)) e.y = 1.0;
     // The two faces turn away from each other: an outside corner, probed at its own weight and heavier the
     // sharper it is, from nothing at CREASE_COS up to the full weight at CORNER_COS. An inside corner stays fine.
     vec4 a4 = fetchG(smp, c + o * uDCor * press);
@@ -256,8 +258,8 @@ ${edgeCommon}
     float z0 = zOf(g0);
     float step3 = step(0.03, abs(zOf(a) + zOf(b) - 2.0 * z0) / min(min(zOf(a), zOf(b)), z0));
     float turn = 0.0;
-    if (a.b > 0.0) turn = max(turn, max(step(0.5, abs(clsOf(a) - clsOf(g0))), step(dot(nOf(a), nOf(g0)), CREASE_COS)));
-    if (b.b > 0.0) turn = max(turn, max(step(0.5, abs(clsOf(b) - clsOf(g0))), step(dot(nOf(b), nOf(g0)), CREASE_COS)));
+    if (a.b > 0.0) turn = max(turn, max(step(0.5, abs(baseOf(a) - baseOf(g0))), step(dot(nOf(a), nOf(g0)), CREASE_COS)));
+    if (b.b > 0.0) turn = max(turn, max(step(0.5, abs(baseOf(b) - baseOf(g0))), step(dot(nOf(b), nOf(g0)), CREASE_COS)));
     return max(step3, turn);
   }
 

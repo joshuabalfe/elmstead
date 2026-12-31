@@ -1,5 +1,5 @@
 /**
- * Elmstead's context in the groups of its two streets (openspec change elm-105-add-context-groups): which entry is in which group,
+ * Elmstead's context in the groups of its streets (openspec change elm-105-add-context-groups): which entry is in which group,
  * including the faded No 6, 6 Culver Park and the pavement carried on past No 5, which is a model for each street.
  */
 import { describe, expect, it } from "vitest";
@@ -47,9 +47,17 @@ describe("Elmstead's context groups", () => {
     ]);
   });
 
-  it("leaves nothing in Other, so the viewer shows the two groups", () => {
+  it("has the Trafalgar Road terrace, its two faded runs included, in a group of its own", () => {
+    expect(idsIn("Trafalgar Road")).toEqual([
+      "context-trafalgar-road",
+      "context-trafalgar-road-west",
+      "context-trafalgar-road-east",
+    ]);
+  });
+
+  it("leaves nothing in Other, so the viewer shows the three groups", () => {
     expect(context.filter((c) => c.group === undefined)).toEqual([]);
-    expect([...new Set(context.map((c) => c.group))]).toEqual(["Picton Road", "Culver Park"]);
+    expect([...new Set(context.map((c) => c.group))].sort()).toEqual(["Culver Park", "Picton Road", "Trafalgar Road"]);
   });
 });
 

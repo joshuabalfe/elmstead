@@ -166,7 +166,7 @@ describe("the street behind, houses 2 to 5", () => {
       expect(s.walls.some((w) => w.id.includes("-ext"))).toBe(n <= 5);
       expect(s.openings.some((o) => o.id.includes("ext-"))).toBe(n <= 5);
       // The end wall is a party wall on the plot's low line.
-      expect(get("main-south").start.y).toBe(low);
+      expect(get("main-south").start.y).toBe(low + 5); // a 5 mm verge in from the party line
       expect(get("main-south").profile).toBeDefined();
       expect(s.roofs?.map((r) => r.id)).toEqual(ROOFS[n]);
       // Between others: no end windows and no stone wall.
@@ -352,5 +352,36 @@ describe("patio doors on the single-storey extensions of houses 2, 4 and 5, from
   it("are not on houses 1 and 3, which have no such extension", () => {
     for (const src of [houseSource, house3])
       expect(parse(src).storeys[0]!.openings.some((o) => o.id.includes("side-rear"))).toBe(false);
+  });
+});
+
+describe("the roofs over the party walls", () => {
+  /** The y range a house's main roof covers. */
+  const mainRoofY = (src: unknown, n: number) => {
+    const ys = parse(src)
+      .storeys[0]!.roofs!.find((r) => r.id === `roof-back-${n}-main`)!
+      .planes.flatMap((pl) => pl.outline.map((q) => q.y));
+    return { low: Math.min(...ys), high: Math.max(...ys) };
+  };
+  const all = [houseSource, house2, house3, house4, house5];
+
+  it("stand 5 mm in from each party wall, so neighbouring roofs show a thin line between them", () => {
+    for (let n = 1; n < 5; n++) {
+      const here = mainRoofY(all[n - 1], n);
+      const next = mainRoofY(all[n], n + 1);
+      // House n's party wall is on its high-y side; the next house's roof starts the same distance past it.
+      expect(next.low - here.high).toBe(10);
+    }
+  });
+
+  it("run to the end wall on the end house of the terrace, which has no neighbour that side", () => {
+    const one = mainRoofY(houseSource, 1);
+    const wallsY = parse(houseSource)
+      .storeys[0]!.walls.filter((w) => w.id.startsWith("wall-back-1-main-"))
+      .flatMap((w) => [w.start.y, w.end.y]);
+    expect(one.low).toBe(Math.min(...wallsY));
+    const five = mainRoofY(house5, 5);
+    // House 5 is not the end of its terrace: it has a verge on both sides.
+    expect(five.high - five.low).toBe(houseDepth - 10);
   });
 });

@@ -21,7 +21,7 @@
 import * as THREE from "three";
 import { FullScreenQuad, Pass } from "three/addons/postprocessing/Pass.js";
 import type { FadeLine } from "../context-tones.js";
-import { fadeGlsl, fadeUniforms, setFades } from "./fade.js";
+import { FADED_CLASS_OFFSET, fadeGlsl, fadeUniforms, setFades } from "./fade.js";
 import { GONE_OPACITY, type EffectContext } from "./types.js";
 import { CONTEXT_OPACITY } from "../context-models.js";
 import { BACKGROUND, GRID, LINE, PAPER } from "./blueprint-palette.js";
@@ -111,6 +111,8 @@ export const compositeFragment = /* glsl */ `
     return vec3(g.xy, mod(g.a, 2.0) > 0.5 ? -nz : nz);
   }
   float clsOf(vec4 g) { return floor(g.a * 0.5); }
+  // The class a surface would have if its model did not fade: a fading model and the one it fades away from are one grey, with no edge where they meet.
+  float baseOf(vec4 g) { return mod(clsOf(g), ${FADED_CLASS_OFFSET.toFixed(1)}); }
 
   float hash(vec2 p) {
     vec3 q = fract(vec3(p.xyx) * 0.1031);
@@ -153,7 +155,7 @@ export const compositeFragment = /* glsl */ `
       vec4 a2 = fetchG(smp, c + o * uDCre);
       vec4 b2 = fetchG(smp, c - o * uDCre);
       if (a2.b > 0.0 && b2.b > 0.0) {
-        if (dot(nOf(a2), nOf(b2)) < CREASE_COS || clsOf(a2) != clsOf(b2)) {
+        if (dot(nOf(a2), nOf(b2)) < CREASE_COS || baseOf(a2) != baseOf(b2)) {
           cre = 1.0;
           fired = true;
         }

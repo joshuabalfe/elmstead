@@ -455,6 +455,10 @@ float vnoise(vec2 p){
   /** The heavy line round the building at ground level, in the Drawing styles. */
   const groundLine = createGroundLine(LINE.silhouette, OVERSHOOT);
   ctx.scene.add(groundLine.object);
+  /** The same line round the context models, as heavy as the building's. It follows their merged outline, the fading ones' too, and fades along each fade line. */
+  const contextLine = createGroundLine(LINE.silhouette, OVERSHOOT);
+  ctx.scene.add(contextLine.object);
+  let lineHalfWidth = 0.004;
   /** The ground surface the ring is built from, kept so it can be rebuilt around the eye. */
   let horizonSurface: GroundSurface | null = null;
   /** The building's plan extent in mm, for the fade's centre: solid from the slab to the eye. */
@@ -506,7 +510,9 @@ float vnoise(vec2 p){
   function followCamera(): number {
     // As wide on the screen at any zoom: half the width in pixels, in metres.
     const pixel = ctx.metresPerPixel?.() ?? 0.02;
-    groundLine.setScale(Math.min(2, Math.max(0.004, (GROUND_LINE.px / 2) * pixel)), pixel);
+    lineHalfWidth = Math.min(2, Math.max(0.004, (GROUND_LINE.px / 2) * pixel));
+    groundLine.setScale(lineHalfWidth, pixel);
+    contextLine.setScale(lineHalfWidth, pixel);
     if (!horizonSurface) return horizonFarM;
     const surface = horizonSurface;
     const pose = ctx.cameraPose();
@@ -761,6 +767,7 @@ float vnoise(vec2 p){
     );
     grid.visible = sceneGrid();
     groundLine.object.visible = isDrawing(current);
+    contextLine.object.visible = isDrawing(current);
     ctx.setPlanVisible(current === "plan");
     updateHorizon();
   }
@@ -799,11 +806,26 @@ float vnoise(vec2 p){
   function setGroundHoles(model: BuildingModel | null, context: readonly GroundContext[]) {
     const surface = model ? groundSurface(model, context) : null;
     horizonSurface = surface;
-    // The holes in the ground are the building's footprint and any sunken slab: the line follows them.
-    groundLine.setRings(
-      (surface?.polygons ?? []).flatMap((polygon) => polygon.slice(1).map((ring) => ring.map(([x, y]) => ({ x, y })))),
+    const ringsOf = (s: GroundSurface | null) =>
+      (s?.polygons ?? []).flatMap((polygon) => polygon.slice(1).map((ring) => ring.map(([x, y]) => ({ x, y }))));
+    // The building's holes get one line, and the context models, whose line is as heavy, another: it follows the outline of all of them, the fading ones too (whose
+    // buildings have no hole in the ground, but are outlined as if they had), merged into one, so no edge is ruled where a solid model meets a fading one. It fades along
+    // each fading model's own line: where it is far from a fade's start it is untouched by it, so it is solid among the solid models and fades into each fade-out.
+    const buildingRings = ringsOf(model && context.length ? groundSurface(model, []) : surface);
+    groundLine.setRings(buildingRings, groundY);
+    const outlined = context.map((c) => (c.outline ? { ...c, footprint: c.outline } : c));
+    // The ground's own surface is the outline when nothing fades; the building's rings, which the first line rules, are left out of the second.
+    const outlineSurface = context.some((c) => c.outline) && model ? groundSurface(model, outlined) : surface;
+    const ringKey = (ring: { x: number; y: number }[]) => JSON.stringify(ring);
+    const ruled = new Set(buildingRings.map(ringKey));
+    contextLine.setRings(
+      context.length && model ? ringsOf(outlineSurface).filter((ring) => !ruled.has(ringKey(ring))) : [],
       groundY,
     );
+    const fades = [
+      ...new Map(context.flatMap((c) => (c.fade ? [[JSON.stringify(c.fade), c.fade] as const] : []))).values(),
+    ];
+    contextLine.setFades(fades.map((f) => [f.from.x, f.from.y, f.to.x, f.to.y]));
   }
 
   function setModel(model: BuildingModel | null, context: readonly GroundContext[] = []) {
@@ -871,6 +893,8 @@ float vnoise(vec2 p){
     dispose() {
       ctx.scene.remove(groundLine.object);
       groundLine.dispose();
+      ctx.scene.remove(contextLine.object);
+      contextLine.dispose();
       ctx.scene.remove(horizon);
       horizonUp.geometry.dispose();
       horizonDown.geometry.dispose();

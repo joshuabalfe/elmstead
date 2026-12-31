@@ -588,6 +588,12 @@ routes.
       out of the pen's edge detection (`userData.noInk`). Each edge runs on past an outside corner by
       the pen's overshoot, tapering and fading to its tip; at a corner that turns in it only meets its
       neighbour. It stays drawn when the ground is switched off, and does not fade under Transparency.
+      The context models get the same line, as wide as the building's; a fading model leaves the
+      ground whole and has no hole, but the line is ruled round its building as if it had one. The context
+      models' outlines are merged into one line, so none is ruled where a solid model meets a fading one, and
+      it fades along each fading model's own fade line (`GroundLine.setFades`, at most four lines, taking the
+      product, from `GroundContext.outline` and `fade`): solid among the solid models, and blending into
+      each fade-out instead of stopping where the solid models do. The pen's lines on a fading model thin out with the square of its fade.
     - Overshoots (`measured-stubs.ts`): where a line ends at a corner, the pen runs on past it along
       the line's own direction by a fraction of the line's length in the model (`OVERSHOOT`: 8%, at
       most 0.3 m, so a stub keeps its proportion as the camera zooms, and never more than 120 CSS px

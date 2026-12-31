@@ -419,3 +419,42 @@ describe("Bay House's garden wall with No 6", () => {
     expect(fence).toMatchObject({ height: 1800, thickness: 50 });
   });
 });
+
+describe("the gap between neighbouring houses", () => {
+  const partyYs = (m: BuildingModel) => {
+    const ys = m.storeys.flatMap((s) =>
+      s.walls.filter((w) => /-(ground|first|basement)-/.test(w.id)).flatMap((w) => [w.start.y, w.end.y]),
+    );
+    return { low: Math.min(...ys), high: Math.max(...ys) };
+  };
+
+  it("stands each house's walls and roof 5 mm in from its party walls, so neighbours show a 10 mm line", () => {
+    for (const m of [sevenoaks, sutherlands, no4, bayHouse]) {
+      const { low, high } = partyYs(m);
+      expect(low).toBe(5);
+      expect(high).toBe(houseDepth - 5);
+      const roofYs = m.storeys
+        .flatMap((s) => s.roofs ?? [])
+        .filter((r) => /^roof-[a-z0-9-]+$/.test(r.id) && r.name === "Main roof")
+        .flatMap((r) => r.planes.flatMap((pl) => pl.outline.map((q) => q.y)));
+      expect(Math.min(...roofYs)).toBeGreaterThanOrEqual(5);
+      expect(Math.max(...roofYs)).toBeLessThanOrEqual(houseDepth - 5);
+    }
+  });
+});
+
+describe("the placeholder No 6", () => {
+  it("has a plain lawn behind it as far as the other gardens go, so No 5's garden carries on into the fade-out", async () => {
+    const { default: placeholderSource } = await import("../models/elmstead/context/06-next-house/index.js");
+    const placeholder = parse(placeholderSource);
+    const lawn = placeholder.storeys.flatMap((s) => s.slabs).find((sl) => sl.id === "slab-no6-garden")!;
+    expect(lawn.material).toBe("grass");
+    const xs = lawn.outline.map((q) => q.x);
+    const ys = lawn.outline.map((q) => q.y);
+    // From the rear wall (the house is 9025 deep) to Elmstead's garden's outer edge, across the house's frontage.
+    expect([Math.min(...xs), Math.max(...xs)]).toEqual([9025, 28200]);
+    expect([Math.min(...ys), Math.max(...ys)]).toEqual([0, houseDepth]);
+    // No wall or fence: only the lawn.
+    expect(placeholder.storeys.find((s) => s.id === "storey-no6-garden")!.walls).toEqual([]);
+  });
+});

@@ -105,12 +105,12 @@ export interface BackStreetHouse {
 
 // ── Guesses (the owner has not given these) ──────────────────────────────────────────────────────────────────────
 /** GUESS: a roof pitch of 35 degrees on both the main roof and the extension's. */
-const pitch = 35;
+export const pitch = 35;
 /** GUESS: the eaves, two storeys of 2.5 m, above the ground floor. */
-const eavesHeight = 5000;
+export const eavesHeight = 5000;
 /** GUESS: 220 mm walls, 200 mm roof. */
-const wallT = 220;
-const roofT = 200;
+export const wallT = 220;
+export const roofT = 200;
 /** GUESS, read off the owner's photo: the end-side stone wall, 450 mm thick and 1.8 m high, its gate gap 3 m wide and the pier beside it 700 mm long. */
 const boundaryWallT = 450;
 const boundaryWallHeight = 1800;
@@ -122,6 +122,8 @@ const pavingT = 100;
 const shedEavesHeight = 2200;
 const shedWallT = 50;
 const shedRoofT = 100;
+/** How far a main house's walls and roof stand in from a party wall: 5 mm, so neighbours show a 10 mm line between them (as the Picton Road houses' verge and the Trafalgar Road terrace's `seam`). */
+const verge = 5;
 /** GUESS (owner: usually about 3 m on this street, higher than the Picton Road houses' 1.8 m): the party fence, 50 mm thick, 3 m high. */
 const fenceT = 50;
 const fenceHeight = 3000;
@@ -171,7 +173,7 @@ export function plotOutline(p: BackStreetPlot) {
  * boundary) between plan x `x0` and `x1`; their outer faces stand on it (with `none`, all four stand to the eaves). The pair running along `gableAxis` are gables: their tops rise
  * from the eaves at both outer faces to a ridge in the middle, under a roof of this pitch. The others stand to the eaves.
  */
-function box(
+export function box(
   prefix: string,
   x0: number,
   x1: number,
@@ -219,6 +221,32 @@ function box(
   };
 }
 
+/**
+ * A gable wall across a block at plan x, along y from `yFrom` to `yTo` (the inner faces of the walls it joins, so it spans `span` between their outer faces): it
+ * stands to the eaves at its ends and rises to the roof's ridge in the middle, under a roof of this pitch, as one of `box`'s gable walls does. `justification`
+ * puts its body to the left of its line (as an end wall's, whose outer face is on the line) or on it (a party wall's).
+ */
+export function gableWall(
+  id: string,
+  x: number,
+  yFrom: number,
+  yTo: number,
+  span: number,
+  justification: "left" | "centre",
+) {
+  const length = Math.abs(rm(yTo) - rm(yFrom));
+  const rise = (run: number) => riseOver(run, pitch);
+  return wall(id, pt(rm(x), rm(yFrom)), pt(rm(x), rm(yTo)), {
+    thickness: mm(wallT),
+    justification,
+    profile: [
+      { along: mm(0), up: rm(eavesHeight + rise(wallT)) },
+      { along: mm(Math.floor(length / 2)), up: rm(eavesHeight + rise(span / 2)) },
+      { along: mm(length), up: rm(eavesHeight + rise(wallT)) },
+    ],
+  });
+}
+
 /** A house on the street behind Elmstead, as a model of its own. */
 export function backStreetHouse(h: BackStreetHouse): BuildingModel {
   const { slug: n, plot } = h;
@@ -242,7 +270,11 @@ export function backStreetHouse(h: BackStreetHouse): BuildingModel {
   // line and its end wall on the tapered boundary, so it is the plot's width (about 6 m) at the front and wider behind.
   const frontX = endX;
   const rearX = frontX - h.mainDepth;
-  const main = box(`wall-${n}-main`, rearX, frontX, boundary, () => partyY, "x");
+  // The main house stands a verge in from each party wall (as the Picton Road houses do), and so does its roof, so neighbouring houses show a thin line between them
+  // on the facade and the roof, over the party wall. The end house of the terrace has its end wall and gable roof on the boundary.
+  const roofLow = (x: number) => boundary(x) + (h.endOfTerrace ? 0 : verge);
+  const roofHigh = partyY - verge;
+  const main = box(`wall-${n}-main`, rearX, frontX, roofLow, () => roofHigh, "x");
   // The extension (owner): behind the main house, on the end side, its end wall on the boundary too, its gable facing the rear.
   const extRearX = rearX - (h.extension ? h.extDepth : 0);
   const rearSingleX = extRearX - (h.extension ? (h.rearSingleDepth ?? 0) : 0);
@@ -297,13 +329,13 @@ export function backStreetHouse(h: BackStreetHouse): BuildingModel {
     [
       // The front slope's eaves run +y with the ridge to their left (-x); the rear slope's run -y with the ridge to their left (+x).
       slopeOf(
-        { start: p(frontX, boundary(frontX)), end: p(frontX, partyY) },
-        [p(ridgeX, boundary(ridgeX)), p(frontX, boundary(frontX)), p(frontX, partyY), p(ridgeX, partyY)],
+        { start: p(frontX, roofLow(frontX)), end: p(frontX, roofHigh) },
+        [p(ridgeX, roofLow(ridgeX)), p(frontX, roofLow(frontX)), p(frontX, roofHigh), p(ridgeX, roofHigh)],
         `roof-${n}-front`,
       ),
       slopeOf(
-        { start: p(rearX, partyY), end: p(rearX, boundary(rearX)) },
-        [p(rearX, boundary(rearX)), p(ridgeX, boundary(ridgeX)), p(ridgeX, partyY), p(rearX, partyY)],
+        { start: p(rearX, roofHigh), end: p(rearX, roofLow(rearX)) },
+        [p(rearX, roofLow(rearX)), p(ridgeX, roofLow(ridgeX)), p(ridgeX, roofHigh), p(rearX, roofHigh)],
         `roof-${n}-rear`,
       ),
     ],

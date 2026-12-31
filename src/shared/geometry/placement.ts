@@ -38,6 +38,12 @@ export interface GroundContext {
   footprint: MultiPolygon;
   /** Its building's plan extent, which the ground must cover; null when it has none. */
   extent: Bounds | null;
+  /**
+   * Where a fading model's building stands, which has no hole in the ground (see `footprint`) but is still outlined by the ground line, the line fading as
+   * the model does; the fade's line, `from` then `to`, in the referencing model's plan. Only a model that fades without cutting the ground has them.
+   */
+  outline?: MultiPolygon;
+  fade?: { from: { x: number; y: number }; to: { x: number; y: number } };
   /** The identifier of the context group it is in (`contextGroupId`): the viewer shows and hides the group's ground with it. */
   group: string;
 }
@@ -57,14 +63,14 @@ export function placedGround(reference: ContextModel, model: BuildingModel): Gro
         placePoint(reference, { x: own.minX, y: own.maxY }),
       ]
     : [];
+  const placed = groundFootprint(model).map((polygon) => polygon.map((ring) => ring.map(place)));
+  const faded = reference.fade && !reference.fade.cutGround;
   return {
     group: contextGroupId(reference.group),
     // A fading house leaves the ground whole, unless its fade asks to cut it: a hole would stand in the open where the house has
     // faded out, but one with a basement or a lightwell may need it.
-    footprint:
-      reference.fade && !reference.fade.cutGround
-        ? []
-        : groundFootprint(model).map((polygon) => polygon.map((ring) => ring.map(place))),
+    footprint: faded ? [] : placed,
+    ...(faded && reference.fade ? { outline: placed, fade: { from: reference.fade.from, to: reference.fade.to } } : {}),
     extent: corners.length
       ? {
           minX: Math.min(...corners.map((c) => c.x)),

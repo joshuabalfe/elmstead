@@ -17,7 +17,8 @@
  *                 and back along its end wall and the garden's boundary (pavement-picton-road/), and Culver Park, the street behind, whose houses
  *                 01- to 05-culver-park/ (built by back-street.ts) back onto Elmstead and Nos 2 to 5, and the rest of the pavement, along their
  *                 front (pavement-culver-park/); both pavements are cut from one outline (street-pavement.ts). The viewer shows and hides the context
- *                 in two groups, one for each street: Picton Road (Nos 2 to 6 and its pavement) and Culver Park (Nos 1 to 6 and its pavement).
+ *                 the terrace across Trafalgar Road from its end wall (trafalgar-road/, with a run each side, -west/ and -east/), faded out at both
+ *                 ends, in a third group of its own. The viewer shows and hides the context in groups, one for each street: Picton Road (Nos 2 to 6 and its pavement) and Culver Park (Nos 1 to 6 and its pavement).
  *   attic/        attic (top storey): traced from the owner's attic plan, with two dormers and the stair well open
  *
  * The main stair (ground/stair.ts) climbs to the first floor, and the attic stair (first/stair.ts)
@@ -43,15 +44,19 @@ import { mainHalfLandingStorey } from "./ground/stair.js";
 import { rearHall } from "./rear-hall/index.js";
 import { coreD, streetFloor } from "./shared.js";
 import { street } from "./street.js";
+import { depth, roadWidth, west, east } from "./context/trafalgar-terrace.js";
 
 /** Where No 6 starts: one frontage past No 5, which is the fourth after No 2's start. */
 const nextHouseY = add(coreD, scale(houseDepth, 4));
+/** The line down the middle of the Trafalgar Road terrace, plan y, where its fades are measured. */
+const trafalgarMidY = mm(-roadWidth - depth / 2);
 /** The terrace's fade: solid at No 5's party wall with No 6, and gone at the end of No 6's frontage. */
 const terraceFade = { from: pt(mm(0), nextHouseY), to: pt(mm(0), add(nextHouseY, houseDepth)) };
 
 /** The groups of context models the viewer shows and hides together: each street, with the houses and the pavement along it. */
 const pictonRoad = "Picton Road";
 const culverPark = "Culver Park";
+const trafalgarRoad = "Trafalgar Road";
 
 export default defineBuilding({
   project: { id: "project-elmstead", name: "Elmstead" },
@@ -134,6 +139,25 @@ export default defineBuilding({
       rotation: deg(0),
       fade: terraceFade,
       group: culverPark,
+    }),
+    // The terrace on the far side of Trafalgar Road, which runs along this house's end wall: plain houses 7.5 m from the end wall (owner). The middle run is
+    // solid; the street continues beyond what is rendered (owner), so a run at each end fades out away from it (one fade is one line, so each end is its own model).
+    contextModel("context-trafalgar-road", "Trafalgar Road terrace", "trafalgar-road", {
+      at: pt(mm(0), mm(0)),
+      rotation: deg(0),
+      group: trafalgarRoad,
+    }),
+    contextModel("context-trafalgar-road-west", "Trafalgar Road terrace (west)", "trafalgar-road-west", {
+      at: pt(mm(0), mm(0)),
+      rotation: deg(0),
+      fade: { from: pt(mm(west.to), trafalgarMidY), to: pt(mm(west.from), trafalgarMidY) },
+      group: trafalgarRoad,
+    }),
+    contextModel("context-trafalgar-road-east", "Trafalgar Road terrace (east)", "trafalgar-road-east", {
+      at: pt(mm(0), mm(0)),
+      rotation: deg(0),
+      fade: { from: pt(mm(east.from), trafalgarMidY), to: pt(mm(east.to), trafalgarMidY) },
+      group: trafalgarRoad,
     }),
     // The street behind: its first house, whose rear garden backs onto this one's. Its plot is this one's continued, so it is
     // drawn in this house's coordinates (indicative: see the model).

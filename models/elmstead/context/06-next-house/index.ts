@@ -1,12 +1,14 @@
 /**
  * No 6: the house after No 5 - Bay House on Elmstead's terrace, as a model of its own that Elmstead refers to as grey context, faded
  * out (openspec change elm-103-fade-out-terrace). It is only there to say the terrace carries on: a plain massing of one more house, with no
- * openings, extension, dormers, chimney or garden. Elmstead refers to it with a `fade` over its whole frontage, so it goes from as solid
+ * openings, extension, dormers or chimney, and a plain lawn for a garden (see below). Elmstead refers to it with a `fade` over its whole frontage, so it goes from as solid
  * as No 5 at the party wall between them to nothing at its far end, and its detail would not be seen.
  *
  * INDICATIVE, NOT MEASURED: nothing about it is known, so it is the terrace's shell (./terrace/shell.ts) as it is for Nos 2 to 5:
  * - the same outline and frontage (about 7.4 m, owner) and Elmstead's levels, from the street up to the attic floor in one storey of walls;
- * - the same gabled party and end walls, front parapet and roof, with Elmstead's ridge, eaves and pitches.
+ * - the same gabled party and end walls, front parapet and roof, with Elmstead's ridge, eaves and pitches;
+ * - a plain lawn behind the house, as far as the other gardens go (Elmstead's garden's outer edge): so No 5's garden does not end in a hard edge where this house
+ *   begins, but carries on and fades out with it. It is at street level, in the ground's plane, as a fading model's floor slabs are, with no wall or fence.
  *
  * Its origin is its outside south-west corner, on the party wall's outer face with No 5, so Elmstead places it one frontage past No 5's
  * origin: (0, 8425 + 4 x 7425).
@@ -22,6 +24,7 @@ import {
   wall,
   type Storey,
 } from "../../../../src/backend/model/index.js";
+import { gardenOuterX } from "../../garden.js";
 import { terraceShell } from "../terrace/shell.js";
 
 const s = terraceShell("no6");
@@ -51,6 +54,23 @@ const massing: Storey = {
   walls: Object.values(walls),
   openings: [],
   slabs: [],
+  rooms: [],
+};
+
+/** The garden: one plain lawn from the house's rear wall to the end of the gardens. */
+const lawn: Storey = {
+  id: `storey-${n}-garden`,
+  name: "Garden",
+  elevation: streetLevel,
+  walls: [],
+  openings: [],
+  slabs: [
+    slab(`slab-${n}-garden`, [pt(W, mm(0)), pt(gardenOuterX, mm(0)), pt(gardenOuterX, D), pt(W, D)], {
+      thickness: mm(100),
+      material: "grass",
+      name: "Garden",
+    }),
+  ],
   rooms: [],
 };
 
@@ -91,5 +111,5 @@ export default defineBuilding({
   site: { id: `site-elmstead-${n}`, name: "No 6 site" },
   building: { id: `building-elmstead-${n}`, name: "No 6 (placeholder)", groundLevel: streetLevel },
   components: { doors: [], windows: [] },
-  storeys: [massing, attic],
+  storeys: [massing, lawn, attic],
 });
