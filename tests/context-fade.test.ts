@@ -3,6 +3,7 @@
  * and the ground it leaves whole.
  */
 import { describe, expect, it } from "vitest";
+import type * as THREE from "three";
 import neighbour from "../models/elmstead/context/02-Sevenoaks/index.js";
 import cottage from "../models/examples/example-cottage/index.js";
 import { contextModel, mm, pt } from "../src/backend/model/index.js";
@@ -233,5 +234,71 @@ describe("the ground line round a fading model", () => {
   it("thins the ink of a fading model with the square of its fade", async () => {
     const { fadeGlsl } = await import("../src/frontend/scene/effects/fade.js");
     expect(fadeGlsl(8)).toContain("return best * best;");
+  });
+});
+
+describe("the fade of a Drawing style's fill", () => {
+  it("follows the nearest surface's fade from the pass, which runs before the scene is drawn", async () => {
+    const THREE = await import("three");
+    const { createEffect } = await import("../src/frontend/scene/effects/index.js");
+    const { contextMaterialId } = await import("../src/frontend/scene/context-tones.js");
+    const effect = createEffect("drawing-shade")!;
+    const ctx = {
+      renderer: {
+        capabilities: { maxTextureSize: 4096 },
+        getContext: () => ({ getParameter: () => 4096 }),
+      } as unknown as THREE.WebGLRenderer,
+      scene: new THREE.Scene(),
+      camera: new THREE.PerspectiveCamera(),
+      width: 64,
+      height: 48,
+      pixelRatio: 1,
+      xray: false,
+      sunActive: false,
+      groundY: 0,
+    };
+    const before = effect.createBeforePasses!(ctx);
+    expect(before).toHaveLength(1);
+    expect(before[0]!.needsSwap, "it writes only its own targets").toBe(false);
+    const passes = effect.createPasses!(ctx);
+    effect.update!(ctx);
+
+    const material = new THREE.MeshLambertMaterial({ color: new THREE.Color(0xd6d7d9) });
+    material.userData.customId = contextMaterialId(0xd6d7d9, fade);
+    effect.patchMaterial!(material, undefined);
+    const shader = {
+      uniforms: {} as Record<string, THREE.IUniform>,
+      vertexShader: "void main() {\n#include <begin_vertex>\n}",
+      fragmentShader:
+        "void main() {\n#include <alphatest_fragment>\n#include <normal_fragment_begin>\n#include <opaque_fragment>\n}",
+    };
+    material.onBeforeCompile(shader as unknown as THREE.WebGLProgramParametersWithUniforms, {} as THREE.WebGLRenderer);
+    // The fill reads the nearest surface's fade from the pass's target, on the material's own fade line.
+    expect(shader.uniforms.uNearestFadeOn!.value).toBe(1);
+    expect(shader.uniforms.uFadeLine!.value).toBe(0);
+    // The pass sizes its fade target when the viewer fits the composer, and the material shares it.
+    passes[0]!.setSize(64, 48);
+    expect(
+      shader.uniforms.uNearestFade!.value,
+      "the pass's fade target, not the null a straight style draws with",
+    ).toBeInstanceOf(THREE.Texture);
+
+    // Until the pass has drawn its frame the target is not on, so the fill keeps its own fade.
+    const idle = createEffect("drawing-shade")!;
+    const idleBefore = idle.createBeforePasses!(ctx);
+    const idlePasses = idle.createPasses!(ctx);
+    const straight = new THREE.MeshLambertMaterial({ color: new THREE.Color(0xd6d7d9) });
+    straight.userData.customId = contextMaterialId(0xd6d7d9, fade);
+    idle.patchMaterial!(straight, undefined);
+    const plainShader = { ...shader, uniforms: {} as Record<string, THREE.IUniform> };
+    straight.onBeforeCompile(
+      plainShader as unknown as THREE.WebGLProgramParametersWithUniforms,
+      {} as THREE.WebGLRenderer,
+    );
+    expect(plainShader.uniforms.uNearestFadeOn!.value).toBe(0);
+
+    for (const pass of [...before, ...passes, ...idleBefore, ...idlePasses]) pass.dispose?.();
+    effect.dispose();
+    idle.dispose();
   });
 });

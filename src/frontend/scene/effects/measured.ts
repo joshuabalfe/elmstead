@@ -16,7 +16,7 @@ import { BEHIND } from "./blueprint.js";
 import { chainShaderPatch } from "./patch.js";
 import { DIFF, PAPER, SHADE_PALETTE, WASH_PALETTE, type DrawingPalette, type Fill } from "./measured-palette.js";
 import { MeasuredPass, type FrameState } from "./measured-pass.js";
-import type { MaterialKind, StyleEffect } from "./types.js";
+import type { EffectContext, MaterialKind, StyleEffect } from "./types.js";
 import { contextToneIndex, fadeOfMaterialId, type FadeLine } from "../context-tones.js";
 import { fadedClass, fadeLineIndex } from "./fade.js";
 import { coveringBaseKind, type CoveringBase } from "../style-of.js";
@@ -139,6 +139,14 @@ function fillGlsl(fill: Fill | null, palette: DrawingPalette, poche: Poche | nul
           measuredFill = mix(measuredFill, measuredFill * ${palette.textureDarken.toFixed(2)}, 0.3 * measuredStripe(vMeasuredWorld.y, 0.075, uMeasuredPr * 0.7));
         if (mSat < 0.06 && abs(mD.r - 0.571) < 0.012 && mN.y > 0.3)
           measuredFill = mix(measuredFill, measuredFill * ${palette.textureDarken.toFixed(2)}, 0.4 * measuredStripe(vMeasuredWorld.y, 0.3, uMeasuredPr * 0.9));
+        // Warmed to the sheet's tone, and a face turned from the viewer a little darker, so the neighbour has body without the
+        // pigment's stains. The turn is the view normal's x and y facing the eye, as the G-buffer holds it. It is laid in the fill
+        // and not on the finished pixel, so a face seen through a faded one keeps its own tone, and the ground seen through a
+        // translucent model keeps its own colour (the composite used to tint the whole pixel by the nearest face's fade).
+        if (mSat < 0.06) {
+          float mTurn = 1.0 - sqrt(max(1.0 - dot(normal.xy, normal.xy), 0.0));
+          measuredFill *= vec3(1.0, 0.977, 0.925) * (1.0 - 0.18 * mTurn);
+        }
       }
       diffuseColor.rgb = measuredFill;`;
   const lines: string[] = [`vec3 mN = normal * mat3(viewMatrix);`, `vec3 mFill = ${glslColour(fill.colour)};`];
@@ -259,10 +267,20 @@ function fillPatch(
   pixelRatio: { value: number },
   sun: { value: number },
   context = false,
+  /** The fade line a fading context material follows, or -1: its fill then follows the nearest surface's fade from the pass's fade target. */
+  fadeLine = -1,
+  pass: () => MeasuredPass | null = () => null,
 ) {
   return (shader: { uniforms: Record<string, THREE.IUniform>; vertexShader: string; fragmentShader: string }) => {
     shader.uniforms.uMeasuredPr = pixelRatio;
     shader.uniforms.uMeasuredSun = sun;
+    const measured = fadeLine >= 0 ? pass() : null;
+    if (measured) {
+      // The composite's nearest-surface fade at each pixel (MeasuredPass's fade phase), read by the fade patch in scene/style.ts.
+      shader.uniforms.uNearestFade = measured.nearestFade;
+      shader.uniforms.uNearestFadeOn = measured.nearestFadeOn;
+      shader.uniforms.uFadeLine = { value: fadeLine };
+    }
     shader.vertexShader = shader.vertexShader
       .replace("void main() {", "varying vec3 vMeasuredWorld;\nvoid main() {")
       .replace(
@@ -299,6 +317,20 @@ function createDrawingEffect(palette: DrawingPalette): StyleEffect {
   /** What the pass reads each frame. */
   const state: FrameState = { xray: false };
   let pass: MeasuredPass | null = null;
+  /** The pass, made the first time the viewer asks for its passes: the G-buffer phase before the scene's draw, the composite after. */
+  const passOf = (ctx: EffectContext): MeasuredPass => {
+    pass ??= new MeasuredPass(
+      ctx,
+      (m) => classes.get(m),
+      [classNumber("railing"), classNumber("drainage")],
+      new Set(BEHIND.map(classNumber)),
+      new Set([classNumber("terrain")]),
+      classNumber("glazing"),
+      KINDS.length + 1,
+      { washRicher: palette.washRicher, wash: palette.wash, cutWeight: palette.cutWeight, pen: palette.pen },
+    );
+    return pass;
+  };
 
   return {
     id: palette.id,
@@ -311,8 +343,9 @@ function createDrawingEffect(palette: DrawingPalette): StyleEffect {
       const toneClass = kind ? 0 : contextToneIndex(m.color.getHex());
       // A context model that fades has classes of its own, above the rest, so the pass can scale its ink by the fade.
       const fade = toneClass ? fadeOfMaterialId(m.userData?.customId) : null;
+      const line = fade ? fadeLineIndex(fadeLines, fade) : -1;
       const base = toneClass ? KINDS.length + toneClass : classNumber(kind);
-      classes.set(m, fade ? fadedClass(base, fadeLineIndex(fadeLines, fade)) : base);
+      classes.set(m, fade ? fadedClass(base, line) : base);
       const fill =
         kind === "covering"
           ? coveringFill(m.color, palette, coveringBaseKind(m.color))
@@ -333,21 +366,14 @@ function createDrawingEffect(palette: DrawingPalette): StyleEffect {
       chainShaderPatch(
         m,
         key + (poche ? `-poche${poche.back ? "b" : ""}${poche.top ? "t" : ""}` : ""),
-        fillPatch(fill, palette, kind, poche, pixelRatio, sun, toneClass > 0),
+        fillPatch(fill, palette, kind, poche, pixelRatio, sun, toneClass > 0, line, () => pass),
       );
     },
+    createBeforePasses(ctx): Pass[] {
+      return [passOf(ctx).before];
+    },
     createPasses(ctx): Pass[] {
-      pass = new MeasuredPass(
-        ctx,
-        (m) => classes.get(m),
-        [classNumber("railing"), classNumber("drainage")],
-        new Set(BEHIND.map(classNumber)),
-        new Set([classNumber("terrain")]),
-        classNumber("glazing"),
-        KINDS.length + 1,
-        { washRicher: palette.washRicher, wash: palette.wash, cutWeight: palette.cutWeight, pen: palette.pen },
-      );
-      return [pass];
+      return [passOf(ctx)];
     },
     update(ctx) {
       pixelRatio.value = ctx.pixelRatio;

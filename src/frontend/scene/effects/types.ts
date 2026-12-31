@@ -73,6 +73,12 @@ export interface StyleEffect {
    * The last pass need not render to the screen; the viewer adds that step.
    */
   createPasses?(ctx: EffectContext): Pass[];
+  /**
+   * The passes to run before the scene is drawn, for an effect whose own materials read something the picture must show
+   * first: the Drawing styles draw their G-buffer here, so a fading context model's fill can follow the fade of the
+   * nearest surface in the scene's own draw. Called once, when the style's first frame is drawn, like `createPasses`.
+   */
+  createBeforePasses?(ctx: EffectContext): Pass[];
   /** Set the uniforms that depend on the frame: the camera, the size, the pixel ratio. Called before each frame. */
   update?(ctx: EffectContext): void;
   /** Free anything the passes do not own: textures, render targets, materials made for `patchMaterial`. */
