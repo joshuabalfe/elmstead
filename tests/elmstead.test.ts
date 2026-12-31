@@ -726,6 +726,67 @@ describe("Elmstead's main-stair handrail", () => {
   });
 });
 
+describe("Elmstead's basement-stair handrail", () => {
+  const storey = (id: string) => elmstead.storeys.find((s) => s.id === id)!;
+  const basement = storey("storey-basement");
+  const rails = basement.railings ?? [];
+
+  it("is a free-standing spindle handrail above the straight flight, 100 mm in from its open edge", () => {
+    expect(rails.map((r) => r.id)).toEqual(["railing-basement-stair"]);
+    const [rail] = rails;
+    expect(rail).toMatchObject({
+      start: { x: 8200, y: 7265 },
+      end: { x: 9750, y: 7265 },
+      height: handrailHeight,
+      startBase: 585, // the flight's first tread, three risers up from the basement floor
+      endBase: 1501,
+    });
+    expectSpindleRail(rail!);
+  });
+
+  it("is 1800 mm along the slope and stops short of the flight's top, leaving the top winder clear", () => {
+    const [rail] = rails;
+    expect(Math.round(railingGeometry(rail!).rail.length)).toBe(1800);
+    const stair = basement.stairs!.find((s) => s.id === "stair-basement-rear-hall")!;
+    const topWinder = stair.segments.at(-1)!;
+    if (topWinder.kind !== "winder") throw new Error("the basement stair does not end in a top winder");
+    const winderStartX = Math.min(...topWinder.outline.map((p) => p.x));
+    expect(rail!.end.x).toBe(mm(9750)); // 100 mm short of the top winder at 9850
+    expect(winderStartX).toBe(mm(9850));
+    expect(mm(10350) - rail!.end.x).toBe(mm(600)); // 500 mm top winder plus the flight's top 100 mm
+  });
+});
+
+describe("Elmstead's rear-hall landing handrail", () => {
+  const storey = (id: string) => elmstead.storeys.find((s) => s.id === id)!;
+  const rearHall = storey("storey-rear-hall");
+  const rails = rearHall.railings ?? [];
+
+  it("runs level along the landing's open edge above the basement stair, 100 mm in from the edge", () => {
+    expect(rails.map((r) => r.id)).toEqual(["railing-rear-hall-landing"]);
+    const [rail] = rails;
+    expect(rail).toMatchObject({
+      start: { x: 7800, y: 7065 }, // 100 mm clear of the west wall at 7700
+      end: { x: 9750, y: 7065 }, // 100 mm short of the top winder at 9850
+      height: handrailHeight,
+    });
+    expect(rail!.startBase).toBeUndefined();
+    expect(rail!.endBase).toBeUndefined(); // level on the landing floor
+    expectSpindleRail(rail!);
+    const landing = rearHall.rooms!.find((r) => r.id === "room-rear-hall")!;
+    expect(contains(landing.outline, rail!.start)).toBe(true);
+    expect(contains(landing.outline, rail!.end)).toBe(true);
+  });
+
+  it("stops at the top of the flight, leaving the top winder exit clear", () => {
+    const [rail] = rails;
+    const stair = storey("storey-basement").stairs!.find((s) => s.id === "stair-basement-rear-hall")!;
+    const topWinder = stair.segments.at(-1)!;
+    if (topWinder.kind !== "winder") throw new Error("the basement stair does not end in a top winder");
+    expect(Math.min(...topWinder.outline.map((p) => p.x)) - rail!.end.x).toBe(mm(100));
+  });
+});
+
 describe("Elmstead's attic-stair handrail", () => {
   const storey = (id: string) => elmstead.storeys.find((s) => s.id === id)!;
   const first = storey("storey-first-floor");
