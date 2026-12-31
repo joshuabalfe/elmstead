@@ -6,7 +6,7 @@
  * from level with Elmstead's front corner on, the end wall at that end the terrace's own end; the street continues (owner), so a faded run carries it on.
  *
  * GUESSES, to replace as they are known (the owner has given the yard, the bay, and the two storeys): the road is 7 m kerb to kerb (owner: a metre wider than first guessed), the far pavement 1.3 m wide (as the near one),
- * the pavement wraps round the first end wall, 800 mm wide as Elmstead's end wall's, the houses 5.5 m wide (owner) and 8 m deep with Culver Park's walls, eaves and pitch (./back-street.ts), the ridge along the road, the yard walls 150 mm thick and 1 m high, the bay
+ * the pavement wraps round the first end wall, 800 mm wide as Elmstead's end wall's, the garden behind each house 5 m deep behind the first, 10 m behind the fifth (owner), the houses 5.5 m wide (owner) and 8 m deep with Culver Park's walls, eaves and pitch (./back-street.ts), the ridge along the road, the yard walls 150 mm thick and 1 m high, the bay
  * 2.4 m wide across its front, projecting 600 mm with 500 mm splays and standing at the party-wall end of each frontage, the door's place beside it.
  *
  * Plan axes of the run's own frame: x along the road (Picton Road's plan y), y away from it, west from Elmstead (minus Picton Road's plan x).
@@ -50,6 +50,16 @@ export const houseWidth = 5500;
 export const seam = 10;
 /** The pavement along the first end wall, as wide as Elmstead's own end wall's. */
 const endPavement = 800;
+/**
+ * The gardens behind the houses are not square to the road (owner): the rear boundary runs at an angle, so the garden behind the first house is 5 m deep and by the fifth it
+ * is 10 m deep. GUESS: it is a straight line, 1.25 m deeper with each house, carried on into the faded run; a house's garden is as deep at each party line as the line says.
+ */
+export const gardenDepthFirst = 5000;
+export const gardenGrowth = 1250;
+/** How deep the garden is behind the rear wall at the run's own x. */
+export const gardenDepthAt = (x: number) => gardenDepthFirst + (gardenGrowth * x) / houseWidth;
+const gardenFenceHeight = 1800;
+const gardenFenceT = 50;
 const yardWallT = 150;
 const yardWallHeight = 1000;
 /** GUESS: the bay's width across its front, projection and the splay's run along the road. */
@@ -198,6 +208,25 @@ export function pictonOppositeRun(run: { from: number; to: number }, slug: strin
       }),
     ),
   ];
+  // Each house's garden: a lawn behind its rear wall out to the angled boundary, a thin fence along each party line and along the first end of the terrace.
+  const lawns: Slab[] = spans.map(([a, b], i) =>
+    slab(
+      `slab-${slug}-garden-${i}`,
+      [p(a, rearY), p(b, rearY), p(b, rearY + gardenDepthAt(b)), p(a, rearY + gardenDepthAt(a))],
+      { thickness: mm(100), material: "grass", name: "Garden" },
+    ),
+  );
+  const fences: Wall[] = bounds
+    // The faded run's near end is the first run's far end, whose fence it would double.
+    .filter((x) => x !== last && (x !== from || from === first))
+    .map((x, i) =>
+      wall(`wall-${slug}-garden-fence-${i}`, p(x, rearY), p(x, rearY + gardenDepthAt(x)), {
+        thickness: mm(gardenFenceT),
+        justification: "centre",
+        height: mm(gardenFenceHeight),
+        name: "Garden fence",
+      }),
+    );
   const ground = spans.flatMap(([a], i) => bayWalls(`wall-${slug}-bay-${i}`, a, bayStorey));
   const upper = spans.flatMap(([a], i) => bayWalls(`wall-${slug}-bay-up-${i}`, a, upperBayHeight));
   const pavement: Slab = slab(
@@ -209,8 +238,8 @@ export function pictonOppositeRun(run: { from: number; to: number }, slug: strin
           p(to, nearKerb + roadWidth),
           p(to, yardY),
           p(0, yardY),
-          p(0, rearY),
-          p(-endPavement, rearY),
+          p(0, rearY + gardenDepthAt(0)),
+          p(-endPavement, rearY + gardenDepthAt(0)),
         ]
       : [p(from, nearKerb + roadWidth), p(to, nearKerb + roadWidth), p(to, yardY), p(from, yardY)],
     { thickness: mm(100), material: "paving", name: "Pavement" },
@@ -225,10 +254,10 @@ export function pictonOppositeRun(run: { from: number; to: number }, slug: strin
         id: `storey-${slug}`,
         name,
         elevation: streetFloor.elevation,
-        walls: [...walls, ...dividers, ...yardWalls, ...ground],
+        walls: [...walls, ...dividers, ...yardWalls, ...fences, ...ground],
         openings: [],
         rooms: [],
-        slabs: [pavement],
+        slabs: [pavement, ...lawns],
         // One roof for each house, a thin gap between neighbours', and a hipped one over each ground-floor bay.
         roofs: [
           ...spans.map(([a, b], i) =>

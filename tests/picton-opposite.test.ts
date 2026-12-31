@@ -9,6 +9,7 @@ import {
   bayProjection,
   far as farRun,
   frontY,
+  gardenDepthAt,
   houseWidth,
   houses,
   middle as middleRun,
@@ -70,10 +71,27 @@ describe("the terrace across Picton Road", () => {
     expect(walls.filter((w) => w.id.includes("yard-side"))).toHaveLength(houses + 1);
   });
 
+  it("has gardens behind that are 5 m deep behind the first house and 10 m behind the fifth, at an angle to the road", () => {
+    const lawns = model.storeys[0]!.slabs.filter((s) => s.id.includes("-garden-"));
+    expect(lawns).toHaveLength(houses);
+    const depthAt = (lawn: (typeof lawns)[number], x: number) =>
+      Math.max(...lawn.outline.filter((p) => p.x === x).map((p) => p.y)) - rearY;
+    expect(depthAt(lawns[0]!, 0)).toBe(5000);
+    expect(depthAt(lawns[houses - 1]!, (houses - 1) * houseWidth)).toBe(10000);
+    expect(gardenDepthAt(houses * houseWidth)).toBeGreaterThan(10000);
+    // Each fence runs the garden's depth at its party line, and the faded run does not double the first run's last.
+    const fences = walls.filter((w) => w.id.includes("garden-fence"));
+    expect(fences).toHaveLength(houses + 1);
+    for (const f of fences) expect(f.end.y - rearY).toBe(gardenDepthAt(f.start.x));
+    expect(
+      farModel.storeys[0]!.walls.filter((w) => w.id.includes("garden-fence")).every((w) => w.start.x > farRun.from),
+    ).toBe(true);
+  });
+
   it("has a pavement that wraps round the first end wall, and none on the faded run", () => {
     const outline = model.storeys[0]!.slabs[0]!.outline;
     expect(Math.min(...outline.map((p) => p.x))).toBe(-800);
-    expect(Math.max(...outline.map((p) => p.y))).toBe(rearY);
+    expect(Math.max(...outline.map((p) => p.y))).toBe(rearY + gardenDepthAt(0));
     expect(Math.min(...parse(far).storeys[0]!.slabs[0]!.outline.map((p) => p.x))).toBe(farRun.from);
   });
 
