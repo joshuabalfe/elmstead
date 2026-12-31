@@ -221,7 +221,7 @@ export function createDresser(ctx: SceneContext): Dresser {
     if (ghost && ctx.layerModels().includes(ghost))
       ghost = await ctx.loadResident(diff.baseName, group, `${diff.baseName}${GHOST_COPY}`);
     if (!ghost) {
-      ctx.setDiffNote(` · removed elements need ${diff.baseName} built`);
+      ctx.setNote("diff", ` · removed elements need ${diff.baseName} built`);
       return;
     }
     if (ghost === model) return;
