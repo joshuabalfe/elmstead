@@ -46,8 +46,9 @@ npm run schema                     # regenerate schema/building.schema.json afte
 Run `npm run test:changed`, `npm run typecheck` and `npm run format` before every commit.
 `test:changed` runs the unit tests plus only the heavy groups your diff can affect, and every group
 when it cannot tell, so read its summary. CI runs every group on every code PR, so a miss is caught
-there. `npm run test:unit` is the quick feedback loop while iterating, and `npm test` is the full
-suite, for when you want it
+there. `npm run test:unit` is the quick feedback loop while iterating. `npm test` is the full
+suite, for when you want it: it spins up a lot of processes in parallel, so ask the user before
+running it
 ([docs/development.md](docs/development.md#running-the-tests-that-a-change-can-affect)).
 
 ## Rules
@@ -67,6 +68,9 @@ suite, for when you want it
   [docs/modelling.md](docs/modelling.md#constraints).
 - **Keep the schema small.** If a model needs something the schema can't express, propose a
   new element type and agree its shape before adding it. Don't invent one.
+- **Ask before running the full test suite.** The test suite spins up a lot of processes in
+  parallel and is heavy on the system. Prompt the user for permission before running it; use
+  `npm run test:unit` or `npm run test:changed` during development instead.
 - **Pin dependency versions exactly.** Check the current release before adding or upgrading one.
 - **Format with Prettier.** Run `npm run format` before committing; `npm run format:check` runs in
   CI.
