@@ -255,7 +255,7 @@ export const atticHalfLanding = {
 /**
  * Stair handrails: the rail's height above the walking surface, and its line's inset from the
  * flight edge. Both are provisional; update them when the owner measures them. They live here
- * because the main and attic stair rails share them.
+ * because the main, attic, basement and rear-hall landing rails share them.
  */
 export const handrailHeight = mm(900);
 export const handrailInset = mm(100);
