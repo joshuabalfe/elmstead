@@ -661,16 +661,17 @@ describe("diffModels: Elmstead stairwell extension", () => {
     ]);
     const changed = diffModels(model(elmstead), model(extension)).changed.map((e) => e.id);
     // Their walls only had an end slide along their line, or their plane was not touched: nothing moved them.
-    for (const id of [
-      "window-bedroom",
-      "window-bedroom-first",
-      "door-garden-left-basement",
-      "door-garden-right-basement",
-      "dormer-front-attic",
-      "dormer-rear-attic",
-      "roof-window-shower-attic",
-    ])
+    for (const id of ["dormer-front-attic", "dormer-rear-attic", "roof-window-shower-attic"])
       expect(changed, id).not.toContain(id);
+    // The openings on the rear walls change with their hosts, whose covering turns green.
+    expect(changed).toEqual(
+      expect.arrayContaining([
+        "window-bedroom",
+        "window-bedroom-first",
+        "door-garden-left-basement",
+        "door-garden-right-basement",
+      ]),
+    );
     // The rear plane's outline was cut back, but its frame is as it was, so its dormer did not move.
     expect(changed).not.toContain("dormer-rear-attic");
     expect(changed).toEqual(expect.arrayContaining(["roof-attic", "wall-rear"]));
