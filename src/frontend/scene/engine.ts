@@ -82,8 +82,8 @@ import {
   storeysLowestFirst,
   storeySelector,
 } from "../lib/storeys.js";
-import { onUnlessOff, roofNotchRequested } from "../lib/switches.js";
 import { createStatusNotes, SNAPSHOT_NOTE_SOURCES } from "../lib/status-notes.js";
+import { onUnlessOff, roofNotchRequested } from "../lib/switches.js";
 import { clampSun, parseSun, SUN_DEFAULT } from "../lib/sun.js";
 import { defaultStyle, drawsGround, drawsSheet, parseStyle, type StyleId } from "../lib/view-style.js";
 import {
@@ -1213,8 +1213,10 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     store.set({ contextAvailable: contextModels.available() });
     await settleContext();
     if (epoch !== loadEpoch) return;
-    notes.set("infill", await staleInfillNote(model));
+    // Checked before it is set: a newer load has cleared the notes, and this model's must not land in them.
+    const infillNote = await staleInfillNote(model);
     if (epoch !== loadEpoch) return;
+    notes.set("infill", infillNote);
     // Flush the storey selection into the tiles before the first shadow map is drawn. The hidden
     // units' shadows come from the sun rig's own proxies, not from Fragments' removed tiles.
     await fragments.core.update(true);
