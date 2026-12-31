@@ -211,4 +211,22 @@ describe("the Trafalgar Road terrace", () => {
       expect(f.height).toBe(1800);
     }
   });
+
+  it("gives an extension a west wall of its own when its neighbour's east wall is lower, so it is not open above it", () => {
+    let shorter = 0;
+    for (const { model } of runs) {
+      const walls = storeyOf(model).walls;
+      const inRun = extensions.filter((e) => walls.some((w) => w.id.endsWith(`-ext-${e.id}-south`)));
+      inRun.forEach((e, i) => {
+        const before = inRun[i - 1];
+        if (!before || before.xb !== e.xa) return;
+        const west = walls.some((w) => w.id.endsWith(`-ext-${e.id}-west`));
+        // Shared only with a neighbour at least as tall.
+        expect(west).toBe(before.height < e.height);
+        if (before.height < e.height) shorter++;
+      });
+    }
+    // The terrace has such a pair, so this checks something.
+    expect(shorter).toBeGreaterThan(0);
+  });
 });

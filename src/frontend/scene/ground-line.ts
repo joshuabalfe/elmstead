@@ -11,6 +11,7 @@
  * edge detection (its soft end would be outlined): it is only ink laid on the ground.
  */
 import * as THREE from "three";
+import { MAX_FADE_LINES as MAX_LINE_FADES } from "./effects/fade.js";
 
 /** How a line runs on past a corner: see `OVERSHOOT` in the measured palette. */
 export interface Overshoot {
@@ -32,9 +33,6 @@ interface Edge {
   convex1: boolean;
 }
 
-/** How many fade lines a ground line follows at once. */
-export const MAX_LINE_FADES = 4;
-
 /** How wide the overrun is at its tip, as a fraction of the line's width. */
 const TIP_WIDTH = 0.25;
 
@@ -49,7 +47,7 @@ export interface GroundLine {
   setScale(halfWidth: number, metresPerPixel: number): void;
   /**
    * Fade the line along lines in plan mm (`[fromX, fromY, toX, toY]`), as fading context models fade: at a point, each line takes away all of it beyond its `to`
-   * and none before its `from`, eased between, and the line's remaining weight is the product of them. At most `MAX_LINE_FADES` of them; none: it does not fade.
+   * and none before its `from`, eased between, and the line's remaining weight is the product of them. At most `MAX_FADE_LINES` (effects/fade.ts) of them; none: it does not fade.
    */
   setFades(lines: readonly (readonly [number, number, number, number])[]): void;
   dispose(): void;
@@ -232,6 +230,10 @@ export function createGroundLine(colour: number, overshoot: Overshoot): GroundLi
       if (edges.length && moved) build();
     },
     setFades(lines) {
+      if (lines.length > MAX_LINE_FADES)
+        console.warn(
+          `the ground line follows ${MAX_LINE_FADES} fade lines at most, so ${lines.length - MAX_LINE_FADES} stay solid`,
+        );
       for (let i = 0; i < MAX_LINE_FADES; i++) {
         const line = lines[i];
         if (!line) {

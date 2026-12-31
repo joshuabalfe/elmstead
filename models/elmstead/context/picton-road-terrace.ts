@@ -117,6 +117,9 @@ export function terraceHouse(o: HouseOptions) {
   const { rearWindowSize, rearWindowAlong, bayY } = s;
 
   // ── The basement, then the features that add to it ───────────────────────────────────────────────────────────
+  // The house's walls stand a `verge` in from each party wall (5 mm), so neighbours show a thin line between them on the facade as their roofs do. The openings are
+  // placed along these walls from the owner's photo and plans (27% and 73% across, a bay 1 m from the party wall's inner face), which are indicative to far more than
+  // 5 mm, so they are not moved back to compensate. The attic's gables and the parapet's return stand on the party line (Elmstead's centres on it), so they and the floor slabs stay.
   const basementWalls = rectWalls(`wall-${n}-basement`, pt(mm(0), verge), W, sub(D, add(verge, verge)), {
     thickness: wallT,
     height: m(2.4),

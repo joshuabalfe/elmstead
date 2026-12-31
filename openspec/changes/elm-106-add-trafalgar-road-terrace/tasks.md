@@ -19,6 +19,8 @@
 
 - [x] 1.9 Give the No 6 placeholder a plain lawn behind it, so No 5's garden carries on into the fade-out. Verify with `npx vitest run tests/terrace-houses.test.ts`.
 
+- [x] 1.10 Review fixes: an extension keeps its own west wall beside a lower neighbour's, the ground line is not ruled twice round the building and shares the ink's limit on fade lines, and the new fields and fades are tested. Verify with `npx vitest run tests/context-fade.test.ts tests/trafalgar-road.test.ts`.
+
 ## 2. Docs and pictures
 
 - [x] 2.1 Update the "Context models" section of `docs/modelling.md` and the header comment in `models/elmstead/index.ts`.

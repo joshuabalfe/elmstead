@@ -808,14 +808,20 @@ float vnoise(vec2 p){
     horizonSurface = surface;
     const ringsOf = (s: GroundSurface | null) =>
       (s?.polygons ?? []).flatMap((polygon) => polygon.slice(1).map((ring) => ring.map(([x, y]) => ({ x, y }))));
-    // The building's holes get the heavy line; the context models' (the holes the ground has for them as well) a lighter one. Both follow the holes, so where a
-    // context model meets the building the lighter line lies under the heavy one.
-    groundLine.setRings(ringsOf(model && context.length ? groundSurface(model, []) : surface), groundY);
-    // The context models' line follows the outline of all of them, the fading ones too (whose buildings have no hole in the ground, but are outlined as if
-    // they had), merged into one, so no edge is ruled where a solid model meets a fading one. It fades along each fading model's own line: where it is far
-    // from a fade's start it is untouched by it, so it is solid among the solid models and fades into each fade-out.
+    // The building's holes get one line, and the context models, whose line is as heavy, another: it follows the outline of all of them, the fading ones too (whose
+    // buildings have no hole in the ground, but are outlined as if they had), merged into one, so no edge is ruled where a solid model meets a fading one. It fades along
+    // each fading model's own line: where it is far from a fade's start it is untouched by it, so it is solid among the solid models and fades into each fade-out.
+    const buildingRings = ringsOf(model && context.length ? groundSurface(model, []) : surface);
+    groundLine.setRings(buildingRings, groundY);
     const outlined = context.map((c) => (c.outline ? { ...c, footprint: c.outline } : c));
-    contextLine.setRings(context.length && model ? ringsOf(groundSurface(model, outlined)) : [], groundY);
+    // The ground's own surface is the outline when nothing fades; the building's rings, which the first line rules, are left out of the second.
+    const outlineSurface = context.some((c) => c.outline) && model ? groundSurface(model, outlined) : surface;
+    const ringKey = (ring: { x: number; y: number }[]) => JSON.stringify(ring);
+    const ruled = new Set(buildingRings.map(ringKey));
+    contextLine.setRings(
+      context.length && model ? ringsOf(outlineSurface).filter((ring) => !ruled.has(ringKey(ring))) : [],
+      groundY,
+    );
     const fades = [
       ...new Map(context.flatMap((c) => (c.fade ? [[JSON.stringify(c.fade), c.fade] as const] : []))).values(),
     ];

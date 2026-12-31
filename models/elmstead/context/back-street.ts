@@ -122,9 +122,9 @@ const pavingT = 100;
 const shedEavesHeight = 2200;
 const shedWallT = 50;
 const shedRoofT = 100;
-/** GUESS (owner: usually about 3 m on this street, higher than the Picton Road houses' 1.8 m): the party fence, 50 mm thick, 3 m high. */
-/** How far a roof stops short of a party wall: 10 mm, so neighbouring roofs show a 20 mm line between them (as the Picton Road houses' verge and the Trafalgar Road terrace's `seam`). */
+/** How far a main house's walls and roof stand in from a party wall: 5 mm, so neighbours show a 10 mm line between them (as the Picton Road houses' verge and the Trafalgar Road terrace's `seam`). */
 const verge = 5;
+/** GUESS (owner: usually about 3 m on this street, higher than the Picton Road houses' 1.8 m): the party fence, 50 mm thick, 3 m high. */
 const fenceT = 50;
 const fenceHeight = 3000;
 

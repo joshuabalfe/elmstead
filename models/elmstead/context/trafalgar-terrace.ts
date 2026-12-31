@@ -207,8 +207,10 @@ export function trafalgarRun(run: { from: number; to: number }, slug: string, na
       "none",
       e.height,
     );
-    // A neighbour whose east wall stands on this one's west line shares it.
-    return mine[i - 1]?.xb === e.xa ? [w.south, w.east] : [w.south, w.east, w.west];
+    // A neighbour whose east wall stands on this one's west line shares it, if that wall is as tall as this extension: a taller one needs a west wall of its own above the
+    // shorter neighbour's, or its side is open.
+    const before = mine[i - 1];
+    return before && before.xb === e.xa && before.height >= e.height ? [w.south, w.east] : [w.south, w.east, w.west];
   });
   const extRoofs: Slab[] = mine.map((e) =>
     slab(

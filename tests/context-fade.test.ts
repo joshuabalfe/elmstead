@@ -171,3 +171,67 @@ describe("the fade lines the ink follows", () => {
     expect(fadedClass(99, MAX_FADE_LINES - 1) * 4 + 3).toBeLessThan(2048);
   });
 });
+
+describe("the ground line round a fading model", () => {
+  const solid = contextModel("context-solid", "Solid", "02-Sevenoaks", { at: pt(mm(0), mm(8425)) });
+  const cutting = contextModel("context-cut", "Cut", "02-Sevenoaks", {
+    at: pt(mm(0), mm(8425)),
+    fade: { ...fade, cutGround: true },
+  });
+
+  it("has no outline or fade for a model that does not fade", () => {
+    const g = placedGround(solid, parse(neighbour));
+    expect(g.outline).toBeUndefined();
+    expect(g.fade).toBeUndefined();
+    expect(g.footprint.length).toBeGreaterThan(0);
+  });
+
+  it("has an outline and its fade line, and no hole in the ground, for a model that fades", () => {
+    const g = placedGround(faded(), parse(neighbour));
+    expect(g.footprint).toEqual([]);
+    expect(g.outline!.length).toBeGreaterThan(0);
+    expect(g.fade).toEqual({ from: { x: 0, y: 38125 }, to: { x: 0, y: 45550 } });
+    // The outline is where the model's building stands, as a solid one's hole would be.
+    expect(g.outline).toEqual(placedGround(solid, parse(neighbour)).footprint);
+  });
+
+  it("cuts the ground and has no separate outline for a fade that asks for it", () => {
+    const g = placedGround(cutting, parse(neighbour));
+    expect(g.footprint.length).toBeGreaterThan(0);
+    expect(g.outline).toBeUndefined();
+  });
+
+  it("fades along each line it is given, as many as the ink follows, and none when given none", async () => {
+    const { createGroundLine } = await import("../src/frontend/scene/ground-line.js");
+    const { MAX_FADE_LINES } = await import("../src/frontend/scene/effects/fade.js");
+    const ground = createGroundLine(0x000000, { fraction: 0.08, metres: 0.3, maxCss: 120 });
+    const shader = {
+      uniforms: {} as Record<string, { value: unknown }>,
+      vertexShader: "void main() {\n#include <begin_vertex>\n}",
+      fragmentShader: "void main() {\n#include <alphatest_fragment>\n}",
+    };
+    const material = (ground.object as unknown as { material: { onBeforeCompile: (s: typeof shader) => void } })
+      .material;
+    material.onBeforeCompile(shader);
+    const len2 = shader.uniforms.uFadeLen2!.value as number[];
+    expect(len2).toHaveLength(MAX_FADE_LINES);
+    expect(len2.every((l) => l === 0)).toBe(true);
+    ground.setFades([
+      [0, 1000, 0, 5000],
+      [2000, 0, 6000, 0],
+    ]);
+    expect(len2.slice(0, 3)).toEqual([16, 16, 0]);
+    // In scene metres, x and minus y: the first line's direction is (0, -4).
+    expect((shader.uniforms.uFadeDir!.value as { x: number; y: number }[])[0]).toMatchObject({ x: 0, y: -4 });
+    ground.setFades([]);
+    expect(len2.every((l) => l === 0)).toBe(true);
+    // The fragment shader squares what is left, as the pen's lines on a fading model are.
+    expect(shader.fragmentShader).toContain("held * held");
+    ground.dispose();
+  });
+
+  it("thins the ink of a fading model with the square of its fade", async () => {
+    const { fadeGlsl } = await import("../src/frontend/scene/effects/fade.js");
+    expect(fadeGlsl(8)).toContain("return best * best;");
+  });
+});
