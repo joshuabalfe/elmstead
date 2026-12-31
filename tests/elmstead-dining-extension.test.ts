@@ -165,7 +165,7 @@ describe("the dining extension's massing", () => {
     expect(basement.stairs?.some((s) => s.id === "stair-patio-garden")).toBe(true);
     for (const id of ["wall-patio-retaining-steps-south", "wall-patio-retaining-steps-north", "wall-patio-steps-riser"])
       expect(basement.walls.some((w) => w.id === id)).toBe(true);
-    expect(() => openingOf(rev, "door-back-basement")).not.toThrow();
+    expect(() => openingOf(rev, "door-back-basement")).toThrow();
   });
 
   it("adds no second wall at the south junction and passes every check", () => {
@@ -280,12 +280,7 @@ describe("the dining extension's glazing and doors", () => {
   });
 
   it("leaves every measured opening exactly where the parent put it", () => {
-    for (const id of [
-      "window-bedroom",
-      "door-garden-right-basement",
-      "door-garden-left-basement",
-      "door-back-basement",
-    ])
+    for (const id of ["window-bedroom", "door-garden-right-basement", "door-garden-left-basement"])
       expect(openingOf(rev, id)).toEqual(openingOf(parent, id));
     const d = doorOf(rev, "door-bedroom-dining");
     expect(d.width).toBe(mm(768));

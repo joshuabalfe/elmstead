@@ -6,7 +6,7 @@
  * Only two walls per storey are new: the north wall follows the tapered plot boundary, and the
  * rear wall stands flush with the parent extension's rear face so the rear elevation reads as one
  * continuous addition. The parent's extension right walls already close the south side at every
- * level (its basement back door opens into the new basement room), and the core's rear walls close
+ * level (the basement back door is removed), and the core's rear walls close
  * the west side, keeping their measured openings as internal openings into the new rooms.
  *
  * The flat roof's top stands 100 mm below the first-floor rear window's sill (user). The roof

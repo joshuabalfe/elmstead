@@ -20,7 +20,9 @@
  * moves; the stairs, the half landings' stair edges and the basement stair's well stay where they
  * are, and the extension's floors (rear hall, main half landing, the attic half landing's floor
  * behind its back wall) fill the larger footprint. The stretch of the core's rear walls the wider
- * extension now encloses loses its outside covering.
+ * extension now encloses loses its outside covering; the remaining back wall and the extension's
+ * outside walls take the house's green covering (owner, 31 December 2026), with the stairwell
+ * extension applied.
  *
  * Above the rear hall, each half landing gains a room behind a wall on the core's rear wall line,
  * with a centred door from the landing (user): an Office on the main half landing and a Family
@@ -501,12 +503,21 @@ export default revise(base, [
   remove("roof-window-stair-attic"),
 
   // ── The extension's party wall takes the house's green covering on its outside face, as the
-  // extension's other outside walls do; the core's party wall stays as it is (user) ──
+  // extension's other outside walls do; the core's party wall stays as it is (user). With the
+  // stairwell extension applied the whole back wall is green (owner, 31 December 2026): the
+  // extension's rear and right walls too, not only its party side ──
   ...[
     "wall-party-extension-basement",
     "wall-party-extension",
     "wall-party-extension-main-half-landing",
     "wall-party-extension-attic-half-landing",
+    "wall-extension-rear-basement",
+    "wall-extension-right-basement",
+    "wall-extension-rear",
+    "wall-extension-right",
+    "wall-extension-rear-main-half-landing",
+    "wall-extension-right-main-half-landing",
+    "wall-extension-right-attic-half-landing",
   ].map((id) => update(id, (w: Wall) => ({ ...w, covering: exteriorCovering }))),
 
   // ── The house's rear wall, where the wider extension now encloses it ──
@@ -523,7 +534,7 @@ export default revise(base, [
     const w = wallOf(base, id);
     const { covering: _covering, ...bare } = w;
     return [
-      update(id, (x: Wall) => ({ ...x, end: pt(x.end.x, newRightY) })),
+      update(id, (x: Wall) => ({ ...x, end: pt(x.end.x, newRightY), covering: exteriorCovering })),
       addTo(storey, { walls: [{ ...bare, id: `${id}-inside-extension`, start: pt(w.start.x, newRightY) }] }),
     ];
   }),
@@ -554,9 +565,6 @@ export default revise(base, [
   addTo("storey-rear-hall", { openings: [rearHallDoor] }),
   addTo("storey-garden", { stairs: [gardenSteps] }),
 
-  // ── The basement's back door: kept 300 mm from the rear wall's inner face on the longer side wall ──
-  update("door-back-basement", (o: Opening) => ({
-    ...o,
-    offsetAlongWall: sub(sub(sub(newRearIn, coreW), mm(300)), o.width),
-  })),
+  // ── The basement's back door goes (owner, 31 December 2026) ──
+  remove("door-back-basement"),
 ]);
