@@ -31,8 +31,9 @@ export const SHADOW_FADE_GLSL = /* glsl */ `
     vec2 uv = shadowCoord.xy / shadowCoord.w;
     if ( uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0 ) return visibility;
     vec4 caster = texture2D( uShadowFadeMap, uv );
-    // An empty texel (blue 0) holds no caster and leaves the shadow lookup as it was.
-    float fade = caster.b > 0.5 ? caster.r : 1.0;
+    // A solid caster (green 0) or an empty texel leaves the shadow lookup as it was.
+    if ( caster.g < 0.5 ) return visibility;
+    float fade = caster.b > 0.5 ? caster.r : 0.0;
     // The shadow goes out before the last trace of the caster does, so a nearly faded model does not leave a
     // ghostly shadow footprint beyond it.
     fade *= smoothstep( 0.3, 0.5, fade );
@@ -43,9 +44,8 @@ export const SHADOW_FADE_GLSL = /* glsl */ `
     vec2 uv = shadowCoord.xy / shadowCoord.w;
     if ( uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0 ) return visibility;
     vec4 caster = texture2D( uShadowFadeMap, uv );
-    if ( caster.b > 0.5 && caster.g > 0.5 ) return 1.0;
-    float fade = caster.b > 0.5 ? caster.r : 1.0;
-    fade *= smoothstep( 0.3, 0.5, fade );
-    return mix( 1.0, visibility, fade );
+    // A solid caster's shadow is kept as it was; any fading caster's is left out of a fading surface.
+    if ( caster.g < 0.5 ) return visibility;
+    return 1.0;
   }
 `;
