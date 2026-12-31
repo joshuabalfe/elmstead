@@ -26,6 +26,13 @@ async function step(key: string) {
   });
 }
 
+/** Press a key and wait until the viewer has drawn the view change it made. */
+async function viewKey(key: string) {
+  const before = await page.evaluate(() => window.__elmsteadViewChanges ?? 0);
+  await page.keyboard.press(key);
+  await page.waitForFunction((n: number) => (window.__elmsteadViewChanges ?? 0) > n, before, { timeout: 60_000 });
+}
+
 async function clickContext() {
   const before = await page.evaluate(() => window.__elmsteadViewChanges ?? 0);
   await page.click("label:has(#context)");
@@ -41,6 +48,11 @@ beforeAll(async () => {
   // A revision of it, which refers to the same neighbour, to step between.
   await publish("test-context-host@moved", host);
   await publish("test-context-none", parse(cottage));
+  // A model, and a revision of it, whose context model has never been built.
+  const unbuilt = parse(cottage);
+  unbuilt.context = [contextModel("context-unbuilt", "Unbuilt", "test-context-unbuilt", { at: pt(mm(0), mm(9000)) })];
+  await publish("test-context-missing", unbuilt);
+  await publish("test-context-missing@moved", unbuilt);
 }, TIMEOUT);
 
 describe("context models in the viewer", () => {
@@ -93,6 +105,32 @@ describe("context models in the viewer", () => {
       await clickContext();
       expect(await drawn()).toEqual(["test-neighbour"]);
       expect(param("context")).toBeNull();
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "keeps the note that a context model needs building while Diff is toggled on and off",
+    async () => {
+      const note = "context models need building: test-context-unbuilt";
+      const says = async () => {
+        expect(await page.evaluate(() => window.__elmsteadNote)).toContain(note);
+        expect(await page.locator("#status").textContent()).toContain(note);
+      };
+      await loadViewer("test-context-missing@moved", "labels=0");
+      await says();
+      await viewKey("d");
+      expect(await page.evaluate(() => window.__elmsteadDiff)).not.toBeNull();
+      await says();
+      await viewKey("d");
+      expect(await page.evaluate(() => window.__elmsteadDiff)).toBeNull();
+      await says();
+      // With none of its context models loaded the Context switch is disabled; `?context=0` still says so.
+      await loadViewer("test-context-missing@moved", "labels=0&context=0");
+      await says();
+      // A model without context leaves no note behind.
+      await loadViewer("test-context-none", "labels=0");
+      expect(await page.evaluate(() => window.__elmsteadNote)).not.toContain("need building");
     },
     TIMEOUT,
   );
