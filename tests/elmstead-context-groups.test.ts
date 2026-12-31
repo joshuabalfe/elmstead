@@ -55,9 +55,14 @@ describe("Elmstead's context groups", () => {
     ]);
   });
 
-  it("leaves nothing in Other, so the viewer shows the three groups", () => {
+  it("leaves nothing in Other, so the viewer shows the four groups", () => {
     expect(context.filter((c) => c.group === undefined)).toEqual([]);
-    expect([...new Set(context.map((c) => c.group))].sort()).toEqual(["Culver Park", "Picton Road", "Trafalgar Road"]);
+    expect([...new Set(context.map((c) => c.group))].sort()).toEqual([
+      "Culver Park",
+      "Picton Road",
+      "Picton Road (opposite)",
+      "Trafalgar Road",
+    ]);
   });
 });
 

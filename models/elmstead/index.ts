@@ -45,6 +45,7 @@ import { rearHall } from "./rear-hall/index.js";
 import { coreD, streetFloor } from "./shared.js";
 import { street } from "./street.js";
 import { depth, roadWidth, west, east } from "./context/trafalgar-terrace.js";
+import { far, yardDepth, depth as oppositeDepth, yardY } from "./context/picton-opposite.js";
 
 /** Where No 6 starts: one frontage past No 5, which is the fourth after No 2's start. */
 const nextHouseY = add(coreD, scale(houseDepth, 4));
@@ -57,6 +58,9 @@ const terraceFade = { from: pt(mm(0), nextHouseY), to: pt(mm(0), add(nextHouseY,
 const pictonRoad = "Picton Road";
 const culverPark = "Culver Park";
 const trafalgarRoad = "Trafalgar Road";
+const pictonOpposite = "Picton Road (opposite)";
+/** The line down the middle of the faded run of the terrace across Picton Road, in plan x, along which its fade is measured. */
+const oppositeMidX = mm(-(yardY + yardDepth + oppositeDepth / 2));
 
 export default defineBuilding({
   project: { id: "project-elmstead", name: "Elmstead" },
@@ -158,6 +162,18 @@ export default defineBuilding({
       rotation: deg(0),
       fade: { from: pt(mm(east.from), trafalgarMidY), to: pt(mm(east.to), trafalgarMidY) },
       group: trafalgarRoad,
+    }),
+    // The terrace across Picton Road, facing Elmstead's: its first five houses (owner), solid, and a faded run carrying it on, placed a quarter turn so its x runs along the road.
+    contextModel("context-picton-opposite", "Picton Road terrace (opposite)", "picton-opposite", {
+      at: pt(mm(0), mm(0)),
+      rotation: deg(90),
+      group: pictonOpposite,
+    }),
+    contextModel("context-picton-opposite-far", "Picton Road terrace (opposite, far end)", "picton-opposite-far", {
+      at: pt(mm(0), mm(0)),
+      rotation: deg(90),
+      fade: { from: pt(oppositeMidX, mm(far.from)), to: pt(oppositeMidX, mm(far.to)) },
+      group: pictonOpposite,
     }),
     // The street behind: its first house, whose rear garden backs onto this one's. Its plot is this one's continued, so it is
     // drawn in this house's coordinates (indicative: see the model).
