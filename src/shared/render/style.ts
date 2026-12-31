@@ -18,6 +18,8 @@ export const C = {
   opening: "#1a1a1a",
   glass: "#3a7bd5",
   dim: "#5a5a5a",
+  // Street names: a faint warm grey, clearer than the wash style's first faint pass, and clear of wall, room and paper.
+  street: "#c4c0b5",
   id: "#c0392b",
   // Stairs. Must stay clear of wall, room and paper: the plan-versus-3D test classifies a pixel by
   // those three and compares only the pixels it recognises, so stair pixels must not be mistaken
@@ -61,5 +63,12 @@ export const ROOM_LABEL = { name: { size: 13, dy: -4 }, area: { size: 11, dy: 12
  * goes, below both. The text is `C.ink` with no halo, so the plan-versus-3D comparison skips it.
  */
 export const FURNISHING_LABEL = { title: { size: 7, dy: -1 }, size: { size: 6, dy: 6 }, idDy: 12 };
+
+/**
+ * Street-name label sizing. `heightShare` is letter height as a share of the carriageway width,
+ * `charWidth` the average glyph width in em, `fitShare` the most of an available run a name may
+ * use, and `minHeight` the smallest plan text in mm (60 mm = 6 px).
+ */
+export const STREET_LABEL = { heightShare: 0.55, charWidth: 0.62, fitShare: 0.9, minHeight: 60 };
 
 export const MARGIN = { top: 70, right: 110, bottom: 120, left: 60 };

@@ -36,6 +36,7 @@ import {
   type StairWinder,
   type StairSegment,
   type Storey,
+  type Street,
   type Swing,
   type Truss,
   type Wall,
@@ -79,6 +80,20 @@ export const contextModel = (
   ...(placement.elevation === undefined ? {} : { elevation: placement.elevation }),
   ...(placement.fade === undefined ? {} : { fade: placement.fade }),
   ...(placement.group === undefined ? {} : { group: placement.group }),
+});
+
+/**
+ * A street name drawn on the road. `from` and `to` are the ends of the carriageway run where the
+ * name is drawn; `bend`, when given, is the point it bends at (from → bend → to); `width` is the
+ * kerb-to-kerb carriageway width.
+ */
+export const street = (id: string, name: string, from: Point, to: Point, width: Mm, bend?: Point): Street => ({
+  id,
+  name,
+  from,
+  to,
+  ...(bend === undefined ? {} : { bend }),
+  width,
 });
 
 /**

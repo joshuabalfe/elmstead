@@ -63,6 +63,7 @@ import { createPerfOverlay } from "./perf-overlay.js";
 import { createIdentify, type Identify } from "./identify.js";
 import { createDiffMode, type DiffMode } from "./diff-mode.js";
 import { createLabels } from "./labels.js";
+import { createStreets } from "./streets.js";
 import type { DiffStatus } from "../../shared/diff/index.js";
 import { planLayers, type LayerPlan } from "../lib/layer-plan.js";
 import { createModelSession, type LoadOptions, type ModelSession } from "../lib/model-session.js";
@@ -530,6 +531,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
   };
 
   const labels = createLabels(ctx);
+  const streets = createStreets(ctx);
   diffMode = createDiffMode(ctx);
   store.set({
     labels: labels.labelsVisible(),
@@ -608,6 +610,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
   async function loadLabels(name: string, model: BuildingModel | null, epoch: number) {
     if (epoch !== loadEpoch) return;
     labels.clear();
+    streets.clear();
     northAngle = null;
     frontAngle = 180;
     lowestElevation = null;
@@ -616,6 +619,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     if (!model) return publishViewLabels(); // no JSON next to the IFC: show the IFC without labels
     northAngle = model.site.northAngle ?? 0;
     frontAngle = model.site.frontAngle ?? 180;
+    streets.build(model);
     publishViewLabels();
     const resolved = await labels.constraints(name);
     if (epoch !== loadEpoch) return;
@@ -690,20 +694,36 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     model: BuildingModel | null;
     storeys: string[] | null;
     roof: boolean;
+    showStreets: boolean;
     fallback: THREE.Box3;
     result: THREE.Box3;
   } | null = null;
-  function shownBox(): THREE.Box3 {
+  function shownBox(includeStreets = true): THREE.Box3 {
+    const showStreets = includeStreets && onUnlessOff(ctx.params, "streets");
     const c = shownBoxCache;
-    if (c && c.model === modelJson && c.storeys === shownStoreys && c.roof === viewState.roof && c.fallback === box)
+    if (
+      c &&
+      c.model === modelJson &&
+      c.storeys === shownStoreys &&
+      c.roof === viewState.roof &&
+      c.showStreets === showStreets &&
+      c.fallback === box
+    )
       return c.result;
-    const result = computeShownBox();
-    shownBoxCache = { model: modelJson, storeys: shownStoreys, roof: viewState.roof, fallback: box, result };
+    const result = computeShownBox(showStreets);
+    shownBoxCache = {
+      model: modelJson,
+      storeys: shownStoreys,
+      roof: viewState.roof,
+      showStreets,
+      fallback: box,
+      result,
+    };
     return result;
   }
-  function computeShownBox(): THREE.Box3 {
+  function computeShownBox(showStreets: boolean): THREE.Box3 {
     if (!modelJson) return box;
-    const extent = shownPlanExtent(modelJson, isShown, viewState.roof);
+    const extent = shownPlanExtent(modelJson, isShown, viewState.roof, showStreets);
     if (!extent) return box;
     return new THREE.Box3(
       new THREE.Vector3(extent.minX / 1000, 0, -extent.maxY / 1000),
@@ -1106,6 +1126,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     identify.reset();
     // The old model's plan layers and labels are drawings of it; clear them even if this load fails.
     labels.clear();
+    streets.clear();
     window.__elmsteadRoomLabels = [];
     measure.clear();
     setStatus(`loading ${name}.ifc…`);
@@ -1812,6 +1833,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     sunRig = null;
     for (const name of [...resident.keys()]) await disposeResident(name);
     labels.dispose();
+    streets.dispose();
     style.dispose();
     components.dispose(); // the world, its renderer and canvas, and the Fragments worker
   }
