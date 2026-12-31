@@ -143,14 +143,14 @@ const GROUND_SHADOW_SHADER = {
       if (shadowCoord.x < 0.0 || shadowCoord.x > 1.0 || shadowCoord.y < 0.0 || shadowCoord.y > 1.0) return 0.0;
       float compare = shadowCoord.z - uShadowBias;
       vec2 texel = uShadowRadius / uShadowMapSize;
-      // A deterministic 16-tap Vogel disk about two texels across: at the sun's lowest and high zoom, where one shadow-map
-      // texel covers several screen pixels, a 3x3 box shows its texel steps along the shadow's edge; a wider disk smooths
-      // them while leaving the picture reproducible (no per-pixel noise).
+      // A deterministic 16-tap Vogel disk about one texel across: at the sun's lowest and high zoom, where one shadow-map
+      // texel covers several screen pixels, a 3x3 box shows its texel steps along the shadow's edge; this disk smooths
+      // the steps without blurring the edge wider than a texel, and keeps the picture reproducible (no per-pixel noise).
       float sum = 0.0;
       for (int i = 0; i < 16; i++) {
         float r = sqrt((float(i) + 0.5) / 16.0);
         float theta = float(i) * 2.399963229728653;
-        vec2 uv = shadowCoord.xy + vec2(cos(theta), sin(theta)) * (r * 2.0) * texel;
+        vec2 uv = shadowCoord.xy + vec2(cos(theta), sin(theta)) * (r * 0.5) * texel;
         // The native depth texture compares with hardware bilinear PCF: reference <= stored is lit.
         float shade = 1.0 - texture(tShadow, vec3(uv, compare));
         // Only a fading caster's shadow is thinned; a solid caster's is left whole, so the face of the caster-fade
