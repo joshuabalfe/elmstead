@@ -61,8 +61,10 @@ import { createWalkMode, type WalkMode } from "./walk.js";
 import { StyledRenderer } from "./post.js";
 import { createPerfOverlay } from "./perf-overlay.js";
 import { createIdentify, type Identify } from "./identify.js";
+import { createInspect, type Inspect } from "./inspect.js";
 import { createDiffMode, type DiffMode } from "./diff-mode.js";
 import { createLabels } from "./labels.js";
+import { waitFrames, type FrameClock } from "../lib/frames.js";
 import type { DiffStatus } from "../../shared/diff/index.js";
 import { planLayers, type LayerPlan } from "../lib/layer-plan.js";
 import { createModelSession, type LoadOptions, type ModelSession } from "../lib/model-session.js";
@@ -138,6 +140,12 @@ export interface ViewerApi {
   setSun(value: number): void;
   setChangeCategory(status: DiffStatus, on: boolean): Promise<void>;
   flyToChange(id: string, status: DiffStatus, storey: string): Promise<void>;
+  /** Move the camera to a `?camera=` spec (position, target, optional zoom) in the given projection (default: the current one). */
+  setCamera(spec: string, projection?: "orthographic" | "perspective"): Promise<void>;
+  /** Show exactly these storeys (the `?storeys=` list); an empty list shows every storey, an unknown id is an error. */
+  setStoreys(ids: string[]): Promise<void>;
+  /** The scene inspection the MCP bridge's query and capture tools read. */
+  inspect: Inspect;
   onCompass(listener: (state: { visible: boolean; turn: number } | null) => void): () => void;
   /**
    * Tear the viewer down: remove its listeners, stop its timers and frame loops, let queued work
@@ -330,6 +338,12 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     if (params.get("camera") === spec && params.get("proj") === proj && !params.has("view")) return;
     writeParams({ camera: spec, proj, view: null });
   }
+  /** Write the camera to the URL now rather than at the end of its debounce (for calls that report the URL). */
+  function flushCameraWrite(): void {
+    if (!cameraWriteArmed || disposed || snapshot || walk.isWalking() || loads.size > 0) return;
+    clearTimeout(cameraWriteTimer);
+    writeCamera();
+  }
   onControlsUpdate(scheduleCameraWrite);
   disposers.push(() => clearTimeout(cameraWriteTimer));
   // A pinch spreading the fingers 4× should zoom about 4×; camera-controls' one dollySpeed also sets
@@ -429,7 +443,14 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
   perfOverlay.setVisible(params.has("perf"));
   store.set({ perf: perfOverlay.visible() });
   window.__elmsteadRedraw = () => (world.renderer!.needsUpdate = true);
-  const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches || document.hidden;
+  /** The page's frame clock: a hidden tab pauses frames, so waits resolve at once there (see lib/frames.ts). */
+  const clock: FrameClock = {
+    get hidden() {
+      return document.hidden;
+    },
+    requestAnimationFrame: (callback) => requestAnimationFrame(callback),
+  };
   window.__elmsteadNote = "";
   let loadEpoch = 0;
   /** The scene modules, created below where their state used to live. */
@@ -647,6 +668,33 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     store.set({ storeys: options, storeyDisabled: disabled, storeyIndex: index, storeyCustom: custom });
   }
 
+  /** The selection a storey choice asks for, as a string that changes whenever it differs. */
+  const selectionKey = (shown: string[] | null, roof: boolean): string =>
+    `${roof ? "roof" : ""}|${(shown ?? []).join(",")}`;
+
+  /** Show exactly the storeys of `shown` (null: all), with the roofs only for the Roof notch. */
+  async function applyStoreySelection(shown: string[] | null, roof: boolean): Promise<void> {
+    if (!modelJson || !currentModel) return;
+    const key = selectionKey(shown, roof);
+    shownStoreys = shown;
+    notes.set("storeys", "");
+    viewState.roof = roof;
+    writeParam("storeys", shownStoreys?.join(",") ?? null);
+    writeParam("roof", flag(roof));
+    populateStoreySelector(modelJson);
+    await storeyMotion.apply(currentModel, true);
+    if (disposed) return; // dispose is taking the models down: leave them alone
+    // A later choice may have taken over while this one animated; that choice owns the finishing work.
+    if (selectionKey(shownStoreys, viewState.roof) !== key) return;
+    updateLowestElevation();
+    publishStatus(session.currentName());
+    // The camera stays put: only the drawings change, so floors compare from one viewpoint.
+    await fragments.core.update(true);
+    sunRig?.invalidate(); // a storey change has settled: the shadow map must take its new casters
+    updateCompass();
+    identify.repick();
+  }
+
   /**
    * Apply the selector: show `topId` and every storey below it, hiding everything above. The Roof
    * notch shows every storey with its roofs; any storey leaves it.
@@ -659,25 +707,25 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     const end = roof ? ordered.length - 1 : ordered.findIndex((s) => s.id === topId);
     if (end < 0) return;
     const ids = ordered.slice(0, end + 1).map((s) => s.id);
-    shownStoreys = ids.length === ordered.length ? null : ids;
-    notes.set("storeys", "");
-    viewState.roof = roof;
-    writeParam("storeys", shownStoreys?.join(",") ?? null);
-    writeParam("roof", flag(roof));
-    populateStoreySelector(modelJson);
-    await storeyMotion.apply(currentModel, true);
-    if (disposed) return; // dispose is taking the models down: leave them alone
-    // A later choice may have taken over while this one animated; that choice owns the finishing work.
-    const shown = new Set(shownStoreys ?? ordered.map((s) => s.id));
-    const latestTop = viewState.roof ? ROOF_NOTCH : [...ordered].reverse().find((s) => shown.has(s.id))?.id;
-    if (topId !== latestTop) return;
-    updateLowestElevation();
-    publishStatus(session.currentName());
-    // The camera stays put: only the drawings change, so floors compare from one viewpoint.
-    await fragments.core.update(true);
-    sunRig?.invalidate(); // a storey change has settled: the shadow map must take its new casters
-    updateCompass();
-    identify.repick();
+    await applyStoreySelection(ids.length === ordered.length ? null : ids, roof);
+  }
+
+  /**
+   * Show exactly the storeys named (the same list `?storeys=` takes), in the model's order; an empty
+   * list shows every storey and a custom list leaves the Roof notch. An unknown storey is an error.
+   */
+  async function setStoreys(ids: string[]): Promise<void> {
+    if (!modelJson || !currentModel) throw new Error("no model is shown");
+    const ordered = storeysLowestFirst(modelJson);
+    const valid = ordered.map((s) => s.id);
+    const unknown = ids.filter((id) => !valid.includes(id));
+    if (unknown.length)
+      throw new Error(
+        `unknown storey ${unknown.map((id) => `"${id}"`).join(", ")}; valid storeys: ${valid.join(", ")}`,
+      );
+    const wanted = new Set(ids);
+    const shown = ordered.map((s) => s.id).filter((id) => wanted.has(id));
+    await applyStoreySelection(shown.length === 0 || shown.length === ordered.length ? null : shown, false);
   }
 
   storeyMotion = createStoreyMotion(ctx);
@@ -857,6 +905,17 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     style.snapHorizon(); // build the field at the camera the URL asks for, not the default view's
     await fragments.core.update(true);
     updateCompass();
+    flushCameraWrite();
+  }
+
+  /** `setCamera` for the viewer API: map the projection name, keeping the current one when omitted, and queue it. */
+  function setCameraApi(spec: string, projection?: "orthographic" | "perspective"): Promise<void> {
+    const current = world.camera.projection.current === "Orthographic" ? "Orthographic" : "Perspective";
+    const next = projection === undefined ? current : projection === "orthographic" ? "Orthographic" : "Perspective";
+    return queue.enqueue(async () => {
+      if (disposed) return;
+      await setCamera(spec, next);
+    });
   }
 
   /**
@@ -913,6 +972,8 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
   measure = createMeasureTool(ctx);
 
   identify = createIdentify(ctx);
+  /** The scene inspection exposed to the MCP bridge. */
+  const inspect = createInspect(ctx, { identify, constraints: (name) => labels.constraints(name) });
 
   let stairMeshes: StairMesh[] = [];
 
@@ -1389,7 +1450,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
         }
         // The new picture is ready to draw under the old one; fade it in straight away.
         if (fade) await fade.play();
-        else await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+        else await waitFrames(clock);
       } finally {
         fade?.remove();
       }
@@ -1433,7 +1494,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
           release();
         }
         if (fade) await fade.play();
-        else await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+        else await waitFrames(clock);
       } finally {
         fade?.remove();
       }
@@ -1710,6 +1771,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
   async function chooseView(view: CameraView): Promise<void> {
     await walk.exit(); // choosing a view leaves walk mode before the view changes
     await setView(view);
+    flushCameraWrite();
     announce("__elmsteadViews");
   }
 
@@ -1773,14 +1835,12 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
       if (walk.requested()) await walk.enter(false, false);
       else if (measure.requested()) measure.setMeasuring(true);
       cameraWriteArmed = true; // from here the URL follows the camera (see scheduleCameraWrite)
-      // Two frames so the renderer has drawn the final camera position before a snapshot.
-      requestAnimationFrame(() =>
-        requestAnimationFrame(() => {
-          if (disposed) return;
-          window.__elmsteadReady = true;
-          store.set({ ready: true });
-        }),
-      );
+      // Two frames so the renderer has drawn the final camera position before a snapshot; a hidden
+      // page resolves without waiting for frames, which it does not draw.
+      await waitFrames(clock);
+      if (disposed) return;
+      window.__elmsteadReady = true;
+      store.set({ ready: true });
     } catch (e) {
       if (disposed) return; // a load torn down by dispose is not an error to show
       // A failed start (the URL's model is missing, say) still lets the next model chosen be
@@ -1854,6 +1914,9 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     setSun,
     setChangeCategory,
     flyToChange,
+    setCamera: setCameraApi,
+    setStoreys,
+    inspect,
     onCompass,
     dispose,
   };

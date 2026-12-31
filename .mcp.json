@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "elmstead-viewer": {
+      "command": "./node_modules/.bin/tsx",
+      "args": ["src/backend/mcp/index.ts"]
+    }
+  }
+}

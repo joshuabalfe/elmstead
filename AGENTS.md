@@ -40,8 +40,14 @@ npm run render models/<model>.ts   # plan SVG/PNG and 3D PNGs
 npm run all    models/<model>.ts   # build, then render if the build passed
 npm run watch  models/<model>      # rebuild on save, beside npm run view
 npm run view                       # local viewer
+npm run mcp:viewer                 # MCP server for the running viewer (docs/mcp.md)
 npm run schema                     # regenerate schema/building.schema.json after a schema change
 ```
+
+When you are developing and `npm run view` is running, prefer the viewer MCP tools
+([docs/mcp.md](docs/mcp.md)) for reading viewer state, querying the model, driving the view and
+taking canvas pictures, rather than launching headless Chromium; the `inspect-the-rendered-output`
+skill covers both.
 
 Run `npm run test:changed`, `npm run typecheck` and `npm run format` before every commit.
 `test:changed` runs the unit tests plus only the heavy groups your diff can affect, and every group

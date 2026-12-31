@@ -9,6 +9,32 @@ Passing checks and tests does not mean the model looks right. The plan, the IFC 
 three renderings of one model, and each can be wrong alone. Look at them: open each PNG with
 whatever image viewing your harness gives you.
 
+## 0. If a viewer is already running: use the MCP tools
+
+When `npm run view` is running (the developer's own tab), the `elmstead-viewer` MCP server
+(`docs/mcp.md`, `.mcp.json`) reads and drives that viewer directly — no headless Chromium, no
+pixels for structured questions:
+
+- `viewer_state` — what is shown (model, revision, storeys, style, switches, camera, errors), plus
+  the connected pages and whether the page is hidden. Works with no viewer open (returns a
+  disconnected result).
+- `viewer_act` — choose a view, style, storeys, camera (`setCamera` with the `?camera=` spec),
+  revision stack, switches; it answers once the change is applied and drawn and returns the fresh
+  state with the URL current.
+- `viewer_query` — `elements`, `element` (data, storey, drawn, diff status), `layers`, `labels`,
+  `diff`, `constraints`, and `pick` under a canvas point (`x`, `y` in CSS px from the canvas's
+  top-left), all without the Ids toggle.
+- `viewer_logs` — the page's console entries and uncaught errors (`since`, `limit`, `clear`).
+- `viewer_eval` — run JS in the page (`store`, `api` and `inspect` in scope) for anything the other
+  tools do not expose.
+- `viewer_screenshot` — the rendered canvas as a PNG (canvas only: no toolbar or panels; on a hidden
+  page it notes the picture may be stale).
+
+Check state and queries with these tools first, drive the view to what you want to look at, then
+take `viewer_screenshot` only when pixels are what you need (plan style, 3D, blueprint, close-ups).
+If no viewer is open, or you need a full-page picture or a headless run, fall back to the Playwright
+recipe below. The recipe also remains the way to render the snapshot PNGs that `render` writes.
+
 ## 1. Produce the outputs
 
 ```sh

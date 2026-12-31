@@ -26,7 +26,8 @@ export const GROUPS = {
   "browser-camera-url": ["tests/viewer-camera-url.test.ts"],
   "browser-context": ["tests/viewer-context.test.ts", "tests/viewer-context-groups.test.ts"],
   "browser-view-changes": ["tests/viewer-view-changes.test.ts"],
-  "subprocess-cli": ["tests/cli.test.ts"],
+  "browser-viewer-mcp": ["tests/viewer-mcp.test.ts"],
+  "subprocess-cli": ["tests/cli.test.ts", "tests/mcp-stdio.test.ts"],
   "ifc-validation": [
     "tests/ifc-validator.test.ts",
     "tests/snapshot.test.ts",

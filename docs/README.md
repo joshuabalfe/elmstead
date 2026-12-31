@@ -12,6 +12,7 @@ person) through code, with every output regenerated and checked on each run.
 | [IFC output](ifc.md)                  | know how elements map to IFC4, how GlobalIds are made, how the file is validated |
 | [IFC coverage](ifc-coverage.md)       | see what IFC4 can say that we don't write yet, to choose the next change         |
 | [Rendering](rendering.md)             | know what the plan drawings and 3D snapshots show and how they are produced      |
+| [Viewer MCP tools](mcp.md)            | drive and inspect the running viewer from a model through MCP tools              |
 | [Development](development.md)         | run tests, regenerate the JSON Schema, add a new element type                    |
 
 ## Skills

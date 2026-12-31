@@ -6,6 +6,7 @@ import { MeasurementList } from "./components/MeasurementList.js";
 import { Toolbar } from "./components/Toolbar.js";
 import { useViewerShortcuts } from "./hooks/useViewerShortcuts.js";
 import { IFC_EVENT, type IfcEventPayload } from "./lib/ifc-event.js";
+import type { BridgeHandle } from "./bridge/client.js";
 import { createViewer, type ViewerApi } from "./scene/engine.js";
 import type { ViewerStore } from "./state/store.js";
 
@@ -23,18 +24,32 @@ export function App({ store }: AppProps) {
     if (!container.current) return;
     let cancelled = false;
     let off: (() => void) | undefined;
+    let bridge: BridgeHandle | undefined;
+    let api: ViewerApi | null = null;
+    // The MCP bridge connects before the viewer finishes creating, so a viewer that fails to start
+    // still connects and reports its error; embed mode and ELMSTEAD_BRIDGE=0 leave it off.
+    const embed = new URLSearchParams(location.search).has("embed");
+    if (import.meta.env.DEV && !embed && !__ELMSTEAD_BRIDGE_OFF__) {
+      void import("./bridge/client.js").then(({ startBridge }) => {
+        if (cancelled) return;
+        bridge = startBridge(store);
+        if (api) bridge.setApi(api);
+      });
+    }
     const viewer = createViewer(container.current, store);
     viewer
-      .then(async (api) => {
+      .then(async (created) => {
         if (cancelled) return;
-        setEngine(api);
+        api = created;
+        bridge?.setApi(created);
+        setEngine(created);
         if (import.meta.hot) {
           // The engine holds a notice that arrives before it has shown the first model.
-          const onIfc = (payload: IfcEventPayload) => void api.reloadModel(payload.name);
+          const onIfc = (payload: IfcEventPayload) => void created.reloadModel(payload.name);
           import.meta.hot.on(IFC_EVENT, onIfc);
           off = () => import.meta.hot?.off(IFC_EVENT, onIfc);
         }
-        await api.start();
+        await created.start();
       })
       .catch((error: unknown) => {
         if (cancelled) return;
@@ -45,9 +60,10 @@ export function App({ store }: AppProps) {
     return () => {
       cancelled = true;
       off?.();
+      bridge?.stop();
       setEngine(null);
       void viewer.then(
-        (api) => api.dispose(),
+        (created) => created.dispose(),
         () => {},
       );
     };

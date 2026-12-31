@@ -177,7 +177,7 @@ URL is current. An unknown action SHALL fail with an error listing the valid act
 
 - **WHEN** `viewer_act` sets the view to north-west and the style to blueprint
 - **THEN** the page shows that view and style when the call answers, and the returned state reports
-  them and the same view in its URL
+  them and the same camera in its URL
 
 #### Scenario: Storey choice
 

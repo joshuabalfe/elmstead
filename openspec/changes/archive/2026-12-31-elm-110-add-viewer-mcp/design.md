@@ -237,9 +237,8 @@ client (HTTP POST to `/__elmstead/rpc` with per-call timeout and error mapping),
 address resolution (`ELMSTEAD_VIEWER_URL`, then the discovery file). The server writes only
 JSON-RPC protocol messages to stdout; diagnostics go to stderr, since anything else on stdout
 corrupts the transport. `.mcp.json` launches it with the repo's installed `tsx` without network
-fallback (`npx --no-install tsx src/backend/mcp/index.ts`), so a worktree without `node_modules`
-fails fast with the install hint rather than downloading a package; `npm run mcp:viewer` runs the
-same entry manually.
+fallback (`./node_modules/.bin/tsx src/backend/mcp/index.ts`), so a worktree without `node_modules`
+fails fast instead of downloading a package; `npm run mcp:viewer` runs the same entry manually.
 
 ### Tools
 

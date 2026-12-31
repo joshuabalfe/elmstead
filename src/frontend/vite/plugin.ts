@@ -1,8 +1,24 @@
-import { createReadStream, existsSync, mkdirSync, readFileSync, readdirSync, statSync } from "node:fs";
+import {
+  createReadStream,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { isAbsolute, join, relative, sep } from "node:path";
 import type { Connect, Plugin, PreviewServer, ViteDevServer } from "vite";
+import { DISCOVERY_FILE, HELLO_EVENT, RPC_REPLY_EVENT } from "../../shared/bridge.js";
+import { bridgeMiddleware, createBridgeHub, type HotClient } from "./bridge.js";
 import { IFC_EVENT } from "../lib/ifc-event.js";
 import { confinedPath } from "./serve.js";
+
+/** Whether the development viewer exposes the MCP bridge: on unless `ELMSTEAD_BRIDGE=0`. */
+export function bridgeEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.ELMSTEAD_BRIDGE !== "0";
+}
 
 export interface ElmsteadPluginOptions {
   /** Directory holding the IFCs and building JSON, from ELMSTEAD_OUT_DIR or out/. */
@@ -108,9 +124,54 @@ export function elmstead(options: ElmsteadPluginOptions): Plugin {
       };
       server.watcher.on("change", reload);
       server.watcher.on("add", reload);
+      if (bridgeEnabled()) mountBridge(server, options.out);
     },
     configurePreviewServer(server: PreviewServer) {
       server.middlewares.use(elmsteadRoutes(options));
     },
   };
+}
+
+/**
+ * The viewer MCP bridge, development only: the `/__elmstead/rpc` route, page tracking over Vite's
+ * hot channel, and the discovery record the MCP server finds this server by.
+ */
+function mountBridge(server: ViteDevServer, out: string): void {
+  // Vite replaces a port of 0 with the port it listened on by the time the server is up, so remember
+  // the configured value here, in configureServer, to tell an ephemeral test server from a developer's.
+  const serverConfig = (server as { config?: { server?: { port?: number; https?: unknown } } }).config?.server;
+  const configuredPort = serverConfig?.port;
+  const hub = createBridgeHub();
+  let serverUrl: string | undefined;
+  const hot = server.hot as unknown as {
+    on?(event: string, listener: (data: unknown, client: HotClient) => void): void;
+  };
+  if (typeof hot.on === "function") {
+    const on = hot.on.bind(hot);
+    on(HELLO_EVENT, (data, client) => hub.hello(client, data));
+    on(RPC_REPLY_EVENT, (data, client) => hub.reply(client, data));
+    on("vite:client:disconnect", (_data, client) => hub.disconnect(client));
+  }
+  server.middlewares.use(bridgeMiddleware(hub, () => serverUrl));
+
+  const discoveryPath = join(out, DISCOVERY_FILE);
+  const removeDiscovery = () => {
+    rmSync(discoveryPath, { force: true });
+  };
+  const writeDiscovery = () => {
+    // An ephemeral port is a test or snapshot server: it must not clobber a developer's viewer.
+    if (configuredPort === 0) return;
+    // An https dev server is not supported for the bridge (self-signed certificate).
+    if (serverConfig?.https) return;
+    const address = server.httpServer?.address();
+    const port = typeof address === "object" && address ? address.port : undefined;
+    if (!port) return;
+    serverUrl = `http://localhost:${port}`;
+    mkdirSync(out, { recursive: true });
+    writeFileSync(discoveryPath, `${JSON.stringify({ url: serverUrl, pid: process.pid })}\n`);
+  };
+  const httpServer = server.httpServer;
+  if (httpServer?.listening) writeDiscovery();
+  else httpServer?.once("listening", writeDiscovery);
+  httpServer?.once("close", removeDiscovery);
 }

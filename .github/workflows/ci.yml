@@ -115,6 +115,7 @@ jobs:
           - group: browser-camera-url
           - group: browser-context
           - group: browser-view-changes
+          - group: browser-viewer-mcp
           - group: subprocess-cli
           - group: ifc-validation
     steps:

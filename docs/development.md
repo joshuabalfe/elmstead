@@ -10,6 +10,7 @@ npm run typecheck     # tsc for src/, models/, tests/ and scripts/, then separat
 npm run format        # prettier --write
 npm run format:check  # prettier --check (CI)
 npm run view           # interactive viewer (Vite dev server)
+npm run mcp:viewer     # MCP server for the running viewer, over stdio (see mcp.md)
 npm run viewer:build   # production viewer bundle in dist/
 npm run viewer:preview # serve the built viewer
 npm run check         # model checks only, writing nothing
