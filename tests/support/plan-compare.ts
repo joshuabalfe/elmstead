@@ -14,7 +14,11 @@ import { publish, topView } from "./viewer-page.js";
  * antialiases through the wall grey and would inflate the comparator's wall box, which the viewer's
  * top view has no equivalent of. Margins are in SVG px; the raster is PNG_ZOOM times that. */
 export const planPixels = (m: BuildingModel, storey: Storey = m.storeys[0]!): Raster => {
-  const full = svgToPixels(renderPlan(m, storey, { ids: false, orientation: "project" }));
+  // Street names are annotations outside the comparison: strip them so their sheet growth and text do not
+  // change the alignment or the tiles; the 3D top view leaves them off with ?streets=0 too.
+  const plain = { ...m };
+  delete plain.streets;
+  const full = svgToPixels(renderPlan(plain, storey, { ids: false, orientation: "project" }));
   const x0 = MARGIN.left * PNG_ZOOM;
   const y0 = MARGIN.top * PNG_ZOOM;
   const x1 = full.width - MARGIN.right * PNG_ZOOM;

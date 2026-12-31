@@ -3,6 +3,7 @@
  *
  *   shared.ts     outline, external wall runs, thicknesses and floor levels used by every floor
  *   street.ts     external works: street level, ground slab and front steps
+ *   streets.ts    the street names drawn on Picton Road, Culver Park and Trafalgar Road
  *   garden.ts     the rear garden, an outdoor level behind the patio
  *   components/   door and window designs (doors.ts, windows.ts), shared by every floor
  *   basement/     basement: traced from the owner's basement plan, with the stair up to the rear hall
@@ -44,6 +45,7 @@ import { mainHalfLandingStorey } from "./ground/stair.js";
 import { rearHall } from "./rear-hall/index.js";
 import { coreD, streetFloor } from "./shared.js";
 import { street } from "./street.js";
+import { elmsteadStreets } from "./streets.js";
 import { depth, roadWidth, west, east } from "./context/trafalgar-terrace.js";
 import { far, yardDepth, depth as oppositeDepth, yardY } from "./context/picton-opposite.js";
 import {
@@ -84,6 +86,7 @@ export default defineBuilding({
   },
   components,
   storeys: [basement, garden, rearHall, street, ground, mainHalfLandingStorey, first, atticHalfLandingStorey, attic],
+  streets: elmsteadStreets,
   // The house attached to the party wall: a model of its own, drawn beside this one as grey context. Its
   // origin is its outside south-west corner, which stands on this house's party wall's outer face.
   context: [

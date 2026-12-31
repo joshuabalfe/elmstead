@@ -37,6 +37,20 @@ export interface LabelObjectRow {
   depthTest: boolean;
 }
 
+/** What a test hook reports for one street name in the 3D scene. */
+export interface StreetLabelRow {
+  id: string;
+  name: string;
+  /** The plane's anchor in scene metres (ground level, plus the street lift). */
+  position: Point3;
+  /** Plan angle of the text baseline, radians counter-clockwise from plan +x. */
+  angle: number;
+  /** Letter height in millimetres. */
+  height: number;
+  drawn: boolean;
+  depthTest: boolean;
+}
+
 declare global {
   interface Window {
     /** Tests set this to false before load to draw without antialiasing; absent means the default (on). */
@@ -88,6 +102,8 @@ declare global {
     __elmsteadFurnishingLabels?: () => LabelObjectRow[];
     /** The same for each room label. */
     __elmsteadRoomLabelObjects?: () => LabelObjectRow[];
+    /** Each street name in the 3D scene: its id, name, anchor, angle, height and whether it is drawn, for tests. */
+    __elmsteadStreets?: () => StreetLabelRow[];
     /** The IFC's ground as drawn now (level and extent in mm, its polygon count and the polygons), or null when it is hidden or absent; tests read it. */
     /** The output names of the context models drawn beside the shown model, for tests; empty while Context is off. */
     __elmsteadContext?: () => string[];

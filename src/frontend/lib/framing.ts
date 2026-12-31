@@ -7,8 +7,10 @@
  */
 import { planBounds, storeyBottoms, storeyFootprint } from "../../shared/geometry/extent.js";
 import { storeyTopMm } from "../../shared/geometry/ground.js";
+import { v } from "../../shared/geometry/vec.js";
+import { planStreetLabels, streetLabelCorners } from "../../shared/render/street.js";
 import type { StoreyCollection } from "../../shared/schema/kinds.js";
-import type { Storey } from "../../shared/schema/schema.js";
+import type { BuildingModel, Storey, Street } from "../../shared/schema/schema.js";
 import { drawnRoofs, roofTop } from "./storeys.js";
 
 export interface PlanExtent {
@@ -21,16 +23,34 @@ export interface PlanExtent {
 /** A storey whose roofs are not drawn leaves their outline out: a hidden roof's overhang must not widen the frame. */
 const ROOFS: ReadonlySet<StoreyCollection> = new Set(["roofs"]);
 
-/** The plan extent of the shown storeys' footprints, roof planes only while drawn. Null when nothing shown has geometry. */
+/**
+ * The plan extent of the shown storeys' footprints, roof planes only while drawn, grown to include
+ * the text rectangle of each street whose plan label is admitted for the model-wide extent while
+ * street names are drawn (`streets`, off with `?streets=0`). Null when nothing shown has geometry.
+ */
 export function shownPlanExtent(
-  model: { storeys: readonly Storey[] },
+  model: Pick<BuildingModel, "storeys"> & {
+    streets?: readonly Street[] | undefined;
+    site?: { northAngle?: number | undefined } | undefined;
+  },
   isShown: (id: string) => boolean,
   roofNotch: boolean,
+  streets = true,
 ): PlanExtent | null {
   const roofed = drawnRoofs(model, isShown, roofNotch);
-  return planBounds(
+  const base = planBounds(
     model.storeys.filter((s) => isShown(s.id)).flatMap((s) => storeyFootprint(s, roofed.has(s.id) ? undefined : ROOFS)),
   );
+  if (!base || !streets || !model.streets?.length) return base;
+  const extra = planStreetLabels(model, model.site?.northAngle ?? 0).flatMap(({ label }) => streetLabelCorners(label));
+  if (!extra.length) return base;
+  return planBounds([
+    v(base.minX, base.minY),
+    v(base.maxX, base.minY),
+    v(base.maxX, base.maxY),
+    v(base.minX, base.maxY),
+    ...extra,
+  ])!;
 }
 
 /**

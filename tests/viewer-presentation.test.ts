@@ -166,7 +166,7 @@ describe("stair readability presentation", () => {
     const noStair = structuredClone(m);
     for (const s of noStair.storeys) s.stairs = [];
     await publish("test-stair-noband", noStair);
-    const q = "view=top&labels=0&storeys=storey-ground";
+    const q = "view=top&labels=0&storeys=storey-ground&streets=0";
     for (const style of ["plan", "plan&snapshot=1", "ifc"]) {
       const withStair = await viewOf("test-stair-presentation", `${q}&style=${style}`);
       const without = await viewOf("test-stair-noband", `${q}&style=${style}`);
@@ -313,7 +313,7 @@ describe("window sill presentation", () => {
     for (const o of bare.storeys.find((s) => s.id === "storey-first-floor")!.openings)
       if (o.kind === "window") o.externalSill = false;
     await publish("test-sill-storeys-bare", bare);
-    const q = "view=sw&labels=0&snapshot=1&style=ifc";
+    const q = "view=sw&labels=0&snapshot=1&style=ifc&streets=0";
     const both = async (query: string) => {
       const first = await viewOf("test-sill-storeys", query); // one page: load them in turn
       return [first, await viewOf("test-sill-storeys-bare", query)] as const;

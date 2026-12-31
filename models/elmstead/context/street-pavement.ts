@@ -38,7 +38,7 @@ import { houseDepth } from "./picton-road-terrace.js";
 export const frontWidth = mm(1300);
 /** The pavement along the front of Culver Park's houses is narrower, 800 mm (owner). */
 export const culverFrontWidth = mm(800);
-const sideWidth = mm(800);
+export const sideWidth = mm(800);
 /** Where the front railings stand, clear of the front walls: the pavement starts outside them. */
 export const railingX = sub(mm(0), frontRailingGap);
 /**

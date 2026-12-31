@@ -18,6 +18,7 @@ import {
   checkDormers,
   checkFurnishings,
   checkContextGroups,
+  checkStreets,
   checkIds,
   checkModel,
   checkOpenings,
@@ -39,6 +40,7 @@ import {
   roof as makeRoof,
   roofPlane,
   roofWindow,
+  street,
   wall as makeWall,
   window as makeWindow,
   type Dormer,
@@ -1208,10 +1210,10 @@ describe("checkModel", () => {
     }
   });
 
-  it("names every rule it runs, but checkIds and checkContextGroups, under some storey collection", () => {
+  it("names every rule it runs, but checkIds, checkContextGroups and checkStreets, under some storey collection", () => {
     const named = new Set(Object.values(CHECKS_BY_COLLECTION).flatMap((checks) => checks));
     const unnamed = MODEL_CHECKS.filter(
-      (check) => check !== checkIds && check !== checkContextGroups && !named.has(check),
+      (check) => check !== checkIds && check !== checkContextGroups && check !== checkStreets && !named.has(check),
     ).map((c) => c.name);
     expect(unnamed).toEqual([]);
   });
@@ -1225,6 +1227,62 @@ describe("checkModel", () => {
     expect(messages).toContain("id is used by two rooms");
     expect(messages).toContain("zero-length wall cannot be written to IFC");
     expect(messages).toContain("wallId wall-missing is not a wall on this storey");
+  });
+});
+
+describe("checkStreets", () => {
+  const withStreets = (...streets: ReturnType<typeof street>[]) => {
+    const m = model();
+    m.streets = streets;
+    return m;
+  };
+  const picton = () =>
+    street("street-picton-road", "Picton Road", pt(mm(-5700), mm(0)), pt(mm(-5700), mm(40000)), mm(7000));
+
+  it("accepts a street whose name fits its run", () => {
+    expect(checkStreets(withStreets(picton()))).toEqual([]);
+  });
+
+  it("reports a run too short for the name", () => {
+    const short = street(
+      "street-trafalgar-road",
+      "Trafalgar Road",
+      pt(mm(0), mm(-3750)),
+      pt(mm(3000), mm(-3750)),
+      mm(5900),
+    );
+    expect(checkStreets(withStreets(short))).toEqual([
+      { level: "ERROR", id: "street-trafalgar-road", message: "street name does not fit its run of 3000 mm" },
+    ]);
+  });
+
+  it("reports duplicate street ids", () => {
+    expect(checkStreets(withStreets(picton(), { ...picton(), name: "Picton" }))).toEqual([
+      { level: "ERROR", id: "street-picton-road", message: "id is used by two streets" },
+    ]);
+  });
+
+  it("reports a street id clashing with a wall", () => {
+    const m = withStreets({ ...picton(), id: "wall-south" });
+    expect(checkStreets(m)).toEqual([
+      { level: "ERROR", id: "wall-south", message: "id is used by a wall and a street" },
+    ]);
+  });
+
+  it("reports a street id clashing with a context model", () => {
+    const m = withStreets({ ...picton(), id: "context-neighbour" });
+    m.context = [
+      {
+        id: "context-neighbour",
+        name: "Neighbour",
+        model: "example-cottage",
+        at: pt(mm(0), mm(0)),
+        rotation: deg(0),
+      },
+    ];
+    expect(checkStreets(m)).toEqual([
+      { level: "ERROR", id: "context-neighbour", message: "id is used by a context model and a street" },
+    ]);
   });
 });
 
