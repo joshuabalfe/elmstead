@@ -12,7 +12,7 @@ import {
   coreW,
   breastProjection,
   rearT,
-  rearExteriorCovering,
+  greyExteriorCovering,
   externalRuns,
   externalWall,
   groundFloor,
@@ -43,7 +43,7 @@ export const party = wall("wall-party", pt(coreW, coreD), externalRuns.party.end
   height: wallH,
   justification: externalRuns.party.justification,
 });
-export const end = externalWall("wall-end", externalRuns.end, wallH);
+export const end = externalWall("wall-end", externalRuns.end, wallH, greyExteriorCovering);
 export const endIn = face(end, "north");
 export const partyIn = face(party, "south");
 export const front = externalWall("wall-front", externalRuns.front, wallH);
@@ -63,7 +63,7 @@ export const rear = wall("wall-rear", externalRuns.rear.start, pt(coreW, face(ba
   thickness: rearT,
   height: wallH,
   justification: "left",
-  covering: rearExteriorCovering,
+  covering: greyExteriorCovering,
 });
 export const rearIn = face(rear, "west");
 

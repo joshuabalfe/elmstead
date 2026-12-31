@@ -13,7 +13,7 @@ import {
   externalRuns,
   externalWall,
   mainHalfLanding,
-  rearExteriorCovering,
+  greyExteriorCovering,
   rearHallFloor,
 } from "../shared.js";
 
@@ -25,8 +25,8 @@ export const partyExt = wall("wall-party-extension", externalRuns.party.start, p
   height: wallH,
   justification: externalRuns.party.justification,
 });
-export const extRear = externalWall("wall-extension-rear", externalRuns.extRear, wallH, rearExteriorCovering);
-export const extRight = externalWall("wall-extension-right", externalRuns.extRight, wallH, rearExteriorCovering);
+export const extRear = externalWall("wall-extension-rear", externalRuns.extRear, wallH, greyExteriorCovering);
+export const extRight = externalWall("wall-extension-right", externalRuns.extRight, wallH, greyExteriorCovering);
 
 export const partyIn = face(partyExt, "south");
 export const extRearIn = face(extRear, "west");

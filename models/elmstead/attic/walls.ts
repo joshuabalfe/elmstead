@@ -20,7 +20,7 @@ import {
   exteriorCovering,
   externalRuns,
   frontT,
-  rearExteriorCovering,
+  greyExteriorCovering,
 } from "../shared.js";
 import { frontDormerBack } from "./dormers.js";
 import {
@@ -81,7 +81,7 @@ export const party = wall("wall-party-attic", pt(coreW, coreD), pt(mm(0), coreD)
 export const end = wall("wall-end-attic", externalRuns.end.start, externalRuns.end.end, {
   thickness: externalRuns.end.thickness,
   justification: externalRuns.end.justification,
-  covering: exteriorCovering,
+  covering: greyExteriorCovering,
   profile: endProfile,
 });
 
@@ -101,7 +101,7 @@ export const returnEnd = wall("wall-return-end-attic", pt(mm(0), mm(0)), pt(retu
   thickness: frontT,
   height: parapetHeight,
   justification: "left",
-  covering: exteriorCovering,
+  covering: greyExteriorCovering,
 });
 
 // The short wall the rear wall plate sits on (owner): the rear wall carried up through the attic
@@ -113,7 +113,7 @@ export const rearPlateWall = wall("wall-rear-attic", externalRuns.rear.start, pt
   thickness: externalRuns.rear.thickness,
   height: atticRearEaves.height,
   justification: externalRuns.rear.justification,
-  covering: rearExteriorCovering,
+  covering: greyExteriorCovering,
 });
 
 export const walls = [

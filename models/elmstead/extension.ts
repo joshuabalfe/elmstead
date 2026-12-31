@@ -25,7 +25,7 @@ import {
   externalWall,
   gutterOverhang,
   mainHalfLanding,
-  rearExteriorCovering,
+  greyExteriorCovering,
 } from "./shared.js";
 
 const party = externalRuns.party;
@@ -38,7 +38,7 @@ export const mainHalfLandingRear = externalWall(
   "wall-extension-rear-main-half-landing",
   externalRuns.extRear,
   mainHeight,
-  rearExteriorCovering,
+  greyExteriorCovering,
 );
 export const mainHalfLandingWalls: Wall[] = [
   wall("wall-party-extension-main-half-landing", party.start, pt(coreW, coreD), {
@@ -47,7 +47,7 @@ export const mainHalfLandingWalls: Wall[] = [
     justification: party.justification,
   }),
   mainHalfLandingRear,
-  externalWall("wall-extension-right-main-half-landing", extRight, mainHeight, rearExteriorCovering),
+  externalWall("wall-extension-right-main-half-landing", extRight, mainHeight, greyExteriorCovering),
 ];
 
 // The roof's underside at a plan x, as a height above the attic half landing: the main rear slope's
@@ -69,14 +69,14 @@ export const atticHalfLandingWalls: Wall[] = [
       { along: extLength, up: roofAt(coreW) },
     ],
   }),
-  externalWall("wall-extension-rear-attic-half-landing", externalRuns.extRear, eaves, rearExteriorCovering),
+  externalWall("wall-extension-rear-attic-half-landing", externalRuns.extRear, eaves, greyExteriorCovering),
   // Run out to the rear wall's outer face (not the canonical run's inner-face end) so the taper
   // meets the flat rear wall flush at the eaves, as the party wall across the extension does on its
   // side.
   wall("wall-extension-right-attic-half-landing", extRight.start, pt(extRearX, extRightY), {
     thickness: extRight.thickness,
     justification: extRight.justification,
-    covering: rearExteriorCovering,
+    covering: greyExteriorCovering,
     profile: [
       { along: mm(0), up: roofAt(coreW) },
       { along: extLength, up: eaves },

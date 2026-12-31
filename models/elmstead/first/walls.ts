@@ -21,7 +21,7 @@ import {
   externalWall,
   firstFloor,
   partT,
-  rearExteriorCovering,
+  greyExteriorCovering,
   studT,
   frontT,
 } from "../shared.js";
@@ -62,7 +62,7 @@ export const party = wall("wall-party-first", pt(coreW, coreD), pt(mm(0), coreD)
   height: wallH,
   justification: externalRuns.party.justification,
 });
-export const end = externalWall("wall-end-first", externalRuns.end, wallH);
+export const end = externalWall("wall-end-first", externalRuns.end, wallH, greyExteriorCovering);
 export const endIn = face(end, "north");
 export const partyIn = face(party, "south");
 export const breastLeftY = breastFaceY; // the chimney breasts' front face, as on the ground floor
@@ -82,7 +82,7 @@ export const frontRight = wall("wall-front-first-right", pt(mm(0), bayRightY), e
 });
 export const frontIn = face(frontLeft, "east");
 
-export const rear = externalWall("wall-rear-first", externalRuns.rear, wallH, rearExteriorCovering);
+export const rear = externalWall("wall-rear-first", externalRuns.rear, wallH, greyExteriorCovering);
 export const rearIn = face(rear, "west");
 // ── Bay window, front side of the dining room ────────────────────────────────
 // Lines are the bay's outer edge; its sides meet the front wall's outer face. Its ceiling is
