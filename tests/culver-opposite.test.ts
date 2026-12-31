@@ -8,6 +8,9 @@ import middle from "../models/elmstead/context/culver-opposite/index.js";
 import {
   far as farRun,
   endLine,
+  extDepth,
+  extEaves,
+  extWidth,
   frontY,
   houseWidth,
   gardenDepthAt,
@@ -69,7 +72,7 @@ describe("the terrace across Culver Park", () => {
 
   it("has a roof for each house, a wall at the terrace's start and a unique id on everything", () => {
     const m = storeyOf(runs[0]!.model);
-    expect(m.roofs).toHaveLength(houses);
+    expect((m.roofs ?? []).filter((r) => !r.id.includes("-ext-"))).toHaveLength(houses);
     expect(ids(m.walls)).toContain("wall-culver-opposite-end-start");
     const f = storeyOf(runs[1]!.model);
     expect(ids(f.walls)).toContain("wall-culver-opposite-far-end-far");
@@ -122,5 +125,20 @@ describe("the terrace across Culver Park", () => {
     expect(Math.min(...pavement.outline.map((p) => p.y))).toBe(rearY - 17000);
     const far = storeyOf(runs[1]!.model).slabs.find((s) => s.id === "slab-culver-opposite-far-pavement")!;
     expect(far.outline).toHaveLength(4);
+  });
+
+  it("gives each house a gabled extension, two thirds of its width and 6 m deep, against its east party wall", () => {
+    expect(extWidth).toBe((houseWidth * 2) / 3);
+    expect(extDepth).toBe(6000);
+    const m = storeyOf(runs[0]!.model);
+    const exts = (m.roofs ?? []).filter((r) => r.id.startsWith("roof-culver-opposite-ext-"));
+    expect(exts).toHaveLength(houses);
+    for (const r of exts) expect(r.planes).toHaveLength(2);
+    // Its side walls stand from the rear wall's outer face to the back wall's inner face, so there is no slit at the rear wall.
+    const walls = m.walls.filter((w) => /^wall-culver-opposite-ext-0/.test(w.id));
+    expect(walls).toHaveLength(3);
+    expect(Math.max(...walls.flatMap((w) => [w.start.y, w.end.y]))).toBe(rearY);
+    // Its ridge stands no higher than the main roof's eaves.
+    expect(extEaves + Math.tan((35 * Math.PI) / 180) * (extWidth / 2)).toBeLessThanOrEqual(5000.5);
   });
 });

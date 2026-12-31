@@ -5,8 +5,8 @@
  * middle run is as long as Culver Park's solid houses (Nos 1 to 5), from level with No 1's end wall (the terrace's own end wall, at Trafalgar Road) on; the street
  * continues (owner), so a faded run carries it on.
  *
- * GUESSES, to replace as they are known (the owner has given only that the houses are plain, like Trafalgar Road's, the road 5 m wide and the pavements 800 mm, the far one as the near one): the houses 8 m deep (as Trafalgar Road's), the ridge along the street, a gap of 10 mm over each party wall, a flat-roofed
- * extension of a few kinds at the rear of most houses (Trafalgar Road's kinds, in a fixed order) and a lawn behind each that is 17 m deep behind the first house and 10 m behind the fifth (owner), with a thin fence on each party line.
+ * GUESSES, to replace as they are known (the owner has given only that the houses are plain, like Trafalgar Road's, the road 5 m wide and the pavements 800 mm, the far one as the near one): the houses 8 m deep (as Trafalgar Road's), the ridge along the street, a gap of 10 mm over each party wall, a gabled
+ * extension at the rear of each house (owner, as across Picton Road) and a lawn behind each that is 17 m deep behind the first house and 10 m behind the fifth (owner), with a thin fence on each party line behind the extensions.
  *
  * Plan axes of the run's own frame: x along the street (Elmstead's plan y), y away from it, east from Elmstead (minus Elmstead's plan x, as its rotation of a quarter turn makes it).
  */
@@ -29,14 +29,7 @@ import { gardenOuterX, gardenTaper } from "../garden.js";
 import { coreW, streetFloor } from "../shared.js";
 import { box, eavesHeight, gableWall, pitch, roofT, wallT } from "./back-street.js";
 import { backKerbX, culverFrontWidth, terraceEndY } from "./street-pavement.js";
-import {
-  depth,
-  extDepth,
-  extensionKinds,
-  houseWidth as trafalgarHouseWidth,
-  gardenFenceHeight,
-  seam,
-} from "./trafalgar-terrace.js";
+import { depth, gardenFenceHeight, seam } from "./trafalgar-terrace.js";
 
 /** A house's width along the street: 6 m (owner). */
 export const houseWidth = 6000;
@@ -87,35 +80,22 @@ export const gardenDepthAt = (x: number) => {
   return Math.round(a.depth + ((b.depth - a.depth) * (u - a.house)) / (b.house - a.house));
 };
 
-/** A fixed hash of house n's place, so the extensions are the same every time the terrace is built, whichever run a house is in. */
-const pick = (n: number) => ((Math.imul(n + 1000, 2654435761) >>> 0) >>> 8) % extensionKinds.length;
-export interface Extension {
-  house: number;
-  xa: number;
-  xb: number;
-  height: number;
-  kind: string;
-}
-/** Every house's extension along the middle and far runs, never the same kind as the house before. */
-export const extensions: Extension[] = [];
-let before = "";
-for (let n = 0; n < houses + 4; n++) {
-  let idx = pick(n);
-  while (extensionKinds[idx]!.name === before) idx = (idx + 1) % extensionKinds.length;
-  const kind = extensionKinds[idx]!;
-  before = kind.name;
-  if (kind.width === 0) continue;
-  const xb = houseX(n + 1);
-  // Trafalgar Road's kinds are fractions of its 5 m houses: the same fractions of ours.
-  const width = (kind.width * houseWidth) / trafalgarHouseWidth;
-  // The first house's extension stays inside its end wall.
-  const xa = Math.max(xb - width, Math.ceil(endLine(rearY - extDepth)));
-  extensions.push({ house: n, xa, xb, height: kind.height, kind: kind.name });
-}
+/**
+ * The rear extension of each house (owner), as on the terrace across Picton Road (./picton-opposite.ts): gabled, two thirds of the house's width, 6 m deep, its ridge running back from
+ * the rear wall and its gable end at the back, standing against the house's east party wall. GUESS: its eaves are as low as lets its ridge stand no higher than the main roof's eaves
+ * where it meets the rear wall, so it reads as a lower return under the main roof; its roof has the main roof's pitch.
+ */
+export const extWidth = (houseWidth * 2) / 3;
+export const extDepth = 6000;
+export const extEaves = Math.round(eavesHeight - Math.tan((pitch * Math.PI) / 180) * (extWidth / 2));
 
 const p = (x: number, y: number) => pt(mm(Math.round(x)), mm(Math.round(y)));
-const plane = (eaves: Parameters<typeof roofPlane>[2]["eaves"], outline: ReturnType<typeof p>[], id: string) =>
-  roofPlane(id, outline, { eaves, eavesHeight: mm(eavesHeight), pitch: deg(pitch), thickness: mm(roofT) });
+const plane = (
+  eaves: Parameters<typeof roofPlane>[2]["eaves"],
+  outline: ReturnType<typeof p>[],
+  id: string,
+  eavesH: number = eavesHeight,
+) => roofPlane(id, outline, { eaves, eavesHeight: mm(eavesH), pitch: deg(pitch), thickness: mm(roofT) });
 
 /** A gabled roof over the block between the run's x `a` and `b`, its ridge along the street, midway between its front and rear walls. A block at the start is cut along the end line. */
 function blockRoof(id: string, a: number, b: number, start: boolean): Roof {
@@ -197,28 +177,59 @@ export function culverOppositeRun(run: { from: number; to: number }, slug: strin
       ),
     ];
   });
-  const mine = extensions.filter((e) => e.xa >= from && e.xb <= to);
-  const extWalls = mine.flatMap((e, i) => {
+  // The extensions: three walls each (the fourth would stand against the rear wall), the gable end at the back, and a gabled roof along the ridge.
+  const extensions = spans.map(([, b], i) => ({ i, xb: isEnd(b) ? b : b - seam / 2, house: first + i }));
+  const extWalls: Wall[] = extensions.flatMap(({ house, xb }) => {
+    const xa = xb - extWidth;
     const w = box(
-      `wall-${slug}-ext-${e.house}`,
-      e.xa,
-      e.xb,
+      `wall-${slug}-ext-${house}`,
+      xa,
+      xb,
       () => rearY - extDepth,
       () => rearY,
-      "none",
-      e.height,
+      "x",
+      extEaves,
     );
-    // A neighbour whose east wall stands on this one's west line shares it, if that wall is as tall as this extension.
-    const before = mine[i - 1];
-    return before && before.xb === e.xa && before.height >= e.height ? [w.south, w.east] : [w.south, w.east, w.west];
+    // The box insets its side walls by a wall's thickness at both ends, for the north wall that stands against the rear wall instead: so the side walls are built here, from the rear
+    // wall's outer face to the back wall's inner face, the body inside.
+    const side = (id: string, from: [number, number], to: [number, number]) =>
+      wall(`wall-${slug}-ext-${house}-${id}`, p(...from), p(...to), {
+        thickness: mm(wallT),
+        justification: "left",
+        height: mm(extEaves),
+        name: "Extension wall",
+      });
+    return [
+      side("east", [xb, rearY - extDepth + wallT], [xb, rearY]),
+      w.south,
+      side("west", [xa, rearY], [xa, rearY - extDepth + wallT]),
+    ];
   });
-  const extRoofs: Slab[] = mine.map((e) =>
-    slab(
-      `slab-${slug}-ext-roof-${e.house}`,
-      [p(e.xa, rearY - extDepth), p(e.xb, rearY - extDepth), p(e.xb, rearY), p(e.xa, rearY)],
-      { thickness: mm(150), elevationOffset: mm(e.height + 150), name: "Extension flat roof" },
-    ),
-  );
+  const extRoofs: Roof[] = extensions.map(({ house, xb }) => {
+    const xa = xb - extWidth;
+    const mid = (xa + xb) / 2;
+    const end = rearY - extDepth;
+    const id = `roof-${slug}-ext-${house}`;
+    // The west slope's eaves run -y with the ridge to their left (+x); the east slope's run +y with the ridge to their left (-x).
+    return roof(
+      id,
+      [
+        plane(
+          { start: p(xa, rearY), end: p(xa, end) },
+          [p(mid, rearY), p(xa, rearY), p(xa, end), p(mid, end)],
+          `${id}-west`,
+          extEaves,
+        ),
+        plane(
+          { start: p(xb, end), end: p(xb, rearY) },
+          [p(mid, end), p(xb, end), p(xb, rearY), p(mid, rearY)],
+          `${id}-east`,
+          extEaves,
+        ),
+      ],
+      { name: "Extension roof" },
+    );
+  });
   // Each house's garden: a lawn the house's width behind its rear wall, as deep as the angled boundary says at each party line (`gardenDepthAt`), with a thin fence along each party line between neighbours' gardens.
   const lawns: Slab[] = spans.map(([a, b], i) =>
     slab(
@@ -239,7 +250,7 @@ export function culverOppositeRun(run: { from: number; to: number }, slug: strin
   const fences: Wall[] = bounds
     .filter((x) => !isStart(x) && !isEnd(x) && x < to)
     .map((x, i) =>
-      wall(`wall-${slug}-garden-fence-${i}`, p(x, rearY), p(x, rearY - gardenDepthAt(x)), {
+      wall(`wall-${slug}-garden-fence-${i}`, p(x, rearY - extDepth), p(x, rearY - gardenDepthAt(x)), {
         thickness: mm(gardenFenceT),
         justification: "centre",
         height: mm(gardenFenceHeight),
@@ -278,11 +289,14 @@ export function culverOppositeRun(run: { from: number; to: number }, slug: strin
         walls: [...walls, ...dividers, ...extWalls, ...fences],
         openings: [],
         rooms: [],
-        slabs: [...lawns, ...extRoofs, pavement],
+        slabs: [...lawns, pavement],
         // One roof for each house, a thin gap between neighbours' showing the party wall's top between them.
-        roofs: spans.map(([a, b], i) =>
-          blockRoof(`roof-${slug}-${i}`, isStart(a) ? a : a + seam / 2, isEnd(b) ? b : b - seam / 2, isStart(a)),
-        ),
+        roofs: [
+          ...spans.map(([a, b], i) =>
+            blockRoof(`roof-${slug}-${i}`, isStart(a) ? a : a + seam / 2, isEnd(b) ? b : b - seam / 2, isStart(a)),
+          ),
+          ...extRoofs,
+        ],
       },
     ],
   });
