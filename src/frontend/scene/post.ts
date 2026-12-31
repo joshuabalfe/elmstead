@@ -75,6 +75,9 @@ export const HEARTBEAT_MS = Number.POSITIVE_INFINITY;
  * style has finished, so it never enters the style's colour target: a style that draws its own
  * ground keeps it.
  */
+/** How many fade lines the ground shadow overlay can measure its own ground's fade along; further lines are ignored. */
+const MAX_OVERLAY_FADE_LINES = 8;
+
 const GROUND_SHADOW_SHADER = {
   uniforms: {
     tDepth: { value: null },
@@ -84,6 +87,9 @@ const GROUND_SHADOW_SHADER = {
     uGhostMaskOn: { value: 0 },
     tGroundMask: { value: null },
     uShadowFadeOn: { value: 0 },
+    uFadeLineFrom: { value: Array.from({ length: MAX_OVERLAY_FADE_LINES }, () => new THREE.Vector2()) },
+    uFadeLineDir: { value: Array.from({ length: MAX_OVERLAY_FADE_LINES }, () => new THREE.Vector2()) },
+    uFadeLineLen2: { value: new Array<number>(MAX_OVERLAY_FADE_LINES).fill(0) },
     uShadowMatrix: { value: new THREE.Matrix4() },
     uProjectionInverse: { value: new THREE.Matrix4() },
     uCameraWorld: { value: new THREE.Matrix4() },
@@ -112,6 +118,9 @@ const GROUND_SHADOW_SHADER = {
     uniform float uGhostMaskOn;
     uniform sampler2D tGroundMask;
     uniform float uShadowFadeOn;
+    uniform vec2 uFadeLineFrom[${MAX_OVERLAY_FADE_LINES}];
+    uniform vec2 uFadeLineDir[${MAX_OVERLAY_FADE_LINES}];
+    uniform float uFadeLineLen2[${MAX_OVERLAY_FADE_LINES}];
     uniform mat4 uShadowMatrix;
     uniform mat4 uProjectionInverse;
     uniform mat4 uCameraWorld;
@@ -143,6 +152,17 @@ const GROUND_SHADOW_SHADER = {
           if (uShadowFadeOn > 0.5) {
             vec4 caster = texture2D(tShadowFade, uv);
             float fade = caster.b > 0.5 ? caster.r : 0.0;
+            // A fading caster's shadow also follows how much the ground itself is left along the same fade line, so a
+            // shadow reaching into the fully faded ground is gone there even when a less faded part cast it.
+            if (caster.b > 0.5 && caster.g > 0.5) {
+              int line = int(floor(caster.a * 255.0 + 0.5)) - 1;
+              if (line >= 0 && line < ${MAX_OVERLAY_FADE_LINES} && uFadeLineLen2[line] > 0.0) {
+                vec2 p = world.xz;
+                float t = clamp(dot(p - uFadeLineFrom[line], uFadeLineDir[line]) / uFadeLineLen2[line], 0.0, 1.0);
+                float groundFade = 1.0 - t * t * (3.0 - 2.0 * t);
+                fade = min(fade, groundFade);
+              }
+            }
             fade *= smoothstep(0.3, 0.5, fade);
             shade *= fade;
           }
@@ -684,6 +704,22 @@ export class StyledRenderer extends OBC.SimpleRenderer {
     u.tShadow!.value = shadow.map;
     u.tShadowFade!.value = shadow.fadeMap;
     u.uShadowFadeOn!.value = shadow.fadeMap ? 1 : 0;
+    const from = u.uFadeLineFrom!.value as THREE.Vector2[];
+    const dir = u.uFadeLineDir!.value as THREE.Vector2[];
+    const len2 = u.uFadeLineLen2!.value as number[];
+    for (let i = 0; i < MAX_OVERLAY_FADE_LINES; i++) {
+      const line = shadow.fadeLines[i];
+      if (!line) {
+        len2[i] = 0;
+        continue;
+      }
+      const [fx, fy, tx, ty] = line;
+      const dx = (tx - fx) / 1000;
+      const dz = -(ty - fy) / 1000;
+      from[i]!.set(fx / 1000, -fy / 1000);
+      dir[i]!.set(dx, dz);
+      len2[i] = dx * dx + dz * dz;
+    }
     const ghost = this.sunGhostMask(camera);
     u.tGhostMask!.value = ghost;
     u.uGhostMaskOn!.value = ghost ? 1 : 0;

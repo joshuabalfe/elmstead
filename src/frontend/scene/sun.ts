@@ -29,6 +29,8 @@ export interface SunShadow {
   map: THREE.DepthTexture;
   /** How much of the nearest shadow caster is left at each shadow texel; null until the map is drawn. */
   fadeMap: THREE.Texture | null;
+  /** The fade lines the caster-fade map numbers, in plan mm, for the overlay to measure the ground's own fade along. */
+  fadeLines: readonly FadeLine[];
   /** The light's shadow projection-view matrix (world to [0,1] shadow coordinates). */
   matrix: THREE.Matrix4;
   mapSize: THREE.Vector2;
@@ -322,6 +324,18 @@ export function createSunRig(host: SunHost): SunRig {
   const ghostClearColour = new THREE.Color();
   const fadeScene = new THREE.Scene();
   const fadeMaterials = new Map<string, THREE.ShaderMaterial>();
+  /** The fade lines the caster-fade map numbers (in the order seen), so the overlay can find the ground's fade. */
+  const fadeLines: FadeLine[] = [];
+  const fadeLineIds = new Map<string, number>();
+  const fadeLineId = (line: FadeLine): number => {
+    const key = line.join(",");
+    const known = fadeLineIds.get(key);
+    if (known !== undefined) return known;
+    const id = fadeLines.length;
+    fadeLines.push(line);
+    fadeLineIds.set(key, id);
+    return id;
+  };
   let fadeSkip: THREE.ShaderMaterial | null = null;
   const fadeClearColour = new THREE.Color();
   /** The side the shadow map draws a caster on: three.js turns a front or back face around for the depth pass. */
@@ -346,6 +360,7 @@ export function createSunRig(host: SunHost): SunRig {
     uniform vec2 uFadeFrom;
     uniform vec2 uFadeDir;
     uniform float uFadeLen2;
+    uniform float uFadeLineId;
     varying vec2 vFadePlan;
     void main() {
       #include <clipping_planes_fragment>
@@ -355,8 +370,9 @@ export function createSunRig(host: SunHost): SunRig {
         fade = 1.0 - t * t * ( 3.0 - 2.0 * t );
       }
       // Red: how much of the caster is left; green: 1 when the caster is a fading context model, 0 when solid;
-      // blue: 1 where a caster is present (an empty texel has blue 0, so it is told apart from a solid caster).
-      gl_FragColor = vec4( fade, uFadeLen2 > 0.0 ? 1.0 : 0.0, 1.0, 1.0 );
+      // blue: 1 where a caster is present (an empty texel has blue 0, so it is told apart from a solid caster);
+      // alpha: the fade line's number plus one over 255 (0 for a solid caster), so a receiver can find its own fade.
+      gl_FragColor = vec4( fade, uFadeLen2 > 0.0 ? 1.0 : 0.0, 1.0, uFadeLineId );
     }
   `;
 
@@ -406,6 +422,7 @@ export function createSunRig(host: SunHost): SunRig {
           uFadeFrom: { value: lineData?.from ?? new THREE.Vector2() },
           uFadeDir: { value: lineData?.dir ?? new THREE.Vector2() },
           uFadeLen2: { value: lineData?.len2 ?? 0 },
+          uFadeLineId: { value: line ? (fadeLineId(line) + 1) / 255 : 0 },
         },
         side,
         clipping: true,
@@ -480,6 +497,8 @@ export function createSunRig(host: SunHost): SunRig {
   function disposeFadeMaterials(): void {
     for (const material of fadeMaterials.values()) material.dispose();
     fadeMaterials.clear();
+    fadeLines.length = 0;
+    fadeLineIds.clear();
     fadeSkip?.dispose();
     fadeSkip = null;
     ghostMaterial.dispose();
@@ -1124,6 +1143,7 @@ export function createSunRig(host: SunHost): SunRig {
     return {
       map,
       fadeMap: shadowCasterFade.on.value > 0.5 ? (fadeTarget?.texture ?? null) : null,
+      fadeLines,
       matrix: light.shadow.matrix,
       mapSize: light.shadow.mapSize,
       bias: light.shadow.bias,
