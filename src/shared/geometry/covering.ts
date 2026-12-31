@@ -162,6 +162,32 @@ function flushReach(w: Wall, o: Wall, plane: number, end: 0 | 1): number {
 export const returnDepth = (w: Wall): number => Math.max(20, w.thickness / 2 - 40);
 
 /**
+ * The plan footprint of `o`'s covering where it carries over `target`'s end face when that face is
+ * flush with `o`'s covered face plane, one per end of `o` that reaches it.
+ */
+function carriedOverPlans(o: Wall, target: Wall): Vec[][] {
+  if (!o.covering) return [];
+  const length = wallLength(o);
+  const { left, right } = faceOffsets(o);
+  const plane = o.covering.face === "right" ? right : left;
+  const t = coveringThickness(o);
+  const across: [number, number] = o.covering.face === "right" ? [right - t, right] : [left, left + t];
+  const plans: Vec[][] = [];
+  for (const end of [0, 1] as const) {
+    const reach = flushReach(o, target, plane, end);
+    if (reach <= 1) continue;
+    const along: [number, number] = end === 0 ? [-reach, 0] : [length, length + reach];
+    plans.push([
+      wallPoint(o, along[0], across[0]),
+      wallPoint(o, along[1], across[0]),
+      wallPoint(o, along[1], across[1]),
+      wallPoint(o, along[0], across[1]),
+    ]);
+  }
+  return plans;
+}
+
+/**
  * The covering's pieces beyond its face. Returns line the opening's jambs, head and sill from the
  * covered face inward, as thick as the covering (a splayed opening on the covered face has none: its
  * jambs slant). A wrap covers the end face of a wall that ends free at a corner, as thick as the
@@ -210,14 +236,20 @@ export function coveringBoxes(
       (o) => o.id !== w.id && convexOverlap(plan, wallSegmentFootprint(o, 0, wallLength(o))),
     );
     if (!blocking.length) {
-      boxes.push({ along, across: wrapAcross, up: [-drop, height] });
+      // Another covered wall's face plane may already own this end face: it carries its covering
+      // over the face, in front of this wall's edge, so this covering must not wrap over it too.
+      const coveredByOther = others.some(
+        (o) => o.id !== w.id && carriedOverPlans(o, w).some((p) => convexOverlap(plan, p)),
+      );
+      if (!coveredByOther) boxes.push({ along, across: wrapAcross, up: [-drop, height] });
       continue;
     }
     // The end meets another wall. If that wall's end face is flush with the covered face, the facade
     // runs on across it: carry the covering over that face, as far as the wall reaches.
     const plane = cover.face === "right" ? right : left;
-    // A covered wall covers its own face, so only a bare one is carried over.
-    const reach = Math.max(0, ...blocking.filter((o) => !o.covering).map((o) => flushReach(w, o, plane, end)));
+    // A covered wall may still have its end face carried over: the wall whose covered face lies in
+    // that plane owns the corner return, not the other wall's end wrap.
+    const reach = Math.max(0, ...blocking.map((o) => flushReach(w, o, plane, end)));
     if (reach <= 1) continue;
     const carried: CoveringBox = {
       along: end === 0 ? [-reach, 0] : [length, length + reach],

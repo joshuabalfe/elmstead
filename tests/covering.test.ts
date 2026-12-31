@@ -119,11 +119,40 @@ describe("covering geometry", () => {
     expect(coveringDrop([slab("paving", 50)])).toBe(0);
   });
 
-  it("wraps the free end of a wall, and not an end that meets another wall", () => {
-    // The south wall runs the full width: both its ends are free corners (the east and west walls butt
-    // between the south and north walls), so it wraps; the east wall's ends meet the south and north walls.
-    expect(coveringBoxes(rect.south, [], all).length).toBe(2);
-    expect(coveringBoxes(rect.east, [], all).length).toBe(0);
+  it("gives the corner return to the wall whose covered face meets the other wall's end", () => {
+    // The south wall runs the full width, so its ends lie flush with the east and west walls'
+    // covered faces: their coverings carry over its end faces, and it does not wrap over their edges.
+    expect(coveringBoxes(rect.south, [], all)).toEqual([]);
+    expect(coveringBoxes(rect.east, [], all).map((b) => b.along)).toEqual([
+      [-200, 0],
+      [2600, 2800],
+    ]);
+    expect(coveringBoxes(rect.north, [], all)).toEqual([]);
+    expect(coveringBoxes(rect.west, [], all).map((b) => b.along)).toEqual([
+      [-200, 0],
+      [2600, 2800],
+    ]);
+
+    // A side wall ending at a rear wall's outer face: the rear wall's covering carries over the
+    // side wall's end face and the side wall's own covering does not wrap over it.
+    const side = wall("side", pt(mm(0), mm(0)), pt(mm(3000), mm(0)), {
+      thickness: mm(450),
+      height: mm(2400),
+      justification: "left",
+      covering: { face: "right", colour: "#7b8c4c" },
+    });
+    const rear = wall("rear", pt(mm(3000), mm(450)), pt(mm(3000), mm(5000)), {
+      thickness: mm(350),
+      height: mm(2400),
+      justification: "left",
+      covering: { face: "right", colour: "#d3d3d3" },
+    });
+    // Its front end is free and wraps; its rear end meets the rear wall and does not.
+    expect(coveringBoxes(side, [], [side, rear]).map((b) => b.along)).toEqual([[-15, 0]]);
+    const carried = coveringBoxes(rear, [], [side, rear]).filter((b) => b.along[0] < 0);
+    expect(carried.map((b) => ({ along: b.along, across: b.across }))).toEqual([
+      { along: [-450, 0], across: [-15, 0] },
+    ]);
   });
 
   it("carries a covering over a bare wall's end face flush with it, not along a bare wall in line", () => {
