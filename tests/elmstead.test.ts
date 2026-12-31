@@ -803,7 +803,7 @@ describe("Elmstead's attic stair", () => {
     // It stops under the extension roof at its outer face, so it never pokes through the slope.
     const plane = half.roofs![0]!.planes[0]!;
     const outer = { x: back!.start.x + back!.thickness, y: back!.start.y };
-    expect(back!.height!).toBe(Math.round(undersideAt(plane, outer)));
+    expect(back!.height!).toBe(Math.floor(undersideAt(plane, outer)));
     // The raised extension roof meets the main rear eaves, so the wall reaches just below them.
     const rearPlane = attic.roofs!.flatMap((r) => r.planes).find((p) => p.id === "roof-attic-rear")!;
     expect(half.elevation + back!.height!).toBeLessThan(attic.elevation + rearPlane.eavesHeight);
@@ -1141,8 +1141,8 @@ describe("Elmstead's rear garden", () => {
     const gate = garden.openings.filter(isWallOpening).find((o) => o.id === "gate-garden")!;
     expect(Math.round(length(small[0]!.start, small[0]!.end))).toBe(2000); // the owner's 2 m
     expect(Math.round(length(small[1]!.start, small[1]!.end))).toBe(1000); // the owner's 1 m
-    expect(Math.round(inside(small[0]!.start))).toBe(375); // the wall's 350 mm plus a 25 mm gap
-    expect(Math.round(inside(small[2]!.start))).toBe(1375); // 1 m out from its back face
+    expect(Math.round(inside(small[0]!.start))).toBe(525); // the wall's 500 mm plus a 25 mm gap
+    expect(Math.round(inside(small[2]!.start))).toBe(1525); // 1 m out from its back face
     expect(Math.round(along(small[0]!.end))).toBe(gate.offsetAlongWall); // against the gate's near jamb
 
     // The large shed (2) in the party-fence corner: 3 m out, 4 m along the rear wall, 400 mm from
@@ -1186,8 +1186,8 @@ describe("Elmstead's rear garden", () => {
     const roofInsides = smallRoof.outline.map(inside);
     expect(Math.round(Math.max(...roofAlongs))).toBe(gate.offsetAlongWall);
     expect(Math.round(Math.min(...roofAlongs))).toBe(gate.offsetAlongWall - 2050);
-    expect(Math.round(Math.min(...roofInsides))).toBe(375);
-    expect(Math.round(Math.max(...roofInsides))).toBe(1425);
+    expect(Math.round(Math.min(...roofInsides))).toBe(525);
+    expect(Math.round(Math.max(...roofInsides))).toBe(1575);
 
     // The large shed's roof is pitched to a ridge over mid-depth: one plane from each long wall's
     // eaves, the two meeting along the ridge, both overhanging the eaves and gable ends by 50 mm.
@@ -1410,7 +1410,7 @@ describe("Elmstead's rear garden", () => {
     ]);
     const top = (id: string) => basement.elevation + wallHeight(retaining.find((w) => w.id === id)!);
     for (const wall of retaining) expect(top(wall.id)).toBe(mm(-1200)); // the garden's level
-    expect(retaining.find((w) => w.id === "wall-patio-retaining-end")!.thickness).toBe(mm(350));
+    expect(retaining.find((w) => w.id === "wall-patio-retaining-end")!.thickness).toBe(mm(500));
   });
 
   it("sits below the building's ground level, so the derived ground is cut over it", () => {

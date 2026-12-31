@@ -5,8 +5,8 @@
  * The rear hall is the floor around them.
  *
  * The owner gave the ten-step stair's plan run as 2.65 m; it extends 410 mm west of the half
- * landing's front edge, under the main lower flight. The extension wall stays at its traced 1.4 m
- * width. The four-step flight's ends and the winder depths remain modelling choices.
+ * landing's front edge, under the main lower flight. The extension wall is 1.5 m wide (owner,
+ * 31 December 2026). The four-step flight's ends and the winder depths remain modelling choices.
  */
 import { add, face, mm, sub } from "../../../src/backend/model/index.js";
 import { basementStairFootX, basementStairRun, brickT, extRearX } from "../shared.js";

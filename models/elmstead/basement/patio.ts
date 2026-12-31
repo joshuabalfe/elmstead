@@ -96,8 +96,8 @@ export const gardenStepsSouthWallY = sub(gardenStepsSouthY, retainingT);
 export const gardenStepsNorthWallY = add(gardenStepsNorthY, retainingT);
 
 // ── Retaining walls ─────────────────────────────────────────────────────────
-/** The end-wall-side boundary wall's thickness (owner, 10 December 2026); the patio and garden walls share it. */
-export const endWallT = mm(350);
+/** The end-wall-side boundary wall's thickness (owner, 31 December 2026); the patio and garden walls share it. */
+export const endWallT = mm(500);
 /** How far the boundary wall rises above the ground on its outside (owner, 10 December 2026). */
 const endWallRise = m(2.1);
 /** The boundary wall's top: 2.1 m above the outside ground. The garden's wall carries the top part. */
@@ -105,7 +105,7 @@ export const endWallTop = add(streetFloor.elevation, endWallRise);
 
 /**
  * The retaining walls around the patio, rising from the paving to the ground they hold back: the
- * garden's level on the two sides the garden faces, and, on the end-wall side, a 350 mm boundary
+ * garden's level on the two sides the garden faces, and, on the end-wall side, a 500 mm boundary
  * wall 2.1 m above the outside ground level (owner, 10 December 2026). Each wall's line is the face
  * away from the patio, so its body stands on the paving inside the patio and the garden or ground
  * meets its back face. The end wall follows the tapered plot boundary, so the garden-side wall
