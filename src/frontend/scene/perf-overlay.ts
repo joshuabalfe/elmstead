@@ -3,9 +3,8 @@
  * shown from the start by `?perf=1`: a small panel in the corner that says how the renderer spent the
  * last second, and why. It counts frames drawn and ticks skipped, and for the drawn ones which of the
  * renderer's reasons held (see post.ts: the frame's fingerprint changed, a window after input or a call
- * was open, a draw was requested, the sharp frame after motion was owed, the heartbeat was due), and
- * names what changed the last time the fingerprint did. A viewer at rest should read no frames at all
- * (or one a second, all heartbeat, with `?heartbeat=1000`). Anything else at rest says what to look at.
+ * was open, a draw was requested), and names what changed the last time the fingerprint did. A viewer
+ * at rest should read no frames at all. Anything else at rest says what to look at.
  *
  * The first line is the recent drawing rate, in frames a second. A viewer at rest draws nothing, so the
  * rate is kept for `HOLD_MS` after the last frame drawn and then reads `idle`: an orbit leaves its rate
@@ -16,7 +15,7 @@
  */
 import type { DrawReason, StyledRenderer } from "./post.js";
 
-const ORDER: readonly DrawReason[] = ["changed", "window", "request", "sharp", "heartbeat", "always"];
+const ORDER: readonly DrawReason[] = ["changed", "window", "request", "always"];
 
 /** How long, in milliseconds, the panel keeps showing the rate it last saw after the last frame drawn. */
 const HOLD_MS = 2000;
@@ -73,7 +72,7 @@ export function createPerfOverlay(renderer: StyledRenderer, parent: HTMLElement,
       `skipped ${per(described.framesSkipped, before.framesSkipped)} /s`,
       `why     ${why || "(nothing drew)"}`,
       `changed by  ${described.lastChangedBy || "-"}`,
-      `pixel ratio ${described.pixelRatio} of ${window.devicePixelRatio}${described.moving ? ", moving" : ""}`,
+      `pixel ratio ${described.pixelRatio} of ${window.devicePixelRatio}`,
     ].join("\n");
     before = described;
     at = now;

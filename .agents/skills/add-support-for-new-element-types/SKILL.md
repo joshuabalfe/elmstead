@@ -33,8 +33,10 @@ first that works:
    `IfcWall` and draw the wall treatment.
 
 This is a change to the pipeline, so it is an OpenSpec change (`openspec-propose`). Its proposal
-must say why an existing type cannot express the thing (`openspec/config.yaml`). Agree the shape
-with the user before building.
+must say why an existing type cannot express the thing (`openspec/config.yaml`). Its spec deltas
+extend the shared requirement for the behaviour (or add a row to its table) instead of copying
+a similar kind's per-kind requirements; the `specs` rules in `openspec/config.yaml` say how. Agree
+the shape with the user before building.
 
 ## 2. Fill in the treatment sheet, and agree it
 

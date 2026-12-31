@@ -8,33 +8,29 @@ context: |
   Change names are elm-<N>-<kebab-name>: N is one more than the highest number on main or in an
   open pull request (see AGENTS.md).
 
-# Project context (optional)
-# Add only constraints that should guide OpenSpec artifacts and workflows.
-# Include constraints an agent cannot infer by reading the code.
-# Keep general project documentation and discoverable codebase facts out.
-# Example:
-#   context: |
-#     Designs and tasks must cover Windows, macOS, and Linux
-#     Write all artifacts in Spanish
-
-# Per-artifact rules (optional)
-# Add custom rules for specific artifacts.
-# Example:
-#   rules:
-#     proposal:
-#       - Keep proposals under 500 words
-#       - Always state what is out of scope
-#     tasks:
-#       - Break tasks into chunks of max 2 hours
-
-# Per-operation guidance (optional)
-# Add advisory guidance for how apply and archive work should be conducted.
-# This is separate from artifact rules above.
-# Example:
-#   operations:
-#     apply:
-#       guidance:
-#         - Keep test summaries concise
-#     archive:
-#       guidance:
-#         - Summarize the archive outcome before finishing
+# Per-artifact rules, keyed by the spec-driven artifact ids. Write a rule that contains ": " as a
+# quoted or >- scalar: as a plain scalar it parses as a mapping and OpenSpec drops the whole list.
+rules:
+  specs:
+    - >-
+      A delta that supersedes existing behaviour REMOVES or MODIFIES the old requirement; it never
+      ADDS a new one beside it. Search openspec/specs for the old wording first.
+    - >-
+      No relative-time or changelog wording in requirements ("as before", "unchanged", "today",
+      "now", "this change", "no longer", "follow-up"). State behaviour absolutely, so it still
+      reads correctly after archiving. A scenario may still assert a testable outcome such as
+      "its GlobalId is unchanged" after a rebuild.
+    - >-
+      SHALL text states testable behaviour. No art direction, and no exact colours, pixel sizes or
+      tuning constants unless a test asserts them. No implementation internals (file names, class
+      names, render targets).
+    - >-
+      Do not repeat a requirement per element kind. A new element kind extends the shared
+      requirement for that behaviour (or its table row, where one exists); it does not copy the
+      per-kind requirements of a similar kind.
+  design:
+    - Name the existing requirements the change supersedes, or say it supersedes none.
+  tasks:
+    - >-
+      The final task group, after the checks, archives the change, or says why it will not be
+      archived in the same pull request.
