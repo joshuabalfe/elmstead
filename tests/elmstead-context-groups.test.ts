@@ -60,7 +60,7 @@ describe("Elmstead's context groups", () => {
     expect([...new Set(context.map((c) => c.group))].sort()).toEqual([
       "Culver Park",
       "Picton Road",
-      "Picton Road (East)",
+      "Picton Road (Opposite)",
       "Trafalgar Road",
     ]);
   });

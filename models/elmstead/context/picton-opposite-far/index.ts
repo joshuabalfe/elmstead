@@ -5,4 +5,4 @@
  */
 import { far, pictonOppositeRun } from "../picton-opposite.js";
 
-export default pictonOppositeRun(far, "picton-opposite-far", "Picton Road (East) terrace (far end)");
+export default pictonOppositeRun(far, "picton-opposite-far", "Picton Road (Opposite) terrace (far end)");

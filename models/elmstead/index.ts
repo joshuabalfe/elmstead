@@ -58,7 +58,7 @@ const terraceFade = { from: pt(mm(0), nextHouseY), to: pt(mm(0), add(nextHouseY,
 const pictonRoad = "Picton Road";
 const culverPark = "Culver Park";
 const trafalgarRoad = "Trafalgar Road";
-const pictonOpposite = "Picton Road (East)";
+const pictonOpposite = "Picton Road (Opposite)";
 /** The line down the middle of the faded run of the terrace across Picton Road, in plan x, along which its fade is measured. */
 const oppositeMidX = mm(-(yardY + yardDepth + oppositeDepth / 2));
 
@@ -164,12 +164,12 @@ export default defineBuilding({
       group: trafalgarRoad,
     }),
     // The terrace across Picton Road, facing Elmstead's: its first five houses (owner), solid, and a faded run carrying it on, placed a quarter turn so its x runs along the road.
-    contextModel("context-picton-opposite", "Picton Road (East) terrace", "picton-opposite", {
+    contextModel("context-picton-opposite", "Picton Road (Opposite) terrace", "picton-opposite", {
       at: pt(mm(0), mm(0)),
       rotation: deg(90),
       group: pictonOpposite,
     }),
-    contextModel("context-picton-opposite-far", "Picton Road (East) terrace (far end)", "picton-opposite-far", {
+    contextModel("context-picton-opposite-far", "Picton Road (Opposite) terrace (far end)", "picton-opposite-far", {
       at: pt(mm(0), mm(0)),
       rotation: deg(90),
       fade: { from: pt(oppositeMidX, mm(far.from)), to: pt(oppositeMidX, mm(far.to)) },

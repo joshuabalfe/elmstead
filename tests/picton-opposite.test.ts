@@ -143,7 +143,7 @@ describe("Elmstead's reference to it", () => {
     for (const c of [near, farRef]) {
       expect(c.at).toEqual({ x: 0, y: 0 });
       expect(c.rotation).toBe(90);
-      expect(c.group).toBe("Picton Road (East)");
+      expect(c.group).toBe("Picton Road (Opposite)");
     }
   });
 

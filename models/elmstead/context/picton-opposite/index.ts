@@ -5,4 +5,4 @@
  */
 import { middle, pictonOppositeRun } from "../picton-opposite.js";
 
-export default pictonOppositeRun(middle, "picton-opposite", "Picton Road (East) terrace");
+export default pictonOppositeRun(middle, "picton-opposite", "Picton Road (Opposite) terrace");
