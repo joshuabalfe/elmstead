@@ -111,11 +111,11 @@ export const eavesHeight = 5000;
 /** GUESS: 220 mm walls, 200 mm roof. */
 export const wallT = 220;
 export const roofT = 200;
-/** GUESS, read off the owner's photo: the end-side stone wall, 450 mm thick and 1.8 m high, its gate gap 3 m wide and the pier beside it 700 mm long. */
+/** GUESS, read off the owner's photo: the end-side stone wall, 450 mm thick and 1.8 m high, its gate gap 3.5 m wide (owner: the same as the terrace across the street's, ./culver-opposite.ts) and the pier beside it 700 mm long. */
 const boundaryWallT = 450;
 const boundaryWallHeight = 1800;
-const gateWidth = 3000;
-const gatePierLength = 700;
+export const gateWidth = 3500;
+export const gatePierLength = 700;
 /** GUESS: the paving's thickness. */
 const pavingT = 100;
 /** GUESS: the shed's front wall's height, and its roof's and wall's thickness; the roof's pitch follows from reaching the back wall's top. */
