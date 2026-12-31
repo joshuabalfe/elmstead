@@ -16,6 +16,7 @@ import {
   gateWidth,
   houseWidth,
   gardenDepthAt,
+  gardenWallHeight,
   houseX,
   houses,
   middle as middleRun,
@@ -151,6 +152,9 @@ describe("the terrace across Culver Park", () => {
     }
     const m = storeyOf(runs[0]!.model);
     const rear0 = m.walls.find((w) => w.id === "wall-culver-opposite-garden-rear-0")!;
+    // They are 2.2 m high (owner).
+    expect(gardenWallHeight).toBe(2200);
+    for (const w of m.walls.filter((w) => /garden-(rear|side)-/.test(w.id))) expect(w.height).toBe(2200);
     expect(rearY - rear0.start.y).toBe(17000);
     const pier = m.walls.find((w) => w.id === "wall-culver-opposite-garden-side-pier")!;
     const long = m.walls.find((w) => w.id === "wall-culver-opposite-garden-side-long")!;

@@ -39,6 +39,8 @@ export const roadWidth = 5000;
 export const frontY = -(Number(backKerbX) + roadWidth + Number(culverFrontWidth));
 export const rearY = frontY - depth;
 const gardenFenceT = 50;
+/** The garden walls along the back and the end side: 2.2 m (owner). */
+export const gardenWallHeight = 2200;
 /** The gate gap in the end garden's side wall: 3.5 m wide (owner); the pier beside it, at the rear corner, is 700 mm long (a guess, as No 1 Culver Park's). */
 export const gateWidth = 3500;
 export const gatePierLength = 700;
@@ -263,13 +265,13 @@ export function culverOppositeRun(run: { from: number; to: number }, slug: strin
       }),
     );
   // The boundary walls (owner): a wall along the back of every garden, on the angled rear boundary (its outer face on the line, the body inside the garden), and the first run's along the side
-  // of the end garden, on the end line carried on, so the terrace's end garden is enclosed. As high as the Culver Park houses' own boundary walls, 1.8 m, and as thick as the house walls.
+  // of the end garden, on the end line carried on, so the terrace's end garden is enclosed. 2.2 m high (owner) and as thick as the house walls.
   const sideY = (n: number) => rearY - extDepth - n;
   const sideWall = (id: string, y0: number, y1: number) =>
     wall(`wall-${slug}-garden-side-${id}`, p(endLine(y0), y0), p(endLine(y1), y1), {
       thickness: mm(wallT),
       justification: "left",
-      height: mm(gardenFenceHeight),
+      height: mm(gardenWallHeight),
       name: "Garden wall",
     });
   const garden0 = rearY - gardenDepthAt(startX);
@@ -284,7 +286,7 @@ export function culverOppositeRun(run: { from: number; to: number }, slug: strin
         `wall-${slug}-garden-rear-${first + i}`,
         p(start ? endLine(rearY - gardenDepthAt(a)) : a, rearY - gardenDepthAt(a)),
         p(b, rearY - gardenDepthAt(b)),
-        { thickness: mm(wallT), justification: "left", height: mm(gardenFenceHeight), name: "Garden wall" },
+        { thickness: mm(wallT), justification: "left", height: mm(gardenWallHeight), name: "Garden wall" },
       );
     }),
     // The side wall has a gate gap (owner), as No 1 Culver Park's has (./back-street.ts): the long wall from behind the end house's extension to near the garden's rear, then the gap, then a short pier at the rear corner. Two walls, not an opening, as the gap is open above.
