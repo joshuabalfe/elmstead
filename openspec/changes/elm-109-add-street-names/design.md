@@ -87,11 +87,11 @@ ground cuts or constraints read them.
 - ids are unique among streets and against every id in `idNodes(model)` (the schema's global id
   keyspace); ERROR naming both kinds on a duplicate;
 - the name fits its run at the target letter height (`width × 0.55`) using the shared average glyph
-  width (`0.62 × height`); otherwise ERROR `street name does not fit its run of <L> mm`.
+  width (`0.68 × height`); otherwise ERROR `street name does not fit its run of <L> mm`.
 
 **Shared placement.** New module `src/shared/render/street.ts`, constants in `style.ts`:
 
-`STREET_LABEL = { heightShare: 0.55, charWidth: 0.62, fitShare: 0.9, minHeight: 60 }`
+`STREET_LABEL = { heightShare: 0.55, charWidth: 0.68, fitShare: 0.9, minHeight: 60 }`
 (target font size = `width × 0.55`, so the capitals are about 40 % of the carriageway width;
 `charWidth` matches the plan's existing estimate; `fitShare` is the usable fraction of a run;
 `minHeight` is the smallest plan text in mm, 60 mm = 6 px).
@@ -125,8 +125,8 @@ For Elmstead's adjacent streets, plan and 3D anchors and heights coincide.
 draw none):
 
 - Draw on every storey plan after context and before walls, independent of the cut.
-- Each label is `<g class="street-name" data-id="<street.id>"><text ...>name</text></g>`, fill
-  `C.street`, `text-anchor="middle"`, `dominant-baseline="central"`, font size `height × PX_PER_MM` px.
+- Each label is `<g class="street-name" data-id="<street.id>"><text ...>name</text></g>`, bold
+  `font-weight="bold"`, fill `C.street`, `text-anchor="middle"`, `dominant-baseline="central"`, font size `height × PX_PER_MM` px.
 - Rotation is the pixel angle of the label direction as drawn: map centre and `centre + θ` through
   `view.toPx`, take `atan2(dy, dx)` in degrees, use `transform="rotate(deg cx cy)"`.
 - Add the text rectangle corners (estimated width padded 10 %, height, plan mm before turning) to
@@ -140,7 +140,7 @@ draw none):
 by the engine's load/clear/dispose path:
 
 - For each street, use the 3D layout and build a flat text plane: `labelTexture` (`text.ts`) with
-  the name at `height × PX_PER_MM` plan-SVG px, fill `C.street` (the faint warm grey), halo 0;
+  the name bold at `height × PX_PER_MM` plan-SVG px, fill `C.street` (the faint warm grey), halo 0;
   `PlaneGeometry(textureWidthPx × M_PER_PX, textureHeightPx × M_PER_PX)`; `MeshBasicMaterial` with
   the map, transparent, `depthWrite: false`, depth-tested, unlit.
 - Group at `(at.x / 1000, groundY + STREET_LIFT, -at.y / 1000)`, `groundY =

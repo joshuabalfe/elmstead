@@ -32,7 +32,7 @@ north angle draws with plan +y up. The plan is drawn in this order:
    After the context models and before the walls, each street whose carriageway comes within 2000 mm of
    the model-wide building extent is named on every storey plan: the name is centred on the middle of
    its run and aligned with the segment there, along the carriageway centreline, upright on a north-up sheet, in a group with class `street-name` and
-   the street's `data-id`, filled in the street-name colour (`C.street`, the faint warm grey the comparison skips). The sheet grows to hold
+   the street's `data-id`, set in bold and filled in the street-name colour (`C.street`, the faint warm grey the comparison skips). The sheet grows to hold
    the text rectangle; the overall dimensions and extent stay the building's. A street beyond the band
    is not drawn.
 3. walls at their true thickness, split around the openings. Beside a window with a splayed
@@ -337,7 +337,7 @@ routes.
   - They come from the model JSON, not the IFC, because the IFC has no room dimensions.
   - The **Room Labels** switch toggles the room labels, dimensions and compass. `?labels=0` or `?labels=1` in the URL sets it.
   - They are on by default, but off in snapshots (`?snapshot=1`), so the 3D PNGs show only the IFC.
-- Street names: each entry in the model's `streets` is drawn as a flat unlit text plane lying on the
+- Street names: each entry in the model's `streets` is drawn as a bold, flat unlit text plane lying on the
   carriageway at the model's ground level, 30 mm above the ground (`scene/streets.ts`), centred on
   the middle of its run along the centreline (following a bend's segment there), turned to read upright from true north. The text is
   depth-tested so the building hides it, and it lies outside the storey groups, so storey selection

@@ -59,7 +59,7 @@ export function createStreets(ctx: SceneContext): Streets {
       const label: StreetLabel = street3dLabel(street, turn);
       const sizePx = label.height * PX_PER_MM;
       const { map, width, height } = labelTexture(
-        [{ text: street.name, size: sizePx, dy: 0 }],
+        [{ text: street.name, size: sizePx, dy: 0, bold: true }],
         C.street,
         0,
         800_000,

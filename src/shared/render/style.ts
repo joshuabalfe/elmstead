@@ -69,6 +69,6 @@ export const FURNISHING_LABEL = { title: { size: 7, dy: -1 }, size: { size: 6, d
  * `charWidth` the average glyph width in em, `fitShare` the most of an available run a name may
  * use, and `minHeight` the smallest plan text in mm (60 mm = 6 px).
  */
-export const STREET_LABEL = { heightShare: 0.55, charWidth: 0.62, fitShare: 0.9, minHeight: 60 };
+export const STREET_LABEL = { heightShare: 0.55, charWidth: 0.68, fitShare: 0.9, minHeight: 60 };
 
 export const MARGIN = { top: 70, right: 110, bottom: 120, left: 60 };

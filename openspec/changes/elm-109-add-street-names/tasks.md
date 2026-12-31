@@ -3,7 +3,7 @@
 ## 1. Schema, helper, checks and docs
 
 - [x] 1.1 Add the optional top-level `streets` array (`StreetSchema`: `id`, `name`, `from`, `to`, `width`, strict, points differ, positive width) to `BuildingModelSchema`, add `street(id, name, from, to, width)` to the authoring helpers, and run `npm run schema`. Verify with tests for a valid street and for zero width, `from == to`, unknown fields and a missing name failing validation, and for the helper's JSON shape.
-- [x] 1.2 Add `checkStreets(model)` to the model checks: street ids unique among streets and against every id in the model's id keyspace (ERROR naming both kinds), and the name fits its run at letter height `width × 0.55` with average glyph width `0.62` (ERROR against the street id otherwise). Verify with tests for a valid street, a short run, a duplicate street id and a street id clashing with a wall.
+- [x] 1.2 Add `checkStreets(model)` to the model checks: street ids unique among streets and against every id in the model's id keyspace (ERROR naming both kinds), and the name fits its run at letter height `width × 0.55` with average glyph width `0.68` (bold DejaVu Sans) (ERROR against the street id otherwise). Verify with tests for a valid street, a short run, a duplicate street id and a street id clashing with a wall.
 - [x] 1.3 Document street entries and the helper in `docs/modelling.md` and verify the example there loads.
 
 ## 2. Shared placement
@@ -12,7 +12,7 @@
 
 ## 3. Plan drawings
 
-- [x] 3.1 In `renderPlan` only, draw each street's plan layout on every storey: after context and beneath walls, a `street-name` group with the street's `data-id`, `C.dim` text at `height × PX_PER_MM` px, rotated to the drawn direction; add the padded text rectangle to the sheet bounds without changing overall dimensions or extent. Keep street names out of `renderFloor`, `renderWallTops` and `renderPlanAnnotations`. Verify with tests for presence on ground and upper storeys, absence for a far street, rotation/uprightness in north and project orientations, the queryable group, `renderPlanAnnotations`/`renderFloor` containing no street names, the sheet holding the label, the growth bound, and unchanged overall dimensions.
+- [x] 3.1 In `renderPlan` only, draw each street's plan layout on every storey: after context and beneath walls, a `street-name` group with the street's `data-id`, bold `C.street` text at `height × PX_PER_MM` px, rotated to the drawn direction; add the padded text rectangle to the sheet bounds without changing overall dimensions or extent. Keep street names out of `renderFloor`, `renderWallTops` and `renderPlanAnnotations`. Verify with tests for presence on ground and upper storeys, absence for a far street, rotation/uprightness in north and project orientations, the queryable group, `renderPlanAnnotations`/`renderFloor` containing no street names, the sheet holding the label, the growth bound, and unchanged overall dimensions.
 - [x] 3.2 Run `npm run render models/elmstead` (or a test model with streets) and inspect the plan PNGs with the `inspect-the-rendered-output` skill: the names are legible, lie along the carriageway centreline, and every storey shows Picton Road and Trafalgar Road while Culver Park is absent. Keep pictures for the PR description.
 
 ## 4. Viewer, framing and snapshots
