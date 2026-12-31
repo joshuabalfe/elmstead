@@ -5,8 +5,7 @@
  * middle run is as long as Culver Park's solid houses (Nos 1 to 5), from level with No 1's end wall (the terrace's own end wall, at Trafalgar Road) on; the street
  * continues (owner), so a faded run carries it on.
  *
- * GUESSES, to replace as they are known (the owner has given only that the houses are plain, like Trafalgar Road's): the road is 7 m kerb to kerb (as Picton Road's, opposite),
- * the far pavement 1.3 m wide (as the near one), the houses 8 m deep (as Trafalgar Road's), the ridge along the street, a gap of 10 mm over each party wall, a flat-roofed
+ * GUESSES, to replace as they are known (the owner has given only that the houses are plain, like Trafalgar Road's, the road 5 m wide and the pavements 800 mm, the far one as the near one): the houses 8 m deep (as Trafalgar Road's), the ridge along the street, a gap of 10 mm over each party wall, a flat-roofed
  * extension of a few kinds at the rear of most houses (Trafalgar Road's kinds, in a fixed order) and a lawn behind each that is 17 m deep behind the first house and 10 m behind the fifth (owner), with a thin fence on each party line.
  *
  * Plan axes of the run's own frame: x along the street (Elmstead's plan y), y away from it, east from Elmstead (minus Elmstead's plan x, as its rotation of a quarter turn makes it).
@@ -29,7 +28,7 @@ import {
 import { gardenOuterX, gardenTaper } from "../garden.js";
 import { coreW, streetFloor } from "../shared.js";
 import { box, eavesHeight, gableWall, pitch, roofT, wallT } from "./back-street.js";
-import { backKerbX, frontWidth, terraceEndY } from "./street-pavement.js";
+import { backKerbX, culverFrontWidth, terraceEndY } from "./street-pavement.js";
 import {
   depth,
   extDepth,
@@ -41,10 +40,10 @@ import {
 
 /** A house's width along the street: 6 m (owner). */
 export const houseWidth = 6000;
-/** GUESS: kerb to kerb, as Picton Road's across from Elmstead's terrace. */
-export const roadWidth = 7000;
+/** Kerb to kerb: 5 m (owner). */
+export const roadWidth = 5000;
 /** The house's front wall, outer face, in the run's own y: Culver Park's far kerb (minus its x), then the road, then the far pavement. */
-export const frontY = -(Number(backKerbX) + roadWidth + Number(frontWidth));
+export const frontY = -(Number(backKerbX) + roadWidth + Number(culverFrontWidth));
 export const rearY = frontY - depth;
 const gardenFenceT = 50;
 /** The pavement along the first end wall, as wide as Elmstead's own end wall's. */
@@ -249,7 +248,7 @@ export function culverOppositeRun(run: { from: number; to: number }, slug: strin
     );
   // The pavement along the front, on the road side of the front wall: a plain paved slab 100 mm thick with its top at the street's level. The terrace's first run wraps it round the end wall,
   // 800 mm wide as Elmstead's is round its own, and on along the first garden (the end wall's line carried on).
-  const front = frontY + Number(frontWidth);
+  const front = frontY + Number(culverFrontWidth);
   const wrap = isStart(from);
   const garden = rearY - gardenDepthAt(startX);
   const pavement = slab(

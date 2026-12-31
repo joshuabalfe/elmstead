@@ -54,7 +54,7 @@ describe("the terrace across Culver Park", () => {
   });
 
   it("faces Culver Park across the road: its front wall is a road's width and a pavement from the far kerb, its rear 8 m behind", () => {
-    expect(-frontY).toBe(Number(backKerbX) + roadWidth + 1300);
+    expect(-frontY).toBe(Number(backKerbX) + roadWidth + 800);
     expect(frontY - rearY).toBe(8000);
   });
 
@@ -90,7 +90,7 @@ describe("the terrace across Culver Park", () => {
   it("has a pavement along the front and a garden behind each house", () => {
     const m = storeyOf(runs[0]!.model);
     const pavement = m.slabs.find((s) => s.id === "slab-culver-opposite-pavement")!;
-    expect(Math.max(...pavement.outline.map((p) => p.y))).toBe(frontY + 1300);
+    expect(Math.max(...pavement.outline.map((p) => p.y))).toBe(frontY + 800);
     expect(m.slabs.filter((s) => s.id.startsWith("slab-culver-opposite-garden-"))).toHaveLength(houses);
   });
 

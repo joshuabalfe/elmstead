@@ -94,6 +94,6 @@ describe("the pavement carried on past No 5, by street", () => {
     expect(Math.min(...ys(nextCulver))).toBe(endY);
     expect(Math.max(...ys(nextCulver))).toBe(endY + houseDepth);
     expect(Math.min(...xs(nextCulver))).toBe(streetX);
-    expect(Math.max(...xs(nextCulver))).toBe(streetX + 1300);
+    expect(Math.max(...xs(nextCulver))).toBe(streetX + 800);
   });
 });

@@ -8,7 +8,7 @@ Across Culver Park from its houses stands another terrace, and the context has n
 - Each house is very plain (owner): a two-storey house under a gabled roof whose ridge runs along the street, with no doors, windows or bays, a dividing wall on every boundary and an end wall at each end of the terrace, and the 10 mm gap between neighbours' roofs and front and rear walls the other terraces have. Houses are 6 m wide (owner) and 8 m deep (a guess, as Trafalgar Road's).
 - The first house is cut by the garden's boundary carried on (owner), as Trafalgar Road's terrace follows it, so the road between them keeps its width: it is 6 m wide along its front and narrower behind.
 - The same extras as Trafalgar Road's, in its kinds: a flat-roofed extension of varying kinds at the rear of most houses, a lawn behind each, 17 m deep behind the first house, 10 m behind the fifth and 8 m behind the eighth (owner) with a thin fence on each party line, and a pavement along the front.
-- The road is 7 m kerb to kerb with a 1.3 m pavement on the far side, as Culver Park's own and as Picton Road's across from Elmstead's (guesses), wrapped round the first end wall, 800 mm wide as Elmstead's is, and on along the first garden.
+- The road is 5 m kerb to kerb (owner) with a pavement 800 mm wide (owner) on each side: Culver Park's own pavement, along the front of its houses, is narrowed from 1.3 m to 800 mm (the Picton Road pavement stays 1.3 m). The far one is wrapped round the first end wall, 800 mm wide as Elmstead's is, and on along the first garden.
 - Everything not marked owner is a guess in the model.
 
 ## Impact
