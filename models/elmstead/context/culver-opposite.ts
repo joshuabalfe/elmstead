@@ -31,7 +31,7 @@ import { box, eavesHeight, gableWall, gatePierLength, gateWidth, pitch, roofT, w
 
 export { gatePierLength, gateWidth };
 import { backKerbX, culverFrontWidth, terraceEndY } from "./street-pavement.js";
-import { depth, gardenFenceHeight, seam } from "./trafalgar-terrace.js";
+import { depth, gardenFenceHeight, gardenWallHeight, seam } from "./trafalgar-terrace.js";
 
 /** A house's width along the street: 6 m (owner). */
 export const houseWidth = 6000;
@@ -42,7 +42,7 @@ export const frontY = -(Number(backKerbX) + roadWidth + Number(culverFrontWidth)
 export const rearY = frontY - depth;
 const gardenFenceT = 50;
 /** The garden walls along the back and the end side: 2.2 m (owner). */
-export const gardenWallHeight = 2200;
+export { gardenWallHeight };
 // The gate gap in the end garden's side wall is 3.5 m wide (owner), the same as No 1 Culver Park's, and the pier beside it 700 mm long (a guess): both are No 1's (./back-street.ts).
 /** The pavement along the first end wall, as wide as Elmstead's own end wall's. */
 const endPavement = 800;

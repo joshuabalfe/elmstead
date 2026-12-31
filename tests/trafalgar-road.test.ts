@@ -212,6 +212,18 @@ describe("the Trafalgar Road terrace", () => {
     }
   });
 
+  it("has a 2.2 m rear wall across the foot of each garden, level with the lawn's far edge", () => {
+    const rears = runs.flatMap(({ model }) => storeyOf(model).walls.filter((w) => w.id.includes("-garden-rear-")));
+    const houses = (eastRun.to - westRun.from) / houseWidth;
+    expect(rears).toHaveLength(houses);
+    for (const w of rears) {
+      expect(w.height).toBe(2200);
+      expect(w.end.x - w.start.x).toBe(houseWidth);
+      expect(w.start.y).toBe(-15500 + shiftAt(w.start.x) - gardenDepth);
+      expect(w.end.y).toBe(-15500 + shiftAt(w.end.x) - gardenDepth);
+    }
+  });
+
   it("gives an extension a west wall of its own when its neighbour's east wall is lower, so it is not open above it", () => {
     let shorter = 0;
     for (const { model } of runs) {

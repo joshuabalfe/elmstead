@@ -49,6 +49,8 @@ export const gardenDepth = 20000;
 /** GUESS: the fences between the gardens: thin walls 1.8 m high, as Elmstead's own garden fence is (the model has no fence type). */
 export const gardenFenceHeight = 1800;
 const gardenFenceT = 50;
+/** The walls across the foot of the gardens (owner): 2.2 m high, as Culver Park (Opposite)'s garden walls are. */
+export const gardenWallHeight = 2200;
 /** GUESS: the block's depth, front wall to rear wall, as the Culver Park houses'. */
 export const depth = 8000;
 /** GUESS: how far the terrace runs on past each end of the middle run, since the street continues (owner), and so how far it fades over. */
@@ -248,6 +250,16 @@ export function trafalgarRun(run: { from: number; to: number }, slug: string, na
     );
   }
 
+  // The rear wall across the foot of the gardens (owner): one for each house, along its lawn's far edge, its body inside the garden.
+  const rearWalls: Wall[] = houseSpans.map(([a, b], i) =>
+    wall(`wall-${slug}-garden-rear-${i}`, p(a, rearAt(a) - gardenDepth), p(b, rearAt(b) - gardenDepth), {
+      thickness: mm(wallT),
+      justification: "left",
+      height: mm(gardenWallHeight),
+      name: "Garden wall",
+    }),
+  );
+
   // The pavement along the front, on the road side of the front wall, bending with it where the taper starts. A plain paved slab 100 mm thick with its top at the
   // street's level, as ./pavement's.
   const kerb = spans.flatMap(([a, b], i) => (i === 0 ? [a, b] : [b]));
@@ -269,7 +281,7 @@ export function trafalgarRun(run: { from: number; to: number }, slug: string, na
         id: `storey-${slug}`,
         name,
         elevation: streetFloor.elevation,
-        walls: [...walls, ...dividers, ...extWalls, ...fences],
+        walls: [...walls, ...dividers, ...extWalls, ...fences, ...rearWalls],
         openings: [],
         rooms: [],
         slabs: [...lawns, ...extRoofs, pavement],
