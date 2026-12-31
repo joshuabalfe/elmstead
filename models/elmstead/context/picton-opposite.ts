@@ -58,6 +58,17 @@ export const gardenDepthFirst = 5000;
 export const gardenGrowth = 1250;
 /** How deep the garden is behind the rear wall at the run's own x. */
 export const gardenDepthAt = (x: number) => gardenDepthFirst + (gardenGrowth * x) / houseWidth;
+/**
+ * The rear extension of each house (owner): gabled, about two thirds of the house's width, its ridge running back from the rear wall and its gable end at the back, standing against
+ * the house's east party wall. It runs back 80% of the garden's depth (owner), measured at the middle of the house, so it is deeper along the terrace as the garden is. GUESS: its eaves are as low as lets its ridge stand no higher than the main roof's eaves where it meets the rear wall, so
+ * it reads as a lower return under the main roof; its roof has the main roof's pitch.
+ */
+export const extWidth = 3667;
+/** How far of the garden's depth the extension runs. */
+export const extShare = 0.8;
+/** How deep the extension of the house whose east party line is at x is: `extShare` of the garden's depth behind the middle of that house. */
+export const extDepthFor = (x: number) => Math.round(extShare * gardenDepthAt(x - houseWidth / 2));
+export const extEaves = Math.round(eavesHeight - Math.tan((pitch * Math.PI) / 180) * (extWidth / 2));
 const gardenFenceHeight = 1800;
 const gardenFenceT = 50;
 const yardWallT = 150;
@@ -220,13 +231,58 @@ export function pictonOppositeRun(run: { from: number; to: number }, slug: strin
     // The faded run's near end is the first run's far end, whose fence it would double.
     .filter((x) => x !== last && (x !== from || from === first))
     .map((x, i) =>
-      wall(`wall-${slug}-garden-fence-${i}`, p(x, rearY), p(x, rearY + gardenDepthAt(x)), {
-        thickness: mm(gardenFenceT),
-        justification: "centre",
-        height: mm(gardenFenceHeight),
-        name: "Garden fence",
-      }),
+      wall(
+        `wall-${slug}-garden-fence-${i}`,
+        p(x, rearY + (x === first ? 0 : extDepthFor(x))),
+        p(x, rearY + gardenDepthAt(x)),
+        {
+          thickness: mm(gardenFenceT),
+          justification: "centre",
+          height: mm(gardenFenceHeight),
+          name: "Garden fence",
+        },
+      ),
     );
+  // The extensions: three walls each (the fourth would stand against the rear wall), the gable end at the back, and a gabled roof along the ridge.
+  const extensions = spans.map(([, b], i) => {
+    const xb = b === last ? b : b - seam / 2;
+    return { i, xa: xb - extWidth, xb, depth: extDepthFor(b) };
+  });
+  const extWalls: Wall[] = extensions.flatMap(({ i, xa, xb, depth }) => {
+    const w = box(
+      `wall-${slug}-ext-${i}`,
+      xa,
+      xb,
+      () => rearY,
+      () => rearY + depth,
+      "x",
+      extEaves,
+    );
+    return [w.east, w.north, w.west];
+  });
+  const extRoofs: Roof[] = extensions.map(({ i, xa, xb, depth }) => {
+    const mid = (xa + xb) / 2;
+    const end = rearY + depth;
+    // The west slope's eaves run -y with the ridge to their left (+x); the east slope's run +y with the ridge to their left (-x).
+    return roof(
+      `roof-${slug}-ext-${i}`,
+      [
+        plane(
+          { start: p(xa, end), end: p(xa, rearY) },
+          [p(mid, end), p(xa, end), p(xa, rearY), p(mid, rearY)],
+          `roof-${slug}-ext-${i}-west`,
+          extEaves,
+        ),
+        plane(
+          { start: p(xb, rearY), end: p(xb, end) },
+          [p(mid, rearY), p(xb, rearY), p(xb, end), p(mid, end)],
+          `roof-${slug}-ext-${i}-east`,
+          extEaves,
+        ),
+      ],
+      { name: "Extension roof" },
+    );
+  });
   const ground = spans.flatMap(([a], i) => bayWalls(`wall-${slug}-bay-${i}`, a, bayStorey));
   const upper = spans.flatMap(([a], i) => bayWalls(`wall-${slug}-bay-up-${i}`, a, upperBayHeight));
   const pavement: Slab = slab(
@@ -254,7 +310,7 @@ export function pictonOppositeRun(run: { from: number; to: number }, slug: strin
         id: `storey-${slug}`,
         name,
         elevation: streetFloor.elevation,
-        walls: [...walls, ...dividers, ...yardWalls, ...fences, ...ground],
+        walls: [...walls, ...dividers, ...yardWalls, ...fences, ...extWalls, ...ground],
         openings: [],
         rooms: [],
         slabs: [pavement, ...lawns],
@@ -263,6 +319,7 @@ export function pictonOppositeRun(run: { from: number; to: number }, slug: strin
           ...spans.map(([a, b], i) =>
             houseRoof(`roof-${slug}-${i}`, a === first ? a : a + seam / 2, b === last ? b : b - seam / 2),
           ),
+          ...extRoofs,
           ...spans.map(([a], i) => bayRoof(`roof-${slug}-bay-${i}`, a, bayStorey)),
         ],
       },

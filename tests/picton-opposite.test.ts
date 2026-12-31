@@ -8,6 +8,10 @@ import first from "../models/elmstead/context/picton-opposite/index.js";
 import {
   bayProjection,
   far as farRun,
+  extDepthFor,
+  extShare,
+  extEaves,
+  extWidth,
   frontY,
   gardenDepthAt,
   houseWidth,
@@ -64,6 +68,34 @@ describe("the terrace across Picton Road", () => {
     expect((model.storeys[0]!.roofs ?? []).filter((r) => r.id.includes("-bay-"))).toHaveLength(houses);
     for (const w of walls.filter((w) => /bay-\d+-1$/.test(w.id)))
       expect(Math.abs(w.start.y - frontY)).toBe(bayProjection);
+  });
+
+  it("has a gabled extension about two thirds of a house wide at the rear of every house, against its east party wall, its gable at the back", () => {
+    expect(extWidth / houseWidth).toBeCloseTo(2 / 3, 2);
+    const east = walls.filter((w) => /-ext-\d+-east$/.test(w.id));
+    const north = walls.filter((w) => /-ext-\d+-north$/.test(w.id));
+    expect(east).toHaveLength(houses);
+    expect(walls.filter((w) => /-ext-\d+-west$/.test(w.id))).toHaveLength(houses);
+    for (const w of north) {
+      expect(Math.abs(w.start.x - w.end.x)).toBe(extWidth);
+      expect(w.start.y).toBeGreaterThan(rearY);
+      // The gable rises from the eaves at its ends to the ridge in the middle, which stands no higher than the main roof's eaves.
+      const tops = w.profile!.map((q) => q.up);
+      expect(tops[1]).toBeGreaterThan(tops[0]!);
+      expect(tops[1]).toBeLessThanOrEqual(5000);
+    }
+    expect(extEaves).toBeLessThan(5000);
+    // Each runs 80% of its garden's depth, measured at the middle of the house: deeper along the terrace as the garden is.
+    expect(extShare).toBe(0.8);
+    north.forEach((w, i) => {
+      const b = (i + 1) * houseWidth;
+      expect(w.start.y - rearY).toBe(extDepthFor(b));
+      expect(w.start.y - rearY).toBe(Math.round(0.8 * gardenDepthAt(b - houseWidth / 2)));
+      if (i > 0) expect(w.start.y).toBeGreaterThan(north[i - 1]!.start.y);
+    });
+    expect((model.storeys[0]!.roofs ?? []).filter((r) => /roof-picton-opposite-ext-\d+$/.test(r.id))).toHaveLength(
+      houses,
+    );
   });
 
   it("has a low wall round each yard", () => {
