@@ -46,6 +46,11 @@ import { coreD, streetFloor } from "./shared.js";
 import { street } from "./street.js";
 import { depth, roadWidth, west, east } from "./context/trafalgar-terrace.js";
 import { far, yardDepth, depth as oppositeDepth, yardY } from "./context/picton-opposite.js";
+import {
+  far as culverFar,
+  frontY as culverOppositeFrontY,
+  rearY as culverOppositeRearY,
+} from "./context/culver-opposite.js";
 
 /** Where No 6 starts: one frontage past No 5, which is the fourth after No 2's start. */
 const nextHouseY = add(coreD, scale(houseDepth, 4));
@@ -61,6 +66,8 @@ const trafalgarRoad = "Trafalgar Road";
 const pictonOpposite = "Picton Road (Opposite)";
 /** The line down the middle of the faded run of the terrace across Picton Road, in plan x, along which its fade is measured. */
 const oppositeMidX = mm(-(yardY + yardDepth + oppositeDepth / 2));
+/** The line down the middle of the faded run of the terrace across Culver Park, in plan x (the run's own y is minus plan x), along which its fade is measured. */
+const culverOppositeMidX = mm(-(culverOppositeFrontY + culverOppositeRearY) / 2);
 
 export default defineBuilding({
   project: { id: "project-elmstead", name: "Elmstead" },
@@ -174,6 +181,19 @@ export default defineBuilding({
       rotation: deg(90),
       fade: { from: pt(oppositeMidX, mm(far.from)), to: pt(oppositeMidX, mm(far.to)) },
       group: pictonOpposite,
+    }),
+    // The terrace across Culver Park from its houses, facing them: very plain houses like Trafalgar Road's (owner), in Culver Park's group. The middle run is level with Nos 1 to 5, solid; a faded
+    // run carries it on, since the street continues. Placed a quarter turn so a run's x runs along the street.
+    contextModel("context-culver-opposite", "Culver Park (Opposite) terrace", "culver-opposite", {
+      at: pt(mm(0), mm(0)),
+      rotation: deg(90),
+      group: culverPark,
+    }),
+    contextModel("context-culver-opposite-far", "Culver Park (Opposite) terrace (far end)", "culver-opposite-far", {
+      at: pt(mm(0), mm(0)),
+      rotation: deg(90),
+      fade: { from: pt(culverOppositeMidX, mm(culverFar.from)), to: pt(culverOppositeMidX, mm(culverFar.to)) },
+      group: culverPark,
     }),
     // The street behind: its first house, whose rear garden backs onto this one's. Its plot is this one's continued, so it is
     // drawn in this house's coordinates (indicative: see the model).

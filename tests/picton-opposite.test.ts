@@ -135,6 +135,19 @@ describe("the terrace across Picton Road", () => {
     ).toBe(true);
   });
 
+  it("has a 2.2 m rear wall across the foot of each garden, along the angled boundary, inside it", () => {
+    const rears = walls.filter((w) => w.id.includes("garden-rear"));
+    expect(rears).toHaveLength(houses);
+    for (const w of rears) {
+      expect(w.height).toBe(2200);
+      expect(w.start.y - rearY).toBe(gardenDepthAt(w.start.x));
+      expect(w.end.y - rearY).toBe(gardenDepthAt(w.end.x));
+      expect(w.justification).toBe("right");
+    }
+    // Each stands on a garden's far edge from one party line to the next, so together they run the terrace's length.
+    expect(rears.map((w) => w.end.x - w.start.x)).toEqual(rears.map(() => houseWidth));
+  });
+
   it("has a pavement that wraps round the first end wall, and none on the faded run", () => {
     const outline = model.storeys[0]!.slabs[0]!.outline;
     expect(Math.min(...outline.map((p) => p.x))).toBe(-800);
