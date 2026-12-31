@@ -215,7 +215,10 @@ wall("wall-front", start, end, {
   corner wraps its end face, so the corner is not left bare. A covering also runs down over the
   storey's concrete floor slab, so its edge does not show as a band between storeys.
 - Where a covered wall meets a bare wall whose end face is flush with the covered face (a party wall
-  at the street front), the covering carries on over that end face. The bare wall itself stays bare.
+  at the street front), the covering carries on over that end face. Where two covered walls meet at
+  a corner and one's end face is flush with the other's covered face, that covered face's wall owns
+  the corner return: its covering carries over the end face and the other wall's covering does not
+  wrap there. The bare wall itself stays bare.
 - It is presentation only: the wall's volume, openings and checks are unchanged. The IFC's coverings
   have their own Tag, `<wallId>#covering`.
 - `rectWalls` takes an optional `covering: { colour, thickness? }` and covers all four outer

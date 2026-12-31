@@ -21,6 +21,7 @@ import {
   externalWall,
   firstFloor,
   partT,
+  rearExteriorCovering,
   studT,
   frontT,
 } from "../shared.js";
@@ -81,7 +82,7 @@ export const frontRight = wall("wall-front-first-right", pt(mm(0), bayRightY), e
 });
 export const frontIn = face(frontLeft, "east");
 
-export const rear = externalWall("wall-rear-first", externalRuns.rear, wallH);
+export const rear = externalWall("wall-rear-first", externalRuns.rear, wallH, rearExteriorCovering);
 export const rearIn = face(rear, "west");
 // ── Bay window, front side of the dining room ────────────────────────────────
 // Lines are the bay's outer edge; its sides meet the front wall's outer face. Its ceiling is

@@ -7,7 +7,15 @@
  * well; only the extension's outside walls are built here.
  */
 import { face, pt, sub, wall } from "../../../src/backend/model/index.js";
-import { coreD, coreW, externalRuns, externalWall, mainHalfLanding, rearHallFloor } from "../shared.js";
+import {
+  coreD,
+  coreW,
+  externalRuns,
+  externalWall,
+  mainHalfLanding,
+  rearExteriorCovering,
+  rearHallFloor,
+} from "../shared.js";
 
 /** Up to the main half landing's top, so this storey's walls meet that storey's. */
 export const wallH = sub(mainHalfLanding.elevation, rearHallFloor.elevation);
@@ -17,8 +25,8 @@ export const partyExt = wall("wall-party-extension", externalRuns.party.start, p
   height: wallH,
   justification: externalRuns.party.justification,
 });
-export const extRear = externalWall("wall-extension-rear", externalRuns.extRear, wallH);
-export const extRight = externalWall("wall-extension-right", externalRuns.extRight, wallH);
+export const extRear = externalWall("wall-extension-rear", externalRuns.extRear, wallH, rearExteriorCovering);
+export const extRight = externalWall("wall-extension-right", externalRuns.extRight, wallH, rearExteriorCovering);
 
 export const partyIn = face(partyExt, "south");
 export const extRearIn = face(extRear, "west");
