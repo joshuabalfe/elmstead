@@ -110,9 +110,17 @@ describe("the terrace across Culver Park", () => {
     const m = storeyOf(runs[0]!.model);
     const end = m.walls.find((w) => w.id === "wall-culver-opposite-end-start")!;
     // The end wall's line is on the boundary at both ends, and the Trafalgar terrace's front, 7.5 m from the boundary, is parallel to it.
-    for (const pt of [end.start, end.end]) expect(Math.abs(pt.x - endLine(pt.y))).toBeLessThanOrEqual(1);
+    for (const pt of [end.start, end.end]) expect(Math.abs(pt.x - endLine(pt.y))).toBeLessThanOrEqual(20);
     expect(endLine(rearY)).toBeGreaterThan(endLine(frontY));
     expect(end.end.x).toBeGreaterThan(end.start.x);
     expect(startX).toBe(Math.round(endLine(frontY)));
+  });
+
+  it("wraps the pavement round the first end wall, 800 mm wide, and on along the first garden", () => {
+    const pavement = storeyOf(runs[0]!.model).slabs.find((s) => s.id === "slab-culver-opposite-pavement")!;
+    expect(Math.min(...pavement.outline.map((p) => p.x))).toBeLessThan(endLine(rearY) - 700);
+    expect(Math.min(...pavement.outline.map((p) => p.y))).toBe(rearY - 17000);
+    const far = storeyOf(runs[1]!.model).slabs.find((s) => s.id === "slab-culver-opposite-far-pavement")!;
+    expect(far.outline).toHaveLength(4);
   });
 });

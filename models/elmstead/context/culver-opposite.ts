@@ -47,6 +47,8 @@ export const roadWidth = 7000;
 export const frontY = -(Number(backKerbX) + roadWidth + Number(frontWidth));
 export const rearY = frontY - depth;
 const gardenFenceT = 50;
+/** The pavement along the first end wall, as wide as Elmstead's own end wall's. */
+const endPavement = 800;
 
 /**
  * The terrace's end wall stands on the garden's boundary carried on (owner: the houses taper so the road keeps its width), as Trafalgar Road's terrace does (./trafalgar-terrace.ts): the line
@@ -165,11 +167,15 @@ export function culverOppositeRun(run: { from: number; to: number }, slug: strin
     const end = isEnd(x);
     if (x === to && !end) return []; // the next run's
     if (start) {
-      const [fy, ry] = [frontY - wallT, rearY + wallT];
-      const length = Math.round(Math.hypot(endLine(ry) - endLine(fy), ry - fy));
+      // A profile must end at the wall's exact length, a whole number of mm, and a slanted wall's is not, in general: this one runs 20 mm into the front and rear walls at each end (inside them) and
+      // is 390 mm across, so it is 7600 by 390, a whole 7610 long. It stands within 8 mm of the end line.
+      const [fy, ry] = [frontY - wallT + 20, rearY + wallT - 20];
+      const x0 = Math.round(endLine(fy) + 8);
+      const x1 = x0 + 390;
+      const length = 7610;
       const rise = (r: number) => riseOver(r, pitch);
       return [
-        wall(`wall-${slug}-end-start`, p(endLine(fy), fy), p(endLine(ry), ry), {
+        wall(`wall-${slug}-end-start`, p(x0, fy), p(x1, ry), {
           thickness: mm(wallT),
           justification: "left",
           profile: [
@@ -241,10 +247,23 @@ export function culverOppositeRun(run: { from: number; to: number }, slug: strin
         name: "Garden fence",
       }),
     );
-  // The pavement along the front, on the road side of the front wall: a plain paved slab 100 mm thick with its top at the street's level.
+  // The pavement along the front, on the road side of the front wall: a plain paved slab 100 mm thick with its top at the street's level. The terrace's first run wraps it round the end wall,
+  // 800 mm wide as Elmstead's is round its own, and on along the first garden (the end wall's line carried on).
+  const front = frontY + Number(frontWidth);
+  const wrap = isStart(from);
+  const garden = rearY - gardenDepthAt(startX);
   const pavement = slab(
     `slab-${slug}-pavement`,
-    [p(from, frontY), p(to, frontY), p(to, frontY + Number(frontWidth)), p(from, frontY + Number(frontWidth))],
+    wrap
+      ? [
+          p(endLine(garden) - endPavement, garden),
+          p(endLine(garden), garden),
+          p(endLine(frontY), frontY),
+          p(to, frontY),
+          p(to, front),
+          p(endLine(front) - endPavement, front),
+        ]
+      : [p(from, frontY), p(to, frontY), p(to, front), p(from, front)],
     { thickness: mm(100), material: "paving", name: "Pavement" },
   );
   return defineBuilding({
