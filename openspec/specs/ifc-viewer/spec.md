@@ -628,7 +628,7 @@ Each measurement SHALL draw a solid line between its two points, a marker at eac
 #### Scenario: Occluded across storeys
 
 - **WHEN** a wall, floor or storey above is between the camera and a measurement
-- **THEN** the geometry hides the measurement instead of the measurement drawing through it
+- **THEN** the measurement draws through the geometry instead of being hidden by it
 
 ### Requirement: Clearing and cancelling
 
@@ -2311,44 +2311,6 @@ a built nested revision SHALL have a disabled row, so its nested revisions keep 
 - **WHEN** `out/` holds `elmstead@rear-extension@roof-terrace.ifc`
 - **THEN** the model picker lists `elmstead` once and lists no name containing `@`
 
-### Requirement: Diff compares a nested revision with its parent
-
-For a nested revision, Diff mode, its changes panel, its ghosts and its Diff snapshots SHALL compare
-it with its parent revision, using the parent's building JSON and IFC in place of the base model's.
-When the parent's IFC is not in `out/`, the status line and the `render` WARNING SHALL name the
-parent revision to build. A rebuilt parent SHALL refresh the diff as a rebuilt base does. The
-**Revision Diff** tooltip SHALL name what the shown revision is compared with.
-
-#### Scenario: Only this step's changes
-
-- **WHEN** Diff mode is on and the viewer shows `elmstead@rear-extension@roof-terrace`, which adds one railing to `rear-extension`
-- **THEN** only the railing is coloured as added, and nothing `rear-extension` changed from Existing is coloured
-
-#### Scenario: Ghosts from the parent
-
-- **WHEN** Diff mode is on for a nested revision that removes a wall its parent added
-- **THEN** that wall is drawn as a ghost where it stood in the parent revision
-
-#### Scenario: Parent not built
-
-- **WHEN** Diff mode is turned on for a nested revision whose parent's IFC is not in `out/`
-- **THEN** added and changed elements are coloured, no ghosts are drawn, and the status line says to build the parent revision
-
-#### Scenario: Nested Diff snapshots
-
-- **WHEN** `render` runs on a built nested revision whose parent is built
-- **THEN** it writes five `<name>.3d-diff-<view>.png` snapshots, with ghosts drawn from the parent's IFC
-
-#### Scenario: Rebuilt parent
-
-- **WHEN** Diff mode is on for `elmstead@rear-extension@roof-terrace` and `elmstead@rear-extension` is rebuilt
-- **THEN** the diff, colours and ghosts follow the rebuilt parent without the user choosing the revision again
-
-#### Scenario: Tooltip names the parent
-
-- **WHEN** the viewer shows `elmstead@rear-extension@roof-terrace`
-- **THEN** the **Revision Diff** tooltip says it compares with `rear-extension`, and for `elmstead@rear-extension` it says Existing
-
 ### Requirement: Furnishing labels in 3D
 
 When furnishing labels are on, the viewer SHALL draw each furnishing's label (see the furnishings
@@ -2973,39 +2935,21 @@ downpipe SHALL carry its own added, changed or removed status.
 - **WHEN** a revision removes a downpipe and Diff mode is on
 - **THEN** the downpipe is drawn as a removed ghost from the base model
 
-### Requirement: Effect styles stay responsive
+### Requirement: Effect styles draw at the display's pixel ratio
 
-A style that draws through an effect (`blueprint`, `drawing-wash`, `drawing-shade`) SHALL be able to draw its effect, while the
-camera is moving, at a pixel ratio no higher than the one the URL gives (`?moving=<ratio>`), and SHALL
-return to the display's pixel ratio once the camera has been still for 150 ms. With no `moving` the limit
-is 2, the most the display's ratio can be, so nothing is reduced. Labels, dimensions and measure markers
-SHALL be drawn at the display's pixel ratio throughout. `plan` and `ifc`, and snapshots, SHALL be
-unaffected. A snapshot SHALL always be drawn at the full pixel ratio.
+A style that draws through an effect (`blueprint`, `drawing-wash`, `drawing-shade`) SHALL draw its
+effect at the display's pixel ratio, whether the camera is moving or at rest. In a snapshot every frame
+SHALL be drawn at it, including the frames drawn while the camera moves.
 
-#### Scenario: Moving the camera
+#### Scenario: After the camera moves
 
-- **WHEN** the viewer is opened with `?moving=1` and the camera moves in an effect style (`blueprint`, `drawing-wash` or `drawing-shade`) on a display at a pixel ratio of 1.5
-- **THEN** the effect's render targets are at most 1 device pixel per CSS pixel while it moves
+- **WHEN** the camera zooms in an effect style and then rests
+- **THEN** the effect is drawn at the display's pixel ratio, at the canvas's size
 
-#### Scenario: No `moving`
+#### Scenario: Moving the camera in a snapshot
 
-- **WHEN** the camera moves in an effect style with no `moving` parameter
-- **THEN** the effect's render targets stay at the display's pixel ratio
-
-#### Scenario: Camera at rest
-
-- **WHEN** the camera has not moved for 150 ms
-- **THEN** the effect's render targets are back at the display's pixel ratio and the next frame is drawn at it
-
-#### Scenario: Overlays stay crisp
-
-- **WHEN** the camera is moving and a room label is shown
-- **THEN** the label is drawn at the display's pixel ratio, not at the effect's reduced one
-
-#### Scenario: Other styles
-
-- **WHEN** the style is `plan` or `ifc`
-- **THEN** the camera's motion changes nothing about how the frame is drawn
+- **WHEN** a snapshot in an effect style is open and the camera zooms
+- **THEN** every frame of the effect is drawn at the display's pixel ratio
 
 ### Requirement: The viewer draws only when the picture can have changed
 
@@ -3021,11 +2965,6 @@ picture has happened, and the canvas SHALL show the scene as it is once the view
 
 - **WHEN** the camera moves, a switch is toggled, a storey, revision or style is chosen, or the window is resized
 - **THEN** once the viewer is quiet, a frame drawn afresh from the scene equals what the canvas shows, in every style
-
-#### Scenario: The sharp frame after motion
-
-- **WHEN** the camera stops after moving in an effect style (`blueprint`, `drawing-wash` or `drawing-shade`)
-- **THEN** a frame is drawn at the display's pixel ratio without any other change or input
 
 ### Requirement: Viewer styles
 
@@ -4188,7 +4127,9 @@ In Diff mode, with more than one revision applied as layers, the viewer SHALL co
 applied revision, as _Diff colours_ says, each drawn by the layer that owns the element, and the changes
 panel SHALL list them all, compared with Existing. A nested revision SHALL be compared with Existing too,
 not with its parent, shown alone or not, so what its parents change is coloured with its own changes.
-Removed-element ghosts are drawn from Existing, as a second copy of it.
+Removed-element ghosts are drawn from Existing, as a second copy of it. The viewer compares with
+Existing, while a nested revision's `out/<name>.diff.json`, the diff the model-diff spec describes, is
+relative to its parent.
 
 #### Scenario: One revision
 

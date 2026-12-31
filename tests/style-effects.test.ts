@@ -203,6 +203,29 @@ describe("the Drawing styles' fill shaders", () => {
     ];
     expect(new Set(keys).size).toBe(keys.length);
   });
+
+  it("warns a context fill to the sheet's tone in its own shader, and has it follow the Drawing pass's nearest-surface fade", () => {
+    const f = fakeContext();
+    const style = createStyle(f.ctx, new THREE.Object3D(), "drawing-shade");
+    const m = new THREE.MeshLambertMaterial({ color: new THREE.Color(0xd6d7d9) });
+    m.userData.customId = "context-model-fade[0,0,0,1000]-d6d7d9";
+    f.materials.set("context", m);
+    style.apply();
+    const shader = {
+      uniforms: {} as Record<string, THREE.IUniform>,
+      vertexShader: "void main() {\n#include <begin_vertex>\n}",
+      fragmentShader:
+        "void main() {\n#include <alphatest_fragment>\n#include <normal_fragment_begin>\n#include <opaque_fragment>\n}",
+    };
+    m.onBeforeCompile(shader as unknown as THREE.WebGLProgramParametersWithUniforms, {} as THREE.WebGLRenderer);
+    // The tint (warm, and darker turned from the viewer) is part of the fill, not the composite, so the ground keeps its colour.
+    expect(shader.fragmentShader).toContain("float mTurn = 1.0 - sqrt(max(1.0 - dot(normal.xy, normal.xy), 0.0));");
+    expect(shader.fragmentShader).toContain("measuredFill *= vec3(1.0, 0.977, 0.925) * (1.0 - 0.18 * mTurn);");
+    // The fade patch reads the nearest surface's fade from the pass when it supplies one, and keeps its own fade otherwise.
+    expect(shader.fragmentShader).toContain("texelFetch( uNearestFade, ivec2( gl_FragCoord.xy ), 0 )");
+    expect(shader.fragmentShader).toContain("abs( nearestFade.g - uFadeLine ) < 0.5");
+    expect(shader.uniforms.uNearestFadeOn!.value, "off until the Drawing pass supplies its target").toBe(0);
+  });
 });
 
 describe("the Drawing - Shade palette", () => {

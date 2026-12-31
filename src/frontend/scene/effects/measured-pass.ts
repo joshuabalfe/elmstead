@@ -1,10 +1,10 @@
 /**
- * The measured style's passes. The first draws the scene a second time with an override material
- * into a half-float G-buffer of face normal (from screen derivatives, so faceted whatever the mesh's
- * own normals say), view depth and element class. The composite draws the finished picture from the
- * pale, flat fills the viewer drew and the blank paper, with ruled line-work where the G-buffer jumps
- * in depth (a silhouette, heaviest), changes class (a window or material opening, medium), or turns a
- * corner (a crease, finest).
+ * The measured style's passes. Before the scene is drawn (`drawBefore`, the `before` pass) the scene is drawn a second
+ * time with an override material into a half-float G-buffer of face normal (from screen derivatives, so faceted
+ * whatever the mesh's own normals say), view depth and element class, and the fade of the nearest surface at each pixel
+ * is written out for the fading context fills to read in the scene's own draw. The composite draws the finished picture
+ * from the pale, flat fills the viewer drew and the blank paper, with ruled line-work where the G-buffer jumps in depth
+ * (a silhouette, heaviest), changes class (a window or material opening, medium), or turns a corner (a crease, finest).
  *
  * The pen is not a plotter: its width swells and thins across the sheet, a function of position
  * only, never of time or a random number, so a picture is reproducible. The overshoots past corners
@@ -22,7 +22,7 @@
 import * as THREE from "three";
 import { FullScreenQuad, Pass } from "three/addons/postprocessing/Pass.js";
 import type { FadeLine } from "../context-tones.js";
-import { fadeGlsl, fadeUniforms, setFades, FADED_CLASS_OFFSET } from "./fade.js";
+import { fadeGlsl, fadeUniforms, setFades, FADED_CLASS_OFFSET, MAX_FADE_LINES } from "./fade.js";
 import { GONE_OPACITY, type EffectContext } from "./types.js";
 import { CORNER_COS, CREASE_COS, DEPTH_WEIGHT, LINE, LINE_WIDTH, SIL_FULL, WASH } from "./measured-palette.js";
 import { StubBuilder, StubLayer, stubShaders } from "./measured-stubs.js";
@@ -272,6 +272,34 @@ ${edgeCommon}
   }
 `;
 
+/**
+ * The nearest surface's fade at each output pixel: x how much of the nearest fading surface is left (1 where nothing fades), y the fade
+ * line it follows (-1 where none). It is drawn from the G-buffer before the scene's own draw, and a fading context model's fill reads
+ * it: a face seen through a faded one fades with it, so the model dissolves as one mass (to the sheet and the ground) and not as a
+ * faded skin over its solid inside.
+ */
+const fadeFragment = /* glsl */ `
+${edgeCommon}
+  uniform vec2 uOut;
+  uniform mat4 uProjInv;
+  uniform mat4 uCamWorld;
+  // The world position of the surface at view depth depth seen through screen position uv.
+  vec3 worldAtUv(vec2 uv, float depth) {
+    vec4 n4 = uProjInv * vec4(uv * 2.0 - 1.0, -1.0, 1.0);
+    vec4 f4 = uProjInv * vec4(uv * 2.0 - 1.0, 1.0, 1.0);
+    vec3 nv = n4.xyz / n4.w;
+    vec3 fv = f4.xyz / f4.w;
+    return (uCamWorld * vec4(nv + (fv - nv) * ((-depth - nv.z) / (fv.z - nv.z)), 1.0)).xyz;
+  }
+${fadeGlsl(9)}
+  void main() {
+    vec2 p = gl_FragCoord.xy * (uGSize / uOut);
+    vec4 g = fetchG(tG, p);
+    float line = g.b > 0.0 ? clamp(floor(clsOf(g) / ${FADED_CLASS_OFFSET.toFixed(1)}) - 1.0, -1.0, ${(MAX_FADE_LINES - 1).toFixed(1)}) : -1.0;
+    gl_FragColor = vec4(surfaceFade(g, p), line, 0.0, 1.0);
+  }
+`;
+
 const compositeFragmentOf = (penCommon: string) => /* glsl */ `
 ${edgeCommon}
 ${penCommon}
@@ -355,13 +383,9 @@ ${fadeGlsl(8)}
     vec3 col = g.b > 0.0 ? texture2D(tDiffuse, vUv).rgb : grained(texture2D(tDiffuse, vUv).rgb, px);
     // Glazing takes no pigment, and nor does class 0, which is what Diff paints: its colour is the message.
     if (g.b > 0.0 && uWashAmt > 0.0 && clsOf(g) != uUnwashed && clsOf(g) < uUnwashedFrom && clsOf(g) > 0.5) col = mix(col, wash(col, g.b), uWashAmt);
-    // A context model's greys are paper too: warmed to the sheet's tone, with its grain, and a face turned from the viewer a
-    // little darker (g.xy is the normal's x and y toward the viewer), so the neighbour has body without the pigment's stains.
-    if (g.b > 0.0 && clsOf(g) >= uUnwashedFrom) {
-      float turn = 1.0 - sqrt(max(1.0 - dot(g.xy, g.xy), 0.0));
-      // A fading model's tint fades with it, so what is left of it is the sheet and the ground, not a paper-coloured patch.
-      col = grained(col * mix(vec3(1.0), vec3(1.0, 0.977, 0.925) * (1.0 - 0.18 * turn), surfaceFade(g, c)), px);
-    }
+    // A context model's greys are filled flat in its material (the sheet's paper tone, warmed and turned darker in the fill, where
+    // each face's own fade is known); here they only take the paper's grain, as the paper does.
+    if (g.b > 0.0 && clsOf(g) >= uUnwashedFrom) col = grained(col, px);
     if (uXray > 0.5) {
       // Transparency: the edges of what is behind the shell, as dashed hidden lines under the visible ones.
       vec4 h = edgesAA(tH, c, gs, px, 1.0);
@@ -434,6 +458,25 @@ export class MeasuredPass extends Pass {
   });
   private readonly maskMaterial: THREE.ShaderMaterial;
   private readonly maskQuad: FullScreenQuad;
+  /**
+   * The nearest surface's fade at each output pixel (see the fade pass's shader): the fading context materials read it in the colour
+   * pass. A uniform object each, shared by every material the style patches, so setting the target once serves them all.
+   */
+  readonly nearestFade: { value: THREE.Texture | null } = { value: null };
+  /** 1 once the fade target exists: 0 in the styles' fallback draw with no passes, where the fill keeps its own fade. */
+  readonly nearestFadeOn = { value: 0 };
+  private readonly fadeTarget = new THREE.WebGLRenderTarget(1, 1, {
+    type: THREE.HalfFloatType,
+    format: THREE.RGBAFormat,
+    minFilter: THREE.NearestFilter,
+    magFilter: THREE.NearestFilter,
+    depthBuffer: false,
+    generateMipmaps: false,
+  });
+  private readonly fadeMaterial: THREE.ShaderMaterial;
+  private readonly fadeQuad: FullScreenQuad;
+  /** The G-buffer phase, run before the scene's own draw: the G-buffer, the fade of its nearest surface and the edge mask. */
+  readonly before: Pass;
   private readonly override: THREE.ShaderMaterial;
   /** The G-buffer's uniforms, which the composite and the stubs share, so a size change updates both. */
   private readonly shared: Record<string, THREE.IUniform>;
@@ -507,6 +550,9 @@ export class MeasuredPass extends Pass {
       uCutW: { value: this.look.cutWeight },
     };
     this.shared = shared;
+    const projInv = { value: new THREE.Matrix4() };
+    const camWorld = { value: new THREE.Matrix4() };
+    const outSize = { value: new THREE.Vector2(1, 1) };
     this.material = new THREE.ShaderMaterial({
       name: "measured-composite",
       vertexShader: compositeVertex,
@@ -523,11 +569,11 @@ export class MeasuredPass extends Pass {
         uWashRich: { value: this.look.washRicher },
         uWashAmt: { value: this.look.wash },
         uWobble: { value: this.look.pen.wobble },
-        uProjInv: { value: new THREE.Matrix4() },
-        uCamWorld: { value: new THREE.Matrix4() },
+        uProjInv: projInv,
+        uCamWorld: camWorld,
         uXray: { value: 0 },
         ...this.fadeUniforms,
-        uOut: { value: new THREE.Vector2(1, 1) },
+        uOut: outSize,
         uLineSil: { value: new THREE.Color(LINE.silhouette) },
         uLineCre: { value: new THREE.Color(LINE.crease) },
       },
@@ -536,6 +582,22 @@ export class MeasuredPass extends Pass {
     });
     (shared.uThin.value as THREE.Vector2).set(thin[0], thin[1]);
     this.quad = new FullScreenQuad(this.material);
+    this.fadeMaterial = new THREE.ShaderMaterial({
+      name: "measured-nearest-fade",
+      vertexShader: compositeVertex,
+      fragmentShader: fadeFragment,
+      uniforms: {
+        ...shared,
+        ...this.fadeUniforms,
+        uProjInv: projInv,
+        uCamWorld: camWorld,
+        uOut: outSize,
+      },
+      depthTest: false,
+      depthWrite: false,
+    });
+    this.fadeQuad = new FullScreenQuad(this.fadeMaterial);
+    this.before = new GBufferPass(this);
     this.maskMaterial = new THREE.ShaderMaterial({
       name: "measured-edge-mask",
       vertexShader: compositeVertex,
@@ -582,6 +644,10 @@ export class MeasuredPass extends Pass {
     this.maskMaterial.uniforms.uMaskRad!.value = 1.2 * texelsPerCss;
     this.material.uniforms.uMaskCss!.value = MASK_CSS;
     (this.material.uniforms.uOut!.value as THREE.Vector2).set(width, height);
+    // The nearest surface's fade has a texel per output pixel: what the fading fills read in the colour pass.
+    this.fadeTarget.setSize(Math.max(1, width), Math.max(1, height));
+    (this.fadeMaterial.uniforms.uOut!.value as THREE.Vector2).set(Math.max(1, width), Math.max(1, height));
+    this.nearestFade.value = this.fadeTarget.texture;
   }
 
   /** The largest side a render target may have: the smaller of the texture and renderbuffer limits. */
@@ -603,14 +669,17 @@ export class MeasuredPass extends Pass {
     this.material.uniforms.uXray!.value = frame.xray ? 1 : 0;
     this.material.uniforms.uProjInv!.value.copy(camera.projectionMatrixInverse);
     this.material.uniforms.uCamWorld!.value.copy(camera.matrixWorld);
+    this.nearestFadeOn.value = 1;
   }
 
-  override render(
-    renderer: THREE.WebGLRenderer,
-    writeBuffer: THREE.WebGLRenderTarget,
-    readBuffer: THREE.WebGLRenderTarget,
-  ): void {
+  /**
+   * The before-phase, run ahead of the scene's own draw: the G-buffer, the edge mask, the fade of the nearest surface (which the
+   * colour pass's fading fills read) and, under Transparency, the hidden-line G-buffer.
+   */
+  drawBefore(renderer: THREE.WebGLRenderer): void {
     this.drawGBuffer(renderer, this.target, null);
+    renderer.setRenderTarget(this.fadeTarget);
+    this.fadeQuad.render(renderer);
     renderer.setRenderTarget(this.mask);
     this.maskQuad.render(renderer);
     if (this.xray) {
@@ -624,6 +693,13 @@ export class MeasuredPass extends Pass {
       this.hidden.dispose();
       this.hidden = null;
     }
+  }
+
+  override render(
+    renderer: THREE.WebGLRenderer,
+    writeBuffer: THREE.WebGLRenderTarget,
+    readBuffer: THREE.WebGLRenderTarget,
+  ): void {
     // Rebuilt only when the drawn geometry changed; the passes see the scene with its overlays hidden.
     const stubs = this.stubBuilder.update(renderer, this.ctx.scene);
     if (stubs) this.stubs.setStubs(stubs);
@@ -671,6 +747,9 @@ export class MeasuredPass extends Pass {
 
   override dispose(): void {
     this.target.dispose();
+    this.fadeTarget.dispose();
+    this.fadeMaterial.dispose();
+    this.fadeQuad.dispose();
     this.mask.dispose();
     this.maskMaterial.dispose();
     this.maskQuad.dispose();
@@ -681,5 +760,24 @@ export class MeasuredPass extends Pass {
     this.quad.dispose();
     this.stubBuilder.dispose();
     this.stubs.dispose();
+  }
+}
+
+/**
+ * The G-buffer phase of the Drawing styles' pass, placed before the viewer's render pass. It is ownership-free: the
+ * MeasuredPass beside it owns the targets, the sizing and the disposal.
+ */
+class GBufferPass extends Pass {
+  constructor(private readonly owner: MeasuredPass) {
+    super();
+    this.needsSwap = false;
+  }
+
+  override setSize(): void {
+    // The composite pass sizes every target.
+  }
+
+  override render(renderer: THREE.WebGLRenderer): void {
+    this.owner.drawBefore(renderer);
   }
 }

@@ -77,7 +77,6 @@ describe("an idle viewer", () => {
     const panel = (await page.textContent("#perf-panel"))!;
     expect(panel).toMatch(/drawn\s+0\.0 \/s/);
     expect(panel).toContain("(nothing drew)");
-    expect((await renderInfo()).reasons.heartbeat, "the heartbeat is off in the tests").toBe(0);
   }, 120_000);
 
   // Each is a change the user can make. After it, with the safety redraw off, the canvas must already show
@@ -114,9 +113,8 @@ describe("an idle viewer", () => {
     }
   }, 300_000);
 
-  it("draws a frame as the camera moves and the sharp one after it stops, with nothing else to prompt it", async () => {
-    // `moving=0.5`: this page's ratio is 1, below the viewer's own limit while moving, so nothing would drop.
-    await loadViewer(COTTAGE, "view=sw&labels=1&roof=1&style=blueprint&moving=0.5");
+  it("draws a frame as the camera moves, with nothing else to prompt it", async () => {
+    await loadViewer(COTTAGE, "view=sw&labels=1&roof=1&style=blueprint");
     await staleness();
     const before = await drawn();
     await zoom();
@@ -126,9 +124,7 @@ describe("an idle viewer", () => {
     expect(await staleness(), "and when it has gone quiet, the picture is what the scene draws").toBe(0);
     const info = await renderInfo();
     const canvas = await page.evaluate(() => document.querySelector<HTMLCanvasElement>("#container canvas")!.width);
-    // The effect drew a lower-resolution frame while the camera moved; with no heartbeat and no input,
-    // only the renderer's own debt of a sharp frame can have put it back.
-    expect(info.moving).toBe(false);
+    // The effect draws at the display's pixel ratio, moving or not.
     expect(info.pixelRatio).toBe(1);
     expect(info.composer!.width).toBe(canvas);
   }, 120_000);
@@ -185,21 +181,17 @@ describe("an idle viewer", () => {
   it("draws nothing at rest with the renderer's defaults: not once a second, and not while the pointer moves", async () => {
     // Init scripts run in the order they were added: this one runs after the test page's own.
     await page.addInitScript(() => {
-      delete window.__elmsteadHeartbeatMs;
       delete window.__elmsteadDrawWindows;
     });
     await loadViewer(COTTAGE, "view=sw&labels=1&roof=1&perf=1");
-    expect(await page.evaluate(() => [window.__elmsteadHeartbeatMs, window.__elmsteadDrawWindows])).toEqual([
-      undefined,
-      undefined,
-    ]);
+    expect(await page.evaluate(() => window.__elmsteadDrawWindows)).toBeUndefined();
     await staleness(); // quiet for a while
     const [box] = [(await page.locator("#container canvas").boundingBox())!];
     const [x, y] = [box.x + box.width * 0.75, box.y + box.height * 0.5];
     await page.mouse.move(x, y);
     await new Promise((resolve) => setTimeout(resolve, 800)); // past the window a press or wheel would open
     const [before, reasonsBefore] = [await drawn(), (await renderInfo()).reasons];
-    await new Promise((resolve) => setTimeout(resolve, 3500)); // three would-be heartbeats
+    await new Promise((resolve) => setTimeout(resolve, 3500));
     expect(await drawn(), "no frame in 3.5 s").toBe(before);
     // A pointer drifting over the canvas changes nothing on it.
     for (let i = 0; i < 60; i++) {
@@ -209,6 +201,6 @@ describe("an idle viewer", () => {
     await new Promise((resolve) => setTimeout(resolve, 300));
     expect(await drawn(), "no frame while the pointer moved").toBe(before);
     const reasons = (await renderInfo()).reasons;
-    expect([reasons.heartbeat - reasonsBefore.heartbeat, reasons.window - reasonsBefore.window]).toEqual([0, 0]);
+    expect(reasons.window - reasonsBefore.window).toBe(0);
   }, 120_000);
 });
