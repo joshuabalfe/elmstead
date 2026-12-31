@@ -5,8 +5,9 @@
  * `renderer.render(scene, camera)`, so those styles draw exactly as they did before effects existed.
  * With an effect the frame is drawn in two stages:
  *
- * 1. the building, with every overlay hidden, through an `EffectComposer`: a `RenderPass`, the
- *    effect's passes, then an `OutputPass` for the screen's colour space and tone mapping;
+ * 1. the building, with every overlay hidden, through an `EffectComposer`: any passes the effect runs
+ *    before the scene is drawn, a `RenderPass`, the effect's passes, then an `OutputPass` for the
+ *    screen's colour space and tone mapping;
  * 2. the overlays (labels, dimensions, constraint and measure drawings; see overlay-mark.ts) straight
  *    onto the canvas over that result, with the depth buffer cleared so the building's depth cannot
  *    hide them and nothing the effect did can blur or tint them.
@@ -183,6 +184,8 @@ export class StyledRenderer extends OBC.SimpleRenderer {
   private composer: EffectComposer | null = null;
   private renderPass: RenderPass | null = null;
   private effectPasses: Pass[] = [];
+  /** Passes the effect runs before the scene is drawn (see `createBeforePasses`). */
+  private beforePasses: Pass[] = [];
   private output: OutputPass | null = null;
   /** The full-screen ground-shadow overlay drawn after the style's picture, and its little scene. */
   private shadowMaterial: THREE.ShaderMaterial | null = null;
@@ -599,13 +602,15 @@ export class StyledRenderer extends OBC.SimpleRenderer {
     depth.type = THREE.UnsignedIntType;
     composer.renderTarget2.depthTexture = depth;
     this.renderPass = new RenderPass(live.scene, live.camera);
+    this.beforePasses = effect.createBeforePasses?.(live) ?? [];
     this.effectPasses = effect.createPasses?.(live) ?? [];
     this.output = new OutputPass();
     this.composer = composer;
     this.stats.composersCreated++;
     this.fitted = { width: 0, height: 0, pixelRatio: 0 };
     this.fitComposer(composer, live.pixelRatio);
-    for (const pass of [this.renderPass, ...this.effectPasses, this.output]) composer.addPass(pass);
+    for (const pass of [...this.beforePasses, this.renderPass, ...this.effectPasses, this.output])
+      composer.addPass(pass);
     return composer;
   }
 
@@ -680,7 +685,8 @@ export class StyledRenderer extends OBC.SimpleRenderer {
   private releaseComposer(): void {
     if (!this.composer) return;
     this.epoch++;
-    for (const pass of [this.renderPass, ...this.effectPasses, this.output]) pass?.dispose();
+    for (const pass of [...this.beforePasses, this.renderPass, ...this.effectPasses, this.output]) pass?.dispose();
+    this.beforePasses = [];
     this.composer.dispose();
     this.composer = null;
     this.renderPass = null;

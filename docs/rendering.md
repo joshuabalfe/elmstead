@@ -858,7 +858,12 @@ routes.
   line's sit `FADED_CLASS_OFFSET` (100) above the rest, the second's 200 above, and so on, so the composite reads which line
   a pixel follows from its class and scales its ink along that line. Up to four different lines are followed at once
   (`MAX_FADE_LINES`); a fifth shares the fourth's, and models with an equal line share one. The ink's reach is a few texels, found from the
-  nearest surface, so the fade is the model's, not the line's.
+  nearest surface, so the fade is the model's, not the line's. The tint that warms a context fill to the sheet's tone (and
+  darkens a face turned from the viewer) lies in the fill shader and not the composite, so the ground seen through a
+  translucent model keeps its own colour. In the Drawing styles the fill also follows the nearest surface's fade: the pass
+  writes that fade at each pixel before the scene is drawn, and a fading model's fill reads it, so a face seen through a
+  faded one fades with it and the model dissolves as one mass to the sheet and the ground, as its ink does, rather than as
+  a faded skin over its solid inside.
 
 - **Exterior** (`?exterior=0|1`, on by default) shows or hides the walls' coverings
   ([Wall coverings](modelling.md#wall-coverings)). They are drawn in the `ifc` style, in its own colour, and in
