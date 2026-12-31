@@ -55,9 +55,11 @@
 import {
   add,
   addTo,
+  centredOn,
   div,
   door,
   face,
+  mid,
   remove,
   stair,
   stairFlight,
@@ -184,6 +186,16 @@ const wcRoom: Room = {
   name: "WC",
   outline: [pt(coreW, newRightIn), pt(newRearIn, newRightIn), pt(newRearIn, wcNorthY), pt(coreW, wcNorthY)],
 };
+/** A standard internal door, 768 × 1980 mm to fit under the half landing's slab, centred on the WC wall. */
+const wcDoorSize = { width: mm(768), height: mm(1980) };
+const wcDoor = door(
+  "door-wc-rear-hall",
+  wcWall,
+  centredOn(wcWall, mid(coreW, newRearIn), wcDoorSize.width),
+  internalDoor,
+  wcDoorSize,
+  { opensInto: "north", hingeAt: "west" },
+);
 
 // ── The roof ─────────────────────────────────────────────────────────────────
 // Heights are above the attic half landing, the storey that carries the roof, as the base's are.
@@ -450,7 +462,7 @@ export default revise(base, [
       outline: splice(withoutStrip, newRearIn, partyIn, [pt(newRearIn, oldRightIn), pt(newRearIn, partyIn)]),
     };
   }),
-  addTo("storey-rear-hall", { walls: [wcWall], rooms: [wcRoom] }),
+  addTo("storey-rear-hall", { walls: [wcWall], rooms: [wcRoom], openings: [wcDoor] }),
 
   // ── Main half landing ──
   moveWall("wall-party-extension-main-half-landing"),
