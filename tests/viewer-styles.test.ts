@@ -194,13 +194,6 @@ const brightLines = (r: Raster, x0: number, x1: number, y0: number, y1: number, 
   return lums.filter((v) => v > median + over).length;
 };
 
-/** The canvas's size in device pixels. */
-const canvasSize = (target: Page) =>
-  target.evaluate(() => {
-    const c = document.querySelector("canvas")!;
-    return { width: c.width, height: c.height };
-  });
-
 /** Zoom the camera with a few wheel events on the canvas, as a person's scroll would. */
 const zoomCanvas = (target: Page) =>
   target.evaluate(() => {
@@ -218,11 +211,6 @@ const zoomCanvas = (target: Page) =>
       );
   });
 
-/**
- * The most device pixels to a CSS pixel the effect page's effect draws at while the camera moves. Passed in
- * the URL (`?moving=`) because the viewer's own limit, 1.5, is this page's display ratio and would not drop.
- */
-const MOVING = 1;
 /** The effect page's size in CSS pixels, drawn at 1.5 device pixels to each. */
 const DENSE: Viewport = { width: 320, height: 240 };
 const DENSITY = 1.5;
@@ -249,7 +237,7 @@ describe("one page, through the styles", () => {
     await warm;
     await park();
     dense = await newViewerPage(browser!, DENSE, DENSITY);
-    await loadViewer(REV, `view=se&labels=0&storeys=storey-ground&diff=1&moving=${MOVING}`, dense);
+    await loadViewer(REV, "view=se&labels=0&storeys=storey-ground&diff=1", dense);
     await dense.evaluate(() => ((window as unknown as { __kept: number }).__kept = 1)); // dies with a reload
     plan = await canvasPixels(dense);
   }, 120_000);
@@ -589,31 +577,6 @@ describe("one page, through the styles", () => {
     );
     expect(alikeUnder(measured), "label pixels as in ifc style, over measured").toBeGreaterThan(0.9);
   }, 120_000);
-
-  // Last, because it leaves the camera zoomed. An effect's cost follows its pixels, and a pan or an
-  // orbit redraws every frame, so the effect draws at a lower pixel ratio while the camera moves and at
-  // the display's once it has rested. The canvas itself, which the labels are drawn on, stays at the
-  // display's. The zoom is a wheel event on the canvas, so it does not depend on what the toolbar covers.
-  it("draws an effect at a lower pixel ratio while the camera moves, and at the display's when it rests", async () => {
-    await choose("blueprint", dense);
-    const full = { width: DENSE.width * DENSITY, height: DENSE.height * DENSITY };
-    const ratio = () => dense.evaluate(() => window.__elmsteadRenderInfo!().pixelRatio);
-    await dense.waitForFunction((r) => window.__elmsteadRenderInfo!().pixelRatio === r, DENSITY, { timeout: 30_000 });
-    expect((await renderInfo(dense)).composer, "at rest: the display's ratio").toEqual(full);
-    await zoomCanvas(dense);
-    await dense.waitForFunction((r) => window.__elmsteadRenderInfo!().pixelRatio < r, DENSITY, { timeout: 30_000 });
-    const moving = await renderInfo(dense);
-    expect(moving.pixelRatio, "no more than the moving ratio").toBeLessThanOrEqual(MOVING);
-    expect(moving.composer!.width, "the effect's targets are smaller").toBeLessThanOrEqual(
-      Math.ceil(DENSE.width * MOVING),
-    );
-    expect(await canvasSize(dense), "the canvas, and so the labels on it, stay at the display's").toEqual(full);
-    await dense.waitForFunction((r) => window.__elmsteadRenderInfo!().pixelRatio === r, DENSITY, { timeout: 30_000 });
-    const rested = await renderInfo(dense);
-    expect(rested.composer, "back at the display's ratio").toEqual(full);
-    expect(rested.moving).toBe(false);
-    expect(await ratio()).toBe(DENSITY);
-  }, 120_000);
 });
 
 describe("a snapshot, and the grids on the ground", () => {
@@ -643,10 +606,10 @@ describe("a snapshot, and the grids on the ground", () => {
       const planBelow = await open("labels=0&snapshot=1&style=plan&ground=0&camera=12,-1.5,3,4,0,-3");
       expect(spread(planBelow, 0, 0.15, 0, 0.55), "the plan's grid, from below the ground").toBe(0);
       // A snapshot is taken as its camera is set, so an effect in one is always at the full pixel ratio,
-      // whatever the camera does: `moving=0.5` would put a moving effect at half of this page's ratio of 1.
-      await open("labels=0&snapshot=1&style=blueprint&view=top&storeys=storey-ground&moving=0.5");
+      // whatever the camera does.
+      await open("labels=0&snapshot=1&style=blueprint&view=top&storeys=storey-ground");
       await zoomCanvas(page);
-      // Watch every frame of the zoom, not the picture after it: a moving effect rests again within 150 ms.
+      // Watch every frame of the zoom, not only the picture after it.
       const watched = await page.evaluate(
         () =>
           new Promise<{ lowest: number; moved: boolean }>((resolve) => {

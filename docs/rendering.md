@@ -447,18 +447,9 @@ routes.
     and are in front of the building. An overlay is a direct child of the scene marked with
     `markOverlay` (`scene/overlay-mark.ts`). The composer is made on the first frame an effect
     draws, follows the window's size and the display's pixel ratio, and is disposed with its passes
-    when the style is left. The effect can draw at a lower pixel ratio while the camera moves,
-    `min(display ratio, MOVING_PIXEL_RATIO)` (`scene/post.ts`), and return to the display's
-    after `SETTLE_MS` (150 ms) without a change in the camera's position, rotation, zoom or projection.
-    The limit is 2 by default, which is the most the display's ratio can be, so by default **nothing
-    drops**; `?moving=<ratio>` sets a lower one (`?moving=1.5` draws 56% of the pixels on a display at a
-    ratio of 2). An effect's cost follows its pixels, and a pan or an orbit redraws every frame, so this
-    is where the saving would be, at the price of a softer picture while moving; with a limit below the
-    display's ratio the picture sharpens by itself at rest: the renderer owes a sharp frame after a
-    moving one and draws it once the camera has been still for the settle time. The canvas, and
-    so the overlays drawn on it, stay at the display's ratio; the effects read `EffectContext.pixelRatio`,
-    `width` and `height`, which are the effect's, so line widths stay the same in CSS pixels. Snapshots
-    never lower it. `__elmsteadRenderInfo()` reports `pixelRatio` and `moving`.
+    when the style is left. The effect draws at the display's pixel ratio, moving or not; the effects
+    read `EffectContext.pixelRatio`, `width` and `height`, so line widths stay the same in CSS pixels.
+    `__elmsteadRenderInfo()` reports `pixelRatio`.
     Only the target the render pass draws the scene into is multisampled (when the canvas is) and has
     depth; the other half-float target only receives full-screen passes. The Style selector shows a
     choice at once, and choices made while an earlier one is being applied are not drawn in turn, only
@@ -639,14 +630,12 @@ routes.
     differs from the one taken after the last draw; `invalidate()` opened a 500 ms window (the engine does
     for a button press or release, the wheel and keys, and for every call into the viewer's API, and again
     when it finishes; not for the pointer merely moving); a draw was requested (`requestDraw()`: a Fragments model reported a view update, or the
-    viewer announced a change applied); the sharp frame after camera motion is owed; or the optional heartbeat is
-    due (`?heartbeat=<ms>`, off by default: a net that bounds how long a change nothing noticed can stay
-    stale). A viewer at rest draws nothing. A frame counts as drawn only if three.js rendered one: the viewer pauses
+    viewer announced a change applied). A viewer at rest draws nothing. A frame counts as drawn only if three.js rendered one: the viewer pauses
     the renderer while a view change dissolves, and a paused tick must not record the scene it did not draw.
     The fingerprint cannot see a shader uniform or a texture's pixels changing in place, or how Fragments
     applies an item's visibility, so a module that does that and finishes later than a call or an input
-    must call `renderer.requestDraw()` when it is done. Tests turn the heartbeat and the windows off
-    (`__elmsteadHeartbeatMs`, `__elmsteadDrawWindows`), so only the fingerprint and the requests decide
+    must call `renderer.requestDraw()` when it is done. Tests turn the windows off
+    (`__elmsteadDrawWindows`), so only the fingerprint and the requests decide
     and a miss fails a test; they count frames in `__elmsteadRenderInfo().framesDrawn` and
     `framesSkipped`, and check for staleness by drawing a frame afresh (`__elmsteadRedraw`) and comparing
     (`staleness` in `tests/support/viewer-page.ts`; `ELMSTEAD_STALE_CHECK=1` applies it to every pixel
@@ -655,7 +644,7 @@ routes.
     (`scene/perf-overlay.ts`). Its first line is the recent drawing rate, in frames a second: the rate
     over the last second, kept for two seconds after the last frame drawn and then read as `idle`, since
     a viewer at rest draws nothing. After that it shows the last second's frames drawn and ticks skipped,
-    which reasons held for the drawn ones (`changed`, `window`, `request`, `sharp`, `heartbeat`) and what
+    which reasons held for the drawn ones (`changed`, `window`, `request`) and what
     changed the last time the fingerprint did (`lastChangedBy`, also in `__elmsteadRenderInfo()`). A
     viewer at rest reads no frames drawn; anything else says where to look. The switch starts on with
     `?perf=1`, and turning it on or off writes or drops the flag in the URL.
