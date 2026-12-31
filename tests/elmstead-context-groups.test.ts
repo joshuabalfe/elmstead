@@ -39,6 +39,8 @@ describe("Elmstead's context groups", () => {
       "context-pavement-culver-park",
       "context-next-pavement-culver-park",
       "context-back-street-6",
+      "context-culver-opposite",
+      "context-culver-opposite-far",
       "context-back-street-1",
       "context-back-street-2",
       "context-back-street-3",

@@ -1,0 +1,15 @@
+## Why
+
+Across Culver Park from its houses stands another terrace, and the context has nothing there, so the street looks out over empty ground. This adds it as plain houses like Trafalgar Road's, and carries it on, fading out, since the street continues.
+
+## What Changes
+
+- Two new grey context models, built by `context/culver-opposite.ts`: `culver-opposite` (as long as Culver Park's solid houses, Nos 1 to 5, from level with No 1's end wall at Trafalgar Road) and `culver-opposite-far` (four more houses, faded out with the context `fade` along the street). Elmstead places each at its own origin turned a quarter turn, in the existing `Culver Park` viewer group (owner).
+- Each house is very plain (owner): a two-storey house under a gabled roof whose ridge runs along the street, with no doors, windows or bays, a dividing wall on every boundary and an end wall at each end of the terrace, and the 10 mm gap between neighbours' roofs and front and rear walls the other terraces have. Houses are 6 m wide (owner) and 8 m deep (a guess, as Trafalgar Road's).
+- The same extras as Trafalgar Road's, in its kinds: a flat-roofed extension of varying kinds at the rear of most houses, a lawn behind each, 17 m deep behind the first house and 10 m behind the fifth (owner) with a thin fence on each party line, and a pavement along the front.
+- The road is 7 m kerb to kerb with a 1.3 m pavement on the far side, as Culver Park's own and as Picton Road's across from Elmstead's (guesses).
+- Everything not marked owner is a guess in the model.
+
+## Impact
+
+Model only: new context models and their test. No schema, pipeline or constraint changes, and no specs (`skip_specs`). Built on `elm-107-add-picton-road-opposite`, whose `Picton Road (Opposite)` group is unchanged.

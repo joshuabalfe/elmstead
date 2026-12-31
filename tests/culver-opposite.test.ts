@@ -1,0 +1,106 @@
+/**
+ * The terrace across Culver Park from its houses (models/elmstead/context/culver-opposite.ts, in two runs: culver-opposite and culver-opposite-far): plain two-storey
+ * houses with no doors, windows or bays (owner), facing Culver Park's, under a gabled roof whose ridge runs along the street, fading out at the far end.
+ */
+import { describe, expect, it } from "vitest";
+import far from "../models/elmstead/context/culver-opposite-far/index.js";
+import middle from "../models/elmstead/context/culver-opposite/index.js";
+import {
+  far as farRun,
+  frontY,
+  houseWidth,
+  gardenDepthAt,
+  houseX,
+  houses,
+  middle as middleRun,
+  rearY,
+  roadWidth,
+  runOn,
+  startX,
+} from "../models/elmstead/context/culver-opposite.js";
+import { backKerbX, terraceEndY } from "../models/elmstead/context/street-pavement.js";
+
+import elmsteadSource from "../models/elmstead/index.js";
+import { BuildingModelSchema } from "../src/shared/schema/schema.js";
+
+const parse = (source: unknown) => BuildingModelSchema.parse(JSON.parse(JSON.stringify(source)));
+const runs = [
+  { name: "culver-opposite", model: parse(middle) },
+  { name: "culver-opposite-far", model: parse(far) },
+];
+const storeyOf = (m: ReturnType<typeof parse>) => m.storeys[0]!;
+const ids = (xs: { id: string }[]) => xs.map((x) => x.id);
+
+describe("the terrace across Culver Park", () => {
+  const ctx = (name: string) => (parse(elmsteadSource).context ?? []).find((c) => c.model === name)!;
+
+  it("is two runs in Culver Park's group, turned a quarter turn, the far one fading out along the street", () => {
+    expect(ctx("culver-opposite")).toMatchObject({ at: { x: 0, y: 0 }, rotation: 90, group: "Culver Park" });
+    expect(ctx("culver-opposite").fade).toBeUndefined();
+    const f = ctx("culver-opposite-far");
+    expect(f).toMatchObject({ at: { x: 0, y: 0 }, rotation: 90, group: "Culver Park" });
+    expect([f.fade!.from.y, f.fade!.to.y]).toEqual([farRun.from, farRun.to]);
+    // The fade is measured along the line down the middle of the block: plan x is minus the run's own y.
+    expect(f.fade!.from.x).toBe(-(frontY + rearY) / 2);
+  });
+
+  it("starts at Culver Park's No 1 end wall, covers Nos 1 to 5, and the far run carries it on four houses", () => {
+    expect(middleRun.from).toBe(startX);
+    expect(middleRun.to).toBeGreaterThanOrEqual(Number(terraceEndY));
+    expect(middleRun.to - middleRun.from).toBe(houses * houseWidth);
+    expect(farRun.from).toBe(middleRun.to);
+    expect(farRun.to - farRun.from).toBe(runOn);
+  });
+
+  it("faces Culver Park across the road: its front wall is a road's width and a pavement from the far kerb, its rear 8 m behind", () => {
+    expect(-frontY).toBe(Number(backKerbX) + roadWidth + 1300);
+    expect(frontY - rearY).toBe(8000);
+  });
+
+  it("has no doors, windows or other openings", () => {
+    for (const { model } of runs) {
+      const s = storeyOf(model);
+      expect(s.openings).toEqual([]);
+      expect(model.components?.doors).toEqual([]);
+      expect(model.components?.windows).toEqual([]);
+    }
+  });
+
+  it("has a roof for each house, a wall at the terrace's start and a unique id on everything", () => {
+    const m = storeyOf(runs[0]!.model);
+    expect(m.roofs).toHaveLength(houses);
+    expect(ids(m.walls)).toContain("wall-culver-opposite-end-start");
+    const f = storeyOf(runs[1]!.model);
+    expect(ids(f.walls)).toContain("wall-culver-opposite-far-end-far");
+    expect(ids(f.walls)).not.toContain("wall-culver-opposite-far-end-start");
+    for (const s of [m, f]) {
+      const all = [...ids(s.walls), ...ids(s.roofs ?? []), ...ids(s.slabs)];
+      expect(new Set(all).size).toBe(all.length);
+    }
+  });
+
+  it("builds each party boundary once, at the join between the runs", () => {
+    const m = storeyOf(runs[0]!.model);
+    const f = storeyOf(runs[1]!.model);
+    expect(m.walls.some((w) => w.id === `wall-culver-opposite-party-${houses}`)).toBe(false);
+    expect(f.walls.some((w) => w.id === `wall-culver-opposite-far-party-${houses}`)).toBe(true);
+  });
+
+  it("has a pavement along the front and a garden behind each house", () => {
+    const m = storeyOf(runs[0]!.model);
+    const pavement = m.slabs.find((s) => s.id === "slab-culver-opposite-pavement")!;
+    expect(Math.max(...pavement.outline.map((p) => p.y))).toBe(frontY + 1300);
+    expect(m.slabs.filter((s) => s.id.startsWith("slab-culver-opposite-garden-"))).toHaveLength(houses);
+  });
+
+  it("has angled gardens: 17 m behind the first house, 10 m behind the fifth, level beyond", () => {
+    const m = storeyOf(runs[0]!.model);
+    const lawn = (i: number) => m.slabs.find((s) => s.id === `slab-culver-opposite-garden-${i}`)!;
+    const minY = (i: number) => Math.min(...lawn(i).outline.map((p) => p.y));
+    expect(rearY - minY(0)).toBe(17000);
+    expect(rearY - minY(4)).toBe(gardenDepthAt(houseX(4)));
+    expect(gardenDepthAt(houseX(0))).toBe(17000);
+    expect(gardenDepthAt(houseX(4))).toBe(10000);
+    expect(gardenDepthAt(houseX(9))).toBe(10000);
+  });
+});
