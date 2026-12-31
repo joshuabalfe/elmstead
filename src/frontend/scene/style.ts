@@ -455,11 +455,9 @@ float vnoise(vec2 p){
   /** The heavy line round the building at ground level, in the Drawing styles. */
   const groundLine = createGroundLine(LINE.silhouette, OVERSHOOT);
   ctx.scene.add(groundLine.object);
-  /** The same line round the context models' holes, drawn lighter than the building's: they are the frame, not the subject, and only the solid ones have a hole (a fading one leaves the ground whole). */
+  /** The same line round the context models, as heavy as the building's. It follows their merged outline, the fading ones' too, and fades along each fade line. */
   const contextLine = createGroundLine(LINE.silhouette, OVERSHOOT);
   ctx.scene.add(contextLine.object);
-  /** How wide the context models' ground line is against the building's. */
-  const CONTEXT_GROUND_LINE = 0.4;
   let lineHalfWidth = 0.004;
   /** The ground surface the ring is built from, kept so it can be rebuilt around the eye. */
   let horizonSurface: GroundSurface | null = null;
@@ -514,7 +512,7 @@ float vnoise(vec2 p){
     const pixel = ctx.metresPerPixel?.() ?? 0.02;
     lineHalfWidth = Math.min(2, Math.max(0.004, (GROUND_LINE.px / 2) * pixel));
     groundLine.setScale(lineHalfWidth, pixel);
-    contextLine.setScale(lineHalfWidth * CONTEXT_GROUND_LINE, pixel);
+    contextLine.setScale(lineHalfWidth, pixel);
     if (!horizonSurface) return horizonFarM;
     const surface = horizonSurface;
     const pose = ctx.cameraPose();

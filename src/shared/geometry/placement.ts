@@ -10,6 +10,21 @@ import type { Bounds } from "./polygon.js";
 import { toVec, v, type Vec } from "./vec.js";
 import { wallHeight, wallLength, wallSegmentFootprint } from "./wall.js";
 
+/** The group of a context entry with no `group`. */
+export const OTHER_CONTEXT_GROUP = "Other";
+
+/**
+ * A context group's identifier, which names it in the URL (`?contextOff=`) and in the IFC: its name in lower
+ * case, with each run of characters other than letters and digits made one `-` and none left at the ends.
+ * A reference with no group is in "Other".
+ */
+export function contextGroupId(group: string | undefined): string {
+  return (group ?? OTHER_CONTEXT_GROUP)
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, "-")
+    .replace(/^-|-$/g, "");
+}
+
 /** A plan point of the referenced model, as it stands in the referencing model's plan (mm). */
 export function placePoint(reference: Pick<ContextModel, "at" | "rotation">, p: { x: number; y: number }): Vec {
   const a = (reference.rotation * Math.PI) / 180;
@@ -29,6 +44,8 @@ export interface GroundContext {
    */
   outline?: MultiPolygon;
   fade?: { from: { x: number; y: number }; to: { x: number; y: number } };
+  /** The identifier of the context group it is in (`contextGroupId`): the viewer shows and hides the group's ground with it. */
+  group: string;
 }
 
 /** The ground a context model adds: its own cut footprint and extent, placed by the reference. */
@@ -49,6 +66,7 @@ export function placedGround(reference: ContextModel, model: BuildingModel): Gro
   const placed = groundFootprint(model).map((polygon) => polygon.map((ring) => ring.map(place)));
   const faded = reference.fade && !reference.fade.cutGround;
   return {
+    group: contextGroupId(reference.group),
     // A fading house leaves the ground whole, unless its fade asks to cut it: a hole would stand in the open where the house has
     // faded out, but one with a basement or a lightwell may need it.
     footprint: faded ? [] : placed,

@@ -1114,7 +1114,7 @@ picture.
 
 A model can stand beside another, such as an end terrace beside the house it is attached to. The
 neighbour is a model of its own, in its own folder (Elmstead's are in `models/elmstead/context/`: `02-Sevenoaks`, "No 2 -
-Sevenoaks", `03-Sutherlands`, `04` and `05-BayHouse`, `trafalgar-road`, `trafalgar-road-west` and `trafalgar-road-east`, the plain two-storey terrace across Trafalgar Road from Elmstead's end wall (7.5 m from it, with no doors or windows, an 800 mm pavement along its front and a flat-roofed extension of varying kinds at the rear of most houses and a 20 m garden behind each), built by `context/trafalgar-terrace.ts`: the middle run is solid, running 3 houses before Elmstead's front line to 3 past the street behind's, and the other two carry it on 20 m each way, each with a `fade` (one reference fades along one line, so each end is a model of its own), and `pavement`, the street's paving along their front and Elmstead's end wall, on to the street behind and along its front, which is not a house: it is placed at Elmstead's own origin and drawn from Elmstead's own measurements; and `01-culver-park` to `05-culver-park`, the houses of Culver Park, the street behind, built by `context/back-street.ts`: the first on a plot that continues Elmstead's garden taper, the rest the same house copied onto a straight plot one terrace frontage wide, behind Nos 2 to 5, each given the extensions and shed the owner's photo shows, with a 3 m party fence between each pair; all placed at Elmstead's origin), and the model that has it as a neighbour refers to it by output name in `context`:
+Sevenoaks", `03-Sutherlands`, `04` and `05-BayHouse`, `trafalgar-road`, `trafalgar-road-west` and `trafalgar-road-east`, the plain two-storey terrace across Trafalgar Road from Elmstead's end wall (7.5 m from it, with no doors or windows, an 800 mm pavement along its front, a flat-roofed extension of varying kinds at the rear of most houses and a 20 m garden behind each), built by `context/trafalgar-terrace.ts`: the middle run is solid, running 3 houses before Elmstead's front line to 3 past the street behind's, and the other two carry it on 20 m each way, each with a `fade` (one reference fades along one line, so each end is a model of its own); and the street's paving, which is not a house, in two models cut from one outline (`context/street-pavement.ts`) at the garden's rear wall: `pavement-picton-road`, along the terrace's front, round Elmstead's corner and back along its end wall and the garden's boundary, and `pavement-culver-park`, the rest, on beside the street behind's plot and along its front; both are placed at Elmstead's own origin and drawn from Elmstead's own measurements; and `01-culver-park` to `05-culver-park`, the houses of Culver Park, the street behind, built by `context/back-street.ts`: the first on a plot that continues Elmstead's garden taper, the rest the same house copied onto a straight plot one terrace frontage wide, behind Nos 2 to 5, each given the extensions and shed the owner's photo shows, with a 3 m party fence between each pair; all placed at Elmstead's origin), and the model that has it as a neighbour refers to it by output name in `context`. Elmstead puts them in two [groups](#context-models), one for each street: **Picton Road** (Nos 2 to 6 and the pavement beside the plots that front it: the terrace's front, round Elmstead's corner and along its end wall and the garden's boundary as far as the garden's rear wall) and **Culver Park** (its houses, 1 to 6, and the rest of the pavement, from the garden's rear wall on beside their plots and along their front):
 
 ```ts
 context: [contextModel("context-neighbour", "No 2 - Sevenoaks", "02-Sevenoaks", { at: pt(mm(0), coreD), rotation: deg(0) })],
@@ -1144,7 +1144,23 @@ enough to cover it. A fade that says `cutGround: true` cuts the ground for its m
 does not fade, so use it for a model with a basement or a lightwell that ground must not cover. The plan drawing ignores a
 `fade`: it draws context only 2 m beyond the building, and a fade is for the distant street the viewer shows.
 
-The terrace carries on past No 5, and Elmstead says so with `06-next-house`, a plain placeholder for No 6 (the terrace's outline and roof with no openings, and a plain lawn behind it so No 5's garden carries on and fades with it), and `06-pavement`, the pavement carried on along its front, both with a `fade` over one frontage so they dissolve to nothing rather than ending at a party wall; the street behind does the same with `06-culver-park`, house 5 again on the next plot, and the back street's pavement in `06-pavement`. A terrace has more than one: Elmstead also refers to `03-Sutherlands`, "No 3 - Sutherlands", placed one frontage further
+A model with several can **group** them, so the viewer can show and hide each group on its own (a checkbox for each under the
+**Context** switch, and `?contextOff=<group identifier>` in the URL). Give each reference the same `group` name as the others it
+belongs with:
+
+```ts
+context: [
+  contextModel("context-neighbour", "No 2 - Sevenoaks", "02-Sevenoaks", { at: pt(mm(0), coreD), group: "Picton Road" }),
+  contextModel("context-back-street-1", "1 Culver Park", "01-culver-park", { at: pt(mm(0), mm(0)), group: "Culver Park" }),
+],
+```
+
+A group's identifier is its name in lower case with each run of characters that are not letters or digits made one `-`
+(`culver-park`), and a name needs at least one letter or digit (the checks refuse one without; the exported JSON Schema only says it is not blank, because a validator that does not use the unicode flag cannot read a letter pattern). A reference with no `group` is in the group `Other`. Two names with one
+identifier, such as `Culver Park` and `culver-park`, are an ERROR. A model with one group, or none, shows no checkboxes, and
+grouping changes nothing in the plans or the 3D snapshots, which draw every group. Group a pavement, a wall or a fence that runs beside a plot with the street that plot fronts, and cut it where the plot ends (Elmstead's pavement, at its garden's rear wall): what runs on past it, beside another street's plots, is the next street's. Elmstead's Trafalgar Road terrace is a third group of its own, `Trafalgar Road`.
+
+The terrace carries on past No 5, and Elmstead says so with `06-next-house`, a plain placeholder for No 6 (the terrace's outline and roof with no openings, and a plain lawn behind it so No 5's garden carries on and fades with it), and `06-pavement-picton-road`, the pavement carried on along its front, both with a `fade` over one frontage so they dissolve to nothing rather than ending at a party wall; the street behind does the same with `06-culver-park`, house 5 again on the next plot, and its pavement in `06-pavement-culver-park`. Each is in the group of its street (Picton Road for No 6 and its pavement, Culver Park for 6 Culver Park and its pavement), which is why the pavement carried on is two models and not one. A terrace has more than one: Elmstead also refers to `03-Sutherlands`, "No 3 - Sutherlands", placed one frontage further
 along, `04`, "No 4", one further again, and `05-BayHouse`, "No 5 - Bay House", one more. A model that only one other model uses can live in that model's folder, as these do: a folder with an `index.ts`
 under `models/` is a model whatever its depth, named by its folder, and `build models/elmstead/context/02-Sevenoaks` builds it
 alone. The houses on a terrace are alike, so they share one builder, `terraceHouse` in
@@ -1652,10 +1668,35 @@ A nested revision's base is its parent, not the model:
   or the parent's parent's, up to the model's). Its own constraints file revises that ancestor's
   groups, imported from wherever that file is.
 
-Building the parent leaves the nested revision's outputs alone, and `npm run watch` doesn't rebuild
-it when the parent changes. Rebuild the nested revision after you change its parent. In the viewer,
-a nested revision is a row beneath its parent; checking it checks its parent first, and Arrow Left
-and Right step through the checked revisions in the order they were checked.
+Building the parent builds its nested revisions after it, and so does `npm run watch` when the
+parent changes. In the viewer, a nested revision is a row beneath its parent; checking it checks its
+parent first, and Arrow Left and Right step through the checked revisions in the order they were
+checked.
+
+### Stacking revisions
+
+Sibling revisions are written separately, each against the model, but the viewer can show several at
+once: checking their rows in the revision tree stacks them, in the order they were checked (see
+[The viewer](rendering.md#the-viewer)). `build` writes nothing for a stack: the viewer composes the
+revisions' built outputs, and the dev and preview server writes the geometry of merged elements, so
+build each revision first. Each revision's diff against the model is applied
+in turn, and where two change one element they merge field by field against the model:
+
+- a field only one revision changes takes its value, and two equal changes are kept, so one revision
+  can move a wall's `start` and another its `end`;
+- a door, window, recess, canopy, surround, roof window or dormer one revision changes is drawn on
+  its host where another revision moved it;
+- a field two revisions change differently is a **clash**: the later one wins, and the viewer marks
+  both rows and names the id and field (`wall-garden-boundary.end`) in the status line;
+- an element one revision removes and another changes is a clash too, and it is removed; two
+  revisions adding one id differently is a clash, and the later one wins.
+
+A field is merged whole, so two edits to different points of one outline still clash. A nested
+revision is never merged with its parent: the viewer applies only the last of the chain, which
+already holds its parents' changes. A clash is not an error and the checks do not run on the merged
+model, so a stack can draw something no single revision would, such as a merged wall crossing
+another; when two proposals need to agree, write one as a nested revision of the other. The rules
+are in the [model-diff spec](../openspec/specs/model-diff/spec.md) (_A revision's diff is a patch_).
 
 ### When to make the base parametric instead
 

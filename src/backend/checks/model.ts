@@ -36,6 +36,7 @@ import {
   wallTopMin,
 } from "../../shared/geometry/wall.js";
 import { cross, dot, perpLeft, toVec, vadd, vscale, vsub, type Vec } from "../../shared/geometry/vec.js";
+import { contextGroupId, OTHER_CONTEXT_GROUP } from "../../shared/geometry/placement.js";
 import { idNodes, type StoreyCollection } from "../../shared/schema/ids.js";
 import { isRoofWindow, isWallOpening } from "../../shared/schema/openings.js";
 import type {
@@ -132,6 +133,28 @@ export function checkIds(model: BuildingModel): Issue[] {
           ? `id is used by two ${kind}s`
           : `id is used by a ${first} and a ${kind}`;
     issues.push({ level: "ERROR", id, message });
+  }
+  return issues;
+}
+
+/**
+ * Context groups are told apart by their identifier (`contextGroupId`), which is what the viewer's URL and the
+ * IFC name them by, so two different names that give one identifier are one group by two names.
+ */
+export function checkContextGroups(model: BuildingModel): Issue[] {
+  const issues: Issue[] = [];
+  const names = new Map<string, string>();
+  for (const { id, group } of model.context ?? []) {
+    const name = group ?? OTHER_CONTEXT_GROUP;
+    const identifier = contextGroupId(group);
+    const first = names.get(identifier);
+    if (first === undefined) names.set(identifier, name);
+    else if (first !== name)
+      issues.push({
+        level: "ERROR",
+        id,
+        message: `group "${name}" has the same identifier, ${identifier}, as group "${first}"`,
+      });
   }
   return issues;
 }
@@ -1252,6 +1275,7 @@ export type ModelCheck = (model: BuildingModel) => Issue[];
 export const MODEL_CHECKS: readonly ModelCheck[] = [
   checkComponents,
   checkIds,
+  checkContextGroups,
   checkWalls,
   checkRailings,
   checkBeams,
@@ -1274,7 +1298,8 @@ export const MODEL_CHECKS: readonly ModelCheck[] = [
 ];
 
 /**
- * The rules that check each storey collection, besides checkIds, which checks every element's id.
+ * The rules that check each storey collection, besides checkIds, which checks every element's id, and
+ * checkContextGroups, which checks the model's context references, which no storey owns.
  * Typed over every collection, so a new one fails typecheck here until the checks decide what to
  * check of it; tests/checks.test.ts makes sure each rule named here is in MODEL_CHECKS, and each
  * rule in MODEL_CHECKS but checkIds is named here.

@@ -33,9 +33,6 @@ export function fadeUniforms() {
     uFadeFrom: { value: Array.from({ length: MAX_FADE_LINES }, () => new THREE.Vector2()) },
     uFadeDir: { value: Array.from({ length: MAX_FADE_LINES }, () => new THREE.Vector2()) },
     uFadeLen2: { value: new Array<number>(MAX_FADE_LINES).fill(0) },
-    /** The classes from this one up are the context models', whose ink is drawn at `uInkScale` of the building's: none while it is out of reach. */
-    uInkFrom: { value: 1e9 },
-    uInkScale: { value: 1 },
   };
 }
 
@@ -65,8 +62,6 @@ export const fadeGlsl = (radius: number): string => /* glsl */ `
   uniform vec2 uFadeFrom[${MAX_FADE_LINES}];
   uniform vec2 uFadeDir[${MAX_FADE_LINES}];
   uniform float uFadeLen2[${MAX_FADE_LINES}];
-  uniform float uInkFrom;
-  uniform float uInkScale;
 
   // How much of a fading model is left at the surface the G-buffer holds at texel p: 1 for a surface that does not fade.
   // Its class says which fade line it follows: the first line's classes start at ${FADED_CLASS_OFFSET}, the second's at ${2 * FADED_CLASS_OFFSET}, and so on.
@@ -90,21 +85,18 @@ export const fadeGlsl = (radius: number): string => /* glsl */ `
 
   // The fade of the nearest surface within a line's reach of texel c. A line is drawn on a surface or just off its edge, and belongs to the nearer side.
   float inkFade(vec2 c) {
-    if (uFadeLen2[0] <= 0.0 && uInkFrom > 1.0e8) return 1.0;
+    if (uFadeLen2[0] <= 0.0) return 1.0;
     float bestZ = 1.0e9;
     float best = 1.0;
-    float bestInk = 1.0;
     for (int i = 0; i < 5; i++) {
       vec2 p = c + (i == 0 ? vec2(0.0) : fadeProbe(float(i - 1)) * ${radius.toFixed(1)});
       vec4 s = fetchG(tG, p);
       if (s.b > 0.0 && s.b < bestZ) {
         bestZ = s.b;
-        best = uFadeLen2[0] <= 0.0 ? 1.0 : surfaceFade(s, p);
-        // A context model's line is drawn lighter than the building's, so its heavy outer edge does not frame the drawing.
-        bestInk = clsOf(s) >= uInkFrom ? uInkScale : 1.0;
+        best = surfaceFade(s, p);
       }
     }
     // The ink thins out faster than the fill, so a fading model's heavy edge is gone well before the model is, not a line left round a ghost.
-    return best * best * bestInk;
+    return best * best;
   }
 `;

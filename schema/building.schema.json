@@ -2010,6 +2010,10 @@
         },
         "fade": {
           "$ref": "#/$defs/ContextFade"
+        },
+        "group": {
+          "type": "string",
+          "pattern": "\\S"
         }
       },
       "required": [

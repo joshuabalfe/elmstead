@@ -1,4 +1,4 @@
-import { Button, Divider, HTMLSelect, Icon, Slider, Switch, Tree } from "@blueprintjs/core";
+import { Button, Checkbox, Divider, HTMLSelect, Icon, Slider, Switch, Tree } from "@blueprintjs/core";
 import type { IconName, TreeNodeInfo } from "@blueprintjs/core";
 import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent, CSSProperties, HTMLAttributes } from "react";
@@ -433,6 +433,20 @@ export function Toolbar({ state, engine }: { state: ViewerState; engine: ViewerA
           innerLabelChecked="On"
           onChange={() => void engine?.toggleContext()}
         />
+        {state.contextAvailable && state.contextGroups.length > 1 && (
+          <div className="nav-switch-child context-groups" role="group" aria-label="Context groups">
+            {state.contextGroups.map((group) => (
+              <Checkbox
+                key={group.id}
+                id={`context-group-${group.id}`}
+                className="context-group"
+                checked={group.on}
+                label={group.name}
+                onChange={() => void engine?.toggleContextGroup(group.id)}
+              />
+            ))}
+          </div>
+        )}
         <ToolSwitch
           id="xray"
           icon={state.xray ? "eye-open" : "eye-off"}

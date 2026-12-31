@@ -93,6 +93,8 @@ declare global {
     /** The IFC's ground as drawn now (level and extent in mm, its polygon count and the polygons), or null when it is hidden or absent; tests read it. */
     /** The output names of the context models drawn beside the shown model, for tests; empty while Context is off. */
     __elmsteadContext?: () => string[];
+    /** The pieces of the ground's context infill and whether each is shown, by the context group it is for (null: the plain piece); tests read it. */
+    __elmsteadInfill?: () => Promise<{ group: string | null; shown: boolean }[]>;
     __elmsteadGround?: () => Promise<{
       level: number;
       minX: number;

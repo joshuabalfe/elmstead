@@ -13,7 +13,7 @@
 
 - [x] 1.6 Thin a fading model's ink with the square of its fade. Verify by looking at the fading runs in `style=drawing-wash`.
 
-- [x] 1.7 Draw the Drawing styles' ground line round the context models' holes lighter, and the context models' ink at half weight. Verify by looking at the Picton Road and Culver Park outlines in `style=drawing-wash`.
+- [x] 1.7 Keep the context models' line weight as it was (no lighter ground line or ink): a lighter one was tried and taken out again.
 
 - [x] 1.8 Rule the context models' ground line round the merged outline of the solid and fading models, fading along each fading model's fade line (`GroundLine.setFades`, `GroundContext.outline`). Verify with `npx vitest run tests/context-fade.test.ts` and by looking at the fade-outs in `style=drawing-wash`.
 

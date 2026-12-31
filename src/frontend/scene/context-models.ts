@@ -16,7 +16,9 @@
 import type { FragmentsModel } from "@thatopen/fragments";
 import * as THREE from "three";
 import { GROUND_ELEMENT_ID } from "../../shared/geometry/ground.js";
+import { contextGroupId } from "../../shared/geometry/placement.js";
 import type { BuildingModel, ContextModel } from "../../shared/schema/schema.js";
+import { contextGroupsOf, type ContextGroup } from "../lib/context-groups.js";
 import { contextCopy, splitName } from "../lib/revisions.js";
 import type { SceneContext } from "./context.js";
 import { contextMaterialId, GREY, TONES } from "./context-tones.js";
@@ -26,12 +28,14 @@ export interface ContextModels {
   attach(json: BuildingModel | null): Promise<void>;
   /** Take the context models out of the scene (they stay loaded while the shown model's group does). */
   detach(): void;
-  /** Draw them or not: the **Context** switch. */
-  setOn(on: boolean): void;
+  /** Draw each group of them or not, as `isDrawn` says of the group's identifier: the **Context** switch and the group checkboxes. */
+  setDrawn(isDrawn: (group: string) => boolean): void;
+  /** The groups of the loaded context models, once each in the order they first appear. */
+  groups(): ContextGroup[];
   /** Whether the shown model refers to any context model that is loaded. */
   available(): boolean;
-  /** The loaded context models with their references, for hover. */
-  models(): { model: FragmentsModel; reference: ContextModel }[];
+  /** The loaded context models with their references and the identifiers of their groups, for hover. */
+  models(): { model: FragmentsModel; reference: ContextModel; group: string }[];
   /** The placed bounds of each loaded context model's items (its ground left out), in scene metres. */
   boxes(): THREE.Box3[];
   /** The output names of the context models drawn now, for tests. */
@@ -55,9 +59,9 @@ export function placementMatrix(reference: ContextModel): THREE.Matrix4 {
 export const CONTEXT_OPACITY = 0.6;
 
 export function createContextModels(ctx: SceneContext): ContextModels {
-  let loaded: { model: FragmentsModel; reference: ContextModel }[] = [];
+  let loaded: { model: FragmentsModel; reference: ContextModel; group: string }[] = [];
   let placed: THREE.Box3[] = [];
-  let on = true;
+  let isDrawn: (group: string) => boolean = () => true;
   let references: ContextModel[] = [];
   /**
    * Each greyed model's items' bounds in its own frame, its ground left out. A model here already has its
@@ -92,9 +96,10 @@ export function createContextModels(ctx: SceneContext): ContextModels {
       model.object.matrixAutoUpdate = false;
       model.object.matrix.copy(matrix);
       model.object.matrixWorldNeedsUpdate = true;
-      model.object.visible = on;
+      const groupId = contextGroupId(reference.group);
+      model.object.visible = isDrawn(groupId);
       ctx.scene.add(model.object);
-      loaded.push({ model, reference });
+      loaded.push({ model, reference, group: groupId });
     }
     if (missing.length) ctx.setDiffNote(` · context models need building: ${missing.join(", ")}`);
     await ctx.fragments.core.update(true);
@@ -140,14 +145,15 @@ export function createContextModels(ctx: SceneContext): ContextModels {
   return {
     attach,
     detach,
-    setOn(value) {
-      on = value;
-      for (const { model } of loaded) model.object.visible = on;
+    setDrawn(value) {
+      isDrawn = value;
+      for (const { model, group } of loaded) model.object.visible = isDrawn(group);
     },
+    groups: () => contextGroupsOf(loaded.map((l) => l.reference)),
     available: () => loaded.length > 0,
     boxes: () => placed.filter((b) => !b.isEmpty()),
     models: () => loaded,
-    drawn: () => (on ? loaded.map((l) => l.reference.model) : []),
+    drawn: () => loaded.filter((l) => isDrawn(l.group)).map((l) => l.reference.model),
     referenced: () => references.map((r) => r.model),
   };
 }

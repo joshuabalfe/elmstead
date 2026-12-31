@@ -6,7 +6,7 @@
  * when none does, and by nothing when a layer removes it.
  */
 import { composeRevisions, ownersOf } from "../../shared/diff/patch.js";
-import { GROUND_ELEMENT_ID, GROUND_INFILL_ELEMENT_ID } from "../../shared/geometry/ground.js";
+import { GROUND_ELEMENT_ID, isGroundInfillId } from "../../shared/geometry/ground.js";
 import type { BuildingModel } from "../../shared/schema/schema.js";
 import { splitName } from "./revisions.js";
 
@@ -68,7 +68,7 @@ export function planLayers(base: BuildingModel, baseName: string, layers: readon
     },
     ownerOf(key) {
       // The ground belongs to no element: it is the last applied layer's, which cuts it round its footprint.
-      if (key === GROUND_ELEMENT_ID || key === GROUND_INFILL_ELEMENT_ID) return primary;
+      if (key === GROUND_ELEMENT_ID || isGroundInfillId(key)) return primary;
       const element = children.get(key) ?? key;
       if (mergedFrom && composition.merged.has(element)) return mergedFrom;
       return composition.owners.has(element) ? composition.owners.get(element)! : baseName;

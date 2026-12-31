@@ -16,5 +16,5 @@
 ## 4. Viewer and docs
 
 - [x] 4.1 Show fields in the clash status line, and the merged ids beside it (no tree mark for a merge: it is not a conflict).
-- [ ] 4.2 Update `docs/rendering.md` (done) and `docs/modelling.md` (it does not describe stacking), then run `npm run test:changed`, `npm run typecheck` and `npm run format`.
-- [ ] 4.3 Open the Elmstead link with `garage-simple`, `stairwell-extension`, `remove-stair-separation`, `garage-simple@pitched-roof` and `stairwell-extension@dining-extension`, take the screenshots AGENTS.md asks for, and attach them to the PR.
+- [x] 4.2 Update `docs/rendering.md` (done) and `docs/modelling.md` (its new "Stacking revisions" section), then run `npm run test:changed`, `npm run typecheck` and `npm run format`.
+- [x] 4.3 Open the Elmstead link with `garage-simple`, `stairwell-extension`, `remove-stair-separation`, `garage-simple@pitched-roof` and `stairwell-extension@dining-extension`, take the screenshots AGENTS.md asks for, and attach them to the PR. Done on PR #312: before and after 3D views on `pr-evidence` under `pr-312/`.
