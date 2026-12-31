@@ -648,6 +648,10 @@ float vnoise(vec2 p){
       shader.uniforms.uFadeFrom = { value: line.from };
       shader.uniforms.uFadeDir = { value: line.dir };
       shader.uniforms.uFadeLen2 = { value: line.len2 };
+      // The Drawing styles' effect fills these from the G-buffer's nearest-surface fade; in the styles drawn straight they stay off.
+      shader.uniforms.uNearestFade = { value: null };
+      shader.uniforms.uNearestFadeOn = { value: 0 };
+      shader.uniforms.uFadeLine = { value: -1 };
       shader.vertexShader = shader.vertexShader
         .replace("void main() {", "varying vec2 vFadePlan;\nvoid main() {")
         .replace(
@@ -657,14 +661,22 @@ float vnoise(vec2 p){
       shader.fragmentShader = shader.fragmentShader
         .replace(
           "void main() {",
-          "uniform vec2 uFadeFrom;\nuniform vec2 uFadeDir;\nuniform float uFadeLen2;\nvarying vec2 vFadePlan;\nvoid main() {",
+          "uniform vec2 uFadeFrom;\nuniform vec2 uFadeDir;\nuniform float uFadeLen2;\nvarying vec2 vFadePlan;\nuniform sampler2D uNearestFade;\nuniform float uNearestFadeOn;\nuniform float uFadeLine;\nvoid main() {",
         )
         .replace(
           "#include <alphatest_fragment>",
           `#include <alphatest_fragment>
         {
           float fadeT = clamp( dot( vFadePlan - uFadeFrom, uFadeDir ) / uFadeLen2, 0.0, 1.0 );
-          diffuseColor.a *= 1.0 - fadeT * fadeT * ( 3.0 - 2.0 * fadeT );
+          float fade = 1.0 - fadeT * fadeT * ( 3.0 - 2.0 * fadeT );
+          // The Drawing styles' pass leaves the fade of the nearest surface at this pixel, and where it follows this same fade line
+          // it governs the fill too: a face seen through a faded one fades with it, so the model dissolves as one mass to the sheet
+          // and the ground, as its ink does, and not as a faded skin over its solid inside.
+          if ( uNearestFadeOn > 0.5 ) {
+            vec4 nearestFade = texelFetch( uNearestFade, ivec2( gl_FragCoord.xy ), 0 );
+            if ( abs( nearestFade.g - uFadeLine ) < 0.5 ) fade = nearestFade.r;
+          }
+          diffuseColor.a *= fade;
           if ( diffuseColor.a < 0.004 ) discard;
         }`,
         );
