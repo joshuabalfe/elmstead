@@ -2938,9 +2938,13 @@ downpipe SHALL carry its own added, changed or removed status.
 ### Requirement: Effect styles draw at the display's pixel ratio
 
 A style that draws through an effect (`blueprint`, `drawing-wash`, `drawing-shade`) SHALL draw its
-effect at the display's pixel ratio, whether the camera is moving or at rest. Labels, dimensions and
-measure markers SHALL be drawn at the display's pixel ratio too. A snapshot SHALL always be drawn at
-the full pixel ratio.
+effect at the display's pixel ratio, whether the camera is moving or at rest. In a snapshot every frame
+SHALL be drawn at it, including the frames drawn while the camera moves.
+
+#### Scenario: After the camera moves
+
+- **WHEN** the camera zooms in an effect style and then rests
+- **THEN** the effect is drawn at the display's pixel ratio, at the canvas's size
 
 #### Scenario: Moving the camera in a snapshot
 
