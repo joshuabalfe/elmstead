@@ -771,13 +771,9 @@ export const StreetSchema = z
     bend: PointSchema.optional(),
     width: PositiveMmSchema,
   })
-  .refine(
-    (s) => {
-      const pts = [s.from, ...(s.bend ? [s.bend] : []), s.to];
-      return pts.some((p, i) => i > 0 && (p.x !== pts[i - 1]!.x || p.y !== pts[i - 1]!.y));
-    },
-    { message: "the street run has no length: from equals to" },
-  )
+  .refine((s) => s.from.x !== s.to.x || s.from.y !== s.to.y, {
+    message: "the street run has no length: from equals to",
+  })
   .meta({ id: "Street" });
 
 export const StoreySchema = z

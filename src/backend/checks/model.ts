@@ -37,8 +37,7 @@ import {
 } from "../../shared/geometry/wall.js";
 import { cross, dot, perpLeft, toVec, vadd, vscale, vsub, type Vec } from "../../shared/geometry/vec.js";
 import { contextGroupId, OTHER_CONTEXT_GROUP } from "../../shared/geometry/placement.js";
-import { streetRunLength } from "../../shared/render/street.js";
-import { STREET_LABEL } from "../../shared/render/style.js";
+import { streetNameWidth, streetRunLength, streetTargetHeight } from "../../shared/render/street.js";
 import { idNodes, type StoreyCollection } from "../../shared/schema/ids.js";
 import { isRoofWindow, isWallOpening } from "../../shared/schema/openings.js";
 import type {
@@ -115,14 +114,10 @@ function archedOpeningIssues(o: Window, wall: Wall, design?: WindowComponent): I
   return issues;
 }
 
-/** Ids are the GlobalId keyspace: a duplicate anywhere in the model would collide in IFC. */
-export function checkIds(model: BuildingModel): Issue[] {
+/** Duplicate ids among the given id/kind entries, against a map of first-seen kinds. */
+function duplicateIdIssues(entries: Iterable<{ kind: string; id: string }>, seen = new Map<string, string>()): Issue[] {
   const issues: Issue[] = [];
-  const seen = new Map<string, string>();
-  for (const {
-    kind,
-    element: { id },
-  } of idNodes(model)) {
+  for (const { kind, id } of entries) {
     const first = seen.get(id);
     if (first === undefined) {
       seen.set(id, kind);
@@ -137,6 +132,11 @@ export function checkIds(model: BuildingModel): Issue[] {
     issues.push({ level: "ERROR", id, message });
   }
   return issues;
+}
+
+/** Ids are the GlobalId keyspace: a duplicate anywhere in the model would collide in IFC. */
+export function checkIds(model: BuildingModel): Issue[] {
+  return duplicateIdIssues(idNodes(model).map(({ kind, element: { id } }) => ({ kind, id })));
 }
 
 /**
@@ -166,25 +166,19 @@ export function checkContextGroups(model: BuildingModel): Issue[] {
  * and each name must fit its carriageway run at the label's letter height.
  */
 export function checkStreets(model: BuildingModel): Issue[] {
-  const issues: Issue[] = [];
   const seen = new Map<string, string>();
   for (const {
     kind,
     element: { id },
   } of idNodes(model))
     seen.set(id, kind);
+  const issues = duplicateIdIssues(
+    (model.streets ?? []).map(({ id }) => ({ kind: "street", id })),
+    seen,
+  );
   for (const street of model.streets ?? []) {
-    const first = seen.get(street.id);
-    if (first === undefined) seen.set(street.id, "street");
-    else
-      issues.push({
-        level: "ERROR",
-        id: street.id,
-        message: first === "street" ? "id is used by two streets" : `id is used by a ${first} and a street`,
-      });
     const run = streetRunLength(street);
-    const height = street.width * STREET_LABEL.heightShare;
-    const needed = street.name.length * STREET_LABEL.charWidth * height;
+    const needed = streetNameWidth(street.name, streetTargetHeight(street));
     if (needed > run + GEOMETRY_TOLERANCE)
       issues.push({
         level: "ERROR",

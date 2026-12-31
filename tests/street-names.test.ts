@@ -42,7 +42,7 @@ function isUpright(angle: number, turnDeg: number): boolean {
 
 describe("street placement", () => {
   it("uses the configured share of the carriageway width as the letter height", () => {
-    const label = street3dLabel(picton(), extent, turn);
+    const label = street3dLabel(picton(), turn);
     expect(label.height).toBe(7000 * STREET_LABEL.heightShare);
     expect(label.width).toBeCloseTo("Picton Road".length * STREET_LABEL.charWidth * label.height, 6);
   });
@@ -50,8 +50,8 @@ describe("street placement", () => {
   it("keeps the text upright for either run direction and either turn", () => {
     const s = picton();
     for (const turnDeg of [0, 153, 90, -45]) {
-      const forward = street3dLabel(s, extent, turnDeg);
-      const reverse = street3dLabel({ ...s, from: s.to, to: s.from }, extent, turnDeg);
+      const forward = street3dLabel(s, turnDeg);
+      const reverse = street3dLabel({ ...s, from: s.to, to: s.from }, turnDeg);
       expect(isUpright(forward.angle, turnDeg), `forward ${turnDeg}`).toBe(true);
       expect(isUpright(reverse.angle, turnDeg), `reverse ${turnDeg}`).toBe(true);
       expect(reverse.angle).toBeCloseTo(forward.angle, 9);
@@ -60,7 +60,7 @@ describe("street placement", () => {
 
   it("reads bottom to top when the run is near vertical", () => {
     const s = street("street-north", "North Street", pt(mm(0), mm(0)), pt(mm(0), mm(20000)), mm(6000));
-    const label = street3dLabel(s, { minX: -2000, maxX: 2000, minY: 0, maxY: 8000 }, 0);
+    const label = street3dLabel(s, 0);
     const d = sheetDirection(label.angle, 0);
     expect(Math.abs(d.x)).toBeLessThan(1e-9);
     expect(d.y).toBeGreaterThan(0);
@@ -69,7 +69,7 @@ describe("street placement", () => {
   it("puts a far street on the plan as null and still places it in 3D", () => {
     const far = street("street-culver-park", "Culver Park", pt(mm(53000), mm(0)), pt(mm(53000), mm(8425)), mm(5000));
     expect(planStreetLabel(far, extent, turn)).toBeNull();
-    const label = street3dLabel(far, extent, turn);
+    const label = street3dLabel(far, turn);
     expect(label.at.x).toBeGreaterThan(50000);
   });
 
@@ -87,7 +87,7 @@ describe("street placement", () => {
   it("centres the label at the middle of the run's length", () => {
     const long = street("street-long", "Long Road", pt(mm(-5700), mm(-10000)), pt(mm(-5700), mm(20000)), mm(7000));
     // The run is 30 m long, so its middle is at plan y = 5000 (15000 mm from from).
-    const label = street3dLabel(long, extent, turn);
+    const label = street3dLabel(long, turn);
     expect(relative(long, label.at).along).toBeCloseTo(15000, 6);
   });
 
@@ -100,7 +100,7 @@ describe("street placement", () => {
       mm(6000),
       pt(mm(10000), mm(0)),
     );
-    const label = street3dLabel(bent, extent, 0);
+    const label = street3dLabel(bent, 0);
     // Segment 1 is 10000; segment 2 is sqrt(30000^2 + 2000^2), and the middle lies along it at t.
     const seg2 = Math.hypot(30000, 2000);
     const t = ((10000 + seg2) / 2 - 10000) / seg2;

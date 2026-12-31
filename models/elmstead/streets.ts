@@ -16,8 +16,8 @@ import {
   pavementWidth as trafalgarPavementWidth,
   roadWidth as trafalgarRoadWidth,
 } from "./context/trafalgar-terrace.js";
-import { gardenOuterX, gardenTaper } from "./garden.js";
-import { coreW } from "./shared.js";
+import { gardenOuterX } from "./garden.js";
+import { coreW, plotBoundaryY } from "./shared.js";
 
 /** The carriageway widths are plain numbers in the context modules; make them authored lengths here. */
 const pictonWidth = mm(pictonRoadWidth);
@@ -29,9 +29,6 @@ const culverX = add(backKerbX, div(culverWidth, 2));
 /** Trafalgar Road: the carriageway between Elmstead's end pavement and the terrace's front pavement. */
 const trafalgarWidth = sub(sub(mm(trafalgarRoadWidth), sideWidth), mm(trafalgarPavementWidth));
 const trafalgarY = sub(mm(0), add(sideWidth, div(trafalgarWidth, 2)));
-/** Past Elmstead's rear corner the road follows the garden's taper, as the terrace and boundary do. */
-const trafalgarShift = (x: number) =>
-  Math.round(((x - Number(coreW)) * Number(gardenTaper)) / (Number(gardenOuterX) - Number(coreW)));
 
 /** Picton Road's run reaches the end of the placeholder No 6 frontage, long enough for the full-size name. */
 const pictonRunEnd = add(terraceEndY, houseDepth);
@@ -43,7 +40,7 @@ export const elmsteadStreets: Street[] = [
     "street-trafalgar-road",
     "Trafalgar Road",
     pt(mm(trafalgarMiddle.from), trafalgarY),
-    pt(mm(trafalgarMiddle.to), add(trafalgarY, mm(trafalgarShift(trafalgarMiddle.to)))),
+    pt(mm(trafalgarMiddle.to), add(trafalgarY, plotBoundaryY(mm(trafalgarMiddle.to), gardenOuterX))),
     trafalgarWidth,
     pt(coreW, trafalgarY),
   ),

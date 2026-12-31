@@ -8,7 +8,7 @@
 import { planBounds, storeyBottoms, storeyFootprint } from "../../shared/geometry/extent.js";
 import { storeyTopMm } from "../../shared/geometry/ground.js";
 import { v } from "../../shared/geometry/vec.js";
-import { planStreetLabel, streetExtent, streetLabelCorners } from "../../shared/render/street.js";
+import { planStreetLabels, streetLabelCorners } from "../../shared/render/street.js";
 import type { StoreyCollection } from "../../shared/schema/kinds.js";
 import type { BuildingModel, Storey, Street } from "../../shared/schema/schema.js";
 import { drawnRoofs, roofTop } from "./storeys.js";
@@ -42,12 +42,7 @@ export function shownPlanExtent(
     model.storeys.filter((s) => isShown(s.id)).flatMap((s) => storeyFootprint(s, roofed.has(s.id) ? undefined : ROOFS)),
   );
   if (!base || !streets || !model.streets?.length) return base;
-  const whole = streetExtent(model);
-  const turn = model.site?.northAngle ?? 0;
-  const extra = model.streets.flatMap((street) => {
-    const label = planStreetLabel(street, whole, turn);
-    return label ? streetLabelCorners(label) : [];
-  });
+  const extra = planStreetLabels(model, model.site?.northAngle ?? 0).flatMap(({ label }) => streetLabelCorners(label));
   if (!extra.length) return base;
   return planBounds([
     v(base.minX, base.minY),

@@ -52,10 +52,8 @@ import type {
 import type { StoreyCollection } from "../schema/kinds.js";
 import { isWallOpening } from "../schema/openings.js";
 import { C, CUT_HEIGHT, FONT, FURNISHING_LABEL, MARGIN, PX_PER_MM, ROOM_LABEL } from "./style.js";
-import { planStreetLabel, streetExtent, streetLabelCorners, type StreetLabel } from "./street.js";
+import { planStreetLabels, streetLabelCorners, type PlanStreet } from "./street.js";
 import { el, group, line, num, polygon, polyline, serialise, text, type Attrs, type Node } from "./svg.js";
-
-type PlanStreet = { id: string; name: string; label: StreetLabel };
 
 export interface PlanOptions {
   /** Draw element ids as small labels. */
@@ -1359,11 +1357,7 @@ function drawStairs(model: BuildingModel, storey: Storey, view: View, opts: Plan
 export function renderPlan(model: BuildingModel, storey: Storey, opts: PlanOptions): string {
   const northAngle = model.site.northAngle ?? 0;
   const turn = opts.orientation === "project" ? 0 : northAngle;
-  const extent = streetExtent(model);
-  const streetLabels: PlanStreet[] = (model.streets ?? []).flatMap((street) => {
-    const label = planStreetLabel(street, extent, turn);
-    return label ? [{ id: street.id, name: street.name, label }] : [];
-  });
+  const streetLabels = planStreetLabels(model, turn);
   const view = makeView(storey, {
     railings: true,
     furnishings: true,

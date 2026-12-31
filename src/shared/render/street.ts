@@ -7,7 +7,7 @@
 import { planBounds, storeyFootprint } from "../geometry/extent.js";
 import { CONTEXT_BAND } from "../geometry/placement.js";
 import { convexOverlap, type Bounds } from "../geometry/polygon.js";
-import { len, perpLeft, unit, v, vadd, vscale, vsub, type Vec } from "../geometry/vec.js";
+import { len, perpLeft, toVec, unit, v, vadd, vscale, vsub, type Vec } from "../geometry/vec.js";
 import type { StoreyCollection } from "../schema/kinds.js";
 import type { BuildingModel, Street } from "../schema/schema.js";
 import { STREET_LABEL } from "./style.js";
@@ -20,8 +20,14 @@ export interface StreetLabel {
   width: number;
 }
 
+/** A plan street name: the street's id and name, with its computed label. */
+export interface PlanStreet {
+  id: string;
+  name: string;
+  label: StreetLabel;
+}
+
 const EPS = 1e-9;
-const toVec = (p: { x: number; y: number }): Vec => v(p.x, p.y);
 
 /** A street is admitted and framed against the building footprint without its roof overhangs. */
 const NOT_ROOF: ReadonlySet<StoreyCollection> = new Set(["roofs"]);
@@ -107,19 +113,22 @@ function adjacent(street: Street, extent: Bounds): boolean {
   return false;
 }
 
+/** The target letter height (font size) for a street: its share of the carriageway width. */
+export const streetTargetHeight = (street: Pick<Street, "width">): number => street.width * STREET_LABEL.heightShare;
+
 /** The text box's length in mm for a letter height. */
-const textWidth = (name: string, height: number) => name.length * STREET_LABEL.charWidth * height;
+export const streetNameWidth = (name: string, height: number): number => name.length * STREET_LABEL.charWidth * height;
 
 /** The label's letter height: the target share of the carriageway width, shrunk to fit the run. */
 const labelHeight = (street: Street, runLength: number) =>
   Math.min(
-    street.width * STREET_LABEL.heightShare,
+    streetTargetHeight(street),
     (STREET_LABEL.fitShare * runLength) / (street.name.length * STREET_LABEL.charWidth),
   );
 
 function placement(street: Street, r: Run, turn: number): StreetLabel {
   const height = labelHeight(street, r.total);
-  const width = textWidth(street.name, height);
+  const width = streetNameWidth(street.name, height);
   const dir = readingDirection(r.dir, turn);
   return { at: r.mid, angle: Math.atan2(dir.y, dir.x), height, width };
 }
@@ -135,8 +144,21 @@ export function planStreetLabel(street: Street, extent: Bounds | null, turn: num
   return placement(street, r, turn);
 }
 
+/** The admitted plan labels of a model, in model order; shared by the plan sheet and camera framing. */
+export function planStreetLabels(
+  model: Pick<BuildingModel, "storeys"> & { streets?: readonly Street[] | undefined },
+  turn: number,
+): PlanStreet[] {
+  const extent = streetExtent(model);
+  if (!extent) return [];
+  return (model.streets ?? []).flatMap((street) => {
+    const label = planStreetLabel(street, extent, turn);
+    return label ? [{ id: street.id, name: street.name, label }] : [];
+  });
+}
+
 /** The 3D viewer's street label: always present, centred on the middle of the run. */
-export function street3dLabel(street: Street, _extent: Bounds | null, turn: number): StreetLabel {
+export function street3dLabel(street: Street, turn: number): StreetLabel {
   return placement(street, runGeometry(street), turn);
 }
 

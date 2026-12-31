@@ -6,9 +6,10 @@
  */
 import * as THREE from "three";
 import { groundPlaneY } from "../lib/ground-plane.js";
+import { onUnlessOff } from "../lib/switches.js";
 import type { BuildingModel } from "../../shared/schema/schema.js";
 import { C, PX_PER_MM } from "../../shared/render/style.js";
-import { street3dLabel, streetExtent, type StreetLabel } from "../../shared/render/street.js";
+import { street3dLabel, type StreetLabel } from "../../shared/render/street.js";
 import type { SceneContext } from "./context.js";
 import { disposeTree } from "./dispose.js";
 import { STREET_LIFT } from "./lifts.js";
@@ -34,7 +35,7 @@ interface StreetRow {
 
 export function createStreets(ctx: SceneContext): Streets {
   const root = new THREE.Group();
-  root.visible = ctx.params.get("streets") !== "0";
+  root.visible = onUnlessOff(ctx.params, "streets");
   ctx.scene.add(root);
   let rows: StreetRow[] = [];
 
@@ -52,11 +53,10 @@ export function createStreets(ctx: SceneContext): Streets {
   function build(model: BuildingModel | null) {
     clear();
     if (!model?.streets?.length) return;
-    const extent = streetExtent(model);
-    const turn = model.site.northAngle ?? 0;
+    const turn = ctx.params.get("orient") === "project" ? 0 : (model.site.northAngle ?? 0);
     const groundY = groundPlaneY(model) + STREET_LIFT / 1000;
     for (const street of model.streets) {
-      const label: StreetLabel = street3dLabel(street, extent, turn);
+      const label: StreetLabel = street3dLabel(street, turn);
       const sizePx = label.height * PX_PER_MM;
       const { map, width, height } = labelTexture(
         [{ text: street.name, size: sizePx, dy: 0 }],
