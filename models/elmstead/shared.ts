@@ -107,13 +107,24 @@ export const externalRuns = {
  */
 export const exteriorCovering = { face: "right", colour: "#7b8c4c" } as const;
 
+/**
+ * The rear of the house — the core's rear wall and the extension's outside walls — is painted a
+ * light grey today (owner, 31 December 2026); it should become the sage green once repainted.
+ */
+export const rearExteriorCovering = { face: "right", colour: "#d3d3d3" } as const;
+
 /** Build one storey's external wall from a shared run, at that storey's height. */
-export function externalWall(id: string, run: WallRun, height: Mm): Wall {
+export function externalWall(
+  id: string,
+  run: WallRun,
+  height: Mm,
+  covering: { face: "right"; colour: string } = exteriorCovering,
+): Wall {
   return wall(id, run.start, run.end, {
     thickness: run.thickness,
     height,
     justification: run.justification,
-    covering: exteriorCovering,
+    covering,
   });
 }
 
