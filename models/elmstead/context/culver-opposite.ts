@@ -61,16 +61,23 @@ export const middle = { from: houseX(0), to: houseX(houses) };
 export const far = { from: middle.to, to: middle.to + runOn };
 
 /**
- * The gardens behind the houses are not square to the street (owner): the rear boundary runs at an angle, so the garden behind the first house is 17 m deep and by the fifth it is
- * 10 m deep. GUESS: a straight line 1.75 m shallower with each house, from the first house's start to the fifth's, then level at 10 m along the faded run (it would run out otherwise).
+ * The gardens behind the houses are not square to the street (owner): the rear boundary runs at an angle, so the garden behind the first house is 17 m deep, by the fifth it is
+ * 10 m deep and by the eighth 8 m (the taper continues, owner). GUESS: each stretch is a straight line between those houses' start lines (1.75 m shallower with each house to the
+ * fifth, then about 0.67 m), then level at 8 m along the faded run.
  */
-export const gardenDepthFirst = 17000;
-export const gardenDepthFifth = 10000;
-export const gardenDepthAt = (x: number) =>
-  Math.max(
-    gardenDepthFifth,
-    gardenDepthFirst - ((gardenDepthFirst - gardenDepthFifth) * (x - startX)) / (4 * houseWidth),
-  );
+const taper = [
+  { house: 0, depth: 17000 },
+  { house: 4, depth: 10000 },
+  { house: 7, depth: 8000 },
+];
+export const gardenDepthAt = (x: number) => {
+  const u = (x - startX) / houseWidth;
+  const last = taper[taper.length - 1]!;
+  if (u >= last.house) return last.depth;
+  const i = taper.findIndex((t, k) => u >= t.house && u < taper[k + 1]!.house);
+  const [a, b] = [taper[i]!, taper[i + 1]!];
+  return Math.round(a.depth + ((b.depth - a.depth) * (u - a.house)) / (b.house - a.house));
+};
 
 /** A fixed hash of house n's place, so the extensions are the same every time the terrace is built, whichever run a house is in. */
 const pick = (n: number) => ((Math.imul(n + 1000, 2654435761) >>> 0) >>> 8) % extensionKinds.length;

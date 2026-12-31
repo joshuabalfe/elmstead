@@ -93,7 +93,7 @@ describe("the terrace across Culver Park", () => {
     expect(m.slabs.filter((s) => s.id.startsWith("slab-culver-opposite-garden-"))).toHaveLength(houses);
   });
 
-  it("has angled gardens: 17 m behind the first house, 10 m behind the fifth, level beyond", () => {
+  it("has angled gardens: 17 m behind the first house, 10 m behind the fifth, 8 m behind the eighth, level beyond", () => {
     const m = storeyOf(runs[0]!.model);
     const lawn = (i: number) => m.slabs.find((s) => s.id === `slab-culver-opposite-garden-${i}`)!;
     const minY = (i: number) => Math.min(...lawn(i).outline.map((p) => p.y));
@@ -101,6 +101,7 @@ describe("the terrace across Culver Park", () => {
     expect(rearY - minY(4)).toBe(gardenDepthAt(houseX(4)));
     expect(gardenDepthAt(houseX(0))).toBe(17000);
     expect(gardenDepthAt(houseX(4))).toBe(10000);
-    expect(gardenDepthAt(houseX(9))).toBe(10000);
+    expect(gardenDepthAt(houseX(7))).toBe(8000);
+    expect(gardenDepthAt(houseX(10))).toBe(8000);
   });
 });
