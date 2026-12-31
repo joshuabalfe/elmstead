@@ -18,7 +18,7 @@ import {
   externalWall,
   extRightY,
   partT,
-  greyExteriorCovering,
+  rearExteriorCovering,
   rearHallFloor,
 } from "../shared.js";
 import { bathLeft, partitionX, spine } from "../ground/walls.js";
@@ -41,24 +41,24 @@ export const partyExt = wall("wall-party-extension-basement", externalRuns.party
   height: extensionH,
   justification: externalRuns.party.justification,
 });
-export const end = externalWall("wall-end-basement", externalRuns.end, wallH, greyExteriorCovering);
+export const end = externalWall("wall-end-basement", externalRuns.end, wallH);
 export const endIn = face(end, "north");
 export const partyIn = face(party, "south");
 export const front = externalWall("wall-front-basement", externalRuns.front, wallH);
 export const frontIn = face(front, "east");
-export const rear = externalWall("wall-rear-basement", externalRuns.rear, wallH, greyExteriorCovering);
+export const rear = externalWall("wall-rear-basement", externalRuns.rear, wallH, rearExteriorCovering);
 export const rearIn = face(rear, "west");
 export const extRear = externalWall(
   "wall-extension-rear-basement",
   externalRuns.extRear,
   extensionH,
-  greyExteriorCovering,
+  rearExteriorCovering,
 );
 export const extRight = externalWall(
   "wall-extension-right-basement",
   externalRuns.extRight,
   extensionH,
-  greyExteriorCovering,
+  rearExteriorCovering,
 );
 
 // ── The basement stair's well ────────────────────────────────────────────────
