@@ -127,7 +127,7 @@ describe("the terrace across Culver Park", () => {
     expect(far.outline).toHaveLength(4);
   });
 
-  it("gives each house a gabled extension, two thirds of its width and 6 m deep, against its east party wall", () => {
+  it("gives each house a gabled extension, two thirds of its width and 6 m deep, against its west party wall", () => {
     expect(extWidth).toBe((houseWidth * 2) / 3);
     expect(extDepth).toBe(6000);
     const m = storeyOf(runs[0]!.model);

@@ -82,7 +82,7 @@ export const gardenDepthAt = (x: number) => {
 
 /**
  * The rear extension of each house (owner), as on the terrace across Picton Road (./picton-opposite.ts): gabled, two thirds of the house's width, 6 m deep, its ridge running back from
- * the rear wall and its gable end at the back, standing against the house's east party wall. GUESS: its eaves are as low as lets its ridge stand no higher than the main roof's eaves
+ * the rear wall and its gable end at the back, standing against the house's west party wall. GUESS: its eaves are as low as lets its ridge stand no higher than the main roof's eaves
  * where it meets the rear wall, so it reads as a lower return under the main roof; its roof has the main roof's pitch.
  */
 export const extWidth = (houseWidth * 2) / 3;
@@ -178,9 +178,12 @@ export function culverOppositeRun(run: { from: number; to: number }, slug: strin
     ];
   });
   // The extensions: three walls each (the fourth would stand against the rear wall), the gable end at the back, and a gabled roof along the ridge.
-  const extensions = spans.map(([, b], i) => ({ i, xb: isEnd(b) ? b : b - seam / 2, house: first + i }));
-  const extWalls: Wall[] = extensions.flatMap(({ house, xb }) => {
-    const xa = xb - extWidth;
+  // The first house's stands against its end wall's inner face, where it meets the rear wall (the end wall slants away behind it, so it sinks into the wall there, out of sight).
+  const extensions = spans.map(([a], i) => {
+    const xa = isStart(a) ? Math.ceil(endLine(rearY)) + wallT : a + seam / 2;
+    return { i, xa, xb: xa + extWidth, house: first + i };
+  });
+  const extWalls: Wall[] = extensions.flatMap(({ house, xa, xb }) => {
     const w = box(
       `wall-${slug}-ext-${house}`,
       xa,
@@ -205,8 +208,7 @@ export function culverOppositeRun(run: { from: number; to: number }, slug: strin
       side("west", [xa, rearY], [xa, rearY - extDepth + wallT]),
     ];
   });
-  const extRoofs: Roof[] = extensions.map(({ house, xb }) => {
-    const xa = xb - extWidth;
+  const extRoofs: Roof[] = extensions.map(({ house, xa, xb }) => {
     const mid = (xa + xb) / 2;
     const end = rearY - extDepth;
     const id = `roof-${slug}-ext-${house}`;
