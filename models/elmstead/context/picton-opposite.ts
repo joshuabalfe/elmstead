@@ -186,19 +186,24 @@ export function pictonOppositeRun(run: { from: number; to: number }, slug: strin
     return [w.south, w.north];
   });
   // A wall across the block on each house boundary: a party wall between neighbours, and an end wall at each end of the terrace, so nobody can see in.
-  const dividers: Wall[] = bounds.map((x, i) => {
+  // The faded run's near end is the first run's far end: the first run owns that boundary's walls.
+  const owned = (x: number) => x !== from || from === first;
+  const dividers: Wall[] = bounds.flatMap((x, i) => {
+    if (!owned(x)) return [];
     const west = x === first;
     const east = x === last;
     const id = `wall-${slug}-${west ? "end-west" : east ? "end-east" : `party-${i}`}`;
     // An end wall stands inside the block, its outer face on the end line; a party wall on the boundary. Running -y puts the body on +x, +y on -x.
-    return gableWall(
-      id,
-      x,
-      east ? frontY + wallT : rearY - wallT,
-      east ? rearY - wallT : frontY + wallT,
-      depth,
-      west || east ? "left" : "centre",
-    );
+    return [
+      gableWall(
+        id,
+        x,
+        east ? frontY + wallT : rearY - wallT,
+        east ? rearY - wallT : frontY + wallT,
+        depth,
+        west || east ? "left" : "centre",
+      ),
+    ];
   });
   // The yard: a low wall along the pavement's edge and one on each party line, in front of the house.
   const yardWalls: Wall[] = [
@@ -210,13 +215,17 @@ export function pictonOppositeRun(run: { from: number; to: number }, slug: strin
         name: "Yard wall",
       }),
     ),
-    ...bounds.map((x, i) =>
-      wall(`wall-${slug}-yard-side-${i}`, p(x, yardY), p(x, frontY), {
-        thickness: mm(yardWallT),
-        justification: "centre",
-        height: mm(yardWallHeight),
-        name: "Yard wall",
-      }),
+    ...bounds.flatMap((x, i) =>
+      owned(x)
+        ? [
+            wall(`wall-${slug}-yard-side-${i}`, p(x, yardY), p(x, frontY), {
+              thickness: mm(yardWallT),
+              justification: "centre",
+              height: mm(yardWallHeight),
+              name: "Yard wall",
+            }),
+          ]
+        : [],
     ),
   ];
   // Each house's garden: a lawn behind its rear wall out to the angled boundary, a thin fence along each party line and along the first end of the terrace.
@@ -246,23 +255,36 @@ export function pictonOppositeRun(run: { from: number; to: number }, slug: strin
   // The extensions: three walls each (the fourth would stand against the rear wall), the gable end at the back, and a gabled roof along the ridge.
   const extensions = spans.map(([, b], i) => {
     const xb = b === last ? b : b - seam / 2;
-    return { i, xa: xb - extWidth, xb, depth: extDepthFor(b) };
+    return { i, xa: xb - extWidth, xb, extDepth: extDepthFor(b) };
   });
-  const extWalls: Wall[] = extensions.flatMap(({ i, xa, xb, depth }) => {
+  const extWalls: Wall[] = extensions.flatMap(({ i, xa, xb, extDepth }) => {
     const w = box(
       `wall-${slug}-ext-${i}`,
       xa,
       xb,
       () => rearY,
-      () => rearY + depth,
+      () => rearY + extDepth,
       "x",
       extEaves,
     );
-    return [w.east, w.north, w.west];
+    // The box insets its side walls by a wall's thickness at both ends, for the south wall that stands against the rear wall instead: so the side walls are built here, from the
+    // rear wall's outer face to the back wall's inner face, the body inside.
+    const side = (id: string, from: [number, number], to: [number, number]) =>
+      wall(`wall-${slug}-ext-${i}-${id}`, p(...from), p(...to), {
+        thickness: mm(wallT),
+        justification: "left",
+        height: mm(extEaves),
+        name: "Extension wall",
+      });
+    return [
+      side("east", [xb, rearY], [xb, rearY + extDepth - wallT]),
+      w.north,
+      side("west", [xa, rearY + extDepth - wallT], [xa, rearY]),
+    ];
   });
-  const extRoofs: Roof[] = extensions.map(({ i, xa, xb, depth }) => {
+  const extRoofs: Roof[] = extensions.map(({ i, xa, xb, extDepth }) => {
     const mid = (xa + xb) / 2;
-    const end = rearY + depth;
+    const end = rearY + extDepth;
     // The west slope's eaves run -y with the ridge to their left (+x); the east slope's run +y with the ridge to their left (-x).
     return roof(
       `roof-${slug}-ext-${i}`,

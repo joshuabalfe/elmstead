@@ -98,6 +98,21 @@ describe("the terrace across Picton Road", () => {
     );
   });
 
+  it("has side walls that meet the rear wall, leaving no gap", () => {
+    for (const w of walls.filter((w) => /-ext-\d+-(east|west)$/.test(w.id))) {
+      const ys = [w.start.y, w.end.y];
+      // From the rear wall's outer face to the back wall's inner face.
+      expect(Math.min(...ys)).toBe(rearY);
+    }
+  });
+
+  it("has no wall that both runs build at their shared boundary", () => {
+    const at = (m: typeof model, x: number) =>
+      m.storeys[0]!.walls.filter((w) => w.start.x === x && w.end.x === x && /party|yard-side|end/.test(w.id));
+    expect(at(model, farRun.from)).toHaveLength(2);
+    expect(at(farModel, farRun.from)).toHaveLength(0);
+  });
+
   it("has a low wall round each yard", () => {
     expect(walls.filter((w) => w.id.includes("-yard-") && !w.id.includes("side"))).toHaveLength(houses);
     expect(walls.filter((w) => w.id.includes("yard-side"))).toHaveLength(houses + 1);
