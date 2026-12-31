@@ -259,6 +259,29 @@ export function culverOppositeRun(run: { from: number; to: number }, slug: strin
         name: "Garden fence",
       }),
     );
+  // The boundary walls (owner): a wall along the back of every garden, on the angled rear boundary (its outer face on the line, the body inside the garden), and the first run's along the side
+  // of the end garden, on the end line carried on, so the terrace's end garden is enclosed. As high as the Culver Park houses' own boundary walls, 1.8 m, and as thick as the house walls.
+  const gardenWalls: Wall[] = [
+    ...spans.map(([a, b], i) => {
+      const start = isStart(a);
+      return wall(
+        `wall-${slug}-garden-rear-${first + i}`,
+        p(start ? endLine(rearY - gardenDepthAt(a)) : a, rearY - gardenDepthAt(a)),
+        p(b, rearY - gardenDepthAt(b)),
+        { thickness: mm(wallT), justification: "left", height: mm(gardenFenceHeight), name: "Garden wall" },
+      );
+    }),
+    ...(isStart(from)
+      ? [
+          wall(
+            `wall-${slug}-garden-side`,
+            p(endLine(rearY), rearY),
+            p(endLine(rearY - gardenDepthAt(startX)), rearY - gardenDepthAt(startX)),
+            { thickness: mm(wallT), justification: "left", height: mm(gardenFenceHeight), name: "Garden wall" },
+          ),
+        ]
+      : []),
+  ];
   // The pavement along the front, on the road side of the front wall: a plain paved slab 100 mm thick with its top at the street's level. The terrace's first run wraps it round the end wall,
   // 800 mm wide as Elmstead's is round its own, and on along the first garden (the end wall's line carried on).
   const front = frontY + Number(culverFrontWidth);
@@ -288,7 +311,7 @@ export function culverOppositeRun(run: { from: number; to: number }, slug: strin
         id: `storey-${slug}`,
         name,
         elevation: streetFloor.elevation,
-        walls: [...walls, ...dividers, ...extWalls, ...fences],
+        walls: [...walls, ...dividers, ...extWalls, ...fences, ...gardenWalls],
         openings: [],
         rooms: [],
         slabs: [...lawns, pavement],

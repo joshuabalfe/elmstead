@@ -141,4 +141,18 @@ describe("the terrace across Culver Park", () => {
     // Its ridge stands no higher than the main roof's eaves.
     expect(extEaves + Math.tan((35 * Math.PI) / 180) * (extWidth / 2)).toBeLessThanOrEqual(5000.5);
   });
+
+  it("walls in the gardens: a rear wall behind every garden on the angled boundary, and a side wall along the end garden", () => {
+    for (const [i, { model }] of runs.entries()) {
+      const walls = storeyOf(model).walls;
+      expect(walls.filter((w) => w.id.includes("-garden-rear-"))).toHaveLength(i === 0 ? houses : 4);
+    }
+    const m = storeyOf(runs[0]!.model);
+    const rear0 = m.walls.find((w) => w.id === "wall-culver-opposite-garden-rear-0")!;
+    expect(rearY - rear0.start.y).toBe(17000);
+    const side = m.walls.find((w) => w.id === "wall-culver-opposite-garden-side")!;
+    expect(side.start.y).toBe(rearY);
+    expect(side.end.y).toBe(rear0.start.y);
+    expect(storeyOf(runs[1]!.model).walls.some((w) => w.id.endsWith("-garden-side"))).toBe(false);
+  });
 });
