@@ -102,22 +102,22 @@ on every storey) and the **effective turn** (`site.northAngle`, or 0 for project
 omits the street-level steps and railings on ground and upper storeys), lets every storey plan and
 the 3D frame admit the same streets.
 
-- **Direction:** the unit vector `from`→`to`; choose its sign so the text reads left to right on a
-  sheet turned by `turn` (turned direction has positive x; near vertical, choose upward so text
-  reads bottom to top). Returns plan angle `θ` (radians counter-clockwise from plan +x), shared by
-  both views.
+- **Run geometry:** a run is `from`→`to`, or `from`→`bend`→`to` when it has a `bend`. Its length is
+  the sum of its segments. The label's anchor is the point at the middle of that length, and its
+  direction is the unit vector of the segment the midpoint lies on; choose the direction's sign so
+  the text reads left to right on a sheet turned by `turn` (turned direction has positive x; near
+  vertical, choose upward, bottom to top). Returns plan angle `θ` (radians counter-clockwise from
+  plan +x), shared by both views.
 - **Plan band and centreline:** the plan band is the model-wide building extent grown by
   `CONTEXT_BAND` (2000 mm) on all sides, independent of context pieces. A street is **adjacent**
-  when its carriageway rectangle (run × width) overlaps that band. The label runs along the
-  carriageway **centreline**, midway between the kerbs, so the whole glyph box (estimated width ×
-  height) lies within the carriageway.
-- **Along the street:** intersect the run's interval with the plan band projected onto the street
-  axis; centre the label at the midpoint of that overlap when adjacent, otherwise (3D only) the
-  midpoint of the whole run.
+  when any segment's carriageway rectangle (segment × width) overlaps that band. The label lies on
+  the carriageway **centreline**, midway between the kerbs, so the whole glyph box (estimated width
+  × height) lies within the carriageway and follows the segment at its middle (Trafalgar Road
+  follows the garden taper).
 - **Plan layout:** returns `null` when not adjacent or when the fitted height is below `minHeight`;
   height is `min(target width × heightShare, fitShare × run length / (name.length × charWidth))`.
-- **3D layout:** always returns a placement with the same height fitted to the run **length** (the
-  check guarantees the target fits a valid street's run).
+- **3D layout:** always returns a placement with the same midpoint, angle and height (the check
+  guarantees the target fits a valid street's run).
 
 For Elmstead's adjacent streets, plan and 3D anchors and heights coincide.
 
@@ -166,13 +166,13 @@ building.groundLevel / 1000`, `STREET_LIFT = 30 mm` in `scene/lifts.ts` (above t
 `models/elmstead/index.ts`. Use existing geometry constants (export private ones rather than
 copying numbers):
 
-| id                      | name             | run                                                                                              | width                                                         |
-| ----------------------- | ---------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
-| `street-picton-road`    | `Picton Road`    | centre `x = kerbX − 7000/2`; `(x, 0)` to `(x, terraceEndY)`                                      | `picton-opposite.roadWidth` = 7000 mm (owner)                 |
-| `street-culver-park`    | `Culver Park`    | centre `x = backKerbX + 5000/2`; `(x, 0)` to `(x, terraceEndY)`                                  | `culver-opposite.roadWidth` = 5000 mm (owner)                 |
-| `street-trafalgar-road` | `Trafalgar Road` | centre `y = −800 − (7500 − 800 − 800)/2 = −3750`; the terrace's `middle` run from `from` to `to` | `7500 − 800 − 800` = 5900 mm between the two 800 mm pavements |
+| id                      | name             | run                                                                                                                                        | width                                                         |
+| ----------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
+| `street-picton-road`    | `Picton Road`    | centre `x = kerbX − 7000/2`; `(x, 0)` to `(x, terraceEndY)`                                                                                | `picton-opposite.roadWidth` = 7000 mm (owner)                 |
+| `street-culver-park`    | `Culver Park`    | centre `x = backKerbX + 5000/2`; `(x, 0)` to `(x, terraceEndY)`                                                                            | `culver-opposite.roadWidth` = 5000 mm (owner)                 |
+| `street-trafalgar-road` | `Trafalgar Road` | centre `y = −800 − (7500 − 800 − 800)/2 = −3750` from the terrace's `middle.from` to `coreW`, then bent by the garden taper to `middle.to` | `7500 − 800 − 800` = 5900 mm between the two 800 mm pavements |
 
-The runs span the terraces so the names at 40 % of the carriageway width fit along them.
+The runs span the terraces so the names at 40 % of the carriageway width fit along them; Trafalgar Road's bend at `coreW` follows the garden taper, so its name sits further west along the road and is rotated with the taper.
 
 Plan result: Picton Road and Trafalgar Road on every storey plan; Culver Park not (carriageway
 beyond the 2 m band). 3D result: all three names on their roads; Picton Road and Trafalgar Road

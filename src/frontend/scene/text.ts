@@ -26,6 +26,8 @@ export function labelTexture(
   fill: string,
   halo = 3,
   maxTexels?: number,
+  descender = 4,
+  bleed = false,
 ): { map: THREE.CanvasTexture; width: number; height: number; centreDy: number } {
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d")!;
@@ -33,7 +35,7 @@ export function labelTexture(
   const width = Math.max(...lines.map((l) => ((ctx.font = font(l)), ctx.measureText(l.text).width))) + 2 * halo;
   // Lay the baselines out around the centre, so the texture centres on its anchor.
   const top = Math.min(...lines.map((l) => l.dy - l.size));
-  const bottom = Math.max(...lines.map((l) => l.dy + 4));
+  const bottom = Math.max(...lines.map((l) => l.dy + descender));
   const height = bottom - top;
   // Large text (a street name at road scale) lowers its texel density so the canvas stays within a budget.
   const resolution =
@@ -55,6 +57,19 @@ export function labelTexture(
     }
     ctx.fillStyle = fill;
     ctx.fillText(l.text, width / 2, halo - top + l.dy);
+  }
+  // Give fully transparent texels the fill colour's RGB, keeping alpha 0: mipmaps and linear filtering
+  // then average the text with its own colour instead of black, so it keeps its colour at any camera angle.
+  if (bleed && /^#[0-9a-fA-F]{6}$/.test(fill)) {
+    const [r, g, b] = [1, 3, 5].map((i) => Number.parseInt(fill.slice(i, i + 2), 16));
+    const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    for (let i = 0; i < image.data.length; i += 4)
+      if (image.data[i + 3] === 0) {
+        image.data[i] = r!;
+        image.data[i + 1] = g!;
+        image.data[i + 2] = b!;
+      }
+    ctx.putImageData(image, 0, 0);
   }
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;

@@ -37,6 +37,7 @@ import {
 } from "../../shared/geometry/wall.js";
 import { cross, dot, perpLeft, toVec, vadd, vscale, vsub, type Vec } from "../../shared/geometry/vec.js";
 import { contextGroupId, OTHER_CONTEXT_GROUP } from "../../shared/geometry/placement.js";
+import { streetRunLength } from "../../shared/render/street.js";
 import { STREET_LABEL } from "../../shared/render/style.js";
 import { idNodes, type StoreyCollection } from "../../shared/schema/ids.js";
 import { isRoofWindow, isWallOpening } from "../../shared/schema/openings.js";
@@ -181,7 +182,7 @@ export function checkStreets(model: BuildingModel): Issue[] {
         id: street.id,
         message: first === "street" ? "id is used by two streets" : `id is used by a ${first} and a street`,
       });
-    const run = Math.hypot(street.to.x - street.from.x, street.to.y - street.from.y);
+    const run = streetRunLength(street);
     const height = street.width * STREET_LABEL.heightShare;
     const needed = street.name.length * STREET_LABEL.charWidth * height;
     if (needed > run + GEOMETRY_TOLERANCE)

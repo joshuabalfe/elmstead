@@ -84,11 +84,29 @@ describe("street placement", () => {
     }
   });
 
-  it("anchors along the overlap of the run with the plan band, not the whole run", () => {
+  it("centres the label at the middle of the run's length", () => {
     const long = street("street-long", "Long Road", pt(mm(-5700), mm(-10000)), pt(mm(-5700), mm(20000)), mm(7000));
-    // The band is y = -2000..10425, so the overlap [-2000, 10425] is centred at 4212.5, not 5000.
+    // The run is 30 m long, so its middle is at plan y = 5000 (15000 mm from from).
     const label = street3dLabel(long, extent, turn);
-    expect(relative(long, label.at).along).toBeCloseTo(14212.5, 6);
+    expect(relative(long, label.at).along).toBeCloseTo(15000, 6);
+  });
+
+  it("centres a bent run on its length midpoint and follows the angle of the segment there", () => {
+    const bent = street(
+      "street-bent",
+      "Bent Road",
+      pt(mm(0), mm(0)),
+      pt(mm(40000), mm(2000)),
+      mm(6000),
+      pt(mm(10000), mm(0)),
+    );
+    const label = street3dLabel(bent, extent, 0);
+    // Segment 1 is 10000; segment 2 is sqrt(30000^2 + 2000^2), and the middle lies along it at t.
+    const seg2 = Math.hypot(30000, 2000);
+    const t = ((10000 + seg2) / 2 - 10000) / seg2;
+    expect(label.at.x).toBeCloseTo(10000 + t * 30000, 6);
+    expect(label.at.y).toBeCloseTo(t * 2000, 6);
+    expect(label.angle).toBeCloseTo(Math.atan2(2000, 30000), 6);
   });
 
   it("shrinks the plan label to fit an available run and skips one below the minimum", () => {

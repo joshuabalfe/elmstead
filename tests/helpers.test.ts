@@ -37,7 +37,7 @@ import {
 const opts = { thickness: mm(200), height: m(2.4) };
 
 describe("model helpers", () => {
-  it("street() builds a street with only its four fields", () => {
+  it("street() builds a street with only its fields, and a bend when given", () => {
     expect(
       street("street-picton-road", "Picton Road", pt(mm(-5700), mm(0)), pt(mm(-5700), mm(8425)), mm(7000)),
     ).toEqual({
@@ -47,6 +47,9 @@ describe("model helpers", () => {
       to: { x: -5700, y: 8425 },
       width: 7000,
     });
+    expect(
+      street("street-bent", "Bent", pt(mm(0), mm(0)), pt(mm(10000), mm(1000)), mm(6000), pt(mm(5000), mm(0))).bend,
+    ).toEqual({ x: 5000, y: 0 });
   });
 
   it("mid() is the midpoint, rounded half up to the nearest mm", () => {

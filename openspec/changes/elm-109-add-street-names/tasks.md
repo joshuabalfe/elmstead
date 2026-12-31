@@ -8,7 +8,7 @@
 
 ## 2. Shared placement
 
-- [x] 2.1 Add `STREET_LABEL` constants to the plan style module and a shared placement module in `src/shared/render/`: direction chosen to read upright for the given sheet/view turn (including 0° project orientation), plan band from the model-wide `buildingPlanExtent`, near-kerb cross placement, along-street overlap anchor, plan layout (null when not adjacent or too short) and 3D layout (always present, target height). Verify with unit tests for target height, upright direction for both run directions and both turns, a far street returning null on the plan and present in 3D, the text box lying inside the carriageway, the along anchor using the model-wide extent, and `fitShare` shrinking.
+- [x] 2.1 Add `STREET_LABEL` constants to the plan style module and a shared placement module in `src/shared/render/`: direction chosen to read upright for the given sheet/view turn (including 0° project orientation), plan band from the model-wide `buildingPlanExtent`, near-kerb cross placement, centre-of-run anchor, plan layout (null when not adjacent or too short) and 3D layout (always present, target height). Verify with unit tests for target height, upright direction for both run directions and both turns, a far street returning null on the plan and present in 3D, the text box lying inside the carriageway, the along anchor using the model-wide extent, and `fitShare` shrinking.
 
 ## 3. Plan drawings
 

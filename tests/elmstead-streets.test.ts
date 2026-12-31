@@ -32,7 +32,8 @@ describe("Elmstead's streets", () => {
         id: "street-trafalgar-road",
         name: "Trafalgar Road",
         from: { x: -15975, y: -3750 },
-        to: { x: 69025, y: -3750 },
+        to: { x: 69025, y: -543 },
+        bend: { x: 9025, y: -3750 },
         width: 5900,
       },
     ]);

@@ -801,6 +801,10 @@ describe("building schema", () => {
       expect(withStreet(valid)).toEqual([]);
     });
 
+    it("accepts a street with one bend", () => {
+      expect(withStreet({ ...valid, bend: { x: -4000, y: 4000 } })).toEqual([]);
+    });
+
     it("rejects a zero-length run", () => {
       expect(withStreet({ ...valid, to: { ...valid.from } }).join()).toMatch(/from equals to/);
     });

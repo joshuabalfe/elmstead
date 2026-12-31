@@ -4,11 +4,16 @@
 
 ### Requirement: Street names
 
-A model MAY carry a top-level `streets` array. Each entry SHALL have an `id`, a non-empty `name`, `from` and `to` plan points in integer mm that differ, and a positive integer `width` in mm: a straight carriageway run where the name may be drawn and the kerb-to-kerb width. Unknown fields SHALL fail validation.
+A model MAY carry a top-level `streets` array. Each entry SHALL have an `id`, a non-empty `name`, `from` and `to` plan points in integer mm, an optional `bend` plan point (the run is from → bend → to), and a positive integer `width` in mm: the carriageway run where the name may be drawn and the kerb-to-kerb width. The run SHALL have a positive length. Unknown fields SHALL fail validation.
 
 #### Scenario: A street
 
 - **WHEN** a model has a street named `Picton Road` with `from` and `to` apart and `width` 7000
+- **THEN** schema validation passes
+
+#### Scenario: A bent street
+
+- **WHEN** a street has a `bend` point between `from` and `to`
 - **THEN** schema validation passes
 
 #### Scenario: Zero-length run

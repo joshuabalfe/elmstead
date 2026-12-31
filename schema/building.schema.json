@@ -2067,6 +2067,9 @@
         "to": {
           "$ref": "#/$defs/Point"
         },
+        "bend": {
+          "$ref": "#/$defs/Point"
+        },
         "width": {
           "type": "integer",
           "exclusiveMinimum": 0,

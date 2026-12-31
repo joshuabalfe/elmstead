@@ -1,12 +1,13 @@
 /**
  * Where a street name sits, shared by the plan drawings and the 3D viewer so both views agree.
- * A street is a straight carriageway run and its kerb-to-kerb width; its label runs along the
- * centreline of the carriageway, turned to read upright for the given sheet turn.
+ * A street is a straight or once-bent carriageway run (from → bend → to) and its kerb-to-kerb
+ * width; its label is centred on the middle of the run, along the segment there, turned to read
+ * upright for the given sheet turn.
  */
 import { planBounds, storeyFootprint } from "../geometry/extent.js";
 import { CONTEXT_BAND } from "../geometry/placement.js";
 import { convexOverlap, type Bounds } from "../geometry/polygon.js";
-import { dot, len, perpLeft, unit, v, vadd, vscale, vsub, type Vec } from "../geometry/vec.js";
+import { len, perpLeft, unit, v, vadd, vscale, vsub, type Vec } from "../geometry/vec.js";
 import type { StoreyCollection } from "../schema/kinds.js";
 import type { BuildingModel, Street } from "../schema/schema.js";
 import { STREET_LABEL } from "./style.js";
@@ -30,17 +31,52 @@ export function streetExtent(model: Pick<BuildingModel, "storeys">): Bounds | nu
   return planBounds(model.storeys.flatMap((s) => storeyFootprint(s, NOT_ROOF)));
 }
 
-/**
- * The run's direction, flipped so the text reads left to right on a sheet turned clockwise by
- * `turn` degrees (bottom to top when almost vertical). `turn` is the plan's effective turn
- * (`site.northAngle`, or 0 for project orientation; `site.northAngle` for the 3D top view).
- */
-function readingDirection(from: Vec, to: Vec, turn: number): Vec {
-  const u = unit(vsub(to, from));
+/** The run's points in order: from, the optional bend, to. */
+const runPoints = (street: Street): Vec[] => [
+  toVec(street.from),
+  ...(street.bend ? [toVec(street.bend)] : []),
+  toVec(street.to),
+];
+
+/** The total length (mm) of a street's run along its segments. */
+export function streetRunLength(street: Street): number {
+  const pts = runPoints(street);
+  return pts.slice(1).reduce((sum, p, i) => sum + len(vsub(p, pts[i]!)), 0);
+}
+
+interface Run {
+  total: number;
+  mid: Vec;
+  dir: Vec;
+}
+
+/** The middle of the run and the direction of the segment there. */
+function runGeometry(street: Street): Run {
+  const pts = runPoints(street);
+  const segments = pts
+    .slice(1)
+    .map((p, i) => ({ from: pts[i]!, delta: vsub(p, pts[i]!), length: len(vsub(p, pts[i]!)) }));
+  const total = segments.reduce((sum, s) => sum + s.length, 0);
+  const target = total / 2;
+  let acc = 0;
+  for (const seg of segments) {
+    if (seg.length <= EPS) continue;
+    if (acc + seg.length >= target - EPS) {
+      const t = Math.min(1, Math.max(0, (target - acc) / seg.length));
+      return { total, mid: vadd(seg.from, vscale(seg.delta, t)), dir: unit(seg.delta) };
+    }
+    acc += seg.length;
+  }
+  const first = segments.find((s) => s.length > EPS) ?? { from: pts[0]!, delta: v(1, 0), length: 0 };
+  return { total, mid: first.from, dir: unit(first.delta) };
+}
+
+/** The run's direction, flipped so the text reads left to right on a sheet turned clockwise by `turn` degrees (bottom to top when almost vertical). */
+function readingDirection(dir: Vec, turn: number): Vec {
   const a = (turn * Math.PI) / 180;
-  const sx = u.x * Math.cos(a) + u.y * Math.sin(a);
-  const sy = u.y * Math.cos(a) - u.x * Math.sin(a);
-  return sx < -EPS || (Math.abs(sx) <= EPS && sy < 0) ? vscale(u, -1) : u;
+  const sx = dir.x * Math.cos(a) + dir.y * Math.sin(a);
+  const sy = dir.y * Math.cos(a) - dir.x * Math.sin(a);
+  return sx < -EPS || (Math.abs(sx) <= EPS && sy < 0) ? vscale(dir, -1) : dir;
 }
 
 /** The plan band: the extent grown by CONTEXT_BAND on every side. */
@@ -54,34 +90,21 @@ const bandCorners = (extent: Bounds): Vec[] => {
   return [v(minX, minY), v(maxX, minY), v(maxX, maxY), v(minX, maxY)];
 };
 
-interface Frame {
-  p0: Vec;
-  u: Vec;
-  L: number;
-  adjacent: boolean;
-  /** The intersection of the run with the plan band's projection along the run, clipped to [0, L]. */
-  overlap: [number, number];
-}
-
-function frame(street: Street, extent: Bounds): Frame {
-  const p0 = toVec(street.from);
-  const p1 = toVec(street.to);
-  const delta = vsub(p1, p0);
-  const u = unit(delta);
-  const n = perpLeft(u);
-  const L = len(delta);
+/** Whether any segment's carriageway rectangle overlaps the plan band. */
+function adjacent(street: Street, extent: Bounds): boolean {
   const band = bandCorners(extent);
+  const pts = runPoints(street);
   const w2 = street.width / 2;
-  const rect = [
-    vadd(p0, vscale(n, w2)),
-    vadd(vadd(p0, vscale(u, L)), vscale(n, w2)),
-    vadd(vadd(p0, vscale(u, L)), vscale(n, -w2)),
-    vadd(p0, vscale(n, -w2)),
-  ];
-  const adjacent = convexOverlap(rect, band);
-  const along = band.map((c) => dot(vsub(c, p0), u));
-  const overlap: [number, number] = [Math.max(0, Math.min(...along)), Math.min(L, Math.max(...along))];
-  return { p0, u, L, adjacent, overlap };
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i]!;
+    const p1 = pts[i + 1]!;
+    const delta = vsub(p1, p0);
+    if (len(delta) <= EPS) continue;
+    const n = perpLeft(unit(delta));
+    const rect = [vadd(p0, vscale(n, w2)), vadd(p1, vscale(n, w2)), vadd(p1, vscale(n, -w2)), vadd(p0, vscale(n, -w2))];
+    if (convexOverlap(rect, band)) return true;
+  }
+  return false;
 }
 
 /** The text box's length in mm for a letter height. */
@@ -94,16 +117,11 @@ const labelHeight = (street: Street, runLength: number) =>
     (STREET_LABEL.fitShare * runLength) / (street.name.length * STREET_LABEL.charWidth),
   );
 
-/** Centre the label in the run where the run is long enough for it. */
-const anchorAlong = (mid: number, width: number, L: number) =>
-  L >= width ? Math.min(Math.max(mid, width / 2), L - width / 2) : L / 2;
-
-function placement(street: Street, f: Frame, along: number, height: number, turn: number): StreetLabel {
+function placement(street: Street, r: Run, turn: number): StreetLabel {
+  const height = labelHeight(street, r.total);
   const width = textWidth(street.name, height);
-  const alongAt = anchorAlong(along, width, f.L);
-  const at = vadd(f.p0, vscale(f.u, alongAt));
-  const dir = readingDirection(toVec(street.from), toVec(street.to), turn);
-  return { at, angle: Math.atan2(dir.y, dir.x), height, width };
+  const dir = readingDirection(r.dir, turn);
+  return { at: r.mid, angle: Math.atan2(dir.y, dir.x), height, width };
 }
 
 /**
@@ -111,30 +129,15 @@ function placement(street: Street, f: Frame, along: number, height: number, turn
  * (CONTEXT_BAND around the model-wide extent) or its name is too small to read there.
  */
 export function planStreetLabel(street: Street, extent: Bounds | null, turn: number): StreetLabel | null {
-  if (!extent) return null;
-  const f = frame(street, extent);
-  if (!f.adjacent) return null;
-  const height = labelHeight(street, f.L);
-  if (height < STREET_LABEL.minHeight) return null;
-  return placement(street, f, (f.overlap[0] + f.overlap[1]) / 2, height, turn);
+  if (!extent || !adjacent(street, extent)) return null;
+  const r = runGeometry(street);
+  if (labelHeight(street, r.total) < STREET_LABEL.minHeight) return null;
+  return placement(street, r, turn);
 }
 
-/** The 3D viewer's street label: always present, on the centreline and beside the building when adjacent. */
-export function street3dLabel(street: Street, extent: Bounds | null, turn: number): StreetLabel {
-  if (!extent) {
-    const p0 = toVec(street.from);
-    const p1 = toVec(street.to);
-    const runLength = len(vsub(p1, p0));
-    const height = labelHeight(street, runLength);
-    const dir = readingDirection(p0, p1, turn);
-    const width = textWidth(street.name, height);
-    const at = vscale(vadd(p0, p1), 0.5);
-    return { at, angle: Math.atan2(dir.y, dir.x), height, width };
-  }
-  const f = frame(street, extent);
-  const height = labelHeight(street, f.L);
-  const along = f.adjacent ? (f.overlap[0] + f.overlap[1]) / 2 : f.L / 2;
-  return placement(street, f, along, height, turn);
+/** The 3D viewer's street label: always present, centred on the middle of the run. */
+export function street3dLabel(street: Street, _extent: Bounds | null, turn: number): StreetLabel {
+  return placement(street, runGeometry(street), turn);
 }
 
 /** The four corners of a label's text rectangle in plan mm, the width padded by 10 % for the sheet bounds. */

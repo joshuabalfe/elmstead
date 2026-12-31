@@ -4,7 +4,7 @@
 
 ### Requirement: Street names on the plan
 
-A plan sheet SHALL draw a street's name along its carriageway centreline when the carriageway comes within 2000 mm of the model-wide plan extent, on every storey, centred along the overlap of the run with that band. The text SHALL run along the street and read left to right (bottom to top when near vertical) on a north-up and on a project-oriented sheet, after context and beneath walls, in a group with class `street-name` and the street's `data-id`.
+A plan sheet SHALL draw a street's name along its carriageway centreline when the carriageway comes within 2000 mm of the model-wide plan extent, on every storey, centred at the middle of the run's length and aligned with the segment at that point. The text SHALL read left to right (bottom to top when near vertical) on a north-up and on a project-oriented sheet, after context and beneath walls, in a group with class `street-name` and the street's `data-id`.
 
 #### Scenario: Adjacent street on every storey
 
@@ -20,6 +20,11 @@ A plan sheet SHALL draw a street's name along its carriageway centreline when th
 
 - **WHEN** a plan draws a street's name
 - **THEN** its text box lies inside the carriageway and is centred on the carriageway's centreline
+
+#### Scenario: Bent street follows its segment
+
+- **WHEN** a street's run bends and the middle of its length lies on the second segment
+- **THEN** its name is centred at that middle and rotated along that segment
 
 #### Scenario: Upright on a north-up sheet
 

@@ -30,8 +30,8 @@ north angle draws with plan +y up. The plan is drawn in this order:
    (the context band), and is clipped there with a dash-dot break line; the extent, the overall dimensions
    and the scale stay the building's. The viewer's overlay and the plan-versus-3D comparison draw none.
    After the context models and before the walls, each street whose carriageway comes within 2000 mm of
-   the model-wide building extent is named on every storey plan: the name runs along the carriageway
-   centreline, upright on a north-up sheet, in a group with class `street-name` and
+   the model-wide building extent is named on every storey plan: the name is centred on the middle of
+   its run and aligned with the segment there, along the carriageway centreline, upright on a north-up sheet, in a group with class `street-name` and
    the street's `data-id`, filled in the street-name colour (`C.street`, the faint warm grey the comparison skips). The sheet grows to hold
    the text rectangle; the overall dimensions and extent stay the building's. A street beyond the band
    is not drawn.
@@ -338,8 +338,8 @@ routes.
   - The **Room Labels** switch toggles the room labels, dimensions and compass. `?labels=0` or `?labels=1` in the URL sets it.
   - They are on by default, but off in snapshots (`?snapshot=1`), so the 3D PNGs show only the IFC.
 - Street names: each entry in the model's `streets` is drawn as a flat unlit text plane lying on the
-  carriageway at the model's ground level, 30 mm above the ground (`scene/streets.ts`), along the
-  centreline, turned to read upright from true north. The text is
+  carriageway at the model's ground level, 30 mm above the ground (`scene/streets.ts`), centred on
+  the middle of its run along the centreline (following a bend's segment there), turned to read upright from true north. The text is
   depth-tested so the building hides it, and it lies outside the storey groups, so storey selection
   and Context do not hide it. Street names are on by default in every style and in snapshots;
   `?streets=0` hides them. The **Room Labels** switch/`?labels=0`, **Ground**/`?ground=0` and

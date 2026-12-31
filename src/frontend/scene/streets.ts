@@ -57,15 +57,26 @@ export function createStreets(ctx: SceneContext): Streets {
     const groundY = groundPlaneY(model) + STREET_LIFT / 1000;
     for (const street of model.streets) {
       const label: StreetLabel = street3dLabel(street, extent, turn);
+      const sizePx = label.height * PX_PER_MM;
       const { map, width, height } = labelTexture(
-        [{ text: street.name, size: label.height * PX_PER_MM, dy: 0 }],
+        [{ text: street.name, size: sizePx, dy: 0 }],
         C.street,
         0,
         800_000,
+        sizePx * 0.3,
+        true,
       );
+      // No mipmaps: at any angle and distance the glyph cores keep the one fill colour instead of
+      // averaging with their alpha into a lighter, angle-dependent grey (the canvas RGB is bled to
+      // the fill colour, so linear filtering does not darken the edges either).
+      map.generateMipmaps = false;
+      map.minFilter = THREE.LinearFilter;
       const mesh = new THREE.Mesh(
         new THREE.PlaneGeometry(width * M_PER_PX, height * M_PER_PX),
-        new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false }),
+        // Transparent text, depth-writing only on its glyphs (alphaTest): the Drawing styles'
+        // ground-shadow pass then sees the plane 30 mm above the ground on the glyphs and leaves the
+        // colour alone, while transparent parts of the quad do not write depth or colour.
+        new THREE.MeshBasicMaterial({ map, transparent: true, alphaTest: 0.5 }),
       );
       mesh.rotation.x = -Math.PI / 2;
       // The drawing-style G-buffers leave the transparent text out, so it gets no wash fill or ink box;
