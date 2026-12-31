@@ -39,7 +39,7 @@ export const roadWidth = 5000;
 export const frontY = -(Number(backKerbX) + roadWidth + Number(culverFrontWidth));
 export const rearY = frontY - depth;
 const gardenFenceT = 50;
-/** The gate gap in the end garden's side wall: 3.5 m wide (owner); the pier beside it, against the extension, is 700 mm long (a guess, as No 1 Culver Park's). */
+/** The gate gap in the end garden's side wall: 3.5 m wide (owner); the pier beside it, at the rear corner, is 700 mm long (a guess, as No 1 Culver Park's). */
 export const gateWidth = 3500;
 export const gatePierLength = 700;
 /** The pavement along the first end wall, as wide as Elmstead's own end wall's. */
@@ -272,9 +272,10 @@ export function culverOppositeRun(run: { from: number; to: number }, slug: strin
       height: mm(gardenFenceHeight),
       name: "Garden wall",
     });
+  const garden0 = rearY - gardenDepthAt(startX);
   const sideWalls = [
-    sideWall("pier", sideY(0), sideY(gatePierLength)),
-    sideWall("long", sideY(gatePierLength + gateWidth), rearY - gardenDepthAt(startX)),
+    sideWall("long", sideY(0), garden0 + gatePierLength + gateWidth),
+    sideWall("pier", garden0 + gatePierLength, garden0),
   ];
   const gardenWalls: Wall[] = [
     ...spans.map(([a, b], i) => {
@@ -286,8 +287,7 @@ export function culverOppositeRun(run: { from: number; to: number }, slug: strin
         { thickness: mm(wallT), justification: "left", height: mm(gardenFenceHeight), name: "Garden wall" },
       );
     }),
-    // The side wall has a gate gap (owner), as No 1 Culver Park's has (./back-street.ts): behind the end house's extension a short pier, then the gap, then the long wall to the garden's far
-    // corner. Two walls, not an opening, as the gap is open above.
+    // The side wall has a gate gap (owner), as No 1 Culver Park's has (./back-street.ts): the long wall from behind the end house's extension to near the garden's rear, then the gap, then a short pier at the rear corner. Two walls, not an opening, as the gap is open above.
     ...(isStart(from) ? sideWalls : []),
   ];
   // The pavement along the front, on the road side of the front wall: a plain paved slab 100 mm thick with its top at the street's level. The terrace's first run wraps it round the end wall,

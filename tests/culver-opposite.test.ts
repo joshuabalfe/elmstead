@@ -154,11 +154,11 @@ describe("the terrace across Culver Park", () => {
     expect(rearY - rear0.start.y).toBe(17000);
     const pier = m.walls.find((w) => w.id === "wall-culver-opposite-garden-side-pier")!;
     const long = m.walls.find((w) => w.id === "wall-culver-opposite-garden-side-long")!;
-    // A gate gap 3.5 m wide in the side wall, behind the extension: a short pier, the gap, then the long wall to the garden's far corner.
-    expect(pier.start.y).toBe(rearY - extDepth);
+    // A gate gap 3.5 m wide in the side wall, close to the rear: the long wall from behind the extension, the gap, then a short pier at the rear corner.
+    expect(long.start.y).toBe(rearY - extDepth);
+    expect(long.end.y - pier.start.y).toBe(gateWidth);
     expect(pier.start.y - pier.end.y).toBe(gatePierLength);
-    expect(pier.end.y - long.start.y).toBe(gateWidth);
-    expect(long.end.y).toBe(rear0.start.y);
+    expect(pier.end.y).toBe(rear0.start.y);
     expect(storeyOf(runs[1]!.model).walls.some((w) => w.id.includes("-garden-side-"))).toBe(false);
   });
 });
