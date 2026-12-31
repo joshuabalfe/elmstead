@@ -7,7 +7,6 @@ import {
   effectiveLayers,
   emptyStack,
   parseStack,
-  parentRevision,
   primaryOf,
   stackParams,
   stepStack,
@@ -133,7 +132,5 @@ describe("names", () => {
   it("finds the parts of a revision's name", () => {
     expect(ancestorsOf("a")).toEqual([]);
     expect(ancestorsOf("a@b@c")).toEqual(["a", "a@b"]);
-    expect(parentRevision("a")).toBeNull();
-    expect(parentRevision("a@b@c")).toBe("a@b");
   });
 });

@@ -4,7 +4,7 @@
  * order they were checked, and `step` says how many of them are applied: Existing alone at 0, all of them
  * at `checked.length`. The URL keeps both as `?revisions=` and `?step=`.
  */
-import { builtRevisions, parentName, splitName, type ModelGroup } from "./revisions.js";
+import { builtRevisions, splitName, type ModelGroup } from "./revisions.js";
 
 export interface Stack {
   checked: readonly string[];
@@ -105,9 +105,3 @@ export function parseStack(
 
 /** The name the viewer's `?model=` carries now: the model alone. */
 export const modelOf = (name: string): string => splitName(name).model;
-
-/** The base a revision is diffed against: its parent revision's full name, or null for Existing. */
-export const parentRevision = (revision: string): string | null => {
-  const parent = parentName(`x@${revision}`);
-  return parent === "x" ? null : parent!.slice(2);
-};
