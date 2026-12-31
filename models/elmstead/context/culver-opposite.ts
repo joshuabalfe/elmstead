@@ -17,6 +17,7 @@ import {
   mm,
   pt,
   roof,
+  riseOver,
   roofPlane,
   slab,
   wall,
@@ -28,7 +29,7 @@ import {
 import { gardenOuterX, gardenTaper } from "../garden.js";
 import { coreW, streetFloor } from "../shared.js";
 import { box, eavesHeight, gableWall, pitch, roofT, wallT } from "./back-street.js";
-import { backKerbX, frontWidth, streetX, terraceEndY } from "./street-pavement.js";
+import { backKerbX, frontWidth, terraceEndY } from "./street-pavement.js";
 import {
   depth,
   extDepth,
@@ -47,10 +48,16 @@ export const frontY = -(Number(backKerbX) + roadWidth + Number(frontWidth));
 export const rearY = frontY - depth;
 const gardenFenceT = 50;
 
-/** Plan y (Elmstead's) of Culver Park's No 1's end wall, on the garden's boundary at the street: where the terrace begins, as the run's own x. */
-export const startX = Math.round(
-  (Number(gardenTaper) * (Number(streetX) - Number(coreW))) / (Number(gardenOuterX) - Number(coreW)),
-);
+/**
+ * The terrace's end wall stands on the garden's boundary carried on (owner: the houses taper so the road keeps its width), as Trafalgar Road's terrace does (./trafalgar-terrace.ts): the line
+ * from Elmstead's end wall's corner through the garden's rear corner, on past it, which slopes in towards the street's far end. Trafalgar Road is 7.5 m wide between this line and
+ * its terrace's front, which follows it, so the first house is cut by it: as wide as the others along its front wall, and narrower behind.
+ * `endLine(y)` is its place along the street (Elmstead's plan y) at the run's own y.
+ */
+export const endLine = (y: number) =>
+  (Number(gardenTaper) * (-y - Number(coreW))) / (Number(gardenOuterX) - Number(coreW));
+/** Where the terrace begins, as the run's own x: where the end line meets the front wall. */
+export const startX = Math.round(endLine(frontY));
 /** The plan x of the house boundary `n` houses on from the start. */
 export const houseX = (n: number) => startX + n * houseWidth;
 /** The houses in the middle run: enough to reach past house 5's end of Culver Park, at a boundary. */
@@ -100,26 +107,33 @@ for (let n = 0; n < houses + 4; n++) {
   const xb = houseX(n + 1);
   // Trafalgar Road's kinds are fractions of its 5 m houses: the same fractions of ours.
   const width = (kind.width * houseWidth) / trafalgarHouseWidth;
-  extensions.push({ house: n, xa: xb - width, xb, height: kind.height, kind: kind.name });
+  // The first house's extension stays inside its end wall.
+  const xa = Math.max(xb - width, Math.ceil(endLine(rearY - extDepth)));
+  extensions.push({ house: n, xa, xb, height: kind.height, kind: kind.name });
 }
 
 const p = (x: number, y: number) => pt(mm(Math.round(x)), mm(Math.round(y)));
 const plane = (eaves: Parameters<typeof roofPlane>[2]["eaves"], outline: ReturnType<typeof p>[], id: string) =>
   roofPlane(id, outline, { eaves, eavesHeight: mm(eavesHeight), pitch: deg(pitch), thickness: mm(roofT) });
 
-/** A gabled roof over the block between the run's x `a` and `b`, its ridge along the street, midway between its front and rear walls. */
-function blockRoof(id: string, a: number, b: number): Roof {
+/** A gabled roof over the block between the run's x `a` and `b`, its ridge along the street, midway between its front and rear walls. A block at the start is cut along the end line. */
+function blockRoof(id: string, a: number, b: number, start: boolean): Roof {
   const mid = (frontY + rearY) / 2;
+  const at = (y: number) => (start ? endLine(y) : a);
   return roof(
     id,
     [
       // The front slope's eaves run -x along the front wall with the ridge to their left (-y); the rear slope's run +x with the ridge to their left (+y).
       plane(
-        { start: p(b, frontY), end: p(a, frontY) },
-        [p(b, mid), p(b, frontY), p(a, frontY), p(a, mid)],
+        { start: p(b, frontY), end: p(at(frontY), frontY) },
+        [p(b, mid), p(b, frontY), p(at(frontY), frontY), p(at(mid), mid)],
         `${id}-front`,
       ),
-      plane({ start: p(a, rearY), end: p(b, rearY) }, [p(a, mid), p(a, rearY), p(b, rearY), p(b, mid)], `${id}-rear`),
+      plane(
+        { start: p(at(rearY), rearY), end: p(b, rearY) },
+        [p(at(mid), mid), p(at(rearY), rearY), p(b, rearY), p(b, mid)],
+        `${id}-rear`,
+      ),
     ],
     { name: "Terrace roof" },
   );
@@ -136,23 +150,37 @@ export function culverOppositeRun(run: { from: number; to: number }, slug: strin
   const isStart = (x: number) => x === startX;
   const isEnd = (x: number) => x === lastBoundary;
   // The front and rear walls of each house, a thin gap over each party wall (`seam`) so the houses are marked off on the facade by a line; the terrace's ends have none.
+  const eaves = { thickness: mm(wallT), justification: "left" as const, height: mm(eavesHeight) };
   const walls: Wall[] = spans.flatMap(([a, b], i) => {
-    const w = box(
-      `wall-${slug}-${i}`,
-      isStart(a) ? a : a + seam / 2,
-      isEnd(b) ? b : b - seam / 2,
-      () => rearY,
-      () => frontY,
-      "y",
-    );
-    return [w.south, w.north];
+    const xa = (y: number) => (isStart(a) ? endLine(y) : a + seam / 2);
+    const xb = isEnd(b) ? b : b - seam / 2;
+    return [
+      wall(`wall-${slug}-${i}-south`, p(xa(rearY), rearY), p(xb, rearY), eaves),
+      wall(`wall-${slug}-${i}-north`, p(xb, frontY), p(xa(frontY), frontY), eaves),
+    ];
   });
-  // A wall across the block on each boundary: a party wall between neighbours, an end wall at each end of the terrace (an end wall's outer face on the line, as `box`'s are).
+  // A wall across the block on each boundary: a party wall between neighbours, an end wall at each end of the terrace (an end wall's outer face on the line). The start's is along the end line.
   const dividers: Wall[] = bounds.flatMap((x, i) => {
     const start = isStart(x);
     const end = isEnd(x);
     if (x === to && !end) return []; // the next run's
-    const id = `wall-${slug}-${start ? "end-start" : end ? "end-far" : `party-${first + i}`}`;
+    if (start) {
+      const [fy, ry] = [frontY - wallT, rearY + wallT];
+      const length = Math.round(Math.hypot(endLine(ry) - endLine(fy), ry - fy));
+      const rise = (r: number) => riseOver(r, pitch);
+      return [
+        wall(`wall-${slug}-end-start`, p(endLine(fy), fy), p(endLine(ry), ry), {
+          thickness: mm(wallT),
+          justification: "left",
+          profile: [
+            { along: mm(0), up: mm(Math.round(eavesHeight + rise(wallT))) },
+            { along: mm(Math.floor(length / 2)), up: mm(Math.round(eavesHeight + rise(depth / 2))) },
+            { along: mm(length), up: mm(Math.round(eavesHeight + rise(wallT))) },
+          ],
+        }),
+      ];
+    }
+    const id = `wall-${slug}-${end ? "end-far" : `party-${first + i}`}`;
     return [
       gableWall(
         id,
@@ -160,7 +188,7 @@ export function culverOppositeRun(run: { from: number; to: number }, slug: strin
         end ? rearY + wallT : frontY - wallT,
         end ? frontY - wallT : rearY + wallT,
         depth,
-        start || end ? "left" : "centre",
+        end ? "left" : "centre",
       ),
     ];
   });
@@ -190,7 +218,12 @@ export function culverOppositeRun(run: { from: number; to: number }, slug: strin
   const lawns: Slab[] = spans.map(([a, b], i) =>
     slab(
       `slab-${slug}-garden-${i}`,
-      [p(a, rearY - gardenDepthAt(a)), p(b, rearY - gardenDepthAt(b)), p(b, rearY), p(a, rearY)],
+      [
+        p(isStart(a) ? endLine(rearY - gardenDepthAt(a)) : a, rearY - gardenDepthAt(a)),
+        p(b, rearY - gardenDepthAt(b)),
+        p(b, rearY),
+        p(isStart(a) ? endLine(rearY) : a, rearY),
+      ],
       {
         thickness: mm(100),
         material: "grass",
@@ -230,7 +263,7 @@ export function culverOppositeRun(run: { from: number; to: number }, slug: strin
         slabs: [...lawns, ...extRoofs, pavement],
         // One roof for each house, a thin gap between neighbours' showing the party wall's top between them.
         roofs: spans.map(([a, b], i) =>
-          blockRoof(`roof-${slug}-${i}`, isStart(a) ? a : a + seam / 2, isEnd(b) ? b : b - seam / 2),
+          blockRoof(`roof-${slug}-${i}`, isStart(a) ? a : a + seam / 2, isEnd(b) ? b : b - seam / 2, isStart(a)),
         ),
       },
     ],

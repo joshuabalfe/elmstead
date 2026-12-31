@@ -7,6 +7,7 @@ import far from "../models/elmstead/context/culver-opposite-far/index.js";
 import middle from "../models/elmstead/context/culver-opposite/index.js";
 import {
   far as farRun,
+  endLine,
   frontY,
   houseWidth,
   gardenDepthAt,
@@ -103,5 +104,15 @@ describe("the terrace across Culver Park", () => {
     expect(gardenDepthAt(houseX(4))).toBe(10000);
     expect(gardenDepthAt(houseX(7))).toBe(8000);
     expect(gardenDepthAt(houseX(10))).toBe(8000);
+  });
+
+  it("is cut by the garden's boundary carried on, so Trafalgar Road keeps its width: the first house is as wide as the rest in front and narrower behind", () => {
+    const m = storeyOf(runs[0]!.model);
+    const end = m.walls.find((w) => w.id === "wall-culver-opposite-end-start")!;
+    // The end wall's line is on the boundary at both ends, and the Trafalgar terrace's front, 7.5 m from the boundary, is parallel to it.
+    for (const pt of [end.start, end.end]) expect(Math.abs(pt.x - endLine(pt.y))).toBeLessThanOrEqual(1);
+    expect(endLine(rearY)).toBeGreaterThan(endLine(frontY));
+    expect(end.end.x).toBeGreaterThan(end.start.x);
+    expect(startX).toBe(Math.round(endLine(frontY)));
   });
 });
