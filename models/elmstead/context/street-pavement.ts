@@ -10,7 +10,7 @@
  *   boundary carries on at the same taper), to that street's front, where it turns the corner and runs along the front of the street's
  *   houses, as far as No 5's plot ends: level with No 5's.
  *
- * Everything here is a guess (the owner has given no measurements): 1.3 m wide along the front and 800 mm along the end wall, and a
+ * Everything here is a guess (the owner has given no measurements): 1.3 m wide along the front of Picton Road's terrace, 800 mm along Culver Park's (owner) and along the end wall, and a
  * plain paved slab 100 mm thick with its top at the street's level. The origin of both is Elmstead's, the outside south-west corner
  * of its front wall at the street, so Elmstead places each at (0, 0).
  *
@@ -36,6 +36,8 @@ import { houseDepth } from "./picton-road-terrace.js";
 
 /** How wide the pavement is along the front of the terrace, and along Elmstead's end wall. */
 export const frontWidth = mm(1300);
+/** The pavement along the front of Culver Park's houses is narrower, 800 mm (owner). */
+export const culverFrontWidth = mm(800);
 const sideWidth = mm(800);
 /** Where the front railings stand, clear of the front walls: the pavement starts outside them. */
 export const railingX = sub(mm(0), frontRailingGap);
@@ -49,7 +51,7 @@ const kerbY = sub(mm(0), sideWidth);
 
 // The end wall's run keeps its width past the tapered boundary wall: its outer edge is the wall's line moved out by `sideWidth` at right
 // angles, cut where it meets the kerb line (y = −sideWidth) and, past the garden's rear wall and the plot of the street behind (the
-// boundary carries on at the same taper), the line of the back street's front moved out by `frontWidth`, where the pavement turns the corner.
+// boundary carries on at the same taper), the line of the back street's front moved out by `culverFrontWidth`, where the pavement turns the corner.
 const wallDx = Number(gardenOuterX) - Number(coreW);
 const wallDy = Number(gardenTaper);
 const wallLength = Math.hypot(wallDx, wallDy);
@@ -62,7 +64,7 @@ const boundaryY = (x: number) => ((x - Number(coreW)) * wallDy) / wallDx;
 const edgeY = (x: number) => ((x - Number(coreW) - w * outX) * wallDy) / wallDx + w * outY;
 /** The back street's front: the street line of its houses' plots (back-street.ts), and the pavement along it, as far as house 5's plot ends: level with No 5's. */
 export const streetX = add(gardenOuterX, mm(firstHouseSizes.plotLength));
-export const backKerbX = add(streetX, frontWidth);
+export const backKerbX = add(streetX, culverFrontWidth);
 const backEndY = terraceEndY;
 // The offset line must meet the kerb line before the back street's front, and the corner's outer edge must stay below the party line, or the outline would fold.
 if (!(taperStartX < streetX && edgeY(backKerbX) > Number(kerbY) && edgeY(backKerbX) < Number(coreD)))

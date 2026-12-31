@@ -34,8 +34,8 @@ const area = (o: P[]) =>
 const WHOLE: P[] = [
   [-2200, -800],
   [9046, -800],
-  [55000, 1656],
-  [55000, 38125],
+  [54500, 1630],
+  [54500, 38125],
   [53700, 38125],
   [53700, 2388],
   [9025, 0],
@@ -122,7 +122,7 @@ describe("the Culver Park pavement", () => {
   it("starts at the garden's rear wall and keeps its 800 mm beside the plot of the street behind, on to its front", () => {
     expect(culver).toContainEqual({ x: gardenOuterX, y: gardenTaper });
     // Its outer corner where it turns into the street's front stands 800 mm from the boundary's line, which the plot continues.
-    const corner = culver.find((p) => p.x === streetX + 1300 && p.y < coreD)!;
+    const corner = culver.find((p) => p.x === streetX + 800 && p.y < coreD)!;
     expect(awayFromBoundary(corner)).toBeCloseTo(800, 0);
     // Its inner edge is the boundary itself, from the garden's rear wall to the street line.
     const inner = culver.find((p) => p.x === streetX && p.y < coreD)!;
@@ -130,8 +130,8 @@ describe("the Culver Park pavement", () => {
   });
 
   it("runs 1300 mm along the front of the street's houses, to level with the end of No 5", () => {
-    expect(Math.max(...xs(culver))).toBe(streetX + 1300);
-    expect(culver).toContainEqual({ x: streetX + 1300, y: endY });
+    expect(Math.max(...xs(culver))).toBe(streetX + 800);
+    expect(culver).toContainEqual({ x: streetX + 800, y: endY });
     expect(culver).toContainEqual({ x: streetX, y: endY });
   });
 });
