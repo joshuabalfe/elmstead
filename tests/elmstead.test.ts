@@ -931,7 +931,7 @@ describe("Elmstead's basement", () => {
     });
   });
 
-  it("widens the patio pair to the owner's 1.6 m towards the extension", () => {
+  it("widens the patio pair to the owner's 1.7 m towards the extension", () => {
     const basement = elmstead.storeys.find((s) => s.id === "storey-basement")!;
     const rear = basement.walls.find((w) => w.id === "wall-rear-basement")!;
     const doorAt = (id: string) => {
@@ -942,11 +942,11 @@ describe("Elmstead's basement", () => {
     const right = doorAt("door-garden-right-basement"); // the south leaf, from the rear wall's start
     const left = doorAt("door-garden-left-basement");
     const planStart = (d: typeof right) => rear.start.y + d.offsetAlongWall;
-    expect(right.width).toBe(mm(800));
-    expect(left.width).toBe(mm(800));
+    expect(right.width).toBe(mm(850));
+    expect(left.width).toBe(mm(850));
     expect(planStart(left)).toBe(planStart(right) + right.width); // the leaves meet
-    // 1.6 m in all, grown 100 mm on the extension side: the south edge keeps its position.
-    expect(planStart(left) + left.width - planStart(right)).toBe(m(1.6));
+    // 1.7 m in all, grown 200 mm on the extension side: the south edge keeps its position.
+    expect(planStart(left) + left.width - planStart(right)).toBe(m(1.7));
     expect(planStart(right)).toBe(mm(2350));
   });
 
