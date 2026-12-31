@@ -58,6 +58,8 @@ export interface CaptureResult {
 export interface Inspect {
   /** Whether a shown model has finished loading; false while it loads or after a failed load. */
   modelLoaded(): boolean;
+  /** Whether a model load is in flight. */
+  isLoading(): boolean;
   /** Wait for the picture to be drawn; hidden pages resolve at once (frames are paused there). */
   waitFrames(): Promise<void>;
   elements(): Promise<ElementInfo[]>;
@@ -225,7 +227,8 @@ export function createInspect(ctx: SceneContext, deps: InspectDeps): Inspect {
   }
 
   return {
-    modelLoaded: () => ctx.currentModel() !== null,
+    modelLoaded: () => ctx.currentModel() !== null && !ctx.isLoading(),
+    isLoading: () => ctx.isLoading(),
     waitFrames: () => waitFrames(clock),
     elements,
     element,

@@ -116,15 +116,28 @@ function errorFrom(error: unknown): RpcReply {
 }
 
 /** Why the viewer cannot take actions or queries yet, or undefined when it is ready. */
-function notReady(deps: HandleDeps): RpcFail | undefined {
+function notReady(deps: HandleDeps, options: { recovery?: boolean } = {}): RpcFail | undefined {
   const state = deps.store.getSnapshot();
-  if (deps.api && deps.inspect && state.ready && deps.inspect.modelLoaded()) return undefined;
+  const apiReady = deps.api !== undefined && deps.inspect !== undefined;
+  if (!apiReady) return fail("not-ready", "the viewer is not ready yet; try again once it has started");
+  const inspect = deps.inspect!;
+  const loading = inspect.isLoading();
+  const loaded = state.ready && inspect.modelLoaded();
+  if (loaded) return undefined;
+  // A failed start (error recorded) or a failed model switch (still marked ready, no model loaded) can
+  // be recovered by loading a model, so let those actions through when no load is in flight.
+  const failed = state.error !== null || (state.ready && !loading && !inspect.modelLoaded());
+  if (options.recovery && !loading && failed) return undefined;
   const detail = state.status || undefined;
   const reason = state.error
     ? `the viewer failed to start: ${state.error}`
-    : detail
-      ? `the viewer is not ready yet (${detail}); try again once it has started`
-      : "the viewer is not ready yet; try again once it has started";
+    : loading
+      ? detail
+        ? `the viewer is loading (${detail}); try again once it has finished`
+        : "the viewer is loading; try again once it has finished"
+      : detail
+        ? `the viewer is not ready yet (${detail}); try again once it has started`
+        : "the viewer is not ready yet; try again once it has started";
   return fail("not-ready", reason);
 }
 
@@ -248,9 +261,16 @@ function validateActTarget(action: ActionName, args: Record<string, unknown>, st
       );
     }
     case "applyRevisionChoice": {
-      if ((args.rev as string | null) === null) return undefined;
-      const rev = args.rev as string;
       const built = builtRevisions(state);
+      if ((args.rev as string | null) === null) {
+        // Showing Existing needs the base IFC built; a revisions-only model has no Existing row.
+        if (!state.revisions[0]?.disabled) return undefined;
+        return fail(
+          "bad-args",
+          `Existing is not built for this model; built revisions: ${built.length ? built.join(", ") : "none"}`,
+        );
+      }
+      const rev = args.rev as string;
       if (built.includes(rev)) return undefined;
       return fail(
         "bad-args",
@@ -273,6 +293,22 @@ function validateActTarget(action: ActionName, args: Record<string, unknown>, st
       if (valid.includes(topId)) return undefined;
       return fail("bad-args", `unknown storey "${topId}"; valid storeys: ${valid.length ? valid.join(", ") : "none"}`);
     }
+    case "toggleContextGroup": {
+      const group = args.group as string;
+      const valid = state.contextGroups.map((entry) => entry.id);
+      if (valid.includes(group)) return undefined;
+      return fail(
+        "bad-args",
+        `unknown context group "${group}"; context groups: ${valid.length ? valid.join(", ") : "none"}`,
+      );
+    }
+    case "toggleDiff": {
+      if (state.diffAvailable) return undefined;
+      return fail(
+        "bad-args",
+        "Diff is only available while a revision is shown; choose a revision first with applyRevisionChoice or chooseModel",
+      );
+    }
     default:
       return undefined;
   }
@@ -294,32 +330,52 @@ async function handleAct(params: unknown, deps: HandleDeps): Promise<RpcReply> {
   if (!args.ok)
     return fail("bad-args", `invalid arguments for ${actionSummary(action as ActionName)}: ${args.message}`);
   if (!deps.api) return fail("not-ready", "the viewer is not ready yet; try again once it has started");
-  const notReadyReply = notReady(deps);
+  const actionName = action as ActionName;
+  // Actions that start a model load may recover a failed start or failed switch.
+  const recovery =
+    action === "chooseModel" ||
+    action === "reloadModel" ||
+    action === "applyRevisionChoice" ||
+    action === "checkRevision" ||
+    action === "uncheckRevision";
+  const notReadyReply = notReady(deps, { recovery });
   if (notReadyReply) return notReadyReply;
   const target = args.value as Record<string, unknown>;
-  const invalid = validateActTarget(action as ActionName, target, deps.store.getSnapshot());
+  const invalid = validateActTarget(actionName, target, deps.store.getSnapshot());
   if (invalid) return invalid;
   if (action === "flyToChange") {
-    const diff = deps.inspect!.diff();
     const id = target.id as string;
+    const status = target.status as DiffStatus;
     const storey = target.storey as string;
     const state = deps.store.getSnapshot();
-    const validStoreys = state.storeys.map((option) => option.value);
-    if (!validStoreys.includes(storey))
+    // The element's own storey (from the Diff base for a removed element) is the valid one.
+    const element = await deps.inspect!.element(id);
+    if (element?.storey && element.storey !== storey)
+      return fail("bad-args", `change "${id}" is on storey "${element.storey}", not "${storey}"`);
+    if (!element) {
+      const validStoreys = state.storeys.map((option) => option.value);
+      if (!validStoreys.includes(storey))
+        return fail(
+          "bad-args",
+          `unknown storey "${storey}"; valid storeys: ${validStoreys.length ? validStoreys.join(", ") : "none"}`,
+        );
+    }
+    const diff = deps.inspect!.diff();
+    if (!diff.active || !diff.ids)
       return fail(
         "bad-args",
-        `unknown storey "${storey}"; valid storeys: ${validStoreys.length ? validStoreys.join(", ") : "none"}`,
+        state.diffAvailable
+          ? "Diff is off: turn it on with viewer_act toggleDiff before flyToChange"
+          : "Diff is only available while a revision is shown: choose a revision first, then turn Diff on with viewer_act toggleDiff",
       );
-    const ids = diff.active && diff.ids ? [...diff.ids.added, ...diff.ids.changed, ...diff.ids.removed] : [];
-    if (!ids.includes(id))
+    const statusIds = diff.ids[status];
+    if (!statusIds.includes(id))
       return fail(
         "bad-args",
-        diff.active
-          ? `unknown change "${id}"; use viewer_query diff to list the ${ids.length} changes`
-          : "Diff is off: turn it on with viewer_act toggleDiff before flyToChange",
+        `unknown ${status} change "${id}"; use viewer_query diff to list the ${statusIds.length} ${status} changes`,
       );
   }
-  await invoke(deps.api, action as ActionName, target);
+  await invoke(deps.api, actionName, target);
   await deps.inspect?.waitFrames();
   return ok(statePayload(deps));
 }

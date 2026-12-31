@@ -543,6 +543,16 @@ describe("viewer MCP bridge", () => {
       const act = await rpc("viewer_act", { action: "chooseStyle", args: { id: "ifc" } }, { client });
       expect(act.ok).toBe(false);
       if (!act.ok) expect(act.error.code).toBe("not-ready");
+      // A model-loading action recovers the failed viewer.
+      const recovered = await rpc("viewer_act", { action: "chooseModel", args: { model: MODEL_A } }, { client });
+      expect(recovered.ok).toBe(true);
+      if (recovered.ok) {
+        const state = (recovered.result as { state: { ready: boolean; error: unknown } }).state;
+        expect(state.ready).toBe(true);
+        expect(state.error).toBeNull();
+      }
+      const afterRecovery = await rpc("viewer_query", { kind: "elements", limit: 1 }, { client });
+      expect(afterRecovery.ok).toBe(true);
     } finally {
       await broken.close();
     }
@@ -613,6 +623,30 @@ describe("viewer MCP bridge", () => {
       expect(existsSync(recordPath)).toBe(true);
       const record = JSON.parse(readFileSync(recordPath, "utf8")) as { url: string };
       expect(record.url).toBe(`http://localhost:${port}`);
+      // A second fixed-port server takes over the record; closing it restores the first's while alive.
+      const port2 = await freePort();
+      const second = await createServer({
+        configFile: "src/frontend/vite/vite.config.ts",
+        server: { port: port2, strictPort: true },
+        logLevel: "error",
+      });
+      await second.listen();
+      const recordFor = async (want: string): Promise<void> => {
+        const started = Date.now();
+        while (Date.now() - started < 10_000) {
+          try {
+            const current = JSON.parse(readFileSync(recordPath, "utf8")) as { url: string };
+            if (current.url === want) return;
+          } catch {
+            // The file may be momentarily missing.
+          }
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+        throw new Error(`record never became ${want}`);
+      };
+      await recordFor(`http://localhost:${port2}`);
+      await second.close();
+      await recordFor(`http://localhost:${port}`);
       // An ephemeral server sharing this output directory must not remove the record when it closes.
       const ephemeral = await createServer({
         configFile: "src/frontend/vite/vite.config.ts",

@@ -48,6 +48,8 @@ export interface SceneContext {
   constraintLineMaterial(): THREE.Material;
   /** The loaded Fragments model; null while none is shown. */
   currentModel(): FragmentsModel | null;
+  /** Whether a model load is in flight (from the start of a load until it settles or fails). */
+  isLoading(): boolean;
   /** The shown name, `model` or `model@revision`, for the status line. */
   currentName(): string;
   /** The shown model's JSON; null when it has none. */

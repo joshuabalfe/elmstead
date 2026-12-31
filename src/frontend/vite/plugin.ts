@@ -15,6 +15,25 @@ import { bridgeMiddleware, createBridgeHub, type HotClient } from "./bridge.js";
 import { IFC_EVENT } from "../lib/ifc-event.js";
 import { confinedPath } from "./serve.js";
 
+/** Whether a process with this pid is alive (a permission error still means it exists). */
+function processAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error instanceof Error && "code" in error && (error as NodeJS.ErrnoException).code === "EPERM";
+  }
+}
+
+/**
+ * Bridge servers in this process that currently hold a discovery record, by URL (for same-pid
+ * restore). Shared via a process-global symbol because Vite loads the config module afresh for each
+ * server, so a plain module variable would be a different Set per server.
+ */
+const ACTIVE_URLS = Symbol.for("elmstead.activeBridgeUrls");
+const activeBridgeUrls: Set<string> = ((globalThis as Record<symbol, Set<string> | undefined>)[ACTIVE_URLS] ??=
+  new Set<string>());
+
 /** Whether the development viewer exposes the MCP bridge: on unless `ELMSTEAD_BRIDGE=0`. */
 export function bridgeEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
   return env.ELMSTEAD_BRIDGE !== "0";
@@ -156,15 +175,36 @@ function mountBridge(server: ViteDevServer, out: string): void {
 
   const discoveryPath = join(out, DISCOVERY_FILE);
   let wroteDiscovery = false;
+  let previousDiscovery: string | undefined;
   const removeDiscovery = () => {
     if (!wroteDiscovery) return;
     wroteDiscovery = false;
+    if (serverUrl) activeBridgeUrls.delete(serverUrl);
     // Leave a record another dev server has written in the meantime.
     try {
       const current = JSON.parse(readFileSync(discoveryPath, "utf8")) as { url?: unknown; pid?: unknown };
       if (current.url !== serverUrl || current.pid !== process.pid) return;
     } catch {
       return; // missing or unreadable: nothing of ours to remove
+    }
+    // A second dev server that took over the record restores it if the first is still running.
+    if (previousDiscovery) {
+      const restore = previousDiscovery;
+      previousDiscovery = undefined;
+      try {
+        const previous = JSON.parse(restore) as { pid?: unknown; url?: unknown };
+        const alive =
+          typeof previous.pid === "number" &&
+          (previous.pid === process.pid
+            ? typeof previous.url === "string" && activeBridgeUrls.has(previous.url)
+            : processAlive(previous.pid));
+        if (alive) {
+          writeFileSync(discoveryPath, restore);
+          return;
+        }
+      } catch {
+        // The previous record was unreadable: fall through and remove ours.
+      }
     }
     rmSync(discoveryPath, { force: true });
   };
@@ -178,7 +218,18 @@ function mountBridge(server: ViteDevServer, out: string): void {
     // An https dev server is not supported for the bridge (self-signed certificate).
     if (serverConfig?.https) return;
     mkdirSync(out, { recursive: true });
+    try {
+      const existing = readFileSync(discoveryPath, "utf8");
+      const previous = JSON.parse(existing) as { pid?: unknown; url?: unknown };
+      if (typeof previous.pid === "number") {
+        const sameProcess = previous.pid === process.pid;
+        if (sameProcess ? previous.url !== serverUrl : processAlive(previous.pid)) previousDiscovery = existing;
+      }
+    } catch {
+      // No record yet, or an unreadable one: nothing to remember.
+    }
     writeFileSync(discoveryPath, `${JSON.stringify({ url: serverUrl, pid: process.pid })}\n`);
+    activeBridgeUrls.add(serverUrl);
     wroteDiscovery = true;
   };
   const httpServer = server.httpServer;

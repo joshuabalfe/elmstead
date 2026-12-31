@@ -9,6 +9,7 @@ import { CAMERA_VIEWS } from "../src/shared/render/views.js";
 function fakeInspect(overrides: Partial<Inspect> = {}): Inspect {
   return {
     modelLoaded: () => true,
+    isLoading: () => false,
     waitFrames: vi.fn(async () => {}),
     elements: async () => [
       { id: "wall-a", kind: "wall", storey: "ground" },
@@ -341,6 +342,74 @@ describe("bridge dispatcher: viewer_act", () => {
     }
   });
 
+  it("allows model-loading actions to recover from a failed start or switch, unless a load is in flight", async () => {
+    // Failed start: error recorded, nothing loaded.
+    const failed = setup();
+    failed.setState({ ready: false, error: "no IFC files", status: "no IFC files" });
+    failed.deps.inspect!.modelLoaded = () => false;
+    const style = await call(failed.deps, "viewer_act", { action: "chooseStyle", args: { id: "ifc" } });
+    expect(style.ok).toBe(false);
+    if (!style.ok) expect(style.error.code).toBe("not-ready");
+    const choose = await call(failed.deps, "viewer_act", { action: "chooseModel", args: { model: "house" } });
+    expect(choose.ok).toBe(true);
+    expect(failed.deps.api!.chooseModel).toHaveBeenCalledWith("house");
+    // While a load is in flight, even a recovery action waits.
+    failed.deps.inspect!.isLoading = () => true;
+    const loading = await call(failed.deps, "viewer_act", { action: "chooseModel", args: { model: "house" } });
+    expect(loading.ok).toBe(false);
+    if (!loading.ok) expect(loading.error.code).toBe("not-ready");
+    // Failed switch: still ready, but no model loaded.
+    const switched = setup();
+    switched.setState({ ready: true, error: null, status: "loading b.ifc…" });
+    switched.deps.inspect!.modelLoaded = () => false;
+    const query = await call(switched.deps, "viewer_query", { kind: "elements" });
+    expect(query.ok).toBe(false);
+    if (!query.ok) expect(query.error.code).toBe("not-ready");
+    const recover = await call(switched.deps, "viewer_act", { action: "chooseModel", args: { model: "house" } });
+    expect(recover.ok).toBe(true);
+    expect(switched.deps.api!.chooseModel).toHaveBeenCalledWith("house");
+  });
+
+  it("refuses Existing when the base model is not built", async () => {
+    const { deps, setState } = setup();
+    setState({
+      revisions: [
+        { value: "", text: "Existing", disabled: true, children: [{ value: "only", text: "Only", children: [] }] },
+      ],
+    });
+    const existing = await call(deps, "viewer_act", { action: "applyRevisionChoice", args: { rev: null } });
+    expect(existing.ok).toBe(false);
+    if (!existing.ok) {
+      expect(existing.error.code).toBe("bad-args");
+      expect(existing.error.message).toContain("only");
+    }
+    expect(deps.api!.applyRevisionChoice).not.toHaveBeenCalled();
+    const revision = await call(deps, "viewer_act", { action: "applyRevisionChoice", args: { rev: "only" } });
+    expect(revision.ok).toBe(true);
+    expect(deps.api!.applyRevisionChoice).toHaveBeenCalledWith("only");
+  });
+
+  it("validates context groups and Diff availability", async () => {
+    const { deps, setState } = setup();
+    setState({ contextGroups: [{ id: "pavement", name: "Pavement", on: true }] });
+    const badGroup = await call(deps, "viewer_act", { action: "toggleContextGroup", args: { group: "neighbour" } });
+    expect(badGroup.ok).toBe(false);
+    if (!badGroup.ok) {
+      expect(badGroup.error.code).toBe("bad-args");
+      expect(badGroup.error.message).toContain("pavement");
+    }
+    const goodGroup = await call(deps, "viewer_act", { action: "toggleContextGroup", args: { group: "pavement" } });
+    expect(goodGroup.ok).toBe(true);
+    expect(deps.api!.toggleContextGroup).toHaveBeenCalledWith("pavement");
+    const diffOff = await call(deps, "viewer_act", { action: "toggleDiff" });
+    expect(diffOff.ok).toBe(false);
+    if (!diffOff.ok) expect(diffOff.error.code).toBe("bad-args");
+    setState({ diffAvailable: true });
+    const diffOn = await call(deps, "viewer_act", { action: "toggleDiff" });
+    expect(diffOn.ok).toBe(true);
+    expect(deps.api!.toggleDiff).toHaveBeenCalled();
+  });
+
   it("rejects prototype-named actions and query kinds as unknown", async () => {
     const { deps } = setup();
     for (const name of ["constructor", "toString", "__proto__", "hasOwnProperty"]) {
@@ -357,7 +426,7 @@ describe("bridge dispatcher: viewer_act", () => {
   });
 
   it("checks flyToChange against the current diff", async () => {
-    const { deps } = setup();
+    const { deps, setState } = setup();
     const known = await call(deps, "viewer_act", {
       action: "flyToChange",
       args: { id: "wall-a", status: "changed", storey: "ground" },
@@ -373,6 +442,15 @@ describe("bridge dispatcher: viewer_act", () => {
       expect(unknown.error.code).toBe("bad-args");
       expect(unknown.error.message).toContain("viewer_query diff");
     }
+    const mismatch = await call(deps, "viewer_act", {
+      action: "flyToChange",
+      args: { id: "door-old", status: "added", storey: "ground" },
+    });
+    expect(mismatch.ok).toBe(false);
+    if (!mismatch.ok) {
+      expect(mismatch.error.code).toBe("bad-args");
+      expect(mismatch.error.message).toContain("added");
+    }
     deps.inspect!.diff = () => ({
       active: false,
       changes: null,
@@ -381,12 +459,21 @@ describe("bridge dispatcher: viewer_act", () => {
       ghosts: [],
       outlines: null,
     });
+    // Diff available (a revision is shown) but turned off.
+    setState({ diffAvailable: true });
     const off = await call(deps, "viewer_act", {
       action: "flyToChange",
       args: { id: "wall-a", status: "changed", storey: "ground" },
     });
     expect(off.ok).toBe(false);
     if (!off.ok) expect(off.error.message).toContain("Diff is off");
+    setState({ diffAvailable: false });
+    const unavailable = await call(deps, "viewer_act", {
+      action: "flyToChange",
+      args: { id: "wall-a", status: "changed", storey: "ground" },
+    });
+    expect(unavailable.ok).toBe(false);
+    if (!unavailable.ok) expect(unavailable.error.message).toContain("only available while a revision is shown");
     const badStorey = await call(deps, "viewer_act", {
       action: "flyToChange",
       args: { id: "wall-a", status: "changed", storey: "attic" },

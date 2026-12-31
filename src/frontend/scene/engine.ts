@@ -457,6 +457,8 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
   };
   window.__elmsteadNote = "";
   let loadEpoch = 0;
+  /** Set once startup has finished (successfully or with an error); later successful loads mark the viewer ready. */
+  let startupSettled = false;
   /** The scene modules, created below where their state used to live. */
   let measure: MeasureTool;
   let walk: WalkMode;
@@ -518,6 +520,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     setPlanVisible: (on) => labels.setPlanVisible(on),
     constraintLineMaterial: () => labels.constraintLineMaterial(),
     currentModel: () => currentModel,
+    isLoading: () => loads.size > 0,
     layerHidden: (model) => hiddenByLayer.get(model.modelId) ?? NO_ITEMS,
     layerModels: () => layerModelList,
     currentName: () => session.currentName(),
@@ -1157,11 +1160,11 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
    */
   async function load(name: string, { keepView = false, layers = [], dropped = [] }: LoadOptions = {}) {
     const epoch = ++loadEpoch;
+    currentModel = null;
     await storeyMotion.finish();
     storeyMotion.reset();
     await releaseLayers();
     await sunRig?.setHiddenUnits(null, []); // the old model's proxy casters cannot outlive it
-    currentModel = null;
     sunRig?.attachContext([]);
     contextModels.detach();
     store.set({ contextAvailable: false, contextGroups: [] });
@@ -1331,6 +1334,12 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     if (epoch !== loadEpoch) return;
     publishStatus(name);
     identify.repick();
+    // A load after startup settled marks the viewer ready again and clears a failed start's error.
+    if (!disposed && startupSettled) {
+      window.__elmsteadReady = true;
+      delete window.__elmsteadError;
+      store.set({ ready: true, error: null });
+    }
   }
 
   /** Loads in flight, on the task queue or not (the first open, a model choice), for dispose. */
@@ -1482,8 +1491,11 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     });
   }
 
-  const toggleDiff = () =>
-    applyViewChange(() => writeParam("diff", flag((viewState.diff = !viewState.diff))), "diff", true);
+  const toggleDiff = () => {
+    // Diff compares a revision with Existing; without one shown it would only flip the URL and viewState.
+    if (!store.getSnapshot().diffAvailable) return Promise.resolve();
+    return applyViewChange(() => writeParam("diff", flag((viewState.diff = !viewState.diff))), "diff", true);
+  };
 
   /**
    * Switch the style. Nothing is reloaded and the model, camera, storeys, revision, Diff and every
@@ -1864,13 +1876,15 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
       // page resolves without waiting for frames, which it does not draw.
       await waitFrames(clock);
       if (disposed) return;
+      startupSettled = true;
       window.__elmsteadReady = true;
-      store.set({ ready: true });
+      store.set({ ready: true, error: null });
     } catch (e) {
       if (disposed) return; // a load torn down by dispose is not an error to show
       // A failed start (the URL's model is missing, say) still lets the next model chosen be
       // written to the URL.
       cameraWriteArmed = true;
+      startupSettled = true;
       setStatus(String(e));
       window.__elmsteadError = String(e);
       store.set({ error: String(e) });

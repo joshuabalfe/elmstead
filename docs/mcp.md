@@ -83,7 +83,8 @@ Examples:
 - `constraints` — the shown model's resolved constraints.
 
 List answers over the shared cap are truncated with `"truncated": true` and a `hint` saying which
-filter or limit narrows them.
+filter or limit narrows them. Separately, any tool result whose JSON exceeds 200,000 characters is
+replaced by `{ "truncated": true, "hint": "...", "preview": "<the first 200,000 characters>" }`.
 
 ### viewer_logs
 
@@ -116,8 +117,9 @@ it is reloaded.
   otherwise), rejects any request carrying an `Origin` header (browser pages always send one) and
   requires `Content-Type: application/json`, so a web page in the same browser cannot call
   `viewer_eval`; `npm run view -- --host` for a phone does not expose it to that network either.
-- **No https dev server.** The bridge expects plain `http://localhost`; a self-signed https server
-  fails the MCP server's connection.
+- **No https dev server.** An https development server writes no discovery record, so the MCP server
+  reports no running viewer unless `ELMSTEAD_VIEWER_URL` names it (and its self-signed certificate
+  is trusted by Node); use plain `http://localhost` for the bridge.
 - **Hidden pages.** A background tab or minimised window pauses animation frames; the viewer treats
   it like reduced motion so calls complete, but the canvas does not redraw. `viewer_screenshot` on a
   hidden page returns the preserved canvas with a note that it may predate later changes, and
