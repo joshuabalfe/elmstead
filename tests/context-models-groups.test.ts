@@ -31,7 +31,7 @@ function harness() {
       models.set(as ?? _name, model);
       return model;
     },
-    setDiffNote: (note: string) => notes.push(note),
+    setNote: (_source: string, note: string) => notes.push(note),
     fragments: { core: { update: async () => undefined } },
   } as unknown as SceneContext;
   return { contextModels: createContextModels(ctx), models, scene, notes };

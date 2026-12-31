@@ -83,6 +83,7 @@ import {
   storeySelector,
 } from "../lib/storeys.js";
 import { onUnlessOff, roofNotchRequested } from "../lib/switches.js";
+import { createStatusNotes, SNAPSHOT_NOTE_SOURCES } from "../lib/status-notes.js";
 import { clampSun, parseSun, SUN_DEFAULT } from "../lib/sun.js";
 import { defaultStyle, drawsGround, drawsSheet, parseStyle, type StyleId } from "../lib/view-style.js";
 import {
@@ -470,8 +471,12 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
   /** The items each stacked model hides because another draws them, by model id. */
   const hiddenByLayer = new Map<string, Set<number>>();
   const NO_ITEMS: ReadonlySet<number> = new Set();
-  /** What the status line says of a stack: its layers, clashes and anything that could not be stacked. */
-  let layerNote = "";
+  /**
+   * The status line's notes, each from its own source: unknown `?storeys=` ids, a stack's layers, clashes
+   * and anything that could not be stacked, what Diff could not draw, context models not built, and a stale
+   * ground infill. Each source sets only its own, so one refreshing leaves the others in place.
+   */
+  const notes = createStatusNotes();
   /** The storey ids `?storeys=` asked for, in the model's order; null means every storey. */
   let shownStoreys: string[] | null = null;
   /** Whether a storey is shown: the `?storeys=` selection, or every storey when it is absent. */
@@ -512,7 +517,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     storeyIndex: (model) => storeyIndex(model),
     loadResident: async (name, group, as) => (await loadResident(name, group, as))?.entry.model ?? null,
     planLayers: () => labels.planLayers(),
-    setDiffNote: (note) => diffMode.setNote(note),
+    setNote: (source, text) => notes.set(source, text),
     setDressingStoreyVisibility: () => dresser.setStoreyVisibility(),
     publishChanges: () => diffMode.publish(),
     hideHover: () => identify.hide(),
@@ -627,21 +632,20 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
 
   let box = new THREE.Box3();
 
-  /** Note for the status line, set when `?storeys=` names ids the model does not have. */
-  let storeysNote = "";
-
   /**
-   * Show the model's name in the status line, with what could not be drawn: unknown `?storeys=` ids
-   * and the Diff note. The snapshot note (__elmsteadNote) gets the Diff note too, so the two agree.
+   * Show the model's name in the status line, with every source's note. The snapshot note
+   * (__elmsteadNote) gets what could not be drawn (Diff's and the context's notes) too, so the two agree.
    */
   function publishStatus(name: string) {
-    setStatus(`${name}.ifc${storeysNote}${layerNote}${diffMode.note()}${contextNote}`);
-    if (!disposed) window.__elmsteadNote = diffMode.note() + contextNote;
+    setStatus(`${name}.ifc${notes.text()}`);
+    if (!disposed) window.__elmsteadNote = notes.text(SNAPSHOT_NOTE_SOURCES);
   }
 
   /** Read `?storeys=` against the model's storeys; unknown ids fall back to showing everything. */
   function readStoreysParam(model: BuildingModel | null) {
-    ({ shown: shownStoreys, note: storeysNote } = parseStoreysParam(params.get("storeys"), model));
+    const parsed = parseStoreysParam(params.get("storeys"), model);
+    shownStoreys = parsed.shown;
+    notes.set("storeys", parsed.note);
   }
 
   /** Fill the selector's store state, pointing at the floor the selection reaches. */
@@ -663,7 +667,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     if (end < 0) return;
     const ids = ordered.slice(0, end + 1).map((s) => s.id);
     shownStoreys = ids.length === ordered.length ? null : ids;
-    storeysNote = "";
+    notes.set("storeys", "");
     viewState.roof = roof;
     writeParam("storeys", shownStoreys?.join(",") ?? null);
     writeParam("roof", flag(roof));
@@ -1100,7 +1104,9 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     sunRig?.attachContext([]);
     contextModels.detach();
     store.set({ contextAvailable: false, contextGroups: [] });
-    contextNote = "";
+    // Every note is the old model's: this load sets its own as it goes, and a load that fails leaves none.
+    notes.clear();
+    if (!disposed) window.__elmsteadNote = "";
     // The horizon field is the model's, not the scene's: hide it with the model it belongs to,
     // before the scene loses that model, so a model change never shows the old field alone.
     style.setModel(null);
@@ -1131,7 +1137,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     const mergedBytes = plan?.merged.size ? await fetchComposed(group, layers) : null;
     if (epoch !== loadEpoch) return;
     const json = plan?.model ?? ownJson;
-    layerNote = layerNoteFor(group, layers, plan, stacked, dropped, mergedBytes !== null);
+    notes.set("layers", layerNoteFor(group, layers, plan, stacked, dropped, mergedBytes !== null));
     store.set({ clashes: plan?.clashes ?? [] });
     readStoreysParam(json);
     populateStoreySelector(json);
@@ -1159,7 +1165,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
           plan.drawMergedFrom(id);
         } else {
           await disposeResident(id);
-          layerNote = layerNoteFor(group, layers, plan, stacked, dropped, false);
+          notes.set("layers", layerNoteFor(group, layers, plan, stacked, dropped, false));
         }
         if (epoch !== loadEpoch) return;
       }
@@ -1207,7 +1213,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     store.set({ contextAvailable: contextModels.available() });
     await settleContext();
     if (epoch !== loadEpoch) return;
-    contextNote = await staleInfillNote(model);
+    notes.set("infill", await staleInfillNote(model));
     if (epoch !== loadEpoch) return;
     // Flush the storey selection into the tiles before the first shadow map is drawn. The hidden
     // units' shadows come from the sun rig's own proxies, not from Fragments' removed tiles.
@@ -1614,10 +1620,10 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     else await applyContext(requestedContext, false);
   }
 
-  /** Note for the status line while the shown model's IFC has the one plain ground infill piece but its context has more than one group. */
-  let contextNote = "";
-
   /**
+   * The status line's `infill` note: said while the shown model's IFC has the one plain ground infill piece but its context has
+   * more than one group.
+   *
    * The IFC writes one infill piece for each context group when there is more than one, so a model whose context is in several groups
    * now but whose IFC has the plain piece was built before they were: unchecking a group could not fill its holes alone.
    */
