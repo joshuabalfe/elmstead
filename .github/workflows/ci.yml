@@ -49,6 +49,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      # Agent scratch plans and specs (docs/superpowers/) are not part of the repo.
+      - run: |
+          files=$(git ls-files -- 'docs/superpowers')
+          if [ -n "$files" ]; then
+            echo "::error::Committed files under docs/superpowers/ are not allowed:" >&2
+            echo "$files" >&2
+            exit 1
+          fi
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
