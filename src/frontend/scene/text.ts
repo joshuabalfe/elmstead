@@ -30,7 +30,9 @@ export function labelTexture(
   bleed = false,
 ): { map: THREE.CanvasTexture; width: number; height: number; centreDy: number } {
   const canvas = document.createElement("canvas");
-  const ctx = canvas.getContext("2d")!;
+  // Software canvas: glyph rasterisation on a GPU-backed 2D canvas can vary by a bit or two between
+  // page loads, which changes street-name edge pixels in tests that compare two renders exactly.
+  const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
   const font = (l: BillboardLine) => `${l.bold ? "bold " : ""}${l.size}px "${FONT}", sans-serif`;
   const width = Math.max(...lines.map((l) => ((ctx.font = font(l)), ctx.measureText(l.text).width))) + 2 * halo;
   // Lay the baselines out around the centre, so the texture centres on its anchor.
