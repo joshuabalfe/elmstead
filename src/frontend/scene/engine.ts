@@ -19,9 +19,7 @@
  * reloading (see scene/style.ts and scene/post.ts); an unknown value is the mode's default. The `ifc` and
  * `blueprint` styles draw a grid, and both lie at the model's ground level (`building.groundLevel`, see
  * lib/ground-plane.ts), whichever storeys are shown, not at the lowest point of the model.
- * ?moving=<ratio> sets the most device pixels per CSS pixel an effect style draws at while the camera moves.
- * ?heartbeat=<ms> redraws that often even at rest, as a net under a change the renderer did not notice (off by
- * default). The **Show FPS** control in the Tools section, or `?perf=1`, shows a panel in the corner of
+ * The **Show FPS** control in the Tools section, or `?perf=1`, shows a panel in the corner of
  * how the renderer spent the last second, its recent drawing rate and why it draws (scene/perf-overlay.ts).
  * The viewer writes `camera` and `proj` back to the URL a moment after the camera stops moving (and drops `view`),
  * so the address bar reproduces the view; see writeCamera. The Orthographic switch converts the view between
@@ -60,7 +58,7 @@ import { FRAGMENTS_BIAS, prepareGrid, setDepthBias } from "./grid-depth.js";
 import { createStyle, type StairMesh, type Style } from "./style.js";
 import { createSunRig, type SunRig } from "./sun.js";
 import { createWalkMode, type WalkMode } from "./walk.js";
-import { HEARTBEAT_MS, StyledRenderer } from "./post.js";
+import { StyledRenderer } from "./post.js";
 import { createPerfOverlay } from "./perf-overlay.js";
 import { createIdentify, type Identify } from "./identify.js";
 import { createDiffMode, type DiffMode } from "./diff-mode.js";
@@ -425,11 +423,6 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     style: parseStyle(params, snapshot),
   };
   world.renderer.xray = () => viewState.xray;
-  world.renderer.adaptiveResolution = !snapshot; // a snapshot is taken as the camera is set, and must be sharp
-  const moving = Number(params.get("moving"));
-  if (moving > 0) world.renderer.movingPixelRatio = moving;
-  const heartbeat = Number(params.get("heartbeat"));
-  world.renderer.heartbeatMs = heartbeat > 0 ? heartbeat : (window.__elmsteadHeartbeatMs ?? HEARTBEAT_MS);
   world.renderer.windowsEnabled = window.__elmsteadDrawWindows !== false;
   // The debug panel is created hidden; the **Show FPS** control or `?perf=1` shows it.
   const perfOverlay = createPerfOverlay(world.renderer, document.body, signal);

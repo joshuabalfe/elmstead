@@ -16,20 +16,13 @@
  * ratio, and is disposed with its render targets and passes when the effect changes or the renderer
  * is disposed.
  *
- * While the camera moves the effect draws at a lower pixel ratio (MOVING_PIXEL_RATIO), and at the
- * display's once the camera has been still for SETTLE_MS. A pan or an orbit changes the picture every
- * frame anyway, so softer pixels cost little there, and an effect's cost follows its pixel count. The
- * frames are redrawn when due, so the sharp picture arrives by itself.
- *
  * A tick draws only when the picture can have changed. OBC calls `update()` every animation frame, and
  * its default draws each time; here a tick is skipped when none of these is so: the frame's fingerprint
  * (frame-signature.ts: the camera, the scene graph, the renderer's size and clipping) differs from the
  * one last drawn; `invalidate()` opened a window (the engine does for input, calls into the viewer's API
  * and Fragments' streaming, which the fingerprint cannot see); `needsUpdate` is set (`requestDraw()`: the
- * engine does when Fragments applies an update to a model and when a change is applied); the sharp frame
- * after motion is owed; or the optional heartbeat has come round. The heartbeat is off: a viewer at rest
- * draws nothing. Set `?heartbeat=<ms>` to redraw that often whatever else, as a net under a change nothing
- * above saw (it would show within that time instead of staying stale).
+ * engine does when Fragments applies an update to a model and when a change is applied). A viewer at
+ * rest draws nothing.
  */
 import * as OBC from "@thatopen/components";
 import * as THREE from "three";
@@ -43,8 +36,8 @@ import { isOverlay } from "./overlay-mark.js";
 import type { SunShadow } from "./sun.js";
 
 /** Why a tick drew a frame instead of being skipped. */
-export type DrawReason = "always" | "request" | "window" | "heartbeat" | "sharp" | "changed";
-const REASONS: readonly DrawReason[] = ["always", "request", "window", "heartbeat", "sharp", "changed"];
+export type DrawReason = "always" | "request" | "window" | "changed";
+const REASONS: readonly DrawReason[] = ["always", "request", "window", "changed"];
 
 /** The context the renderer keeps up to date for the effect. */
 type LiveContext = { -readonly [K in keyof EffectContext]: EffectContext[K] };
@@ -52,21 +45,8 @@ type LiveContext = { -readonly [K in keyof EffectContext]: EffectContext[K] };
 /** MSAA samples for the composer's targets when the canvas itself is antialiased. */
 const SAMPLES = 4;
 
-/**
- * The most device pixels per CSS pixel an effect draws at while the camera moves. The display's own ratio
- * is capped at 2 (OBC's `SimpleRenderer`), so 2 is no reduction: the drop is there to opt into with
- * `?moving=<ratio>`. It first shipped on as 0.75, then 1.25 and 1.5, each softer than wanted.
- */
-export const MOVING_PIXEL_RATIO = 2;
-
-/** How long the camera must be still, in ms, before an effect draws at the display's pixel ratio again. */
-export const SETTLE_MS = 150;
-
 /** How long, in ms, `invalidate()` keeps the renderer drawing every tick by default. */
 export const INVALIDATE_MS = 500;
-
-/** How often, in ms, an idle renderer draws anyway. Infinity: never, so a viewer at rest draws nothing. */
-export const HEARTBEAT_MS = Number.POSITIVE_INFINITY;
 
 /**
  * The ground shadow the effect styles get after their picture: a screen-space overlay that
@@ -205,17 +185,6 @@ export class StyledRenderer extends OBC.SimpleRenderer {
   /** Whether the sun is lit in this frame, so an effect can drop its own fake ground shade. */
   sunActive: () => boolean = () => false;
   /**
-   * Whether the effect drops to MOVING_PIXEL_RATIO while the camera moves. The engine turns it off for
-   * snapshots, which are taken the moment the camera is set and must be at the full ratio.
-   */
-  adaptiveResolution = true;
-  /** The most device pixels per CSS pixel an effect draws at while the camera moves; `?moving=<ratio>` sets it. */
-  movingPixelRatio = MOVING_PIXEL_RATIO;
-  /** Whether a tick is skipped when the picture cannot have changed; turn off to draw every tick, as OBC does. */
-  skipIdleFrames = true;
-  /** The longest an idle renderer goes without drawing, in ms; Infinity (the default) is never. */
-  heartbeatMs = HEARTBEAT_MS;
-  /**
    * Whether `invalidate()` does anything. The tests turn it off, so that what they check is the frame's
    * fingerprint alone: a window can only add frames, so it can only hide a change the fingerprint missed.
    */
@@ -223,20 +192,11 @@ export class StyledRenderer extends OBC.SimpleRenderer {
   private readonly signature = new FrameSignature();
   /** The fingerprint of the scene as it was after the last frame drawn. */
   private drawnSignature = "";
-  /** When the last frame was drawn; the renderer's own birth until then, so the heartbeat counts from it. */
-  private lastDrawAt = performance.now();
   private invalidUntil = 0;
   /** Changes with the effect and its composer, which are drawn from outside the scene graph. */
   private epoch = 0;
-  /** Whether the last frame was drawn at a lower pixel ratio than the display's: the sharp one is owed. */
-  private owesSharpFrame = false;
   /** The CSS size and pixel ratio the composer was last fitted to. */
   private fitted = { width: 0, height: 0, pixelRatio: 0 };
-  /** The camera's pose last frame (position, rotation, zoom, projection), to see it move. */
-  private pose = new Float64Array(10);
-  private posed = false;
-  /** When the camera was last seen to move, in `performance.now()` ms. */
-  private lastMoved = Number.NEGATIVE_INFINITY;
   /** Counts what the post path has built, for tests: composers made, and disposed. */
   readonly stats = { composersCreated: 0, composersDisposed: 0, framesDrawn: 0, framesSkipped: 0 };
   /** How many frames each reason has been true for (a frame can have several), for the `?perf=1` overlay and tests. */
@@ -244,8 +204,6 @@ export class StyledRenderer extends OBC.SimpleRenderer {
     always: 0,
     request: 0,
     window: 0,
-    heartbeat: 0,
-    sharp: 0,
     changed: 0,
   };
   /** What changed in the scene the last time the fingerprint was the reason: the scene child or part of the frame's state. */
@@ -292,10 +250,8 @@ export class StyledRenderer extends OBC.SimpleRenderer {
     lastChangedBy: string;
     /** The GPU textures three.js holds now, so a test can see a render target given back. */
     textures: number;
-    /** The pixel ratio the effect is drawing at now: the display's, or the moving one. */
+    /** The pixel ratio the effect is drawing at now: the display's. */
     pixelRatio: number;
-    /** Whether the camera moved within SETTLE_MS, so the effect is at its moving pixel ratio. */
-    moving: boolean;
   } {
     const target = this.composer?.renderTarget1;
     const scene = this.composer?.renderTarget2;
@@ -307,7 +263,6 @@ export class StyledRenderer extends OBC.SimpleRenderer {
       ...this.stats,
       textures: this.three.info.memory.textures,
       pixelRatio: this.fitted.pixelRatio || this.three.getPixelRatio(),
-      moving: this.isMoving(),
       reasons: { ...this.reasons },
       lastChangedBy: this.lastChangedBy,
     };
@@ -323,8 +278,6 @@ export class StyledRenderer extends OBC.SimpleRenderer {
     this.invalidate();
     this.releaseComposer();
     this.live = null; // the context may exist without a composer (direct draws), and is the old effect's
-    this.posed = false; // the camera may have moved while the old style drew; that is not motion now
-    this.lastMoved = Number.NEGATIVE_INFINITY;
     this.effect?.dispose();
     this.effect = effect;
   }
@@ -363,14 +316,11 @@ export class StyledRenderer extends OBC.SimpleRenderer {
    */
   private drawReasons(): number {
     const world = this.currentWorld;
-    if (!this.skipIdleFrames || !this.enabled || !world) return 1 << 0;
+    if (!this.enabled || !world) return 1 << 0;
     let bits = 0;
     if (this.needsUpdate) bits |= 1 << 1;
-    const now = performance.now();
-    if (now < this.invalidUntil) bits |= 1 << 2;
-    if (now - this.lastDrawAt >= this.heartbeatMs) bits |= 1 << 3;
-    if (this.owesSharpFrame && !this.isMoving()) bits |= 1 << 4;
-    if (this.fingerprint(world.scene.three as THREE.Scene, world.camera.three) !== this.drawnSignature) bits |= 1 << 5;
+    if (performance.now() < this.invalidUntil) bits |= 1 << 2;
+    if (this.fingerprint(world.scene.three as THREE.Scene, world.camera.three) !== this.drawnSignature) bits |= 1 << 3;
     return bits;
   }
 
@@ -393,8 +343,6 @@ export class StyledRenderer extends OBC.SimpleRenderer {
     const world = this.currentWorld;
     if (!world) return;
     this.stats.framesDrawn++;
-    this.lastDrawAt = performance.now();
-    this.owesSharpFrame = this.composer !== null && this.fitted.pixelRatio < this.three.getPixelRatio();
     this.drawnSignature = this.fingerprint(world.scene.three as THREE.Scene, world.camera.three);
     this.drawnParts = this.signature.parts.slice(0, this.signature.partCount);
     this.drawnPartCount = this.signature.partCount;
@@ -407,7 +355,7 @@ export class StyledRenderer extends OBC.SimpleRenderer {
       return;
     }
     for (let i = 0; i < REASONS.length; i++) if (reasons & (1 << i)) this.reasons[REASONS[i]!]++;
-    if (reasons & (1 << 5)) this.nameChange(this.currentWorld!.scene.three as THREE.Scene);
+    if (reasons & (1 << 3)) this.nameChange(this.currentWorld!.scene.three as THREE.Scene);
     // Only a frame three.js drew is a frame drawn: the renderer can be held (the viewer pauses it while a
     // view change dissolves) or have no world, and a tick that draws nothing must not record the scene it
     // did not draw as the one on the canvas.
@@ -491,8 +439,7 @@ export class StyledRenderer extends OBC.SimpleRenderer {
     const effect = this.effect!;
     // After a lost WebGL context OBC swaps in a new WebGLRenderer; a composer built on the old one is stale.
     if (this.composer && this.composer.renderer !== this.three) this.releaseComposer();
-    this.trackMotion(camera);
-    const live = this.syncContext(scene, camera, this.effectPixelRatio());
+    const live = this.syncContext(scene, camera, this.three.getPixelRatio());
     const composer = this.composer ?? this.createComposer(effect, live);
     this.fitComposer(composer, live.pixelRatio);
     this.renderPass!.scene = scene;
@@ -529,33 +476,6 @@ export class StyledRenderer extends OBC.SimpleRenderer {
       scene.background = background;
       others.forEach((o, i) => (o.visible = otherVisible[i]!));
     }
-  }
-
-  /** Note the time the camera last moved: its pose against the last frame's. The first frame is not motion. */
-  private trackMotion(camera: THREE.Camera): void {
-    const c = camera as THREE.PerspectiveCamera;
-    const { position: p, quaternion: q } = camera;
-    const e = c.projectionMatrix.elements;
-    const pose = this.pose;
-    const next = [p.x, p.y, p.z, q.x, q.y, q.z, q.w, c.zoom, e[0]!, e[5]!];
-    let moved = false;
-    for (let i = 0; i < next.length; i++) {
-      if (pose[i] !== next[i]) moved = true;
-      pose[i] = next[i]!;
-    }
-    if (moved && this.posed) this.lastMoved = performance.now();
-    this.posed = true;
-  }
-
-  /** Whether the camera moved within SETTLE_MS. */
-  private isMoving(): boolean {
-    return this.adaptiveResolution && performance.now() - this.lastMoved < SETTLE_MS;
-  }
-
-  /** The pixel ratio the effect draws at this frame: the display's, or lower while the camera moves. */
-  private effectPixelRatio(): number {
-    const display = this.three.getPixelRatio();
-    return this.isMoving() ? Math.min(display, this.movingPixelRatio) : display;
   }
 
   /** The effect's view of the frame: the camera and the picture's size in device pixels at `pixelRatio`. */
@@ -614,7 +534,7 @@ export class StyledRenderer extends OBC.SimpleRenderer {
     return composer;
   }
 
-  /** Follow the renderer's size and the effect's pixel ratio (see `effectPixelRatio`); the window and the display change both. */
+  /** Follow the renderer's size and pixel ratio; the window and the display change both. */
   private fitComposer(composer: EffectComposer, pixelRatio: number): void {
     const size = this.three.getSize(new THREE.Vector2());
     const f = this.fitted;
