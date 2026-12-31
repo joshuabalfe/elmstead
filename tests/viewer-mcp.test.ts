@@ -537,6 +537,12 @@ describe("viewer MCP bridge", () => {
       const result = textOf(await tools.viewer_state!({ client }));
       expect(result.connected).toBe(true);
       expect(String((result.state as { error: string }).error).length).toBeGreaterThan(0);
+      const query = await rpc("viewer_query", { kind: "elements" }, { client });
+      expect(query.ok).toBe(false);
+      if (!query.ok) expect(query.error.code).toBe("not-ready");
+      const act = await rpc("viewer_act", { action: "chooseStyle", args: { id: "ifc" } }, { client });
+      expect(act.ok).toBe(false);
+      if (!act.ok) expect(act.error.code).toBe("not-ready");
     } finally {
       await broken.close();
     }

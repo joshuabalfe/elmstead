@@ -118,10 +118,13 @@ function errorFrom(error: unknown): RpcReply {
 /** Why the viewer cannot take actions or queries yet, or undefined when it is ready. */
 function notReady(deps: HandleDeps): RpcFail | undefined {
   const state = deps.store.getSnapshot();
-  if (deps.api && deps.inspect && state.ready) return undefined;
+  if (deps.api && deps.inspect && state.ready && deps.inspect.modelLoaded()) return undefined;
+  const detail = state.status || undefined;
   const reason = state.error
     ? `the viewer failed to start: ${state.error}`
-    : "the viewer is not ready yet; try again once it has started";
+    : detail
+      ? `the viewer is not ready yet (${detail}); try again once it has started`
+      : "the viewer is not ready yet; try again once it has started";
   return fail("not-ready", reason);
 }
 
@@ -214,16 +217,19 @@ function invoke(api: ViewerApiLike, action: ActionName, args: Record<string, unk
   }
 }
 
-/** The built revisions named in the viewer state's revision tree. */
+/** The built revisions that can be checked: the revision and every ancestor revision built. */
 function builtRevisions(state: ViewerState): string[] {
   const names: string[] = [];
-  const walk = (options: ViewerState["revisions"]): void => {
+  const walk = (options: ViewerState["revisions"], parentOk: boolean): void => {
     for (const option of options) {
-      if (option.value && !option.disabled) names.push(option.value);
-      walk(option.children);
+      // The Existing row's own disabled flag depends on the base model; a top-level revision replaces
+      // an unbuilt base rather than stacking on it, so it does not inherit that flag.
+      const ok = parentOk && (option.value === "" || !option.disabled);
+      if (option.value && ok) names.push(option.value);
+      walk(option.children, ok);
     }
   };
-  walk(state.revisions);
+  walk(state.revisions, true);
   return names;
 }
 
@@ -296,6 +302,14 @@ async function handleAct(params: unknown, deps: HandleDeps): Promise<RpcReply> {
   if (action === "flyToChange") {
     const diff = deps.inspect!.diff();
     const id = target.id as string;
+    const storey = target.storey as string;
+    const state = deps.store.getSnapshot();
+    const validStoreys = state.storeys.map((option) => option.value);
+    if (!validStoreys.includes(storey))
+      return fail(
+        "bad-args",
+        `unknown storey "${storey}"; valid storeys: ${validStoreys.length ? validStoreys.join(", ") : "none"}`,
+      );
     const ids = diff.active && diff.ids ? [...diff.ids.added, ...diff.ids.changed, ...diff.ids.removed] : [];
     if (!ids.includes(id))
       return fail(
@@ -493,12 +507,19 @@ async function handleEval(params: unknown, timeoutMs: number | undefined, deps: 
   }
   const budget = clampTimeout(timeoutMs ?? DEFAULT_TIMEOUT_MS);
   // The page answers its own timeout slightly before the dev server's, so the responsive case gets
-  // the clearer error; keep that margin small enough not to eat a short budget.
-  const margin = Math.min(250, Math.floor(budget / 4));
+  // the clearer error; a tenth of the budget (at most 250 ms) leaves small timeouts usable.
+  const margin = Math.min(250, Math.max(10, Math.floor(budget / 10)));
   const pageBudget = Math.max(1, budget - margin);
   let pending: Promise<unknown>;
   try {
-    pending = Promise.resolve(fn(deps.store.getSnapshot(), deps.api, deps.inspect));
+    const snapshot = (() => {
+      try {
+        return structuredClone(deps.store.getSnapshot());
+      } catch {
+        return { ...deps.store.getSnapshot() };
+      }
+    })();
+    pending = Promise.resolve(fn(snapshot, deps.api, deps.inspect));
   } catch (e) {
     return errorFrom(e);
   }

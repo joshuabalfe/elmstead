@@ -21,26 +21,26 @@ export function App({ store }: AppProps) {
   useViewerShortcuts(engine, state);
 
   useEffect(() => {
-    if (!container.current) return;
+    const host = container.current;
+    if (!host) return;
     let cancelled = false;
     let off: (() => void) | undefined;
     let bridge: BridgeHandle | undefined;
-    let api: ViewerApi | null = null;
-    // The MCP bridge connects before the viewer finishes creating, so a viewer that fails to start
-    // still connects and reports its error; embed mode and ELMSTEAD_BRIDGE=0 leave it off.
+    // The MCP bridge module (with its console capture) loads before the viewer is created, so the
+    // bridge connects first and a viewer that fails to start still connects and reports its error.
+    // Embed mode and ELMSTEAD_BRIDGE=0 leave the bridge off and create the viewer straight away.
     const embed = new URLSearchParams(location.search).has("embed");
-    if (import.meta.env.DEV && !embed && !__ELMSTEAD_BRIDGE_OFF__) {
-      void import("./bridge/client.js").then(({ startBridge }) => {
-        if (cancelled) return;
-        bridge = startBridge(store);
-        if (api) bridge.setApi(api);
-      });
-    }
-    const viewer = createViewer(container.current, store);
+    const viewer: Promise<ViewerApi | null> =
+      import.meta.env.DEV && !embed && !__ELMSTEAD_BRIDGE_OFF__
+        ? import("./bridge/client.js").then(({ startBridge }) => {
+            if (cancelled) return null;
+            bridge = startBridge(store);
+            return createViewer(host, store);
+          })
+        : createViewer(host, store);
     viewer
       .then(async (created) => {
-        if (cancelled) return;
-        api = created;
+        if (cancelled || !created) return;
         bridge?.setApi(created);
         setEngine(created);
         if (import.meta.hot) {
@@ -65,7 +65,7 @@ export function App({ store }: AppProps) {
       bridge?.stop();
       setEngine(null);
       void viewer.then(
-        (created) => created.dispose(),
+        (created) => created?.dispose(),
         () => {},
       );
     };

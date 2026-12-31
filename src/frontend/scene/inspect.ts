@@ -56,6 +56,8 @@ export interface CaptureResult {
 }
 
 export interface Inspect {
+  /** Whether a shown model has finished loading; false while it loads or after a failed load. */
+  modelLoaded(): boolean;
   /** Wait for the picture to be drawn; hidden pages resolve at once (frames are paused there). */
   waitFrames(): Promise<void>;
   elements(): Promise<ElementInfo[]>;
@@ -119,17 +121,27 @@ export function createInspect(ctx: SceneContext, deps: InspectDeps): Inspect {
 
   async function element(id: string): Promise<ElementDetail | null> {
     const model = ctx.modelJson();
-    if (!model) return null;
-    const node = idNodes(model).find((n) => n.element.id === id);
-    if (!node) return null;
-    let drawn = false;
-    for (const layer of drawnModels()) {
-      if ((await visibleIdsOf(layer)).includes(id)) {
-        drawn = true;
-        break;
+    let node = model ? idNodes(model).find((n) => n.element.id === id) : undefined;
+    let removed = false;
+    if (!node) {
+      // A removed element lives in the base Diff compares against.
+      const diff = ctx.shownDiff();
+      if (diff) {
+        node = idNodes(diff.base).find((n) => n.element.id === id);
+        removed = node !== undefined;
       }
     }
-    const status = ctx.diffStatusOf(id);
+    if (!node) return null;
+    let drawn = false;
+    if (!removed) {
+      for (const layer of drawnModels()) {
+        if ((await visibleIdsOf(layer)).includes(id)) {
+          drawn = true;
+          break;
+        }
+      }
+    }
+    const status = ctx.diffStatusOf(id) ?? (removed ? ("removed" as DiffStatus) : undefined);
     return {
       element: node.element,
       kind: node.kind,
@@ -213,6 +225,7 @@ export function createInspect(ctx: SceneContext, deps: InspectDeps): Inspect {
   }
 
   return {
+    modelLoaded: () => ctx.currentModel() !== null,
     waitFrames: () => waitFrames(clock),
     elements,
     element,

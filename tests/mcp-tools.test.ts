@@ -201,6 +201,18 @@ describe("MCP tools: viewer_screenshot", () => {
   });
 });
 
+describe("MCP tools: result size cap", () => {
+  it("truncates a huge JSON result with a marker and a preview", async () => {
+    const handlers = createToolHandlers(connection([], () => ({ ok: true, result: { blob: "x".repeat(250_000) } })));
+    const result = await handlers.viewer_query({ kind: "constraints" });
+    expect(result.isError).toBeUndefined();
+    const parsed = parseText(result) as { truncated: boolean; hint: string; preview: string };
+    expect(parsed.truncated).toBe(true);
+    expect(parsed.hint).toContain("narrow");
+    expect(parsed.preview.length).toBe(200_000);
+  });
+});
+
 describe("MCP tools: call recording", () => {
   it("passes the resolved URL and records method names", async () => {
     const seen = vi.fn((_url: string, _method: string) => ({ ok: true as const, result: {} }));

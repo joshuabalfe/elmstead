@@ -30,9 +30,21 @@ export interface ViewerConnection {
 
 export type ToolHandler = (args: Record<string, unknown>) => Promise<ToolResult>;
 
+/** The largest text a tool result may carry before it is truncated with a marker. */
+const MAX_RESULT_CHARS = 200_000;
+
 function jsonText(value: unknown, isError = false): ToolResult {
+  const raw = JSON.stringify(value) ?? "null";
+  const text =
+    raw.length > MAX_RESULT_CHARS
+      ? JSON.stringify({
+          truncated: true,
+          hint: `the result was ${raw.length} characters (limit ${MAX_RESULT_CHARS}); narrow the query or filter`,
+          preview: raw.slice(0, MAX_RESULT_CHARS),
+        })
+      : raw;
   return {
-    content: [{ type: "text", text: JSON.stringify(value) }],
+    content: [{ type: "text", text }],
     ...(isError ? { isError: true } : {}),
   };
 }

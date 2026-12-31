@@ -8,6 +8,7 @@ import { CAMERA_VIEWS } from "../src/shared/render/views.js";
 
 function fakeInspect(overrides: Partial<Inspect> = {}): Inspect {
   return {
+    modelLoaded: () => true,
     waitFrames: vi.fn(async () => {}),
     elements: async () => [
       { id: "wall-a", kind: "wall", storey: "ground" },
@@ -115,6 +116,12 @@ function setup(options: { api?: boolean; inspect?: boolean; hidden?: boolean } =
             children: [{ value: "kitchen@living", text: "Living", children: [] }],
           },
           { value: "unbuilt", text: "Unbuilt", disabled: true, children: [] },
+          {
+            value: "noifc",
+            text: "No IFC",
+            disabled: true,
+            children: [{ value: "noifc@no-slab", text: "No slab", children: [] }],
+          },
         ],
       },
     ],
@@ -205,6 +212,13 @@ describe("bridge dispatcher: viewer_act", () => {
       expect(revision.error.code).toBe("bad-args");
       expect(revision.error.message).toContain("kitchen");
       expect(revision.error.message).not.toContain('"unbuilt"');
+      expect(revision.error.message).not.toContain('"noifc@no-slab"');
+    }
+    const orphan = await call(deps, "viewer_act", { action: "applyRevisionChoice", args: { rev: "noifc@no-slab" } });
+    expect(orphan.ok).toBe(false);
+    if (!orphan.ok) {
+      expect(orphan.error.code).toBe("bad-args");
+      expect(orphan.error.message).toContain("kitchen");
     }
     expect(deps.api!.applyRevisionChoice).not.toHaveBeenCalled();
     const check = await call(deps, "viewer_act", { action: "checkRevision", args: { rev: "unbuilt" } });
@@ -316,6 +330,15 @@ describe("bridge dispatcher: viewer_act", () => {
       expect(reply.ok).toBe(false);
       if (!reply.ok) expect(reply.error.code).toBe("not-ready");
     }
+    // Ready but between models (a model switch in progress): queries and actions wait.
+    setState({ error: null, status: "loading b.ifc…" });
+    deps.inspect!.modelLoaded = () => false;
+    const switching = await call(deps, "viewer_query", { kind: "elements" });
+    expect(switching.ok).toBe(false);
+    if (!switching.ok) {
+      expect(switching.error.code).toBe("not-ready");
+      expect(switching.error.message).toContain("loading b.ifc");
+    }
   });
 
   it("rejects prototype-named actions and query kinds as unknown", async () => {
@@ -364,6 +387,15 @@ describe("bridge dispatcher: viewer_act", () => {
     });
     expect(off.ok).toBe(false);
     if (!off.ok) expect(off.error.message).toContain("Diff is off");
+    const badStorey = await call(deps, "viewer_act", {
+      action: "flyToChange",
+      args: { id: "wall-a", status: "changed", storey: "attic" },
+    });
+    expect(badStorey.ok).toBe(false);
+    if (!badStorey.ok) {
+      expect(badStorey.error.code).toBe("bad-args");
+      expect(badStorey.error.message).toContain("ground");
+    }
   });
 
   it("turns an API throw into a page-error with its stack", async () => {
@@ -623,11 +655,21 @@ describe("bridge dispatcher: viewer_eval", () => {
     const reply = await call(
       deps,
       "viewer_eval",
-      { code: "await new Promise((r) => setTimeout(r, 150)); return 'done';" },
-      400,
+      { code: "await new Promise((r) => setTimeout(r, 200)); return 'done';" },
+      300,
     );
     expect(reply.ok).toBe(true);
     if (reply.ok) expect(reply.result).toEqual({ value: "done" });
+  });
+
+  it("gives the code a snapshot of the state so it cannot mutate the live store", async () => {
+    const { deps, getState } = setup();
+    const reply = await call(deps, "viewer_eval", {
+      code: 'store.model = "mutated"; store.storeys.length = 0; return store.model;',
+    });
+    expect(reply.ok && reply.result).toEqual({ value: "mutated" });
+    expect(getState().model).toBe("house");
+    expect(getState().storeys).toHaveLength(2);
   });
 });
 
