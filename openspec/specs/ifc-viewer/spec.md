@@ -628,7 +628,7 @@ Each measurement SHALL draw a solid line between its two points, a marker at eac
 #### Scenario: Occluded across storeys
 
 - **WHEN** a wall, floor or storey above is between the camera and a measurement
-- **THEN** the geometry hides the measurement instead of the measurement drawing through it
+- **THEN** the measurement draws through the geometry instead of being hidden by it
 
 ### Requirement: Clearing and cancelling
 
@@ -2310,44 +2310,6 @@ a built nested revision SHALL have a disabled row, so its nested revisions keep 
 
 - **WHEN** `out/` holds `elmstead@rear-extension@roof-terrace.ifc`
 - **THEN** the model picker lists `elmstead` once and lists no name containing `@`
-
-### Requirement: Diff compares a nested revision with its parent
-
-For a nested revision, Diff mode, its changes panel, its ghosts and its Diff snapshots SHALL compare
-it with its parent revision, using the parent's building JSON and IFC in place of the base model's.
-When the parent's IFC is not in `out/`, the status line and the `render` WARNING SHALL name the
-parent revision to build. A rebuilt parent SHALL refresh the diff as a rebuilt base does. The
-**Revision Diff** tooltip SHALL name what the shown revision is compared with.
-
-#### Scenario: Only this step's changes
-
-- **WHEN** Diff mode is on and the viewer shows `elmstead@rear-extension@roof-terrace`, which adds one railing to `rear-extension`
-- **THEN** only the railing is coloured as added, and nothing `rear-extension` changed from Existing is coloured
-
-#### Scenario: Ghosts from the parent
-
-- **WHEN** Diff mode is on for a nested revision that removes a wall its parent added
-- **THEN** that wall is drawn as a ghost where it stood in the parent revision
-
-#### Scenario: Parent not built
-
-- **WHEN** Diff mode is turned on for a nested revision whose parent's IFC is not in `out/`
-- **THEN** added and changed elements are coloured, no ghosts are drawn, and the status line says to build the parent revision
-
-#### Scenario: Nested Diff snapshots
-
-- **WHEN** `render` runs on a built nested revision whose parent is built
-- **THEN** it writes five `<name>.3d-diff-<view>.png` snapshots, with ghosts drawn from the parent's IFC
-
-#### Scenario: Rebuilt parent
-
-- **WHEN** Diff mode is on for `elmstead@rear-extension@roof-terrace` and `elmstead@rear-extension` is rebuilt
-- **THEN** the diff, colours and ghosts follow the rebuilt parent without the user choosing the revision again
-
-#### Scenario: Tooltip names the parent
-
-- **WHEN** the viewer shows `elmstead@rear-extension@roof-terrace`
-- **THEN** the **Revision Diff** tooltip says it compares with `rear-extension`, and for `elmstead@rear-extension` it says Existing
 
 ### Requirement: Furnishing labels in 3D
 
@@ -4188,7 +4150,9 @@ In Diff mode, with more than one revision applied as layers, the viewer SHALL co
 applied revision, as _Diff colours_ says, each drawn by the layer that owns the element, and the changes
 panel SHALL list them all, compared with Existing. A nested revision SHALL be compared with Existing too,
 not with its parent, shown alone or not, so what its parents change is coloured with its own changes.
-Removed-element ghosts are drawn from Existing, as a second copy of it.
+Removed-element ghosts are drawn from Existing, as a second copy of it. The viewer compares with
+Existing, while a nested revision's `out/<name>.diff.json`, the diff the model-diff spec describes, is
+relative to its parent.
 
 #### Scenario: One revision
 
