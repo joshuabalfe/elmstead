@@ -89,6 +89,8 @@ export interface Style {
   setContext(model: BuildingModel | null, context: readonly GroundContext[]): void;
   /** Draw wall coverings, or leave them out; they show only in the `ifc` and Drawing styles. */
   setExterior(on: boolean): void;
+  /** Whether wall coverings are drawn (and so cast) in the current style and exterior state. */
+  coveringsDrawn(): boolean;
   /** The height of the ground's top face in scene metres: where every style's grid lies. */
   groundY(): number;
   /**
@@ -774,6 +776,10 @@ float vnoise(vec2 p){
   let fadingContext = false;
   const hasFadingMaterial = () =>
     lambertMaterials().some((m) => isContextMaterial(m) && fadeOfMaterialId(m.userData?.customId) !== null);
+  /** Whether wall coverings are drawn now: shown in `ifc` and the Drawing styles while `exterior` is on. */
+  function coveringsDrawn(): boolean {
+    return exterior && hasCoverings() && (current === "ifc" || isDrawing(current));
+  }
   function patchMaterial(m: THREE.MeshLambertMaterial) {
     if (!fadingContext && isContextMaterial(m) && fadeOfMaterialId(m.userData?.customId) !== null) {
       fadingContext = true;
@@ -783,7 +789,7 @@ float vnoise(vec2 p){
     const name = styleOf(m);
     // Set on every call, before the unchanged-patch shortcut below: a switch of style or of the
     // exterior changes what shows without changing the patch.
-    const coveringsShown = exterior && hasCoverings() && (current === "ifc" || isDrawing(current));
+    const coveringsShown = coveringsDrawn();
     // A covering is drawn only where coverings show.
     if (name === "covering") m.visible = coveringsShown;
     // Context materials carry no IFC colour; blueprint keeps them flat and unlit. One that fades also thins out.
@@ -935,6 +941,7 @@ float vnoise(vec2 p){
 
   return {
     current: () => current,
+    coveringsDrawn,
     setStyle,
     setModel,
     setContext(model, context) {

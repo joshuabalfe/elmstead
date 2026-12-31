@@ -187,12 +187,20 @@ declare global {
       hiddenGlazing: number;
       /** Structural members in the hidden units, left out of the proxies to avoid displaced copies. */
       hiddenStructure: number;
+      /** External ground items in the hidden units, left out of the proxies; ground never casts. */
+      hiddenGround: number;
       /** Triangles left out of the proxies because they lie outside their item's own bounds. */
       hiddenOutside: number;
       /** The bounce fill's intensity while the sun is on; 0 when it is off. */
       bounce: number;
       /** Whether the caster-fade map is drawn, so a fading context model's shadow thins with it. */
       shadowFade: boolean;
+      /** Whether the projected ground-shadow texture has been drawn. */
+      planarShadow: boolean;
+      /** How many times the projected ground-shadow texture has been drawn. */
+      planarPasses: number;
+      /** The projected texture's size and sample count, or null while none is drawn. */
+      planarSize: { width: number; height: number; samples: number } | null;
     };
   }
 }

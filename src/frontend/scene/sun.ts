@@ -19,23 +19,21 @@ import { groundCoverageMask, groundDecalGeometry, groundMaskSize, groundMaskText
 import { sunDirection, sunElevation, sunLighting, SUN_DEFAULT } from "../lib/sun.js";
 import { isPostProcessed, type StyleId } from "../lib/view-style.js";
 import type { StyledRenderer } from "./post.js";
-import { fadeOfMaterialId, type FadeLine } from "./context-tones.js";
-import { SHADOW_FADE_GLSL, shadowCasterFade } from "./shadow-fade.js";
+import { CONTEXT_MATERIAL_PREFIX, fadeOfMaterialId, type FadeLine } from "./context-tones.js";
+import {
+  MAX_PLANAR_CLIP_PLANES,
+  PLANAR_FRAGMENT_SHADER,
+  PLANAR_VERTEX_SHADER,
+  planarTargetSize,
+  type PlanarBounds,
+} from "./planar-shadow.js";
+import { shadowCasterFade } from "./shadow-fade.js";
 import { styleOfColour } from "./style-of.js";
 
 /** What the renderer's screen-space ground-shadow pass reads from the sun. */
 export interface SunShadow {
-  /** The light's native depth texture (three's depth attachment, not the colour attachment). */
-  map: THREE.DepthTexture;
-  /** How much of the nearest shadow caster is left at each shadow texel; null until the map is drawn. */
-  fadeMap: THREE.Texture | null;
-  /** The fade lines the caster-fade map numbers, in plan mm, for the overlay to measure the ground's own fade along. */
-  fadeLines: readonly FadeLine[];
-  /** The light's shadow projection-view matrix (world to [0,1] shadow coordinates). */
-  matrix: THREE.Matrix4;
-  mapSize: THREE.Vector2;
-  bias: number;
-  radius: number;
+  /** The projected ground-shadow texture: shadow strength 1 where a caster shadows the ground, 0 lit. */
+  groundShadow: THREE.Texture;
   /** The ground plane's height in scene metres. */
   groundY: number;
   /** The shadow's centre on the ground, the radius of its soft edge, and where that edge starts. */
@@ -140,12 +138,20 @@ export interface SunInfo {
    * storey's walls, slab and roof already carry its silhouette.
    */
   hiddenStructure: number;
+  /** External ground items in the hidden units, left out of the proxies so ground casts nothing. */
+  hiddenGround: number;
   /** Triangles left out of the proxies because they lie outside their item's own bounds. */
   hiddenOutside: number;
   /** The bounce fill's intensity while the sun is on; 0 when it is off. */
   bounce: number;
   /** Whether the caster-fade map has been drawn: the shadows thin with fading casters. */
   shadowFade: boolean;
+  /** Whether the projected ground-shadow texture has been drawn. */
+  planarShadow: boolean;
+  /** How many times the projected ground-shadow texture has been drawn. */
+  planarPasses: number;
+  /** The projected texture's edge lengths and samples, or null while none is drawn. */
+  planarSize: { width: number; height: number; samples: number } | null;
 }
 
 export interface SunRig {
@@ -172,8 +178,8 @@ export interface SunRig {
    * sun still sees them; resolves once the proxies exist (or at once while the sun is off).
    */
   setHiddenUnits(model: FragmentsModel | null, units: readonly HiddenUnit[]): Promise<void>;
-  /** Draw the caster-fade map for this frame when the shadow map is due an update (called by the renderer before drawing). */
-  renderShadowFade(): void;
+  /** Draw the caster-fade map and projected ground shadow when due (called by the renderer before drawing). */
+  renderShadowCasters(): void;
   /**
    * A screen-space mask of the fading context models as seen from `camera` (1 where one covers the pixel, 0 elsewhere),
    * for hiding the Drawing styles' ground shadow overlay behind them; null when none are drawn.
@@ -248,6 +254,12 @@ export function createSunRig(host: SunHost): SunRig {
     radius: { value: 1 },
     fade: { value: 1 },
   };
+  /** The projected ground-shadow texture and its ground bounds, shared by the decal and read by the overlay. */
+  const groundShadowUniforms = {
+    map: { value: null as THREE.Texture | null },
+    bounds: { value: new THREE.Vector4(0, 0, 1, 1) },
+    on: { value: 0 },
+  };
   const decalMaterial = new THREE.ShadowMaterial({
     color: 0x000000,
     opacity: DECAL_OPACITY,
@@ -258,8 +270,9 @@ export function createSunRig(host: SunHost): SunRig {
     shader.uniforms.uDecalCenter = decalUniforms.center;
     shader.uniforms.uDecalRadius = decalUniforms.radius;
     shader.uniforms.uDecalFade = decalUniforms.fade;
-    shader.uniforms.uShadowFadeMap = shadowCasterFade.map;
-    shader.uniforms.uShadowFadeOn = shadowCasterFade.on;
+    shader.uniforms.uGroundShadow = groundShadowUniforms.map;
+    shader.uniforms.uGroundBounds = groundShadowUniforms.bounds;
+    shader.uniforms.uGroundShadowOn = groundShadowUniforms.on;
     shader.vertexShader = shader.vertexShader
       .replace("void main() {", "varying vec3 vDecalWorld;\nvoid main() {")
       .replace(
@@ -269,15 +282,18 @@ export function createSunRig(host: SunHost): SunRig {
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "void main() {",
-        `uniform vec2 uDecalCenter;\nuniform float uDecalRadius;\nuniform float uDecalFade;\nvarying vec3 vDecalWorld;\n${SHADOW_FADE_GLSL}\nvoid main() {`,
+        `uniform vec2 uDecalCenter;\nuniform float uDecalRadius;\nuniform float uDecalFade;\nuniform sampler2D uGroundShadow;\nuniform vec4 uGroundBounds;\nuniform float uGroundShadowOn;\nvarying vec3 vDecalWorld;\nvoid main() {`,
       )
       .replace(
         "gl_FragColor = vec4( color, opacity * ( 1.0 - getShadowMask() ) );",
-        `float decalVisible = getShadowMask();
-        #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
-        decalVisible = elmsteadShadowFade( decalVisible, vDirectionalShadowCoord[ 0 ] );
-        #endif
-        gl_FragColor = vec4( color, opacity * ( 1.0 - decalVisible ) );
+        `float decalShadow = 0.0;
+        if ( uGroundShadowOn > 0.5 ) {
+          vec2 decalPlanMm = vec2( vDecalWorld.x * 1000.0, -vDecalWorld.z * 1000.0 );
+          vec2 decalUv = ( decalPlanMm - uGroundBounds.xy ) / ( uGroundBounds.zw - uGroundBounds.xy );
+          if ( decalUv.x >= 0.0 && decalUv.x <= 1.0 && decalUv.y >= 0.0 && decalUv.y <= 1.0 )
+            decalShadow = texture2D( uGroundShadow, decalUv ).r;
+        }
+        gl_FragColor = vec4( color, opacity * decalShadow );
         gl_FragColor.a *= 1.0 - smoothstep( uDecalFade * uDecalRadius, uDecalRadius, length( vDecalWorld.xz - uDecalCenter ) );`,
       );
   };
@@ -322,20 +338,34 @@ export function createSunRig(host: SunHost): SunRig {
   });
   const ghostSize = new THREE.Vector2();
   const ghostClearColour = new THREE.Color();
-  const fadeScene = new THREE.Scene();
-  const fadeMaterials = new Map<string, THREE.ShaderMaterial>();
-  /** The fade lines the caster-fade map numbers (in the order seen), so the overlay can find the ground's fade. */
-  const fadeLines: FadeLine[] = [];
-  const fadeLineIds = new Map<string, number>();
-  const fadeLineId = (line: FadeLine): number => {
-    const key = line.join(",");
-    const known = fadeLineIds.get(key);
-    if (known !== undefined) return known;
-    const id = fadeLines.length;
-    fadeLines.push(line);
-    fadeLineIds.set(key, id);
+  const planarScene = new THREE.Scene();
+  const planarMaterials = new Map<string, THREE.ShaderMaterial>();
+  /** A stable id for each distinct clipping-plane array, so two arrays of the same length never share a material. */
+  const planarClipIds = new WeakMap<readonly THREE.Plane[], number>();
+  let nextPlanarClipId = 1;
+  const planarClipId = (planes: readonly THREE.Plane[]): number => {
+    let id = planarClipIds.get(planes);
+    if (id === undefined) {
+      id = nextPlanarClipId++;
+      planarClipIds.set(planes, id);
+    }
     return id;
   };
+  let planarSkip: THREE.ShaderMaterial | null = null;
+  let planarTarget: THREE.WebGLRenderTarget | null = null;
+  let planarSizeInfo: { width: number; height: number; samples: number } | null = null;
+  let planarDirty = true;
+  let planarPasses = 0;
+  /** The last sun/model state the planar shadow was drawn for, so style-only redraws skip it. */
+  let lastApplyKey = "";
+  /** The sun direction (toward the sun) and ground height shared by every projected caster material. */
+  const planarUniforms = {
+    sun: { value: new THREE.Vector3(0, 1, 0) },
+    groundY: { value: 0 },
+  };
+  /** The projected ground-shadow texture, its ground bounds and whether it is drawn; shared with the decal. */
+  const fadeScene = new THREE.Scene();
+  const fadeMaterials = new Map<string, THREE.ShaderMaterial>();
   let fadeSkip: THREE.ShaderMaterial | null = null;
   const fadeClearColour = new THREE.Color();
   /** The side the shadow map draws a caster on: three.js turns a front or back face around for the depth pass. */
@@ -360,7 +390,6 @@ export function createSunRig(host: SunHost): SunRig {
     uniform vec2 uFadeFrom;
     uniform vec2 uFadeDir;
     uniform float uFadeLen2;
-    uniform float uFadeLineId;
     varying vec2 vFadePlan;
     void main() {
       #include <clipping_planes_fragment>
@@ -370,9 +399,8 @@ export function createSunRig(host: SunHost): SunRig {
         fade = 1.0 - t * t * ( 3.0 - 2.0 * t );
       }
       // Red: how much of the caster is left; green: 1 when the caster is a fading context model, 0 when solid;
-      // blue: 1 where a caster is present (an empty texel has blue 0, so it is told apart from a solid caster);
-      // alpha: the fade line's number plus one over 255 (0 for a solid caster), so a receiver can find its own fade.
-      gl_FragColor = vec4( fade, uFadeLen2 > 0.0 ? 1.0 : 0.0, 1.0, uFadeLineId );
+      // blue: 1 where a caster is present (an empty texel has blue 0, so it is told apart from a solid caster).
+      gl_FragColor = vec4( fade, uFadeLen2 > 0.0 ? 1.0 : 0.0, 1.0, 1.0 );
     }
   `;
 
@@ -400,7 +428,7 @@ export function createSunRig(host: SunHost): SunRig {
   function fadeMaterialForSource(source: THREE.Material): THREE.Material {
     if (!source.visible) return skipFadeMaterial();
     // The shadow pass honours a caster's own clipping planes only when it clips shadows, and ignores the global planes;
-    // the fade pass runs with the global planes cleared too (see renderShadowFade), so it clips alike.
+    // the fade pass runs with the global planes cleared too (see renderShadowCasters), so it clips alike.
     const localClip =
       host.renderer.three.localClippingEnabled &&
       source.clipShadows &&
@@ -422,7 +450,6 @@ export function createSunRig(host: SunHost): SunRig {
           uFadeFrom: { value: lineData?.from ?? new THREE.Vector2() },
           uFadeDir: { value: lineData?.dir ?? new THREE.Vector2() },
           uFadeLen2: { value: lineData?.len2 ?? 0 },
-          uFadeLineId: { value: line ? (fadeLineId(line) + 1) / 255 : 0 },
         },
         side,
         clipping: true,
@@ -458,6 +485,235 @@ export function createSunRig(host: SunHost): SunRig {
       for (const child of object.children) visit(child);
     };
     visit(host.scene);
+  }
+
+  /** A material that draws nothing, for a group whose source material is hidden. */
+  function planarSkipMaterial(): THREE.ShaderMaterial {
+    planarSkip ??= new THREE.ShaderMaterial({
+      name: "elmstead-sun-planar-skip",
+      vertexShader: "void main() { gl_Position = vec4( 2.0 ); }",
+      fragmentShader: "void main() { discard; }",
+      depthTest: false,
+      depthWrite: false,
+    });
+    return planarSkip;
+  }
+
+  /** Whether a source material belongs to a context model (which keeps its full silhouette under the sweep). */
+  const isContextSource = (source: THREE.Material): boolean =>
+    typeof source.userData?.customId === "string" && source.userData.customId.startsWith(CONTEXT_MATERIAL_PREFIX);
+
+  /** The projected ground-shadow material for a caster's source material: its fade line, clipping and side. */
+  function planarMaterialForSource(source: THREE.Material): THREE.Material {
+    if (!source.visible) return planarSkipMaterial();
+    const context = isContextSource(source);
+    // A shown-storey caster copies the section plane; context models belong to no storey and hidden-storey
+    // proxies have no planes, so both keep casting their full silhouette.
+    const localClip =
+      !context &&
+      host.renderer.three.localClippingEnabled &&
+      source.clipShadows &&
+      Array.isArray(source.clippingPlanes) &&
+      source.clippingPlanes.length > 0
+        ? source.clippingPlanes
+        : null;
+    const line = fadeOfMaterialId(source.userData?.customId);
+    const key = `${line ? line.join(",") : "solid"}|${localClip ? planarClipId(localClip) : 0}|${source.clipIntersection ? 1 : 0}|${context ? 1 : 0}`;
+    let material = planarMaterials.get(key);
+    if (!material) {
+      const lineData = line ? fadeLineScene(line) : null;
+      material = new THREE.ShaderMaterial({
+        name: "elmstead-sun-planar-ground-shadow",
+        vertexShader: PLANAR_VERTEX_SHADER,
+        fragmentShader: PLANAR_FRAGMENT_SHADER,
+        uniforms: {
+          uSunToSun: planarUniforms.sun,
+          uGroundY: planarUniforms.groundY,
+          uGroundBounds: groundShadowUniforms.bounds,
+          uFadeFrom: { value: lineData?.from ?? new THREE.Vector2() },
+          uFadeDir: { value: lineData?.dir ?? new THREE.Vector2() },
+          uFadeLen2: { value: lineData?.len2 ?? 0 },
+          uClipPlanes: { value: Array.from({ length: MAX_PLANAR_CLIP_PLANES }, () => new THREE.Vector4()) },
+          uClipCount: { value: 0 },
+          uClipIntersection: { value: 0 },
+        },
+        side: THREE.DoubleSide,
+        transparent: true,
+        depthTest: false,
+        depthWrite: false,
+        blending: THREE.CustomBlending,
+        blendEquation: THREE.MaxEquation,
+        blendEquationAlpha: THREE.MaxEquation,
+        blendSrc: THREE.OneFactor,
+        blendDst: THREE.OneFactor,
+        blendSrcAlpha: THREE.OneFactor,
+        blendDstAlpha: THREE.OneFactor,
+      });
+      planarMaterials.set(key, material);
+    }
+    material.userData.clipPlanes = localClip;
+    material.userData.clipIntersection = source.clipIntersection;
+    return material;
+  }
+
+  /** Copy each projected material's current section planes into its uniforms (the sweep plane moves in place). */
+  function updatePlanarClipUniforms(): void {
+    for (const material of planarMaterials.values()) {
+      const planes = material.userData.clipPlanes as THREE.Plane[] | null | undefined;
+      const count = planes ? Math.min(planes.length, MAX_PLANAR_CLIP_PLANES) : 0;
+      const array = material.uniforms.uClipPlanes!.value as THREE.Vector4[];
+      for (let i = 0; i < count; i++) {
+        const plane = planes![i]!;
+        array[i]!.set(plane.normal.x, plane.normal.y, plane.normal.z, plane.constant);
+      }
+      material.uniforms.uClipCount!.value = count;
+      material.uniforms.uClipIntersection!.value = count > 0 && material.userData.clipIntersection ? 1 : 0;
+    }
+  }
+
+  /** Fill the planar scene with a stand-in for every shadow caster the shadow pass sees. */
+  function buildPlanarScene(): void {
+    planarScene.clear();
+    const layers = light.shadow.camera.layers;
+    const visit = (object: THREE.Object3D): void => {
+      if (!object.visible) return;
+      const mesh = object as THREE.Mesh;
+      if (mesh.isMesh && mesh.castShadow && layers.test(mesh.layers)) {
+        const source = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        let stand: THREE.Mesh;
+        const instancedSource = mesh as THREE.InstancedMesh;
+        if (instancedSource.isInstancedMesh) {
+          const material = Array.isArray(mesh.material)
+            ? source.map((m) => planarMaterialForSource(m))
+            : planarMaterialForSource(source[0]!);
+          const instanced = new THREE.InstancedMesh(mesh.geometry, material, instancedSource.count);
+          // Share the source's instance buffer: no per-pass copy, and no GPU buffer left behind.
+          instanced.instanceMatrix = instancedSource.instanceMatrix;
+          stand = instanced;
+        } else {
+          const material = Array.isArray(mesh.material)
+            ? source.map((m) => planarMaterialForSource(m))
+            : planarMaterialForSource(source[0]!);
+          stand = new THREE.Mesh(mesh.geometry, material);
+        }
+        stand.matrixAutoUpdate = false;
+        stand.matrix.copy(mesh.matrixWorld);
+        stand.matrixWorld.copy(mesh.matrixWorld);
+        stand.frustumCulled = false;
+        planarScene.add(stand);
+      }
+      for (const child of object.children) visit(child);
+    };
+    visit(host.scene);
+  }
+
+  function ensurePlanarTarget(bounds: PlanarBounds): THREE.WebGLRenderTarget {
+    const renderer = host.renderer.three;
+    const caps = renderer.capabilities as THREE.WebGLCapabilities & { maxSamples?: number };
+    const gl = renderer.getContext() as WebGL2RenderingContext;
+    const maxRenderbuffer = Number(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE)) || caps.maxTextureSize;
+    // Mirror the viewer's antialias setting: tests and software GL turn MSAA off for the canvas, so the projected
+    // texture is drawn at 1x there too, keeping headless runs fast and low on memory.
+    const antialias = renderer.getContext().getContextAttributes()?.antialias ?? false;
+    const maxSamples = antialias ? (caps.maxSamples ?? 4) : 0;
+    const size = planarTargetSize(bounds, Math.min(caps.maxTextureSize, maxRenderbuffer), maxSamples);
+    if (
+      !planarTarget ||
+      !planarSizeInfo ||
+      planarSizeInfo.width !== size.width ||
+      planarSizeInfo.height !== size.height ||
+      planarSizeInfo.samples !== size.samples
+    ) {
+      planarTarget?.dispose();
+      planarSizeInfo = size;
+      planarTarget = new THREE.WebGLRenderTarget(size.width, size.height, {
+        format: THREE.RedFormat,
+        type: THREE.UnsignedByteType,
+        minFilter: THREE.LinearFilter,
+        magFilter: THREE.LinearFilter,
+        generateMipmaps: false,
+        depthBuffer: false,
+        stencilBuffer: false,
+        samples: size.samples,
+      });
+      planarTarget.texture.name = "elmstead-sun-planar-ground-shadow";
+      planarTarget.texture.generateMipmaps = false;
+      planarTarget.texture.colorSpace = THREE.NoColorSpace;
+    }
+    return planarTarget;
+  }
+
+  function disposePlanar(): void {
+    groundShadowUniforms.on.value = 0;
+    groundShadowUniforms.map.value = null;
+    planarTarget?.dispose();
+    planarTarget = null;
+    planarSizeInfo = null;
+    planarScene.clear();
+    planarDirty = true;
+  }
+
+  function disposePlanarMaterials(): void {
+    for (const material of planarMaterials.values()) material.dispose();
+    planarMaterials.clear();
+    planarSkip?.dispose();
+    planarSkip = null;
+  }
+
+  /**
+   * Draw the projected ground-shadow texture: every caster's triangles flattened along the sun onto the ground
+   * plane and rasterised into the ground bounds, MAX-blended and multisampled. Drawn only when the planar dirty
+   * flag is set (sun/scene/ground changes), not per frame.
+   */
+  function renderPlanarShadow(): void {
+    if (!active || !modelBox || !planarDirty || !light.visible || !ground) return;
+    const value = host.sun();
+    if (value === null) return;
+    const bounds: PlanarBounds = { minX: ground.minX, minY: ground.minY, maxX: ground.maxX, maxY: ground.maxY };
+    if (!(bounds.maxX > bounds.minX) || !(bounds.maxY > bounds.minY)) {
+      disposePlanar();
+      planarDirty = false; // nothing to draw until a valid ground arrives (which invalidates)
+      return;
+    }
+    planarDirty = false;
+    const renderer = host.renderer.three;
+    host.scene.updateMatrixWorld();
+    light.updateMatrixWorld(true);
+    light.target.updateMatrixWorld(true);
+    light.shadow.updateMatrices(light);
+    const direction = sunDirection(value, host.northAngle());
+    planarUniforms.sun.value.set(direction.x, direction.y, direction.z);
+    planarUniforms.groundY.value = host.groundY();
+    groundShadowUniforms.bounds.value.set(bounds.minX, bounds.minY, bounds.maxX, bounds.maxY);
+    const target = ensurePlanarTarget(bounds);
+    buildPlanarScene();
+    updatePlanarClipUniforms();
+
+    const previousTarget = renderer.getRenderTarget();
+    const previousAutoClear = renderer.autoClear;
+    const previousClearAlpha = renderer.getClearAlpha();
+    renderer.getClearColor(fadeClearColour);
+    const previousShadowEnabled = renderer.shadowMap.enabled;
+    const previousNeedsShadow = renderer.shadowMap.needsUpdate;
+    const previousGlobalPlanes = renderer.clippingPlanes;
+    renderer.clippingPlanes = [];
+    renderer.autoClear = true;
+    renderer.shadowMap.enabled = false;
+    try {
+      renderer.setRenderTarget(target);
+      renderer.setClearColor(0x000000, 1);
+      renderer.render(planarScene, light.shadow.camera);
+    } finally {
+      renderer.clippingPlanes = previousGlobalPlanes;
+      renderer.shadowMap.enabled = previousShadowEnabled;
+      renderer.shadowMap.needsUpdate = previousNeedsShadow;
+      renderer.setClearColor(fadeClearColour, previousClearAlpha);
+      renderer.autoClear = previousAutoClear;
+      renderer.setRenderTarget(previousTarget);
+    }
+    groundShadowUniforms.map.value = target.texture;
+    groundShadowUniforms.on.value = 1;
+    planarPasses++;
   }
 
   function ensureFadeTarget(): THREE.WebGLRenderTarget {
@@ -497,8 +753,6 @@ export function createSunRig(host: SunHost): SunRig {
   function disposeFadeMaterials(): void {
     for (const material of fadeMaterials.values()) material.dispose();
     fadeMaterials.clear();
-    fadeLines.length = 0;
-    fadeLineIds.clear();
     fadeSkip?.dispose();
     fadeSkip = null;
     ghostMaterial.dispose();
@@ -509,8 +763,12 @@ export function createSunRig(host: SunHost): SunRig {
    * so a receiver reading the shadow at a texel reads the fade of the caster that put that shadow there. Runs before
    * the frame's own draws; the shadow map itself is rendered later, by three.js, from the same camera pose.
    */
-  function renderShadowFade(): void {
-    if (!active || !modelBox || !fadeDirty || !light.visible) return;
+  function renderShadowCasters(): void {
+    if (!active || !modelBox || !light.visible) return;
+    if (!fadeDirty) {
+      renderPlanarShadow();
+      return;
+    }
     fadeDirty = false;
     const renderer = host.renderer.three;
     host.scene.updateMatrixWorld();
@@ -547,6 +805,7 @@ export function createSunRig(host: SunHost): SunRig {
     }
     shadowCasterFade.map.value = target.texture;
     shadowCasterFade.on.value = 1;
+    renderPlanarShadow();
   }
 
   /** Whether any of a mesh's materials is a fading context material. */
@@ -649,6 +908,10 @@ export function createSunRig(host: SunHost): SunRig {
   const proxyGlazing = new Map<string, number>();
   /** Structural members left out of each proxy; see `hiddenStructure`. */
   const proxyStructure = new Map<string, number>();
+  /** External ground items left out of each proxy; ground never casts. */
+  const proxyGround = new Map<string, number>();
+  /** The unit's item list when its proxy was built, so a furniture toggle rebuilds a hidden storey's proxy. */
+  const proxyItems = new Map<string, string>();
   /** Triangles left out of each proxy because they lie outside their item's bounds. */
   const proxyOutside = new Map<string, number>();
   /** The units each model of the shown stack hides, which is each model's own storey selection. */
@@ -669,7 +932,9 @@ export function createSunRig(host: SunHost): SunRig {
     proxies.delete(id);
     proxyGlazing.delete(id);
     proxyStructure.delete(id);
+    proxyGround.delete(id);
     proxyOutside.delete(id);
+    proxyItems.delete(id);
   }
 
   function disposeProxies(): void {
@@ -733,16 +998,19 @@ export function createSunRig(host: SunHost): SunRig {
   async function skippedItems(
     model: FragmentsModel,
     localIds: number[],
-  ): Promise<{ glazing: Set<number>; structure: Set<number> }> {
+  ): Promise<{ glazing: Set<number>; structure: Set<number>; ground: Set<number> }> {
     const glazing = new Set<number>();
     const structure = new Set<number>();
+    const ground = new Set<number>();
     const groups = await model.getItemsMaterialDefinition(localIds);
     for (const { definition, localIds: ids } of groups) {
       const kind = styleOfColour(definition.color);
       if (kind === "glazing") for (const id of ids) glazing.add(id);
       else if (kind === "structure") for (const id of ids) structure.add(id);
+      else if (kind === "ground" || kind === "grass" || kind === "soil" || kind === "terrain")
+        for (const id of ids) ground.add(id);
     }
-    return { glazing, structure };
+    return { glazing, structure, ground };
   }
 
   /**
@@ -758,17 +1026,25 @@ export function createSunRig(host: SunHost): SunRig {
       for (const unit of units) if (unit.items.length > 0) wanted.set(proxyKey(model, unit.id), { model, unit });
     let changed = false;
     for (const key of [...proxies.keys()]) {
-      if (wanted.has(key)) continue;
-      disposeProxy(key);
-      changed = true;
+      if (!wanted.has(key)) {
+        disposeProxy(key);
+        changed = true;
+        continue;
+      }
+      const items = wanted.get(key)!.unit.items.join(",");
+      if (proxyItems.get(key) !== items) {
+        disposeProxy(key);
+        changed = true;
+      }
     }
-    if (changed) invalidate(); // a proxy that became shown must leave the shadow map
+    if (changed) invalidate(); // a proxy that became shown or changed its items must leave the shadow map
+    const before = proxies.size;
     const missing = [...wanted].filter(([key]) => !proxies.has(key));
     for (const model of new Set(missing.map(([, w]) => w.model))) {
       const mine = missing.filter(([, w]) => w.model === model).map(([key, w]) => ({ key, unit: w.unit }));
       await buildModelProxies(model, build, mine);
     }
-    if (proxies.size) invalidate();
+    if (proxies.size !== before) invalidate(); // only a new hidden-storey proxy changes the casters
   }
 
   /** The proxies for the hidden units of one model, as one build's part. */
@@ -779,7 +1055,7 @@ export function createSunRig(host: SunHost): SunRig {
   ): Promise<void> {
     const localIds = missing.flatMap(({ unit }) => [...unit.items]);
     let data: MeshData[][];
-    let skipped: { glazing: Set<number>; structure: Set<number> };
+    let skipped: { glazing: Set<number>; structure: Set<number>; ground: Set<number> };
     let boxes: THREE.Box3[];
     try {
       [data, skipped, boxes] = await Promise.all([
@@ -802,6 +1078,7 @@ export function createSunRig(host: SunHost): SunRig {
       const parts: THREE.BufferGeometry[] = [];
       let skippedGlazing = 0;
       let skippedStructure = 0;
+      let skippedGround = 0;
       let skippedOutside = 0;
       for (const item of unit.items) {
         if (skipped.glazing.has(item)) {
@@ -810,6 +1087,10 @@ export function createSunRig(host: SunHost): SunRig {
         }
         if (skipped.structure.has(item)) {
           skippedStructure++;
+          continue;
+        }
+        if (skipped.ground.has(item)) {
+          skippedGround++;
           continue;
         }
         const itemBox = boxOf.get(item);
@@ -848,7 +1129,9 @@ export function createSunRig(host: SunHost): SunRig {
       proxies.set(key, { mesh, geometry: merged });
       proxyGlazing.set(key, skippedGlazing);
       proxyStructure.set(key, skippedStructure);
+      proxyGround.set(key, skippedGround);
       proxyOutside.set(key, skippedOutside);
+      proxyItems.set(key, unit.items.join(","));
     }
   }
 
@@ -905,6 +1188,7 @@ export function createSunRig(host: SunHost): SunRig {
    */
   function setGround(surface: GroundSurface | null): void {
     ground = surface;
+    if (!surface) disposePlanar();
     decal.geometry.dispose();
     decal.geometry = surface ? groundDecalGeometry(surface) : new THREE.BufferGeometry();
     groundTexture?.dispose();
@@ -983,6 +1267,8 @@ export function createSunRig(host: SunHost): SunRig {
     }
     clipped.clear();
     disposeFade();
+    disposePlanar();
+    lastApplyKey = "off";
     light.shadow.map?.dispose();
     light.shadow.map = null;
   }
@@ -1032,7 +1318,15 @@ export function createSunRig(host: SunHost): SunRig {
     }
     decal.visible = modelBox !== null && ground !== null && !isPostProcessed(host.style());
     await buildProxies(); // a load, snapshot or sun toggle is not ready until the hidden casters are
-    invalidate();
+    // A style switch or Transparency toggle re-applies the sun without changing the casters' projection; only a
+    // changed sun, north angle, ground level or model extent needs the projected ground shadow redrawn.
+    const key =
+      value === null
+        ? "off"
+        : `${value}|${host.northAngle()}|${host.groundY()}|${modelBox ? `${modelBox.min.x},${modelBox.min.y},${modelBox.min.z},${modelBox.max.x},${modelBox.max.y},${modelBox.max.z}` : ""}`;
+    const planar = key !== lastApplyKey;
+    lastApplyKey = key;
+    stale(planar);
   }
 
   function fit(box: THREE.Box3): void {
@@ -1069,7 +1363,17 @@ export function createSunRig(host: SunHost): SunRig {
   function attach(model: FragmentsModel | null, layers: readonly FragmentsModel[] = []): void {
     const next = model ? [model, ...layers] : [];
     if (model === attached && next.length === attachedAll().length && next.every((m) => onTiles.has(m))) return;
-    for (const [m, handler] of onTiles) m.tiles.onItemSet.remove(handler);
+    const kept = new Set(next);
+    for (const [m, handler] of onTiles) {
+      m.tiles.onItemSet.remove(handler);
+      // A model leaving the shown set may stay resident and come back as a Diff ghost: it must not keep
+      // the caster flags mark() gave it as the shown model.
+      if (!kept.has(m))
+        for (const [, mesh] of m.tiles) {
+          mesh.castShadow = false;
+          mesh.receiveShadow = false;
+        }
+    }
     onTiles.clear();
     attached = model;
     attachedLayers = [...layers];
@@ -1105,7 +1409,15 @@ export function createSunRig(host: SunHost): SunRig {
   }
 
   function attachContext(models: readonly FragmentsModel[]): void {
-    for (const { model, onTile: hook } of contextHooks) model.tiles.onItemSet.remove(hook);
+    const kept = new Set(models);
+    for (const { model, onTile: hook } of contextHooks) {
+      model.tiles.onItemSet.remove(hook);
+      if (!kept.has(model))
+        for (const [, mesh] of model.tiles) {
+          mesh.castShadow = false;
+          mesh.receiveShadow = false;
+        }
+    }
     contextHooks = [];
     for (const model of models) {
       for (const [, mesh] of model.tiles) markContext(mesh);
@@ -1127,27 +1439,26 @@ export function createSunRig(host: SunHost): SunRig {
     return buildProxies();
   }
 
-  function invalidate(): void {
+  function stale(planar: boolean): void {
     if (!active) return;
     fadeDirty = true;
     ghostDirty = true;
+    if (planar) planarDirty = true;
     host.renderer.three.shadowMap.needsUpdate = true;
   }
 
-  /** The shadow the effect styles composite after their picture; the decal serves the direct styles. */
+  function invalidate(): void {
+    stale(true);
+  }
+
+  /** The projected ground shadow and ground coverage the effect styles composite after their picture. */
   function shadowState(): SunShadow | null {
     const value = host.sun();
-    const map = light.shadow.map?.depthTexture;
-    if (!active || !modelBox || value === null || !map) return null;
+    const groundShadow = groundShadowUniforms.on.value > 0.5 ? groundShadowUniforms.map.value : null;
+    if (!active || !modelBox || value === null || !groundShadow) return null;
     const f = field(modelBox, value);
     return {
-      map,
-      fadeMap: shadowCasterFade.on.value > 0.5 ? (fadeTarget?.texture ?? null) : null,
-      fadeLines,
-      matrix: light.shadow.matrix,
-      mapSize: light.shadow.mapSize,
-      bias: light.shadow.bias,
-      radius: light.shadow.radius,
+      groundShadow,
       groundY: f.groundY,
       centre: f.decalCenter,
       radiusWorld: f.decalRadius,
@@ -1171,7 +1482,10 @@ export function createSunRig(host: SunHost): SunRig {
     light.shadow.map?.dispose();
     light.shadow.map = null;
     disposeFade();
+    disposePlanar();
     disposeFadeMaterials();
+    disposePlanarMaterials();
+    lastApplyKey = "";
     configureShadows();
     if (modelBox) fitCamera(field(modelBox, host.sun() ?? SUN_DEFAULT).sphere);
     void apply();
@@ -1220,6 +1534,7 @@ export function createSunRig(host: SunHost): SunRig {
     let hiddenTriangles = 0;
     let hiddenGlazing = 0;
     let hiddenStructure = 0;
+    let hiddenGround = 0;
     let hiddenOutside = 0;
     for (const { geometry } of proxies.values()) {
       hiddenCasters++;
@@ -1227,6 +1542,7 @@ export function createSunRig(host: SunHost): SunRig {
     }
     for (const count of proxyGlazing.values()) hiddenGlazing += count;
     for (const count of proxyStructure.values()) hiddenStructure += count;
+    for (const count of proxyGround.values()) hiddenGround += count;
     for (const count of proxyOutside.values()) hiddenOutside += count;
     const camera = light.shadow.camera;
     return {
@@ -1247,9 +1563,13 @@ export function createSunRig(host: SunHost): SunRig {
       hiddenTriangles,
       hiddenGlazing,
       hiddenStructure,
+      hiddenGround,
       hiddenOutside,
       bounce: fill.visible ? fill.intensity : 0,
       shadowFade: shadowCasterFade.on.value > 0.5,
+      planarShadow: planarTarget !== null && groundShadowUniforms.on.value > 0.5,
+      planarPasses,
+      planarSize: planarSizeInfo ? { ...planarSizeInfo } : null,
     };
   }
 
@@ -1263,7 +1583,9 @@ export function createSunRig(host: SunHost): SunRig {
     attachContext([]);
     disposeProxies();
     disposeFade();
+    disposePlanar();
     disposeFadeMaterials();
+    disposePlanarMaterials();
     proxyMaterial.dispose();
     host.canvas.removeEventListener("webglcontextrestored", onRestored);
     host.scene.remove(decal);
@@ -1287,7 +1609,7 @@ export function createSunRig(host: SunHost): SunRig {
     attach,
     attachContext,
     setHiddenUnits,
-    renderShadowFade,
+    renderShadowCasters,
     ghostMask,
     patchMaterial: (material) => active && clip(material),
     invalidate,

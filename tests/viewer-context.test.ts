@@ -17,6 +17,24 @@ const parse = (source: unknown): BuildingModel => BuildingModelSchema.parse(JSON
 const drawn = () => page.evaluate(() => window.__elmsteadContext!());
 const param = (key: string) => new URL(page.url()).searchParams.get(key);
 
+/**
+ * The average grey of the middle 11 × 11 pixels of a top-down picture with the camera over a plan point
+ * (millimetres): the ground there, as a ground shadow or a context model changes it.
+ */
+async function groundGrey(name: string, query: string, x: number, y: number): Promise<number> {
+  const [mx, my] = [x / 1000, y / 1000]; // metres; scene z is minus plan y
+  const r = await viewOf(name, `view=top&labels=0&snapshot=1&${query}&camera=${mx},15,${-my + 0.01},${mx},0,${-my}`);
+  let sum = 0;
+  let n = 0;
+  for (let yy = r.height / 2 - 5; yy <= r.height / 2 + 5; yy++)
+    for (let xx = r.width / 2 - 5; xx <= r.width / 2 + 5; xx++) {
+      const i = (yy * r.width + xx) * 4;
+      sum += (r.data[i]! + r.data[i + 1]! + r.data[i + 2]!) / 3;
+      n++;
+    }
+  return sum / n;
+}
+
 /** Press a key and wait until the viewer has drawn the revision it chose. */
 async function step(key: string) {
   const before = await page.evaluate(() => window.__elmsteadRevisionChanges ?? 0);
@@ -57,6 +75,17 @@ beforeAll(async () => {
   // A revision of it, which refers to the same neighbour, to step between.
   await publish("test-context-host@moved", host);
   await publish("test-context-none", parse(cottage));
+  // The cottage with a solid neighbour and a second, fading neighbour beside it whose shadow overlaps the
+  // solid neighbour's: the solid caster's full strength must win over the fading one at the ground.
+  const overlap = parse(cottage);
+  overlap.context = [
+    contextModel("context-solid", "Solid neighbour", "test-neighbour", { at: pt(mm(0), mm(9000)) }),
+    contextModel("context-fading-west", "Fading neighbour", "test-neighbour", {
+      at: pt(mm(10000), mm(15000)),
+      fade: { from: pt(mm(10000), mm(15000)), to: pt(mm(10000), mm(21000)) },
+    }),
+  ];
+  await publish("test-context-overlap", overlap);
   // A model, and a revision of it, whose context model has never been built.
   const unbuilt = parse(cottage);
   unbuilt.context = [contextModel("context-unbuilt", "Unbuilt", "test-context-unbuilt", { at: pt(mm(0), mm(9000)) })];
@@ -104,6 +133,84 @@ describe("context models in the viewer", () => {
   );
 
   it(
+    "draws a fading context model's ground shadow, thinning it and going out before the model's last trace",
+    async () => {
+      // A low eastern sun throws the neighbour's shadow west across open ground, clear of the cottage.
+      const near = { x: -3000, y: 9200 }; // 97% of the neighbour remains
+      const mid = { x: -3000, y: 12000 }; // half along its fade line
+      const far = { x: -3000, y: 13500 }; // a quarter or less remains
+      {
+        const style = "ifc";
+        const on = `style=${style}&sun=0`;
+        const base = await groundGrey("test-context-host", `style=${style}`, mid.x, mid.y);
+        const solid: number[] = [];
+        const fade: number[] = [];
+        for (const p of [near, mid, far]) {
+          solid.push(await groundGrey("test-context-host", on, p.x, p.y));
+          fade.push(await groundGrey("test-context-fading", on, p.x, p.y));
+        }
+        const solidDarken = solid.map((g) => base - g);
+        expect(solidDarken[0], `${style}: a solid neighbour shadows near ground`).toBeGreaterThan(5);
+        expect(solidDarken[2], `${style}: a solid neighbour still shadows the far ground`).toBeGreaterThan(5);
+        // Near the solid end the fading shadow is as dark as the solid one; at mid fade it is about half.
+        expect((base - fade[0]!) / solidDarken[0]!, `${style}: near the solid end`).toBeGreaterThan(0.8);
+        expect((base - fade[0]!) / solidDarken[0]!, `${style}: near the solid end`).toBeLessThan(1.1);
+        expect((base - fade[1]!) / solidDarken[1]!, `${style}: mid fade`).toBeGreaterThan(0.35);
+        expect((base - fade[1]!) / solidDarken[1]!, `${style}: mid fade`).toBeLessThan(0.65);
+        expect(Math.abs(fade[2]! - base), `${style}: gone on fully faded ground`).toBeLessThan(2);
+      }
+      // The other consumer styles sample the same projected strength: as dark as solid near the solid
+      // end and gone where the ground has faded (plan's decal, the Drawing overlay, blueprint's overlay).
+      for (const style of ["plan", "drawing-wash", "blueprint"]) {
+        const on = `style=${style}&sun=0`;
+        const solid: number[] = [];
+        const fade: number[] = [];
+        for (const p of [near, far]) {
+          solid.push(await groundGrey("test-context-host", on, p.x, p.y));
+          fade.push(await groundGrey("test-context-fading", on, p.x, p.y));
+        }
+        expect(Math.abs(fade[0]! - solid[0]!), `${style}: near the solid end`).toBeLessThan(4);
+        expect(fade[1]!, `${style}: gone on fully faded ground`).toBeGreaterThan(solid[1]! + 2);
+      }
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "keeps a solid caster's ground shadow whole where a fading caster's overlaps it",
+    async () => {
+      const q = "style=ifc&sun=0";
+      const overlapPoint = { x: -3000, y: 16000 }; // both neighbours' shadows reach here
+      const fadePoint = { x: -3000, y: 17000 }; // only the fading neighbour's shadow reaches here
+      const lit = await groundGrey("test-context-host", "style=ifc", overlapPoint.x, overlapPoint.y);
+      const solid = await groundGrey("test-context-host", q, overlapPoint.x, overlapPoint.y);
+      expect(solid, "the solid neighbour shadows the overlap point").toBeLessThan(lit - 5);
+      const overlapped = await groundGrey("test-context-overlap", q, overlapPoint.x, overlapPoint.y);
+      expect(Math.abs(overlapped - solid), "the solid caster's darkness wins the overlap").toBeLessThanOrEqual(2);
+      const hostAtFadeOnly = await groundGrey("test-context-host", q, fadePoint.x, fadePoint.y);
+      const fadingAtFadeOnly = await groundGrey("test-context-overlap", q, fadePoint.x, fadePoint.y);
+      expect(fadingAtFadeOnly, "the fading neighbour still casts its own shadow").toBeLessThan(hostAtFadeOnly - 2);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "keeps a context model's full ground shadow when the section sweep cuts its drawing",
+    async () => {
+      const q = "style=ifc&sun=0";
+      const point = { x: -15000, y: 12000 }; // west of the neighbour: only its upper parts reach here
+      const lit = await groundGrey("test-context-host", "style=ifc", point.x, point.y);
+      const all = await groundGrey("test-context-host", q, point.x, point.y);
+      expect(all, "the neighbour's full silhouette shades the point").toBeLessThan(lit - 2);
+      // Showing the ground floor alone cuts the neighbour's drawing at the resting section plane, but
+      // the ground shadow is still the full silhouette.
+      const groundOnly = await groundGrey("test-context-host", `${q}&storeys=storey-ground`, point.x, point.y);
+      expect(Math.abs(groundOnly - all), "context is not clipped in the ground shadow").toBeLessThanOrEqual(2);
+    },
+    TIMEOUT,
+  );
+
+  it(
     "has the Context switch on by default, off with ?context=0, and disabled without context",
     async () => {
       await loadViewer("test-context-host", "labels=0");
@@ -113,6 +220,25 @@ describe("context models in the viewer", () => {
       await loadViewer("test-context-none", "labels=0");
       expect(await page.isDisabled("#context")).toBe(true);
       expect(await drawn()).toEqual([]);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "re-projects the ground shadow over the smaller ground bounds when Context is switched off",
+    async () => {
+      await loadViewer("test-context-host", "style=ifc&sun=0.5&labels=0");
+      const before = await page.evaluate(() => window.__elmsteadSun!());
+      expect(before.planarShadow).toBe(true);
+      expect(before.planarSize).not.toBeNull();
+      await clickContext();
+      await page.waitForFunction((n: number) => window.__elmsteadSun!().planarPasses > n, before.planarPasses, {
+        timeout: 60_000,
+      });
+      const after = await page.evaluate(() => window.__elmsteadSun!());
+      expect(after.planarShadow).toBe(true);
+      expect(after.planarSize!.width).toBeLessThan(before.planarSize!.width);
+      expect(after.planarSize!.height).toBeLessThan(before.planarSize!.height);
     },
     TIMEOUT,
   );

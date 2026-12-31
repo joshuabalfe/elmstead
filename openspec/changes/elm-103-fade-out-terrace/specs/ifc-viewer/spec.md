@@ -37,15 +37,17 @@ as before.
 - **WHEN** Context is switched off
 - **THEN** the fading house is not drawn, as for any context model
 
-### Requirement: A fading context model casts no shadow
+### Requirement: A fading context model casts a fading shadow
 
-A context model with a `fade` SHALL NOT cast a sun shadow, and a shadow cast on it SHALL be drawn no darker than
-the model's remaining opacity allows.
+A context model with a `fade` SHALL cast a sun shadow, thinned along its fade line as the model fades
+and gone before the model's last trace (at a third or less remaining), and a shadow cast on it SHALL be
+drawn no darker than the model's remaining opacity allows.
 
 #### Scenario: Sun on
 
 - **WHEN** the sun is on and a fading house stands in it
-- **THEN** it casts no shadow on the ground, and the shadow it receives from a neighbour fades with it
+- **THEN** it casts a shadow on the ground that fades out with the house and is gone before the house's
+  last trace, and the shadow it receives from a neighbour fades with it
 
 ### Requirement: The plan drawing ignores a fade
 

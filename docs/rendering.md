@@ -667,7 +667,7 @@ routes.
 
 - **Sun and shadows** (`?sun=0..1`, and the **Sun** switch and slider in the toolbar): an opt-in
   sun in every style. The slider runs from east (0) through south (0.5) to west
-  (1); the viewer places a directional light on a fixed arc and draws one 4096² PCF shadow map
+  (1); the viewer places a directional light on a fixed arc and draws one 8192² PCF shadow map
   where the device allows it (its `maxTextureSize` otherwise), fitted to the current sun, updated
   after each change rather than every frame. There is no clock, date or site location: the user
   reads morning, midday and afternoon from the slider. The arc turns with `site.northAngle`, so east
@@ -677,22 +677,50 @@ routes.
   the section plane cuts shadows as well as the picture; a hidden storey stays invisible but keeps
   casting its full silhouette, so a cutaway floor is shaded as if the floor above were there (its
   structural members are left out of the proxy: the fragments hand them back as a displaced copy,
-  and the roof and walls already carry the silhouette); the Diff ghost, labels, constraints and
-  measurements do not cast. A fading context model casts too, and its shadow thins with the model
-  along its fade line, so no shadow stands where the model has faded out (see the fade note above).
-  A shadowless bounce fill — a hemisphere light with a neutral sky and a
-  warm ground — lifts every lit surface a little, most visibly where the sun's shadow covers it, so
-  a shaded interior stays readable; it is on only while the sun is on. `plan` and `ifc` lay the
-  shadow on the ground with an in-scene decal shaped by the ground surface, holes included;
-  `blueprint` and the Drawing styles draw it as a screen-space overlay after their effect, sampling a
-  coverage mask of the same surface, so their colour washes are untouched. Either way the drawn
-  shadow stops at a cut over a sunken area and where the longest shadow ends — the ground's
-  margin is wide enough to carry it at the ends of the arc — and the surfaces of the
-  excavation take the shadow map's shadow directly wherever the style lights them (`ifc`, `plan`,
-  the Drawing styles); `blueprint` stays flat and unlit. The Drawing styles light its pale tints while
-  the sun is on and keeps them flat when it is off. `plan` floors keep their flat
-  no-sun fills and darken only where the building shadows them; the terrain's fade keeps the colour
-  it has without the sun. `?sun=` does not change the style:
+  and the roof and walls already carry the silhouette; its external ground items are left out too,
+  since ground never casts); the Diff ghost, labels, constraints and measurements do not cast. A
+  fading context model casts too, and its shadow thins with the model along its fade line, so no
+  shadow stands where the model has faded out (see the fade note above). A shadowless bounce fill —
+  a hemisphere light with a neutral sky and a warm ground — lifts every lit surface a little, most
+  visibly where the sun's shadow covers it, so a shaded interior stays readable; it is on only while
+  the sun is on.
+
+  The **ground-plane shadow** is not taken from the shadow map. Flat at `groundY`, it is instead
+  projected once per change by a pass in the sun rig (`scene/planar-shadow.ts`, `scene/sun.ts`):
+  every caster's triangles are flattened along the sun's direction onto the ground plane and
+  rasterised into a single-channel texture covering the IFC `GroundSurface` bounds, so the
+  silhouette follows the geometry's own straight and curved edges, anti-aliased, with no shadow-map
+  texel steps at any zoom or sun angle. The target aims at 20 mm world texels over the bounds
+  (clamped to 64…8192 and the device's limits), samples up to 4× when the canvas is anti-aliased and
+  none when it is not, and uses linear sampling with no mip chain; Elmstead with Context on is
+  8192 × 7571 (about 310 MB at 4× MSAA; about 90 MB with Context off, and about 62 MB without MSAA
+  in headless tests). It is drawn with MAX blending, so overlapping casters take the darkest, and
+  casters write strength 1 when solid. A fading caster writes the lesser of the model's remaining
+  opacity at the casting point and at the projected ground point along its fade line, reduced by
+  the same early cut-off as the other fade effects (`f * smoothstep(0.3, 0.5, f)`), so its ground
+  shadow thins on faded ground and is gone before the model's last trace in direct styles as well as
+  the Drawing styles. The ground pass uses the same casters as the shadow map (hidden-storey proxies
+  included, glazing, external ground, overlays and the Diff ghost excluded, Transparency ignored),
+  clips below-ground geometry (basements and ground-plane plates cast nothing) and the shown
+  storeys' section planes, and leaves context models and hidden-storey proxies unclipped so their
+  full silhouette remains when the sweep cuts their drawing. It is redrawn on a sun, model, revision,
+  stacked-layer, storey/section, Context/group, ground, Ground-switch, Furniture or covering-visibility
+  change, and not on a camera-only change, Transparency, or a style switch between styles that draw the
+  same coverings (`ifc` and the Drawing styles show coverings, `plan` and `blueprint` hide them; coverings
+  cast while shown); with Ground off there is no ground surface to shade, so no ground shadow is drawn
+  and the horizon field beyond the ground is never a shadow receiver.
+
+  `plan` and `ifc` lay the projected shadow on the ground with an in-scene decal shaped by the
+  ground surface, holes included; `blueprint` and the Drawing styles draw it as a screen-space
+  overlay after their effect, sampling a coverage mask of the same surface, so their colour washes
+  are untouched. Either way the drawn shadow stops at a cut over a sunken area and where the longest
+  shadow ends — the ground's margin is wide enough to carry it at the ends of the arc — and the
+  surfaces of the excavation, walls, roofs, slabs, external ground slabs, context surfaces and plan
+  floors take the shadow map's shadow directly wherever the style lights them (`ifc`, `plan`, the
+  Drawing styles); `blueprint` stays flat and unlit. The Drawing styles light its pale tints while
+  the sun is on and keeps them flat when it is off. `plan` floors keep their flat no-sun fills and
+  darken only where the building shadows them; the terrain's fade keeps the colour it has without
+  the sun. `?sun=` does not change the style:
   a link that shows the sun carries whatever `?style=` it wants, and without one it opens in the
   normal default style with the sun on. `0` is east, not off; with no `?sun=` the light and picture
   are as they were before the sun existed. A lost WebGL context is a known pre-existing limit
@@ -859,8 +887,11 @@ routes.
   fading model's corners are left out. A fading model still casts a sun shadow, which thins as the model fades: the
   sun rig draws a caster-fade map beside the shadow map, from the same shadow camera and over the same casters, holding
   how much of the nearest caster is left at each texel (1 for a solid caster, 0 for one faded away) and whether it is a
-  fading caster; every receiver's shadow lookup is mixed back towards lit by that fade (`scene/shadow-fade.ts`), so a
-  shadow fades out where its caster fades and a solid caster's shadow is left whole. A fading model's own translucent
+  fading caster; every surface receiver's shadow lookup is mixed back towards lit by that fade (`scene/shadow-fade.ts`), so a
+  shadow fades out where its caster fades and a solid caster's shadow is left whole. Its ground-plane shadow thins in the
+  projected ground pass itself (see Sun and shadows): the strength is the lesser of the caster's and the ground point's
+  remaining fade with the early cut-off, so `ifc` and `plan` too show a fading model's ground shadow thin and vanish on
+  faded ground, and overlapping solid and fading casters take the solid strength. A fading model's own translucent
   volume shows no shadow inside it: its walls and roofs ignore shadows whose caster fades (`elmsteadShadowFadeWithoutGhosts`),
   while its flat up-facing garden and pavement plates take their own house's shadow at the fade's weight, as solid
   context gardens do; and in the Drawing styles no ground shadow is painted where a fading model stands in front of the

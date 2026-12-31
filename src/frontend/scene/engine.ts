@@ -763,7 +763,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
   });
   world.renderer.sunShadow = () => sunRig?.shadowState() ?? null;
   world.renderer.sunGhostMask = (camera) => sunRig?.ghostMask(camera) ?? null;
-  world.renderer.beforeDraw = () => sunRig?.renderShadowFade();
+  world.renderer.beforeDraw = () => sunRig?.renderShadowCasters();
   world.renderer.sunActive = () => sunRig?.enabled() ?? false;
   world.renderer.groundY = style.groundY; // the blueprint's grid lies where the viewer's does
   const cameraTarget = new THREE.Vector3();
@@ -1242,7 +1242,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     // ground draws.
     // The neighbours cast shadows over this model, so the shadow camera covers them too.
     for (const placed of contextModels.boxes()) sunBox.union(placed);
-    sunRig?.setGround(json ? groundSurface(json, activeContext()) : null);
+    sunRig?.setGround(json && viewState.ground ? groundSurface(json, activeContext()) : null);
     sunRig?.fit(sunBox);
     sunRig?.attach(model, layerModelList);
     sunRig?.attachContext(contextModels.models().map((m) => m.model));
@@ -1372,12 +1372,20 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
       const epoch = loadEpoch;
       try {
         const release = frames.hold();
+        const groundWas = viewState.ground;
         try {
           await change();
           if (epoch !== loadEpoch) return;
+          if (modelJson && viewState.ground !== groundWas)
+            sunRig?.setGround(viewState.ground ? groundSurface(modelJson, activeContext()) : null);
           if (model && modelJson) {
             const name = model.modelId;
-            if (kind === "items") await storeyMotion.apply(model);
+            if (kind === "items") {
+              await storeyMotion.apply(model);
+              // Furniture (and Ground, via setGround) changes which casters are drawn; the projected ground
+              // shadow and the shadow map must both take the new set.
+              sunRig?.invalidate();
+            }
             if (kind === "diff") {
               await diffMode.refresh(name, modelJson);
               if (!labels.rebuildDiff(modelJson)) await loadLabels(name, modelJson, epoch);
@@ -1435,8 +1443,11 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
           viewState.style = id;
           store.set({ style: id });
           writeParam("style", id === defaultStyle(snapshot) ? null : id);
+          const coveringsBefore = style.coveringsDrawn();
           style.setStyle(id);
           updateCompass();
+          // A style that shows or hides wall coverings changes the casters; a same-caster switch does not.
+          if (style.coveringsDrawn() !== coveringsBefore) sunRig?.invalidate();
           await sunRig?.apply(); // the sun is drawn in every style: re-place its light and shadows for this one
         } finally {
           release();
@@ -1470,9 +1481,13 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
       hiddenTriangles: 0,
       hiddenGlazing: 0,
       hiddenStructure: 0,
+      hiddenGround: 0,
       hiddenOutside: 0,
       bounce: 0,
       shadowFade: false,
+      planarShadow: false,
+      planarPasses: 0,
+      planarSize: null,
     };
 
   /** How the picture is being drawn, for tests: the style, the effect's composer if any, and the camera pose. */
@@ -1605,7 +1620,7 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     // With a group gone, the holes it cut in the ground are filled.
     if (currentModel) await storeyMotion.applyGround(currentModel);
     style.setContext(modelJson, activeContext());
-    sunRig?.setGround(modelJson ? groundSurface(modelJson, activeContext()) : null);
+    sunRig?.setGround(modelJson && viewState.ground ? groundSurface(modelJson, activeContext()) : null);
     sunRig?.invalidate(); // the neighbours cast shadows only while they are drawn
     publishContext();
     if (remember) writeParams(selectionParams(settled, groups));
