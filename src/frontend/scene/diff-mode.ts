@@ -1,7 +1,7 @@
 /**
  * Diff mode's state: the shown revision's diff against its base, each listed id's status for the
- * categories the changes panel shows, the panel's own state, and the status-line note for what
- * could not be drawn. The dresser draws it and the labels build its plan layers.
+ * categories the changes panel shows, the panel's own state, and the status line's Diff note (the
+ * `diff` source) for what could not be drawn. The dresser draws it and the labels build its plan layers.
  */
 import type { DiffStatus, ModelDiff } from "../../shared/diff/index.js";
 import { diffModels } from "../../shared/diff/index.js";
@@ -28,9 +28,6 @@ export interface DiffMode {
   shown(): ShownDiff | null;
   /** The shown diff's status for an element id. */
   statusOf(id: string): DiffStatus | undefined;
-  /** The status-line note for what Diff could not draw. */
-  note(): string;
-  setNote(note: string): void;
   /**
    * Work out the diff of `name` against its model, Existing, and publish the changes panel. A nested
    * revision, and a stack of revisions (`json` is then the composed building), are compared with Existing too.
@@ -50,8 +47,6 @@ export function createDiffMode(ctx: SceneContext): DiffMode {
   const baseJson = new Map<string, BuildingModel | null>();
   /** Which diff categories the changes panel shows. */
   const categories: Record<DiffStatus, boolean> = { added: true, changed: true, removed: true };
-  /** Status-line note for what Diff could not draw. */
-  let note = "";
   /**
    * The last diff and changed parts worked out, with the revision name and the two JSON objects they
    * came from. A toggle or a category change reuses them; a load or a rebuild fetches new JSON objects,
@@ -59,10 +54,6 @@ export function createDiffMode(ctx: SceneContext): DiffMode {
    */
   let memo: { name: string; json: BuildingModel; base: BuildingModel; diff: ModelDiff; parts: Parts } | null = null;
   window.__elmsteadDiff = null;
-
-  function setNote(next: string) {
-    note = next;
-  }
 
   /**
    * The changes panel's state, while Diff mode is on: each category's count with a checkbox to show
@@ -87,7 +78,7 @@ export function createDiffMode(ctx: SceneContext): DiffMode {
   async function refresh(name: string, json: BuildingModel | null) {
     const { revision: rev } = splitName(name);
     const baseName = splitName(name).model;
-    note = "";
+    ctx.setNote("diff", "");
     if (!ctx.viewState().diff || rev === null || !json) {
       shown = null;
     } else {
@@ -98,7 +89,7 @@ export function createDiffMode(ctx: SceneContext): DiffMode {
       const base = baseJson.get(baseName) ?? null;
       if (!base) {
         shown = null;
-        note = ` · Diff needs ${baseName} built`;
+        ctx.setNote("diff", ` · Diff needs ${baseName} built`);
       } else {
         if (memo?.name !== name || memo.json !== json || memo.base !== base)
           memo = { name, json, base, diff: diffModels(base, json), parts: changedParts(base, json) };
@@ -127,8 +118,6 @@ export function createDiffMode(ctx: SceneContext): DiffMode {
   return {
     shown: () => shown,
     statusOf: (id) => shown?.status.get(id),
-    note: () => note,
-    setNote,
     refresh,
     publish,
     setCategory: (status, on) => {

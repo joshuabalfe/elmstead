@@ -76,6 +76,7 @@ export function createContextModels(ctx: SceneContext): ContextModels {
     placed = [];
     // Until a load attaches again, no model is shown whose picture these are part of.
     references = [];
+    ctx.setNote("context", "");
   }
 
   async function attach(json: BuildingModel | null) {
@@ -101,7 +102,8 @@ export function createContextModels(ctx: SceneContext): ContextModels {
       ctx.scene.add(model.object);
       loaded.push({ model, reference, group: groupId });
     }
-    if (missing.length) ctx.setDiffNote(` · context models need building: ${missing.join(", ")}`);
+    // The note is the context models' own, so a Diff toggle or a Context switch leaves it in place.
+    if (missing.length) ctx.setNote("context", ` · context models need building: ${missing.join(", ")}`);
     await ctx.fragments.core.update(true);
   }
 

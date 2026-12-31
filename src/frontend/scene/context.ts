@@ -13,6 +13,7 @@ import type { Parts } from "../../shared/diff/parts.js";
 import type { BuildingModel, ContextModel } from "../../shared/schema/schema.js";
 import type { Point3 } from "../../shared/viewer-hooks.js";
 import type { StatusById } from "../lib/diff.js";
+import type { NoteSource } from "../lib/status-notes.js";
 import type { ViewerStore } from "../state/store.js";
 import type { ElementLabel } from "./element-label.js";
 import type { StyledRenderer } from "./post.js";
@@ -103,8 +104,8 @@ export interface SceneContext {
   loadResident(name: string, group: string, as?: string): Promise<FragmentsModel | null>;
   /** The plan's floor-fill and wall-top layers, which Transparency fades. */
   planLayers(): THREE.Group;
-  /** Set the status line's note for what Diff could not draw. */
-  setDiffNote(note: string): void;
+  /** Set the status line's note from one source (Diff, the context models): an empty note clears it, and the others are kept. */
+  setNote(source: NoteSource, text: string): void;
   /** Hide/show diff outlines and ghosts with their storeys, for an instant selection. */
   setDressingStoreyVisibility(): Promise<void>;
   /** Refresh the changes panel from the current diff and storey selection. */

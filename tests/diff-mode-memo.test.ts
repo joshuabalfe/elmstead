@@ -15,7 +15,7 @@ async function model(path: string): Promise<BuildingModel> {
   return r.value.model;
 }
 
-/** Just what Diff mode reads of the scene: the view state, the store and the shown model's storeys. */
+/** Just what Diff mode reads of the scene: the view state, the store, the shown model's storeys and its status note. */
 function contextFor(json: () => BuildingModel): SceneContext {
   return {
     snapshot: false,
@@ -23,6 +23,7 @@ function contextFor(json: () => BuildingModel): SceneContext {
     viewState: () => ({ diff: true }),
     modelJson: json,
     isShown: () => true,
+    setNote: () => {},
   } as unknown as SceneContext;
 }
 
