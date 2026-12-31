@@ -121,6 +121,7 @@ export function createGroundLine(colour: number, overshoot: Overshoot): GroundLi
           if ( uFadeLen2[ i ] > 0.0 ) {
             float fadeT = clamp( dot( vFadePlan - uFadeFrom[ i ], uFadeDir[ i ] ) / uFadeLen2[ i ], 0.0, 1.0 );
             float held = 1.0 - fadeT * fadeT * ( 3.0 - 2.0 * fadeT );
+            held *= smoothstep(0.12, 0.3, held);
             diffuseColor.a *= held * held;
           }
         }

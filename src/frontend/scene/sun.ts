@@ -19,13 +19,18 @@ import { groundCoverageMask, groundDecalGeometry, groundMaskSize, groundMaskText
 import { sunDirection, sunElevation, sunLighting, SUN_DEFAULT } from "../lib/sun.js";
 import { isPostProcessed, type StyleId } from "../lib/view-style.js";
 import type { StyledRenderer } from "./post.js";
-import { fadeOfMaterialId } from "./context-tones.js";
+import { fadeOfMaterialId, type FadeLine } from "./context-tones.js";
+import { SHADOW_FADE_GLSL, shadowCasterFade } from "./shadow-fade.js";
 import { styleOfColour } from "./style-of.js";
 
 /** What the renderer's screen-space ground-shadow pass reads from the sun. */
 export interface SunShadow {
   /** The light's native depth texture (three's depth attachment, not the colour attachment). */
   map: THREE.DepthTexture;
+  /** How much of the nearest shadow caster is left at each shadow texel; null until the map is drawn. */
+  fadeMap: THREE.Texture | null;
+  /** The fade lines the caster-fade map numbers, in plan mm, for the overlay to measure the ground's own fade along. */
+  fadeLines: readonly FadeLine[];
   /** The light's shadow projection-view matrix (world to [0,1] shadow coordinates). */
   matrix: THREE.Matrix4;
   mapSize: THREE.Vector2;
@@ -64,6 +69,8 @@ const FILL_GROUND = 0x9a8b75;
 const FILL = 1.2;
 /** The shadow map's edge, in texels; the device's own cap may lower it. */
 const SHADOW_MAP = 4096;
+/** The caster-fade map's edge: its values are a smooth opacity, so it needs far fewer texels than the shadow map. */
+const FADE_MAP = 1024;
 /** Toward the normal, small enough to avoid peter-panning on coplanar joints. */
 const NORMAL_BIAS = 0.03;
 /** The ground decal's opacity where the building's shadow falls. */
@@ -137,6 +144,8 @@ export interface SunInfo {
   hiddenOutside: number;
   /** The bounce fill's intensity while the sun is on; 0 when it is off. */
   bounce: number;
+  /** Whether the caster-fade map has been drawn: the shadows thin with fading casters. */
+  shadowFade: boolean;
 }
 
 export interface SunRig {
@@ -163,6 +172,13 @@ export interface SunRig {
    * sun still sees them; resolves once the proxies exist (or at once while the sun is off).
    */
   setHiddenUnits(model: FragmentsModel | null, units: readonly HiddenUnit[]): Promise<void>;
+  /** Draw the caster-fade map for this frame when the shadow map is due an update (called by the renderer before drawing). */
+  renderShadowFade(): void;
+  /**
+   * A screen-space mask of the fading context models as seen from `camera` (1 where one covers the pixel, 0 elsewhere),
+   * for hiding the Drawing styles' ground shadow overlay behind them; null when none are drawn.
+   */
+  ghostMask(camera: THREE.Camera): THREE.Texture | null;
   /** Give a material the section plane, for shadow clipping. */
   patchMaterial(material: THREE.Material): void;
   /** The shadow map needs one update on the next draw. */
@@ -242,6 +258,8 @@ export function createSunRig(host: SunHost): SunRig {
     shader.uniforms.uDecalCenter = decalUniforms.center;
     shader.uniforms.uDecalRadius = decalUniforms.radius;
     shader.uniforms.uDecalFade = decalUniforms.fade;
+    shader.uniforms.uShadowFadeMap = shadowCasterFade.map;
+    shader.uniforms.uShadowFadeOn = shadowCasterFade.on;
     shader.vertexShader = shader.vertexShader
       .replace("void main() {", "varying vec3 vDecalWorld;\nvoid main() {")
       .replace(
@@ -251,12 +269,16 @@ export function createSunRig(host: SunHost): SunRig {
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "void main() {",
-        "uniform vec2 uDecalCenter;\nuniform float uDecalRadius;\nuniform float uDecalFade;\nvarying vec3 vDecalWorld;\nvoid main() {",
+        `uniform vec2 uDecalCenter;\nuniform float uDecalRadius;\nuniform float uDecalFade;\nvarying vec3 vDecalWorld;\n${SHADOW_FADE_GLSL}\nvoid main() {`,
       )
       .replace(
         "gl_FragColor = vec4( color, opacity * ( 1.0 - getShadowMask() ) );",
-        "gl_FragColor = vec4( color, opacity * ( 1.0 - getShadowMask() ) );\n" +
-          "gl_FragColor.a *= 1.0 - smoothstep( uDecalFade * uDecalRadius, uDecalRadius, length( vDecalWorld.xz - uDecalCenter ) );",
+        `float decalVisible = getShadowMask();
+        #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+        decalVisible = elmsteadShadowFade( decalVisible, vDirectionalShadowCoord[ 0 ] );
+        #endif
+        gl_FragColor = vec4( color, opacity * ( 1.0 - decalVisible ) );
+        gl_FragColor.a *= 1.0 - smoothstep( uDecalFade * uDecalRadius, uDecalRadius, length( vDecalWorld.xz - uDecalCenter ) );`,
       );
   };
   // Its own program key: a patched ShadowMaterial must not reuse the standard one.
@@ -271,6 +293,350 @@ export function createSunRig(host: SunHost): SunRig {
   /** The model's ground: the decal's shape and the screen-space pass's coverage. */
   let ground: GroundSurface | null = null;
   let groundTexture: THREE.DataTexture | null = null;
+
+  /**
+   * The caster-fade map: how much of the nearest shadow caster is left at each shadow texel, rendered from the shadow
+   * camera just before the shadow map is due an update. A receiving shader reads it with its shadow lookup and lets
+   * the shadow thin as its caster fades (see scene/shadow-fade.ts). Cleared to white, so a texel with no caster leaves
+   * the shadow whole.
+   */
+  let fadeTarget: THREE.WebGLRenderTarget | null = null;
+  /** Whether the caster-fade map is stale and must be drawn again before the next frame. */
+  let fadeDirty = true;
+  /**
+   * The fading context models' screen coverage for the Drawing styles' ground shadow overlay. They write no depth (so
+   * the ground shows through them), so the overlay would otherwise draw the ground shadow over them; this mask hides it
+   * behind them, as solid context models hide it with their depth. Their flat ground plates are left out: those lie on
+   * the ground, so the shadow meant for the ground beside them is not hidden by them.
+   */
+  let ghostTarget: THREE.WebGLRenderTarget | null = null;
+  let ghostDirty = true;
+  const ghostScene = new THREE.Scene();
+  const ghostMaterial = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    side: THREE.DoubleSide,
+    depthTest: true,
+    depthWrite: true,
+    colorWrite: false,
+    toneMapped: false,
+  });
+  const ghostSize = new THREE.Vector2();
+  const ghostClearColour = new THREE.Color();
+  const fadeScene = new THREE.Scene();
+  const fadeMaterials = new Map<string, THREE.ShaderMaterial>();
+  /** The fade lines the caster-fade map numbers (in the order seen), so the overlay can find the ground's fade. */
+  const fadeLines: FadeLine[] = [];
+  const fadeLineIds = new Map<string, number>();
+  const fadeLineId = (line: FadeLine): number => {
+    const key = line.join(",");
+    const known = fadeLineIds.get(key);
+    if (known !== undefined) return known;
+    const id = fadeLines.length;
+    fadeLines.push(line);
+    fadeLineIds.set(key, id);
+    return id;
+  };
+  let fadeSkip: THREE.ShaderMaterial | null = null;
+  const fadeClearColour = new THREE.Color();
+  /** The side the shadow map draws a caster on: three.js turns a front or back face around for the depth pass. */
+  const SHADOW_SIDE: Record<number, THREE.Side> = {
+    [THREE.FrontSide]: THREE.BackSide,
+    [THREE.BackSide]: THREE.FrontSide,
+    [THREE.DoubleSide]: THREE.DoubleSide,
+  };
+  const FADE_VERTEX = /* glsl */ `
+    #include <clipping_planes_pars_vertex>
+    varying vec2 vFadePlan;
+    void main() {
+      vec4 worldPosition = modelMatrix * vec4( position, 1.0 );
+      vFadePlan = worldPosition.xz;
+      vec4 mvPosition = viewMatrix * worldPosition;
+      gl_Position = projectionMatrix * mvPosition;
+      #include <clipping_planes_vertex>
+    }
+  `;
+  const FADE_FRAGMENT = /* glsl */ `
+    #include <clipping_planes_pars_fragment>
+    uniform vec2 uFadeFrom;
+    uniform vec2 uFadeDir;
+    uniform float uFadeLen2;
+    uniform float uFadeLineId;
+    varying vec2 vFadePlan;
+    void main() {
+      #include <clipping_planes_fragment>
+      float fade = 1.0;
+      if ( uFadeLen2 > 0.0 ) {
+        float t = clamp( dot( vFadePlan - uFadeFrom, uFadeDir ) / uFadeLen2, 0.0, 1.0 );
+        fade = 1.0 - t * t * ( 3.0 - 2.0 * t );
+      }
+      // Red: how much of the caster is left; green: 1 when the caster is a fading context model, 0 when solid;
+      // blue: 1 where a caster is present (an empty texel has blue 0, so it is told apart from a solid caster);
+      // alpha: the fade line's number plus one over 255 (0 for a solid caster), so a receiver can find its own fade.
+      gl_FragColor = vec4( fade, uFadeLen2 > 0.0 ? 1.0 : 0.0, 1.0, uFadeLineId );
+    }
+  `;
+
+  /** The fade line in scene metres (x, and z which is minus plan y), as the scene's shaders hold world positions. */
+  function fadeLineScene(line: FadeLine) {
+    const [fx, fy, tx, ty] = line;
+    const dx = (tx - fx) / 1000;
+    const dz = -(ty - fy) / 1000;
+    return { from: new THREE.Vector2(fx / 1000, -fy / 1000), dir: new THREE.Vector2(dx, dz), len2: dx * dx + dz * dz };
+  }
+
+  /** A material that draws nothing, for a group whose source material is hidden, as the shadow pass skips it. */
+  function skipFadeMaterial(): THREE.ShaderMaterial {
+    fadeSkip ??= new THREE.ShaderMaterial({
+      name: "elmstead-sun-caster-fade-skip",
+      vertexShader: "void main() { gl_Position = vec4( 2.0 ); }",
+      fragmentShader: "void main() { discard; }",
+      depthTest: false,
+      depthWrite: false,
+    });
+    return fadeSkip;
+  }
+
+  /** The fade material for one shadow caster's source material: its own fade line, side and clipping. */
+  function fadeMaterialForSource(source: THREE.Material): THREE.Material {
+    if (!source.visible) return skipFadeMaterial();
+    // The shadow pass honours a caster's own clipping planes only when it clips shadows, and ignores the global planes;
+    // the fade pass runs with the global planes cleared too (see renderShadowFade), so it clips alike.
+    const localClip =
+      host.renderer.three.localClippingEnabled &&
+      source.clipShadows &&
+      Array.isArray(source.clippingPlanes) &&
+      source.clippingPlanes.length > 0
+        ? source.clippingPlanes
+        : null;
+    const line = fadeOfMaterialId(source.userData?.customId);
+    const side = source.shadowSide ?? SHADOW_SIDE[source.side] ?? THREE.FrontSide;
+    const key = `${line ? line.join(",") : "solid"}|${side}|${localClip ? localClip.length : 0}|${source.clipIntersection ? 1 : 0}`;
+    let material = fadeMaterials.get(key);
+    if (!material) {
+      const lineData = line ? fadeLineScene(line) : null;
+      material = new THREE.ShaderMaterial({
+        name: "elmstead-sun-caster-fade",
+        vertexShader: FADE_VERTEX,
+        fragmentShader: FADE_FRAGMENT,
+        uniforms: {
+          uFadeFrom: { value: lineData?.from ?? new THREE.Vector2() },
+          uFadeDir: { value: lineData?.dir ?? new THREE.Vector2() },
+          uFadeLen2: { value: lineData?.len2 ?? 0 },
+          uFadeLineId: { value: line ? (fadeLineId(line) + 1) / 255 : 0 },
+        },
+        side,
+        clipping: true,
+        depthTest: true,
+        depthWrite: true,
+      });
+      fadeMaterials.set(key, material);
+    }
+    material.clippingPlanes = localClip;
+    material.clipIntersection = source.clipIntersection;
+    return material;
+  }
+
+  /** Fill the little fade scene with a stand-in mesh for every shadow caster the shadow map will see, in its materials. */
+  function buildFadeScene(): void {
+    fadeScene.clear();
+    const layers = light.shadow.camera.layers;
+    const visit = (object: THREE.Object3D): void => {
+      if (!object.visible) return; // the shadow pass skips the children of a hidden object too
+      const mesh = object as THREE.Mesh;
+      if (mesh.isMesh && mesh.castShadow && layers.test(mesh.layers)) {
+        const source = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        const material = Array.isArray(mesh.material)
+          ? source.map((m) => fadeMaterialForSource(m))
+          : fadeMaterialForSource(source[0]!);
+        const stand = new THREE.Mesh(mesh.geometry, material);
+        stand.matrixAutoUpdate = false;
+        stand.matrix.copy(mesh.matrixWorld);
+        stand.matrixWorld.copy(mesh.matrixWorld);
+        stand.frustumCulled = false;
+        fadeScene.add(stand);
+      }
+      for (const child of object.children) visit(child);
+    };
+    visit(host.scene);
+  }
+
+  function ensureFadeTarget(): THREE.WebGLRenderTarget {
+    const edge = Math.max(64, Math.min(FADE_MAP, host.renderer.three.capabilities.maxTextureSize));
+    if (!fadeTarget) {
+      fadeTarget = new THREE.WebGLRenderTarget(edge, edge, {
+        format: THREE.RGBAFormat,
+        type: THREE.UnsignedByteType,
+        minFilter: THREE.LinearFilter,
+        magFilter: THREE.LinearFilter,
+        generateMipmaps: false,
+        depthBuffer: true,
+        stencilBuffer: false,
+      });
+      fadeTarget.texture.name = "elmstead-sun-caster-fade";
+      fadeTarget.texture.generateMipmaps = false;
+    } else if (fadeTarget.width !== edge || fadeTarget.height !== edge) {
+      fadeTarget.setSize(edge, edge);
+    }
+    return fadeTarget;
+  }
+
+  function disposeFade(): void {
+    shadowCasterFade.on.value = 0;
+    shadowCasterFade.map.value = null;
+    fadeTarget?.dispose();
+    fadeTarget = null;
+    fadeScene.clear();
+    ghostTarget?.dispose();
+    ghostTarget = null;
+    ghostScene.clear();
+    ghostDirty = true;
+    fadeDirty = true;
+    ghostDirty = true;
+  }
+
+  function disposeFadeMaterials(): void {
+    for (const material of fadeMaterials.values()) material.dispose();
+    fadeMaterials.clear();
+    fadeLines.length = 0;
+    fadeLineIds.clear();
+    fadeSkip?.dispose();
+    fadeSkip = null;
+    ghostMaterial.dispose();
+  }
+
+  /**
+   * Draw the caster-fade map when the shadow map is due an update, from the shadow camera and over the same casters,
+   * so a receiver reading the shadow at a texel reads the fade of the caster that put that shadow there. Runs before
+   * the frame's own draws; the shadow map itself is rendered later, by three.js, from the same camera pose.
+   */
+  function renderShadowFade(): void {
+    if (!active || !modelBox || !fadeDirty || !light.visible) return;
+    fadeDirty = false;
+    const renderer = host.renderer.three;
+    host.scene.updateMatrixWorld();
+    light.updateMatrixWorld(true);
+    light.target.updateMatrixWorld(true);
+    light.shadow.updateMatrices(light);
+    const target = ensureFadeTarget();
+    buildFadeScene();
+
+    const previousTarget = renderer.getRenderTarget();
+    const previousAutoClear = renderer.autoClear;
+    const previousClearAlpha = renderer.getClearAlpha();
+    renderer.getClearColor(fadeClearColour);
+    const previousShadowEnabled = renderer.shadowMap.enabled;
+    const previousNeedsShadow = renderer.shadowMap.needsUpdate;
+    const previousGlobalPlanes = renderer.clippingPlanes;
+    // The shadow pass ignores the global section planes and clips each caster by its own, so the fade pass does too.
+    renderer.clippingPlanes = [];
+    renderer.autoClear = true;
+    renderer.shadowMap.enabled = false; // this is not the frame draw, and must not consume the shadow map's pending update
+    try {
+      renderer.setRenderTarget(target);
+      // Cleared black: an empty texel holds no caster (blue 0) and its red stays low, so linear filtering at a
+      // caster's edge does not blend a spurious high fade into it.
+      renderer.setClearColor(0x000000, 1);
+      renderer.render(fadeScene, light.shadow.camera);
+    } finally {
+      renderer.clippingPlanes = previousGlobalPlanes;
+      renderer.shadowMap.enabled = previousShadowEnabled;
+      renderer.shadowMap.needsUpdate = previousNeedsShadow;
+      renderer.setClearColor(fadeClearColour, previousClearAlpha);
+      renderer.autoClear = previousAutoClear;
+      renderer.setRenderTarget(previousTarget);
+    }
+    shadowCasterFade.map.value = target.texture;
+    shadowCasterFade.on.value = 1;
+  }
+
+  /** Whether any of a mesh's materials is a fading context material. */
+  function isFadingMesh(mesh: THREE.Mesh): boolean {
+    const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    return materials.some((m) => fadeOfMaterialId(m.userData?.customId) !== null);
+  }
+
+  /** Fill the ghost scene with a stand-in mesh for every visible fading context mesh in the scene. */
+  function buildGhostScene(): void {
+    ghostScene.clear();
+    const visit = (object: THREE.Object3D): void => {
+      if (!object.visible) return;
+      const mesh = object as THREE.Mesh;
+      if (mesh.isMesh && isFadingMesh(mesh)) {
+        const stand = new THREE.Mesh(mesh.geometry, ghostMaterial);
+        stand.matrixAutoUpdate = false;
+        stand.matrix.copy(mesh.matrixWorld);
+        stand.matrixWorld.copy(mesh.matrixWorld);
+        stand.frustumCulled = false;
+        ghostScene.add(stand);
+      }
+      for (const child of object.children) visit(child);
+    };
+    visit(host.scene);
+    ghostDirty = false;
+  }
+
+  /**
+   * Render the fading context models' nearest depth from the viewer's camera into the ghost mask. The Drawing styles'
+   * ground shadow overlay compares it with the ground point and drops the shadow where a fading model is in front of
+   * the ground, so no shadow is drawn through a fading model's translucent volume.
+   */
+  function ghostMask(camera: THREE.Camera): THREE.Texture | null {
+    if (!active) return null;
+    if (ghostDirty) {
+      host.scene.updateMatrixWorld();
+      buildGhostScene();
+    }
+    if (ghostScene.children.length === 0) return null;
+    const renderer = host.renderer.three;
+    renderer.getDrawingBufferSize(ghostSize);
+    const width = Math.max(1, Math.floor(ghostSize.x));
+    const height = Math.max(1, Math.floor(ghostSize.y));
+    if (!ghostTarget) {
+      ghostTarget = new THREE.WebGLRenderTarget(width, height, {
+        format: THREE.RGBAFormat,
+        type: THREE.UnsignedByteType,
+        minFilter: THREE.LinearFilter,
+        magFilter: THREE.LinearFilter,
+        generateMipmaps: false,
+        depthBuffer: true,
+        stencilBuffer: false,
+      });
+      ghostTarget.texture.name = "elmstead-sun-ghost-mask";
+      ghostTarget.texture.generateMipmaps = false;
+      const depth = new THREE.DepthTexture(width, height);
+      depth.format = THREE.DepthFormat;
+      depth.type = THREE.UnsignedIntType;
+      ghostTarget.depthTexture = depth;
+    } else if (ghostTarget.width !== width || ghostTarget.height !== height) {
+      ghostTarget.setSize(width, height);
+      const depth = ghostTarget.depthTexture;
+      if (depth) {
+        depth.image.width = width;
+        depth.image.height = height;
+        depth.needsUpdate = true;
+      }
+    }
+
+    const previousTarget = renderer.getRenderTarget();
+    const previousAutoClear = renderer.autoClear;
+    const previousClearAlpha = renderer.getClearAlpha();
+    renderer.getClearColor(ghostClearColour);
+    const previousShadowEnabled = renderer.shadowMap.enabled;
+    const previousNeedsShadow = renderer.shadowMap.needsUpdate;
+    renderer.shadowMap.enabled = false;
+    renderer.autoClear = true;
+    try {
+      renderer.setRenderTarget(ghostTarget);
+      renderer.render(ghostScene, camera);
+    } finally {
+      renderer.shadowMap.enabled = previousShadowEnabled;
+      renderer.shadowMap.needsUpdate = previousNeedsShadow;
+      renderer.setClearColor(ghostClearColour, previousClearAlpha);
+      renderer.autoClear = previousAutoClear;
+      renderer.setRenderTarget(previousTarget);
+    }
+    return ghostTarget.depthTexture ?? null;
+  }
 
   /**
    * The hidden units' proxy casters. Each unit's item geometry is merged into one world-space mesh
@@ -616,6 +982,7 @@ export function createSunRig(host: SunHost): SunRig {
       material.needsUpdate = true;
     }
     clipped.clear();
+    disposeFade();
     light.shadow.map?.dispose();
     light.shadow.map = null;
   }
@@ -727,9 +1094,9 @@ export function createSunRig(host: SunHost): SunRig {
     // The grey highlight replaces the shell materials, so there is no style kind to read: every
     // solid tile of a context model casts.
     if (!mesh.isMesh) return;
-    // A model that fades casts nothing: a shadow does not fade with it, so it would stand where the model is gone.
-    const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-    mesh.castShadow = !materials.some((m) => fadeOfMaterialId(m.userData?.customId) !== null);
+    // A fading model casts too: it is still a building that blocks the sun, and the caster-fade map thins its shadow
+    // as the model fades, so no shadow stands where the model has gone.
+    mesh.castShadow = true;
     mesh.receiveShadow = true; // shadows fall on the neighbour too: its own, and the shown model's
     if (active) {
       clip(mesh.material);
@@ -762,6 +1129,8 @@ export function createSunRig(host: SunHost): SunRig {
 
   function invalidate(): void {
     if (!active) return;
+    fadeDirty = true;
+    ghostDirty = true;
     host.renderer.three.shadowMap.needsUpdate = true;
   }
 
@@ -773,6 +1142,8 @@ export function createSunRig(host: SunHost): SunRig {
     const f = field(modelBox, value);
     return {
       map,
+      fadeMap: shadowCasterFade.on.value > 0.5 ? (fadeTarget?.texture ?? null) : null,
+      fadeLines,
       matrix: light.shadow.matrix,
       mapSize: light.shadow.mapSize,
       bias: light.shadow.bias,
@@ -799,6 +1170,8 @@ export function createSunRig(host: SunHost): SunRig {
     if (!active) return;
     light.shadow.map?.dispose();
     light.shadow.map = null;
+    disposeFade();
+    disposeFadeMaterials();
     configureShadows();
     if (modelBox) fitCamera(field(modelBox, host.sun() ?? SUN_DEFAULT).sphere);
     void apply();
@@ -876,6 +1249,7 @@ export function createSunRig(host: SunHost): SunRig {
       hiddenStructure,
       hiddenOutside,
       bounce: fill.visible ? fill.intensity : 0,
+      shadowFade: shadowCasterFade.on.value > 0.5,
     };
   }
 
@@ -888,6 +1262,8 @@ export function createSunRig(host: SunHost): SunRig {
     attach(null);
     attachContext([]);
     disposeProxies();
+    disposeFade();
+    disposeFadeMaterials();
     proxyMaterial.dispose();
     host.canvas.removeEventListener("webglcontextrestored", onRestored);
     host.scene.remove(decal);
@@ -911,6 +1287,8 @@ export function createSunRig(host: SunHost): SunRig {
     attach,
     attachContext,
     setHiddenUnits,
+    renderShadowFade,
+    ghostMask,
     patchMaterial: (material) => active && clip(material),
     invalidate,
     shadowState,

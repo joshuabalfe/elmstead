@@ -687,7 +687,9 @@ routes.
   casting its full silhouette, so a cutaway floor is shaded as if the floor above were there (its
   structural members are left out of the proxy: the fragments hand them back as a displaced copy,
   and the roof and walls already carry the silhouette); the Diff ghost, labels, constraints and
-  measurements do not cast. A shadowless bounce fill — a hemisphere light with a neutral sky and a
+  measurements do not cast. A fading context model casts too, and its shadow thins with the model
+  along its fade line, so no shadow stands where the model has faded out (see the fade note above).
+  A shadowless bounce fill — a hemisphere light with a neutral sky and a
   warm ground — lifts every lit surface a little, most visibly where the sun's shadow covers it, so
   a shaded interior stays readable; it is on only while the sun is on. `plan` and `ifc` lay the
   shadow on the ground with an in-scene decal shaped by the ground surface, holes included;
@@ -863,7 +865,17 @@ routes.
   lines in a post pass from a G-buffer that a fill's alpha does not reach. So a fading model's materials also have classes
   of their own, `FADED_CLASS_OFFSET` (100) above the rest, and the composite scales the weight of a line by the fade at
   the nearest surface within its reach, found from the G-buffer's depth (`scene/effects/fade.ts`). The overshoots past a
-  fading model's corners are left out. A fading model casts no sun shadow, which does not fade with it. Each different fade line has classes of its own: the first
+  fading model's corners are left out. A fading model still casts a sun shadow, which thins as the model fades: the
+  sun rig draws a caster-fade map beside the shadow map, from the same shadow camera and over the same casters, holding
+  how much of the nearest caster is left at each texel (1 for a solid caster, 0 for one faded away) and whether it is a
+  fading caster; every receiver's shadow lookup is mixed back towards lit by that fade (`scene/shadow-fade.ts`), so a
+  shadow fades out where its caster fades and a solid caster's shadow is left whole. A fading model's own translucent
+  volume shows no shadow inside it: its walls and roofs ignore shadows whose caster fades (`elmsteadShadowFadeWithoutGhosts`),
+  while its flat up-facing garden and pavement plates take their own house's shadow at the fade's weight, as solid
+  context gardens do; and in the Drawing styles no ground shadow is painted where a fading model stands in front of the
+  ground (the sun rig's `ghostMask` holds the fading models' nearest depth, since they write no scene depth for the
+  overlay to hide behind as solid context models do), so neither a fading house's shadow nor a solid house's shadow
+  beneath it is drawn through its translucent volume. Each different fade line has classes of its own: the first
   line's sit `FADED_CLASS_OFFSET` (100) above the rest, the second's 200 above, and so on, so the composite reads which line
   a pixel follows from its class and scales its ink along that line. Up to four different lines are followed at once
   (`MAX_FADE_LINES`); a fifth shares the fourth's, and models with an equal line share one. The ink's reach is a few texels, found from the

@@ -29,7 +29,9 @@ import { FADE } from "./context.js";
 import { CONTEXT_OPACITY } from "./context-models.js";
 import { CONTEXT_MATERIAL_PREFIX, fadeOfMaterialId } from "./context-tones.js";
 import { DECAL_OPACITY } from "./sun.js";
+import { SHADOW_FADE_GLSL, shadowCasterFade } from "./shadow-fade.js";
 import { createEffect } from "./effects/index.js";
+import { chainShaderPatch } from "./effects/patch.js";
 import { FRAGMENTS_BIAS, setDepthBias, TERRAIN_BIAS } from "./grid-depth.js";
 import type { MaterialKind, StyleEffect } from "./effects/types.js";
 import { stairBandRiser } from "./stair-bands.js";
@@ -592,6 +594,40 @@ float vnoise(vec2 p){
     (CONTEXT_SHADOW_WEIGHT * CONTEXT_COVERAGE) / (1 - (1 - CONTEXT_COVERAGE) * CONTEXT_SHADOW_WEIGHT);
 
   /**
+   * Three's `lights_fragment_begin` chunk with its directional shadow lookup passed through `elmsteadShadowFade`, so a
+   * shadow cast by a fading context model thins as the model does. Taken from the installed three.js at load, so an
+   * upgrade that rewrites the chunk fails loudly here instead of silently losing the fade.
+   */
+  const FADED_LIGHTS_FRAGMENT_BEGIN = (() => {
+    const source = (THREE.ShaderChunk as unknown as Record<string, string>).lights_fragment_begin ?? "";
+    const call =
+      "directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] ) : 1.0;";
+    if (!source.includes(call))
+      throw new Error(
+        "three.js's lights_fragment_begin chunk no longer has the directional shadow call this patch wraps",
+      );
+    return source.replace(
+      call,
+      "directLight.color *= ( directLight.visible && receiveShadow ) ? elmsteadShadowFade( getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] ), vDirectionalShadowCoord[ i ] ) : 1.0;",
+    );
+  })();
+
+  /**
+   * Thins every sun shadow by how much of its caster is left (see scene/shadow-fade.ts): the uniforms and helper, and
+   * the directional shadow lookup in three's lighting chunk wrapped in them. Chained after the material's own patch.
+   */
+  const shadowFadePatch: ShaderPatch = {
+    key: "elmstead-sun-shadow-fade",
+    compile: (shader) => {
+      shader.uniforms.uShadowFadeMap = shadowCasterFade.map;
+      shader.uniforms.uShadowFadeOn = shadowCasterFade.on;
+      shader.fragmentShader = shader.fragmentShader
+        .replace("void main() {", `${SHADOW_FADE_GLSL}void main() {`)
+        .replace("#include <lights_fragment_begin>", FADED_LIGHTS_FRAGMENT_BEGIN);
+    },
+  };
+
+  /**
    * The sun's shadow on context models, drawn at the ground's weight: pale, translucent context
    * shows the lighting's own shadow (the sun's direct light removed) only faintly, so this lights a
    * context surface as if the sun were not blocked and darkens its shadowed colour below, like the
@@ -599,7 +635,15 @@ float vnoise(vec2 p){
    */
   const contextShadowPatch: ShaderPatch = {
     key: "elmstead-context-shadow",
-    compile: (shader) => {
+    compile(this: THREE.Material, shader) {
+      // A fading context surface takes no shadow from a fading caster, so the ghost does not shade itself inside;
+      // a solid caster's shadow falls against it as before. Its flat garden and pavement plates are the exception:
+      // they are ground, and take the shadow of their own fading house at the fade's weight, as solid context
+      // gardens do, so the shadow on the faded ground matches theirs.
+      const fading = fadeOfMaterialId(this.userData?.customId) !== null;
+      const shadowCall = fading
+        ? "contextWorldN.y > 0.9 ? elmsteadShadowFade( contextVis, vDirectionalShadowCoord[ 0 ] ) : elmsteadShadowFadeWithoutGhosts( contextVis, vDirectionalShadowCoord[ 0 ] )"
+        : "elmsteadShadowFade( contextVis, vDirectionalShadowCoord[ 0 ] )";
       shader.fragmentShader = shader.fragmentShader
         .replace(
           "vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;",
@@ -611,7 +655,9 @@ float vnoise(vec2 p){
           float contextSun = dot( normal, directionalLights[ 0 ].direction );
           // A face turned away from the sun is in its own shade, already unlit by it: only a face
           // that the sun reaches can be in a cast shadow.
-          contextShadow = contextSun > 0.0 && receiveShadow ? getShadow( directionalShadowMap[ 0 ], contextShadowLight.shadowMapSize, contextShadowLight.shadowIntensity, contextShadowLight.shadowBias, contextShadowLight.shadowRadius, vDirectionalShadowCoord[ 0 ] ) : 1.0;
+          vec3 contextWorldN = normal * mat3( viewMatrix );
+          float contextVis = getShadow( directionalShadowMap[ 0 ], contextShadowLight.shadowMapSize, contextShadowLight.shadowIntensity, contextShadowLight.shadowBias, contextShadowLight.shadowRadius, vDirectionalShadowCoord[ 0 ] );
+          contextShadow = contextSun > 0.0 && receiveShadow ? ${shadowCall} : 1.0;
           // Light the surface as if the sun were not blocked; the darkening below gives the shadow its weight.
           outgoingLight = reflectedLight.indirectDiffuse + totalEmissiveRadiance
             + directionalLights[ 0 ].color * saturate( contextSun ) * diffuseColor.rgb * RECIPROCAL_PI;
@@ -720,7 +766,20 @@ float vnoise(vec2 p){
    * recompiled that was compiled before.
    */
   const sides = new WeakMap<THREE.Material, THREE.Side>();
+  /**
+   * Whether the loaded materials include a fading context model. Only then do the shown model's own materials need the
+   * shadow-fade patch: until one exists, no shadow can be cast by a fading caster. A context material is patched with
+   * it regardless, because its own shadow patch calls the helper.
+   */
+  let fadingContext = false;
+  const hasFadingMaterial = () =>
+    lambertMaterials().some((m) => isContextMaterial(m) && fadeOfMaterialId(m.userData?.customId) !== null);
   function patchMaterial(m: THREE.MeshLambertMaterial) {
+    if (!fadingContext && isContextMaterial(m) && fadeOfMaterialId(m.userData?.customId) !== null) {
+      fadingContext = true;
+      // A fading model has arrived after the other materials were patched: give them the shadow fade too.
+      for (const other of lambertMaterials()) if (other !== m) patchMaterial(other);
+    }
     const name = styleOf(m);
     // Set on every call, before the unchanged-patch shortcut below: a switch of style or of the
     // exterior changes what shows without changing the patch.
@@ -740,7 +799,8 @@ float vnoise(vec2 p){
             ? contextFadeFlatPatch
             : null
         : null);
-    const signature = `${base?.key ?? "-"}|${effect?.patchMaterial ? effect.id : "-"}`;
+    const withShadowFade = fadingContext || isContextMaterial(m);
+    const signature = `${base?.key ?? "-"}|${effect?.patchMaterial ? effect.id : "-"}|${withShadowFade ? "+shadow-fade" : "-"}`;
     const last = patched.get(m);
     if (last?.signature === signature) return;
     Reflect.deleteProperty(m, "onBeforeCompile");
@@ -754,6 +814,8 @@ float vnoise(vec2 p){
       m.onBeforeCompile = base.compile;
       m.customProgramCacheKey = () => base.key;
     }
+    // Every shadow receiver follows its caster's fade while a fading context model is in the scene.
+    if (withShadowFade) chainShaderPatch(m, shadowFadePatch.key, shadowFadePatch.compile);
     effect?.patchMaterial?.(m, name);
     const has = Object.hasOwn(m, "onBeforeCompile") || Object.hasOwn(m, "customProgramCacheKey");
     patched.set(m, { signature, patched: has });
@@ -773,6 +835,8 @@ float vnoise(vec2 p){
 
   function apply() {
     terrainAlpha.value = TERRAIN_ALPHA * (ctx.viewState().xray ? FADE : 1);
+    // Re-read whether a fading context model is loaded: a model switch may have brought or taken one away.
+    fadingContext = hasFadingMaterial();
     for (const m of lambertMaterials()) patchMaterial(m);
     ctx.scene.background = new THREE.Color(
       current === "plan" ? C.paper : effect?.background !== undefined ? effect.background : 0xf4f4f2,

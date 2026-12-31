@@ -203,6 +203,8 @@ declare global {
       hiddenOutside: number;
       /** The bounce fill's intensity while the sun is on; 0 when it is off. */
       bounce: number;
+      /** Whether the caster-fade map is drawn, so a fading context model's shadow thins with it. */
+      shadowFade: boolean;
     };
   }
 }

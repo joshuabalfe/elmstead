@@ -233,7 +233,7 @@ describe("the ground line round a fading model", () => {
 
   it("thins the ink of a fading model with the square of its fade", async () => {
     const { fadeGlsl } = await import("../src/frontend/scene/effects/fade.js");
-    expect(fadeGlsl(8)).toContain("return best * best;");
+    expect(fadeGlsl(8)).toContain("float held = best * smoothstep(0.12, 0.3, best);");
   });
 });
 
