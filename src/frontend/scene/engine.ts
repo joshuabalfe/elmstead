@@ -694,20 +694,29 @@ export async function createViewer(container: HTMLElement, sharedStore: ViewerSt
     model: BuildingModel | null;
     storeys: string[] | null;
     roof: boolean;
+    streets: boolean;
     fallback: THREE.Box3;
     result: THREE.Box3;
   } | null = null;
-  function shownBox(): THREE.Box3 {
+  function shownBox(includeStreets = true): THREE.Box3 {
+    const streets = includeStreets && ctx.params.get("streets") !== "0";
     const c = shownBoxCache;
-    if (c && c.model === modelJson && c.storeys === shownStoreys && c.roof === viewState.roof && c.fallback === box)
+    if (
+      c &&
+      c.model === modelJson &&
+      c.storeys === shownStoreys &&
+      c.roof === viewState.roof &&
+      c.streets === streets &&
+      c.fallback === box
+    )
       return c.result;
-    const result = computeShownBox();
-    shownBoxCache = { model: modelJson, storeys: shownStoreys, roof: viewState.roof, fallback: box, result };
+    const result = computeShownBox(streets);
+    shownBoxCache = { model: modelJson, storeys: shownStoreys, roof: viewState.roof, streets, fallback: box, result };
     return result;
   }
-  function computeShownBox(): THREE.Box3 {
+  function computeShownBox(streets: boolean): THREE.Box3 {
     if (!modelJson) return box;
-    const extent = shownPlanExtent(modelJson, isShown, viewState.roof);
+    const extent = shownPlanExtent(modelJson, isShown, viewState.roof, streets);
     if (!extent) return box;
     return new THREE.Box3(
       new THREE.Vector3(extent.minX / 1000, 0, -extent.maxY / 1000),

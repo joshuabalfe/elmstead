@@ -25,6 +25,7 @@ export function labelTexture(
   lines: BillboardLine[],
   fill: string,
   halo = 3,
+  maxTexels?: number,
 ): { map: THREE.CanvasTexture; width: number; height: number; centreDy: number } {
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d")!;
@@ -34,9 +35,14 @@ export function labelTexture(
   const top = Math.min(...lines.map((l) => l.dy - l.size));
   const bottom = Math.max(...lines.map((l) => l.dy + 4));
   const height = bottom - top;
-  canvas.width = Math.ceil(width * LABEL_RESOLUTION);
-  canvas.height = Math.ceil((height + 2 * halo) * LABEL_RESOLUTION);
-  ctx.scale(LABEL_RESOLUTION, LABEL_RESOLUTION);
+  // Large text (a street name at road scale) lowers its texel density so the canvas stays within a budget.
+  const resolution =
+    maxTexels === undefined
+      ? LABEL_RESOLUTION
+      : Math.min(LABEL_RESOLUTION, Math.max(0.25, Math.sqrt(maxTexels / (width * (height + 2 * halo)))));
+  canvas.width = Math.ceil(width * resolution);
+  canvas.height = Math.ceil((height + 2 * halo) * resolution);
+  ctx.scale(resolution, resolution);
   ctx.textAlign = "center";
   ctx.lineJoin = "round";
   for (const l of lines) {

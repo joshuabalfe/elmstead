@@ -1197,12 +1197,12 @@ streets: [street("street-picton-road", "Picton Road", pt(mm(-5700), mm(0)), pt(m
 `from` and `to` are the centreline ends of the straight run where the name may be drawn, in plan
 millimetres, and `width` is the kerb-to-kerb carriageway width. The run need not be the whole
 street, only a stretch long enough for the name: the checks report an ERROR if the name does not fit
-its run at one tenth of the road width. Streets are annotations, not elements: they are outside
+its run at its letter height, 0.55 of the road width (capitals about 40 % of the width). Streets are annotations, not elements: they are outside
 every storey, take no part in the IFC, measures, constraints or revisions, and a revision inherits
 its base model's streets.
 
 The plan draws a street's name on every storey when the carriageway comes within 2 m of the model's
-plan extent, just inside the near kerb, and grows the sheet to hold the text without changing the
+plan extent, along the carriageway centreline, and grows the sheet to hold the text without changing the
 overall dimensions. The 3D viewer and snapshots draw every street's name flat on the ground, along
 the road, and frame the names within that 2 m band; `?streets=0` hides them. A street farther than
 the band (such as Culver Park, 25 m behind Elmstead's garden) is not on the plans or the default 3D

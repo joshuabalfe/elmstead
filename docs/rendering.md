@@ -30,9 +30,9 @@ north angle draws with plan +y up. The plan is drawn in this order:
    (the context band), and is clipped there with a dash-dot break line; the extent, the overall dimensions
    and the scale stay the building's. The viewer's overlay and the plan-versus-3D comparison draw none.
    After the context models and before the walls, each street whose carriageway comes within 2000 mm of
-   the model-wide building extent is named on every storey plan: the name lies just inside the near
-   kerb, along the carriageway, upright on a north-up sheet, in a group with class `street-name` and
-   the street's `data-id`, filled in the dim text colour the comparison skips. The sheet grows to hold
+   the model-wide building extent is named on every storey plan: the name runs along the carriageway
+   centreline, upright on a north-up sheet, in a group with class `street-name` and
+   the street's `data-id`, filled in the street-name colour (`C.street`, the faint warm grey the comparison skips). The sheet grows to hold
    the text rectangle; the overall dimensions and extent stay the building's. A street beyond the band
    is not drawn.
 3. walls at their true thickness, split around the openings. Beside a window with a splayed
@@ -338,8 +338,8 @@ routes.
   - The **Room Labels** switch toggles the room labels, dimensions and compass. `?labels=0` or `?labels=1` in the URL sets it.
   - They are on by default, but off in snapshots (`?snapshot=1`), so the 3D PNGs show only the IFC.
 - Street names: each entry in the model's `streets` is drawn as a flat unlit text plane lying on the
-  carriageway at the model's ground level, 20 mm above the ground (`scene/streets.ts`), just inside
-  the near kerb and along the street, turned to read upright from true north. The text is
+  carriageway at the model's ground level, 30 mm above the ground (`scene/streets.ts`), along the
+  centreline, turned to read upright from true north. The text is
   depth-tested so the building hides it, and it lies outside the storey groups, so storey selection
   and Context do not hide it. Street names are on by default in every style and in snapshots;
   `?streets=0` hides them. The **Room Labels** switch/`?labels=0`, **Ground**/`?ground=0` and
@@ -347,8 +347,10 @@ routes.
   include the text rectangle of every street whose carriageway comes within 2000 mm of the model-wide
   building extent (`shownPlanExtent`), so adjacent street names appear in the standard 3D views; a
   farther street is in the scene but outside the default frame until zoomed out or a custom camera
-  includes it. The plan-style overlay does not draw street names; the flat ground plane is the one
-  drawing.
+  includes it. `?streets=0` leaves the frame as for a model with no streets. In the Drawing styles
+  the planes are left out of the G-buffers (`noInk`), so no wash fill or ink box shows round the
+  text, while the colour pass still hides them behind buildings. The plan-style overlay
+  does not draw street names; the flat ground plane is the one drawing.
 - Constraint labels: when `build` has written `out/<name>.constraints.json`, each measured
   constraint is a red billboard at the midpoint of the span its measurement covers on its storey,
   reading `<id> <distance>` in millimetres, with a thick red dotted line along that span. They

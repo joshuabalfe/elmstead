@@ -4,11 +4,11 @@
 
 ### Requirement: Street names fit their run
 
-A street's name SHALL fit its run at the label's letter height, one tenth of the carriageway width, at an average glyph width of 0.62 times that height: its estimated width SHALL NOT exceed the run length. A street whose name does not fit SHALL be an ERROR against the street's id.
+A street's name SHALL fit its run at the label's letter height, 0.55 of the carriageway width, at an average glyph width of 0.62 times that height: its estimated width SHALL NOT exceed the run length. A street whose name does not fit SHALL be an ERROR against the street's id.
 
 #### Scenario: Name fits
 
-- **WHEN** a street named `Picton Road` has a 7000 mm carriageway and an 8425 mm run
+- **WHEN** a street named `Picton Road` has a 7000 mm carriageway and a 40000 mm run
 - **THEN** the checks report no issue for it
 
 #### Scenario: Run too short

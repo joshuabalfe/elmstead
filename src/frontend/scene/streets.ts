@@ -59,14 +59,18 @@ export function createStreets(ctx: SceneContext): Streets {
       const label: StreetLabel = street3dLabel(street, extent, turn);
       const { map, width, height } = labelTexture(
         [{ text: street.name, size: label.height * PX_PER_MM, dy: 0 }],
-        C.dim,
+        C.street,
         0,
+        800_000,
       );
       const mesh = new THREE.Mesh(
         new THREE.PlaneGeometry(width * M_PER_PX, height * M_PER_PX),
         new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false }),
       );
       mesh.rotation.x = -Math.PI / 2;
+      // The drawing-style G-buffers leave the transparent text out, so it gets no wash fill or ink box;
+      // the colour pass and its depth test still draw it on the road.
+      mesh.userData.noInk = true;
       const holder = new THREE.Group();
       holder.position.set(label.at.x / 1000, groundY, -label.at.y / 1000);
       holder.rotation.y = label.angle;

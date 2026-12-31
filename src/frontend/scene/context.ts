@@ -71,8 +71,8 @@ export interface SceneContext {
    * shadow map. Resolves once the shadow-only proxies exist (or at once with the sun off).
    */
   updateStoreyShadows(model: FragmentsModel, hidden: readonly HiddenUnit[]): Promise<void>;
-  /** The shown storeys' plan extent, for framing walk mode and the compass. */
-  shownBox(): THREE.Box3;
+  /** The shown storeys' plan extent, for framing walk mode and the compass; street names can be left out for walk's entry point. */
+  shownBox(includeStreets?: boolean): THREE.Box3;
   /** The lowest shown floor's elevation in scene metres; null without model JSON. */
   lowestElevation(): number | null;
   /** The base model drawn as removed-element ghosts while Diff is on; null otherwise. */

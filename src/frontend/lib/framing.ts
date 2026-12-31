@@ -6,9 +6,9 @@
  * roofs count only while they are drawn.
  */
 import { planBounds, storeyBottoms, storeyFootprint } from "../../shared/geometry/extent.js";
-import { buildingPlanExtent, storeyTopMm } from "../../shared/geometry/ground.js";
+import { storeyTopMm } from "../../shared/geometry/ground.js";
 import { v } from "../../shared/geometry/vec.js";
-import { planStreetLabel, streetLabelCorners } from "../../shared/render/street.js";
+import { planStreetLabel, streetExtent, streetLabelCorners } from "../../shared/render/street.js";
 import type { StoreyCollection } from "../../shared/schema/kinds.js";
 import type { BuildingModel, Storey, Street } from "../../shared/schema/schema.js";
 import { drawnRoofs, roofTop } from "./storeys.js";
@@ -25,8 +25,8 @@ const ROOFS: ReadonlySet<StoreyCollection> = new Set(["roofs"]);
 
 /**
  * The plan extent of the shown storeys' footprints, roof planes only while drawn, grown to include
- * the text rectangle of each street whose plan label is admitted for the model-wide extent. Null
- * when nothing shown has geometry.
+ * the text rectangle of each street whose plan label is admitted for the model-wide extent while
+ * street names are drawn (`streets`, off with `?streets=0`). Null when nothing shown has geometry.
  */
 export function shownPlanExtent(
   model: Pick<BuildingModel, "storeys"> & {
@@ -35,13 +35,14 @@ export function shownPlanExtent(
   },
   isShown: (id: string) => boolean,
   roofNotch: boolean,
+  streets = true,
 ): PlanExtent | null {
   const roofed = drawnRoofs(model, isShown, roofNotch);
   const base = planBounds(
     model.storeys.filter((s) => isShown(s.id)).flatMap((s) => storeyFootprint(s, roofed.has(s.id) ? undefined : ROOFS)),
   );
-  if (!base || !model.streets?.length) return base;
-  const whole = buildingPlanExtent(model);
+  if (!base || !streets || !model.streets?.length) return base;
+  const whole = streetExtent(model);
   const turn = model.site?.northAngle ?? 0;
   const extra = model.streets.flatMap((street) => {
     const label = planStreetLabel(street, whole, turn);

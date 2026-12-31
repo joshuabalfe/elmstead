@@ -1237,7 +1237,7 @@ describe("checkStreets", () => {
     return m;
   };
   const picton = () =>
-    street("street-picton-road", "Picton Road", pt(mm(-5700), mm(0)), pt(mm(-5700), mm(8425)), mm(7000));
+    street("street-picton-road", "Picton Road", pt(mm(-5700), mm(0)), pt(mm(-5700), mm(40000)), mm(7000));
 
   it("accepts a street whose name fits its run", () => {
     expect(checkStreets(withStreets(picton()))).toEqual([]);

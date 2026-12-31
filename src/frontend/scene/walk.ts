@@ -50,7 +50,7 @@ export function createWalkMode(ctx: SceneContext): WalkMode {
     ctx.clearMeasurements();
     walkActive = true;
     const before = ctx.camera.three;
-    const position = keepPose ? before.position.clone() : entryPosition(ctx.shownBox(), ctx.lowestElevation());
+    const position = keepPose ? before.position.clone() : entryPosition(ctx.shownBox(false), ctx.lowestElevation());
     const quaternion = keepPose ? before.quaternion.clone() : new THREE.Quaternion(); // identity faces plan north
     await ctx.camera.projection.set("Perspective");
     if (signal.aborted) return; // disposed meanwhile: no controls on the old canvas, no store writes

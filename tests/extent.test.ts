@@ -12,7 +12,7 @@ import { beam, mm, pt } from "../src/backend/model/index.js";
 import { shownHeightRange, shownPlanExtent } from "../src/frontend/lib/framing.js";
 import { STOREY_EXTENTS } from "../src/shared/geometry/extent.js";
 import { buildingPlanExtent, storeyTopMm } from "../src/shared/geometry/ground.js";
-import { planStreetLabel, streetLabelCorners } from "../src/shared/render/street.js";
+import { planStreetLabel, streetExtent, streetLabelCorners } from "../src/shared/render/street.js";
 import { STOREY_COLLECTIONS, type StoreyCollection } from "../src/shared/schema/kinds.js";
 import { BuildingModelSchema, type BuildingModel, type Storey } from "../src/shared/schema/schema.js";
 
@@ -412,8 +412,9 @@ describe("the ground and the camera measure alike", () => {
       { x: base.maxX, y: base.maxY },
       { x: base.minX, y: base.maxY },
     ];
+    const streetBase = streetExtent(model) ?? base;
     const labels = (model.streets ?? []).flatMap((street) => {
-      const label = planStreetLabel(street, base, model.site.northAngle ?? 0);
+      const label = planStreetLabel(street, streetBase, model.site.northAngle ?? 0);
       return label ? streetLabelCorners(label) : [];
     });
     expect(shownPlanExtent(model, all, true)).toEqual(labels.length ? bounds([...corners, ...labels]) : base);

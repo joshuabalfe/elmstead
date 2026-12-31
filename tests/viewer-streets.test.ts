@@ -48,13 +48,14 @@ describe("street names in the viewer", () => {
       expect(row).toMatchObject({
         id: "street-picton-road",
         name: "Picton Road",
-        height: 700,
         drawn: true,
         depthTest: true,
       });
-      // Ground level 0 + STREET_LIFT 20 mm; plan x -900, y 3000 (scene z = -3).
-      expect(row!.position.x).toBeCloseTo(-0.9, 6);
-      expect(row!.position.y).toBeCloseTo(0.02, 6);
+      // The 6 m run shrinks the 3850 mm target font to fit 90 % of the run.
+      expect(row!.height).toBeCloseTo((0.9 * 6000) / (11 * 0.62), 3);
+      // Ground level 0 + STREET_LIFT 30 mm; on the centreline at plan x -4000, y 3000 (scene z = -3).
+      expect(row!.position.x).toBeCloseTo(-4, 6);
+      expect(row!.position.y).toBeCloseTo(0.03, 6);
       expect(row!.position.z).toBeCloseTo(-3, 6);
       expect(row!.angle).toBeCloseTo(Math.PI / 2, 6);
     },
@@ -95,8 +96,10 @@ describe("street names in the viewer", () => {
     async () => {
       const plain = await viewOf("test-street-plain", "view=top&style=ifc&snapshot=1&labels=0");
       const near = await viewOf("test-street-near", "view=top&style=ifc&snapshot=1&labels=0");
+      const nearOff = await viewOf("test-street-near", "view=top&style=ifc&snapshot=1&labels=0&streets=0");
       const far = await viewOf("test-street-far", "view=top&style=ifc&snapshot=1&labels=0");
       expect(differingPixels(plain, near)).toBeGreaterThan(500);
+      expect(samePixels(plain, nearOff)).toBe(true);
       expect(samePixels(plain, far)).toBe(true);
     },
     TIMEOUT,

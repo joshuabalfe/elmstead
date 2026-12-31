@@ -13,5 +13,5 @@ export const WALL_TOP_LIFT = 5;
  */
 export const FLOOR_LIFT = LABEL_LIFT + 10;
 
-/** Height (mm) a street name plane sits above the ground, clear of z-fighting with the ground mesh. */
-export const STREET_LIFT = 20;
+/** Height (mm) a street name plane sits above the ground, clear of z-fighting and the effect styles' 20 mm ground-shadow depth test. */
+export const STREET_LIFT = 30;

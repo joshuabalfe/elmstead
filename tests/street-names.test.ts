@@ -11,7 +11,7 @@ import { shownPlanExtent } from "../src/frontend/lib/framing.js";
 import { BuildingModelSchema } from "../src/shared/schema/schema.js";
 
 const picton = () =>
-  street("street-picton-road", "Picton Road", pt(mm(-5700), mm(0)), pt(mm(-5700), mm(8425)), mm(7000));
+  street("street-picton-road", "Picton Road", pt(mm(-5700), mm(0)), pt(mm(-5700), mm(45000)), mm(7000));
 const extent = { minX: -900, maxX: 28200, minY: 0, maxY: 8425 };
 const turn = 0;
 
@@ -41,10 +41,10 @@ function isUpright(angle: number, turnDeg: number): boolean {
 }
 
 describe("street placement", () => {
-  it("uses one tenth of the carriageway width as the 3D letter height", () => {
+  it("uses the configured share of the carriageway width as the letter height", () => {
     const label = street3dLabel(picton(), extent, turn);
-    expect(label.height).toBe(700);
-    expect(label.width).toBeCloseTo("Picton Road".length * STREET_LABEL.charWidth * 700, 6);
+    expect(label.height).toBe(7000 * STREET_LABEL.heightShare);
+    expect(label.width).toBeCloseTo("Picton Road".length * STREET_LABEL.charWidth * label.height, 6);
   });
 
   it("keeps the text upright for either run direction and either turn", () => {
@@ -73,11 +73,11 @@ describe("street placement", () => {
     expect(label.at.x).toBeGreaterThan(50000);
   });
 
-  it("places the label just inside the near kerb with the whole text box on the road", () => {
+  it("places the label on the carriageway centreline with the whole text box on the road", () => {
     const s = picton();
     const label = planStreetLabel(s, extent, turn)!;
-    // Picton Road is west of the building: near kerb at x = -2200, label centre 400 mm into the road.
-    expect(label.at.x).toBeCloseTo(-2600, 6);
+    // Picton Road's centreline is x = -5700, midway between the kerbs at -2200 and -9200.
+    expect(label.at.x).toBeCloseTo(-5700, 6);
     for (const corner of streetLabelCorners(label)) {
       const { across } = relative(s, corner);
       expect(Math.abs(across)).toBeLessThanOrEqual(s.width / 2 + 1e-6);
@@ -165,7 +165,9 @@ describe("street names on the plan", () => {
     const beforeWidth = Number(before.match(/width="(\d+)"/)![1]);
     const beforeHeight = Number(before.match(/height="(\d+)"/)![1]);
     expect(width).toBeGreaterThan(beforeWidth);
-    const maxGrowth = (2000 + STREET_LABEL.kerbGap + 700) * PX_PER_MM;
+    const nearRoad = nearStreet();
+    const fitted = (STREET_LABEL.fitShare * 6000) / (11 * STREET_LABEL.charWidth);
+    const maxGrowth = (2000 + nearRoad.width / 2 + fitted / 2) * PX_PER_MM;
     expect(width - beforeWidth).toBeLessThanOrEqual(Math.ceil(maxGrowth) + 1);
     expect(height).toBe(beforeHeight);
     // Overall dimensions still read the building extent, not the grown sheet.
@@ -207,16 +209,18 @@ describe("street names in the 3D frame", () => {
   it("grows the frame to hold an adjacent street's text rectangle", () => {
     const plain = withStreets();
     const model = withStreets(nearStreet());
-    // The label is at x = -900, letter height 700: its box reaches x = -1250.
-    expect(shownPlanExtent(model, () => true, false)).toEqual({
-      ...shownPlanExtent(plain, () => true, false)!,
-      minX: -1250,
-    });
+    // The label is on the centreline at x = -4000, shrunk to a 791.8 mm font: its box reaches x = -4395.9.
+    const frame = shownPlanExtent(model, () => true, false)!;
+    const base = shownPlanExtent(plain, () => true, false)!;
+    expect(frame.minX).toBeCloseTo(-4395.894, 2);
+    expect({ ...frame, minX: base.minX }).toEqual(base);
   });
 
-  it("leaves the frame alone for a far street and for no streets", () => {
+  it("leaves the frame alone when street names are off, for a far street and for no streets", () => {
     const plain = withStreets();
+    const near = withStreets(nearStreet());
     const far = withStreets(farStreet());
+    expect(shownPlanExtent(near, () => true, false, false)).toEqual(shownPlanExtent(plain, () => true, false));
     expect(shownPlanExtent(far, () => true, false)).toEqual(shownPlanExtent(plain, () => true, false));
   });
 

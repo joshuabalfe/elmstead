@@ -4,12 +4,12 @@
 
 ### Requirement: Street names in the viewer
 
-The viewer SHALL draw each street's name as flat text lying on the carriageway at the model's ground level, along the street and just inside the kerb nearest the building, reading left to right (bottom to top when near vertical) from true north. It SHALL be unlit, occluded by the building, and drawn in every view and style, including the top view, whatever the storeys or context groups shown.
+The viewer SHALL draw each street's name as flat text lying on the carriageway at the model's ground level, along the street's centreline, reading left to right (bottom to top when near vertical) from true north. It SHALL be unlit, occluded by the building, and drawn in every view and style, including the top view, whatever the storeys or context groups shown.
 
 #### Scenario: Flat on the road
 
 - **WHEN** a model with a street is opened
-- **THEN** the street's name lies flat at the model's ground level on its carriageway, along the street, just inside the near kerb
+- **THEN** the street's name lies flat at the model's ground level along the centreline of its carriageway
 
 #### Scenario: Occluded by the building
 
@@ -67,7 +67,7 @@ Street names SHALL be drawn by default, including in snapshots. `?streets=0` SHA
 
 ### Requirement: Street names frame with adjacent streets
 
-The default camera and snapshot framing SHALL include the text rectangle of every street whose carriageway comes within 2000 mm of the model-wide plan extent, and SHALL NOT change for a street beyond that band. A model with no such street SHALL be framed as a model with no streets.
+The default camera and snapshot framing SHALL include the text rectangle of every street whose carriageway comes within 2000 mm of the model-wide plan extent while street names are drawn, and SHALL NOT change for a street beyond that band. A model with no such street, or with `?streets=0`, SHALL be framed as a model with no streets.
 
 #### Scenario: Adjacent street framed in snapshots
 
@@ -77,6 +77,11 @@ The default camera and snapshot framing SHALL include the text rectangle of ever
 #### Scenario: Far street not framed
 
 - **WHEN** a model's only street has its carriageway beyond 2000 mm of the model-wide plan extent
+- **THEN** the frame is the same as for the model with no streets
+
+#### Scenario: Streets off
+
+- **WHEN** the viewer is opened with `?streets=0`
 - **THEN** the frame is the same as for the model with no streets
 
 #### Scenario: No streets

@@ -18,7 +18,7 @@ view like on a site plan.
   short for its name at the label's letter height is an ERROR.
 - **Plan drawings:** a plan sheet draws a street's name on its carriageway when the road comes
   within the plan's 2 m context band of the model-wide building extent, oriented along the road
-  and never upside down on a north-up sheet. The label sits just inside the near kerb. The sheet
+  and never upside down on a north-up sheet. The label runs along the carriageway centreline. The sheet
   grows to hold the text; the street's overall dimensions and scale stay the building's. A street
   beyond the band (Culver Park, 25 m behind Elmstead's garden) is not drawn on the plans.
 - **Viewer and 3D snapshots:** each street's name lies flat on the road at street level, along the

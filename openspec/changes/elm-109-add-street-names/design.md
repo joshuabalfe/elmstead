@@ -21,7 +21,7 @@ Constraints that shape the design:
   furnishing labels by default. The default camera and snapshots frame `shownPlanExtent` over the
   shown storeys (`shownBox`/`setView`), tightened for snapshots (`fitFactor` 0.92, 0.78 for top).
 - **Style and determinism:** one style module holds colours and type sizes; DejaVu Sans is bundled;
-  numbers have one decimal. `C.dim` is ignored by the plan-versus-3D classifier.
+  numbers have one decimal. `C.dim` and `C.street` are ignored by the plan-versus-3D classifier.
 - **Schema and revisions:** keep the schema small. Root arrays such as `context` live on
   `BuildingModelSchema`; ids are kebab-case. Streets are not added to `idNodes`, so revision
   composition and diff do not treat them as elements. Revision composition starts from a clone of
@@ -86,15 +86,15 @@ ground cuts or constraints read them.
 
 - ids are unique among streets and against every id in `idNodes(model)` (the schema's global id
   keyspace); ERROR naming both kinds on a duplicate;
-- the name fits its run at the target letter height (`width × 0.1`) using the shared average glyph
+- the name fits its run at the target letter height (`width × 0.55`) using the shared average glyph
   width (`0.62 × height`); otherwise ERROR `street name does not fit its run of <L> mm`.
 
 **Shared placement.** New module `src/shared/render/street.ts`, constants in `style.ts`:
 
-`STREET_LABEL = { heightShare: 0.1, charWidth: 0.62, fitShare: 0.9, kerbGap: 50, minHeight: 60 }`
-(target font size = `width × 0.1`; `charWidth` matches the plan's existing estimate; `fitShare` is
-the usable fraction of a run; `kerbGap` is mm clearance from the kerb; `minHeight` is the smallest
-plan text in mm, 60 mm = 6 px).
+`STREET_LABEL = { heightShare: 0.55, charWidth: 0.62, fitShare: 0.9, minHeight: 60 }`
+(target font size = `width × 0.55`, so the capitals are about 40 % of the carriageway width;
+`charWidth` matches the plan's existing estimate; `fitShare` is the usable fraction of a run;
+`minHeight` is the smallest plan text in mm, 60 mm = 6 px).
 
 Helpers take the **model-wide building plan extent** (`buildingPlanExtent(model.storeys)`, the same
 on every storey) and the **effective turn** (`site.northAngle`, or 0 for project orientation; for
@@ -106,19 +106,18 @@ the 3D frame admit the same streets.
   sheet turned by `turn` (turned direction has positive x; near vertical, choose upward so text
   reads bottom to top). Returns plan angle `θ` (radians counter-clockwise from plan +x), shared by
   both views.
-- **Plan band and near kerb:** the plan band is the model-wide building extent grown by
+- **Plan band and centreline:** the plan band is the model-wide building extent grown by
   `CONTEXT_BAND` (2000 mm) on all sides, independent of context pieces. A street is **adjacent**
-  when its carriageway rectangle (run × width) overlaps that band. The **near kerb** is the kerb line
-  on the side nearest the building extent's centre (the side entering the band; if both, nearer).
-  The label centre is `kerbGap + height/2` inside the near kerb, so the whole glyph box is within
-  the carriageway.
+  when its carriageway rectangle (run × width) overlaps that band. The label runs along the
+  carriageway **centreline**, midway between the kerbs, so the whole glyph box (estimated width ×
+  height) lies within the carriageway.
 - **Along the street:** intersect the run's interval with the plan band projected onto the street
   axis; centre the label at the midpoint of that overlap when adjacent, otherwise (3D only) the
   midpoint of the whole run.
-- **Plan layout:** returns `null` when not adjacent; height is
-  `min(target, fitShare × overlap length / (name.length × charWidth))`, `null` below `minHeight`.
-- **3D layout:** always returns a placement; height is the target `width × heightShare` (the check
-  guarantees the name fits the run).
+- **Plan layout:** returns `null` when not adjacent or when the fitted height is below `minHeight`;
+  height is `min(target width × heightShare, fitShare × run length / (name.length × charWidth))`.
+- **3D layout:** always returns a placement with the same height fitted to the run **length** (the
+  check guarantees the target fits a valid street's run).
 
 For Elmstead's adjacent streets, plan and 3D anchors and heights coincide.
 
@@ -127,26 +126,25 @@ draw none):
 
 - Draw on every storey plan after context and before walls, independent of the cut.
 - Each label is `<g class="street-name" data-id="<street.id>"><text ...>name</text></g>`, fill
-  `C.dim`, `text-anchor="middle"`, `dominant-baseline="central"`, font size `height × PX_PER_MM` px.
+  `C.street`, `text-anchor="middle"`, `dominant-baseline="central"`, font size `height × PX_PER_MM` px.
 - Rotation is the pixel angle of the label direction as drawn: map centre and `centre + θ` through
   `view.toPx`, take `atan2(dy, dx)` in degrees, use `transform="rotate(deg cx cy)"`.
 - Add the text rectangle corners (estimated width padded 10 %, height, plan mm before turning) to
   `makeView`'s `sheet` bounds; overall dimensions and building extent stay the building's. With no
-  pavement context pieces drawn, the sheet grows from the building's own extent: up to about 3.0 m
-  at the front for Picton Road (2.1 m on the street-level plan whose extent includes the railings)
-  and about 1.44 m at the end for Trafalgar Road; in general at most `CONTEXT_BAND + kerbGap +
-height` beyond the building extent.
+  pavement context pieces drawn, the sheet grows from the building's own extent to hold the
+  centreline label: at 40 % of the carriageway width the labels are long, so Picton Road and
+  Trafalgar Road each spread about 26–28 m along their roads on the sheet.
 - A non-adjacent or too-short street draws nothing and grows nothing.
 
 **Viewer and 3D snapshots.** New `src/frontend/scene/streets.ts` (or addition to `labels.ts`), owned
 by the engine's load/clear/dispose path:
 
 - For each street, use the 3D layout and build a flat text plane: `labelTexture` (`text.ts`) with
-  the name at `height × PX_PER_MM` plan-SVG px, fill `C.dim`, halo 0;
+  the name at `height × PX_PER_MM` plan-SVG px, fill `C.street` (the faint warm grey), halo 0;
   `PlaneGeometry(textureWidthPx × M_PER_PX, textureHeightPx × M_PER_PX)`; `MeshBasicMaterial` with
   the map, transparent, `depthWrite: false`, depth-tested, unlit.
 - Group at `(at.x / 1000, groundY + STREET_LIFT, -at.y / 1000)`, `groundY =
-building.groundLevel / 1000`, `STREET_LIFT = 20 mm` in `scene/lifts.ts`. Group yaw is `θ` (scene
+building.groundLevel / 1000`, `STREET_LIFT = 30 mm` in `scene/lifts.ts` (above the drawing styles' 20 mm ground-shadow depth test). Group yaw is `θ` (scene
   x = plan x, z = −plan y); child plane rotates −90° about X so local +X runs along the street and
   local +Y points plan north. Not camera-facing; no shadows; outside storey groups.
 - Visibility: on by default including snapshots (not `onUnlessSnapshot`); `?streets=0` hides only
@@ -154,11 +152,13 @@ building.groundLevel / 1000`, `STREET_LIFT = 20 mm` in `scene/lifts.ts`. Group y
   switch/`?contextOff=` and storey selection do not hide it. No toolbar switch in v1.
 - Camera framing: `shownPlanExtent` (`lib/framing.ts`, used by `shownBox`/`setView`) grows the frame
   to include the text rectangle (estimated width padded 10 % × height) of every street whose plan
-  layout is non-null for the model-wide extent, using `site.northAngle`. Thus the default camera and
+  layout is non-null for the model-wide extent, using `site.northAngle`, while street names are
+  drawn (`?streets=0` leaves the frame as for a model with no streets). Thus the default camera and
   snapshots frame Picton Road and Trafalgar Road; Culver Park (beyond the band) stays in the scene
   for zooming out or a custom `?camera=`. A model with no adjacent street frames as today.
-- Works in every style; verify post-processed styles render the unlit plane readably (as other flat
-  overlays); if washed out, draw with overlay labels outside the pass.
+- Works in every style; each street plane is marked `userData.noInk = true` so the drawing styles'
+  G-buffers skip it: no wash fill or ink box is drawn round the text, while the colour pass still
+  depth-tests it against the building, so a wall hides a street name behind it.
 - Add a test hook (e.g. `window.__elmsteadStreets()`) listing id, name, centre, angle, height and
   whether drawn.
 
@@ -166,11 +166,13 @@ building.groundLevel / 1000`, `STREET_LIFT = 20 mm` in `scene/lifts.ts`. Group y
 `models/elmstead/index.ts`. Use existing geometry constants (export private ones rather than
 copying numbers):
 
-| id                      | name             | run                                                                        | width                                                         |
-| ----------------------- | ---------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| `street-picton-road`    | `Picton Road`    | centre `x = kerbX − 7000/2`; `(x, 0)` to `(x, coreD)`                      | `picton-opposite.roadWidth` = 7000 mm (owner)                 |
-| `street-culver-park`    | `Culver Park`    | centre `x = backKerbX + 5000/2`; `(x, 0)` to `(x, coreD)`                  | `culver-opposite.roadWidth` = 5000 mm (owner)                 |
-| `street-trafalgar-road` | `Trafalgar Road` | centre `y = −800 − (7500 − 800 − 800)/2 = −3750`; `(0, y)` to `(coreW, y)` | `7500 − 800 − 800` = 5900 mm between the two 800 mm pavements |
+| id                      | name             | run                                                                                              | width                                                         |
+| ----------------------- | ---------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
+| `street-picton-road`    | `Picton Road`    | centre `x = kerbX − 7000/2`; `(x, 0)` to `(x, terraceEndY)`                                      | `picton-opposite.roadWidth` = 7000 mm (owner)                 |
+| `street-culver-park`    | `Culver Park`    | centre `x = backKerbX + 5000/2`; `(x, 0)` to `(x, terraceEndY)`                                  | `culver-opposite.roadWidth` = 5000 mm (owner)                 |
+| `street-trafalgar-road` | `Trafalgar Road` | centre `y = −800 − (7500 − 800 − 800)/2 = −3750`; the terrace's `middle` run from `from` to `to` | `7500 − 800 − 800` = 5900 mm between the two 800 mm pavements |
+
+The runs span the terraces so the names at 40 % of the carriageway width fit along them.
 
 Plan result: Picton Road and Trafalgar Road on every storey plan; Culver Park not (carriageway
 beyond the 2 m band). 3D result: all three names on their roads; Picton Road and Trafalgar Road
@@ -184,15 +186,15 @@ new requirements.
 
 ## Risks / Trade-offs
 
-- **Plan sheet growth:** sheets grow up to about 3 m at the front for Picton Road on storeys without
-  railing extent; accepted to keep the names on the road with building-sized sheets. Mitigation:
-  growth bound tested and layout constants tunable after inspecting PNGs.
+- **Plan sheet growth:** at 40 % of the carriageway width the names spread about 26–28 m along the
+  road, so the per-storey sheets grow to hold them; accepted so the name fills the middle of the
+  road. Mitigation: growth bound tested and layout constants tunable after inspecting PNGs.
 - **Far street not framed:** Culver Park's name is in the 3D scene but outside default snapshots
   and camera; accepted because framing the road ~54 m away would shrink the building. Mitigation:
   documented; reachable with zoom or `?camera=`.
-- **Label position differs from centreline:** near-kerb placement is used so the label is in frame
-  and consistent in 2D/3D; still inside the carriageway. Mitigation: placement tests assert the
-  whole text box is within the road.
+- **Longer 3D frame:** adjacent centreline labels widen the default 3D frame (Picton Road to about
+  x = −6050); the building appears a little smaller in snapshots. Mitigation: framing still bounds
+  to the labelled streets; far streets stay out.
 - **Post-processed styles:** blueprint/drawing passes may tint or wash out the unlit text plane.
   Mitigation: inspect every style with the rendered-output skill; fall back to drawing with overlay
   labels if needed.

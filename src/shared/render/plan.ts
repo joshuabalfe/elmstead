@@ -126,7 +126,7 @@ function drawStreetNames(streets: readonly PlanStreet[], view: View): Node[] {
     const size = label.height * PX_PER_MM;
     return group(
       { class: "street-name", "data-id": id, transform: `translate(${num(p.x)} ${num(p.y)}) rotate(${num(deg)})` },
-      [text(v(0, size * 0.35), name, { "font-size": num(size), "text-anchor": "middle", fill: C.dim })],
+      [text(v(0, size * 0.35), name, { "font-size": num(size), "text-anchor": "middle", fill: C.street })],
     );
   });
 }
