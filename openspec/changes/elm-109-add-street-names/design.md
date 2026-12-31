@@ -135,7 +135,7 @@ draw none):
   pavement context pieces drawn, the sheet grows from the building's own extent: up to about 3.0 m
   at the front for Picton Road (2.1 m on the street-level plan whose extent includes the railings)
   and about 1.44 m at the end for Trafalgar Road; in general at most `CONTEXT_BAND + kerbGap +
-  height` beyond the building extent.
+height` beyond the building extent.
 - A non-adjacent or too-short street draws nothing and grows nothing.
 
 **Viewer and 3D snapshots.** New `src/frontend/scene/streets.ts` (or addition to `labels.ts`), owned
@@ -146,7 +146,7 @@ by the engine's load/clear/dispose path:
   `PlaneGeometry(textureWidthPx × M_PER_PX, textureHeightPx × M_PER_PX)`; `MeshBasicMaterial` with
   the map, transparent, `depthWrite: false`, depth-tested, unlit.
 - Group at `(at.x / 1000, groundY + STREET_LIFT, -at.y / 1000)`, `groundY =
-  building.groundLevel / 1000`, `STREET_LIFT = 20 mm` in `scene/lifts.ts`. Group yaw is `θ` (scene
+building.groundLevel / 1000`, `STREET_LIFT = 20 mm` in `scene/lifts.ts`. Group yaw is `θ` (scene
   x = plan x, z = −plan y); child plane rotates −90° about X so local +X runs along the street and
   local +Y points plan north. Not camera-facing; no shadows; outside storey groups.
 - Visibility: on by default including snapshots (not `onUnlessSnapshot`); `?streets=0` hides only
@@ -166,10 +166,10 @@ by the engine's load/clear/dispose path:
 `models/elmstead/index.ts`. Use existing geometry constants (export private ones rather than
 copying numbers):
 
-| id | name | run | width |
-| --- | --- | --- | --- |
-| `street-picton-road` | `Picton Road` | centre `x = kerbX − 7000/2`; `(x, 0)` to `(x, coreD)` | `picton-opposite.roadWidth` = 7000 mm (owner) |
-| `street-culver-park` | `Culver Park` | centre `x = backKerbX + 5000/2`; `(x, 0)` to `(x, coreD)` | `culver-opposite.roadWidth` = 5000 mm (owner) |
+| id                      | name             | run                                                                        | width                                                         |
+| ----------------------- | ---------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `street-picton-road`    | `Picton Road`    | centre `x = kerbX − 7000/2`; `(x, 0)` to `(x, coreD)`                      | `picton-opposite.roadWidth` = 7000 mm (owner)                 |
+| `street-culver-park`    | `Culver Park`    | centre `x = backKerbX + 5000/2`; `(x, 0)` to `(x, coreD)`                  | `culver-opposite.roadWidth` = 5000 mm (owner)                 |
 | `street-trafalgar-road` | `Trafalgar Road` | centre `y = −800 − (7500 − 800 − 800)/2 = −3750`; `(0, y)` to `(coreW, y)` | `7500 − 800 − 800` = 5900 mm between the two 800 mm pavements |
 
 Plan result: Picton Road and Trafalgar Road on every storey plan; Culver Park not (carriageway

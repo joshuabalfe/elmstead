@@ -12,3 +12,6 @@ export const WALL_TOP_LIFT = 5;
  * plane at exactly the elevation would pass beneath them and they would show through it.
  */
 export const FLOOR_LIFT = LABEL_LIFT + 10;
+
+/** Height (mm) a street name plane sits above the ground, clear of z-fighting with the ground mesh. */
+export const STREET_LIFT = 20;

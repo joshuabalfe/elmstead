@@ -37,6 +37,7 @@ import {
 } from "../../shared/geometry/wall.js";
 import { cross, dot, perpLeft, toVec, vadd, vscale, vsub, type Vec } from "../../shared/geometry/vec.js";
 import { contextGroupId, OTHER_CONTEXT_GROUP } from "../../shared/geometry/placement.js";
+import { STREET_LABEL } from "../../shared/render/style.js";
 import { idNodes, type StoreyCollection } from "../../shared/schema/ids.js";
 import { isRoofWindow, isWallOpening } from "../../shared/schema/openings.js";
 import type {
@@ -154,6 +155,40 @@ export function checkContextGroups(model: BuildingModel): Issue[] {
         level: "ERROR",
         id,
         message: `group "${name}" has the same identifier, ${identifier}, as group "${first}"`,
+      });
+  }
+  return issues;
+}
+
+/**
+ * Streets are annotations outside the storey collections: their ids share the model's id keyspace,
+ * and each name must fit its carriageway run at the label's letter height.
+ */
+export function checkStreets(model: BuildingModel): Issue[] {
+  const issues: Issue[] = [];
+  const seen = new Map<string, string>();
+  for (const {
+    kind,
+    element: { id },
+  } of idNodes(model))
+    seen.set(id, kind);
+  for (const street of model.streets ?? []) {
+    const first = seen.get(street.id);
+    if (first === undefined) seen.set(street.id, "street");
+    else
+      issues.push({
+        level: "ERROR",
+        id: street.id,
+        message: first === "street" ? "id is used by two streets" : `id is used by a ${first} and a street`,
+      });
+    const run = Math.hypot(street.to.x - street.from.x, street.to.y - street.from.y);
+    const height = street.width * STREET_LABEL.heightShare;
+    const needed = street.name.length * STREET_LABEL.charWidth * height;
+    if (needed > run + GEOMETRY_TOLERANCE)
+      issues.push({
+        level: "ERROR",
+        id: street.id,
+        message: `street name does not fit its run of ${Math.round(run)} mm`,
       });
   }
   return issues;
@@ -1276,6 +1311,7 @@ export const MODEL_CHECKS: readonly ModelCheck[] = [
   checkComponents,
   checkIds,
   checkContextGroups,
+  checkStreets,
   checkWalls,
   checkRailings,
   checkBeams,

@@ -1,0 +1,98 @@
+/**
+ * Street names lying flat on the road in the 3D scene. The placement and sizing come from the shared
+ * street module, so the plan and the viewer agree; the text is a flat unlit texture plane at the
+ * model's ground level, depth-tested so buildings hide it, and visible in every style and snapshot
+ * unless `?streets=0`.
+ */
+import * as THREE from "three";
+import { groundPlaneY } from "../lib/ground-plane.js";
+import type { BuildingModel } from "../../shared/schema/schema.js";
+import { C, PX_PER_MM } from "../../shared/render/style.js";
+import { street3dLabel, streetExtent, type StreetLabel } from "../../shared/render/street.js";
+import type { SceneContext } from "./context.js";
+import { disposeTree } from "./dispose.js";
+import { STREET_LIFT } from "./lifts.js";
+import { M_PER_PX } from "./overlay.js";
+import { labelTexture } from "./text.js";
+
+export interface Streets {
+  /** Rebuild the street-name group for a model (or clear it for null). */
+  build(model: BuildingModel | null): void;
+  clear(): void;
+  dispose(): void;
+}
+
+interface StreetRow {
+  id: string;
+  name: string;
+  position: { x: number; y: number; z: number };
+  angle: number;
+  height: number;
+  drawn: boolean;
+  depthTest: boolean;
+}
+
+export function createStreets(ctx: SceneContext): Streets {
+  const root = new THREE.Group();
+  root.visible = ctx.params.get("streets") !== "0";
+  ctx.scene.add(root);
+  let rows: StreetRow[] = [];
+
+  const isDrawn = (object: THREE.Object3D) => {
+    for (let n: THREE.Object3D | null = object; n; n = n.parent) if (!n.visible) return false;
+    return true;
+  };
+
+  function clear() {
+    disposeTree(root);
+    root.clear();
+    rows = [];
+  }
+
+  function build(model: BuildingModel | null) {
+    clear();
+    if (!model?.streets?.length) return;
+    const extent = streetExtent(model);
+    const turn = model.site.northAngle ?? 0;
+    const groundY = groundPlaneY(model) + STREET_LIFT / 1000;
+    for (const street of model.streets) {
+      const label: StreetLabel = street3dLabel(street, extent, turn);
+      const { map, width, height } = labelTexture(
+        [{ text: street.name, size: label.height * PX_PER_MM, dy: 0 }],
+        C.dim,
+        0,
+      );
+      const mesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(width * M_PER_PX, height * M_PER_PX),
+        new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false }),
+      );
+      mesh.rotation.x = -Math.PI / 2;
+      const holder = new THREE.Group();
+      holder.position.set(label.at.x / 1000, groundY, -label.at.y / 1000);
+      holder.rotation.y = label.angle;
+      holder.add(mesh);
+      root.add(holder);
+      rows.push({
+        id: street.id,
+        name: street.name,
+        position: { x: holder.position.x, y: holder.position.y, z: holder.position.z },
+        angle: label.angle,
+        height: label.height,
+        drawn: isDrawn(holder),
+        depthTest: mesh.material.depthTest,
+      });
+    }
+  }
+
+  window.__elmsteadStreets = () => rows.map((row) => ({ ...row }));
+
+  return {
+    build,
+    clear,
+    dispose() {
+      clear();
+      ctx.scene.remove(root);
+      delete window.__elmsteadStreets;
+    },
+  };
+}

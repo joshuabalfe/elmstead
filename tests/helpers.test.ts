@@ -26,6 +26,7 @@ import {
   roofPlane,
   roofWindow,
   slab,
+  street,
   swing,
   wall,
   wallLength,
@@ -36,6 +37,18 @@ import {
 const opts = { thickness: mm(200), height: m(2.4) };
 
 describe("model helpers", () => {
+  it("street() builds a street with only its four fields", () => {
+    expect(
+      street("street-picton-road", "Picton Road", pt(mm(-5700), mm(0)), pt(mm(-5700), mm(8425)), mm(7000)),
+    ).toEqual({
+      id: "street-picton-road",
+      name: "Picton Road",
+      from: { x: -5700, y: 0 },
+      to: { x: -5700, y: 8425 },
+      width: 7000,
+    });
+  });
+
   it("mid() is the midpoint, rounded half up to the nearest mm", () => {
     expect(mid(mm(0), mm(1000))).toBe(500);
     expect(mid(mm(1), mm(2))).toBe(2);

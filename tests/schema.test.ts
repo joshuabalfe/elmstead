@@ -782,4 +782,44 @@ describe("building schema", () => {
   it("committed JSON Schema is up to date (run npm run schema)", () => {
     expect(readFileSync("schema/building.schema.json", "utf8")).toBe(jsonSchemaText());
   });
+
+  describe("streets", () => {
+    const withStreet = (street: unknown) => {
+      const d = minimal() as any;
+      d.streets = [street];
+      return issues(d);
+    };
+    const valid = {
+      id: "street-picton-road",
+      name: "Picton Road",
+      from: { x: -5700, y: 0 },
+      to: { x: -5700, y: 8000 },
+      width: 7000,
+    };
+
+    it("accepts a valid street", () => {
+      expect(withStreet(valid)).toEqual([]);
+    });
+
+    it("rejects a zero-length run", () => {
+      expect(withStreet({ ...valid, to: { ...valid.from } }).join()).toMatch(/from equals to/);
+    });
+
+    it("rejects a zero width", () => {
+      expect(withStreet({ ...valid, width: 0 }).join()).toMatch(/width/);
+    });
+
+    it("rejects an unknown field", () => {
+      expect(withStreet({ ...valid, colour: "red" }).join()).toMatch(/colour/);
+    });
+
+    it("rejects a missing name", () => {
+      const { name: _name, ...noName } = valid;
+      expect(withStreet(noName).join()).toMatch(/name/);
+    });
+
+    it("rejects a non-kebab id", () => {
+      expect(withStreet({ ...valid, id: "Street-Picton" }).join()).toMatch(/kebab-case/);
+    });
+  });
 });

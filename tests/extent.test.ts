@@ -12,6 +12,7 @@ import { beam, mm, pt } from "../src/backend/model/index.js";
 import { shownHeightRange, shownPlanExtent } from "../src/frontend/lib/framing.js";
 import { STOREY_EXTENTS } from "../src/shared/geometry/extent.js";
 import { buildingPlanExtent, storeyTopMm } from "../src/shared/geometry/ground.js";
+import { planStreetLabel, streetLabelCorners } from "../src/shared/render/street.js";
 import { STOREY_COLLECTIONS, type StoreyCollection } from "../src/shared/schema/kinds.js";
 import { BuildingModelSchema, type BuildingModel, type Storey } from "../src/shared/schema/schema.js";
 
@@ -400,11 +401,22 @@ describe("the ground and the camera measure alike", () => {
     expect(shownPlanExtent(m, all, true)).toEqual(buildingPlanExtent(m));
   });
 
-  it.each(modelTargets())("agree on %s", async (path) => {
+  it.each(modelTargets())("agree on %s, growing only for adjacent street labels", async (path) => {
     const loaded = await loadModel(path);
     if (!loaded.ok) expect.fail(path);
     const { model } = loaded.value;
-    expect(shownPlanExtent(model, all, true)).toEqual(buildingPlanExtent(model));
+    const base = buildingPlanExtent(model)!;
+    const corners = [
+      { x: base.minX, y: base.minY },
+      { x: base.maxX, y: base.minY },
+      { x: base.maxX, y: base.maxY },
+      { x: base.minX, y: base.maxY },
+    ];
+    const labels = (model.streets ?? []).flatMap((street) => {
+      const label = planStreetLabel(street, base, model.site.northAngle ?? 0);
+      return label ? streetLabelCorners(label) : [];
+    });
+    expect(shownPlanExtent(model, all, true)).toEqual(labels.length ? bounds([...corners, ...labels]) : base);
   });
 
   it("include a beam's full width at the building's edge", () => {

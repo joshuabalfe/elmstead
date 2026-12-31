@@ -62,4 +62,12 @@ export const ROOM_LABEL = { name: { size: 13, dy: -4 }, area: { size: 11, dy: 12
  */
 export const FURNISHING_LABEL = { title: { size: 7, dy: -1 }, size: { size: 6, dy: 6 }, idDy: 12 };
 
+/**
+ * Street-name label sizing. `heightShare` is letter height as a share of the carriageway width,
+ * `charWidth` the average glyph width in em, `fitShare` the most of an available run a name may
+ * use, `kerbGap` the clearance from the kerb in mm, and `minHeight` the smallest plan text in mm
+ * (60 mm = 6 px).
+ */
+export const STREET_LABEL = { heightShare: 0.1, charWidth: 0.62, fitShare: 0.9, kerbGap: 50, minHeight: 60 };
+
 export const MARGIN = { top: 70, right: 110, bottom: 120, left: 60 };

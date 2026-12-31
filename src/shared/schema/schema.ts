@@ -756,6 +756,24 @@ export const ContextModelSchema = z
   })
   .meta({ id: "ContextModel" });
 
+/**
+ * A street name drawn on the road: an annotation, not IFC geometry. `from` and `to` are the centreline
+ * ends of a straight carriageway run where the name may be drawn, in plan mm; `width` is the
+ * kerb-to-kerb carriageway width.
+ */
+export const StreetSchema = z
+  .strictObject({
+    id: IdSchema,
+    name: z.string().min(1),
+    from: PointSchema,
+    to: PointSchema,
+    width: PositiveMmSchema,
+  })
+  .refine((s) => s.from.x !== s.to.x || s.from.y !== s.to.y, {
+    message: "the street run has no length: from equals to",
+  })
+  .meta({ id: "Street" });
+
 export const StoreySchema = z
   .strictObject({
     id: IdSchema,
@@ -935,6 +953,8 @@ export const BuildingModelSchema = z.strictObject({
   storeys: z.array(StoreySchema).min(1),
   /** Other models standing beside this one, drawn as grey context and kept out of its measures and checks. */
   context: z.array(ContextModelSchema).optional(),
+  /** Street names drawn on their carriageways in plans and the 3D viewer; annotations, not IFC geometry. */
+  streets: z.array(StreetSchema).optional(),
 });
 
 export type Point = z.infer<typeof PointSchema>;
@@ -982,6 +1002,7 @@ export type DormerWindow = z.infer<typeof DormerWindowSchema>;
 export type Dormer = z.infer<typeof DormerSchema>;
 export type ContextFade = z.infer<typeof ContextFadeSchema>;
 export type ContextModel = z.infer<typeof ContextModelSchema>;
+export type Street = z.infer<typeof StreetSchema>;
 export type Storey = z.infer<typeof StoreySchema>;
 export type Site = z.infer<typeof SiteSchema>;
 export type Building = z.infer<typeof BuildingSchema>;

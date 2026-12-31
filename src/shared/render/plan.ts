@@ -52,7 +52,10 @@ import type {
 import type { StoreyCollection } from "../schema/kinds.js";
 import { isWallOpening } from "../schema/openings.js";
 import { C, CUT_HEIGHT, FONT, FURNISHING_LABEL, MARGIN, PX_PER_MM, ROOM_LABEL } from "./style.js";
+import { planStreetLabel, streetExtent, streetLabelCorners, type StreetLabel } from "./street.js";
 import { el, group, line, num, polygon, polyline, serialise, text, type Attrs, type Node } from "./svg.js";
+
+type PlanStreet = { id: string; name: string; label: StreetLabel };
 
 export interface PlanOptions {
   /** Draw element ids as small labels. */
@@ -113,6 +116,20 @@ const HATCH_DEFS = [
   "</pattern>",
   "</defs>",
 ].join("\n");
+
+/** Street names drawn on the carriageway, each in its own `street-name` group, after context and under walls. */
+function drawStreetNames(streets: readonly PlanStreet[], view: View): Node[] {
+  return streets.map(({ id, name, label }) => {
+    const p = view.toPx(label.at);
+    const q = view.toPx(vadd(label.at, v(Math.cos(label.angle), Math.sin(label.angle))));
+    const deg = (Math.atan2(q.y - p.y, q.x - p.x) * 180) / Math.PI;
+    const size = label.height * PX_PER_MM;
+    return group(
+      { class: "street-name", "data-id": id, transform: `translate(${num(p.x)} ${num(p.y)}) rotate(${num(deg)})` },
+      [text(v(0, size * 0.35), name, { "font-size": num(size), "text-anchor": "middle", fill: C.dim })],
+    );
+  });
+}
 
 /**
  * The context models the cut passes through, under the building's walls: each wall and slab piece filled, one
@@ -201,6 +218,7 @@ function makeView(
     surrounds = false,
     turn = 0,
     context = [],
+    streetLabels = [],
   }: {
     railings?: boolean;
     furnishings?: boolean;
@@ -210,6 +228,7 @@ function makeView(
     surrounds?: boolean;
     turn?: number;
     context?: readonly PlanContext[];
+    streetLabels?: readonly PlanStreet[];
   } = {},
 ): View {
   const pts: Vec[] = [
@@ -262,6 +281,7 @@ function makeView(
       v(maxX, maxY),
       v(minX, maxY),
       ...drawn.flatMap((c) => c.pieces.flat()),
+      ...streetLabels.flatMap((s) => streetLabelCorners(s.label)),
     ].map(rot),
   );
   const toPx = (p: Vec) => {
@@ -1338,6 +1358,12 @@ function drawStairs(model: BuildingModel, storey: Storey, view: View, opts: Plan
 
 export function renderPlan(model: BuildingModel, storey: Storey, opts: PlanOptions): string {
   const northAngle = model.site.northAngle ?? 0;
+  const turn = opts.orientation === "project" ? 0 : northAngle;
+  const extent = streetExtent(model);
+  const streetLabels: PlanStreet[] = (model.streets ?? []).flatMap((street) => {
+    const label = planStreetLabel(street, extent, turn);
+    return label ? [{ id: street.id, name: street.name, label }] : [];
+  });
   const view = makeView(storey, {
     railings: true,
     furnishings: true,
@@ -1345,8 +1371,9 @@ export function renderPlan(model: BuildingModel, storey: Storey, opts: PlanOptio
     drainage: true,
     canopies: true,
     surrounds: true,
-    turn: opts.orientation === "project" ? 0 : northAngle,
+    turn,
     ...(opts.context ? { context: opts.context } : {}),
+    streetLabels,
   });
   const walls = storey.walls.filter((w) => wallLength(w) > 0);
   const wallById = new Map(walls.map((w) => [w.id, w]));
@@ -1388,6 +1415,9 @@ export function renderPlan(model: BuildingModel, storey: Storey, opts: PlanOptio
 
   // Context models sit under the building's walls and over its floor fills.
   out.push(...drawContext(view));
+
+  // Street names sit on the road above the context and beneath the building's walls.
+  out.push(...drawStreetNames(streetLabels, view));
 
   out.push(...wallsAndOpenings(storey, view, model.components, "swing", true));
 

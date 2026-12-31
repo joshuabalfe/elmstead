@@ -1182,6 +1182,32 @@ measurements from the owner, and until then mark what is a guess in its header c
 `02-Sevenoaks` does. Where it shares something with this model, such as a party chimney or a
 parapet return, it may stand over the line; the model that owns the thing draws it.
 
+## Street names
+
+A model may name its streets so the plan drawings and the 3D viewer can draw each name on its
+carriageway, like a site plan. Add an optional top-level `streets` array; each entry is one straight
+carriageway run:
+
+```ts
+import { street } from "../../src/backend/model/index.js";
+
+streets: [street("street-picton-road", "Picton Road", pt(mm(-5700), mm(0)), pt(mm(-5700), mm(8425)), mm(7000))],
+```
+
+`from` and `to` are the centreline ends of the straight run where the name may be drawn, in plan
+millimetres, and `width` is the kerb-to-kerb carriageway width. The run need not be the whole
+street, only a stretch long enough for the name: the checks report an ERROR if the name does not fit
+its run at one tenth of the road width. Streets are annotations, not elements: they are outside
+every storey, take no part in the IFC, measures, constraints or revisions, and a revision inherits
+its base model's streets.
+
+The plan draws a street's name on every storey when the carriageway comes within 2 m of the model's
+plan extent, just inside the near kerb, and grows the sheet to hold the text without changing the
+overall dimensions. The 3D viewer and snapshots draw every street's name flat on the ground, along
+the road, and frame the names within that 2 m band; `?streets=0` hides them. A street farther than
+the band (such as Culver Park, 25 m behind Elmstead's garden) is not on the plans or the default 3D
+frame, but is in the scene when zoomed out.
+
 ## Half-landing storeys
 
 A half landing is normally a landing segment inside one stair, as in the worked half-turn stair
@@ -1266,6 +1292,7 @@ is a change to the pipeline, not to the model.
 | `doorway(id, wall, offset, { width, height, sillHeight? })`                                                                        | a plain doorway: no leaf, frame or swing; a `sillHeight` raises it into a hole above the floor                                                    |
 | `window(id, wall, offset, component?, { width, height, sillHeight, externalSill?, arch? }, reveal?)`                               | a window, linked to the component if given one, with splayed jambs if given a reveal (`face` a compass side)                                      |
 | `slab(id, outline, { thickness, elevationOffset?, name?, material? })`                                                             | a floor slab, its top on the storey floor unless `elevationOffset` is given                                                                       |
+| `street(id, name, from, to, width)`                                                                                                | a straight street-name run and its carriageway width                                                                                              |
 | `faceCrossing(wall, "left" \| "right", "x" \| "y", at)`                                                                            | where a face of a wall at any angle crosses the line x = `at` or y = `at`: room corners against diagonal walls                                    |
 | `stairFlight(id, start, end, { width, risers })`                                                                                   | a straight flight of steps, for `stair()`                                                                                                         |
 | `stairLanding(id, outline, { thickness })`                                                                                         | a flat platform between flights, for `stair()`                                                                                                    |
