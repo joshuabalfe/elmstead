@@ -39,6 +39,9 @@ export const roadWidth = 5000;
 export const frontY = -(Number(backKerbX) + roadWidth + Number(culverFrontWidth));
 export const rearY = frontY - depth;
 const gardenFenceT = 50;
+/** The gate gap in the end garden's side wall: 3.5 m wide (owner); the pier beside it, against the extension, is 700 mm long (a guess, as No 1 Culver Park's). */
+export const gateWidth = 3500;
+export const gatePierLength = 700;
 /** The pavement along the first end wall, as wide as Elmstead's own end wall's. */
 const endPavement = 800;
 
@@ -261,6 +264,18 @@ export function culverOppositeRun(run: { from: number; to: number }, slug: strin
     );
   // The boundary walls (owner): a wall along the back of every garden, on the angled rear boundary (its outer face on the line, the body inside the garden), and the first run's along the side
   // of the end garden, on the end line carried on, so the terrace's end garden is enclosed. As high as the Culver Park houses' own boundary walls, 1.8 m, and as thick as the house walls.
+  const sideY = (n: number) => rearY - extDepth - n;
+  const sideWall = (id: string, y0: number, y1: number) =>
+    wall(`wall-${slug}-garden-side-${id}`, p(endLine(y0), y0), p(endLine(y1), y1), {
+      thickness: mm(wallT),
+      justification: "left",
+      height: mm(gardenFenceHeight),
+      name: "Garden wall",
+    });
+  const sideWalls = [
+    sideWall("pier", sideY(0), sideY(gatePierLength)),
+    sideWall("long", sideY(gatePierLength + gateWidth), rearY - gardenDepthAt(startX)),
+  ];
   const gardenWalls: Wall[] = [
     ...spans.map(([a, b], i) => {
       const start = isStart(a);
@@ -271,16 +286,9 @@ export function culverOppositeRun(run: { from: number; to: number }, slug: strin
         { thickness: mm(wallT), justification: "left", height: mm(gardenFenceHeight), name: "Garden wall" },
       );
     }),
-    ...(isStart(from)
-      ? [
-          wall(
-            `wall-${slug}-garden-side`,
-            p(endLine(rearY), rearY),
-            p(endLine(rearY - gardenDepthAt(startX)), rearY - gardenDepthAt(startX)),
-            { thickness: mm(wallT), justification: "left", height: mm(gardenFenceHeight), name: "Garden wall" },
-          ),
-        ]
-      : []),
+    // The side wall has a gate gap (owner), as No 1 Culver Park's has (./back-street.ts): behind the end house's extension a short pier, then the gap, then the long wall to the garden's far
+    // corner. Two walls, not an opening, as the gap is open above.
+    ...(isStart(from) ? sideWalls : []),
   ];
   // The pavement along the front, on the road side of the front wall: a plain paved slab 100 mm thick with its top at the street's level. The terrace's first run wraps it round the end wall,
   // 800 mm wide as Elmstead's is round its own, and on along the first garden (the end wall's line carried on).

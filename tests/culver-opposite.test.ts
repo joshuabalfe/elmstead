@@ -12,6 +12,8 @@ import {
   extEaves,
   extWidth,
   frontY,
+  gatePierLength,
+  gateWidth,
   houseWidth,
   gardenDepthAt,
   houseX,
@@ -142,7 +144,7 @@ describe("the terrace across Culver Park", () => {
     expect(extEaves + Math.tan((35 * Math.PI) / 180) * (extWidth / 2)).toBeLessThanOrEqual(5000.5);
   });
 
-  it("walls in the gardens: a rear wall behind every garden on the angled boundary, and a side wall along the end garden", () => {
+  it("walls in the gardens: a rear wall behind every garden on the angled boundary, and a side wall, with a gate gap, along the end garden", () => {
     for (const [i, { model }] of runs.entries()) {
       const walls = storeyOf(model).walls;
       expect(walls.filter((w) => w.id.includes("-garden-rear-"))).toHaveLength(i === 0 ? houses : 4);
@@ -150,9 +152,13 @@ describe("the terrace across Culver Park", () => {
     const m = storeyOf(runs[0]!.model);
     const rear0 = m.walls.find((w) => w.id === "wall-culver-opposite-garden-rear-0")!;
     expect(rearY - rear0.start.y).toBe(17000);
-    const side = m.walls.find((w) => w.id === "wall-culver-opposite-garden-side")!;
-    expect(side.start.y).toBe(rearY);
-    expect(side.end.y).toBe(rear0.start.y);
-    expect(storeyOf(runs[1]!.model).walls.some((w) => w.id.endsWith("-garden-side"))).toBe(false);
+    const pier = m.walls.find((w) => w.id === "wall-culver-opposite-garden-side-pier")!;
+    const long = m.walls.find((w) => w.id === "wall-culver-opposite-garden-side-long")!;
+    // A gate gap 3.5 m wide in the side wall, behind the extension: a short pier, the gap, then the long wall to the garden's far corner.
+    expect(pier.start.y).toBe(rearY - extDepth);
+    expect(pier.start.y - pier.end.y).toBe(gatePierLength);
+    expect(pier.end.y - long.start.y).toBe(gateWidth);
+    expect(long.end.y).toBe(rear0.start.y);
+    expect(storeyOf(runs[1]!.model).walls.some((w) => w.id.includes("-garden-side-"))).toBe(false);
   });
 });
