@@ -168,6 +168,23 @@ function splice(outline: Point[], x: number, y: number, by: Point[]): Point[] {
  */
 const grownCorner = [pt(coreW, oldRightIn), pt(coreW, newRightIn), pt(newRearIn, newRightIn), pt(newRearIn, partyIn)];
 
+// ── The WC in the widened rear hall ──────────────────────────────────────────
+// The widened extension adds 1100 mm across the rear hall's south side; a 100 mm partition on the
+// old hall's edge closes a 1000 mm clear WC against the extension's right wall, leaving the hall
+// itself its original 2 m clear across to the party wall (owner, 31 December 2026).
+const wcWall = wall("wall-rear-hall-wc", pt(coreW, oldRightIn), pt(newRearIn, oldRightIn), {
+  thickness: mm(100),
+  height: wallOf(base, "wall-extension-rear").height!,
+  justification: "right", // body south, into the widened strip; the line is the wall's north face
+  name: "WC partition wall",
+});
+const wcNorthY = sub(oldRightIn, wcWall.thickness);
+const wcRoom: Room = {
+  id: "room-wc-rear-hall",
+  name: "WC",
+  outline: [pt(coreW, newRightIn), pt(newRearIn, newRightIn), pt(newRearIn, wcNorthY), pt(coreW, wcNorthY)],
+};
+
 // ── The roof ─────────────────────────────────────────────────────────────────
 // Heights are above the attic half landing, the storey that carries the roof, as the base's are.
 /**
@@ -423,10 +440,17 @@ export default revise(base, [
     ...s,
     outline: splice(s.outline, oldRearIn, oldRightIn, [...grownCorner, pt(oldRearIn, partyIn)]),
   })),
-  update("room-rear-hall", (r: Room) => ({
-    ...r,
-    outline: splice(r.outline, oldRearIn, oldRightIn, [...grownCorner, pt(oldRearIn, partyIn)]),
-  })),
+  update("room-rear-hall", (r: Room) => {
+    const grown = splice(r.outline, oldRearIn, oldRightIn, [...grownCorner, pt(oldRearIn, partyIn)]);
+    // The WC takes the widened strip on the right-wall side, so the hall's outline cuts back to the
+    // old south edge along the new partition's north face.
+    const withoutStrip = grown.filter((p) => !same(p, coreW, newRightIn) && !same(p, newRearIn, newRightIn));
+    return {
+      ...r,
+      outline: splice(withoutStrip, newRearIn, partyIn, [pt(newRearIn, oldRightIn), pt(newRearIn, partyIn)]),
+    };
+  }),
+  addTo("storey-rear-hall", { walls: [wcWall], rooms: [wcRoom] }),
 
   // ── Main half landing ──
   moveWall("wall-party-extension-main-half-landing"),
