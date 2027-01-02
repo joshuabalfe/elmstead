@@ -4,7 +4,7 @@
 
 ### Requirement: Street names fit their run
 
-A street's name SHALL fit its run at the label's letter height, 0.55 of the carriageway width, at an average glyph width of 0.62 times that height: its estimated width SHALL NOT exceed the run length (the sum of its segments when it has a `bend`). A street whose name does not fit SHALL be an ERROR against the street's id.
+A street's name SHALL fit its run at the label's letter height, 0.55 of the carriageway width, at an average glyph width of 0.68 times that height (bold DejaVu Sans): its estimated width SHALL NOT exceed the run length (the sum of its segments when it has a `bend`). A street whose name does not fit SHALL be an ERROR against the street's id.
 
 #### Scenario: Name fits
 

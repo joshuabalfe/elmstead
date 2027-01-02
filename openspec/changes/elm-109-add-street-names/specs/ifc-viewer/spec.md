@@ -4,7 +4,7 @@
 
 ### Requirement: Street names in the viewer
 
-The viewer SHALL draw each street's name as flat text lying on the carriageway at the model's ground level, along the street's centreline, centred at the middle of the run's length and aligned with the segment there, reading left to right (bottom to top when near vertical) from true north. It SHALL be unlit, occluded by the building, and drawn in every view and style, including the top view, whatever the storeys or context groups shown.
+The viewer SHALL draw each street's name as flat text lying on the carriageway at the model's ground level, along the street's centreline, centred at the middle of the run's length and aligned with the segment there, reading left to right (bottom to top when near vertical) from true north. It SHALL be bold, unlit, occluded by the building, and drawn in every view and style, including the top view, whatever the storeys or context groups shown.
 
 #### Scenario: Flat on the road
 

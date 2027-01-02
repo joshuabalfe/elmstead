@@ -154,7 +154,9 @@ describe("street names on the plan", () => {
     for (const storey of model.storeys) {
       const svg = renderPlan(model, storey, { ids: false });
       expect(streetGroup(svg, "street-picton-road"), storey.id).not.toBeNull();
-      expect(svg).toContain(">Picton Road<");
+      expect(svg).toMatch(
+        /<g class="street-name"[^>]*>\s*<text[^>]*font-weight="bold"[^>]*>Picton Road<\/text>\s*<\/g>/,
+      );
     }
   });
 
@@ -227,10 +229,10 @@ describe("street names in the 3D frame", () => {
   it("grows the frame to hold an adjacent street's text rectangle", () => {
     const plain = withStreets();
     const model = withStreets(nearStreet());
-    // The label is on the centreline at x = -4000, shrunk to a 791.8 mm font: its box reaches x = -4395.9.
+    // The label is on the centreline at x = -4000, shrunk to a 721.9 mm font: its box reaches x = -4361.0.
     const frame = shownPlanExtent(model, () => true, false)!;
     const base = shownPlanExtent(plain, () => true, false)!;
-    expect(frame.minX).toBeCloseTo(-4395.894, 2);
+    expect(frame.minX).toBeCloseTo(-4360.963, 2);
     expect({ ...frame, minX: base.minX }).toEqual(base);
   });
 

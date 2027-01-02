@@ -8,6 +8,7 @@ import cottage from "../models/examples/example-cottage/index.js";
 import { mm, pt, street } from "../src/backend/model/index.js";
 import { BuildingModelSchema, type BuildingModel, type Street } from "../src/shared/schema/schema.js";
 import type { StreetLabelRow } from "../src/shared/viewer-hooks.js";
+import { STREET_LABEL } from "../src/shared/render/style.js";
 import { differingPixels, loadViewer, page, publish, samePixels, useViewer, viewOf } from "./support/viewer-page.js";
 
 useViewer();
@@ -52,7 +53,7 @@ describe("street names in the viewer", () => {
         depthTest: true,
       });
       // The 6 m run shrinks the 3850 mm target font to fit 90 % of the run.
-      expect(row!.height).toBeCloseTo((0.9 * 6000) / (11 * 0.62), 3);
+      expect(row!.height).toBeCloseTo((STREET_LABEL.fitShare * 6000) / (11 * STREET_LABEL.charWidth), 3);
       // Ground level 0 + STREET_LIFT 30 mm; on the centreline at plan x -4000, y 3000 (scene z = -3).
       expect(row!.position.x).toBeCloseTo(-4, 6);
       expect(row!.position.y).toBeCloseTo(0.03, 6);
