@@ -17,7 +17,7 @@ import {
   useViewer,
   viewOf,
 } from "./support/viewer-page.js";
-import { mm, remove, revise, update } from "../src/backend/model/index.js";
+import { furnishing, mm, pt, remove, revise, update, wall } from "../src/backend/model/index.js";
 import type { Slab } from "../src/shared/schema/schema.js";
 import { publishedSunken } from "./support/sunken.js";
 
@@ -31,6 +31,23 @@ const nextFrame = () =>
   page.evaluate(
     () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
   );
+const sunInfo = () => page.evaluate(() => window.__elmsteadSun!());
+
+/** Click the Ground switch and wait for the viewer to have drawn the change. */
+async function toggleGround() {
+  const before = await page.evaluate(() => window.__elmsteadViewChanges ?? 0);
+  await page.click("label:has(#ground)");
+  await page.waitForFunction((n: number) => (window.__elmsteadViewChanges ?? 0) > n, before, { timeout: 60_000 });
+}
+
+/** Press a revision key and wait until the viewer has drawn the revision it chose. */
+async function stepRevision(key: string) {
+  const before = await page.evaluate(() => window.__elmsteadRevisionChanges ?? 0);
+  await page.keyboard.press(key);
+  await page.waitForFunction((n: number) => (window.__elmsteadRevisionChanges ?? 0) > n, before, {
+    timeout: 60_000,
+  });
+}
 
 beforeAll(async () => {
   await publish(NAME, await model("models/examples/example-cottage"));
@@ -209,7 +226,9 @@ describe("the sun's shadow rules", () => {
       await page.waitForFunction(() => (window.__elmsteadSun!().hiddenCasters ?? 0) > 0, null, {
         timeout: 60_000,
       });
-      expect((await page.evaluate(() => window.__elmsteadSun!())).hiddenGlazing).toBeGreaterThan(0);
+      const info = await page.evaluate(() => window.__elmsteadSun!());
+      expect(info.hiddenGlazing).toBeGreaterThan(0);
+      expect(info.hiddenGround, "hidden external ground is left out of the proxies").toBeGreaterThan(0);
     },
     TIMEOUT,
   );
@@ -469,6 +488,298 @@ describe("the sun's shadow map follows the model", () => {
       await redrawNow();
       const inPage = await canvasPixels();
       expect(samePixels(inPage, fresh)).toBe(true);
+    },
+    TIMEOUT,
+  );
+});
+
+describe("the projected ground shadow", () => {
+  it(
+    "draws the ground shadow into a ground-sized projected texture, not the shadow map",
+    async () => {
+      await loadViewer(NAME, "view=top&style=ifc&sun=0.5&labels=0");
+      const info = await sunInfo();
+      expect(info.planarShadow).toBe(true);
+      expect(info.planarPasses).toBeGreaterThan(0);
+      expect(info.planarSize).not.toBeNull();
+      expect(info.planarSize!.width).toBeGreaterThan(64);
+      expect(info.planarSize!.height).toBeGreaterThan(64);
+      expect(info.planarSize!.samples, "tests draw without antialiasing, so the target has no MSAA").toBe(0);
+      expect(info.shadowFade, "surface shadows still use the caster-fade map").toBe(true);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "redraws the projected texture on sun and storey changes, not on a style switch or camera move",
+    async () => {
+      await loadViewer(NAME, "view=top&style=ifc&sun=0.5&labels=0");
+      const passes = (await sunInfo()).planarPasses;
+      // A style switch re-applies the sun without changing the casters' projection.
+      await page.selectOption("#style", "drawing-wash");
+      await page.waitForFunction(() => window.__elmsteadRenderInfo!().style === "drawing-wash", null, {
+        timeout: 60_000,
+      });
+      await redrawNow();
+      expect((await sunInfo()).planarPasses, "style switch").toBe(passes);
+      // A camera-only change (a view button) leaves the projected ground shadow alone.
+      const camera = await page.evaluate(() => window.__elmsteadRenderInfo!().camera.position);
+      await page.click('[data-view="w"]');
+      await page.waitForFunction(
+        (prev: number[]) =>
+          window.__elmsteadRenderInfo!().camera.position.some((v, i) => Math.abs(v - prev[i]!) > 1e-3),
+        camera,
+        { timeout: 60_000 },
+      );
+      await redrawNow();
+      expect((await sunInfo()).planarPasses, "camera move").toBe(passes);
+      // Moving the sun redraws it.
+      await page.focus("#sun-slider");
+      await page.keyboard.press("ArrowRight");
+      await page.waitForFunction((n: number) => window.__elmsteadSun!().planarPasses > n, passes, {
+        timeout: 60_000,
+      });
+      const afterSun = (await sunInfo()).planarPasses;
+      // Choosing a storey redraws it too.
+      await selectStorey("storey-ground");
+      await page.waitForFunction((n: number) => window.__elmsteadSun!().planarPasses > n, afterSun, {
+        timeout: 60_000,
+      });
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "draws no ground shadow with Ground off and restores it when Ground is on",
+    async () => {
+      await loadViewer(NAME, "view=top&style=ifc&sun=0.5&labels=0");
+      const on = await sunInfo();
+      expect(on.planarShadow).toBe(true);
+      await toggleGround();
+      await page.waitForFunction(() => window.__elmsteadSun!().planarShadow === false, null, {
+        timeout: 60_000,
+      });
+      const off = await sunInfo();
+      expect(off.planarSize).toBeNull();
+      await toggleGround();
+      await page.waitForFunction(
+        (n: number) => window.__elmsteadSun!().planarShadow && window.__elmsteadSun!().planarPasses > n,
+        on.planarPasses,
+        { timeout: 60_000 },
+      );
+      expect((await sunInfo()).planarSize).not.toBeNull();
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "keeps a straight, anti-aliased ground shadow edge at a low sun and high zoom",
+    async () => {
+      // The view from the report where the shadow map's texel steps showed on the ground shadow's edge.
+      const elm = "test-viewer-sun-planar-edge";
+      await publish(elm, await model("models/elmstead"));
+      await withViewport({ width: 1200, height: 900 }, async () => {
+        const q =
+          "camera=-30.305777,75.521246,-44.467085,9.31572,30.212309,-16.577592,7.58459&proj=ortho&sun=0&style=drawing-wash&roof=1";
+        await loadViewer(elm, q);
+        const r = await canvasPixels();
+        const lum = (x: number, y: number) => {
+          const i = (y * r.width + x) * 4;
+          return (r.data[i]! + r.data[i + 1]! + r.data[i + 2]!) / 3;
+        };
+        // The straight upper edge of the building's ground shadow, clear of the wall lines and roof.
+        const points: [number, number][] = [];
+        for (let x = 300; x <= 660; x += 2) {
+          for (let y = 500; y < 850; y++) {
+            if (lum(x, y) < 200) {
+              points.push([x, y]);
+              break;
+            }
+          }
+        }
+        expect(points.length).toBeGreaterThan(60);
+        const mx = points.reduce((s, p) => s + p[0], 0) / points.length;
+        const my = points.reduce((s, p) => s + p[1], 0) / points.length;
+        let num = 0;
+        let den = 0;
+        for (const [x, y] of points) {
+          num += (x - mx) * (y - my);
+          den += (x - mx) ** 2;
+        }
+        const slope = num / den;
+        const intercept = my - slope * mx;
+        const deviations = points.map(([x, y]) => Math.abs(y - (slope * x + intercept)));
+        const rms = Math.sqrt(deviations.reduce((s, e) => s + e * e, 0) / deviations.length);
+        const maxDev = Math.max(...deviations);
+        // The shadow map's edge here stepped 0.61 px RMS (up to 1.5 px); the projected edge is a straight line.
+        expect(rms).toBeLessThan(0.45);
+        expect(maxDev).toBeLessThan(0.9);
+      });
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "re-projects when Furniture is toggled, matching a fresh load with furniture hidden",
+    async () => {
+      const furn = "test-viewer-sun-planar-furniture";
+      const m = structuredClone(await model("models/examples/example-cottage"));
+      m.storeys.find((s) => s.id === "storey-ground")!.furnishings = [
+        furnishing("table-out", "table", pt(mm(12000), mm(0))),
+      ];
+      await publish(furn, m);
+      // Top-down over the table and the ground just north of it, where its midday shadow falls.
+      const q = "view=top&style=ifc&sun=0.5&labels=0&camera=12,15,-0.42,12,0,-0.43";
+      await loadViewer(furn, `${q}&furnishings=1`);
+      const before = await sunInfo();
+      const withFurniture = await canvasPixels();
+      await page.click("label:has(#furniture)");
+      await page.waitForFunction(
+        (n: number) => window.__elmsteadSun!().planarPasses > n && (window.__elmsteadViewChanges ?? 0) > 0,
+        before.planarPasses,
+        { timeout: 60_000 },
+      );
+      const toggled = await canvasPixels();
+      await loadViewer(furn, `${q}&furnishings=0`);
+      const fresh = await canvasPixels();
+      expect(differingPixels(withFurniture, toggled), "the furniture toggle changes the picture").toBeGreaterThan(0);
+      expect(samePixels(toggled, fresh), "the toggled ground shadow matches a fresh load").toBe(true);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "re-projects across a style switch that shows or hides wall coverings, not one that leaves them",
+    async () => {
+      const covered = "test-viewer-sun-planar-coverings";
+      await publish(covered, await model("models/elmstead"));
+      await loadViewer(covered, "view=top&style=ifc&sun=0.5&labels=0");
+      const p0 = (await sunInfo()).planarPasses;
+      // Both styles draw coverings, so the casters do not change.
+      await page.selectOption("#style", "drawing-wash");
+      await page.waitForFunction(() => window.__elmsteadRenderInfo!().style === "drawing-wash", null, {
+        timeout: 60_000,
+      });
+      await redrawNow();
+      expect((await sunInfo()).planarPasses, "drawing-wash draws coverings too").toBe(p0);
+      // Plan hides coverings, which cast while shown, so the projected ground shadow redraws.
+      await page.selectOption("#style", "plan");
+      await page.waitForFunction(() => window.__elmsteadRenderInfo!().style === "plan", null, { timeout: 60_000 });
+      await page.waitForFunction((n: number) => window.__elmsteadSun!().planarPasses > n, p0, {
+        timeout: 60_000,
+      });
+      const p1 = (await sunInfo()).planarPasses;
+      // IFC shows them again, so it redraws back.
+      await page.selectOption("#style", "ifc");
+      await page.waitForFunction(() => window.__elmsteadRenderInfo!().style === "ifc", null, { timeout: 60_000 });
+      await page.waitForFunction((n: number) => window.__elmsteadSun!().planarPasses > n, p1, {
+        timeout: 60_000,
+      });
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "does not cast a resident base model reused as the Diff ghost",
+    async () => {
+      // Show the revision, step to Existing (so it is attached with casters) and back; the base is
+      // then resident and reused as the Diff ghost. It must not keep the caster flags mark() gave it.
+      await loadViewer(NAME, "style=ifc&sun=0.5&labels=0&revisions=no-window&diff=1");
+      await stepRevision("ArrowLeft");
+      await stepRevision("ArrowRight");
+      await page.waitForFunction(() => (window.__elmsteadGhosts?.length ?? 0) > 0, null, { timeout: 60_000 });
+      await nextFrame();
+      const info = await sunInfo();
+      expect(info.active).toBe(true);
+      expect(info.overlays, "the ghost is not a caster or receiver").toBe(0);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "casts nothing onto the ground from geometry below the ground plane",
+    async () => {
+      const under = "test-viewer-sun-planar-below";
+      const plain = "test-viewer-sun-planar-below-plain";
+      const m = structuredClone(await model("models/examples/example-cottage"));
+      await publish(plain, m);
+      // A wall wholly below ground, away from the cottage. Projected along the eastern sun it would
+      // fall at plan x ≈ 16.37 m, y = 0, if below-ground fragments were not discarded.
+      m.storeys.unshift({
+        id: "storey-below",
+        name: "Below ground",
+        elevation: mm(-2000),
+        walls: [
+          wall("wall-below", pt(mm(12000), mm(0)), pt(mm(12500), mm(0)), {
+            thickness: mm(500),
+            height: mm(1000),
+          }),
+        ],
+        openings: [],
+        slabs: [],
+        rooms: [],
+      });
+      await publish(under, m);
+      const camera = "camera=16.37,15,0.01,16.37,0,0";
+      const grey = async (name: string) => {
+        await loadViewer(name, `view=top&labels=0&snapshot=1&style=ifc&sun=0&${camera}`);
+        const r = await canvasPixels();
+        let sum = 0;
+        let n = 0;
+        for (let y = r.height / 2 - 5; y <= r.height / 2 + 5; y++)
+          for (let x = r.width / 2 - 5; x <= r.width / 2 + 5; x++) {
+            const i = (y * r.width + x) * 4;
+            sum += (r.data[i]! + r.data[i + 1]! + r.data[i + 2]!) / 3;
+            n++;
+          }
+        return sum / n;
+      };
+      const withWall = await grey(under);
+      const withoutWall = await grey(plain);
+      expect(Math.abs(withWall - withoutWall), "the below-ground wall casts no ground shadow").toBeLessThan(1.5);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "clips a shown storey's downpipe ground shadow at the resting section plane",
+    async () => {
+      // A tall downpipe in the ground storey, away from the cottage: with the ground floor shown alone
+      // the section plane rests at its floor top and cuts the pipe short, so its ground shadow stops
+      // well before a point 10 m west; with every storey shown the plane is higher and the shadow reaches.
+      const pole = "test-viewer-sun-planar-pole";
+      const m = structuredClone(await model("models/examples/example-cottage"));
+      m.storeys.find((s) => s.id === "storey-ground")!.downpipes = [
+        {
+          id: "downpipe-tall",
+          name: "Tall downpipe",
+          at: { x: mm(12500), y: mm(10000) },
+          top: mm(20000),
+          bottom: mm(0),
+          diameter: mm(200),
+          thickness: mm(20),
+        },
+      ];
+      await publish(pole, m);
+      const point = { x: 2500, y: 10000 };
+      const camera = `camera=${point.x / 1000},15,${-point.y / 1000 + 0.01},${point.x / 1000},0,${-point.y / 1000}`;
+      const grey = async (storeys: string) => {
+        const storeyQuery = storeys ? `&storeys=${storeys}` : "";
+        await loadViewer(pole, `view=top&labels=0&snapshot=1&style=ifc&sun=0&${camera}${storeyQuery}`);
+        const r = await canvasPixels();
+        let sum = 0;
+        let n = 0;
+        for (let y = r.height / 2 - 5; y <= r.height / 2 + 5; y++)
+          for (let x = r.width / 2 - 5; x <= r.width / 2 + 5; x++) {
+            const i = (y * r.width + x) * 4;
+            sum += (r.data[i]! + r.data[i + 1]! + r.data[i + 2]!) / 3;
+            n++;
+          }
+        return sum / n;
+      };
+      const allStoreys = await grey("");
+      const groundOnly = await grey("storey-ground");
+      expect(allStoreys, "the uncut pipe shades the point").toBeLessThan(groundOnly - 2);
     },
     TIMEOUT,
   );

@@ -27,7 +27,7 @@ import { groundPlaneY } from "../lib/ground-plane.js";
 import { drawsGround, isDrawing, isPostProcessed, type StyleId } from "../lib/view-style.js";
 import { FADE } from "./context.js";
 import { CONTEXT_OPACITY } from "./context-models.js";
-import { CONTEXT_MATERIAL_PREFIX, fadeOfMaterialId } from "./context-tones.js";
+import { CONTEXT_MATERIAL_PREFIX, fadingContextShadowGlsl, fadeOfMaterialId } from "./context-tones.js";
 import { DECAL_OPACITY } from "./sun.js";
 import { SHADOW_FADE_GLSL, shadowCasterFade } from "./shadow-fade.js";
 import { createEffect } from "./effects/index.js";
@@ -89,6 +89,8 @@ export interface Style {
   setContext(model: BuildingModel | null, context: readonly GroundContext[]): void;
   /** Draw wall coverings, or leave them out; they show only in the `ifc` and Drawing styles. */
   setExterior(on: boolean): void;
+  /** Whether wall coverings are drawn (and so cast) in the current style and exterior state. */
+  coveringsDrawn(): boolean;
   /** The height of the ground's top face in scene metres: where every style's grid lies. */
   groundY(): number;
   /**
@@ -587,6 +589,11 @@ float vnoise(vec2 p){
    * and the same surface in shadow as C · f. Setting the shadowed pixel to G of the lit one gives
    *   f = G·c / (1 - (1 - c)·G),
    * the decal's own G for an opaque surface.
+   *
+   * A fading context model's surface is thinner still (its fade scales the coverage), so its shadow is
+   * dark against that coverage: the factor is scaled by the fragment's remaining fade, keeping a shadow
+   * on a faded model at about the solid weight while the model is visible and letting it go with the
+   * model at the end.
    */
   const CONTEXT_COVERAGE = 1 - (1 - CONTEXT_OPACITY) ** 2;
   const CONTEXT_SHADOW_WEIGHT = 1 - DECAL_OPACITY;
@@ -644,6 +651,11 @@ float vnoise(vec2 p){
       const shadowCall = fading
         ? "contextWorldN.y > 0.9 ? elmsteadShadowFade( contextVis, vDirectionalShadowCoord[ 0 ] ) : elmsteadShadowFadeWithoutGhosts( contextVis, vDirectionalShadowCoord[ 0 ] )"
         : "elmsteadShadowFade( contextVis, vDirectionalShadowCoord[ 0 ] )";
+      // A solid context surface darkens a shadowed pixel by CONTEXT_SHADOW_FACTOR. A fading one recovers the contrast
+      // its transparent coverage loses, reading `elmsteadContextFade` (set by the fade patch below).
+      const shadowDarken = fading
+        ? `gl_FragColor.rgb *= mix( ${fadingContextShadowGlsl(CONTEXT_SHADOW_FACTOR)}, 1.0, contextShadow );`
+        : `gl_FragColor.rgb *= mix( ${CONTEXT_SHADOW_FACTOR.toFixed(4)}, 1.0, contextShadow );`;
       shader.fragmentShader = shader.fragmentShader
         .replace(
           "vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;",
@@ -667,7 +679,7 @@ float vnoise(vec2 p){
         .replace(
           "#include <colorspace_fragment>",
           `#include <colorspace_fragment>
-        gl_FragColor.rgb *= mix( ${CONTEXT_SHADOW_FACTOR.toFixed(4)}, 1.0, contextShadow );`,
+        ${shadowDarken}`,
         );
     },
   };
@@ -707,22 +719,22 @@ float vnoise(vec2 p){
       shader.fragmentShader = shader.fragmentShader
         .replace(
           "void main() {",
-          "uniform vec2 uFadeFrom;\nuniform vec2 uFadeDir;\nuniform float uFadeLen2;\nvarying vec2 vFadePlan;\nuniform sampler2D uNearestFade;\nuniform float uNearestFadeOn;\nuniform float uFadeLine;\nvoid main() {",
+          "uniform vec2 uFadeFrom;\nuniform vec2 uFadeDir;\nuniform float uFadeLen2;\nvarying vec2 vFadePlan;\nuniform sampler2D uNearestFade;\nuniform float uNearestFadeOn;\nuniform float uFadeLine;\nvoid main() {\nfloat elmsteadContextFade = 1.0;",
         )
         .replace(
           "#include <alphatest_fragment>",
           `#include <alphatest_fragment>
         {
           float fadeT = clamp( dot( vFadePlan - uFadeFrom, uFadeDir ) / uFadeLen2, 0.0, 1.0 );
-          float fade = 1.0 - fadeT * fadeT * ( 3.0 - 2.0 * fadeT );
+          elmsteadContextFade = 1.0 - fadeT * fadeT * ( 3.0 - 2.0 * fadeT );
           // The Drawing styles' pass leaves the fade of the nearest surface at this pixel, and where it follows this same fade line
           // it governs the fill too: a face seen through a faded one fades with it, so the model dissolves as one mass to the sheet
           // and the ground, as its ink does, and not as a faded skin over its solid inside.
           if ( uNearestFadeOn > 0.5 ) {
             vec4 nearestFade = texelFetch( uNearestFade, ivec2( gl_FragCoord.xy ), 0 );
-            if ( abs( nearestFade.g - uFadeLine ) < 0.5 ) fade = nearestFade.r;
+            if ( abs( nearestFade.g - uFadeLine ) < 0.5 ) elmsteadContextFade = nearestFade.r;
           }
-          diffuseColor.a *= fade;
+          diffuseColor.a *= elmsteadContextFade;
           if ( diffuseColor.a < 0.004 ) discard;
         }`,
         );
@@ -774,6 +786,10 @@ float vnoise(vec2 p){
   let fadingContext = false;
   const hasFadingMaterial = () =>
     lambertMaterials().some((m) => isContextMaterial(m) && fadeOfMaterialId(m.userData?.customId) !== null);
+  /** Whether wall coverings are drawn now: shown in `ifc` and the Drawing styles while `exterior` is on. */
+  function coveringsDrawn(): boolean {
+    return exterior && hasCoverings() && (current === "ifc" || isDrawing(current));
+  }
   function patchMaterial(m: THREE.MeshLambertMaterial) {
     if (!fadingContext && isContextMaterial(m) && fadeOfMaterialId(m.userData?.customId) !== null) {
       fadingContext = true;
@@ -783,7 +799,7 @@ float vnoise(vec2 p){
     const name = styleOf(m);
     // Set on every call, before the unchanged-patch shortcut below: a switch of style or of the
     // exterior changes what shows without changing the patch.
-    const coveringsShown = exterior && hasCoverings() && (current === "ifc" || isDrawing(current));
+    const coveringsShown = coveringsDrawn();
     // A covering is drawn only where coverings show.
     if (name === "covering") m.visible = coveringsShown;
     // Context materials carry no IFC colour; blueprint keeps them flat and unlit. One that fades also thins out.
@@ -935,6 +951,7 @@ float vnoise(vec2 p){
 
   return {
     current: () => current,
+    coveringsDrawn,
     setStyle,
     setModel,
     setContext(model, context) {

@@ -69,33 +69,21 @@ export const INVALIDATE_MS = 500;
 export const HEARTBEAT_MS = Number.POSITIVE_INFINITY;
 
 /**
- * The ground shadow the effect styles get after their picture: a screen-space overlay that
- * reconstructs the ground plane from the camera and the scene depth, rejects ground hidden behind
- * the building, and darkens it where the sun's shadow map says it is shadowed. It is drawn after the
- * style has finished, so it never enters the style's colour target: a style that draws its own
- * ground keeps it.
+ * The ground shadow the effect styles get after their picture: a screen-space overlay that reconstructs the
+ * ground plane from the camera and the scene depth, rejects ground hidden behind the building or a fading
+ * context model's volume, and darkens it by the sun rig's projected ground-shadow texture. It is drawn after
+ * the style has finished, so it never enters the style's colour target: a style that draws its own ground
+ * keeps it.
  */
-/** How many fade lines the ground shadow overlay can measure its own ground's fade along; further lines are ignored. */
-const MAX_OVERLAY_FADE_LINES = 8;
-
 const GROUND_SHADOW_SHADER = {
   uniforms: {
     tDepth: { value: null },
-    tShadow: { value: null },
-    tShadowFade: { value: null },
+    tGroundShadow: { value: null },
     tGhostMask: { value: null },
     uGhostMaskOn: { value: 0 },
     tGroundMask: { value: null },
-    uShadowFadeOn: { value: 0 },
-    uFadeLineFrom: { value: Array.from({ length: MAX_OVERLAY_FADE_LINES }, () => new THREE.Vector2()) },
-    uFadeLineDir: { value: Array.from({ length: MAX_OVERLAY_FADE_LINES }, () => new THREE.Vector2()) },
-    uFadeLineLen2: { value: new Array<number>(MAX_OVERLAY_FADE_LINES).fill(0) },
-    uShadowMatrix: { value: new THREE.Matrix4() },
     uProjectionInverse: { value: new THREE.Matrix4() },
     uCameraWorld: { value: new THREE.Matrix4() },
-    uShadowMapSize: { value: new THREE.Vector2(1, 1) },
-    uShadowBias: { value: 0 },
-    uShadowRadius: { value: 1 },
     uGroundY: { value: 0 },
     uGroundBounds: { value: new THREE.Vector4(0, 0, 1, 1) },
     uCentre: { value: new THREE.Vector2() },
@@ -112,21 +100,12 @@ const GROUND_SHADOW_SHADER = {
   `,
   fragmentShader: /* glsl */ `
     uniform sampler2D tDepth;
-    uniform sampler2DShadow tShadow;
-    uniform sampler2D tShadowFade;
+    uniform sampler2D tGroundShadow;
     uniform sampler2D tGhostMask;
     uniform float uGhostMaskOn;
     uniform sampler2D tGroundMask;
-    uniform float uShadowFadeOn;
-    uniform vec2 uFadeLineFrom[${MAX_OVERLAY_FADE_LINES}];
-    uniform vec2 uFadeLineDir[${MAX_OVERLAY_FADE_LINES}];
-    uniform float uFadeLineLen2[${MAX_OVERLAY_FADE_LINES}];
-    uniform mat4 uShadowMatrix;
     uniform mat4 uProjectionInverse;
     uniform mat4 uCameraWorld;
-    uniform vec2 uShadowMapSize;
-    uniform float uShadowBias;
-    uniform float uShadowRadius;
     uniform float uGroundY;
     uniform vec4 uGroundBounds;
     uniform vec2 uCentre;
@@ -134,47 +113,6 @@ const GROUND_SHADOW_SHADER = {
     uniform float uFade;
     uniform float uOpacity;
     varying vec2 vUv;
-
-    // How much shadow the sun throws on a ground point: each PCF tap's shadow is weighted by how much of the caster
-    // that tap landed on is left (red; blue 1 marks a caster there, and an empty or edge texel is no shadow). Pairing
-    // the fade with the same taps keeps the shadow's soft edge from being left as a bright outline at a fading end.
-    float shadowAmount(vec3 world) {
-      vec4 shadowCoord = uShadowMatrix * vec4(world, 1.0);
-      if (shadowCoord.x < 0.0 || shadowCoord.x > 1.0 || shadowCoord.y < 0.0 || shadowCoord.y > 1.0) return 0.0;
-      float compare = shadowCoord.z - uShadowBias;
-      vec2 texel = uShadowRadius / uShadowMapSize;
-      // A deterministic 16-tap Vogel disk about 0.75 of a shadow texel across: with the 8192 shadow map, a texel covers only a
-      // few screen pixels even at high zoom and the sun's lowest; this disk smooths its steps without blurring the edge.
-      float sum = 0.0;
-      for (int i = 0; i < 16; i++) {
-        float r = sqrt((float(i) + 0.5) / 16.0);
-        float theta = float(i) * 2.399963229728653;
-        vec2 uv = shadowCoord.xy + vec2(cos(theta), sin(theta)) * (r * 0.75) * texel;
-        // The native depth texture compares with hardware bilinear PCF: reference <= stored is lit.
-        float shade = 1.0 - texture(tShadow, vec3(uv, compare));
-        // Only a fading caster's shadow is thinned; a solid caster's is left whole, so the face of the caster-fade
-        // map's coarser texels never clips a solid shadow's soft edge.
-        if (uShadowFadeOn > 0.5) {
-          vec4 caster = texture2D(tShadowFade, uv);
-          if (caster.g > 0.5) {
-            float fade = caster.b > 0.5 ? caster.r : 0.0;
-            // A fading caster's shadow also follows how much the ground itself is left along the same fade line, so a
-            // shadow reaching into the fully faded ground is gone there even when a less faded part cast it.
-            int line = int(floor(caster.a * 255.0 + 0.5)) - 1;
-            if (line >= 0 && line < ${MAX_OVERLAY_FADE_LINES} && uFadeLineLen2[line] > 0.0) {
-              vec2 p = world.xz;
-              float t = clamp(dot(p - uFadeLineFrom[line], uFadeLineDir[line]) / uFadeLineLen2[line], 0.0, 1.0);
-              float groundFade = 1.0 - t * t * (3.0 - 2.0 * t);
-              fade = min(fade, groundFade);
-            }
-            fade *= smoothstep(0.3, 0.5, fade);
-            shade *= fade;
-          }
-        }
-        sum += shade;
-      }
-      return sum / 16.0;
-    }
 
     void main() {
       vec2 ndc = vUv * 2.0 - 1.0;
@@ -231,7 +169,7 @@ const GROUND_SHADOW_SHADER = {
       }
 
       float edge = 1.0 - smoothstep(uFade * uRadius, uRadius, length(ground.xz - uCentre));
-      float dark = uOpacity * shadowAmount(ground) * edge;
+      float dark = uOpacity * texture2D(tGroundShadow, maskUv).r * edge;
       gl_FragColor = vec4(0.0, 0.0, 0.0, dark);
     }
   `,
@@ -705,34 +643,12 @@ export class StyledRenderer extends OBC.SimpleRenderer {
     const material = this.shadowMaterial ?? this.createShadowOverlay();
     const u = material.uniforms;
     u.tDepth!.value = composer.renderTarget2.depthTexture;
-    u.tShadow!.value = shadow.map;
-    u.tShadowFade!.value = shadow.fadeMap;
-    u.uShadowFadeOn!.value = shadow.fadeMap ? 1 : 0;
-    const from = u.uFadeLineFrom!.value as THREE.Vector2[];
-    const dir = u.uFadeLineDir!.value as THREE.Vector2[];
-    const len2 = u.uFadeLineLen2!.value as number[];
-    for (let i = 0; i < MAX_OVERLAY_FADE_LINES; i++) {
-      const line = shadow.fadeLines[i];
-      if (!line) {
-        len2[i] = 0;
-        continue;
-      }
-      const [fx, fy, tx, ty] = line;
-      const dx = (tx - fx) / 1000;
-      const dz = -(ty - fy) / 1000;
-      from[i]!.set(fx / 1000, -fy / 1000);
-      dir[i]!.set(dx, dz);
-      len2[i] = dx * dx + dz * dz;
-    }
+    u.tGroundShadow!.value = shadow.groundShadow;
     const ghost = this.sunGhostMask(camera);
     u.tGhostMask!.value = ghost;
     u.uGhostMaskOn!.value = ghost ? 1 : 0;
-    (u.uShadowMatrix!.value as THREE.Matrix4).copy(shadow.matrix);
     (u.uProjectionInverse!.value as THREE.Matrix4).copy(camera.projectionMatrixInverse);
     (u.uCameraWorld!.value as THREE.Matrix4).copy(camera.matrixWorld);
-    (u.uShadowMapSize!.value as THREE.Vector2).copy(shadow.mapSize);
-    u.uShadowBias!.value = shadow.bias + 0.001;
-    u.uShadowRadius!.value = Math.max(shadow.radius, 1);
     u.uGroundY!.value = shadow.groundY;
     u.tGroundMask!.value = shadow.mask.texture;
     (u.uGroundBounds!.value as THREE.Vector4).set(

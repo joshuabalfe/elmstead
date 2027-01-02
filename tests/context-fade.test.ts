@@ -118,6 +118,12 @@ describe("the material a fading context model is drawn in", () => {
     const id = contextMaterialId(0xc7c9cc, { from: pt(mm(-100), mm(250)), to: pt(mm(0), mm(-3000)) });
     expect(fadeOfMaterialId(id)).toEqual([-100, 250, 0, -3000]);
   });
+
+  it("scales a shadow on a fading surface by the fragment's remaining fade", async () => {
+    const { fadingContextShadowGlsl } = await import("../src/frontend/scene/context-tones.js");
+    // At full fade the shadowed colour takes the solid factor; on a thinner surface it darkens in step with the fade.
+    expect(fadingContextShadowGlsl(0.6094)).toBe("0.6094 * elmsteadContextFade");
+  });
 });
 
 describe("a fade that keeps the ground cut", () => {
