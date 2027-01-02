@@ -68,7 +68,7 @@ const FILL_SKY = 0xd8e3f0;
 const FILL_GROUND = 0x9a8b75;
 const FILL = 1.2;
 /** The shadow map's edge, in texels; the device's own cap may lower it. */
-const SHADOW_MAP = 4096;
+const SHADOW_MAP = 8192;
 /** The caster-fade map's edge: its values are a smooth opacity, so it needs far fewer texels than the shadow map. */
 const FADE_MAP = 1024;
 /** Toward the normal, small enough to avoid peter-panning on coplanar joints. */

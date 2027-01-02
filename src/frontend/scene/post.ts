@@ -123,35 +123,37 @@ const GROUND_SHADOW_SHADER = {
       if (shadowCoord.x < 0.0 || shadowCoord.x > 1.0 || shadowCoord.y < 0.0 || shadowCoord.y > 1.0) return 0.0;
       float compare = shadowCoord.z - uShadowBias;
       vec2 texel = uShadowRadius / uShadowMapSize;
+      // A deterministic 16-tap Vogel disk about 0.75 of a shadow texel across: with the 8192 shadow map, a texel covers only a
+      // few screen pixels even at high zoom and the sun's lowest; this disk smooths its steps without blurring the edge.
       float sum = 0.0;
-      for (int x = -1; x <= 1; x++) {
-        for (int y = -1; y <= 1; y++) {
-          vec2 uv = shadowCoord.xy + vec2(float(x), float(y)) * texel;
-          // The native depth texture compares with hardware bilinear PCF: reference <= stored is lit.
-          float shade = 1.0 - texture(tShadow, vec3(uv, compare));
-          // Only a fading caster's shadow is thinned; a solid caster's is left whole, so the face of the caster-fade
-          // map's coarser texels never clips a solid shadow's soft edge.
-          if (uShadowFadeOn > 0.5) {
-            vec4 caster = texture2D(tShadowFade, uv);
-            if (caster.g > 0.5) {
-              float fade = caster.b > 0.5 ? caster.r : 0.0;
-              // A fading caster's shadow also follows how much the ground itself is left along the same fade line, so a
-              // shadow reaching into the fully faded ground is gone there even when a less faded part cast it.
-              int line = int(floor(caster.a * 255.0 + 0.5)) - 1;
-              if (line >= 0 && line < ${MAX_OVERLAY_FADE_LINES} && uFadeLineLen2[line] > 0.0) {
-                vec2 p = world.xz;
-                float t = clamp(dot(p - uFadeLineFrom[line], uFadeLineDir[line]) / uFadeLineLen2[line], 0.0, 1.0);
-                float groundFade = 1.0 - t * t * (3.0 - 2.0 * t);
-                fade = min(fade, groundFade);
-              }
-              fade *= smoothstep(0.3, 0.5, fade);
-              shade *= fade;
+      for (int i = 0; i < 16; i++) {
+        float r = sqrt((float(i) + 0.5) / 16.0);
+        float theta = float(i) * 2.399963229728653;
+        vec2 uv = shadowCoord.xy + vec2(cos(theta), sin(theta)) * (r * 0.75) * texel;
+        // The native depth texture compares with hardware bilinear PCF: reference <= stored is lit.
+        float shade = 1.0 - texture(tShadow, vec3(uv, compare));
+        // Only a fading caster's shadow is thinned; a solid caster's is left whole, so the face of the caster-fade
+        // map's coarser texels never clips a solid shadow's soft edge.
+        if (uShadowFadeOn > 0.5) {
+          vec4 caster = texture2D(tShadowFade, uv);
+          if (caster.g > 0.5) {
+            float fade = caster.b > 0.5 ? caster.r : 0.0;
+            // A fading caster's shadow also follows how much the ground itself is left along the same fade line, so a
+            // shadow reaching into the fully faded ground is gone there even when a less faded part cast it.
+            int line = int(floor(caster.a * 255.0 + 0.5)) - 1;
+            if (line >= 0 && line < ${MAX_OVERLAY_FADE_LINES} && uFadeLineLen2[line] > 0.0) {
+              vec2 p = world.xz;
+              float t = clamp(dot(p - uFadeLineFrom[line], uFadeLineDir[line]) / uFadeLineLen2[line], 0.0, 1.0);
+              float groundFade = 1.0 - t * t * (3.0 - 2.0 * t);
+              fade = min(fade, groundFade);
             }
+            fade *= smoothstep(0.3, 0.5, fade);
+            shade *= fade;
           }
-          sum += shade;
         }
+        sum += shade;
       }
-      return sum / 9.0;
+      return sum / 16.0;
     }
 
     void main() {
