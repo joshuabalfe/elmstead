@@ -16,7 +16,9 @@ stop.
   dissolves along the terrace rather than being cut off.
 - A context model with a `fade` leaves the referencing model's ground whole and casts a fading sun shadow:
   the shadow thins with the caster and the ground along the fade line and is gone before the model's last
-  trace, so neither a hole nor a full-strength shadow stands where the house has faded out.
+  trace, so neither a hole nor a full-strength shadow stands where the house has faded out. A shadow falling
+  on a fading house keeps about the weight it has on a solid context model as the house fades, and goes out
+  with it.
 - A new context model, `06-next-house`: a plain massing of the next house along (the house's outline, eaves and
   ridge, with no openings, extension or dormers), placed one frontage past No 5 and faded over that whole
   frontage, `houseDepth` (about 7.4 m).

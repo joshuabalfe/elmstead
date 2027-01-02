@@ -53,3 +53,13 @@ export function contextToneIndex(hex: number): number {
   const i = unique.indexOf(hex);
   return i < 0 ? 0 : i + 1;
 }
+
+/**
+ * The GLSL expression for the colour factor of a shadowed fading context surface: the solid-context factor scaled
+ * by the fragment's remaining fade (`elmsteadContextFade`, set by the fade patch in scene/style.ts). The surface's
+ * transparency dilutes a shadow by its coverage, so darkening the shadowed colour in step with the fade keeps a
+ * shadow on a faded model at about the solid weight while the model is visible, and lets it go with the model.
+ */
+export function fadingContextShadowGlsl(solidFactor: number): string {
+  return `${solidFactor.toFixed(4)} * elmsteadContextFade`;
+}

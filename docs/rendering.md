@@ -858,7 +858,9 @@ routes.
   pale grey, drawn at 60% opacity, and lit: each kind of element has its own grey (`scene/context-tones.ts`), walls the
   palest and glazing, doors and railings darker, so surfaces read apart; a floor slab has the wall's grey, so
   its edge on the facade is not drawn as a line. They cast and receive the sun's shadows, darkened on a
-  shadowed context face to the weight of the ground's drawn shadow (`scene/style.ts`), are picked on hover
+  shadowed context face to the weight of the ground's drawn shadow (`scene/style.ts`; on a fading model's surface
+  the shadowed-colour factor is scaled by the remaining fade, so a shadow falling on a faded model keeps about its
+  solid weight while the model is visible and goes out with it), are picked on hover
   ("<name> (context)"), and are cut by the section sweep, but take no part in framing, the storey selector,
   Diff or Transparency (they stay as they are under it). Like the revisions, they stay loaded while this model is
   shown, whether Context is on or off, so a revision step only places them again; choosing another model releases
@@ -894,7 +896,10 @@ routes.
   faded ground, and overlapping solid and fading casters take the solid strength. A fading model's own translucent
   volume shows no shadow inside it: its walls and roofs ignore shadows whose caster fades (`elmsteadShadowFadeWithoutGhosts`),
   while its flat up-facing garden and pavement plates take their own house's shadow at the fade's weight, as solid
-  context gardens do; and in the Drawing styles no ground shadow is painted where a fading model stands in front of the
+  context gardens do. A shadow falling on a fading model's own surface has its shadowed-colour factor scaled by the
+  remaining fade (`scene/style.ts`), so the shadow keeps about the weight it has on a solid context model while the
+  fading model is visible, then goes out with it; and in the Drawing styles no ground shadow is painted where a fading
+  model stands in front of the
   ground (the sun rig's `ghostMask` holds the fading models' nearest depth, since they write no scene depth for the
   overlay to hide behind as solid context models do), so neither a fading house's shadow nor a solid house's shadow
   beneath it is drawn through its translucent volume. Each different fade line has classes of its own: the first

@@ -60,8 +60,9 @@ at the far end it would stand in the open with nothing over it. The placeholder 
 for a hole to show. It still casts a sun shadow: the caster-fade map and the projected ground-shadow pass thin it
 along the fade line (the lesser of the caster's and ground point's remaining fade, with the early cut-off), so the
 shadow fades out with the house and no full-strength shadow stands where it has gone. The shadow the house receives
-is darkened by the existing context shadow patch by a factor chosen for a 0.6-opaque face; the factor scales with
-the remaining opacity.
+is darkened by the existing context shadow patch by a factor chosen for a 0.6-opaque face; on a fading surface
+the factor scales with the remaining fade, so a shadow falling on the fading house keeps about the weight it has
+on a solid context model while the house is visible and goes out with it.
 
 **The plan ignores `fade`.** The far houses are outside the 2000 mm band, and a model that stands inside it keeps
 drawing as it does now: the fade is a presentation of the distant street, not of the building's plan.

@@ -49,6 +49,18 @@ drawn no darker than the model's remaining opacity allows.
 - **THEN** it casts a shadow on the ground that fades out with the house and is gone before the house's
   last trace, and the shadow it receives from a neighbour fades with it
 
+### Requirement: Shadows fall on a fading context model
+
+A shadow cast on a context model with a `fade` SHALL be drawn with the shadowed-colour weight of a solid
+context surface scaled by the model's remaining fade, so the shadow on the fading surface thins with the
+model and not faster than it, while staying within the model's remaining opacity.
+
+#### Scenario: Sun on
+
+- **WHEN** the sun casts a shadow from a solid wall or fence onto a fading house's wall, roof or garden plate
+- **THEN** the shadow darkens the fading surface in step with its remaining fade, keeping about the weight it
+  has on a solid context model while the house is visible and going out with the house
+
 ### Requirement: The plan drawing ignores a fade
 
 The plan drawing SHALL draw a context model with a `fade` exactly as one without, within the context band.
